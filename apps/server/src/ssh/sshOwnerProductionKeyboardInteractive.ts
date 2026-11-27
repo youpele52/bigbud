@@ -43,7 +43,9 @@ const view = (prompt: KeyboardInteractivePrompt): ServerSshKeyboardInteractiveRe
     round: prompt.round,
     name: prompt.name,
     instruction: prompt.instruction,
-    prompt: prompt.prompt,
+    // OpenSSH prompts end in a space ("…'s password: "); the trimmed contract
+    // field would otherwise fail to encode and the reply never reach the app.
+    prompt: prompt.prompt.trim(),
     echo: prompt.echo,
     attemptsRemaining: prompt.attemptsRemaining,
     answerDeadlineMs: prompt.answerDeadlineMs,

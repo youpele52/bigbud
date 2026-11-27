@@ -51,7 +51,8 @@ export interface SessionExchangeInput {
   readonly ownerEpoch: Uint8Array;
   readonly states: Map<string, TargetState>;
   /** The session cannot continue; it closes admission and the pipe. */
-  readonly failClosed: () => void;
+  /** Closes the session; `reason` is a value-free owner or client code for the log. */
+  readonly failClosed: (reason: string) => void;
 }
 
 export function createSessionExchange(input: SessionExchangeInput) {
@@ -248,26 +249,27 @@ export function createSessionExchange(input: SessionExchangeInput) {
           return invalidProtocol();
       }
     } catch (error) {
-      if (
-        preparing ||
-        (error instanceof PickerProofOwnerError && error.code === "invalidOperands" && !sent)
-      )
-        throw error;
-      failClosed();
+      // Nothing reached the owner: invalid operands, or a busy pipe (an overlapping caller).
+      const unsent =
+        error instanceof PickerProofOwnerError &&
+        (error.code === "invalidOperands" || error.code === "operationDenied") &&
+        !sent;
+      if (preparing || unsent) throw error;
+      failClosed(error instanceof PickerProofOwnerError ? error.code : "clientError");
       if (sent && (expected !== undefined || operation.kind === "approveTrust" || proofMutation)) {
         throw new PickerProofOwnerError("outcomeUnknown");
       }
       throw error;
     }
     if (storageFailed) {
-      failClosed();
+      failClosed("storageUnavailable");
       throw new PickerProofOwnerError("storageUnavailable");
     }
     if (outcome.kind === "error") {
       // A correlated close timeout can still be reconciled by read-only status.
       const unknown = outcome.code === "outcomeUnknown";
       if (sent && proofMutation && unknown && operation.kind !== "closeProofAgentProxy")
-        failClosed();
+        failClosed("outcomeUnknown");
       throw new PickerProofOwnerError(outcome.code, outcome.jumpFailure);
     }
     return outcome;

@@ -3,6 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { ServerSshKeyboardInteractiveResult } from "@bigbud/contracts/server/server.sshKeyboardInteractive";
+import { Schema } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -69,7 +71,9 @@ describe("keyboard-interactive login through the production owner", () => {
       executionTargetId: SSH,
       action: "begin",
     });
-    expect(begun).toMatchObject({ status: "prompt", prompt: { round: 1, prompt: "Password: " } });
+    // OpenSSH's trailing space is trimmed so the RPC reply encodes (it used to fail silently).
+    expect(begun).toMatchObject({ status: "prompt", prompt: { round: 1, prompt: "Password:" } });
+    expect(() => Schema.encodeUnknownSync(ServerSshKeyboardInteractiveResult)(begun)).not.toThrow();
     expect(JSON.stringify(begun)).not.toContain(first);
     const next = await stepKeyboardInteractiveLogin(target, {
       executionTargetId: SSH,

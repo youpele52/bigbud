@@ -1,3 +1,4 @@
+import { reportSshOwnerDiagnostic } from "./sshOwnerDiagnostics.ts";
 import { spawn } from "node:child_process";
 import { createConnection, Socket } from "node:net";
 import type { Readable, Writable } from "node:stream";
@@ -100,7 +101,8 @@ export function makePickerProofPipe(input: Writable, output: Readable, stop: () 
   return {
     exchange(payload: Uint8Array, purpose?: "workspace" | number): Promise<OwnerFrame> {
       if (failure) return Promise.reject(failure);
-      if (pending) return Promise.reject(new PickerProofOwnerError("ownerUnavailable"));
+      // Busy, nothing written: a caller error, never a lost owner (see session.exchange).
+      if (pending) return Promise.reject(new PickerProofOwnerError("operationDenied"));
       if (payload.length === 0 || payload.length > CLIENT_TO_OWNER_MAX) {
         return Promise.reject(new PickerProofOwnerError("invalidOperands"));
       }
@@ -212,7 +214,8 @@ export function spawnPickerProofPipe(
   let inputEnded: Promise<void> | undefined;
   let finished = false;
   const exited = new Promise<void>((resolve) => {
-    child.once("close", () => {
+    child.once("close", (code: number | null, signal: NodeJS.Signals | null) => {
+      reportSshOwnerDiagnostic({ kind: "exited", code, signal });
       finished = true;
       if (stopTimer) clearTimeout(stopTimer);
       resolve();

@@ -21,6 +21,8 @@ import {
 } from "./sshOwnerProductionStartup.ts";
 import { resolveProductionTargetDescriptor } from "./sshOwnerProductionTargets.ts";
 import { registerTrustedSshTargetLoader } from "./sshTrustedTargets.ts";
+import { setSshOwnerDiagnosticSink } from "./sshOwnerDiagnostics.ts";
+import { makeSshOwnerRespawn } from "./sshOwnerProductionRespawn.ts";
 import {
   registerSshOwnerProductionOwner,
   resetSshOwnerProductionOwnerForTest,
@@ -277,8 +279,8 @@ export const SshOwnerProductionBootLive = Layer.effectDiscard(
       return;
     }
     let release: (() => Effect.Effect<void>) | undefined;
-    yield* Effect.addFinalizer(() => release?.() ?? Effect.void);
-    yield* runSshOwnerProductionStartup({
+    const runFork = Effect.runForkWith(yield* Effect.services<never>());
+    const boot = runSshOwnerProductionStartup({
       sql,
       profileScope: config.stateDir,
       legacyProfileScope: LEGACY_RETIREMENT_PROFILE_SCOPE,
@@ -297,22 +299,43 @@ export const SshOwnerProductionBootLive = Layer.effectDiscard(
       onOutcome: (outcome) =>
         Effect.gen(function* () {
           recordOutcome(outcome);
-          if (outcome.kind === "open") release = registerOpenOwner(outcome.owner);
-          else if (outcome.kind === "unavailable")
+          if (outcome.kind === "open") {
+            respawn.opened();
+            release = registerOpenOwner(outcome.owner, () => {
+              runFork(Effect.logWarning("SSH owner lost; starting or re-attaching an owner"));
+              respawn.lost();
+            });
+          } else if (outcome.kind === "unavailable") {
             yield* Effect.logWarning("SSH admission stayed closed", {
               step: outcome.step,
               reason: outcome.error.reason,
             });
-          else
+            respawn.failed();
+          } else
             yield* Effect.logWarning("SSH admission fenced until the legacy drain is recorded", {
               reason: outcome.error.reason,
             });
         }),
     });
+    const respawn = makeSshOwnerRespawn({ boot: () => void runFork(boot) });
+    // Value-free owner diagnostics (codes, exit status, classified stderr) into the log.
+    const unsink = setSshOwnerDiagnosticSink((diagnostic) => {
+      runFork(Effect.logWarning("SSH owner diagnostic", diagnostic));
+    });
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        respawn.dispose();
+        unsink();
+      }).pipe(Effect.andThen(release?.() ?? Effect.void)),
+    );
+    yield* boot;
   }),
 );
 
-function registerOpenOwner(owner: SshOwnerProductionOwner): () => Effect.Effect<void> {
+function registerOpenOwner(
+  owner: SshOwnerProductionOwner,
+  onLost: () => void,
+): () => Effect.Effect<void> {
   const handle = owner as SshOwnerProductionHandle;
   // Every target resolves from the user's SSH config on each acquisition;
   // host names stay names for the owner to resolve.
@@ -328,6 +351,7 @@ function registerOpenOwner(owner: SshOwnerProductionOwner): () => Effect.Effect<
     unregister();
     unregisterTrusted();
     closeSshOwnerAdmissionOnOwnerDeath();
+    onLost();
   });
   return () =>
     Effect.sync(() => {

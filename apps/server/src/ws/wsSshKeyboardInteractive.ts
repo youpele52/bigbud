@@ -42,5 +42,19 @@ export const sshKeyboardInteractiveEffect = Effect.fn("sshKeyboardInteractiveEff
           stepKeyboardInteractiveLogin(target, input),
         ),
       catch: (cause) => keyboardInteractiveFailure(cause, input.executionTargetId),
-    }),
+    }).pipe(
+      // Value-free: the action, typed reason and owner code only, never a prompt or answer.
+      Effect.tapError((error) =>
+        Effect.logWarning("ssh keyboard-interactive login step failed", {
+          action: input.action,
+          reason: error.reason,
+          ownerCode: ownerCode(error.cause),
+        }),
+      ),
+    ),
 );
+
+function ownerCode(cause: unknown): string {
+  const code = (cause as { readonly code?: unknown } | undefined)?.code;
+  return typeof code === "string" ? code : "none";
+}

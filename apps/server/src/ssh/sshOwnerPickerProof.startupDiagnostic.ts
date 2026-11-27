@@ -1,3 +1,4 @@
+import { classifySshOwnerStderrLine, reportSshOwnerDiagnostic } from "./sshOwnerDiagnostics.ts";
 import type { Readable } from "node:stream";
 import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
 
@@ -228,6 +229,8 @@ export function readPickerProofStartupConfigDiagnostic(stderr: Readable) {
   let oversized = false;
   let diagnostic: PickerProofStartupConfigDiagnostic | undefined;
   let retirement: string | undefined;
+  // After startup, complete lines are reported classified only (sshOwnerDiagnostics).
+  let sealed = false;
 
   stderr.on("error", () => {});
   stderr.on("data", (chunk: Buffer) => {
@@ -242,7 +245,12 @@ export function readPickerProofStartupConfigDiagnostic(stderr: Readable) {
         length += size;
       }
       if (newline === -1) return;
-      if (!oversized && length > 0) {
+      if (sealed && length > 0) {
+        const kind = oversized
+          ? "unclassified"
+          : classifySshOwnerStderrLine(line.subarray(0, length));
+        reportSshOwnerDiagnostic({ kind: "stderr", line: kind });
+      } else if (!oversized && length > 0) {
         const bytes = line.subarray(0, length);
         diagnostic = parseRecord(bytes);
         if (diagnostic) line = undefined;
@@ -261,7 +269,10 @@ export function readPickerProofStartupConfigDiagnostic(stderr: Readable) {
     startupConfigDiagnostic: () => diagnostic,
     startupRetirementDiagnostic: () => retirement,
     sealStartupConfigDiagnostic() {
-      line = undefined;
+      sealed = true;
+      line = Buffer.alloc(MAX_RECORD_BYTES - 1);
+      length = 0;
+      oversized = false;
       diagnostic = undefined;
       retirement = undefined;
     },
