@@ -28,7 +28,7 @@ it.skipIf(target === undefined || hops === undefined)(
       1,
       async ({ handle, targets }) => {
         const { descriptor, cwd } = targets[0]!;
-        const bound = handle.target(descriptor);
+        const bound = handle.target(descriptor, { signal: undefined });
         const folders = await bound.listRemoteFolders({
           executionTargetId: descriptor.targetId,
           path: cwd,

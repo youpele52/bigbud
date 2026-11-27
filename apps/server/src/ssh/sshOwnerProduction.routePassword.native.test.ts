@@ -76,7 +76,7 @@ async function listAndRun(
   unlock: (bound: PickerProofBoundTarget) => Promise<void>,
 ) {
   const { descriptor, cwd } = live;
-  const bound = handle.target(descriptor);
+  const bound = handle.target(descriptor, { signal: undefined });
   const list = () =>
     bound.listRemoteFolders({ executionTargetId: descriptor.targetId, path: cwd } as never);
   await expect(list()).rejects.toMatchObject({ authMode: "password" });

@@ -35,7 +35,7 @@ it.skipIf(!enabled)(
         const { descriptor: raw, cwd } = targets[0]!;
         const targetId = parseSshExecutionTarget(raw.targetId)!.executionTargetId;
         const descriptor = { ...raw, targetId };
-        const bound = handle.target(descriptor);
+        const bound = handle.target(descriptor, { signal: undefined });
         const trust = await bound.inspectTrust();
         if (trust.state === "approvalRequired") await bound.approveTrust(trust.challenge);
         const live = {

@@ -130,7 +130,7 @@ export function makeProductionReceiveTransport(
       ) {
         return denied;
       }
-      const bound = live.handle.target(selected.descriptor);
+      const bound = live.handle.target(selected.descriptor, { signal });
       const lease = randomBytes(32);
       const verbs = {
         open: () => bound.openGitReceive(lease, approval),

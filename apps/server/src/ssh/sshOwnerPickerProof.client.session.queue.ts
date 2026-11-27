@@ -44,11 +44,23 @@ export interface SessionQueueRunOptions {
   readonly waitMs?: number;
   /** Code for an expired wait (default `ownerBusy`). */
   readonly expiredCode?: "ownerBusy" | "operationDenied";
-  readonly signal?: AbortSignal;
+  readonly signal?: AbortSignal | undefined;
+  /**
+   * Interactive work (terminal input, output replay and status) has its own lane: it is
+   * served ahead of bulk work (at most `INTERACTIVE_STREAK` in a row while bulk work waits,
+   * so neither starves) and has no wait deadline, only its caller's signal.
+   */
+  readonly interactive?: boolean | undefined;
+  /** Called right before the request is written to the pipe (its turn has come). */
+  readonly onDispatch?: (() => void) | undefined;
 }
+
+/** Interactive requests served in a row before one waiting bulk request goes. */
+export const INTERACTIVE_STREAK = 4;
 
 interface Waiter {
   readonly start: () => Promise<unknown>;
+  readonly interactive: boolean;
   readonly resolve: (value: unknown) => void;
   readonly reject: (error: unknown) => void;
   readonly cleanup: () => void;
@@ -74,6 +86,7 @@ export function makeSessionQueue(
   const defaultWaitMs = options.waitMs ?? SESSION_QUEUE_WAIT_MS;
   const waiters: Waiter[] = [];
   let current: Promise<unknown> | undefined;
+  let streak = 0;
   let closed = false;
 
   const remove = (waiter: Waiter) => {
@@ -86,8 +99,15 @@ export function makeSessionQueue(
 
   const pump = () => {
     if (current !== undefined) return;
-    const next = waiters.shift();
+    const interactiveAt = waiters.findIndex((waiter) => waiter.interactive);
+    const bulkWaiting = waiters.some((waiter) => !waiter.interactive);
+    const index =
+      interactiveAt >= 0 && (streak < INTERACTIVE_STREAK || !bulkWaiting)
+        ? interactiveAt
+        : waiters.findIndex((waiter) => !waiter.interactive);
+    const next = index >= 0 ? waiters.splice(index, 1)[0] : undefined;
     if (!next) return;
+    streak = next.interactive ? streak + 1 : 0;
     next.cleanup();
     let task: Promise<unknown>;
     try {
@@ -124,7 +144,11 @@ export function makeSessionQueue(
           if (remove(waiter)) reject(signal?.reason);
         };
         const waiter: Waiter = {
-          start,
+          start: () => {
+            runOptions.onDispatch?.();
+            return start();
+          },
+          interactive: runOptions.interactive === true,
           resolve: resolve as (value: unknown) => void,
           reject,
           cleanup: () => {
@@ -138,11 +162,13 @@ export function makeSessionQueue(
           pump();
           return;
         }
-        timer = setTimeout(() => {
-          if (remove(waiter))
-            reject(markUnsent(new PickerProofOwnerError(runOptions.expiredCode ?? "ownerBusy")));
-        }, waitMs);
-        timer.unref?.();
+        if (!waiter.interactive) {
+          timer = setTimeout(() => {
+            if (remove(waiter))
+              reject(markUnsent(new PickerProofOwnerError(runOptions.expiredCode ?? "ownerBusy")));
+          }, waitMs);
+          timer.unref?.();
+        }
         signal?.addEventListener("abort", onAbort, { once: true });
       });
     },

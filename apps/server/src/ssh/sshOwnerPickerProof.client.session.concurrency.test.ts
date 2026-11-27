@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PickerProofOperation } from "./sshOwnerPickerProof.codec.ts";
 import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
+import { isUnsentOwnerError } from "./sshOwnerPickerProof.client.session.queue.ts";
 
 /**
  * One production owner session serves every target, terminal poll, Git status, provider
@@ -98,6 +99,19 @@ async function open() {
   return { session, pipe };
 }
 
+/**
+ * FIFO per target within each queue lane: terminal status rides the interactive lane ahead
+ * of bulk work; `connect` is a repair verb the gate never holds, so it may run ahead.
+ */
+function byTarget(entries: readonly string[]) {
+  const groups: Record<string, string[]> = {};
+  for (const entry of entries.filter((item) => !item.endsWith(":connect"))) {
+    const lane = entry.endsWith(":proofTerminalStatus") ? "interactive" : "bulk";
+    (groups[`${entry.split(":")[0]!}/${lane}`] ??= []).push(entry);
+  }
+  return groups;
+}
+
 beforeEach(() => {
   probe.inFlight = 0;
   probe.maxInFlight = 0;
@@ -108,10 +122,13 @@ beforeEach(() => {
 describe("owner session admission under concurrency", () => {
   it("serves git, terminal, provider, picker and owner-wide requests on many targets, in order", async () => {
     const { session } = await open();
-    const targets = ["alpha", "beta", "gamma"].map((id) => session.bindTarget(descriptor(id)));
+    const targets = ["alpha", "beta", "gamma"].map((id) =>
+      session.bindTarget(descriptor(id), { signal: undefined }),
+    );
     const lease = new Uint8Array(32).fill(1);
     const calls: Array<() => Promise<unknown>> = [];
-    const expected: string[] = [];
+    // Each target's ready handshake (one dialling read) runs before any of its requests.
+    const expected: string[] = targets.map((target) => `${target.targetId}:listFolders`);
     for (let round = 0; round < 40; round++) {
       for (const target of targets) {
         const runtimeId = `ssh:${target.targetId}`;
@@ -155,33 +172,31 @@ describe("owner session admission under concurrency", () => {
     // FIFO per target (a target's first request probes its connection while the rest of that
     // target waits at its gate; other targets keep using the pipe meanwhile).
     // `connect` is a repair verb the gate never holds, so it may run ahead of a probe.
-    const byTarget = (entries: readonly string[]) => {
-      const groups: Record<string, string[]> = {};
-      for (const entry of entries.filter((item) => !item.endsWith(":connect")))
-        (groups[entry.split(":")[0]!] ??= []).push(entry);
-      return groups;
-    };
     expect(byTarget(probe.order)).toEqual(byTarget(expected));
   });
 
   it("closes admission typed for every waiter when the session fails", async () => {
     const { session } = await open();
-    const target = session.bindTarget(descriptor("alpha"));
+    const target = session.bindTarget(descriptor("alpha"), { signal: undefined });
     const lease = new Uint8Array(32).fill(1);
     const settled = Promise.allSettled(
       Array.from({ length: 5 }, () => target.proofTerminalStatus(lease)),
     );
     await session.stopAdmission();
     const results = await settled;
-    // The in-flight request completes; queued ones are refused ownerUnavailable, not denied.
-    expect(results[0]).toMatchObject({ status: "fulfilled" });
-    for (const result of results.slice(1))
+    // Every request waited behind the target's handshake: none was sent, and each is refused
+    // typed `ownerUnavailable` (never `operationDenied`), marked for the next owner.
+    for (const result of results) {
       expect(result).toMatchObject({ status: "rejected", reason: { code: "ownerUnavailable" } });
+      expect(isUnsentOwnerError((result as PromiseRejectedResult).reason)).toBe(true);
+    }
   });
 
   it("serves a structured password id whose host is the bound alias (no invalidOperands)", async () => {
     const { session } = await open();
-    const target = session.bindTarget(descriptor("work-box", { authMode: "password" }));
+    const target = session.bindTarget(descriptor("work-box", { authMode: "password" }), {
+      signal: undefined,
+    });
     const runtimeId = "ssh:host=work-box&auth=password&transport=direct-ssh";
     await expect(
       target.probeProofWorkspaceReadiness({
@@ -201,7 +216,7 @@ describe("owner session admission under concurrency", () => {
     probe.fail = (operation) =>
       operation.kind === "proofWorkspaceReadiness" ? "workspacePathDenied" : undefined;
     const { session } = await open();
-    const target = session.bindTarget(descriptor("alpha"));
+    const target = session.bindTarget(descriptor("alpha"), { signal: undefined });
     const failure = await target
       .probeProofWorkspaceReadiness({ executionTargetId: "ssh:alpha", workspaceRoot: "/" } as never)
       .catch((error: unknown) => error as PickerProofOwnerError);

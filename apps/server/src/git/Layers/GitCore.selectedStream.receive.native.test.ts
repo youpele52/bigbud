@@ -69,7 +69,7 @@ it.skipIf(external === undefined).each([false, true])(
         // An alias descriptor names the bare alias; the runtime target id carries `ssh:`.
         const targetId =
           descriptor.kind === "alias" ? `ssh:${descriptor.targetId}` : descriptor.targetId;
-        const bound = handle.target(descriptor);
+        const bound = handle.target(descriptor, { signal: undefined });
         const trust = await bound.inspectTrust();
         if (trust.state === "approvalRequired") await bound.approveTrust(trust.challenge);
         // Selects the owner for initiating Git (as production activation does) once launched.

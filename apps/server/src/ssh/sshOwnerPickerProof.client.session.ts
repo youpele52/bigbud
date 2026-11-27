@@ -12,11 +12,9 @@ import {
   OWNER_MAJOR,
   PickerProofOwnerError,
   type PickerProofOperation,
-  type ProofTargetDescriptorInput,
 } from "./sshOwnerPickerProof.codec.ts";
 import { makePickerProofWorkspaceClient } from "./sshOwnerPickerProof.client.workspace.ts";
 import { makePickerProofTerminalClient } from "./sshOwnerPickerProof.client.terminal.ts";
-import { makePickerProofProductionProxyClient } from "./sshOwnerPickerProof.client.productionProxy.ts";
 import { makePickerProofAgentActionClient } from "./sshOwnerPickerProof.client.agentAction.ts";
 import { makePickerProofPeerProductionClient } from "./sshOwnerPickerProof.client.peerProduction.ts";
 import * as ownerWide from "./sshOwnerPickerProof.client.session.ownerWide.ts";
@@ -27,7 +25,7 @@ import { invalid as invalidProtocol } from "./sshOwnerPickerProof.codec.wire.ts"
 import { credentialPromptFor } from "./sshOwnerPickerProof.client.credentialPrompt.ts";
 import type { PickerProofPipe } from "./sshOwnerPickerProof.pipe.ts";
 import { makePickerProofDeploymentClient } from "./sshOwnerPickerProof.deployment.ts";
-import { descriptorServesTarget } from "./sshOwnerProductionTargets.ts";
+import { descriptorRuntimeId } from "./sshConnectionStates.ts";
 import { makeProofTrackedGitClient } from "./sshOwnerPickerProof.client.trackedPush.ts";
 import { hydratePickerProofTarget } from "./sshOwnerPickerProof.storage.ts";
 import {
@@ -49,10 +47,11 @@ import {
   markUnsent,
   type SessionQueueRunOptions,
 } from "./sshOwnerPickerProof.client.session.queue.ts";
-import {
-  makeTargetGate,
-  type TargetGate,
-} from "./sshOwnerPickerProof.client.session.targetGate.ts";
+import { makeSessionTargetConnections } from "./sshOwnerPickerProof.client.session.targetConnection.ts";
+import { makeBindTarget } from "./sshOwnerPickerProof.client.session.bind.ts";
+
+/** A skipped agent-proxy status poll still runs at least this often. */
+const AGENT_STATUS_MAX_SKIP_MS = 10_000;
 import { EMPTY_SNAPSHOT, hydrated } from "./sshOwnerPickerProof.client.session.storage.ts";
 import {
   type PickerProofBoundTarget,
@@ -173,11 +172,20 @@ export async function openPickerProofSession(
   // One FIFO queue serialises every request on the single owner pipe (see the module):
   // concurrency waits its turn and is never refused.
   const queue = makeSessionQueue();
+  // A fail-closed session (for example `outcomeUnknown` on a mutation) is a lost owner for its
+  // holder: `onLost` fires so the boot layer respawns or re-attaches. Detach never fires it.
+  const failListeners = new Set<() => void>();
+  let failed = false;
   const failClosed = (reason: string) => {
-    if (!closed) reportSshOwnerDiagnostic({ kind: "sessionClosed", reason });
+    const first = !closed;
+    if (first) reportSshOwnerDiagnostic({ kind: "sessionClosed", reason });
     closed = true;
     queue.close();
+    connections.stop();
     void pipe.close();
+    if (!first || failed) return;
+    failed = true;
+    for (const listener of Array.from(failListeners)) listener();
   };
   const exchange = createSessionExchange({
     pipe,
@@ -196,8 +204,19 @@ export async function openPickerProofSession(
       return start();
     }, options);
   };
-  // One connection gate per target, shared by every binding of it (see the module).
-  const gates = new Map<string, TargetGate>();
+  // One connection state per target, shared by every binding of it (see the module).
+  const connections = makeSessionTargetConnections({
+    production: ownerMultiTarget,
+    closed: () => closed,
+    // Handshake and heartbeat requests: the same prompt conversion as any bound request.
+    send: (id, operation, options) => {
+      const raw = (op: PickerProofOperation) => admit(() => run(states.get(id), op), options);
+      const runtimeId = descriptorRuntimeId(states.get(id)?.descriptor ?? {}) ?? id;
+      return raw(operation).catch(async (error: unknown) => {
+        throw await credentialPromptFor(error, operation, runtimeId, raw);
+      });
+    },
+  });
   const execute = (
     operation: PickerProofOperation,
     beforeDispatch?: (id: Uint8Array) => void,
@@ -207,94 +226,40 @@ export async function openPickerProofSession(
   const executeOwnerWide = (operation: PickerProofOperation) =>
     admit(() => run(ownerWide.ownerWideScope(), operation));
 
-  /**
-   * Binds one target for per-target requests. The descriptor is sent with every
-   * request; the owner keeps the generation and reports it back.
-   */
-  const bindTarget = (descriptor: ProofTargetDescriptorInput): PickerProofBoundTarget => {
-    const existing = states.get(descriptor.targetId);
-    const state: TargetState = existing ?? {
-      targetId: descriptor.targetId,
-      generation: descriptor.generation ?? EMPTY,
-    };
-    state.descriptor = descriptor;
-    if (descriptor.generation !== undefined && descriptor.generation.length > 0) {
-      state.generation = descriptor.generation;
-    }
-    states.set(state.targetId, state);
-    let gate = gates.get(state.targetId);
-    if (!gate) gates.set(state.targetId, (gate = makeTargetGate()));
-    const targetGate = gate;
-    const runBound = (
-      operation: PickerProofOperation,
-      beforeDispatch?: (id: Uint8Array) => void,
-    ): Promise<Awaited<ReturnType<typeof run>>> =>
-      targetGate.run(operation.kind, async () => {
-        try {
-          return await admit(() => run(state, operation, beforeDispatch));
-        } catch (error) {
-          // A credential target without its unlocked master: the typed in-app prompt. The
-          // queue slot is already free, so the follow-up inspect queues like any request;
-          // the gate shares this one prompt error with every waiter for the target.
-          throw await credentialPromptFor(error, operation, state.targetId, (op) => runBound(op));
-        }
-      });
-    const trust = async (operation: PickerProofOperation) => {
-      const outcome = await runBound(operation);
-      return outcome.kind === "trust" ? outcome.value : invalidProtocol();
-    };
-    return {
-      targetId: state.targetId,
-      get generation() {
-        return Uint8Array.from(state.generation);
-      },
-      get hydratedStorage() {
-        return hydrated(state.snapshot);
-      },
-      ...makePickerProofTerminalClient(
-        (operation) => runBound(operation),
-        () => ({
-          ownerEpoch: Uint8Array.from(ownerEpoch),
-          targetGeneration: Uint8Array.from(state.generation),
-        }),
-      ),
-      ...makePickerProofTrustMethods(trust),
-      async connect() {
-        const outcome = await runBound({ kind: "connect" });
-        return outcome.kind === "connection" ? outcome.value : invalidProtocol();
-      },
-      async disconnect() {
-        const outcome = await runBound({ kind: "disconnect" });
-        return outcome.kind === "connection" ? outcome.value : invalidProtocol();
-      },
-      ...makePickerProofListClient(state.targetId, runBound, sendPickerCancel),
-      ...makePickerProofHealthClient(
-        state.targetId,
-        (beforeDispatch) => runBound({ kind: "proofSampleHealth" }, beforeDispatch),
-        sendPickerCancel,
-      ),
-      ...makePickerProofProductionProxyClient(runBound),
-      // W2 T-files: workspace file verbs queue behind the in-flight exchange too. Every
-      // runtime id the descriptor serves is this target, as the production lookup matched
-      // it: `ssh:<alias>`, or a structured password id whose host is the alias.
-      ...makePickerProofWorkspaceClient(
-        (id) => id === state.targetId || descriptorServesTarget(descriptor, id),
-        runBound,
-        sendPickerCancel,
-      ),
-    };
-  };
+  const bindTarget = makeBindTarget({
+    states,
+    connections,
+    admit,
+    run,
+    ownerEpoch: () => ownerEpoch,
+    ...(sendPickerCancel === undefined ? {} : { sendPickerCancel }),
+  });
 
+  // Per proxy lease: one busy proxy's polls never stand in for another's.
+  const lastAgentStatusAt = new Map<string, number>();
   const executeProofAgentProxy = async (
     operation: ProofAgentProxyOperation,
     beforeDispatch?: () => void,
   ) => {
-    // A status poll is advisory: skip it while other work holds the pipe.
-    if (!closed && operation.kind === "proofAgentProxyStatus" && queue.busy()) return;
-    // A close waits its turn only up to its own deadline (refused typed, as before).
+    // A status poll is advisory: skipped while other work holds the pipe, but never for longer
+    // than AGENT_STATUS_MAX_SKIP_MS, so a busy session cannot starve it.
+    if (operation.kind === "proofAgentProxyStatus") {
+      const key = Buffer.from(operation.lease).toString("hex");
+      if (!lastAgentStatusAt.has(key)) lastAgentStatusAt.set(key, Date.now());
+      if (
+        !closed &&
+        queue.busy() &&
+        Date.now() - lastAgentStatusAt.get(key)! < AGENT_STATUS_MAX_SKIP_MS
+      )
+        return;
+      lastAgentStatusAt.set(key, Date.now());
+    }
+    if (operation.kind === "closeProofAgentProxy")
+      lastAgentStatusAt.delete(Buffer.from(operation.lease).toString("hex"));
+    // A close waits its turn only up to its own deadline, refused typed `ownerBusy`.
     const options: SessionQueueRunOptions | undefined =
       operation.kind === "closeProofAgentProxy"
-        ? { waitMs: operation.timeoutMs, expiredCode: "operationDenied" }
+        ? { waitMs: operation.timeoutMs, expiredCode: "ownerBusy" }
         : undefined;
     const outcome = await execute(operation, beforeDispatch, options);
     return outcome.kind === "proofAgentProxy" ? outcome.value : invalidProtocol();
@@ -311,6 +276,7 @@ export async function openPickerProofSession(
   const stopAdmission = async () => {
     closed = true;
     queue.close();
+    connections.stop();
     await queue.active()?.catch(() => undefined);
   };
   const generation = () => {
@@ -340,7 +306,18 @@ export async function openPickerProofSession(
     },
     ...(reconciliation === undefined ? {} : { reconciliation }),
     ...(acknowledgedSnapshot === undefined ? {} : { acknowledgedSnapshot }),
-    onLost: onLost ?? (() => () => {}),
+    onLost(listener: () => void) {
+      if (failed) {
+        listener();
+        return () => {};
+      }
+      failListeners.add(listener);
+      const off = onLost?.(listener) ?? (() => {});
+      return () => {
+        failListeners.delete(listener);
+        off();
+      };
+    },
     bindTarget,
     ...makePickerProofTrustMethods(trust),
     ...makePickerProofListClient(targetId ?? "", execute, sendPickerCancel),

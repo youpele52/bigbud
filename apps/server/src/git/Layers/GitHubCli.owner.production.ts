@@ -169,7 +169,7 @@ export function makeProductionGitHubCliOwnerTransport(
       if (!selected || !expected) throw refuse();
       const stream = await bridgeOwnerGitLease(
         await openProductionUploadLease(
-          live.handle.target(selected.descriptor),
+          live.handle.target(selected.descriptor, { signal }),
           selected.workspaceRoot,
           selected.repositoryPath,
           signal,

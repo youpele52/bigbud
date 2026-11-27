@@ -23,6 +23,11 @@ import { resolveProductionTargetDescriptor } from "./sshOwnerProductionTargets.t
 import { registerTrustedSshTargetLoader } from "./sshTrustedTargets.ts";
 import { setSshOwnerDiagnosticSink } from "./sshOwnerDiagnostics.ts";
 import { makeSshOwnerRespawn } from "./sshOwnerProductionRespawn.ts";
+import { tagDescriptorRuntimeId } from "./sshConnectionStates.ts";
+import {
+  markSshTargetsReconnectingAfterOwnerLoss,
+  reprobeSshTargetsOnOwner,
+} from "./sshConnectionStates.owner.ts";
 import {
   noteSshOwnerProductionLost,
   registerSshOwnerProductionOwner,
@@ -342,14 +347,19 @@ function registerOpenOwner(
   // host names stay names for the owner to resolve.
   const unregister = registerSshOwnerProductionOwner({
     handle,
-    descriptorFor: (targetId) => resolveProductionTargetDescriptor(targetId),
+    // Tag each descriptor with its runtime id: one per-host status, prompts named as the UI asked.
+    descriptorFor: async (targetId) =>
+      tagDescriptorRuntimeId(await resolveProductionTargetDescriptor(targetId), targetId),
   });
   // U35: hosts verified in an earlier run stay bigbud Git targets after a restart.
   const unregisterTrusted = registerTrustedSshTargetLoader(
     () => handle.listTrustedTargets?.() ?? Promise.resolve([]),
   );
+  // A new owner re-probes every target that was reconnecting, so its status settles.
+  void reprobeSshTargetsOnOwner(handle);
   handle.onDeath?.(() => {
     noteSshOwnerProductionLost();
+    markSshTargetsReconnectingAfterOwnerLoss();
     unregister();
     unregisterTrusted();
     closeSshOwnerAdmissionOnOwnerDeath();

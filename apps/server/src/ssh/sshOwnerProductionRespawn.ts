@@ -8,6 +8,13 @@
  * @module sshOwnerProductionRespawn
  */
 export const SSH_OWNER_RESPAWN_DELAYS_MS: readonly number[] = [500, 2_000, 5_000, 15_000, 30_000];
+/**
+ * How long work waits for a respawned owner, and how long hosts show `reconnecting` after an
+ * owner loss before `disconnected`: the first four respawn attempts (0.5 + 2 + 5 + 15 s, plus
+ * their boots) fit inside it. One constant so a request never outlives the status, or the
+ * reverse.
+ */
+export const SSH_OWNER_RESPAWN_WINDOW_MS = 60_000;
 
 export interface SshOwnerRespawnTimers {
   readonly set: (run: () => void, ms: number) => unknown;

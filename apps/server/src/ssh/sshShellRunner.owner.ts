@@ -1,3 +1,5 @@
+import { isUnsentOwnerError } from "./sshOwnerPickerProof.client.session.queue.ts";
+
 export const THREAD_SHELL_DEFAULT_TIMEOUT_MS = 30_000;
 export const THREAD_SHELL_MAX_TIMEOUT_MS = 120_000;
 export const THREAD_SHELL_MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
@@ -35,7 +37,10 @@ export function ownerShellError(cause: unknown): string {
       case "workspacePathDenied":
         return "The remote shell workspace or cwd was refused by the owner.";
       case "ownerUnavailable":
-        return "The SSH owner is unavailable. No legacy shell was started.";
+        // Sent before the owner was lost: the command may have run on the host.
+        return isUnsentOwnerError(cause)
+          ? "The SSH owner is unavailable. No legacy shell was started."
+          : "The SSH connection service stopped while this command was running. It was not run again; check its result before retrying.";
       case "sessionQuota":
         return "Too many remote shell commands are running on this SSH target. No command was started.";
     }

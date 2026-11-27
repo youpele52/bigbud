@@ -57,6 +57,8 @@ export interface PickerProofBoundTarget
   /** Current generation; rotates on Connect/Disconnect. */
   readonly generation: Uint8Array;
   readonly hydratedStorage?: PickerProofHydratedStorage | undefined;
+  /** Manual Reconnect: the target's gate publishes `connecting` and runs its handshake. */
+  resetConnection?(): Promise<void>;
   inspectTrust(jumpLeg?: number): Promise<PickerProofTrust>;
   approveTrust(challenge: Uint8Array, jumpLeg?: number): Promise<PickerProofTrust>;
   connect(): Promise<PickerProofConnection>;
@@ -95,11 +97,13 @@ export interface PickerProofOwner
   readonly listTrustedTargets?: () => Promise<ReadonlyArray<string>>;
   /** U27 step 4 / U32 proxy command approvals (owner-wide, production owner only). */
   readonly proxyApprovals?: import("./sshOwnerPickerProof.client.proxyApproval.ts").PickerProofProxyApprovalClient;
-  /** Fires once when the inherited channel is lost unexpectedly (not on detach). */
+  /** Fires when the inherited channel is lost unexpectedly or the session fail-closes (not on detach). */
   onLost(listener: () => void): () => void;
   /** Binds one target for per-target requests (W3.7). */
+  /** `binding` is required: every caller passes its cancellation (or `{ signal: undefined }`). */
   bindTarget(
     input: import("./sshOwnerPickerProof.codec.target.ts").ProofTargetDescriptorInput,
+    binding: import("./sshOwnerPickerProof.client.session.bind.ts").TargetBinding,
   ): PickerProofBoundTarget;
   inspectTrust(jumpLeg?: number): Promise<PickerProofTrust>;
   approveTrust(challenge: Uint8Array, jumpLeg?: number): Promise<PickerProofTrust>;

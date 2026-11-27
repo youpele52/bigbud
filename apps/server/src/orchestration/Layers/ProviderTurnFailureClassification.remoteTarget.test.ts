@@ -85,5 +85,9 @@ describe("remote-target turn-start classification", () => {
         processError("x", ownerFailure(new PickerProofOwnerError("targetDisconnected"))),
       ),
     ).toEqual({ reason: "disconnected" });
+    for (const code of ["connectionTimedOut", "connectionLostNotRetried"] as const)
+      expect(
+        describeRemoteTargetTurnStartFailure(processError("x", new PickerProofOwnerError(code))),
+      ).toEqual({ reason: "unreachable" });
   });
 });

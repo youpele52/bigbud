@@ -72,8 +72,8 @@ describe("production owner per-target lease identity", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const first = handle.target(fixture.profile.target!);
-        const second = handle.target(otherTarget(fixture));
+        const first = handle.target(fixture.profile.target!, { signal: undefined });
+        const second = handle.target(otherTarget(fixture), { signal: undefined });
         yield* Effect.promise(() => first.inspectTrust());
         yield* Effect.promise(() => second.inspectTrust());
         expect(first.generation).toHaveLength(32);
@@ -125,13 +125,16 @@ describe("production owner per-target lease identity", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const fresh = handle.target(fixture.profile.target!);
+        const fresh = handle.target(fixture.profile.target!, { signal: undefined });
         yield* Effect.promise(() => fresh.inspectTrust());
-        const stale = handle.target({
-          ...fixture.profile.target!,
-          targetId: "ssh:stale=1&auth=ssh-key&transport=direct-ssh",
-          generation: bytes(0x99),
-        });
+        const stale = handle.target(
+          {
+            ...fixture.profile.target!,
+            targetId: "ssh:stale=1&auth=ssh-key&transport=direct-ssh",
+            generation: bytes(0x99),
+          },
+          { signal: undefined },
+        );
         // A stale generation is refused before the terminal lane is reached,
         // and the fresh target keeps its lease identity.
         yield* Effect.promise(() =>

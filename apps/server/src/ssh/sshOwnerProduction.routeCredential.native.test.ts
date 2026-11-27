@@ -72,7 +72,7 @@ it.skipIf(!target || !hops || !encrypted || !passphrase)(
       1,
       async ({ handle, targets }) => {
         const { descriptor, cwd } = targets[0]!;
-        const bound = handle.target(descriptor);
+        const bound = handle.target(descriptor, { signal: undefined });
         const list = () =>
           bound.listRemoteFolders({ executionTargetId: descriptor.targetId, path: cwd } as never);
         // Not refused as routeUnavailable any more: the destination needs its passphrase.

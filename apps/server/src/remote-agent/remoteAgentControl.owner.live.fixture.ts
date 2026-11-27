@@ -144,7 +144,7 @@ export interface OwnerLive {
 export function withOwner<A>(run: (live: OwnerLive) => Promise<A>): Promise<A> {
   return withProductionV2Owner(external!, 1, async ({ handle, targets }) => {
     const { descriptor } = targets[0]!;
-    const bound = handle.target(descriptor);
+    const bound = handle.target(descriptor, { signal: undefined });
     const trust = await bound.inspectTrust();
     if (trust.state === "approvalRequired") await bound.approveTrust(trust.challenge);
     const registration = {

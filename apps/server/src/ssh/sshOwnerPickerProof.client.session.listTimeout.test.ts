@@ -1,0 +1,49 @@
+import { expect, it, vi } from "vitest";
+
+import { classifyListTimeout } from "./sshOwnerPickerProof.client.session.listTimeout.ts";
+import { markUnsent } from "./sshOwnerPickerProof.client.session.queue.ts";
+import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
+
+/** A folder list's timeout is a loss only when the target also fails to answer. */
+const timedOut = () => new PickerProofOwnerError("listTimedOut");
+const codeOf = (value: unknown) => (value as { code?: string }).code;
+const answered = async ({ onDispatch }: { onDispatch: () => void }) => {
+  onDispatch();
+  return "shells";
+};
+
+it("keeps a slow list's own timeout when the host answers a ping", async () => {
+  const ping = vi.fn(answered);
+  expect(codeOf(await classifyListTimeout("listFolders", timedOut(), ping, () => true))).toBe(
+    "listTimedOut",
+  );
+  expect(ping).toHaveBeenCalledOnce();
+});
+
+it("makes it a transport failure when the ping misses or the target already reconnects", async () => {
+  const missed = vi.fn(async ({ onDispatch }: { onDispatch: () => void }) => {
+    onDispatch();
+    throw new PickerProofOwnerError("transportLost");
+  });
+  expect(codeOf(await classifyListTimeout("listFolders", timedOut(), missed, () => true))).toBe(
+    "connectionTimedOut",
+  );
+  const unused = vi.fn(answered);
+  expect(codeOf(await classifyListTimeout("listFolders", timedOut(), unused, () => false))).toBe(
+    "connectionTimedOut",
+  );
+  expect(unused).not.toHaveBeenCalled();
+});
+
+it("a ping never sent says nothing about the host; other errors and verbs are untouched", async () => {
+  const unsent = async () => {
+    throw markUnsent(new PickerProofOwnerError("connectionTimedOut"));
+  };
+  expect(codeOf(await classifyListTimeout("listFolders", timedOut(), unsent, () => true))).toBe(
+    "listTimedOut",
+  );
+  const other = new PickerProofOwnerError("listFailed");
+  expect(await classifyListTimeout("listFolders", other, unsent, () => false)).toBe(other);
+  const read = timedOut();
+  expect(await classifyListTimeout("proofWorkspaceRead", read, unsent, () => false)).toBe(read);
+});

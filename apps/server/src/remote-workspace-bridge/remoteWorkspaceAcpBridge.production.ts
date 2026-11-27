@@ -54,7 +54,11 @@ export function makeProductionAcpWorkspace(input: {
     const descriptor = await live.descriptorFor(targetId);
     if (!descriptorServesTarget(descriptor, targetId))
       throw new PickerProofOwnerError("targetMismatch");
-    return { epoch: live.handle.ownerEpoch, bound: live.handle.target(descriptor) };
+    // Resolved once per ACP operation set; each operation carries its own lifetime.
+    return {
+      epoch: live.handle.ownerEpoch,
+      bound: live.handle.target(descriptor, { signal: undefined }),
+    };
   };
   const sessionFsOwner: SessionFsOwnerWorkspace = {
     targetId,

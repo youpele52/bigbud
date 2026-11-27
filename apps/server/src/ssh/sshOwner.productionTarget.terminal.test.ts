@@ -66,7 +66,7 @@ describe("production owner terminal provider", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const target = handle.target(fixture.profile.target!);
+        const target = handle.target(fixture.profile.target!, { signal: undefined });
         yield* Effect.promise(() => target.inspectTrust());
 
         const reservation = yield* Effect.promise(() => target.prepareProofTerminal(terminal));
@@ -108,7 +108,7 @@ describe("production owner terminal provider", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const target = handle.target(fixture.profile.target!);
+        const target = handle.target(fixture.profile.target!, { signal: undefined });
         yield* Effect.promise(() => target.inspectTrust());
         // Production requires reservation-before-dispatch; the fixed proof
         // command has no empty-lease path on a real target.
@@ -129,11 +129,14 @@ describe("production owner terminal provider", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const first = handle.target(fixture.profile.target!);
-        const second = handle.target({
-          ...fixture.profile.target!,
-          targetId: "ssh:host=second&auth=ssh-key&transport=direct-ssh",
-        });
+        const first = handle.target(fixture.profile.target!, { signal: undefined });
+        const second = handle.target(
+          {
+            ...fixture.profile.target!,
+            targetId: "ssh:host=second&auth=ssh-key&transport=direct-ssh",
+          },
+          { signal: undefined },
+        );
         yield* Effect.promise(() => first.inspectTrust());
         yield* Effect.promise(() => second.inspectTrust());
 
@@ -164,7 +167,10 @@ describe("production owner terminal provider", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const target = handle.target({ ...fixture.profile.target!, targetId: rejected });
+        const target = handle.target(
+          { ...fixture.profile.target!, targetId: rejected },
+          { signal: undefined },
+        );
         yield* Effect.promise(() =>
           expect(target.prepareProofTerminal(terminal)).rejects.toMatchObject({
             code: "configUnsupported",
@@ -188,13 +194,16 @@ describe("production owner terminal provider", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const fresh = handle.target(fixture.profile.target!);
+        const fresh = handle.target(fixture.profile.target!, { signal: undefined });
         yield* Effect.promise(() => fresh.inspectTrust());
-        const stale = handle.target({
-          ...fixture.profile.target!,
-          targetId: "ssh:stale-terminal&auth=ssh-key&transport=direct-ssh",
-          generation: bytes(0x99),
-        });
+        const stale = handle.target(
+          {
+            ...fixture.profile.target!,
+            targetId: "ssh:stale-terminal&auth=ssh-key&transport=direct-ssh",
+            generation: bytes(0x99),
+          },
+          { signal: undefined },
+        );
         yield* Effect.promise(() =>
           expect(stale.prepareProofTerminal(terminal)).rejects.toMatchObject({
             code: "staleGeneration",

@@ -101,7 +101,11 @@ describe("production SSH Files over the live owner", () => {
       expect.objectContaining({ executionTargetId: alias, workspaceRoot: cwd, kind: "preview" }),
     );
     expect(descriptorFor).toHaveBeenCalledWith(alias);
-    expect(target).toHaveBeenCalledWith(descriptor);
+    // Bound with the request's binding: its signal and the owner-loss dispatch record.
+    expect(target).toHaveBeenCalledWith(
+      descriptor,
+      expect.objectContaining({ dispatches: { unsafe: false } }),
+    );
     expect(fallback).not.toHaveBeenCalled();
   });
 

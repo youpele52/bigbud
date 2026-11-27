@@ -71,4 +71,19 @@ describe("owner reattach retry", () => {
       ),
     ).resolves.toBe("after respawn");
   });
+
+  it("never re-runs a callback that already sent an unsafe request before the owner was lost", async () => {
+    const old = owner();
+    let live: SshOwnerProductionRegistration | undefined = old;
+    const use = vi.fn(async (_registration: SshOwnerProductionRegistration, dispatches) => {
+      dispatches.unsafe = true; // a write reached the owner
+      live = undefined;
+      setTimeout(() => (live = owner()), 10);
+      throw markUnsent(new PickerProofOwnerError("ownerUnavailable")); // then a read was refused
+    });
+    await expect(withOwnerReattach(() => live, use, { waitMs: 500 })).rejects.toMatchObject({
+      code: "ownerUnavailable",
+    });
+    expect(use).toHaveBeenCalledTimes(1);
+  });
 });

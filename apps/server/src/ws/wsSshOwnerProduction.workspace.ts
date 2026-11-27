@@ -52,13 +52,13 @@ export async function withProductionWorkspaceOwner<A>(
   // Across an owner loss a never-sent request waits for the respawned owner and runs once there.
   return withOwnerReattach(
     read,
-    async (live) => {
+    async (live, dispatches) => {
       // A resolver refusal is a typed `SshOwnerTargetRefusal`; it never dispatches.
       const descriptor = await live.descriptorFor(targetId);
       if (!descriptorServesTarget(descriptor, targetId))
         throw new PickerProofOwnerError("targetMismatch");
       signal?.throwIfAborted();
-      return use(live.handle.target(descriptor));
+      return use(live.handle.target(descriptor, { signal, dispatches }));
     },
     signal === undefined ? {} : { signal },
   );

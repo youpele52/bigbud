@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { makeSessionQueue } from "./sshOwnerPickerProof.client.session.queue.ts";
 
@@ -124,5 +124,35 @@ describe("owner session FIFO queue", () => {
       await expect(waiter).rejects.toMatchObject({ code: "ownerUnavailable" });
     await expect(blocker).resolves.toBe("done");
     await expect(queue.run(async () => 3)).rejects.toMatchObject({ code: "ownerUnavailable" });
+  });
+
+  it("serves interactive work ahead of bulk work, but never starves bulk work", async () => {
+    const queue = makeSessionQueue();
+    const order: string[] = [];
+    let release!: () => void;
+    const blocker = queue.run(() => new Promise<void>((resolve) => (release = resolve)));
+    const bulk = Array.from({ length: 3 }, (_, index) =>
+      queue.run(async () => void order.push(`bulk${index}`)),
+    );
+    const interactive = Array.from({ length: 10 }, (_, index) =>
+      queue.run(async () => void order.push(`term${index}`), { interactive: true }),
+    );
+    release();
+    await Promise.all([blocker, ...bulk, ...interactive]);
+    // Four interactive requests, then one waiting bulk request, and so on.
+    expect(order.slice(0, 5)).toEqual(["term0", "term1", "term2", "term3", "bulk0"]);
+    expect(order.indexOf("bulk1")).toBe(9);
+  });
+
+  it("never expires an interactive waiter, and reports dispatch right before it runs", async () => {
+    const queue = makeSessionQueue({ waitMs: 5 });
+    const blocker = queue.run(() => delay(30));
+    const dispatched = vi.fn();
+    const poll = queue.run(async () => "polled", { interactive: true, onDispatch: dispatched });
+    await delay(15);
+    expect(dispatched).not.toHaveBeenCalled();
+    await blocker;
+    await expect(poll).resolves.toBe("polled");
+    expect(dispatched).toHaveBeenCalledTimes(1);
   });
 });

@@ -162,7 +162,8 @@ export async function bindRemoteAgentOwnerTarget(
   if (!live) throw new Error("The SSH owner is not running. Nothing was sent to the host.");
   const descriptor = await live.descriptorFor(executionTargetId).catch(() => undefined);
   if (!descriptor) throw new Error("The SSH owner could not resolve this host. Nothing was sent.");
-  return live.handle.target(descriptor);
+  // Lease-based agent control: each lease verb has its own deadline.
+  return live.handle.target(descriptor, { signal: undefined });
 }
 
 /** Send the lease input. The host may stop reading early (a refusal); its exit decides. */

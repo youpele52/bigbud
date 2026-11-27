@@ -16,7 +16,7 @@ import { createPiRpcProcess } from "./RpcProcess.ts";
  */
 
 export async function trusted(handle: SshOwnerProductionHandle, target: LiveTarget) {
-  const bound = handle.target(target.descriptor);
+  const bound = handle.target(target.descriptor, { signal: undefined });
   const state = await bound.inspectTrust();
   if (state.state === "approvalRequired") await bound.approveTrust(state.challenge);
   return bound;

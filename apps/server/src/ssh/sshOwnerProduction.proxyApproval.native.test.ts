@@ -35,7 +35,7 @@ it.skipIf(target === undefined || script === undefined)(
         1,
         async ({ handle, targets }) => {
           const { descriptor, cwd } = targets[0]!;
-          const bound = handle.target(descriptor);
+          const bound = handle.target(descriptor, { signal: undefined });
           const approvals = handle.proxyApprovals!;
           const list = () =>
             bound.listRemoteFolders({ executionTargetId: descriptor.targetId, path: cwd } as never);
@@ -95,7 +95,7 @@ it.skipIf(target === undefined || script === undefined)(
       1,
       async ({ handle, targets }) => {
         const { descriptor, cwd } = targets[0]!;
-        const bound = handle.target(descriptor);
+        const bound = handle.target(descriptor, { signal: undefined });
         const approvals = handle.proxyApprovals!;
         const list = () =>
           bound.listRemoteFolders({ executionTargetId: descriptor.targetId, path: cwd } as never);

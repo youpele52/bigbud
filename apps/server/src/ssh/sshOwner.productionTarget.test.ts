@@ -83,8 +83,8 @@ describe("production owner per-target requests", () => {
           "/usr/bin/ssh-keyscan",
         ]);
 
-        const first = handle.target(primary);
-        const second = handle.target(otherTarget(fixture));
+        const first = handle.target(primary, { signal: undefined });
+        const second = handle.target(otherTarget(fixture), { signal: undefined });
         yield* Effect.promise(() => first.inspectTrust());
         yield* Effect.promise(() => second.inspectTrust());
         expect(first.generation).toHaveLength(32);
@@ -113,8 +113,8 @@ describe("production owner per-target requests", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const first = handle.target(fixture.profile.target!);
-        const second = handle.target(otherTarget(fixture));
+        const first = handle.target(fixture.profile.target!, { signal: undefined });
+        const second = handle.target(otherTarget(fixture), { signal: undefined });
         yield* Effect.promise(() => first.inspectTrust());
         yield* Effect.promise(() => expectCode(() => second.inspectTrust(), "targetMismatch"));
         // The refused target is never dispatched, and the first target still works.
@@ -150,14 +150,17 @@ describe("production owner per-target requests", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const stale = handle.target({
-          ...fixture.profile.target!,
-          targetId: "ssh:stale=1&auth=ssh-key&transport=direct-ssh",
-          generation: Buffer.alloc(32, 0x99),
-        });
+        const stale = handle.target(
+          {
+            ...fixture.profile.target!,
+            targetId: "ssh:stale=1&auth=ssh-key&transport=direct-ssh",
+            generation: Buffer.alloc(32, 0x99),
+          },
+          { signal: undefined },
+        );
         yield* Effect.promise(() => expectCode(() => stale.inspectTrust(), "staleGeneration"));
         // A fresh descriptor without a generation still works.
-        const fresh = handle.target(fixture.profile.target!);
+        const fresh = handle.target(fixture.profile.target!, { signal: undefined });
         yield* Effect.promise(() => fresh.inspectTrust());
         const observation = yield* Effect.promise(() => fixture.observation());
         yield* handle.shutdown();

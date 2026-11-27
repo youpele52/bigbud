@@ -89,7 +89,7 @@ for (const layout of ["pub", "none", "linked"] as const)
             const { descriptor, cwd } = targets[0]!;
             expect(descriptor).toMatchObject({ authMode: "agent" });
             expect(descriptor.identityFile.endsWith(".pub")).toBe(layout === "pub");
-            const bound = handle.target(descriptor);
+            const bound = handle.target(descriptor, { signal: undefined });
             return bound.listRemoteFolders({
               executionTargetId: descriptor.targetId,
               path: cwd,

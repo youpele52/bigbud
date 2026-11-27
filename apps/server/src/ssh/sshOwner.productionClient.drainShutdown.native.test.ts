@@ -129,15 +129,18 @@ it.skipIf(!existsSync(owner) || process.platform === "win32" || live === undefin
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, owner);
         const [ownerPid] = ownersUnder(fixture.root);
-        const bound = handle.target({
-          targetId,
-          kind: "structured",
-          host: target.host,
-          port: target.port,
-          user: target.user,
-          identityFile: target.identityFile,
-          knownHostsFile: target.knownHostsFile,
-        });
+        const bound = handle.target(
+          {
+            targetId,
+            kind: "structured",
+            host: target.host,
+            port: target.port,
+            user: target.user,
+            identityFile: target.identityFile,
+            knownHostsFile: target.knownHostsFile,
+          },
+          { signal: undefined },
+        );
         yield* Effect.promise(() =>
           bound.listRemoteFolders({ executionTargetId: targetId, path: target.cwd }),
         );

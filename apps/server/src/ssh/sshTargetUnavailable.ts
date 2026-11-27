@@ -97,6 +97,9 @@ const SSH_OWNER_UNREACHABLE_CODES = new Set([
   "transportLost",
   "targetHostUnresolved",
   "sessionQuota",
+  // The connection did not become ready in time, or dropped mid-request (not resent).
+  "connectionTimedOut",
+  "connectionLostNotRetried",
 ]);
 
 const sshOwnerCode = (value: unknown): string | undefined => {

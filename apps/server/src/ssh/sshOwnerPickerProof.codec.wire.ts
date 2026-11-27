@@ -70,6 +70,7 @@ const sparseErrorCodes = {
   86: "keyboardInteractivePromptExpired",
   87: "keyboardInteractivePromptLimit",
   55: "terminalShellUnavailable",
+  56: "terminalLimit",
   59: "peerKeyCorrupt",
   60: "peerPinUnknown",
   61: "peerPinMismatch",
@@ -83,7 +84,11 @@ export type PickerProofOwnerErrorCode =
   | "profileMismatch"
   | "protocolError"
   /** Client-only: the session queue is full, or a request waited past its turn deadline. */
-  | "ownerBusy";
+  | "ownerBusy"
+  /** Client-only: the connection dropped mid-request and the request is unsafe to resend. */
+  | "connectionLostNotRetried"
+  /** Client-only: the target did not connect (or a request's wait for it ended) in time. */
+  | "connectionTimedOut";
 
 const jumpStages = [
   undefined,

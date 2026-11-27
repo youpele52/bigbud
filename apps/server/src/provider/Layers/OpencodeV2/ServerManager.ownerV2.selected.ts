@@ -158,7 +158,8 @@ export function makeProductionV2OwnerSource(
             ? {}
             : { bindingRefusal: handle.opencodeV2Refusal }),
         };
-      const bound = handle.target(descriptor);
+      // A long-lived lease owner: each of its requests carries its own lifetime.
+      const bound = handle.target(descriptor, { signal: undefined });
       return {
         targetId,
         owner: makeV2SshOwner(

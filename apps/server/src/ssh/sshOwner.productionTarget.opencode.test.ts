@@ -68,8 +68,10 @@ describe("production owner per-target OpenCode", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const first = handle.target(fixture.profile.target!);
-        const second = handle.target(otherTarget(fixture, "ssh:opencode=other"));
+        const first = handle.target(fixture.profile.target!, { signal: undefined });
+        const second = handle.target(otherTarget(fixture, "ssh:opencode=other"), {
+          signal: undefined,
+        });
         yield* Effect.promise(() => first.inspectTrust());
         yield* Effect.promise(() => second.inspectTrust());
 
@@ -105,13 +107,18 @@ describe("production owner per-target OpenCode", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const stale = handle.target({
-          ...fixture.profile.target!,
-          targetId: "ssh:opencode=stale",
-          generation: Buffer.alloc(32, 0x99),
-        });
+        const stale = handle.target(
+          {
+            ...fixture.profile.target!,
+            targetId: "ssh:opencode=stale",
+            generation: Buffer.alloc(32, 0x99),
+          },
+          { signal: undefined },
+        );
         yield* Effect.promise(() => expectCode(() => stale.openOpencode(scope), "staleGeneration"));
-        const fresh = handle.target(otherTarget(fixture, "ssh:opencode=fresh"));
+        const fresh = handle.target(otherTarget(fixture, "ssh:opencode=fresh"), {
+          signal: undefined,
+        });
         yield* Effect.promise(() => fresh.inspectTrust());
         const state = yield* Effect.promise(() => fresh.openOpencode(scope));
         expect(state.phase).toBe("ready");

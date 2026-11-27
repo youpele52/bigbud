@@ -181,7 +181,7 @@ it.skipIf(external === undefined || nodeElf === "" || relayDir === "")(
   async () => {
     await withProductionV2Owner(external!, 1, async ({ handle, targets }) => {
       const { descriptor } = targets[0]!;
-      const bound = handle.target(descriptor);
+      const bound = handle.target(descriptor, { signal: undefined });
       const trust = await bound.inspectTrust();
       if (trust.state === "approvalRequired") await bound.approveTrust(trust.challenge);
       const registration = {
@@ -253,7 +253,7 @@ it.skipIf(external === undefined || nodeElf === "" || !deploy)(
       const graph = await liveGraph(root);
       await withProductionV2Owner(external!, 1, async ({ handle, targets }) => {
         const { descriptor } = targets[0]!;
-        const bound = handle.target(descriptor);
+        const bound = handle.target(descriptor, { signal: undefined });
         const trust = await bound.inspectTrust();
         if (trust.state === "approvalRequired") await bound.approveTrust(trust.challenge);
         const registration = {

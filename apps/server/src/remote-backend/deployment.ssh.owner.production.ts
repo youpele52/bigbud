@@ -73,6 +73,8 @@ function ownerFailure(error: unknown) {
 async function bindTarget(
   dependencies: ProductionDeploymentDependencies,
   executionTargetId: string,
+  /** The step's cancellation (trust checks have none). */
+  signal?: AbortSignal,
 ): Promise<Bound> {
   if (parseSshExecutionTarget(executionTargetId)?.executionTargetId !== executionTargetId)
     throw deploymentError("invalid-target", "Invalid SSH deployment target.");
@@ -81,7 +83,7 @@ async function bindTarget(
   const descriptor = await live.descriptorFor(executionTargetId).catch(() => undefined);
   if (!descriptor)
     throw unavailable("The SSH owner could not resolve this host. Nothing was sent to it.");
-  return live.handle.target(descriptor);
+  return live.handle.target(descriptor, { signal });
 }
 
 async function streamInput(socketPath: string, input: ProductionStepInput, signal: AbortSignal) {
@@ -155,7 +157,7 @@ export function makeProductionDeploymentRunner(
 ): DeploymentRemoteRunner {
   const poll = dependencies.pollMs ?? { first: 50, max: 1_000 };
   const execute = async (executionTargetId: string, step: ProductionStep, signal: AbortSignal) => {
-    const bound = await bindTarget(dependencies, executionTargetId);
+    const bound = await bindTarget(dependencies, executionTargetId, signal);
     let state: DeploymentStepState;
     try {
       state = await runStep(bound, step, signal, poll);

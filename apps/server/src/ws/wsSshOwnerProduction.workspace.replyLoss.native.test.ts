@@ -33,13 +33,13 @@ it.skipIf(!enabled)(
       1,
       async ({ handle, targets }) => {
         const { descriptor, cwd } = targets[0]!;
-        const trusted = handle.target(descriptor);
+        const trusted = handle.target(descriptor, { signal: undefined });
         const trust = await trusted.inspectTrust();
         if (trust.state === "approvalRequired") await trusted.approveTrust(trust.challenge);
         let dispatched = 0;
         const lossy = Object.assign(Object.create(handle) as typeof handle, {
           target: (value: SshOwnerTargetDescriptor) => {
-            const bound = handle.target(value);
+            const bound = handle.target(value, { signal: undefined });
             return Object.assign(Object.create(bound) as typeof bound, {
               writeProofWorkspaceFile: async (
                 input: Parameters<typeof bound.writeProofWorkspaceFile>[0],

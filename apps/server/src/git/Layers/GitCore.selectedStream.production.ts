@@ -135,7 +135,7 @@ function productionSession(
       operation({
         openGitUpload: (input, innerSignal) =>
           openProductionUploadLease(
-            live.handle.target(descriptor),
+            live.handle.target(descriptor, { signal: innerSignal ?? signal }),
             workspaceRoot,
             input.repositoryPath,
             innerSignal ?? signal,

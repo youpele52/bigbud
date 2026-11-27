@@ -3,91 +3,182 @@ import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  GATE_TRANSPORT_HOLD_MS,
   makeTargetGate,
+  type TargetGateChange,
+  type TargetGateOptions,
 } from "./sshOwnerPickerProof.client.session.targetGate.ts";
+import type { HandshakeAttempt } from "./sshOwnerPickerProof.client.session.targetGate.wait.ts";
 import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
 import { SshTargetAuthRequiredError } from "./sshTargetUnavailable.ts";
 
-describe("per-target connection gate", () => {
-  it("lets exactly one probe connect while N concurrent callers wait, then releases them all", async () => {
-    const gate = makeTargetGate();
-    let inFlight = 0;
-    let maxInFlight = 0;
-    const start = vi.fn(async () => {
-      inFlight += 1;
-      maxInFlight = Math.max(maxInFlight, inFlight);
-      await delay(start.mock.calls.length === 1 ? 20 : 0);
-      inFlight -= 1;
-      return "ok";
-    });
-    const results = await Promise.all(
-      Array.from({ length: 50 }, () => gate.run("proofWorkspaceGit", start)),
-    );
-    expect(results.every((result) => result === "ok")).toBe(true);
-    // Waiters were held until the probe connected; only then did they run.
-    expect(start).toHaveBeenCalledTimes(50);
-    expect(gate.state()).toBe("ready");
-    expect(maxInFlight).toBeGreaterThanOrEqual(1);
+const noSleep = async () => undefined;
+
+function recording(options: TargetGateOptions = {}) {
+  const changes: TargetGateChange[] = [];
+  const gate = makeTargetGate({ sleep: noSleep, ...options, onChange: (c) => changes.push(c) });
+  return { gate, changes, phases: () => changes.map((c) => c.phase) };
+}
+
+/** A handshake that reaches the pipe at once and settles as `outcome` says. */
+const dispatched =
+  (outcome: () => Promise<unknown>) =>
+  ({ onDispatch }: HandshakeAttempt) => {
+    onDispatch();
+    return outcome();
+  };
+
+describe("per-target connection gate: handshake and buffering", () => {
+  it("holds every caller, the first included, behind one dedicated handshake", async () => {
+    let release!: () => void;
+    const handshake = vi.fn(dispatched(() => new Promise<void>((resolve) => (release = resolve))));
+    const { gate, phases } = recording({ handshake });
+    const start = vi.fn(async () => "ok");
+    const calls = Array.from({ length: 50 }, () => gate.run("proofWorkspaceGit", start));
+    await delay(5);
+    expect(start).not.toHaveBeenCalled();
+    release();
+    expect(await Promise.all(calls)).toEqual(Array(50).fill("ok"));
+    expect(handshake).toHaveBeenCalledTimes(1);
+    expect(phases()).toEqual(["connecting", "connected"]);
   });
 
-  it("fails every waiter fast with the probe's own error (one prompt, no storm)", async () => {
-    const gate = makeTargetGate();
+  it("publishes connected when the handshake gets an ordinary refusal (the host answered)", async () => {
+    const { gate, phases } = recording({
+      handshake: dispatched(async () =>
+        Promise.reject(new PickerProofOwnerError("listPathUnavailable")),
+      ),
+    });
+    await expect(gate.run("listFolders", async () => "ok")).resolves.toBe("ok");
+    expect(phases()).toEqual(["connecting", "connected"]);
+  });
+
+  it("an unresolvable host name disconnects at once, without reconnect attempts", async () => {
+    const handshake = vi.fn(
+      dispatched(async () => Promise.reject(new PickerProofOwnerError("targetHostUnresolved"))),
+    );
+    const { gate, phases } = recording({ handshake });
+    await expect(gate.run("listFolders", async () => "x")).rejects.toMatchObject({
+      code: "targetHostUnresolved",
+    });
+    expect(handshake).toHaveBeenCalledTimes(1);
+    expect(phases()).toEqual(["connecting", "disconnected"]);
+  });
+
+  it("delivers one sign-in prompt, buffers the rest, and releases them after the sign-in", async () => {
+    let signedIn = false;
     const prompt = new SshTargetAuthRequiredError("ssh:box", "password", "sign in");
-    const start = vi.fn(async () => {
-      await delay(10);
-      throw prompt;
+    const { gate, phases } = recording({
+      handshake: dispatched(async () => {
+        if (!signedIn) throw prompt;
+      }),
     });
-    const results = await Promise.allSettled(
-      Array.from({ length: 20 }, () => gate.run("proofTerminalStatus", start)),
+    const results = Array.from({ length: 10 }, () =>
+      gate
+        .run("listFolders", async () => "listed")
+        .then(
+          (value) => value,
+          (error: unknown) => error,
+        ),
     );
-    expect(start).toHaveBeenCalledTimes(1);
-    for (const result of results)
-      expect(result).toMatchObject({ status: "rejected", reason: prompt });
-    // New requests inside the hold fail fast without touching the owner.
-    await expect(gate.run("listFolders", start)).rejects.toBe(prompt);
-    expect(start).toHaveBeenCalledTimes(1);
+    await delay(5);
+    expect(phases()).toEqual(["connecting", "needsCredential"]);
+    // An intermediate keyboard-interactive round is not a sign-in: nothing is re-run.
+    await gate.run("keyboardInteractiveAnswer", async () => ({
+      kind: "keyboardInteractivePrompt",
+    }));
+    expect(gate.state()).toBe("needsCredential");
+    signedIn = true;
+    await gate.run("credentialUnlockCommit", async () => ({
+      kind: "credentialState",
+      value: { unlocked: true },
+    }));
+    const settled = await Promise.all(results);
+    expect(settled.filter((value) => value === prompt)).toHaveLength(1);
+    expect(settled.filter((value) => value === "listed")).toHaveLength(9);
+    expect(phases().slice(-2)).toEqual(["connecting", "connected"]);
   });
 
-  it("probes again after a transport failure's hold expires", async () => {
-    let now = 0;
-    const gate = makeTargetGate(() => now);
-    const lost = new PickerProofOwnerError("transportLost");
-    await expect(gate.run("listFolders", async () => Promise.reject(lost))).rejects.toBe(lost);
-    await expect(gate.run("listFolders", async () => "late")).rejects.toBe(lost);
-    now += GATE_TRANSPORT_HOLD_MS + 1;
-    await expect(gate.run("listFolders", async () => "back")).resolves.toBe("back");
-    expect(gate.state()).toBe("ready");
+  it("re-delivers the prompt to the next caller once a waiter's wait for the sign-in ends", async () => {
+    const prompt = new PickerProofOwnerError("credentialRequired");
+    const { gate } = recording({
+      handshake: dispatched(async () => Promise.reject(prompt)),
+      credentialWaitMs: 15,
+    });
+    await expect(gate.run("listFolders", async () => "x")).rejects.toBe(prompt); // prompt 1
+    await expect(gate.run("listFolders", async () => "x")).rejects.toBe(prompt); // waited 15 ms
+    const started = Date.now();
+    await expect(gate.run("listFolders", async () => "x")).rejects.toBe(prompt); // prompt again
+    expect(Date.now() - started).toBeLessThan(10);
   });
 
-  it("is repaired by a credential, trust or connect verb, which it never holds", async () => {
-    const gate = makeTargetGate();
-    const required = new PickerProofOwnerError("credentialRequired");
-    await expect(gate.run("listFolders", async () => Promise.reject(required))).rejects.toBe(
-      required,
-    );
-    await expect(gate.run("credentialUnlockCommit", async () => "unlocked")).resolves.toBe(
-      "unlocked",
-    );
-    expect(gate.state()).toBe("idle");
-    await expect(gate.run("listFolders", async () => "listed")).resolves.toBe("listed");
+  it("a prompt lookup (inspect) never resets a waiting target", async () => {
+    const prompt = new PickerProofOwnerError("credentialRequired");
+    const { gate } = recording({ handshake: dispatched(async () => Promise.reject(prompt)) });
+    await expect(gate.run("listFolders", async () => "x")).rejects.toBe(prompt);
+    await gate.run("inspectCredential", async () => "state");
+    expect(gate.state()).toBe("needsCredential");
+  });
+});
+
+describe("per-target connection gate: bounds and cancellation", () => {
+  it("an aborted caller leaves the wait and its request never starts", async () => {
+    const { gate } = recording({ handshake: () => new Promise(() => {}) });
+    const controller = new AbortController();
+    const start = vi.fn(async () => "mutated");
+    const pending = gate.run("proofWorkspaceWrite", start, { signal: controller.signal });
+    await delay(2);
+    controller.abort(new Error("interrupted"));
+    await expect(pending).rejects.toThrow("interrupted");
+    expect(start).not.toHaveBeenCalled();
   });
 
-  it("does not hold the target on a request error that is not a connection failure", async () => {
-    const gate = makeTargetGate();
-    const denied = new PickerProofOwnerError("workspacePathDenied");
-    await expect(gate.run("proofWorkspaceGit", async () => Promise.reject(denied))).rejects.toBe(
-      denied,
-    );
-    expect(gate.state()).toBe("idle");
-    await expect(gate.run("proofWorkspaceGit", async () => "fine")).resolves.toBe("fine");
+  it("one deadline per request, and a cap on waiters", async () => {
+    const { gate } = recording({
+      handshake: () => new Promise(() => {}),
+      requestDeadlineMs: 20,
+      maxWaiters: 2,
+    });
+    const first = gate.run("listFolders", async () => "x");
+    const second = gate.run("listFolders", async () => "x");
+    await delay(2);
+    await expect(gate.run("listFolders", async () => "x")).rejects.toMatchObject({
+      code: "ownerBusy",
+    });
+    await expect(first).rejects.toMatchObject({ code: "connectionTimedOut" });
+    await expect(second).rejects.toMatchObject({ code: "connectionTimedOut" });
   });
 
-  it("moves a ready target to failed when its connection later drops", async () => {
-    const gate = makeTargetGate();
-    await gate.run("listFolders", async () => "ok");
-    const lost = new PickerProofOwnerError("transportLost");
-    await expect(gate.run("listFolders", async () => Promise.reject(lost))).rejects.toBe(lost);
-    expect(gate.state()).toBe("failed");
+  it("times the handshake from dispatch: an unanswered handshake reconnects, then disconnects", async () => {
+    const { gate } = recording({
+      handshake: ({ onDispatch }) => {
+        onDispatch();
+        return new Promise(() => {});
+      },
+      handshakeTimeoutMs: 10,
+      reconnectDelaysMs: [],
+    });
+    await expect(gate.run("listFolders", async () => "x")).rejects.toMatchObject({
+      code: "connectionTimedOut",
+    });
+    expect(gate.state()).toBe("disconnected");
+  });
+
+  it("withdraws a handshake still queued when its time is up, without blaming the host", async () => {
+    let withdrawn = false;
+    const { gate } = recording({
+      handshake: ({ signal }) =>
+        new Promise((_, reject) =>
+          signal.addEventListener("abort", () => {
+            withdrawn = true;
+            reject(signal.reason);
+          }),
+        ),
+      handshakeTimeoutMs: 10,
+    });
+    await expect(gate.run("listFolders", async () => "x")).rejects.toMatchObject({
+      code: "connectionTimedOut",
+    });
+    expect(withdrawn).toBe(true);
+    expect(gate.state()).toBe("idle"); // a cooldown, not a reconnect or a disconnect
   });
 });

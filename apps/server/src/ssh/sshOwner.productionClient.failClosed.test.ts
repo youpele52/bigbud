@@ -37,7 +37,7 @@ it("reaps a spawned owner whose session failed closed", async () => {
           facts,
           sql,
         });
-        const bound = handle.target(fixture.profile.target!);
+        const bound = handle.target(fixture.profile.target!, { signal: undefined });
         const error = yield* Effect.promise(() =>
           bound.inspectTrust().then(
             () => undefined,

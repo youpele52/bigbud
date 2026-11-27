@@ -37,7 +37,7 @@ it.skipIf(!enabled)(
       async ({ handle, targets }) => {
         const [target] = targets;
         const { descriptor, cwd } = target!;
-        const bound = handle.target(descriptor);
+        const bound = handle.target(descriptor, { signal: undefined });
         const trust = await bound.inspectTrust();
         if (trust.state === "approvalRequired") await bound.approveTrust(trust.challenge);
         const registration = {

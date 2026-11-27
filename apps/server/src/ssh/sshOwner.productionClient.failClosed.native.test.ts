@@ -68,7 +68,7 @@ it.skipIf(!existsSync(owner) || process.platform === "win32")(
           injected.armed = true;
           const error = yield* Effect.promise(() =>
             handle
-              .target(fixture.profile.target!)
+              .target(fixture.profile.target!, { signal: undefined })
               .inspectTrust()
               .then(
                 () => undefined,
@@ -118,7 +118,7 @@ it.skipIf(!existsSync(owner) || process.platform === "win32")(
           injected.armed = true;
           yield* Effect.promise(() =>
             handle
-              .target(fixture.profile.target!)
+              .target(fixture.profile.target!, { signal: undefined })
               .inspectTrust()
               .catch(() => undefined),
           );

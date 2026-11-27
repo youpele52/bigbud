@@ -15,6 +15,7 @@ import {
   markSshTargetDisconnected,
   RemoteTargetDisconnectedError,
 } from "../ssh/sshTargetDisconnects.ts";
+import { resetProductionTargetConnection } from "../ssh/sshOwnerProductionPicker.ts";
 
 export class RemoteDisconnectStepError extends Data.TaggedError("RemoteDisconnectStepError")<{
   readonly step: string;
@@ -122,6 +123,11 @@ export const connectExecutionTargetEffect = Effect.fn("connectExecutionTargetEff
         message: "Could not save the connection. The remote workspace is still disconnected.",
         cause,
       }),
+  });
+  // Manual Reconnect: the target publishes `connecting`, runs its ready handshake and
+  // publishes the outcome. Requests made meanwhile wait at its gate, so this need not block.
+  yield* Effect.sync(() => {
+    void resetProductionTargetConnection(executionTargetId).catch(() => undefined);
   });
   yield* Effect.sync(wake);
   return { executionTargetId, disconnected: false };

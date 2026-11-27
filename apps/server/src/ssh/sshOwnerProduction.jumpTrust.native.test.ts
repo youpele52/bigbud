@@ -45,7 +45,7 @@ it.skipIf(target === undefined || hops === undefined)(
   async () => {
     const seen = await withPins(undefined, async ({ handle, targets }) => {
       const { descriptor, cwd } = targets[0]!;
-      const bound = handle.target(descriptor);
+      const bound = handle.target(descriptor, { signal: undefined });
       const list = () =>
         bound.listRemoteFolders({ executionTargetId: descriptor.targetId, path: cwd } as never);
       await expect(list()).rejects.toMatchObject({ code: "trustRequired" });
@@ -81,7 +81,7 @@ it.skipIf(target === undefined || hops === undefined || changedPins === undefine
   async () => {
     await withPins(changedPins, async ({ handle, targets }) => {
       const { descriptor, cwd } = targets[0]!;
-      const bound = handle.target(descriptor);
+      const bound = handle.target(descriptor, { signal: undefined });
       await expect(bound.inspectTrust()).rejects.toMatchObject({
         code: "hostKeyChanged",
         jumpFailure: { leg: 2 },

@@ -14,6 +14,10 @@ import type { PickerProofOwnerErrorCode } from "./sshOwnerPickerProof.codec.wire
 const messages: Partial<Record<PickerProofOwnerErrorCode, string>> = {
   ownerUnavailable:
     "The SSH connection service stopped. bigbud restarts it automatically; retry in a moment.",
+  connectionLostNotRetried:
+    "The SSH connection dropped during this action and it was not run again, to avoid doing it twice. Check the result, then retry if needed.",
+  connectionTimedOut:
+    "The SSH connection did not become ready in time. Retry, or reconnect the workspace.",
   ownerBusy: "The SSH connection is busy with other work. Retry in a moment.",
   operationDenied: "The SSH connection refused this action. Retry it, or reconnect the workspace.",
   invalidOperands:
@@ -30,6 +34,8 @@ const messages: Partial<Record<PickerProofOwnerErrorCode, string>> = {
   workspaceWriteFailed: "The remote file could not be saved.",
   terminalShellUnavailable:
     "The selected shell is not available on the remote host. Choose another shell in Settings.",
+  terminalLimit:
+    "This host already has as many terminals open as bigbud allows. A host that signs in with a password or key passphrase, or through a jump host, shares one connection between its terminals, shells and agents, so it allows fewer. Close a terminal to open another.",
   paneUnrecoverable: "This remote terminal ended and cannot be restored. Open a new terminal.",
   shellTimedOut: "The remote command did not finish in time.",
   shellCancelled: "The remote command was cancelled.",
@@ -40,7 +46,7 @@ const messages: Partial<Record<PickerProofOwnerErrorCode, string>> = {
   routeUnavailable:
     "The SSH route helper for this alias is missing, substituted or not qualified. Only a qualified nc connector is supported.",
   trustRequired: "SSH host trust is not yet established. Retry to check the host key.",
-  hostKeyChanged: "The SSH host key changed. The SSH owner refused the connection.",
+  hostKeyChanged: "The SSH host key changed, so bigbud refused to connect.",
   trustStoreReadOnly:
     "The SSH known_hosts file or its folder is unusable: it must be owned by you and not writable by other users (for example `chmod go-w ~/.ssh`).",
   authRequired:
@@ -48,7 +54,7 @@ const messages: Partial<Record<PickerProofOwnerErrorCode, string>> = {
   keyboardInteractiveUnsupported:
     "This host only offers keyboard-interactive login, which is not supported. Use SSH key authentication.",
   ownerRetirementUnverified:
-    "The previous SSH owner's process could not be verified. Stop bigbud and inspect the retirement record; use the explicit recovery command only when the recorded process is provably gone or its PID is provably reused.",
+    "bigbud could not verify that its previous SSH connection service has stopped. Quit bigbud and check the retirement record; use the explicit recovery command only when the recorded process is provably gone or its PID is provably reused.",
   windowsPasswordUnsupported: "Use an SSH key for this host.",
   credentialRequired:
     "This SSH target needs its password or key passphrase. Enter it in the app before retrying.",
@@ -62,10 +68,10 @@ const messages: Partial<Record<PickerProofOwnerErrorCode, string>> = {
   listFailed: "Failed to list remote folders.",
   listTimedOut: "The remote folder listing timed out.",
   listPathUnavailable: "The remote folder is unavailable.",
-  listInvalidOutput: "The SSH owner received an invalid remote folder listing.",
+  listInvalidOutput: "bigbud's SSH connection service received an invalid remote folder listing.",
   listCancelled: "The remote folder listing was cancelled.",
   healthCancelled: "The SSH health check was cancelled.",
-  staleGeneration: "The SSH owner's target changed. Retry the operation.",
+  staleGeneration: "The SSH connection to this host changed. Retry the operation.",
   keyboardInteractivePromptExpired:
     "The SSH login prompt was not answered in time. Start the login again.",
   keyboardInteractivePromptLimit:
@@ -77,11 +83,13 @@ const messages: Partial<Record<PickerProofOwnerErrorCode, string>> = {
   directiveRefused:
     "The SSH config for this host uses a directive bigbud cannot run safely. Remove it for this host.",
   ownerArtifactMismatch:
-    "The running SSH owner belongs to another bigbud installation or build and was not used. bigbud starts its own owner; if SSH stays unavailable, quit the other bigbud and retry.",
-  storageUnavailable: "The SSH owner's disconnect store is unavailable.",
-  outcomeUnknown: "The SSH owner could not confirm the operation's outcome. It was not retried.",
-  versionIncompatible: "The SSH owner uses an incompatible protocol version.",
-  protocolError: "The SSH owner returned an invalid response.",
+    "The running SSH connection service belongs to another bigbud installation or build and was not used. bigbud starts its own; if SSH stays unavailable, quit the other bigbud and retry.",
+  storageUnavailable: "bigbud's SSH connection service could not read its saved connection state.",
+  outcomeUnknown:
+    "bigbud's SSH connection service could not confirm whether this action finished. It was not retried.",
+  versionIncompatible:
+    "bigbud's SSH connection service is a different version than this app. Restart bigbud.",
+  protocolError: "bigbud's SSH connection service returned an invalid response.",
 };
 
 export const SSH_OWNER_GENERIC_ERROR_MESSAGE =

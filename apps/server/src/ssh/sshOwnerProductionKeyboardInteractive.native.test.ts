@@ -100,16 +100,19 @@ it.skipIf(live === undefined || process.platform === "win32")(
       },
       1,
       async ({ handle }) => {
-        const bound = handle.target({
-          targetId,
-          kind: "structured",
-          host: target.host,
-          port: target.port,
-          user: target.user,
-          authMode: "password",
-          identityFile: "",
-          knownHostsFile: target.knownHostsFile,
-        });
+        const bound = handle.target(
+          {
+            targetId,
+            kind: "structured",
+            host: target.host,
+            port: target.port,
+            user: target.user,
+            authMode: "password",
+            identityFile: "",
+            knownHostsFile: target.knownHostsFile,
+          },
+          { signal: undefined },
+        );
         const trust = await bound.inspectTrust();
         if (trust.state === "approvalRequired") await bound.approveTrust(trust.challenge);
         expect(await bound.inspectCredential()).toMatchObject({

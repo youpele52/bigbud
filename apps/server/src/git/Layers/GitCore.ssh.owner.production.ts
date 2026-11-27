@@ -1,8 +1,8 @@
 import { workspaceGitForPickerProof } from "../../ssh/sshOwnerPickerProof.git.ts";
 import { readSshOwnerProductionOwner } from "../../ssh/sshOwnerProductionRegistry.ts";
 import {
-  productionShellTarget,
   type ProductionOwnerSource,
+  withProductionShellTarget,
 } from "../../ssh/sshShellRunner.production.ts";
 import type { DirectWorkspaceGitOwner } from "./GitCore.ssh.owner.ts";
 
@@ -18,34 +18,43 @@ import type { DirectWorkspaceGitOwner } from "./GitCore.ssh.owner.ts";
 export function makeProductionWorkspaceGitOwner(
   owner: ProductionOwnerSource = readSshOwnerProductionOwner,
 ): Required<DirectWorkspaceGitOwner> {
-  const forTarget = async (executionTargetId: string) =>
-    workspaceGitForPickerProof(await productionShellTarget(owner, executionTargetId));
+  // The request's own signal (Effect interruption) reaches the target's waits and the queue.
+  // Across an owner loss a never-sent request runs once on the respawned owner; a sent
+  // mutation is never repeated (`withProductionShellTarget`).
+  type Git = ReturnType<typeof workspaceGitForPickerProof>;
+  const on = <A>(executionTargetId: string, signal: AbortSignal, use: (git: Git) => Promise<A>) =>
+    withProductionShellTarget(
+      owner,
+      executionTargetId,
+      (bound) => use(workspaceGitForPickerProof(bound)),
+      signal,
+    );
   return {
-    execute: async (request, signal) =>
-      (await forTarget(request.executionTargetId)).execute(request, signal),
+    execute: (request, signal) =>
+      on(request.executionTargetId, signal, (git) => git.execute(request, signal)),
     statusMetadata: {
-      execute: async (request, signal) =>
-        (await forTarget(request.executionTargetId)).statusMetadata.execute(request, signal),
+      execute: (request, signal) =>
+        on(request.executionTargetId, signal, (git) => git.statusMetadata.execute(request, signal)),
     },
     mutation: {
-      execute: async (request, signal) =>
-        (await forTarget(request.executionTargetId)).mutation.execute(request, signal),
+      execute: (request, signal) =>
+        on(request.executionTargetId, signal, (git) => git.mutation.execute(request, signal)),
     },
     pathRead: {
-      execute: async (request, signal) =>
-        (await forTarget(request.executionTargetId)).pathRead.execute(request, signal),
+      execute: (request, signal) =>
+        on(request.executionTargetId, signal, (git) => git.pathRead.execute(request, signal)),
     },
     template: {
-      execute: async (request, signal) =>
-        (await forTarget(request.executionTargetId)).template.execute(request, signal),
+      execute: (request, signal) =>
+        on(request.executionTargetId, signal, (git) => git.template.execute(request, signal)),
     },
     history: {
-      execute: async (request, signal) =>
-        (await forTarget(request.executionTargetId)).history.execute(request, signal),
+      execute: (request, signal) =>
+        on(request.executionTargetId, signal, (git) => git.history.execute(request, signal)),
     },
     diffRead: {
-      execute: async (request, signal) =>
-        (await forTarget(request.executionTargetId)).diffRead.execute(request, signal),
+      execute: (request, signal) =>
+        on(request.executionTargetId, signal, (git) => git.diffRead.execute(request, signal)),
     },
   };
 }

@@ -154,14 +154,18 @@ it.skipIf(!enabled)(
       1,
       async ({ handle }) => {
         await exercise(
-          handle.target(descriptor(targets, "password")),
+          handle.target(descriptor(targets, "password"), { signal: undefined }),
           targets,
           "password",
           targets.password,
         );
         const key = descriptor(targets, "key");
-        await exercise(handle.target(key), targets, "keyPassphrase", targets.passphrase, () =>
-          startLocalPiOnRemoteWorkspace(handle, key, targets.cwd),
+        await exercise(
+          handle.target(key, { signal: undefined }),
+          targets,
+          "keyPassphrase",
+          targets.passphrase,
+          () => startLocalPiOnRemoteWorkspace(handle, key, targets.cwd),
         );
       },
     );
@@ -227,12 +231,15 @@ it.skipIf(!enabled || kbd === undefined)(
       },
       1,
       async ({ handle }) => {
-        const bound = handle.target({
-          ...descriptor(targets, "password"),
-          targetId: `ssh:host=${targets.host}&port=${only.port}&user=${targets.user}&auth=password`,
-          port: only.port,
-          knownHostsFile: only.knownHostsFile,
-        });
+        const bound = handle.target(
+          {
+            ...descriptor(targets, "password"),
+            targetId: `ssh:host=${targets.host}&port=${only.port}&user=${targets.user}&auth=password`,
+            port: only.port,
+            knownHostsFile: only.knownHostsFile,
+          },
+          { signal: undefined },
+        );
         const trust = await bound.inspectTrust();
         if (trust.state === "approvalRequired") await bound.approveTrust(trust.challenge);
         const secret = Buffer.from(targets.password, "utf8");

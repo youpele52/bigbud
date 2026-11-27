@@ -8,6 +8,7 @@ import type { SshOwnerArtifact } from "./sshOwnerProductionArtifact.ts";
 import { sshOwnerProfileSurvivesLauncher } from "./sshOwnerProfileLifetime.ts";
 import type { SshOwnerProductionOwner } from "./sshOwnerProductionBoot.ts";
 import type { PickerProofBoundTarget } from "./sshOwnerPickerProof.client.session.types.ts";
+import type { TargetBinding } from "./sshOwnerPickerProof.client.session.bind.ts";
 import type { SshOwnerTargetDescriptor } from "./sshOwnerProductionClient.launch.ts";
 import { SshOwnerClientError, fromPickerProofError } from "./sshOwnerProductionClient.errors.ts";
 import { assertSshOwnerHydrationAcknowledged } from "./sshOwnerProductionClient.hydration.ts";
@@ -60,7 +61,11 @@ export interface SshOwnerProductionHandle extends SshOwnerProductionOwner {
    * Binds one target on the shared owner (W3.7). Every request carries the
    * descriptor; grants are bound to that exact target and generation.
    */
-  target(descriptor: SshOwnerTargetDescriptor): PickerProofBoundTarget;
+  /**
+   * `binding` is required so no caller forgets its cancellation: pass the Effect/request
+   * signal (`{ signal }`), or `{ signal: undefined }` where none exists.
+   */
+  target(descriptor: SshOwnerTargetDescriptor, binding: TargetBinding): PickerProofBoundTarget;
   /** U24 owner-wide peer enrollment and relay; no target is bound. */
   readonly peer: PickerProofOwner["peerProduction"];
   /** Detach, or reap a non-surviving profile. Idempotent. */
@@ -157,7 +162,7 @@ function makeHandle(input: {
       ? {}
       : { opencodeV2Refusal: input.facts.opencodeV2Refusal }),
     state: () => state,
-    target: (descriptor) => input.owner.bindTarget(descriptor),
+    target: (descriptor, binding) => input.owner.bindTarget(descriptor, binding),
     peer: input.owner.peerProduction,
     listTrustedTargets: () => input.owner.listTrustedTargets?.() ?? Promise.resolve([]),
     ...(input.owner.proxyApprovals ? { proxyApprovals: input.owner.proxyApprovals } : {}),

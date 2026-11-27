@@ -41,13 +41,16 @@ it.skipIf(!enabled)(
       for (const target of targets) {
         byId.set(target.descriptor.targetId, target.descriptor);
         states.set(target.descriptor.targetId, []);
-        const bound = handle.target(target.descriptor);
+        const bound = handle.target(target.descriptor, { signal: undefined });
         const trust = await bound.inspectTrust();
         if (trust.state === "approvalRequired") await bound.approveTrust(trust.challenge);
       }
       const recordingHandle = Object.assign(Object.create(handle) as typeof handle, {
         target: (descriptor: SshOwnerTargetDescriptor) =>
-          recording(handle.target(descriptor), states.get(descriptor.targetId)!),
+          recording(
+            handle.target(descriptor, { signal: undefined }),
+            states.get(descriptor.targetId)!,
+          ),
       });
       const source = makeProductionV2OwnerSource(recordingHandle, async (id) => byId.get(id)!);
 
@@ -101,13 +104,13 @@ it.skipIf(
   async () => {
     await withProductionV2Owner(external!, 1, async ({ handle, targets }) => {
       const [target] = targets;
-      const bound = handle.target(target!.descriptor);
+      const bound = handle.target(target!.descriptor, { signal: undefined });
       const trust = await bound.inspectTrust();
       if (trust.state === "approvalRequired") await bound.approveTrust(trust.challenge);
       const states: ProofOpencodeState[] = [];
       const recordingHandle = Object.assign(Object.create(handle) as typeof handle, {
         target: (descriptor: SshOwnerTargetDescriptor) =>
-          recording(handle.target(descriptor), states),
+          recording(handle.target(descriptor, { signal: undefined }), states),
       });
       const source = makeProductionV2OwnerSource(recordingHandle, async () => target!.descriptor);
       const process = await startSelectedV2OwnerProcess(

@@ -14,6 +14,7 @@ import type { PickerProofBoundTarget } from "./sshOwnerPickerProof.client.sessio
 import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
 import { isUnsentOwnerError } from "./sshOwnerPickerProof.client.session.queue.ts";
 import { withOwnerReattach } from "./sshOwnerProductionRetry.ts";
+import type { DispatchRecord } from "./sshOwnerPickerProof.client.session.bind.ts";
 import {
   readSshOwnerProductionOwner,
   type SshOwnerProductionRegistration,
@@ -66,7 +67,7 @@ export async function withProductionTarget<A>(
     // Across an owner loss a never-sent request waits for the respawned owner and runs once.
     return await withOwnerReattach(
       read,
-      (live) => onLiveTarget(live, targetId, use, read, signal),
+      (live, dispatches) => onLiveTarget(live, targetId, use, read, signal, dispatches),
       signal === undefined ? {} : { signal },
     );
   } catch (error) {
@@ -80,12 +81,13 @@ async function onLiveTarget<A>(
   use: (target: PickerProofBoundTarget) => Promise<A>,
   read: ProductionRead,
   signal?: AbortSignal,
+  dispatches?: DispatchRecord,
 ): Promise<A> {
   const descriptor = await live.descriptorFor(targetId);
   if (!descriptorServesTarget(descriptor, targetId))
     throw ownerFailure(new PickerProofOwnerError("targetMismatch"));
   signal?.throwIfAborted();
-  const target = live.handle.target(descriptor);
+  const target = live.handle.target(descriptor, { signal, dispatches });
   try {
     return await use(target);
   } catch (error) {
@@ -240,4 +242,9 @@ export function unlockProductionSshCredential(input: {
       message: input.credential === "password" ? "SSH password accepted." : "SSH key unlocked.",
     };
   }).finally(() => input.secret.fill(0));
+}
+
+/** Manual Reconnect: the target's connection gate leaves `disconnected` and probes afresh. */
+export async function resetProductionTargetConnection(executionTargetId: string): Promise<void> {
+  await withProductionTarget(executionTargetId, async (target) => target.resetConnection?.());
 }

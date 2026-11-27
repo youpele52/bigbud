@@ -30,5 +30,6 @@ export async function bindProductionProviderTarget(
   if (!live) return undefined;
   const descriptor = await live.descriptorFor(targetId);
   if (!descriptorServesTarget(descriptor, targetId)) return undefined;
-  return live.handle.target(descriptor);
+  // A provider lease binding outlives one request: each lease verb has its own deadline.
+  return live.handle.target(descriptor, { signal: undefined });
 }

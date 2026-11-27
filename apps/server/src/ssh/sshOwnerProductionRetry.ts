@@ -2,6 +2,8 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { isUnsentOwnerError, markUnsent } from "./sshOwnerPickerProof.client.session.queue.ts";
 import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
+import type { DispatchRecord } from "./sshOwnerPickerProof.client.session.bind.ts";
+import { SSH_OWNER_RESPAWN_WINDOW_MS } from "./sshOwnerProductionRespawn.ts";
 import {
   sshOwnerProductionRecentlyLost,
   type SshOwnerProductionRegistration,
@@ -19,11 +21,11 @@ import {
  * @module sshOwnerProductionRetry
  */
 
-/** Longest a request waits for a respawned owner (the respawn backoff starts at 0.5 s). */
-export const OWNER_REATTACH_WAIT_MS = 15_000;
+/** Longest a request waits for a respawned owner: the shared respawn window. */
+export const OWNER_REATTACH_WAIT_MS = SSH_OWNER_RESPAWN_WINDOW_MS;
 const POLL_MS = 50;
-/** A loss this recent may still be respawning (the backoff tops out at 30 s). */
-const OWNER_LOSS_WINDOW_MS = 60_000;
+/** A loss this recent may still be respawning. */
+const OWNER_LOSS_WINDOW_MS = SSH_OWNER_RESPAWN_WINDOW_MS;
 
 type Read = () => SshOwnerProductionRegistration | undefined;
 
@@ -49,16 +51,28 @@ async function nextOwner(
   }
 }
 
-/** Runs `use` on the live owner; a never-sent refusal is retried once on the next owner. */
+/**
+ * Runs `use` on the live owner; a never-sent refusal is retried once on the next owner.
+ *
+ * `use` may make several requests, so the whole callback runs again only when none of the
+ * requests it sent was unsafe to repeat: `use` binds with the given `dispatches` record, which
+ * notes every non-replay-safe request that reached the owner. A callback that sent a mutation
+ * before the owner was lost surfaces the loss instead of running the mutation twice.
+ */
 export async function withOwnerReattach<A>(
   read: Read,
-  use: (live: SshOwnerProductionRegistration) => Promise<A>,
+  use: (live: SshOwnerProductionRegistration, dispatches: DispatchRecord) => Promise<A>,
   options: { readonly waitMs?: number; readonly signal?: AbortSignal } = {},
 ): Promise<A> {
   const first = read();
+  const dispatches: DispatchRecord = { unsafe: false };
   try {
-    return await use(requireLiveOwner(() => first));
+    return await use(
+      requireLiveOwner(() => first),
+      dispatches,
+    );
   } catch (error) {
+    if (dispatches.unsafe) throw error;
     // Wait only across a real owner loss (this request's session closed, or a respawn is under
     // way); without any owner (production SSH off or refused at boot) fail at once.
     // Only a lost owner is waited out; a busy refusal (`ownerBusy`) surfaces at once.
@@ -73,6 +87,6 @@ export async function withOwnerReattach<A>(
     );
     if (!next) throw error;
     options.signal?.throwIfAborted();
-    return use(next);
+    return use(next, { unsafe: false });
   }
 }

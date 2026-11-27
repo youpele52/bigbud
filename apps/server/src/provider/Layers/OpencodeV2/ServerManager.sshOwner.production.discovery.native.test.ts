@@ -39,7 +39,7 @@ const externalEnabled =
   external !== undefined && (process.platform === "darwin" || process.platform === "linux");
 
 async function trust(handle: SshOwnerProductionHandle, target: LiveTarget) {
-  const bound = handle.target(target.descriptor);
+  const bound = handle.target(target.descriptor, { signal: undefined });
   const state = await bound.inspectTrust();
   if (state.state === "approvalRequired") await bound.approveTrust(state.challenge);
 }
@@ -50,7 +50,8 @@ function sourceFor(
   states: ProofOpencodeState[],
 ) {
   const recordingHandle = Object.assign(Object.create(handle) as typeof handle, {
-    target: (descriptor: SshOwnerTargetDescriptor) => recording(handle.target(descriptor), states),
+    target: (descriptor: SshOwnerTargetDescriptor) =>
+      recording(handle.target(descriptor, { signal: undefined }), states),
   });
   return makeProductionV2OwnerSource(recordingHandle, async () => target.descriptor);
 }

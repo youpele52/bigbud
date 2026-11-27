@@ -47,7 +47,7 @@ export function productionSystemStatusSource(
     const descriptor = await live.descriptorFor(target);
     if (!descriptorServesTarget(descriptor, target))
       throw new PickerProofOwnerError("targetMismatch");
-    return live.handle.target(descriptor).sampleSystemStatus();
+    return live.handle.target(descriptor, { signal: undefined }).sampleSystemStatus();
   };
 }
 
