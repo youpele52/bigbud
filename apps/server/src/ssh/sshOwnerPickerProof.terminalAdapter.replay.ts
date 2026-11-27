@@ -1,5 +1,6 @@
 import type { PtySequencedData } from "../terminal/Services/PTY.ts";
 import type { PickerProofTerminalReplay } from "./sshOwnerPickerProof.codec.terminal.ts";
+import { makeTerminalWitnessFilter } from "./sshOwnerTerminalWitness.ts";
 
 const MAX_REPLAY_BYTES = 64 * 1024;
 const POLL_MS = 25;
@@ -48,6 +49,8 @@ export function makeProofTerminalOutput(
   const text = new Set<(data: string) => void>();
   const sequenced = new Set<(event: PtySequencedData) => void>();
   const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
+  // The output starts at the lease's first byte: drop the owner's login launch witness line.
+  const witness = makeTerminalWitnessFilter();
   let afterSequence = 0;
   let buffered: typeof initial | undefined = initial;
   let offset = 0;
@@ -81,7 +84,7 @@ export function makeProofTerminalOutput(
     const cut = buffered;
     while (listening() && offset < cut.chunks.length) {
       const chunk = cut.chunks[offset++]!;
-      const data = decoder.decode(chunk.data, { stream: true });
+      const data = witness.push(decoder.decode(chunk.data, { stream: true }));
       afterSequence = chunk.sequence;
       for (const callback of sequenced) callback({ sequence: chunk.sequence, data });
       if (data) for (const callback of text) callback(data);
@@ -90,7 +93,7 @@ export function makeProofTerminalOutput(
       buffered = undefined;
       offset = 0;
       if (cut.final && !stopped) {
-        const tail = decoder.decode();
+        const tail = witness.push(decoder.decode()) + witness.flush();
         if (tail) for (const callback of text) callback(tail);
         finish?.();
       }

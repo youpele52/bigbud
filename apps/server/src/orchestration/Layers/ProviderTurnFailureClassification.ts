@@ -10,6 +10,7 @@ import {
   ProviderSessionNotFoundError,
   ProviderValidationError,
 } from "../../provider/Errors.ts";
+import { hasSshOwnerFailure } from "../../ssh/sshTargetUnavailable.ts";
 import { isProviderContextLimitError } from "./ProviderCommandReactorSessionOps.recovery.ts";
 import {
   describeRemoteTargetTurnStartFailure,
@@ -97,6 +98,9 @@ export function classifyTurnStartFailure(
 function classifyError(error: unknown): TurnStartFailureClass {
   const remoteTarget = describeRemoteTargetTurnStartFailure(error);
   if (remoteTarget !== undefined) return remoteTargetFailureClass(remoteTarget);
+  // The SSH connection failed (for example a workspace path the owner refuses), not the
+  // provider session: adapters wrap it as a process error, which must not force a fork.
+  if (hasSshOwnerFailure(error)) return "unknown";
   const explicit = explicitFailureClass(error);
   if (explicit !== undefined) return explicit;
   const text = failureText(error);

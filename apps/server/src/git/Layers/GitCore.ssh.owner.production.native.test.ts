@@ -112,7 +112,8 @@ it.skipIf(external === undefined)(
           }),
         ),
       );
-      expect(escape.detail).toBe("The direct workspace Git owner could not complete the request.");
+      // The owner's refusal text, never an internal code.
+      expect(escape.detail).not.toMatch(/picker proof|workspacePathDenied|invalidOperands/u);
       // History panel: a commit page, its changed files, and one file's capped patch.
       const log = await run("GitCore.listCommits", ["log", "--max-count=2", COMMIT_LOG_FORMAT]);
       const head = log.stdout.split("\0")[0]!;

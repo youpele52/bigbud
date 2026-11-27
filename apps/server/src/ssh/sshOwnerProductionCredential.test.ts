@@ -64,11 +64,11 @@ describe("in-app credential through the production owner", () => {
     const passphrase = Buffer.from("p", "utf8");
     await expect(
       unlockProductionCredential(owner.target, "keyPassphrase", passphrase),
-    ).rejects.toThrow(/operationDenied/u);
+    ).rejects.toMatchObject({ code: "operationDenied" });
     const newline = Buffer.from("a\nb", "utf8");
-    await expect(unlockProductionCredential(owner.target, "password", newline)).rejects.toThrow(
-      /invalidOperands/u,
-    );
+    await expect(
+      unlockProductionCredential(owner.target, "password", newline),
+    ).rejects.toMatchObject({ code: "invalidOperands" });
     expect(owner.calls).toEqual(["inspect"]);
     expect(passphrase.every((byte) => byte === 0) && newline.every((b) => b === 0)).toBe(true);
   });

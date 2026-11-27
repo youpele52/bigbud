@@ -90,6 +90,43 @@ const stringField = (value: unknown, key: string): string | undefined => {
   return typeof field === "string" ? field : undefined;
 };
 
+/** SSH owner errors (`PickerProofOwnerError`, `SshOwnerOperationError`) by name, any instance. */
+const SSH_OWNER_ERROR_NAMES = new Set(["PickerProofOwnerError", "SshOwnerOperationError"]);
+/** Owner codes that mean the target itself cannot be reached right now. */
+const SSH_OWNER_UNREACHABLE_CODES = new Set([
+  "transportLost",
+  "targetHostUnresolved",
+  "sessionQuota",
+]);
+
+const sshOwnerCode = (value: unknown): string | undefined => {
+  const name = stringField(value, "name");
+  return name !== undefined && SSH_OWNER_ERROR_NAMES.has(name)
+    ? stringField(value, "code")
+    : undefined;
+};
+
+function sshOwnerFailureReason(value: unknown): TurnStartRemoteTargetFailure["reason"] | undefined {
+  const code = sshOwnerCode(value);
+  if (code === "targetDisconnected") return "disconnected";
+  return code !== undefined && SSH_OWNER_UNREACHABLE_CODES.has(code) ? "unreachable" : undefined;
+}
+
+/**
+ * Whether any error on the `.cause` chain is an SSH owner failure. The SSH connection, not the
+ * provider session, failed: turn-start classification never treats it as a dead session.
+ */
+export function hasSshOwnerFailure(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < MAX_CAUSE_DEPTH && current != null; depth++) {
+    if (sshOwnerCode(current) !== undefined) return true;
+    const next = readField(current, "cause");
+    if (next === current) break;
+    current = next;
+  }
+  return false;
+}
+
 /** Typed match by `_tag`/`code`, so errors from another module instance still match. */
 const fromTyped = (value: unknown): TurnStartRemoteTargetFailure | undefined => {
   const tag = readField(value, "_tag");
@@ -100,6 +137,13 @@ const fromTyped = (value: unknown): TurnStartRemoteTargetFailure | undefined => 
       reason: "auth-required",
       ...(executionTargetId !== undefined ? { executionTargetId } : {}),
       ...(authMode !== undefined ? { authMode } : {}),
+    };
+  }
+  const ownerReason = sshOwnerFailureReason(value);
+  if (ownerReason !== undefined) {
+    return {
+      reason: ownerReason,
+      ...(executionTargetId !== undefined ? { executionTargetId } : {}),
     };
   }
   if (

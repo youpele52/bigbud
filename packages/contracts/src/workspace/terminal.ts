@@ -309,7 +309,8 @@ export class TerminalSessionLookupError extends Schema.TaggedErrorClass<Terminal
   },
 ) {
   override get message() {
-    return `Unknown terminal thread: ${this.threadId}, terminal: ${this.terminalId}`;
+    // Shown to users: no thread or terminal ids (they stay on the error's fields).
+    return "This terminal no longer exists. Open a new terminal.";
   }
 }
 
@@ -321,7 +322,7 @@ export class TerminalNotRunningError extends Schema.TaggedErrorClass<TerminalNot
   },
 ) {
   override get message() {
-    return `Terminal is not running for thread: ${this.threadId}, terminal: ${this.terminalId}`;
+    return "This terminal is not running. Restart it or open a new terminal.";
   }
 }
 
@@ -340,7 +341,8 @@ export class TerminalExecutionTargetError extends Schema.TaggedErrorClass<Termin
   },
 ) {
   override get message() {
-    return `Terminal execution target failed for thread: ${this.threadId}, terminal: ${this.terminalId} (${this.executionTargetId}) - ${this.detail}`;
+    const detail = this.detail.trim();
+    return `The terminal could not run on this workspace's host.${detail ? ` ${detail}` : ""}`;
   }
 }
 

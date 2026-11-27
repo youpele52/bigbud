@@ -1,6 +1,7 @@
 import { ServerListRemoteFoldersError } from "@bigbud/contracts/server/server.remoteFolders";
 
 import { SshTargetAuthRequiredError } from "./sshTargetUnavailable.ts";
+import { sshOwnerErrorMessage } from "./sshOwnerErrorMessages.ts";
 import {
   PickerProofStartupConfigError,
   PickerProofStartupRetirementError,
@@ -10,57 +11,6 @@ import {
   type PickerProofOwnerErrorCode,
   type JumpFailure,
 } from "./sshOwnerPickerProof.codec.wire.ts";
-
-const ownerMessages: Partial<Record<PickerProofOwnerErrorCode, string>> = {
-  ownerUnavailable: "The SSH owner is no longer available.",
-  operationDenied: "The SSH owner denied this operation.",
-  invalidOperands: "The SSH owner rejected the supplied path or operation.",
-  configUnsupported:
-    "The SSH settings for this alias are unsupported or changed. Review the alias configuration before retrying.",
-  routeUnavailable:
-    "The SSH route helper for this alias is missing, substituted or not qualified. Only a qualified nc connector is supported.",
-  trustRequired: "SSH host trust is not yet established. Retry to check the host key.",
-  hostKeyChanged: "The SSH host key changed. The SSH owner refused the connection.",
-  trustStoreReadOnly:
-    "The SSH known_hosts file or its folder is unusable: it must be owned by you and not writable by other users (for example `chmod go-w ~/.ssh`).",
-  authRequired:
-    "The SSH server did not accept the configured identity. Check the login and key for this alias.",
-  keyboardInteractiveUnsupported:
-    "This host only offers keyboard-interactive login, which is not supported. Use SSH key authentication.",
-  ownerRetirementUnverified:
-    "The previous SSH owner's process could not be verified. Stop bigbud and inspect the retirement record; use the explicit recovery command only when the recorded process is provably gone or its PID is provably reused.",
-  windowsPasswordUnsupported: "Use an SSH key for this host.",
-  credentialRequired:
-    "This SSH target needs its password or key passphrase. Enter it in the app before retrying.",
-  credentialRejected: "The SSH password or key passphrase was not accepted.",
-  credentialAttemptsExhausted:
-    "Too many incorrect SSH password or passphrase attempts. Disconnect and reconnect the target before trying again.",
-  sessionQuota:
-    "The SSH server reached its session limit. Close another SSH session for this host and retry.",
-  transportLost:
-    "The SSH connection failed. Check that the configured host and port are reachable.",
-  listFailed: "Failed to list remote folders.",
-  listTimedOut: "The remote folder listing timed out.",
-  listPathUnavailable: "The remote folder is unavailable.",
-  listInvalidOutput: "The SSH owner received an invalid remote folder listing.",
-  staleGeneration: "The SSH owner's target changed. Retry the operation.",
-  keyboardInteractivePromptExpired:
-    "The SSH login prompt was not answered in time. Start the login again.",
-  keyboardInteractivePromptLimit:
-    "The SSH server asked for more login prompts than bigbud allows. The login was stopped.",
-  proxyCommandApprovalRequired:
-    "The SSH config for this host runs a command (ProxyCommand or Match exec) that needs your approval first.",
-  proxyCommandChanged:
-    "A command this host's SSH config runs (ProxyCommand or Match exec) changed since it was approved. Review and approve it again.",
-  directiveRefused:
-    "The SSH config for this host uses a directive bigbud cannot run safely. Remove it for this host.",
-  ownerArtifactMismatch:
-    "The running SSH owner belongs to another bigbud installation or build and was not used. bigbud starts its own owner; if SSH stays unavailable, quit the other bigbud and retry.",
-  storageUnavailable: "The SSH owner's disconnect store is unavailable.",
-  outcomeUnknown: "The SSH owner could not confirm the operation's outcome. It was not retried.",
-  versionIncompatible: "The SSH owner uses an incompatible protocol version.",
-  protocolError: "The SSH owner returned an invalid response.",
-};
 
 /** Keep startup and subsequent owner failures distinct, without surfacing private startup operands. */
 export class SshOwnerOperationError extends Error {
@@ -113,7 +63,7 @@ export function ownerFailure(error: unknown) {
   // The typed in-app credential prompt keeps its text and auth mode for the web.
   if (error instanceof SshTargetAuthRequiredError) return error;
   if (error instanceof PickerProofOwnerError) {
-    const message = ownerMessages[error.code] ?? "The SSH owner rejected this operation.";
+    const message = sshOwnerErrorMessage(error.code);
     return new SshOwnerOperationError(
       error.code,
       error.jumpFailure ? jumpFailureMessage(error.jumpFailure, error.code, message) : message,

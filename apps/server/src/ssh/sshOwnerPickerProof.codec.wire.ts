@@ -3,6 +3,7 @@ import {
   WireWriter,
   type WireReader,
 } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
+import { sshOwnerErrorMessage } from "./sshOwnerErrorMessages.ts";
 
 export const message = (field: number, write: (writer: WireWriter) => void) => {
   const body = new WireWriter();
@@ -80,7 +81,9 @@ export type PickerProofOwnerErrorCode =
   | (typeof sparseErrorCodes)[keyof typeof sparseErrorCodes]
   | "versionIncompatible"
   | "profileMismatch"
-  | "protocolError";
+  | "protocolError"
+  /** Client-only: the session queue is full, or a request waited past its turn deadline. */
+  | "ownerBusy";
 
 const jumpStages = [
   undefined,
@@ -100,7 +103,8 @@ export class PickerProofOwnerError extends Error {
     readonly code: PickerProofOwnerErrorCode,
     readonly jumpFailure?: JumpFailure,
   ) {
-    super(`SSH picker proof owner: ${code}`);
+    // Plain text for any surface that shows it; the typed `code` stays for logic and logs.
+    super(sshOwnerErrorMessage(code));
     this.name = "PickerProofOwnerError";
   }
 }

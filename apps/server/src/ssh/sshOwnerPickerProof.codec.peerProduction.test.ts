@@ -67,7 +67,9 @@ describe("U24 production peer codec", () => {
       { kind: "approvePeerPin", challenge, pairingId: PAIRING, user: "-l root" },
       { kind: "peerRelayOpen", lease, pairingId: "../pairing" },
     ] as const) {
-      expect(() => encode(operation as PeerProductionOperation)).toThrow(/invalidOperands/);
+      expect(() => encode(operation as PeerProductionOperation)).toThrow(
+        expect.objectContaining({ code: "invalidOperands" }),
+      );
     }
   });
 

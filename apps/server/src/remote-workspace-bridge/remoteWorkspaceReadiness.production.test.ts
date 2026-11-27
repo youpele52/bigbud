@@ -27,9 +27,9 @@ describe("production workspace readiness", () => {
   });
 
   it("refuses typed without a live owner and never falls back to a shell", async () => {
-    await expect(probeProductionWorkspaceReadiness(workspace, () => undefined)).rejects.toThrow(
-      /ownerUnavailable|unavailable/u,
-    );
+    await expect(
+      probeProductionWorkspaceReadiness(workspace, () => undefined),
+    ).rejects.toMatchObject({ code: "ownerUnavailable" });
   });
 
   it("refuses a missing workspace root before reaching the owner", async () => {

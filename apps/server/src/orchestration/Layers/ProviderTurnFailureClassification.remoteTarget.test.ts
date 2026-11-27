@@ -2,6 +2,8 @@ import { Cause } from "effect";
 import { describe, expect, it } from "vitest";
 
 import { ProviderAdapterProcessError } from "../../provider/Errors.ts";
+import { ownerFailure } from "../../ssh/sshOwnerOperation.errors.ts";
+import { PickerProofOwnerError } from "../../ssh/sshOwnerPickerProof.codec.wire.ts";
 import { RemoteTargetDisconnectedError } from "../../ssh/sshTargetDisconnects.ts";
 import {
   buildSshPasswordRequiredMessage,
@@ -56,5 +58,32 @@ describe("remote-target turn-start classification", () => {
   it("a plain ECONNRESET process error is still session-dead", () => {
     expect(classifyTurnStartFailure(processError("read ECONNRESET"))).toBe("session-dead");
     expect(describeRemoteTargetTurnStartFailure(processError("read ECONNRESET"))).toBeUndefined();
+  });
+
+  // A failed SSH owner request (the workspace bridge at session start) is the connection's
+  // failure, not a dead provider session: never "cannot be resumed" / fork-only.
+  it.each(["workspacePathDenied", "invalidOperands", "operationDenied", "ownerBusy"] as const)(
+    "a process error wrapping the SSH owner refusal %s is unknown, not session-dead",
+    (code) => {
+      const error = processError("bridge failed", new PickerProofOwnerError(code));
+      expect(classifyTurnStartFailure(error)).toBe("unknown");
+      expect(classifyTurnStartFailure(error, { dispatched: true })).toBe("unknown");
+      expect(classifyTurnStartFailure(processError("x", ownerFailure(error.cause)))).toBe(
+        "unknown",
+      );
+    },
+  );
+
+  it("maps SSH owner transport loss and Disconnect to the remote-target marker", () => {
+    expect(
+      describeRemoteTargetTurnStartFailure(
+        processError("x", new PickerProofOwnerError("transportLost")),
+      ),
+    ).toEqual({ reason: "unreachable" });
+    expect(
+      describeRemoteTargetTurnStartFailure(
+        processError("x", ownerFailure(new PickerProofOwnerError("targetDisconnected"))),
+      ),
+    ).toEqual({ reason: "disconnected" });
   });
 });
