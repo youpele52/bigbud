@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 import {
   Dialog,
   DialogDescription,
@@ -36,6 +38,11 @@ import { useSshConfigHosts } from "./SidebarRemoteWorkspaceDialog.sshConfigHosts
 import { useRemoteWorkspaceSourceInference } from "./SidebarRemoteWorkspaceDialog.sourceInference";
 import type { RemoteAgentInstallProgress } from "./Sidebar.remoteWorkspaceAgentInstall";
 import { SidebarRemoteAgentManualInstall } from "./SidebarRemoteAgentManualInstall";
+import { RemoteWorkspaceRuntimeAdvanced } from "./SidebarRemoteWorkspaceDialog.advanced";
+import {
+  useRemoteWorkspaceBigbudRuntime,
+  type BigbudRuntimeLocation,
+} from "./SidebarRemoteWorkspaceDialog.bigbudRuntime";
 import {
   devSshOwnerTargetId,
   RemoteWorkspaceDevOwnerControls,
@@ -98,6 +105,14 @@ export function SidebarRemoteWorkspaceDialog({
     busy: isVerifying || isSubmitting || error !== null || verificationMessage !== null,
     onAdopt: onAdoptConnectionSource,
   });
+
+  const [bigbudLocation, setBigbudLocation] = useState<BigbudRuntimeLocation>("local");
+  // Each opening starts on this machine: where bigbud runs is a choice, not a saved field.
+  useEffect(() => {
+    if (open) setBigbudLocation("local");
+  }, [open]);
+  const runtime = useRemoteWorkspaceBigbudRuntime({ open, draft, location: bigbudLocation });
+  const onServer = bigbudLocation === "server";
 
   const changeSource = (source: RemoteWorkspaceConnectionSource) => {
     if (!isEditing) rememberRemoteWorkspaceConnectionSource(source);
@@ -201,6 +216,16 @@ export function SidebarRemoteWorkspaceDialog({
             <RemoteWorkspaceAuthenticationFields draft={draft} onFieldChange={onFieldChange} />
           )}
 
+          <RemoteWorkspaceRuntimeAdvanced
+            key={`${mode}:${String(open)}`}
+            draft={draft}
+            onFieldChange={onFieldChange}
+            isEditing={isEditing}
+            location={bigbudLocation}
+            onLocationChange={setBigbudLocation}
+            runtime={runtime}
+          />
+
           {agentInstallProgress ? (
             <Alert variant="loading" role="status" className="text-xs leading-4">
               <AlertDescription>
@@ -247,26 +272,39 @@ export function SidebarRemoteWorkspaceDialog({
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button
-            size="sm"
-            disabled={
-              isSubmitting ||
-              isVerifying ||
-              devOwnerBrowseOnly ||
-              (devOwner !== undefined && createRemoteWorkspaceExecutionTargetId(draft) !== devOwner)
-            }
-            onClick={onSubmit}
-          >
-            {isSubmitting
-              ? isEditing
-                ? "Saving..."
-                : "Adding..."
-              : isVerifying
-                ? "Verifying..."
-                : isEditing
-                  ? "Save changes"
-                  : "Add remote workspace"}
-          </Button>
+          {onServer ? (
+            <Button
+              size="sm"
+              disabled={!runtime.profile || runtime.busy}
+              onClick={() =>
+                void runtime.openBackend().then((opened) => opened && onOpenChange(false))
+              }
+            >
+              Open remote backend
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              disabled={
+                isSubmitting ||
+                isVerifying ||
+                devOwnerBrowseOnly ||
+                (devOwner !== undefined &&
+                  createRemoteWorkspaceExecutionTargetId(draft) !== devOwner)
+              }
+              onClick={onSubmit}
+            >
+              {isSubmitting
+                ? isEditing
+                  ? "Saving..."
+                  : "Adding..."
+                : isVerifying
+                  ? "Verifying..."
+                  : isEditing
+                    ? "Save changes"
+                    : "Add remote workspace"}
+            </Button>
+          )}
         </DialogFooter>
       </DialogPopup>
     </Dialog>

@@ -135,7 +135,7 @@ describe("getProviderModelAvailability", () => {
       }),
     ).toMatchObject({
       unavailable: true,
-      unavailableMessage: "Provider cannot run on this Mac for a remote workspace",
+      unavailableMessage: "Provider cannot run on this computer for a remote workspace",
     });
   });
 

@@ -58,12 +58,16 @@ describe("SidebarRemoteWorkspaceDialog — SSH config source", () => {
     const methods = page.getByRole("group", { name: "Connection method" }).getByRole("button");
     await expect.element(methods.first()).toHaveTextContent(/Direct SSH/u);
     await expect.element(methods.first()).toHaveAttribute("aria-pressed", "true");
+    const advanced = page.getByRole("button", {
+      name: "Advanced: where bigbud and the AI provider run",
+    });
+    await expect.element(advanced).toHaveAttribute("aria-expanded", "false");
+    await advanced.click();
     await expect
-      .element(page.getByText("Where the AI provider runs", { exact: true }))
-      .toBeInTheDocument();
-    await expect.element(page.getByText(/Where bigbud runs: on this Mac/u)).toBeVisible();
+      .element(page.getByRole("group", { name: "Where bigbud runs" }).getByRole("button").first())
+      .toHaveAttribute("aria-pressed", "true");
     await expect
-      .element(page.getByRole("button", { name: "set up a remote backend →" }))
+      .element(page.getByRole("group", { name: "Where the AI provider runs" }))
       .toBeVisible();
   });
 
@@ -89,7 +93,7 @@ describe("SidebarRemoteWorkspaceDialog — SSH config source", () => {
 
     await expect.element(page.getByText("Connection method", { exact: true })).toBeInTheDocument();
     await expect
-      .element(page.getByText("Where the AI provider runs", { exact: true }))
+      .element(page.getByRole("button", { name: "Advanced: where bigbud and the AI provider run" }))
       .toBeInTheDocument();
     await expect.element(page.getByText(/Read from the SSH config on macbook/u)).toBeVisible();
     await page.getByRole("button", { name: "Add remote workspace" }).click();

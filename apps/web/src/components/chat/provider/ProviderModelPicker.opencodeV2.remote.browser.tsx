@@ -52,10 +52,12 @@ it.each([null, "opencodeV2"] as const)(
       if (lockedProvider === "opencodeV2") {
         await expect
           .element(page.getByRole("status"))
-          .toHaveTextContent("Provider cannot run on this Mac for a remote workspace");
+          .toHaveTextContent("Provider cannot run on this computer for a remote workspace");
       } else {
         await expect
-          .element(page.getByRole("menuitem", { name: /OpenCode Provider cannot run on this Mac/ }))
+          .element(
+            page.getByRole("menuitem", { name: /OpenCode Provider cannot run on this computer/ }),
+          )
           .toBeDisabled();
       }
       await expect

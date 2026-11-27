@@ -105,7 +105,7 @@ export function getProviderModelAvailability(input: {
     loading,
     unavailable,
     unavailableMessage: unsupportedRemoteWorkspace
-      ? "Provider cannot run on this Mac for a remote workspace"
+      ? "Provider cannot run on this computer for a remote workspace"
       : unavailableMessage,
   };
 }
