@@ -134,6 +134,26 @@ describe("Build B retirement record", () => {
     ),
   );
 
+  it.effect("records the drain trigger and reads pre-trigger records as undefined", () =>
+    fresh(
+      Effect.gen(function* () {
+        const sql = yield* migratedWithLegacyMarker;
+        yield* commitOwnerBuildRetirement(sql, { ...input, trigger: "desktop-updater" });
+        assert.equal((yield* readOwnerBuildRetirement(sql, scope))?.trigger, "desktop-updater");
+        // A record written before the field existed has no `trigger` key at all.
+        yield* commitOwnerBuildRetirement(sql, input);
+        const [row] = yield* sql<{ readonly detail: string }>`SELECT detail
+        FROM ssh_owner_retirement WHERE target_id = ${OWNER_BUILD_RETIREMENT_TARGET}`;
+        assert.isFalse(Object.hasOwn(JSON.parse(row!.detail) as object, "trigger"));
+        assert.equal((yield* readOwnerBuildRetirement(sql, scope))?.trigger, undefined);
+        yield* sql`UPDATE ssh_owner_retirement
+        SET detail = json_set(detail, '$.trigger', 'installer')
+        WHERE target_id = ${OWNER_BUILD_RETIREMENT_TARGET}`;
+        assert.isTrue(Exit.isFailure(yield* Effect.exit(readOwnerBuildRetirement(sql, scope))));
+      }),
+    ),
+  );
+
   it.effect("refuses a malformed record instead of guessing", () =>
     fresh(
       Effect.gen(function* () {

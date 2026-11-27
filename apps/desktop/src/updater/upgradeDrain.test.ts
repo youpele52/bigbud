@@ -90,7 +90,11 @@ describe("desktop updater upgrade drain (U5/U8)", () => {
       "The upgrade was cancelled. The upgrade was not started; bigbud and your terminals keep running.",
     ]);
     expect(coordinator.isInFlight()).toBe(false);
-    expect(control.requests[0]).toMatchObject({ consent: "ui", artifactId: ARTIFACT });
+    expect(control.requests[0]).toMatchObject({
+      consent: "ui",
+      artifactId: ARTIFACT,
+      trigger: "desktop-updater",
+    });
 
     await coordinator.install();
     expect(events).toEqual([
@@ -116,13 +120,34 @@ describe("desktop updater upgrade drain (U5/U8)", () => {
     expect(blocked[1]).toContain("consent-required");
   });
 
-  it("Windows keeps the existing install path because drain control is unsupported", async () => {
+  it("Windows keeps the existing install path unless the drain gate is on", async () => {
+    const request = vi.fn();
     const drain = createUpgradeDrain({
       stateDir: "/nonexistent",
       artifactId: ARTIFACT,
       platform: "win32",
-      request: vi.fn(),
+      env: {},
+      request,
     });
     await expect(drain()).resolves.toMatchObject({ kind: "skipped" });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it("Windows with the gate on drains through the loopback transport (not natively verified)", async () => {
+    const request = vi.fn(async () => ({ v: 1 as const, ok: true as const, status: "drained" }));
+    const onDrained = vi.fn();
+    const drain = createUpgradeDrain({
+      stateDir: "C:\\state",
+      artifactId: ARTIFACT,
+      platform: "win32",
+      env: { BIGBUD_WINDOWS_BACKEND_DRAIN: "1" },
+      request,
+      onDrained,
+    });
+    await expect(drain()).resolves.toEqual({ kind: "drained" });
+    expect(request).toHaveBeenCalledWith(
+      expect.objectContaining({ platform: "win32", consent: "ui", trigger: "desktop-updater" }),
+    );
+    expect(onDrained).toHaveBeenCalledOnce();
   });
 });

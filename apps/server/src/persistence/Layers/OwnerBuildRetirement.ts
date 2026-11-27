@@ -1,3 +1,7 @@
+import {
+  BACKEND_DRAIN_TRIGGERS,
+  type BackendDrainTrigger,
+} from "@bigbud/shared/backendDrain.client";
 import * as Clock from "effect/Clock";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
@@ -32,6 +36,11 @@ export interface OwnerBuildRetirementInput {
   readonly decision: "save-and-close" | "drain-now";
   /** Exact pane identities (thread/terminal/lease) the drain closed. */
   readonly drainedLeases: ReadonlyArray<string>;
+  /**
+   * Upgrade entry that asked for the drain. Records written before the field existed
+   * omit it and read back as `undefined` (they were all `cli-for-upgrade`-labelled).
+   */
+  readonly trigger?: BackendDrainTrigger | undefined;
   /** Hex owner epoch of the owner that shut down; empty when no owner was live. */
   readonly ownerEpoch: string;
   /** The owner's own shutdown report; absent when no owner was live. */
@@ -54,6 +63,7 @@ interface Detail {
   readonly decision: OwnerBuildRetirementInput["decision"];
   readonly drainedLeases: ReadonlyArray<string>;
   readonly owner: OwnerBuildRetirementOwner | null;
+  readonly trigger?: BackendDrainTrigger;
 }
 
 const isCount = (value: unknown) => Number.isSafeInteger(value) && (value as number) >= 0;
@@ -68,6 +78,7 @@ const parseDetail = (value: string): Detail => {
     (parsed.decision !== "save-and-close" && parsed.decision !== "drain-now") ||
     !Array.isArray(parsed.drainedLeases) ||
     parsed.drainedLeases.some((item) => typeof item !== "string") ||
+    (parsed.trigger !== undefined && !BACKEND_DRAIN_TRIGGERS.includes(parsed.trigger)) ||
     (owner !== null &&
       (typeof owner !== "object" ||
         !isCount(owner.masters) ||
@@ -91,6 +102,7 @@ export const writeOwnerBuildRetirement = Effect.fn("writeOwnerBuildRetirement")(
     decision: input.decision,
     drainedLeases: input.drainedLeases,
     owner: input.owner ?? null,
+    ...(input.trigger === undefined ? {} : { trigger: input.trigger }),
   } satisfies Detail);
   const [row] = yield* sql<{ readonly state: string }>`
     INSERT INTO ssh_owner_retirement
@@ -135,6 +147,7 @@ export const readOwnerBuildRetirement = Effect.fn("readOwnerBuildRetirement")(fu
     artifactId: detail.artifactId,
     decision: detail.decision,
     drainedLeases: detail.drainedLeases,
+    trigger: detail.trigger,
     ownerEpoch: row.ownerEpoch,
     owner: detail.owner ?? undefined,
     recordedAt: row.updatedAt,

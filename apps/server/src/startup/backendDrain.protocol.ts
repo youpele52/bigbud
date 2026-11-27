@@ -9,8 +9,10 @@
  */
 import {
   BACKEND_DRAIN_MAX_WAIT_MS,
+  BACKEND_DRAIN_TRIGGERS,
   BACKEND_DRAIN_VERSION,
   type BackendDrainConsent,
+  type BackendDrainTrigger,
 } from "@bigbud/shared/backendDrain.client";
 
 export {
@@ -18,8 +20,16 @@ export {
   BACKEND_DRAIN_MAX_WAIT_MS,
   BACKEND_DRAIN_VERSION,
   type BackendDrainConsent,
+  type BackendDrainTrigger,
 } from "@bigbud/shared/backendDrain.client";
 export const BACKEND_DRAIN_ADMISSION_MS = 2_000;
+/**
+ * Whole-connection bound for every drain transport (Unix socket and Windows loopback):
+ * admission, the longest UI-consent wait the request may ask for, and a reply-flush allowance.
+ * A shorter bound would cut a user who answers the consent dialog late.
+ */
+export const BACKEND_DRAIN_CONNECTION_LIFETIME_MS =
+  BACKEND_DRAIN_ADMISSION_MS + BACKEND_DRAIN_MAX_WAIT_MS + 5_000;
 
 export interface BackendDrainRequest {
   readonly v: 1;
@@ -28,6 +38,8 @@ export interface BackendDrainRequest {
   readonly artifactId: string;
   readonly consent: BackendDrainConsent;
   readonly waitMs: number;
+  /** Absent for requests from the CLI or older clients; see `BackendDrainTrigger`. */
+  readonly trigger?: BackendDrainTrigger;
 }
 
 export type BackendDrainStatus =
@@ -114,12 +126,17 @@ export function parseBackendDrainRequest(
     (request.consent !== "ui" && request.consent !== "non-interactive") ||
     typeof request.waitMs !== "number" ||
     !Number.isInteger(request.waitMs) ||
-    request.waitMs < 0
+    request.waitMs < 0 ||
+    (request.trigger !== undefined &&
+      !BACKEND_DRAIN_TRIGGERS.includes(request.trigger as BackendDrainTrigger))
   )
     return { error: "Request fields are invalid." };
   const keys = Object.keys(request);
   if (
-    keys.some((key) => !["v", "token", "method", "artifactId", "consent", "waitMs"].includes(key))
+    keys.some(
+      (key) =>
+        !["v", "token", "method", "artifactId", "consent", "waitMs", "trigger"].includes(key),
+    )
   )
     return { error: "Request contains unsupported fields." };
   return {
@@ -129,5 +146,6 @@ export function parseBackendDrainRequest(
     artifactId: request.artifactId,
     consent: request.consent,
     waitMs: Math.min(request.waitMs, BACKEND_DRAIN_MAX_WAIT_MS),
+    ...(request.trigger === undefined ? {} : { trigger: request.trigger as BackendDrainTrigger }),
   };
 }

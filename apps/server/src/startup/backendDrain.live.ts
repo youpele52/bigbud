@@ -1,4 +1,5 @@
 import { version } from "../../package.json" with { type: "json" };
+import type { BackendDrainTrigger } from "@bigbud/shared/backendDrain.client";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -65,6 +66,8 @@ export interface LiveBackendDrainDeps {
     readonly drainedLeases: ReadonlyArray<string>;
     readonly pendingItems: ReadonlyArray<string>;
     readonly owner?: OwnerDrainReport | undefined;
+    /** The upgrade entry that asked for this drain (absent on the wire = the CLI). */
+    readonly trigger: BackendDrainTrigger;
   }) => Effect.Effect<"committed" | "already-retired" | "conflict" | void, Error>;
   readonly releaseLock: Effect.Effect<void, Error>;
   /** Drains coordinator followers through the real peer coordinator; 0 when none. */
@@ -129,9 +132,10 @@ export function makeLiveBackendDrainHandler(deps: LiveBackendDrainDeps): Backend
         const selected = choiceFromDecision(decision);
         if (selected) choice = selected;
       }
+      const trigger = request.trigger ?? "cli-for-upgrade";
       const outcome = await Effect.runPromise(
         runLegacyDrain({
-          trigger: "cli-for-upgrade",
+          trigger,
           profileScope: deps.profileScope,
           artifactId: deps.artifactId,
           stopMonitors: reported(deps.stopMonitors),
@@ -156,7 +160,7 @@ export function makeLiveBackendDrainHandler(deps: LiveBackendDrainDeps): Backend
               }),
             ),
           ),
-          commit: (input) => deps.commit({ ...input, owner: ownerReport }),
+          commit: (input) => deps.commit({ ...input, owner: ownerReport, trigger }),
           releaseLock: deps.releaseLock,
           timeoutMs: 60_000,
         }),
@@ -195,6 +199,7 @@ export const commitOwnerBuildDrain = (
     artifactId: input.artifactId,
     decision: input.decision,
     drainedLeases: input.drainedLeases,
+    trigger: input.trigger,
     ownerEpoch: input.owner?.ownerEpoch ?? "",
     owner:
       input.owner?.attachCleared === undefined

@@ -1,8 +1,12 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { createConnection, createServer, type Socket } from "node:net";
 import type { OwnershipControl } from "./backendOwnership.record";
-
-const MAX_FRAME = 8192;
+import {
+  authenticatedPayload,
+  readFrames,
+  sendFrame,
+  signedEnvelope,
+} from "./loopbackControl.frames";
 export type OwnershipAction = "inspect" | "prepare" | "commit" | "status";
 export interface OwnershipRequest {
   readonly version: 1;
@@ -19,57 +23,13 @@ export function ownershipIdentity(
   return JSON.stringify([record.pid, record.startedAt, record.machineId, record.nonce, stateDir]);
 }
 
-function signature(secret: string, challenge: string, payload: string): string {
-  return createHmac("sha256", secret)
-    .update(`bigbud.handoff.v1\0${challenge}\0${payload}`)
-    .digest("hex");
-}
-
-function authenticated(secret: string, challenge: string, raw: string): string {
-  const envelope = JSON.parse(raw) as { payload?: unknown; mac?: unknown };
-  if (
-    typeof envelope.payload !== "string" ||
-    typeof envelope.mac !== "string" ||
-    !/^[a-f0-9]{64}$/.test(envelope.mac)
-  )
-    throw new Error("owner_unverified");
-  const expected = signature(secret, challenge, envelope.payload);
-  if (!timingSafeEqual(Buffer.from(expected, "hex"), Buffer.from(envelope.mac, "hex")))
-    throw new Error("owner_unverified");
-  return envelope.payload;
-}
-
-function send(socket: Socket, value: unknown): void {
-  const bytes = Buffer.from(JSON.stringify(value));
-  if (bytes.length > MAX_FRAME) throw new Error("control_frame_too_large");
-  const header = Buffer.alloc(4);
-  header.writeUInt32BE(bytes.length);
-  socket.write(Buffer.concat([header, bytes]));
-}
-
-async function* frames(socket: Socket): AsyncGenerator<string> {
-  let buffered = Buffer.alloc(0);
-  let count = 0;
-  for await (const chunk of socket) {
-    buffered = Buffer.concat([buffered, Buffer.from(chunk)]);
-    if (buffered.length > MAX_FRAME * 2 + 8) throw new Error("control_frame_too_large");
-    while (buffered.length >= 4) {
-      const size = buffered.readUInt32BE();
-      if (size === 0 || size > MAX_FRAME || count >= 2) throw new Error("invalid_control_frame");
-      if (buffered.length < size + 4) break;
-      const raw = buffered.subarray(4, size + 4).toString("utf8");
-      buffered = buffered.subarray(size + 4);
-      count++;
-      yield raw;
-    }
-  }
-  if (buffered.length) throw new Error("truncated_control_frame");
-}
-
-function signed(secret: string, challenge: string, value: unknown) {
-  const payload = JSON.stringify(value);
-  return { payload, mac: signature(secret, challenge, payload) };
-}
+const DOMAIN = "bigbud.handoff.v1";
+const authenticated = (secret: string, challenge: string, raw: string) =>
+  authenticatedPayload(DOMAIN, secret, challenge, raw);
+const signed = (secret: string, challenge: string, value: unknown) =>
+  signedEnvelope(DOMAIN, secret, challenge, value);
+const send = sendFrame;
+const frames = readFrames;
 
 export async function requestOwnershipControl(
   control: OwnershipControl,

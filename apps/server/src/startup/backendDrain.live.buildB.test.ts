@@ -94,7 +94,25 @@ it.layer(NodeSqliteClient.layerMemory())("Build B upgrade drain", (it) => {
       });
       assert.deepEqual(record?.drainedLeases, []);
       assert.deepEqual(record?.owner, { masters: 1, leases: 2, attachCleared: true });
+      // A request without a trigger is the CLI's `backend stop --for-upgrade`.
+      assert.equal(record?.trigger, "cli-for-upgrade");
       assert.deepEqual(yield* readLegacyRetirement(sql, "backend"), before);
+    }),
+  );
+
+  it.effect("labels a desktop updater drain distinctly from the CLI in B's record", () =>
+    Effect.gen(function* () {
+      yield* runMigrations({ toMigrationInclusive: 187 });
+      const sql = yield* SqlClient.SqlClient;
+      const response = yield* Effect.promise(() =>
+        handlerFor((input) => commitOwnerBuildDrain(sql, input))({
+          ...request,
+          consent: "non-interactive",
+          trigger: "desktop-updater",
+        }),
+      );
+      assert.deepInclude(response, { ok: true, status: "drained" });
+      assert.equal((yield* readOwnerBuildRetirement(sql, "backend"))?.trigger, "desktop-updater");
     }),
   );
 
