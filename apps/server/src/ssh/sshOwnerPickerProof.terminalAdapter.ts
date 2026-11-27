@@ -111,31 +111,37 @@ export function makePickerProofTerminalAdapter(
     owner: PickerProofTerminalAdapterClient,
     lease: Uint8Array,
     afterSequence: number,
+    skipGap = false,
   ) =>
     verifyProofTerminalReplay(
       lease,
       afterSequence,
       await owner.replayProofTerminal(lease, afterSequence),
+      skipGap,
     );
   async function attach(
     receipt: PickerProofTerminal,
     lease: Uint8Array,
     binding: NativeDirectSshTerminalBinding,
     signal: AbortSignal,
-    recovered = false,
+    reattaching = false,
   ) {
     signal.throwIfAborted();
     if (!receipt.live && !interactive) throw new Error("The proof PTY is not live.");
     // A cold observer needs the complete byte prefix from zero, not an arbitrary retained tail.
-    const cut = await useBinding(binding, signal, (owner) => replay(owner, lease, 0));
+    // Only an interactive reattach whose ring overran while detached skips the evicted prefix
+    // (as a live poll does); the cut is then not from birth, so it never claims full history.
+    const skipGap = interactive && reattaching;
+    const cut = await useBinding(binding, signal, (owner) => replay(owner, lease, 0, skipGap));
     signal.throwIfAborted();
     if (recoverRetained) nextInput = receipt.nextInputSequence;
     if (!receipt.live) exited = receipt;
     observer = makeProofObserver(receipt.pid, lease, binding, { ...cut, final: !receipt.live });
+    const fromStart = reattaching && recoverRetained && cut.firstRetainedSequence === 1;
     return {
       binding,
       process: observer,
-      ...(recovered ? { recoveredHistoryFromStart: true as const } : {}),
+      ...(fromStart ? { recoveredHistoryFromStart: true as const } : {}),
     };
   }
 
@@ -202,7 +208,7 @@ export function makePickerProofTerminalAdapter(
           lease,
           binding,
           signal,
-          recoverRetained,
+          true,
         );
       }),
     async status(binding, signal) {
@@ -246,7 +252,8 @@ export function makePickerProofTerminalAdapter(
                     : undefined;
                 if (status) nextStatusAt = Date.now() + STATUS_INTERVAL_MS;
                 lifetime.signal.throwIfAborted();
-                const received = await replay(owner, lease, afterSequence);
+                // A live interactive pane skips output its ring overran (a flood), like scrollback.
+                const received = await replay(owner, lease, afterSequence, interactive);
                 if (status && !status.live) {
                   exited = status;
                   return { ...received, final: true };
