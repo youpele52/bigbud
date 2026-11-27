@@ -1,10 +1,14 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { ThreadId } from "@bigbud/contracts/core/baseSchemas";
 import { TerminalLifecycleStatus } from "./TerminalLifecycleStatus";
 import {
   TerminalViewportToasts,
   type TerminalViewportToastState,
 } from "./TerminalViewportStatus.toasts";
+import { useThreadRemoteTarget } from "../../hooks/useThreadRemoteTarget";
+import { describeSshTargetNow } from "../remote/SshTargetLine.target";
+import { formatSshTargetName } from "../remote/SshTargetLine.logic";
+import { presentSshErrorMessage } from "../remote/SshSignIn.logic";
 
 /** Report terminal transitions without covering the prompt or terminal output. */
 export function TerminalViewportStatus(
@@ -23,9 +27,28 @@ export function TerminalViewportStatus(
       toastsRef.current = null;
     };
   }, [input.threadId, input.terminalId]);
+  // An SSH workspace's terminal failure names its host (display name), never a raw id.
+  const remote = useThreadRemoteTarget(input.threadId, undefined);
+  const shown = useMemo(() => {
+    if (!remote) return input;
+    const host = describeSshTargetNow(remote.executionTargetId);
+    return {
+      ...input,
+      hostName: host ? formatSshTargetName(host) : remote.hostLabel,
+      ...(input.deliveryError
+        ? {
+            deliveryError: presentSshErrorMessage(
+              input.deliveryError,
+              host,
+              remote.executionTargetId,
+            ),
+          }
+        : {}),
+    };
+  }, [input, remote]);
   useEffect(() => {
-    toastsRef.current?.update(input);
-  }, [input]);
+    toastsRef.current?.update(shown);
+  }, [shown]);
   return (
     <TerminalLifecycleStatus
       threadId={input.threadId}

@@ -33,6 +33,13 @@ export interface NativeDirectSshTerminalStatus {
   readonly state: "live" | "exited" | "unknown";
 }
 
+/**
+ * The owner refused a new pane before anything started (no lease, no reservation, no child),
+ * for example because the host already has as many terminals as allowed. Its message is
+ * already user-facing; the pane is not reserved.
+ */
+export class NativeDirectSshTerminalRefusedError extends Error {}
+
 export interface NativeDirectSshTerminalOwner {
   /** No child may start here. Prepare a unique lease bound to this intent; unused grants expire. */
   readonly prepareOpen: (

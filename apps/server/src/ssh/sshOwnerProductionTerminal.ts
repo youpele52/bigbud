@@ -4,9 +4,10 @@ import { isRemoteAgentExecutionTarget } from "../remote-agent/remoteAgentDefault
 import type { RemoteAgentOwnerStore } from "../remote-agent/remoteAgentOwners.ts";
 import type { RemoteAgentRuntime } from "../remote-agent/remoteAgentRuntime.ts";
 import { nativeDirectSshBinding } from "../terminal-host/localTerminalHost.directSsh.owner.lifecycle.ts";
-import type {
-  NativeDirectSshTerminalBinding,
-  NativeDirectSshTerminalOwner,
+import {
+  NativeDirectSshTerminalRefusedError,
+  type NativeDirectSshTerminalBinding,
+  type NativeDirectSshTerminalOwner,
 } from "../terminal-host/localTerminalHost.directSsh.owner.port.ts";
 import {
   makeNativeDirectSshQuitCloser,
@@ -22,13 +23,19 @@ import {
   type PtySpawnInput,
 } from "../terminal/Services/PTY.ts";
 import { parseSshExecutionTarget } from "./sshExecutionTarget.ts";
+import { RemoteAgentPtyLimitError } from "../remote-agent/remoteAgentPtyClient.types.ts";
 import { PickerProofOwnerError } from "./sshOwnerPickerProof.client.ts";
+import type { TargetBinding } from "./sshOwnerPickerProof.client.session.bind.ts";
 import type { PickerProofBoundTarget } from "./sshOwnerPickerProof.client.session.types.ts";
 import {
   makePickerProofTerminalAdapter,
   type PickerProofTerminalAdapterClient,
 } from "./sshOwnerPickerProof.terminalAdapter.ts";
-import type { SshOwnerProductionRegistration } from "./sshOwnerProductionRegistry.ts";
+import {
+  sshOwnerProductionRecentlyLost,
+  type SshOwnerProductionRegistration,
+} from "./sshOwnerProductionRegistry.ts";
+import { OWNER_REATTACH_WAIT_MS, withOwnerReattach } from "./sshOwnerProductionRetry.ts";
 import { descriptorServesTarget } from "./sshOwnerProductionTargets.ts";
 
 /**
@@ -63,27 +70,84 @@ export interface SshOwnerProductionTerminalOptions {
 export const isProductionDirectSshTarget = (id: string | undefined): id is string =>
   parseSshExecutionTarget(id) !== null && !isRemoteAgentExecutionTarget(id);
 
+/** The live owner's terminal client for this exact runtime target. */
+async function terminalClientOn(
+  live: SshOwnerProductionRegistration,
+  targetId: string,
+  binding: TargetBinding,
+): Promise<TerminalClient> {
+  const descriptor = await live.descriptorFor(targetId);
+  if (!descriptorServesTarget(descriptor, targetId))
+    throw new PickerProofOwnerError("targetMismatch");
+  const bound = live.handle.target(descriptor, binding);
+  return Object.assign(Object.create(bound) as PickerProofBoundTarget, {
+    ownerEpoch: Uint8Array.from(live.handle.ownerEpoch),
+  });
+}
+
 /** Runs `use` with the live owner's client for this exact runtime target. */
 export async function withProductionTerminalOwner<A>(
   read: ProductionRead,
   targetId: string,
   use: (owner: TerminalClient) => Promise<A>,
+  signal?: AbortSignal,
 ): Promise<A> {
   const live = read();
   // A missing or dead owner is host loss: the durable lease is kept, never replaced.
   if (!live) throw new NativeSshPtyHostLostError();
-  const descriptor = await live.descriptorFor(targetId);
-  if (!descriptorServesTarget(descriptor, targetId))
-    throw new PickerProofOwnerError("targetMismatch");
-  const bound = live.handle.target(descriptor);
-  const client = Object.assign(Object.create(bound) as PickerProofBoundTarget, {
-    ownerEpoch: Uint8Array.from(live.handle.ownerEpoch),
-  });
   try {
-    return await use(client);
+    return await use(await terminalClientOn(live, targetId, { signal }));
   } catch (cause) {
     if (cause instanceof PickerProofOwnerError && cause.code === "ownerUnavailable")
       throw new NativeSshPtyHostLostError();
+    throw cause;
+  }
+}
+
+/**
+ * Runs `use` on the live owner for work that holds no lease yet (a new pane's reservation, a
+ * folder probe): an owner being respawned (about 1 s) is waited for within the request's
+ * deadline, as Files and Git do, instead of being host loss. Work that reached a lost owner
+ * and is unsafe to repeat is not repeated (`withOwnerReattach`).
+ */
+async function withRespawnedOwner<A>(
+  read: ProductionRead,
+  targetId: string,
+  use: (owner: TerminalClient) => Promise<A>,
+  signal?: AbortSignal,
+): Promise<A> {
+  return withOwnerReattach(
+    read,
+    async (live, dispatches) => use(await terminalClientOn(live, targetId, { signal, dispatches })),
+    signal === undefined ? {} : { signal },
+  );
+}
+
+/**
+ * A brand-new pane's reservation; existing panes keep host-loss semantics. A full host is
+ * `sshTerminalLimit`, carried as the host-limit refusal the terminal manager turns into the
+ * app's terminal-limit dialog (`livePanes`: this host's open panes, for its count). A missing
+ * owner after the respawn wait is `sshOwnerUnavailable`. Nothing was started for either.
+ */
+export async function withNewTerminalOwner<A>(
+  read: ProductionRead,
+  targetId: string,
+  use: (owner: TerminalClient) => Promise<A>,
+  signal?: AbortSignal,
+  livePanes: () => number = () => 0,
+): Promise<A> {
+  try {
+    return await withRespawnedOwner(read, targetId, use, signal);
+  } catch (cause) {
+    if (!(cause instanceof PickerProofOwnerError)) throw cause;
+    if (cause.code === "terminalLimit") {
+      const count = livePanes();
+      throw new NativeDirectSshTerminalRefusedError(`sshTerminalLimit: ${cause.message}`, {
+        cause: new RemoteAgentPtyLimitError(cause.message, { limit: count, liveCount: count }),
+      });
+    }
+    if (cause.code === "ownerUnavailable")
+      throw new NativeDirectSshTerminalRefusedError(`sshOwnerUnavailable: ${cause.message}`);
     throw cause;
   }
 }
@@ -96,18 +160,33 @@ export function makeProductionTerminalPort(read: ProductionRead): NativeDirectSs
   readonly liveLeases: () => number;
 } {
   const adapters = new Map<string, NativeDirectSshTerminalOwner>();
-  const fresh = (targetId: string, recover: boolean) =>
-    makePickerProofTerminalAdapter(
-      { withOwner: (use) => withProductionTerminalOwner(read, targetId, use) },
+  const fresh = (targetId: string, recover: boolean) => {
+    // Until its reservation exists, a new pane waits out an owner respawn (`withNewTerminalOwner`).
+    const phase: { reserving: boolean; signal?: AbortSignal } = { reserving: !recover };
+    const port = makePickerProofTerminalAdapter(
+      {
+        withOwner: (use) =>
+          phase.reserving
+            ? withNewTerminalOwner(
+                read,
+                targetId,
+                use,
+                phase.signal,
+                () => [...adapters.keys()].filter((key) => key.startsWith(`${targetId}\0`)).length,
+              )
+            : withProductionTerminalOwner(read, targetId, use),
+      },
       targetId,
       recover,
     ).port;
+    return { port, phase };
+  };
   const lookup = (binding: NativeDirectSshTerminalBinding, recover: boolean) => {
     const existing = adapters.get(leaseKey(binding));
     if (existing) return existing;
     // A lease from an earlier backend is adopted attach-only; the owner proves it.
     if (!recover) throw new Error("No prepared native SSH terminal matches this lease.");
-    const adopted = fresh(binding.targetId, true);
+    const adopted = fresh(binding.targetId, true).port;
     adapters.set(leaseKey(binding), adopted);
     return adopted;
   };
@@ -120,10 +199,16 @@ export function makeProductionTerminalPort(read: ProductionRead): NativeDirectSs
   };
   return {
     async prepareOpen(input, signal) {
-      const port = fresh(input.targetId, false);
-      const binding = await port.prepareOpen(input, signal);
-      adapters.set(leaseKey(binding), port);
-      return binding;
+      const { port, phase } = fresh(input.targetId, false);
+      phase.signal = signal;
+      try {
+        const binding = await port.prepareOpen(input, signal);
+        adapters.set(leaseKey(binding), port);
+        return binding;
+      } finally {
+        phase.reserving = false;
+        delete phase.signal;
+      }
     },
     open: async (input, binding, signal) => lookup(binding, false).open(input, binding, signal),
     reattach: async (binding, signal) => lookup(binding, true).reattach(binding, signal),
@@ -172,7 +257,9 @@ export function makeSshOwnerProductionTerminal(options: SshOwnerProductionTermin
       },
       spawn: (input) => {
         if (!isProductionDirectSshTarget(input.executionTargetId)) return original.spawn(input);
-        if (!read()) return refuse("sshOwnerUnavailable: The SSH owner is not running.");
+        // An owner being respawned is waited for by the new pane's reservation.
+        if (!read() && !sshOwnerProductionRecentlyLost(OWNER_REATTACH_WAIT_MS))
+          return refuse("sshOwnerUnavailable: The SSH owner is not running.");
         // The manager's legacy executable, argv and env are not native launch operands.
         return native.spawn(input);
       },
@@ -187,8 +274,12 @@ export function makeSshOwnerProductionTerminal(options: SshOwnerProductionTermin
       // The owner probe resolves the exact absolute directory; `~` stays refused.
       if (input.home || !input.cwd.startsWith("/"))
         throw new Error("A native SSH terminal needs an absolute remote directory.");
-      const cwd = await withProductionTerminalOwner(read, input.executionTargetId, (owner) =>
-        owner.probeProofTerminalCwd(input.cwd),
+      // A new pane's folder probe holds no lease: it waits out an owner respawn too.
+      const cwd = await withRespawnedOwner(
+        read,
+        input.executionTargetId,
+        (owner) => owner.probeProofTerminalCwd(input.cwd),
+        signal,
       );
       signal.throwIfAborted();
       return { kind: "resolved", cwd };

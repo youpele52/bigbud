@@ -184,4 +184,20 @@ describe("terminal status toasts", () => {
     expect(toastManager.close).toHaveBeenCalledWith("toast-1");
     toasts.dispose();
   });
+
+  it("names an SSH workspace's host in a terminal startup failure", () => {
+    const toasts = new TerminalViewportToasts(threadId);
+    toasts.update(
+      state({
+        inputEnabled: false,
+        startupFailed: true,
+        hostName: "CAESAR",
+        deliveryError: "The SSH connection did not become ready in time.",
+      }),
+    );
+    expect(toastManager.add).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Terminal 1 on CAESAR: terminal startup failed" }),
+    );
+    toasts.dispose();
+  });
 });

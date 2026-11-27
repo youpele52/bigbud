@@ -16,13 +16,18 @@ import {
   isProductionDirectSshTarget,
   makeSshOwnerProductionTerminal,
 } from "./sshOwnerProductionTerminal.ts";
-import type { SshOwnerProductionRegistration } from "./sshOwnerProductionRegistry.ts";
+import {
+  sshOwnerProductionRecentlyLost,
+  type SshOwnerProductionRegistration,
+} from "./sshOwnerProductionRegistry.ts";
+import { OWNER_REATTACH_WAIT_MS } from "./sshOwnerProductionRetry.ts";
 
 /**
  * The production terminal composition is built from the live owner's own
  * artifact, so durable lease rows name the native owner that holds them. The
  * owner may open after the terminal manager starts; until then, and after its
- * death, direct SSH spawns refuse typed and nothing routes to legacy SSH.
+ * death once no respawn is under way, direct SSH spawns refuse typed and nothing
+ * routes to legacy SSH. During a respawn new panes wait for the next owner.
  *
  * @module sshOwnerProductionTerminal.lazy
  */
@@ -60,7 +65,10 @@ export function makeLazySshOwnerProductionTerminal(options: LazyProductionTermin
     | undefined;
   const current = () => {
     const artifactPath = options.read()?.handle.artifactPath;
-    if (!artifactPath) return undefined;
+    // While a lost owner is respawned (same artifact), the built composition stays in use:
+    // a new pane waits there for the next owner instead of being refused at once.
+    if (!artifactPath)
+      return sshOwnerProductionRecentlyLost(OWNER_REATTACH_WAIT_MS) ? built?.value : undefined;
     if (built?.artifactPath !== artifactPath) {
       built = {
         artifactPath,

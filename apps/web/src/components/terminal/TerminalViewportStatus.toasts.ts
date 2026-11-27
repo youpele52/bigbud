@@ -14,6 +14,8 @@ export interface TerminalViewportToastState {
   restartDelivery?: () => void;
   gpuRequested: boolean;
   terminalLabel: string;
+  /** The SSH host's display name, for a remote workspace's terminal. */
+  hostName?: string | undefined;
   visible: boolean;
   startupPending?: boolean;
   startupFailed?: boolean;
@@ -57,7 +59,7 @@ export class TerminalViewportToasts {
       this.show(this.input, `${state.terminalLabel}:${description}`, {
         type: state.deliveryError ? "error" : "loading",
         title: state.deliveryError
-          ? `${state.terminalLabel}: ${state.startupFailed ? "terminal startup failed" : "terminal input paused"}`
+          ? `${state.terminalLabel}${state.hostName ? ` on ${state.hostName}` : ""}: ${state.startupFailed ? "terminal startup failed" : "terminal input paused"}`
           : `${state.terminalLabel}: ${state.startupPending ? "resolving terminal folder" : "restoring terminal history"}`,
         description:
           state.deliveryError &&

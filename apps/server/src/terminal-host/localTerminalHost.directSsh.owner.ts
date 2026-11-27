@@ -20,9 +20,10 @@ import {
   NATIVE_SSH_CONNECTION_PREFIX,
   observeNativeHostFailure,
 } from "./localTerminalHost.directSsh.owner.lifecycle.ts";
-import type {
-  NativeDirectSshTerminalOpen,
-  NativeDirectSshTerminalOwner,
+import {
+  NativeDirectSshTerminalRefusedError,
+  type NativeDirectSshTerminalOpen,
+  type NativeDirectSshTerminalOwner,
 } from "./localTerminalHost.directSsh.owner.port.ts";
 
 export interface NativeDirectSshTerminalOptions {
@@ -252,9 +253,12 @@ export function makeNativeDirectSshTerminal(
         catch: (cause) =>
           new PtySpawnError({
             adapter: "native-ssh-owner",
+            // A refusal keeps its cause: a full host becomes the terminal-limit dialog.
+            ...(cause instanceof NativeDirectSshTerminalRefusedError ? { cause } : {}),
             message:
               cause instanceof NativeTerminalPolicyError ||
-              cause instanceof NativeSshPtyHostLostError
+              cause instanceof NativeSshPtyHostLostError ||
+              cause instanceof NativeDirectSshTerminalRefusedError
                 ? cause.message
                 : "sshOwnerUnavailable: The native SSH terminal could not be confirmed; no replacement was started.",
           }),

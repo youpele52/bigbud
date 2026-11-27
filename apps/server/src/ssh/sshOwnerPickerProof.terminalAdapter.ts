@@ -316,6 +316,7 @@ export function makePickerProofTerminalAdapter(
                 nextInput = recoverRetained ? receipt.nextInputSequence : sequence + 1;
                 if (!receipt.live) break; // The next poll drains the verified exit's output.
               }
+              output.nudge();
             } catch (cause) {
               // A lost acknowledgement may already have applied the write. Never replay it
               // or reuse its sequence from a subsequent observer.
@@ -340,6 +341,7 @@ export function makePickerProofTerminalAdapter(
             ),
           );
           if (!receipt.live && !interactive) throw new Error("The proof PTY is not live.");
+          output.nudge();
         });
       },
       kill(signal) {
