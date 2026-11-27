@@ -187,9 +187,11 @@ export function ThreadRemoteTargetGate({
       data-remote-target-gate={state.kind}
     >
       <GateIcon tone={copy.tone} />
-      <p className={`max-w-sm text-sm font-medium ${TONE_CLASS[copy.tone]}`}>{copy.title}</p>
+      <p className={`max-w-sm text-sm font-medium wrap-break-word ${TONE_CLASS[copy.tone]}`}>
+        {copy.title}
+      </p>
       {copy.description ? (
-        <p className="max-w-sm text-xs text-muted-foreground">{copy.description}</p>
+        <p className="max-w-sm text-xs wrap-break-word text-muted-foreground">{copy.description}</p>
       ) : null}
       <p className="max-w-sm text-xs text-muted-foreground">
         Your thread history is safe. It opens when the connection is back.

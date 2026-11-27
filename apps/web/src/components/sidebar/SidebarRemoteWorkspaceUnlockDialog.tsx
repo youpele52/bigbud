@@ -42,7 +42,7 @@ export function SidebarRemoteWorkspaceUnlockDialog({ state: s }: { readonly stat
       description={
         <>
           bigbud needs the passphrase for{" "}
-          <span className="break-all font-light">&quot;{s.remoteWorkspaceUnlockKeyPath}&quot;</span>{" "}
+          <span className="break-all font-mono text-xs">{s.remoteWorkspaceUnlockKeyPath}</span>{" "}
           before it can verify and {s.remoteWorkspaceDialogMode === "edit" ? "update" : "add"} this
           remote workspace.
         </>

@@ -50,6 +50,19 @@ describe("SSH owner fence notice", () => {
     expect(mocks.drain).not.toHaveBeenCalled();
   });
 
+  it("uses the shared warning alert surface and the shared alert dialog layout", async () => {
+    const screen = await render(<SshOwnerFenceNotice />);
+    await expect.element(screen.getByText("SSH is paused")).toBeVisible();
+    const notice = document.querySelector<HTMLElement>('[data-testid="ssh-owner-fence-notice"]')!;
+    expect(notice.dataset.slot).toBe("alert");
+    expect(notice.dataset.status).toBe("warning");
+    expect(notice.className).toContain("border-l-warning");
+    await screen.getByRole("button", { name: "Review drain" }).click();
+    await expect.element(screen.getByText("thread-a")).toBeVisible();
+    expect(document.querySelector('[data-slot="alert-dialog-header"]')).not.toBeNull();
+    expect(document.querySelector('[data-slot="alert-dialog-footer"]')).not.toBeNull();
+  });
+
   it("renders nothing when SSH is not fenced", async () => {
     mocks.get.mockResolvedValue({ state: "inactive" });
     const screen = await render(<SshOwnerFenceNotice />);

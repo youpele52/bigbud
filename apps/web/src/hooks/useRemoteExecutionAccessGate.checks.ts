@@ -15,7 +15,7 @@ import {
 export function formatRemoteExecutionToastDescription(
   check: Pick<RemoteExecutionCheckState, "message" | "tip">,
 ) {
-  return check.tip ? `${check.message} ${check.tip}` : check.message;
+  return check.tip ? `${check.message}\n${check.tip}` : check.message;
 }
 
 type ActiveRemoteExecutionCheck = {
@@ -97,6 +97,8 @@ export function showRemoteExecutionFailureToast(input: {
     type: "error" as const,
     title: input.unavailableTitle ?? "Remote project unavailable",
     description: formatRemoteExecutionToastDescription(input.check),
+    // Actionable failure: show the whole reason and tip with Retry, never an inner scrollbar.
+    data: { fitContent: true },
     actionProps: {
       children: "Retry",
       onClick: () => {

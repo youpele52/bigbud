@@ -54,8 +54,8 @@ function RemoteExecutionAuthDialog() {
       description={
         <>
           bigbud needs the passphrase for{" "}
-          <span className="break-all font-light">
-            &quot;{access.remoteExecutionAuthPromptLabel}&quot;
+          <span className="break-all font-mono text-xs">
+            {access.remoteExecutionAuthPromptLabel}
           </span>{" "}
           before it can access this remote workspace.
         </>

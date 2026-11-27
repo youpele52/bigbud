@@ -9,6 +9,8 @@ export type ThreadToastData = {
   dismissAfterVisibleMs?: number;
   hideOnActiveThread?: boolean;
   hideCopyButton?: boolean;
+  /** Grow to fit a long actionable message (viewport-capped) instead of scrolling inside the card. */
+  fitContent?: boolean;
   icon?: "wifi";
   /** Marks an ongoing condition so a dismissed notice is not immediately re-shown. */
   conditionKey?: string;

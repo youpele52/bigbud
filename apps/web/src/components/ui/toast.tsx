@@ -146,6 +146,7 @@ function Toasts({ position, limit }: { position: ToastPosition; limit: number })
                 "absolute z-[calc(9999-var(--toast-index))] h-(--toast-calc-height) w-full select-none [-webkit-app-region:no-drag] rounded-lg border not-dark:bg-clip-padding text-popover-foreground shadow-lg/5 [transition:transform_.5s_cubic-bezier(.22,1,.36,1),opacity_.5s,height_.15s] before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] before:shadow-[0_1px_--theme(--color-black/4%)] dark:before:shadow-[0_-1px_--theme(--color-white/6%)]",
                 SOLID_FLOATING_SURFACE_CLASS_NAME,
                 "min-h-(--toast-min-height) max-h-(--toast-max-height) [--toast-min-height:--spacing(12)] [--toast-max-height:--spacing(30)]",
+                toast.data?.fitContent && "[--toast-max-height:min(--spacing(80),70vh)]",
                 // Severity remains visible even for notifications without an icon.
                 statusSurfaceAccent(toast.type),
                 // Base positioning using data-position
@@ -197,6 +198,7 @@ function Toasts({ position, limit }: { position: ToastPosition; limit: number })
               )}
               data-position={position}
               data-slot="toast-popup"
+              data-fit-content={toast.data?.fitContent ? "" : undefined}
               key={toast.id}
               style={
                 {

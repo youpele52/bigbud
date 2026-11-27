@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { Label } from "../ui/label";
 import { useSshKeyboardInteractiveLogin } from "./SshKeyboardInteractiveDialog.logic";
 
 interface SshKeyboardInteractiveDialogProps {
@@ -63,13 +64,22 @@ export function SshKeyboardInteractiveDialog({
         </DialogHeader>
 
         <DialogPanel className="space-y-3">
-          {prompt?.name ? <p className="text-sm font-medium">{prompt.name}</p> : null}
+          {prompt?.name ? (
+            <p className="text-sm font-medium wrap-break-word">{prompt.name}</p>
+          ) : null}
           {prompt?.instruction ? (
-            <p className="text-xs text-muted-foreground">{prompt.instruction}</p>
+            <p className="text-xs wrap-break-word whitespace-pre-line text-muted-foreground">
+              {prompt.instruction}
+            </p>
           ) : null}
           {prompt ? (
-            <label htmlFor="ssh-keyboard-interactive-answer" className="block">
-              <span className="text-xs font-medium text-foreground">{prompt.prompt}</span>
+            <div>
+              <Label
+                htmlFor="ssh-keyboard-interactive-answer"
+                className="text-xs wrap-break-word sm:text-xs"
+              >
+                {prompt.prompt}
+              </Label>
               <Input
                 id="ssh-keyboard-interactive-answer"
                 autoFocus
@@ -91,14 +101,14 @@ export function SshKeyboardInteractiveDialog({
                 Prompt {prompt.round}. {prompt.attemptsRemaining}{" "}
                 {prompt.attemptsRemaining === 1 ? "attempt" : "attempts"} left.
               </span>
-            </label>
+            </div>
           ) : (
             <p className="text-xs text-muted-foreground">
               {login.finished ? "The login stopped." : "Waiting for the SSH server..."}
             </p>
           )}
           {error ? (
-            <p role="alert" className="text-destructive text-xs leading-4">
+            <p role="alert" className="text-xs leading-4 wrap-break-word text-destructive">
               {error}
             </p>
           ) : null}
