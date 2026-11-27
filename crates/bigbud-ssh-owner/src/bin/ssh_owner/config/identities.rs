@@ -2,13 +2,13 @@
 //! the home-rooted production scope uses OpenSSH's default identities, in the
 //! order of OpenSSH 10.5 (`ssh_config(5)`), keeping only keys that exist and
 //! pass the owner's private-key rule (owned by the account, readable by no one
-//! else, bounded). None at all is still refused; the fixture scope never
-//! defaults.
+//! else, bounded). None at all is refused unless an agent may hold the key
+//! (U33); the fixture scope never defaults.
 
-use super::UNSUPPORTED;
 use super::diagnostic::{ConfigDiagnostic, ConfigFailure, Directive, Located, SourceClass};
 use super::paths::{self, Route};
 use super::source::Scope;
+use super::{IdentityAgent, UNSUPPORTED};
 use std::path::PathBuf;
 
 const OPENSSH_DEFAULTS: [&str; 6] = [
@@ -20,10 +20,13 @@ const OPENSSH_DEFAULTS: [&str; 6] = [
     "~/.ssh/id_mldsa44_ed25519",
 ];
 
+/// U33: when an agent may hold the key (a home-rooted production scope whose
+/// `IdentityAgent` is not `none`), a host without any key file is agent-only.
 pub(super) fn resolve(
     configured: &[Located<String>],
     scope: &Scope,
     route: &Route<'_>,
+    agent: &IdentityAgent,
 ) -> Result<Vec<Located<PathBuf>>, ConfigFailure> {
     if !configured.is_empty() {
         return configured
@@ -49,7 +52,7 @@ pub(super) fn resolve(
             })
         })
         .collect();
-    if found.is_empty() {
+    if found.is_empty() && *agent == IdentityAgent::Disabled {
         Err(UNSUPPORTED.into())
     } else {
         Ok(found)

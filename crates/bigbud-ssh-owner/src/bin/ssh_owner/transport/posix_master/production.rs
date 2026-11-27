@@ -26,7 +26,7 @@ impl PosixMasterSlot {
             return Err(ErrorCode::ListTimedOut);
         }
         // U27: a jump target lists over its route's last leg.
-        if let Some(route) = transport.jump_route() {
+        if let Some(route) = transport.key_route() {
             let (mut state, _) = route.open(transport)?;
             let open = state.as_mut().ok_or(UNAVAILABLE)?;
             return open.with_destination(|slot, generation| {
@@ -56,7 +56,7 @@ impl PosixMasterSlot {
             return Err(ErrorCode::TransportLost);
         }
         // U27: a jump target's sessions run on its route's last leg.
-        if let Some(route) = transport.jump_route() {
+        if let Some(route) = transport.key_route() {
             let (mut state, _) = route.open(transport)?;
             let open = state.as_mut().ok_or(UNAVAILABLE)?;
             return open.with_destination(|slot, generation| {

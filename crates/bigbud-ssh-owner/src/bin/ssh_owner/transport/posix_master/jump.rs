@@ -6,9 +6,11 @@
 mod diagnostic;
 #[cfg(target_os = "linux")]
 mod observe;
-mod probe_production;
+pub(in crate::transport) mod probe_production;
 #[cfg(target_os = "linux")]
 pub(crate) use observe::maybe_observe_key;
+#[path = "jump.credential.rs"]
+mod credential;
 #[path = "jump.production.rs"]
 mod production;
 #[path = "jump.trust.rs"]
@@ -46,6 +48,9 @@ pub(in crate::transport) struct Route {
     legs: Vec<(PosixMasterSlot, Option<UnixStream>)>,
     /// U27: legs use the production image, policy and owner-private paths.
     production: bool,
+    /// The forward carrying a credential destination's master, which lives
+    /// in the target's own master slot (see `jump.credential.rs`).
+    destination_forward: Option<UnixStream>,
 }
 
 impl Route {
@@ -61,6 +66,7 @@ impl Route {
             retirement,
             legs: Vec::new(),
             production: false,
+            destination_forward: None,
         }
     }
 
@@ -108,7 +114,8 @@ impl Route {
         if !(2..=MAX_LEGS).contains(&route.len()) || Instant::now() >= deadline {
             return Err(fail(0, ErrorCode::ConfigUnsupported));
         }
-        if !self.legs.is_empty() && self.legs.len() != route.len() {
+        // A started prefix (a trust walk's verified legs) is kept.
+        if self.legs.len() > route.len() {
             return Err(fail(0, UNAVAILABLE));
         }
         // The production state root is shared by every target, so only the
@@ -141,15 +148,18 @@ impl Route {
                 #[cfg(target_os = "linux")]
                 validate_fixture_for_auth(transport, false).map_err(|code| fail(leg, code))?;
             }
-            let root = config
-                .identity
-                .parent()
-                .ok_or_else(|| fail(leg, UNAVAILABLE))?;
-            if !self.production
-                && (!endpoints.insert((config.host, config.port))
-                    || self.lease_root.is_none() && !lease_roots.insert(root))
-            {
-                return Err(fail(leg, ErrorCode::ConfigUnsupported));
+            // Only the fixture route keys lease roots by identity directory; a
+            // production password destination may bind no identity at all.
+            if !self.production {
+                let root = config
+                    .identity
+                    .parent()
+                    .ok_or_else(|| fail(leg, UNAVAILABLE))?;
+                if !endpoints.insert((config.host, config.port))
+                    || self.lease_root.is_none() && !lease_roots.insert(root)
+                {
+                    return Err(fail(leg, ErrorCode::ConfigUnsupported));
+                }
             }
             transport
                 .pin()
@@ -318,6 +328,7 @@ impl Route {
     }
 
     pub(in crate::transport) fn retire(&mut self) -> Result<(), Failure> {
+        self.destination_forward = None;
         loop {
             let leg = self.legs.len();
             let Some((slot, _)) = self.legs.last_mut() else {

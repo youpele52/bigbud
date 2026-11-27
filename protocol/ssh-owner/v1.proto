@@ -19,6 +19,7 @@ import "v1.credential.proto";
 import "v1.owner_shutdown.proto";
 import "v1.keyboard_interactive.proto";
 import "v1.trusted_targets.proto";
+import "v1.proxy_approval.proto";
 
 // Private local owner proof; no caller-supplied SSH argv, env, auth flags or forwarding.
 //
@@ -118,6 +119,14 @@ message HelloAccepted {
 message Request {
   // Do not allocate: both wire verifiers use this to exercise unknown operations.
   reserved 127;
+  // Retired fixture-only verbs, superseded by their production verbs
+  // (peer_relay_open 134, git_upload_open 77, run_thread_shell 90,
+  // run_provider_workspace_shell 91, run_acp_command 92,
+  // ensure_peer_coordinator_key 130, inspect_peer_host_key 131). Never reuse.
+  reserved 42, 45, 67, 68, 69, 71, 72;
+  reserved "proof_peer_relay_open", "proof_git_upload_open", "proof_run_thread_shell",
+    "proof_run_provider_workspace_shell", "proof_run_acp_command",
+    "proof_ensure_peer_coordinator_key", "proof_inspect_peer_host_key";
   bytes request_id = 1;
   bytes owner_epoch = 2;
   bytes target_generation = 3;
@@ -135,7 +144,8 @@ message Request {
   // `proof_*` field kept its field number and now carries its production name;
   // the wire bytes are unchanged. Seven `proof_*` fixture variants (peer relay,
   // Git upload, the three shells and the two peer-key verbs) were superseded
-  // earlier by separately allocated production verbs and remain fixture-only.
+  // earlier by separately allocated production verbs and are retired: their
+  // field numbers are `reserved` above.
   // This table is the single naming record, checked against `v1.golden.verbs`:
   //
   //   proof_open_terminal                  -> open_terminal
@@ -165,10 +175,8 @@ message Request {
   //   proof_codex_open                     -> codex_open
   //   proof_pi_probe                       -> pi_probe
   //   proof_pi_open                        -> pi_open
-  //   proof_peer_relay_open                -> peer_relay_open
   //   proof_git_advertisement_open         -> git_advertisement_open
   //   proof_deployment_stage_begin         -> deployment_stage_begin
-  //   proof_git_upload_open                -> git_upload_open
   //   proof_deployment_manifest_put        -> deployment_manifest_put
   //   proof_workspace_mode_inspect         -> workspace_mode_inspect
   //   proof_workspace_mode_publish         -> workspace_mode_publish
@@ -190,12 +198,7 @@ message Request {
   //   proof_workspace_write_chunk          -> workspace_write_chunk
   //   proof_workspace_write_commit         -> workspace_write_commit
   //   proof_workspace_write_abort          -> workspace_write_abort
-  //   proof_run_thread_shell               -> run_thread_shell
-  //   proof_run_provider_workspace_shell   -> run_provider_workspace_shell
-  //   proof_run_acp_command                -> run_acp_command
   //   proof_agent_action                   -> agent_action
-  //   proof_ensure_peer_coordinator_key    -> ensure_peer_coordinator_key
-  //   proof_inspect_peer_host_key          -> inspect_peer_host_key
   //   proof_deployment_action              -> deployment_action
   //   proof_transfer_stream                -> transfer_stream
   //   proof_packaged_rsync                 -> packaged_rsync
@@ -243,10 +246,8 @@ message Request {
     ProofProviderScope codex_open = 39;
     ProofProviderScope pi_probe = 40;
     ProofProviderScope pi_open = 41;
-    ProofPeerRelayOpen proof_peer_relay_open = 42;
     ProofGitAdvertisementOpen git_advertisement_open = 43;
     ProofDeploymentStageBegin deployment_stage_begin = 44;
-    ProofGitUploadOpen proof_git_upload_open = 45;
     ProofDeploymentManifestPut deployment_manifest_put = 46;
     ProofWorkspaceModeInspect workspace_mode_inspect = 47;
     ProofWorkspaceModePublish workspace_mode_publish = 48;
@@ -268,10 +269,6 @@ message Request {
     ProofWorkspaceWriteChunk workspace_write_chunk = 64;
     ProofWorkspaceWriteCommit workspace_write_commit = 65;
     ProofWorkspaceWriteAbort workspace_write_abort = 66;
-    // Exec-class owner verbs. Distinct grants; none shares the ACP authority.
-    ProofRunThreadShell proof_run_thread_shell = 67;
-    ProofRunProviderWorkspaceShell proof_run_provider_workspace_shell = 68;
-    ProofRunAcpCommand proof_run_acp_command = 69;
     // W2 T-shell production exec leases (see v1.shell.proto). Per target and
     // generation; each open is its own grant and no role answers another.
     RunThreadShell run_thread_shell = 90;
@@ -284,11 +281,6 @@ message Request {
     // Owner-compiled agent management. Enum-only verbs; the owner selects every
     // program, argument, cwd and environment.
     AgentAction agent_action = 70;
-    // Peer enrollment (T-peer, dev-selected only). The owner provisions the
-    // profile-bound coordinator identity and inspects one exact worker host.
-    // Neither verb accepts a path, algorithm, identity, credential or pin write.
-    Empty proof_ensure_peer_coordinator_key = 71;
-    ProofInspectPeerHostKey proof_inspect_peer_host_key = 72;
     // Typed deployment steps: bounded archive upload, reset, fetch, publish,
     // backend start, operation-only cancellation and reattach by request id.
     ProofDeploymentAction deployment_action = 73;
@@ -364,6 +356,12 @@ message Request {
     CredentialLock credential_lock = 193;
     // Drain-time owner shutdown (see v1.owner_shutdown.proto). Owner-wide.
     OwnerShutdown owner_shutdown = 194;
+    // U27 step 4 / U32 approved proxy commands (see v1.proxy_approval.proto).
+    // Owner-wide.
+    InspectProxyCommand inspect_proxy_command = 200;
+    ApproveProxyCommand approve_proxy_command = 201;
+    RevokeProxyCommand revoke_proxy_command = 202;
+    ListProxyApprovals list_proxy_approvals = 203;
     // U26 keyboard-interactive login (see v1.keyboard_interactive.proto). Each
     // answer travels only over an owner-made per-prompt socket, never a frame.
     KeyboardInteractiveBegin keyboard_interactive_begin = 204;
@@ -592,6 +590,9 @@ message Reply {
     CredentialUnlockLease credential_unlock_lease = 107;
     // Drain-time owner shutdown report (v1.owner_shutdown.proto).
     OwnerShutdownReport owner_shutdown = 108;
+    // U27 step 4 / U32 proxy command approval (v1.proxy_approval.proto).
+    ProxyCommandApproval proxy_command_approval = 111;
+    ProxyApprovals proxy_approvals = 112;
     // U26 keyboard-interactive prompt (v1.keyboard_interactive.proto).
     KeyboardInteractivePrompt keyboard_interactive_prompt = 113;
     // Owner-private verified-target record (v1.trusted_targets.proto).
@@ -700,6 +701,14 @@ enum ErrorCode {
   // An authenticated attach named another owner artifact identity (install path
   // or executable bytes). The owner refused the session and shuts down.
   ERROR_CODE_OWNER_ARTIFACT_MISMATCH = 82;
+  // U27 step 4: the alias's ProxyCommand or Match exec needs a first approval
+  // (`inspect_proxy_command`). Nothing was run.
+  ERROR_CODE_PROXY_COMMAND_APPROVAL_REQUIRED = 83;
+  // U27 step 4: an approved command's text, executable path or digest changed.
+  ERROR_CODE_PROXY_COMMAND_CHANGED = 84;
+  // U32: a routing or trust directive with no approval form refuses the alias.
+  // The directive name is in the `inspect_proxy_command` answer.
+  ERROR_CODE_DIRECTIVE_REFUSED = 85;
   // U26: a keyboard-interactive prompt was not answered within its deadline.
   // The login master was reaped; no attempt was counted.
   ERROR_CODE_KEYBOARD_INTERACTIVE_PROMPT_EXPIRED = 86;

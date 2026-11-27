@@ -34,9 +34,9 @@ impl TargetAuthority {
             path,
             self.system_config.as_deref(),
             &descriptor.target_id,
-            &RouteFacts::default().with_production(),
+            &self.alias_facts(&descriptor.target_id)?,
         )
-        .map_err(|_| ErrorCode::ConfigUnsupported)?;
+        .map_err(super::proxy::bind_code)?;
         let aliases = route.pop().ok_or(ErrorCode::ConfigUnsupported)?.jump_hops();
         if aliases.len() != route.len() {
             return Err(ErrorCode::ConfigUnsupported);

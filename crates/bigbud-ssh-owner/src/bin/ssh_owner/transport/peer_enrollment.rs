@@ -6,8 +6,7 @@
 //! A host-key reply is metadata about the key the endpoint presented now: it is
 //! not a saved pin, a credential or a relay authorization.
 
-use super::{DEADLINE, ErrorCode, HostKey, Transport, host_key, peer, process};
-use crate::v1;
+use super::{DEADLINE, ErrorCode, HostKey, peer, process};
 use std::{
     fs::{self, DirBuilder, OpenOptions},
     io::{self, Read},
@@ -22,49 +21,6 @@ const KEY_DIR: &str = "peer-coordinator";
 const KEYGEN_COMMENT: &str = "bigbud-peer";
 const PUBLIC_LIMIT: usize = 4 * 1024;
 const UNSUPPORTED: ErrorCode = ErrorCode::ConfigUnsupported;
-
-impl Transport {
-    /// Provision or reuse the dedicated coordinator key under the owner's own
-    /// profile state. Only public metadata is returned. A corrupt, foreign or
-    /// mismatched key refuses; it is never silently regenerated.
-    pub(in super::super) fn ensure_peer_coordinator_key(
-        &self,
-        state_dir: &Path,
-        profile_binding: &[u8],
-    ) -> Result<v1::ProofPeerCoordinatorKey, ErrorCode> {
-        let (key, _private) = ensure_coordinator(state_dir)?;
-        Ok(v1::ProofPeerCoordinatorKey {
-            public_key: key.record_value(),
-            fingerprint: key.fingerprint_hex(),
-            algorithm: host_key::TYPE.to_owned(),
-            profile_binding: profile_binding.to_vec(),
-        })
-    }
-
-    /// One-shot inspection of the exact host and port named by the request. The
-    /// owner uses its validated OpenSSH keyscan image with fixed arguments and
-    /// reads no trust store, identity, agent or user configuration.
-    pub(in super::super) fn inspect_peer_host_key(
-        &self,
-        operand: &v1::ProofInspectPeerHostKey,
-    ) -> Result<v1::ProofPeerHostKey, ErrorCode> {
-        if self.config.alias_config.is_some()
-            || self.config.system_config.is_some()
-            || self.policy.is_some()
-            || self.proof_agent.is_some()
-            || self.config.dev_interactive_terminal
-        {
-            return Err(UNSUPPORTED);
-        }
-        self.require_direct_route()?;
-        let key = scan_endpoint(self.images.keyscan()?, &operand.host, operand.port)?;
-        Ok(v1::ProofPeerHostKey {
-            key_type: host_key::TYPE.to_owned(),
-            fingerprint: key.fingerprint(),
-            public_key: key.record_value(),
-        })
-    }
-}
 
 /// Provision or reuse the dedicated coordinator key under the owner's own
 /// profile state; returns its public half and the private key path. A corrupt,

@@ -9,7 +9,7 @@
 
 use super::super::{
     CHECK_LIMIT, ErrorCode, LOST, Master, PosixMasterSlot, PrivatePaths, READY_LIMIT, Transport,
-    TrustRead, UNAVAILABLE, pause, probe,
+    UNAVAILABLE, pause, probe,
 };
 use super::{Secret, askpass};
 use crate::Token;
@@ -102,14 +102,8 @@ impl PosixMasterSlot {
             self.invalidate(generation)?;
         }
         let ready_by = Instant::now() + READY_LIMIT;
-        let mut command = self.prepare_with(
-            transport,
-            generation,
-            || PrivatePaths::new_owner_private(root),
-            OPTIONS,
-            TrustRead::Default,
-            true,
-        )?;
+        // U27: a route target's master rides a forward through its hops.
+        let mut command = self.prepare_credential(transport, generation, root, OPTIONS)?;
         let master = self.master.as_mut().ok_or(UNAVAILABLE)?;
         let started = (|| {
             let mut askpass = askpass::Listener::new(&master.paths)?;

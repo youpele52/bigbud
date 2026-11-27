@@ -81,8 +81,15 @@ fn rejects_missing_nonprivate_nonregular_linked_or_unsafe_paths() {
     symlink(&fixture.0, &parent_link).unwrap();
     rejected(&parent_link.join("identity"));
     rejected(&fixture.0.join("parent-link/../identity"));
+    // U17: OpenSSH's common readable `0755` `~/.ssh` is accepted; a directory
+    // another user can write is not.
     fs::set_permissions(&fixture.0, fs::Permissions::from_mode(0o755)).unwrap();
-    rejected(&identity);
+    assert!(IdentityFile::bind(&identity).is_ok());
+    for mode in [0o775, 0o757] {
+        fs::set_permissions(&fixture.0, fs::Permissions::from_mode(mode)).unwrap();
+        rejected(&identity);
+    }
+    fs::set_permissions(&fixture.0, fs::Permissions::from_mode(0o700)).unwrap();
 }
 
 #[test]

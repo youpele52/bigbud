@@ -4,10 +4,7 @@ use std::collections::BTreeMap;
 mod peer_production_vectors;
 
 use super::{assert_frame, reply, request, v1};
-use v1::{
-    Empty, ProofInspectPeerHostKey, ProofPeerCoordinatorKey, ProofPeerHostKey, reply::Outcome,
-    request::Operation,
-};
+use v1::{ProofPeerCoordinatorKey, ProofPeerHostKey, reply::Outcome};
 
 const COORDINATOR_KEY: &str =
     "AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
@@ -16,28 +13,6 @@ const COORDINATOR_KEY: &str =
 pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     peer_production_vectors::verify(values);
     for (name, payload) in [
-        (
-            "proof_ensure_peer_coordinator_key",
-            request(Operation::ProofEnsurePeerCoordinatorKey(Empty {})),
-        ),
-        (
-            "proof_inspect_peer_host_key",
-            request(Operation::ProofInspectPeerHostKey(
-                ProofInspectPeerHostKey {
-                    host: "w1.example.test".into(),
-                    port: 22,
-                },
-            )),
-        ),
-        (
-            "proof_inspect_peer_host_key_other_port",
-            request(Operation::ProofInspectPeerHostKey(
-                ProofInspectPeerHostKey {
-                    host: "w1.example.test".into(),
-                    port: 2222,
-                },
-            )),
-        ),
         (
             "proof_peer_coordinator_key",
             reply(Outcome::ProofPeerCoordinatorKey(ProofPeerCoordinatorKey {

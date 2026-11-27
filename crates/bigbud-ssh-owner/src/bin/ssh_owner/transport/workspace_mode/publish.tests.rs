@@ -56,7 +56,6 @@ fn native_accepts_only_exact_root_and_canonical_next_laptop_claim() {
     ));
     for next in [
         claim(2),
-        remote_mode(1),
         unclaimed(1),
         format!("{raw}\n"),
         raw.replace("laptop-runtime", "remote-runtime"),
@@ -81,6 +80,36 @@ fn native_accepts_only_exact_root_and_canonical_next_laptop_claim() {
         )
         .is_err()
     );
+}
+
+#[test]
+fn native_converts_only_to_an_unclaimed_remote_runtime_record() {
+    // U30: absent, unclaimed or claimed laptop-runtime records convert in one CAS.
+    assert!(command(Some(ROOT), ROOT, &observation(0, ""), &remote_mode(1)).is_ok());
+    for old in [unclaimed(1), claim(1)] {
+        assert!(command(Some(ROOT), ROOT, &observation(1, &old), &remote_mode(2)).is_ok());
+    }
+    let claimed_remote = remote_mode(2).replace("null", &format!("\"backend-v1:{OWNER}\""));
+    for (old, next) in [
+        (remote_mode(1), remote_mode(2)),
+        (claim(1), claimed_remote),
+        (claim(1), remote_mode(3)),
+        (remote_mode(1), unclaimed(2)),
+    ] {
+        assert!(matches!(
+            command(Some(ROOT), ROOT, &observation(1, &old), &next),
+            Err(ErrorCode::InvalidOperands)
+        ));
+    }
+    assert!(matches!(
+        command(
+            Some(ROOT),
+            "/wrong",
+            &observation(1, &claim(1)),
+            &remote_mode(2)
+        ),
+        Err(ErrorCode::WorkspacePathDenied)
+    ));
 }
 
 #[test]

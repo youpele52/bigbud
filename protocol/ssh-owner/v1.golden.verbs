@@ -1,7 +1,8 @@
 # v1 production verb names (W1.1 frozen; promoted in place at W7). Field numbers
 # are unchanged. Each former proof_* wire variant maps to exactly one production
-# verb; seven were superseded by separately allocated production verbs and stay
-# fixture-only (see v1.golden.verbs.test.ts). This file is the naming record.
+# verb; seven were superseded by separately allocated production verbs and are
+# retired, their field numbers reserved (see v1.golden.verbs.test.ts). This file
+# is the naming record.
 proof_open_terminal=open_terminal
 proof_terminal_status=terminal_status
 proof_close_terminal=close_terminal

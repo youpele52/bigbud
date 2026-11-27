@@ -120,39 +120,20 @@ pub(super) fn trailing_args(mut args: impl Iterator<Item = OsString>) -> io::Res
                 ));
                 continue;
             }
-            Some(
-                flag @ ("--paired-peer-fixture"
-                | "--git-advertisement-fixture"
-                | "--git-upload-fixture"),
-            ) if (cfg!(target_os = "linux")
-                || (cfg!(target_os = "macos") && flag == "--paired-peer-fixture"))
-                && bindings.scoped_duplex.is_none() =>
+            Some("--git-advertisement-fixture")
+                if cfg!(target_os = "linux") && bindings.scoped_duplex.is_none() =>
             {
                 let mut text = || {
                     args.next()
                         .and_then(|arg| arg.into_string().ok())
                         .ok_or_else(invalid_input)
                 };
-                bindings.scoped_duplex = Some(if flag == "--paired-peer-fixture" {
-                    ScopedDuplex::Peer(v1::ProofPeerRelayOpen {
-                        pairing_id: text()?,
-                        grant_id: text()?,
-                        worker_authority_id: text()?,
-                        host_key_fingerprint: text()?,
-                        coordinator_key_fingerprint: text()?,
-                    })
-                } else if flag == "--git-upload-fixture" {
-                    ScopedDuplex::GitUpload(v1::ProofGitUploadOpen {
-                        repository_path: text()?,
-                    })
-                } else {
-                    ScopedDuplex::Git(v1::ProofGitAdvertisementOpen {
-                        repository_path: text()?,
-                        source_ref: text()?,
-                        destination_ref: text()?,
-                        source_oid: text()?,
-                    })
-                });
+                bindings.scoped_duplex = Some(ScopedDuplex::Git(v1::ProofGitAdvertisementOpen {
+                    repository_path: text()?,
+                    source_ref: text()?,
+                    destination_ref: text()?,
+                    source_oid: text()?,
+                }));
                 continue;
             }
             #[cfg(target_os = "linux")]

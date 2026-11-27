@@ -225,6 +225,11 @@ impl super::Transport {
         if self.has_jump_route() {
             return Err(ErrorCode::RouteUnavailable);
         }
+        // U27 step 4: never scanned directly; observed through the command.
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        if self.approved_proxy().is_some() {
+            return self.observe_via_proxy(deadline);
+        }
         let mut scanner = self.images.keyscan()?;
         scanner
             .args([self.family, "-T", "10", "-t", SCAN_TYPES, "-p"])

@@ -57,6 +57,17 @@ impl Owner {
             operation @ (Operation::InspectTrust(_)
             | Operation::ApproveTrust(_)
             | Operation::ListTrustedTargets(_)) => Ok(self.dispatch_trust(operation)),
+            // U27 step 4 / U32 owner-wide proxy approvals (dispatch.proxy.rs).
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            operation @ (Operation::InspectProxyCommand(_)
+            | Operation::ApproveProxyCommand(_)
+            | Operation::RevokeProxyCommand(_)
+            | Operation::ListProxyApprovals(_)) => Ok(self.dispatch_proxy(operation)),
+            #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+            Operation::InspectProxyCommand(_)
+            | Operation::ApproveProxyCommand(_)
+            | Operation::RevokeProxyCommand(_)
+            | Operation::ListProxyApprovals(_) => Ok(Err(ErrorCode::OperationDenied)),
             #[cfg(target_os = "linux")]
             Operation::UnlockPosixPassword(_) => Ok(self.unlock_synthetic_posix_password()),
             #[cfg(not(target_os = "linux"))]
@@ -99,14 +110,8 @@ impl Owner {
             Operation::PiOpen(open) => Ok(self
                 .open_provider(ProviderKind::Pi, &open)
                 .map(Outcome::ProofAgentProxy)),
-            Operation::ProofPeerRelayOpen(open) => Ok(self
-                .open_scoped_duplex(ScopedDuplex::Peer(open))
-                .map(Outcome::ProofAgentProxy)),
             Operation::GitAdvertisementOpen(open) => Ok(self
                 .open_scoped_duplex(ScopedDuplex::Git(open))
-                .map(Outcome::ProofAgentProxy)),
-            Operation::ProofGitUploadOpen(open) => Ok(self
-                .open_scoped_duplex(ScopedDuplex::GitUpload(open))
                 .map(Outcome::ProofAgentProxy)),
             Operation::ClientRelayOpen(open) => {
                 Ok(self.open_client_relay(&open).map(Outcome::ProofAgentProxy))
@@ -250,29 +255,9 @@ impl Owner {
             | Operation::TerminalInspect(_)
             | Operation::ListTerminalShells(_)
             | Operation::SampleSystemStatus(_)) => Ok(self.dispatch_terminal(operation)),
-            Operation::ProofRunThreadShell(operand) => Ok(transport!()
-                .run_thread_shell(&operand)
-                .map(Outcome::ProofThreadShell)),
-            Operation::ProofRunProviderWorkspaceShell(operand) => Ok(transport!()
-                .run_provider_workspace_shell(&operand)
-                .map(Outcome::ProofProviderWorkspaceShell)),
-            Operation::ProofRunAcpCommand(operand) => Ok(transport!()
-                .run_acp_command(&operand)
-                .map(Outcome::ProofAcpCommand)),
             Operation::AgentAction(operand) => {
                 Ok(self.agent_action(&operand).map(Outcome::ProofAgentAction))
             }
-            Operation::ProofEnsurePeerCoordinatorKey(_) => {
-                let Some(state_dir) = &self.owner_state_dir else {
-                    return Ok(Err(ErrorCode::OperationDenied));
-                };
-                Ok(transport!()
-                    .ensure_peer_coordinator_key(state_dir, &self.profile)
-                    .map(Outcome::ProofPeerCoordinatorKey))
-            }
-            Operation::ProofInspectPeerHostKey(operand) => Ok(transport!()
-                .inspect_peer_host_key(&operand)
-                .map(Outcome::ProofPeerHostKey)),
             // Per-target production leases and owner-wide peer verbs (dispatch.leases.rs).
             operation @ (Operation::DeploymentStepOpen(_)
             | Operation::DeploymentStepStatus(_)
@@ -325,6 +310,9 @@ impl Owner {
 )]
 #[path = "dispatch.leases.rs"]
 mod leases;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[path = "dispatch.proxy.rs"]
+pub(crate) mod proxy;
 #[path = "dispatch.scope.rs"]
 mod scope;
 #[path = "dispatch.trust.rs"]

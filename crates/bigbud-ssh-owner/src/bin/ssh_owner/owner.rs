@@ -51,6 +51,8 @@ mod reconnect;
 pub(crate) mod retirement;
 mod state;
 pub(crate) use state::Owner;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod proxy_approvals;
 mod stage;
 mod targets;
 mod terminal;

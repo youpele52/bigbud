@@ -1,12 +1,14 @@
 //! Immutable, trusted fixture startup facts. The caller, not this resolver,
 //! authenticates the initiating account and the provenance of each override.
 
+use super::proxy_gate::ProxyGate;
 use super::syntax::safe_token;
 use super::{ErrorCode, UNSUPPORTED};
 use crate::transport::ConnectorApproval;
 use sha2::{Digest, Sha256};
 use std::net::IpAddr;
 use std::num::NonZeroU16;
+use std::sync::Arc;
 
 #[derive(Clone)]
 pub(crate) struct LocalAccountFact {
@@ -59,6 +61,9 @@ pub(crate) struct RouteFacts {
     pub(super) allow_jump: bool,
     connector: Option<ConnectorApproval>,
     production: bool,
+    /// U27 step 4: approved proxy commands and `Match exec` for this
+    /// production alias target; never set for a hop or a fixture.
+    proxy: Option<Arc<ProxyGate>>,
 }
 
 impl RouteFacts {
@@ -69,6 +74,7 @@ impl RouteFacts {
             allow_jump: false,
             connector: None,
             production: false,
+            proxy: None,
         }
     }
 
@@ -82,6 +88,16 @@ impl RouteFacts {
     pub(crate) fn with_jump(mut self) -> Self {
         self.allow_jump = true;
         self
+    }
+
+    /// U27 step 4: this target's approval gate (production alias targets only).
+    pub(crate) fn with_proxy_gate(mut self, gate: Arc<ProxyGate>) -> Self {
+        self.proxy = Some(gate);
+        self
+    }
+
+    pub(crate) fn proxy_gate(&self) -> Option<&ProxyGate> {
+        self.proxy.as_deref()
     }
 
     pub(crate) fn production(&self) -> bool {

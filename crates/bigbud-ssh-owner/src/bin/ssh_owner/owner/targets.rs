@@ -34,6 +34,8 @@ use std::{net::IpAddr, path::PathBuf, sync::Arc};
 
 #[path = "targets.dns.rs"]
 mod dns;
+#[path = "targets.proxy.rs"]
+pub(crate) mod proxy;
 #[path = "targets.route.rs"]
 mod route;
 pub(crate) use dns::HostResolver;
@@ -65,6 +67,8 @@ pub(crate) struct TargetAuthority {
     /// forward an agent for a host whose config says `ForwardAgent yes` and
     /// names no `IdentityAgent`.
     forward_agent_socket: Option<PathBuf>,
+    /// U27 step 4: the owner state directory holding `proxy-approvals`.
+    proxy_state: Option<PathBuf>,
 }
 
 impl std::fmt::Debug for TargetAuthority {
@@ -97,6 +101,7 @@ impl TargetAuthority {
             workspace_root,
             resolver: Arc::new(dns::SystemResolver),
             forward_agent_socket: None,
+            proxy_state: None,
         }
     }
 
@@ -165,7 +170,7 @@ impl TargetAuthority {
     /// understands. Alias targets are re-resolved through the same parser and
     /// must agree with the descriptor on every effective fact.
     pub(super) fn bind(&self, descriptor: &Descriptor) -> Result<TransportConfig, ErrorCode> {
-        let (alias_config, system_config) = match descriptor.kind {
+        let (alias_config, system_config, identity) = match descriptor.kind {
             Kind::Alias => {
                 let path = self
                     .alias_config
@@ -177,9 +182,9 @@ impl TargetAuthority {
                     path,
                     self.system_config.as_deref(),
                     &descriptor.target_id,
-                    &RouteFacts::default().with_production(),
+                    &self.alias_facts(&descriptor.target_id)?,
                 )
-                .map_err(|_| ErrorCode::ConfigUnsupported)?
+                .map_err(proxy::bind_code)?
                 .pop()
                 .ok_or(ErrorCode::ConfigUnsupported)?;
                 // Compare like with like before any lookup: the policy's
@@ -193,7 +198,10 @@ impl TargetAuthority {
                         .is_some_and(|alias| resolved.host_key_alias.as_ref() != Some(alias))
                     || resolved.port != descriptor.port
                     || resolved.user != descriptor.user
-                    || resolved.identity != descriptor.identity
+                    // A password alias may name no identity: its master never
+                    // offers a key, whatever the policy configures.
+                    || !(resolved.identity == descriptor.identity
+                        || descriptor.password && descriptor.identity.as_os_str().is_empty())
                     || resolved.known_hosts.as_ref() != Some(&descriptor.trust)
                 {
                     return Err(ErrorCode::ConfigUnsupported);
@@ -201,11 +209,14 @@ impl TargetAuthority {
                 (
                     Some((path.clone(), descriptor.target_id.clone())),
                     self.system_config.clone(),
+                    // The transport binds the policy's own identity, which the
+                    // password master never offers.
+                    resolved.identity,
                 )
             }
             // Explicit structured fields win; no alias policy is consulted and a
             // system config alone cannot define a target.
-            Kind::Structured => (None, None),
+            Kind::Structured => (None, None, descriptor.identity.clone()),
         };
         // Resolve only after the policy agreed; the address is dialled while
         // host keys stay checked under the name (or explicit alias).
@@ -216,7 +227,7 @@ impl TargetAuthority {
             host,
             port: descriptor.port,
             user: descriptor.user.clone(),
-            identity: descriptor.identity.clone(),
+            identity,
             known_hosts: descriptor.trust.clone(),
             alias_config,
             system_config,

@@ -106,8 +106,10 @@ fn a_host_without_identity_file_uses_openssh_default_keys_that_pass() -> io::Res
     let fixture = Fixture::new()?;
     let home = real_home(&fixture)?;
     let canonical = fs::canonicalize(&home)?;
-    // `web` sets no IdentityFile: nothing usable yet, so it is refused.
-    assert_eq!(production(&home, "web").err(), Some(UNSUPPORTED));
+    // `web` sets no IdentityFile and no key exists yet: U33, it is agent-only
+    // (no key file; the launcher's agent may hold its key, as for plain ssh).
+    let agent_only = production(&home, "web").map_err(|e| io::Error::other(format!("{e:?}")))?;
+    assert_eq!(agent_only.identity, PathBuf::new());
     // OpenSSH 10.5 order: id_rsa before id_ed25519. A readable id_rsa is skipped
     // (as OpenSSH skips an unprotected key); the protected id_ed25519 is used.
     for (name, mode) in [

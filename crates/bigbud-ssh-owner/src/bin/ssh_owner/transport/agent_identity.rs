@@ -19,7 +19,14 @@ const UNSUPPORTED: ErrorCode = ErrorCode::ConfigUnsupported;
 pub(super) struct ProofAgent {
     path: PathBuf,
     stamp: PathStamp,
+    /// U33: a configured path that is the account's own symlink to the
+    /// socket (1Password's documented `~/.1password/agent.sock`); `path` is
+    /// then the socket it named at bind time.
+    link: Option<link::LinkStamp>,
 }
+
+#[path = "agent_identity.link.rs"]
+mod link;
 
 impl Transport {
     /// A trusted startup hint may fill an absent setting, but must never
@@ -44,9 +51,12 @@ impl Transport {
     /// U28: like OpenSSH, `ForwardAgent yes` without an `IdentityAgent` uses
     /// the launcher's agent socket. Only such a host binds it; an unusable
     /// socket leaves nothing to forward instead of failing the target.
+    /// U33: an agent-only key target without an `IdentityAgent` uses that same
+    /// socket for authentication, as plain `ssh` uses `SSH_AUTH_SOCK`.
     pub(in super::super) fn bind_forward_agent(&mut self, path: &Path) {
+        let agent_only = self.agent_only();
         let wanted = self.policy.as_ref().is_some_and(|policy| {
-            policy.forward_agent && policy.identity_agent == IdentityAgent::Absent
+            (policy.forward_agent || agent_only) && policy.identity_agent == IdentityAgent::Absent
         });
         if wanted && self.proof_agent.is_none() {
             self.proof_agent = ProofAgent::bind(path).ok();
@@ -55,7 +65,11 @@ impl Transport {
 
     pub(super) fn revalidate_proof_agent(&self) -> Result<(), ErrorCode> {
         if let Some(agent) = &self.proof_agent
-            && PathStamp::read(&agent.path)? != agent.stamp
+            && (PathStamp::read(&agent.path)? != agent.stamp
+                || agent
+                    .link
+                    .as_ref()
+                    .is_some_and(|link| !link.unchanged(&agent.path)))
         {
             return Err(UNSUPPORTED);
         }
@@ -83,11 +97,29 @@ impl Transport {
         }
     }
 
+    /// U33: a production key target that names no key file at all; its key
+    /// lives only in the agent.
+    pub(super) fn agent_only(&self) -> bool {
+        self.facts.production()
+            && self.credential == super::credential::CredentialMode::None
+            && self.identities.first_path().is_none()
+    }
+
+    /// U33: with no key file, only the agent's keys can be offered, which
+    /// OpenSSH does only without `IdentitiesOnly`. `IdentityFile=none` keeps it
+    /// from loading the account's default key files instead. Set first, so
+    /// both win over the fixed options.
+    pub(super) fn apply_agent_only(&self, ssh: &mut Command) {
+        if self.agent_only() && self.proof_agent.is_some() {
+            ssh.args(["-o", "IdentitiesOnly=no", "-o", "IdentityFile=none"]);
+        }
+    }
+
     pub(super) fn apply_proof_agent(&self, ssh: &mut Command) -> Result<(), ErrorCode> {
         self.revalidate_proof_agent()?;
         let option = self.proof_agent.as_ref().map_or_else(
             || "IdentityAgent=none".to_owned(),
-            |agent| format!("IdentityAgent={}", agent.path.display()),
+            |agent| link::option(&agent.path),
         );
         ssh.env_remove("SSH_AUTH_SOCK").arg("-o").arg(option);
         Ok(())
@@ -95,14 +127,28 @@ impl Transport {
 }
 
 impl ProofAgent {
-    pub(super) fn from_policy(policy: Option<&ResolvedConfig>) -> Result<Option<Self>, ErrorCode> {
+    /// `production`: U33, the user's own `IdentityAgent` symlink is followed
+    /// (a fixture or startup hint still names the socket itself).
+    pub(super) fn from_policy(
+        policy: Option<&ResolvedConfig>,
+        production: bool,
+    ) -> Result<Option<Self>, ErrorCode> {
         match policy.map(|policy| &policy.identity_agent) {
+            Some(IdentityAgent::Socket(path)) if production => Self::bind_linked(path).map(Some),
             Some(IdentityAgent::Socket(path)) => Self::bind(path).map(Some),
             Some(IdentityAgent::Absent | IdentityAgent::Disabled) | None => Ok(None),
         }
     }
 
     fn bind(path: &Path) -> Result<Self, ErrorCode> {
+        Self::bind_with(path, false)
+    }
+
+    fn bind_linked(path: &Path) -> Result<Self, ErrorCode> {
+        Self::bind_with(path, true)
+    }
+
+    fn bind_with(path: &Path, follow_link: bool) -> Result<Self, ErrorCode> {
         let bytes = path.as_os_str().as_encoded_bytes();
         let relative = bytes.strip_prefix(b"/").ok_or(UNSUPPORTED)?;
         if !identity::literal_path(path)
@@ -112,12 +158,18 @@ impl ProofAgent {
         {
             return Err(UNSUPPORTED);
         }
+        let (socket, link) = if follow_link {
+            link::follow(path)?
+        } else {
+            (path.to_owned(), None)
+        };
         // Reject paths that cannot be Unix socket addresses on this platform.
-        SocketAddr::from_pathname(path).map_err(|_| UNSUPPORTED)?;
-        let stamp = PathStamp::read(path)?;
+        SocketAddr::from_pathname(&socket).map_err(|_| UNSUPPORTED)?;
+        let stamp = PathStamp::read(&socket)?;
         Ok(Self {
-            path: path.to_owned(),
+            path: socket,
             stamp,
+            link,
         })
     }
 }
@@ -130,7 +182,7 @@ struct PathStamp {
 }
 
 impl PathStamp {
-    fn read(path: &Path) -> Result<Self, ErrorCode> {
+    pub(super) fn read(path: &Path) -> Result<Self, ErrorCode> {
         // SAFETY: geteuid takes no arguments and observes only the current process.
         let uid = unsafe { libc::geteuid() };
         let parent = path.parent().ok_or(UNSUPPORTED)?;

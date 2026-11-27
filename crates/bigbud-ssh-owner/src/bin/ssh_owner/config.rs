@@ -37,6 +37,7 @@ mod include;
 pub(super) mod jump;
 mod jump_proxy;
 mod paths;
+pub(crate) mod proxy_gate;
 mod route_facts;
 mod send_env;
 mod source;
@@ -83,6 +84,7 @@ pub(super) struct ResolvedConfig {
     pub host: Host,
     pub port: u16,
     pub user: String,
+    /// Empty for an agent-only host (U33).
     pub identity: PathBuf,
     pub additional_identities: Vec<PathBuf>,
     pub identity_agent: IdentityAgent,
@@ -98,6 +100,8 @@ pub(super) struct ResolvedConfig {
     pub timers: SshTimers,
     /// Restricted `nc %h %p` connector, or `None` for a direct route.
     pub connector: Option<ConnectorProgram>,
+    /// U27 step 4: an approved "other" ProxyCommand.
+    pub proxy: Option<proxy_gate::ProxyCandidate>,
     source: SourceToken,
     jump: Option<Located<Vec<jump::Hop>>>,
 }
@@ -185,8 +189,8 @@ pub(super) fn resolve_with_facts(
         allow_non_loopback,
     )?;
     let user = route.user.ok_or(UNSUPPORTED)?;
-    let identities = identities::resolve(&settings.identities, &scope, &route)?;
     let identity_agent = AgentSetting::resolve(settings.identity_agent.as_ref(), &scope, &route)?;
+    let identities = identities::resolve(&settings.identities, &scope, &route, &identity_agent)?;
     let trust = settings.trust.resolve(&scope, system.as_ref(), &route)?;
     let host_verification = settings.host_verification.as_ref();
     if let Some(algorithm) = host_verification
@@ -199,10 +203,11 @@ pub(super) fn resolve_with_facts(
     let mut identities = identities.into_iter().map(|identity| identity.value);
     let mut user_known_hosts = trust.user.into_iter().map(|path| path.value);
     Ok(ResolvedConfig {
+        proxy: settings.approved_proxy(&route, facts)?,
         host,
         port: route.port,
         user: user.to_owned(),
-        identity: identities.next().ok_or(UNSUPPORTED)?,
+        identity: identities.next().unwrap_or_default(),
         additional_identities: identities.collect(),
         identity_agent,
         known_hosts: user_known_hosts.next(),
@@ -243,6 +248,8 @@ struct Settings {
     connector: Option<Located<Option<ConnectorProgram>>>,
     jump: Option<Located<Vec<jump::Hop>>>,
     proxy_command: Option<ConfigDiagnostic>,
+    /// U27 step 4: an "other" ProxyCommand awaiting the approval gate.
+    other_proxy: Option<Located<String>>,
     ignore_unknown: ignore_unknown::IgnoreUnknown,
 }
 

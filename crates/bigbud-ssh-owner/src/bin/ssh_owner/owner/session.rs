@@ -185,7 +185,12 @@ fn requires_target(operation: &Operation, production: bool) -> bool {
         && (super::peer_store::owner_wide_verb(operation)
             || matches!(
                 operation,
-                Operation::OwnerShutdown(_) | Operation::ListTrustedTargets(_)
+                Operation::OwnerShutdown(_)
+                    | Operation::ListTrustedTargets(_)
+                    | Operation::InspectProxyCommand(_)
+                    | Operation::ApproveProxyCommand(_)
+                    | Operation::RevokeProxyCommand(_)
+                    | Operation::ListProxyApprovals(_)
             ))
     {
         return false;

@@ -48,55 +48,65 @@ impl Transport {
         let legs = hops.iter().chain(std::iter::once(self)).collect::<Vec<_>>();
         let count = u32::try_from(legs.len()).map_err(|_| ErrorCode::ConfigUnsupported)?;
         self.clear_jump_failure();
-        let mut scratch = self.route_scratch()?;
+        let route = self.jump_route().ok_or(ErrorCode::OperationDenied)?;
         let deadline = Instant::now() + LEG_DEADLINE * count;
-        let result = (|| {
-            for (index, leg) in legs.iter().enumerate() {
-                let number = u32::try_from(index + 1).map_err(|_| ErrorCode::ConfigUnsupported)?;
-                let fail = |code| self.record_jump_failure(index + 1, code);
-                if let Some(key) = approve
-                    && Arc::ptr_eq(&leg.config, &key.scope)
-                {
-                    leg.approve_with(key, deadline, |by| {
-                        scratch.observe_leg(&legs, index, by).map_err(code_of)
-                    })
-                    .map_err(fail)?;
-                    return Ok(Walked::Approved);
-                }
-                let observed = leg
-                    .inspect_with(deadline, |by| {
-                        scratch.observe_leg(&legs, index, by).map_err(code_of)
-                    })
-                    .map_err(fail)?;
-                if approve.is_none() && (!observed.verified || index + 1 == legs.len()) {
-                    return Ok(Walked::Observed(RouteObservation {
-                        key: observed,
-                        leg: number,
-                        legs: count,
-                        label: leg.host_label.clone(),
-                    }));
-                }
-                if !observed.verified {
-                    // An earlier leg is unpinned: approve it first.
-                    return Err(fail(ErrorCode::TrustRequired));
-                }
-                if index + 1 < legs.len() {
-                    scratch
-                        .admit_leg(&legs, index, deadline)
-                        .map_err(|failure| self.record_jump_failure(failure.leg, failure.code))?;
-                }
+        // The target's own route: a verified prefix started by an earlier
+        // step (or by a lane) is reused, so each leg authenticates once.
+        route.with_state_mut(|state| {
+            let result = self.walk_on(state, &legs, count, approve, deadline);
+            if result.is_err() {
+                state.retire().map_err(code_of)?;
             }
-            Err(ErrorCode::OperationDenied)
-        })();
-        let retired = scratch.retire().map_err(code_of);
-        let walked = result?;
-        retired?;
-        Ok(walked)
+            result
+        })
     }
 
-    fn route_scratch(&self) -> Result<Route, ErrorCode> {
-        let route = self.jump_route().ok_or(ErrorCode::OperationDenied)?;
-        route.with_state(|state| state.scratch())
+    fn walk_on(
+        &self,
+        state: &mut Route,
+        legs: &[&Transport],
+        count: u32,
+        approve: Option<&ObservedHostKey>,
+        deadline: Instant,
+    ) -> Result<Walked, ErrorCode> {
+        let failed = |failure: Failure| self.record_jump_failure(failure.leg, failure.code);
+        for (index, leg) in legs.iter().enumerate() {
+            let number = u32::try_from(index + 1).map_err(|_| ErrorCode::ConfigUnsupported)?;
+            let fail = |code| self.record_jump_failure(index + 1, code);
+            if let Some(key) = approve
+                && Arc::ptr_eq(&leg.config, &key.scope)
+            {
+                state.truncate(index).map_err(failed)?;
+                leg.approve_with(key, deadline, |by| {
+                    state.observe_leg(legs, index, by).map_err(code_of)
+                })
+                .map_err(fail)?;
+                return Ok(Walked::Approved);
+            }
+            let observed = leg
+                .inspect_with(deadline, |by| match state.started_key(legs, index, by) {
+                    Ok(Some(key)) => Ok(vec![key]),
+                    Ok(None) => state.observe_leg(legs, index, by).map_err(code_of),
+                    Err(failure) => Err(failure.code),
+                })
+                .map_err(fail)?;
+            if approve.is_none() && (!observed.verified || index + 1 == legs.len()) {
+                return Ok(Walked::Observed(RouteObservation {
+                    key: observed,
+                    leg: number,
+                    legs: count,
+                    label: leg.host_label.clone(),
+                }));
+            }
+            if !observed.verified {
+                // An earlier leg is unpinned: approve it first.
+                return Err(fail(ErrorCode::TrustRequired));
+            }
+            if index + 1 < legs.len() {
+                state.admit_leg(legs, index, deadline).map_err(failed)?;
+            }
+        }
+        Err(ErrorCode::OperationDenied)
     }
 }
 

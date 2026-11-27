@@ -66,7 +66,8 @@ impl PosixMasterSlot {
             forwarded,
             production,
         } = mode;
-        if self.master.is_some() || forwarded && !auth_options.is_empty() {
+        // A production credential master may ride a route's forward (U27).
+        if self.master.is_some() || forwarded && !auth_options.is_empty() && !production {
             return Err(UNAVAILABLE);
         }
         // A production credential master serves the production list lane;
@@ -85,7 +86,7 @@ impl PosixMasterSlot {
         // Bind the actual snapshot used by this child, not an independent read
         // of the live store that could race snapshot construction.
         let read_snapshot = match trust {
-            TrustRead::Default => trust_store::read,
+            TrustRead::Default => trust_store::read_snapshot,
             #[cfg(target_os = "macos")]
             TrustRead::PlainFixture => trust_store::read_plain,
         };

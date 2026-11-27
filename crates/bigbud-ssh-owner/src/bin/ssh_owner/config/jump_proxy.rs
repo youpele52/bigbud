@@ -5,8 +5,10 @@
 //! the hop is an alias in its own config scope, dialled like a ProxyJump hop.
 
 use super::RouteFacts;
+use super::connector::ConnectorProgram;
 use super::diagnostic::{ConfigDiagnostic, ConfigFailure, Located};
 use super::jump::Hop;
+use super::proxy_gate::{Expansion, ProxyCandidate, ProxyKind};
 use super::syntax::{safe_host, safe_token};
 use std::num::NonZeroU16;
 
@@ -28,10 +30,44 @@ impl super::Settings {
                 });
                 Ok(())
             }
+            // U27 step 4: an "other" command on a gated production target is
+            // kept as text and admitted only once approved (first value wins).
+            _ if facts.proxy_gate().is_some() && ConnectorProgram::parse(value).is_err() => {
+                if self.proxy_command.is_none() {
+                    self.proxy_command = Some(diagnostic);
+                    self.other_proxy = Some(Located {
+                        value: value.to_owned(),
+                        diagnostic,
+                    });
+                }
+                Ok(())
+            }
             _ => self
                 .apply(diagnostic, value, alias)
                 .map_err(|code| diagnostic.reject(code)),
         }
+    }
+
+    /// U27 step 4: the approved "other" ProxyCommand, expanded with the final
+    /// route, or the gate's typed refusal.
+    pub(super) fn approved_proxy(
+        &self,
+        route: &super::paths::Route<'_>,
+        facts: &RouteFacts,
+    ) -> Result<Option<ProxyCandidate>, ConfigFailure> {
+        let (Some(other), Some(gate)) = (&self.other_proxy, facts.proxy_gate()) else {
+            return Ok(None);
+        };
+        let expansion = Expansion {
+            host: route.host,
+            port: route.port,
+            user: route.user,
+            alias: route.alias,
+            local_user: facts.local_user(),
+        };
+        gate.admit(ProxyKind::ProxyCommand, &other.value, &expansion)
+            .map(Some)
+            .map_err(|code| other.diagnostic.reject(code))
     }
 }
 

@@ -84,23 +84,28 @@ impl Descriptor {
         if port == 0 {
             return Err(ErrorCode::InvalidOperands);
         }
-        // Key mode, or (POSIX owners, structured targets) a password entered in
-        // the app. U3: Windows stays key-only, refused before any credential
-        // UI. Agent mode stays typed unsupported policy.
+        // Key mode, or (POSIX owners) a password entered in the app, for a
+        // structured target or, as plain `ssh` allows, a config alias (its
+        // route and policy are re-resolved like a key alias). U3: Windows stays
+        // key-only, refused before any credential UI.
+        // U33: an alias whose key lives only in an agent names its `.pub` or
+        // no key file at all; the owner re-resolves which from the config.
+        let agent = wire.auth_mode() == TargetAuthMode::Agent && kind == Kind::Alias;
         let password = match wire.auth_mode() {
             TargetAuthMode::Key => false,
+            TargetAuthMode::Agent if agent => false,
             TargetAuthMode::Unspecified => return Err(ErrorCode::InvalidOperands),
             TargetAuthMode::Password if cfg!(windows) => {
                 return Err(ErrorCode::WindowsPasswordUnsupported);
             }
-            TargetAuthMode::Password if kind == Kind::Structured => true,
-            TargetAuthMode::Agent | TargetAuthMode::Password => {
+            TargetAuthMode::Password => true,
+            TargetAuthMode::Agent => {
                 return Err(ErrorCode::ConfigUnsupported);
             }
         };
         // A password target may name no identity: its master offers only the
         // password, so an empty reference binds no key file.
-        let identity = if password && wire.identity_reference.is_empty() {
+        let identity = if (password || agent) && wire.identity_reference.is_empty() {
             PathBuf::new()
         } else {
             literal_path(&wire.identity_reference)?

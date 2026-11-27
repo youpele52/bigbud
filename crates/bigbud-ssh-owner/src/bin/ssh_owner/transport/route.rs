@@ -27,12 +27,12 @@ impl JumpRoute {
         &self.hops
     }
 
-    pub(super) fn with_state<T>(
+    pub(super) fn with_state_mut<T>(
         &self,
-        operation: impl FnOnce(&Route) -> Result<T, ErrorCode>,
+        operation: impl FnOnce(&mut Route) -> Result<T, ErrorCode>,
     ) -> Result<T, ErrorCode> {
-        let state = self.state.lock().map_err(|_| ErrorCode::OwnerUnavailable)?;
-        operation(state.as_ref().ok_or(ErrorCode::OwnerUnavailable)?)
+        let mut state = self.state.lock().map_err(|_| ErrorCode::OwnerUnavailable)?;
+        operation(state.as_mut().ok_or(ErrorCode::OwnerUnavailable)?)
     }
 
     fn remember(&self, leg: usize, stage: Stage) {
@@ -58,6 +58,14 @@ impl Transport {
         self.route.as_ref()
     }
 
+    /// The route whose last leg the lanes use: a key destination's. A
+    /// credential destination's master is the target's own unlocked master.
+    pub(super) fn key_route(&self) -> Option<&JumpRoute> {
+        self.route
+            .as_ref()
+            .filter(|_| self.credential == super::credential::CredentialMode::None)
+    }
+
     /// The owner's private state root and retirement journal for the route's
     /// leg masters. Set once, before the first lane opens the route.
     pub(crate) fn attach_route_root(
@@ -65,6 +73,7 @@ impl Transport {
         root: PathBuf,
         retirement: Option<crate::owner::retirement::Retirement>,
     ) -> Result<(), ErrorCode> {
+        let _ = self.proxy_root.set(root.clone());
         let Some(route) = &self.route else {
             return Ok(());
         };
@@ -85,9 +94,10 @@ impl Transport {
         let Some(route) = &self.route else {
             return Ok(None);
         };
-        // A credential destination would need its in-app unlock on the route.
+        // A credential destination's unlocked master rides the route itself
+        // (`jump.credential.rs`); every lane multiplexes over that master.
         if self.credential != super::credential::CredentialMode::None {
-            return Err(ErrorCode::RouteUnavailable);
+            return self.credential_route();
         }
         route.open(self).map(|(_, socket)| Some(socket))
     }

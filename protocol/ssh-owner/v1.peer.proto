@@ -1,15 +1,6 @@
 syntax = "proto3";
 package bigbud.ssh_owner.v1;
 
-// One exact worker endpoint for one-shot enrollment inspection. The owner binds
-// this to the consumed grant's operand digest; no user trust file, user identity,
-// user agent or stored pin participates. Only an IP literal or DNS name without
-// options, credentials or a port suffix is accepted.
-message ProofInspectPeerHostKey {
-  string host = 1;
-  uint32 port = 2;
-}
-
 // Public half only, derived by the owner from its private profile state. The
 // fingerprint uses the same `sha256:<hex>` form the peer grant binds. No private
 // key path, passphrase, comment or caller-selected algorithm crosses the wire.

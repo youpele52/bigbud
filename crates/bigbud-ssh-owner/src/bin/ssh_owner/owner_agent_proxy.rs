@@ -12,7 +12,6 @@ pub(super) use provider_binding::recognized_version;
 pub(super) use provider_service::Kind as ProviderServiceKind;
 pub(crate) mod agent_action;
 pub(super) mod git_receive;
-mod git_upload;
 mod installed;
 mod lease;
 pub(crate) use lease::AgentProxy;

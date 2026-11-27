@@ -7,6 +7,8 @@ use std::net::Ipv4Addr;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt, symlink};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+#[path = "agent_only_tests.rs"]
+mod agent_only_tests;
 #[path = "default_policy_v2_tests.rs"]
 mod default_policy_v2_tests;
 #[path = "default_policy_v3_tests.rs"]
@@ -25,6 +27,8 @@ mod openssh_scope_tests;
 mod paths_tests;
 #[path = "platform_defaults_tests.rs"]
 mod platform_defaults_tests;
+#[path = "proxy_resolution_tests.rs"]
+mod proxy_resolution_tests;
 #[path = "quoted_trust_tests.rs"]
 mod quoted_trust_tests;
 #[path = "real_shape_tests.rs"]

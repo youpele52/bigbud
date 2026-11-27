@@ -43,6 +43,8 @@ mod provider_probe;
 pub(super) use identity::write_identity_fixture;
 mod process;
 pub(super) use process::ssh_failure;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod proxy_command;
 mod recipe;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod route;
@@ -52,6 +54,7 @@ pub(crate) use recipe::RecipeOutput;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[path = "transport/workspace/guarded_recipe.rs"]
 pub(super) mod guarded_recipe;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 mod shell;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(super) use shell::{ShellLaunch, ShellRun};
@@ -140,6 +143,10 @@ pub(super) struct Transport {
     /// U27: the hop legs before this destination, or `None` when direct.
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     route: Option<route::JumpRoute>,
+    /// U27 step 4: the owner-private root for an approved ProxyCommand's
+    /// host-key observation, set with the route root.
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    proxy_root: std::sync::OnceLock<PathBuf>,
 }
 
 // Keep the exact pin alive while the SSH client can still be authenticating.
@@ -248,7 +255,8 @@ impl Transport {
                         policy.additional_identities.iter().map(PathBuf::as_path)
                     })),
             )?;
-        let proof_agent = agent_identity::ProofAgent::from_policy(policy.as_ref())?;
+        let proof_agent =
+            agent_identity::ProofAgent::from_policy(policy.as_ref(), allow_non_loopback)?;
         let credential = credential::CredentialMode::of_identity(&config.identity);
         let host = config.host.to_string();
         let scan_label = if config.port == 22 {
@@ -282,6 +290,8 @@ impl Transport {
             mux: credential::MuxPath::default(),
             #[cfg(any(target_os = "macos", target_os = "linux"))]
             route: None,
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            proxy_root: std::sync::OnceLock::new(),
         })
     }
 
@@ -291,6 +301,16 @@ impl Transport {
 
     pub(super) fn host(&self) -> &str {
         &self.host
+    }
+
+    /// The host OpenSSH names in its password prompt: the `HostKeyAlias` the
+    /// pinned command passes (a DNS-named target's label), else the address.
+    pub(super) fn password_prompt_host(&self) -> &str {
+        if self.host_label != self.scan_label {
+            &self.host_label
+        } else {
+            &self.host
+        }
     }
 
     pub(super) fn pinned_ssh(&self, tty: &str) -> Result<PinnedSsh, ErrorCode> {

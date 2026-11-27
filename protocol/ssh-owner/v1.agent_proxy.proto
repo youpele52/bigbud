@@ -37,15 +37,6 @@ message ProofClientRelayOpen {
   string authority_id = 5;
 }
 
-// Private proof only. The worker pin and dedicated identity are startup-bound.
-message ProofPeerRelayOpen {
-  string pairing_id = 1;
-  string grant_id = 2;
-  string worker_authority_id = 3;
-  string host_key_fingerprint = 4;
-  string coordinator_key_fingerprint = 5;
-}
-
 // Opens only the read-only receive-pack advertisement, never a push session.
 message ProofGitAdvertisementOpen {
   string repository_path = 1;
@@ -53,9 +44,6 @@ message ProofGitAdvertisementOpen {
   string destination_ref = 3;
   string source_oid = 4;
 }
-
-// Scoped v2 upload-pack negotiation against an empty bare fixture only.
-message ProofGitUploadOpen { string repository_path = 1; }
 
 // Owner-compiled agent management verbs. The caller names only an enum value;
 // the owner selects the program, arguments, working directory and environment,

@@ -1,15 +1,15 @@
 use super::cases::Fixture;
-use super::v1::{Empty, ProofInspectPeerHostKey, ProofTerminalOpen};
+use super::v1::{Empty, InspectPeerHostKey, ProofTerminalOpen};
 use super::*;
 
 #[test]
 fn peer_enrollment_grants_are_separate_from_trust_monitor_and_pty() {
-    let ensure = Operation::ProofEnsurePeerCoordinatorKey(Empty {});
-    let inspect = Operation::ProofInspectPeerHostKey(ProofInspectPeerHostKey {
+    let ensure = Operation::EnsurePeerCoordinatorKey(Empty {});
+    let inspect = Operation::InspectPeerHostKey(InspectPeerHostKey {
         host: "w1.example.test".into(),
         port: 22,
     });
-    let inspect_other_port = Operation::ProofInspectPeerHostKey(ProofInspectPeerHostKey {
+    let inspect_other_port = Operation::InspectPeerHostKey(InspectPeerHostKey {
         host: "w1.example.test".into(),
         port: 2222,
     });

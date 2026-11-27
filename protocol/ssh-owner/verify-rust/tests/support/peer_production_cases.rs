@@ -51,10 +51,6 @@ fn production_peer_grants_never_substitute_for_ordinary_trust() {
         (inspect.clone(), relay.clone()),
         (approve.clone(), revoke.clone()),
         (relay.clone(), close),
-        (
-            Operation::ProofInspectPeerHostKey(Default::default()),
-            inspect.clone(),
-        ),
     ] {
         refused(issued, attempted);
     }

@@ -84,21 +84,14 @@ fn normalized_operand(operation: &Operation) -> (Verb, [u8; 32]) {
         Operation::Disconnect(_) => Verb::Disconnect,
         Operation::ListFolders(_) => Verb::ListFolders,
         Operation::ListAliases(_) => Verb::ListAliases,
-        Operation::ProofRunThreadShell(_) => Verb::RunThreadShell,
-        Operation::ProofRunProviderWorkspaceShell(_) => Verb::RunProviderWorkspaceShell,
-        Operation::ProofRunAcpCommand(_) => Verb::RunAcpCommand,
-        // W2 T-shell production leases keep the exec verbs; the digest of the
-        // exact operation still separates them from their proof counterparts.
+        // W2 T-shell production exec leases.
         Operation::RunThreadShell(_) => Verb::RunThreadShell,
         Operation::RunProviderWorkspaceShell(_) => Verb::RunProviderWorkspaceShell,
         Operation::RunAcpCommand(_) => Verb::RunAcpCommand,
         // U21: an approved ACP terminal command is its own exec verb.
         Operation::RunAcpShell(_) => Verb::RunAcpShell,
         Operation::ShellStatus(_) | Operation::ShellClose(_) => Verb::ShellLeaseControl,
-        Operation::ProofEnsurePeerCoordinatorKey(_) => Verb::EnsurePeerCoordinatorKey,
-        Operation::ProofInspectPeerHostKey(_) | Operation::InspectPeerHostKey(_) => {
-            Verb::InspectPeerHostKey
-        }
+        Operation::InspectPeerHostKey(_) => Verb::InspectPeerHostKey,
         Operation::EnsurePeerCoordinatorKey(_) => Verb::EnsurePeerCoordinatorKey,
         Operation::ApprovePeerPin(_) | Operation::RevokePeerPin(_) => Verb::PeerPin,
         Operation::PeerRelayOpen(_)
@@ -127,9 +120,7 @@ fn normalized_operand(operation: &Operation) -> (Verb, [u8; 32]) {
         | Operation::OpencodeStatus(_)
         | Operation::OpencodeClose(_)
         | Operation::DeploymentManifestPut(_)
-        | Operation::ProofGitUploadOpen(_)
         | Operation::DeploymentStageBegin(_)
-        | Operation::ProofPeerRelayOpen(_)
         | Operation::GitAdvertisementOpen(_)
         | Operation::ClientRelayOpen(_)
         | Operation::AgentProxyOpen(_)
@@ -185,6 +176,10 @@ fn normalized_operand(operation: &Operation) -> (Verb, [u8; 32]) {
         | Operation::KeyboardInteractiveCancel(_)
         | Operation::OwnerShutdown(_)
         | Operation::ListTrustedTargets(_)
+        | Operation::InspectProxyCommand(_)
+        | Operation::ApproveProxyCommand(_)
+        | Operation::RevokeProxyCommand(_)
+        | Operation::ListProxyApprovals(_)
         | Operation::TerminalInspect(_)
         | Operation::ListTerminalShells(_)
         | Operation::SampleSystemStatus(_)

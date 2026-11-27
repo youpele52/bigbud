@@ -80,9 +80,7 @@ fn production_admits_terminal_verbs_and_keeps_fixture_only_verbs_refused() {
     }
     // Verbs without a production provider stay refused at admission.
     for refused in [
-        Operation::ProofPeerRelayOpen(crate::v1::ProofPeerRelayOpen::default()),
         Operation::GitAdvertisementOpen(crate::v1::ProofGitAdvertisementOpen::default()),
-        Operation::ProofGitUploadOpen(crate::v1::ProofGitUploadOpen::default()),
         Operation::CodexOpen(crate::v1::ProofProviderScope::default()),
     ] {
         assert_eq!(

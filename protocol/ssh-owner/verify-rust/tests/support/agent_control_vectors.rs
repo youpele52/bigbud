@@ -26,10 +26,12 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         origin: v1::AgentRuntimeOrigin::Managed.into(),
     };
     let open = |fields: v1::AgentControlOpen| {
-        request(Operation::AgentControlOpen(v1::AgentControlOpen {
-            lease: lease.clone(),
-            ..fields
-        }))
+        request(Operation::AgentControlOpen(Box::new(
+            v1::AgentControlOpen {
+                lease: lease.clone(),
+                ..fields
+            },
+        )))
     };
     let state_reply = |fields: v1::AgentControlState| {
         reply(Outcome::AgentControl(v1::AgentControlState {

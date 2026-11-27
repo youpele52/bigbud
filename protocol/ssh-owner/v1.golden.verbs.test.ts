@@ -35,25 +35,39 @@ const reservedFutures = ["subscribe_status", "git_remote_transport"] as const;
 
 // W7: these proof_* fixture variants were superseded by separately allocated
 // production verbs before W7, so their production name already exists at a
-// different field. They stay fixture-only until retired; all other proof_*
-// variants were promoted in place (same field number, production name).
-const superseded = new Set([
-  "proof_peer_relay_open",
-  "proof_git_upload_open",
-  "proof_run_thread_shell",
-  "proof_run_provider_workspace_shell",
-  "proof_run_acp_command",
-  "proof_ensure_peer_coordinator_key",
-  "proof_inspect_peer_host_key",
+// different field. They are retired: undeclared, with their field numbers and
+// names `reserved` in `Request`. All other proof_* variants were promoted in
+// place (same field number, production name).
+const retired = new Map([
+  ["proof_peer_relay_open", 42],
+  ["proof_git_upload_open", 45],
+  ["proof_run_thread_shell", 67],
+  ["proof_run_provider_workspace_shell", 68],
+  ["proof_run_acp_command", 69],
+  ["proof_ensure_peer_coordinator_key", 71],
+  ["proof_inspect_peer_host_key", 72],
 ]);
+
+const requestReserved = (() => {
+  const body = /\bmessage Request\s*\{([\s\S]*?)\boneof operation\b/.exec(source)?.[1];
+  assert.ok(body, "missing Request message");
+  const statements = [...body.matchAll(/^\s*reserved\s+([^;]+);/gm)].map((match) => match[1]!);
+  const numbers = new Set(
+    statements.flatMap((list) => [...list.matchAll(/\b(\d+)\b/g)].map((match) => Number(match[1]))),
+  );
+  const names = new Set(
+    statements.flatMap((list) => [...list.matchAll(/"([a-z0-9_]+)"/g)].map((match) => match[1]!)),
+  );
+  return { numbers, names };
+})();
 
 test("W7 promoted every frozen proof_* operation to its production name", () => {
   const declared = new Set(declaredOperations.map(({ name }) => name));
   const promoted = new Set<string>();
   for (const [proof, production] of mapping) {
     assert.ok(declared.has(production), production);
-    if (superseded.has(proof)) {
-      assert.ok(declared.has(proof), proof);
+    if (retired.has(proof)) {
+      assert.ok(!declared.has(proof), `${proof} must stay retired`);
       continue;
     }
     assert.ok(!declared.has(proof), `${proof} must be promoted`);
@@ -128,6 +142,11 @@ test("W7 promoted every frozen proof_* operation to its production name", () => 
       { name: "credential_lock", field: 193 },
       // Drain-time owner shutdown (v1.owner_shutdown.proto).
       { name: "owner_shutdown", field: 194 },
+      // U27 step 4 / U32 approved proxy commands (v1.proxy_approval.proto).
+      { name: "inspect_proxy_command", field: 200 },
+      { name: "approve_proxy_command", field: 201 },
+      { name: "revoke_proxy_command", field: 202 },
+      { name: "list_proxy_approvals", field: 203 },
       // U26 keyboard-interactive login (v1.keyboard_interactive.proto).
       { name: "keyboard_interactive_begin", field: 204 },
       { name: "keyboard_interactive_answer", field: 205 },
@@ -137,17 +156,26 @@ test("W7 promoted every frozen proof_* operation to its production name", () => 
     ],
   );
 
-  const proofNames = declaredOperations
-    .filter(({ name }) => name.startsWith("proof_"))
-    .map(({ name }) => name)
-    .toSorted();
-  assert.deepEqual(proofNames, [...superseded].toSorted());
+  assert.deepEqual(
+    declaredOperations.filter(({ name }) => name.startsWith("proof_")),
+    [],
+  );
 
   const productionNames = [...mapping.values()];
   assert.equal(new Set(productionNames).size, productionNames.length);
   for (const [proof, production] of mapping) {
     assert.match(production, /^[a-z][a-z0-9_]*$/, proof);
     assert.ok(!production.startsWith("proof_"), proof);
+  }
+});
+
+test("the seven retired proof_* verbs keep their field numbers and names reserved", () => {
+  const declaredFields = new Set(declaredOperations.map(({ field }) => field));
+  for (const [name, field] of retired) {
+    assert.ok(mapping.has(name), name);
+    assert.ok(requestReserved.numbers.has(field), `${name} field ${field} must be reserved`);
+    assert.ok(requestReserved.names.has(name), `${name} must be a reserved name`);
+    assert.ok(!declaredFields.has(field), `${field} must not be reallocated`);
   }
 });
 

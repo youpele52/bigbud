@@ -19,6 +19,7 @@ impl Route {
             retirement,
             legs: Vec::new(),
             production: true,
+            destination_forward: None,
         }
     }
 
@@ -37,12 +38,14 @@ impl Route {
                 code: ErrorCode::OperationDenied,
             });
         }
-        if !self.legs.is_empty() && self.check(route).is_err() {
+        // Legs a trust walk already started are checked and kept.
+        if !self.legs.is_empty() && self.check_started(route).is_err() {
             self.retire()?;
         }
         let result = (|| {
             self.preflight(route, deadline)?;
-            if self.legs.is_empty() {
+            // Starts the legs a trust walk has not started yet.
+            if self.legs.len() < route.len() {
                 self.start(route, deadline)?;
             }
             self.destination_socket()
@@ -64,8 +67,16 @@ impl Route {
         operation(slot, generation)
     }
 
-    fn check(&mut self, route: &[&Transport]) -> Result<(), ErrorCode> {
+    pub(super) fn check(&mut self, route: &[&Transport]) -> Result<(), ErrorCode> {
         if self.legs.len() != route.len() {
+            return Err(UNAVAILABLE);
+        }
+        self.check_started(route)
+    }
+
+    /// Checks every started leg (a prefix of `route`).
+    fn check_started(&mut self, route: &[&Transport]) -> Result<(), ErrorCode> {
+        if self.legs.len() > route.len() {
             return Err(UNAVAILABLE);
         }
         let by = Instant::now() + CHECK_LIMIT;

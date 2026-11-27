@@ -80,8 +80,12 @@ impl Home {
     }
 
     fn descriptor(&self, alias: &str, host: &str, port: u32) -> Descriptor {
+        Descriptor::parse(&self.wire(alias, host, port)).unwrap()
+    }
+
+    fn wire(&self, alias: &str, host: &str, port: u32) -> v1::TargetDescriptor {
         let ssh = self.0.join(".ssh");
-        Descriptor::parse(&v1::TargetDescriptor {
+        v1::TargetDescriptor {
             target_id: alias.into(),
             kind: TargetKind::Alias as i32,
             host: host.into(),
@@ -92,8 +96,7 @@ impl Home {
             host_key_alias: String::new(),
             trust_reference: ssh.join("known_hosts").to_str().unwrap().into(),
             generation: Vec::new(),
-        })
-        .unwrap()
+        }
     }
 }
 
@@ -150,5 +153,46 @@ fn refuses_two_legs_resolving_to_one_endpoint() {
     assert_eq!(
         authority.bind_hops(&descriptor, &destination).err(),
         Some(ErrorCode::ConfigUnsupported)
+    );
+}
+
+#[test]
+fn binds_a_password_alias_behind_its_route() {
+    // As plain `ssh` allows, a password destination may be a config alias; its
+    // master never offers a key, so it may name no identity.
+    let home = Home::new("10.9.0.8");
+    let authority = home.authority();
+    let mut wire = home.wire("target", "dest.example.test", 2200);
+    wire.auth_mode = TargetAuthMode::Password as i32;
+    let named = Descriptor::parse(&wire).unwrap();
+    wire.identity_reference = String::new();
+    let keyless = Descriptor::parse(&wire).unwrap();
+    assert!(keyless.password);
+    for descriptor in [&named, &keyless] {
+        let destination = authority.bind(descriptor).unwrap();
+        assert_eq!(destination.alias_config.as_ref().unwrap().1, "target");
+        assert_eq!(
+            authority.bind_hops(descriptor, &destination).unwrap().len(),
+            2
+        );
+    }
+    // A named identity must still be the policy's.
+    wire.identity_reference = home
+        .0
+        .join(".ssh/known_hosts_other")
+        .to_str()
+        .unwrap()
+        .into();
+    let other = Descriptor::parse(&wire).unwrap();
+    assert_eq!(
+        authority.bind(&other).err(),
+        Some(ErrorCode::ConfigUnsupported)
+    );
+    // A key alias still names its identity.
+    let mut key = home.wire("target", "dest.example.test", 2200);
+    key.identity_reference = String::new();
+    assert_eq!(
+        Descriptor::parse(&key).err(),
+        Some(ErrorCode::InvalidOperands)
     );
 }

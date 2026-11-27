@@ -42,9 +42,12 @@ pub(in crate::owner) fn needs_storage(operation: &Operation) -> bool {
     !(is_agent_control(operation)
         || matches!(
             operation,
-            Operation::ProofEnsurePeerCoordinatorKey(_)
-                | Operation::ListAliases(_)
+            Operation::ListAliases(_)
                 | Operation::OwnerShutdown(_)
                 | Operation::ListTrustedTargets(_)
+                | Operation::InspectProxyCommand(_)
+                | Operation::ApproveProxyCommand(_)
+                | Operation::RevokeProxyCommand(_)
+                | Operation::ListProxyApprovals(_)
         ))
 }

@@ -101,4 +101,31 @@ mod tests {
         );
         assert_eq!(pin.check_key(&other), Err(ErrorCode::HostKeyChanged));
     }
+
+    /// A multi-type pin's own snapshot (one record per type) reads back as the
+    /// same pin; the single-record reader called it a changed host key.
+    #[test]
+    fn a_multi_type_snapshot_reads_back_as_the_same_pin() {
+        use std::os::unix::fs::DirBuilderExt;
+        let (rsa, ecdsa, ed25519) = (key(RSAB2048.0), key(ECDSAB256.0), key(ED25519));
+        let mut pin = Pin::single(rsa.record(LABEL), rsa.clone());
+        pin.add(ecdsa.clone(), &ecdsa.record(LABEL)).unwrap();
+        pin.add(ed25519.clone(), &ed25519.record(LABEL)).unwrap();
+        let directory =
+            std::env::temp_dir().join(format!("bigbud-multi-pin-test-{}", std::process::id()));
+        std::fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&directory)
+            .unwrap();
+        let read = {
+            let snapshot = super::super::Snapshot::new(&directory.join("known_hosts"), &pin)
+                .expect("snapshot");
+            super::super::read_snapshot(snapshot.path(), LABEL)
+        };
+        std::fs::remove_dir(&directory).unwrap();
+        let read = read.expect("multi-type snapshot").expect("pinned");
+        assert!(read.key == ed25519);
+        assert!(read.contains(&rsa) && read.contains(&ecdsa));
+        assert_eq!(read.host_key_algorithms(), pin.host_key_algorithms());
+    }
 }

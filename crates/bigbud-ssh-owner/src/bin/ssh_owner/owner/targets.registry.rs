@@ -344,14 +344,19 @@ fn production_transport(
 ) -> Result<Transport, ErrorCode> {
     // U27: hops are bound first; a route destination admits its ProxyJump.
     let hops = authority.bind_hops(descriptor, &config)?;
+    // U27 step 4: an alias destination carries its proxy approval gate.
+    let facts = match descriptor.kind {
+        super::descriptor::Kind::Alias => authority.alias_facts(&descriptor.target_id)?,
+        super::descriptor::Kind::Structured => RouteFacts::default().with_production(),
+    };
     let facts = if hops.is_empty() {
-        RouteFacts::default().with_production()
+        facts
     } else {
-        RouteFacts::default().with_production().with_jump()
+        facts.with_jump()
     };
     #[cfg_attr(not(unix), allow(unused_mut))]
     let mut transport =
-        Transport::new_with_facts(config, &facts).map_err(|_| ErrorCode::ConfigUnsupported)?;
+        Transport::new_with_facts(config, &facts).map_err(super::proxy::bind_code)?;
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     {
         // Each hop keeps its own policy; agent forwarding stays off on hops.

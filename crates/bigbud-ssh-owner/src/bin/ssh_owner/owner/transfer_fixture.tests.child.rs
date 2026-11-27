@@ -324,20 +324,9 @@ fn transfer_fixture_grant_digest_separates_transfer_from_pty_shell_and_peer() {
         launch_attempt: None,
     });
     let pty = Operation::OpenTerminal(v1::ProofTerminalOpen { lease: vec![1] });
-    let shell = Operation::ProofRunThreadShell(v1::ProofRunThreadShell {
-        workspace_root: "/fixture/root".into(),
-        cwd: "/fixture/root".into(),
-        thread_id: "thread-1".into(),
-        command: "true".into(),
-        timeout_ms: 1_000,
-    });
-    let peer = Operation::ProofPeerRelayOpen(v1::ProofPeerRelayOpen {
-        pairing_id: "pairing-1".into(),
-        grant_id: "grant-1".into(),
-        worker_authority_id: "worker-1".into(),
-        host_key_fingerprint: "SHA256:fixture".into(),
-        coordinator_key_fingerprint: "sha256:fixture".into(),
-    });
+    // The production exec and peer verbs (the fixture-only proof verbs are retired).
+    let shell = Operation::RunThreadShell(v1::RunThreadShell::default());
+    let peer = Operation::PeerRelayOpen(v1::PeerRelayOpen::default());
     let trust = Operation::InspectTrust(v1::InspectTrust::default());
 
     assert_eq!(

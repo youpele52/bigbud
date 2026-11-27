@@ -337,7 +337,9 @@ pub(super) fn run(mut args: impl Iterator<Item = OsString>) -> RunResult<()> {
     let startup = super::owner::OwnerStartup {
         profile: &bindings.profile.digest,
         route_facts,
-        startup: super::owner::TargetStartup::Unpinned(bindings.authority()),
+        startup: super::owner::TargetStartup::Unpinned(
+            bindings.authority().with_proxy_approvals(directory.clone()),
+        ),
         profile_lock_path: &lock_path,
         posix_picker: None,
         workspace_snapshot_cancel: None,

@@ -111,7 +111,7 @@ fn refuses_descriptor_bounds_and_unsupported_auth_modes() {
         &[],
     );
     // In-app password (v1.credential.proto): a structured POSIX target is
-    // admitted and marked; an alias password target stays unsupported policy.
+    // admitted and marked, and so is an alias password target.
     let mut password = base.clone();
     password.auth_mode = TargetAuthMode::Password as i32;
     #[cfg(unix)]
@@ -141,9 +141,11 @@ fn refuses_descriptor_bounds_and_unsupported_auth_modes() {
     let mut alias_password = password.clone();
     alias_password.kind = TargetKind::Alias as i32;
     #[cfg(unix)]
+    assert!(Descriptor::parse(&alias_password).unwrap().password);
+    #[cfg(windows)]
     assert_eq!(
         Descriptor::parse(&alias_password).err(),
-        Some(ErrorCode::ConfigUnsupported)
+        Some(ErrorCode::WindowsPasswordUnsupported)
     );
     assert!(!Descriptor::parse(&base).unwrap().password);
     for malformed in [
@@ -225,7 +227,8 @@ fn unsupported_target_policy_is_refused_before_any_dial_and_other_targets_surviv
     let slot = registry.take("ssh:host=good").unwrap();
     assert_eq!(slot.transport.as_ref().unwrap().host(), "127.0.0.1");
     registry.restore(slot);
-    // Agent mode stays unsupported policy, not a credential prompt.
+    // Agent mode on a structured target stays unsupported policy (U33 admits
+    // it for an alias only), not a credential prompt.
     let mut agent = descriptor(
         "ssh:host=agent",
         "127.0.0.1",
@@ -239,6 +242,12 @@ fn unsupported_target_policy_is_refused_before_any_dial_and_other_targets_surviv
         Descriptor::parse(&agent).err(),
         Some(ErrorCode::ConfigUnsupported)
     );
+    // U33: an agent-only alias may name no key file.
+    agent.kind = v1::TargetKind::Alias as i32;
+    agent.target_id = "agent-alias".into();
+    agent.identity_reference.clear();
+    let parsed = Descriptor::parse(&agent).expect("agent-only alias descriptor");
+    assert!(parsed.identity.as_os_str().is_empty() && !parsed.password);
 }
 
 #[test]

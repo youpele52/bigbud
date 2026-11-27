@@ -54,6 +54,7 @@ impl Transport {
             .arg(&self.config.user);
         self.identities.apply_to(&mut ssh)?;
         self.apply_proof_agent(&mut ssh)?;
+        self.apply_agent_only(&mut ssh);
         ssh.args(["-o", &known_hosts]);
         for option in [
             "GlobalKnownHostsFile=none",
@@ -83,8 +84,13 @@ impl Transport {
             None => control_path.push("none"),
         }
         ssh.arg("-o").arg(control_path);
+        // U27 step 4: an approved ProxyCommand is this target's connector,
+        // re-hashed before every launch; otherwise no proxy at all.
+        match self.proxy_command_option()? {
+            Some(proxy) => ssh.arg("-o").arg(proxy),
+            None => ssh.args(["-o", "ProxyCommand=none"]),
+        };
         for option in [
-            "ProxyCommand=none",
             "ProxyJump=none",
             "CanonicalizeHostname=no",
             "ControlMaster=no",

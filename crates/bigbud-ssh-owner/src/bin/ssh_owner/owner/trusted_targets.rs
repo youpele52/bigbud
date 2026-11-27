@@ -31,7 +31,13 @@ fn valid_target(target: &str) -> bool {
 }
 
 fn private_dir(state: &Path) -> Result<PathBuf, ErrorCode> {
-    let directory = state.join(RECORD_DIR);
+    owner_private_dir(state, RECORD_DIR)
+}
+
+/// A 0700 directory under the owner state directory, owned by this uid.
+/// Shared with the proxy approval store (`owner/proxy_approvals.rs`).
+pub(super) fn owner_private_dir(state: &Path, name: &str) -> Result<PathBuf, ErrorCode> {
+    let directory = state.join(name);
     match DirBuilder::new().mode(0o700).create(&directory) {
         Ok(()) => {}
         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}

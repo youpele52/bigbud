@@ -247,7 +247,12 @@ fn production_verb(operation: &Operation) -> bool {
     peer || agent
         || matches!(
             operation,
-            Operation::OwnerShutdown(_) | Operation::ListTrustedTargets(_)
+            Operation::OwnerShutdown(_)
+                | Operation::ListTrustedTargets(_)
+                | Operation::InspectProxyCommand(_)
+                | Operation::ApproveProxyCommand(_)
+                | Operation::RevokeProxyCommand(_)
+                | Operation::ListProxyApprovals(_)
         )
         || credential
         || opencode

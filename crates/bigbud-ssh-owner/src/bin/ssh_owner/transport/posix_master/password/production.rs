@@ -8,8 +8,8 @@
 //! (U2), decided from the method options below.
 
 use super::super::{
-    CHECK_LIMIT, ErrorCode, LOST, Master, PosixMasterSlot, PrivatePaths, READY_LIMIT, Transport,
-    TrustRead, UNAVAILABLE, pause,
+    CHECK_LIMIT, ErrorCode, LOST, Master, PosixMasterSlot, READY_LIMIT, Transport, UNAVAILABLE,
+    pause,
 };
 use super::{Secret, askpass, auth_options, valid_password};
 use crate::Token;
@@ -79,18 +79,12 @@ impl PosixMasterSlot {
             OsString::from(format!(
                 "{}@{}'s password: ",
                 transport.config.user,
-                transport.host()
+                transport.password_prompt_host()
             ))
         };
         let ready_by = deadline.min(Instant::now() + READY_LIMIT);
-        let mut command = self.prepare_with(
-            transport,
-            generation,
-            || PrivatePaths::new_owner_private(root),
-            options,
-            TrustRead::Default,
-            true,
-        )?;
+        // U27: a route target's master rides a forward through its hops.
+        let mut command = self.prepare_credential(transport, generation, root, options)?;
         let master = self.master.as_mut().ok_or(UNAVAILABLE)?;
         let result = (|| {
             let mut askpass = askpass::Listener::new(&master.paths)?;

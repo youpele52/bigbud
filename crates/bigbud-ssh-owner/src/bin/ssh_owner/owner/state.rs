@@ -39,6 +39,9 @@ pub(crate) struct Owner {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     pub(super) peer: super::peer_store::PeerState,
     pub(super) trust: TrustApproval,
+    /// U27 step 4: the one outstanding proxy approval challenge (300 s).
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    pub(super) proxy_challenge: Option<super::dispatch::proxy::ProxyChallenge>,
     pub(super) reconnect: ReconnectAdmission,
     /// Masters, PTY, agent proxy and OpenCode leases of the bound target. They
     /// swap with `target` and `generation`; each target keeps its own.

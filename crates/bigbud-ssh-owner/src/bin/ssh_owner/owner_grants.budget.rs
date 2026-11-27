@@ -53,7 +53,6 @@ impl Class {
             | Operation::KeyboardInteractiveAnswer(_)
             | Operation::KeyboardInteractiveCancel(_)
             | Operation::OwnerShutdown(_)
-            | Operation::ProofRunAcpCommand(_)
             | Operation::RunAcpCommand(_)
             | Operation::RunAcpShell(_) => Self::Interactive,
             _ => Self::Background,

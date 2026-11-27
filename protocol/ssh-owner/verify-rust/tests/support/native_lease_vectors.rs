@@ -84,13 +84,6 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     );
     assert_frame(
         values,
-        "proof_git_upload_open",
-        request(Operation::ProofGitUploadOpen(v1::ProofGitUploadOpen {
-            repository_path: "/tmp/bigbud-picker-linux-Fixture/upload.git".into(),
-        })),
-    );
-    assert_frame(
-        values,
         "proof_deployment_manifest_put",
         request(Operation::DeploymentManifestPut(
             v1::ProofDeploymentManifestPut {
@@ -102,18 +95,6 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         )),
     );
 
-    assert_frame(
-        values,
-        "proof_peer_relay_open",
-        request(Operation::ProofPeerRelayOpen(v1::ProofPeerRelayOpen {
-            pairing_id: "2e789a0b-6e7b-411b-8d34-4107f1c18902".into(),
-            grant_id: "8c401406-d510-44a8-8111-123456789aaa".into(),
-            worker_authority_id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
-            host_key_fingerprint: "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".into(),
-            coordinator_key_fingerprint:
-                "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into(),
-        })),
-    );
     assert_frame(
         values,
         "proof_git_advertisement_open",

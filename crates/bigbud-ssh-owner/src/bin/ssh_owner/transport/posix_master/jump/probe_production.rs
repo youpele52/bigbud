@@ -20,12 +20,23 @@ const ALGORITHMS: &str = "HostKeyAlgorithms=ssh-ed25519,ecdsa-sha2-nistp256,\
 ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,rsa-sha2-512,rsa-sha2-256";
 const MAX_RECORD: u64 = 16 * 1024;
 
+/// U27 step 4: a direct observation (through an approved ProxyCommand).
+pub(in crate::transport) fn probe_direct(
+    pending: &Transport,
+    root: &Path,
+    deadline: Instant,
+) -> Result<Vec<HostKey>, ErrorCode> {
+    probe(pending, root, None, deadline)
+}
+
 pub(super) fn probe(
     pending: &Transport,
     root: &Path,
     forward: Option<(session::forward::ForwardIo, UnixStream)>,
     deadline: Instant,
 ) -> Result<Vec<HostKey>, ErrorCode> {
+    // U27 step 4: a target behind an approved ProxyCommand is observed through it.
+    let proxy = pending.proxy_command_option()?;
     let capture = PrivatePaths::new_owner_private(root)?;
     let output = capture.socket.with_file_name(CAPTURE);
     let mut known_hosts = std::ffi::OsString::from("UserKnownHostsFile=");
@@ -77,6 +88,9 @@ pub(super) fn probe(
                 .stdout(Stdio::from(io.output));
             control
         });
+        if let (None, Some(proxy)) = (&forwarded, &proxy) {
+            command.arg("-o").arg(proxy);
+        }
         command.args(["-o", "ProxyJump=none", "--", pending.host()]);
         if Instant::now() >= deadline {
             return Err(LOST);

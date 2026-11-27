@@ -1,12 +1,17 @@
 //! Owner-private verified-target record vectors (Request 210, Reply 116;
-//! v1.trusted_targets.proto), encoded independently with prost.
+//! v1.trusted_targets.proto), encoded independently with prost. The other
+//! owner-wide approval store (proxy approvals) is verified alongside.
 
 use std::collections::BTreeMap;
 
 use super::{assert_frame, reply, request, v1};
 use v1::{reply::Outcome, request::Operation};
 
+#[path = "proxy_approval_vectors.rs"]
+mod proxy_approval_vectors;
+
 pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
+    proxy_approval_vectors::verify(values);
     for (name, payload) in [
         (
             "list_trusted_targets",

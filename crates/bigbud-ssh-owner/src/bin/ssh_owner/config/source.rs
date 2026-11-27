@@ -206,12 +206,13 @@ impl Scope {
     fn identity_stamp(&self, path: &Path) -> Result<Stamp, ErrorCode> {
         // Recheck inode and timestamps without ever pulling key contents into
         // the config resolver (which can run before host trust is established).
-        let file = self.open_regular(path, Kind::Key)?;
+        let kind = Kind::of_identity(path);
+        let file = self.open_regular(path, kind)?;
         let stamp = Stamp::of(&file.metadata().map_err(|_| UNSUPPORTED)?);
         if stamp.len == 0 || stamp.len > MAX_IDENTITY {
             return Err(UNSUPPORTED);
         }
-        self.check_read(path, &file, Kind::Key, &stamp, stamp.len)?;
+        self.check_read(path, &file, kind, &stamp, stamp.len)?;
         Ok(stamp)
     }
 

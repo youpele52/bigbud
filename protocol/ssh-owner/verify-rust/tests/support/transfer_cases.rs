@@ -1,7 +1,7 @@
 use super::cases::Fixture;
 use super::v1::{
-    ProofPackagedRsync, ProofPeerRelayOpen, ProofRunThreadShell, ProofTerminalOpen,
-    ProofTransferScope, ProofTransferStream,
+    PeerRelayOpen, ProofPackagedRsync, ProofTerminalOpen, ProofTransferScope, ProofTransferStream,
+    RunThreadShell,
 };
 use super::*;
 
@@ -38,7 +38,8 @@ fn pty() -> Operation {
 }
 
 fn thread_shell() -> Operation {
-    Operation::ProofRunThreadShell(ProofRunThreadShell {
+    Operation::RunThreadShell(RunThreadShell {
+        lease: vec![90; 32],
         workspace_root: "/fixture/root".into(),
         cwd: "/fixture/root".into(),
         thread_id: "thread-1".into(),
@@ -48,13 +49,7 @@ fn thread_shell() -> Operation {
 }
 
 fn peer() -> Operation {
-    Operation::ProofPeerRelayOpen(ProofPeerRelayOpen {
-        pairing_id: "pairing-1".into(),
-        grant_id: "grant-1".into(),
-        worker_authority_id: "worker-1".into(),
-        host_key_fingerprint: "SHA256:fixture".into(),
-        coordinator_key_fingerprint: "sha256:fixture".into(),
-    })
+    Operation::PeerRelayOpen(PeerRelayOpen::default())
 }
 
 /// C15 / W2 T-xfer. The reserved transfer verbs have no admitting class in

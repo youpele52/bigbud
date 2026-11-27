@@ -9,6 +9,7 @@ import { remoteBackendWireCases } from "./v1.golden.remoteBackend.ts";
 import { systemStatusWireCases } from "./v1.golden.systemStatus.ts";
 import { trustedTargetsWireCases } from "./v1.golden.trustedTargets.ts";
 import { jumpTrustWireCases } from "./v1.golden.jumpTrust.ts";
+import { proxyApprovalWireCases } from "./v1.golden.proxyApproval.ts";
 
 /**
  * Production per-target lease goldens (non-`proof_*` verbs), one spread per lane, so
@@ -29,5 +30,6 @@ export function productionLeaseWireCases(
     ...ownerShutdownWireCases(request, reply),
     ...trustedTargetsWireCases(request, reply),
     ...jumpTrustWireCases(request, reply),
+    ...proxyApprovalWireCases(request, reply),
   };
 }
