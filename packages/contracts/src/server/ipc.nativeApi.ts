@@ -53,8 +53,7 @@ import type * as Server from "./server";
 import type * as RemoteRestart from "./server.remoteRestart";
 import type * as RemoteAgentInstall from "./server.remoteAgentInstall";
 import type * as RemoteConnection from "./server.remoteConnection";
-import type * as SshConfig from "./server.sshConfig";
-import type * as RemoteFolders from "./server.remoteFolders";
+import type { RemoteSetupNativeApi } from "./ipc.nativeApi.remoteSetup";
 import type * as Handoff from "./server.handoff";
 import type * as Retention from "./threadRetention";
 import type * as Teach from "./teach";
@@ -195,20 +194,12 @@ export interface NativeApi {
     MetadataWarningsNativeApi &
     BackendDrainNativeApi &
     SshAuthNativeApi &
-    SshOwnerAdmissionNativeApi & {
+    SshOwnerAdmissionNativeApi &
+    RemoteSetupNativeApi & {
       getConfig: () => Promise<Server.ServerConfig>;
       refreshProviders: () => Promise<Server.ServerProviderUpdatedPayload>;
       refreshUsageLimits: () => Promise<Server.ServerProviderUpdatedPayload>;
       activateCliProxy: () => Promise<Server.ServerProviderUpdatedPayload>;
-      verifyExecutionTarget: (
-        input: Server.ServerVerifyExecutionTargetInput,
-      ) => Promise<Server.ServerVerifyExecutionTargetResult>;
-      listSshConfigHosts: (
-        input: SshConfig.ServerListSshConfigHostsInput,
-      ) => Promise<SshConfig.ServerListSshConfigHostsResult>;
-      listRemoteFolders: (
-        input: RemoteFolders.ServerListRemoteFoldersInput,
-      ) => Promise<RemoteFolders.ServerListRemoteFoldersResult>;
       installRemoteAgent: (
         input: Server.ServerInstallRemoteAgentInput,
       ) => Promise<Server.ServerInstallRemoteAgentResult>;

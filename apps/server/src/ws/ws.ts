@@ -31,10 +31,12 @@ import { makeWsRpcPeerPairingHandlers } from "./wsRpcHandlers.peerPairing.ts";
 import { makeWsRpcDatabaseCompactionHandlers } from "./wsRpcHandlers.databaseCompaction.ts";
 import { makeWsRpcBackendDrainHandlers } from "./wsRpcHandlers.backendDrain.ts";
 import { makeWsRpcSshOwnerAdmissionHandlers } from "./wsRpcHandlers.sshOwnerAdmission.ts";
+import { makeWsRpcSshConnectionStateHandlers } from "./wsRpcHandlers.sshConnectionState.ts";
 import { makeWsRpcMetadataWarningHandlers } from "./wsRpcHandlers.metadataWarnings.ts";
 import { makeWsRpcSearchHandlers } from "./wsRpcHandlers.search.ts";
 import { makeWsRpcRemoteBackendDeploymentHandlers } from "./wsRpcHandlers.remoteBackendDeployment.ts";
 import { makeWsRpcRemoteBackendManagementHandlers } from "./wsRpcHandlers.remoteBackendManagement.ts";
+import { makeWsRpcRemoteHostProvidersHandlers } from "./wsRemoteHostProviders.ts";
 import { makeWsRpcRemoteBackendUpdateHandlers } from "./wsRpcHandlers.remoteBackendUpdate.ts";
 import { makeRuntimeUpdateSetupAuthority } from "../remote-backend/runtimeUpdate.authority.ts";
 import { makeWsRpcProviderProvisioningHandlers } from "./wsRpcHandlers.providerProvisioning.ts";
@@ -118,6 +120,8 @@ const makeWsRpcLayer = (
         ...databaseCompactionHandlers,
         ...makeWsRpcBackendDrainHandlers(),
         ...makeWsRpcSshOwnerAdmissionHandlers(),
+        ...makeWsRpcSshConnectionStateHandlers(),
+        ...makeWsRpcRemoteHostProvidersHandlers(),
         ...metadataWarningHandlers,
         ...searchHandlers,
       });

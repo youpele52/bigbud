@@ -1,6 +1,7 @@
 import type { PickerProofProductionProviderClient } from "../ssh/sshOwnerPickerProof.client.productionProvider.ts";
 import type { ProviderLeaseScope } from "../ssh/sshOwnerPickerProof.codec.providerLease.ts";
 import { PickerProofOwnerError } from "../ssh/sshOwnerPickerProof.codec.wire.ts";
+import { gateSessionProviderClient } from "../ssh/sshOwnerProductionProviderGate.ts";
 import { startProductionProviderLease } from "../ssh/sshOwnerProductionProviderLease.ts";
 import {
   bindProductionProviderTarget,
@@ -47,9 +48,11 @@ function scopeFor(runtime: CodexOwnerRuntime, targetId: string): ProviderLeaseSc
 }
 
 export function makeProductionCodexSshOwner(
-  client: PickerProofProductionProviderClient,
+  ownerClient: PickerProofProductionProviderClient,
   targetId: string,
 ): CodexSshOwner {
+  // Probe-then-open never overlaps the dialog's availability probe (it would disarm the scope).
+  const client = gateSessionProviderClient(ownerClient, targetId);
   return {
     async probeProvider(runtime, signal) {
       signal.throwIfAborted();

@@ -148,6 +148,7 @@ import {
 import { WsServerListSshConfigHostsRpc } from "./rpc.sshConfig";
 import { WsServerSampleSshMonitorRpc, WsServerListConnectedSshMonitorsRpc } from "./rpc.sshMonitor";
 import { WsServerListRemoteFoldersRpc } from "./rpc.remoteFolders";
+import { WsServerProbeRemoteHostProvidersRpc } from "./rpc.remoteHostProviders";
 import { WsSearchQueryRpc } from "./rpc.search";
 import { WsServerTrustSshHostRpc } from "./rpc.sshHostTrust";
 import { WsServerSshKeyboardInteractiveRpc } from "./rpc.sshKeyboardInteractive";
@@ -209,6 +210,7 @@ import {
   WsServerGetSshOwnerAdmissionRpc,
 } from "./rpc.sshOwnerAdmission";
 import { WsComputerUseStopRpc, WsSubscribeComputerUseActivityRpc } from "./rpc.computerUse";
+import { WsSubscribeSshConnectionStatesRpc } from "./rpc.sshConnectionState";
 import { WsCopilotRuntimeRpc } from "./rpc.copilotRuntime";
 import { WsServerPeerPairingRpc } from "./rpc.remotePeer";
 import {
@@ -239,6 +241,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerRetryTextGenerationRpc,
   WsServerGetBackendDrainConsentRpc,
   WsServerDecideBackendDrainConsentRpc,
+  WsSubscribeSshConnectionStatesRpc,
   WsServerGetSshOwnerAdmissionRpc,
   WsServerDrainSshOwnerIdentifiedPanesRpc,
   WsServerClaimMetadataWarningsRpc,
@@ -261,6 +264,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerSampleSshMonitorRpc,
   WsServerListConnectedSshMonitorsRpc,
   WsServerListRemoteFoldersRpc,
+  WsServerProbeRemoteHostProvidersRpc,
   WsServerInstallRemoteAgentRpc,
   WsServerGetRemoteAgentManualInstallRpc,
   WsServerRemoveRemoteAgentRpc,

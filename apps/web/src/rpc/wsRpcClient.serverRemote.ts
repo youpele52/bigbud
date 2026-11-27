@@ -1,7 +1,11 @@
 import type { NativeApi } from "@bigbud/contracts/server/ipc.nativeApi.ts";
 import { WS_METHODS } from "@bigbud/contracts/constants/websocket.constant.ts";
 import type { WsTransport } from "./wsTransport";
-import { requestRemoteFolders, requestSshConfigHosts } from "./wsRpcClient.remoteSetup";
+import {
+  requestRemoteFolders,
+  requestRemoteHostProviders,
+  requestSshConfigHosts,
+} from "./wsRpcClient.remoteSetup";
 
 /** Existing remote setup methods split by concern without changing their transport semantics. */
 export function createServerRemoteRpcMethods(
@@ -10,6 +14,7 @@ export function createServerRemoteRpcMethods(
   NativeApi["server"],
   | "listSshConfigHosts"
   | "listRemoteFolders"
+  | "probeRemoteHostProviders"
   | "installRemoteAgent"
   | "getRemoteAgentManualInstall"
   | "removeRemoteAgent"
@@ -29,6 +34,7 @@ export function createServerRemoteRpcMethods(
   return {
     listSshConfigHosts: (input) => requestSshConfigHosts(transport, input),
     listRemoteFolders: (input) => requestRemoteFolders(transport, input),
+    probeRemoteHostProviders: (input) => requestRemoteHostProviders(transport, input),
     installRemoteAgent: (input) =>
       transport.request((client) => client[WS_METHODS.serverInstallRemoteAgent](input)),
     getRemoteAgentManualInstall: (input) =>

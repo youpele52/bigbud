@@ -17,6 +17,7 @@ import {
   type RemoteWorkspaceBigbudRuntime,
 } from "./SidebarRemoteWorkspaceDialog.bigbudRuntime";
 import { RemoteWorkspaceOptionButton } from "./SidebarRemoteWorkspaceDialog.options";
+import { RemoteHostProviderAvailabilityCheck } from "./SidebarRemoteWorkspaceDialog.remoteProviders";
 
 export const PROVIDER_RUNS_WITH_BIGBUD_NOTE = "The AI provider runs on the server with bigbud.";
 /** Matches conversion: no history moves, and this computer's chats for the folder can no longer
@@ -48,6 +49,20 @@ function ProviderRuntimeChoice(props: {
         onClick={() => onFieldChange("providerRuntimeLocation", "remote")}
       />
     </div>
+  );
+}
+
+function ProviderRuntimeSection(props: {
+  readonly draft: RemoteWorkspaceDraft;
+  readonly onFieldChange: UpdateRemoteWorkspaceDraft;
+}) {
+  return (
+    <>
+      <ProviderRuntimeChoice draft={props.draft} onFieldChange={props.onFieldChange} />
+      {props.draft.providerRuntimeLocation === "remote" ? (
+        <RemoteHostProviderAvailabilityCheck draft={props.draft} />
+      ) : null}
+    </>
   );
 }
 
@@ -148,7 +163,7 @@ export function RemoteWorkspaceRuntimeAdvanced(props: {
             {location === "server" ? (
               <p className={noteClassName}>{PROVIDER_RUNS_WITH_BIGBUD_NOTE}</p>
             ) : (
-              <ProviderRuntimeChoice draft={draft} onFieldChange={props.onFieldChange} />
+              <ProviderRuntimeSection draft={draft} onFieldChange={props.onFieldChange} />
             )}
           </div>
         </div>

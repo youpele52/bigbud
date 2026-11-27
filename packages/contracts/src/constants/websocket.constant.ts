@@ -119,6 +119,7 @@ export const WS_METHODS = {
   serverSampleSshMonitor: "server.sampleSshMonitor",
   serverListConnectedSshMonitors: "server.listConnectedSshMonitors",
   serverListRemoteFolders: "server.listRemoteFolders",
+  serverProbeRemoteHostProviders: "server.probeRemoteHostProviders",
   serverInstallRemoteAgent: "server.installRemoteAgent",
   serverGetRemoteAgentManualInstall: "server.getRemoteAgentManualInstall",
   serverRemoveRemoteAgent: "server.removeRemoteAgent",

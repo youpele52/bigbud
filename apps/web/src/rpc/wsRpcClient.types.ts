@@ -10,6 +10,7 @@ import type { MetadataWarningRpcMethods } from "./wsRpcClient.metadataWarnings";
 import type { BackendDrainRpcMethods } from "./wsRpcClient.backendDrain";
 import type { SshOwnerAdmissionRpcMethods } from "./wsRpcClient.sshOwnerAdmission";
 import type { SshAuthRpcMethods } from "./wsRpcClient.types.sshAuth";
+import type { RemoteSetupRpcMethods } from "./wsRpcClient.types.remoteSetup";
 import {
   type GitActionProgressEvent,
   type GitGetCommitDetailsInput,
@@ -243,15 +244,13 @@ export interface WsRpcClient {
     RemoteBackendDeploymentRpcMethods &
     RemoteRuntimeUpdateRpcMethods &
     SshAuthRpcMethods &
+    RemoteSetupRpcMethods &
     DatabaseCompactionRpcMethods & {
       readonly ping: RpcUnaryNoArgMethod<typeof WS_METHODS.serverPing>;
       readonly getConfig: RpcUnaryNoArgMethod<typeof WS_METHODS.serverGetConfig>;
       readonly refreshProviders: RpcUnaryNoArgMethod<typeof WS_METHODS.serverRefreshProviders>;
       readonly refreshUsageLimits: RpcUnaryNoArgMethod<typeof WS_METHODS.serverRefreshUsageLimits>;
       readonly activateCliProxy: RpcUnaryNoArgMethod<typeof WS_METHODS.serverActivateCliProxy>;
-      readonly verifyExecutionTarget: RpcUnaryMethod<typeof WS_METHODS.serverVerifyExecutionTarget>;
-      readonly listSshConfigHosts: RpcUnaryMethod<typeof WS_METHODS.serverListSshConfigHosts>;
-      readonly listRemoteFolders: RpcUnaryMethod<typeof WS_METHODS.serverListRemoteFolders>;
       readonly installRemoteAgent: RpcUnaryMethod<typeof WS_METHODS.serverInstallRemoteAgent>;
       readonly connectRemoteAgent: RpcUnaryMethod<typeof WS_METHODS.serverConnectRemoteAgent>;
       readonly getRemoteAgentUpdateStatus: RpcUnaryMethod<
