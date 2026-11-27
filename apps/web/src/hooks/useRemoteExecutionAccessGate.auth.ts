@@ -1,3 +1,4 @@
+import { sshAuthModeNeedsSecret } from "../lib/ssh";
 import { submitSshAuthentication } from "../lib/ssh.auth";
 import { useRemoteAccessStore } from "../stores/remoteAccess/remoteAccess.store";
 import {
@@ -18,7 +19,7 @@ export async function submitRemoteExecutionAuth(
   const state = useRemoteAccessStore.getState();
   const { pendingAction, authMode, authPromptLabel } = state;
   const secret = state.authSecret.trim();
-  if (!authenticated && authMode !== "host-trust" && secret.length === 0) {
+  if (!authenticated && sshAuthModeNeedsSecret(authMode) && secret.length === 0) {
     state.setAuthError(
       authMode === "password" ? "Enter the SSH password." : "Enter the SSH key passphrase.",
     );

@@ -7,6 +7,7 @@ import {
   getSshAuthPrompt,
   getSshAuthFailureToastTitle,
   getSshHostTrustChallenge,
+  sshAuthModeNeedsSecret,
   type SshAuthMode,
 } from "../../lib/ssh";
 import {
@@ -89,7 +90,7 @@ export function useRemoteWorkspaceUnlock({
   const submit = useCallback(
     async (afterUnlock: () => Promise<void>, authenticated = false) => {
       const secret = passphrase.trim();
-      if (!authenticated && mode !== "host-trust" && secret.length === 0) {
+      if (!authenticated && sshAuthModeNeedsSecret(mode) && secret.length === 0) {
         setError(mode === "password" ? "Enter the SSH password." : "Enter the SSH key passphrase.");
         return;
       }

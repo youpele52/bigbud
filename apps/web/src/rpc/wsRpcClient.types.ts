@@ -8,6 +8,7 @@ import type { RemoteRuntimeUpdateRpcMethods } from "./wsRpcClient.remoteBackendU
 import type { MetadataWarningRpcMethods } from "./wsRpcClient.metadataWarnings";
 import type { BackendDrainRpcMethods } from "./wsRpcClient.backendDrain";
 import type { SshOwnerAdmissionRpcMethods } from "./wsRpcClient.sshOwnerAdmission";
+import type { SshAuthRpcMethods } from "./wsRpcClient.types.sshAuth";
 import {
   type GitActionProgressEvent,
   type GitGetCommitDetailsInput,
@@ -239,6 +240,7 @@ export interface WsRpcClient {
   };
   readonly server: RemoteBackendRelayNativeApi &
     RemoteRuntimeUpdateRpcMethods &
+    SshAuthRpcMethods &
     DatabaseCompactionRpcMethods & {
       readonly ping: RpcUnaryNoArgMethod<typeof WS_METHODS.serverPing>;
       readonly getConfig: RpcUnaryNoArgMethod<typeof WS_METHODS.serverGetConfig>;
@@ -252,12 +254,6 @@ export interface WsRpcClient {
       readonly connectRemoteAgent: RpcUnaryMethod<typeof WS_METHODS.serverConnectRemoteAgent>;
       readonly getRemoteAgentUpdateStatus: RpcUnaryMethod<
         typeof WS_METHODS.serverGetRemoteAgentUpdateStatus
-      >;
-      readonly unlockSshKey: RpcUnaryMethod<typeof WS_METHODS.serverUnlockSshKey>;
-      readonly unlockSshPassword: RpcUnaryMethod<typeof WS_METHODS.serverUnlockSshPassword>;
-      readonly trustSshHost: RpcUnaryMethod<typeof WS_METHODS.serverTrustSshHost>;
-      readonly sshKeyboardInteractive: RpcUnaryMethod<
-        typeof WS_METHODS.serverSshKeyboardInteractive
       >;
       readonly upsertKeybinding: RpcUnaryMethod<typeof WS_METHODS.serverUpsertKeybinding>;
       readonly getSettings: RpcUnaryNoArgMethod<typeof WS_METHODS.serverGetSettings>;

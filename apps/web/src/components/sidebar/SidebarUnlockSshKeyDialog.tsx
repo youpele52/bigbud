@@ -11,7 +11,10 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { Label } from "../ui/label";
 import { describeSshHostTrustLeg, getSshHostTrustChallenge } from "../../lib/ssh";
+import { getSshProxyApprovalChallenge } from "../../lib/ssh.proxyApproval";
+import { SshProxyCommandApprovalDialog } from "../remote/SshProxyCommandApprovalDialog";
 
 interface SidebarUnlockSshKeyDialogProps {
   open: boolean;
@@ -48,6 +51,19 @@ export function SidebarUnlockSshKeyDialog({
   onSubmit,
 }: SidebarUnlockSshKeyDialogProps) {
   const hostTrust = getSshHostTrustChallenge(keyPath);
+  // U27 step 4: an SSH config command awaiting approval has its own prompt.
+  const proxyApproval = getSshProxyApprovalChallenge(keyPath);
+  if (proxyApproval)
+    return (
+      <SshProxyCommandApprovalDialog
+        open={open}
+        challenge={proxyApproval}
+        error={error}
+        isSubmitting={isSubmitting}
+        onOpenChange={onOpenChange}
+        onApprove={onSubmit}
+      />
+    );
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPopup className="max-w-md">
@@ -68,11 +84,11 @@ export function SidebarUnlockSshKeyDialog({
                   <dt className="text-xs text-muted-foreground">
                     {describeSshHostTrustLeg(hostTrust)}
                   </dt>
-                  <dd className="break-all">{hostTrust.host}</dd>
+                  <dd className="break-all font-mono text-xs">{hostTrust.host}</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">{hostTrust.keyType} fingerprint</dt>
-                  <dd className="break-all font-mono">{hostTrust.fingerprint}</dd>
+                  <dd className="break-all font-mono text-xs">{hostTrust.fingerprint}</dd>
                 </div>
               </dl>
               <p className="text-xs text-muted-foreground">
@@ -82,14 +98,16 @@ export function SidebarUnlockSshKeyDialog({
                   : "Trust will be saved in your SSH known_hosts file, shared with Terminal and VS Code."}
               </p>
               {error ? (
-                <p role="alert" className="text-destructive text-xs">
+                <p role="alert" className="text-xs leading-4 wrap-break-word text-destructive">
                   {error}
                 </p>
               ) : null}
             </div>
           ) : (
-            <label htmlFor="remote-workspace-key-passphrase" className="block">
-              <span className="text-xs font-medium text-foreground">{fieldLabel}</span>
+            <div>
+              <Label htmlFor="remote-workspace-key-passphrase" className="text-xs sm:text-xs">
+                {fieldLabel}
+              </Label>
               <Input
                 id="remote-workspace-key-passphrase"
                 autoFocus
@@ -107,8 +125,15 @@ export function SidebarUnlockSshKeyDialog({
                   }
                 }}
               />
-              {error ? <p className="mt-1.5 text-destructive text-xs leading-4">{error}</p> : null}
-            </label>
+              {error ? (
+                <p
+                  role="alert"
+                  className="mt-1.5 text-xs leading-4 wrap-break-word text-destructive"
+                >
+                  {error}
+                </p>
+              ) : null}
+            </div>
           )}
         </DialogPanel>
 

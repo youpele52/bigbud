@@ -69,13 +69,17 @@ export function resolveRemoteExecutionFailureStatus(
       message:
         prompt.mode === "host-trust"
           ? "SSH server identity confirmation is required."
-          : errorMessage,
+          : prompt.mode === "proxy-command"
+            ? "An SSH config command needs your approval."
+            : errorMessage,
       tip:
         prompt.mode === "host-trust"
           ? "Verify and approve the server fingerprint to continue."
-          : prompt.mode === "password"
-            ? "Enter the SSH password to finish verifying remote access."
-            : "Enter the SSH key passphrase to finish verifying remote access.",
+          : prompt.mode === "proxy-command"
+            ? "Review the command, executable and digest, then approve it to continue."
+            : prompt.mode === "password"
+              ? "Enter the SSH password to finish verifying remote access."
+              : "Enter the SSH key passphrase to finish verifying remote access.",
       authMode: prompt.mode,
       promptLabel: prompt.label,
     };

@@ -1,7 +1,13 @@
 import { Schema } from "effect";
 import { SshHostTrustChallenge } from "@bigbud/contracts/server/server.sshHostTrust";
 
-export type SshAuthMode = "password" | "ssh-key-passphrase" | "host-trust";
+import { getSshProxyApprovalChallenge } from "./ssh.proxyApproval";
+
+export type SshAuthMode = "password" | "ssh-key-passphrase" | "host-trust" | "proxy-command";
+
+/** Host trust and a config-command approval are decisions, never a typed secret. */
+export const sshAuthModeNeedsSecret = (mode: SshAuthMode | null | undefined) =>
+  mode !== "host-trust" && mode !== "proxy-command";
 
 export function getPassphraseProtectedSshKeyPath(
   errorMessage: string | null | undefined,
@@ -32,6 +38,7 @@ export function getPasswordProtectedSshTargetLabel(
 
 export function getSshAuthFailureToastTitle(authMode: SshAuthMode): string {
   if (authMode === "host-trust") return "SSH server verification failed";
+  if (authMode === "proxy-command") return "SSH command approval failed";
   return authMode === "password" ? "SSH login failed" : "SSH key unlock failed";
 }
 
@@ -98,6 +105,7 @@ export function describeSshHostTrustLeg(challenge: SshHostTrustChallenge): strin
 
 export function getSshAuthPrompt(message: string): { mode: SshAuthMode; label: string } | null {
   if (getSshHostTrustChallenge(message)) return { mode: "host-trust", label: message };
+  if (getSshProxyApprovalChallenge(message)) return { mode: "proxy-command", label: message };
   const key = getPassphraseProtectedSshKeyPath(message);
   if (key) return { mode: "ssh-key-passphrase", label: key };
   const target = getPasswordProtectedSshTargetLabel(message);

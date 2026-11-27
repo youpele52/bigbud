@@ -45,6 +45,7 @@ const UNAVAILABLE_ACTION: Record<RemoteExecutionAuthMode, string> = {
   password: "Enter password",
   "ssh-key-passphrase": "Unlock key",
   "host-trust": "Review identity",
+  "proxy-command": "Review command",
 };
 
 export function describeThreadRemoteTargetNotice(
