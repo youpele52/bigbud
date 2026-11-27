@@ -1,5 +1,5 @@
 import { type ThreadId } from "@bigbud/contracts";
-import { memo, useCallback } from "react";
+import { memo, useCallback, useEffect } from "react";
 
 import { isElectron } from "~/config/env";
 import { cn, randomUUID } from "~/lib/utils";
@@ -23,6 +23,7 @@ export const TerminalPanelContent = memo(function TerminalPanelContent({
   visible = true,
 }: TerminalPanelProps) {
   const open = useTerminalPanelStore((state) => state.open);
+  const terminalRequested = useTerminalPanelStore((state) => state.terminalRequested);
   const keybindings = useServerKeybindings();
   // Showing the panel or switching threads never creates a terminal (plan D1, §11.1).
   const hasPanelTerminals = useTerminalStateStore((state) =>
@@ -39,6 +40,15 @@ export const TerminalPanelContent = memo(function TerminalPanelContent({
     newPanelTerminal(activeThreadId, createTerminalPaneId());
     bumpFocusRequestId();
   }, [activeThreadId, bumpFocusRequestId, newPanelTerminal]);
+
+  // An explicit open (shortcut, toggle, open button) starts a terminal instead of showing the
+  // empty state. The request waits until the thread's workspace is ready and is used once.
+  const canHostTerminal = Boolean(activeThreadId && drawer.project && drawer.cwd);
+  useEffect(() => {
+    if (!terminalRequested || !open || !visible || !canHostTerminal) return;
+    if (!useTerminalPanelStore.getState().consumeTerminalRequest()) return;
+    if (!hasPanelTerminals) handleNewTerminal();
+  }, [canHostTerminal, handleNewTerminal, hasPanelTerminals, open, terminalRequested, visible]);
 
   const handleAddTerminalContext = useCallback(
     (selection: Parameters<typeof normalizeTerminalContextSelection>[0]) => {

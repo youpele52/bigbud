@@ -56,7 +56,7 @@ beforeEach(() => {
   resetTerminalStore();
   useTerminalPanelStore.setState({ open: true });
 });
-afterEach(() => useTerminalPanelStore.setState({ open: false }));
+afterEach(() => useTerminalPanelStore.setState({ open: false, terminalRequested: false }));
 
 it("switching threads with the right panel open creates no terminal", async () => {
   const screen = await render(<TerminalPanelContent activeThreadId={THREAD_A} />);
@@ -83,6 +83,45 @@ it("switching threads with the right panel open creates no terminal", async () =
     expect(Object.keys(after.panelTerminalStateByThreadId)).toEqual([THREAD_A]);
     expect(after.panelTerminalStateByThreadId[THREAD_A]?.terminalIds).toHaveLength(1);
     expect(after.terminalStateByThreadId).toEqual({});
+  } finally {
+    await screen.unmount();
+  }
+});
+
+it("an explicit open starts a terminal once, and a later thread switch still creates none", async () => {
+  useTerminalPanelStore.getState().requestTerminal();
+  const screen = await render(<TerminalPanelContent activeThreadId={THREAD_A} />);
+  try {
+    await expect
+      .element(page.getByTestId("thread-terminal-drawer"))
+      .toHaveTextContent(/^thread-a:/);
+    expect(page.getByText("No terminal in this thread.").query()).toBeNull();
+    expect(useTerminalPanelStore.getState().terminalRequested).toBe(false);
+
+    await screen.rerender(<TerminalPanelContent activeThreadId={THREAD_B} />);
+    await expect.element(page.getByText("No terminal in this thread.")).toBeVisible();
+    await nextFrame();
+    const state = useTerminalStateStore.getState();
+    expect(Object.keys(state.panelTerminalStateByThreadId)).toEqual([THREAD_A]);
+    expect(state.panelTerminalStateByThreadId[THREAD_A]?.terminalIds).toHaveLength(1);
+  } finally {
+    await screen.unmount();
+  }
+});
+
+it("an explicit open on a thread that already has a terminal adds none", async () => {
+  useTerminalStateStore.getState().newPanelTerminal(THREAD_A, "existing");
+  useTerminalPanelStore.getState().requestTerminal();
+  const screen = await render(<TerminalPanelContent activeThreadId={THREAD_A} />);
+  try {
+    await expect
+      .element(page.getByTestId("thread-terminal-drawer"))
+      .toHaveTextContent("thread-a:existing");
+    await nextFrame();
+    expect(
+      useTerminalStateStore.getState().panelTerminalStateByThreadId[THREAD_A]?.terminalIds,
+    ).toEqual(["existing"]);
+    expect(useTerminalPanelStore.getState().terminalRequested).toBe(false);
   } finally {
     await screen.unmount();
   }
