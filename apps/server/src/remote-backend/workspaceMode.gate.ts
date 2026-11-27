@@ -35,7 +35,10 @@ import { makeLocalWorkspaceModeStore } from "./workspaceMode.local.ts";
 import { reserveWorkspaceMode } from "./workspaceMode.reserve.ts";
 import { makeSshWorkspaceModeStore } from "./workspaceMode.ssh.ts";
 import { makeProductionSshWorkspaceModeStore } from "./workspaceMode.ssh.production.ts";
-import type { WorkspaceModeSshOwner } from "./workspaceMode.ssh.owner.ts";
+import {
+  makeRootSelectingSshWorkspaceModeStore,
+  type WorkspaceModeSshOwner,
+} from "./workspaceMode.ssh.owner.ts";
 
 export interface WorkspaceModeRequest {
   readonly executionTargetId: string;
@@ -144,8 +147,14 @@ export function makeWorkspaceModeGate(options: WorkspaceModeGateOptions): Worksp
       return options.serverMode === "remote"
         ? { store: localStore, mode: "remote-runtime" as const }
         : undefined;
-    // The selected SSH capability is for reservation only, not mode conversion.
-    return selectedSshStore === undefined && parseSshExecutionTarget(executionTargetId)
+    if (!parseSshExecutionTarget(executionTargetId)) return undefined;
+    // U30: a live owner also serves conversion; fixture-selected stores reserve only.
+    if (sshOwner)
+      return {
+        store: makeRootSelectingSshWorkspaceModeStore(executionTargetId, sshOwner, 15_000),
+        mode: "laptop-runtime" as const,
+      };
+    return selectedSshStore === undefined
       ? { store: sshStore(executionTargetId), mode: "laptop-runtime" as const }
       : undefined;
   };

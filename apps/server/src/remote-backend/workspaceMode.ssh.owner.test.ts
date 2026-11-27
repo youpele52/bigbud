@@ -2,6 +2,7 @@ import type { OrchestrationCommand, OrchestrationReadModel } from "@bigbud/contr
 import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
+import { convertWorkspaceMode } from "./workspaceMode.conversion.ts";
 import { makeWorkspaceModeGate } from "./workspaceMode.gate.ts";
 import {
   encodeWorkspaceModeRecord,
@@ -38,6 +39,8 @@ const ready = (current: WorkspaceModeRecord | null = null): WorkspaceModeSshInsp
   observation: { ...observation, generation: current?.generation ?? 0 },
   currentRecord: current === null ? null : encodeWorkspaceModeRecord(current),
 });
+
+const isBusy = async () => ({ busy: false }) as const;
 
 function setup(timeoutMs?: number) {
   const inspectWorkspaceMode = vi.fn<WorkspaceModeSshOwner["inspectWorkspaceMode"]>();
@@ -112,7 +115,7 @@ describe("workspace mode gate with a selected SSH owner", () => {
     expect(publishWorkspaceMode).not.toHaveBeenCalled();
   });
 
-  it("rejects an invalid root and does not expose the reservation capability for conversion", async () => {
+  it("rejects an invalid root and needs a live owner to resolve SSH conversion", async () => {
     const { owner, inspectWorkspaceMode, publishWorkspaceMode } = setup();
     const gate = makeGate(owner);
     await expect(
@@ -120,10 +123,48 @@ describe("workspace mode gate with a selected SSH owner", () => {
     ).rejects.toMatchObject({
       detail: expect.stringContaining("must be absolute paths"),
     });
-    expect(gate.resolve(executionTargetId)).toBeUndefined();
+    expect(gate.resolve(executionTargetId)?.mode).toBe("laptop-runtime");
+    const selectedOnly = makeWorkspaceModeGate({
+      serverMode: "desktop",
+      owner: backendOwner,
+      selectedSshStore: () => setup().store,
+    });
+    expect(selectedOnly.resolve(executionTargetId)).toBeUndefined();
     await Effect.runPromise(gate.check(create("local"), readModel));
     expect(inspectWorkspaceMode).not.toHaveBeenCalled();
     expect(publishWorkspaceMode).not.toHaveBeenCalled();
+  });
+
+  it("converts an idle laptop-runtime folder to remote-runtime in one owner CAS (U30)", async () => {
+    const { owner, inspectWorkspaceMode, publishWorkspaceMode } = setup();
+    inspectWorkspaceMode.mockReset().mockResolvedValue(ready(first));
+    const store = makeGate(owner).resolve(executionTargetId)!.store;
+    const converted = { ...first, generation: 2, mode: "remote-runtime", owner: null } as const;
+    const input = { store, workspaceRoot, requesterMode: "laptop-runtime", isBusy } as const;
+    expect(await convertWorkspaceMode({ ...input, targetMode: "remote-runtime" })).toEqual({
+      kind: "converted",
+      record: converted,
+    });
+    expect(publishWorkspaceMode.mock.calls[0]![0].nextRecord).toBe(
+      encodeWorkspaceModeRecord(converted),
+    );
+    // A lost CAS leaves the laptop-runtime record in place and refuses; nothing is retried.
+    publishWorkspaceMode.mockClear().mockResolvedValueOnce({ kind: "conflict" });
+    inspectWorkspaceMode.mockResolvedValueOnce(ready(first)).mockResolvedValueOnce(ready(first));
+    expect(await convertWorkspaceMode({ ...input, targetMode: "remote-runtime" })).toMatchObject({
+      kind: "refused",
+    });
+    expect(publishWorkspaceMode).toHaveBeenCalledTimes(1);
+    // The owner never publishes an unclaimed laptop-runtime record or converts back over SSH.
+    inspectWorkspaceMode.mockReset().mockResolvedValue(ready(converted));
+    await expect(
+      convertWorkspaceMode({
+        ...input,
+        requesterMode: "remote-runtime",
+        targetMode: "laptop-runtime",
+      }),
+    ).rejects.toThrow("reservation claim");
+    expect(publishWorkspaceMode).toHaveBeenCalledTimes(1);
   });
 });
 

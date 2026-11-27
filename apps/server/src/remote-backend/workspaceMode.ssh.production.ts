@@ -10,8 +10,8 @@
  *
  * The store keeps the gate's laptop-runtime semantics (lazy claims that cannot
  * reach the host only log; an unsupported host is not reserved). It publishes
- * only the canonical laptop-runtime claim; conversion to another mode over SSH
- * is refused by `makeOwnedSshWorkspaceModeStore` rather than guessed.
+ * the canonical laptop-runtime claim and (U30) the unclaimed remote-runtime
+ * conversion record; every other transition is refused on both sides.
  *
  * @module workspaceMode.ssh.production
  */
@@ -23,7 +23,7 @@ import {
 import { withProductionWorkspaceOwner } from "../ws/wsSshOwnerProduction.workspace.ts";
 import type { WorkspaceModeStore } from "./workspaceMode.record.ts";
 import {
-  makeOwnedSshWorkspaceModeStore,
+  makeRootSelectingSshWorkspaceModeStore,
   type WorkspaceModeSshOwner,
   type WorkspaceModeSshScope,
 } from "./workspaceMode.ssh.owner.ts";
@@ -53,32 +53,11 @@ export function makeProductionWorkspaceModeSshOwner(
   };
 }
 
-/**
- * A store for one SSH target whose root is chosen per inspection. Each
- * inspection opens a fresh owned store bound to that root, and a publication
- * uses the store of the latest inspection only.
- */
+/** A production store for one SSH target whose root is chosen per inspection. */
 export function makeProductionSshWorkspaceModeStore(
   executionTargetId: string,
   owner: WorkspaceModeSshOwner = makeProductionWorkspaceModeSshOwner(),
   timeoutMs = TIMEOUT_MS,
 ): WorkspaceModeStore {
-  let latest: WorkspaceModeStore | undefined;
-  return {
-    async inspect(workspaceRoot) {
-      latest = undefined;
-      const store = makeOwnedSshWorkspaceModeStore(executionTargetId, timeoutMs, {
-        owner,
-        workspaceRoot,
-      });
-      const result = await store.inspect(workspaceRoot);
-      latest = store;
-      return result;
-    },
-    async publish(next) {
-      if (!latest)
-        throw new Error("SSH workspace mode publication requires an inspected reservation claim.");
-      return latest.publish(next);
-    },
-  };
+  return makeRootSelectingSshWorkspaceModeStore(executionTargetId, owner, timeoutMs);
 }
