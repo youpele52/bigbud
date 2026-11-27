@@ -139,10 +139,10 @@ describe("ThreadRemoteTargetGate", () => {
       </>,
     );
 
-    await expect.element(page.getByText("SSH login")).toBeVisible();
+    await expect.element(page.getByRole("heading", { name: "Sign in to ice-2-kg" })).toBeVisible();
     await expect.element(page.getByText("Waiting for password…")).toBeVisible();
-    await page.getByLabelText("(root@ice-2-kg) Password:").fill("secret");
-    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByLabelText("Password", { exact: true }).fill("secret");
+    await page.getByRole("button", { name: "Sign in" }).click();
     await expect.element(page.getByText(`Thread body ${THREAD_A}`)).toBeVisible();
     expect(mocks.api.server.sshKeyboardInteractive).toHaveBeenCalledWith({
       executionTargetId: SSH,
@@ -167,7 +167,7 @@ describe("ThreadRemoteTargetGate", () => {
         <Gate threadId={THREAD_A} />
       </>,
     );
-    await expect.element(page.getByText("SSH login")).toBeVisible();
+    await expect.element(page.getByRole("heading", { name: "Sign in to ice-2-kg" })).toBeVisible();
     await page.getByRole("button", { name: "Cancel" }).click();
 
     await expect.element(page.getByText("ice-2-kg needs your SSH password")).toBeVisible();

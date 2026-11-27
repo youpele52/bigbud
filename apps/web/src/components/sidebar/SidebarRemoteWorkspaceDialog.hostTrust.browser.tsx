@@ -55,7 +55,7 @@ describe("remote workspace host trust", () => {
     await using _ = await mountHarness(createProject);
     await openAdd();
     await page.getByRole("button", { name: "Add remote workspace" }).click();
-    await expect.element(page.getByRole("heading", { name: "Trust SSH server?" })).toBeVisible();
+    await expect.element(page.getByRole("heading", { name: "Trust box?" })).toBeVisible();
     await expect.element(page.getByText(challenge.fingerprint)).toBeVisible();
     await expect.element(page.getByText(challenge.host, { exact: true })).toBeVisible();
     await expect.element(page.getByLabelText("Key passphrase")).not.toBeInTheDocument();
@@ -77,7 +77,7 @@ describe("remote workspace host trust", () => {
     await page.getByRole("button", { name: "Add remote workspace" }).click();
     const dialog = page
       .getByRole("dialog")
-      .filter({ has: page.getByRole("heading", { name: "Trust SSH server?" }) });
+      .filter({ has: page.getByRole("heading", { name: "Trust box?" }) });
     await dialog.getByRole("button", { name: "Cancel" }).click();
     expect(trustSshHost).not.toHaveBeenCalled();
     expect(createProject).not.toHaveBeenCalled();
@@ -123,10 +123,15 @@ describe("remote workspace host trust", () => {
     await openAdd();
     await page.getByRole("button", { name: "Browse" }).click();
     await page.getByRole("button", { name: "Trust and connect" }).click();
-    await page.getByLabelText("(dev@box) Password:").fill("secret");
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect.element(page.getByRole("heading", { name: "Sign in to box" })).toBeVisible();
+    await page.getByLabelText("Password", { exact: true }).fill("secret");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    // A second prompt is step 2; its total is unknown until a login was refused.
+    await expect
+      .element(page.getByRole("heading", { name: "Sign in to box · Step 2" }))
+      .toBeVisible();
     await page.getByLabelText("(dev@box) Verification code:").fill("123456");
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect.element(page.getByRole("button", { name: /notes/u })).toBeVisible();
     expect(sshKeyboardInteractive.mock.calls.map(([input]) => input.action)).toEqual([
       "begin",

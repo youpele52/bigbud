@@ -95,8 +95,16 @@ describe("RemoteTargetDialogsHost (sidebar not mounted, e.g. mobile)", () => {
       authMode: "password",
       promptLabel: "root@ice-2-kg",
     });
-    await expect.element(page.getByText("SSH login")).toBeVisible();
-    await expect.element(page.getByLabelText("(root@ice-2-kg) Password:")).toBeVisible();
+    await expect
+      .element(page.getByRole("heading", { name: "Sign in to Remote box" }))
+      .toBeVisible();
+    await expect.element(page.getByTestId("ssh-target-line")).toHaveTextContent("root@ice-2-kg");
+    await expect.element(page.getByText("The server is asking for your password.")).toBeVisible();
+    await expect.element(page.getByLabelText("Password", { exact: true })).toBeVisible();
+    await expect
+      .element(page.getByText("Used for this connection only, never saved."))
+      .toBeVisible();
+    expect(document.body.textContent).not.toContain("ssh:");
     expect(mocks.api.server.sshKeyboardInteractive).toHaveBeenCalledWith({
       executionTargetId: SSH,
       action: "begin",

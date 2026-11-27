@@ -41,7 +41,6 @@ function RemoteExecutionAuthDialog() {
       <SshKeyboardInteractiveDialog
         open={access.isRemoteExecutionAuthDialogOpen}
         executionTargetId={executionTargetId}
-        label={access.remoteExecutionAuthPromptLabel}
         externalError={access.remoteExecutionAuthError}
         onClose={access.closeRemoteExecutionAuthDialog}
         onUnlocked={access.completeRemoteExecutionAuth}
@@ -50,16 +49,8 @@ function RemoteExecutionAuthDialog() {
   return (
     <SidebarUnlockSshKeyDialog
       open={access.isRemoteExecutionAuthDialogOpen}
+      executionTargetId={executionTargetId}
       keyPath={access.remoteExecutionAuthPromptLabel}
-      description={
-        <>
-          bigbud needs the passphrase for{" "}
-          <span className="break-all font-mono text-xs">
-            {access.remoteExecutionAuthPromptLabel}
-          </span>{" "}
-          before it can access this remote workspace.
-        </>
-      }
       secret={access.remoteExecutionAuthSecret}
       error={access.remoteExecutionAuthError}
       isSubmitting={access.isAuthenticatingRemoteExecution}

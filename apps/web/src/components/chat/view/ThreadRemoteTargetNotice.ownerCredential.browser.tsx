@@ -134,9 +134,9 @@ describe("ThreadRemoteTargetNotice with an owner credential_required failure", (
     await setup(OWNER_PASSWORD_ERROR);
 
     await page.getByRole("button", { name: "Enter password" }).click();
-    await expect.element(page.getByText("SSH login")).toBeVisible();
-    await page.getByLabelText("(bbcred@vm) Password:").fill("secret");
-    await page.getByRole("button", { name: "Continue" }).click();
+    await expect.element(page.getByRole("heading", { name: "Sign in to vm" })).toBeVisible();
+    await page.getByLabelText("Password", { exact: true }).fill("secret");
+    await page.getByRole("button", { name: "Sign in" }).click();
     await vi.waitFor(() =>
       expect(mocks.api.server.sshKeyboardInteractive).toHaveBeenCalledWith({
         executionTargetId: SSH,
@@ -158,9 +158,12 @@ describe("ThreadRemoteTargetNotice with an owner credential_required failure", (
     await setup(OWNER_PASSPHRASE_ERROR);
 
     await page.getByRole("button", { name: "Unlock key" }).click();
-    await expect.element(page.getByRole("heading", { name: "Unlock SSH key" })).toBeVisible();
+    await expect.element(page.getByRole("heading", { name: "Sign in to vm" })).toBeVisible();
+    await expect
+      .element(page.getByText("Unlock your key ~/.bigbud-keys/id_ed25519 to continue."))
+      .toBeVisible();
     await page.getByPlaceholder("Enter the SSH key passphrase").fill("phrase");
-    await page.getByRole("button", { name: "Unlock SSH key" }).click();
+    await page.getByRole("button", { name: "Sign in" }).click();
     await vi.waitFor(() =>
       expect(mocks.api.server.unlockSshKey).toHaveBeenCalledWith({
         executionTargetId: SSH,

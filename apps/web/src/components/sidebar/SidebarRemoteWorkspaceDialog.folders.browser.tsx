@@ -112,7 +112,7 @@ describe("SidebarRemoteWorkspaceDialog — remote folders", () => {
     await openAddDialogWithHost();
     await page.getByRole("button", { name: "Browse" }).click();
     await page.getByLabelText("Key passphrase").fill("secret");
-    await page.getByRole("button", { name: "Unlock SSH key" }).click();
+    await page.getByRole("button", { name: "Sign in" }).click();
 
     await expect.element(page.getByRole("button", { name: /notes/u })).toBeVisible();
     expect(unlockSshKey).toHaveBeenCalledWith({ executionTargetId: TARGET, passphrase: "secret" });
@@ -132,7 +132,7 @@ describe("SidebarRemoteWorkspaceDialog — remote folders", () => {
     await page.getByLabelText("Remote workspace path").fill("/srv/app");
     await page.getByRole("button", { name: "Add remote workspace" }).click();
     await page.getByLabelText("Key passphrase").fill("secret");
-    await page.getByRole("button", { name: "Unlock SSH key" }).click();
+    await page.getByRole("button", { name: "Sign in" }).click();
 
     await vi.waitFor(() => expect(createProject).toHaveBeenCalledOnce());
     expect(verifyExecutionTarget).toHaveBeenCalledTimes(2);

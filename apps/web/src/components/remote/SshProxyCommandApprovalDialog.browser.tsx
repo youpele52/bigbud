@@ -23,8 +23,8 @@ function setup(changed = false) {
   render(
     <SidebarUnlockSshKeyDialog
       open
+      executionTargetId="ssh:host=devbox.example.test&user=ops&port=2222&auth=ssh-key"
       keyPath={promptLabel(changed)}
-      description="unused"
       secret=""
       error={null}
       isSubmitting={false}
@@ -45,6 +45,9 @@ describe("SshProxyCommandApprovalDialog", () => {
   it("shows the exact command, executable and digest and approves without a secret", async () => {
     const { onSubmit, onOpenChange } = setup();
     await expect.element(page.getByText("Allow this ProxyCommand?")).toBeVisible();
+    await expect
+      .element(page.getByTestId("ssh-target-line"))
+      .toHaveTextContent("ops@devbox.example.test:2222");
     await expect.element(page.getByText("/opt/tools/connect devbox.example.test 22")).toBeVisible();
     await expect.element(page.getByText("/opt/tools/connect", { exact: true })).toBeVisible();
     await expect.element(page.getByText(DIGEST)).toBeVisible();

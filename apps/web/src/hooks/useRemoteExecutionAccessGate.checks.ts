@@ -1,3 +1,8 @@
+import {
+  isSshUnreachableMessage,
+  presentSshErrorMessage,
+} from "../components/remote/SshSignIn.logic";
+import { describeSshTargetNow } from "../components/remote/SshTargetLine.target";
 import { toastManager } from "../components/ui/toast";
 import type { RemoteExecutionCheckState } from "../stores/remoteAccess/remoteAccess.store";
 import {
@@ -12,10 +17,20 @@ import {
   resolveRemoteExecutionVerifiedStatus,
 } from "./useRemoteExecutionAccessGate.shared";
 
+/**
+ * The toast text for a check. With the target, internal SSH target ids read as the target's
+ * name, and an unreachable host reads "Can't reach user@host…" (which already says what to do).
+ */
 export function formatRemoteExecutionToastDescription(
   check: Pick<RemoteExecutionCheckState, "message" | "tip">,
+  executionTargetId?: string,
 ) {
-  return check.tip ? `${check.message}\n${check.tip}` : check.message;
+  if (executionTargetId === undefined)
+    return check.tip ? `${check.message}\n${check.tip}` : check.message;
+  const target = describeSshTargetNow(executionTargetId);
+  const message = presentSshErrorMessage(check.message, target, executionTargetId);
+  const tip = isSshUnreachableMessage(check.message) ? null : check.tip;
+  return tip ? `${message}\n${tip}` : message;
 }
 
 type ActiveRemoteExecutionCheck = {
@@ -64,7 +79,7 @@ export function ensureBackgroundRemoteExecutionToast(input: {
   active.backgroundToastId = toastManager.add({
     type: "loading",
     title,
-    description: formatRemoteExecutionToastDescription(check),
+    description: formatRemoteExecutionToastDescription(check, input.executionTargetId),
     timeout: 0,
     data: {
       hideCopyButton: true,
@@ -78,7 +93,7 @@ export function ensureBackgroundRemoteExecutionToast(input: {
     toastManager.update(active.backgroundToastId, {
       type: "loading",
       title,
-      description: formatRemoteExecutionToastDescription(nextCheck),
+      description: formatRemoteExecutionToastDescription(nextCheck, input.executionTargetId),
       timeout: 0,
       data: {
         hideCopyButton: true,
@@ -96,7 +111,7 @@ export function showRemoteExecutionFailureToast(input: {
   const toast = {
     type: "error" as const,
     title: input.unavailableTitle ?? "Remote project unavailable",
-    description: formatRemoteExecutionToastDescription(input.check),
+    description: formatRemoteExecutionToastDescription(input.check, input.executionTargetId),
     // Actionable failure: show the whole reason and tip with Retry, never an inner scrollbar.
     data: { fitContent: true },
     actionProps: {
@@ -144,7 +159,7 @@ function notifyRemoteExecutionCheckCompleted(executionTargetId: string) {
     toastManager.add({
       type: "warning",
       title: "Remote authentication required",
-      description: formatRemoteExecutionToastDescription(check),
+      description: formatRemoteExecutionToastDescription(check, executionTargetId),
     });
     return;
   }

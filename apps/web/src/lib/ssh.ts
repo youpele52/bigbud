@@ -94,15 +94,6 @@ export function getSshHostTrustChallenge(
   }
 }
 
-/** U27: which server of a jump route a host-trust prompt names. */
-export function describeSshHostTrustLeg(challenge: SshHostTrustChallenge): string {
-  const { jumpLeg, jumpLegs } = challenge;
-  if (jumpLeg === undefined || jumpLegs === undefined) return "Server";
-  return jumpLeg < jumpLegs
-    ? `Jump host ${jumpLeg} of ${jumpLegs - 1}`
-    : `Destination (after ${jumpLegs - 1} jump ${jumpLegs === 2 ? "host" : "hosts"})`;
-}
-
 export function getSshAuthPrompt(message: string): { mode: SshAuthMode; label: string } | null {
   if (getSshHostTrustChallenge(message)) return { mode: "host-trust", label: message };
   if (getSshProxyApprovalChallenge(message)) return { mode: "proxy-command", label: message };

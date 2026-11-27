@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("../../rpc/nativeApi", () => ({ readNativeApi: () => mocks.api }));
 
+import { useStore } from "../../stores/main/main.store";
 import { SshKeyboardInteractiveDialog } from "./SshKeyboardInteractiveDialog";
 
 const SSH = "ssh:host=vm&user=bbcred&port=42998&auth=password";
@@ -38,7 +39,6 @@ function setup() {
       <SshKeyboardInteractiveDialog
         open
         executionTargetId={SSH}
-        label={SSH}
         externalError={null}
         onClose={onClose}
         onUnlocked={onUnlocked}
@@ -64,28 +64,48 @@ describe("SshKeyboardInteractiveDialog", () => {
       .mockResolvedValueOnce({ status: "unlocked", message: "SSH login accepted." });
     const { onUnlocked } = setup();
 
-    const password = page.getByLabelText("(bbcred@vm) Password:");
+    // A plain password prompt is the Password variant; no attempts before a wrong answer.
+    await expect
+      .element(page.getByRole("heading", { name: "Sign in to bbcred@vm:42998" }))
+      .toBeVisible();
+    await expect.element(page.getByTestId("ssh-target-line")).toHaveTextContent("bbcred@vm:42998");
+    await expect.element(page.getByText("The server is asking for your password.")).toBeVisible();
+    await expect
+      .element(page.getByText("Used for this connection only, never saved."))
+      .toBeVisible();
+    expect(page.getByRole("alert").query()).toBeNull();
+    expect(document.body.textContent).not.toMatch(/attempts? left|Prompt 1|ssh:/u);
+    const password = page.getByLabelText("Password", { exact: true });
     await expect.element(password).toHaveAttribute("type", "password");
-    await expect.element(page.getByText("Prompt 1. 3 attempts left.")).toBeVisible();
     await password.fill("pw");
-    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Sign in" }).click();
 
     // The second prompt carries the server's name, instruction and echo flag.
+    await expect
+      .element(page.getByRole("heading", { name: "Sign in to bbcred@vm:42998 · Step 2" }))
+      .toBeVisible();
     const code = page.getByLabelText("(bbcred@vm) Verification code:");
     await expect.element(code).toHaveAttribute("type", "text");
     await expect.element(page.getByText("Second factor")).toBeVisible();
     await expect.element(page.getByText("Use the code from your token.")).toBeVisible();
     await expect.element(code).toHaveValue("");
     await code.fill("000000");
-    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Sign in" }).click();
 
-    // A refused login shows why and begins a new one with one attempt fewer.
-    await expect.element(page.getByRole("alert")).toHaveTextContent("was not accepted");
-    await expect.element(page.getByText("Prompt 1. 2 attempts left.")).toBeVisible();
-    await page.getByLabelText("(bbcred@vm) Password:").fill("pw");
+    // A refused login begins a new one with one attempt fewer; now both steps are known.
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent("Incorrect answer. 2 attempts left.");
+    await expect
+      .element(page.getByRole("heading", { name: "Sign in to bbcred@vm:42998 · Step 1 of 2" }))
+      .toBeVisible();
+    await page.getByLabelText("Password", { exact: true }).fill("pw");
     await page.getByRole("button", { name: "Continue" }).click();
+    await expect
+      .element(page.getByRole("heading", { name: "Sign in to bbcred@vm:42998 · Step 2 of 2" }))
+      .toBeVisible();
     await page.getByLabelText("(bbcred@vm) Verification code:").fill("123456");
-    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Sign in" }).click();
 
     await vi.waitFor(() => expect(onUnlocked).toHaveBeenCalledOnce());
     const calls = mocks.api.server.sshKeyboardInteractive.mock.calls.map(([input]) => input);
@@ -99,6 +119,43 @@ describe("SshKeyboardInteractiveDialog", () => {
     ]);
   });
 
+  it("words a refused password-only login with its attempts left", async () => {
+    mocks.api.server.sshKeyboardInteractive
+      .mockResolvedValueOnce(prompt(1, "bbcred@vm's password:", false))
+      .mockRejectedValueOnce(rejected)
+      .mockResolvedValueOnce(prompt(1, "bbcred@vm's password:", false, 1));
+    setup();
+    await page.getByLabelText("Password", { exact: true }).fill("bad");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent("Wrong password. 1 attempt left.");
+    await expect
+      .element(page.getByRole("heading", { name: "Sign in to bbcred@vm:42998" }))
+      .toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  });
+
+  it("titles the prompt with the workspace Display name and keeps the address line", async () => {
+    useStore.setState({
+      projects: [
+        { id: "p1", name: "dev 1", cwd: "/srv", workspaceExecutionTargetId: SSH } as never,
+      ],
+    });
+    try {
+      mocks.api.server.sshKeyboardInteractive.mockResolvedValueOnce(
+        prompt(1, "bbcred@vm's password:", false),
+      );
+      setup();
+      await expect.element(page.getByRole("heading", { name: "Sign in to dev 1" })).toBeVisible();
+      const line = page.getByTestId("ssh-target-line");
+      await expect.element(line.getByText("dev 1", { exact: true })).toBeVisible();
+      await expect.element(line.getByText("bbcred@vm:42998")).toHaveClass(/font-mono/);
+    } finally {
+      useStore.setState({ projects: [] });
+    }
+  });
+
   it("stops after the attempts are exhausted and cancels the login on close", async () => {
     mocks.api.server.sshKeyboardInteractive
       .mockResolvedValueOnce(prompt(1, "(bbcred@vm) Password:", false, 1))
@@ -108,10 +165,14 @@ describe("SshKeyboardInteractiveDialog", () => {
       .mockResolvedValueOnce({ status: "cancelled" });
     const { onClose, onUnlocked } = setup();
 
-    await page.getByLabelText("(bbcred@vm) Password:").fill("bad");
-    await page.getByRole("button", { name: "Continue" }).click();
-    await expect.element(page.getByText("The login stopped.")).toBeVisible();
-    await expect.element(page.getByRole("button", { name: "Continue" })).toBeDisabled();
+    await page.getByLabelText("Password", { exact: true }).fill("bad");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent(
+        "Too many wrong attempts. Disconnect and reconnect to start a new sign-in.",
+      );
+    await expect.element(page.getByRole("button", { name: "Sign in" })).toBeDisabled();
     await page.getByRole("button", { name: "Cancel" }).click();
 
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());

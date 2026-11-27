@@ -48,13 +48,14 @@ describe("remote workspace jump route host trust", () => {
     await page.getByLabelText("Host or IP").fill("box");
     await page.getByLabelText("Remote workspace path").fill("/srv/app");
     await page.getByRole("button", { name: "Add remote workspace" }).click();
-    for (const [label, host, fingerprint] of [
-      ["Jump host 1 of 2", "[edge.example.test]:22", "SHA256:edge"],
-      ["Jump host 2 of 2", "[inner.example.test]:2222", "SHA256:inner"],
-      ["Destination (after 2 jump hosts)", "[box.example.test]:22", "SHA256:box"],
+    // Every leg keeps the destination's title; a jump leg names its own server.
+    for (const [line, fingerprint] of [
+      ["Jump host 1 of 2 · edge.example.test", "SHA256:edge"],
+      ["Jump host 2 of 2 · inner.example.test:2222", "SHA256:inner"],
+      ["via 2 jump hosts", "SHA256:box"],
     ] as const) {
-      await expect.element(page.getByText(label, { exact: true })).toBeVisible();
-      await expect.element(page.getByText(host, { exact: true })).toBeVisible();
+      await expect.element(page.getByRole("heading", { name: "Trust box?" })).toBeVisible();
+      await expect.element(page.getByText(line, { exact: true })).toBeVisible();
       await expect.element(page.getByText(fingerprint, { exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Trust and connect" }).click();
     }

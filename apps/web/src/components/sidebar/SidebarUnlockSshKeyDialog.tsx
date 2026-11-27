@@ -1,5 +1,3 @@
-import { type ReactNode } from "react";
-
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -12,18 +10,25 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
-import { describeSshHostTrustLeg, getSshHostTrustChallenge } from "../../lib/ssh";
+import { getSshHostTrustChallenge } from "../../lib/ssh";
 import { getSshProxyApprovalChallenge } from "../../lib/ssh.proxyApproval";
+import { SshHostTrustDialog } from "../remote/SshHostTrustDialog";
 import { SshProxyCommandApprovalDialog } from "../remote/SshProxyCommandApprovalDialog";
+import {
+  formatSshSignInTitle,
+  presentSshErrorMessage,
+  SSH_SIGN_IN_NOTE,
+} from "../remote/SshSignIn.logic";
+import { SshTargetLine } from "../remote/SshTargetLine";
+import { abbreviateHomePath } from "../remote/SshTargetLine.logic";
+import { useSshTargetDescriptor } from "../remote/SshTargetLine.target";
 
 interface SidebarUnlockSshKeyDialogProps {
   open: boolean;
+  /** The SSH target being signed in to; named in the prompt, never shown as an id. */
+  executionTargetId: string | null;
+  /** The key path, or the host-trust / command-approval challenge text. */
   keyPath: string;
-  description: ReactNode;
-  title?: string;
-  fieldLabel?: string;
-  placeholder?: string;
-  submitLabel?: string;
   secret: string;
   error: string | null;
   isSubmitting: boolean;
@@ -35,14 +40,14 @@ interface SidebarUnlockSshKeyDialogProps {
 const passphraseInputClassName =
   "mt-1.5 flex border-border bg-card font-sans has-focus-visible:border-ring/45 has-focus-visible:ring-0";
 
+/**
+ * The SSH prompt that is not a server login: a key passphrase (`Sign in to …`), or, when the
+ * label carries one, a host-trust decision or an SSH config command approval.
+ */
 export function SidebarUnlockSshKeyDialog({
   open,
+  executionTargetId,
   keyPath,
-  description,
-  title = "Unlock SSH key",
-  fieldLabel = "Key passphrase",
-  placeholder = "Enter the SSH key passphrase",
-  submitLabel = "Unlock SSH key",
   secret,
   error,
   isSubmitting,
@@ -50,6 +55,7 @@ export function SidebarUnlockSshKeyDialog({
   onSecretChange,
   onSubmit,
 }: SidebarUnlockSshKeyDialogProps) {
+  const target = useSshTargetDescriptor(executionTargetId, open);
   const hostTrust = getSshHostTrustChallenge(keyPath);
   // U27 step 4: an SSH config command awaiting approval has its own prompt.
   const proxyApproval = getSshProxyApprovalChallenge(keyPath);
@@ -57,84 +63,69 @@ export function SidebarUnlockSshKeyDialog({
     return (
       <SshProxyCommandApprovalDialog
         open={open}
+        target={target}
         challenge={proxyApproval}
-        error={error}
+        error={error === null ? null : presentSshErrorMessage(error, target, executionTargetId)}
         isSubmitting={isSubmitting}
         onOpenChange={onOpenChange}
         onApprove={onSubmit}
+      />
+    );
+  if (hostTrust)
+    return (
+      <SshHostTrustDialog
+        open={open}
+        executionTargetId={executionTargetId}
+        target={target}
+        challenge={hostTrust}
+        error={error}
+        isSubmitting={isSubmitting}
+        onOpenChange={onOpenChange}
+        onTrust={onSubmit}
       />
     );
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogPopup className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{hostTrust ? "Trust SSH server?" : title}</DialogTitle>
+          <DialogTitle>{formatSshSignInTitle(target)}</DialogTitle>
+          <SshTargetLine target={target} />
           <DialogDescription>
-            {hostTrust
-              ? "This server is not yet trusted. Verify its fingerprint with your VPS provider or administrator before connecting."
-              : description}
+            Unlock your key{" "}
+            <span className="break-all font-mono text-xs">{abbreviateHomePath(keyPath)}</span> to
+            continue.
           </DialogDescription>
         </DialogHeader>
 
-        <DialogPanel className="space-y-4">
-          {hostTrust ? (
-            <div className="space-y-3 text-sm">
-              <dl className="space-y-2">
-                <div>
-                  <dt className="text-xs text-muted-foreground">
-                    {describeSshHostTrustLeg(hostTrust)}
-                  </dt>
-                  <dd className="break-all font-mono text-xs">{hostTrust.host}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">{hostTrust.keyType} fingerprint</dt>
-                  <dd className="break-all font-mono text-xs">{hostTrust.fingerprint}</dd>
-                </div>
-              </dl>
-              <p className="text-xs text-muted-foreground">
-                {hostTrust.challengeId.startsWith("rust-dev:") ||
-                hostTrust.challengeId.startsWith("rust-dev-jump:")
-                  ? "Trust is saved only in the disposable Rust SSH owner profile."
-                  : "Trust will be saved in your SSH known_hosts file, shared with Terminal and VS Code."}
+        <DialogPanel className="space-y-3">
+          <div>
+            <Label htmlFor="remote-workspace-key-passphrase" className="text-xs sm:text-xs">
+              Key passphrase
+            </Label>
+            <Input
+              id="remote-workspace-key-passphrase"
+              autoFocus
+              type="password"
+              className={passphraseInputClassName}
+              aria-invalid={error ? true : undefined}
+              placeholder="Enter the SSH key passphrase"
+              spellCheck={false}
+              value={secret}
+              onChange={(event) => onSecretChange(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !isSubmitting) {
+                  event.preventDefault();
+                  onSubmit();
+                }
+              }}
+            />
+            {error ? (
+              <p role="alert" className="mt-1.5 text-xs leading-4 wrap-break-word text-destructive">
+                {presentSshErrorMessage(error, target, executionTargetId)}
               </p>
-              {error ? (
-                <p role="alert" className="text-xs leading-4 wrap-break-word text-destructive">
-                  {error}
-                </p>
-              ) : null}
-            </div>
-          ) : (
-            <div>
-              <Label htmlFor="remote-workspace-key-passphrase" className="text-xs sm:text-xs">
-                {fieldLabel}
-              </Label>
-              <Input
-                id="remote-workspace-key-passphrase"
-                autoFocus
-                type="password"
-                className={passphraseInputClassName}
-                aria-invalid={error ? true : undefined}
-                placeholder={placeholder}
-                spellCheck={false}
-                value={secret}
-                onChange={(event) => onSecretChange(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && !isSubmitting) {
-                    event.preventDefault();
-                    onSubmit();
-                  }
-                }}
-              />
-              {error ? (
-                <p
-                  role="alert"
-                  className="mt-1.5 text-xs leading-4 wrap-break-word text-destructive"
-                >
-                  {error}
-                </p>
-              ) : null}
-            </div>
-          )}
+            ) : null}
+          </div>
+          <p className="text-xs text-muted-foreground">{SSH_SIGN_IN_NOTE}</p>
         </DialogPanel>
 
         <DialogFooter>
@@ -148,10 +139,10 @@ export function SidebarUnlockSshKeyDialog({
           </Button>
           <Button
             size="sm"
-            disabled={isSubmitting || (!hostTrust && secret.trim().length === 0)}
+            disabled={isSubmitting || secret.trim().length === 0}
             onClick={onSubmit}
           >
-            {isSubmitting ? "Connecting..." : hostTrust ? "Trust and connect" : submitLabel}
+            {isSubmitting ? "Connecting..." : "Sign in"}
           </Button>
         </DialogFooter>
       </DialogPopup>

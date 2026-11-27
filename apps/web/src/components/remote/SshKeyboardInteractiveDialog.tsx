@@ -11,12 +11,15 @@ import {
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { useSshKeyboardInteractiveLogin } from "./SshKeyboardInteractiveDialog.logic";
+import { presentSshKeyboardInteractiveStep } from "./SshKeyboardInteractiveDialog.present";
+import { SSH_SIGN_IN_NOTE } from "./SshSignIn.logic";
+import { SshTargetLine } from "./SshTargetLine";
+import { useSshTargetDescriptor } from "./SshTargetLine.target";
 
 interface SshKeyboardInteractiveDialogProps {
   open: boolean;
+  /** The SSH target being signed in to; named in the prompt, never shown as an id. */
   executionTargetId: string | null;
-  /** The target shown to the user (its execution target id or label). */
-  label: string;
   /** An error from continuing the pending action after the login, if any. */
   externalError: string | null;
   onClose: () => void;
@@ -27,21 +30,29 @@ const answerInputClassName =
   "mt-1.5 flex border-border bg-card font-sans has-focus-visible:border-ring/45 has-focus-visible:ring-0";
 
 /**
- * U26: the SSH server's own login prompts (password, one-time code, ...), one at a time. Each
- * prompt shows the server's text; the answer is masked unless the server allows echo, is sent
- * once to the SSH owner and is never saved.
+ * U26: the SSH server's own login prompts (password, one-time code, ...), one at a time, as a
+ * `Sign in to …` step. The answer is masked unless the server allows echo, is sent once to the
+ * SSH owner and is never saved.
  */
 export function SshKeyboardInteractiveDialog({
   open,
   executionTargetId,
-  label,
   externalError,
   onClose,
   onUnlocked,
 }: SshKeyboardInteractiveDialogProps) {
+  const target = useSshTargetDescriptor(executionTargetId, open);
   const login = useSshKeyboardInteractiveLogin({ open, executionTargetId, onUnlocked });
   const { prompt } = login;
-  const error = login.error ?? externalError;
+  const view = presentSshKeyboardInteractiveStep({
+    target,
+    executionTargetId,
+    prompt,
+    knownSteps: login.knownSteps,
+    refusedKind: login.refusedKind,
+    failureReason: login.error === null ? undefined : login.failureReason,
+    error: login.error ?? externalError,
+  });
   const close = () => {
     if (login.busy && prompt === null) return;
     login.cancel();
@@ -56,11 +67,9 @@ export function SshKeyboardInteractiveDialog({
     >
       <DialogPopup className="max-w-md">
         <DialogHeader>
-          <DialogTitle>SSH login</DialogTitle>
-          <DialogDescription>
-            The SSH server for <span className="break-all font-light">&quot;{label}&quot;</span> is
-            asking for the answers below. Each answer is used once and never saved.
-          </DialogDescription>
+          <DialogTitle>{view.title}</DialogTitle>
+          <SshTargetLine target={target} />
+          {view.description ? <DialogDescription>{view.description}</DialogDescription> : null}
         </DialogHeader>
 
         <DialogPanel className="space-y-3">
@@ -78,7 +87,7 @@ export function SshKeyboardInteractiveDialog({
                 htmlFor="ssh-keyboard-interactive-answer"
                 className="text-xs wrap-break-word sm:text-xs"
               >
-                {prompt.prompt}
+                {view.fieldLabel}
               </Label>
               <Input
                 id="ssh-keyboard-interactive-answer"
@@ -86,7 +95,7 @@ export function SshKeyboardInteractiveDialog({
                 autoComplete="off"
                 type={prompt.echo ? "text" : "password"}
                 className={answerInputClassName}
-                aria-invalid={error ? true : undefined}
+                aria-invalid={view.error ? true : undefined}
                 spellCheck={false}
                 value={login.answer}
                 onChange={(event) => login.setAnswer(event.target.value)}
@@ -97,21 +106,18 @@ export function SshKeyboardInteractiveDialog({
                   }
                 }}
               />
-              <span className="mt-1.5 block text-xs text-muted-foreground">
-                Prompt {prompt.round}. {prompt.attemptsRemaining}{" "}
-                {prompt.attemptsRemaining === 1 ? "attempt" : "attempts"} left.
-              </span>
             </div>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              {login.finished ? "The login stopped." : "Waiting for the SSH server..."}
-            </p>
+          ) : login.finished ? null : (
+            <p className="text-xs text-muted-foreground">Waiting for the server...</p>
           )}
-          {error ? (
+          {view.error ? (
             <p role="alert" className="text-xs leading-4 wrap-break-word text-destructive">
-              {error}
+              {view.error}
             </p>
+          ) : login.finished && !prompt ? (
+            <p className="text-xs text-muted-foreground">The sign-in stopped.</p>
           ) : null}
+          <p className="text-xs text-muted-foreground">{SSH_SIGN_IN_NOTE}</p>
         </DialogPanel>
 
         <DialogFooter>
@@ -119,7 +125,7 @@ export function SshKeyboardInteractiveDialog({
             Cancel
           </Button>
           <Button size="sm" disabled={login.busy || prompt === null} onClick={login.submit}>
-            {login.busy ? "Connecting..." : "Continue"}
+            {login.busy ? "Connecting..." : view.submitLabel}
           </Button>
         </DialogFooter>
       </DialogPopup>

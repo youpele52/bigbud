@@ -11,9 +11,13 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../ui/dialog";
+import { SshTargetLine } from "./SshTargetLine";
+import type { SshTargetDescriptor } from "./SshTargetLine.logic";
 
 interface SshProxyCommandApprovalDialogProps {
   open: boolean;
+  /** The SSH target whose config runs the command; shown under the title. */
+  target: SshTargetDescriptor | null;
   challenge: SshProxyApprovalChallenge;
   error: string | null;
   isSubmitting: boolean;
@@ -28,6 +32,7 @@ interface SshProxyCommandApprovalDialogProps {
  */
 export function SshProxyCommandApprovalDialog({
   open,
+  target,
   challenge,
   error,
   isSubmitting,
@@ -42,6 +47,7 @@ export function SshProxyCommandApprovalDialog({
           <DialogTitle>
             {challenge.changed ? `${kind} changed. Allow it again?` : `Allow this ${kind}?`}
           </DialogTitle>
+          <SshTargetLine target={target} />
           <DialogDescription>
             {challenge.changed
               ? "This command was approved before with a different executable. Approve it only if you made this change."

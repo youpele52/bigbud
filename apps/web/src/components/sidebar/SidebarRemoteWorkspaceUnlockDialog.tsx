@@ -5,7 +5,6 @@ import { SidebarUnlockSshKeyDialog } from "./SidebarUnlockSshKeyDialog";
 
 type UnlockState = Pick<
   SidebarRemoteWorkspaceAddActionsOutput,
-  | "remoteWorkspaceDialogMode"
   | "remoteWorkspaceDraft"
   | "isRemoteWorkspaceUnlockDialogOpen"
   | "remoteWorkspaceUnlockMode"
@@ -24,12 +23,12 @@ type UnlockState = Pick<
  * passphrases keep the one-field dialog.
  */
 export function SidebarRemoteWorkspaceUnlockDialog({ state: s }: { readonly state: UnlockState }) {
+  const executionTargetId = createRemoteWorkspaceExecutionTargetId(s.remoteWorkspaceDraft);
   if (s.remoteWorkspaceUnlockMode === "password")
     return (
       <SshKeyboardInteractiveDialog
         open={s.isRemoteWorkspaceUnlockDialogOpen}
-        executionTargetId={createRemoteWorkspaceExecutionTargetId(s.remoteWorkspaceDraft)}
-        label={s.remoteWorkspaceUnlockKeyPath}
+        executionTargetId={executionTargetId}
         externalError={s.remoteWorkspaceUnlockError}
         onClose={s.closeRemoteWorkspaceUnlockDialog}
         onUnlocked={() => s.submitRemoteWorkspaceUnlock(true)}
@@ -38,15 +37,8 @@ export function SidebarRemoteWorkspaceUnlockDialog({ state: s }: { readonly stat
   return (
     <SidebarUnlockSshKeyDialog
       open={s.isRemoteWorkspaceUnlockDialogOpen}
+      executionTargetId={executionTargetId}
       keyPath={s.remoteWorkspaceUnlockKeyPath}
-      description={
-        <>
-          bigbud needs the passphrase for{" "}
-          <span className="break-all font-mono text-xs">{s.remoteWorkspaceUnlockKeyPath}</span>{" "}
-          before it can verify and {s.remoteWorkspaceDialogMode === "edit" ? "update" : "add"} this
-          remote workspace.
-        </>
-      }
       secret={s.remoteWorkspaceUnlockPassphrase}
       error={s.remoteWorkspaceUnlockError}
       isSubmitting={s.isUnlockingRemoteWorkspaceKey}

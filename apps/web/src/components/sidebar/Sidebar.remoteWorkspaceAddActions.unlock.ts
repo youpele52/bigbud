@@ -1,5 +1,7 @@
 import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
+import { presentSshErrorMessage } from "../remote/SshSignIn.logic";
+import { describeSshTargetNow } from "../remote/SshTargetLine.target";
 import { toastManager } from "../ui/toast";
 import { readNativeApi } from "../../rpc/nativeApi";
 import { submitSshAuthentication } from "../../lib/ssh.auth";
@@ -134,10 +136,15 @@ export function useRemoteWorkspaceUnlock({
           return;
         setError(errorMessage);
         if (mode) {
+          const executionTargetId = createRemoteWorkspaceExecutionTargetId(draft);
           toastManager.add({
             type: "error",
             title: getSshAuthFailureToastTitle(mode),
-            description: errorMessage,
+            description: presentSshErrorMessage(
+              errorMessage,
+              describeSshTargetNow(executionTargetId),
+              executionTargetId,
+            ),
           });
         }
       } finally {

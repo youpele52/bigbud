@@ -7,6 +7,8 @@ import { MessageCopyButton } from "../common/MessageCopyButton";
 import { cn } from "~/lib/utils";
 import { readNativeApi } from "../../../rpc/nativeApi";
 import { getPassphraseProtectedSshKeyPath, getSshAuthFailureToastTitle } from "../../../lib/ssh";
+import { presentSshErrorMessage } from "../../remote/SshSignIn.logic";
+import { describeSshTargetNow } from "../../remote/SshTargetLine.target";
 import { SidebarUnlockSshKeyDialog } from "../../sidebar/SidebarUnlockSshKeyDialog";
 import { toastManager } from "../../ui/toast";
 
@@ -65,7 +67,11 @@ export const WorkEntryActionButtons = memo(function WorkEntryActionButtons(props
       toastManager.add({
         type: "error",
         title: getSshAuthFailureToastTitle("ssh-key-passphrase"),
-        description: errorMessage,
+        description: presentSshErrorMessage(
+          errorMessage,
+          describeSshTargetNow(executionTargetId),
+          executionTargetId,
+        ),
       });
     } finally {
       setIsUnlockingSshKey(false);
@@ -95,14 +101,8 @@ export const WorkEntryActionButtons = memo(function WorkEntryActionButtons(props
       {sshKeyPath ? (
         <SidebarUnlockSshKeyDialog
           open={isUnlockDialogOpen}
+          executionTargetId={executionTargetId ?? null}
           keyPath={sshKeyPath}
-          description={
-            <>
-              bigbud needs the passphrase for{" "}
-              <span className="break-all font-light">&quot;{sshKeyPath}&quot;</span> before it can
-              start provider sessions on this remote target.
-            </>
-          }
           secret={sshKeyPassphrase}
           error={sshKeyUnlockError}
           isSubmitting={isUnlockingSshKey}
