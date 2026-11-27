@@ -87,12 +87,12 @@ export function SidebarRemoteAgentInstallDialog({
               <div className="space-y-2">
                 <p>
                   {stagedMessage ??
-                    `Download a verified agent for ${request.targetLabel}. Existing connections remain on their current runtime.`}
+                    `Download a verified agent for ${request.targetLabel}. Existing connections stay on their current agent version.`}
                 </p>
                 <p>
                   The downloaded agent may be prepared in the background. Connect new session checks
                   for the latest compatible agent and verifies it before connecting. Existing
-                  sessions keep their original runtime.
+                  sessions keep their original agent version.
                 </p>
                 <p>
                   The agent is installed under{" "}

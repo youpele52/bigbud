@@ -1,3 +1,4 @@
+import { openLinkFromClick } from "~/lib/openLink";
 import { Input } from "../ui/input";
 import type {
   RemoteWorkspaceDraft,
@@ -7,6 +8,9 @@ import type {
 export type RemoteWorkspaceFieldErrors = Partial<
   Record<"displayName" | "host" | "username" | "port" | "workspaceRoot" | "sshKeyPath", string>
 >;
+
+/** No in-app remote-backend setup entry exists yet, so this points at the bigbud docs. */
+const REMOTE_BACKEND_SETUP_DOCS_URL = "https://bigbud.app/docs/#using-bigbud";
 
 export const remoteWorkspaceInputClassName =
   "mt-1.5 flex border-border bg-card font-sans has-focus-visible:border-ring/45 has-focus-visible:ring-0 [&_input]:placeholder:text-xs [&_input]:placeholder:tracking-normal";
@@ -63,7 +67,7 @@ export function RemoteWorkspaceConnectionOptions({ draft, onFieldChange }: Draft
         <p className="text-muted-foreground text-xs leading-4">
           Direct SSH runs each operation over SSH without installing an agent. The bigbud remote
           agent keeps remote terminals and long-running work available through reconnects. This
-          choice is independent of where the provider runtime runs.
+          choice is independent of where the AI provider runs.
         </p>
         <div aria-label="Connection method" className="grid gap-2 sm:grid-cols-2" role="group">
           <RemoteWorkspaceOptionButton
@@ -89,21 +93,32 @@ export function RemoteWorkspaceConnectionOptions({ draft, onFieldChange }: Draft
       </div>
 
       <div className="space-y-2">
-        <div className="text-xs font-medium text-foreground">Provider runtime</div>
+        <div className="text-xs font-medium text-foreground">Where the AI provider runs</div>
         <div className="grid gap-2 sm:grid-cols-2">
           <RemoteWorkspaceOptionButton
             active={draft.providerRuntimeLocation === "local"}
-            description="Run the provider on this machine while using the remote workspace."
-            label="Local runtime"
+            description="Run the provider on this Mac while working in the remote folder."
+            label="On this Mac"
             onClick={() => onFieldChange("providerRuntimeLocation", "local")}
           />
           <RemoteWorkspaceOptionButton
             active={draft.providerRuntimeLocation === "remote"}
-            description="Run the provider CLI on the remote host. Requires the CLI and auth there."
-            label="Remote runtime"
+            description="Run the provider CLI on the remote host. Needs the CLI and its sign-in there."
+            label="On the remote host"
             onClick={() => onFieldChange("providerRuntimeLocation", "remote")}
           />
         </div>
+        <p className="text-muted-foreground text-xs leading-4" data-testid="where-bigbud-runs">
+          Where bigbud runs: on this Mac. To run bigbud itself on your server so it keeps working
+          when your Mac is off,{" "}
+          <button
+            type="button"
+            className="cursor-pointer text-foreground underline underline-offset-2 hover:text-primary"
+            onClick={() => openLinkFromClick(REMOTE_BACKEND_SETUP_DOCS_URL)}
+          >
+            set up a remote backend →
+          </button>
+        </p>
       </div>
     </>
   );

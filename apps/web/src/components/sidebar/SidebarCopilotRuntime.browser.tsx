@@ -218,7 +218,7 @@ describe("Copilot runtime setup and downloads", () => {
         .element(page.getByRole("button", { name: "Install managed copy" }))
         .toBeVisible();
       await expect
-        .element(page.getByRole("button", { name: "Uninstall managed runtime" }))
+        .element(page.getByRole("button", { name: "Uninstall managed Copilot CLI" }))
         .not.toBeInTheDocument();
       await page.getByRole("button", { name: "Clear custom path" }).click();
       expect(clear).toHaveBeenCalledOnce();
@@ -237,12 +237,12 @@ describe("Copilot runtime setup and downloads", () => {
       };
       client.setQueryData(copilotRuntimeQueryKey, state);
       await expect
-        .element(page.getByRole("button", { name: "Uninstall managed runtime" }))
+        .element(page.getByRole("button", { name: "Uninstall managed Copilot CLI" }))
         .toBeDisabled();
       state = { ...state, activeLeases: 0 };
       client.setQueryData(copilotRuntimeQueryKey, state);
       vi.spyOn(window, "confirm").mockReturnValue(true);
-      await page.getByRole("button", { name: "Uninstall managed runtime" }).click();
+      await page.getByRole("button", { name: "Uninstall managed Copilot CLI" }).click();
       expect(mocks.request).toHaveBeenCalledWith({ action: "uninstall" });
       expect(state.onboarding).toBe(false);
     } finally {

@@ -107,7 +107,7 @@ export function ComputerUseLimitSettingsRows({
       />
       <LimitSettingsRow
         title="Action timeout"
-        description="Stop a single computer-use action if the runtime does not finish in time."
+        description="Stop a single computer-use action if the driver does not finish in time."
         label="computer use action timeout"
         valueMs={settings.computerUseActionTimeoutMs}
         defaultValueMs={DEFAULT_UNIFIED_SETTINGS.computerUseActionTimeoutMs}

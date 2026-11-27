@@ -327,11 +327,9 @@ describe("ProviderModelPicker", () => {
       await vi.waitFor(() => {
         expect(codex).toHaveAttribute(
           "title",
-          "Provider does not support a remote workspace with a local runtime",
+          "Provider cannot run on this Mac for a remote workspace",
         );
-        expect(codex).toHaveTextContent(
-          "Provider does not support a remote workspace with a local runtime",
-        );
+        expect(codex).toHaveTextContent("Provider cannot run on this Mac for a remote workspace");
       });
     } finally {
       await mounted.cleanup();

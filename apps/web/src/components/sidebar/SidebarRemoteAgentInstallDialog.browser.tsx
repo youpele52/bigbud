@@ -225,7 +225,7 @@ describe("SidebarRemoteAgentInstallDialog", () => {
     );
 
     await expect
-      .element(page.getByText(/Existing connections remain on their current runtime/))
+      .element(page.getByText(/Existing connections stay on their current agent version/))
       .toBeVisible();
     expect(page.getByText(/from 0\.2\.0 to 0\.2\.0/).query()).toBeNull();
   });

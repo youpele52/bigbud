@@ -135,7 +135,7 @@ describe("getProviderModelAvailability", () => {
       }),
     ).toMatchObject({
       unavailable: true,
-      unavailableMessage: "Provider does not support a remote workspace with a local runtime",
+      unavailableMessage: "Provider cannot run on this Mac for a remote workspace",
     });
   });
 

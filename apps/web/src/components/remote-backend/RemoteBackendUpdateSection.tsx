@@ -47,7 +47,7 @@ export function RemoteBackendUpdateSection({
       {availability.kind === "unsupported" ? (
         <UnavailableRow
           backendVersion={availability.backendVersion}
-          reason="This backend does not offer runtime updates. Update it from the main window's remote setup instead."
+          reason="This backend does not offer in-place updates. Update it from the main window's remote setup instead."
         />
       ) : (
         <AvailableUpdateRows
@@ -70,7 +70,7 @@ function UnavailableRow({
 }) {
   return (
     <SettingsRow
-      title="Runtime update"
+      title="Backend update"
       description={backendVersion ? `Remote backend version ${backendVersion}.` : "Remote backend."}
       status={
         <p className="text-xs text-muted-foreground" data-testid="remote-update-unavailable">
@@ -113,7 +113,7 @@ function AvailableUpdateRows({
 
   return (
     <SettingsRow
-      title="Runtime update"
+      title="Backend update"
       description={`Remote backend version ${backendVersion}. ${targetNote}`}
       layout="three-quarter-control"
       statusPlacement="below"

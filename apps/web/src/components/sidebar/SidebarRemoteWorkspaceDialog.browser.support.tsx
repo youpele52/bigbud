@@ -11,7 +11,12 @@ vi.mock("../../rpc/nativeApi", () => ({
   ensureNativeApi: () => nativeApi.current,
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn(), useParams: () => null }));
-vi.mock("../../stores/main", () => ({ useStore: () => ({ threads: [] }) }));
+vi.mock("../../stores/main", () => ({
+  // Edit saves read projects/threads to close workspace terminals before a connection change.
+  useStore: Object.assign(() => ({ threads: [] }), {
+    getState: () => ({ projects: [], sidebarThreadsById: {} }),
+  }),
+}));
 vi.mock("../../stores/ui", () => ({
   useUiStateStore: (selector: (state: Record<string, () => void>) => unknown) =>
     selector({

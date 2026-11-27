@@ -64,7 +64,10 @@ export function getProviderModelAvailability(input: {
   provider: ServerProvider | undefined;
   modelCount: number;
   workspaceExecutionTargetId?: string | null | undefined;
+  /** Bound remote-backend window: providers run on the server, so reasons name it. */
+  onRemoteBackend?: boolean | undefined;
 }) {
+  const where = input.onRemoteBackend ? " on this server" : "";
   const loading =
     input.modelCount === 0 &&
     (input.providers === undefined ||
@@ -77,9 +80,9 @@ export function getProviderModelAvailability(input: {
       : !input.provider.installed
         ? input.provider.provider === "opencodeV2"
           ? (input.provider.message ?? "Configure OpenCode v2 in Providers settings")
-          : "Provider is not installed"
+          : `Provider is not installed${where}`
         : input.provider.auth.status === "unauthenticated"
-          ? "Provider login required"
+          ? `Provider login required${where}`
           : input.provider.status === "error" || input.provider.status === "warning"
             ? (input.provider.message ?? "Provider unavailable")
             : undefined);
@@ -102,7 +105,7 @@ export function getProviderModelAvailability(input: {
     loading,
     unavailable,
     unavailableMessage: unsupportedRemoteWorkspace
-      ? "Provider does not support a remote workspace with a local runtime"
+      ? "Provider cannot run on this Mac for a remote workspace"
       : unavailableMessage,
   };
 }

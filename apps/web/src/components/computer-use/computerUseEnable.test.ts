@@ -201,7 +201,7 @@ describe("enableComputerUseInBackground", () => {
   it.each([
     ["success", "success", "Computer Use enabled"],
     ["install failure", "error", "Computer Use setup failed"],
-    ["runtime not ready", "error", "Computer Use runtime is not ready"],
+    ["runtime not ready", "error", "Computer Use driver is not ready"],
     ["permissions attention", "warning", "Finish macOS permissions"],
     ["install exception", "error", "Computer Use setup failed"],
     ["permissions exception", "error", "Computer Use setup failed"],
