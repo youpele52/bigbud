@@ -5,6 +5,8 @@
     "check.ts",
     "check.test.ts",
     "rules.ts",
+    "testSupport.ts",
+    "testSupport.test.ts",
     "verify.ts",
     "vitest.config.ts"
   ]
