@@ -64,6 +64,7 @@ import {
   createRemoteBackendWindows,
   registerRemoteBackendWindowIpc,
 } from "./window/remoteBackendWindow";
+import { gateRemoteBackendWindowsForPlatform } from "./window/remoteBackendWindow.platform";
 
 interface BootstrapDesktopOptions {
   /** Legacy Cua runtime base (`cuaDriverBaseDir` in main config); used only for Cua. */
@@ -272,7 +273,10 @@ export async function bootstrapDesktop(options: BootstrapDesktopOptions): Promis
   registerFloatingAssistantIpc();
   registerRemoteBackendWindowIpc({
     channels,
-    windows: createRemoteBackendWindows({ makeWindow, registry: windowRegistry }),
+    // Decision 2026-11-27: the Windows app is not a remote backend client; open is refused there.
+    windows: gateRemoteBackendWindowsForPlatform(
+      createRemoteBackendWindows({ makeWindow, registry: windowRegistry }),
+    ),
   });
   registerCommandLineToolIpc({
     channel: channels.installCommandLineTool,
