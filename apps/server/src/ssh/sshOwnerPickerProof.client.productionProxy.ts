@@ -92,9 +92,10 @@ const copyLease = (lease: Uint8Array) => {
 };
 
 /**
- * `bound` is the single-flight exchange; `queued` waits for an in-flight exchange
- * first. Lease verbs that poll while other targets use the owner (OpenCode, Git
- * upload, T-backend deployment and relay) queue instead of being refused.
+ * `bound` and `queued` dispatch through the owner session. A production session queues
+ * every request FIFO (`client.session.queue`) and passes the same dispatch for both; a
+ * caller may still pass a separate `queued` dispatch for the polling lease verbs
+ * (OpenCode, Git upload, T-backend deployment and relay).
  */
 export function makePickerProofProductionProxyClient(
   bound: Execute,

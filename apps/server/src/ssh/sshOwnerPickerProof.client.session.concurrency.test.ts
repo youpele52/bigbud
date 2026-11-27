@@ -1,0 +1,212 @@
+import { setTimeout as delay } from "node:timers/promises";
+
+import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { PickerProofOperation } from "./sshOwnerPickerProof.codec.ts";
+import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
+
+/**
+ * One production owner session serves every target, terminal poll, Git status, provider
+ * bridge and picker request over one pipe. Overlapping callers must wait their turn in
+ * order, never fail `operationDenied` (the regression behind failed terminals and threads).
+ */
+const probe = vi.hoisted(() => ({
+  inFlight: 0,
+  maxInFlight: 0,
+  order: [] as string[],
+  fail: undefined as ((operation: { kind: string }) => string | undefined) | undefined,
+}));
+
+vi.mock("./sshOwnerPickerProof.client.hello.ts", () => ({
+  acceptPickerProofHello: () => ({
+    ownerEpoch: new Uint8Array(32).fill(7),
+    generation: new Uint8Array(),
+    multiTarget: true,
+    aliasDescriptor: undefined,
+    reconciliation: undefined,
+  }),
+}));
+
+vi.mock("./sshOwnerPickerProof.client.session.exchange.ts", async (importActual) => {
+  const actual =
+    await importActual<typeof import("./sshOwnerPickerProof.client.session.exchange.ts")>();
+  const outcomes: Record<string, unknown> = {
+    listFolders: { kind: "folders", value: { path: "/srv/app", entries: [] } },
+    proofWorkspaceReadiness: { kind: "proofWorkspaceReadiness", value: { ready: true } },
+    proofWorkspaceGit: { kind: "proofWorkspaceGit", value: { exitCode: 0 } },
+    proofTerminalStatus: { kind: "proofTerminal", value: { live: true } },
+    connect: { kind: "connection", value: { state: "connected" } },
+    listTrustedTargets: { kind: "trustedTargets", value: [] },
+  };
+  return {
+    ...actual,
+    createSessionExchange: () => ({
+      hydrate: async () => {
+        throw new Error("unused");
+      },
+      run: async (state: { targetId: string } | undefined, operation: PickerProofOperation) => {
+        if (!state) throw new PickerProofOwnerError("invalidOperands");
+        probe.inFlight += 1;
+        probe.maxInFlight = Math.max(probe.maxInFlight, probe.inFlight);
+        probe.order.push(`${state.targetId}:${operation.kind}`);
+        try {
+          await delay(probe.order.length % 3);
+          const code = probe.fail?.(operation);
+          if (code) throw new PickerProofOwnerError(code as never);
+          const outcome = outcomes[operation.kind];
+          if (!outcome) throw new PickerProofOwnerError("protocolError");
+          return outcome;
+        } finally {
+          probe.inFlight -= 1;
+        }
+      },
+    }),
+  };
+});
+
+const { openPickerProofSession } = await import("./sshOwnerPickerProof.client.session.ts");
+
+const descriptor = (targetId: string, extra: Record<string, unknown> = {}) => ({
+  targetId,
+  kind: "alias" as const,
+  host: "example.invalid",
+  port: 22,
+  user: "dev",
+  identityFile: "",
+  knownHostsFile: "/tmp/known_hosts",
+  ...extra,
+});
+
+async function open() {
+  const pipe = {
+    exchange: vi.fn(async () => {
+      throw new Error("the session must not reach the pipe in this test");
+    }),
+    close: vi.fn(async () => undefined),
+    onLost: () => () => {},
+  };
+  const session = await openPickerProofSession(
+    pipe,
+    {
+      sql: {} as SqlClient.SqlClient,
+      major: 1,
+      profileBinding: new Uint8Array(32),
+    },
+    async () => ({ kind: "helloAccepted" }) as never,
+  );
+  return { session, pipe };
+}
+
+beforeEach(() => {
+  probe.inFlight = 0;
+  probe.maxInFlight = 0;
+  probe.order.length = 0;
+  probe.fail = undefined;
+});
+
+describe("owner session admission under concurrency", () => {
+  it("serves git, terminal, provider, picker and owner-wide requests on many targets, in order", async () => {
+    const { session } = await open();
+    const targets = ["alpha", "beta", "gamma"].map((id) => session.bindTarget(descriptor(id)));
+    const lease = new Uint8Array(32).fill(1);
+    const calls: Array<() => Promise<unknown>> = [];
+    const expected: string[] = [];
+    for (let round = 0; round < 40; round++) {
+      for (const target of targets) {
+        const runtimeId = `ssh:${target.targetId}`;
+        const shape = [
+          [
+            "proofWorkspaceGit",
+            () =>
+              target.executeProofWorkspaceGit({
+                executionTargetId: runtimeId,
+                workspaceRoot: "/srv/app",
+                action: "status",
+              } as never),
+          ],
+          ["proofTerminalStatus", () => target.proofTerminalStatus(lease)],
+          [
+            "proofWorkspaceReadiness",
+            () =>
+              target.probeProofWorkspaceReadiness({
+                executionTargetId: runtimeId,
+                workspaceRoot: "/srv/app",
+              } as never),
+          ],
+          [
+            "listFolders",
+            () => target.listRemoteFolders({ executionTargetId: target.targetId, path: "/srv" }),
+          ],
+          ["connect", () => target.connect()],
+        ] as const;
+        const [kind, call] = shape[round % shape.length]!;
+        expected.push(`${target.targetId}:${kind}`);
+        calls.push(call);
+      }
+      if (round % 10 === 0) {
+        expected.push(":listTrustedTargets");
+        calls.push(() => session.owner.listTrustedTargets!());
+      }
+    }
+    const results = await Promise.allSettled(calls.map((call) => call()));
+    expect(results.filter((result) => result.status === "rejected")).toEqual([]);
+    expect(probe.maxInFlight).toBe(1);
+    // FIFO per target (a target's first request probes its connection while the rest of that
+    // target waits at its gate; other targets keep using the pipe meanwhile).
+    // `connect` is a repair verb the gate never holds, so it may run ahead of a probe.
+    const byTarget = (entries: readonly string[]) => {
+      const groups: Record<string, string[]> = {};
+      for (const entry of entries.filter((item) => !item.endsWith(":connect")))
+        (groups[entry.split(":")[0]!] ??= []).push(entry);
+      return groups;
+    };
+    expect(byTarget(probe.order)).toEqual(byTarget(expected));
+  });
+
+  it("closes admission typed for every waiter when the session fails", async () => {
+    const { session } = await open();
+    const target = session.bindTarget(descriptor("alpha"));
+    const lease = new Uint8Array(32).fill(1);
+    const settled = Promise.allSettled(
+      Array.from({ length: 5 }, () => target.proofTerminalStatus(lease)),
+    );
+    await session.stopAdmission();
+    const results = await settled;
+    // The in-flight request completes; queued ones are refused ownerUnavailable, not denied.
+    expect(results[0]).toMatchObject({ status: "fulfilled" });
+    for (const result of results.slice(1))
+      expect(result).toMatchObject({ status: "rejected", reason: { code: "ownerUnavailable" } });
+  });
+
+  it("serves a structured password id whose host is the bound alias (no invalidOperands)", async () => {
+    const { session } = await open();
+    const target = session.bindTarget(descriptor("work-box", { authMode: "password" }));
+    const runtimeId = "ssh:host=work-box&auth=password&transport=direct-ssh";
+    await expect(
+      target.probeProofWorkspaceReadiness({
+        executionTargetId: runtimeId,
+        workspaceRoot: "/srv/app",
+      } as never),
+    ).resolves.toEqual({ ready: true });
+    await expect(
+      target.probeProofWorkspaceReadiness({
+        executionTargetId: "ssh:host=other-box&auth=password&transport=direct-ssh",
+        workspaceRoot: "/srv/app",
+      } as never),
+    ).rejects.toMatchObject({ code: "invalidOperands" });
+  });
+
+  it("reports owner refusals in plain words, never the internal code or module", async () => {
+    probe.fail = (operation) =>
+      operation.kind === "proofWorkspaceReadiness" ? "workspacePathDenied" : undefined;
+    const { session } = await open();
+    const target = session.bindTarget(descriptor("alpha"));
+    const failure = await target
+      .probeProofWorkspaceReadiness({ executionTargetId: "ssh:alpha", workspaceRoot: "/" } as never)
+      .catch((error: unknown) => error as PickerProofOwnerError);
+    expect(failure).toMatchObject({ code: "workspacePathDenied" });
+    expect((failure as Error).message).not.toMatch(/picker proof|workspacePathDenied/u);
+    expect((failure as Error).message).toContain("not / itself");
+  });
+});

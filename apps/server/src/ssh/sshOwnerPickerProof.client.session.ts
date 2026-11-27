@@ -15,7 +15,6 @@ import {
   type ProofTargetDescriptorInput,
 } from "./sshOwnerPickerProof.codec.ts";
 import { makePickerProofWorkspaceClient } from "./sshOwnerPickerProof.client.workspace.ts";
-import { waitForProofAgentAdmission } from "./sshOwnerPickerProof.client.agentProxy.ts";
 import { makePickerProofTerminalClient } from "./sshOwnerPickerProof.client.terminal.ts";
 import { makePickerProofProductionProxyClient } from "./sshOwnerPickerProof.client.productionProxy.ts";
 import { makePickerProofAgentActionClient } from "./sshOwnerPickerProof.client.agentAction.ts";
@@ -28,6 +27,7 @@ import { invalid as invalidProtocol } from "./sshOwnerPickerProof.codec.wire.ts"
 import { credentialPromptFor } from "./sshOwnerPickerProof.client.credentialPrompt.ts";
 import type { PickerProofPipe } from "./sshOwnerPickerProof.pipe.ts";
 import { makePickerProofDeploymentClient } from "./sshOwnerPickerProof.deployment.ts";
+import { descriptorServesTarget } from "./sshOwnerProductionTargets.ts";
 import { makeProofTrackedGitClient } from "./sshOwnerPickerProof.client.trackedPush.ts";
 import { hydratePickerProofTarget } from "./sshOwnerPickerProof.storage.ts";
 import {
@@ -44,6 +44,15 @@ import {
   EMPTY,
   type TargetState,
 } from "./sshOwnerPickerProof.client.session.exchange.ts";
+import {
+  makeSessionQueue,
+  markUnsent,
+  type SessionQueueRunOptions,
+} from "./sshOwnerPickerProof.client.session.queue.ts";
+import {
+  makeTargetGate,
+  type TargetGate,
+} from "./sshOwnerPickerProof.client.session.targetGate.ts";
 import { EMPTY_SNAPSHOT, hydrated } from "./sshOwnerPickerProof.client.session.storage.ts";
 import {
   type PickerProofBoundTarget,
@@ -161,12 +170,13 @@ export async function openPickerProofSession(
     throw error;
   }
   let closed = false;
-  let active: Promise<unknown> | undefined;
-  let activeKind: PickerProofOperation["kind"] | undefined;
-  let proxyCloseWaiting = false;
+  // One FIFO queue serialises every request on the single owner pipe (see the module):
+  // concurrency waits its turn and is never refused.
+  const queue = makeSessionQueue();
   const failClosed = (reason: string) => {
     if (!closed) reportSshOwnerDiagnostic({ kind: "sessionClosed", reason });
     closed = true;
+    queue.close();
     void pipe.close();
   };
   const exchange = createSessionExchange({
@@ -177,36 +187,25 @@ export async function openPickerProofSession(
     failClosed,
   });
   const run = exchange.run;
-  // Release the gate only while it still holds this request: a request a waiter started after
-  // this one settled must keep it, or the next caller overlaps on the pipe and closes the owner.
-  const release = (current: Promise<unknown>) => {
-    if (active !== current) return;
-    active = undefined;
-    activeKind = undefined;
+  const admit = <T>(start: () => Promise<T>, options?: SessionQueueRunOptions): Promise<T> => {
+    const unavailable = () => markUnsent(new PickerProofOwnerError("ownerUnavailable"));
+    if (closed) return Promise.reject(unavailable());
+    // A request admitted before a close still reports the close typed (never sent) at its turn.
+    return queue.run(() => {
+      if (closed) throw unavailable();
+      return start();
+    }, options);
   };
-  const track = async (current: ReturnType<typeof run>, kind: PickerProofOperation["kind"]) => {
-    active = current;
-    activeKind = kind;
-    try {
-      return await current;
-    } finally {
-      release(current);
-    }
-  };
-  const execute = async (
+  // One connection gate per target, shared by every binding of it (see the module).
+  const gates = new Map<string, TargetGate>();
+  const execute = (
     operation: PickerProofOperation,
     beforeDispatch?: (id: Uint8Array) => void,
-  ) => {
-    if (closed) throw new PickerProofOwnerError("ownerUnavailable");
-    if (active || proxyCloseWaiting) throw new PickerProofOwnerError("operationDenied");
-    return track(run(defaultTarget, operation, beforeDispatch), operation.kind);
-  };
-  const gate = { closed: () => closed, active: () => active, waiting: () => proxyCloseWaiting };
-  // U24 owner-wide peer verbs name no target and wait their turn (see the module).
-  const executeOwnerWide = ownerWide.makeWaitingDispatch(gate, async (operation) => {
-    if (closed) throw new PickerProofOwnerError("ownerUnavailable");
-    return track(run(ownerWide.ownerWideScope(), operation), operation.kind);
-  });
+    options?: SessionQueueRunOptions,
+  ) => admit(() => run(defaultTarget, operation, beforeDispatch), options);
+  // U24 owner-wide peer verbs name no target (a fresh scope per request).
+  const executeOwnerWide = (operation: PickerProofOperation) =>
+    admit(() => run(ownerWide.ownerWideScope(), operation));
 
   /**
    * Binds one target for per-target requests. The descriptor is sent with every
@@ -223,27 +222,23 @@ export async function openPickerProofSession(
       state.generation = descriptor.generation;
     }
     states.set(state.targetId, state);
-    const runBound = async (
+    let gate = gates.get(state.targetId);
+    if (!gate) gates.set(state.targetId, (gate = makeTargetGate()));
+    const targetGate = gate;
+    const runBound = (
       operation: PickerProofOperation,
       beforeDispatch?: (id: Uint8Array) => void,
-    ) => {
-      if (closed) throw new PickerProofOwnerError("ownerUnavailable");
-      if (active || proxyCloseWaiting) throw new PickerProofOwnerError("operationDenied");
-      const current = run(state, operation, beforeDispatch);
-      active = current;
-      activeKind = operation.kind;
-      try {
-        return await current;
-      } catch (error) {
-        release(current);
-        // A credential target without its unlocked master: the typed in-app prompt.
-        throw await credentialPromptFor(error, operation, state.targetId, (op) => runBound(op));
-      } finally {
-        release(current);
-      }
-    };
-    // OpenCode lease polls wait their turn instead of refusing (see the module).
-    const runOpencode = ownerWide.makeWaitingDispatch(gate, runBound);
+    ): Promise<Awaited<ReturnType<typeof run>>> =>
+      targetGate.run(operation.kind, async () => {
+        try {
+          return await admit(() => run(state, operation, beforeDispatch));
+        } catch (error) {
+          // A credential target without its unlocked master: the typed in-app prompt. The
+          // queue slot is already free, so the follow-up inspect queues like any request;
+          // the gate shares this one prompt error with every waiter for the target.
+          throw await credentialPromptFor(error, operation, state.targetId, (op) => runBound(op));
+        }
+      });
     const trust = async (operation: PickerProofOperation) => {
       const outcome = await runBound(operation);
       return outcome.kind === "trust" ? outcome.value : invalidProtocol();
@@ -278,12 +273,13 @@ export async function openPickerProofSession(
         (beforeDispatch) => runBound({ kind: "proofSampleHealth" }, beforeDispatch),
         sendPickerCancel,
       ),
-      ...makePickerProofProductionProxyClient(runBound, runOpencode),
-      // W2 T-files: workspace file verbs queue behind the in-flight exchange too.
-      // An alias descriptor's id is the bare alias; its runtime id is `ssh:<alias>`.
+      ...makePickerProofProductionProxyClient(runBound),
+      // W2 T-files: workspace file verbs queue behind the in-flight exchange too. Every
+      // runtime id the descriptor serves is this target, as the production lookup matched
+      // it: `ssh:<alias>`, or a structured password id whose host is the alias.
       ...makePickerProofWorkspaceClient(
-        (id) => id === state.targetId || id === `ssh:${state.targetId}`,
-        runOpencode,
+        (id) => id === state.targetId || descriptorServesTarget(descriptor, id),
+        runBound,
         sendPickerCancel,
       ),
     };
@@ -293,18 +289,14 @@ export async function openPickerProofSession(
     operation: ProofAgentProxyOperation,
     beforeDispatch?: () => void,
   ) => {
-    if (!closed) {
-      if (operation.kind === "proofAgentProxyStatus" && (active || proxyCloseWaiting)) return;
-      if (operation.kind === "closeProofAgentProxy" && active && !proxyCloseWaiting) {
-        proxyCloseWaiting = true;
-        try {
-          await waitForProofAgentAdmission(active, operation.timeoutMs);
-        } finally {
-          proxyCloseWaiting = false;
-        }
-      }
-    }
-    const outcome = await execute(operation, beforeDispatch);
+    // A status poll is advisory: skip it while other work holds the pipe.
+    if (!closed && operation.kind === "proofAgentProxyStatus" && queue.busy()) return;
+    // A close waits its turn only up to its own deadline (refused typed, as before).
+    const options: SessionQueueRunOptions | undefined =
+      operation.kind === "closeProofAgentProxy"
+        ? { waitMs: operation.timeoutMs, expiredCode: "operationDenied" }
+        : undefined;
+    const outcome = await execute(operation, beforeDispatch, options);
     return outcome.kind === "proofAgentProxy" ? outcome.value : invalidProtocol();
   };
   const trust = async (operation: PickerProofOperation) => {
@@ -312,14 +304,14 @@ export async function openPickerProofSession(
     return outcome.kind === "trust" ? outcome.value : invalidProtocol();
   };
   const transition = async (kind: "connect" | "disconnect") => {
-    if (active && activeKind?.startsWith("proofOpencode")) await active.catch(() => undefined);
     const outcome = await execute({ kind });
     return outcome.kind === "connection" ? outcome.value : invalidProtocol();
   };
 
   const stopAdmission = async () => {
     closed = true;
-    await active?.catch(() => undefined);
+    queue.close();
+    await queue.active()?.catch(() => undefined);
   };
   const generation = () => {
     if (!defaultTarget) throw new PickerProofOwnerError("invalidOperands");

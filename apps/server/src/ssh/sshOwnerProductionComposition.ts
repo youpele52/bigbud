@@ -24,6 +24,7 @@ import { registerTrustedSshTargetLoader } from "./sshTrustedTargets.ts";
 import { setSshOwnerDiagnosticSink } from "./sshOwnerDiagnostics.ts";
 import { makeSshOwnerRespawn } from "./sshOwnerProductionRespawn.ts";
 import {
+  noteSshOwnerProductionLost,
   registerSshOwnerProductionOwner,
   resetSshOwnerProductionOwnerForTest,
 } from "./sshOwnerProductionRegistry.ts";
@@ -348,6 +349,7 @@ function registerOpenOwner(
     () => handle.listTrustedTargets?.() ?? Promise.resolve([]),
   );
   handle.onDeath?.(() => {
+    noteSshOwnerProductionLost();
     unregister();
     unregisterTrusted();
     closeSshOwnerAdmissionOnOwnerDeath();

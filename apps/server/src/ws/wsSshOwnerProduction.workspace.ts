@@ -5,6 +5,7 @@ import {
   type SshOwnerProductionRegistration,
 } from "../ssh/sshOwnerProductionRegistry.ts";
 import { descriptorServesTarget } from "../ssh/sshOwnerProductionTargets.ts";
+import { withOwnerReattach } from "../ssh/sshOwnerProductionRetry.ts";
 import {
   productionGuardedWrite,
   type ProductionGuardedWriteJournal,
@@ -48,14 +49,19 @@ export async function withProductionWorkspaceOwner<A>(
   signal?: AbortSignal,
 ): Promise<A> {
   signal?.throwIfAborted();
-  const live = read();
-  if (!live) throw new PickerProofOwnerError("ownerUnavailable");
-  // A resolver refusal is a typed `SshOwnerTargetRefusal`; it never dispatches.
-  const descriptor = await live.descriptorFor(targetId);
-  if (!descriptorServesTarget(descriptor, targetId))
-    throw new PickerProofOwnerError("targetMismatch");
-  signal?.throwIfAborted();
-  return use(live.handle.target(descriptor));
+  // Across an owner loss a never-sent request waits for the respawned owner and runs once there.
+  return withOwnerReattach(
+    read,
+    async (live) => {
+      // A resolver refusal is a typed `SshOwnerTargetRefusal`; it never dispatches.
+      const descriptor = await live.descriptorFor(targetId);
+      if (!descriptorServesTarget(descriptor, targetId))
+        throw new PickerProofOwnerError("targetMismatch");
+      signal?.throwIfAborted();
+      return use(live.handle.target(descriptor));
+    },
+    signal === undefined ? {} : { signal },
+  );
 }
 
 /** One binding per request: the exact runtime target and the request's own root. */

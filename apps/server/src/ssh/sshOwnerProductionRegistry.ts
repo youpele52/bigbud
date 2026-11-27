@@ -49,7 +49,20 @@ export function readSshOwnerProductionOwner(): SshOwnerProductionRegistration | 
   return current?.handle.state() === "open" ? current : undefined;
 }
 
+let lostAt: number | undefined;
+
+/** The live owner died; the boot layer is respawning or re-attaching one. */
+export function noteSshOwnerProductionLost(now = Date.now()): void {
+  lostAt = now;
+}
+
+/** Whether an owner was lost within `windowMs` (a respawn may still be under way). */
+export function sshOwnerProductionRecentlyLost(windowMs: number, now = Date.now()): boolean {
+  return lostAt !== undefined && now - lostAt <= windowMs;
+}
+
 /** Test-only reset. */
 export function resetSshOwnerProductionOwnerForTest(): void {
   current = undefined;
+  lostAt = undefined;
 }

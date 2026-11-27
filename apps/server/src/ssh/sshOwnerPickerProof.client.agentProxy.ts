@@ -31,20 +31,6 @@ type Execute = (
   beforeDispatch?: () => void,
 ) => Promise<ProofAgentProxyStatus | undefined>;
 
-export async function waitForProofAgentAdmission(active: Promise<unknown>, timeoutMs: number) {
-  const timer = new AbortController();
-  try {
-    await Promise.race([
-      active.catch(() => undefined),
-      delay(timeoutMs, undefined, { signal: timer.signal }).then(() => {
-        throw new PickerProofOwnerError("operationDenied");
-      }),
-    ]);
-  } finally {
-    timer.abort();
-  }
-}
-
 export function makeProofAgentProxyClient(
   targetId: string,
   fixture: PickerProofAgentFixture | undefined,

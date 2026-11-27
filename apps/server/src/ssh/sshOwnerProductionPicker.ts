@@ -12,6 +12,8 @@ import type {
 import { invalidChallenge, ownerFailure } from "./sshOwnerOperation.errors.ts";
 import type { PickerProofBoundTarget } from "./sshOwnerPickerProof.client.session.types.ts";
 import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
+import { isUnsentOwnerError } from "./sshOwnerPickerProof.client.session.queue.ts";
+import { withOwnerReattach } from "./sshOwnerProductionRetry.ts";
 import {
   readSshOwnerProductionOwner,
   type SshOwnerProductionRegistration,
@@ -60,8 +62,25 @@ export async function withProductionTarget<A>(
   read: ProductionRead = readSshOwnerProductionOwner,
 ): Promise<A> {
   signal?.throwIfAborted();
-  const live = read();
-  if (!live) throw ownerFailure(new PickerProofOwnerError("ownerUnavailable"));
+  try {
+    // Across an owner loss a never-sent request waits for the respawned owner and runs once.
+    return await withOwnerReattach(
+      read,
+      (live) => onLiveTarget(live, targetId, use, read, signal),
+      signal === undefined ? {} : { signal },
+    );
+  } catch (error) {
+    throw error instanceof PickerProofOwnerError ? ownerFailure(error) : error;
+  }
+}
+
+async function onLiveTarget<A>(
+  live: SshOwnerProductionRegistration,
+  targetId: string,
+  use: (target: PickerProofBoundTarget) => Promise<A>,
+  read: ProductionRead,
+  signal?: AbortSignal,
+): Promise<A> {
   const descriptor = await live.descriptorFor(targetId);
   if (!descriptorServesTarget(descriptor, targetId))
     throw ownerFailure(new PickerProofOwnerError("targetMismatch"));
@@ -70,7 +89,8 @@ export async function withProductionTarget<A>(
   try {
     return await use(target);
   } catch (error) {
-    if (error instanceof SshTargetAuthRequiredError) throw error;
+    // Never sent: the caller retries it once on the next owner (converted there if final).
+    if (error instanceof SshTargetAuthRequiredError || isUnsentOwnerError(error)) throw error;
     // A password or encrypted-key target without its unlocked master: prompt in the app.
     if (error instanceof PickerProofOwnerError && error.code === "credentialRequired")
       throw (await credentialRequiredError(target, targetId)) ?? ownerFailure(error);
