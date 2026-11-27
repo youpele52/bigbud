@@ -9,6 +9,7 @@ import {
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
 } from "@bigbud/contracts";
 
+import { normalizeSshWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 import { resolveAttachmentPath } from "../attachments/attachmentStore";
 import { createNormalizedAttachmentId } from "./Normalizer.attachmentIdentity.ts";
 import { persistSubmissionAttachment } from "./Normalizer.attachmentStorage.ts";
@@ -32,6 +33,9 @@ export const normalizeDispatchCommand = (command: ClientOrchestrationCommand) =>
       executionTargetId: string | null | undefined,
     ) => {
       const trimmedWorkspaceRoot = workspaceRoot.trim();
+      // SSH: stored as the owner admits it (`/srv/app/` → `/srv/app`); the decider refuses `/`.
+      if (executionTargetId?.startsWith("ssh:"))
+        return Effect.succeed(normalizeSshWorkspaceRoot(trimmedWorkspaceRoot));
       if (!isLocalExecutionTargetId(executionTargetId)) {
         return Effect.succeed(trimmedWorkspaceRoot);
       }

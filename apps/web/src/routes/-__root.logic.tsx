@@ -29,6 +29,7 @@ import {
 } from "../rpc/serverState";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useDisconnectedExecutionTargetsSync } from "../hooks/useDisconnectedExecutionTargetsSync";
+import { useSshConnectionStatesSync } from "../hooks/useSshConnectionStatesSync";
 import { useStore } from "../stores/main";
 import { useThreadSelectionStore } from "../stores/thread";
 import { useThinkingStreamStore } from "../stores/thinkingStream/thinkingStream.store";
@@ -382,6 +383,7 @@ export function EventRouter({ ownedThreadId }: { ownedThreadId?: ThreadId } = {}
   ]);
 
   useDisconnectedExecutionTargetsSync();
+  useSshConnectionStatesSync();
   useServerWelcomeSubscription(handleWelcome);
   // A backend restart without a reload: panes reattach only, never respawn (§14).
   useEffect(trackTerminalServerRun, []);

@@ -335,6 +335,10 @@
       "types": "./src/DevLauncher.ts",
       "import": "./src/DevLauncher.ts"
     },
+    "./remoteWorkspaceRoot": {
+      "types": "./src/remoteWorkspaceRoot.ts",
+      "import": "./src/remoteWorkspaceRoot.ts"
+    },
     "./SshOwnerTargets": {
       "types": "./src/SshOwnerTargets.ts",
       "import": "./src/SshOwnerTargets.ts"

@@ -5,6 +5,7 @@ import {
   type ProjectId,
 } from "@bigbud/contracts";
 import { Effect } from "effect";
+import { sshWorkspaceRootRefusal } from "@bigbud/shared/remoteWorkspaceRoot";
 import { OrchestrationCommandInvariantError } from "./Errors.ts";
 import { isThreadTurnDispatchBlocked } from "./ThreadDispatchSafety.logic.ts";
 
@@ -47,6 +48,26 @@ export function requireProjectWorkspaceChangeSafe(input: {
   return detail
     ? Effect.fail(
         new OrchestrationCommandInvariantError({ commandType: input.command.type, detail }),
+      )
+    : Effect.void;
+}
+
+/**
+ * An SSH workspace root the owner would refuse (the remote `/`, or a non-normalized path)
+ * makes every request for the workspace fail, so creating or moving a workspace there is
+ * refused here, before any event. Existing workspaces are never re-validated.
+ */
+export function requireSshWorkspaceRootAdmitted(input: {
+  readonly commandType: OrchestrationCommand["type"];
+  readonly workspaceExecutionTargetId: string | null | undefined;
+  readonly workspaceRoot: string | null | undefined;
+}) {
+  if (!input.workspaceExecutionTargetId?.startsWith("ssh:") || !input.workspaceRoot)
+    return Effect.void;
+  const detail = sshWorkspaceRootRefusal(input.workspaceRoot);
+  return detail
+    ? Effect.fail(
+        new OrchestrationCommandInvariantError({ commandType: input.commandType, detail }),
       )
     : Effect.void;
 }

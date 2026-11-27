@@ -59,7 +59,7 @@ export function formatSshTrustTitle(target: SshTargetDescriptor | null): string 
 const UNREACHABLE =
   /ssh: connect to host \S+ port \d+: (?:Connection refused|Connection timed out|Operation timed out|No route to host|Network is unreachable|Host is down)|ssh: Could not resolve hostname|Connection timed out during banner exchange|The SSH connection failed\. Check that the configured host and port are reachable\./iu;
 const HOST_KEY_CHANGED =
-  /The SSH host key changed\. The SSH owner refused the connection\.|REMOTE HOST IDENTIFICATION HAS CHANGED/u;
+  /The SSH host key changed(?:\. The SSH owner refused the connection\.|, so bigbud refused to connect\.)|REMOTE HOST IDENTIFICATION HAS CHANGED/u;
 
 export function isSshUnreachableMessage(message: string): boolean {
   return UNREACHABLE.test(message);

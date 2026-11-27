@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { ProjectId } from "@bigbud/contracts";
 import { readNativeApi } from "../../rpc/nativeApi";
@@ -33,6 +33,8 @@ import {
   type RemoteAgentInstallProgress,
 } from "./Sidebar.remoteWorkspaceAgentInstall";
 import { toastManager } from "../ui/toast.manager";
+import { registerRemoteWorkspaceEditHandler } from "./SidebarRemoteWorkspaceEditBridge";
+import { normalizeSshWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 
 export function useSidebarRemoteWorkspaceAddActions({
   createProject,
@@ -109,6 +111,11 @@ export function useSidebarRemoteWorkspaceAddActions({
     setRemoteWorkspaceVerificationMessage(null);
     setIsRemoteWorkspaceDialogOpen(true);
   }, []);
+  // A thread's workspace notice ("Choose folder") opens this same edit dialog.
+  useEffect(
+    () => registerRemoteWorkspaceEditHandler(openRemoteWorkspaceEditDialog),
+    [openRemoteWorkspaceEditDialog],
+  );
 
   const closeRemoteWorkspaceDialog = useCallback(() => {
     if (isAddingProject || isSavingRemoteWorkspace || unlock.isUnlocking) {
@@ -166,7 +173,7 @@ export function useSidebarRemoteWorkspaceAddActions({
       await connectExecutionTargetForSetup(api, executionTargetId);
       const result = await api.server.verifyExecutionTarget({
         executionTargetId,
-        cwd: remoteWorkspaceDraft.workspaceRoot.trim(),
+        cwd: normalizeSshWorkspaceRoot(remoteWorkspaceDraft.workspaceRoot),
       });
       if (requestId !== verificationRequestIdRef.current) {
         return "invalid" as const;

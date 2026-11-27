@@ -8,6 +8,7 @@ import { useThreadRemoteTarget } from "../../../hooks/useThreadRemoteTarget";
 import { startRemoteExecutionCheck } from "../../../hooks/useRemoteExecutionAccessGate.checks";
 import { verifyRemoteExecutionTarget } from "../../../hooks/useRemoteExecutionAccessGate.verification";
 import { useStore } from "../../../stores/main";
+import { useRemoteWorkspaceRootNotice } from "./RemoteWorkspaceRootNotice";
 import { useRemoteAccessStore } from "../../../stores/remoteAccess/remoteAccess.store";
 import {
   promptRemoteTargetAuth,
@@ -80,6 +81,7 @@ export function ThreadRemoteTargetGate({
   readonly children: ReactNode;
 }) {
   const target = useThreadRemoteTarget(threadId, projectId);
+  useRemoteWorkspaceRootNotice(projectId);
   const executionTargetId = target?.executionTargetId;
   const targetCwd = target?.cwd;
   const check = useRemoteAccessStore((state) =>

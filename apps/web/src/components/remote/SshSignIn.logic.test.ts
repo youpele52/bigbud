@@ -95,6 +95,10 @@ describe("presentSshErrorMessage", () => {
         ID,
       ),
     ).toBe(SSH_HOST_IDENTITY_CHANGED_MESSAGE);
+    // The current server wording, and the earlier one, read the same.
+    expect(
+      presentSshErrorMessage("The SSH host key changed, so bigbud refused to connect.", alias, ID),
+    ).toBe(SSH_HOST_IDENTITY_CHANGED_MESSAGE);
   });
 
   it("never shows internal target ids", () => {

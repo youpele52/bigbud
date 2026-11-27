@@ -26,7 +26,10 @@ import {
   requireProjectWorktreesVerified,
 } from "./commandInvariants.ts";
 import { nowIso, withEventBase } from "./deciderHelpers.ts";
-import { requireProjectWorkspaceChangeSafe } from "./ProjectWorkspace.invariants.ts";
+import {
+  requireProjectWorkspaceChangeSafe,
+  requireSshWorkspaceRootAdmitted,
+} from "./ProjectWorkspace.invariants.ts";
 import { resolveProjectDeletionRequests } from "../deletion/Services/ThreadDeletion.ts";
 
 export const decideProjectCommand = Effect.fn("decideProjectCommand")(function* ({
@@ -65,6 +68,11 @@ export const decideProjectCommand = Effect.fn("decideProjectCommand")(function* 
         projectId: command.projectId,
         workspaceRoot: command.workspaceRoot,
         workspaceExecutionTargetId: executionTargets.workspaceExecutionTargetId,
+      });
+      yield* requireSshWorkspaceRootAdmitted({
+        commandType: command.type,
+        workspaceExecutionTargetId: executionTargets.workspaceExecutionTargetId,
+        workspaceRoot: command.workspaceRoot,
       });
 
       return {
@@ -106,6 +114,12 @@ export const decideProjectCommand = Effect.fn("decideProjectCommand")(function* 
         );
       }
       if (command.workspaceRoot !== undefined) {
+        yield* requireSshWorkspaceRootAdmitted({
+          commandType: command.type,
+          workspaceExecutionTargetId:
+            project?.workspaceExecutionTargetId ?? project?.executionTargetId,
+          workspaceRoot: command.workspaceRoot,
+        });
         yield* requireProjectWorkspaceChangeSafe({
           command,
           readModel,
@@ -155,6 +169,11 @@ export const decideProjectCommand = Effect.fn("decideProjectCommand")(function* 
         command,
         readModel,
         projectId: command.projectId,
+        workspaceRoot: command.workspaceRoot,
+      });
+      yield* requireSshWorkspaceRootAdmitted({
+        commandType: command.type,
+        workspaceExecutionTargetId: command.workspaceExecutionTargetId,
         workspaceRoot: command.workspaceRoot,
       });
       const previousProject = readModel.projects.find((entry) => entry.id === command.projectId);
