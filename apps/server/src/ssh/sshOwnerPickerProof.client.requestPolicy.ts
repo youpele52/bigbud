@@ -34,6 +34,9 @@ export function proofRequestPolicy(operation: PickerProofOperation) {
     operation.kind === "keyboardInteractiveAnswer" ||
     operation.kind === "keyboardInteractiveCancel" ||
     operation.kind === "ownerShutdown" ||
+    // U27 step 4: an approval writes the owner's private approval store.
+    operation.kind === "approveProxyCommand" ||
+    operation.kind === "revokeProxyCommand" ||
     operation.kind === "runThreadShell" ||
     operation.kind === "runProviderWorkspaceShell" ||
     operation.kind === "runAcpCommand" ||
@@ -61,13 +64,8 @@ export function proofRequestPolicy(operation: PickerProofOperation) {
     operation.kind === "openProofClientRelay" ||
     operation.kind === "openProofCodex" ||
     operation.kind === "openProofPi" ||
-    operation.kind === "openProofPeerRelay" ||
     operation.kind === "openProofGitAdvertisement" ||
-    operation.kind === "openProofGitUpload" ||
     operation.kind === "closeProofAgentProxy" ||
-    operation.kind === "proofRunThreadShell" ||
-    operation.kind === "proofRunProviderWorkspaceShell" ||
-    operation.kind === "proofRunAcpCommand" ||
     (operation.kind === "proofAgentAction" && agentActionMutates(operation.action));
   const longWorkspaceOperation =
     workspaceWrite ||
@@ -86,11 +84,11 @@ export function proofRequestPolicy(operation: PickerProofOperation) {
     operation.kind === "keyboardInteractiveAnswer" ||
     // Owner shutdown reaps every lease and master (each bounded) before it replies.
     operation.kind === "ownerShutdown" ||
+    // U27 step 4: resolution hashes the executable and may run an approved Match exec (5 s).
+    operation.kind === "inspectProxyCommand" ||
+    operation.kind === "approveProxyCommand" ||
     operation.kind === "proofDeploymentCompletion" ||
     operation.kind === "proofDeploymentAction" ||
-    operation.kind === "proofRunThreadShell" ||
-    operation.kind === "proofRunProviderWorkspaceShell" ||
-    operation.kind === "proofRunAcpCommand" ||
     // U24: a keyscan, key derivation or pinned dial runs before these reply.
     operation.kind === "ensurePeerCoordinatorKey" ||
     operation.kind === "inspectPeerHostKey" ||

@@ -12,6 +12,9 @@ import { sshConfigDirectiveRemedy } from "./sshOwnerPickerProof.startupDiagnosti
  *   route so far. Any other criterion (`exec`, `canonical`, `final`, ...) refuses the host only
  *   while every earlier criterion matched; an earlier false criterion proves the block cannot
  *   apply, as in the owner.
+ * - U27 step 4: an applicable `Match exec` is run only by the owner, once approved. Here it
+ *   defers: its block is skipped when it sets nothing the descriptor carries (a ProxyCommand or
+ *   ProxyJump, say), and refuses the host when it could change a descriptor fact.
  * - A keyword outside the shared vocabulary refuses only a host whose active blocks contain it,
  *   unless an earlier active `IgnoreUnknown` covers it and OpenSSH itself does not know it.
  *
@@ -28,7 +31,7 @@ export interface ProfileDirective extends Site {
 
 interface MatchCriterion {
   readonly negated: boolean;
-  readonly kind: "host" | "originalhost" | "user" | "localuser" | "unsupported";
+  readonly kind: "host" | "originalhost" | "user" | "localuser" | "exec" | "unsupported";
   readonly patterns: ReadonlyArray<string>;
 }
 
@@ -72,7 +75,17 @@ export function patternListMatches(patterns: ReadonlyArray<string>, value: strin
   return positive;
 }
 
-const SUPPORTED = new Set(["host", "originalhost", "user", "localuser"]);
+const SUPPORTED = new Set(["host", "originalhost", "user", "localuser", "exec"]);
+/** Facts the owner compares against the descriptor; a deferred `Match exec` may not set them. */
+const DESCRIPTOR_FACTS = new Set([
+  "HostName",
+  "User",
+  "Port",
+  "IdentityFile",
+  "IdentityAgent",
+  "UserKnownHostsFile",
+  "HostKeyAlias",
+]);
 
 /** `Match` arguments as criteria; `all` alone is global scope. */
 export function parseMatch(args: ReadonlyArray<string>, site: Site): StanzaScope {
@@ -112,10 +125,17 @@ export function evaluateHost(
   const refusals: SshConfigAliasRefusal[] = [];
   let ignoreUnknown: ReadonlyArray<string> | undefined;
   const current = (keyword: string) => values.get(keyword)?.args[0];
-  const matchApplies = (criteria: ReadonlyArray<MatchCriterion>, site: Site): boolean => {
+  const matchApplies = (stanza: Stanza, criteria: ReadonlyArray<MatchCriterion>, site: Site) => {
     let active = true;
     for (const criterion of criteria) {
-      if (criterion.kind === "unsupported") {
+      const deferred =
+        criterion.kind === "exec" &&
+        !stanza.directives.some((directive) => DESCRIPTOR_FACTS.has(directive.keyword));
+      if (criterion.kind === "exec" && deferred) {
+        if (active) return false;
+        continue;
+      }
+      if (criterion.kind === "unsupported" || criterion.kind === "exec") {
         if (active) {
           refusals.push(profileRefusal("Match", site));
           return false;
@@ -140,7 +160,7 @@ export function evaluateHost(
       scope.kind === "global" ||
       (scope.kind === "host"
         ? patternListMatches(scope.patterns, host)
-        : matchApplies(scope.criteria, scope.site));
+        : matchApplies(stanza, scope.criteria, scope.site));
     if (!applies) continue;
     for (const directive of stanza.directives) {
       if (directive.keyword.startsWith("?")) {

@@ -21,7 +21,8 @@ const ownerMessages: Partial<Record<PickerProofOwnerErrorCode, string>> = {
     "The SSH route helper for this alias is missing, substituted or not qualified. Only a qualified nc connector is supported.",
   trustRequired: "SSH host trust is not yet established. Retry to check the host key.",
   hostKeyChanged: "The SSH host key changed. The SSH owner refused the connection.",
-  trustStoreReadOnly: "The SSH owner's host trust store is read-only.",
+  trustStoreReadOnly:
+    "The SSH known_hosts file or its folder is unusable: it must be owned by you and not writable by other users (for example `chmod go-w ~/.ssh`).",
   authRequired:
     "The SSH server did not accept the configured identity. Check the login and key for this alias.",
   keyboardInteractiveUnsupported:
@@ -47,6 +48,12 @@ const ownerMessages: Partial<Record<PickerProofOwnerErrorCode, string>> = {
     "The SSH login prompt was not answered in time. Start the login again.",
   keyboardInteractivePromptLimit:
     "The SSH server asked for more login prompts than bigbud allows. The login was stopped.",
+  proxyCommandApprovalRequired:
+    "The SSH config for this host runs a command (ProxyCommand or Match exec) that needs your approval first.",
+  proxyCommandChanged:
+    "A command this host's SSH config runs (ProxyCommand or Match exec) changed since it was approved. Review and approve it again.",
+  directiveRefused:
+    "The SSH config for this host uses a directive bigbud cannot run safely. Remove it for this host.",
   ownerArtifactMismatch:
     "The running SSH owner belongs to another bigbud installation or build and was not used. bigbud starts its own owner; if SSH stays unavailable, quit the other bigbud and retry.",
   storageUnavailable: "The SSH owner's disconnect store is unavailable.",

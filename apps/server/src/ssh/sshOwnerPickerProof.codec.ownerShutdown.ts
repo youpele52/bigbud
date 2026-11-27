@@ -6,6 +6,11 @@ import {
   writeListTrustedTargets,
   type ListTrustedTargetsOperation,
 } from "./sshOwnerPickerProof.codec.trustedTargets.ts";
+import {
+  isProxyApprovalOperation,
+  writeProxyApproval,
+  type ProxyApprovalOperation,
+} from "./sshOwnerPickerProof.codec.proxyApproval.ts";
 
 /**
  * Drain-time owner shutdown (v1.owner_shutdown.proto; Request 194, Reply 108). Owner-wide,
@@ -29,16 +34,23 @@ export function writeOwnerShutdown(writer: WireWriter): void {
   writer.fieldRepeatedMessage(194, EMPTY);
 }
 
-/** Owner-wide verbs that name no target: shutdown (194) and the trusted-target list (210). */
-export type OwnerWideOperation = OwnerShutdownOperation | ListTrustedTargetsOperation;
+/** Owner-wide verbs that bind no target: shutdown (194), proxy approvals (200–203) and the
+ * trusted-target list (210). */
+export type OwnerWideOperation =
+  | OwnerShutdownOperation
+  | ListTrustedTargetsOperation
+  | ProxyApprovalOperation;
 
 export const isOwnerWideOperation = (operation: {
   readonly kind: string;
 }): operation is OwnerWideOperation =>
-  isOwnerShutdownOperation(operation) || isListTrustedTargetsOperation(operation);
+  isOwnerShutdownOperation(operation) ||
+  isListTrustedTargetsOperation(operation) ||
+  isProxyApprovalOperation(operation);
 
 export function writeOwnerWide(writer: WireWriter, operation: OwnerWideOperation): void {
   if (isOwnerShutdownOperation(operation)) writeOwnerShutdown(writer);
+  else if (isProxyApprovalOperation(operation)) writeProxyApproval(writer, operation);
   else writeListTrustedTargets(writer);
 }
 

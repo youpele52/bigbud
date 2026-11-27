@@ -69,6 +69,8 @@ export interface SshOwnerProductionHandle extends SshOwnerProductionOwner {
   shutdownForDrain(): Promise<OwnerShutdownReport>;
   /** The owner's private verified-target record (owner-wide, read-only). */
   listTrustedTargets(): Promise<ReadonlyArray<string>>;
+  /** U27 step 4 / U32 proxy command approvals (owner-wide). */
+  readonly proxyApprovals?: PickerProofOwner["proxyApprovals"];
   onDeath(listener: () => void): () => void;
 }
 
@@ -111,6 +113,8 @@ function makeHandle(input: {
   const unsubscribe = input.owner.onLost(() => {
     if (state === "dead") return;
     state = "dead";
+    // The gate names this backend's live PID: free it so a respawn can launch again.
+    void input.releaseGate().catch(() => undefined);
     for (const listener of listeners) listener();
   });
   const detach = async () => {
@@ -156,6 +160,7 @@ function makeHandle(input: {
     target: (descriptor) => input.owner.bindTarget(descriptor),
     peer: input.owner.peerProduction,
     listTrustedTargets: () => input.owner.listTrustedTargets?.() ?? Promise.resolve([]),
+    ...(input.owner.proxyApprovals ? { proxyApprovals: input.owner.proxyApprovals } : {}),
     onDeath(listener) {
       if (state === "dead") {
         listener();

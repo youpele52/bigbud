@@ -40,6 +40,8 @@ export const TurnStartRemoteTargetAuthMode = Schema.Literals([
   "password",
   "ssh-key-passphrase",
   "host-trust",
+  // U27 step 4: an SSH config command (ProxyCommand or Match exec) awaits approval.
+  "proxy-command",
 ]);
 export type TurnStartRemoteTargetAuthMode = typeof TurnStartRemoteTargetAuthMode.Type;
 

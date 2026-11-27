@@ -5,6 +5,7 @@ import {
 import { readGitLeaseOutcome, type GitLeaseOutcome } from "./sshOwnerPickerProof.codec.gitLease.ts";
 import { readCredentialOrShutdownOutcome } from "./sshOwnerPickerProof.codec.ownerShutdown.ts";
 import { readTrustedTargetsOutcome } from "./sshOwnerPickerProof.codec.trustedTargets.ts";
+import { readProxyApprovalOutcome } from "./sshOwnerPickerProof.codec.proxyApproval.ts";
 import {
   readProviderLeaseOutcome,
   type ProviderLeaseOutcome,
@@ -144,7 +145,11 @@ export type Outcome =
   | { kind: "proofOpencode"; value: ProofOpencodeState }
   | GitLeaseOutcome
   | ProviderLeaseOutcome
-  | ReturnType<typeof readCredentialOrShutdownOutcome | typeof readTrustedTargetsOutcome>
+  | ReturnType<
+      | typeof readCredentialOrShutdownOutcome
+      | typeof readTrustedTargetsOutcome
+      | typeof readProxyApprovalOutcome
+    >
   | BackendLeaseOutcome
   | { kind: "shell"; value: ShellLeaseState }
   | { kind: "proofThreadShell"; value: ProofShellResult }
@@ -359,6 +364,9 @@ export const readOutcome = (field: number, bytes: Uint8Array): Outcome => {
       return { kind: "proofGitTrackedPush", value: readProofTrackedPushStatus(bytes) };
     case 31:
       return { kind: "proofWorkspaceModePublication", value: readWorkspaceModePublication(bytes) };
+    case 111: // U27 step 4 / U32 proxy approvals (111–112).
+    case 112:
+      return readProxyApprovalOutcome(field, bytes);
     default: // Owner-wide verified-target record (116); anything else is invalid.
       return readTrustedTargetsOutcome(field, bytes);
   }

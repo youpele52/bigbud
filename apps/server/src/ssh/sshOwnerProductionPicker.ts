@@ -25,6 +25,10 @@ import {
 import { RemoteTargetDisconnectedError } from "./sshTargetDisconnects.ts";
 import { recordTrustedSshTarget } from "./sshTrustedTargets.ts";
 import {
+  isProxyApprovalFailure,
+  proxyApprovalRequired,
+} from "./sshOwnerProductionProxyApproval.ts";
+import {
   buildSshHostTrustRequiredMessage,
   SshTargetAuthRequiredError,
 } from "./sshTargetUnavailable.ts";
@@ -72,6 +76,9 @@ export async function withProductionTarget<A>(
       throw (await credentialRequiredError(target, targetId)) ?? ownerFailure(error);
     if (error instanceof PickerProofOwnerError && error.code === "targetDisconnected")
       throw new RemoteTargetDisconnectedError(targetId);
+    // U27 step 4 / U32: a config command awaiting approval, or a refused directive.
+    if (isProxyApprovalFailure(error))
+      return proxyApprovalRequired(descriptor, targetId, error, read);
     throw error instanceof PickerProofOwnerError ? ownerFailure(error) : error;
   }
 }
@@ -113,7 +120,9 @@ async function listOnTarget(
   input: ServerListRemoteFoldersInput,
 ): Promise<ServerListRemoteFoldersResult> {
   try {
-    const listed = await target.listRemoteFolders(input);
+    // The runtime id was matched to the descriptor (`descriptorServesTarget`); the bound target
+    // is named by the descriptor's own id (the bare alias for an alias target).
+    const listed = await target.listRemoteFolders({ ...input, executionTargetId: target.targetId });
     // An authenticated listing proves the owner verified this host's pin.
     recordTrustedSshTarget(input.executionTargetId);
     return listed;

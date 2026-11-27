@@ -171,7 +171,11 @@ export interface ProductionV2Options {
   readonly aliasHops?: ReadonlyArray<AliasHop>;
   /** U27: name the single hop by `ProxyCommand ssh -q -W %h:%p <hop>` instead. */
   readonly aliasHopViaProxyCommand?: boolean;
+  /** U33: write the alias home and config itself (target 0 as given; fixture root). */
+  readonly aliasWriter?: (root: string, target: LiveTarget) => Promise<AliasHome>;
 }
+
+type AliasHome = { readonly target: LiveTarget; readonly config: string };
 
 export interface AliasHop {
   readonly alias: string;
@@ -309,14 +313,16 @@ export async function withProductionV2Owner<A>(
       });
     }
     if (options.aliasFirstTarget) {
-      const alias = await asAlias(
-        fixture.root,
-        targets[0]!,
-        options.userProfileLayout,
-        options.aliasExtraLines,
-        options.aliasHops,
-        options.aliasHopViaProxyCommand,
-      );
+      const alias = options.aliasWriter
+        ? await options.aliasWriter(fixture.root, targets[0]!)
+        : await asAlias(
+            fixture.root,
+            targets[0]!,
+            options.userProfileLayout,
+            options.aliasExtraLines,
+            options.aliasHops,
+            options.aliasHopViaProxyCommand,
+          );
       targets[0] = alias.target;
       aliasConfig = alias.config;
     }

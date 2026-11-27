@@ -2,7 +2,7 @@ import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { resolveSshEndpoint } from "../git/Layers/GitCore.remoteEndpoint.ts";
 import { resolveProductionTargetDescriptor } from "./sshOwnerProductionTargets.ts";
@@ -74,6 +74,11 @@ describe("U17 real-shaped SSH config tolerance", () => {
     });
     const refused = await realShapedHome('Match exec "true" host 10.9.0.7\n  User other\n');
     expect(await resolveSshEndpoint({ host: "vm" }, { home: refused })).toBe("refused");
+    // U27 step 4: an exec block that sets no descriptor fact defers to the owner's approval.
+    const routed = await realShapedHome('Match exec "test -e /tmp/vpn"\n  ProxyJump edge\n');
+    expect(await resolveSshEndpoint({ host: "vm" }, { home: routed })).toMatchObject({
+      user: "dev",
+    });
   });
 
   it("ignores only IgnoreUnknown-listed keywords OpenSSH does not know", async () => {
@@ -87,9 +92,18 @@ describe("U17 real-shaped SSH config tolerance", () => {
 
   it("uses OpenSSH's default keys, in order, when a host sets no IdentityFile", async () => {
     const home = await realShapedHome();
+    // Without any key or agent there is nothing to authenticate with.
+    vi.stubEnv("SSH_AUTH_SOCK", "");
     await expect(resolveProductionTargetDescriptor("ssh:web1", { home })).rejects.toMatchObject({
       reason: "no-identity",
     });
+    // U33: with the launcher's agent it is agent-only, as for plain ssh.
+    vi.stubEnv("SSH_AUTH_SOCK", "/tmp/agent.sock");
+    await expect(resolveProductionTargetDescriptor("ssh:web1", { home })).resolves.toMatchObject({
+      authMode: "agent",
+      identityFile: "",
+    });
+    vi.unstubAllEnvs();
     // OpenSSH 10.5 order is id_rsa, id_ecdsa, id_ecdsa_sk, id_ed25519, ...; an unprotected
     // id_rsa is skipped, as OpenSSH skips it.
     await writeFile(path.join(home, ".ssh", "id_rsa"), "k", { mode: 0o644 });

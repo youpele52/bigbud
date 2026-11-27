@@ -42,6 +42,7 @@ import { verifyAndAdmitSshMonitorTarget } from "./wsSshMonitor.verify.ts";
 import { listRemoteFoldersEffect } from "./wsRemoteFolders.ts";
 import { trustSshHostEffect } from "./wsSshHostTrust.ts";
 import { sshKeyboardInteractiveEffect } from "./wsSshKeyboardInteractive.ts";
+import { approveSshProxyCommandEffect } from "./wsSshProxyApproval.ts";
 import { makeShellProfileHandlers } from "./wsRpcHandlers.shellProfiles";
 
 function gitMutationOperationId(operationId: string | undefined, target?: string): string {
@@ -74,6 +75,14 @@ export function makeWsRpcGitTerminalHandlers(context: WsRpcContext, worktreeScop
       observeRpcEffect(WS_METHODS.serverTrustSshHost, trustSshHostEffect(input), {
         "rpc.aggregate": "server",
       }),
+    [WS_METHODS.serverApproveSshProxyCommand]: (
+      input: Parameters<typeof approveSshProxyCommandEffect>[0],
+    ) =>
+      observeRpcEffect(
+        WS_METHODS.serverApproveSshProxyCommand,
+        approveSshProxyCommandEffect(input),
+        { "rpc.aggregate": "server" },
+      ),
     [WS_METHODS.serverSshKeyboardInteractive]: (
       input: Parameters<typeof sshKeyboardInteractiveEffect>[0],
     ) =>

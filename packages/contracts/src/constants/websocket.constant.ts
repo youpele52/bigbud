@@ -130,6 +130,7 @@ export const WS_METHODS = {
   serverUnlockSshPassword: "server.unlockSshPassword",
   serverTrustSshHost: "server.trustSshHost",
   serverSshKeyboardInteractive: "server.sshKeyboardInteractive",
+  serverApproveSshProxyCommand: "server.approveSshProxyCommand",
   serverUpsertKeybinding: "server.upsertKeybinding",
   serverGetSettings: "server.getSettings",
   serverUpdateSettings: "server.updateSettings",

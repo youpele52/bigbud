@@ -22,7 +22,9 @@ export interface SshOwnerProductionRegistration {
     // U24 owner-wide peer enrollment and relay; fakes may omit it.
     Partial<Pick<SshOwnerProductionHandle, "peer">> &
     // The drain's owner shutdown (cutover §d1); fakes may omit it.
-    Partial<Pick<SshOwnerProductionHandle, "shutdownForDrain">>;
+    Partial<Pick<SshOwnerProductionHandle, "shutdownForDrain">> &
+    // U27 step 4 / U32 proxy command approvals; fakes may omit it.
+    Partial<Pick<SshOwnerProductionHandle, "proxyApprovals">>;
   /**
    * Exact descriptor for a runtime target (`resolveProductionTargetDescriptor`
    * in production). Rejects with a typed `SshOwnerTargetRefusal` when the

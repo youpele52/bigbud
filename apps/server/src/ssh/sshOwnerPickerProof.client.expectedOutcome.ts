@@ -76,6 +76,10 @@ export const expectedOutcome = {
   keyboardInteractiveCancel: "credentialState",
   ownerShutdown: "ownerShutdown",
   listTrustedTargets: "trustedTargets",
+  inspectProxyCommand: "proxyCommandApproval",
+  approveProxyCommand: "proxyCommandApproval",
+  revokeProxyCommand: "proxyApprovals",
+  listProxyApprovals: "proxyApprovals",
   runThreadShell: "shell",
   runProviderWorkspaceShell: "shell",
   runAcpCommand: "shell",
@@ -102,8 +106,6 @@ export const expectedOutcome = {
   agentProxyLeaseStatus: "agentProxyLease",
   agentProxyLeaseClose: "agentProxyLease",
   probeProofPi: "proofPiVersion",
-  openProofPeerRelay: "proofAgentProxy",
-  openProofGitUpload: "proofAgentProxy",
   openProofGitAdvertisement: "proofAgentProxy",
   openProofPi: "proofAgentProxy",
   probeProofCodex: "proofCodexVersion",
@@ -112,12 +114,7 @@ export const expectedOutcome = {
   openProofAgentProxy: "proofAgentProxy",
   proofAgentProxyStatus: "proofAgentProxy",
   closeProofAgentProxy: "proofAgentProxy",
-  proofRunThreadShell: "proofThreadShell",
-  proofRunProviderWorkspaceShell: "proofProviderShell",
-  proofRunAcpCommand: "proofAcpCommand",
   proofAgentAction: "proofAgentAction",
-  proofEnsurePeerCoordinatorKey: "proofPeerCoordinatorKey",
-  proofInspectPeerHostKey: "proofPeerHostKey",
 } satisfies Record<PickerProofOperation["kind"], Exclude<Outcome["kind"], "error">>;
 
 /** The one other non-error outcome an operation may answer (U26: a finished login). */

@@ -7,8 +7,6 @@ import type { PickerProofTrackedGitClient } from "./sshOwnerPickerProof.client.t
 import type { PickerProofWorkspaceClient } from "./sshOwnerPickerProof.client.workspace.ts";
 import type { PickerProofConnection, PickerProofTrust } from "./sshOwnerPickerProof.codec.ts";
 import type { PickerProofDeploymentClient } from "./sshOwnerPickerProof.deployment.ts";
-import type { PickerProofShellClient } from "./sshOwnerPickerProof.client.shell.ts";
-import type { PickerProofPeerEnrollmentClient } from "./sshOwnerPickerProof.client.peerEnrollment.ts";
 import type { PickerProofAliasClient } from "./sshOwnerPickerProof.client.aliases.ts";
 import type { PickerProofProductionProxyClient } from "./sshOwnerPickerProof.client.productionProxy.ts";
 import type { PickerProofPeerProductionClient } from "./sshOwnerPickerProof.client.peerProduction.ts";
@@ -73,8 +71,6 @@ export interface PickerProofOwner
     PickerProofTerminalClient,
     PickerProofDeploymentClient,
     PickerProofTrackedGitClient,
-    PickerProofShellClient,
-    PickerProofPeerEnrollmentClient,
     PickerProofAliasClient {
   readonly ownerEpoch: Uint8Array;
   /** The owner started without a pinned target (W3.7). */
@@ -97,6 +93,8 @@ export interface PickerProofOwner
   >;
   /** Owner-private verified-target record (owner-wide, read-only). */
   readonly listTrustedTargets?: () => Promise<ReadonlyArray<string>>;
+  /** U27 step 4 / U32 proxy command approvals (owner-wide, production owner only). */
+  readonly proxyApprovals?: import("./sshOwnerPickerProof.client.proxyApproval.ts").PickerProofProxyApprovalClient;
   /** Fires once when the inherited channel is lost unexpectedly (not on detach). */
   onLost(listener: () => void): () => void;
   /** Binds one target for per-target requests (W3.7). */

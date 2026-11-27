@@ -1,3 +1,4 @@
+import { reportSshOwnerDiagnostic } from "./sshOwnerDiagnostics.ts";
 import { makePickerProofTrustMethods } from "./sshOwnerPickerProof.client.trust.ts";
 import { makeProofProviderProbe } from "./sshOwnerPickerProof.client.providerLease.ts";
 import * as Effect from "effect/Effect";
@@ -17,11 +18,10 @@ import { makePickerProofWorkspaceClient } from "./sshOwnerPickerProof.client.wor
 import { waitForProofAgentAdmission } from "./sshOwnerPickerProof.client.agentProxy.ts";
 import { makePickerProofTerminalClient } from "./sshOwnerPickerProof.client.terminal.ts";
 import { makePickerProofProductionProxyClient } from "./sshOwnerPickerProof.client.productionProxy.ts";
-import { makePickerProofShellClient } from "./sshOwnerPickerProof.client.shell.ts";
 import { makePickerProofAgentActionClient } from "./sshOwnerPickerProof.client.agentAction.ts";
 import { makePickerProofPeerProductionClient } from "./sshOwnerPickerProof.client.peerProduction.ts";
 import * as ownerWide from "./sshOwnerPickerProof.client.session.ownerWide.ts";
-import { makePickerProofPeerEnrollmentClient } from "./sshOwnerPickerProof.client.peerEnrollment.ts";
+import { makePickerProofProxyApprovalClient } from "./sshOwnerPickerProof.client.proxyApproval.ts";
 import { makePickerProofAliasClient } from "./sshOwnerPickerProof.client.aliases.ts";
 import type { ProofAgentProxyOperation } from "./sshOwnerPickerProof.codec.agentProxy.ts";
 import { invalid as invalidProtocol } from "./sshOwnerPickerProof.codec.wire.ts";
@@ -164,7 +164,8 @@ export async function openPickerProofSession(
   let active: Promise<unknown> | undefined;
   let activeKind: PickerProofOperation["kind"] | undefined;
   let proxyCloseWaiting = false;
-  const failClosed = () => {
+  const failClosed = (reason: string) => {
+    if (!closed) reportSshOwnerDiagnostic({ kind: "sessionClosed", reason });
     closed = true;
     void pipe.close();
   };
@@ -176,14 +177,20 @@ export async function openPickerProofSession(
     failClosed,
   });
   const run = exchange.run;
+  // Release the gate only while it still holds this request: a request a waiter started after
+  // this one settled must keep it, or the next caller overlaps on the pipe and closes the owner.
+  const release = (current: Promise<unknown>) => {
+    if (active !== current) return;
+    active = undefined;
+    activeKind = undefined;
+  };
   const track = async (current: ReturnType<typeof run>, kind: PickerProofOperation["kind"]) => {
     active = current;
     activeKind = kind;
     try {
       return await current;
     } finally {
-      active = undefined;
-      activeKind = undefined;
+      release(current);
     }
   };
   const execute = async (
@@ -228,12 +235,11 @@ export async function openPickerProofSession(
       try {
         return await current;
       } catch (error) {
-        active = undefined;
+        release(current);
         // A credential target without its unlocked master: the typed in-app prompt.
         throw await credentialPromptFor(error, operation, state.targetId, (op) => runBound(op));
       } finally {
-        active = undefined;
-        activeKind = undefined;
+        release(current);
       }
     };
     // OpenCode lease polls wait their turn instead of refusing (see the module).
@@ -355,11 +361,10 @@ export async function openPickerProofSession(
       ownerEpoch: Uint8Array.from(ownerEpoch),
       targetGeneration: Uint8Array.from(generation()),
     })),
-    ...makePickerProofShellClient(execute),
-    ...makePickerProofPeerEnrollmentClient(execute),
     peerProduction: makePickerProofPeerProductionClient(executeOwnerWide),
     shutdownOwner: ownerWide.makeOwnerShutdown(executeOwnerWide),
     listTrustedTargets: ownerWide.makeListTrustedTargets(executeOwnerWide),
+    proxyApprovals: makePickerProofProxyApprovalClient(executeOwnerWide),
     async unlockSyntheticPosixPassword() {
       const outcome = await execute({ kind: "unlockSyntheticPosixPassword" });
       if (outcome.kind !== "proofSyntheticPosixPasswordUnlocked") return invalidProtocol();

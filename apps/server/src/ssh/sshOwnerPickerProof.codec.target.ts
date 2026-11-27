@@ -24,7 +24,7 @@ export interface ProofTargetDescriptorInput {
   readonly host: string;
   readonly port: number;
   readonly user: string;
-  /** v1 admits key mode only; agent and password are typed unsupported policy. */
+  /** Key; password (structured targets); agent (U33, an alias whose key lives in an agent). */
   readonly authMode?: "key" | "agent" | "password";
   /** Absolute literal identity path. */
   readonly identityFile: string;
@@ -91,10 +91,12 @@ export function validateTargetDescriptor(input: ProofTargetDescriptorInput): voi
     input.port < 1 ||
     input.port > 65_535 ||
     !USER_PATTERN.test(input.user) ||
-    // A password target may carry no identity (its master never offers a key).
+    // A password target may carry no identity (its master never offers a key), and
+    // neither may an agent-only alias (U33: its key lives only in the agent).
     !(
       literalPath(input.identityFile) ||
-      (input.authMode === "password" && input.identityFile === "")
+      (input.authMode === "password" && input.identityFile === "") ||
+      (input.authMode === "agent" && input.kind === "alias" && input.identityFile === "")
     ) ||
     !literalPath(input.knownHostsFile) ||
     input.identityFile === input.knownHostsFile ||
