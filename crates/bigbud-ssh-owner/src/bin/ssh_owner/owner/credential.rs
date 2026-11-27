@@ -284,8 +284,9 @@ impl Owner {
 
     fn credential_state(&self, mode: CredentialMode) -> Outcome {
         let transport = self.transport.as_ref();
-        let unlocked =
-            transport.is_some_and(|transport| transport.credential_mux().get().is_some());
+        // A key target's master is published too, but it is never an unlock.
+        let unlocked = mode != CredentialMode::None
+            && transport.is_some_and(|transport| transport.credential_mux().get().is_some());
         let identity = match (mode, transport.and_then(|t| t.credential_identity())) {
             (CredentialMode::KeyPassphrase, Some(path)) => path.to_string_lossy().into_owned(),
             _ => String::new(),

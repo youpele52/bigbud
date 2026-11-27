@@ -96,6 +96,17 @@ impl Leases {
         self.0.len()
     }
 
+    /// Leases whose command still runs (and holds an SSH session).
+    pub(crate) fn running(&mut self) -> usize {
+        self.0
+            .iter_mut()
+            .filter_map(|lease| {
+                lease.observe();
+                lease.worker.is_some().then_some(())
+            })
+            .count()
+    }
+
     /// Confirmed teardown of every shell lease; the first failure is returned
     /// after all attempts and the unconfirmed leases are kept.
     pub(crate) fn revoke(&mut self) -> Result<(), ErrorCode> {

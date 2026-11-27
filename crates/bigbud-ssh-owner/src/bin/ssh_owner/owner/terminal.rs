@@ -31,6 +31,11 @@ pub(super) struct LiveTerminal {
     next_input_sequence: Option<u64>,
     /// The production login shell's remote PID from the launch witness.
     shell_pid: Option<u32>,
+    /// The session rides the target's master (not its own connection).
+    on_master: bool,
+    /// A close whose reap was not confirmed: this lease answers only a retried
+    /// close, and keeps its cap slot. Other terminals are unaffected.
+    unsettled: bool,
     lease: TerminalLease,
 }
 
@@ -62,15 +67,6 @@ impl Owner {
         &mut self,
         request: ProofPrepareTerminal,
     ) -> Result<ProofTerminalReservation, ErrorCode> {
-        if self.lanes.terminal.is_some()
-            || self
-                .lanes
-                .preparation
-                .as_ref()
-                .is_some_and(|prep| prep.expires > Instant::now())
-        {
-            return Err(ErrorCode::OperationDenied);
-        }
         if !self.terminal_cwd_allowed(&request.cwd)?
             || !valid_id(&request.thread_id)
             || !valid_id(&request.terminal_id)
@@ -83,8 +79,14 @@ impl Owner {
         {
             return Err(ErrorCode::InvalidOperands);
         }
+        // At most MAX_TERMINALS per target, and a shared master's session
+        // budget (`master_budget.rs`) counts the new terminal with every lease.
+        self.lanes
+            .terminals
+            .admit(set::MAX_TERMINALS, Instant::now())?;
+        self.admit_master_session(ErrorCode::TerminalLimit)?;
         let lease = random_token().map_err(|_| ErrorCode::OwnerUnavailable)?;
-        self.lanes.preparation = Some(TerminalPreparation {
+        self.lanes.terminals.reserve(TerminalPreparation {
             lease,
             scope: LeaseScope::new(&self.target, self.generation),
             cwd: request.cwd,
@@ -103,69 +105,74 @@ impl Owner {
         &mut self,
         lease: &[u8],
     ) -> Result<ProofTerminalReservation, ErrorCode> {
+        self.lanes
+            .terminals
+            .reservation(lease)
+            .filter(|prep| prep.scope.admits(&self.target, self.generation))
+            .ok_or(ErrorCode::OperationDenied)?;
         let prep = self
             .lanes
-            .preparation
-            .as_ref()
-            .filter(|prep| prep.lease == lease && prep.scope.admits(&self.target, self.generation))
+            .terminals
+            .take_reservation(lease)
             .ok_or(ErrorCode::OperationDenied)?;
-        let receipt = ProofTerminalReservation {
+        Ok(ProofTerminalReservation {
             lease: prep.lease.to_vec(),
             cancelled: true,
-        };
-        self.lanes.preparation = None;
-        Ok(receipt)
+        })
     }
 
     pub(super) fn open_terminal(&mut self, requested: &[u8]) -> Result<ProofTerminal, ErrorCode> {
-        if self.lanes.terminal.is_some() {
-            return Err(ErrorCode::OperationDenied);
-        }
         // The empty-lease fixture path runs a fixed proof command. Production
         // never uses it: a real target always opens a reserved login shell.
         let fixture_open = !self.production
             && requested.is_empty()
-            && self.lanes.preparation.is_none()
+            && !self.lanes.terminals.has_reservations()
             && !super::present(&self.transport)?.has_workspace_root();
         let (id, launched) = if fixture_open {
             (
                 random_token().map_err(|_| ErrorCode::OwnerUnavailable)?,
-                super::present(&self.transport)?.open_proof_terminal(),
+                super::present(&self.transport)?
+                    .open_proof_terminal()
+                    .map(|lease| (lease, false)),
             )
         } else {
-            let prepared = self
-                .lanes
-                .preparation
-                .as_ref()
+            self.lanes
+                .terminals
+                .reservation(requested)
                 .filter(|prep| {
-                    prep.lease == requested
-                        && prep.expires > Instant::now()
+                    prep.expires > Instant::now()
                         && prep.scope.admits(&self.target, self.generation)
                 })
                 .ok_or(ErrorCode::OperationDenied)?;
-            let id = prepared.lease;
             let prep = self
                 .lanes
-                .preparation
-                .take()
+                .terminals
+                .take_reservation(requested)
                 .ok_or(ErrorCode::OperationDenied)?;
             let launched = if self.production {
+                // Past the master's session budget, a key target's terminal dials
+                // its own connection so the master keeps room for other work.
+                let own = self.lanes.master_sessions() >= super::master_budget::LONG_LIVED_SESSIONS;
                 super::present(&self.transport)?.open_login_terminal(
                     &prep.cwd,
-                    prep.cols,
-                    prep.rows,
+                    (prep.cols, prep.rows),
                     prep.shell.as_deref(),
+                    own,
                 )
             } else {
                 super::present(&self.transport)?
                     .open_prepared_terminal(&prep.cwd, prep.cols, prep.rows)
+                    .map(|lease| (lease, false))
             };
-            (id, launched)
+            (prep.lease, launched)
         };
-        let terminal = match launched {
-            Ok(terminal) => terminal,
+        let (terminal, on_master) = match launched {
+            Ok(launched) => launched,
             Err(error) => {
-                self.lanes.terminal_uncertain = error == ErrorCode::OutcomeUnknown;
+                // The launch's child could not be identified: fence the target.
+                if error == ErrorCode::OutcomeUnknown {
+                    self.lanes.terminal_uncertain = true;
+                }
                 return Err(error);
             }
         };
@@ -176,9 +183,11 @@ impl Owner {
         } else {
             None
         };
-        self.lanes.terminal = Some(LiveTerminal {
+        self.lanes.terminals.insert(LiveTerminal {
             id,
             shell_pid,
+            on_master,
+            unsettled: false,
             scope: LeaseScope::new(&self.target, self.generation),
             birth_generation: self.supervised_terminal.then_some(self.generation),
             next_input_sequence: self.supervised_terminal.then_some(1),
@@ -188,12 +197,18 @@ impl Owner {
     }
 
     fn live_terminal(&self, requested: &[u8]) -> Result<&LiveTerminal, ErrorCode> {
+        let terminal = self.owned_terminal(requested)?;
+        if terminal.unsettled {
+            return Err(ErrorCode::OutcomeUnknown);
+        }
+        Ok(terminal)
+    }
+
+    fn owned_terminal(&self, requested: &[u8]) -> Result<&LiveTerminal, ErrorCode> {
         self.lanes
-            .terminal
-            .as_ref()
-            .filter(|terminal| {
-                requested == terminal.id && terminal.owns(&self.target, self.generation)
-            })
+            .terminals
+            .get(requested)
+            .filter(|terminal| terminal.owns(&self.target, self.generation))
             .ok_or(ErrorCode::OperationDenied)
     }
 
@@ -208,14 +223,11 @@ impl Owner {
         sequence: u64,
         data: &[u8],
     ) -> Result<(), ErrorCode> {
-        if self.live_terminal(requested).is_err() {
-            return Err(ErrorCode::OperationDenied);
-        }
+        self.live_terminal(requested)?;
         let terminal = self
             .lanes
-            .terminal
-            .as_mut()
-            .filter(|terminal| requested == terminal.id)
+            .terminals
+            .get_mut(requested)
             .ok_or(ErrorCode::OperationDenied)?;
         if terminal.birth_generation.is_none() {
             return terminal.lease.write_proof_input(sequence, data);
@@ -269,10 +281,13 @@ impl Owner {
     }
 
     pub(super) fn close_terminal(&mut self, requested: &[u8]) -> Result<ProofTerminal, ErrorCode> {
-        let terminal = self.live_terminal(requested)?;
+        // An unsettled terminal answers a retried close (and nothing else).
+        let terminal = self.owned_terminal(requested)?;
         let pid = terminal.lease.pid();
         let birth_generation = terminal.birth_generation.map(Vec::from);
-        self.lanes.revoke_terminal()?;
+        // Only this terminal closes. An unconfirmed reap fences this lease only
+        // (and keeps its cap slot) until a retried close or revoke confirms it.
+        self.lanes.terminals.revoke_one(requested)?;
         Ok(ProofTerminal {
             lease: requested.to_vec(),
             pid,
@@ -303,11 +318,17 @@ fn valid_remote_cwd(cwd: &str) -> bool {
 
 #[path = "terminal_dispatch.rs"]
 mod dispatch;
+#[path = "terminal.set.rs"]
+mod set;
+pub(crate) use set::Terminals;
 #[path = "terminal_inspect.rs"]
 mod inspect;
 #[path = "system_status.rs"]
 mod system_status;
 
+#[cfg(test)]
+#[path = "terminal.multi.tests.rs"]
+mod multi_tests;
 #[cfg(test)]
 #[path = "production_terminal_tests.rs"]
 pub(super) mod production_tests;

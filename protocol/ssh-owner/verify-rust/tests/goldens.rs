@@ -309,6 +309,7 @@ fn s1_wire_goldens() {
             "terminal_shell_unavailable",
             ErrorCode::TerminalShellUnavailable,
         ),
+        ("terminal_limit", ErrorCode::TerminalLimit),
     ] {
         assert_frame(
             &mut values,

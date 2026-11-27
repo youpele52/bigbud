@@ -10,6 +10,9 @@ use super::{
 };
 use crate::v1::ErrorCode;
 
+/// A mux client's fallback connector that never reaches the network.
+pub(super) const MUX_ONLY_PROXY: &str = "ProxyCommand=/usr/bin/false";
+
 impl Transport {
     /// A master's own pinned command: always a direct connection that
     /// authenticates itself, never routed over another master.
@@ -42,7 +45,7 @@ impl Transport {
         verification: HostVerification,
         direct: bool,
     ) -> Result<PinnedSsh, ErrorCode> {
-        let mux = if direct { None } else { self.lane_route()? };
+        let mux = if direct { None } else { self.lane_route(pin)? };
         // OpenSSH sees only this operation's exact trust record. The real
         // handshake validates it before user auth, with no algorithm fallback.
         let snapshot = trust_store::Snapshot::new(&self.config.known_hosts, pin)?;
@@ -86,10 +89,19 @@ impl Transport {
         ssh.arg("-o").arg(control_path);
         // U27 step 4: an approved ProxyCommand is this target's connector,
         // re-hashed before every launch; otherwise no proxy at all.
-        match self.proxy_command_option()? {
-            Some(proxy) => ssh.arg("-o").arg(proxy),
-            None => ssh.args(["-o", "ProxyCommand=none"]),
-        };
+        let proxy = self.proxy_command_option()?;
+        if mux.is_some() && self.terminal_shares_master() {
+            // OpenSSH dials on its own when the master refuses a mux session
+            // (`MaxSessions`) or is gone. A shared-master target must never do
+            // that: it cannot sign in again, and a refused dial earns sshd
+            // penalties (or a fail2ban ban). The fallback fails locally instead.
+            ssh.args(["-o", MUX_ONLY_PROXY]);
+        } else {
+            match proxy {
+                Some(proxy) => ssh.arg("-o").arg(proxy),
+                None => ssh.args(["-o", "ProxyCommand=none"]),
+            };
+        }
         for option in [
             "ProxyJump=none",
             "CanonicalizeHostname=no",
@@ -142,12 +154,16 @@ impl Transport {
 
 impl Transport {
     /// The control path every non-master command multiplexes over: the U27
-    /// route's last leg for a jump target, else the unlocked credential master.
-    fn lane_route(&self) -> Result<Option<std::path::PathBuf>, ErrorCode> {
+    /// route's last leg for a jump target, else the unlocked credential master,
+    /// else a key target's verified master for this exact pin (if open).
+    fn lane_route(&self, pin: &trust_store::Pin) -> Result<Option<std::path::PathBuf>, ErrorCode> {
         #[cfg(any(target_os = "macos", target_os = "linux"))]
-        if let Some(socket) = self.jump_mux()? {
+        if let Some(socket) = self.jump_mux(pin)? {
             return Ok(Some(socket));
         }
-        self.credential_route()
+        match self.credential_route(pin)? {
+            Some(path) => Ok(Some(path)),
+            None => Ok(self.key_master_route(pin)),
+        }
     }
 }

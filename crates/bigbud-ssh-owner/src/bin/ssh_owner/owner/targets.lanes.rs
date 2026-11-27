@@ -44,9 +44,10 @@ impl LeaseScope {
 pub(crate) struct Lanes {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     pub(crate) master: Option<posix_picker::MasterPicker>,
-    pub(crate) terminal: Option<terminal::LiveTerminal>,
-    pub(crate) preparation: Option<terminal::TerminalPreparation>,
-    /// Terminal writes are ambiguous until positively settled.
+    /// Live terminals and their reservations (bounded per target).
+    pub(crate) terminals: terminal::Terminals,
+    /// A terminal open whose child could not be identified: fences the target.
+    /// An unconfirmed close fences only its own terminal (`Terminals`).
     pub(crate) terminal_uncertain: bool,
     pub(crate) agent_proxy: Option<AgentProxy>,
     pub(crate) agent_close_uncertain: bool,
@@ -87,6 +88,12 @@ impl Lanes {
         self.terminal_uncertain
     }
 
+    /// Any terminal outcome still unconfirmed (an ambiguous open, or a close
+    /// whose reap was not confirmed). A writer handoff reaps first.
+    pub(crate) fn terminals_unsettled(&self) -> bool {
+        self.terminal_uncertain || self.terminals.any_unsettled()
+    }
+
     /// Live control masters and lease records this target holds, counted for the
     /// drain's owner-shutdown report before [`Lanes::revoke`] tears them down.
     pub(crate) fn shutdown_counts(&self) -> (usize, usize) {
@@ -98,8 +105,7 @@ impl Lanes {
         );
         #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         let masters = 0;
-        let mut leases =
-            usize::from(self.terminal.is_some()) + usize::from(self.agent_proxy.is_some());
+        let mut leases = self.terminals.live_count() + usize::from(self.agent_proxy.is_some());
         #[cfg(any(target_os = "macos", target_os = "linux"))]
         {
             leases += usize::from(self.opencode.is_some())
@@ -111,6 +117,25 @@ impl Lanes {
                 + self.providers.len();
         }
         (masters, leases)
+    }
+
+    /// Long-lived SSH sessions this target holds on its master: terminals that
+    /// ride it and every running lease (shells, providers, OpenCode, Git
+    /// upload/receive, backend steps and relays, agent control and proxies).
+    /// One-shot commands are not counted; the budget keeps headroom for them.
+    pub(crate) fn master_sessions(&mut self) -> usize {
+        let mut sessions = self.terminals.on_master() + usize::from(self.agent_proxy.is_some());
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        {
+            sessions += self.shell.running()
+                + self.providers.len()
+                + usize::from(self.opencode.is_some())
+                + usize::from(self.git_upload.is_some())
+                + usize::from(self.git_receive.is_some())
+                + self.backend.len()
+                + self.agent_control.running();
+        }
+        sessions
     }
 
     /// Confirmed teardown of every live lease this target owns. One failed reap
@@ -161,12 +186,10 @@ impl Lanes {
     }
 
     pub(crate) fn revoke_terminal(&mut self) -> Result<(), ErrorCode> {
-        if let Some(terminal) = self.terminal.as_ref() {
-            self.terminal_uncertain = true;
-            terminal.revoke()?;
-            self.terminal = None;
-            self.terminal_uncertain = false;
-            self.preparation = None;
+        if self.terminals.has_live() {
+            // A terminal whose reap is not confirmed stays, fenced on its own.
+            self.terminals.revoke_all()?;
+            self.terminals.clear_reservations();
         }
         if self.terminal_uncertain {
             return Err(ErrorCode::OutcomeUnknown);

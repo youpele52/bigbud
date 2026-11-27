@@ -155,6 +155,19 @@ pub(super) struct PinnedSsh {
     _snapshot: trust_store::Snapshot,
 }
 
+impl PinnedSsh {
+    /// Whether this command multiplexes over a master: the builder writes
+    /// exactly one `ControlPath=` option, `none` for a connection of its own.
+    pub(super) fn rides_master(&self) -> bool {
+        self.command.get_args().any(|arg| {
+            arg.to_str().is_some_and(|arg| {
+                arg.strip_prefix("ControlPath=")
+                    .is_some_and(|path| path != "none")
+            })
+        })
+    }
+}
+
 impl Transport {
     #[cfg(test)]
     pub(super) fn new(config: TransportConfig) -> Result<Self, ErrorCode> {

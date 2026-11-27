@@ -22,6 +22,7 @@ mod jump_picker_tests;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod lease_worker;
 mod lifecycle;
+mod master_budget;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod opencode;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -150,7 +151,7 @@ impl Owner {
         self.reset_guarded_write();
         self.grants = Grants::default();
         self.trust.revoke();
-        self.lanes.preparation = None;
+        self.lanes.terminals.clear_reservations();
         self.targets.clear_preparations();
         self.lanes.workspace_mode = None;
     }
@@ -171,7 +172,7 @@ impl Owner {
         } else {
             Storage::unhydrated()
         };
-        if self.lanes.terminal_uncertain
+        if self.lanes.terminals_unsettled()
             || self.lanes.agent_close_uncertain
             || self.targets.has_uncertain_lanes()
             || storage.allow_network() == Err(ErrorCode::TargetDisconnected)

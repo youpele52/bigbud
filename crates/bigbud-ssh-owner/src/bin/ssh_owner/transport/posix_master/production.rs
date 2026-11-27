@@ -77,7 +77,7 @@ impl PosixMasterSlot {
             let control = master.connect(transport, deadline)?;
             session::agent::open(control, command, deadline).map(|io| (pid, io))
         })();
-        self.finish_check(generation, result)
+        self.finish_session(transport, generation, result)
     }
 
     fn open_production_before(
@@ -89,7 +89,7 @@ impl PosixMasterSlot {
     ) -> Result<(), ErrorCode> {
         // A credential target's master opens only through the in-app unlock
         // (v1.credential.proto); a key-mode master would fail authentication.
-        transport.credential_route()?;
+        transport.require_credential_master()?;
         let ready_by = deadline.min(Instant::now() + READY_LIMIT);
         let mut command = self.prepare_with(
             transport,
@@ -105,7 +105,25 @@ impl PosixMasterSlot {
             master.await_ready(ready_by)?;
             master.binding.revalidate(transport)
         })();
-        self.finish_check(generation, result)
+        self.finish_check(generation, result)?;
+        self.publish_key_master(transport);
+        Ok(())
+    }
+
+    /// A key target's verified master also carries the target's other SSH
+    /// commands (Git, files, shells, terminals), as a credential master does,
+    /// bound to the host key it verified. Cleared before the master is reaped.
+    fn publish_key_master(&mut self, transport: &Transport) {
+        if transport.credential_mode() != crate::transport::credential::CredentialMode::None {
+            return;
+        }
+        if let Some(master) = &mut self.master
+            && master.published.is_none()
+        {
+            let mux = transport.credential_mux().clone();
+            mux.publish(master.paths.socket.clone(), master.binding.key.clone());
+            master.published = Some(mux);
+        }
     }
 }
 

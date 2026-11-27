@@ -99,7 +99,7 @@ impl PosixMasterSlot {
         self.finish_check(generation, result)?;
         let master = self.master.as_mut().ok_or(UNAVAILABLE)?;
         let mux = transport.credential_mux().clone();
-        mux.publish(master.paths.socket.clone());
+        mux.publish(master.paths.socket.clone(), master.binding.key.clone());
         master.published = Some(mux);
         Ok(())
     }

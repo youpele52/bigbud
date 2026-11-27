@@ -282,6 +282,16 @@ impl MasterPicker {
     }
 
     fn record_observation(&mut self, generation: Token, error: Option<ErrorCode>) {
+        // A production master still held after a failure lost only that session
+        // (a slow list, a refused session): the master answered its own probe
+        // (`finish_session`), so it opens no retry window for the other sessions.
+        let session_only = matches!(self.mode, MasterMode::Production)
+            && self.slot.has_live_master()
+            && matches!(
+                error,
+                Some(ErrorCode::TransportLost | ErrorCode::ListTimedOut)
+            );
+        let error = if session_only { None } else { error };
         match error {
             None | Some(ErrorCode::ListPathUnavailable | ErrorCode::ListFailed) => {
                 self.verified = true;

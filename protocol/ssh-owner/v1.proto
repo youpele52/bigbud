@@ -676,6 +676,12 @@ enum ErrorCode {
   // U16: the requested shell is not listed in the target's `/etc/shells` (or is
   // not an executable) at launch. Refused before the PTY starts; carries no path.
   ERROR_CODE_TERMINAL_SHELL_UNAVAILABLE = 55;
+  // W2 T-term: the target already holds its cap of live terminals and
+  // reservations (16), or, on a target whose sessions all share one
+  // authenticated master (password, key passphrase or a jump route), that
+  // master's session budget is full. Refused before any PTY starts; another
+  // target is unaffected. Closing a terminal or other session frees a slot.
+  ERROR_CODE_TERMINAL_LIMIT = 56;
   // U24: the owner's coordinator key or a stored pairing pin is corrupt,
   // foreign or has unsafe permissions. Refused; never regenerated silently.
   ERROR_CODE_PEER_KEY_CORRUPT = 59;

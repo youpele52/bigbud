@@ -127,10 +127,19 @@ impl Fixture {
 
     /// Resolves one target and binds it for the current request.
     pub(in crate::owner) fn bind(&self, owner: &mut Owner, target: &str, port: u16) {
+        self.bind_descriptor(owner, self.descriptor(target, port));
+    }
+
+    pub(in crate::owner) fn bind_descriptor(
+        &self,
+        owner: &mut Owner,
+        descriptor: TargetDescriptor,
+    ) {
+        let target = descriptor.target_id.clone();
         let request = crate::v1::Request {
             request_id: vec![1],
-            target_id: target.into(),
-            target_descriptor: Some(self.descriptor(target, port)),
+            target_id: target,
+            target_descriptor: Some(descriptor),
             ..crate::v1::Request::default()
         };
         let preview = owner
@@ -229,7 +238,7 @@ fn private_file(root: &Path, name: &str, mode: u32) -> PathBuf {
     path
 }
 
-pub(super) fn request(cwd: &str) -> ProofPrepareTerminal {
+pub(in crate::owner) fn request(cwd: &str) -> ProofPrepareTerminal {
     ProofPrepareTerminal {
         cwd: cwd.into(),
         thread_id: "thread".into(),

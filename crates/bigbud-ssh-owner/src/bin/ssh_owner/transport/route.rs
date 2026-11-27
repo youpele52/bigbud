@@ -90,14 +90,17 @@ impl Transport {
 
     /// The last leg's control path for this target's lanes, opening the route
     /// when needed; `None` for a direct target.
-    pub(super) fn jump_mux(&self) -> Result<Option<PathBuf>, ErrorCode> {
+    pub(super) fn jump_mux(
+        &self,
+        pin: &super::trust_store::Pin,
+    ) -> Result<Option<PathBuf>, ErrorCode> {
         let Some(route) = &self.route else {
             return Ok(None);
         };
         // A credential destination's unlocked master rides the route itself
         // (`jump.credential.rs`); every lane multiplexes over that master.
         if self.credential != super::credential::CredentialMode::None {
-            return self.credential_route();
+            return self.credential_route(pin);
         }
         route.open(self).map(|(_, socket)| Some(socket))
     }

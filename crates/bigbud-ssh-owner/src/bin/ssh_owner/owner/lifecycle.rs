@@ -63,7 +63,7 @@ impl Owner {
             }
             // A redundant Connect must not orphan a live or retained lease by
             // changing its generation without first retiring it explicitly.
-            if self.lanes.terminal.is_some() {
+            if self.lanes.terminals.has_live() {
                 return Ok(Err(ErrorCode::OperationDenied));
             }
             if let Some(proxy) = self.lanes.agent_proxy.as_mut() {
@@ -82,7 +82,7 @@ impl Owner {
             .transition(pipe, &self.target, id, disconnected)?;
         self.grants.revoke_pending();
         self.trust.revoke();
-        self.lanes.preparation = None;
+        self.lanes.terminals.clear_reservations();
         Ok(result.and_then(|generation| {
             // The durable transition already happened. Fence old requests even if
             // cleanup cannot positively confirm the reap; never acknowledge success then.

@@ -88,18 +88,41 @@ impl Transport {
         self.launch_terminal(FIXTURE_COMMAND, (80, 24), TerminalMode::Proof)
     }
 
+    /// Every session of this target must ride one authenticated master: a
+    /// credential target (no second sign-in) or a jump route (its last leg).
+    pub(in super::super) fn terminal_shares_master(&self) -> bool {
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        if self.has_jump_route() {
+            return true;
+        }
+        self.credential != super::credential::CredentialMode::None
+    }
+
     /// Open the target's login shell in an interactive PTY at `cwd`. The
     /// reservation already fixed the cwd and dimensions at the owner boundary.
+    /// `own_connection` asks a key target's terminal to dial for itself rather
+    /// than ride the master; a shared-master target ignores it. Returns the
+    /// lease and whether its session rides the master.
     pub(in super::super) fn open_login_terminal(
         &self,
         cwd: &str,
-        cols: u16,
-        rows: u16,
+        size: (u16, u16),
         shell: Option<&str>,
-    ) -> Result<TerminalLease, ErrorCode> {
+        own_connection: bool,
+    ) -> Result<(TerminalLease, bool), ErrorCode> {
         super::posix_master::validate_production_image(self)?;
         let remote = login_command(cwd, shell);
-        self.launch_terminal(&remote, (cols, rows), TerminalMode::LoginShell)
+        self.revalidate_policy()?;
+        let (pinned, on_master) = if own_connection && !self.terminal_shares_master() {
+            // The same pinned, strictly checked command a master uses for itself.
+            (self.pinned_master_ssh("-tt")?, false)
+        } else {
+            let pinned = self.pinned_ssh("-tt")?;
+            let on_master = pinned.rides_master();
+            (pinned, on_master)
+        };
+        self.launch_pinned(pinned, &remote, size, TerminalMode::LoginShell)
+            .map(|lease| (lease, on_master))
     }
 
     fn launch_terminal(
@@ -109,8 +132,18 @@ impl Transport {
         mode: TerminalMode,
     ) -> Result<TerminalLease, ErrorCode> {
         self.revalidate_policy()?;
+        let pinned = self.pinned_ssh("-tt")?;
+        self.launch_pinned(pinned, command, size, mode)
+    }
+
+    fn launch_pinned(
+        &self,
+        mut pinned: super::PinnedSsh,
+        command: &str,
+        size: (u16, u16),
+        mode: TerminalMode,
+    ) -> Result<TerminalLease, ErrorCode> {
         let deadline = Instant::now() + DEADLINE;
-        let mut pinned = self.pinned_ssh("-tt")?;
         pinned
             .command
             .args(["-o", "EscapeChar=none", "--", &self.host, command]);

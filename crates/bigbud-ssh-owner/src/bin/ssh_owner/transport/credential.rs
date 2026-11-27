@@ -8,7 +8,7 @@
 //! other lease of the target multiplexes over it, and the typed refusal for a
 //! credential target without one.
 
-use super::{ErrorCode, Transport};
+use super::{ErrorCode, HostKey, Transport, trust_store};
 use std::{
     fs::File,
     io::Read,
@@ -36,26 +36,48 @@ impl CredentialMode {
     }
 }
 
-/// The control path of the target's unlocked credential master. Shared by the
-/// transport (readers) and the master (publish on ready, clear on reap).
+/// The control path of the target's verified master: the unlocked credential
+/// master, or a key target's master. Shared by the transport (readers) and the
+/// master (publish on ready, clear on reap).
 #[derive(Clone, Default)]
-pub(crate) struct MuxPath(Arc<Mutex<Option<PathBuf>>>);
+pub(crate) struct MuxPath(Arc<Mutex<Option<Published>>>);
+
+struct Published {
+    path: PathBuf,
+    /// Every master is bound to the host key it verified. A command that reads
+    /// a different pin never rides it.
+    key: HostKey,
+}
 
 impl MuxPath {
-    pub(crate) fn publish(&self, path: PathBuf) {
-        if let Ok(mut slot) = self.0.lock() {
-            *slot = Some(path);
-        }
+    /// A verified master (credential or key), bound to the host key it verified.
+    pub(super) fn publish(&self, path: PathBuf, key: HostKey) {
+        self.set(Some(Published { path, key }));
     }
 
     pub(crate) fn clear(&self) {
+        self.set(None);
+    }
+
+    fn set(&self, value: Option<Published>) {
         if let Ok(mut slot) = self.0.lock() {
-            *slot = None;
+            *slot = value;
         }
     }
 
     pub(crate) fn get(&self) -> Option<PathBuf> {
-        self.0.lock().ok().and_then(|slot| slot.clone())
+        self.0
+            .lock()
+            .ok()
+            .and_then(|slot| slot.as_ref().map(|published| published.path.clone()))
+    }
+
+    /// The path for a command that read `key` as the pin; none when the master
+    /// was verified against another key.
+    pub(super) fn get_for(&self, key: &HostKey) -> Option<PathBuf> {
+        let slot = self.0.lock().ok()?;
+        let published = slot.as_ref()?;
+        (published.key == *key).then(|| published.path.clone())
     }
 }
 
@@ -145,21 +167,50 @@ impl Transport {
         self.identities.first_path()
     }
 
-    /// For a credential target, the unlocked master's control path; without
-    /// one, a typed refusal before any SSH process starts. `None` for a
-    /// key-only target, which keeps its own direct connection.
-    pub(super) fn credential_route(&self) -> Result<Option<PathBuf>, ErrorCode> {
+    /// For a credential target, the unlocked master's control path when that
+    /// master verified exactly `pin`; otherwise a typed refusal before any SSH
+    /// process starts. `None` for a key-only target (see
+    /// [`Transport::key_master_route`]).
+    pub(super) fn credential_route(
+        &self,
+        pin: &trust_store::Pin,
+    ) -> Result<Option<PathBuf>, ErrorCode> {
         match self.credential {
             CredentialMode::None => Ok(None),
             CredentialMode::Password | CredentialMode::KeyPassphrase => self
                 .mux
-                .get()
+                .get_for(&pin.key)
                 .map(Some)
                 .ok_or(ErrorCode::CredentialRequired),
         }
     }
+
+    /// A credential target has no unlocked master: refused before any spawn.
+    pub(super) fn require_credential_master(&self) -> Result<(), ErrorCode> {
+        match self.credential {
+            CredentialMode::None => Ok(()),
+            _ if self.mux.get().is_some() => Ok(()),
+            _ => Err(ErrorCode::CredentialRequired),
+        }
+    }
+
+    /// A key target's verified master, once one is open, carries its other
+    /// commands, so a burst authenticates once instead of once per command. The
+    /// master must have verified the same pinned key this command just read;
+    /// otherwise, and before any master, the command dials on its own. A mux
+    /// session the server refuses (`MaxSessions`) falls back to its own
+    /// connection in OpenSSH, which a key target can authenticate.
+    pub(super) fn key_master_route(&self, pin: &trust_store::Pin) -> Option<PathBuf> {
+        if self.credential != CredentialMode::None {
+            return None;
+        }
+        self.mux.get_for(&pin.key)
+    }
 }
 
+#[cfg(test)]
+#[path = "credential.route.tests.rs"]
+mod route_tests;
 #[cfg(test)]
 #[path = "credential.tests.rs"]
 mod tests;

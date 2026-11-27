@@ -63,6 +63,9 @@ pub(super) fn master_command(
     master_command_for_link(pinned, socket, host, auth_options, false)
 }
 
+/// Keepalive of every control master: 3 unanswered probes 5 s apart.
+pub(super) const MASTER_KEEPALIVE: [&str; 2] = ["ServerAliveInterval=5", "ServerAliveCountMax=3"];
+
 pub(super) fn master_command_for_link(
     pinned: &PinnedSsh,
     socket: &Path,
@@ -83,6 +86,10 @@ pub(super) fn master_command_for_link(
         // transport. No proxy command interpreter or shell is invoked.
         command.args(["-o", "ProxyCommand=-"]);
     }
+    // Mux clients never send keepalives of their own: the master's are the only
+    // liveness check for every session riding it. A silently lost master exits
+    // after MASTER_KEEPALIVE (15 s) and every multiplexed client gets EOF.
+    command.args(MASTER_KEEPALIVE.iter().flat_map(|option| ["-o", option]));
     for option in auth_options {
         command.args(["-o", option]);
     }

@@ -130,9 +130,14 @@ fn production_master_is_reused_and_the_login_pty_round_trips() {
         "the production master was re-dialled instead of reused"
     );
 
-    let terminal = transport
-        .open_login_terminal(&cwd, 80, 24, None)
+    // A key target's terminal rides its verified master (one authentication).
+    let (terminal, on_master) = transport
+        .open_login_terminal(&cwd, (80, 24), None, false)
         .expect("target login shell");
+    assert!(
+        on_master,
+        "the key target's terminal dialled its own connection"
+    );
     terminal
         .resize_proof_terminal(100, 40)
         .expect("resize the login shell PTY");

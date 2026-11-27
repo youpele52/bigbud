@@ -291,14 +291,14 @@ impl Registry {
     pub(crate) fn has_uncertain_lanes(&self) -> bool {
         self.entries
             .values()
-            .any(|entry| entry.lanes.terminal_uncertain || entry.lanes.agent_close_uncertain)
+            .any(|entry| entry.lanes.terminals_unsettled() || entry.lanes.agent_close_uncertain)
     }
 
     /// A detached session cannot hand its 20-second reservation token to the
     /// next attached client.
     pub(crate) fn clear_preparations(&mut self) {
         for entry in self.entries.values_mut() {
-            entry.lanes.preparation = None;
+            entry.lanes.terminals.clear_reservations();
         }
     }
 

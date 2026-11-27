@@ -303,6 +303,9 @@ fn effective_stock_ssh_options_are_fixture_only() {
         "kbdinteractiveauthentication no",
         "forwardagent no",
         "clearallforwardings yes",
+        // The master's keepalive is the only one its mux clients get.
+        "serveraliveinterval 5",
+        "serveralivecountmax 3",
     ] {
         assert!(
             effective.lines().any(|line| line == option),

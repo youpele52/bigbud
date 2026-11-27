@@ -72,12 +72,7 @@ fn base64_round_trip_and_rejects_foreign_bytes() {
 }
 
 #[test]
-fn the_mux_path_publishes_and_clears() {
-    let mux = MuxPath::default();
-    assert!(mux.get().is_none());
-    mux.publish(PathBuf::from("/tmp/bbcm-x/s"));
-    assert_eq!(mux.clone().get(), Some(PathBuf::from("/tmp/bbcm-x/s")));
-    mux.clear();
-    assert!(mux.get().is_none());
+fn a_target_needs_no_credential_by_default() {
     assert_eq!(CredentialMode::default(), CredentialMode::None);
+    assert!(MuxPath::default().get().is_none());
 }

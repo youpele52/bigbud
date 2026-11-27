@@ -12,6 +12,12 @@ impl Owner {
         if self.lanes.terminal_uncertain {
             return Ok(Err(ErrorCode::OutcomeUnknown));
         }
+        // One session budget per master: refused before anything starts.
+        if super::master_budget::opens_master_session(&operation)
+            && let Err(error) = self.admit_master_session(ErrorCode::SessionQuota)
+        {
+            return Ok(Err(error));
+        }
         let local_control = !needs_storage(&operation);
         if self.lanes.agent_close_uncertain && !is_agent_control(&operation) {
             return Ok(Err(ErrorCode::OutcomeUnknown));

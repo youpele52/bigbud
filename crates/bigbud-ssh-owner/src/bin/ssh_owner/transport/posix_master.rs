@@ -201,7 +201,47 @@ impl PosixMasterSlot {
             Ok(output)
         })()
         .map_err(|error| classify_list_io(error, deadline));
-        self.finish_check(generation, result)?.folders()
+        self.finish_session(transport, generation, result)?
+            .folders()
+    }
+
+    /// One session's failure on a published master (a slow list, a session the
+    /// server refused or a lost picker stream) ends only that session: every
+    /// terminal, shell and provider multiplexed over the master stays. The
+    /// master is reaped only when it is itself unusable: its trust or policy
+    /// changed, or it no longer answers its own control socket. An unpublished
+    /// master (fixtures, an open in progress) keeps the strict reap.
+    fn finish_session<T>(
+        &mut self,
+        transport: &Transport,
+        generation: Token,
+        result: Result<T, ErrorCode>,
+    ) -> Result<T, ErrorCode> {
+        let Err(error) = &result else {
+            return result;
+        };
+        let binding_fault = matches!(
+            error,
+            ErrorCode::HostKeyChanged | ErrorCode::TrustRequired | ErrorCode::ConfigUnsupported
+        );
+        let published = self
+            .master
+            .as_ref()
+            .is_some_and(|master| master.published.is_some() && !master.closing);
+        if published && !binding_fault && self.master_answers(transport) {
+            return result;
+        }
+        self.finish_check(generation, result)
+    }
+
+    /// The master's process is live, its control socket answers a bounded
+    /// probe, and its trust binding still holds.
+    fn master_answers(&mut self, transport: &Transport) -> bool {
+        self.master.as_mut().is_some_and(|master| {
+            master
+                .connect(transport, Instant::now() + CHECK_LIMIT)
+                .is_ok()
+        })
     }
 
     fn admit(
