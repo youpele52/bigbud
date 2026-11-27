@@ -159,6 +159,7 @@ export const rpcClientMock: DeepMock<WsRpcClient> = {
     listRemoteBackendRelayProfiles: vi.fn(),
     openRemoteBackendRelay: vi.fn(),
     closeRemoteBackendRelay: vi.fn(),
+    setupRemoteBackend: vi.fn(),
     requestRemoteRuntimeUpdate: vi.fn(),
     getRemoteRuntimeUpdateStatus: vi.fn(),
     consentRemoteRuntimeUpdateInterruption: vi.fn(),

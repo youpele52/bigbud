@@ -5,6 +5,7 @@ import type { BranchCopyRpcMethods } from "./wsRpcClient.branchCopy";
 import type { DetailPagingRpcMethods } from "./wsRpcClient.detailPaging";
 import type { DatabaseCompactionRpcMethods } from "./wsRpcClient.databaseCompaction";
 import type { RemoteRuntimeUpdateRpcMethods } from "./wsRpcClient.remoteBackendUpdate";
+import type { RemoteBackendDeploymentRpcMethods } from "./wsRpcClient.remoteBackendDeployment";
 import type { MetadataWarningRpcMethods } from "./wsRpcClient.metadataWarnings";
 import type { BackendDrainRpcMethods } from "./wsRpcClient.backendDrain";
 import type { SshOwnerAdmissionRpcMethods } from "./wsRpcClient.sshOwnerAdmission";
@@ -239,6 +240,7 @@ export interface WsRpcClient {
     >;
   };
   readonly server: RemoteBackendRelayNativeApi &
+    RemoteBackendDeploymentRpcMethods &
     RemoteRuntimeUpdateRpcMethods &
     SshAuthRpcMethods &
     DatabaseCompactionRpcMethods & {
