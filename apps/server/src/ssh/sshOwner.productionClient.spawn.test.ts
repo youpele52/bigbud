@@ -57,6 +57,7 @@ describe("production owner client spawn", () => {
     cleanup.push(fixture.dispose);
     vi.stubEnv("BIGBUD_TEST_ENV_SENTINEL", "leak");
     vi.stubEnv("BIGBUD_SSH_OWNER_PICKER_PROOF", "1");
+    vi.stubEnv("SSH_AUTH_SOCK", "");
     const path = await fixture.fakeOwner("success");
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {

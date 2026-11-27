@@ -10,7 +10,7 @@ use super::{PICKER_PATH, approve, goldens, list, operand_preimage, take};
 fn normalized_operand_goldens() {
     let mut values = goldens(include_str!("../../../v1.golden.operands"));
     for (name, operation) in [
-        ("inspect", Operation::InspectTrust(Empty {})),
+        ("inspect", Operation::InspectTrust(Default::default())),
         ("connect", Operation::Connect(Empty {})),
         ("disconnect", Operation::Disconnect(Empty {})),
         ("approve", approve([0, 0xfe, 0xff])),

@@ -7,7 +7,6 @@
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod cancellable;
-#[cfg(target_os = "linux")]
 pub(in crate::transport) mod jump;
 #[cfg(target_os = "linux")]
 pub(crate) use jump::maybe_observe_key;
@@ -18,6 +17,7 @@ mod master;
 mod owner_death;
 mod password;
 pub(in super::super) use password::maybe_run_password_helper;
+pub(crate) use password::{ANSWER_DEADLINE as KEYBOARD_ANSWER_DEADLINE, KeyboardStep};
 mod paths;
 mod probe;
 mod production;
@@ -71,6 +71,8 @@ fn checkpoint(cancel: Cancel<'_>) -> Result<(), ErrorCode> {
 pub(in super::super) struct PosixMasterSlot {
     master: Option<Master>,
     retirement: Option<crate::owner::retirement::Retirement>,
+    /// U26: the in-progress keyboard-interactive login of `master`, if any.
+    keyboard: Option<password::Login>,
 }
 
 impl PosixMasterSlot {
@@ -78,6 +80,7 @@ impl PosixMasterSlot {
         Self {
             master: None,
             retirement,
+            keyboard: None,
         }
     }
 
@@ -233,6 +236,9 @@ impl PosixMasterSlot {
                 published.clear();
             }
             master.reap()?;
+            if let Some(login) = self.keyboard.take() {
+                login.close(&master.paths)?;
+            }
             master.paths.remove(master.socket)?;
             self.master = None;
         }

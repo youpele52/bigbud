@@ -70,7 +70,12 @@ export const expectedOutcome = {
   credentialUnlockOpen: "credentialUnlockLease",
   credentialUnlockCommit: "credentialState",
   credentialLock: "credentialState",
+  // U26: a prompt, or `credentialState` once the login finishes (see `alternateOutcome`).
+  keyboardInteractiveBegin: "keyboardInteractivePrompt",
+  keyboardInteractiveAnswer: "keyboardInteractivePrompt",
+  keyboardInteractiveCancel: "credentialState",
   ownerShutdown: "ownerShutdown",
+  listTrustedTargets: "trustedTargets",
   runThreadShell: "shell",
   runProviderWorkspaceShell: "shell",
   runAcpCommand: "shell",
@@ -114,3 +119,11 @@ export const expectedOutcome = {
   proofEnsurePeerCoordinatorKey: "proofPeerCoordinatorKey",
   proofInspectPeerHostKey: "proofPeerHostKey",
 } satisfies Record<PickerProofOperation["kind"], Exclude<Outcome["kind"], "error">>;
+
+/** The one other non-error outcome an operation may answer (U26: a finished login). */
+export const alternateOutcome: Partial<
+  Record<PickerProofOperation["kind"], Exclude<Outcome["kind"], "error">>
+> = {
+  keyboardInteractiveBegin: "credentialState",
+  keyboardInteractiveAnswer: "credentialState",
+};

@@ -77,9 +77,17 @@ impl Owner {
             // path is allocated under the owner's private state root on first
             // list; no fixture root or pinned loopback target is involved.
             self.lanes.master = Some(super::posix_picker::MasterPicker::production(
-                root,
+                root.clone(),
                 self.retirement.clone(),
             ));
+        }
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        if let (Some(root), Some(transport)) = (&self.owner_state_dir, &self.transport)
+            && self.production
+        {
+            // U27: a jump target's leg masters live under the same private
+            // state root, each with its own retirement record.
+            transport.attach_route_root(root.clone(), self.retirement.clone())?;
         }
         Ok(())
     }

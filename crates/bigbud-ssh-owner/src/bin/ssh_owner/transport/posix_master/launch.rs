@@ -40,9 +40,10 @@ pub(super) fn validate_fixture_for_auth(
 
 /// Production master/PTY image admission. Same fences as the fixture minus the
 /// loopback requirement: only the bound system image, the target's own policy
-/// and identity files, and no proof agent or ambient SSH configuration.
+/// and identity files, no ambient SSH configuration, and only the agent the
+/// target's own config names (U28).
 pub(super) fn validate_production(transport: &Transport) -> Result<Stamp, ErrorCode> {
-    if transport.config.ssh != Path::new(SSH) || transport.proof_agent.is_some() {
+    if transport.config.ssh != Path::new(SSH) || transport.agent_refused() {
         return Err(ErrorCode::ConfigUnsupported);
     }
     transport.revalidate_policy()?;

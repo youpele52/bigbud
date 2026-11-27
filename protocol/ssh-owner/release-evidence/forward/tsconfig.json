@@ -6,6 +6,7 @@
     "check.fixture.ts",
     "check.test.ts",
     "check.lock.test.ts",
+    "check.retainedHost.test.ts",
     "verify.ts",
     "vitest.config.ts"
   ]

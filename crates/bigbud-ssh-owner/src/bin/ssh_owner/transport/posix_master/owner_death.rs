@@ -6,6 +6,8 @@
 //! the owner exits for any reason, including SIGKILL, the kernel closes the
 //! write end, the read sees EOF and the watcher kills the master, so no master
 //! outlives its owner. The remote sessions end with the master's connection.
+//! The same watchdog guards the owner-launched route connector helper, so
+//! a SIGKILLed owner leaves neither a master nor a connector behind.
 //!
 //! Unlike the lease guard, the master is not wrapped: it stays the owner's own
 //! direct child, because its PID is what the askpass helper's parent check and

@@ -49,6 +49,9 @@ impl Class {
             | Operation::CredentialUnlockOpen(_)
             | Operation::CredentialUnlockCommit(_)
             | Operation::CredentialLock(_)
+            | Operation::KeyboardInteractiveBegin(_)
+            | Operation::KeyboardInteractiveAnswer(_)
+            | Operation::KeyboardInteractiveCancel(_)
             | Operation::OwnerShutdown(_)
             | Operation::ProofRunAcpCommand(_)
             | Operation::RunAcpCommand(_)
@@ -94,6 +97,7 @@ impl Budget {
         Self::from_fixture_capacity(raw.as_deref())
     }
 
+    #[cfg(unix)]
     /// Fixture override when dev; production always uses the default bound budget.
     pub(crate) fn for_startup(production: bool) -> Self {
         if production {

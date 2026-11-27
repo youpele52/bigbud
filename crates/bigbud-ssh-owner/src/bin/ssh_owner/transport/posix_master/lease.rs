@@ -206,6 +206,26 @@ impl Master {
             }
             return Err(UNAVAILABLE);
         };
+        // A helper that cannot be tied to the owner's lifetime is not used:
+        // like the master, it must never outlive an owner killed by SIGKILL.
+        let watch = match super::owner_death::arm(child.id()) {
+            Ok(watch) => watch,
+            Err(_) => {
+                if child.kill().is_ok() && child.wait().is_ok() {
+                    if let (Some(retirement), Some(instance)) =
+                        (&self.retirement, &self.connector_record)
+                    {
+                        let _ = retirement.clear(instance);
+                    }
+                    self.connector_record = None;
+                } else {
+                    self.connector = Some(child);
+                    self.closing = true;
+                }
+                return Err(UNAVAILABLE);
+            }
+        };
+        self.connector_watch = Some(watch);
         self.connector = Some(child);
         command
             .stdin(std::process::Stdio::from(output))
@@ -244,6 +264,10 @@ impl Master {
             }
         }
         self.connector = None;
+        // Reaped: stop the watcher before its PID could ever be reused.
+        if let Some(watch) = self.connector_watch.take() {
+            watch.disarm();
+        }
         if let (Some(retirement), Some(instance)) = (&self.retirement, &self.connector_record) {
             retirement.clear(instance)?;
             self.connector_record = None;

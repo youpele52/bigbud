@@ -247,4 +247,26 @@ describe("local terminal host controller", () => {
     await expect(controller.closeDrainingHost(1)).rejects.toThrow("could not be verified");
     expect(processes.signals).toEqual([]);
   });
+
+  it("adopts a surviving host only after the SSH-spawn retirement gate confirms it", async () => {
+    for (const confirmed of [true, false]) {
+      const { paths } = await root();
+      const surviving = localTerminalHostGenerationPaths(paths.root, 2);
+      await listen(surviving);
+      const { controller, launches } = controllerFor(paths, {
+        probes: { 2: { kind: "hello", hello: fakeHostHello({ agentEpoch: "a-prime" }) } },
+        owners: { "state-2": true },
+        processes: fakeProcesses({ 9003: { status: "verified" } }),
+      });
+      const gated: number[] = [];
+      controller.gateAdoption?.(async (attached) => {
+        gated.push(...attached.map((entry) => entry.generation.generation));
+        return new Set(confirmed ? [2] : []);
+      });
+      const binding = await controller.resolveAdmittedBinding();
+      expect(gated).toEqual([2]);
+      expect(binding?.connectionId).toBe(confirmed ? "state-2" : "state-3");
+      expect(launches.map((launch) => launch.generation)).toEqual(confirmed ? [] : [3]);
+    }
+  });
 });

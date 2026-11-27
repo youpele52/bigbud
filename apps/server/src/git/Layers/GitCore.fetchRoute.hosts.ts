@@ -1,7 +1,11 @@
 import { Effect, Layer, Option, Schema } from "effect";
+import * as SqlClient from "effect/unstable/sql/SqlClient";
 import { GitCommandError } from "@bigbud/contracts/workspace/git.errors.ts";
 
-import { ProjectionProjectRepository } from "../../persistence/Services/ProjectionProjects.ts";
+import {
+  ProjectionProjectRepository,
+  type ProjectionProjectRepositoryShape,
+} from "../../persistence/Services/ProjectionProjects.ts";
 import { parseSshExecutionTarget } from "../../ssh/sshExecutionTarget.ts";
 import { resolveProductionTargetDescriptor } from "../../ssh/sshOwnerProductionTargets.ts";
 import {
@@ -14,6 +18,7 @@ import type { SshTargetEndpoint } from "./GitCore.fetchRoute.match.ts";
 import { resolveSshEndpoint } from "./GitCore.remoteEndpoint.ts";
 import type { GitHelpers } from "./GitCoreExecutor.ts";
 import { registerSshTargetRecordSource } from "./GitCore.targetRecords.ts";
+import { listSavedSshTargetIds } from "./GitCore.fetchRoute.savedTargets.ts";
 
 interface ResolvedEndpoint {
   readonly host: string;
@@ -68,7 +73,7 @@ type TargetIdSource = () => Promise<ReadonlyArray<string>>;
 let registeredSource: TargetIdSource | undefined;
 
 /**
- * Process-wide source of bigbud target ids, registered by the server composition where the
+ * Process-wide source of bigbud target ids (live projects, saved and trusted targets), registered by the server composition where the
  * project projection lives. Shared caches (background upstream refresh) run their lookups in
  * the Git layer's construction context, which need not carry the projection service.
  */
@@ -82,13 +87,23 @@ export function registerSshTargetIdSource(source: TargetIdSource): () => void {
 const liveIds = (projects: ReadonlyArray<{ executionTargetId: unknown; deletedAt: unknown }>) =>
   projects.filter((project) => project.deletedAt === null).map((p) => String(p.executionTargetId));
 
+/** Live project targets plus every trusted or saved bigbud target (U14/U15). */
+const bigbudTargetIds = (
+  repository: ProjectionProjectRepositoryShape,
+  sql: SqlClient.SqlClient | undefined,
+) =>
+  Effect.all([repository.listAll().pipe(Effect.map(liveIds)), listSavedSshTargetIds(sql)]).pipe(
+    Effect.map(([projects, saved]) => [...projects, ...saved]),
+  );
+
 /** Server layer: publishes the projection as the target id source for its lifetime. */
 export const SshTargetIdSourceLive = Layer.effectDiscard(
   Effect.gen(function* () {
     const repository = yield* ProjectionProjectRepository;
+    const sql = Option.getOrUndefined(yield* Effect.serviceOption(SqlClient.SqlClient));
     const services = yield* Effect.services<never>();
     const unregister = registerSshTargetIdSource(() =>
-      Effect.runPromiseWith(services)(repository.listAll().pipe(Effect.map(liveIds))),
+      Effect.runPromiseWith(services)(bigbudTargetIds(repository, sql)),
     );
     const unregisterRecords = registerSshTargetRecordSource(() =>
       Effect.runPromiseWith(services)(
@@ -116,8 +131,9 @@ export const SshTargetIdSourceLive = Layer.effectDiscard(
 /** Target endpoints at call time; `undefined` (fail closed) when no source can be read. */
 export const readSshTargets = Effect.fn("readSshTargets")(function* () {
   const repository = yield* Effect.serviceOption(ProjectionProjectRepository);
+  const sql = Option.getOrUndefined(yield* Effect.serviceOption(SqlClient.SqlClient));
   const source: TargetIdSource | undefined = Option.isSome(repository)
-    ? () => Effect.runPromise(repository.value.listAll().pipe(Effect.map(liveIds)))
+    ? () => Effect.runPromise(bigbudTargetIds(repository.value, sql))
     : registeredSource;
   if (!source) return undefined;
   return yield* Effect.promise(() =>

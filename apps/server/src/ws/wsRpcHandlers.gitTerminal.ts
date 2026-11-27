@@ -41,6 +41,7 @@ import { makeRemoveRemoteAgentHandlers } from "./wsRemoteAgentRemove.handler.ts"
 import { verifyAndAdmitSshMonitorTarget } from "./wsSshMonitor.verify.ts";
 import { listRemoteFoldersEffect } from "./wsRemoteFolders.ts";
 import { trustSshHostEffect } from "./wsSshHostTrust.ts";
+import { sshKeyboardInteractiveEffect } from "./wsSshKeyboardInteractive.ts";
 import { makeShellProfileHandlers } from "./wsRpcHandlers.shellProfiles";
 
 function gitMutationOperationId(operationId: string | undefined, target?: string): string {
@@ -73,6 +74,14 @@ export function makeWsRpcGitTerminalHandlers(context: WsRpcContext, worktreeScop
       observeRpcEffect(WS_METHODS.serverTrustSshHost, trustSshHostEffect(input), {
         "rpc.aggregate": "server",
       }),
+    [WS_METHODS.serverSshKeyboardInteractive]: (
+      input: Parameters<typeof sshKeyboardInteractiveEffect>[0],
+    ) =>
+      observeRpcEffect(
+        WS_METHODS.serverSshKeyboardInteractive,
+        sshKeyboardInteractiveEffect(input),
+        { "rpc.aggregate": "server" },
+      ),
     [WS_METHODS.terminalWslDistributions]: () =>
       observeRpcEffect(
         WS_METHODS.terminalWslDistributions,

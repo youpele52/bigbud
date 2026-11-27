@@ -18,6 +18,8 @@ import { ConfirmationPanel } from "../common/ConfirmationPanel";
 import { describeDisconnectConfirmation } from "../sidebar/Sidebar.projectActions.connection.logic";
 import { SidebarUnlockSshKeyDialog } from "../sidebar/SidebarUnlockSshKeyDialog";
 import { AlertDialog, AlertDialogPopup } from "../ui/alert-dialog";
+import { useRemoteAccessStore } from "../../stores/remoteAccess/remoteAccess.store";
+import { SshKeyboardInteractiveDialog } from "./SshKeyboardInteractiveDialog";
 
 /** Runs the persisted-Reconnect reconciler once per renderer while the host is mounted. */
 function useRemoteTargetReconnectReconciler() {
@@ -30,18 +32,28 @@ function useRemoteTargetReconnectReconciler() {
 
 function RemoteExecutionAuthDialog() {
   const access = useRemoteExecutionAccessGate();
-  const isPassword = access.remoteExecutionAuthMode === "password";
+  const executionTargetId = useRemoteAccessStore(
+    (state) => state.pendingAction?.executionTargetId ?? null,
+  );
+  // U26: a password target logs in through the server's own prompts (password, one-time code).
+  if (access.remoteExecutionAuthMode === "password")
+    return (
+      <SshKeyboardInteractiveDialog
+        open={access.isRemoteExecutionAuthDialogOpen}
+        executionTargetId={executionTargetId}
+        label={access.remoteExecutionAuthPromptLabel}
+        externalError={access.remoteExecutionAuthError}
+        onClose={access.closeRemoteExecutionAuthDialog}
+        onUnlocked={access.completeRemoteExecutionAuth}
+      />
+    );
   return (
     <SidebarUnlockSshKeyDialog
       open={access.isRemoteExecutionAuthDialogOpen}
       keyPath={access.remoteExecutionAuthPromptLabel}
-      title={isPassword ? "Enter SSH password" : "Unlock SSH key"}
-      fieldLabel={isPassword ? "SSH password" : "Key passphrase"}
-      placeholder={isPassword ? "Enter the SSH password" : "Enter the SSH key passphrase"}
-      submitLabel={isPassword ? "Continue" : "Unlock SSH key"}
       description={
         <>
-          bigbud needs the {isPassword ? "SSH password" : "passphrase"} for{" "}
+          bigbud needs the passphrase for{" "}
           <span className="break-all font-light">
             &quot;{access.remoteExecutionAuthPromptLabel}&quot;
           </span>{" "}

@@ -250,7 +250,7 @@ fn grants_bind_the_target_and_generation_of_the_resolved_target() {
         target_id: "ssh:host=a".into(),
         ..v1::Request::default()
     };
-    let operation = v1::request::Operation::InspectTrust(v1::Empty {});
+    let operation = v1::request::Operation::InspectTrust(v1::InspectTrust::default());
     let mut granted_a = issued.clone();
     granted_a.grant = grants
         .issue(

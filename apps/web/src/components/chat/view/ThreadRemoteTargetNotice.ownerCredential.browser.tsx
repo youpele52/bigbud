@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
       verifyExecutionTarget: vi.fn(),
       connectExecutionTarget: vi.fn(),
       unlockSshPassword: vi.fn(),
+      sshKeyboardInteractive: vi.fn(),
       unlockSshKey: vi.fn(),
       getRemoteAgentRestartStatus: vi.fn(),
     },
@@ -39,6 +40,15 @@ const KEY = "/Users/me/.bigbud-keys/id_ed25519";
 const OWNER_PASSPHRASE_ERROR = `SSH key '${KEY}' requires a passphrase. Enter it to unlock this target.`;
 const PROJECT_ID = ProjectId.makeUnsafe("project-owner-credential");
 const FAILED_AT = "2026-11-20T10:00:00.000Z";
+const PASSWORD_PROMPT = {
+  round: 1,
+  name: "",
+  instruction: "",
+  prompt: "(bbcred@vm) Password:",
+  echo: false,
+  attemptsRemaining: 3,
+  answerDeadlineMs: 120_000,
+};
 
 function threadFailingWith(detail: string): Thread {
   return {
@@ -112,24 +122,31 @@ describe("ThreadRemoteTargetNotice with an owner credential_required failure", (
     document.body.innerHTML = "";
   });
 
-  it("a provider start refused for a password opens the unlock dialog, then resends once", async () => {
+  it("a provider start refused for a password opens the SSH login prompts, then resends once", async () => {
     mocks.api.server.verifyExecutionTarget
       .mockRejectedValueOnce(new Error(OWNER_PASSWORD_ERROR))
       .mockResolvedValue({ remoteAgent: null });
-    mocks.api.server.unlockSshPassword.mockResolvedValue({ message: "ok" });
+    mocks.api.server.sshKeyboardInteractive.mockImplementation(async (input) =>
+      input.action === "begin"
+        ? { status: "prompt", prompt: PASSWORD_PROMPT }
+        : { status: "unlocked", message: "SSH login accepted." },
+    );
     await setup(OWNER_PASSWORD_ERROR);
 
     await page.getByRole("button", { name: "Enter password" }).click();
-    await expect.element(page.getByText("Enter SSH password")).toBeVisible();
-    await page.getByPlaceholder("Enter the SSH password").fill("secret");
+    await expect.element(page.getByText("SSH login")).toBeVisible();
+    await page.getByLabelText("(bbcred@vm) Password:").fill("secret");
     await page.getByRole("button", { name: "Continue" }).click();
     await vi.waitFor(() =>
-      expect(mocks.api.server.unlockSshPassword).toHaveBeenCalledWith({
+      expect(mocks.api.server.sshKeyboardInteractive).toHaveBeenCalledWith({
         executionTargetId: SSH,
-        password: "secret",
+        action: "answer",
+        round: 1,
+        answer: "secret",
       }),
     );
     await expectOneResend();
+    expect(mocks.api.server.unlockSshPassword).not.toHaveBeenCalled();
     expect(mocks.api.server.unlockSshKey).not.toHaveBeenCalled();
   });
 

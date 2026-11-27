@@ -120,6 +120,8 @@ impl TrustTransport for PendingRoute<'_> {
             key_type: observation.key_type.clone(),
             fingerprint: observation.fingerprint.clone(),
             jump_leg: u32::try_from(index + 1).map_err(|_| ErrorCode::OperationDenied)?,
+            jump_legs: 0,
+            jump_host: String::new(),
             key: RouteKey {
                 generation: self.generation,
                 index,

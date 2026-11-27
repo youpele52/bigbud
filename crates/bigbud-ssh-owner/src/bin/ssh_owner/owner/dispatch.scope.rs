@@ -45,5 +45,6 @@ pub(in crate::owner) fn needs_storage(operation: &Operation) -> bool {
             Operation::ProofEnsurePeerCoordinatorKey(_)
                 | Operation::ListAliases(_)
                 | Operation::OwnerShutdown(_)
+                | Operation::ListTrustedTargets(_)
         ))
 }

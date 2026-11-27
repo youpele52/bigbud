@@ -19,9 +19,9 @@ use std::{
     time::Instant,
 };
 
-const SOCKET: &str = "BIGBUD_POSIX_PASSWORD_SOCKET";
+pub(super) const SOCKET: &str = "BIGBUD_POSIX_PASSWORD_SOCKET";
 const PROMPT: &str = "BIGBUD_POSIX_PASSWORD_PROMPT";
-const EXPECTED_OWNER: &str = "BIGBUD_POSIX_PASSWORD_OWNER";
+pub(super) const EXPECTED_OWNER: &str = "BIGBUD_POSIX_PASSWORD_OWNER";
 
 pub(super) struct Listener {
     path: PathBuf,
@@ -88,6 +88,22 @@ impl Listener {
         Ok(())
     }
 
+    /// U26: one helper per keyboard-interactive prompt. The helper forwards
+    /// the prompt text OpenSSH passes it and waits for the owner's answer; it
+    /// never compares the prompt with an expected one.
+    pub(super) fn configure_keyboard(&self, command: &mut Command) -> Result<(), ErrorCode> {
+        if process::Image::at(&self.image_path)? != self.image {
+            return Err(UNAVAILABLE);
+        }
+        command
+            .env("SSH_ASKPASS", &self.image_path)
+            .env("SSH_ASKPASS_REQUIRE", "force")
+            .env(SOCKET, &self.path)
+            .env(super::keyboard_helper::MODE, "1")
+            .env(EXPECTED_OWNER, self.owner.to_string());
+        Ok(())
+    }
+
     pub(super) fn accept(&self, ssh: u32) -> Result<Option<UnixStream>, ErrorCode> {
         let Some((listener, _)) = &self.endpoint else {
             return Ok(None);
@@ -145,7 +161,12 @@ pub(super) fn release(
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(in super::super::super::super) fn maybe_run_password_helper() -> Option<ExitCode> {
     let socket = PathBuf::from(env::var_os(SOCKET)?);
-    Some(match run(&socket) {
+    let result = if env::var_os(super::keyboard_helper::MODE).is_some() {
+        super::keyboard_helper::run(&socket)
+    } else {
+        run(&socket)
+    };
+    Some(match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(_) => ExitCode::FAILURE,
     })
@@ -215,7 +236,7 @@ fn run(socket: &Path) -> Result<(), ErrorCode> {
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-fn prepare_output_pipe() -> Result<(), ErrorCode> {
+pub(super) fn prepare_output_pipe() -> Result<(), ErrorCode> {
     let fd = libc::STDOUT_FILENO;
     let mut stat = std::mem::MaybeUninit::<libc::stat>::uninit();
     // SAFETY: fstat accepts any fd and stat is writable storage.

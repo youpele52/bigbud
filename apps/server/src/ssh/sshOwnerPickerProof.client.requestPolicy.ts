@@ -30,6 +30,9 @@ export function proofRequestPolicy(operation: PickerProofOperation) {
     operation.kind === "providerLeaseClose" ||
     operation.kind === "credentialUnlockCommit" ||
     operation.kind === "credentialLock" ||
+    operation.kind === "keyboardInteractiveBegin" ||
+    operation.kind === "keyboardInteractiveAnswer" ||
+    operation.kind === "keyboardInteractiveCancel" ||
     operation.kind === "ownerShutdown" ||
     operation.kind === "runThreadShell" ||
     operation.kind === "runProviderWorkspaceShell" ||
@@ -78,6 +81,9 @@ export function proofRequestPolicy(operation: PickerProofOperation) {
     operation.kind === "proofDeploymentHostProbe" ||
     // The credential master's handshake (10 s ready bound) runs before the reply.
     operation.kind === "credentialUnlockCommit" ||
+    // U26: a login step waits (10 s bound) for the next prompt or the ready master.
+    operation.kind === "keyboardInteractiveBegin" ||
+    operation.kind === "keyboardInteractiveAnswer" ||
     // Owner shutdown reaps every lease and master (each bounded) before it replies.
     operation.kind === "ownerShutdown" ||
     operation.kind === "proofDeploymentCompletion" ||

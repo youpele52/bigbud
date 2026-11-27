@@ -25,6 +25,14 @@ impl PosixMasterSlot {
         if Instant::now() >= deadline {
             return Err(ErrorCode::ListTimedOut);
         }
+        // U27: a jump target lists over its route's last leg.
+        if let Some(route) = transport.jump_route() {
+            let (mut state, _) = route.open(transport)?;
+            let open = state.as_mut().ok_or(UNAVAILABLE)?;
+            return open.with_destination(|slot, generation| {
+                slot.list(transport, generation, picker, deadline, false)
+            });
+        }
         if self.master.is_none() {
             self.open_production_before(transport, generation, deadline, || {
                 PrivatePaths::new_owner_private(root)
@@ -46,6 +54,17 @@ impl PosixMasterSlot {
     ) -> Result<(u32, AgentIo), ErrorCode> {
         if Instant::now() >= deadline {
             return Err(ErrorCode::TransportLost);
+        }
+        // U27: a jump target's sessions run on its route's last leg.
+        if let Some(route) = transport.jump_route() {
+            let (mut state, _) = route.open(transport)?;
+            let open = state.as_mut().ok_or(UNAVAILABLE)?;
+            return open.with_destination(|slot, generation| {
+                let master = slot.admit(transport, generation)?;
+                let pid = master.live_pid()?;
+                let control = master.connect(transport, deadline)?;
+                session::agent::open(control, command, deadline).map(|io| (pid, io))
+            });
         }
         if self.master.is_none() {
             self.open_production_before(transport, generation, deadline, || {

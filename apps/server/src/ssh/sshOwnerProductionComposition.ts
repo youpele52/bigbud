@@ -20,6 +20,7 @@ import {
   runSshOwnerProductionStartup,
 } from "./sshOwnerProductionStartup.ts";
 import { resolveProductionTargetDescriptor } from "./sshOwnerProductionTargets.ts";
+import { registerTrustedSshTargetLoader } from "./sshTrustedTargets.ts";
 import {
   registerSshOwnerProductionOwner,
   resetSshOwnerProductionOwnerForTest,
@@ -319,9 +320,18 @@ function registerOpenOwner(owner: SshOwnerProductionOwner): () => Effect.Effect<
     handle,
     descriptorFor: (targetId) => resolveProductionTargetDescriptor(targetId),
   });
+  // U35: hosts verified in an earlier run stay bigbud Git targets after a restart.
+  const unregisterTrusted = registerTrustedSshTargetLoader(
+    () => handle.listTrustedTargets?.() ?? Promise.resolve([]),
+  );
   handle.onDeath?.(() => {
     unregister();
+    unregisterTrusted();
     closeSshOwnerAdmissionOnOwnerDeath();
   });
-  return () => Effect.sync(unregister).pipe(Effect.andThen(handle.shutdown?.() ?? Effect.void));
+  return () =>
+    Effect.sync(() => {
+      unregister();
+      unregisterTrusted();
+    }).pipe(Effect.andThen(handle.shutdown?.() ?? Effect.void));
 }

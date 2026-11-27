@@ -1,6 +1,6 @@
 import type { RemoteBackendRelayNativeApi } from "./remoteBackendRelay";
 import type { ServerSettings, ServerSettingsPatch } from "../core/settings";
-import type { ServerTrustSshHostInput, ServerTrustSshHostResult } from "./server.sshHostTrust";
+import type { SshAuthNativeApi } from "./server.sshAuth.nativeApi";
 import type {
   ClientOrchestrationCommand,
   GetCommandOutcomeInput,
@@ -194,6 +194,7 @@ export interface NativeApi {
     DatabaseCompactionNativeApi &
     MetadataWarningsNativeApi &
     BackendDrainNativeApi &
+    SshAuthNativeApi &
     SshOwnerAdmissionNativeApi & {
       getConfig: () => Promise<Server.ServerConfig>;
       refreshProviders: () => Promise<Server.ServerProviderUpdatedPayload>;
@@ -242,7 +243,6 @@ export interface NativeApi {
       unlockSshPassword: (
         input: Server.ServerUnlockSshPasswordInput,
       ) => Promise<Server.ServerUnlockSshPasswordResult>;
-      trustSshHost: (input: ServerTrustSshHostInput) => Promise<ServerTrustSshHostResult>;
       upsertKeybinding: (
         input: Server.ServerUpsertKeybindingInput,
       ) => Promise<Server.ServerUpsertKeybindingResult>;

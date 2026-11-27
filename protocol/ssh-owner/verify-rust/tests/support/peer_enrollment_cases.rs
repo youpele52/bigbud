@@ -19,7 +19,7 @@ fn peer_enrollment_grants_are_separate_from_trust_monitor_and_pty() {
     // An issued peer-enrollment grant cannot be spent on ordinary trust, a
     // monitor sample or a PTY lease.
     for attempted in [
-        Operation::InspectTrust(Empty {}),
+        Operation::InspectTrust(Default::default()),
         health.clone(),
         pty.clone(),
     ] {
@@ -33,7 +33,7 @@ fn peer_enrollment_grants_are_separate_from_trust_monitor_and_pty() {
     // And the reverse: ordinary trust, monitor and PTY grants cannot satisfy
     // peer enrollment, even when the same dispatcher holds the record.
     for (issued, attempted) in [
-        (Operation::InspectTrust(Empty {}), inspect.clone()),
+        (Operation::InspectTrust(Default::default()), inspect.clone()),
         (health.clone(), ensure.clone()),
         (pty.clone(), inspect.clone()),
     ] {

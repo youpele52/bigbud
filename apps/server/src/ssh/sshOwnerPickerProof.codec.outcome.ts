@@ -4,6 +4,7 @@ import {
 } from "./sshOwnerPickerProof.codec.opencode.ts";
 import { readGitLeaseOutcome, type GitLeaseOutcome } from "./sshOwnerPickerProof.codec.gitLease.ts";
 import { readCredentialOrShutdownOutcome } from "./sshOwnerPickerProof.codec.ownerShutdown.ts";
+import { readTrustedTargetsOutcome } from "./sshOwnerPickerProof.codec.trustedTargets.ts";
 import {
   readProviderLeaseOutcome,
   type ProviderLeaseOutcome,
@@ -38,6 +39,7 @@ import {
   type PickerProofWorkspaceGitResult,
 } from "./sshOwnerPickerProof.codec.git.ts";
 import { readLaneOutcome, type LaneOutcome } from "./sshOwnerPickerProof.codec.lane.ts";
+import { readTrust, type PickerProofTrust } from "./sshOwnerPickerProof.codec.trust.ts";
 import {
   boolValue,
   bytesValue,
@@ -46,7 +48,6 @@ import {
   type JumpFailure,
   EMPTY,
   invalid,
-  PROOF_TOKEN_BYTES,
   stringValue,
   uintValue,
 } from "./sshOwnerPickerProof.codec.wire.ts";
@@ -98,17 +99,10 @@ import {
 } from "./sshOwnerPickerProof.codec.aliases.ts";
 
 export type { PickerProofTerminal } from "./sshOwnerPickerProof.codec.terminal.ts";
+export type { PickerProofTrust } from "./sshOwnerPickerProof.codec.trust.ts";
 
 const MAX_FOLDERS = 1_000;
 
-export type PickerProofTrust = {
-  readonly keyType: string;
-  readonly fingerprint: string;
-  readonly jumpLeg?: number;
-} & (
-  | { readonly state: "verified" }
-  | { readonly state: "approvalRequired"; readonly challenge: Uint8Array }
-);
 export type PickerProofConnection = { readonly state: "connected" | "disconnected" };
 
 export type Outcome =
@@ -150,7 +144,7 @@ export type Outcome =
   | { kind: "proofOpencode"; value: ProofOpencodeState }
   | GitLeaseOutcome
   | ProviderLeaseOutcome
-  | ReturnType<typeof readCredentialOrShutdownOutcome>
+  | ReturnType<typeof readCredentialOrShutdownOutcome | typeof readTrustedTargetsOutcome>
   | BackendLeaseOutcome
   | { kind: "shell"; value: ShellLeaseState }
   | { kind: "proofThreadShell"; value: ProofShellResult }
@@ -220,36 +214,8 @@ export const readOutcome = (field: number, bytes: Uint8Array): Outcome => {
       });
       return { kind: "error", code: decodeOwnerError(code), ...(jumpFailure && { jumpFailure }) };
     }
-    case 11: {
-      let state = 0,
-        challenge = EMPTY,
-        keyType = "",
-        fingerprint = "";
-      let jumpLeg: number | undefined;
-      decodeMessage(bytes, (number, wire, reader) => {
-        if (number === 1) state = uintValue(wire, reader);
-        else if (number === 2) challenge = bytesValue(wire, reader);
-        else if (number === 3) keyType = stringValue(wire, reader);
-        else if (number === 4) fingerprint = stringValue(wire, reader);
-        else if (number === 5) {
-          if (jumpLeg !== undefined) return invalid();
-          jumpLeg = uintValue(wire, reader);
-          if (jumpLeg < 1 || jumpLeg > 5) return invalid();
-        } else reader.skip(wire);
-      });
-      if (!keyType || !fingerprint) return invalid();
-      const key = { keyType, fingerprint, ...(jumpLeg === undefined ? {} : { jumpLeg }) };
-      if (state === 1 && challenge.length === 0) {
-        return { kind: "trust", value: { state: "verified", ...key } };
-      }
-      if (state === 2 && challenge.length === PROOF_TOKEN_BYTES) {
-        return {
-          kind: "trust",
-          value: { state: "approvalRequired", challenge, ...key },
-        };
-      }
-      return invalid();
-    }
+    case 11:
+      return { kind: "trust", value: readTrust(bytes) };
     case 12: {
       let state = 0;
       decodeMessage(bytes, (number, wire, reader) => {
@@ -361,8 +327,7 @@ export const readOutcome = (field: number, bytes: Uint8Array): Outcome => {
       return { kind: "proofAliases", value: readProofAliases(bytes) };
     case 34:
       return bytes.length === 0 ? { kind: "proofSyntheticPosixPasswordUnlocked" } : invalid();
-    // C15 / W2 T-xfer: reserved transfer outcomes. Not enabled for real
-    // transfers in S1-S4, so no product caller may accept one.
+    // C15 / W2 T-xfer: reserved transfer outcomes; no product caller accepts one in S1-S4.
     case 47:
     case 48:
       return invalid();
@@ -374,9 +339,10 @@ export const readOutcome = (field: number, bytes: Uint8Array): Outcome => {
     case 51:
     case 52:
       return readProviderLeaseOutcome(field, bytes);
-    case 106: // In-app credentials (106–107) and the owner shutdown report (108).
+    case 106: // In-app credentials (106–107, 113) and the owner shutdown report (108).
     case 107:
     case 108:
+    case 113:
       return readCredentialOrShutdownOutcome(field, bytes);
     case 56:
       return { kind: "shell", value: readShellLease(bytes) };
@@ -393,7 +359,7 @@ export const readOutcome = (field: number, bytes: Uint8Array): Outcome => {
       return { kind: "proofGitTrackedPush", value: readProofTrackedPushStatus(bytes) };
     case 31:
       return { kind: "proofWorkspaceModePublication", value: readWorkspaceModePublication(bytes) };
-    default:
-      return invalid();
+    default: // Owner-wide verified-target record (116); anything else is invalid.
+      return readTrustedTargetsOutcome(field, bytes);
   }
 };

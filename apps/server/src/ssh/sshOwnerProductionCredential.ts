@@ -52,7 +52,7 @@ export async function credentialRequiredError(
  * so the socket stays open (a connection closed before `accept` may be dropped) until the
  * caller destroys it after the commit settles.
  */
-function writeSecret(socketPath: string, secret: Buffer): Promise<Socket> {
+export function writeSecret(socketPath: string, secret: Buffer): Promise<Socket> {
   return new Promise((resolve, reject) => {
     const socket = createConnection(socketPath);
     const timer = setTimeout(() => socket.destroy(new Error("timeout")), WRITE_TIMEOUT_MS);

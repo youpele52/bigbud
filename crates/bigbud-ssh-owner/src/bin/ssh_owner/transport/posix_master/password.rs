@@ -2,6 +2,8 @@
 //! owner retains the verified mux, not the password or an askpass service.
 
 mod askpass;
+mod keyboard;
+mod keyboard_helper;
 mod process;
 mod production;
 #[cfg(test)]
@@ -21,6 +23,8 @@ use std::{net::Ipv4Addr, path::Path, time::Instant};
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(in super::super::super) use askpass::maybe_run_password_helper;
+pub(super) use keyboard::Login;
+pub(crate) use keyboard::{ANSWER_DEADLINE, Step as KeyboardStep};
 
 const AUTH_OPTIONS: &[&str] = &[
     "BatchMode=no",

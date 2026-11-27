@@ -19,8 +19,8 @@ use crate::{
     owner_trust::{TrustApproval, TrustTransport},
     random_token,
     v1::{
-        Connection, ConnectionState, Error, ErrorCode, Folders, HelloAccepted, ProofGrantReply,
-        Reply, Request, frame::Payload, reply::Outcome, request::Operation,
+        Connection, ConnectionState, Error, ErrorCode, Folders, HelloAccepted, OwnerShutdownReport,
+        ProofGrantReply, Reply, Request, frame::Payload, reply::Outcome, request::Operation,
     },
 };
 
@@ -46,6 +46,9 @@ struct Session<T: PickerTransport> {
     grants: Grants,
     trust: TrustApproval<T::Key>,
     transport: T,
+    /// Set by a completed `owner_shutdown`: the serving loop ends and the
+    /// owner exits, releasing the profile lock (POSIX parity).
+    shutdown_requested: bool,
 }
 
 impl<T: PickerTransport> Session<T> {
@@ -75,6 +78,7 @@ impl<T: PickerTransport> Session<T> {
             grants: Grants::new(crate::owner_grants::budget::Budget::from_startup_env()),
             trust: TrustApproval::default(),
             transport,
+            shutdown_requested: false,
         };
         pipe.send(Payload::HelloAccepted(HelloAccepted {
             major: MAJOR,
@@ -130,14 +134,18 @@ impl<T: PickerTransport> Session<T> {
             | Operation::Disconnect(_)
             | Operation::InspectTrust(_)
             | Operation::ApproveTrust(_)
-            | Operation::ListFolders(_)) => Ok(operation.clone()),
+            | Operation::ListFolders(_)
+            | Operation::OwnerShutdown(_)) => Ok(operation.clone()),
             _ => Err(ErrorCode::OperationDenied),
         }
     }
 
     fn issue(&mut self, request: Request) -> ProofGrantReply {
         let grant = self.validate(&request).and_then(|operation| {
-            self.storage.available()?;
+            // Like POSIX, the drain-time shutdown needs no storage admission.
+            if !matches!(operation, Operation::OwnerShutdown(_)) {
+                self.storage.available()?;
+            }
             self.grants.issue(
                 &request,
                 crate::owner_grants::Binding {
@@ -188,14 +196,17 @@ impl<T: PickerTransport> Session<T> {
         id: &[u8],
         operation: Operation,
     ) -> RunResult<Result<Outcome, ErrorCode>> {
-        if !matches!(operation, Operation::Connect(_) | Operation::Disconnect(_))
-            && let Err(error) = self.storage.allow_network()
+        if !matches!(
+            operation,
+            Operation::Connect(_) | Operation::Disconnect(_) | Operation::OwnerShutdown(_)
+        ) && let Err(error) = self.storage.allow_network()
         {
             return Ok(Err(error));
         }
         let reply = match operation {
             Operation::Connect(_) => return self.transition(pipe, id, false),
             Operation::Disconnect(_) => return self.transition(pipe, id, true),
+            Operation::OwnerShutdown(_) => Ok(self.shutdown()),
             Operation::InspectTrust(_) => self.trust.inspect(&self.transport).map(Outcome::Trust),
             Operation::ApproveTrust(approval) => self
                 .trust
@@ -208,6 +219,20 @@ impl<T: PickerTransport> Session<T> {
             _ => Err(ErrorCode::OperationDenied),
         };
         Ok(reply)
+    }
+
+    /// The one-shot picker holds no master, lease or attach record: each
+    /// operation's SSH child is reaped before its reply. Shutdown therefore
+    /// revokes pending grants and trust challenges and ends the session.
+    fn shutdown(&mut self) -> Outcome {
+        self.grants.revoke_pending();
+        self.trust.revoke();
+        self.shutdown_requested = true;
+        Outcome::OwnerShutdown(OwnerShutdownReport {
+            masters_closed: 0,
+            leases_closed: 0,
+            attach_cleared: true,
+        })
     }
 
     fn transition(

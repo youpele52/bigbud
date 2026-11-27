@@ -60,5 +60,6 @@ export interface SidebarRemoteWorkspaceAddActionsOutput {
   readonly isUnlockingRemoteWorkspaceKey: boolean;
   readonly closeRemoteWorkspaceUnlockDialog: () => void;
   readonly setRemoteWorkspaceUnlockPassphrase: (passphrase: string) => void;
-  readonly submitRemoteWorkspaceUnlock: () => Promise<void>;
+  /** `true` after a keyboard-interactive login (U26) already unlocked the target. */
+  readonly submitRemoteWorkspaceUnlock: (authenticated?: boolean) => Promise<void>;
 }

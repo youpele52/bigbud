@@ -245,7 +245,10 @@ fn production_verb(operation: &Operation) -> bool {
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     let peer = false;
     peer || agent
-        || matches!(operation, Operation::OwnerShutdown(_))
+        || matches!(
+            operation,
+            Operation::OwnerShutdown(_) | Operation::ListTrustedTargets(_)
+        )
         || credential
         || opencode
         || git_upload

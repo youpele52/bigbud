@@ -52,32 +52,11 @@ impl Owner {
             }
             Operation::Connect(_) => self.transition(pipe, id, false),
             Operation::Disconnect(_) => self.transition(pipe, id, true),
-            Operation::InspectTrust(_) => {
-                let transport = transport!();
-                #[cfg(target_os = "linux")]
-                if let Some(jump) = &mut self.jump_picker {
-                    return Ok(jump
-                        .inspect_trust(transport, self.generation)
-                        .map(Outcome::Trust));
-                }
-                Ok(self.trust.inspect(transport).map(Outcome::Trust))
-            }
-            Operation::ApproveTrust(approval) => {
-                let transport = transport!();
-                #[cfg(target_os = "linux")]
-                if let Some(jump) = &mut self.jump_picker {
-                    return Ok(jump
-                        .approve_trust(transport, self.generation, &approval.challenge)
-                        .map(Outcome::Trust));
-                }
-                Ok(self
-                    .trust
-                    .approve(transport, &approval.challenge)
-                    .map(|trust| {
-                        self.reconnect.reset();
-                        Outcome::Trust(trust)
-                    }))
-            }
+            // Trust inspection/approval and the verified-target record
+            // (owner/dispatch.trust.rs, owner/trusted_targets.rs).
+            operation @ (Operation::InspectTrust(_)
+            | Operation::ApproveTrust(_)
+            | Operation::ListTrustedTargets(_)) => Ok(self.dispatch_trust(operation)),
             #[cfg(target_os = "linux")]
             Operation::UnlockPosixPassword(_) => Ok(self.unlock_synthetic_posix_password()),
             #[cfg(not(target_os = "linux"))]
@@ -189,60 +168,8 @@ impl Owner {
             operation @ (Operation::GitReceiveOpen(_)
             | Operation::GitReceiveStatus(_)
             | Operation::GitReceiveClose(_)) => Ok(self.dispatch_git_receive(operation)),
-            // W2 T-backend production leases (owner/backend.rs).
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
-            operation @ (Operation::DeploymentStepOpen(_)
-            | Operation::DeploymentStepStatus(_)
-            | Operation::DeploymentStepCancel(_)
-            | Operation::ClientRelayLeaseOpen(_)
-            | Operation::ClientRelayLeaseStatus(_)
-            | Operation::ClientRelayLeaseClose(_)) => Ok(self.dispatch_backend(operation)),
-            #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-            Operation::DeploymentStepOpen(_)
-            | Operation::DeploymentStepStatus(_)
-            | Operation::DeploymentStepCancel(_)
-            | Operation::ClientRelayLeaseOpen(_)
-            | Operation::ClientRelayLeaseStatus(_)
-            | Operation::ClientRelayLeaseClose(_) => Ok(Err(ErrorCode::OperationDenied)),
-            // U25 remote-agent control leases (owner/agent_control.rs).
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
-            operation @ (Operation::AgentControlOpen(_)
-            | Operation::AgentControlStatus(_)
-            | Operation::AgentControlCancel(_)
-            | Operation::AgentProxyLeaseOpen(_)
-            | Operation::AgentProxyLeaseStatus(_)
-            | Operation::AgentProxyLeaseClose(_)) => Ok(self.dispatch_agent_control(operation)),
-            #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-            Operation::AgentControlOpen(_)
-            | Operation::AgentControlStatus(_)
-            | Operation::AgentControlCancel(_)
-            | Operation::AgentProxyLeaseOpen(_)
-            | Operation::AgentProxyLeaseStatus(_)
-            | Operation::AgentProxyLeaseClose(_) => Ok(Err(ErrorCode::OperationDenied)),
             // Drain-time owner shutdown (owner/shutdown.rs), production only.
             Operation::OwnerShutdown(_) => Ok(self.shutdown_for_drain()),
-            // In-app password and key passphrase (owner/credential.rs).
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
-            operation @ (Operation::InspectCredential(_)
-            | Operation::CredentialUnlockOpen(_)
-            | Operation::CredentialUnlockCommit(_)
-            | Operation::CredentialLock(_)) => Ok(self.execute_credential(operation)),
-            #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-            Operation::InspectCredential(_)
-            | Operation::CredentialUnlockOpen(_)
-            | Operation::CredentialUnlockCommit(_)
-            | Operation::CredentialLock(_) => Ok(Err(ErrorCode::OperationDenied)),
-            // W2 T-prov production provider leases (owner/provider_lease.rs).
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
-            operation @ (Operation::ProbeProvider(_)
-            | Operation::ProviderLeaseOpen(_)
-            | Operation::ProviderLeaseStatus(_)
-            | Operation::ProviderLeaseClose(_)) => Ok(self.execute_provider_lease(operation)),
-            #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-            Operation::ProbeProvider(_)
-            | Operation::ProviderLeaseOpen(_)
-            | Operation::ProviderLeaseStatus(_)
-            | Operation::ProviderLeaseClose(_) => Ok(Err(ErrorCode::OperationDenied)),
             Operation::GitTrackedPush(operand) => Ok(Ok(self.receive_tracked_push(*operand))),
             Operation::WorkspaceGit(operand) => Ok(transport!()
                 .execute_workspace_git(&operand)
@@ -332,21 +259,6 @@ impl Owner {
             Operation::ProofRunAcpCommand(operand) => Ok(transport!()
                 .run_acp_command(&operand)
                 .map(Outcome::ProofAcpCommand)),
-            // W2 T-shell production exec leases (see `owner/shell_lease.rs`).
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
-            operation @ (Operation::RunThreadShell(_)
-            | Operation::RunProviderWorkspaceShell(_)
-            | Operation::RunAcpCommand(_)
-            | Operation::RunAcpShell(_)
-            | Operation::ShellStatus(_)
-            | Operation::ShellClose(_)) => Ok(self.dispatch_shell(operation)),
-            #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-            Operation::RunThreadShell(_)
-            | Operation::RunProviderWorkspaceShell(_)
-            | Operation::RunAcpCommand(_)
-            | Operation::RunAcpShell(_)
-            | Operation::ShellStatus(_)
-            | Operation::ShellClose(_) => Ok(Err(ErrorCode::OperationDenied)),
             Operation::AgentAction(operand) => {
                 Ok(self.agent_action(&operand).map(Outcome::ProofAgentAction))
             }
@@ -361,24 +273,43 @@ impl Owner {
             Operation::ProofInspectPeerHostKey(operand) => Ok(transport!()
                 .inspect_peer_host_key(&operand)
                 .map(Outcome::ProofPeerHostKey)),
-            // U24 production peer enrollment and relay (owner-wide).
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
-            operation @ (Operation::EnsurePeerCoordinatorKey(_)
-            | Operation::InspectPeerHostKey(_)
-            | Operation::ApprovePeerPin(_)
-            | Operation::RevokePeerPin(_)) => Ok(self.dispatch_peer_enrollment(operation)),
-            #[cfg(any(target_os = "macos", target_os = "linux"))]
-            operation @ (Operation::PeerRelayOpen(_)
-            | Operation::PeerRelayStatus(_)
-            | Operation::PeerRelayClose(_)) => Ok(self.dispatch_peer_relay(operation)),
-            #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-            Operation::EnsurePeerCoordinatorKey(_)
+            // Per-target production leases and owner-wide peer verbs (dispatch.leases.rs).
+            operation @ (Operation::DeploymentStepOpen(_)
+            | Operation::DeploymentStepStatus(_)
+            | Operation::DeploymentStepCancel(_)
+            | Operation::ClientRelayLeaseOpen(_)
+            | Operation::ClientRelayLeaseStatus(_)
+            | Operation::ClientRelayLeaseClose(_)
+            | Operation::AgentControlOpen(_)
+            | Operation::AgentControlStatus(_)
+            | Operation::AgentControlCancel(_)
+            | Operation::AgentProxyLeaseOpen(_)
+            | Operation::AgentProxyLeaseStatus(_)
+            | Operation::AgentProxyLeaseClose(_)
+            | Operation::InspectCredential(_)
+            | Operation::CredentialUnlockOpen(_)
+            | Operation::CredentialUnlockCommit(_)
+            | Operation::CredentialLock(_)
+            | Operation::KeyboardInteractiveBegin(_)
+            | Operation::KeyboardInteractiveAnswer(_)
+            | Operation::KeyboardInteractiveCancel(_)
+            | Operation::ProbeProvider(_)
+            | Operation::ProviderLeaseOpen(_)
+            | Operation::ProviderLeaseStatus(_)
+            | Operation::ProviderLeaseClose(_)
+            | Operation::RunThreadShell(_)
+            | Operation::RunProviderWorkspaceShell(_)
+            | Operation::RunAcpCommand(_)
+            | Operation::RunAcpShell(_)
+            | Operation::ShellStatus(_)
+            | Operation::ShellClose(_)
+            | Operation::EnsurePeerCoordinatorKey(_)
             | Operation::InspectPeerHostKey(_)
             | Operation::ApprovePeerPin(_)
             | Operation::RevokePeerPin(_)
             | Operation::PeerRelayOpen(_)
             | Operation::PeerRelayStatus(_)
-            | Operation::PeerRelayClose(_) => Ok(Err(ErrorCode::OperationDenied)),
+            | Operation::PeerRelayClose(_)) => Ok(self.dispatch_production_lease(operation)),
             // Reserved transfer boundary (C15). Unreachable here; see the early
             // refusal above and `owner/transfer_fixture*.rs` (cfg(test)).
             Operation::TransferStream(_) | Operation::PackagedRsync(_) => {
@@ -388,7 +319,15 @@ impl Owner {
     }
 }
 
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "linux")),
+    allow(unused_imports)
+)]
+#[path = "dispatch.leases.rs"]
+mod leases;
 #[path = "dispatch.scope.rs"]
 mod scope;
+#[path = "dispatch.trust.rs"]
+mod trust;
 use scope::is_agent_control;
 pub(super) use scope::needs_storage;

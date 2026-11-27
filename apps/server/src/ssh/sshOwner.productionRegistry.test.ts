@@ -82,6 +82,14 @@ vi.mock("./sshOwnerProductionHydration.ts", async (importOriginal) => {
   };
 });
 
+vi.mock("./sshOwnerWriterEpoch.ts", async (importOriginal) => {
+  const { Effect: E } = await import("effect");
+  return {
+    ...(await importOriginal<typeof import("./sshOwnerWriterEpoch.ts")>()),
+    installSshOwnerWriterEpoch: () => E.succeed({ kind: "hydrated" }),
+  };
+});
+
 const resolvedPrimary = vi.hoisted(() => ({
   targetId: "ssh:primary",
   kind: "structured" as const,

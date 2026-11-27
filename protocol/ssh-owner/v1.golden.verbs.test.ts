@@ -128,6 +128,12 @@ test("W7 promoted every frozen proof_* operation to its production name", () => 
       { name: "credential_lock", field: 193 },
       // Drain-time owner shutdown (v1.owner_shutdown.proto).
       { name: "owner_shutdown", field: 194 },
+      // U26 keyboard-interactive login (v1.keyboard_interactive.proto).
+      { name: "keyboard_interactive_begin", field: 204 },
+      { name: "keyboard_interactive_answer", field: 205 },
+      { name: "keyboard_interactive_cancel", field: 206 },
+      // Owner-private verified-target record (v1.trusted_targets.proto).
+      { name: "list_trusted_targets", field: 210 },
     ],
   );
 

@@ -44,6 +44,10 @@ pub(super) use identity::write_identity_fixture;
 mod process;
 pub(super) use process::ssh_failure;
 mod recipe;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod route;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod route_trust;
 pub(crate) use recipe::RecipeOutput;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[path = "transport/workspace/guarded_recipe.rs"]
@@ -56,6 +60,7 @@ mod trust;
 mod trust_store;
 pub(super) mod workspace;
 pub(super) mod workspace_mode;
+mod workspace_ops;
 
 use super::config::{self, HostVerification, ResolvedConfig, SshTimers};
 use super::openssh_image::Images;
@@ -132,6 +137,9 @@ pub(super) struct Transport {
     /// In-app credential need and the unlocked master's control path.
     credential: credential::CredentialMode,
     mux: credential::MuxPath,
+    /// U27: the hop legs before this destination, or `None` when direct.
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    route: Option<route::JumpRoute>,
 }
 
 // Keep the exact pin alive while the SSH client can still be authenticating.
@@ -272,79 +280,9 @@ impl Transport {
             workspace_write_stage: workspace::staged_write::Stage::new(),
             credential,
             mux: credential::MuxPath::default(),
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            route: None,
         })
-    }
-
-    pub(super) fn read_workspace(
-        &self,
-        operand: &v1::ProofWorkspaceRead,
-    ) -> Result<v1::ProofWorkspaceFile, ErrorCode> {
-        workspace::read(self, operand)
-    }
-
-    pub(super) fn list_workspace_directory(
-        &self,
-        operand: &v1::ProofWorkspaceList,
-    ) -> Result<v1::ProofWorkspaceDirectory, ErrorCode> {
-        workspace::directory::list(self, operand)
-    }
-
-    pub(super) fn snapshot_workspace_directory(
-        &self,
-        operand: &v1::ProofWorkspaceList,
-    ) -> Result<v1::ProofWorkspaceSnapshotResult, ErrorCode> {
-        workspace::snapshot::snapshot(self, operand)
-    }
-
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
-    pub(super) fn snapshot_workspace_directory_cancellable(
-        &self,
-        operand: &v1::ProofWorkspaceList,
-        cancelled: impl Fn() -> bool,
-    ) -> Result<v1::ProofWorkspaceSnapshotResult, ErrorCode> {
-        workspace::snapshot::snapshot_cancellable(self, operand, cancelled)
-    }
-
-    pub(super) fn index_workspace(
-        &self,
-        operand: &v1::ProofWorkspaceIndex,
-    ) -> Result<v1::ProofWorkspaceIndexResult, ErrorCode> {
-        workspace::index::index(self, operand)
-    }
-
-    pub(super) fn write_workspace(
-        &self,
-        operand: &v1::ProofWorkspaceWrite,
-    ) -> Result<(), ErrorCode> {
-        workspace::write::write(self, operand)
-    }
-
-    pub(super) fn create_workspace_directory(
-        &self,
-        operand: &v1::ProofWorkspaceCreateDirectory,
-    ) -> Result<v1::ProofWorkspaceEntryMutation, ErrorCode> {
-        workspace::directory_ops::create_directory(self, operand)
-    }
-
-    pub(super) fn delete_workspace_entry(
-        &self,
-        operand: &v1::ProofWorkspaceDeleteEntry,
-    ) -> Result<v1::ProofWorkspaceEntryMutation, ErrorCode> {
-        workspace::directory_ops::delete_entry(self, operand)
-    }
-
-    pub(super) fn search_workspace_contents(
-        &self,
-        operand: &v1::ProofWorkspaceContentSearch,
-    ) -> Result<v1::ProofWorkspaceContentMatches, ErrorCode> {
-        workspace::search::search(self, operand)
-    }
-
-    pub(super) fn execute_workspace_git(
-        &self,
-        operand: &v1::ProofWorkspaceGit,
-    ) -> Result<v1::ProofWorkspaceGitResult, ErrorCode> {
-        workspace::git::execute(self, operand)
     }
 
     pub(super) fn sample_health(&self) -> Result<v1::ProofHealth, ErrorCode> {

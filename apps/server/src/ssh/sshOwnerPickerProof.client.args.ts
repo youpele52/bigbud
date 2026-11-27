@@ -82,6 +82,9 @@ export function pickerProofLaunchArgs(
           ]),
       ...attach,
       ...workspace,
+      ...(production.forwardAgentSocket === undefined
+        ? []
+        : ["--forward-agent-socket", production.forwardAgentSocket]),
       // A non-surviving owner retires with its launcher (FD 3 is the lifetime socket).
       ...(sshOwnerBindingTiedToLauncher(production.profileBindingText)
         ? ["--launcher-lifetime"]

@@ -44,6 +44,14 @@ export function makeWaitingDispatch<T>(
   };
 }
 
+/** Owner-private verified-target record (Request 210): accepts only the id list. */
+export const makeListTrustedTargets =
+  (execute: (operation: PickerProofOperation) => Promise<Outcome>) =>
+  async (): Promise<ReadonlyArray<string>> => {
+    const outcome = await execute({ kind: "listTrustedTargets" });
+    return outcome.kind === "trustedTargets" ? outcome.value : invalid();
+  };
+
 /** Drain-time owner shutdown (Request 194): accepts only the shutdown report. */
 export const makeOwnerShutdown =
   (execute: (operation: PickerProofOperation) => Promise<Outcome>) =>

@@ -101,7 +101,7 @@ export function makeLiveBackendDrainHandler(deps: LiveBackendDrainDeps): Backend
     if (running) return { v: 1, ok: true, status: "busy" };
     running = true;
     const stops: BackendDrainStopReport[] = [];
-    let owner: { masters: number; leases: number } | undefined;
+    let owner: { masters: number; leases: number; attachCleared?: boolean } | undefined;
     let ownerReport: OwnerDrainReport | undefined;
     const reported = (stop: Effect.Effect<unknown, Error>) =>
       stop.pipe(
@@ -143,8 +143,16 @@ export function makeLiveBackendDrainHandler(deps: LiveBackendDrainDeps): Backend
           closeOwnedMasters: deps.closeOwnedMasters.pipe(
             Effect.tap((closed) =>
               Effect.sync(() => {
-                owner = { masters: closed.closed, leases: closed.leases ?? 0 };
-                ownerReport = { ...closed, leases: closed.leases ?? 0 };
+                const report: OwnerDrainReport = { ...closed, leases: closed.leases ?? 0 };
+                ownerReport = report;
+                // The answer carries the same counts and attach outcome as B's record.
+                owner = {
+                  masters: report.closed,
+                  leases: report.leases,
+                  ...(report.attachCleared === undefined
+                    ? {}
+                    : { attachCleared: report.attachCleared }),
+                };
               }),
             ),
           ),

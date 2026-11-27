@@ -43,6 +43,8 @@ pub(crate) struct Pending {
 pub(crate) struct CredentialLane {
     pub(crate) pending: Option<Pending>,
     failures: Option<(Token, u8)>,
+    /// U26: the answer channel of the keyboard-interactive prompt in flight.
+    keyboard: Option<keyboard::Pending>,
 }
 
 impl CredentialLane {
@@ -66,6 +68,9 @@ pub(super) fn production_verb(operation: &Operation) -> bool {
             | Operation::CredentialUnlockOpen(_)
             | Operation::CredentialUnlockCommit(_)
             | Operation::CredentialLock(_)
+            | Operation::KeyboardInteractiveBegin(_)
+            | Operation::KeyboardInteractiveAnswer(_)
+            | Operation::KeyboardInteractiveCancel(_)
     )
 }
 
@@ -126,9 +131,19 @@ fn same_uid(stream: &std::os::unix::net::UnixStream) -> bool {
 
 /// Exactly one same-uid connection, read to EOF; the socket is removed first.
 fn receive(pending: &mut Pending, secret: &mut Wiped) -> Result<usize, ErrorCode> {
+    receive_from(&pending.listener, &mut pending.socket, secret)
+}
+
+/// Exactly one same-uid connection on `listener`, read to EOF into `secret`;
+/// `socket` is removed before anything is read.
+fn receive_from(
+    listener: &UnixListener,
+    socket: &mut Option<ForwardSocket>,
+    secret: &mut Wiped,
+) -> Result<usize, ErrorCode> {
     let deadline = Instant::now() + SECRET_DEADLINE;
     let stream = loop {
-        match pending.listener.accept() {
+        match listener.accept() {
             Ok((stream, _)) => break stream,
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {}
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
@@ -139,7 +154,7 @@ fn receive(pending: &mut Pending, secret: &mut Wiped) -> Result<usize, ErrorCode
         }
         thread::sleep(POLL);
     };
-    if let Some(socket) = pending.socket.take() {
+    if let Some(socket) = socket.take() {
         socket.close().map_err(|_| ErrorCode::OwnerUnavailable)?;
     }
     if !same_uid(&stream) {
@@ -171,11 +186,25 @@ fn receive(pending: &mut Pending, secret: &mut Wiped) -> Result<usize, ErrorCode
     Ok(length)
 }
 
+/// A fresh private entry socket (`mkdtemp` 0700 directory, one socket).
+fn open_entry() -> Result<(UnixListener, ForwardSocket, String), ErrorCode> {
+    let socket = ForwardSocket::new().map_err(|_| ErrorCode::OwnerUnavailable)?;
+    let listener = UnixListener::bind(socket.path()).map_err(|_| ErrorCode::OwnerUnavailable)?;
+    listener
+        .set_nonblocking(true)
+        .map_err(|_| ErrorCode::OwnerUnavailable)?;
+    let socket_path = socket.path().to_string_lossy().into_owned();
+    Ok((listener, socket, socket_path))
+}
+
 impl Owner {
     pub(super) fn execute_credential(
         &mut self,
         operation: Operation,
     ) -> Result<Outcome, ErrorCode> {
+        if keyboard::verb(&operation) {
+            return self.execute_keyboard_interactive(operation);
+        }
         let generation = self.generation;
         let transport = super::present(&self.transport)?;
         let mode = transport.credential_mode();
@@ -191,13 +220,7 @@ impl Owner {
                 }
                 // A new entry replaces (and removes) any earlier unused one.
                 self.lanes.credential.pending = None;
-                let socket = ForwardSocket::new().map_err(|_| ErrorCode::OwnerUnavailable)?;
-                let listener =
-                    UnixListener::bind(socket.path()).map_err(|_| ErrorCode::OwnerUnavailable)?;
-                listener
-                    .set_nonblocking(true)
-                    .map_err(|_| ErrorCode::OwnerUnavailable)?;
-                let socket_path = socket.path().to_string_lossy().into_owned();
+                let (listener, socket, socket_path) = open_entry()?;
                 self.lanes.credential.pending = Some(Pending {
                     lease,
                     kind: mode,
@@ -249,6 +272,7 @@ impl Owner {
             }
             Operation::CredentialLock(_) => {
                 self.lanes.credential.pending = None;
+                self.lanes.credential.keyboard = None;
                 if let Some(master) = self.lanes.master.as_mut() {
                     master.lock_credential(generation)?;
                 }
@@ -274,6 +298,9 @@ impl Owner {
         })
     }
 }
+
+#[path = "credential.keyboard.rs"]
+mod keyboard;
 
 #[cfg(test)]
 #[path = "credential.tests.rs"]

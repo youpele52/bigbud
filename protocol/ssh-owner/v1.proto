@@ -17,6 +17,8 @@ import "v1.agent_control.proto";
 import "v1.system_status.proto";
 import "v1.credential.proto";
 import "v1.owner_shutdown.proto";
+import "v1.keyboard_interactive.proto";
+import "v1.trusted_targets.proto";
 
 // Private local owner proof; no caller-supplied SSH argv, env, auth flags or forwarding.
 //
@@ -207,7 +209,7 @@ message Request {
   // disposable native fixture (`owner/transfer_fixture*.rs`, cfg(test))
   // exercises them. See v1.transfer.proto.
   oneof operation {
-    Empty inspect_trust = 10;
+    InspectTrust inspect_trust = 10;
     ApproveTrust approve_trust = 11;
     Empty connect = 12;
     Empty disconnect = 13;
@@ -362,6 +364,14 @@ message Request {
     CredentialLock credential_lock = 193;
     // Drain-time owner shutdown (see v1.owner_shutdown.proto). Owner-wide.
     OwnerShutdown owner_shutdown = 194;
+    // U26 keyboard-interactive login (see v1.keyboard_interactive.proto). Each
+    // answer travels only over an owner-made per-prompt socket, never a frame.
+    KeyboardInteractiveBegin keyboard_interactive_begin = 204;
+    KeyboardInteractiveAnswer keyboard_interactive_answer = 205;
+    KeyboardInteractiveCancel keyboard_interactive_cancel = 206;
+    // Owner-private verified-target record (see v1.trusted_targets.proto).
+    // Owner-wide and read-only.
+    ListTrustedTargets list_trusted_targets = 210;
   }
 }
 
@@ -369,8 +379,17 @@ message Request {
 // challenge to the target, key type/fingerprint, effective trust policy,
 // generation and epoch. Revalidate at approval and at live admission; reject
 // stale approval, changed or revoked keys before supplying credentials.
+// U27: an empty operand inspects the whole route (first leg needing
+// approval). `jump_leg` (1-based, the destination last) asks for that leg;
+// an earlier unpinned leg is then `trustRequired` with its JumpFailure.
+message InspectTrust {
+  optional uint32 jump_leg = 1;
+}
+
 message ApproveTrust {
   bytes challenge = 1;
+  // U27: when present, must name the leg the challenge was issued for.
+  optional uint32 jump_leg = 2;
 }
 
 // Authorized picker scope only. Pass path as data to the fixed owner script;
@@ -573,6 +592,10 @@ message Reply {
     CredentialUnlockLease credential_unlock_lease = 107;
     // Drain-time owner shutdown report (v1.owner_shutdown.proto).
     OwnerShutdownReport owner_shutdown = 108;
+    // U26 keyboard-interactive prompt (v1.keyboard_interactive.proto).
+    KeyboardInteractivePrompt keyboard_interactive_prompt = 113;
+    // Owner-private verified-target record (v1.trusted_targets.proto).
+    TrustedTargets trusted_targets = 116;
   }
 }
 
@@ -677,6 +700,12 @@ enum ErrorCode {
   // An authenticated attach named another owner artifact identity (install path
   // or executable bytes). The owner refused the session and shuts down.
   ERROR_CODE_OWNER_ARTIFACT_MISMATCH = 82;
+  // U26: a keyboard-interactive prompt was not answered within its deadline.
+  // The login master was reaped; no attempt was counted.
+  ERROR_CODE_KEYBOARD_INTERACTIVE_PROMPT_EXPIRED = 86;
+  // U26: the server asked more than eight prompts in one login. The login
+  // master was reaped; no answer was released for the extra prompt.
+  ERROR_CODE_KEYBOARD_INTERACTIVE_PROMPT_LIMIT = 87;
 }
 
 message Trust {
@@ -685,6 +714,8 @@ message Trust {
   string key_type = 3;
   string fingerprint = 4;
   uint32 jump_leg = 5; // Zero for direct inspection, otherwise one through five.
+  uint32 jump_legs = 6; // U27: legs in the route (hops plus destination); zero when direct.
+  string jump_host = 7; // U27: the inspected leg's known-hosts label.
 }
 
 enum TrustState {

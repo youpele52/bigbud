@@ -6,9 +6,9 @@ const CA_DEADLINE: Duration = Duration::from_secs(8);
 
 impl Transport {
     /// U15 Git upload lease: the target's own pinned trust policy (key or
-    /// policy CA), no forwarding, no agent-backed identity, no connector route.
+    /// policy CA), no fixture agent (U28), no connector route.
     pub(in super::super) fn pinned_git_upload_ssh(&self) -> Result<PinnedSsh, ErrorCode> {
-        if self.proof_agent.is_some() || self.config.dev_interactive_terminal {
+        if self.agent_refused() || self.config.dev_interactive_terminal {
             return Err(ErrorCode::ConfigUnsupported);
         }
         self.revalidate_policy()?;

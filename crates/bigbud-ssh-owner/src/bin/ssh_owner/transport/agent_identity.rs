@@ -41,6 +41,18 @@ impl Transport {
         }
     }
 
+    /// U28: like OpenSSH, `ForwardAgent yes` without an `IdentityAgent` uses
+    /// the launcher's agent socket. Only such a host binds it; an unusable
+    /// socket leaves nothing to forward instead of failing the target.
+    pub(in super::super) fn bind_forward_agent(&mut self, path: &Path) {
+        let wanted = self.policy.as_ref().is_some_and(|policy| {
+            policy.forward_agent && policy.identity_agent == IdentityAgent::Absent
+        });
+        if wanted && self.proof_agent.is_none() {
+            self.proof_agent = ProofAgent::bind(path).ok();
+        }
+    }
+
     pub(super) fn revalidate_proof_agent(&self) -> Result<(), ErrorCode> {
         if let Some(agent) = &self.proof_agent
             && PathStamp::read(&agent.path)? != agent.stamp
@@ -48,6 +60,27 @@ impl Transport {
             return Err(UNSUPPORTED);
         }
         Ok(())
+    }
+
+    /// U28: an agent bound for a production target comes from the user's own
+    /// `IdentityAgent` or `ForwardAgent` config and is admitted like plain `ssh`;
+    /// fixture lanes keep refusing any agent.
+    pub(super) fn agent_refused(&self) -> bool {
+        self.proof_agent.is_some() && !self.facts.production()
+    }
+
+    /// U28: `ForwardAgent=yes` only for a host whose config asks for it and
+    /// only when the owner has bound an agent socket for this transport.
+    pub(super) fn forward_agent_option(&self) -> &'static str {
+        let requested = self
+            .policy
+            .as_ref()
+            .is_some_and(|policy| policy.forward_agent);
+        if requested && self.proof_agent.is_some() {
+            "ForwardAgent=yes"
+        } else {
+            "ForwardAgent=no"
+        }
     }
 
     pub(super) fn apply_proof_agent(&self, ssh: &mut Command) -> Result<(), ErrorCode> {

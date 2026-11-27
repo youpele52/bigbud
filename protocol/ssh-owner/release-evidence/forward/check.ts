@@ -55,6 +55,42 @@ function checkStorage(expected: Plan, run: Observations) {
   }
 }
 
+type Acknowledged = Extract<
+  Observations["retirements"][number],
+  { readonly status: "acknowledged-retirement" }
+>;
+
+/**
+ * Finding 7: B may adopt A's surviving terminal host for local panes only after B took its
+ * inventory and `retireSshSpawn` acknowledged exactly every managed-SSH lease in it. An empty
+ * inventory needs no retirement request; any other gap fails.
+ */
+function checkAcknowledgedRetirement(
+  retirement: Acknowledged,
+  run: Observations,
+  sequences: Set<number>,
+) {
+  const { inventorySeq, sshLeases, retireSeq, retiredLeases, adoption } = retirement;
+  const confirmed =
+    sshLeases.length === 0
+      ? retireSeq === null && retiredLeases.length === 0
+      : retireSeq !== null &&
+        inventorySeq < retireSeq &&
+        same(retiredLeases.toSorted(), sshLeases.toSorted());
+  if (!confirmed) throw new Error("Retained host adopted without confirmed SSH-spawn retirement");
+  const steps = [inventorySeq, ...(retireSeq === null ? [] : [retireSeq]), adoption.seq];
+  if (
+    inventorySeq <= run.bStart.seq ||
+    adoption.seq <= (retireSeq ?? inventorySeq) ||
+    adoption.seq >= run.captureEnd ||
+    adoption.adopter !== run.bStart.process.instance ||
+    steps.some((seq) => sequences.has(seq))
+  ) {
+    throw new Error("Retained host adoption is out of order or not by the B writer");
+  }
+  for (const seq of steps) sequences.add(seq);
+}
+
 function checkProcesses(expected: Plan, run: Observations) {
   const { before, boundary, bStart, takeover, admission } = run;
   if (
@@ -82,7 +118,16 @@ function checkProcesses(expected: Plan, run: Observations) {
     throw new Error("Expected a unique A process inventory with a launcher and DB holder");
   }
   const sequences = new Set<number>();
-  for (const { component, exit, seq } of run.retirements) {
+  for (const retirement of run.retirements) {
+    if (retirement.status === "acknowledged-retirement") {
+      const entry = inventory.get(retirement.component);
+      if (!entry || entry.role !== "retained-host" || !same(entry.process, retirement.host))
+        throw new Error("Acknowledged retirement is not for a frozen retained terminal host");
+      checkAcknowledgedRetirement(retirement, run, sequences);
+      inventory.delete(retirement.component);
+      continue;
+    }
+    const { component, exit, seq } = retirement;
     const entry = inventory.get(component);
     if (
       !entry ||
@@ -132,7 +177,9 @@ function checkProcesses(expected: Plan, run: Observations) {
   const lockHolder = expected.aInventory.find(
     ({ role, process }) => role === "launcher" && process.instance === before.lock,
   );
-  const lockExit = run.retirements.find(({ exit }) => exit.instance === before.lock);
+  const lockExit = run.retirements
+    .flatMap((retirement) => (retirement.status === "verified-exit" ? [retirement] : []))
+    .find(({ exit }) => exit.instance === before.lock);
   if (
     !lockHolder ||
     !lockExit ||

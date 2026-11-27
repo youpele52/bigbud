@@ -9,6 +9,8 @@ pub(super) struct Master {
     pub(super) death_watch: Option<super::owner_death::Watch>,
     /// The owner-launched route helper whose pipes are the master's stdio.
     pub(super) connector: Option<Child>,
+    /// Kills `connector` when the owner exits, including SIGKILL.
+    pub(super) connector_watch: Option<super::owner_death::Watch>,
     pub(super) recovery: Option<recovery::Recovery>,
     pub(super) socket: Option<Stamp>,
     pub(super) closing: bool,

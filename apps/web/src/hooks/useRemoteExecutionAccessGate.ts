@@ -28,15 +28,17 @@ export interface RemoteExecutionAccessGate {
   readonly closeRemoteExecutionAuthDialog: () => void;
   readonly setRemoteExecutionAuthSecret: (secret: string) => void;
   readonly submitRemoteExecutionAuth: () => Promise<void>;
+  /** U26: continue the pending action after a keyboard-interactive login unlocked the target. */
+  readonly completeRemoteExecutionAuth: () => Promise<void>;
 }
 
 /** Submits the global auth dialog; a non-auth failure offers Retry through the access check. */
-export async function submitPendingRemoteExecutionAuth(): Promise<void> {
+export async function submitPendingRemoteExecutionAuth(authenticated = false): Promise<void> {
   const pending = useRemoteAccessStore.getState().pendingAction;
   await submitAuth(() => {
     if (pending)
       void beginRemoteExecutionTargetAccessCheck({ ...pending, resumeOnUnlockOnly: false });
-  });
+  }, authenticated);
 }
 
 export function useRemoteExecutionAccessGate(): RemoteExecutionAccessGate {
@@ -96,5 +98,6 @@ export function useRemoteExecutionAccessGate(): RemoteExecutionAccessGate {
     closeRemoteExecutionAuthDialog,
     setRemoteExecutionAuthSecret,
     submitRemoteExecutionAuth: submitPendingRemoteExecutionAuth,
+    completeRemoteExecutionAuth: () => submitPendingRemoteExecutionAuth(true),
   };
 }

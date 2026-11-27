@@ -35,6 +35,7 @@ mod identity_agent;
 mod ignore_unknown;
 mod include;
 pub(super) mod jump;
+mod jump_proxy;
 mod paths;
 mod route_facts;
 mod send_env;
@@ -51,8 +52,9 @@ use super::v1::ErrorCode;
 use connector::ConnectorProgram;
 use diagnostic::{ConfigDiagnostic, ConfigFailure, Directive, Located};
 pub(crate) use fixed_policy::{GSSAPI_INERT_OVERRIDE, PUBKEY_ACCEPTED_ALGORITHMS};
-use fixed_policy::{RouteFamily, is_fixed_policy, is_inert};
+use fixed_policy::{RouteFamily, is_fixed_policy, is_inert, yes_no};
 pub(crate) use host_name::Host;
+pub(crate) use host_verification::CA_SIGNATURE_ALGORITHMS;
 pub(super) use host_verification::HostVerification;
 use identity_agent::AgentSetting;
 pub(super) use identity_agent::IdentityAgent;
@@ -90,12 +92,13 @@ pub(super) struct ResolvedConfig {
     pub host_key_alias: Option<String>,
     pub host_verification: HostVerification,
     pub hash_known_hosts: bool,
+    /// U28: the user's `ForwardAgent yes` for this host (agent named by `IdentityAgent`).
+    pub forward_agent: bool,
     pub send_env: SendEnv,
     pub timers: SshTimers,
     /// Restricted `nc %h %p` connector, or `None` for a direct route.
     pub connector: Option<ConnectorProgram>,
     source: SourceToken,
-    #[cfg(any(test, target_os = "linux"))]
     jump: Option<Located<Vec<jump::Hop>>>,
 }
 
@@ -213,11 +216,11 @@ pub(super) fn resolve_with_facts(
         host_verification: host_verification
             .map_or_else(HostVerification::default, |entry| entry.value),
         hash_known_hosts: settings.hash_known_hosts.unwrap_or(false),
+        forward_agent: settings.forward_agent.unwrap_or(false),
         send_env: settings.send_env,
         timers: settings.timers,
         connector: settings.connector.and_then(|connector| connector.value),
         source,
-        #[cfg(any(test, target_os = "linux"))]
         jump: settings.jump,
     })
 }
@@ -234,12 +237,11 @@ struct Settings {
     host_key_alias: Option<String>,
     host_verification: Option<Located<HostVerification>>,
     hash_known_hosts: Option<bool>,
+    forward_agent: Option<bool>,
     send_env: SendEnv,
     timers: SshTimers,
     connector: Option<Located<Option<ConnectorProgram>>>,
-    #[cfg(any(test, target_os = "linux"))]
     jump: Option<Located<Vec<jump::Hop>>>,
-    #[cfg(any(test, target_os = "linux"))]
     proxy_command: Option<ConfigDiagnostic>,
     ignore_unknown: ignore_unknown::IgnoreUnknown,
 }
@@ -256,13 +258,11 @@ impl Settings {
         facts: &RouteFacts,
     ) -> Result<(), ConfigFailure> {
         use Directive::*;
-        let _ = facts;
         let reject = |code| diagnostic.reject(code);
         match diagnostic.directive {
             SendEnv => self.send_env.add(*args).map_err(reject),
             ProxyJump => {
                 let value = args.one().map_err(reject)?;
-                #[cfg(any(test, target_os = "linux"))]
                 if facts.allow_jump {
                     let route = jump::parse_route(value, diagnostic)?;
                     self.jump.get_or_insert(Located {
@@ -276,7 +276,7 @@ impl Settings {
             UserKnownHostsFile | GlobalKnownHostsFile => {
                 self.trust.set(diagnostic, *args).map_err(reject)
             }
-            ProxyCommand => self.apply(diagnostic, args.raw(), alias).map_err(reject),
+            ProxyCommand => self.apply_proxy_command(diagnostic, args.raw(), alias, facts),
             IgnoreUnknown => {
                 self.ignore_unknown.set(args.raw());
                 Ok(())
@@ -347,12 +347,10 @@ impl Settings {
                     .get_or_insert(Located { value, diagnostic });
             }
             HashKnownHosts => {
-                let enabled = match value {
-                    value if value.eq_ignore_ascii_case("yes") => true,
-                    value if value.eq_ignore_ascii_case("no") => false,
-                    _ => return Err(UNSUPPORTED),
-                };
-                self.hash_known_hosts.get_or_insert(enabled);
+                self.hash_known_hosts.get_or_insert(yes_no(value)?);
+            }
+            ForwardAgent => {
+                self.forward_agent.get_or_insert(yes_no(value)?);
             }
             IdentityAgent => {
                 let setting = AgentSetting::parse(value)?;
@@ -381,7 +379,6 @@ impl Settings {
             ProxyCommand => {
                 // First value wins, as in OpenSSH; any active value conflicts with a jump.
                 let value = ConnectorProgram::parse(value)?;
-                #[cfg(any(test, target_os = "linux"))]
                 self.proxy_command.get_or_insert(diagnostic);
                 self.connector.get_or_insert(Located { value, diagnostic });
             }

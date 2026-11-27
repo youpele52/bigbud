@@ -49,8 +49,15 @@ export type BackendDrainResponse =
         readonly stopped: number;
         readonly owners: number;
       }>;
-      /** The SSH owner's confirmed teardown before the lock release (cutover §d1). */
-      readonly owner?: { readonly masters: number; readonly leases: number };
+      /**
+       * The SSH owner's confirmed teardown before the lock release (cutover §d1). `attachCleared`
+       * is present when the owner reported its attach-record outcome, as in B's record.
+       */
+      readonly owner?: {
+        readonly masters: number;
+        readonly leases: number;
+        readonly attachCleared?: boolean;
+      };
     }
   | {
       readonly v: 1;

@@ -20,6 +20,7 @@ import {
 } from "../terminal-host/localTerminalHost.retirementSource.ts";
 import { TerminalHostRetirementUnsupportedError } from "../terminal-host/localTerminalHost.retirement.ts";
 import { readSshOwnerHydrationSnapshot } from "./sshOwnerProductionHydration.ts";
+import { installSshOwnerWriterEpoch } from "./sshOwnerWriterEpoch.ts";
 import {
   makeSshLegacyStartupGate,
   readSshOwnerStartupState,
@@ -108,8 +109,10 @@ const bootOnce = (input: SshOwnerProductionStartupInput) =>
         ownerPresent: input.ownerPresent ?? artifactPresent(input.artifactPath),
       }).pipe(Effect.tap((read) => Effect.sync(() => void (state = read)))),
       startOrAttachOwner: input.startOwner,
+      // Takeover: install this writer's epoch (CAS) before hydration and admission.
       hydrate: (owner) =>
-        readSshOwnerHydrationSnapshot(input.sql, input.profileScope).pipe(
+        installSshOwnerWriterEpoch(input.sql).pipe(
+          Effect.andThen(readSshOwnerHydrationSnapshot(input.sql, input.profileScope)),
           Effect.flatMap((snapshot) => owner.hydrate(snapshot)),
         ),
       openAdmission: () => Effect.void,

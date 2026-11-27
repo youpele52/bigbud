@@ -217,7 +217,7 @@ fn peer_grants_and_ordinary_trust_grants_are_not_substitutable() {
         host: "192.0.2.7".into(),
         port: 22,
     });
-    let trust = Operation::InspectTrust(v1::Empty {});
+    let trust = Operation::InspectTrust(v1::InspectTrust::default());
     let relay = Operation::PeerRelayOpen(v1::PeerRelayOpen {
         lease: vec![7; 32],
         pairing_id: PAIRING.into(),

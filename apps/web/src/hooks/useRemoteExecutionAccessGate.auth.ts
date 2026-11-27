@@ -7,12 +7,18 @@ import {
 import { showRemoteExecutionFailureToast } from "./useRemoteExecutionAccessGate.checks";
 import { verifyRemoteExecutionTarget } from "./useRemoteExecutionAccessGate.verification";
 
-/** Continues the same pending action through host trust, then password/key authentication. */
-export async function submitRemoteExecutionAuth(retry: () => void): Promise<void> {
+/**
+ * Continues the same pending action through host trust, then password/key authentication.
+ * `authenticated` skips the secret step: a keyboard-interactive login already unlocked the target.
+ */
+export async function submitRemoteExecutionAuth(
+  retry: () => void,
+  authenticated = false,
+): Promise<void> {
   const state = useRemoteAccessStore.getState();
   const { pendingAction, authMode, authPromptLabel } = state;
   const secret = state.authSecret.trim();
-  if (authMode !== "host-trust" && secret.length === 0) {
+  if (!authenticated && authMode !== "host-trust" && secret.length === 0) {
     state.setAuthError(
       authMode === "password" ? "Enter the SSH password." : "Enter the SSH key passphrase.",
     );
@@ -26,12 +32,13 @@ export async function submitRemoteExecutionAuth(retry: () => void): Promise<void
   state.setAuthError(null);
   try {
     const executionTargetId = pendingAction.executionTargetId;
-    await submitSshAuthentication({
-      executionTargetId,
-      mode: authMode,
-      promptLabel: authPromptLabel,
-      secret,
-    });
+    if (!authenticated)
+      await submitSshAuthentication({
+        executionTargetId,
+        mode: authMode,
+        promptLabel: authPromptLabel,
+        secret,
+      });
     if (!pendingAction.skipAgentVerification) {
       state.setExecutionTargetCheck(executionTargetId, resolveRemoteExecutionCheckingStatus());
       await verifyRemoteExecutionTarget({

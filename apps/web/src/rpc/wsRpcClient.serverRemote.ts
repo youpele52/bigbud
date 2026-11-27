@@ -23,6 +23,7 @@ export function createServerRemoteRpcMethods(
   | "unlockSshKey"
   | "unlockSshPassword"
   | "trustSshHost"
+  | "sshKeyboardInteractive"
 > {
   return {
     listSshConfigHosts: (input) => requestSshConfigHosts(transport, input),
@@ -53,5 +54,7 @@ export function createServerRemoteRpcMethods(
       transport.request((client) => client[WS_METHODS.serverUnlockSshPassword](input)),
     trustSshHost: (input) =>
       transport.request((client) => client[WS_METHODS.serverTrustSshHost](input)),
+    sshKeyboardInteractive: (input) =>
+      transport.request((client) => client[WS_METHODS.serverSshKeyboardInteractive](input)),
   };
 }

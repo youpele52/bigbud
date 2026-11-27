@@ -52,7 +52,6 @@ pub(super) fn evaluate(
     if let Some(system) = system {
         evaluation.read(system, &system.config_name()?, false)?;
     }
-    #[cfg(any(test, target_os = "linux"))]
     super::jump::check_proxy_conflict(&evaluation.settings)?;
     Ok((evaluation.settings, evaluation.sources))
 }

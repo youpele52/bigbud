@@ -172,7 +172,8 @@ impl Registry {
                     match verified {
                         Ok(config) => {
                             if entry.transport.is_none() {
-                                let transport = production_transport(config, &descriptor)?;
+                                let transport =
+                                    production_transport(config, &descriptor, authority)?;
                                 entry.transport = Some(transport);
                                 entry.storage = None;
                             }
@@ -200,7 +201,7 @@ impl Registry {
             return Err(ErrorCode::OwnerUnavailable);
         }
         let authority = authority.ok_or(ErrorCode::ConfigUnsupported)?;
-        let transport = production_transport(authority.bind(&descriptor)?, &descriptor)?;
+        let transport = production_transport(authority.bind(&descriptor)?, &descriptor, authority)?;
         let generation = random_token().map_err(|_| ErrorCode::OwnerUnavailable)?;
         let target_id = descriptor.target_id.clone();
         self.entries.insert(
@@ -274,8 +275,12 @@ impl Registry {
     pub(crate) fn revoke_cached_lanes(&mut self) -> Result<(), ErrorCode> {
         let mut result = Ok(());
         for entry in self.entries.values_mut() {
-            if entry.transport.is_some() {
+            if let Some(transport) = &entry.transport {
                 result = result.and(entry.lanes.revoke());
+                #[cfg(any(target_os = "macos", target_os = "linux"))]
+                {
+                    result = result.and(transport.retire_jump_route());
+                }
             }
         }
         result
@@ -335,15 +340,41 @@ impl Registry {
 fn production_transport(
     config: crate::transport::TransportConfig,
     descriptor: &Descriptor,
+    authority: &TargetAuthority,
 ) -> Result<Transport, ErrorCode> {
+    // U27: hops are bound first; a route destination admits its ProxyJump.
+    let hops = authority.bind_hops(descriptor, &config)?;
+    let facts = if hops.is_empty() {
+        RouteFacts::default().with_production()
+    } else {
+        RouteFacts::default().with_production().with_jump()
+    };
     #[cfg_attr(not(unix), allow(unused_mut))]
-    let mut transport = Transport::new_with_facts(config, &RouteFacts::default().with_production())
-        .map_err(|_| ErrorCode::ConfigUnsupported)?;
+    let mut transport =
+        Transport::new_with_facts(config, &facts).map_err(|_| ErrorCode::ConfigUnsupported)?;
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    {
+        // Each hop keeps its own policy; agent forwarding stays off on hops.
+        let hops = hops
+            .into_iter()
+            .map(|(hop, facts)| Transport::new_with_facts(hop, &facts))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|_| ErrorCode::ConfigUnsupported)?;
+        transport.attach_jump_hops(hops);
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    if !hops.is_empty() {
+        return Err(ErrorCode::ConfigUnsupported);
+    }
     #[cfg(unix)]
     if descriptor.password {
         transport.require_password_credential();
     }
+    #[cfg(unix)]
+    if let Some(socket) = authority.forward_agent_socket() {
+        transport.bind_forward_agent(socket);
+    }
     #[cfg(not(unix))]
-    let _ = descriptor;
+    let _ = (descriptor, authority);
     Ok(transport)
 }

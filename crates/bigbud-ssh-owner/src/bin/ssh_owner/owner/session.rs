@@ -183,7 +183,10 @@ fn requires_target(operation: &Operation, production: bool) -> bool {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     if production
         && (super::peer_store::owner_wide_verb(operation)
-            || matches!(operation, Operation::OwnerShutdown(_)))
+            || matches!(
+                operation,
+                Operation::OwnerShutdown(_) | Operation::ListTrustedTargets(_)
+            ))
     {
         return false;
     }

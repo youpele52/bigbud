@@ -373,6 +373,8 @@ impl MasterPicker {
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[path = "posix_picker.production.rs"]
 mod production;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub(crate) use production::KeyboardAction;
 
 #[cfg(test)]
 #[path = "posix_picker.production.live.tests.rs"]

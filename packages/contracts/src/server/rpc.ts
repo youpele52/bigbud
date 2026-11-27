@@ -145,6 +145,7 @@ import { WsServerSampleSshMonitorRpc, WsServerListConnectedSshMonitorsRpc } from
 import { WsServerListRemoteFoldersRpc } from "./rpc.remoteFolders";
 import { WsSearchQueryRpc } from "./rpc.search";
 import { WsServerTrustSshHostRpc } from "./rpc.sshHostTrust";
+import { WsServerSshKeyboardInteractiveRpc } from "./rpc.sshKeyboardInteractive";
 import {
   WsOrchestrationAcknowledgeDeliveryRpc,
   WsOrchestrationAcknowledgeDeliveryBaselineRpc,
@@ -264,6 +265,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerUnlockSshKeyRpc,
   WsServerUnlockSshPasswordRpc,
   WsServerTrustSshHostRpc,
+  WsServerSshKeyboardInteractiveRpc,
   WsServerUpsertKeybindingRpc,
   WsServerGetSettingsRpc,
   WsServerUpdateSettingsRpc,

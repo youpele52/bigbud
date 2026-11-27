@@ -1,3 +1,4 @@
+import { makePickerProofTrustMethods } from "./sshOwnerPickerProof.client.trust.ts";
 import { makeProofProviderProbe } from "./sshOwnerPickerProof.client.providerLease.ts";
 import * as Effect from "effect/Effect";
 import { makePickerProofHealthClient } from "./sshOwnerPickerProof.client.health.ts";
@@ -256,12 +257,7 @@ export async function openPickerProofSession(
           targetGeneration: Uint8Array.from(state.generation),
         }),
       ),
-      inspectTrust: () => trust({ kind: "inspectTrust" }),
-      async approveTrust(challenge) {
-        if (!challenge.length || challenge.length > 1_024)
-          throw new PickerProofOwnerError("invalidOperands");
-        return trust({ kind: "approveTrust", challenge: Uint8Array.from(challenge) });
-      },
+      ...makePickerProofTrustMethods(trust),
       async connect() {
         const outcome = await runBound({ kind: "connect" });
         return outcome.kind === "connection" ? outcome.value : invalidProtocol();
@@ -348,12 +344,7 @@ export async function openPickerProofSession(
     ...(acknowledgedSnapshot === undefined ? {} : { acknowledgedSnapshot }),
     onLost: onLost ?? (() => () => {}),
     bindTarget,
-    inspectTrust: () => trust({ kind: "inspectTrust" }),
-    async approveTrust(challenge) {
-      if (!challenge.length || challenge.length > 1_024)
-        throw new PickerProofOwnerError("invalidOperands");
-      return trust({ kind: "approveTrust", challenge: Uint8Array.from(challenge) });
-    },
+    ...makePickerProofTrustMethods(trust),
     ...makePickerProofListClient(targetId ?? "", execute, sendPickerCancel),
     ...makePickerProofAliasClient(execute),
     ...makePickerProofWorkspaceClient(targetId ?? "", execute, sendPickerCancel),
@@ -368,6 +359,7 @@ export async function openPickerProofSession(
     ...makePickerProofPeerEnrollmentClient(execute),
     peerProduction: makePickerProofPeerProductionClient(executeOwnerWide),
     shutdownOwner: ownerWide.makeOwnerShutdown(executeOwnerWide),
+    listTrustedTargets: ownerWide.makeListTrustedTargets(executeOwnerWide),
     async unlockSyntheticPosixPassword() {
       const outcome = await execute({ kind: "unlockSyntheticPosixPassword" });
       if (outcome.kind !== "proofSyntheticPosixPasswordUnlocked") return invalidProtocol();

@@ -1,3 +1,4 @@
+import { type TrustOperation, writeTrustOperation } from "./sshOwnerPickerProof.codec.trust.ts";
 import {
   writeProofProviderScope,
   type ProofProviderProbeOperation,
@@ -37,9 +38,9 @@ import {
   type CredentialOperation,
 } from "./sshOwnerPickerProof.codec.credential.ts";
 import {
-  isOwnerShutdownOperation,
-  writeOwnerShutdown,
-  type OwnerShutdownOperation,
+  isOwnerWideOperation,
+  writeOwnerWide,
+  type OwnerWideOperation,
 } from "./sshOwnerPickerProof.codec.ownerShutdown.ts";
 import {
   writeProviderLease,
@@ -130,8 +131,8 @@ export const OWNER_MAJOR = 1;
 export const OWNER_MINOR = 0;
 
 export type PickerProofOperation =
-  | { readonly kind: "inspectTrust" | "connect" | "disconnect" | "proofSampleHealth" }
-  | { readonly kind: "approveTrust"; readonly challenge: Uint8Array }
+  | { readonly kind: "connect" | "disconnect" | "proofSampleHealth" }
+  | TrustOperation
   | { readonly kind: "listFolders"; readonly path?: string | undefined }
   | { readonly kind: "listAliases" }
   | LaneOperation
@@ -161,7 +162,7 @@ export type PickerProofOperation =
   | GitLeaseOperation
   | ProviderLeaseOperation
   | CredentialOperation
-  | OwnerShutdownOperation
+  | OwnerWideOperation
   | ShellLeaseOperation
   | BackendLeaseOperation
   | { readonly kind: "unlockSyntheticPosixPassword" }
@@ -209,11 +210,8 @@ export const encodeRequest = (request: PickerProofRequest, grant?: Uint8Array) =
     if (isLaneOperation(operation)) return writeLaneOperation(writer, operands, operation);
     switch (operation.kind) {
       case "inspectTrust":
-        writer.fieldRepeatedMessage(10, EMPTY);
-        break;
       case "approveTrust":
-        operands.fieldBytes(1, operation.challenge);
-        writer.fieldRepeatedMessage(11, operands.finish());
+        writeTrustOperation(writer, operands, operation);
         break;
       case "connect":
         writer.fieldRepeatedMessage(12, EMPTY);
@@ -389,9 +387,9 @@ export const encodeRequest = (request: PickerProofRequest, grant?: Uint8Array) =
       case "proofInspectPeerHostKey":
         writeProofPeerEnrollment(writer, operands, operation);
         break;
-      default: // T-backend leases (100-105); credentials (190-193); owner shutdown (194).
+      default: // T-backend leases (100-105); credentials (190-193); owner-wide (194, 210).
         if (isCredentialOperation(operation)) writeCredential(writer, operation);
-        else if (isOwnerShutdownOperation(operation)) writeOwnerShutdown(writer);
+        else if (isOwnerWideOperation(operation)) writeOwnerWide(writer, operation);
         else writeBackendLease(writer, operation);
     }
   });

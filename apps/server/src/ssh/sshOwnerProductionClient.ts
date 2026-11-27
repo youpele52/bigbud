@@ -67,6 +67,8 @@ export interface SshOwnerProductionHandle extends SshOwnerProductionOwner {
   shutdown(): Effect.Effect<void>;
   /** Upgrade drain: the owner closes every master and lease, then exits (never re-attached). */
   shutdownForDrain(): Promise<OwnerShutdownReport>;
+  /** The owner's private verified-target record (owner-wide, read-only). */
+  listTrustedTargets(): Promise<ReadonlyArray<string>>;
   onDeath(listener: () => void): () => void;
 }
 
@@ -153,6 +155,7 @@ function makeHandle(input: {
     state: () => state,
     target: (descriptor) => input.owner.bindTarget(descriptor),
     peer: input.owner.peerProduction,
+    listTrustedTargets: () => input.owner.listTrustedTargets?.() ?? Promise.resolve([]),
     onDeath(listener) {
       if (state === "dead") {
         listener();

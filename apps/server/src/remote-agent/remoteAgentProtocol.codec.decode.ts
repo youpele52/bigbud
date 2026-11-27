@@ -333,7 +333,9 @@ export function decodeFramePayload(bytes: Uint8Array): RemoteAgentFrame {
           (field >= 66 && field <= 79) ||
           (field >= 80 && field <= 95) ||
           (field >= 100 && field <= 113) ||
-          (field >= 120 && field <= 127)
+          (field >= 120 && field <= 127) ||
+          // X2 terminal-host inventory and SSH-spawn retirement (terminal_host.proto).
+          (field >= 128 && field <= 131)
         )
       ) {
         reader.skip(wireType);

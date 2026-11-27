@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
-import { getSshHostTrustChallenge } from "../../lib/ssh";
+import { describeSshHostTrustLeg, getSshHostTrustChallenge } from "../../lib/ssh";
 
 interface SidebarUnlockSshKeyDialogProps {
   open: boolean;
@@ -65,7 +65,9 @@ export function SidebarUnlockSshKeyDialog({
             <div className="space-y-3 text-sm">
               <dl className="space-y-2">
                 <div>
-                  <dt className="text-xs text-muted-foreground">Server</dt>
+                  <dt className="text-xs text-muted-foreground">
+                    {describeSshHostTrustLeg(hostTrust)}
+                  </dt>
                   <dd className="break-all">{hostTrust.host}</dd>
                 </div>
                 <div>

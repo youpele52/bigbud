@@ -259,12 +259,12 @@ export function useSidebarRemoteWorkspaceAddActions({
   ]);
 
   const submitRemoteWorkspaceUnlock = useCallback(
-    () =>
+    (authenticated?: boolean) =>
       unlock.submit(async () => {
         if ((await verifyRemoteWorkspaceDialog()) === "verified") {
           await submitRemoteWorkspace(remoteWorkspaceDraft);
         }
-      }),
+      }, authenticated),
     [remoteWorkspaceDraft, submitRemoteWorkspace, unlock, verifyRemoteWorkspaceDialog],
   );
 

@@ -184,6 +184,7 @@ export function createWsNativeApiContext({
       unlockSshKey: rpcClient.server.unlockSshKey,
       unlockSshPassword: rpcClient.server.unlockSshPassword,
       trustSshHost: rpcClient.server.trustSshHost,
+      sshKeyboardInteractive: rpcClient.server.sshKeyboardInteractive,
       upsertKeybinding: rpcClient.server.upsertKeybinding,
       getSettings: rpcClient.server.getSettings,
       updateSettings: rpcClient.server.updateSettings,

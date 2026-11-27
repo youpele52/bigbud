@@ -43,6 +43,10 @@ const ownerMessages: Partial<Record<PickerProofOwnerErrorCode, string>> = {
   listPathUnavailable: "The remote folder is unavailable.",
   listInvalidOutput: "The SSH owner received an invalid remote folder listing.",
   staleGeneration: "The SSH owner's target changed. Retry the operation.",
+  keyboardInteractivePromptExpired:
+    "The SSH login prompt was not answered in time. Start the login again.",
+  keyboardInteractivePromptLimit:
+    "The SSH server asked for more login prompts than bigbud allows. The login was stopped.",
   ownerArtifactMismatch:
     "The running SSH owner belongs to another bigbud installation or build and was not used. bigbud starts its own owner; if SSH stays unavailable, quit the other bigbud and retry.",
   storageUnavailable: "The SSH owner's disconnect store is unavailable.",

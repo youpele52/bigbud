@@ -82,11 +82,14 @@ export function useRemoteWorkspaceUnlock({
     dismiss();
   }, [dismiss, draft, isUnlocking, keyPath, mode]);
 
-  /** Unlocks, then runs the request's continuation or `afterUnlock` (verify and save). */
+  /**
+   * Unlocks, then runs the request's continuation or `afterUnlock` (verify and save).
+   * `authenticated`: a keyboard-interactive login (U26) already unlocked the target.
+   */
   const submit = useCallback(
-    async (afterUnlock: () => Promise<void>) => {
+    async (afterUnlock: () => Promise<void>, authenticated = false) => {
       const secret = passphrase.trim();
-      if (mode !== "host-trust" && secret.length === 0) {
+      if (!authenticated && mode !== "host-trust" && secret.length === 0) {
         setError(mode === "password" ? "Enter the SSH password." : "Enter the SSH key passphrase.");
         return;
       }
@@ -100,7 +103,8 @@ export function useRemoteWorkspaceUnlock({
       setError(null);
       try {
         const executionTargetId = createRemoteWorkspaceExecutionTargetId(draft);
-        await submitSshAuthentication({ executionTargetId, mode, promptLabel: keyPath, secret });
+        if (!authenticated)
+          await submitSshAuthentication({ executionTargetId, mode, promptLabel: keyPath, secret });
         const continuation = continuationRef.current;
         setIsOpen(false);
         setMode(null);

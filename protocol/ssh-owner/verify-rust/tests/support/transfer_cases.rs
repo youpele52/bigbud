@@ -1,6 +1,6 @@
 use super::cases::Fixture;
 use super::v1::{
-    Empty, ProofPackagedRsync, ProofPeerRelayOpen, ProofRunThreadShell, ProofTerminalOpen,
+    ProofPackagedRsync, ProofPeerRelayOpen, ProofRunThreadShell, ProofTerminalOpen,
     ProofTransferScope, ProofTransferStream,
 };
 use super::*;
@@ -76,7 +76,7 @@ fn transfer_grants_are_admitted_by_no_class_and_substitute_for_no_role() {
         // Ordinary trust, a PTY, a thread shell and a peer relay can never be
         // spent on a transfer verb, even with a dispatcher class.
         for issued in [
-            Operation::InspectTrust(Empty {}),
+            Operation::InspectTrust(Default::default()),
             pty(),
             thread_shell(),
             peer(),
@@ -95,7 +95,7 @@ fn transfer_grants_are_admitted_by_no_class_and_substitute_for_no_role() {
     // And the reverse: an issued transfer grant cannot be spent on another
     // role, including the other transfer verb.
     for (issued, attempted) in [
-        (stream(), Operation::InspectTrust(Empty {})),
+        (stream(), Operation::InspectTrust(Default::default())),
         (stream(), pty()),
         (stream(), thread_shell()),
         (stream(), peer()),

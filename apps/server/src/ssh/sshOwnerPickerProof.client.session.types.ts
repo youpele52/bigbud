@@ -59,8 +59,8 @@ export interface PickerProofBoundTarget
   /** Current generation; rotates on Connect/Disconnect. */
   readonly generation: Uint8Array;
   readonly hydratedStorage?: PickerProofHydratedStorage | undefined;
-  inspectTrust(): Promise<PickerProofTrust>;
-  approveTrust(challenge: Uint8Array): Promise<PickerProofTrust>;
+  inspectTrust(jumpLeg?: number): Promise<PickerProofTrust>;
+  approveTrust(challenge: Uint8Array, jumpLeg?: number): Promise<PickerProofTrust>;
   connect(): Promise<PickerProofConnection>;
   disconnect(): Promise<PickerProofConnection>;
 }
@@ -95,14 +95,16 @@ export interface PickerProofOwner
   readonly shutdownOwner?: () => Promise<
     import("./sshOwnerPickerProof.codec.ownerShutdown.ts").OwnerShutdownReport
   >;
+  /** Owner-private verified-target record (owner-wide, read-only). */
+  readonly listTrustedTargets?: () => Promise<ReadonlyArray<string>>;
   /** Fires once when the inherited channel is lost unexpectedly (not on detach). */
   onLost(listener: () => void): () => void;
   /** Binds one target for per-target requests (W3.7). */
   bindTarget(
     input: import("./sshOwnerPickerProof.codec.target.ts").ProofTargetDescriptorInput,
   ): PickerProofBoundTarget;
-  inspectTrust(): Promise<PickerProofTrust>;
-  approveTrust(challenge: Uint8Array): Promise<PickerProofTrust>;
+  inspectTrust(jumpLeg?: number): Promise<PickerProofTrust>;
+  approveTrust(challenge: Uint8Array, jumpLeg?: number): Promise<PickerProofTrust>;
   connect(): Promise<PickerProofConnection>;
   disconnect(): Promise<PickerProofConnection>;
   unlockSyntheticPosixPassword(): Promise<void>;

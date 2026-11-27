@@ -34,6 +34,8 @@ use std::{net::IpAddr, path::PathBuf, sync::Arc};
 
 #[path = "targets.dns.rs"]
 mod dns;
+#[path = "targets.route.rs"]
+mod route;
 pub(crate) use dns::HostResolver;
 
 /// How the owner is started (W3.7). Fixture modes pin exactly one target;
@@ -59,6 +61,10 @@ pub(crate) struct TargetAuthority {
     /// Owner-side DNS for descriptor host names; the system resolver in
     /// production, replaceable in tests.
     resolver: Arc<dyn HostResolver>,
+    /// U28: the launcher's agent socket (`SSH_AUTH_SOCK`), used only to
+    /// forward an agent for a host whose config says `ForwardAgent yes` and
+    /// names no `IdentityAgent`.
+    forward_agent_socket: Option<PathBuf>,
 }
 
 impl std::fmt::Debug for TargetAuthority {
@@ -70,6 +76,7 @@ impl std::fmt::Debug for TargetAuthority {
             .field("system_config", &self.system_config)
             .field("alias_config", &self.alias_config)
             .field("workspace_root", &self.workspace_root)
+            .field("forward_agent_socket", &self.forward_agent_socket)
             .finish_non_exhaustive()
     }
 }
@@ -89,7 +96,17 @@ impl TargetAuthority {
             alias_config,
             workspace_root,
             resolver: Arc::new(dns::SystemResolver),
+            forward_agent_socket: None,
         }
+    }
+
+    pub(crate) fn with_forward_agent_socket(mut self, socket: Option<PathBuf>) -> Self {
+        self.forward_agent_socket = socket;
+        self
+    }
+
+    pub(super) fn forward_agent_socket(&self) -> Option<&std::path::Path> {
+        self.forward_agent_socket.as_deref()
     }
 
     #[cfg(test)]
@@ -154,14 +171,17 @@ impl TargetAuthority {
                     .alias_config
                     .as_ref()
                     .ok_or(ErrorCode::ConfigUnsupported)?;
-                let resolved = config::resolve_for_startup(
+                // U27: the route is resolved leg by leg; the destination is the
+                // last leg and its hops are bound by `bind_hops`.
+                let resolved = config::jump::resolve_route_for_startup(
                     path,
                     self.system_config.as_deref(),
                     &descriptor.target_id,
                     &RouteFacts::default().with_production(),
-                    true,
                 )
-                .map_err(|_| ErrorCode::ConfigUnsupported)?;
+                .map_err(|_| ErrorCode::ConfigUnsupported)?
+                .pop()
+                .ok_or(ErrorCode::ConfigUnsupported)?;
                 // Compare like with like before any lookup: the policy's
                 // `HostName` and the descriptor host are both unresolved (a name
                 // against a name, an address against an address). An explicit
@@ -219,6 +239,9 @@ mod lane_tests;
 #[cfg(test)]
 #[path = "targets.reattach.tests.rs"]
 mod reattach_tests;
+#[cfg(test)]
+#[path = "targets.route.tests.rs"]
+mod route_tests;
 #[cfg(test)]
 #[path = "targets.tests.rs"]
 mod tests;

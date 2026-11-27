@@ -230,6 +230,7 @@ fn launch_outside(transport: &Transport) -> PosixMasterSlot {
             ),
             death_watch: None,
             connector: None,
+            connector_watch: None,
             recovery: None,
             socket: None,
             paths,
@@ -241,6 +242,7 @@ fn launch_outside(transport: &Transport) -> PosixMasterSlot {
             _pin: pinned._snapshot,
         }),
         retirement: None,
+        keyboard: None,
     };
     outside
         .master

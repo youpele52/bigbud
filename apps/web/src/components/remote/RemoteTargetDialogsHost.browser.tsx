@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
       restartRemoteAgent: vi.fn(),
       getRemoteAgentRestartStatus: vi.fn(),
       disconnectExecutionTarget: vi.fn(),
+      sshKeyboardInteractive: vi.fn(),
     },
   },
 }));
@@ -75,13 +76,30 @@ describe("RemoteTargetDialogsHost (sidebar not mounted, e.g. mobile)", () => {
     expect(mocks.api.server.disconnectExecutionTarget).not.toHaveBeenCalled();
   });
 
-  it("renders the SSH password prompt for any entry point", async () => {
+  it("renders the SSH login prompts for any entry point", async () => {
+    mocks.api.server.sshKeyboardInteractive.mockResolvedValue({
+      status: "prompt",
+      prompt: {
+        round: 1,
+        name: "",
+        instruction: "",
+        prompt: "(root@ice-2-kg) Password:",
+        echo: false,
+        attemptsRemaining: 3,
+        answerDeadlineMs: 120_000,
+      },
+    });
     await render(<RemoteTargetDialogsHost />);
     useRemoteAccessStore.getState().openAuthDialog({
       pendingAction: { executionTargetId: SSH, onVerified: () => undefined },
       authMode: "password",
       promptLabel: "root@ice-2-kg",
     });
-    await expect.element(page.getByText("Enter SSH password")).toBeVisible();
+    await expect.element(page.getByText("SSH login")).toBeVisible();
+    await expect.element(page.getByLabelText("(root@ice-2-kg) Password:")).toBeVisible();
+    expect(mocks.api.server.sshKeyboardInteractive).toHaveBeenCalledWith({
+      executionTargetId: SSH,
+      action: "begin",
+    });
   });
 });

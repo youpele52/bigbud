@@ -18,6 +18,7 @@ pub(super) struct Storage {
 }
 
 impl Storage {
+    #[cfg(unix)]
     /// The at-rest state of an owner that has no target yet (production mode).
     /// Every question except a fresh hydration answers `StorageUnavailable`.
     pub(super) fn unhydrated() -> Self {

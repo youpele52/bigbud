@@ -2,6 +2,7 @@
 
 use std::{cell::Cell, collections::VecDeque};
 
+mod shutdown;
 mod storage;
 
 use super::*;
@@ -20,7 +21,7 @@ fn windows_password_denial_precedes_dispatch_and_is_never_auth() {
         Some(ErrorCode::WindowsPasswordUnsupported)
     );
     for operation in [
-        Operation::InspectTrust(Empty {}),
+        Operation::InspectTrust(crate::v1::InspectTrust::default()),
         Operation::Connect(Empty {}),
         Operation::ListFolders(ListFolders { path: None }),
     ] {
@@ -64,6 +65,8 @@ impl TrustTransport for FakeTransport {
             key_type: "test-key".into(),
             fingerprint: "test-fingerprint".into(),
             jump_leg: 0,
+            jump_legs: 0,
+            jump_host: String::new(),
         })
     }
 
@@ -209,7 +212,11 @@ fn rejects_unsupported_hello_before_transport_or_storage() {
 #[test]
 fn grants_and_execution_refuse_unsupported_operations_and_wrong_bindings() {
     let (mut session, mut wire, accepted) = start(false);
-    let mut req = request(&accepted, 1, Operation::InspectTrust(Empty {}));
+    let mut req = request(
+        &accepted,
+        1,
+        Operation::InspectTrust(crate::v1::InspectTrust::default()),
+    );
     req.target_id.push('X');
     let wrong_target = req.clone();
     req.target_id = TARGET.into();
@@ -270,7 +277,11 @@ fn approval_revalidates_the_exact_observation_and_consumes_challenge_on_failure(
         let inspect = grant(
             session,
             wire,
-            request(&accepted, id, Operation::InspectTrust(Empty {})),
+            request(
+                &accepted,
+                id,
+                Operation::InspectTrust(crate::v1::InspectTrust::default()),
+            ),
         );
         let Outcome::Trust(observation) = invoke(session, wire, inspect) else {
             panic!("expected a trust challenge");
@@ -278,6 +289,7 @@ fn approval_revalidates_the_exact_observation_and_consumes_challenge_on_failure(
         assert_eq!(observation.fingerprint, "test-fingerprint");
         Operation::ApproveTrust(ApproveTrust {
             challenge: observation.challenge,
+            jump_leg: None,
         })
     };
     let approval = prepare(&mut session, &mut wire, 1);
@@ -289,6 +301,7 @@ fn approval_revalidates_the_exact_observation_and_consumes_challenge_on_failure(
             2,
             Operation::ApproveTrust(ApproveTrust {
                 challenge: vec![99],
+                jump_leg: None,
             }),
         ),
     );

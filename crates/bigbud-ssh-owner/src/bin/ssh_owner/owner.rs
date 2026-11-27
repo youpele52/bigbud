@@ -57,6 +57,10 @@ mod terminal;
 mod tracked_push;
 #[cfg(test)]
 mod transfer_fixture;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod trust_route;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod trusted_targets;
 #[cfg(target_os = "linux")]
 pub(super) use tracked_push::Startup as TrackedPushStartup;
 pub(crate) mod workspace_mode;

@@ -29,10 +29,13 @@ export function plan(value: unknown) {
     metadata: metadata(p.metadata),
     aInventory: array(p.aInventory).map((item) => {
       const entry = object(item, ["component", "role", "process", "dbHolder"]);
-      if (entry.role !== "launcher" && entry.role !== "transport")
+      if (entry.role !== "launcher" && entry.role !== "transport" && entry.role !== "retained-host")
         throw new Error("Invalid A process role");
       if (typeof entry.dbHolder !== "boolean")
         throw new Error("Expected an A DB holder classification");
+      // A retained terminal host never holds the DB; it retires by acknowledgement or exit.
+      if (entry.role === "retained-host" && entry.dbHolder)
+        throw new Error("A retained terminal host cannot hold the DB");
       return {
         component: token(entry.component),
         role: entry.role,
@@ -51,6 +54,52 @@ export function plan(value: unknown) {
     bWriterImageSha256: digest(p.bWriterImageSha256),
     aMarkerArtifactSha256: digest(p.aMarkerArtifactSha256),
   };
+}
+
+/** Unique lease tokens; an empty list is a proven-empty managed-SSH inventory. */
+function leases(value: unknown) {
+  if (!Array.isArray(value)) throw new Error("Expected a managed-SSH lease list");
+  const list = value.map(token);
+  if (new Set(list).size !== list.length) throw new Error("Duplicate managed-SSH lease");
+  return list;
+}
+
+/** A verified exit, or a retained host's acknowledged SSH-spawn retirement then B adoption. */
+function retirement(item: unknown) {
+  if (typeof item !== "object" || item === null || Array.isArray(item))
+    throw new Error("Uncertain A process retirement");
+  const { status } = item as { readonly status?: unknown };
+  if (status === "verified-exit") {
+    const entry = object(item, ["component", "exit", "status", "seq"]);
+    return {
+      status,
+      component: token(entry.component),
+      exit: identity(entry.exit),
+      seq: positive(entry.seq),
+    } as const;
+  }
+  if (status !== "acknowledged-retirement") throw new Error("Uncertain A process retirement");
+  const entry = object(item, [
+    "component",
+    "host",
+    "status",
+    "inventorySeq",
+    "sshLeases",
+    "retireSeq",
+    "retiredLeases",
+    "adoption",
+  ]);
+  const adoption = object(entry.adoption, ["seq", "adopter"]);
+  return {
+    status,
+    component: token(entry.component),
+    host: identity(entry.host),
+    inventorySeq: positive(entry.inventorySeq),
+    sshLeases: leases(entry.sshLeases),
+    retireSeq: entry.retireSeq === null ? null : positive(entry.retireSeq),
+    retiredLeases: leases(entry.retiredLeases),
+    adoption: { seq: positive(adoption.seq), adopter: token(adoption.adopter) },
+  } as const;
 }
 
 export function observations(value: unknown) {
@@ -118,15 +167,7 @@ export function observations(value: unknown) {
     b: build(r.b, "rust-owner"),
     captureEnd: positive(c.endSeq),
     before: snapshot(r.before),
-    retirements: array(r.retirements).map((item) => {
-      const entry = object(item, ["component", "exit", "status", "seq"]);
-      if (entry.status !== "verified-exit") throw new Error("Uncertain A process retirement");
-      return {
-        component: token(entry.component),
-        exit: identity(entry.exit),
-        seq: positive(entry.seq),
-      };
-    }),
+    retirements: array(r.retirements).map(retirement),
     marker: {
       seq: positive(marker.seq),
       artifactSha256: digest(marker.artifactSha256),

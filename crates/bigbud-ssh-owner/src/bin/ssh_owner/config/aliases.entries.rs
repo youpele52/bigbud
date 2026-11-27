@@ -70,13 +70,10 @@ fn entry(
     route: Route<'_>,
     unsupported: Option<ConfigDiagnostic>,
 ) -> Result<ProofAliasEntry, ConfigFailure> {
-    #[cfg(any(test, target_os = "linux"))]
     let jump_hops = settings
         .jump
         .as_ref()
         .map_or(0, |jump| jump.value.len() as u32);
-    #[cfg(not(any(test, target_os = "linux")))]
-    let jump_hops = 0_u32;
     let route_kind = if jump_hops > 0 {
         AliasRouteKind::Jump
     } else if settings

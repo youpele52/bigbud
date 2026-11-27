@@ -245,7 +245,7 @@ fn production_refusals_happen_before_a_transport_and_leave_other_targets_usable(
         &config,
         format!(
             "{}Host broken\n  HostName 127.0.0.1\n  Port 2222\n  User tester\n  \
-             IdentityFile {}\n  UserKnownHostsFile {}\n  ForwardAgent yes\n",
+             IdentityFile {}\n  UserKnownHostsFile {}\n  ForwardX11 yes\n",
             fixture.alias_block("target-good", 2222),
             fixture.identity.display(),
             fixture.trust.display()

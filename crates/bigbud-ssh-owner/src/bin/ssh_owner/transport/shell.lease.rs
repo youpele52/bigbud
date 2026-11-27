@@ -233,9 +233,9 @@ impl Transport {
     }
 
     /// The target's own pinned trust policy (key or policy CA), no forwarding,
-    /// no agent-backed identity and no connector route.
+    /// no fixture agent (U28) and no connector route.
     fn pinned_shell_ssh(&self) -> Result<PinnedSsh, ErrorCode> {
-        if self.proof_agent.is_some() {
+        if self.agent_refused() {
             return Err(ErrorCode::ConfigUnsupported);
         }
         self.revalidate_policy()?;

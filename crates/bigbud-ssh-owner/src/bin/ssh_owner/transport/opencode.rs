@@ -12,9 +12,9 @@ impl Transport {
     /// resolved host, port, user, identities and host-key alias already live in
     /// this transport, and a certificate-verified host uses the policy's CA.
     /// Policy timers are not applied: the lease owns its keepalive options.
-    /// Agent-backed identities and connector routes stay typed refused.
+    /// Connector routes stay typed refused; a fixture refuses any agent (U28).
     pub(in super::super) fn pinned_opencode_ssh(&self) -> Result<PinnedSsh, ErrorCode> {
-        if self.proof_agent.is_some() || self.config.dev_interactive_terminal {
+        if self.agent_refused() || self.config.dev_interactive_terminal {
             return Err(ErrorCode::ConfigUnsupported);
         }
         self.revalidate_policy()?;

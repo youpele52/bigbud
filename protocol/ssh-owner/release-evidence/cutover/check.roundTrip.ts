@@ -58,7 +58,11 @@ export function checkRoundTrip(matrixInput: unknown, evidenceInput: unknown) {
 
   const writer = handoff.bStart.process;
   const owner = handoff.admission.owner;
-  const priorA = new Set(handoff.retirements.map(({ exit }) => exit.instance));
+  const priorA = new Set(
+    handoff.retirements.map((retirement) =>
+      retirement.status === "verified-exit" ? retirement.exit.instance : retirement.host.instance,
+    ),
+  );
   const rollbackRoles = new Map(
     rollback.expected.bInventory.map(({ component, role }) => [component, role]),
   );

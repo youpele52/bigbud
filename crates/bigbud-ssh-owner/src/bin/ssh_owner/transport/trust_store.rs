@@ -151,7 +151,9 @@ fn read_private_bytes(mut file: &File, limit: u64) -> Result<Vec<u8>, ErrorCode>
     let euid = unsafe { libc::geteuid() };
     if !metadata.is_file()
         || metadata.nlink() != 1
-        || metadata.mode() & 0o077 != 0
+        // Like OpenSSH, a group/world-readable store (0644) is accepted; a
+        // group/world-writable one is refused.
+        || metadata.mode() & 0o022 != 0
         || metadata.uid() != euid
     {
         return Err(READ_ONLY);

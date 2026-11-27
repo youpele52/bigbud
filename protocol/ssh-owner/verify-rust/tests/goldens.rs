@@ -18,6 +18,10 @@ mod credential_vectors;
 mod git_upload_vectors;
 #[path = "support/grant_vectors.rs"]
 mod grant_vectors;
+#[path = "support/jump_trust_vectors.rs"]
+mod jump_trust_vectors;
+#[path = "support/keyboard_interactive_vectors.rs"]
+mod keyboard_interactive_vectors;
 #[path = "support/native_lease_vectors.rs"]
 mod native_lease_vectors;
 #[path = "support/opencode_vectors.rs"]
@@ -40,6 +44,8 @@ mod target_vectors;
 mod terminal_vectors;
 #[path = "support/transfer_vectors.rs"]
 mod transfer_vectors;
+#[path = "support/trusted_targets_vectors.rs"]
+mod trusted_targets_vectors;
 #[path = "support/wire_helpers.rs"]
 mod wire_helpers;
 #[path = "support/workspace_git_production_vectors.rs"]
@@ -53,8 +59,8 @@ mod v1 {
 }
 
 use v1::{
-    ApproveTrust, ConnectionState, Empty, Error, ErrorCode, Folder, Folders, Frame, ListFolders,
-    Reply, Request, Trust, TrustState, frame::Payload, reply::Outcome, request::Operation,
+    ConnectionState, Empty, Error, ErrorCode, Folder, Folders, Frame, ListFolders, Reply, Request,
+    Trust, TrustState, frame::Payload, reply::Outcome, request::Operation,
 };
 use wire_helpers::{connection, hello};
 
@@ -128,11 +134,7 @@ fn reply(outcome: Outcome) -> Payload {
     })
 }
 
-fn approve(challenge: [u8; 3]) -> Operation {
-    Operation::ApproveTrust(ApproveTrust {
-        challenge: challenge.into(),
-    })
-}
+use jump_trust_vectors::approve;
 
 fn list(path: Option<&str>) -> Operation {
     Operation::ListFolders(ListFolders {
@@ -179,7 +181,10 @@ fn s1_wire_goldens() {
     consumer_vectors::verify(&mut values);
     control_vectors::verify(&mut values);
     credential_vectors::verify(&mut values);
+    keyboard_interactive_vectors::verify(&mut values);
     owner_shutdown_vectors::verify(&mut values);
+    trusted_targets_vectors::verify(&mut values);
+    jump_trust_vectors::verify(&mut values);
     native_lease_vectors::verify(&mut values);
     peer_enrollment_vectors::verify(&mut values);
     shell_vectors::verify(&mut values);
@@ -191,7 +196,10 @@ fn s1_wire_goldens() {
     for (name, payload) in [
         ("hello", hello(1)),
         ("incompatible_major", hello(2)),
-        ("inspect_trust", request(Operation::InspectTrust(Empty {}))),
+        (
+            "inspect_trust",
+            request(Operation::InspectTrust(Default::default())),
+        ),
         ("approve_trust", request(approve([0, 0xfe, 0xff]))),
         ("connect", request(Operation::Connect(Empty {}))),
         ("disconnect", request(Operation::Disconnect(Empty {}))),
@@ -209,7 +217,7 @@ fn s1_wire_goldens() {
                 challenge: vec![0, 0xfe, 0xff],
                 key_type: "ssh-ed25519".into(),
                 fingerprint: "SHA256:fixture".into(),
-                jump_leg: 0,
+                ..Trust::default()
             })),
         ),
         (

@@ -19,7 +19,7 @@ import { verifyWorkspaceGitResult } from "./sshOwnerPickerProof.codec.git.ts";
 import { verifyProofTerminalReplay } from "./sshOwnerPickerProof.codec.terminal.ts";
 import { verifyWorkspaceFile } from "./sshOwnerPickerProof.codec.workspaceFile.ts";
 import type { PickerProofPipe } from "./sshOwnerPickerProof.pipe.ts";
-import { expectedOutcome } from "./sshOwnerPickerProof.client.expectedOutcome.ts";
+import { alternateOutcome, expectedOutcome } from "./sshOwnerPickerProof.client.expectedOutcome.ts";
 import { proofRequestPolicy } from "./sshOwnerPickerProof.client.requestPolicy.ts";
 import { hydratePickerProofTarget } from "./sshOwnerPickerProof.storage.ts";
 
@@ -198,7 +198,11 @@ export function createSessionExchange(input: SessionExchangeInput) {
           target.generation = reply.generation;
         }
       }
-      if (outcome.kind !== "error" && outcome.kind !== expectedOutcome[operation.kind])
+      if (
+        outcome.kind !== "error" &&
+        outcome.kind !== expectedOutcome[operation.kind] &&
+        outcome.kind !== alternateOutcome[operation.kind]
+      )
         return invalidProtocol();
       if (operation.kind === "proofWorkspaceRead" && outcome.kind === "proofWorkspaceFile") {
         verifyWorkspaceFile(operation.read, outcome.value);

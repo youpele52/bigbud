@@ -117,6 +117,7 @@ impl PosixMasterSlot {
             child: None,
             death_watch: None,
             connector: None,
+            connector_watch: None,
             recovery: None,
             socket: None,
             closing: false,

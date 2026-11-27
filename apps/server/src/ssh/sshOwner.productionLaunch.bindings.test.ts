@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { pickerProofLaunchArgs } from "./sshOwnerPickerProof.client.args.ts";
 import type { PickerProofOwnerOptions } from "./sshOwnerPickerProof.client.types.ts";
-import { resolveProductionSshConfigPaths } from "./sshOwnerProductionClient.launch.ts";
+import {
+  resolveProductionSshConfigPaths,
+  sshOwnerForwardAgentSocket,
+} from "./sshOwnerProductionClient.launch.ts";
 
 const base = {
   binary: "/opt/bigbud-ssh-owner",
@@ -41,6 +44,21 @@ describe("production owner launch bindings", () => {
       "/opt/opencode-v2/opencode",
     );
     expect(explicit).not.toContain("--opencode-v2-discover");
+  });
+
+  it("passes only an absolute POSIX agent socket for ForwardAgent hosts (U28)", () => {
+    const withAgent = argv({
+      productionLaunch: { ...production, forwardAgentSocket: "/tmp/agent.sock" },
+    });
+    expect(withAgent[withAgent.indexOf("--forward-agent-socket") + 1]).toBe("/tmp/agent.sock");
+    expect(argv({ productionLaunch: production })).not.toContain("--forward-agent-socket");
+    const socket = (value: string | undefined, platform: NodeJS.Platform = "darwin") =>
+      sshOwnerForwardAgentSocket({ SSH_AUTH_SOCK: value }, platform);
+    expect(socket("/private/tmp/launchd/Listeners")).toBe("/private/tmp/launchd/Listeners");
+    expect(socket(undefined)).toBeUndefined();
+    expect(socket("relative/agent")).toBeUndefined();
+    expect(socket("/tmp/a\0b")).toBeUndefined();
+    expect(socket("/tmp/agent", "win32")).toBeUndefined();
   });
 
   it("passes the user's SSH config paths for alias targets, never config text", () => {

@@ -23,6 +23,7 @@ import {
   unlockProductionCredential,
 } from "./sshOwnerProductionCredential.ts";
 import { RemoteTargetDisconnectedError } from "./sshTargetDisconnects.ts";
+import { recordTrustedSshTarget } from "./sshTrustedTargets.ts";
 import {
   buildSshHostTrustRequiredMessage,
   SshTargetAuthRequiredError,
@@ -94,9 +95,14 @@ async function hostTrustRequired(
     buildSshHostTrustRequiredMessage(
       JSON.stringify({
         challengeId,
-        host: trust.jumpLeg ? `SSH jump route hop ${trust.jumpLeg}` : target.targetId,
+        host:
+          trust.jumpHost ||
+          (trust.jumpLeg ? `SSH jump route hop ${trust.jumpLeg}` : target.targetId),
         keyType: trust.keyType,
         fingerprint: trust.fingerprint,
+        ...(trust.jumpLegs === undefined
+          ? {}
+          : { jumpLeg: trust.jumpLeg, jumpLegs: trust.jumpLegs }),
       }),
     ),
   );
@@ -107,7 +113,10 @@ async function listOnTarget(
   input: ServerListRemoteFoldersInput,
 ): Promise<ServerListRemoteFoldersResult> {
   try {
-    return await target.listRemoteFolders(input);
+    const listed = await target.listRemoteFolders(input);
+    // An authenticated listing proves the owner verified this host's pin.
+    recordTrustedSshTarget(input.executionTargetId);
+    return listed;
   } catch (error) {
     if (error instanceof PickerProofOwnerError && error.code === "trustRequired")
       return hostTrustRequired(target, error);
@@ -159,6 +168,7 @@ export async function trustProductionSshHost(
     try {
       const trust = await target.approveTrust(pending.ownerToken);
       if (trust.state !== "verified") throw new PickerProofOwnerError("protocolError");
+      recordTrustedSshTarget(pending.targetId);
       return { message: "SSH host trusted." };
     } catch (error) {
       if (error instanceof PickerProofOwnerError && error.code === "operationDenied")

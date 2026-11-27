@@ -90,6 +90,11 @@ export interface PickerProofOwnerOptions
      */
     readonly aliasConfig?: string;
     readonly systemConfig?: string;
+    /**
+     * U28: the launcher's agent socket (`SSH_AUTH_SOCK`). The owner forwards it
+     * only for a host whose config says `ForwardAgent yes` without `IdentityAgent`.
+     */
+    readonly forwardAgentSocket?: string;
   };
 }
 

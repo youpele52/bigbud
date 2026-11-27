@@ -199,7 +199,7 @@ export interface SidebarState {
   isUnlockingRemoteWorkspaceKey: boolean;
   closeRemoteWorkspaceUnlockDialog: () => void;
   setRemoteWorkspaceUnlockPassphrase: (passphrase: string) => void;
-  submitRemoteWorkspaceUnlock: () => Promise<void>;
+  submitRemoteWorkspaceUnlock: (authenticated?: boolean) => Promise<void>;
   // Project rename
   renamingProjectId: ProjectId | null;
   renamingProjectTitle: string;

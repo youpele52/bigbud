@@ -80,6 +80,12 @@ it.layer(NodeSqliteClient.layerMemory())("Build B upgrade drain", (it) => {
         handlerFor((input) => commitOwnerBuildDrain(sql, input), owner)(request),
       );
       assert.deepInclude(response, { ok: true, status: "drained" });
+      // The answer reports the same counts and attach outcome the record commits.
+      assert.deepEqual(response.ok ? response.owner : undefined, {
+        masters: 1,
+        leases: 2,
+        attachCleared: true,
+      });
       const record = yield* readOwnerBuildRetirement(sql, "backend");
       assert.deepInclude(record, {
         artifactId: "bigbud-server@0.5.0",

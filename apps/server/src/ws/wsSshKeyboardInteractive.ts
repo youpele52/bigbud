@@ -1,0 +1,46 @@
+import { Effect } from "effect";
+import {
+  ServerSshKeyboardInteractiveError,
+  type ServerSshKeyboardInteractiveInput,
+} from "@bigbud/contracts/server/server.sshKeyboardInteractive";
+
+import { stepKeyboardInteractiveLogin } from "../ssh/sshOwnerProductionKeyboardInteractive.ts";
+import { withProductionTarget } from "../ssh/sshOwnerProductionPicker.ts";
+
+const reasons = {
+  credentialRejected: "rejected",
+  credentialAttemptsExhausted: "exhausted",
+  keyboardInteractivePromptExpired: "expired",
+  keyboardInteractivePromptLimit: "tooManyPrompts",
+} as const;
+
+/** A refused login keeps its typed reason; the web shows the message and re-prompts on it. */
+export function keyboardInteractiveFailure(cause: unknown, executionTargetId: string) {
+  const code = (cause as { readonly code?: unknown } | undefined)?.code;
+  const reason =
+    typeof code === "string" && Object.hasOwn(reasons, code)
+      ? reasons[code as keyof typeof reasons]
+      : "unavailable";
+  const message =
+    reason === "rejected"
+      ? `The SSH login for ${executionTargetId} was not accepted.`
+      : cause instanceof Error && cause.message
+        ? cause.message
+        : "The SSH owner could not complete this login.";
+  return new ServerSshKeyboardInteractiveError({ message, reason, cause });
+}
+
+/**
+ * U26 keyboard-interactive login: every server prompt is relayed to the app and each answer is
+ * handed once to the Rust owner over that prompt's private socket (v1.keyboard_interactive.proto).
+ */
+export const sshKeyboardInteractiveEffect = Effect.fn("sshKeyboardInteractiveEffect")(
+  (input: ServerSshKeyboardInteractiveInput) =>
+    Effect.tryPromise({
+      try: () =>
+        withProductionTarget(input.executionTargetId, (target) =>
+          stepKeyboardInteractiveLogin(target, input),
+        ),
+      catch: (cause) => keyboardInteractiveFailure(cause, input.executionTargetId),
+    }),
+);

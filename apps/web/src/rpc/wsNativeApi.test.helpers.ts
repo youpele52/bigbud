@@ -186,6 +186,7 @@ export const rpcClientMock: DeepMock<WsRpcClient> = {
     unlockSshKey: vi.fn(),
     unlockSshPassword: vi.fn(),
     trustSshHost: vi.fn(),
+    sshKeyboardInteractive: vi.fn(),
     upsertKeybinding: vi.fn(),
     getSettings: vi.fn(),
     updateSettings: vi.fn(),

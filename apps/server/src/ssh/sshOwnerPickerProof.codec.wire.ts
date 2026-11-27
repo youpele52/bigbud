@@ -56,12 +56,14 @@ const wireErrorCodes = [
   "providerExecutableUnavailable",
 ] as const;
 /** Lane-allocated codes past the dense table (W2 T-term owns 55–58, U24 peer 59–62,
- * in-app credentials 79–81, owner artifact identity 82). */
+ * in-app credentials 79–81, owner artifact identity 82, U26 keyboard-interactive 86–87). */
 const sparseErrorCodes = {
   79: "credentialRequired",
   80: "credentialRejected",
   81: "credentialAttemptsExhausted",
   82: "ownerArtifactMismatch",
+  86: "keyboardInteractivePromptExpired",
+  87: "keyboardInteractivePromptLimit",
   55: "terminalShellUnavailable",
   59: "peerKeyCorrupt",
   60: "peerPinUnknown",

@@ -4,7 +4,13 @@ use crate::v1::{ProofStorageResult, ProofStorageTransition};
 #[test]
 fn transitions_change_fences_only_after_commit_and_revoke_approval() {
     let (mut session, mut wire, mut accepted) = start(true);
-    let inspect = |a: &HelloAccepted, id| request(a, id, Operation::InspectTrust(Empty {}));
+    let inspect = |a: &HelloAccepted, id| {
+        request(
+            a,
+            id,
+            Operation::InspectTrust(crate::v1::InspectTrust::default()),
+        )
+    };
     let blocked = grant(&mut session, &mut wire, inspect(&accepted, 1));
     assert_error(
         invoke(&mut session, &mut wire, blocked),
@@ -24,6 +30,7 @@ fn transitions_change_fences_only_after_commit_and_revoke_approval() {
             id,
             Operation::ApproveTrust(ApproveTrust {
                 challenge: challenge.challenge.clone(),
+                jump_leg: None,
             }),
         )
     };

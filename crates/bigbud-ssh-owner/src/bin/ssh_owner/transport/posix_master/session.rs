@@ -1,7 +1,6 @@
 //! Only the disposable folder picker, on an already verified mux v4 stream.
 
 pub(super) mod agent;
-#[cfg(any(test, target_os = "linux"))]
 pub(super) mod forward;
 mod stdio;
 #[cfg(test)]

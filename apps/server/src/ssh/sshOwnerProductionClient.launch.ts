@@ -193,6 +193,20 @@ export interface SshOwnerLaunchInput extends Omit<PickerProofSessionOptions, "ma
   readonly deadlineMs?: number;
 }
 
+/**
+ * U28: the agent socket a `ForwardAgent yes` host may forward, like OpenSSH's
+ * `SSH_AUTH_SOCK`. Only an absolute POSIX path crosses; Windows owners never forward.
+ */
+export const sshOwnerForwardAgentSocket = (
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): string | undefined => {
+  const socket = env.SSH_AUTH_SOCK;
+  return platform !== "win32" && socket?.startsWith("/") && !socket.includes("\0")
+    ? socket
+    : undefined;
+};
+
 const productionLaunchOptions = (input: SshOwnerLaunchInput) => ({
   productionLaunch: {
     startupDeadlineMs: input.deadlineMs ?? SSH_OWNER_WIRE_LIMITS.startupDeadlineMs,
@@ -200,8 +214,14 @@ const productionLaunchOptions = (input: SshOwnerLaunchInput) => ({
     stateDirectory: input.facts.stateDirectory,
     ...(input.facts.aliasConfig === undefined ? {} : { aliasConfig: input.facts.aliasConfig }),
     ...(input.facts.systemConfig === undefined ? {} : { systemConfig: input.facts.systemConfig }),
+    ...forwardAgentSocketOption(),
   },
 });
+
+const forwardAgentSocketOption = () => {
+  const socket = sshOwnerForwardAgentSocket();
+  return socket === undefined ? {} : { forwardAgentSocket: socket };
+};
 
 /** Spawns the resolved artifact with private inherited handles and no shell. */
 export async function spawnSshOwnerProduction(

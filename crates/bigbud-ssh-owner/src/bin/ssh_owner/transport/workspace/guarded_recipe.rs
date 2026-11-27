@@ -70,7 +70,7 @@ pub(crate) fn execute(
     // The fixture stays a loopback-only proof. A production target keeps its
     // own trust/identity policy and admits the save's own root (W2 T-files).
     let production = transport.facts.production();
-    if transport.proof_agent.is_some()
+    if transport.agent_refused()
         || (!production
             && (transport.config.host != Ipv4Addr::LOCALHOST
                 || transport.config.port < 1024

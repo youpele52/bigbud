@@ -30,6 +30,7 @@ import {
   planLocalTerminalHostLaunch,
   type LocalTerminalHostLaunchSpec,
 } from "./localTerminalHost.launchSpec.ts";
+import { makeLocalTerminalHostAdoptionGate } from "./localTerminalHost.adoptionRetirement.ts";
 import { registerLocalTerminalHostRetirementSource } from "./localTerminalHost.retirementSource.ts";
 import {
   makeLocalTerminalHostTransportFactory,
@@ -66,6 +67,10 @@ export function makeLocalTerminalHostPtyAdapter(options: LocalTerminalHostAdapte
     }),
   );
   let closed = false;
+  // A surviving host is adopted only after its managed-SSH leases are retired (finding 7).
+  controller.gateAdoption?.(
+    makeLocalTerminalHostAdoptionGate({ pool, ...(options.log ? { log: options.log } : {}) }),
+  );
   // The W3.6 explicit drain lists and retires managed SSH panes on these generations.
   const unregisterRetirement = registerLocalTerminalHostRetirementSource({
     pool,

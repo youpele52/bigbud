@@ -42,11 +42,7 @@ impl Transport {
         verification: HostVerification,
         direct: bool,
     ) -> Result<PinnedSsh, ErrorCode> {
-        let mux = if direct {
-            None
-        } else {
-            self.credential_route()?
-        };
+        let mux = if direct { None } else { self.lane_route()? };
         // OpenSSH sees only this operation's exact trust record. The real
         // handshake validates it before user auth, with no algorithm fallback.
         let snapshot = trust_store::Snapshot::new(&self.config.known_hosts, pin)?;
@@ -99,11 +95,14 @@ impl Transport {
             } else {
                 "ClearAllForwardings=yes"
             },
-            "ForwardAgent=no",
             "ForwardX11=no",
         ] {
             ssh.args(["-o", option]);
         }
+        // U28: like plain `ssh`, honour the user's `ForwardAgent yes` for this
+        // host. Only the agent the owner bound (`IdentityAgent`) is forwarded;
+        // without one OpenSSH has nothing to forward.
+        ssh.args(["-o", self.forward_agent_option()]);
         // Only the S1 picker admits synthetic timing options. Other proof
         // lanes keep their existing SSH flags and deadline handling.
         if let Some(timers) = timers {
@@ -120,7 +119,7 @@ impl Transport {
         }
         ssh.args(["-o", "ConnectionAttempts=1"]);
         if verification == HostVerification::Ed25519Certificate {
-            ssh.args(["-o", "CASignatureAlgorithms=ssh-ed25519"]);
+            ssh.args(["-o", crate::config::CA_SIGNATURE_ALGORITHMS]);
         }
         if self.host_label != self.scan_label
             || verification == HostVerification::Ed25519Certificate
@@ -132,5 +131,17 @@ impl Transport {
             command: ssh,
             _snapshot: snapshot,
         })
+    }
+}
+
+impl Transport {
+    /// The control path every non-master command multiplexes over: the U27
+    /// route's last leg for a jump target, else the unlocked credential master.
+    fn lane_route(&self) -> Result<Option<std::path::PathBuf>, ErrorCode> {
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        if let Some(socket) = self.jump_mux()? {
+            return Ok(Some(socket));
+        }
+        self.credential_route()
     }
 }

@@ -165,6 +165,18 @@ export interface ProductionV2Options {
    * defaults after it, the key under `~/.ssh/keys/` and no `Port` when it is 22.
    */
   readonly userProfileLayout?: boolean;
+  /** Extra directives for the alias block (for example U28 `ForwardAgent yes`). */
+  readonly aliasExtraLines?: ReadonlyArray<string>;
+  /** U27: ProxyJump hop aliases (same key and pin file), in route order. */
+  readonly aliasHops?: ReadonlyArray<AliasHop>;
+  /** U27: name the single hop by `ProxyCommand ssh -q -W %h:%p <hop>` instead. */
+  readonly aliasHopViaProxyCommand?: boolean;
+}
+
+export interface AliasHop {
+  readonly alias: string;
+  readonly host: string;
+  readonly port: number;
 }
 
 export const LIVE_ALIAS = "bb-oc-alias";
@@ -179,6 +191,9 @@ async function asAlias(
   root: string,
   target: LiveTarget,
   userProfile = false,
+  extraLines: ReadonlyArray<string> = [],
+  hops: ReadonlyArray<AliasHop> = [],
+  viaProxyCommand = false,
 ): Promise<{ target: LiveTarget; config: string }> {
   const { descriptor } = target;
   const real = path.join(root, "alias-home-real");
@@ -234,6 +249,21 @@ async function asAlias(
       `  IdentityFile ${identityFile}`,
       "  IdentitiesOnly yes",
       `  UserKnownHostsFile ${knownHostsFile}`,
+      ...extraLines.map((line) => `  ${line}`),
+      ...(hops.length === 0
+        ? []
+        : viaProxyCommand
+          ? [`  ProxyCommand ssh -q -W %h:%p ${hops[0]!.alias}`]
+          : [`  ProxyJump ${hops.map((hop) => hop.alias).join(",")}`]),
+      ...hops.flatMap((hop) => [
+        `Host ${hop.alias}`,
+        `  HostName ${hop.host}`,
+        `  Port ${hop.port}`,
+        `  User ${descriptor.user}`,
+        `  IdentityFile ${identityFile}`,
+        "  IdentitiesOnly yes",
+        `  UserKnownHostsFile ${knownHostsFile}`,
+      ]),
       "",
     ].join("\n"),
     { mode: 0o600 },
@@ -279,7 +309,14 @@ export async function withProductionV2Owner<A>(
       });
     }
     if (options.aliasFirstTarget) {
-      const alias = await asAlias(fixture.root, targets[0]!, options.userProfileLayout);
+      const alias = await asAlias(
+        fixture.root,
+        targets[0]!,
+        options.userProfileLayout,
+        options.aliasExtraLines,
+        options.aliasHops,
+        options.aliasHopViaProxyCommand,
+      );
       targets[0] = alias.target;
       aliasConfig = alias.config;
     }

@@ -17,7 +17,20 @@ impl Owner {
         #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         let shell = Ok(());
         let picker = self.retire_picker_master();
-        terminal.and(agent).and(opencode).and(shell).and(picker)
+        // U27: the bound jump target's leg masters, last leg first.
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let route = self
+            .transport
+            .as_ref()
+            .map_or(Ok(()), crate::transport::Transport::retire_jump_route);
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        let route = Ok(());
+        terminal
+            .and(agent)
+            .and(opencode)
+            .and(shell)
+            .and(picker)
+            .and(route)
     }
 
     /// A writer handoff or a launcher retirement is owner-wide: every target's

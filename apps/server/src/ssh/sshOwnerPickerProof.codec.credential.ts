@@ -1,6 +1,13 @@
 import { decodeMessage, WireWriter } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
 import { isExactRemotePath } from "./sshOwnerPickerProof.codec.gitUpload.ts";
 import {
+  isKeyboardInteractiveOperation,
+  readKeyboardInteractivePrompt,
+  writeKeyboardInteractive,
+  type KeyboardInteractiveOperation,
+  type KeyboardInteractivePrompt,
+} from "./sshOwnerPickerProof.codec.keyboardInteractive.ts";
+import {
   boolValue,
   bytesValue,
   EMPTY,
@@ -27,7 +34,8 @@ export type CredentialOperation =
       readonly lease: Uint8Array;
       readonly credential: Exclude<CredentialKind, "none">;
     }
-  | { readonly kind: "credentialUnlockCommit"; readonly lease: Uint8Array };
+  | { readonly kind: "credentialUnlockCommit"; readonly lease: Uint8Array }
+  | KeyboardInteractiveOperation;
 
 export interface CredentialState {
   readonly credential: CredentialKind;
@@ -44,7 +52,8 @@ export interface CredentialUnlockLease {
 
 export type CredentialOutcome =
   | { readonly kind: "credentialState"; readonly value: CredentialState }
-  | { readonly kind: "credentialUnlockLease"; readonly value: CredentialUnlockLease };
+  | { readonly kind: "credentialUnlockLease"; readonly value: CredentialUnlockLease }
+  | { readonly kind: "keyboardInteractivePrompt"; readonly value: KeyboardInteractivePrompt };
 
 const KINDS = ["none", "password", "keyPassphrase"] as const;
 const WIRE_KIND = { none: 1, password: 2, keyPassphrase: 3 } as const;
@@ -65,11 +74,12 @@ const CREDENTIAL_KINDS: ReadonlySet<string> = new Set([
 export function isCredentialOperation(operation: {
   readonly kind: string;
 }): operation is CredentialOperation {
-  return CREDENTIAL_KINDS.has(operation.kind);
+  return CREDENTIAL_KINDS.has(operation.kind) || isKeyboardInteractiveOperation(operation);
 }
 
 export function writeCredential(writer: WireWriter, operation: CredentialOperation): void {
   const operands = new WireWriter();
+  if (isKeyboardInteractiveOperation(operation)) return writeKeyboardInteractive(writer, operation);
   switch (operation.kind) {
     case "inspectCredential":
       writer.fieldRepeatedMessage(190, EMPTY);
@@ -127,8 +137,13 @@ function readLease(bytes: Uint8Array): CredentialUnlockLease {
   return { lease: token, socketPath };
 }
 
-/** Reply 106 (credential state) and 107 (entry socket). */
-export function readCredentialOutcome(field: 106 | 107, bytes: Uint8Array): CredentialOutcome {
+/** Reply 106 (credential state), 107 (entry socket) and 113 (U26 keyboard-interactive prompt). */
+export function readCredentialOutcome(
+  field: 106 | 107 | 113,
+  bytes: Uint8Array,
+): CredentialOutcome {
+  if (field === 113)
+    return { kind: "keyboardInteractivePrompt", value: readKeyboardInteractivePrompt(bytes) };
   return field === 106
     ? { kind: "credentialState", value: readState(bytes) }
     : { kind: "credentialUnlockLease", value: readLease(bytes) };

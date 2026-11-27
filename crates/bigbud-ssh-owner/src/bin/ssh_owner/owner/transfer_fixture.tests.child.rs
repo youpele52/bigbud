@@ -338,7 +338,7 @@ fn transfer_fixture_grant_digest_separates_transfer_from_pty_shell_and_peer() {
         host_key_fingerprint: "SHA256:fixture".into(),
         coordinator_key_fingerprint: "sha256:fixture".into(),
     });
-    let trust = Operation::InspectTrust(v1::Empty {});
+    let trust = Operation::InspectTrust(v1::InspectTrust::default());
 
     assert_eq!(
         digest(&stream),

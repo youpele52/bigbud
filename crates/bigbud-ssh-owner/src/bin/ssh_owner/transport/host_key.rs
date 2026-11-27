@@ -62,7 +62,7 @@ impl KeyType {
     }
 }
 
-#[cfg(any(unix, test))]
+#[cfg(unix)]
 /// A `known_hosts` key type the owner accepts (U23).
 pub(super) fn accepted_type(name: &str) -> bool {
     KeyType::parse(name).is_some()
@@ -125,7 +125,7 @@ impl HostKey {
         self.kind
     }
 
-    #[cfg(any(unix, test))]
+    #[cfg(unix)]
     /// The key type as shown in trust approval (`ssh-ed25519`, `ssh-rsa`, ...).
     pub(super) fn key_type(&self) -> &'static str {
         self.kind.name()
@@ -141,7 +141,7 @@ impl HostKey {
         format!("{} {}", self.kind.name(), self.encoded)
     }
 
-    #[cfg(any(unix, test))]
+    #[cfg(unix)]
     /// Lowercase `sha256:<hex>` over the decoded key blob, matching the peer
     /// grant's `coordinatorKeyFingerprint` form.
     pub(super) fn fingerprint_hex(&self) -> String {
@@ -220,6 +220,11 @@ impl super::Transport {
         use super::{ErrorCode, process};
         // No user, identity, SSH options, or inherited environment reach keyscan.
         self.require_direct_route()?;
+        // A destination behind a jump route is never scanned directly.
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        if self.has_jump_route() {
+            return Err(ErrorCode::RouteUnavailable);
+        }
         let mut scanner = self.images.keyscan()?;
         scanner
             .args([self.family, "-T", "10", "-t", SCAN_TYPES, "-p"])

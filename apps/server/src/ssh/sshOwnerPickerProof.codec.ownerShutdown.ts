@@ -1,6 +1,11 @@
 import { decodeMessage, WireWriter } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
 import { readCredentialOutcome } from "./sshOwnerPickerProof.codec.credential.ts";
 import { boolValue, EMPTY, invalid, uintValue } from "./sshOwnerPickerProof.codec.wire.ts";
+import {
+  isListTrustedTargetsOperation,
+  writeListTrustedTargets,
+  type ListTrustedTargetsOperation,
+} from "./sshOwnerPickerProof.codec.trustedTargets.ts";
 
 /**
  * Drain-time owner shutdown (v1.owner_shutdown.proto; Request 194, Reply 108). Owner-wide,
@@ -24,6 +29,19 @@ export function writeOwnerShutdown(writer: WireWriter): void {
   writer.fieldRepeatedMessage(194, EMPTY);
 }
 
+/** Owner-wide verbs that name no target: shutdown (194) and the trusted-target list (210). */
+export type OwnerWideOperation = OwnerShutdownOperation | ListTrustedTargetsOperation;
+
+export const isOwnerWideOperation = (operation: {
+  readonly kind: string;
+}): operation is OwnerWideOperation =>
+  isOwnerShutdownOperation(operation) || isListTrustedTargetsOperation(operation);
+
+export function writeOwnerWide(writer: WireWriter, operation: OwnerWideOperation): void {
+  if (isOwnerShutdownOperation(operation)) writeOwnerShutdown(writer);
+  else writeListTrustedTargets(writer);
+}
+
 function readReport(bytes: Uint8Array): OwnerShutdownReport {
   let masters: number | undefined;
   let leases: number | undefined;
@@ -41,8 +59,8 @@ function readReport(bytes: Uint8Array): OwnerShutdownReport {
   };
 }
 
-/** Reply 106–107 (in-app credentials) and 108 (owner shutdown report). */
-export function readCredentialOrShutdownOutcome(field: 106 | 107 | 108, bytes: Uint8Array) {
+/** Reply 106–107 and 113 (in-app credentials) and 108 (owner shutdown report). */
+export function readCredentialOrShutdownOutcome(field: 106 | 107 | 108 | 113, bytes: Uint8Array) {
   return field === 108
     ? ({ kind: "ownerShutdown", value: readReport(bytes) } as const)
     : readCredentialOutcome(field, bytes);

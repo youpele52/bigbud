@@ -24,7 +24,7 @@ impl Transport {
             true,
         )?;
         self.require_direct_route()?;
-        if self.proof_agent.is_some()
+        if self.agent_refused()
             || self
                 .policy
                 .as_ref()

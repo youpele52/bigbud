@@ -56,7 +56,6 @@ impl RouteOverrides {
 pub(crate) struct RouteFacts {
     local_account: Option<LocalAccountFact>,
     pub(super) overrides: RouteOverrides,
-    #[cfg(any(test, target_os = "linux"))]
     pub(super) allow_jump: bool,
     connector: Option<ConnectorApproval>,
     production: bool,
@@ -67,7 +66,6 @@ impl RouteFacts {
         Self {
             local_account,
             overrides,
-            #[cfg(any(test, target_os = "linux"))]
             allow_jump: false,
             connector: None,
             production: false,
@@ -77,6 +75,12 @@ impl RouteFacts {
     /// Production startup facts admit real destinations and no fixture aliases.
     pub(crate) fn with_production(mut self) -> Self {
         self.production = true;
+        self
+    }
+
+    /// U27: admits this alias's own ProxyJump (a production route target).
+    pub(crate) fn with_jump(mut self) -> Self {
+        self.allow_jump = true;
         self
     }
 
@@ -94,9 +98,12 @@ impl RouteFacts {
         self.connector.as_ref()
     }
 
-    #[cfg(any(test, target_os = "linux"))]
+    /// A hop keeps the account and production scope but no destination
+    /// overrides, connector approval or jump admission of its own.
     pub(super) fn for_hop(&self, overrides: RouteOverrides) -> Self {
-        Self::new(self.local_account.clone(), overrides)
+        let mut hop = Self::new(self.local_account.clone(), overrides);
+        hop.production = self.production;
+        hop
     }
 
     pub(super) fn local_user(&self) -> Option<&str> {
@@ -122,7 +129,6 @@ impl RouteFacts {
         } else {
             digest.update([0]);
         }
-        #[cfg(any(test, target_os = "linux"))]
         if self.allow_jump {
             digest.update(b"jump");
         }
