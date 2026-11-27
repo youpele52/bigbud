@@ -15,8 +15,10 @@ import {
 } from "../deployment.ssh.owner.production.ts";
 import { readSshOwnerProductionOwner } from "../../ssh/sshOwnerProductionRegistry.ts";
 import { makeRemoteBackendDeployment } from "../deployment.ts";
+import { makeRemoteBackendManagement } from "../management.ts";
 import type { DeploymentProfileStore } from "../deployment.types.ts";
 import { RemoteBackendDeployment } from "../Services/RemoteBackendDeployment.ts";
+import { RemoteBackendManagement } from "../Services/RemoteBackendManagement.ts";
 
 const makeServices = Effect.fn("makeRemoteBackendDeploymentServices")(function* () {
   const repository = yield* RemoteBackendProfiles;
@@ -34,6 +36,7 @@ const makeServices = Effect.fn("makeRemoteBackendDeploymentServices")(function* 
   // W2 T-backend: every step runs through the live owner's typed step leases and trust
   // is checked in the owner; there is no TypeScript SSH launch.
   const production = { owner: readSshOwnerProductionOwner };
+  const runner = makeProductionDeploymentRunner(production);
   const deployment = makeRemoteBackendDeployment({
     approval: makeDeploymentApproval({
       listSavedTargets: () =>
@@ -46,7 +49,7 @@ const makeServices = Effect.fn("makeRemoteBackendDeploymentServices")(function* 
       evidence: (target) => readRemoteAgentApprovalEvidence(target),
     }),
     assertHostTrusted: makeProductionDeploymentHostTrust(production),
-    run: makeProductionDeploymentRunner(production),
+    run: runner,
     resolveSource: makeDeploymentGraphSourceResolver({
       environment: process.env,
       loadRustSource: (signal) => sourceLoader(signal),
@@ -54,15 +57,20 @@ const makeServices = Effect.fn("makeRemoteBackendDeploymentServices")(function* 
     store,
   });
   yield* Effect.addFinalizer(() => Effect.sync(() => deployment.dispose()));
-  return { deployment, profiles: makePersistedRemoteBackendRelayProfiles(store) };
+  return {
+    deployment,
+    management: makeRemoteBackendManagement({ store, run: runner }),
+    profiles: makePersistedRemoteBackendRelayProfiles(store),
+  };
 });
 
-/** Local-backend composition: deployment plus the persisted relay profile directory. */
+/** Local-backend composition: deployment, management and the persisted relay profile directory. */
 export const RemoteBackendDeploymentLive = Layer.unwrap(
   makeServices().pipe(
-    Effect.map(({ deployment, profiles }) =>
+    Effect.map(({ deployment, management, profiles }) =>
       Layer.mergeAll(
         Layer.succeed(RemoteBackendDeployment, deployment),
+        Layer.succeed(RemoteBackendManagement, management),
         Layer.succeed(RemoteBackendRelayProfiles, profiles),
       ),
     ),

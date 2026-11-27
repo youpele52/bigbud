@@ -1,4 +1,5 @@
 import type { RemoteBackendDeploymentStatus } from "@bigbud/contracts/server/remoteBackendDeployment.ts";
+import type { RemoteBackendDetails } from "@bigbud/contracts/server/remoteBackendManagement.ts";
 import type { RemoteBackendRelayProfile } from "@bigbud/contracts/server/remoteBackendRelay.ts";
 
 import { isWindowsPlatform } from "../../lib/utils";
@@ -41,18 +42,56 @@ export function resolveRemoteBackendAvailability(input: {
   return "available";
 }
 
-/** The label the local backend gives a deployed profile: `user@host`, or `host` (WP-3A). The
- * renderer sees no execution target on a profile, so this label is the only match key. */
+/** The label the local backend gives a deployed profile: `user@host`, or `host` (WP-3A). Only
+ * a fallback match key now: it drops the port, so two backends on one host would collide. */
 export function remoteBackendProfileLabel(executionTargetId: string): string | null {
   const parsed = parseRemoteExecutionTarget(executionTargetId);
   if (!parsed) return null;
   return parsed.username ? `${parsed.username}@${parsed.host}` : parsed.host;
 }
 
+/** `user@host:port` with the SSH default port filled in; `host` is the saved host or alias. */
+export function remoteBackendHostKey(identity: {
+  readonly host: string;
+  readonly user?: string | null | undefined;
+  readonly port?: string | null | undefined;
+}): string {
+  const user = identity.user ? `${identity.user}@` : "";
+  return `${user}${identity.host}:${identity.port || "22"}`;
+}
+
+function targetHostKey(executionTargetId: string): string | null {
+  const parsed = parseRemoteExecutionTarget(executionTargetId);
+  return parsed
+    ? remoteBackendHostKey({ host: parsed.host, user: parsed.username, port: parsed.port })
+    : null;
+}
+
+export function findRemoteBackendDetails(
+  details: ReadonlyArray<RemoteBackendDetails>,
+  executionTargetId: string,
+): RemoteBackendDetails | null {
+  const key = targetHostKey(executionTargetId);
+  if (key === null) return null;
+  return details.find((entry) => remoteBackendHostKey(entry.host) === key) ?? null;
+}
+
+/**
+ * The installed profile for a saved host, matched by host identity (host or alias, user and
+ * port) from the backend details. Without details (an older or failing local backend) it falls
+ * back to the `user@host` label.
+ */
 export function findRemoteBackendProfile(
   profiles: ReadonlyArray<RemoteBackendRelayProfile>,
+  details: ReadonlyArray<RemoteBackendDetails> | null,
   executionTargetId: string,
 ): RemoteBackendRelayProfile | null {
+  if (details) {
+    const match = findRemoteBackendDetails(details, executionTargetId);
+    return match
+      ? (profiles.find((profile) => profile.profileId === match.profileId) ?? null)
+      : null;
+  }
   const label = remoteBackendProfileLabel(executionTargetId);
   return label === null ? null : (profiles.find((profile) => profile.label === label) ?? null);
 }

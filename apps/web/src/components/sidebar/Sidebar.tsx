@@ -84,6 +84,7 @@ export default function Sidebar() {
 
           <SidebarRemoteWorkspaceDialog
             mode={s.remoteWorkspaceDialogMode}
+            editingProjectId={s.remoteWorkspaceEditingProjectId}
             open={s.isRemoteWorkspaceDialogOpen}
             draft={s.remoteWorkspaceDraft}
             fieldErrors={s.remoteWorkspaceFieldErrors}

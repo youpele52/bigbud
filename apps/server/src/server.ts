@@ -131,7 +131,8 @@ const OrchestrationEngineLayerLive = withEngineTerminal(
   Layer.provide(ProfileVisibleBrowserControlLive),
   // One shared in-memory grant store; grants and challenges are lost on restart by design.
   Layer.provide(ThreadCoordinationGrantsLive),
-  Layer.provide(WorkspaceModeGateLive),
+  // Merged so workspace-mode conversion forgets the same gate cache the engine checks with.
+  Layer.provideMerge(WorkspaceModeGateLive),
 );
 
 const OrchestrationCommandLayerLive = CommandGatewayLive.pipe(

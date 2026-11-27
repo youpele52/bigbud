@@ -183,6 +183,26 @@ export function makeProductionDeploymentRunner(
         signal,
       );
     },
+    backendControl: (
+      scope: { executionTargetId: string; authorityId: string; action: "status" | "stop" },
+      signal: AbortSignal,
+    ) => {
+      if (!/^[a-f0-9]{32}$/.test(scope.authorityId))
+        throw deploymentError("invalid-target", "Invalid backend authority.");
+      // The owner enforces the same deadlines (90 s status, 120 s stop).
+      const status = scope.action === "status";
+      return execute(
+        scope.executionTargetId,
+        {
+          operands: {
+            kind: status ? "backendStatus" : "backendStop",
+            authorityId: scope.authorityId,
+          },
+          timeoutMs: status ? 90_000 : 120_000,
+        },
+        signal,
+      );
+    },
   });
 }
 

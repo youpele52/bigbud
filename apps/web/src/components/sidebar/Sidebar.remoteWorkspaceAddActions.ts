@@ -270,6 +270,7 @@ export function useSidebarRemoteWorkspaceAddActions({
 
   return {
     remoteWorkspaceDialogMode,
+    remoteWorkspaceEditingProjectId: editingProjectId,
     isRemoteWorkspaceDialogOpen,
     remoteWorkspaceDraft,
     remoteWorkspaceFieldErrors,

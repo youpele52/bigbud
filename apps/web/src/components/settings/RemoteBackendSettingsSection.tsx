@@ -11,7 +11,10 @@ import {
   REMOTE_BACKEND_UNAVAILABLE_MESSAGE,
 } from "../remote-backend/RemoteBackendInstall.logic";
 import { RemoteBackendWhereBigbudRuns } from "../remote-backend/RemoteBackendWhereBigbudRuns";
-import { RemoteBackendHostRow } from "./RemoteBackendSettingsSection.host";
+import {
+  RemoteBackendHostRow,
+  type RemoteBackendRowAction,
+} from "./RemoteBackendSettingsSection.host";
 import {
   buildRemoteBackendRows,
   REMOTE_BACKEND_EXPLAINER,
@@ -47,8 +50,14 @@ export function RemoteBackendSettingsSection({ platform }: { readonly platform?:
   const backend = useRemoteBackendInstall(availability === "available");
   const rows =
     backend.profiles.status === "ready"
-      ? buildRemoteBackendRows(hosts, backend.profiles.profiles)
+      ? buildRemoteBackendRows(hosts, backend.profiles.profiles, backend.profiles.details)
       : [];
+  const busyAction = (row: RemoteBackendRow): RemoteBackendRowAction | null => {
+    const busy = backend.busyKey;
+    if (busy === row.key) return "install";
+    if (busy === `${row.key}#check`) return "check";
+    return busy === `${row.key}#stop` ? "stop" : null;
+  };
   // A host can disconnect mid-install into the collapsed group; keep its outcome visible on top.
   const disconnectedNotices = Object.entries(backend.notices).filter(
     ([key]) => !rows.some((row) => row.key === key && (row.host?.connected ?? true)),
@@ -93,13 +102,20 @@ export function RemoteBackendSettingsSection({ platform }: { readonly platform?:
               <RemoteBackendHostRow
                 key={row.key}
                 row={row}
-                busy={backend.busyKey === row.key}
+                busyAction={busyAction(row)}
                 anyBusy={backend.busyKey !== null}
                 sessionResult={backend.results[row.key]}
                 notice={backend.notices[row.key]}
                 onInstall={(enableBoot) => install(row, enableBoot)}
                 onOpen={() => {
                   if (row.profile) void backend.open(row.key, row.label, row.profile);
+                }}
+                onCheck={() => {
+                  if (row.profile) void backend.check(`${row.key}#check`, row.profile.profileId);
+                }}
+                onStop={() => {
+                  if (row.profile)
+                    void backend.stop(`${row.key}#stop`, row.label, row.profile.profileId);
                 }}
               />
             )}

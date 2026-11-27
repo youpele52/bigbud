@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import type { RemoteBackendDetails } from "@bigbud/contracts/server/remoteBackendManagement.ts";
 import type { RemoteBackendRelayProfile } from "@bigbud/contracts/server/remoteBackendRelay.ts";
 
 import type { RemoteAgentHost } from "./RemoteAgentManagementSection.logic";
@@ -70,6 +71,37 @@ describe("remote backend rows", () => {
     const [installed] = buildRemoteBackendRows([offline], [profile("rb-1", "deploy@vps.example")]);
     expect(remoteBackendRowView(installed!, undefined).disabledReason).toBe(
       REMOTE_BACKEND_CONNECT_TO_MANAGE,
+    );
+  });
+
+  it("matches by host and port from the details and shows version, state and boot", () => {
+    const details = (profileId: string, port?: string): RemoteBackendDetails => ({
+      profileId,
+      label: "deploy@vps.example",
+      executionTargetId: AGENT,
+      host: { host: "vps.example", user: "deploy", ...(port ? { port } : {}) },
+      version: "0.4.1",
+      bootEnabled: profileId === "rb-1",
+      installedAt: "2026-11-17T00:00:00.000Z",
+      runState: profileId === "rb-1" ? "running" : "stopped",
+      checkedAt: "2026-11-27T00:00:00.000Z",
+    });
+    const onPort = "ssh:host=vps.example&user=deploy&port=2222&transport=agent";
+    const rows = buildRemoteBackendRows(
+      [host(AGENT), host(onPort)],
+      // Both profiles carry the same user@host label; only the details tell them apart.
+      [profile("rb-2", "deploy@vps.example"), profile("rb-1", "deploy@vps.example")],
+      [details("rb-1"), details("rb-2", "2222")],
+    );
+    expect(rows.map((row) => [row.key, row.profile?.profileId])).toEqual([
+      [AGENT, "rb-1"],
+      [onPort, "rb-2"],
+    ]);
+    expect(remoteBackendRowView(rows[0]!, undefined).status).toBe(
+      "v0.4.1 · Running · Starts when the server boots",
+    );
+    expect(remoteBackendRowView(rows[1]!, undefined).status).toBe(
+      "v0.4.1 · Stopped · Doesn't start at boot",
     );
   });
 });

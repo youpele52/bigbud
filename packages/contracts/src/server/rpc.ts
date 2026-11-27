@@ -5,6 +5,11 @@ import {
 } from "./rpc.remoteBackendRelay";
 import { WsServerSetupRemoteBackendRpc } from "./rpc.remoteBackendDeployment";
 import {
+  WsServerConvertWorkspaceModeRpc,
+  WsServerGetRemoteBackendDetailsRpc,
+  WsServerStopRemoteBackendRpc,
+} from "./rpc.remoteBackendManagement";
+import {
   WsServerCancelRemoteRuntimeUpdateRpc,
   WsServerConsentRemoteRuntimeUpdateInterruptionRpc,
   WsServerGetRemoteRuntimeUpdateStatusRpc,
@@ -220,6 +225,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerOpenRemoteBackendRelayRpc,
   WsServerCloseRemoteBackendRelayRpc,
   WsServerSetupRemoteBackendRpc,
+  WsServerGetRemoteBackendDetailsRpc,
+  WsServerStopRemoteBackendRpc,
+  WsServerConvertWorkspaceModeRpc,
   WsServerRequestRemoteRuntimeUpdateRpc,
   WsServerGetRemoteRuntimeUpdateStatusRpc,
   WsServerConsentRemoteRuntimeUpdateInterruptionRpc,

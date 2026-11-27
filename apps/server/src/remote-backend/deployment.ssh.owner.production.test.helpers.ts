@@ -75,6 +75,10 @@ function argv(step: DeploymentStepOperands): string[] {
       return ["read-completion", "-", step.authorityId!];
     case "reset":
       return ["reset", home, req];
+    case "backendStatus":
+      return ["backend-status", "-", step.authorityId!];
+    case "backendStop":
+      return ["backend-stop", "-", step.authorityId!];
   }
 }
 

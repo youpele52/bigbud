@@ -174,6 +174,7 @@ export interface SidebarState {
   cancelAddProject: () => void;
   isRemoteWorkspaceDialogOpen: boolean;
   remoteWorkspaceDialogMode: "add" | "edit";
+  remoteWorkspaceEditingProjectId: ProjectId | null;
   remoteWorkspaceDraft: RemoteWorkspaceDraft;
   remoteWorkspaceFieldErrors: Partial<
     Record<"displayName" | "host" | "username" | "port" | "workspaceRoot" | "sshKeyPath", string>

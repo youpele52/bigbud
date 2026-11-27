@@ -1,4 +1,5 @@
 import type { Project } from "../../models/types";
+import type { ProjectId } from "@bigbud/contracts/core/baseSchemas.ts";
 import type {
   RemoteWorkspaceConnectionSource,
   RemoteWorkspaceDraft,
@@ -31,6 +32,7 @@ export type SidebarRemoteAgentInstallRequest = {
 
 export interface SidebarRemoteWorkspaceAddActionsOutput {
   readonly remoteWorkspaceDialogMode: "add" | "edit";
+  readonly remoteWorkspaceEditingProjectId: ProjectId | null;
   readonly isRemoteWorkspaceDialogOpen: boolean;
   readonly remoteWorkspaceDraft: RemoteWorkspaceDraft;
   readonly remoteWorkspaceFieldErrors: RemoteWorkspaceFieldErrors;

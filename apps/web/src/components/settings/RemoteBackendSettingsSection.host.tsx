@@ -7,6 +7,11 @@ import {
   REMOTE_BACKEND_INSTALL_HELPER,
   RemoteBackendBootChoice,
 } from "../remote-backend/RemoteBackendInstallAction";
+import {
+  canStopRemoteBackend,
+  REMOTE_BACKEND_STOP_DESCRIPTION,
+  remoteBackendCheckDescription,
+} from "../remote-backend/RemoteBackendManage.logic";
 import { RemoteAgentNotice } from "./RemoteAgentManagementSection.host";
 import { RemoteHostHeading } from "./RemoteHostName";
 import { remoteBackendRowView, type RemoteBackendRow } from "./RemoteBackendSettingsSection.logic";
@@ -15,14 +20,19 @@ import { SettingsActionRow } from "./SettingsActionRow";
 export const REMOTE_BACKEND_OPEN_DESCRIPTION =
   "Opens a window that runs on this server. Update it there in Settings › About.";
 
+export type RemoteBackendRowAction = "install" | "check" | "stop";
+
 export interface RemoteBackendHostRowProps {
   readonly row: RemoteBackendRow;
-  readonly busy: boolean;
+  /** The action of this row that is running, if any. */
+  readonly busyAction: RemoteBackendRowAction | null;
   readonly anyBusy: boolean;
   readonly sessionResult: RemoteBackendDeploymentStatus | undefined;
   readonly notice: RemoteBackendNotice | undefined;
   readonly onInstall: (enableBoot: boolean) => void;
   readonly onOpen: () => void;
+  readonly onCheck: () => void;
+  readonly onStop: () => void;
 }
 
 /** One host: "Install remote backend on <host>?" until installed, then its state and Open. Each
@@ -66,7 +76,7 @@ export function RemoteBackendHostRow(props: RemoteBackendHostRowProps) {
           description={REMOTE_BACKEND_INSTALL_HELPER}
           label="Install"
           busyLabel="Installing…"
-          busy={props.busy}
+          busy={props.busyAction === "install"}
           disabled={disabled}
           onClick={() => props.onInstall(enableBoot)}
           detail={
@@ -78,12 +88,30 @@ export function RemoteBackendHostRow(props: RemoteBackendHostRowProps) {
           }
         />
       ) : (
-        <SettingsActionRow
-          description={REMOTE_BACKEND_OPEN_DESCRIPTION}
-          label="Open remote backend"
-          disabled={disabled}
-          onClick={props.onOpen}
-        />
+        <>
+          <SettingsActionRow
+            description={REMOTE_BACKEND_OPEN_DESCRIPTION}
+            label="Open remote backend"
+            disabled={disabled}
+            onClick={props.onOpen}
+          />
+          <SettingsActionRow
+            description={remoteBackendCheckDescription(row.details)}
+            label="Check status"
+            busyLabel="Checking…"
+            busy={props.busyAction === "check"}
+            disabled={disabled}
+            onClick={props.onCheck}
+          />
+          <SettingsActionRow
+            description={REMOTE_BACKEND_STOP_DESCRIPTION}
+            label="Stop"
+            busyLabel="Stopping…"
+            busy={props.busyAction === "stop"}
+            disabled={disabled || !canStopRemoteBackend(row.details)}
+            onClick={props.onStop}
+          />
+        </>
       )}
       {props.notice ? (
         <div className="px-4 py-2 sm:px-5">

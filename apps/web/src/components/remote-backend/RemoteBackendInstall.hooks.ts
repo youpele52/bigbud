@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { RemoteBackendDeploymentStatus } from "@bigbud/contracts/server/remoteBackendDeployment.ts";
+import type { RemoteBackendDetails } from "@bigbud/contracts/server/remoteBackendManagement.ts";
 import type { RemoteBackendRelayProfile } from "@bigbud/contracts/server/remoteBackendRelay.ts";
 
 import { randomUUID } from "../../lib/utils";
 import { isBoundBackendWindow } from "../../rpc/backendScope.state";
 import { readNativeApi } from "../../rpc/nativeApi";
 import { getWsRpcClient } from "../../rpc/wsRpcClient";
+import { toastManager } from "../ui/toast";
 import {
   loadRemoteBackendEntry,
   remoteBackendUnavailableLabel,
@@ -20,10 +22,20 @@ import {
   type RemoteBackendAvailability,
   type RemoteBackendNotice,
 } from "./RemoteBackendInstall.logic";
+import {
+  loadRemoteBackendDetails,
+  remoteBackendStopFailureToast,
+  remoteBackendStopToast,
+} from "./RemoteBackendManage.logic";
 
 export type RemoteBackendProfilesState =
   | { readonly status: "loading" }
-  | { readonly status: "ready"; readonly profiles: readonly RemoteBackendRelayProfile[] }
+  | {
+      readonly status: "ready";
+      readonly profiles: readonly RemoteBackendRelayProfile[];
+      /** Host identity, version and state per profile; null when the details call failed. */
+      readonly details: readonly RemoteBackendDetails[] | null;
+    }
   | { readonly status: "failed"; readonly message: string };
 
 /** Whether this window can install or open a remote backend (Windows, bound window, desktop). */
@@ -65,16 +77,22 @@ export function useRemoteBackendInstall(enabled: boolean) {
     setNotices((current) => ({ ...current, [key]: notice }));
   }, []);
 
-  const refresh = useCallback(async () => {
+  /** `check` re-reads the host state over SSH for every backend, or for one profile. */
+  const refresh = useCallback(async (check: boolean | string = false) => {
     const entry = await loadRemoteBackendEntry({
       isBoundWindow: false,
       canOpenWindow: true,
       list: readNativeApi()?.server.listRemoteBackendRelayProfiles,
     });
-    if (entry.status === "available") setProfiles({ status: "ready", profiles: entry.profiles });
+    if (entry.status === "available")
+      setProfiles({
+        status: "ready",
+        profiles: entry.profiles,
+        details: await loadRemoteBackendDetails(check),
+      });
     else if (entry.status === "unavailable" && entry.reason === "relay-failed")
       setProfiles({ status: "failed", message: remoteBackendUnavailableLabel(entry.reason) });
-    else setProfiles({ status: "ready", profiles: [] });
+    else setProfiles({ status: "ready", profiles: [], details: [] });
   }, []);
 
   useEffect(() => {
@@ -109,18 +127,26 @@ export function useRemoteBackendInstall(enabled: boolean) {
     [notify, refresh],
   );
 
-  /** Opens (or focuses) the window bound to this backend. Resolves true once it opened. */
+  /** Opens (or focuses) the window bound to this backend, on `workspacePath` when given.
+   * Resolves true once it opened. */
   const open = useCallback(
-    async (key: string, hostLabel: string, profile: RemoteBackendRelayProfile) => {
+    async (
+      key: string,
+      hostLabel: string,
+      profile: RemoteBackendRelayProfile,
+      workspacePath?: string,
+    ) => {
       const openWindow = window.desktopBridge?.openRemoteBackendWindow;
       if (!openWindow) return false;
       try {
-        const result = await openWindow(profile.profileId);
+        const result = workspacePath
+          ? await openWindow(profile.profileId, { workspacePath })
+          : await openWindow(profile.profileId);
         if (result.status === "opened") return true;
         notify(key, {
           hostLabel,
           tone: "warning",
-          message: remoteBackendUnavailableLabel(result.reason),
+          message: result.message ?? remoteBackendUnavailableLabel(result.reason),
         });
       } catch {
         notify(key, {
@@ -134,5 +160,35 @@ export function useRemoteBackendInstall(enabled: boolean) {
     [notify],
   );
 
-  return { profiles, busyKey, notices, results, install, open, refresh };
+  const runExclusive = useCallback(async (key: string, operation: () => Promise<void>) => {
+    setBusyKey(key);
+    try {
+      await operation();
+    } finally {
+      setBusyKey(null);
+    }
+  }, []);
+
+  /** Re-reads one backend's state on its host (one SSH owner step). */
+  const check = useCallback(
+    (key: string, profileId: string) => runExclusive(key, () => refresh(profileId)),
+    [refresh, runExclusive],
+  );
+
+  /** Stops the backend service on the host; its running chats and terminals end. */
+  const stop = useCallback(
+    (key: string, hostLabel: string, profileId: string) =>
+      runExclusive(key, async () => {
+        try {
+          const result = await getWsRpcClient().server.stopRemoteBackend({ profileId });
+          toastManager.add({ timeout: 8_000, ...remoteBackendStopToast(hostLabel, result) });
+        } catch (error) {
+          toastManager.add({ timeout: 10_000, ...remoteBackendStopFailureToast(hostLabel, error) });
+        }
+        await refresh();
+      }),
+    [refresh, runExclusive],
+  );
+
+  return { profiles, busyKey, notices, results, install, open, refresh, check, stop };
 }

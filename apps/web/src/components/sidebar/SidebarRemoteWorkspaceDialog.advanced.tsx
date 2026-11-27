@@ -19,8 +19,10 @@ import {
 import { RemoteWorkspaceOptionButton } from "./SidebarRemoteWorkspaceDialog.options";
 
 export const PROVIDER_RUNS_WITH_BIGBUD_NOTE = "The AI provider runs on the server with bigbud.";
+/** Matches conversion: no history moves, and this computer's chats for the folder can no longer
+ * start turns there once the server owns it (workspaceMode.conversion). */
 export const EXISTING_CHATS_NOTE =
-  "Existing chats stay on this computer; new chats run on the server.";
+  "Existing chats stay on this computer but can no longer run in this folder; new chats run on the server.";
 export const NEW_WORKSPACE_ON_SERVER_NOTE =
   "You add this folder in the remote backend window, where bigbud runs on the server.";
 

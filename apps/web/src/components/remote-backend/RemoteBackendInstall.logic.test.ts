@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
+import type { RemoteBackendDetails } from "@bigbud/contracts/server/remoteBackendManagement.ts";
 import type { RemoteBackendRelayProfile } from "@bigbud/contracts/server/remoteBackendRelay.ts";
 
 import {
+  findRemoteBackendDetails,
   findRemoteBackendProfile,
   isFinalSetupError,
   remoteBackendInstallFailureNotice,
@@ -34,8 +36,26 @@ describe("remote backend profile matching", () => {
     expect(remoteBackendProfileLabel("ssh:host=dev-1&transport=agent")).toBe("dev-1");
     expect(remoteBackendProfileLabel("local")).toBeNull();
     const profiles = [profile("rb-1", "deploy@vps.example")];
-    expect(findRemoteBackendProfile(profiles, direct)?.profileId).toBe("rb-1");
-    expect(findRemoteBackendProfile(profiles, "ssh:host=other&transport=agent")).toBeNull();
+    expect(findRemoteBackendProfile(profiles, null, direct)?.profileId).toBe("rb-1");
+    expect(findRemoteBackendProfile(profiles, null, "ssh:host=other&transport=agent")).toBeNull();
+  });
+
+  it("matches by host identity including the port when details are known", () => {
+    const detail = (profileId: string, host: RemoteBackendDetails["host"]) =>
+      ({ profileId, host }) as unknown as RemoteBackendDetails;
+    // Same user@host label, different ports: the label alone could not tell them apart.
+    const profiles = [profile("rb-22", "me@box"), profile("rb-2222", "me@box")];
+    const details = [
+      detail("rb-22", { host: "box", user: "me" }),
+      detail("rb-2222", { host: "box", user: "me", port: "2222" }),
+    ];
+    const on = (target: string) => findRemoteBackendProfile(profiles, details, target)?.profileId;
+    expect(on("ssh:host=box&user=me&port=2222&transport=agent")).toBe("rb-2222");
+    expect(on("ssh:host=box&user=me&transport=direct-ssh")).toBe("rb-22");
+    expect(on("ssh:host=box&user=me&port=22&transport=agent")).toBe("rb-22");
+    expect(on("ssh:host=box&user=other&transport=agent")).toBeUndefined();
+    expect(on("ssh:host=box&user=me&port=2200&transport=agent")).toBeUndefined();
+    expect(findRemoteBackendDetails(details, "ssh:box-alias")).toBeNull();
   });
 });
 

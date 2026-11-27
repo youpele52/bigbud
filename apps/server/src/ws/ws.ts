@@ -34,6 +34,7 @@ import { makeWsRpcSshOwnerAdmissionHandlers } from "./wsRpcHandlers.sshOwnerAdmi
 import { makeWsRpcMetadataWarningHandlers } from "./wsRpcHandlers.metadataWarnings.ts";
 import { makeWsRpcSearchHandlers } from "./wsRpcHandlers.search.ts";
 import { makeWsRpcRemoteBackendDeploymentHandlers } from "./wsRpcHandlers.remoteBackendDeployment.ts";
+import { makeWsRpcRemoteBackendManagementHandlers } from "./wsRpcHandlers.remoteBackendManagement.ts";
 import { makeWsRpcRemoteBackendUpdateHandlers } from "./wsRpcHandlers.remoteBackendUpdate.ts";
 import { makeRuntimeUpdateSetupAuthority } from "../remote-backend/runtimeUpdate.authority.ts";
 import { makeWsRpcProviderProvisioningHandlers } from "./wsRpcHandlers.providerProvisioning.ts";
@@ -89,10 +90,12 @@ const makeWsRpcLayer = (
       const searchHandlers = yield* makeWsRpcSearchHandlers;
       const deploymentHandlers = yield* makeWsRpcRemoteBackendDeploymentHandlers();
       const runtimeUpdateHandlers = yield* makeWsRpcRemoteBackendUpdateHandlers();
+      const managementHandlers = yield* makeWsRpcRemoteBackendManagementHandlers(context);
 
       return WsRpcGroup.of({
         ...relayHandlers,
         ...deploymentHandlers,
+        ...managementHandlers,
         ...runtimeUpdateHandlers,
         ...makeWsRpcCopilotRuntimeHandlers(context),
         ...makeWsRpcPeerPairingHandlers(),

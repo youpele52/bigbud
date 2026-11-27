@@ -15,6 +15,7 @@ import {
   isRemoteExecutionTargetId,
 } from "./Sidebar.remoteWorkspaces.logic";
 import type { CreateProjectInput, CreateProjectResult } from "./Sidebar.projectAddActions.helpers";
+import { findLocalProjectForWorkspace } from "./SidebarAddProjectBridge";
 import { useSidebarRemoteWorkspaceAddActions } from "./Sidebar.remoteWorkspaceAddActions";
 import type { SidebarRemoteWorkspaceAddActionsOutput } from "./Sidebar.remoteWorkspaceAddActions.types";
 
@@ -37,11 +38,14 @@ export interface SidebarProjectAddActionsOutput {
   setNewCwd: (cwd: string) => void;
   setAddProjectError: (error: string | null) => void;
   handleStartAddProject: () => void;
+  /** A remote backend window's requested folder: focus its project, or start Add with it. */
+  handleOpenWorkspacePath: (workspacePath: string) => void;
   handleAddProject: (title?: string) => void;
   handlePickFolder: () => Promise<void>;
   cancelAddProject: () => void;
   isRemoteWorkspaceDialogOpen: SidebarRemoteWorkspaceAddActionsOutput["isRemoteWorkspaceDialogOpen"];
   remoteWorkspaceDialogMode: SidebarRemoteWorkspaceAddActionsOutput["remoteWorkspaceDialogMode"];
+  remoteWorkspaceEditingProjectId: SidebarRemoteWorkspaceAddActionsOutput["remoteWorkspaceEditingProjectId"];
   remoteWorkspaceDraft: SidebarRemoteWorkspaceAddActionsOutput["remoteWorkspaceDraft"];
   remoteWorkspaceFieldErrors: SidebarRemoteWorkspaceAddActionsOutput["remoteWorkspaceFieldErrors"];
   remoteWorkspaceError: SidebarRemoteWorkspaceAddActionsOutput["remoteWorkspaceError"];
@@ -219,6 +223,21 @@ export function useSidebarProjectAddActions({
     setAddingProject((current) => !current);
   }, []);
 
+  const handleOpenWorkspacePath = useCallback(
+    (workspacePath: string) => {
+      const existing = findLocalProjectForWorkspace(projects, workspacePath);
+      if (existing) {
+        resetLocalProjectFlow();
+        focusMostRecentThreadForProject(existing.id);
+        return;
+      }
+      setNewCwd(workspacePath);
+      setAddProjectError(null);
+      setAddingProject(true);
+    },
+    [focusMostRecentThreadForProject, projects, resetLocalProjectFlow],
+  );
+
   const cancelAddProject = useCallback(() => {
     resetLocalProjectFlow();
   }, [resetLocalProjectFlow]);
@@ -239,6 +258,7 @@ export function useSidebarProjectAddActions({
     setNewCwd,
     setAddProjectError,
     handleStartAddProject,
+    handleOpenWorkspacePath,
     handleAddProject: (title) => {
       void handleAddProject(title);
     },

@@ -40,6 +40,8 @@ export const DEPLOYMENT_STEP_KIND = {
   start: 9,
   readCompletion: 10,
   reset: 11,
+  backendStatus: 12,
+  backendStop: 13,
 } as const;
 export type DeploymentStepKind = keyof typeof DEPLOYMENT_STEP_KIND;
 

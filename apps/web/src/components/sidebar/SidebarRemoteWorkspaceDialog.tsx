@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import type { ProjectId } from "@bigbud/contracts/core/baseSchemas.ts";
+
 import {
   Dialog,
   DialogDescription,
@@ -50,6 +52,8 @@ import {
 
 interface SidebarRemoteWorkspaceDialogProps {
   mode: "add" | "edit";
+  /** The saved workspace being edited; "On the server" moves its folder there. */
+  editingProjectId?: ProjectId | null;
   open: boolean;
   draft: RemoteWorkspaceDraft;
   fieldErrors: RemoteWorkspaceFieldErrors;
@@ -71,6 +75,7 @@ interface SidebarRemoteWorkspaceDialogProps {
 
 export function SidebarRemoteWorkspaceDialog({
   mode,
+  editingProjectId = null,
   open,
   draft,
   fieldErrors,
@@ -277,10 +282,18 @@ export function SidebarRemoteWorkspaceDialog({
               size="sm"
               disabled={!runtime.profile || runtime.busy}
               onClick={() =>
-                void runtime.openBackend().then((opened) => opened && onOpenChange(false))
+                void (
+                  isEditing && editingProjectId
+                    ? runtime.moveToServer(editingProjectId)
+                    : runtime.openBackend()
+                ).then((opened) => opened && onOpenChange(false))
               }
             >
-              Open remote backend
+              {isEditing && editingProjectId
+                ? runtime.moving
+                  ? "Moving…"
+                  : "Move to the server"
+                : "Open remote backend"}
             </Button>
           ) : (
             <Button
