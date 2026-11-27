@@ -96,17 +96,9 @@ import {
   type ProofWorkspaceModePublishOperation,
 } from "./sshOwnerPickerProof.codec.workspaceMode.ts";
 import {
-  writeProofShellOperation,
-  type ProofShellOperation,
-} from "./sshOwnerPickerProof.codec.shell.ts";
-import {
   writeProofAgentAction,
   type ProofAgentActionOperation,
 } from "./sshOwnerPickerProof.codec.agentAction.ts";
-import {
-  writeProofPeerEnrollment,
-  type ProofPeerEnrollmentOperation,
-} from "./sshOwnerPickerProof.codec.peerEnrollment.ts";
 import { refuseReservedTransferOperation } from "./sshOwnerPickerProof.codec.transfer.ts";
 import {
   writeTargetDescriptor,
@@ -166,9 +158,7 @@ export type PickerProofOperation =
   | ShellLeaseOperation
   | BackendLeaseOperation
   | { readonly kind: "unlockSyntheticPosixPassword" }
-  | ProofShellOperation
-  | ProofAgentActionOperation
-  | ProofPeerEnrollmentOperation;
+  | ProofAgentActionOperation;
 
 export interface PickerProofRequest {
   readonly requestId: Uint8Array;
@@ -234,8 +224,6 @@ export const encodeRequest = (request: PickerProofRequest, grant?: Uint8Array) =
           operands.finish(),
         );
         break;
-      case "openProofPeerRelay":
-      case "openProofGitUpload":
       case "openProofGitAdvertisement":
       case "openProofPi":
       case "openProofCodex":
@@ -375,17 +363,8 @@ export const encodeRequest = (request: PickerProofRequest, grant?: Uint8Array) =
         writeWorkspaceGit(operands, operation);
         writer.fieldRepeatedMessage(25, operands.finish());
         break;
-      case "proofRunThreadShell":
-      case "proofRunProviderWorkspaceShell":
-      case "proofRunAcpCommand":
-        writeProofShellOperation(writer, operands, operation);
-        break;
       case "proofAgentAction":
         writeProofAgentAction(writer, operands, operation);
-        break;
-      case "proofEnsurePeerCoordinatorKey":
-      case "proofInspectPeerHostKey":
-        writeProofPeerEnrollment(writer, operands, operation);
         break;
       default: // T-backend leases (100-105); credentials (190-193); owner-wide (194, 210).
         if (isCredentialOperation(operation)) writeCredential(writer, operation);

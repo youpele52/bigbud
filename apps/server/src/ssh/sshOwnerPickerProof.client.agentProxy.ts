@@ -70,8 +70,6 @@ type ProofDuplexOpen = Extract<
       | "openProofClientRelay"
       | "openProofCodex"
       | "openProofPi"
-      | "openProofPeerRelay"
-      | "openProofGitUpload"
       | "openProofGitAdvertisement";
   }
 >;
@@ -101,7 +99,7 @@ export function makeProofDuplexClient<Input extends { readonly executionTargetId
         channels.pipes,
         opened,
         execute,
-        operation.kind === "openProofClientRelay" || operation.kind === "openProofPeerRelay",
+        operation.kind === "openProofClientRelay",
       );
       if (signal?.aborted) {
         try {

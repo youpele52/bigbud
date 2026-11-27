@@ -5,13 +5,8 @@
  *
  * @module sshOwnerPickerProof.codec.peerEnrollment
  */
-import { decodeMessage, type WireWriter } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
-import {
-  bytesValue,
-  invalid,
-  PickerProofOwnerError,
-  stringValue,
-} from "./sshOwnerPickerProof.codec.wire.ts";
+import { decodeMessage } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
+import { bytesValue, invalid, stringValue } from "./sshOwnerPickerProof.codec.wire.ts";
 
 export const PEER_COORDINATOR_ALGORITHM = "ssh-ed25519" as const;
 const COORDINATOR_PUBLIC_KEY = /^ssh-ed25519 ([A-Za-z0-9+/]{68})$/;
@@ -20,20 +15,6 @@ const HOST_FINGERPRINT = /^SHA256:[A-Za-z0-9+/]{43}$/;
 const MAX_PROFILE_BINDING = 64;
 const MAX_PUBLIC_KEY = 256;
 const OCTET = /^(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
-
-export interface ProofEnsurePeerCoordinatorKeyOperation {
-  readonly kind: "proofEnsurePeerCoordinatorKey";
-}
-
-export interface ProofInspectPeerHostKeyOperation {
-  readonly kind: "proofInspectPeerHostKey";
-  readonly host: string;
-  readonly port: number;
-}
-
-export type ProofPeerEnrollmentOperation =
-  | ProofEnsurePeerCoordinatorKeyOperation
-  | ProofInspectPeerHostKeyOperation;
 
 /** Public half only. The private key never leaves the owner profile state. */
 export interface PeerCoordinatorKeyMetadata {
@@ -108,22 +89,6 @@ export function isValidPeerHostKey(value: PeerHostKeyMetadata): boolean {
     HOST_FINGERPRINT.test(value.fingerprint) &&
     new RegExp(`^${PEER_COORDINATOR_ALGORITHM} [A-Za-z0-9+/]{68}$`).test(value.publicKey)
   );
-}
-
-export function writeProofPeerEnrollment(
-  writer: WireWriter,
-  operands: WireWriter,
-  operation: ProofPeerEnrollmentOperation,
-): void {
-  if (operation.kind === "proofEnsurePeerCoordinatorKey") {
-    writer.fieldRepeatedMessage(71, operands.finish());
-    return;
-  }
-  if (!isPeerEnrollmentTarget(operation.host, operation.port))
-    throw new PickerProofOwnerError("invalidOperands");
-  operands.fieldString(1, operation.host);
-  operands.fieldUint(2, operation.port);
-  writer.fieldRepeatedMessage(72, operands.finish());
 }
 
 export function readPeerCoordinatorKey(bytes: Uint8Array): PeerCoordinatorKeyMetadata {

@@ -1,6 +1,4 @@
-import { posix } from "node:path";
-
-import { decodeMessage, type WireWriter } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
+import { decodeMessage } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
 import { boolValue, bytesValue, invalid, uintValue } from "./sshOwnerPickerProof.codec.wire.ts";
 
 const MAX_COMMAND_BYTES = 64 * 1024;
@@ -21,31 +19,6 @@ export interface ProofAcpCommandResult {
   readonly truncated: boolean;
 }
 
-export type ProofShellOperation =
-  | {
-      readonly kind: "proofRunThreadShell";
-      readonly workspaceRoot: string;
-      readonly cwd: string;
-      readonly threadId: string;
-      readonly command: string;
-      readonly timeoutMs: number;
-    }
-  | {
-      readonly kind: "proofRunProviderWorkspaceShell";
-      readonly workspaceRoot: string;
-      readonly cwd: string;
-      readonly provider: string;
-      readonly sessionId: string;
-      readonly invocationId: string;
-      readonly command: string;
-      readonly timeoutMs: number;
-    }
-  | {
-      readonly kind: "proofRunAcpCommand";
-      readonly workspaceRoot: string;
-      readonly cwd: string;
-    };
-
 export const SHELL_PROVIDERS = [
   "claude",
   "codex",
@@ -57,15 +30,6 @@ export const SHELL_PROVIDERS = [
   "thread-tool",
 ] as const;
 
-function validPath(value: string): boolean {
-  return (
-    posix.isAbsolute(value) &&
-    !value.includes("\0") &&
-    (value === "/" || !value.endsWith("/")) &&
-    posix.normalize(value) === value
-  );
-}
-
 export function validIdentity(value: string): boolean {
   return value.length > 0 && value.length <= MAX_IDENTITY_BYTES && !value.includes("\0");
 }
@@ -76,43 +40,6 @@ export function validCommand(value: string): boolean {
 
 export function validTimeout(value: number): boolean {
   return Number.isInteger(value) && value > 0 && value <= MAX_TIMEOUT_MS;
-}
-
-export function writeProofShellOperation(
-  writer: WireWriter,
-  operands: WireWriter,
-  operation: ProofShellOperation,
-) {
-  if (!validPath(operation.workspaceRoot) || !validPath(operation.cwd)) throw invalid();
-  operands.fieldString(1, operation.workspaceRoot);
-  operands.fieldString(2, operation.cwd);
-  if (operation.kind === "proofRunThreadShell") {
-    if (!validIdentity(operation.threadId) || !validCommand(operation.command)) throw invalid();
-    if (!validTimeout(operation.timeoutMs)) throw invalid();
-    operands.fieldString(3, operation.threadId);
-    operands.fieldString(4, operation.command);
-    operands.fieldUint(5, operation.timeoutMs);
-    writer.fieldRepeatedMessage(67, operands.finish());
-    return;
-  }
-  if (operation.kind === "proofRunProviderWorkspaceShell") {
-    if (
-      !SHELL_PROVIDERS.includes(operation.provider as (typeof SHELL_PROVIDERS)[number]) ||
-      !validIdentity(operation.sessionId) ||
-      !validIdentity(operation.invocationId) ||
-      !validCommand(operation.command) ||
-      !validTimeout(operation.timeoutMs)
-    )
-      throw invalid();
-    operands.fieldString(3, operation.provider);
-    operands.fieldString(4, operation.sessionId);
-    operands.fieldString(5, operation.invocationId);
-    operands.fieldString(6, operation.command);
-    operands.fieldUint(7, operation.timeoutMs);
-    writer.fieldRepeatedMessage(68, operands.finish());
-    return;
-  }
-  writer.fieldRepeatedMessage(69, operands.finish());
 }
 
 const decoder = new TextDecoder("utf-8", { fatal: false, ignoreBOM: true });

@@ -1,22 +1,12 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { buffer, text } from "node:stream/consumers";
-import { Effect } from "effect";
+import { text } from "node:stream/consumers";
 import { expect, it } from "vitest";
-import type { PeerPairing } from "@bigbud/contracts/server/remotePeer.pairing.ts";
 
 import { GRAPH_STAGE_SCRIPT } from "../remote-backend/deployment.fetch.ts";
 import { makeDeploymentSshRunner } from "../remote-backend/deployment.ssh.ts";
-import { makeOwnedPeerRelaySshChannels } from "../remote-backend/peerRelay.ssh.owner.ts";
-import { startPickerProofOwner } from "./sshOwnerPickerProof.client.ts";
 import { deploymentForPickerProof } from "./sshOwnerPickerProof.deployment.ts";
-import {
-  pickerProofOptedIn,
-  proofOptions,
-  storageScope,
-} from "./sshOwnerPickerProof.integration.ts";
-import { makeLoopbackPickerFixture } from "./sshPicker.loopback.fixture.ts";
 import {
   approve,
   live,
@@ -70,95 +60,6 @@ it.skipIf(!live)(
         },
       );
     }),
-  60_000,
-);
-
-async function publicKey(file: string) {
-  const row = (await readFile(file, "utf8")).trim().split(/\s+/).slice(0, 2);
-  if (row[0] !== "ssh-ed25519" || !row[1]) throw new Error("Invalid fixture key");
-  return {
-    line: row.join(" "),
-    digest: createHash("sha256").update(Buffer.from(row[1], "base64")).digest(),
-  };
-}
-
-it.skipIf(process.platform !== "darwin" || !pickerProofOptedIn)(
-  "uses pinned paired-worker trust and a dedicated forced command, with binary half-close",
-  async () => {
-    const fixture = await makeLoopbackPickerFixture({ pairedPeerEcho: true });
-    try {
-      const worker = await publicKey(path.join(fixture.root, "host-key.pub"));
-      const coordinator = await publicKey(`${fixture.identity}.pub`);
-      await writeFile(fixture.knownHosts, `${fixture.host} ${worker.line}\n`);
-      const pairingId = randomUUID();
-      const grantId = randomUUID();
-      const pairing = {
-        pairingId,
-        grantId,
-        workerAuthorityId: "a".repeat(32),
-        label: "Fixture peer",
-        host: fixture.loopback,
-        port: fixture.port,
-        user: fixture.user,
-        pinnedHostKey: worker.line,
-        hostKeyFingerprint: `SHA256:${worker.digest.toString("base64").replace(/=+$/, "")}`,
-        coordinatorKeyFingerprint: `sha256:${coordinator.digest.toString("hex")}`,
-        hostKeyConfirmedAt: "2026-11-23T00:00:00Z",
-        grantRecordedAt: "2026-11-23T00:00:00Z",
-        grantRevokedAt: null,
-        createdAt: "2026-11-23T00:00:00Z",
-        updatedAt: "2026-11-23T00:00:00Z",
-        workspaceRoot: fixture.home,
-        provider: "codex",
-        runtimeMode: "full-access",
-      } satisfies PeerPairing;
-      const options = await proofOptions(fixture);
-      await fixture.start();
-      await storageScope(path.join(fixture.root, "paired.sqlite"), (sql) =>
-        Effect.promise(async () => {
-          const owner = await startPickerProofOwner({
-            ...options,
-            sql,
-            peerRelayFixture: { ...pairing, grantId },
-          });
-          try {
-            await expect(owner.inspectTrust()).rejects.toMatchObject({ code: "operationDenied" });
-            await expect(
-              owner.openPeerRelay(
-                {
-                  recipe: "paired-peer-forced-command",
-                  pairing: { ...pairing, grantId, grantRevokedAt: null, port: fixture.port + 1 },
-                },
-                signal(),
-              ),
-            ).rejects.toMatchObject({ code: "operationDenied" });
-            const relay = makeOwnedPeerRelaySshChannels(pairing, {
-              openPeerRelay: owner.openPeerRelay,
-              async resolvePeerRelayApproval(id) {
-                return id === pairingId
-                  ? { pairing, coordinatorKeyFingerprint: pairing.coordinatorKeyFingerprint }
-                  : undefined;
-              },
-            });
-            try {
-              const channel = await relay.openChannel(signal());
-              const data = Buffer.from(Array.from({ length: 130 * 1024 }, (_, i) => i % 251));
-              const read = buffer(channel.stream);
-              channel.stream.end(data);
-              await expect(read).resolves.toEqual(data);
-              await expect(channel.outcome).resolves.toBe("closed");
-            } finally {
-              await relay.dispose();
-            }
-          } finally {
-            await owner.close();
-          }
-        }),
-      );
-    } finally {
-      await fixture.dispose();
-    }
-  },
   60_000,
 );
 

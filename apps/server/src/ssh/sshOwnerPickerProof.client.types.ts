@@ -3,17 +3,13 @@ import type { OpencodeV2ServiceBinding } from "./sshOwnerRemotePath.ts";
 import type { PiRpcOwner } from "../provider/Layers/Pi/RpcProcess.owner.ts";
 import type { RemoteAgentProxyLease } from "../remote-agent/remoteAgentConnection.owner.ts";
 import type { ClientRelaySshOwner } from "../remote-backend/clientRelay.ssh.owner.ts";
-import type { PeerRelaySshOwner } from "../remote-backend/peerRelay.ssh.owner.ts";
 import type { PickerProofAttachment } from "./sshOwnerPickerProof.attachment.ts";
 import type { PickerProofAgentProxyInput } from "./sshOwnerPickerProof.client.agentProxy.ts";
 import type { PickerProofAgentActionInput } from "./sshOwnerPickerProof.client.agentAction.ts";
 import type { AgentActionResult } from "./sshOwnerPickerProof.codec.agentAction.ts";
 import type { PickerProofAliasConfig } from "./sshOwnerPickerProof.client.alias.ts";
 import type { ScopedProofStartupOptions } from "./sshOwnerPickerProof.client.scopedStartup.ts";
-import type {
-  makeProofGitAdvertisement,
-  makeProofGitUpload,
-} from "./sshOwnerPickerProof.client.scopedDuplex.ts";
+import type { makeProofGitAdvertisement } from "./sshOwnerPickerProof.client.scopedDuplex.ts";
 import type {
   PickerProofOwner,
   PickerProofSessionOptions,
@@ -113,9 +109,7 @@ export interface LaunchedPickerProofOwner
   readonly opencodeV2Service?: OpencodeV2ServiceBinding;
   /** A configured-but-unusable v2 binding from the profile settings. */
   readonly opencodeV2Refusal?: import("./sshOwnerDevRuntime.providerServices.ts").DevOpencodeV2ServiceRefusal;
-  readonly openPeerRelay: PeerRelaySshOwner["openPeerRelay"];
   readonly openGitAdvertisement: ReturnType<typeof makeProofGitAdvertisement>;
-  readonly openGitUpload: ReturnType<typeof makeProofGitUpload>;
   openProofAgentProxy(
     input: PickerProofAgentProxyInput,
     signal?: AbortSignal,

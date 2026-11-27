@@ -1,9 +1,5 @@
 import { scopedProofStartup } from "./sshOwnerPickerProof.client.scopedStartup.ts";
-import {
-  makeProofPeerRelay,
-  makeProofGitAdvertisement,
-  makeProofGitUpload,
-} from "./sshOwnerPickerProof.client.scopedDuplex.ts";
+import { makeProofGitAdvertisement } from "./sshOwnerPickerProof.client.scopedDuplex.ts";
 import { makeProofPiClient } from "./sshOwnerPickerProof.client.pi.ts";
 import { makeProofCodexClient } from "./sshOwnerPickerProof.client.codex.ts";
 import { validateProofProviderFixture } from "./sshOwnerPickerProof.codec.provider.ts";
@@ -101,10 +97,6 @@ import type {
   PickerProofAttachOptions,
   PickerProofOwnerOptions,
 } from "./sshOwnerPickerProof.client.types.ts";
-
-// Fixture-only peer relay startup facts. In production mode no peer fixture can
-// be selected, so these placeholders never reach an SSH launch.
-const FIXTURE_PEER = { host: "127.0.0.1", port: 1, user: "owner" } as const;
 
 /** Only for the private S1 proof. No product composition and no legacy SSH fallback. */
 export async function startPickerProofOwner(
@@ -245,9 +237,7 @@ export async function startPickerProofOwner(
           relay !== undefined ||
           provider !== undefined ||
           options.providerService !== undefined ||
-          scoped.peer !== undefined ||
-          scoped.git !== undefined ||
-          scoped.gitUpload !== undefined),
+          scoped.git !== undefined),
       !production && scoped.pickerCancellation,
       // FD 3 lifetime socket: supervised dev terminals, and non-surviving production owners.
       production
@@ -306,19 +296,6 @@ export async function startPickerProofOwner(
     ),
     {
       ...providerPorts,
-      openPeerRelay: makeProofPeerRelay(
-        targetId ?? "",
-        scoped.peer,
-        fixture ?? FIXTURE_PEER,
-        pipe.takeAgentProxyPipes,
-        executeProofAgentProxy,
-      ),
-      openGitUpload: makeProofGitUpload(
-        targetId ?? "",
-        scoped.gitUpload,
-        pipe.takeAgentProxyPipes,
-        executeProofAgentProxy,
-      ),
       openGitAdvertisement: makeProofGitAdvertisement(
         targetId ?? "",
         scoped.git,

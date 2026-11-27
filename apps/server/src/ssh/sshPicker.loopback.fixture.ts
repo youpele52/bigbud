@@ -73,25 +73,18 @@ export async function makeLoopbackPickerFixture({
   allowPty = false,
   allowInteractiveShell = false,
   observeLocale = false,
-  pairedPeerEcho = false,
   ipv6 = false,
   boundIdleMasterLifetime = false,
   pauseFirstPickerCommand = false,
   authenticationGate = false,
   snapshotCancellation = false,
 } = {}) {
-  if (
-    pauseFirstPickerCommand &&
-    (allowPty || allowInteractiveShell || observeLocale || pairedPeerEcho)
-  )
+  if (pauseFirstPickerCommand && (allowPty || allowInteractiveShell || observeLocale))
     throw new Error("The cancel fixture admits only the direct folder picker.");
   const loopback = ipv6 ? "::1" : "127.0.0.1";
   const addressFamily = ipv6 ? "inet6" : "inet";
   if (allowInteractiveShell && observeLocale) {
     throw new Error("Interactive fixture sessions do not accept locale overrides.");
-  }
-  if (pairedPeerEcho && (allowPty || allowInteractiveShell || observeLocale)) {
-    throw new Error("The paired-peer fixture accepts only the fixed binary echo command.");
   }
   const permitTty = allowPty || allowInteractiveShell;
   if (process.platform !== "darwin" || process.getuid?.() === 0) {
@@ -197,9 +190,7 @@ export async function makeLoopbackPickerFixture({
     };
     const versions = { client: version(ssh), server: version(sshd) };
     const localeObservation = path.join(root, "locale-observation");
-    let remoteShell = pairedPeerEcho
-      ? `/bin/sh -c '[ "$SSH_ORIGINAL_COMMAND" = bigbud-peer ] && exec /bin/cat'`
-      : '/bin/sh -c "$SSH_ORIGINAL_COMMAND"';
+    let remoteShell = '/bin/sh -c "$SSH_ORIGINAL_COMMAND"';
     if (observeLocale) {
       const observer = path.join(root, "observe-locale");
       await writeFile(

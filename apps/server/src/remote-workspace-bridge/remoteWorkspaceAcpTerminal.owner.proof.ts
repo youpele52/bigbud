@@ -2,12 +2,7 @@ import { posix } from "node:path";
 import { Readable } from "node:stream";
 
 import type { PickerProofTerminalClient } from "../ssh/sshOwnerPickerProof.client.terminal.ts";
-import type { PickerProofShellClient } from "../ssh/sshOwnerPickerProof.client.shell.ts";
-import {
-  AcpTerminalOwnerError,
-  type AcpOwnerCommand,
-  type AcpTerminalSshOwner,
-} from "./remoteWorkspaceAcpTerminal.owner.ts";
+import { AcpTerminalOwnerError, type AcpOwnerCommand } from "./remoteWorkspaceAcpTerminal.owner.ts";
 
 export interface AcpTerminalCwdObservation {
   readonly kind: "cwd-observation";
@@ -24,7 +19,6 @@ export interface AcpTerminalCwdObserver {
 }
 
 type ProofCwdClient = Pick<PickerProofTerminalClient, "probeProofTerminalCwd">;
-type ProofAcpCommandClient = Pick<PickerProofShellClient, "runProofAcpCommand">;
 
 interface AcpTerminalCwdProofOptions {
   readonly targetId: string;
@@ -33,16 +27,6 @@ interface AcpTerminalCwdProofOptions {
   readonly withOwner: <A>(
     targetId: string,
     use: (owner: ProofCwdClient) => Promise<A>,
-  ) => Promise<A>;
-}
-
-interface AcpTerminalCommandProofOptions {
-  readonly targetId: string;
-  readonly workspaceRoot: string;
-  readonly withOwner: <A>(
-    targetId: string,
-    use: (owner: ProofAcpCommandClient) => Promise<A>,
-    signal?: AbortSignal,
   ) => Promise<A>;
 }
 
@@ -106,42 +90,6 @@ export function makeAcpTerminalCwdProofObserver({
       return {
         kind: "cwd-observation",
         output: Readable.from([Buffer.from(`${observed}\n`, "utf8")], { objectMode: false }),
-      };
-    },
-  };
-}
-
-/**
- * Approved direct ACP command route. The owner-selected fixed recipe runs
- * non-interactively with no stdin, PTY, local program, environment or SSH
- * option. Output and a confirmed exit are returned as a settled lease; abort
- * cancels only this acquisition and never replays the command.
- */
-export function makeAcpTerminalCommandProofOwner({
-  targetId,
-  workspaceRoot,
-  withOwner,
-}: AcpTerminalCommandProofOptions): AcpTerminalSshOwner {
-  return {
-    async runAcpCommand(approved, acquisitionSignal) {
-      acquisitionSignal.throwIfAborted();
-      const cwd = validatedCwd(approved, targetId, workspaceRoot);
-      const result = await withOwner(
-        targetId,
-        (owner) => {
-          acquisitionSignal.throwIfAborted();
-          return owner.runProofAcpCommand({ workspaceRoot, cwd }, acquisitionSignal);
-        },
-        acquisitionSignal,
-      );
-      acquisitionSignal.throwIfAborted();
-      if (result.truncated || result.output !== `${cwd}\n`) {
-        throw new AcpTerminalOwnerError("unsupported-cwd");
-      }
-      return {
-        output: Readable.from([Buffer.from(result.output, "utf8")], { objectMode: false }),
-        exit: Promise.resolve({ kind: "exited", code: result.exitCode }),
-        cancel: async () => undefined,
       };
     },
   };

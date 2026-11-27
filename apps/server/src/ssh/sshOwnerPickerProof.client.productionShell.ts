@@ -13,11 +13,29 @@ import {
   PickerProofOwnerError,
   PROOF_TOKEN_BYTES,
 } from "./sshOwnerPickerProof.codec.wire.ts";
-import type {
-  AcpCommandRunInput,
-  ProviderWorkspaceShellRunInput,
-  ThreadShellRunInput,
-} from "./sshOwnerPickerProof.client.shell.ts";
+
+export interface ThreadShellRunInput {
+  readonly workspaceRoot: string;
+  readonly cwd: string;
+  readonly threadId: string;
+  readonly command: string;
+  readonly timeoutMs: number;
+}
+
+export interface ProviderWorkspaceShellRunInput {
+  readonly workspaceRoot: string;
+  readonly cwd: string;
+  readonly provider: string;
+  readonly sessionId: string;
+  readonly invocationId: string;
+  readonly command: string;
+  readonly timeoutMs: number;
+}
+
+export interface AcpCommandRunInput {
+  readonly workspaceRoot: string;
+  readonly cwd: string;
+}
 
 /**
  * W2 T-shell production exec leases on one bound target. Opening returns at

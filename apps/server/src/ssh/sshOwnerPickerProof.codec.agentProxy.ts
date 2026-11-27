@@ -81,11 +81,7 @@ export function writeProofAgentProxy(
   operands: WireWriter,
   operation: ProofAgentProxyOperation,
 ) {
-  if (
-    operation.kind === "openProofPeerRelay" ||
-    operation.kind === "openProofGitAdvertisement" ||
-    operation.kind === "openProofGitUpload"
-  ) {
+  if (operation.kind === "openProofGitAdvertisement") {
     const tag = writeScopedDuplex(operands, operation);
     writer.fieldRepeatedMessage(tag, operands.finish());
     return;
