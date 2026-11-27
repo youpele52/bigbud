@@ -49,6 +49,17 @@ describe("Settings search dropdown", () => {
     await expect.element(input).toHaveAttribute("aria-expanded", "true");
   });
 
+  it("opens Settings › Remote at the Remote backend section", async () => {
+    await render(<SettingsSearchFixture />);
+    await page.getByRole("searchbox", { name: "Search settings" }).fill("remote backend");
+    await page.getByRole("button", { name: "Remote backend Remote", exact: true }).click();
+    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({
+      to: "/settings/remote",
+      replace: true,
+      hash: "remote-backend",
+    });
+  });
+
   it("finds the browser tab limit under General settings", async () => {
     await render(<SettingsSearchFixture />);
     await page.getByRole("searchbox", { name: "Search settings" }).fill("maximum browser tabs");

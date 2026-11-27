@@ -5,6 +5,7 @@ import type {
   PeerPairingView,
 } from "@bigbud/contracts/server/remotePeer.pairing.ts";
 
+import { isBoundBackendWindow } from "../../rpc/backendScope.state";
 import { readNativeApi } from "../../rpc/nativeApi";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -142,7 +143,11 @@ export function PeerPairingSettingsSection() {
       return result;
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "The request failed.";
-      if ((cause as { code?: string }).code === "unavailable") setUnavailable(true);
+      if ((cause as { code?: string }).code === "unavailable") {
+        setUnavailable(true);
+        // A local backend is never a coordinator: that is the muted state above, not a failure.
+        if (!isBoundBackendWindow()) return null;
+      }
       setNotice({ error: true, message });
       return null;
     } finally {

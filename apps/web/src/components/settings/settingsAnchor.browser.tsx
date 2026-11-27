@@ -27,7 +27,7 @@ vi.mock("../../rpc/nativeApi", () => ({ readNativeApi: () => undefined }));
 
 import { FileAccessSettingsSection } from "./FileAccessSettingsSection";
 import { SearchSettingsSection } from "./SearchSettingsSection";
-import { SETTINGS_ANCHORS } from "./settingsAnchor";
+import { SETTINGS_ANCHORS } from "./settingsAnchor.ids";
 
 function Sections() {
   return (
