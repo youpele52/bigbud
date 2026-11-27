@@ -15,7 +15,7 @@ import {
   pickerProofOptedIn,
   proofOptions,
   storageScope,
-} from "./sshOwnerPickerProof.integration.ts";
+} from "./sshOwnerPickerProof.integration.testUtils.ts";
 import { spawnPickerProofPipe } from "./sshOwnerPickerProof.pipe.ts";
 import { hydratePickerProofTarget } from "./sshOwnerPickerProof.storage.ts";
 import { makeLoopbackPickerFixture } from "./sshPicker.loopback.fixture.ts";

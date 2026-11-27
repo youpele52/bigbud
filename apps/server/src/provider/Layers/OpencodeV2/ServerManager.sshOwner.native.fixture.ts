@@ -9,7 +9,7 @@ import {
   startPickerProofOwner,
   type LaunchedPickerProofOwner,
 } from "../../../ssh/sshOwnerPickerProof.client.ts";
-import { storageScope } from "../../../ssh/sshOwnerPickerProof.integration.ts";
+import { storageScope } from "../../../ssh/sshOwnerPickerProof.integration.testUtils.ts";
 import {
   linuxPickerSandboxArgs,
   renderLinuxPickerDaemonEntrypoint,

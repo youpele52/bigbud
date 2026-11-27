@@ -11,7 +11,7 @@ import { openRemoteBackendRelayProfileOwner } from "../remote-backend/clientRela
 import type { ClientRelayOwnerLease } from "../remote-backend/clientRelay.ssh.owner.ts";
 import { encodeLocalSupervisorServiceConfig } from "../remote-backend/localSupervisorService.config.ts";
 import { startPickerProofOwner } from "./sshOwnerPickerProof.client.ts";
-import { storageScope } from "./sshOwnerPickerProof.integration.ts";
+import { storageScope } from "./sshOwnerPickerProof.integration.testUtils.ts";
 import { makeLinuxLoopbackPickerFixture } from "./sshPicker.loopback.fixture.linux.ts";
 
 const enabled =

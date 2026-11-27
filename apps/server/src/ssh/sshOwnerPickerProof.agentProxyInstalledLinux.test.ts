@@ -13,7 +13,7 @@ import { parseRemoteAgentCheckOutput } from "../remote-agent/remoteAgentIdentity
 import type { RemoteAgentRuntime } from "../remote-agent/remoteAgentRuntime.ts";
 import { observeLocalInstalledSupervisor } from "../remote-agent/remoteAgentComposition.installedObservation.ts";
 import { startPickerProofOwner } from "./sshOwnerPickerProof.client.ts";
-import { storageScope } from "./sshOwnerPickerProof.integration.ts";
+import { storageScope } from "./sshOwnerPickerProof.integration.testUtils.ts";
 import { makeLinuxLoopbackPickerFixture } from "./sshPicker.loopback.fixture.linux.ts";
 
 const optedIn =

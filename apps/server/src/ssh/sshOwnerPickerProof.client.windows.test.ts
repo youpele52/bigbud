@@ -10,7 +10,7 @@ import { WireWriter } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
 import { startWindowsPickerProofOwner } from "./sshOwnerPickerProof.client.windows.ts";
 import { encodeHello, encodeStorageSnapshot, OWNER_MAJOR } from "./sshOwnerPickerProof.codec.ts";
 import { decodeOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
-import { storageScope } from "./sshOwnerPickerProof.integration.ts";
+import { storageScope } from "./sshOwnerPickerProof.integration.testUtils.ts";
 
 vi.mock("node:process", async (load) => ({
   ...(await load<typeof import("node:process")>()),

@@ -5,7 +5,7 @@ import { Effect } from "effect";
 import { expect, it, vi } from "vitest";
 
 import { startPickerProofOwner } from "./sshOwnerPickerProof.client.ts";
-import { pickerProofOptedIn, storageScope } from "./sshOwnerPickerProof.integration.ts";
+import { pickerProofOptedIn, storageScope } from "./sshOwnerPickerProof.integration.testUtils.ts";
 import { prepareProofOwner } from "./sshOwnerPickerProof.posixPassword.fixture.ts";
 import { makeLinuxLoopbackPickerFixture } from "./sshPicker.loopback.fixture.linux.ts";
 

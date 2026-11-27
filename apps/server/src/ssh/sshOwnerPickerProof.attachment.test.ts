@@ -23,7 +23,7 @@ import {
   proofOptions,
   rejectStartup,
   storageScope,
-} from "./sshOwnerPickerProof.integration.ts";
+} from "./sshOwnerPickerProof.integration.testUtils.ts";
 
 it.skipIf(!pickerProofOptedIn).each(["acknowledged", "lost receipt"] as const)(
   "reattaches the same isolated Rust owner after a %s Disconnect and fresh SQLite hydration",

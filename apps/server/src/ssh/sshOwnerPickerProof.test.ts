@@ -16,7 +16,7 @@ import {
   proofOptions,
   rejectStartup,
   storageScope,
-} from "./sshOwnerPickerProof.integration.ts";
+} from "./sshOwnerPickerProof.integration.testUtils.ts";
 
 function fingerprint(key: string) {
   const base64 = key.split(" ")[1];

@@ -7,7 +7,7 @@ import {
   type LaunchedPickerProofOwner,
 } from "./sshOwnerPickerProof.client.ts";
 import type { ScopedProofStartupOptions } from "./sshOwnerPickerProof.client.scopedStartup.ts";
-import { storageScope } from "./sshOwnerPickerProof.integration.ts";
+import { storageScope } from "./sshOwnerPickerProof.integration.testUtils.ts";
 import { makeLinuxLoopbackPickerFixture } from "./sshPicker.loopback.fixture.linux.ts";
 
 export const live =

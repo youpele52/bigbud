@@ -9,7 +9,7 @@ import {
   MAX_AGENT_ACTION_ARTIFACT_BYTES,
   type AgentActionArtifact,
 } from "./sshOwnerPickerProof.codec.agentAction.ts";
-import { storageScope } from "./sshOwnerPickerProof.integration.ts";
+import { storageScope } from "./sshOwnerPickerProof.integration.testUtils.ts";
 import { makeLinuxLoopbackPickerFixture } from "./sshPicker.loopback.fixture.linux.ts";
 
 const optedIn =

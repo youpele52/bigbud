@@ -14,7 +14,7 @@ import {
 import { makeDeploymentSshRunner } from "../remote-backend/deployment.ssh.ts";
 import { startPickerProofOwner } from "./sshOwnerPickerProof.client.ts";
 import { deploymentForPickerProof } from "./sshOwnerPickerProof.deployment.ts";
-import { storageScope } from "./sshOwnerPickerProof.integration.ts";
+import { storageScope } from "./sshOwnerPickerProof.integration.testUtils.ts";
 import { makeLinuxLoopbackPickerFixture } from "./sshPicker.loopback.fixture.linux.ts";
 
 it("keeps the installed legacy and built-in owner deployment observations identical", async () => {

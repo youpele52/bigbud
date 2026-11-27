@@ -11,7 +11,7 @@ import { expect, it, vi } from "vitest";
 
 import { startRemoteCodexAppServerProcessAsync } from "../codex/codexAppServerManager.process.remote.ts";
 import { startPickerProofOwner } from "./sshOwnerPickerProof.client.ts";
-import { storageScope } from "./sshOwnerPickerProof.integration.ts";
+import { storageScope } from "./sshOwnerPickerProof.integration.testUtils.ts";
 import { makeLinuxLoopbackPickerFixture } from "./sshPicker.loopback.fixture.linux.ts";
 
 const live = process.platform === "linux" && process.env.BIGBUD_TEST_SSH_OWNER_PICKER_PROOF === "1";

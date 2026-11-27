@@ -17,7 +17,7 @@ import {
   pickerProofOptedIn,
   proofOptions,
   storageScope,
-} from "./sshOwnerPickerProof.integration.ts";
+} from "./sshOwnerPickerProof.integration.testUtils.ts";
 
 const target = { executionTargetId: `ssh:${alias}` };
 const folder = { ...target, path: "/fixture/selected" };

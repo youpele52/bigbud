@@ -11,7 +11,7 @@ import {
   proofOptions,
   rejectStartup,
   storageScope,
-} from "./sshOwnerPickerProof.integration.ts";
+} from "./sshOwnerPickerProof.integration.testUtils.ts";
 import { makeLoopbackPickerFixture } from "./sshPicker.loopback.fixture.ts";
 
 it.skipIf(process.platform !== "darwin" || !pickerProofOptedIn)(

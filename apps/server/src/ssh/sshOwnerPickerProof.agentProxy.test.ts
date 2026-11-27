@@ -22,7 +22,7 @@ import {
   pickerProofOptedIn,
   proofOptions,
   storageScope,
-} from "./sshOwnerPickerProof.integration.ts";
+} from "./sshOwnerPickerProof.integration.testUtils.ts";
 import { makeLoopbackPickerFixture } from "./sshPicker.loopback.fixture.ts";
 
 async function stageAgent(root: string, home: string) {

@@ -11,7 +11,7 @@ import { makeWorkspaceModeGate } from "../remote-backend/workspaceMode.gate.ts";
 import { decodeWorkspaceModeRecord } from "../remote-backend/workspaceMode.record.ts";
 import { workspaceModeForPickerProof } from "./sshOwnerPickerProof.workspaceMode.ts";
 import { startPickerProofOwner } from "./sshOwnerPickerProof.client.ts";
-import { storageScope } from "./sshOwnerPickerProof.integration.ts";
+import { storageScope } from "./sshOwnerPickerProof.integration.testUtils.ts";
 import { approve, live, withFixture } from "./sshOwnerPickerProof.scopedNative.fixture.ts";
 
 it.skipIf(!live)(

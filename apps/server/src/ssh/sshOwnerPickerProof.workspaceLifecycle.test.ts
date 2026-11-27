@@ -11,7 +11,7 @@ import {
   pickerProofOptedIn,
   proofOptions,
   storageScope,
-} from "./sshOwnerPickerProof.integration.ts";
+} from "./sshOwnerPickerProof.integration.testUtils.ts";
 import { workspaceForOwner } from "./sshOwnerPickerProof.workspace.integration.ts";
 import { makeLoopbackPickerFixture } from "./sshPicker.loopback.fixture.ts";
 

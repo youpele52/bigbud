@@ -10,7 +10,7 @@ import type * as SqlClient from "effect/unstable/sql/SqlClient";
 import { expect, it } from "vitest";
 
 import { startPickerProofOwner } from "./sshOwnerPickerProof.client.ts";
-import { storageScope } from "./sshOwnerPickerProof.integration.ts";
+import { storageScope } from "./sshOwnerPickerProof.integration.testUtils.ts";
 import { makeLinuxLoopbackPickerFixture } from "./sshPicker.loopback.fixture.linux.ts";
 import { linuxPickerKeyDaemonLog } from "./sshPicker.loopback.fixture.linux.sandbox.ts";
 

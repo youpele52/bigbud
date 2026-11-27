@@ -13,7 +13,7 @@ import {
   readExternalV2Target,
   withProductionV2Owner,
 } from "../provider/Layers/OpencodeV2/ServerManager.sshOwner.production.native.fixture.ts";
-import { storageScope } from "../ssh/sshOwnerPickerProof.integration.ts";
+import { storageScope } from "../ssh/sshOwnerPickerProof.integration.testUtils.ts";
 import type { SshOwnerProductionRegistration } from "../ssh/sshOwnerProductionRegistry.ts";
 import { unsupportedWorkspaceMutations } from "../workspace-runtime/Services/WorkspaceMutations.ts";
 import type { WorkspaceRuntimeShape } from "../workspace-runtime/Services/WorkspaceRuntime.ts";

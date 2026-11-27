@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
 
 import { listRemoteFoldersEffect } from "../ws/wsRemoteFolders.ts";
 import { startPickerProofOwner } from "./sshOwnerPickerProof.client.ts";
-import { pickerProofOptedIn, storageScope } from "./sshOwnerPickerProof.integration.ts";
+import { pickerProofOptedIn, storageScope } from "./sshOwnerPickerProof.integration.testUtils.ts";
 import { PickerProofStartupConfigError } from "./sshOwnerPickerProof.startupDiagnostic.ts";
 import { makeLinuxLoopbackPickerFixture } from "./sshPicker.loopback.fixture.linux.ts";
 

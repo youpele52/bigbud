@@ -10,7 +10,7 @@ import {
   pickerProofOptedIn,
   proofOptions,
   storageScope,
-} from "./sshOwnerPickerProof.integration.ts";
+} from "./sshOwnerPickerProof.integration.testUtils.ts";
 import { PickerProofStartupConfigError } from "./sshOwnerPickerProof.startupDiagnostic.ts";
 import { makeLoopbackPickerFixture } from "./sshPicker.loopback.fixture.ts";
 
