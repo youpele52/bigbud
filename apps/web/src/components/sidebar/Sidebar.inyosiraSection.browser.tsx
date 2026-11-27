@@ -26,7 +26,9 @@ vi.mock("../../stores/main", () => ({
   useSidebarThreadSummaryById: (id: string) => fixtures.threads[id],
 }));
 vi.mock("../../stores/ui", () => ({ useUiStateStore: () => undefined }));
-vi.mock("../../stores/terminal", () => ({
+vi.mock("../../stores/terminal", async (importOriginal) => ({
+  // Keep real helpers for transitive importers; stub only what the section reads.
+  ...(await importOriginal<typeof import("../../stores/terminal")>()),
   useTerminalStateStore: () => [],
   selectThreadTerminalState: vi.fn(),
   selectThreadSurfacePanes: () => [],
@@ -138,7 +140,7 @@ it.each(["light", "dark"])(
       const row = screen.getByTestId(`thread-row-${state}`);
       await expect.element(row).toBeVisible();
       const provider = row.element().querySelector('[data-slot="thread-provider-icon"]')!;
-      const location = row.element().querySelector(".text-muted-foreground\\/70 > svg")!;
+      const location = row.element().querySelector(".text-muted-foreground\\/70 > :first-child")!;
       const title = screen.getByText(`Thread in ${state}`, { exact: true });
       expect(provider.getBoundingClientRect().left).toBeCloseTo(textLeft + 8, 1);
       const titleBox = title.element().getBoundingClientRect();
@@ -241,7 +243,7 @@ it.each([true, false])(
     );
     const row = screen.getByTestId("thread-row-present");
     const title = screen.getByText("Thread in present", { exact: true });
-    const location = row.element().querySelector(".text-muted-foreground\\/70 > svg")!;
+    const location = row.element().querySelector(".text-muted-foreground\\/70 > :first-child")!;
     expect(location.getBoundingClientRect().left).toBe(
       title.element().getBoundingClientRect().left,
     );
@@ -287,7 +289,7 @@ it.each([
     .getBoundingClientRect();
   const clockBox = clock.element().getBoundingClientRect();
   expect(clockBox.top + clockBox.height / 2).toBeCloseTo(titleBox.top + titleBox.height / 2, 1);
-  const location = row.element().querySelector(".text-muted-foreground\\/70 > svg")!;
+  const location = row.element().querySelector(".text-muted-foreground\\/70 > :first-child")!;
   expect(location.getBoundingClientRect().left).toBe(titleBox.left);
   expect(
     screen
@@ -321,7 +323,7 @@ it.each(["unknown", null] as const)(
     const row = screen.getByTestId("thread-row-present");
     expect(row.element().querySelector('[data-slot="thread-provider-icon"]')).toBeNull();
     const title = screen.getByText("Thread in present", { exact: true });
-    const location = row.element().querySelector(".text-muted-foreground\\/70 > svg")!;
+    const location = row.element().querySelector(".text-muted-foreground\\/70 > :first-child")!;
     expect(location.getBoundingClientRect().left).toBe(
       title.element().getBoundingClientRect().left,
     );

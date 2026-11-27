@@ -1,7 +1,7 @@
-import { CloudIcon, Comment03Icon } from "@hugeicons/core-free-icons";
+import { Comment03Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { LaptopMinimalIcon } from "lucide-react";
 
+import { WorkspaceKindIcon } from "../project/WorkspaceKindIcon";
 import { SIDEBAR_COMPACT_ICON_SIZE_CLASS } from "./Sidebar.iconSizes";
 import type { InyosiraLocation } from "./Sidebar.inyosira.logic";
 
@@ -11,16 +11,16 @@ const ICON_CLASS = `${SIDEBAR_COMPACT_ICON_SIZE_CLASS} shrink-0 text-muted-foreg
 export function SidebarInyosiraLocationLine({ location }: { location: InyosiraLocation }) {
   return (
     <span className="flex min-w-0 items-center gap-1.5 text-[10px] text-muted-foreground/70">
-      {location.kind === "local" ? (
-        <LaptopMinimalIcon aria-hidden="true" className={ICON_CLASS} />
-      ) : (
+      {location.kind === "chat" ? (
         <HugeiconsIcon
           aria-hidden="true"
           className={ICON_CLASS}
-          icon={location.kind === "chat" ? Comment03Icon : CloudIcon}
+          icon={Comment03Icon}
           size={12}
           strokeWidth={1.5}
         />
+      ) : (
+        <WorkspaceKindIcon className={ICON_CLASS} workspaceExecutionTargetId={location.targetId} />
       )}
       <span className="min-w-0 truncate">{location.label}</span>
     </span>

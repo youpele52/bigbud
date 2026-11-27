@@ -86,8 +86,8 @@ export function visibleInyosiraThreadIds(
 
 export type InyosiraLocation =
   | { readonly kind: "chat"; readonly label: string }
-  | { readonly kind: "local"; readonly label: string }
-  | { readonly kind: "remote"; readonly label: string };
+  | { readonly kind: "local"; readonly label: string; readonly targetId: string }
+  | { readonly kind: "remote"; readonly label: string; readonly targetId: string };
 
 /** Where the thread's workspace lives: Chat, a local project, or a remote workspace. */
 export function resolveInyosiraLocation(
@@ -103,9 +103,10 @@ export function resolveInyosiraLocation(
     return {
       kind: "remote",
       label: project?.name ?? getRemoteWorkspaceTargetLabel(targetId) ?? "Remote workspace",
+      targetId,
     };
   }
-  return { kind: "local", label: project?.name ?? "Project" };
+  return { kind: "local", label: project?.name ?? "Project", targetId };
 }
 
 /** Drag payload for moving threads between Inyosira groups; chat drops keep their own payload. */

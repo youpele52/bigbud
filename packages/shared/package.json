@@ -271,6 +271,10 @@
       "types": "./src/serverSettings.ts",
       "import": "./src/serverSettings.ts"
     },
+    "./workspaceKind": {
+      "types": "./src/workspaceKind.ts",
+      "import": "./src/workspaceKind.ts"
+    },
     "./String": {
       "types": "./src/String.ts",
       "import": "./src/String.ts"
