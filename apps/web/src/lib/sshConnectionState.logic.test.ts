@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { sshConnectionCheck, sshConnectionToastKey } from "./sshConnectionState.logic";
+import {
+  keepSignInPrompt,
+  sshConnectionCheck,
+  sshConnectionToastKey,
+} from "./sshConnectionState.logic";
 
 const event = (phase: string, extra: Record<string, unknown> = {}) =>
   ({ executionTargetId: "ssh:box", phase, updatedAt: "2026-11-27T00:00:00Z", ...extra }) as never;
@@ -23,6 +27,11 @@ describe("per-host SSH connection status", () => {
     expect(down.check).toMatchObject({ status: "error" });
     expect(down.check.message).toContain("Reconnect to continue.");
     expect(down.check.message).not.toMatch(/transportLost|ssh:/u);
+    // A host the SSH service fenced after an unconfirmed terminal start says so plainly.
+    const fenced = sshConnectionCheck(event("disconnected", { reason: "outcomeUnknown" }));
+    expect(fenced.check.message).toBe(
+      "A terminal on this host did not start cleanly and may still be running. Reconnect to continue.",
+    );
   });
 
   it("toasts once per host and reason, and never for the user's own Disconnect", () => {
@@ -33,5 +42,45 @@ describe("per-host SSH connection status", () => {
     expect(sshConnectionToastKey(event("disconnected", { reason: "transportLost" }))).toBe(
       "ssh:box|disconnected|transportLost",
     );
+  });
+
+  it("a sign-in state carries its prompt, so the access gate can open the right dialog", () => {
+    // Review round 3 (finding 1): the state was auth_required with no prompt kind or label.
+    const withPrompt = sshConnectionCheck(
+      event("needsCredential", {
+        prompt: "SSH password is required for dev@box. Re-enter it before using this target.",
+      }),
+    );
+    expect(withPrompt.check).toMatchObject({
+      status: "auth_required",
+      authMode: "password",
+      promptLabel: "dev@box",
+    });
+    // Without a prompt the state stays a plain sign-in notice.
+    expect(sshConnectionCheck(event("needsCredential")).check.authMode).toBeNull();
+  });
+
+  it("shows the state's own prompt, and keeps the shown one only when the state names none", () => {
+    const fresh = sshConnectionCheck(
+      event("needsCredential", {
+        prompt: "SSH password is required for dev@box. Re-enter it before using this target.",
+      }),
+    ).check;
+    const bare = sshConnectionCheck(event("needsCredential")).check;
+    expect(keepSignInPrompt("needsCredential", bare, fresh)).toMatchObject({
+      authMode: "password",
+      promptLabel: "dev@box",
+    });
+    // The kind changed (host trust was approved, now a password is due): the new prompt wins.
+    const trust = { ...bare, authMode: "host-trust" as const, promptLabel: "trust dev@box" };
+    expect(keepSignInPrompt("needsCredential", trust, fresh)).toMatchObject({
+      authMode: "password",
+      promptLabel: "dev@box",
+    });
+    // A state without its own prompt keeps the sign-in already shown.
+    expect(keepSignInPrompt("needsCredential", trust, bare)).toMatchObject({
+      authMode: "host-trust",
+      promptLabel: "trust dev@box",
+    });
   });
 });

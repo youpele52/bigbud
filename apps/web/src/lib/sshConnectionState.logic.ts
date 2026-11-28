@@ -1,6 +1,7 @@
 import type { SshConnectionStateEvent } from "@bigbud/contracts/server/server.sshConnectionState";
 
 import type { RemoteExecutionCheckState } from "../stores/remoteAccess/remoteAccess.store";
+import { getSshAuthPrompt } from "./ssh";
 
 /**
  * The server's per-host SSH connection state as the app's one per-host status: the remote
@@ -16,13 +17,16 @@ const REASONS: Record<string, string> = {
   transportLost: "The connection to the host was lost.",
   targetHostUnresolved: "The host name could not be resolved.",
   sessionQuota: "The host reached its SSH session limit.",
+  ownerCapacity: "bigbud's SSH connection service is at capacity for all hosts.",
+  ownerBusy: "bigbud's SSH connection service was busy and could not check the host.",
   heartbeat: "The host stopped answering keep-alive checks.",
   ownerUnavailable: "bigbud's SSH connection service stopped.",
   hostKeyChanged: "The host key changed, so bigbud refused to connect.",
   trustStoreReadOnly: "The SSH known_hosts file is not usable.",
   credentialAttemptsExhausted: "Too many incorrect password attempts.",
   configUnsupported: "The SSH settings for this host are unsupported.",
-  routeUnavailable: "The SSH route for this host is unavailable.",
+  routeUnavailable:
+    "The SSH route to this host is unavailable (a jump host refused to forward the connection, or the route helper is unusable).",
   directiveRefused: "The SSH config for this host uses a directive bigbud cannot run.",
   trustRequired: "The host key needs your approval.",
   proxyCommandApprovalRequired: "The SSH config command for this host needs your approval.",
@@ -31,6 +35,8 @@ const REASONS: Record<string, string> = {
   credentialRejected: "The password or passphrase was not accepted.",
   keyboardInteractiveUnsupported: "This host only offers a login method bigbud does not support.",
   reprobeFailed: "The host could not be checked after bigbud's SSH service restarted.",
+  // The owner fenced the host: a terminal start whose process it could not confirm.
+  outcomeUnknown: "A terminal on this host did not start cleanly and may still be running.",
 };
 
 export function sshConnectionReasonText(reason: string | undefined): string {
@@ -81,8 +87,18 @@ export function sshConnectionCheck(event: SshConnectionStateEvent): SshConnectio
         ),
         verified: undefined,
       };
-    case "needsCredential":
-      return { check: check("auth_required", "Sign in to continue."), verified: false };
+    case "needsCredential": {
+      // The prompt's own message names its kind and label, so the access gate can open the
+      // right sign-in (password, passphrase, host trust or command approval) directly.
+      const prompt = event.prompt === undefined ? null : getSshAuthPrompt(event.prompt);
+      return {
+        check: {
+          ...check("auth_required", "Sign in to continue."),
+          ...(prompt ? { authMode: prompt.mode, promptLabel: prompt.label } : {}),
+        },
+        verified: false,
+      };
+    }
     case "disconnected":
       return {
         check: check("error", `${sshConnectionReasonText(event.reason)} Reconnect to continue.`),
@@ -97,4 +113,20 @@ export function sshConnectionToastKey(event: SshConnectionStateEvent): string | 
   // A user Disconnect is the user's own action: no toast.
   if (event.reason === "targetDisconnected") return null;
   return `${event.executionTargetId}|${event.phase}|${event.reason ?? ""}`;
+}
+
+/**
+ * A state that names its own prompt (mode and label) shows that prompt, even when another one
+ * was shown before; a state that names none keeps the sign-in already in progress.
+ */
+export function keepSignInPrompt(
+  phase: SshConnectionStateEvent["phase"],
+  previous: Omit<RemoteExecutionCheckState, "updatedAt"> | undefined,
+  check: Omit<RemoteExecutionCheckState, "updatedAt">,
+): Omit<RemoteExecutionCheckState, "updatedAt"> {
+  if (phase !== "needsCredential" || previous?.status !== "auth_required") return check;
+  // The state's own prompt is the current one (a trust prompt may become a password prompt);
+  // the shown prompt is kept, mode and label together, only when the state names none.
+  if (check.authMode !== null && check.authMode !== undefined) return check;
+  return { ...check, authMode: previous.authMode, promptLabel: previous.promptLabel };
 }

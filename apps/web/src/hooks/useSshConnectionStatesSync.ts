@@ -5,6 +5,7 @@ import { describeSshTargetNow } from "../components/remote/SshTargetLine.target"
 import { formatSshTargetName } from "../components/remote/SshTargetLine.logic";
 import { toastManager } from "../components/ui/toast";
 import {
+  keepSignInPrompt,
   sshConnectionCheck,
   sshConnectionReasonText,
   sshConnectionToastKey,
@@ -67,11 +68,7 @@ export function applySshConnectionState(event: SshConnectionStateEvent): void {
   if (store.disconnectedExecutionTargetIds[event.executionTargetId]) return;
   const { check, verified } = sshConnectionCheck(event);
   const previous = store.executionTargetChecks[event.executionTargetId];
-  // A sign-in already in progress keeps its prompt details (mode and label).
-  const kept =
-    event.phase === "needsCredential" && previous?.status === "auth_required"
-      ? { ...check, authMode: previous.authMode, promptLabel: previous.promptLabel }
-      : check;
+  const kept = keepSignInPrompt(event.phase, previous, check);
   store.setExecutionTargetCheck(event.executionTargetId, kept);
   if (verified === true) store.markExecutionTargetVerified(event.executionTargetId);
   else if (verified === false) store.clearExecutionTargetVerified(event.executionTargetId);
