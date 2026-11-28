@@ -32,9 +32,9 @@ import {
   EXISTING_CHATS_NOTE,
   NEW_WORKSPACE_ON_SERVER_NOTE,
   PROVIDER_RUNS_WITH_BIGBUD_NOTE,
-} from "./SidebarRemoteWorkspaceDialog.advanced";
+} from "./SidebarRemoteWorkspaceDialog.runtime";
 
-const ADVANCED = "Advanced: where bigbud and the AI provider run";
+const ADVANCED = "Advanced";
 const AGENT_TARGET = "ssh:host=dev-1&auth=ssh-key&transport=agent";
 
 const draft = (overrides: Partial<RemoteWorkspaceDraft> = {}): RemoteWorkspaceDraft => ({
@@ -69,7 +69,7 @@ async function mount(
 }
 
 async function chooseServer() {
-  await page.getByRole("button", { name: ADVANCED }).click();
+  await page.getByRole("button", { name: ADVANCED, exact: true }).click();
   await page.getByRole("button", { name: /^On the server/u }).click();
 }
 
@@ -87,7 +87,7 @@ afterEach(() => {
 describe("Remote workspace dialog — Advanced", () => {
   it("starts collapsed and expands to both runtime choices", async () => {
     await mount();
-    const trigger = page.getByRole("button", { name: ADVANCED });
+    const trigger = page.getByRole("button", { name: ADVANCED, exact: true });
     await expect.element(trigger).toHaveAttribute("aria-expanded", "false");
     await expect.element(page.getByText("Where bigbud runs")).not.toBeInTheDocument();
     await expect.element(page.getByText("Authentication", { exact: true })).toBeVisible();
@@ -101,12 +101,16 @@ describe("Remote workspace dialog — Advanced", () => {
       .element(page.getByRole("group", { name: "Where the AI provider runs" }))
       .toBeVisible();
     expect(fixture.list).not.toHaveBeenCalled();
+    // Manual mode keeps connection and authentication inline: only Where it runs is grouped.
+    expect(page.getByRole("button", { name: /Advanced/u }).elements()).toHaveLength(1);
+    await expect.element(page.getByRole("region", { name: "Where it runs" })).toBeVisible();
+    await expect.element(page.getByRole("region", { name: "Connection" })).not.toBeInTheDocument();
   });
 
   it("opens on its own when editing a workspace with non-default values", async () => {
     await mount({ mode: "edit", draft: draft({ providerRuntimeLocation: "remote" }) });
     await expect
-      .element(page.getByRole("button", { name: ADVANCED }))
+      .element(page.getByRole("button", { name: ADVANCED, exact: true }))
       .toHaveAttribute("aria-expanded", "true");
     await expect.element(page.getByRole("group", { name: "Where bigbud runs" })).toBeVisible();
   });

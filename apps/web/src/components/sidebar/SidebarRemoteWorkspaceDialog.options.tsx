@@ -1,4 +1,3 @@
-import { Input } from "../ui/input";
 import type {
   RemoteWorkspaceDraft,
   UpdateRemoteWorkspaceDraft,
@@ -88,48 +87,6 @@ export function RemoteWorkspaceConnectionOptions({ draft, onFieldChange }: Draft
           </p>
         ) : null}
       </div>
-    </>
-  );
-}
-
-/** Manual mode shows this inline; SSH-config mode shows it under Advanced as an override. */
-export function RemoteWorkspaceAuthenticationFields({ draft, onFieldChange }: DraftSectionProps) {
-  return (
-    <>
-      <div className="space-y-2">
-        <div className="text-xs font-medium text-foreground">Authentication</div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <RemoteWorkspaceOptionButton
-            active={draft.authMode === "ssh-key"}
-            description="Leave the key path blank to use your SSH agent or default identities."
-            label="SSH key"
-            onClick={() => onFieldChange("authMode", "ssh-key")}
-          />
-          <RemoteWorkspaceOptionButton
-            active={draft.authMode === "password"}
-            description="Prompt for the SSH password when the remote target needs reconnecting."
-            label="Password"
-            onClick={() => onFieldChange("authMode", "password")}
-          />
-        </div>
-      </div>
-
-      {draft.authMode === "ssh-key" ? (
-        <label htmlFor="remote-workspace-key" className="block">
-          <span className="text-xs font-medium text-foreground">SSH key path</span>
-          <Input
-            id="remote-workspace-key"
-            className={remoteWorkspaceInputClassName}
-            placeholder="Leave blank to use your SSH agent or defaults or e.g. ~/.ssh/id_ed25519"
-            spellCheck={false}
-            value={draft.sshKeyPath}
-            onChange={(event) => onFieldChange("sshKeyPath", event.target.value)}
-          />
-          <p className="mt-1.5 text-muted-foreground text-xs leading-4">
-            Optional. When set, bigbud uses only this key for the connection.
-          </p>
-        </label>
-      ) : null}
     </>
   );
 }

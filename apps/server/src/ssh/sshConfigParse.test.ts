@@ -76,6 +76,30 @@ describe("parseSshConfig", () => {
     ]);
   });
 
+  it("collects every IdentityFile in the block, skipping none and duplicates", () => {
+    const items = parseSshConfig(
+      [
+        "IdentityFile ~/.ssh/global",
+        "Host caesar",
+        "  IdentityFile ~/.ssh/id_caesar",
+        "  IdentityFile none",
+        '  IdentityFile "/keys/second key"',
+        "  IdentityFile ~/.ssh/id_caesar",
+        "Host plain",
+      ].join("\n"),
+    );
+
+    expect(items).toEqual([
+      {
+        kind: "host",
+        alias: "caesar",
+        line: 2,
+        identityFiles: ["~/.ssh/id_caesar", "/keys/second key"],
+      },
+      { kind: "host", alias: "plain", line: 7 },
+    ]);
+  });
+
   it("keeps Include position relative to hosts", () => {
     const items = parseSshConfig(["Include config.d/*", "Host after"].join("\n"));
     expect(items.map((item) => item.kind)).toEqual(["include", "host"]);

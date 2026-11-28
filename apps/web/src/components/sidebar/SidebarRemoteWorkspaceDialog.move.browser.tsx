@@ -30,7 +30,7 @@ vi.mock("../../rpc/wsRpcClient", () => ({
 
 import { createDefaultRemoteWorkspaceDraft } from "./Sidebar.remoteWorkspaces.logic";
 import { SidebarRemoteWorkspaceDialog } from "./SidebarRemoteWorkspaceDialog";
-import { EXISTING_CHATS_NOTE } from "./SidebarRemoteWorkspaceDialog.advanced";
+import { EXISTING_CHATS_NOTE } from "./SidebarRemoteWorkspaceDialog.runtime";
 
 const PROJECT = "project-1" as ProjectId;
 
@@ -60,9 +60,7 @@ async function mountEdit(port = "2222") {
       onSubmit={vi.fn()}
     />,
   );
-  await page
-    .getByRole("button", { name: "Advanced: where bigbud and the AI provider run" })
-    .click();
+  await page.getByRole("button", { name: "Advanced", exact: true }).click();
   await page.getByRole("button", { name: /^On the server/u }).click();
   return onOpenChange;
 }

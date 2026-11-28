@@ -59,7 +59,8 @@ describe("SidebarRemoteWorkspaceDialog — SSH config source", () => {
     await expect.element(methods.first()).toHaveTextContent(/Direct SSH/u);
     await expect.element(methods.first()).toHaveAttribute("aria-pressed", "true");
     const advanced = page.getByRole("button", {
-      name: "Advanced: where bigbud and the AI provider run",
+      name: "Advanced",
+      exact: true,
     });
     await expect.element(advanced).toHaveAttribute("aria-expanded", "false");
     await advanced.click();
@@ -93,7 +94,7 @@ describe("SidebarRemoteWorkspaceDialog — SSH config source", () => {
 
     await expect.element(page.getByText("Connection method", { exact: true })).toBeInTheDocument();
     await expect
-      .element(page.getByRole("button", { name: "Advanced: where bigbud and the AI provider run" }))
+      .element(page.getByRole("button", { name: "Advanced", exact: true }))
       .toBeInTheDocument();
     await expect.element(page.getByText(/Read from the SSH config on macbook/u)).toBeVisible();
     await page.getByRole("button", { name: "Add remote workspace" }).click();

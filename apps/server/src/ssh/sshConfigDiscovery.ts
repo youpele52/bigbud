@@ -109,6 +109,21 @@ function recordSource(
   });
 }
 
+/** Key paths from the user's own config only, home shortened to `~`; never logged. */
+function identityFilesForDisplay(
+  state: DiscoveryState,
+  root: SshConfigRoot,
+  files: ReadonlyArray<string> | undefined,
+): { readonly identityFiles?: ReadonlyArray<string> } {
+  if (root.kind !== "user" || !files || files.length === 0) return {};
+  return {
+    identityFiles: files.map((file) => {
+      const expanded = expandSshConfigHome(file, state.homeDir);
+      return path.isAbsolute(expanded) ? displaySshConfigPath(expanded, state.homeDir) : file;
+    }),
+  };
+}
+
 async function readConfigFile(
   state: DiscoveryState,
   root: SshConfigRoot,
@@ -161,6 +176,7 @@ async function readConfigFile(
         ...(item.hostName ? { hostName: item.hostName } : {}),
         ...(item.user ? { user: item.user } : {}),
         ...(item.port ? { port: item.port } : {}),
+        ...identityFilesForDisplay(state, root, item.identityFiles),
       });
       continue;
     }
