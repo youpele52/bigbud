@@ -721,6 +721,13 @@ enum ErrorCode {
   // U26: the server asked more than eight prompts in one login. The login
   // master was reaped; no answer was released for the extra prompt.
   ERROR_CODE_KEYBOARD_INTERACTIVE_PROMPT_LIMIT = 87;
+  // Connection states (91–94): the owner as a whole is at capacity (its grant budget,
+  // outstanding grants or dispatched-id ledger), not one host's SSH session limit.
+  // Refused before dispatch; the client waits for capacity within its deadline.
+  ERROR_CODE_OWNER_CAPACITY = 91;
+  // The target's connection (its master) is still being established. Answered at once
+  // instead of holding the owner for the whole dial; the client polls again shortly.
+  ERROR_CODE_TARGET_CONNECTING = 92;
 }
 
 message Trust {

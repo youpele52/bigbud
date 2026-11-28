@@ -9,7 +9,10 @@ impl Owner {
         id: &[u8],
         operation: Operation,
     ) -> RunResult<Result<Outcome, ErrorCode>> {
-        if self.lanes.terminal_uncertain {
+        // Connect and Disconnect are how a fenced target recovers (`transition`).
+        if self.lanes.terminal_fence_holds()
+            && !matches!(operation, Operation::Connect(_) | Operation::Disconnect(_))
+        {
             return Ok(Err(ErrorCode::OutcomeUnknown));
         }
         // One session budget per master: refused before anything starts.

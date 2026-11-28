@@ -20,4 +20,10 @@ pub(super) struct Master {
     pub(super) connector_record: Option<crate::owner::retirement::Instance>,
     /// A credential master's published control path; cleared before reap.
     pub(super) published: Option<crate::transport::credential::MuxPath>,
+    /// A production key master still starting, and its own ready bound: requests in
+    /// the meantime answer `target_connecting` instead of holding the owner.
+    pub(super) starting_until: Option<std::time::Instant>,
+    /// The key target's route marked "starting" for this master; cleared when the start
+    /// ends, including a reap before it was verified.
+    pub(super) starting_mux: Option<crate::transport::credential::MuxPath>,
 }

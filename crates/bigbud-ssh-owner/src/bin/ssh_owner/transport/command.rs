@@ -163,7 +163,7 @@ impl Transport {
         }
         match self.credential_route(pin)? {
             Some(path) => Ok(Some(path)),
-            None => Ok(self.key_master_route(pin)),
+            None => self.key_master_route(pin),
         }
     }
 }

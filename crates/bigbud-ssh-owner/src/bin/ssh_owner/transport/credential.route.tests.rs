@@ -159,3 +159,32 @@ fn a_password_target_still_needs_its_unlocked_master() {
         Err(ErrorCode::CredentialRequired)
     ));
 }
+
+#[test]
+fn a_key_target_waits_for_its_starting_master_instead_of_dialling_on_its_own() {
+    use std::time::{Duration, Instant};
+    let fixture = Fixture::new();
+    let transport = fixture.transport();
+    let mux = transport.credential_mux();
+    // Spawned, not yet verified: every other command is told to ask again shortly.
+    mux.mark_starting(Instant::now() + Duration::from_secs(10));
+    assert!(matches!(
+        transport.pinned_ssh("-T"),
+        Err(ErrorCode::TargetConnecting)
+    ));
+    // The master's own command still dials (it is the start).
+    assert!(!transport.pinned_master_ssh("-tt").unwrap().rides_master());
+    // Verified and published: commands ride it.
+    let socket = fixture.0.join("bbcm-key/s");
+    let pin = transport.pin().unwrap().unwrap();
+    mux.publish(socket.clone(), pin.key.clone());
+    assert_eq!(control_path(&transport), socket.to_str().unwrap());
+    // A start that failed or was reaped leaves the plain direct dial.
+    mux.clear();
+    mux.mark_starting(Instant::now() + Duration::from_secs(10));
+    mux.clear_starting();
+    assert_eq!(control_path(&transport), "none");
+    // A start past its own bound never holds commands.
+    mux.mark_starting(Instant::now());
+    assert_eq!(control_path(&transport), "none");
+}

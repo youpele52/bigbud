@@ -267,7 +267,7 @@ mod tests {
     }
 
     #[test]
-    fn budget_exhaustion_is_session_quota_not_owner_unavailable() {
+    fn owner_budget_exhaustion_is_owner_capacity_not_owner_unavailable() {
         let now = Instant::now();
         let mut grants = Grants::new(Budget::new(4, 2));
         for id in 1..=2 {
@@ -280,7 +280,7 @@ mod tests {
         let blocked = request(3);
         assert_eq!(
             grants.issue(&blocked, binding(), index(), now),
-            Err(ErrorCode::SessionQuota)
+            Err(ErrorCode::OwnerCapacity)
         );
         // Interactive capacity is still admitted on the same owner.
         let interactive = request(4);

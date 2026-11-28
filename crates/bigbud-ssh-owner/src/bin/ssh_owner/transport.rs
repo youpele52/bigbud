@@ -42,7 +42,7 @@ mod provider_probe;
 #[cfg(test)]
 pub(super) use identity::write_identity_fixture;
 mod process;
-pub(super) use process::ssh_failure;
+pub(super) use process::{provider_exit, ssh_failure};
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod proxy_command;
 mod recipe;

@@ -50,10 +50,14 @@ impl Owner {
             }
             // An ambiguous write for one target refuses only that target; the
             // other targets' lanes are untouched.
-            if resolved.as_deref().is_some_and(|target| {
-                self.target_lanes(target)
-                    .is_some_and(Lanes::terminal_uncertain)
-            }) {
+            // Connect and Disconnect stay admitted: they are the target's recovery.
+            let recovery = matches!(operation, Operation::Connect(_) | Operation::Disconnect(_));
+            if !recovery
+                && resolved.as_deref().is_some_and(|target| {
+                    self.target_lanes(target)
+                        .is_some_and(Lanes::terminal_fence_holds)
+                })
+            {
                 return Err(ErrorCode::OutcomeUnknown);
             }
             // The grant binds the target and the generation the caller named;

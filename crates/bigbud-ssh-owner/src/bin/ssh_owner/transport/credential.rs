@@ -14,6 +14,7 @@ use std::{
     io::Read,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
+    time::Instant,
 };
 
 /// What a target needs before any SSH process may start for it.
@@ -39,8 +40,12 @@ impl CredentialMode {
 /// The control path of the target's verified master: the unlocked credential
 /// master, or a key target's master. Shared by the transport (readers) and the
 /// master (publish on ready, clear on reap).
+///
+/// While a key target's master is still starting (spawned, not yet verified and
+/// published), its other commands are answered `target_connecting` instead of each
+/// dialling and authenticating on its own; the mark ends with the start's own bound.
 #[derive(Clone, Default)]
-pub(crate) struct MuxPath(Arc<Mutex<Option<Published>>>);
+pub(crate) struct MuxPath(Arc<Mutex<Option<Published>>>, Arc<Mutex<Option<Instant>>>);
 
 struct Published {
     path: PathBuf,
@@ -53,10 +58,34 @@ impl MuxPath {
     /// A verified master (credential or key), bound to the host key it verified.
     pub(super) fn publish(&self, path: PathBuf, key: HostKey) {
         self.set(Some(Published { path, key }));
+        self.clear_starting();
     }
 
     pub(crate) fn clear(&self) {
         self.set(None);
+        self.clear_starting();
+    }
+
+    /// A key master was spawned and is not verified yet; `until` is its start bound.
+    pub(super) fn mark_starting(&self, until: Instant) {
+        if let Ok(mut slot) = self.1.lock() {
+            *slot = Some(until);
+        }
+    }
+
+    /// The start ended (published, failed or reaped).
+    pub(super) fn clear_starting(&self) {
+        if let Ok(mut slot) = self.1.lock() {
+            *slot = None;
+        }
+    }
+
+    fn starting(&self) -> bool {
+        self.1
+            .lock()
+            .ok()
+            .and_then(|slot| *slot)
+            .is_some_and(|until| Instant::now() < until)
     }
 
     fn set(&self, value: Option<Published>) {
@@ -200,11 +229,22 @@ impl Transport {
     /// otherwise, and before any master, the command dials on its own. A mux
     /// session the server refuses (`MaxSessions`) falls back to its own
     /// connection in OpenSSH, which a key target can authenticate.
-    pub(super) fn key_master_route(&self, pin: &trust_store::Pin) -> Option<PathBuf> {
+    ///
+    /// While the master is still starting there is nothing to ride yet: the command is
+    /// answered `target_connecting` (owner-enforced) instead of dialling on its own, and
+    /// the client asks again shortly.
+    pub(super) fn key_master_route(
+        &self,
+        pin: &trust_store::Pin,
+    ) -> Result<Option<PathBuf>, ErrorCode> {
         if self.credential != CredentialMode::None {
-            return None;
+            return Ok(None);
         }
-        self.mux.get_for(&pin.key)
+        match self.mux.get_for(&pin.key) {
+            Some(path) => Ok(Some(path)),
+            None if self.mux.starting() => Err(ErrorCode::TargetConnecting),
+            None => Ok(None),
+        }
     }
 }
 

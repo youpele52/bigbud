@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use super::{ErrorCode, Transport, process, ssh_failure};
+use super::{ErrorCode, Transport, process, provider_exit};
 use crate::v1::ProofProviderVersion;
 
 // W2 T-prov production probe and lease constructor (kept beside the proof
@@ -33,11 +33,7 @@ impl Transport {
         {
             return Err(ErrorCode::InvalidOperands);
         }
-        let code = match output.status.code() {
-            Some(255) => return Err(ssh_failure(&output.stderr)),
-            Some(code @ 0..=254) => code,
-            _ => return Err(ErrorCode::TransportLost),
-        };
+        let code = provider_exit(output.status.code(), &output.stderr)?;
         Ok(ProofProviderVersion {
             code: Some(code),
             stdout: String::from_utf8(output.stdout).map_err(|_| ErrorCode::ListInvalidOutput)?,

@@ -14,6 +14,8 @@ mod consumer_vectors;
 mod control_vectors;
 #[path = "support/credential_vectors.rs"]
 mod credential_vectors;
+#[path = "support/error_vectors.rs"]
+mod error_vectors;
 #[path = "support/git_upload_vectors.rs"]
 mod git_upload_vectors;
 #[path = "support/grant_vectors.rs"]
@@ -266,56 +268,12 @@ fn s1_wire_goldens() {
     ] {
         assert_frame(&mut values, name, payload);
     }
-    for (name, code) in [
-        ("owner_unavailable", ErrorCode::OwnerUnavailable),
-        ("operation_denied", ErrorCode::OperationDenied),
-        ("invalid_operands", ErrorCode::InvalidOperands),
-        ("target_disconnected", ErrorCode::TargetDisconnected),
-        ("config_unsupported", ErrorCode::ConfigUnsupported),
-        ("trust_required", ErrorCode::TrustRequired),
-        ("host_key_changed", ErrorCode::HostKeyChanged),
-        ("trust_store_read_only", ErrorCode::TrustStoreReadOnly),
-        ("auth_required", ErrorCode::AuthRequired),
-        ("transport_lost", ErrorCode::TransportLost),
-        ("list_failed", ErrorCode::ListFailed),
-        ("stale_generation", ErrorCode::StaleGeneration),
-        ("storage_unavailable", ErrorCode::StorageUnavailable),
-        ("outcome_unknown", ErrorCode::OutcomeUnknown),
-        ("list_timed_out", ErrorCode::ListTimedOut),
-        ("list_cancelled", ErrorCode::ListCancelled),
-        ("health_cancelled", ErrorCode::HealthCancelled),
-        ("list_path_unavailable", ErrorCode::ListPathUnavailable),
-        ("list_invalid_output", ErrorCode::ListInvalidOutput),
-        ("session_quota", ErrorCode::SessionQuota),
-        (
-            "windows_password_unsupported",
-            ErrorCode::WindowsPasswordUnsupported,
-        ),
-        (
-            "keyboard_interactive_unsupported",
-            ErrorCode::KeyboardInteractiveUnsupported,
-        ),
-        (
-            "owner_retirement_unverified",
-            ErrorCode::OwnerRetirementUnverified,
-        ),
-        ("pane_unrecoverable", ErrorCode::PaneUnrecoverable),
-        ("target_host_unresolved", ErrorCode::TargetHostUnresolved),
-        (
-            "provider_executable_unavailable",
-            ErrorCode::ProviderExecutableUnavailable,
-        ),
-        (
-            "terminal_shell_unavailable",
-            ErrorCode::TerminalShellUnavailable,
-        ),
-        ("terminal_limit", ErrorCode::TerminalLimit),
-    ] {
+    for (name, code) in error_vectors::ERROR_CODES {
         assert_frame(
             &mut values,
             &format!("error_{name}"),
             reply(Outcome::Error(Error {
-                code: code.into(),
+                code: (*code).into(),
                 jump_failure: None,
             })),
         );

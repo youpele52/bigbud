@@ -60,11 +60,24 @@ pub(super) fn master_command(
     host: &str,
     auth_options: &[&str],
 ) -> Command {
-    master_command_for_link(pinned, socket, host, auth_options, false)
+    master_command_for_link(
+        pinned,
+        socket,
+        host,
+        auth_options,
+        false,
+        &KEY_MASTER_KEEPALIVE,
+    )
 }
 
-/// Keepalive of every control master: 3 unanswered probes 5 s apart.
+/// Keepalive of a credential master: 3 unanswered probes 5 s apart. Losing it means
+/// signing in again, so it tolerates a longer stall.
 pub(super) const MASTER_KEEPALIVE: [&str; 2] = ["ServerAliveInterval=5", "ServerAliveCountMax=3"];
+/// Keepalive of a key master: 2 unanswered probes 3 s apart. It reconnects without the
+/// user, and a dead master found fast ends every request hung on it (and so stalls on
+/// the shared owner pipe) sooner.
+pub(super) const KEY_MASTER_KEEPALIVE: [&str; 2] =
+    ["ServerAliveInterval=3", "ServerAliveCountMax=2"];
 
 pub(super) fn master_command_for_link(
     pinned: &PinnedSsh,
@@ -72,6 +85,7 @@ pub(super) fn master_command_for_link(
     host: &str,
     auth_options: &[&str],
     forwarded: bool,
+    keepalive: &[&str],
 ) -> Command {
     // First-set-wins: add the master's overrides before the pinned defaults.
     // No -f, no persist and no remote command.
@@ -88,8 +102,8 @@ pub(super) fn master_command_for_link(
     }
     // Mux clients never send keepalives of their own: the master's are the only
     // liveness check for every session riding it. A silently lost master exits
-    // after MASTER_KEEPALIVE (15 s) and every multiplexed client gets EOF.
-    command.args(MASTER_KEEPALIVE.iter().flat_map(|option| ["-o", option]));
+    // after its keepalive bound and every multiplexed client gets EOF.
+    command.args(keepalive.iter().flat_map(|option| ["-o", *option]));
     for option in auth_options {
         command.args(["-o", option]);
     }

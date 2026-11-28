@@ -4,6 +4,7 @@ mod cancellation;
 mod live;
 #[cfg(target_os = "linux")]
 mod live_jump;
+mod starting;
 
 use super::*;
 use std::fs;
@@ -73,6 +74,8 @@ impl Fixture {
                 master_record: None,
                 connector_record: None,
                 published: None,
+                starting_until: None,
+                starting_mux: None,
                 _pin: self
                     .transport
                     .pinned_ssh("-T")
@@ -81,6 +84,7 @@ impl Fixture {
             }),
             retirement: None,
             keyboard: None,
+            leg_diagnostics: None,
         }
     }
 }
@@ -304,8 +308,8 @@ fn effective_stock_ssh_options_are_fixture_only() {
         "forwardagent no",
         "clearallforwardings yes",
         // The master's keepalive is the only one its mux clients get.
-        "serveraliveinterval 5",
-        "serveralivecountmax 3",
+        "serveraliveinterval 3",
+        "serveralivecountmax 2",
     ] {
         assert!(
             effective.lines().any(|line| line == option),

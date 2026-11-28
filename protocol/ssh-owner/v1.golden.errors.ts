@@ -47,4 +47,6 @@ export const errorCases = {
   error_provider_executable_unavailable: error(38),
   error_terminal_shell_unavailable: error(55),
   error_terminal_limit: error(56),
+  error_owner_capacity: error(91),
+  error_target_connecting: error(92),
 } satisfies Record<string, Message>;

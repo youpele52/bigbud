@@ -49,6 +49,11 @@ pub(crate) struct Lanes {
     /// A terminal open whose child could not be identified: fences the target.
     /// An unconfirmed close fences only its own terminal (`Terminals`).
     pub(crate) terminal_uncertain: bool,
+    /// The fenced start's child, when it could be identified: a confirmed reap through
+    /// it lifts the fence. `None` with the fence set means it is unidentifiable.
+    pub(crate) uncertain_launch: Option<crate::owner_terminal::UncertainLaunch>,
+    /// The one bounded reap of that child was tried (`terminal_fence_holds`).
+    pub(crate) uncertain_reap_tried: std::sync::atomic::AtomicBool,
     pub(crate) agent_proxy: Option<AgentProxy>,
     pub(crate) agent_close_uncertain: bool,
     #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -84,14 +89,45 @@ pub(crate) struct Lanes {
 impl Lanes {
     /// True while this target's PTY writes cannot be resolved. A refusal for one
     /// target never becomes a refusal for another.
+    /// An identified child that is confirmed gone no longer fences the target.
     pub(crate) fn terminal_uncertain(&self) -> bool {
         self.terminal_uncertain
+            && !self
+                .uncertain_launch
+                .as_ref()
+                .is_some_and(crate::owner_terminal::UncertainLaunch::settled)
+    }
+
+    /// Whether the fence still refuses this target's requests. An identified child that is
+    /// not yet confirmed gone is terminated and awaited once (bounded, about 3 s) on the
+    /// next request for the target: while fenced the client holds every other request, so
+    /// that request is the user's Reconnect. An unidentifiable start keeps the fence.
+    pub(crate) fn terminal_fence_holds(&self) -> bool {
+        use std::sync::atomic::Ordering;
+        if !self.terminal_uncertain {
+            return false;
+        }
+        let Some(launch) = &self.uncertain_launch else {
+            return true;
+        };
+        if launch.settled() {
+            return false;
+        }
+        if self.uncertain_reap_tried.swap(true, Ordering::Relaxed) {
+            return true;
+        }
+        let reaped = launch.reap();
+        if reaped {
+            // Value-free: the server classifies it as `event:terminal_fence_reaped`.
+            eprintln!(r#"{{"event":"terminal_fence_reaped"}}"#);
+        }
+        !reaped
     }
 
     /// Any terminal outcome still unconfirmed (an ambiguous open, or a close
     /// whose reap was not confirmed). A writer handoff reaps first.
     pub(crate) fn terminals_unsettled(&self) -> bool {
-        self.terminal_uncertain || self.terminals.any_unsettled()
+        self.terminal_uncertain() || self.terminals.any_unsettled()
     }
 
     /// Live control masters and lease records this target holds, counted for the
@@ -191,10 +227,33 @@ impl Lanes {
             self.terminals.revoke_all()?;
             self.terminals.clear_reservations();
         }
-        if self.terminal_uncertain {
+        if self.terminal_uncertain() {
             return Err(ErrorCode::OutcomeUnknown);
         }
+        self.terminal_uncertain = false;
+        self.uncertain_launch = None;
         Ok(())
+    }
+
+    /// Connect/Disconnect are the confirmed reap path for a fenced start: an identified
+    /// child is terminated and must be confirmed reaped. An unidentifiable one is
+    /// forgotten only on the user's explicit Disconnect (`forget`), never silently: the
+    /// owner records it. Answers how the fence was lifted, if it was set.
+    pub(crate) fn settle_terminal_fence(
+        &mut self,
+        forget: bool,
+    ) -> Result<Option<&'static str>, ErrorCode> {
+        if !self.terminal_uncertain {
+            return Ok(None);
+        }
+        let lifted = match &self.uncertain_launch {
+            Some(launch) if launch.settled() || launch.reap() => "terminal_fence_reaped",
+            None if forget => "terminal_fence_forgotten",
+            _ => return Err(ErrorCode::OutcomeUnknown),
+        };
+        self.terminal_uncertain = false;
+        self.uncertain_launch = None;
+        Ok(Some(lifted))
     }
 
     /// A changed target policy drops this target's cached transport and lanes.

@@ -73,6 +73,9 @@ pub(in super::super) struct PosixMasterSlot {
     retirement: Option<crate::owner::retirement::Retirement>,
     /// U26: the in-progress keyboard-interactive login of `master`, if any.
     keyboard: Option<password::Login>,
+    /// A jump leg's own diagnostics, kept for its lifetime: they tell a forward the jump host
+    /// refused from a destination that is only unreachable.
+    leg_diagnostics: Option<jump::Diagnostics>,
 }
 
 impl PosixMasterSlot {
@@ -81,6 +84,7 @@ impl PosixMasterSlot {
             master: None,
             retirement,
             keyboard: None,
+            leg_diagnostics: None,
         }
     }
 
@@ -274,6 +278,10 @@ impl PosixMasterSlot {
             // New clients of a credential target stop routing here at once.
             if let Some(published) = master.published.take() {
                 published.clear();
+            }
+            // A master reaped before it was verified no longer holds its target's commands.
+            if let Some(starting) = master.starting_mux.take() {
+                starting.clear_starting();
             }
             master.reap()?;
             if let Some(login) = self.keyboard.take() {

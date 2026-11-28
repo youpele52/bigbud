@@ -1,7 +1,7 @@
 //! W2 T-prov: the production provider probe and lease SSH constructor.
 
 use super::super::PinnedSsh;
-use super::{ErrorCode, Transport, process, ssh_failure};
+use super::{ErrorCode, Transport, process, provider_exit};
 use crate::owner_provider_lease::{self, Kind};
 use crate::v1::{ProviderLeaseScope, ProviderVersion};
 use std::time::Instant;
@@ -45,10 +45,8 @@ impl Transport {
             return Err(ErrorCode::InvalidOperands);
         }
         let code = match output.status.code() {
-            Some(255) => return Err(ssh_failure(&output.stderr)),
             Some(GUARD_REFUSED) => return Err(ErrorCode::OperationDenied),
-            Some(code @ 0..=254) => code,
-            _ => return Err(ErrorCode::TransportLost),
+            status => provider_exit(status, &output.stderr)?,
         };
         Ok(ProviderVersion {
             code,

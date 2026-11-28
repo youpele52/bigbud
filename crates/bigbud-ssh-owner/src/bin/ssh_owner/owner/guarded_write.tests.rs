@@ -4,6 +4,9 @@
 mod apply;
 #[path = "guarded_write.test_support.rs"]
 mod support;
+// The terminal fence's recovery runs through the same owner test support.
+#[path = "terminal.fence.tests.rs"]
+mod terminal_fence;
 
 use super::*;
 use crate::{

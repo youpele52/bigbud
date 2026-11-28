@@ -12,7 +12,7 @@ mod failure;
 pub(super) use cancellable::run_with_combined_output_limit_cancellable;
 #[cfg(any(target_os = "macos", target_os = "linux", test))]
 pub(super) use cancellable::{PickerFailure, run_picker_cancellable};
-pub(in super::super) use failure::ssh_failure;
+pub(in super::super) use failure::{provider_exit, ssh_failure};
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod streamed;
 #[cfg(any(target_os = "macos", target_os = "linux"))]

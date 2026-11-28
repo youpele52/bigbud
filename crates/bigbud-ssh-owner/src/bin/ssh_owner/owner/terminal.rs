@@ -164,6 +164,12 @@ impl Owner {
                     .open_prepared_terminal(&prep.cwd, prep.cols, prep.rows)
                     .map(|lease| (lease, false))
             };
+            // `test-faults` builds only: a VM harness can make one start end `outcome_unknown`.
+            #[cfg(feature = "test-faults")]
+            let launched = launched.and_then(|(lease, on_master)| {
+                crate::owner_terminal::fault_unknown_start(self.owner_state_dir.as_deref(), lease)
+                    .map(|lease| (lease, on_master))
+            });
             (prep.lease, launched)
         };
         let (terminal, on_master) = match launched {
@@ -172,6 +178,11 @@ impl Owner {
                 // The launch's child could not be identified: fence the target.
                 if error == ErrorCode::OutcomeUnknown {
                     self.lanes.terminal_uncertain = true;
+                    // Kept so a later Connect/Disconnect can confirm the child is gone.
+                    self.lanes.uncertain_launch = crate::owner_terminal::take_uncertain_launch();
+                    self.lanes
+                        .uncertain_reap_tried
+                        .store(false, std::sync::atomic::Ordering::Relaxed);
                 }
                 return Err(error);
             }

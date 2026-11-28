@@ -103,12 +103,20 @@ impl PosixMasterSlot {
         };
         binding.revalidate_with(transport, trust)?;
         let path = allocate()?;
+        // A key target's master reconnects on its own: it may be declared dead sooner.
+        let keepalive: &[&str] =
+            if transport.credential_mode() == crate::transport::credential::CredentialMode::None {
+                &launch::KEY_MASTER_KEEPALIVE
+            } else {
+                &launch::MASTER_KEEPALIVE
+            };
         let command = launch::master_command_for_link(
             &pinned,
             &path.socket,
             transport.host(),
             auth_options,
             forwarded,
+            keepalive,
         );
         // The slot keeps the exact pin through checked reap, including when a
         // failed launch cannot yet be reaped and must remain unavailable.
@@ -127,6 +135,8 @@ impl PosixMasterSlot {
             master_record: None,
             connector_record: None,
             published: None,
+            starting_until: None,
+            starting_mux: None,
         });
         Ok(command)
     }

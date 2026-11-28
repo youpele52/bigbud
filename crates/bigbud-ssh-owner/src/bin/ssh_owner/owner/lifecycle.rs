@@ -56,6 +56,13 @@ impl Owner {
         if let Some(picker) = &mut self.jump_picker {
             picker.revoke_challenge();
         }
+        // A fenced terminal start: confirm its child is gone first (or, unidentifiable,
+        // forget it on the user's explicit Disconnect). Recorded, value-free.
+        match self.lanes.settle_terminal_fence(disconnected) {
+            Ok(Some(event)) => eprintln!(r#"{{"event":"{event}"}}"#),
+            Ok(None) => {}
+            Err(error) => return Ok(Err(error)),
+        }
         if !disconnected {
             #[cfg(any(target_os = "macos", target_os = "linux"))]
             if self.opencode_prevents_connect() {

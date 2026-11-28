@@ -170,7 +170,7 @@ fn other_ids_are_kept_for_the_retention_and_a_full_ledger_is_capacity_not_a_lost
     let next = u32::try_from(consumed::CAPACITY).unwrap();
     assert_eq!(
         dispatch(&mut grants, next, &connect, now),
-        Err(ErrorCode::SessionQuota)
+        Err(ErrorCode::OwnerCapacity)
     );
     // A dispatched id is refused a new grant while it is retained...
     assert_eq!(
@@ -215,7 +215,7 @@ fn a_full_ledger_still_serves_fenced_verbs_and_teardown_and_frees_refused_grants
     // F3: the refused grant is spent and its budget released, not left pending.
     assert_eq!(
         grants.consume(&late, connect.clone(), now),
-        Err(ErrorCode::SessionQuota)
+        Err(ErrorCode::OwnerCapacity)
     );
     assert_eq!(grants.target_active("target-a", Class::Interactive), 0);
     assert_eq!(
@@ -228,7 +228,7 @@ fn a_full_ledger_still_serves_fenced_verbs_and_teardown_and_frees_refused_grants
     assert_eq!(dispatch(&mut grants, capacity + 2, &input(), now), Ok(()));
     assert_eq!(
         dispatch(&mut grants, capacity + 3, &connect, now),
-        Err(ErrorCode::SessionQuota)
+        Err(ErrorCode::OwnerCapacity)
     );
     // F2: teardown has a reserve past the capacity, and is still recorded.
     let close = Operation::CloseTerminal(crate::v1::ProofTerminalLease::default());

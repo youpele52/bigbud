@@ -3,7 +3,7 @@
 //! legs with each leg's own production policy under the owner state root.
 //! Every leg gets an exact independently resolved descriptor and owned master.
 
-mod diagnostic;
+pub(in crate::transport::posix_master) mod diagnostic;
 #[cfg(target_os = "linux")]
 mod observe;
 pub(in crate::transport) mod probe_production;
@@ -19,7 +19,7 @@ mod trust;
 #[cfg(target_os = "linux")]
 use super::launch::validate_fixture_for_auth;
 use super::*;
-use diagnostic::Diagnostics;
+pub(in crate::transport::posix_master) use diagnostic::Diagnostics;
 use std::{collections::HashSet, net::SocketAddr, process::Stdio};
 
 const MAX_LEGS: usize = 5;
@@ -204,14 +204,23 @@ impl Route {
             .checked_sub(1)
             .and_then(|prior| route.get(prior))
             .ok_or_else(|| error(index + 1, Stage::Admission, UNAVAILABLE))?;
+        // Only what the previous leg writes about this forward may decide it was refused.
+        if let Some(diagnostics) = previous.leg_diagnostics.as_ref() {
+            diagnostics.drain();
+        }
         let control = previous
             .admit(preceding, self.generation)
             .and_then(|master| master.connect(preceding, deadline))
             .map_err(|code| error(index, Stage::Handshake, code))?;
         let endpoint = SocketAddr::new(transport.config.host, transport.config.port);
-        session::forward::open_forward(control, endpoint, deadline, self.production)
-            .map(Some)
-            .map_err(|code| error(index + 1, Stage::Forward, code))
+        let opened = session::forward::open_forward(control, endpoint, deadline, self.production);
+        opened.map(Some).map_err(|code| {
+            error(
+                index + 1,
+                Stage::Forward,
+                self.refused_by_previous_leg(index, code),
+            )
+        })
     }
 
     fn start_leg(
@@ -240,15 +249,15 @@ impl Route {
         // U27: every leg's handshake has its own 10 s bound inside the
         // request deadline.
         let leg_deadline = deadline.min(Instant::now() + READY_LIMIT);
-        Self::launch(
+        let started = Self::launch(
             slot,
             transport,
             self.generation,
             (self.lease_root.as_deref(), self.production),
             io,
             leg_deadline,
-        )
-        .map_err(|code| error(Stage::Handshake, code))
+        );
+        started.map_err(|code| error(Stage::Handshake, self.refused_by_previous_leg(index, code)))
     }
 
     fn launch(
@@ -290,7 +299,25 @@ impl Route {
         master
             .await_ready(deadline)
             .map_err(|error| diagnostics.classify(error))?;
-        master.binding.revalidate(transport)
+        master.binding.revalidate(transport)?;
+        slot.leg_diagnostics = Some(diagnostics);
+        Ok(())
+    }
+
+    /// A leg that could not start because the previous leg's jump host refused to
+    /// forward to it: a route refusal no retry can fix, not a lost connection.
+    fn refused_by_previous_leg(&self, index: usize, code: ErrorCode) -> ErrorCode {
+        let refused = code == LOST
+            && index
+                .checked_sub(1)
+                .and_then(|previous| self.legs.get(previous))
+                .and_then(|(slot, _)| slot.leg_diagnostics.as_ref())
+                .is_some_and(Diagnostics::forward_refused);
+        if refused {
+            ErrorCode::RouteUnavailable
+        } else {
+            code
+        }
     }
 
     #[cfg(target_os = "linux")]

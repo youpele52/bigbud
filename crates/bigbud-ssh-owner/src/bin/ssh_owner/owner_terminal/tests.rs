@@ -12,6 +12,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 mod dev_interactive;
 #[path = "tests/replay.rs"]
 mod replay;
+#[path = "tests/uncertain.rs"]
+mod uncertain_launch;
 
 const PIN: &str = "[127.0.0.1]:2200 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n";
 const PAUSED_SSH: &str = r#"#!/bin/sh

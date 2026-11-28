@@ -239,10 +239,13 @@ fn launch_outside(transport: &Transport) -> PosixMasterSlot {
             master_record: None,
             connector_record: None,
             published: None,
+            starting_until: None,
+            starting_mux: None,
             _pin: pinned._snapshot,
         }),
         retirement: None,
         keyboard: None,
+        leg_diagnostics: None,
     };
     outside
         .master

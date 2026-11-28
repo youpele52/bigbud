@@ -126,10 +126,13 @@ impl Grants {
         // owner: the client waits and retries within its deadline. A consumed id is
         // never evicted to make room (see `owner_grants.consumed.rs`).
         if self.pending.len() >= MAX_PENDING || !self.consumed.has_room(kind, now) {
-            return Err(ErrorCode::SessionQuota);
+            return Err(ErrorCode::OwnerCapacity);
         }
         let class = Class::of(&operation);
-        self.budget.admit(class)?;
+        // The owner-wide budget is the owner's capacity; the per-target one below is the host's.
+        self.budget
+            .admit(class)
+            .map_err(|_| ErrorCode::OwnerCapacity)?;
         let scope = self.scope_for(&binding.target_id);
         let target_admitted = self
             .target_budgets
@@ -200,7 +203,7 @@ impl Grants {
         let grant = entry.remove();
         self.release(&grant.scope, grant.class);
         if !self.consumed.has_room(kind, now) {
-            return Err(ErrorCode::SessionQuota);
+            return Err(ErrorCode::OwnerCapacity);
         }
         self.consumed.insert(&request.request_id, kind, now);
         Ok(grant.binding)
