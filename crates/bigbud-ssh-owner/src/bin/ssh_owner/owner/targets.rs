@@ -242,6 +242,9 @@ impl TargetAuthority {
 }
 
 #[cfg(test)]
+#[path = "targets.alias_host.tests.rs"]
+mod alias_host_tests;
+#[cfg(test)]
 #[path = "targets.dns.tests.rs"]
 mod dns_tests;
 #[cfg(test)]

@@ -124,7 +124,7 @@ export function makeSessionTargetConnections(input: SessionTargetConnectionsInpu
         }
       },
       closed: input.closed,
-      describeFence: () => hostFenceError(targetId),
+      describeFence: () => hostFenceError(),
       onChange: (change) => {
         if (change.phase === "reconnecting" && change.attempt === 1) input.withdraw?.(targetId);
         publish(targetId, change);

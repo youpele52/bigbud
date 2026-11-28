@@ -139,7 +139,7 @@ it("surfaces typed owner failures and refuses without an owner or a resolvable t
     Effect.flip(
       makeProductionShellRunner(TARGET, () => timedOut.live).run({
         threadId: "t",
-        cwd: "/",
+        cwd: "/srv/../etc",
         command: "true",
       }),
     ),

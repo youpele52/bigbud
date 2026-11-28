@@ -1,6 +1,6 @@
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import type { PtyProcess } from "../terminal/Services/PTY.ts";
 import type { PickerProofOwner } from "./sshOwnerPickerProof.client.ts";
-import { sshHostLabel } from "./sshHostLabel.ts";
 import type { verifyProofTerminalReplay } from "./sshOwnerPickerProof.terminalAdapter.replay.ts";
 
 /**
@@ -35,9 +35,9 @@ export const INPUT_CHUNK_BYTES = 4096;
 export const MAX_INPUT_BYTES = 256 * 1024;
 export const STATUS_INTERVAL_MS = 250;
 
-/** Plain messages naming the host, never an internal component. */
-export function terminalAdapterMessages(targetId: string) {
-  const host = sshHostLabel(targetId);
+/** Plain, value-free messages (`SSH_HOST_PHRASE`; the web names the host), never a component. */
+export function terminalAdapterMessages() {
+  const host = SSH_HOST_PHRASE;
   return {
     closeUnconfirmed: `bigbud could not confirm the terminal on ${host} closed. Try closing it again.`,
     ended: `The terminal on ${host} has ended.`,

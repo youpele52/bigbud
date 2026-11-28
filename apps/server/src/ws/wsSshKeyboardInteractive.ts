@@ -1,9 +1,11 @@
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import { Effect } from "effect";
 import {
   ServerSshKeyboardInteractiveError,
   type ServerSshKeyboardInteractiveInput,
 } from "@bigbud/contracts/server/server.sshKeyboardInteractive";
 
+import { splitRawSshOutput } from "../ssh/sshErrorDetails.ts";
 import { stepKeyboardInteractiveLogin } from "../ssh/sshOwnerProductionKeyboardInteractive.ts";
 import { withProductionTarget } from "../ssh/sshOwnerProductionPicker.ts";
 
@@ -14,8 +16,11 @@ const reasons = {
   keyboardInteractivePromptLimit: "tooManyPrompts",
 } as const;
 
-/** A refused login keeps its typed reason; the web shows the message and re-prompts on it. */
-export function keyboardInteractiveFailure(cause: unknown, executionTargetId: string) {
+/**
+ * A refused login keeps its typed reason; the web shows the message (naming the host itself)
+ * and re-prompts on it. The message is value-free: it reaches traces and logs.
+ */
+export function keyboardInteractiveFailure(cause: unknown) {
   const code = (cause as { readonly code?: unknown } | undefined)?.code;
   const reason =
     typeof code === "string" && Object.hasOwn(reasons, code)
@@ -23,9 +28,9 @@ export function keyboardInteractiveFailure(cause: unknown, executionTargetId: st
       : "unavailable";
   const message =
     reason === "rejected"
-      ? `The SSH login for ${executionTargetId} was not accepted.`
+      ? `The SSH login for ${SSH_HOST_PHRASE} was not accepted.`
       : cause instanceof Error && cause.message
-        ? cause.message
+        ? splitRawSshOutput(cause.message).message
         : "The SSH owner could not complete this login.";
   return new ServerSshKeyboardInteractiveError({ message, reason, cause });
 }
@@ -41,7 +46,7 @@ export const sshKeyboardInteractiveEffect = Effect.fn("sshKeyboardInteractiveEff
         withProductionTarget(input.executionTargetId, (target) =>
           stepKeyboardInteractiveLogin(target, input),
         ),
-      catch: (cause) => keyboardInteractiveFailure(cause, input.executionTargetId),
+      catch: (cause) => keyboardInteractiveFailure(cause),
     }).pipe(
       // Value-free: the action, typed reason and owner code only, never a prompt or answer.
       Effect.tapError((error) =>

@@ -1,8 +1,9 @@
 import { formatSshDestination, parseSshExecutionTarget } from "./sshExecutionTarget.ts";
 
 /**
- * The host as a user knows it (`user@host`, or the alias), for plain error messages. Never an
- * internal id, owner, lease or module name.
+ * The host as a user knows it (`user@host`, or the alias), for structured result data only (for
+ * example retained shell owners' `hosts`). Never in error text: errors reach traces and logs, so
+ * they say `SSH_HOST_PHRASE` and the web names the host. Never an internal id or module name.
  *
  * @module sshHostLabel
  */

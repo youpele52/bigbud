@@ -3,8 +3,19 @@ import { TerminalIcon } from "lucide-react";
 import { useEffect, useState, type SyntheticEvent } from "react";
 
 import { useTerminalStateStore } from "../../stores/terminal";
+import {
+  idleRemoteTerminals,
+  REMOTE_STOP_PROMPT,
+  type RemoteTerminalRow,
+} from "../terminal/RemoteTerminalList.logic";
 import { revealExistingTerminal } from "../terminal/revealTerminal";
-import { Button } from "../ui/button";
+import { RunningTerminalList } from "../terminal/RunningTerminalList";
+import { identifyTerminal } from "../terminal/RunningTerminalList.identity";
+import {
+  numberDuplicateTitles,
+  type RunningTerminalListRow,
+} from "../terminal/RunningTerminalList.logic";
+import { requestTerminalClose } from "../terminal/terminalCloseGuard";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import {
   closeAllProjectTerminals,
@@ -12,17 +23,26 @@ import {
   closeProjectTerminal,
   keepProjectTerminalOpen,
 } from "./SidebarProjectTerminals.actions";
+import { useBackgroundProjectTerminals } from "./SidebarProjectTerminals.background";
 import { useTerminalThreads, type TerminalListScope } from "./SidebarProjectTerminals.hooks";
 import {
   countProjectTerminals,
   idleProjectTerminals,
+  projectTerminalBadgeText,
   projectTerminalRows,
+  toRunningTerminalListRow,
+  visibleThreadLiveness,
   type ProjectTerminalRow,
 } from "./SidebarProjectTerminals.logic";
-import { identifyTerminal, ProjectTerminalRowView } from "./SidebarProjectTerminals.row";
 import { TERMINAL_LIVENESS_REFRESH_MS } from "./SidebarThreadRow.status";
 
 const NO_SCOPE: TerminalListScope = { kind: "none" };
+
+type OpenRow = ProjectTerminalRow & RunningTerminalListRow;
+type ListRow = OpenRow | RemoteTerminalRow;
+const isBackground = (row: ListRow): row is RemoteTerminalRow => "session" in row;
+const busyTitles = (list: ReadonlyArray<ListRow>) =>
+  list.filter((row) => row.state === "busy").map((row) => row.title);
 
 /** The project header must not see clicks meant for the list (expand, drag, swipe). */
 function stopHeader(event: SyntheticEvent) {
@@ -43,7 +63,8 @@ function useNow(ticking: boolean): number {
 
 /**
  * The project header's live-terminal count. Clicking it lists the project's running terminals by
- * thread, with open, close and keep-open actions. Hidden while the project has none.
+ * thread, with open, close and keep-open actions, and, for a remote-agent workspace, its shells
+ * running in the background (attach or stop). Hidden while the project has none.
  */
 export function SidebarProjectTerminals({
   scope,
@@ -55,7 +76,10 @@ export function SidebarProjectTerminals({
   readonly scope: TerminalListScope;
   /** The project the list belongs to; omitted where the context already says it (Inyosira). */
   readonly title?: string | undefined;
-  /** Close fallback only; each pane's own launch target is authoritative. */
+  /**
+   * The workspace's target: close fallback for panes (each pane's own launch target is
+   * authoritative) and, when a remote agent, the host whose background shells are listed.
+   */
   readonly executionTargetId?: string | undefined;
   readonly navigateToThread: (threadId: ThreadId) => void;
   /** Also list live terminals of threads outside `scope` (Present: ones left behind elsewhere). */
@@ -65,64 +89,108 @@ export function SidebarProjectTerminals({
   const threads = useTerminalThreads(scope);
   const otherThreads = useTerminalThreads(otherScope ?? NO_SCOPE);
   const count = countProjectTerminals(threads);
+  const openKeys = new Set(
+    threads.flatMap((thread) =>
+      Object.keys(visibleThreadLiveness(thread)).map((id) => `${thread.threadId}:${id}`),
+    ),
+  );
+  const background = useBackgroundProjectTerminals({
+    projectId: scope.kind === "project" ? scope.projectId : null,
+    executionTargetId,
+    openKeys,
+  });
+  const hidden = background.rows.length;
+  const total = count + hidden;
   // Open only while there is something to list: an empty list never reopens on its own later.
-  const open = requestedOpen && count > 0;
+  const open = requestedOpen && total > 0;
   const now = useNow(open);
   useEffect(() => {
-    if (count === 0) setOpen(false);
-  }, [count]);
-  if (count === 0) return null;
+    if (total === 0) setOpen(false);
+  }, [total]);
+  if (total === 0) return null;
 
   const store = useTerminalStateStore.getState();
-  const toRows = (list: typeof threads) =>
+  const toRows = (list: typeof threads): OpenRow[] =>
     open
       ? projectTerminalRows({
           threads: list,
           identify: (threadId, terminalId) => identifyTerminal(store, threadId, terminalId),
           nowMs: now,
-        })
+        }).map(toRunningTerminalListRow)
       : [];
-  const rows = toRows(threads);
-  const otherRows = toRows(otherThreads);
-  // One footer action for every idle row the popover lists, in either section.
-  const allRows = [...rows, ...otherRows];
-  const allIdle = idleProjectTerminals(allRows);
+  // Names are numbered across every section, so two "DevWorld" shells never look the same.
+  const [rows = [], otherRows = [], backgroundRows = []] = numberDuplicateTitles<ListRow>([
+    toRows(threads),
+    toRows(otherThreads),
+    open ? background.rows : [],
+  ]) as [OpenRow[], OpenRow[], RemoteTerminalRow[]];
+  // One footer action for every idle row the popover lists, in any section.
+  const openRows = [...rows, ...otherRows];
+  const openIdle = idleProjectTerminals(openRows);
+  const backgroundIdle = idleRemoteTerminals(backgroundRows);
   const target = (row: ProjectTerminalRow) => ({
     threadId: row.threadId,
     terminalId: row.terminalId,
     executionTargetId,
   });
-  const openRow = (row: ProjectTerminalRow) => {
+  const { remote } = background;
+  const showRow = (row: ListRow) => {
     setOpen(false);
-    revealExistingTerminal(row.threadId, row.terminalId, { fullscreen: true });
-    navigateToThread(row.threadId);
+    if (!isBackground(row)) {
+      revealExistingTerminal(row.threadId, row.terminalId, { fullscreen: true });
+      navigateToThread(row.threadId);
+      return;
+    }
+    // A background shell belongs to its own thread: attach it there, then show it full size.
+    const threadId = row.session.threadId as ThreadId;
+    navigateToThread(threadId);
+    void remote.attach(row.session).then((attached) => {
+      if (attached) revealExistingTerminal(threadId, row.session.terminalId, { fullscreen: true });
+    });
   };
-  const renderRow = (row: ProjectTerminalRow, muted: boolean) => (
-    <ProjectTerminalRowView
-      key={`${row.threadId}:${row.terminalId}`}
-      row={row}
-      muted={muted}
-      onShow={() => openRow(row)}
-      onClose={() => closeProjectTerminal(target(row))}
-      onKeep={() => void keepProjectTerminalOpen(target(row))}
-    />
-  );
-  const plural = count === 1 ? "terminal" : "terminals";
+  const closeRow = (row: ListRow) => {
+    if (!isBackground(row)) return closeProjectTerminal(target(row));
+    requestTerminalClose({
+      threadId: row.session.threadId as ThreadId,
+      terminalId: row.session.terminalId,
+      close: () => void remote.stop(row.session),
+      prompt: REMOTE_STOP_PROMPT,
+    });
+  };
+  const backgroundNotice =
+    remote.busy && backgroundRows.length === 0 ? (
+      <p className="py-1 text-xs text-muted-foreground">Looking for background shells…</p>
+    ) : remote.error ? (
+      <p role="alert" className="py-1 text-xs text-destructive">
+        {remote.error}
+      </p>
+    ) : null;
+  const badge = projectTerminalBadgeText({ open: count, background: hidden, title });
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        // Rediscover background shells each time the list opens; never in the background.
+        if (next) remote.refresh();
+      }}
+    >
       <PopoverTrigger
-        aria-label={`${count} running ${plural}${title ? ` in ${title}` : ""}`}
-        title={`${count} running ${plural}`}
+        aria-label={badge.label}
+        title={badge.tooltip}
         data-thread-selection-safe
         className="inline-flex h-4 shrink-0 cursor-pointer items-center gap-0.5 rounded-full border border-border px-1.5 text-xs leading-none font-medium text-muted-foreground tabular-nums transition-colors hover:bg-background hover:text-foreground"
+        onPointerEnter={background.prefetch}
+        onFocus={background.prefetch}
         onPointerDown={stopHeader}
         onClick={stopHeader}
         onKeyDown={stopHeader}
         onContextMenu={stopHeader}
       >
         <TerminalIcon aria-hidden="true" className="size-2.5" />
-        {count}
+        {count > 0 ? count : null}
+        {hidden > 0 ? <span className="font-normal opacity-70">+{hidden}</span> : null}
       </PopoverTrigger>
       <PopoverPopup
         side="right"
@@ -136,48 +204,47 @@ export function SidebarProjectTerminals({
         onKeyDown={stopHeader}
         onContextMenu={stopHeader}
       >
-        <div className="-my-2 flex flex-col gap-0.5 text-xs">
-          <div className="flex items-baseline justify-between gap-2 pb-1">
-            <span className="truncate font-medium">
-              {title ? `Running terminals · ${title}` : "Running terminals"}
-            </span>
-            <span className="shrink-0 text-xs text-muted-foreground">{count} live</span>
-          </div>
-          {rows.map((row) => renderRow(row, false))}
-          {otherRows.length > 0 ? (
-            <>
-              <div className="mt-1 flex items-center justify-between gap-2 border-t border-border pt-2 text-muted-foreground">
-                <span>In other threads ({otherRows.length})</span>
-              </div>
-              {otherRows.map((row) => renderRow(row, true))}
-            </>
-          ) : null}
-          <div className="mt-1 flex items-center justify-end gap-2 border-t border-border pt-2">
-            <Button
-              size="xs"
-              variant="ghost"
-              className="text-destructive hover:text-destructive"
-              onClick={() => {
-                setOpen(false);
-                closeAllProjectTerminals(
-                  allRows.map(target),
-                  allRows.filter((row) => row.state === "busy").map((row) => row.title),
-                );
-              }}
-            >
-              Close all
-            </Button>
-            {allIdle.length > 0 ? (
-              <Button
-                size="xs"
-                variant="outline"
-                onClick={() => closeIdleProjectTerminals(allIdle.map(target))}
-              >
-                Close idle ({allIdle.length})
-              </Button>
-            ) : null}
-          </div>
-        </div>
+        <RunningTerminalList<ListRow>
+          className="-my-2"
+          title={title ? `Running terminals · ${title}` : "Running terminals"}
+          liveCount={count + backgroundRows.length}
+          rows={rows}
+          sections={[
+            { key: "other", title: "In other threads", rows: otherRows, muted: true },
+            {
+              key: "background",
+              title: "In background",
+              rows: backgroundRows,
+              notice: background.target ? backgroundNotice : null,
+            },
+          ]}
+          idleCount={openIdle.length + backgroundIdle.length}
+          disabled={remote.busy && backgroundRows.length > 0}
+          rowDisabled={(row) => isBackground(row) && remote.busy}
+          showLabel={(row) => `${isBackground(row) ? "Open" : "Show"} ${row.title}`}
+          closeLabel="Close terminal"
+          onShow={showRow}
+          onClose={closeRow}
+          onKeep={(row) => {
+            if (!isBackground(row)) void keepProjectTerminalOpen(target(row));
+          }}
+          onCloseAll={() => {
+            setOpen(false);
+            closeAllProjectTerminals(openRows.map(target), busyTitles(openRows), {
+              count: backgroundRows.length,
+              busyLabels: busyTitles(backgroundRows),
+              stopAll: () => void remote.stopMany(backgroundRows.map((row) => row.session)),
+            });
+          }}
+          onCloseIdle={() => {
+            closeIdleProjectTerminals(openIdle.map(target));
+            if (backgroundIdle.length > 0)
+              void remote.stopMany(
+                backgroundIdle.map((row) => row.session),
+                { skipBusy: true },
+              );
+          }}
+        />
       </PopoverPopup>
     </Popover>
   );

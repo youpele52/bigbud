@@ -1,3 +1,6 @@
+#[cfg(unix)]
+#[path = "access.rs"]
+mod access;
 #[path = "directory.rs"]
 mod directory;
 #[path = "entries.rs"]
@@ -9,6 +12,10 @@ mod entries_unix;
 mod files;
 #[path = "files.create.rs"]
 mod files_create;
+#[path = "files.full_read.rs"]
+mod files_full_read;
+#[path = "files.full_read.version.rs"]
+mod files_full_read_version;
 #[cfg(unix)]
 #[path = "files.inplace.rs"]
 mod files_inplace;
@@ -33,6 +40,9 @@ mod search;
 #[path = "entries.tests.rs"]
 mod entries_tests;
 #[cfg(test)]
+#[path = "files.full_read.tests.rs"]
+mod full_read_tests;
+#[cfg(test)]
 #[path = "files.lock.tests.rs"]
 mod lock_tests;
 #[cfg(test)]
@@ -47,9 +57,16 @@ mod write_tests;
 
 use std::io;
 
+#[cfg(unix)]
+pub use access::WriteAccess;
 pub use directory::DirectoryEntry;
 pub use entries::EntryKind;
 pub use files::{ReadFileResult, content_sha256};
+pub use files_full_read::{
+    FULL_READ_LEASE_IDLE, FULL_READ_PART_BYTES, FullReadLeases, FullReadPart, FullReadRequest,
+    MAX_FULL_READ_LEASES,
+};
+pub use files_full_read_version::FULL_READ_REHASH_MAX_BYTES;
 pub use path::WorkspaceRoot;
 pub use search::ContentMatch;
 
@@ -86,6 +103,9 @@ pub enum WorkspaceError {
     },
     #[error("timed out waiting for another workspace write in the same directory")]
     WriteLockTimeout,
+    /// The host refuses this identity write access to the file (E4a); nothing was written.
+    #[error("You don't have permission to change this file.")]
+    FileNotWritable,
     #[error("written bytes did not read back as requested; the target was not replaced")]
     WriteVerificationFailed,
     /// The write may have partly changed the file (an in-place write failed after truncation).
@@ -107,6 +127,15 @@ pub enum WorkspaceError {
     DeleteLimitExceeded,
     #[error("folder contains another mounted file system; nothing was deleted")]
     DeleteCrossesMount,
+    /// E4b: the file changed while a full read was under way; start the read again.
+    #[error("workspace file changed while it was being read")]
+    FileChanged,
+    /// E4b: no open full read matches this lease, path and offset; start the read again.
+    #[error("workspace full read lease is unknown or out of order")]
+    ReadLeaseUnknown,
+    /// E4b: the lease was dropped for room or after idling; not a change to the file.
+    #[error("workspace full read lease was dropped: too many reads at once, or it idled")]
+    ReadLeaseEvicted,
     #[error("workspace I/O failed: {0}")]
     Io(#[source] io::Error),
 }

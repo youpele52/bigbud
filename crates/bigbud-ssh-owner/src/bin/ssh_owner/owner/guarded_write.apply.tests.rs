@@ -201,8 +201,9 @@ fn guarded_apply_rejects_unverified_data_and_never_launches_for_invalid_recipe_s
     assert!(!fixture.0.join("recorder.called").exists());
 
     binding.attempted_sha256 = attempted;
-    // Accepted by the generic staging grammar, never by the fixed recipe.
-    binding.relative_path = "not a recipe path.txt".into();
+    // Accepted by the generic staging grammar, never by the fixed recipe: D10 admits any
+    // POSIX name, spaces included, but reserves the `.bigbud-` prefix.
+    binding.relative_path = ".BIGBUD-reserved.txt".into();
     let lease = stage(&mut owner, 4, &binding)?;
     let reply = send(&mut owner, 6, apply(&binding, &lease))?;
     assert_eq!(apply_outcome(reply), Some(ApplyOutcome::Terminal(Empty {})));

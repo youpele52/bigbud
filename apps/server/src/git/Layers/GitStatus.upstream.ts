@@ -32,6 +32,7 @@ export const makeUpstreamOps = Effect.fn("makeUpstreamOps")(function* (
   path: Path.Path,
   remoteOps: RemoteOps,
   initiatingTransportDisabled: () => boolean,
+  options?: { readonly skipStatusRemoteRefresh?: boolean },
 ) {
   const { executeGit, runGitStdout } = helpers;
   const {
@@ -129,6 +130,8 @@ export const makeUpstreamOps = Effect.fn("makeUpstreamOps")(function* (
     // A shared cache's lookup context is not a logical action's pinned generation.
     // Mutations use current local tracking refs; observational refresh remains independently cached.
     if (Option.isSome(yield* Effect.serviceOption(RemoteAgentGitActionBinding))) return;
+    // A direct SSH target's owner serves no fetch: probing for one would only be refused.
+    if (options?.skipStatusRemoteRefresh === true) return;
     const upstream = yield* resolveCurrentUpstream(cwd);
     if (!upstream) return;
     const gitCommonDir = yield* resolveGitCommonDir(cwd);

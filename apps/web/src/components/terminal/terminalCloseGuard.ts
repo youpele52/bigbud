@@ -21,6 +21,20 @@ export interface TerminalCloseOptions {
 /** A surface's close action; the session-exit path passes `{ exited: true }`. */
 export type CloseTerminalHandler = (terminalId: string, options?: TerminalCloseOptions) => void;
 
+/** The question asked before ending a busy terminal; `describe` receives its label. */
+export interface TerminalClosePrompt {
+  readonly title: string;
+  readonly describe: (label: string) => string;
+  readonly confirmLabel: string;
+}
+
+const CLOSE_PROMPT: TerminalClosePrompt = {
+  title: "Close running terminal?",
+  describe: (label) =>
+    `A process is still running in “${label}”. Closing stops it and deletes its history.`,
+  confirmLabel: "Close terminal",
+};
+
 /**
  * Every terminal close goes through here: an idle or exited terminal closes at once, a busy one
  * asks first. `close` performs the confirmed server close.
@@ -30,6 +44,8 @@ export function requestTerminalClose(input: {
   readonly terminalId: string;
   readonly close: () => void;
   readonly options?: TerminalCloseOptions | undefined;
+  /** Wording for actions that end the terminal differently (e.g. a remote Stop). */
+  readonly prompt?: TerminalClosePrompt | undefined;
 }): void {
   if (input.options?.exited || !isTerminalBusy(input.threadId, input.terminalId)) {
     input.close();
@@ -40,10 +56,11 @@ export function requestTerminalClose(input: {
     input.threadId,
     input.terminalId,
   );
+  const prompt = input.prompt ?? CLOSE_PROMPT;
   useTerminalCloseConfirmationStore.getState().request({
-    title: "Close running terminal?",
-    description: `A process is still running in “${label}”. Closing stops it and deletes its history.`,
-    confirmLabel: "Close terminal",
+    title: prompt.title,
+    description: prompt.describe(label),
+    confirmLabel: prompt.confirmLabel,
     watch: { threadId: input.threadId, terminalId: input.terminalId },
     close: input.close,
   });

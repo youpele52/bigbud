@@ -1,7 +1,7 @@
 import "../../index.css";
 
 import { describe, expect, it } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { renderFilesPanelTreeBody } from "../files/FilesPanel.body";
@@ -55,5 +55,30 @@ describe("workspace logo-only loading", () => {
     await expect.element(status).toHaveTextContent("Reconnecting to workspace…");
     expect(status.element().getBoundingClientRect().height).toBe(240);
     expectCenteredLogo(status.element());
+  });
+});
+
+describe("workspace request SSH details", () => {
+  it("shows the server's SSH specifics under Details instead of the text details", async () => {
+    const raw = "ssh: connect to host devbox port 22: Connection refused";
+    await render(
+      <WorkspaceRequestStatus
+        error="Can't reach this SSH host."
+        sshDetails={{ raw }}
+        executionTargetId="ssh:host=devbox&user=root"
+      />,
+    );
+    const disclosure = page.getByTestId("ssh-error-details");
+    expect((disclosure.element() as HTMLDetailsElement).open).toBe(false);
+    await expect.element(page.getByText("Technical details")).not.toBeInTheDocument();
+    await userEvent.click(page.getByText("Details", { exact: true }));
+    await expect.element(page.getByText(raw)).toBeVisible();
+    await expect.element(page.getByText("root@devbox")).toBeVisible();
+  });
+
+  it("keeps the text details when the error has no SSH specifics", async () => {
+    await render(<WorkspaceRequestStatus error="Remote command timed out." sshDetails={null} />);
+    await expect.element(page.getByText("Technical details")).toBeVisible();
+    await expect.element(page.getByTestId("ssh-error-details")).not.toBeInTheDocument();
   });
 });

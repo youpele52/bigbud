@@ -193,6 +193,8 @@ fn opens_a_root_and_reads_through_the_bounded_workspace_protocol() {
                 path: "hello.txt".to_owned(),
                 offset: 0,
                 max_bytes: 5,
+                read_lease: String::new(),
+                release_lease: false,
             })),
         })
         .unwrap();
@@ -201,6 +203,9 @@ fn opens_a_root_and_reads_through_the_bounded_workspace_protocol() {
     };
     assert_eq!(response.bytes, b"hello");
     assert!(response.truncated);
+    // A whole-file read reports the host-side write check (E4a).
+    assert_eq!(response.file_writable, Some(true));
+    assert_eq!(response.folder_writable, Some(true));
 
     let write = session
         .handle(v1::Frame {
@@ -262,6 +267,8 @@ fn retryable_workspace_reads_do_not_exhaust_retained_mutation_slots() {
                     path: "hello.txt".to_owned(),
                     offset: 0,
                     max_bytes: 5,
+                    read_lease: String::new(),
+                    release_lease: false,
                 })),
             })
             .unwrap();

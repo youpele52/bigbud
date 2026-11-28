@@ -266,6 +266,7 @@ pub(super) fn workspace_error_code(error: &WorkspaceError) -> &'static str {
         WorkspaceError::WriteLimitExceeded => "WRITE_LIMIT_EXCEEDED",
         WorkspaceError::WriteConflict { .. } => "WRITE_CONFLICT",
         WorkspaceError::WriteLockTimeout => "WRITE_LOCK_TIMEOUT",
+        WorkspaceError::FileNotWritable => "FILE_NOT_WRITABLE",
         WorkspaceError::WriteVerificationFailed => "WRITE_VERIFICATION_FAILED",
         WorkspaceError::UnknownOutcome(_) => "UNKNOWN_OUTCOME",
         WorkspaceError::AlreadyExists => "ALREADY_EXISTS",
@@ -276,6 +277,9 @@ pub(super) fn workspace_error_code(error: &WorkspaceError) -> &'static str {
         WorkspaceError::KindMismatch => "KIND_MISMATCH",
         WorkspaceError::DeleteLimitExceeded => "DELETE_LIMIT_EXCEEDED",
         WorkspaceError::DeleteCrossesMount => "DELETE_CROSSES_MOUNT",
+        WorkspaceError::FileChanged => "FILE_CHANGED",
+        WorkspaceError::ReadLeaseUnknown => "READ_LEASE_UNKNOWN",
+        WorkspaceError::ReadLeaseEvicted => "READ_LEASE_EVICTED",
         WorkspaceError::Io(_) => "IO_ERROR",
     }
 }

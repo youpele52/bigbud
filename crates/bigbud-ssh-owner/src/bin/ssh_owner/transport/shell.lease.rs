@@ -12,6 +12,7 @@ use super::{
     ACP_OUTPUT_LIMIT, ACP_RECIPE, ACP_TIMEOUT, OUTPUT_LIMIT, PROVIDERS, shell_command,
     validate_command, validate_identity,
 };
+use crate::workspace_root::{is_normal_absolute, relative_within};
 use std::time::{Duration, Instant};
 
 /// Bound for resolving an alias policy's host certificate authority.
@@ -95,8 +96,8 @@ impl ShellLaunch {
     }
 }
 
-/// Absolute, normalized, not `/`, bounded, and (for a fixture owner) equal to
-/// the startup root. Returns the root and the cwd relative to it.
+/// Absolute, normalized (`/` included), bounded, and (for a fixture owner) equal
+/// to the startup root. Returns the root and the cwd relative to it.
 pub(crate) fn scope<'a>(
     fixture_root: Option<&str>,
     root: &'a str,
@@ -104,21 +105,13 @@ pub(crate) fn scope<'a>(
 ) -> Result<(&'a str, &'a str), ErrorCode> {
     let normal = |path: &str| {
         path.len() <= MAX_ROOT_BYTES
-            && path
-                .strip_prefix('/')
-                .is_some_and(|rest| rest.split('/').all(|part| !matches!(part, "" | "." | "..")))
+            && is_normal_absolute(path)
             && !path.bytes().any(|byte| byte.is_ascii_control())
     };
     if !normal(root) || !normal(cwd) || fixture_root.is_some_and(|fixed| fixed != root) {
         return Err(ErrorCode::WorkspacePathDenied);
     }
-    let relative = if cwd == root {
-        ""
-    } else {
-        cwd.strip_prefix(root)
-            .and_then(|rest| rest.strip_prefix('/'))
-            .ok_or(ErrorCode::WorkspacePathDenied)?
-    };
+    let relative = relative_within(root, cwd).ok_or(ErrorCode::WorkspacePathDenied)?;
     Ok((root, relative))
 }
 

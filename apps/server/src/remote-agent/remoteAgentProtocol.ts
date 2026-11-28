@@ -107,6 +107,9 @@ export interface RemoteAgentReadFileRequest {
   readonly path: string;
   readonly offset: number;
   readonly maxBytes: number;
+  /** E4b full read (`workspace.read-full`) lease id, and a request to drop that lease. */
+  readonly readLease?: string;
+  readonly releaseLease?: boolean;
 }
 
 export interface RemoteAgentReadFileResponse {
@@ -118,6 +121,13 @@ export interface RemoteAgentReadFileResponse {
   readonly truncated: boolean;
   readonly errorCode: string;
   readonly errorMessage: string;
+  /** Host-side write check for a whole-file read; absent from older agents (E4a). */
+  readonly fileWritable?: boolean;
+  readonly folderWritable?: boolean;
+  /** Full read only: the file's mtime in milliseconds when this part was read. */
+  readonly modifiedUnixMs?: number;
+  /** Full read, final part only: SHA-256 (hex) of every byte the agent's lease served. */
+  readonly sha256?: string;
 }
 
 export interface RemoteAgentDirectoryEntry {
@@ -126,6 +136,8 @@ export interface RemoteAgentDirectoryEntry {
   readonly isFile: boolean;
   readonly sizeBytes: number;
   readonly modifiedUnixMs?: number;
+  /** `path` ends in a lossless escape of a non-UTF-8 name; list it read only, never open it. */
+  readonly nameNotUtf8?: boolean;
 }
 
 export interface RemoteAgentListDirectoryRequest {

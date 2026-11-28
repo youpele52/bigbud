@@ -2,6 +2,7 @@ import { Schema } from "effect";
 
 import { ExecutionTargetId, TrimmedNonEmptyString } from "../core/baseSchemas";
 import { FilesystemPath } from "./filesystemPath";
+import { SshErrorInfo } from "../server/server.sshErrorDetails";
 import { ProjectFileEditReadOnlyReason, ProjectWriteFileDisposition } from "./project";
 
 const PROJECT_ENTRY_PATH_MAX_LENGTH = 512;
@@ -86,6 +87,8 @@ export class ProjectEntryMutationError extends Schema.TaggedErrorClass<ProjectEn
     /** The entry to delete no longer exists. */
     notFound: Schema.optional(Schema.Boolean),
     mutationDisposition: Schema.optional(ProjectWriteFileDisposition),
+    /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
+    ssh: Schema.optional(SshErrorInfo),
     cause: Schema.optional(Schema.Defect),
   },
 ) {}

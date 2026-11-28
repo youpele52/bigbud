@@ -1,6 +1,11 @@
 import { type AppCheckStatus } from "../lib/checkStatus";
 import type { ServerVerifyExecutionTargetResult } from "@bigbud/contracts/server/server";
+import type {
+  SshErrorDetails,
+  SshErrorInfo,
+} from "@bigbud/contracts/server/server.sshErrorDetails";
 import { getSshAuthPrompt } from "../lib/ssh";
+import { splitSshErrorText } from "../components/remote/SshErrorDetails.logic";
 import type { RemoteExecutionAuthMode } from "../stores/remoteAccess/remoteAccess.store";
 
 export const REMOTE_EXECUTION_FOREGROUND_TIMEOUT_MS = 5_000;
@@ -12,6 +17,8 @@ export interface RemoteExecutionCheckStatus {
   readonly tip: string | null;
   readonly authMode: RemoteExecutionAuthMode | null;
   readonly promptLabel: string | null;
+  /** The server's structured specifics, shown in a collapsed "Details" disclosure. */
+  readonly details?: SshErrorDetails | null;
 }
 
 export function getRemoteAgentAccessError(
@@ -59,10 +66,15 @@ function resolveRemoteExecutionErrorTip(errorMessage: string): string {
   return "Check the remote host, SSH credentials, and network reachability, then try again.";
 }
 
+/**
+ * A failed check: a sign-in prompt when the error asks for one (its structured `ssh` payload
+ * first, the text as a fallback for older servers), else an error with the payload's details.
+ */
 export function resolveRemoteExecutionFailureStatus(
   errorMessage: string,
+  info?: SshErrorInfo | null,
 ): RemoteExecutionCheckStatus {
-  const prompt = getSshAuthPrompt(errorMessage);
+  const prompt = getSshAuthPrompt(errorMessage, info);
   if (prompt) {
     return {
       status: "auth_required",
@@ -82,14 +94,18 @@ export function resolveRemoteExecutionFailureStatus(
               : "Enter the SSH key passphrase to finish verifying remote access.",
       authMode: prompt.mode,
       promptLabel: prompt.label,
+      details: prompt.details,
     };
   }
 
+  // Older servers put OpenSSH's own output in the text: show it under Details instead.
+  const fromText = info ? null : splitSshErrorText(errorMessage);
   return {
     status: "error",
-    message: errorMessage,
+    message: fromText?.message ?? errorMessage,
     tip: resolveRemoteExecutionErrorTip(errorMessage),
     authMode: null,
     promptLabel: null,
+    details: info?.details ?? fromText?.details ?? null,
   };
 }

@@ -120,11 +120,14 @@ async function hostTrustRequired(
     targetId: target.targetId,
     ownerToken: Uint8Array.from(trust.challenge),
   });
+  // The challenge (host, key type, fingerprint) is a structured detail, never message text.
   throw new SshTargetAuthRequiredError(
     target.targetId,
     "host-trust",
-    buildSshHostTrustRequiredMessage(
-      JSON.stringify({
+    buildSshHostTrustRequiredMessage(),
+    {
+      target: target.targetId,
+      hostTrust: {
         challengeId,
         host:
           trust.jumpHost ||
@@ -134,8 +137,8 @@ async function hostTrustRequired(
         ...(trust.jumpLegs === undefined
           ? {}
           : { jumpLeg: trust.jumpLeg, jumpLegs: trust.jumpLegs }),
-      }),
-    ),
+      },
+    },
   );
 }
 

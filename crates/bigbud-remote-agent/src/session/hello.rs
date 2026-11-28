@@ -44,6 +44,8 @@ impl AgentSession {
         [
             ("diagnostic", 1),
             ("workspace.files", 1),
+            // E4b: leased full reads (`ReadFileRequest.read_lease`), hashed host-side.
+            ("workspace.read-full", 1),
             ("workspace.search", 1),
             ("workspace.search-stream", 1),
             ("os-index.search", 1),

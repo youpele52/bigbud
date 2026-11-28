@@ -1,3 +1,4 @@
+import { SSH_HOST_PHRASE_PATTERN } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import type { ServerSshConfigHost } from "@bigbud/contracts/server/server.sshConfig";
 
 import { parseRemoteExecutionTarget } from "../sidebar/Sidebar.remoteWorkspaces.logic";
@@ -124,4 +125,12 @@ export function replaceSshTargetIds(
     const id = match.replace(/[.,;:!?]+$/u, "");
     return `${describe(id) ?? "this server"}${match.slice(id.length)}`;
   });
+}
+
+/**
+ * Server error text never names an SSH host (it reaches traces); it says `SSH_HOST_PHRASE`.
+ * This puts the host's name back where the phrase stands, when the name is known.
+ */
+export function nameSshHostPhrase(text: string, name: string | null | undefined): string {
+  return name ? text.replace(SSH_HOST_PHRASE_PATTERN, name) : text;
 }

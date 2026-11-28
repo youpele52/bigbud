@@ -1,3 +1,4 @@
+import { isWithinRemoteWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 import { posix } from "node:path";
 import { Readable } from "node:stream";
 
@@ -53,13 +54,12 @@ export function validatedScope(
   const { cwd } = approved;
   if (
     approved.workspaceRoot !== workspaceRoot ||
-    workspaceRoot === "/" ||
     !posix.isAbsolute(cwd) ||
     posix.normalize(cwd) !== cwd ||
-    cwd.endsWith("/") ||
+    (cwd !== "/" && cwd.endsWith("/")) ||
     cwd.includes("\0") ||
     Buffer.byteLength(cwd) > 4096 ||
-    (cwd !== workspaceRoot && !cwd.startsWith(`${workspaceRoot}/`))
+    !isWithinRemoteWorkspaceRoot(workspaceRoot, cwd)
   ) {
     throw new AcpTerminalOwnerError("unsupported-cwd");
   }

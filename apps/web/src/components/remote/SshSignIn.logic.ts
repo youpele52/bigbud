@@ -2,6 +2,7 @@ import {
   describeSshTarget,
   formatSshTargetLabel,
   formatSshTargetName,
+  nameSshHostPhrase,
   replaceSshTargetIds,
   type SshTargetDescriptor,
 } from "./SshTargetLine.logic";
@@ -82,8 +83,12 @@ export function presentSshErrorMessage(
   if (trimmed === "Incorrect passphrase for this SSH key.")
     return formatSshWrongAttempt("passphrase");
   if (/^Incorrect password for .+\.$/u.test(trimmed)) return formatSshWrongAttempt("password");
-  return replaceSshTargetIds(trimmed, (id) => {
-    const described = id === executionTargetId && target ? target : describeSshTarget(id);
-    return described ? formatSshTargetName(described) : null;
-  });
+  const own = target ?? (executionTargetId ? describeSshTarget(executionTargetId) : null);
+  return nameSshHostPhrase(
+    replaceSshTargetIds(trimmed, (id) => {
+      const described = id === executionTargetId && target ? target : describeSshTarget(id);
+      return described ? formatSshTargetName(described) : null;
+    }),
+    own ? formatSshTargetName(own) : null,
+  );
 }

@@ -7,7 +7,12 @@ export interface WorkspaceDirectoryReadOwnerShape {
     readonly cwd: string;
     readonly relativeDir: string;
   }) => Promise<{
-    readonly entries: ReadonlyArray<{ readonly name: string; readonly directory: boolean }>;
+    readonly entries: ReadonlyArray<{
+      readonly name: string;
+      readonly directory: boolean;
+      /** `name` is a lossless escape of a non-UTF-8 name, listed read only (E4a). */
+      readonly nameNotUtf8?: boolean;
+    }>;
     readonly truncated: boolean;
   }>;
 }

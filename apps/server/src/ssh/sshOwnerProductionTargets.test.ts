@@ -228,7 +228,7 @@ describe("production SSH owner target descriptors", () => {
     expect(descriptorServesTarget(descriptor, targetId)).toBe(true);
     expect(descriptorServesTarget(descriptor, "ssh:pw")).toBe(true);
     expect(descriptorServesTarget(descriptor, "ssh:host=other&auth=password")).toBe(false);
-    // Matching explicit fields are admitted; contradicting ones are refused.
+    // Matching explicit fields are admitted; contradicting ones are refused on a jump route.
     await expect(
       resolveProductionTargetDescriptor("ssh:host=pw&user=ops&port=2201&auth=password", {
         home: root,
@@ -240,7 +240,7 @@ describe("production SSH owner target descriptors", () => {
       "ssh:host=pw&auth=password&keyPath=/k",
     ])
       expect(await refusal(resolveProductionTargetDescriptor(id, { home: root }))).toBe(
-        "config-refused",
+        "alias-override",
       );
     // A bare alias still names no password, and a key target stays structured.
     await expect(

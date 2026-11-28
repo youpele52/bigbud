@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import type {
   ServerApproveSshProxyCommandInput,
   ServerApproveSshProxyCommandResult,
@@ -31,7 +32,10 @@ import { SshTargetAuthRequiredError } from "./sshTargetUnavailable.ts";
  * @module sshOwnerProductionProxyApproval
  */
 
+/** Older servers appended the challenge JSON to this prefix. */
 export const SSH_PROXY_APPROVAL_REQUIRED_PREFIX = "SSH command approval is required: ";
+/** Value-free: the command text, executable path and digest travel as structured details. */
+export const SSH_PROXY_APPROVAL_REQUIRED_MESSAGE = `SSH command approval is required for ${SSH_HOST_PHRASE}. Review the command in its SSH config to continue.`;
 const PROXY_CODES = new Set(["proxyCommandApprovalRequired", "proxyCommandChanged"]);
 
 interface PendingApproval {
@@ -49,10 +53,6 @@ const approvalClient = (read: ProductionRead): PickerProofProxyApprovalClient =>
   if (!client) throw ownerFailure(new PickerProofOwnerError("ownerUnavailable"));
   return client;
 };
-
-export function buildSshProxyApprovalRequiredMessage(challenge: SshProxyApprovalChallenge) {
-  return `${SSH_PROXY_APPROVAL_REQUIRED_PREFIX}${JSON.stringify(challenge)}`;
-}
 
 /** Whether an owner failure is one this module turns into a prompt or a named refusal. */
 export const isProxyApprovalFailure = (error: unknown): error is PickerProofOwnerError =>
@@ -75,7 +75,7 @@ function raise(targetId: string, approval: ProxyCommandApproval): void {
   if (approval.state === "directiveRefused")
     throw new SshOwnerOperationError(
       "directiveRefused",
-      `The SSH config for ${targetId} uses ${approval.refusedDirective}, which bigbud cannot run safely. Remove it for this host and retry.`,
+      `The SSH config for ${SSH_HOST_PHRASE} uses ${approval.refusedDirective}, which bigbud cannot run safely. Remove it for this host and retry.`,
     );
   if (approval.state === "clear") return;
   const challengeId = `rust-owner-proxy:${randomBytes(32).toString("base64url")}`;
@@ -84,7 +84,11 @@ function raise(targetId: string, approval: ProxyCommandApproval): void {
   throw new SshTargetAuthRequiredError(
     targetId,
     "proxy-command",
-    buildSshProxyApprovalRequiredMessage(challengeOf(approval, challengeId)),
+    SSH_PROXY_APPROVAL_REQUIRED_MESSAGE,
+    {
+      target: targetId,
+      proxyApproval: challengeOf(approval, challengeId),
+    },
   );
 }
 

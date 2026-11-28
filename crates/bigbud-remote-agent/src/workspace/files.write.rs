@@ -9,13 +9,14 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use super::access::file_writable_at;
 use super::files_inplace::write_in_place;
 use super::files_lock::lock_for_write;
 use super::files_seams::{Fault, after_sync, before_commit, injected};
 use super::files_target::{
     TargetStat, fstat_file, hash_target_at, stat_target_at, verify_read_back, write_conflict,
 };
-use super::path::validate_relative_path;
+use super::path::validate_editable_path;
 use super::{WorkspaceError, WorkspaceRoot, map_io};
 
 /// How [`replace_atomically`] ended without an error.
@@ -34,7 +35,7 @@ impl WorkspaceRoot {
         bytes: &[u8],
         expected_sha256: Option<&str>,
     ) -> Result<u64, WorkspaceError> {
-        let relative = validate_relative_path(relative_path)?;
+        let relative = validate_editable_path(relative_path)?;
         let Some(file_name) = relative.file_name() else {
             return Err(WorkspaceError::InvalidPath(relative_path.to_owned()));
         };
@@ -61,6 +62,11 @@ impl WorkspaceRoot {
             }
             // Later identity checks refer to the file whose contents were verified.
             target = Some(verified);
+        }
+        // An existing file the agent may not write is never replaced, atomically or in place
+        // (E4a, the owner's rule too); a missing file is a create and needs only the folder.
+        if target.is_some() && !file_writable_at(&parent_directory, &target_name) {
+            return Err(WorkspaceError::FileNotWritable);
         }
         let in_place = match target {
             Some(stat) if stat.requires_in_place() => Some(stat),

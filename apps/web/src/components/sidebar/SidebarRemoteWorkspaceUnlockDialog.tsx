@@ -9,6 +9,7 @@ type UnlockState = Pick<
   | "isRemoteWorkspaceUnlockDialogOpen"
   | "remoteWorkspaceUnlockMode"
   | "remoteWorkspaceUnlockKeyPath"
+  | "remoteWorkspaceUnlockDetails"
   | "remoteWorkspaceUnlockPassphrase"
   | "remoteWorkspaceUnlockError"
   | "isUnlockingRemoteWorkspaceKey"
@@ -30,6 +31,7 @@ export function SidebarRemoteWorkspaceUnlockDialog({ state: s }: { readonly stat
         open={s.isRemoteWorkspaceUnlockDialogOpen}
         executionTargetId={executionTargetId}
         externalError={s.remoteWorkspaceUnlockError}
+        details={s.remoteWorkspaceUnlockDetails}
         onClose={s.closeRemoteWorkspaceUnlockDialog}
         onUnlocked={() => s.submitRemoteWorkspaceUnlock(true)}
       />
@@ -39,6 +41,7 @@ export function SidebarRemoteWorkspaceUnlockDialog({ state: s }: { readonly stat
       open={s.isRemoteWorkspaceUnlockDialogOpen}
       executionTargetId={executionTargetId}
       keyPath={s.remoteWorkspaceUnlockKeyPath}
+      details={s.remoteWorkspaceUnlockDetails}
       secret={s.remoteWorkspaceUnlockPassphrase}
       error={s.remoteWorkspaceUnlockError}
       isSubmitting={s.isUnlockingRemoteWorkspaceKey}

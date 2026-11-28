@@ -1,6 +1,7 @@
 import { FilesystemPath } from "./filesystemPath";
 import { Schema } from "effect";
 import { ExecutionTargetId, PositiveInt, TrimmedNonEmptyString } from "../core/baseSchemas";
+import { SshErrorInfo } from "../server/server.sshErrorDetails";
 
 const PROJECT_SEARCH_ENTRIES_MAX_LIMIT = 200;
 const PROJECT_SEARCH_FILE_CONTENTS_MAX_LIMIT = 100;
@@ -20,6 +21,12 @@ export const ProjectEntry = Schema.Struct({
   path: FilesystemPath,
   kind: ProjectEntryKind,
   parentPath: Schema.optional(FilesystemPath),
+  /**
+   * The remote name is not valid UTF-8, so `path` ends in a readable, lossless escape
+   * (`\xHH` per invalid byte, `\\` for a backslash). It is shown read only and never
+   * opened, because the escape doesn't name a real file.
+   */
+  nameNotUtf8: Schema.optional(Schema.Boolean),
 });
 export type ProjectEntry = typeof ProjectEntry.Type;
 
@@ -38,6 +45,8 @@ export class ProjectSearchEntriesError extends Schema.TaggedErrorClass<ProjectSe
   "ProjectSearchEntriesError",
   {
     message: TrimmedNonEmptyString,
+    /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
+    ssh: Schema.optional(SshErrorInfo),
     cause: Schema.optional(Schema.Defect),
   },
 ) {}
@@ -99,6 +108,8 @@ export class ProjectListDirectoryError extends Schema.TaggedErrorClass<ProjectLi
   "ProjectListDirectoryError",
   {
     message: TrimmedNonEmptyString,
+    /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
+    ssh: Schema.optional(SshErrorInfo),
     cause: Schema.optional(Schema.Defect),
   },
 ) {}
@@ -194,6 +205,22 @@ export const ProjectFileEditReadOnlyReason = Schema.Literals([
   "agentTooOld",
   "ownerUnavailable",
   "unsupportedTarget",
+  /** The entry's name is not valid UTF-8; it is listed by an escaped name that never opens. */
+  "nameNotUtf8",
+  /** The host says this identity can't write the file. */
+  "fileNotWritable",
+  /** The host says the file's folder can't be written, so a guarded save can't replace it. */
+  "folderNotWritable",
+  /** E4b: above the transport's read limit (`limitBytes`); the preview shows the start only. */
+  "tooLarge",
+  /** E4b: the file is binary (signature, NULs or control bytes); no text is shown. */
+  "binary",
+  /** E4b: text in an encoding other than UTF-8; saving re-encodes in E4c. */
+  "encodingNotSaveable",
+  /** E4b: the text encoding couldn't be identified; "Reopen with encoding…" comes in E4d. */
+  "encodingUnknown",
+  /** E4b: the file kept changing while it was read (a growing log); its start is shown. */
+  "fileChanging",
 ]);
 export type ProjectFileEditReadOnlyReason = typeof ProjectFileEditReadOnlyReason.Type;
 
@@ -202,8 +229,22 @@ export const ProjectFileEditCapability = Schema.Struct({
   mode: Schema.Literals(["guarded", "readOnly"]),
   maxBytes: Schema.Number,
   reason: Schema.optional(ProjectFileEditReadOnlyReason),
+  /** With `tooLarge`: the read limit that applied, in bytes. */
+  limitBytes: Schema.optional(Schema.Number),
 });
 export type ProjectFileEditCapability = typeof ProjectFileEditCapability.Type;
+
+/** How a previewed file's text is stored on disk (E4b). */
+export const ProjectFileTextFormat = Schema.Struct({
+  /** WHATWG encoding label, such as `utf-8`, `utf-16le` or `shift_jis`. */
+  encoding: Schema.String,
+  /** The file starts with a byte order mark. */
+  bom: Schema.Boolean,
+  lineEnding: Schema.Literals(["lf", "crlf", "cr", "mixed", "none"]),
+  /** Whole files: re-encoding the text gives back exactly these bytes (a save may keep it). */
+  lossless: Schema.optional(Schema.Boolean),
+});
+export type ProjectFileTextFormat = typeof ProjectFileTextFormat.Type;
 
 export const ProjectReadFilePreviewResult = Schema.Struct({
   relativePath: FilesystemPath,
@@ -214,6 +255,8 @@ export const ProjectReadFilePreviewResult = Schema.Struct({
   sha256: Schema.optional(Schema.String),
   /** Editing support for this file on the composed backend (absent on older servers). */
   edit: Schema.optional(ProjectFileEditCapability),
+  /** The detected encoding, byte order mark and line endings, when the text was decoded. */
+  textFormat: Schema.optional(ProjectFileTextFormat),
 });
 export type ProjectReadFilePreviewResult = typeof ProjectReadFilePreviewResult.Type;
 
@@ -221,6 +264,8 @@ export class ProjectReadFilePreviewError extends Schema.TaggedErrorClass<Project
   "ProjectReadFilePreviewError",
   {
     message: TrimmedNonEmptyString,
+    /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
+    ssh: Schema.optional(SshErrorInfo),
     cause: Schema.optional(Schema.Defect),
   },
 ) {}
@@ -264,6 +309,8 @@ export class ProjectWriteFileError extends Schema.TaggedErrorClass<ProjectWriteF
     /** A create-only write found the file already present and left it untouched. */
     alreadyExists: Schema.optional(Schema.Boolean),
     writeDisposition: Schema.optional(ProjectWriteFileDisposition),
+    /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
+    ssh: Schema.optional(SshErrorInfo),
     cause: Schema.optional(Schema.Defect),
   },
 ) {}

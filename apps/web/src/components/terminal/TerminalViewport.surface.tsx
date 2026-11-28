@@ -141,6 +141,7 @@ export function TerminalViewportSurface({
   const {
     inputEnabled,
     deliveryError,
+    deliveryErrorDetails,
     rendering,
     retryGpu,
     retryDelivery,
@@ -342,6 +343,7 @@ export function TerminalViewportSurface({
         visible={visible}
         inputEnabled={inputEnabled}
         deliveryError={deliveryError}
+        deliveryErrorDetails={deliveryErrorDetails}
         startupPending={startupPending}
         startupFailed={startupFailed}
         directoryNotice={directoryNotice}

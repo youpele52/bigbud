@@ -1,6 +1,7 @@
 //! Private transport for the compiled E2 recipe.
 
 use super::{ErrorCode, Transport, process, workspace::quote};
+use bigbud_remote_agent::workspace::names::editable_relative_path;
 use sha2::{Sha256, digest::Output};
 use std::{
     net::Ipv4Addr,
@@ -98,10 +99,7 @@ pub(crate) fn execute(
 impl StagedWrite<'_> {
     fn command(&self, approved_root: Option<&Path>) -> Result<String, ErrorCode> {
         if approved_root.and_then(Path::to_str) != Some(self.root)
-            || !self
-                .root
-                .strip_prefix('/')
-                .is_some_and(fixture_root_components)
+            || !(self.root == "/" || self.root.strip_prefix('/').is_some_and(components))
             || !components(self.path)
         {
             return Err(ErrorCode::WorkspacePathDenied);
@@ -179,29 +177,12 @@ impl StagedWrite<'_> {
     }
 }
 
-fn fixture_root_components(path: &str) -> bool {
-    path.len() <= 4095
-        && components(
-            path.strip_suffix("/picker's folders; literal")
-                .unwrap_or(path),
-        )
-}
-
-// Same narrow operands as the approved recipe; do not normalize or admit the
-// broader read-path grammar, nor allow reserved operation evidence paths.
+// D10, shared with the remote agent: any POSIX name except an empty, `.` or `..` component,
+// NUL, a component over 255 bytes, the reserved `.bigbud-` prefix (lock, stage and evidence
+// files) or a path over 4095 bytes. The root's components follow the same rule. Every operand
+// reaches the recipe as one quoted argument; the recipe re-checks them byte-wise.
 fn components(path: &str) -> bool {
-    path.len() <= 4095
-        && path.split('/').all(|part| {
-            !part.is_empty()
-                && part.len() <= 255
-                && !matches!(part, "." | "..")
-                && !part
-                    .get(..8)
-                    .is_some_and(|prefix| prefix.eq_ignore_ascii_case(".bigbud-"))
-                && part
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
-        })
+    editable_relative_path(path)
 }
 
 fn hex_nibble(byte: u8) -> Option<u8> {
@@ -222,6 +203,9 @@ fn parse_digest(mut hex: &[u8]) -> Option<Sha256Bytes> {
     hex.is_empty().then_some(digest)
 }
 
+#[cfg(test)]
+#[path = "guarded_recipe.names.tests.rs"]
+mod names_tests;
 #[cfg(test)]
 #[path = "guarded_recipe.tests.rs"]
 mod tests;

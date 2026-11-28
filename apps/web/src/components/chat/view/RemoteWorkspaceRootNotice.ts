@@ -19,8 +19,9 @@ export function refusedSshWorkspaceRoot(project: Project | undefined): string | 
 }
 
 /**
- * A workspace saved before roots were validated (for example at the remote `/`) cannot run
- * anything over SSH. Opening one of its threads shows one notice with "Choose folder", which
+ * A workspace saved before roots were validated at a non-normalized folder (for example
+ * `/srv/./app`) cannot run anything over SSH. The remote `/` is admitted, so it never gets
+ * this notice; any host-side refusal there comes from the host. Opening one of its threads shows one notice with "Choose folder", which
  * opens the workspace's edit dialog; nothing is migrated automatically.
  */
 export function useRemoteWorkspaceRootNotice(projectId: ProjectId | undefined): void {

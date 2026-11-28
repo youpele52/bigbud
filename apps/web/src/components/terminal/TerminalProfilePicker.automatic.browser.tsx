@@ -30,12 +30,42 @@ it("offers explicit Automatic without session, inventory, or a successful snapsh
     <TerminalProfilePicker threadId={threadId} terminalId="failed" onNewTerminal={onNewTerminal} />,
   );
   await screen.getByRole("button", { name: "Terminal actions" }).click();
-  await expect.element(screen.getByRole("alert")).toHaveTextContent("No server session");
-  await expect
-    .element(screen.getByRole("menuitem", { name: "New terminal", exact: true }))
-    .toBeDisabled();
+  // A discovery failure is a non-fatal notice (amber status), not a red alert.
+  await expect.element(screen.getByRole("status")).toHaveTextContent("No server session");
+  await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
   await screen.getByRole("menuitem", { name: "Open Automatic terminal" }).click();
   expect(onNewTerminal).toHaveBeenCalledWith({
+    shellSelection: { kind: "legacy-auto" },
+    source: { terminalId: "failed", runtimeGeneration: undefined },
+  });
+  await screen.unmount();
+});
+it("offers the default login shell under New terminal when discovery fails", async () => {
+  bindTerminalLaunch(threadId, "failed", {
+    cwd: "/original",
+    executionTargetId: "ssh:host=dev-1&transport=agent",
+    worktreePath: null,
+  });
+  mocks.shellProfiles.mockRejectedValue(
+    Object.assign(new Error("The terminal could not run on this workspace's host."), {
+      // Server text is value-free; the menu names the pane's host.
+      detail: "Couldn't list the shells on this SSH host (the host did not answer in time).",
+    }),
+  );
+  const onNewTerminal = vi.fn();
+  const screen = await render(
+    <TerminalProfilePicker threadId={threadId} terminalId="failed" onNewTerminal={onNewTerminal} />,
+  );
+  await screen.getByRole("button", { name: "Terminal actions" }).click();
+  await expect
+    .element(screen.getByRole("status"))
+    .toHaveTextContent("Couldn't list the shells on dev-1 (the host did not answer in time).");
+  await expect.element(screen.getByText(/Refresh profiles and retry/)).not.toBeInTheDocument();
+  const submenu = screen.getByRole("menuitem", { name: "New terminal", exact: true });
+  await expect.element(submenu).toBeEnabled();
+  await submenu.click();
+  await screen.getByRole("menuitem", { name: "Default login shell" }).click();
+  expect(onNewTerminal).toHaveBeenCalledExactlyOnceWith({
     shellSelection: { kind: "legacy-auto" },
     source: { terminalId: "failed", runtimeGeneration: undefined },
   });
@@ -66,9 +96,10 @@ it.each([
     <TerminalProfilePicker threadId={threadId} terminalId="failed" onNewTerminal={vi.fn()} />,
   );
   await screen.getByRole("button", { name: "Terminal actions" }).click();
+  // New terminal stays available for the default login shell; exact profiles stay closed.
   await expect
     .element(screen.getByRole("menuitem", { name: "New terminal", exact: true }))
-    .toBeDisabled();
+    .toBeEnabled();
   await expect.element(screen.getByRole("menuitem", { name: "Change shell" })).toBeDisabled();
   await expect
     .element(screen.getByRole("menuitem", { name: "Open Automatic terminal" }))

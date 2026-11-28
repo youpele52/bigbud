@@ -64,6 +64,7 @@ export interface SidebarProjectAddActionsOutput {
   isRemoteWorkspaceUnlockDialogOpen: SidebarRemoteWorkspaceAddActionsOutput["isRemoteWorkspaceUnlockDialogOpen"];
   remoteWorkspaceUnlockMode: SidebarRemoteWorkspaceAddActionsOutput["remoteWorkspaceUnlockMode"];
   remoteWorkspaceUnlockKeyPath: SidebarRemoteWorkspaceAddActionsOutput["remoteWorkspaceUnlockKeyPath"];
+  remoteWorkspaceUnlockDetails: SidebarRemoteWorkspaceAddActionsOutput["remoteWorkspaceUnlockDetails"];
   remoteWorkspaceUnlockPassphrase: SidebarRemoteWorkspaceAddActionsOutput["remoteWorkspaceUnlockPassphrase"];
   remoteWorkspaceUnlockError: SidebarRemoteWorkspaceAddActionsOutput["remoteWorkspaceUnlockError"];
   isUnlockingRemoteWorkspaceKey: SidebarRemoteWorkspaceAddActionsOutput["isUnlockingRemoteWorkspaceKey"];

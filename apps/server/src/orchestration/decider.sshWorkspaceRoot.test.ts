@@ -28,23 +28,28 @@ const create = (workspaceRoot: string, workspaceExecutionTargetId: string) => {
 };
 
 describe("SSH workspace root admission in the decider", () => {
-  it("refuses an SSH workspace at the remote root before any event", async () => {
-    const error = await create("/", "ssh:box");
-    expect(error).toMatchObject({ _tag: "OrchestrationCommandInvariantError" });
-    expect(String((error as { detail?: unknown }).detail)).toContain("remote root folder");
+  it("refuses a non-normalized SSH workspace root before any event", async () => {
+    for (const root of ["//", "/srv/../etc"]) {
+      const error = await create(root, "ssh:box");
+      expect(error).toMatchObject({ _tag: "OrchestrationCommandInvariantError" });
+      expect(String((error as { detail?: unknown }).detail)).toContain(
+        "plain absolute folder path",
+      );
+    }
   });
 
-  it("leaves local workspaces and normal SSH folders alone", async () => {
+  it("admits the remote root, local workspaces and normal SSH folders", async () => {
     const now = new Date().toISOString();
     for (const [root, target] of [
       ["/", "local"],
+      ["/", "ssh:root"],
       ["/srv/app", "ssh:box"],
     ] as const) {
       const result = await Effect.runPromise(
         decideOrchestrationCommand({
           command: {
             type: "project.create",
-            commandId: CommandId.makeUnsafe(`cmd-ok-${target}`),
+            commandId: CommandId.makeUnsafe(`cmd-ok-${target}-${root}`),
             projectId: asProjectId(`project-${target}`),
             title: "Ok",
             workspaceRoot: root,
@@ -87,8 +92,8 @@ describe("SSH workspace root admission in the decider", () => {
       }),
     );
     for (const [workspaceRoot, said] of [
-      ["/", "remote root folder"],
       ["/srv/app/", "plain absolute folder path"],
+      ["/srv/./app", "plain absolute folder path"],
     ] as const) {
       const error = await Effect.runPromise(
         Effect.flip(

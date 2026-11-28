@@ -62,8 +62,8 @@ const MAX_THREAD_BYTES = 128;
 export function providerLeaseScopeAdmits(scope: ProviderLeaseScope, probe: boolean): boolean {
   return (
     (scope.provider === "pi" || scope.provider === "codex") &&
-    isExactRemotePath(scope.cwd) &&
-    scope.cwd !== "/" &&
+    // The cwd may be the remote root `/`, like any workspace root.
+    (scope.cwd === "/" || isExactRemotePath(scope.cwd)) &&
     scope.threadId.length > 0 &&
     scope.threadId.length <= MAX_THREAD_BYTES &&
     [...scope.threadId].every((char) => char >= "!" && char <= "~") &&

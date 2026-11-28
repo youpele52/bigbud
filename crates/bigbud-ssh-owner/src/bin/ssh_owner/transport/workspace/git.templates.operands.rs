@@ -67,9 +67,11 @@ pub(super) fn is_relative_path(value: &str) -> bool {
 }
 
 /// An absolute, normalized directory whose parent is the workspace root's parent.
+/// The remote root `/` has no parent, so nothing is its sibling.
 pub(super) fn is_sibling_worktree(value: &str, root: &str) -> bool {
     let parent = |path: &str| path.rsplit_once('/').map(|(head, _)| head.to_owned());
-    value.starts_with('/')
+    root != "/"
+        && value.starts_with('/')
         && value.len() <= 1024
         && !value.contains(['\0', '\\', '\n'])
         && value

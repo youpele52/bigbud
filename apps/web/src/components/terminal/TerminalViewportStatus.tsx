@@ -9,6 +9,7 @@ import { useThreadRemoteTarget } from "../../hooks/useThreadRemoteTarget";
 import { describeSshTargetNow } from "../remote/SshTargetLine.target";
 import { formatSshTargetName } from "../remote/SshTargetLine.logic";
 import { presentSshErrorMessage } from "../remote/SshSignIn.logic";
+import { splitSshErrorText } from "../remote/SshErrorDetails.logic";
 
 /** Report terminal transitions without covering the prompt or terminal output. */
 export function TerminalViewportStatus(
@@ -32,16 +33,23 @@ export function TerminalViewportStatus(
   const shown = useMemo(() => {
     if (!remote) return input;
     const host = describeSshTargetNow(remote.executionTargetId);
+    // OpenSSH's own output moves from the headline to the toast's "Show details".
+    const split = input.deliveryError
+      ? splitSshErrorText(input.deliveryError, remote.executionTargetId)
+      : null;
     return {
       ...input,
       hostName: host ? formatSshTargetName(host) : remote.hostLabel,
+      executionTargetId: remote.executionTargetId,
       ...(input.deliveryError
         ? {
             deliveryError: presentSshErrorMessage(
-              input.deliveryError,
+              split?.message ?? input.deliveryError,
               host,
               remote.executionTargetId,
             ),
+            // The server's structured details win; text-only failures fall back to the split.
+            deliveryErrorDetails: input.deliveryErrorDetails ?? split?.details ?? null,
           }
         : {}),
     };

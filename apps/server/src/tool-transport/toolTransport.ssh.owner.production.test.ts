@@ -42,7 +42,7 @@ describe("production typed SSH tool transport", () => {
     expect(bound.createProofWorkspaceDirectory).toHaveBeenCalledOnce();
   });
 
-  it("refuses without a live owner, a foreign target or a root of /", async () => {
+  it("refuses without a live owner, a foreign target or a relative root", async () => {
     const capability = makeProductionTypedSshToolCapability(target, "/srv/work", () => undefined);
     await expect(
       runTypedSshToolCommand({ capability, command: { kind: "directory.list", relativeDir: "" } }),
@@ -54,7 +54,9 @@ describe("production typed SSH tool transport", () => {
         executionTargetId: "ssh:other",
       }),
     ).rejects.toThrow();
-    expect(() => makeProductionTypedSshToolCapability(target, "/")).toThrow();
+    // The remote root `/` is a workspace root like any other.
+    expect(makeProductionTypedSshToolCapability(target, "/").workspaceRoot).toBe("/");
+    expect(() => makeProductionTypedSshToolCapability(target, "srv")).toThrow();
     expect(() => makeProductionTypedSshToolCapability("local", "/srv")).toThrow();
   });
 });

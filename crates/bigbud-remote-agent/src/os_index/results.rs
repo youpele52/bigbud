@@ -88,6 +88,7 @@ pub fn finish_hits(
             is_file: !row.is_directory,
             size_bytes: row.size_bytes,
             modified_unix_ms: row.modified_unix_ms,
+            name_not_utf8: false,
         };
         let score = rank::score_entry(&entry, &query)
             .map_or(u32::MAX, |score| u32::try_from(score).unwrap_or(u32::MAX));
@@ -158,6 +159,7 @@ pub fn select_top_paths(
                 is_file: true,
                 size_bytes: 0,
                 modified_unix_ms: 0,
+                name_not_utf8: false,
             };
             let score = rank::score_entry(&entry, &query)
                 .map_or(u32::MAX, |score| u32::try_from(score).unwrap_or(u32::MAX));

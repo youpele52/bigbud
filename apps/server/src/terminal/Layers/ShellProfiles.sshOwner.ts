@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import path from "node:path";
 
 import * as Effect from "effect/Effect";
@@ -18,6 +17,7 @@ import {
 } from "../Services/ShellProfiles.ts";
 import type { PtySpawnInput } from "../Services/PTY.ts";
 import { shellKind, shellProfileId } from "./ShellProfiles.identity.ts";
+import { sshOwnerShellHost } from "./ShellProfiles.host.ts";
 import {
   ShellProfileResolutionError,
   type ResolvedShellProfileLaunch,
@@ -40,12 +40,6 @@ export function makeProductionShellProfiles(
 ) {
   // profileId → owner-listed path, from the latest inventory of its target.
   const listed = new Map<string, string>();
-  const hostFor = (targetId: string): ShellHostScope => ({
-    kind: "ssh",
-    hostId: createHash("sha256")
-      .update(JSON.stringify(["ssh-owner", targetId]))
-      .digest("hex"),
-  });
   const profileFor = (host: ShellHostScope, executable: string) =>
     Schema.decodeUnknownSync(TerminalShellProfile)({
       profileId: shellProfileId(host, executable, [], PLATFORM),
@@ -60,7 +54,7 @@ export function makeProductionShellProfiles(
     });
 
   const list = Effect.fn("productionShellProfiles.list")(function* (target: ShellProfileTarget) {
-    const host = hostFor(target.executionTargetId);
+    const host = sshOwnerShellHost(target.executionTargetId);
     const shells = yield* Effect.tryPromise({
       try: () =>
         withProductionTerminalOwner(read, target.executionTargetId, (owner) =>

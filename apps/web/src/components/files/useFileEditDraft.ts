@@ -3,6 +3,7 @@ import type { ProjectFileEditCapability } from "@bigbud/contracts/workspace/proj
 import {
   canEditFilePreview,
   canReconcileFilePreview,
+  fileEditReadOnlyCopy,
   fileEditReadOnlyReason,
 } from "./fileEditEligibility";
 import {
@@ -116,6 +117,11 @@ export function useFileEditDraft({
   }, [draft?.verificationEpoch, draft?.needsVerification, refreshPreview]);
   const readOnlyReason = eligible
     ? null
-    : fileEditReadOnlyReason({ executionTargetId, edit: preview.edit });
-  return { draftKey, draft, eligible, readOnlyReason };
+    : fileEditReadOnlyReason({
+        executionTargetId,
+        edit: preview.edit,
+        sizeBytes: preview.loaded ? preview.sizeBytes : null,
+      });
+  const readOnlyCopy = readOnlyReason ? fileEditReadOnlyCopy(readOnlyReason, preview.edit) : null;
+  return { draftKey, draft, eligible, readOnlyReason, readOnlyCopy };
 }

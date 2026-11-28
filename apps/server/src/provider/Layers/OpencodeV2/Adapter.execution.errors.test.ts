@@ -3,6 +3,8 @@ import { OpencodeV2SharedBindingConflict } from "../../../persistence/Services/O
 import { V2SharedServiceError } from "./SharedService.errors.ts";
 import { v2ExecutionIssue } from "./Adapter.execution.errors.ts";
 import { makeOwnedClient, v2Request } from "./Client.ts";
+import { PickerProofOwnerError } from "../../../ssh/sshOwnerPickerProof.codec.wire.ts";
+import { SshOwnerTargetRefusal } from "../../../ssh/sshOwnerProductionTargets.ts";
 import { V2ResponseSizeError } from "./Client.response.ts";
 
 it("exposes local binding conflict and response-bound details without claiming isolated mode", () => {
@@ -14,6 +16,15 @@ it("exposes local binding conflict and response-bound details without claiming i
   );
   expect(v2ExecutionIssue(new Error("V2 bound session unavailable; no replacement."))).toBe(
     "V2 bound session unavailable; no replacement.",
+  );
+});
+
+it("exposes the SSH owner's fixed plain text instead of the generic fallback", () => {
+  expect(v2ExecutionIssue(new PickerProofOwnerError("targetHostUnresolved"))).toBe(
+    "The SSH host name could not be resolved. Check the host name and network.",
+  );
+  expect(v2ExecutionIssue(new SshOwnerTargetRefusal("alias-override"))).toMatch(
+    /^This host's SSH config connects through a jump host/u,
   );
 });
 

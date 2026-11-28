@@ -2,6 +2,7 @@ use super::super::DEADLINE;
 use super::{
     ErrorCode, Transport, process, run, ssh_failure, v1, validate_path, workspace_command,
 };
+use bigbud_remote_agent::workspace::names::display_name;
 
 const CAPTURE_LIMIT: usize = 4 * 1024 * 1024;
 const MARKER: &[u8] = b"BIGBUD_WORKSPACE_DIRECTORY_V1\0";
@@ -63,13 +64,16 @@ fn parse(bytes: &[u8], truncated: bool) -> Result<v1::ProofWorkspaceDirectory, E
             [b'f', b'\t', name @ ..] => (false, name),
             _ => return Err(failed),
         };
-        let name = std::str::from_utf8(name).map_err(|_| failed)?;
-        if matches!(name, "" | "." | "..") || name.contains('/') {
+        if matches!(name, b"" | b"." | b"..") || name.contains(&b'/') {
             return Err(failed);
         }
+        // A non-UTF-8 name is listed by its lossless escape, read only, instead of failing
+        // the whole listing (E4a).
+        let (name, name_not_utf8) = display_name(name);
         entries.push(v1::ProofWorkspaceEntry {
-            name: name.to_owned(),
+            name,
             directory,
+            name_not_utf8,
         });
     }
     Ok(v1::ProofWorkspaceDirectory { entries, truncated })
@@ -176,7 +180,8 @@ mod tests {
             listing.entries,
             [v1::ProofWorkspaceEntry {
                 name: "child".into(),
-                directory: false
+                directory: false,
+                name_not_utf8: false,
             }]
         );
         let listing = list_local(root, ".hidden-dir").expect("list empty directory");
@@ -228,6 +233,7 @@ mod tests {
                 [v1::ProofWorkspaceEntry {
                     name: "first".into(),
                     directory: false,
+                    name_not_utf8: false,
                 }]
             );
         }
@@ -245,11 +251,13 @@ mod tests {
             [
                 v1::ProofWorkspaceEntry {
                     name: ".hidden".into(),
-                    directory: true
+                    directory: true,
+                    name_not_utf8: false,
                 },
                 v1::ProofWorkspaceEntry {
                     name: "name\twith\nwhitespace".into(),
-                    directory: false
+                    directory: false,
+                    name_not_utf8: false,
                 },
             ]
         );
@@ -258,6 +266,50 @@ mod tests {
         let listing = parse(&bytes, true).expect("truncate on a record boundary");
         assert!(listing.truncated);
         assert_eq!(listing.entries.len(), 1);
+    }
+
+    #[test]
+    fn workspace_directory_decoder_lists_undecodable_names_escaped_and_flagged() {
+        let mut bytes = MARKER.to_vec();
+        bytes.extend_from_slice(b"f\tcaf\xe9.txt\0d\tbad\\dir\xff\0f\tok \xc3\xbc\0");
+        let listing = parse(&bytes, false).expect("listing with undecodable names");
+        let entries = listing
+            .entries
+            .iter()
+            .map(|entry| (entry.name.as_str(), entry.directory, entry.name_not_utf8))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            entries,
+            [
+                ("caf\\xE9.txt", false, true),
+                ("bad\\\\dir\\xFF", true, true),
+                ("ok \u{fc}", false, false),
+            ]
+        );
+    }
+
+    /// Linux filesystems store arbitrary bytes; macOS APFS refuses non-UTF-8 names.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn workspace_directory_recipe_lists_a_real_undecodable_name() {
+        use std::os::unix::ffi::OsStrExt;
+        let fixture = Fixture::new();
+        fs::write(
+            fixture
+                .0
+                .join(std::ffi::OsStr::from_bytes(b"caf\xe9 $(x).txt")),
+            [],
+        )
+        .expect("create undecodable name");
+        let listing = list_local(fixture.root(), "").expect("list undecodable name");
+        assert_eq!(
+            listing.entries,
+            [v1::ProofWorkspaceEntry {
+                name: "caf\\xE9 $(x).txt".into(),
+                directory: false,
+                name_not_utf8: true,
+            }]
+        );
     }
 
     #[test]
@@ -274,7 +326,6 @@ mod tests {
             b"d\t..\0",
             b"f\t\0",
             b"l\tlink\0",
-            b"f\t\xff\0",
             b"\0",
         ] {
             let mut bytes = MARKER.to_vec();

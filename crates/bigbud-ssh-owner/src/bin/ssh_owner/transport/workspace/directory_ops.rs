@@ -1,4 +1,5 @@
 use super::{ErrorCode, PATH_WALK, Transport, process, quote, v1, validate_path};
+use bigbud_remote_agent::workspace::names::editable_relative_path;
 use std::time::{Duration, Instant};
 
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -52,6 +53,11 @@ pub(in super::super) fn create_directory(
         &operand.relative_path,
         false,
     )?;
+    // D10: a new folder may have any POSIX name except the reserved `.bigbud-` prefix and
+    // overlong components, the same rule as file creates and saves.
+    if !editable_relative_path(&operand.relative_path) {
+        return Err(ErrorCode::InvalidOperands);
+    }
     run(
         transport,
         CREATE_SCRIPT,

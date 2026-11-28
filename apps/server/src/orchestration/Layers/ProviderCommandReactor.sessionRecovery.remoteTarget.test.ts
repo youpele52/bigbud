@@ -27,12 +27,8 @@ const passwordRequired = () =>
     new ProviderAdapterProcessError({
       provider: "codex",
       threadId: THREAD,
-      detail: buildSshPasswordRequiredMessage("ice-2-kg"),
-      cause: new SshTargetAuthRequiredError(
-        TARGET,
-        "password",
-        buildSshPasswordRequiredMessage("ice-2-kg"),
-      ),
+      detail: buildSshPasswordRequiredMessage(),
+      cause: new SshTargetAuthRequiredError(TARGET, "password", buildSshPasswordRequiredMessage()),
     }),
   );
 

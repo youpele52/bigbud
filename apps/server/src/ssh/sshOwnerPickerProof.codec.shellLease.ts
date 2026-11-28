@@ -1,3 +1,4 @@
+import { isWithinRemoteWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 import { decodeMessage, WireWriter } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
 import {
   SHELL_PROVIDERS,
@@ -98,12 +99,12 @@ function exactPath(path: string): boolean {
     .some((part) => part === "" || part === "." || part === "..");
 }
 
-/** Mirrors the owner: an exact root (not `/`) and a cwd equal to or under it. */
+/** Mirrors the owner: an exact root (`/` included) and a cwd equal to or under it. */
 export function shellLeaseAdmits(workspaceRoot: string, cwd: string): boolean {
   return (
-    exactPath(workspaceRoot) &&
-    exactPath(cwd) &&
-    (cwd === workspaceRoot || cwd.startsWith(`${workspaceRoot}/`))
+    (workspaceRoot === "/" || exactPath(workspaceRoot)) &&
+    (cwd === "/" || exactPath(cwd)) &&
+    isWithinRemoteWorkspaceRoot(workspaceRoot, cwd)
   );
 }
 

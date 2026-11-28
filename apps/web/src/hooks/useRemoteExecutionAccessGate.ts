@@ -1,3 +1,4 @@
+import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails";
 import { useCallback } from "react";
 import { useShallow } from "zustand/react/shallow";
 
@@ -22,6 +23,8 @@ export interface RemoteExecutionAccessGate {
   readonly isRemoteExecutionAuthDialogOpen: boolean;
   readonly remoteExecutionAuthMode: RemoteExecutionAuthMode | null;
   readonly remoteExecutionAuthPromptLabel: string;
+  /** The open prompt's structured details (key path, host-key or command challenge). */
+  readonly remoteExecutionAuthPromptDetails: SshErrorDetails | null;
   readonly remoteExecutionAuthSecret: string;
   readonly remoteExecutionAuthError: string | null;
   readonly isAuthenticatingRemoteExecution: boolean;
@@ -47,6 +50,7 @@ export function useRemoteExecutionAccessGate(): RemoteExecutionAccessGate {
     isRemoteExecutionAuthDialogOpen,
     remoteExecutionAuthMode,
     remoteExecutionAuthPromptLabel,
+    remoteExecutionAuthPromptDetails,
     remoteExecutionAuthSecret,
     remoteExecutionAuthError,
     isAuthenticatingRemoteExecution,
@@ -58,6 +62,7 @@ export function useRemoteExecutionAccessGate(): RemoteExecutionAccessGate {
       isRemoteExecutionAuthDialogOpen: state.isAuthDialogOpen,
       remoteExecutionAuthMode: state.authMode,
       remoteExecutionAuthPromptLabel: state.authPromptLabel,
+      remoteExecutionAuthPromptDetails: state.authPromptDetails,
       remoteExecutionAuthSecret: state.authSecret,
       remoteExecutionAuthError: state.authError,
       isAuthenticatingRemoteExecution: state.isAuthenticating,
@@ -92,6 +97,7 @@ export function useRemoteExecutionAccessGate(): RemoteExecutionAccessGate {
     isRemoteExecutionAuthDialogOpen,
     remoteExecutionAuthMode,
     remoteExecutionAuthPromptLabel,
+    remoteExecutionAuthPromptDetails,
     remoteExecutionAuthSecret,
     remoteExecutionAuthError,
     isAuthenticatingRemoteExecution,

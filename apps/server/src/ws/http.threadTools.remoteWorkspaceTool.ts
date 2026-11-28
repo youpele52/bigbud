@@ -1,3 +1,4 @@
+import { relativeToRemoteWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 import { posix } from "node:path";
 
 import type { PickerProofWorkspaceIndex } from "../ssh/sshOwnerPickerProof.codec.workspace.ts";
@@ -129,9 +130,10 @@ export function decodeRemoteWorkspaceTool(value: unknown): RemoteWorkspaceTool {
 export function rootRelative(root: string, path: string): string {
   if (Buffer.byteLength(path) > MAX_PATH_BYTES) fail("The path is too long.");
   const absolute = posix.normalize(path.startsWith("/") ? path : posix.join(root, path));
-  if (absolute === root) return "";
-  if (!absolute.startsWith(`${root}/`)) fail(`The path is outside the workspace: ${path}`);
-  return absolute.slice(root.length + 1);
+  return (
+    relativeToRemoteWorkspaceRoot(root, absolute) ??
+    fail(`The path is outside the workspace: ${path}`)
+  );
 }
 
 async function parentsFor(capability: TypedSshToolCapability, relativePath: string) {

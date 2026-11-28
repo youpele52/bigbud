@@ -1,3 +1,4 @@
+import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails";
 import type { SshHostTrustChallenge } from "@bigbud/contracts/server/server.sshHostTrust";
 
 import { Button } from "../ui/button";
@@ -10,6 +11,7 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../ui/dialog";
+import { SshErrorDetailsDisclosure } from "./SshErrorDetails";
 import { formatSshTrustTitle, presentSshErrorMessage } from "./SshSignIn.logic";
 import { SshTargetLine } from "./SshTargetLine";
 import {
@@ -24,6 +26,8 @@ interface SshHostTrustDialogProps {
   executionTargetId: string | null;
   target: SshTargetDescriptor | null;
   challenge: SshHostTrustChallenge;
+  /** The prompt's structured details (target, raw SSH output), under a collapsed "Details". */
+  details?: SshErrorDetails | null;
   error: string | null;
   isSubmitting: boolean;
   onOpenChange: (open: boolean) => void;
@@ -69,6 +73,7 @@ export function SshHostTrustDialog({
   executionTargetId,
   target,
   challenge,
+  details = null,
   error,
   isSubmitting,
   onOpenChange,
@@ -103,6 +108,7 @@ export function SshHostTrustDialog({
               {presentSshErrorMessage(error, shown.target, executionTargetId)}
             </p>
           ) : null}
+          <SshErrorDetailsDisclosure details={details} executionTargetId={executionTargetId} />
         </DialogPanel>
 
         <DialogFooter>

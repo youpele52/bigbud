@@ -11,6 +11,7 @@ type MutableDirectoryEntry = {
   isFile: boolean;
   sizeBytes: number;
   modifiedUnixMs?: number;
+  nameNotUtf8?: boolean;
 };
 
 function decodeDirectoryEntry(bytes: Uint8Array): RemoteAgentDirectoryEntry {
@@ -41,6 +42,10 @@ function decodeDirectoryEntry(bytes: Uint8Array): RemoteAgentDirectoryEntry {
       case 5:
         requireWireType(wireType, 0);
         value.modifiedUnixMs = reader.uint();
+        break;
+      case 6:
+        requireWireType(wireType, 0);
+        if (reader.uint() !== 0) value.nameNotUtf8 = true;
         break;
       default:
         reader.skip(wireType);

@@ -48,15 +48,25 @@ export const makeGitStatusOps = Effect.fn("makeGitStatusOps")(function* (
   trashOverride?: WorkspaceTrash,
   /**
    * Direct SSH targets (C06, B): count untracked lines through the owner's bounded single-path
-   * recipe instead of an unbounded per-path numstat the owner does not serve.
+   * recipe instead of an unbounded per-path numstat the owner does not serve, and skip the
+   * status-time upstream fetch the owner does not serve either.
    */
-  options?: { readonly boundedUntrackedCounts?: boolean },
+  options?: {
+    readonly boundedUntrackedCounts?: boolean;
+    readonly skipStatusRemoteRefresh?: boolean;
+  },
 ) {
   const { executeGit, runGit, runGitStdout } = helpers;
   const initiatingTransportDisabled = () => isInitiatingGitTransportDisabled(lane);
 
   const remoteOps = makeRemoteOps(helpers, path);
-  const upstreamOps = yield* makeUpstreamOps(helpers, path, remoteOps, initiatingTransportDisabled);
+  const upstreamOps = yield* makeUpstreamOps(
+    helpers,
+    path,
+    remoteOps,
+    initiatingTransportDisabled,
+    options,
+  );
   const { prepareCommitContext, commit, readRangeContext, readConfigValue } =
     makeCommitOps(helpers);
 

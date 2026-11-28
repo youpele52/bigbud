@@ -62,8 +62,7 @@ export async function runSshToolCommand(
     input.allocateTty === true ||
     (input.env !== undefined && Object.keys(input.env).length > 0) ||
     cwd === undefined ||
-    !cwd.startsWith("/") ||
-    cwd === "/"
+    !cwd.startsWith("/")
   )
     return assertSelectedSshToolTransportAvailable();
   input.signal?.throwIfAborted();

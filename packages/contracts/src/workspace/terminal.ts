@@ -5,6 +5,7 @@ import {
   TrimmedNonEmptyString,
 } from "../core/baseSchemas";
 import { DEFAULT_TERMINAL_ID } from "../constants/terminal.constant";
+import { SshErrorInfo } from "../server/server.sshErrorDetails";
 import { ProviderKind } from "../orchestration/orchestration.provider";
 import { TerminalWslIdentity } from "./terminal.wsl";
 import { TerminalAgentIdentity } from "./terminal.agentIdentity";
@@ -337,6 +338,8 @@ export class TerminalExecutionTargetError extends Schema.TaggedErrorClass<Termin
     reason: Schema.optional(
       Schema.Literals(["staleGeneration", "restartNotStarted", "directShellUnconfirmed"]),
     ),
+    /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
+    ssh: Schema.optional(SshErrorInfo),
     cause: Schema.optional(Schema.Defect),
   },
 ) {

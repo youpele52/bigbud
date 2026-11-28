@@ -81,6 +81,8 @@ mod retirement;
 mod terminal_host;
 #[path = "workspace_entries.rs"]
 mod workspace_entries;
+#[path = "workspace_full_read.rs"]
+mod workspace_full_read;
 #[path = "workspace_handlers.rs"]
 mod workspace_handlers;
 #[path = "workspace_receipt.rs"]
@@ -119,6 +121,9 @@ mod tests;
 #[cfg(test)]
 #[path = "workspace_entries.tests.rs"]
 mod workspace_entries_tests;
+#[cfg(test)]
+#[path = "workspace_full_read.tests.rs"]
+mod workspace_full_read_tests;
 #[cfg(test)]
 #[path = "workspace_receipt.tests.rs"]
 mod workspace_receipt_tests;
@@ -200,6 +205,8 @@ pub struct AgentSession {
     workspace_roots: HashMap<String, WorkspaceRoot>,
     /// Explicit workspace-root reference counts (plan §8.10).
     workspace_refs: HashMap<String, usize>,
+    /// Open E4b full reads (bounded, idle-expiring).
+    full_reads: crate::workspace::FullReadLeases,
     /// Terminal lifecycle state; only a supervisor (terminal host) enables it.
     terminal_host: Option<Arc<HostLifecycle>>,
     agent_instance_id: String,
@@ -293,6 +300,7 @@ impl AgentSession {
             pty_create_failures: HashMap::new(),
             workspace_roots: HashMap::new(),
             workspace_refs: HashMap::new(),
+            full_reads: crate::workspace::FullReadLeases::default(),
             terminal_host: None,
             agent_instance_id: format!("agent-{}", std::process::id()),
             agent_epoch: epoch,

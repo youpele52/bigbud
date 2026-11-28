@@ -2,6 +2,10 @@ import type { Terminal } from "@xterm/xterm";
 import type { TerminalSessionSnapshot } from "@bigbud/contracts/workspace/terminal.ts";
 import { useEffect, useRef, useState } from "react";
 import { readNativeApi } from "../../rpc/nativeApi";
+import {
+  terminalDeliveryFailure,
+  type TerminalDeliveryFailure,
+} from "./TerminalViewport.deliveryFailure";
 import { useTerminalTheme } from "./TerminalViewport.theme";
 import { refreshTerminalViewportDelivery } from "./TerminalViewport.delivery";
 import { makeTerminalViewportDeliveryFactory } from "./TerminalViewport.session.delivery";
@@ -37,7 +41,8 @@ import {
 export function useTerminalViewportSession(input: UseTerminalViewportSessionInput) {
   const lifecycle = useTerminalLifecycle(input.threadId, input.terminalId);
   const [inputEnabled, setInputEnabled] = useState(false);
-  const [deliveryError, setDeliveryError] = useState<string | null>(null);
+  // The failure's text plus any structured SSH details, for the status toast's "Show details".
+  const [deliveryFailure, setDeliveryError] = useState<TerminalDeliveryFailure | null>(null);
   const [historyUnavailable, setHistoryUnavailable] = useState(false);
   const [liveAttachCount, setLiveAttachCount] = useState(0);
   const [startupPending, setStartupPending] = useState(true);
@@ -306,7 +311,7 @@ export function useTerminalViewportSession(input: UseTerminalViewportSessionInpu
         onSnapshot,
         onFailure: (error) => {
           setHistoryUnavailable(true);
-          setDeliveryError(error.message);
+          setDeliveryError(terminalDeliveryFailure(error));
         },
       });
 
@@ -375,7 +380,8 @@ export function useTerminalViewportSession(input: UseTerminalViewportSessionInpu
   useTerminalViewSettings(viewRef, input);
   return {
     inputEnabled: inputEnabled && !lifecycle,
-    deliveryError,
+    deliveryError: deliveryFailure?.message ?? null,
+    deliveryErrorDetails: deliveryFailure?.details ?? null,
     historyUnavailable,
     liveAttachCount,
     startupPending,

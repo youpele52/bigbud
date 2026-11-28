@@ -24,6 +24,16 @@ message ReadFileRequest {
   string path = 5;
   uint64 offset = 6;
   uint64 max_bytes = 7;
+  // E4b full read (`workspace.read-full`): offset 0 opens a lease on one descriptor under
+  // this client-chosen id; each later request must ask for the lease's next offset. The
+  // agent hashes the bytes as it serves them, refuses with FILE_CHANGED when the file's
+  // size, mtime, ctime or identity moves, and returns the whole-file SHA-256 with the final
+  // part. Leases are bounded and expire when idle. Empty: a plain range read.
+  string read_lease = 8;
+  // With `read_lease`: drop that lease (the client stopped early: too large, binary or
+  // cancelled) and answer with an empty, successful response. Older agents ignore it and
+  // drop the lease when it idles.
+  bool release_lease = 9;
 }
 
 message ReadFileResponse {
@@ -35,6 +45,16 @@ message ReadFileResponse {
   bool truncated = 6;
   string error_code = 7;
   string error_message = 8;
+  // Host-side write check for a whole-file read (offset 0), from the agent's effective
+  // identity: the file itself, and its folder (a guarded save stages and locks beside it).
+  // Absent from older agents and for partial reads; then nothing is claimed.
+  optional bool file_writable = 9;
+  optional bool folder_writable = 10;
+  // Full read only (`read_lease`): the file's mtime in milliseconds (like
+  // `DirectoryEntry.modified_unix_ms`; the agent itself compares nanoseconds), and, on the
+  // final part, the SHA-256 of every byte the lease served (empty otherwise).
+  optional uint64 modified_unix_ms = 11;
+  bytes sha256 = 12;
 }
 
 message ListDirectoryRequest {
@@ -51,6 +71,9 @@ message DirectoryEntry {
   bool is_file = 3;
   uint64 size_bytes = 4;
   uint64 modified_unix_ms = 5;
+  // The name is not valid UTF-8: `path` ends in a lossless escape (`\xHH`, `\\`) that no
+  // read or write accepts, so the entry is listed read only instead of failing the listing.
+  bool name_not_utf8 = 6;
 }
 
 message ListDirectoryResponse {

@@ -80,7 +80,7 @@ describe("remote host provider probe (production owner)", () => {
     expect(refused.providers.every((row) => row.message === "Host trust is required.")).toBe(true);
   });
 
-  it.each(["~/app", "relative", "/", "/srv/../etc"])(
+  it.each(["~/app", "relative", "//", "/srv/../etc"])(
     "refuses folder %s before contacting the owner",
     async (cwd) => {
       const bind = vi.fn();

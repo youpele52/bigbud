@@ -19,6 +19,7 @@ import { describeDisconnectConfirmation } from "../sidebar/Sidebar.projectAction
 import { SidebarUnlockSshKeyDialog } from "../sidebar/SidebarUnlockSshKeyDialog";
 import { AlertDialog, AlertDialogPopup } from "../ui/alert-dialog";
 import { useRemoteAccessStore } from "../../stores/remoteAccess/remoteAccess.store";
+import { SshErrorDetailsDialog } from "./SshErrorDetailsDialog";
 import { SshKeyboardInteractiveDialog } from "./SshKeyboardInteractiveDialog";
 
 /** Runs the persisted-Reconnect reconciler once per renderer while the host is mounted. */
@@ -42,6 +43,7 @@ function RemoteExecutionAuthDialog() {
         open={access.isRemoteExecutionAuthDialogOpen}
         executionTargetId={executionTargetId}
         externalError={access.remoteExecutionAuthError}
+        details={access.remoteExecutionAuthPromptDetails}
         onClose={access.closeRemoteExecutionAuthDialog}
         onUnlocked={access.completeRemoteExecutionAuth}
       />
@@ -51,6 +53,7 @@ function RemoteExecutionAuthDialog() {
       open={access.isRemoteExecutionAuthDialogOpen}
       executionTargetId={executionTargetId}
       keyPath={access.remoteExecutionAuthPromptLabel}
+      details={access.remoteExecutionAuthPromptDetails}
       secret={access.remoteExecutionAuthSecret}
       error={access.remoteExecutionAuthError}
       isSubmitting={access.isAuthenticatingRemoteExecution}
@@ -119,6 +122,7 @@ export function RemoteTargetDialogsHost() {
       </AlertDialog>
 
       <RemoteExecutionAuthDialog />
+      <SshErrorDetailsDialog />
     </>
   );
 }

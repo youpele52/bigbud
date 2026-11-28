@@ -25,8 +25,10 @@ export const makeRemoteGitOps = Effect.fn("makeRemoteGitOps")(function* (
           }),
         );
         // Direct SSH targets run through the owner's fixed recipes (C06, B).
+        const direct = !isRemoteAgentExecutionTarget(executionTargetId);
         const statusOps = yield* makeGitStatusOps(helpers, path, "target", undefined, {
-          boundedUntrackedCounts: !isRemoteAgentExecutionTarget(executionTargetId),
+          boundedUntrackedCounts: direct,
+          skipStatusRemoteRefresh: direct,
         });
         return {
           statusOps,

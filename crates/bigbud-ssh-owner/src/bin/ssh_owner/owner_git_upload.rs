@@ -12,6 +12,7 @@
 use crate::owner_opencode::ForwardSocket;
 use crate::transport::PinnedSsh;
 use crate::v1::ErrorCode;
+use crate::workspace_root::{is_normal_absolute, relative_within};
 use std::{
     fs,
     io::{self, ErrorKind},
@@ -48,25 +49,18 @@ pub(crate) enum Outcome {
     Unconfirmed,
 }
 
-/// An absolute, normalized, control-free path of bounded length.
+/// An absolute, normalized (`/` included), control-free path of bounded length.
 fn exact(path: &str) -> bool {
-    path.len() <= MAX_PATH_BYTES
-        && path
-            .strip_prefix('/')
-            .is_some_and(|rest| !rest.split('/').any(|p| matches!(p, "" | "." | "..")))
-        && !path.chars().any(char::is_control)
+    path.len() <= MAX_PATH_BYTES && is_normal_absolute(path) && !path.chars().any(char::is_control)
 }
 
-/// Owner-side containment: both paths exact, the root is not `/`, and the
+/// Owner-side containment: both paths exact (the root may be `/`), and the
 /// repository is the root or lies beneath it. The target re-checks this after
 /// resolving symlinks.
 pub(crate) fn admits(workspace_root: &str, repository_path: &str) -> bool {
     exact(workspace_root)
         && exact(repository_path)
-        && (repository_path == workspace_root
-            || repository_path
-                .strip_prefix(workspace_root)
-                .is_some_and(|rest| rest.starts_with('/')))
+        && relative_within(workspace_root, repository_path).is_some()
 }
 
 pub(crate) fn quote(value: &str) -> String {

@@ -98,6 +98,8 @@ export interface NativeApi {
     ) => () => void;
     readFilePreview: (
       input: Project.ProjectReadFilePreviewInput,
+      /** Aborting interrupts the server read (a superseded preview stops early). */
+      options?: { readonly signal?: AbortSignal },
     ) => Promise<Project.ProjectReadFilePreviewResult>;
     searchFileContents: (
       input: Project.ProjectSearchFileContentsInput,

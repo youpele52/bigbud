@@ -1,5 +1,6 @@
 import { ServerListRemoteFoldersError } from "@bigbud/contracts/server/server.remoteFolders";
 
+import { sshRpcFailure } from "./sshErrorDetails.ts";
 import { SshTargetAuthRequiredError } from "./sshTargetUnavailable.ts";
 import { sshOwnerErrorMessage } from "./sshOwnerErrorMessages.ts";
 import {
@@ -60,7 +61,7 @@ function jumpFailureMessage(
 }
 
 export function ownerFailure(error: unknown) {
-  // The typed in-app credential prompt keeps its text and auth mode for the web.
+  // The typed in-app credential prompt keeps its text, auth mode and details for the web.
   if (error instanceof SshTargetAuthRequiredError) return error;
   if (error instanceof PickerProofOwnerError) {
     // Its own plain text (a host-named one, such as a fenced host's, is kept).
@@ -120,11 +121,8 @@ export function folderLookupFailure(cause: unknown) {
       ? folderCodes[cause.code as keyof typeof folderCodes]
       : undefined;
   return new ServerListRemoteFoldersError({
-    message:
-      cause instanceof Error && cause.message.trim()
-        ? cause.message
-        : "The SSH owner operation failed.",
+    // Value-free message; the reason and specifics (prompt challenge, raw output) go in `ssh`.
+    ...sshRpcFailure(cause, "The SSH owner operation failed."),
     ...(code ? { code } : {}),
-    cause,
   });
 }

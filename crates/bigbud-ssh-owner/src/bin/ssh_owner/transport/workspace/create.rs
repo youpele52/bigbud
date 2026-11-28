@@ -1,4 +1,5 @@
 use super::{ErrorCode, Transport, process, quote, v1, validate_path};
+use bigbud_remote_agent::workspace::names::editable_relative_path;
 use std::time::{Duration, Instant};
 use v1::proof_workspace_create_result::Outcome;
 
@@ -16,7 +17,8 @@ pub(in super::super::super) fn run(
         false,
     )?;
     let size = operand.contents.len();
-    if size > super::write::MAX_CONTENT_BYTES {
+    // D10, checked here and again byte-wise by the recipe.
+    if size > super::write::MAX_CONTENT_BYTES || !editable_relative_path(&operand.relative_path) {
         return Err(ErrorCode::InvalidOperands);
     }
     let remote = format!(

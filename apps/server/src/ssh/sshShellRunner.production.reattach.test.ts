@@ -59,8 +59,8 @@ it("refuses at once, typed, when no owner is open and none was lost", async () =
 });
 
 it("tells a command lost in flight from one that never started", () => {
-  expect(ownerShellError(lost(), TARGET)).toContain("was not started on devbox");
-  const inFlight = ownerShellError(new PickerProofOwnerError("ownerUnavailable"), TARGET);
+  expect(ownerShellError(lost())).toContain("was not started on this SSH host");
+  const inFlight = ownerShellError(new PickerProofOwnerError("ownerUnavailable"));
   expect(inFlight).toContain("check its result");
   expect(inFlight).not.toContain("was not started");
 });

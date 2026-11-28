@@ -103,6 +103,9 @@ export function createChatViewBrowserTestContext() {
     if (body._tag === ORCHESTRATION_WS_METHODS.getSnapshot) return fixture.snapshot;
     if (body._tag === WS_METHODS.serverGetConfig) return fixture.serverConfig;
     if (body._tag === WS_METHODS.serverPing) return { serverTime: fixture.snapshot.updatedAt };
+    // Answered so the disconnected-targets sync doesn't log a `{}` decode failure every connect.
+    if (body._tag === WS_METHODS.serverListDisconnectedExecutionTargets)
+      return { executionTargetIds: [] };
     if (body._tag === WS_METHODS.gitListBranches) {
       return {
         isRepo: true,

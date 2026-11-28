@@ -1,3 +1,4 @@
+import { relativeToRemoteWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 import { posix } from "node:path";
 
 import type { PickerProofOwner } from "../ssh/sshOwnerPickerProof.client.ts";
@@ -42,10 +43,9 @@ export async function bindSessionFsOwner(
     target.location !== "remote" ||
     target.executionTargetId !== workspace.targetId ||
     target.cwd !== workspace.workspaceRoot ||
-    workspace.workspaceRoot === "/" ||
     !posix.isAbsolute(workspace.workspaceRoot) ||
     posix.normalize(workspace.workspaceRoot) !== workspace.workspaceRoot ||
-    workspace.workspaceRoot.endsWith("/") ||
+    (workspace.workspaceRoot !== "/" && workspace.workspaceRoot.endsWith("/")) ||
     workspace.workspaceRoot.includes("\0")
   ) {
     throw sessionFsUnavailable();
@@ -60,9 +60,11 @@ export async function bindSessionFsOwner(
     if (!inputPath || inputPath.includes("\0") || inputPath.split("/").includes(".."))
       throw sessionFsUnavailable();
     const resolved = resolveSessionFsPath(inputPath, workspaceRoot, bridgeCwd);
-    if (resolved.kind !== "workspace" || !resolved.path.startsWith(`${workspaceRoot}/`))
-      throw sessionFsUnavailable();
-    const relativePath = resolved.path.slice(workspaceRoot.length + 1);
+    const relativePath =
+      resolved.kind === "workspace"
+        ? relativeToRemoteWorkspaceRoot(workspaceRoot, resolved.path)
+        : null;
+    if (relativePath === null) throw sessionFsUnavailable();
     if (
       !relativePath ||
       relativePath === REMOTE_WORKSPACE_SESSION_STATE_PATH ||

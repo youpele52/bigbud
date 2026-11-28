@@ -19,9 +19,13 @@ fn admits_only_a_known_kind_an_exact_cwd_and_a_bounded_thread() {
     assert_eq!(admits(&pi, true), Ok(Kind::Pi));
     let codex = scope(ProviderLeaseKind::Codex, "/srv/work", "thread-1");
     assert_eq!(admits(&codex, false), Ok(Kind::Codex));
+    // A workspace at the remote root `/` runs its provider there too.
+    let root = scope(ProviderLeaseKind::Codex, "/", "thread-1");
+    assert_eq!(admits(&root, false), Ok(Kind::Codex));
     for refused in [
         scope(ProviderLeaseKind::Unspecified, "/srv/work", "t"),
-        scope(ProviderLeaseKind::Pi, "/", "t"),
+        scope(ProviderLeaseKind::Pi, "//", "t"),
+        scope(ProviderLeaseKind::Pi, "/..", "t"),
         scope(ProviderLeaseKind::Pi, "srv/work", "t"),
         scope(ProviderLeaseKind::Pi, "/srv/../etc", "t"),
         scope(ProviderLeaseKind::Pi, "/srv//work", "t"),

@@ -5,6 +5,7 @@ import { EditorId } from "../workspace/editor";
 import { TerminalApplicationId } from "../workspace/terminalApplication";
 import { ServerSettings } from "../core/settings";
 import { ServerStoragePaths } from "./server.storage";
+import { SshErrorInfo } from "./server.sshErrorDetails";
 import {
   ServerLifecycleReadyPayload,
   ServerLifecycleStreamEvent,
@@ -200,6 +201,8 @@ export class ServerVerifyExecutionTargetError extends Schema.TaggedErrorClass<Se
   "ServerVerifyExecutionTargetError",
   {
     message: TrimmedNonEmptyString,
+    /** SSH reason and specifics; `message` itself is value-free. */
+    ssh: Schema.optional(SshErrorInfo),
     cause: Schema.optional(Schema.Defect),
   },
 ) {}

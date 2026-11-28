@@ -4,14 +4,16 @@ import { decodeMessage, WireWriter } from "../remote-agent/remoteAgentProtocol.c
 import {
   boolValue,
   bytesValue,
-  EMPTY,
   invalid,
   PickerProofOwnerError,
   uintValue,
 } from "./sshOwnerPickerProof.codec.wire.ts";
+import {
+  writeWorkspaceReadSelection,
+  type WorkspaceRead,
+} from "./sshOwnerPickerProof.codec.workspace.read.ts";
 
 const MAX_PATH_BYTES = 4_096;
-const MAX_RANGE_BYTES = 512 * 1024;
 const MAX_INDEX_ENTRIES = 25_000;
 export const MAX_WORKSPACE_WRITE_BYTES = 48 * 1024;
 const MAX_CONTENT_SEARCH_QUERY_BYTES = 4_096;
@@ -27,9 +29,13 @@ interface WorkspacePaths extends WorkspaceRoot {
   readonly relativePath: string;
 }
 
-type WorkspaceRead =
-  | { readonly kind: "preview" }
-  | { readonly kind: "range"; readonly offset: number; readonly maxBytes: number };
+/** The `stat` version every full-read part and digest carries (E4b). */
+export interface ProofFileVersion {
+  readonly sizeBytes: number;
+  readonly modifiedUnixSeconds: number;
+  readonly changedUnixSeconds: number;
+  readonly inode: number;
+}
 
 export type PickerProofWorkspaceReadInput = WorkspacePaths &
   WorkspaceRead & { readonly executionTargetId: string };
@@ -44,6 +50,11 @@ export interface PickerProofWorkspaceFile {
   readonly sizeBytes: number;
   readonly truncated: boolean;
   readonly sha256?: string;
+  /** Host `test -w` on the file and its folder, preview only (E4a); absent claims nothing. */
+  readonly fileWritable?: boolean;
+  readonly folderWritable?: boolean;
+  /** Chunk and digest only (E4b). */
+  readonly version?: ProofFileVersion;
 }
 
 interface WorkspaceDirectoryPaths extends WorkspaceRoot {
@@ -113,6 +124,8 @@ export interface PickerProofWorkspaceContentMatches {
 interface WorkspaceChild {
   readonly name: string;
   readonly directory: boolean;
+  /** `name` is the owner's lossless escape of a non-UTF-8 name; list it read only (E4a). */
+  readonly nameNotUtf8?: boolean;
 }
 
 export interface PickerProofWorkspaceDirectory {
@@ -285,6 +298,7 @@ export function readWorkspaceContentMatches(bytes: Uint8Array): PickerProofWorks
 function readWorkspaceEntry(bytes: Uint8Array): WorkspaceChild {
   let name: string | undefined;
   let directory: boolean | undefined;
+  let nameNotUtf8: boolean | undefined;
   decodeMessage(bytes, (field, wire, reader) => {
     if (field === 1) {
       if (name !== undefined) return invalid();
@@ -292,10 +306,15 @@ function readWorkspaceEntry(bytes: Uint8Array): WorkspaceChild {
     } else if (field === 2) {
       if (directory !== undefined) return invalid();
       directory = boolValue(wire, reader);
+    } else if (field === 3) {
+      if (nameNotUtf8 !== undefined) return invalid();
+      nameNotUtf8 = boolValue(wire, reader);
     } else reader.skip(wire);
   });
   if (name === undefined) return invalid();
-  return { name, directory: directory ?? false };
+  // Every escape carries a backslash; a flagged name without one is not the owner's escape.
+  if (nameNotUtf8 && !name.includes("\\")) return invalid();
+  return { name, directory: directory ?? false, ...(nameNotUtf8 ? { nameNotUtf8 } : {}) };
 }
 
 export function readWorkspaceDirectory(bytes: Uint8Array): PickerProofWorkspaceDirectory {
@@ -306,9 +325,11 @@ export function readWorkspaceDirectory(bytes: Uint8Array): PickerProofWorkspaceD
     if (field === 1) {
       const entry = readWorkspaceEntry(bytesValue(wire, reader));
       const { name } = entry;
-      if (!normalComponent(name) || name.includes("/") || name.includes("\0") || names.has(name))
+      // An escape may spell the same text as a real name with a literal backslash.
+      const key = `${entry.nameNotUtf8 ? "x" : "u"}${name}`;
+      if (!normalComponent(name) || name.includes("/") || name.includes("\0") || names.has(key))
         return invalid();
-      names.add(entry.name);
+      names.add(key);
       entries.push(entry);
     } else if (field === 2) {
       if (truncated !== undefined) return invalid();
@@ -330,28 +351,5 @@ export function writeWorkspaceRead(writer: WireWriter, operation: ProofWorkspace
   }
   writer.fieldString(1, workspaceRoot);
   writer.fieldString(2, relativePath);
-  switch (read.kind) {
-    case "preview":
-      writer.fieldRepeatedMessage(3, EMPTY);
-      break;
-    case "range": {
-      const { offset, maxBytes } = read;
-      if (
-        !Number.isSafeInteger(offset) ||
-        offset < 0 ||
-        !Number.isInteger(maxBytes) ||
-        maxBytes < 0 ||
-        maxBytes > MAX_RANGE_BYTES
-      ) {
-        throw new PickerProofOwnerError("invalidOperands");
-      }
-      const range = new WireWriter();
-      range.fieldUint(1, offset);
-      range.fieldUint(2, maxBytes);
-      writer.fieldRepeatedMessage(4, range.finish());
-      break;
-    }
-    default:
-      throw new PickerProofOwnerError("invalidOperands");
-  }
+  writeWorkspaceReadSelection(writer, read);
 }

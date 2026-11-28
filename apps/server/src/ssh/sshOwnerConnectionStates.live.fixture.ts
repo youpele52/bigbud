@@ -77,8 +77,14 @@ const freePort = () =>
 /**
  * A private sshd: fresh host and client keys, empty known_hosts, loopback only. With `logFile`,
  * sshd logs at VERBOSE there (each authentication is one `Accepted publickey` line).
+ * `listen` adds loopback addresses (for example `::1`, where `localhost` resolves first).
  */
-export async function startPrivateSshd(dir: string, permitTty = false, logFile?: string) {
+export async function startPrivateSshd(
+  dir: string,
+  permitTty = false,
+  logFile?: string,
+  listen: ReadonlyArray<"127.0.0.1" | "::1"> = ["127.0.0.1"],
+) {
   await mkdir(dir, { recursive: true, mode: 0o700 });
   const keygen = (file: string) =>
     execFileSync("/usr/bin/ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-f", file]);
@@ -98,7 +104,7 @@ export async function startPrivateSshd(dir: string, permitTty = false, logFile?:
     configPath,
     [
       `Port ${port}`,
-      "ListenAddress 127.0.0.1",
+      ...listen.map((address) => `ListenAddress ${address}`),
       `HostKey ${path.join(dir, "host_key")}`,
       `AuthorizedKeysFile ${path.join(dir, "authorized_keys")}`,
       `PidFile ${path.join(dir, "sshd.pid")}`,

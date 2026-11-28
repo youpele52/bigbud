@@ -36,6 +36,8 @@ export type RemoteWorkspaceDraftField = keyof RemoteWorkspaceDraft;
 export type RequestRemoteWorkspaceUnlock = (
   errorMessage: string,
   continuation?: () => void,
+  /** The failure's structured SSH payload (reason, auth mode, details), read before the text. */
+  info?: import("@bigbud/contracts/server/server.sshErrorDetails").SshErrorInfo | null,
 ) => boolean;
 
 export type UpdateRemoteWorkspaceDraft = <K extends RemoteWorkspaceDraftField>(

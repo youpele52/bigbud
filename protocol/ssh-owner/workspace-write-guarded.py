@@ -19,7 +19,6 @@ import sys
 
 PREFIX = "BIGBUD_GUARDED_WRITE_V1"
 CAP = 512 * 1024
-COMPONENT = re.compile(r"[A-Za-z0-9._-]{1,255}")
 DIRECTORY = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 FILE = os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY
 EVIDENCE = "operation"
@@ -33,20 +32,20 @@ class Uncertain(Exception):
     """Do not remove evidence."""
 
 
-def components(path, *, fixture_root=False):
+def components(path):
+    """D10: any POSIX name, as bytes and never Unicode-normalised (NFC and NFD stay apart).
+
+    Refused: empty, `.`, `..`, NUL, a backslash, over 255 bytes, or the reserved `.bigbud-` prefix
+    (ASCII case-folded, like the owner and the agent); and a path over 4095 bytes.
+    """
     result = path.split("/")
-    # The generated dev workspace has one fixed display-name component.
-    # This exception never applies to relative file paths.
-    normal = (
-        result[:-1]
-        if fixture_root and result[-1] == "picker's folders; literal"
-        else result
-    )
-    if len(path) > 4095 or not normal or any(
-        not COMPONENT.fullmatch(part)
-        or part in (".", "..")
-        or part.lower().startswith(".bigbud-")
-        for part in normal
+    if len(os.fsencode(path)) > 4095 or any(
+        not 0 < len(raw) <= 255
+        or raw in (b".", b"..")
+        or b"\0" in raw
+        or b"\\" in raw
+        or raw[:8].lower() == b".bigbud-"
+        for raw in map(os.fsencode, result)
     ):
         raise Refusal("terminal request")
     return result
@@ -78,7 +77,9 @@ def request():
         or int(size) > CAP
     ):
         raise Refusal("terminal request")
-    roots, parts = components(root[1:], fixture_root=True), components(relative)
+    # The remote root `/` is an admitted workspace root with no components.
+    roots = [] if root == "/" else components(root[1:])
+    parts = components(relative)
     # A single bounded read requires exact byte count and EOF, before locking.
     data = sys.stdin.buffer.read(int(size) + 1)
     if len(data) != int(size) or sha(data) != attempted or not text(data):
@@ -178,11 +179,22 @@ def metadata(fd):
     raise Refusal("terminal hostToolUnavailable")
 
 
+def lock_key(leaf):
+    # Case and NFC/NFD variants share one lock on insensitive filesystems (APFS); the leaf's
+    # own bytes are what is written. ASCII keys match earlier recipes.
+    if leaf.isascii():
+        return leaf.lower()
+    try:
+        import unicodedata
+    except ImportError:  # Minimal Linux hosts: their filesystems keep NFC and NFD apart.
+        return leaf.casefold()
+    return unicodedata.normalize("NFD", leaf).casefold()
+
+
 class Guard:
     def __init__(self, parent, leaf, operation):
         self.parent = parent
-        # Case variants must share a lock on case-insensitive filesystems.
-        self.lock = ".bigbud-lock-" + sha(leaf.lower().encode("ascii"))
+        self.lock = ".bigbud-lock-" + sha(os.fsencode(lock_key(leaf)))
         self.stage = ".bigbud-edit-" + operation
         self.lock_fd = self.stage_fd = self.evidence_fd = None
         self.publishing = False

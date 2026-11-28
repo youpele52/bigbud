@@ -28,7 +28,7 @@ const messages: Partial<Record<PickerProofOwnerErrorCode, string>> = {
   targetUnknown: "bigbud does not know this SSH host yet. Reconnect the workspace and retry.",
   targetHostUnresolved: "The SSH host name could not be resolved. Check the host name and network.",
   workspacePathDenied:
-    "This workspace's remote folder cannot be used. It must be a project folder below the remote root (not / itself) that is not reached through a symlink. Choose another folder for this workspace.",
+    "The remote host refused this workspace folder: it is missing, the SSH user cannot open it, or it is reached through a symlink.",
   workspaceReadFailed: "The remote file could not be read.",
   workspaceFileTooLarge: "The remote file is too large to open here.",
   workspaceWriteFailed: "The remote file could not be saved.",
@@ -101,6 +101,22 @@ export const SSH_OWNER_GENERIC_ERROR_MESSAGE =
 /** The user-facing text for `code`; never the code itself. */
 export function sshOwnerErrorMessage(code: PickerProofOwnerErrorCode): string {
   return messages[code] ?? SSH_OWNER_GENERIC_ERROR_MESSAGE;
+}
+
+/** Host-side folder refusals, worded as the named host's own answer. */
+const hostMessages: Partial<Record<PickerProofOwnerErrorCode, (host: string) => string>> = {
+  workspacePathDenied: (host) =>
+    `${host.charAt(0).toUpperCase()}${host.slice(1)} refused this workspace folder: it is missing, the SSH user cannot open it, or it is reached through a symlink.`,
+  listPathUnavailable: (host) =>
+    `The folder is unavailable on ${host}: it is missing or the SSH user cannot open it.`,
+};
+
+/** The text for a host-side folder refusal (`host` is `SSH_HOST_PHRASE`; the web names it), else undefined. */
+export function sshOwnerHostErrorMessage(
+  code: PickerProofOwnerErrorCode,
+  host: string,
+): string | undefined {
+  return hostMessages[code]?.(host);
 }
 
 /** Whether `code` has its own text (rather than the generic fallback). */

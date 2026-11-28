@@ -67,7 +67,8 @@ impl Drop for Fixture {
 fn production_admits_each_request_root_under_the_normal_path_rule() {
     let fixture = Fixture::new();
     let transport = fixture.transport(None, true);
-    for root in ["/home/dev/project", "/srv/a b/c"] {
+    // The remote root `/` is admitted like any other root (decision 2026-11-28).
+    for root in ["/home/dev/project", "/srv/a b/c", "/"] {
         let authority = root_authority(&transport, root);
         assert_eq!(authority, Some(Path::new(root)));
         assert_eq!(
@@ -76,21 +77,24 @@ fn production_admits_each_request_root_under_the_normal_path_rule() {
         );
         assert_eq!(validate_path(authority, root, "", true), Ok(root));
     }
-    for root in ["/", "relative", "/a/../b", "/a//b", "/a/", "/a\0b", ""] {
+    for root in [
+        "//", "/..", "relative", "/a/../b", "/a//b", "/a/", "/a\0b", "",
+    ] {
         assert_eq!(
             validate_path(root_authority(&transport, root), root, "file", false),
             Err(ErrorCode::WorkspacePathDenied),
             "{root:?}"
         );
     }
-    // Traversal inside an admitted root is still refused.
-    let root = "/home/dev/project";
-    for relative in ["../etc/passwd", "a/../../b", "/abs"] {
-        assert_eq!(
-            validate_path(root_authority(&transport, root), root, relative, false),
-            Err(ErrorCode::WorkspacePathDenied),
-            "{relative:?}"
-        );
+    // Traversal inside an admitted root is still refused, the remote root included.
+    for root in ["/home/dev/project", "/"] {
+        for relative in ["../etc/passwd", "a/../../b", "/abs", "..", "./a", "a//b"] {
+            assert_eq!(
+                validate_path(root_authority(&transport, root), root, relative, false),
+                Err(ErrorCode::WorkspacePathDenied),
+                "{root:?} {relative:?}"
+            );
+        }
     }
 }
 
@@ -123,7 +127,11 @@ fn production_workspace_mode_admits_the_request_root_before_trust() {
         production.inspect_workspace_mode("/home/dev/project"),
         Err(ErrorCode::TrustRequired)
     );
-    for root in ["/", "relative", "/a/../b"] {
+    assert_eq!(
+        production.inspect_workspace_mode("/"),
+        Err(ErrorCode::TrustRequired)
+    );
+    for root in ["//", "relative", "/a/../b"] {
         assert_eq!(
             production.inspect_workspace_mode(root),
             Err(ErrorCode::WorkspacePathDenied),

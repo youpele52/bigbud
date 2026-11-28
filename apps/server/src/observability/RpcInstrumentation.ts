@@ -1,5 +1,6 @@
 import { Duration, Effect, Exit, Metric, Stream } from "effect";
 
+import { attachSshInfo } from "../ssh/sshErrorDetails.attach.ts";
 import { outcomeFromExit } from "./Attributes.ts";
 import { metricAttributes, rpcRequestDuration, rpcRequestsTotal, withMetrics } from "./Metrics.ts";
 
@@ -43,6 +44,8 @@ export const observeRpcEffect = <A, E, R>(
     yield* annotateRpcSpan(method, traceAttributes);
 
     return yield* effect.pipe(
+      // An SSH failure's reason and details ride on the RPC error for the client only.
+      Effect.mapError(attachSshInfo),
       withMetrics({
         counter: rpcRequestsTotal,
         timer: rpcRequestDuration,
@@ -62,7 +65,10 @@ export const observeRpcStream = <A, E, R>(
     Effect.gen(function* () {
       yield* annotateRpcSpan(method, traceAttributes);
       const startedAt = Date.now();
-      return stream.pipe(Stream.onExit((exit) => recordRpcStreamMetrics(method, startedAt, exit)));
+      return stream.pipe(
+        Stream.mapError(attachSshInfo),
+        Stream.onExit((exit) => recordRpcStreamMetrics(method, startedAt, exit)),
+      );
     }),
   );
 
@@ -75,7 +81,7 @@ export const observeRpcStreamEffect = <A, StreamError, StreamContext, EffectErro
     Effect.gen(function* () {
       yield* annotateRpcSpan(method, traceAttributes);
       const startedAt = Date.now();
-      const exit = yield* Effect.exit(effect);
+      const exit = yield* Effect.exit(Effect.mapError(effect, attachSshInfo));
 
       if (Exit.isFailure(exit)) {
         yield* recordRpcStreamMetrics(method, startedAt, exit);
@@ -83,6 +89,7 @@ export const observeRpcStreamEffect = <A, StreamError, StreamContext, EffectErro
       }
 
       return exit.value.pipe(
+        Stream.mapError(attachSshInfo),
         Stream.onExit((streamExit) => recordRpcStreamMetrics(method, startedAt, streamExit)),
       );
     }),

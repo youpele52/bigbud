@@ -10,8 +10,11 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
-import { getSshHostTrustChallenge } from "../../lib/ssh";
+import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails";
+
+import { getSshHostTrustChallenge, getSshPromptKeyPath } from "../../lib/ssh";
 import { getSshProxyApprovalChallenge } from "../../lib/ssh.proxyApproval";
+import { SshErrorDetailsDisclosure } from "../remote/SshErrorDetails";
 import { SshHostTrustDialog } from "../remote/SshHostTrustDialog";
 import { SshProxyCommandApprovalDialog } from "../remote/SshProxyCommandApprovalDialog";
 import {
@@ -27,8 +30,10 @@ interface SidebarUnlockSshKeyDialogProps {
   open: boolean;
   /** The SSH target being signed in to; named in the prompt, never shown as an id. */
   executionTargetId: string | null;
-  /** The key path, or the host-trust / command-approval challenge text. */
+  /** The key path, or the host-trust / command-approval prompt text (older servers: challenge). */
   keyPath: string;
+  /** The prompt's structured details (key path, challenge, target), shown under "Details". */
+  details?: SshErrorDetails | null;
   secret: string;
   error: string | null;
   isSubmitting: boolean;
@@ -48,6 +53,7 @@ export function SidebarUnlockSshKeyDialog({
   open,
   executionTargetId,
   keyPath,
+  details = null,
   secret,
   error,
   isSubmitting,
@@ -56,15 +62,18 @@ export function SidebarUnlockSshKeyDialog({
   onSubmit,
 }: SidebarUnlockSshKeyDialogProps) {
   const target = useSshTargetDescriptor(executionTargetId, open);
-  const hostTrust = getSshHostTrustChallenge(keyPath);
+  const hostTrust = getSshHostTrustChallenge(keyPath, details);
   // U27 step 4: an SSH config command awaiting approval has its own prompt.
-  const proxyApproval = getSshProxyApprovalChallenge(keyPath);
+  const proxyApproval = getSshProxyApprovalChallenge(keyPath, details);
+  const shownKeyPath = getSshPromptKeyPath(keyPath, details);
   if (proxyApproval)
     return (
       <SshProxyCommandApprovalDialog
         open={open}
         target={target}
         challenge={proxyApproval}
+        details={details}
+        executionTargetId={executionTargetId}
         error={error === null ? null : presentSshErrorMessage(error, target, executionTargetId)}
         isSubmitting={isSubmitting}
         onOpenChange={onOpenChange}
@@ -78,6 +87,7 @@ export function SidebarUnlockSshKeyDialog({
         executionTargetId={executionTargetId}
         target={target}
         challenge={hostTrust}
+        details={details}
         error={error}
         isSubmitting={isSubmitting}
         onOpenChange={onOpenChange}
@@ -91,9 +101,17 @@ export function SidebarUnlockSshKeyDialog({
           <DialogTitle>{formatSshSignInTitle(target)}</DialogTitle>
           <SshTargetLine target={target} />
           <DialogDescription>
-            Unlock your key{" "}
-            <span className="break-all font-mono text-xs">{abbreviateHomePath(keyPath)}</span> to
-            continue.
+            {shownKeyPath ? (
+              <>
+                Unlock your key{" "}
+                <span className="break-all font-mono text-xs">
+                  {abbreviateHomePath(shownKeyPath)}
+                </span>{" "}
+                to continue.
+              </>
+            ) : (
+              "Unlock your SSH key to continue."
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -126,6 +144,7 @@ export function SidebarUnlockSshKeyDialog({
             ) : null}
           </div>
           <p className="text-xs text-muted-foreground">{SSH_SIGN_IN_NOTE}</p>
+          <SshErrorDetailsDisclosure details={details} executionTargetId={executionTargetId} />
         </DialogPanel>
 
         <DialogFooter>

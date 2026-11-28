@@ -141,3 +141,28 @@ export function isMarkdownFilePath(pathValue: string): boolean {
   }
   return false;
 }
+
+/** Line count without splitting (large previews hold millions of lines). */
+export function countPreviewLines(contents: string): number {
+  let count = 1;
+  for (let index = contents.indexOf("\n"); index >= 0; index = contents.indexOf("\n", index + 1))
+    count += 1;
+  return count;
+}
+
+/** Lines `startLine`..`endLine` (1-based, inclusive), joined by `\n`, without splitting all. */
+export function selectPreviewLines(contents: string, startLine: number, endLine: number): string {
+  let start = 0;
+  for (let line = 1; line < startLine; line += 1) {
+    const next = contents.indexOf("\n", start);
+    if (next < 0) return "";
+    start = next + 1;
+  }
+  let end = start;
+  for (let line = startLine; line <= endLine; line += 1) {
+    const next = contents.indexOf("\n", end);
+    if (next < 0) return contents.slice(start);
+    end = line === endLine ? next : next + 1;
+  }
+  return contents.slice(start, end);
+}

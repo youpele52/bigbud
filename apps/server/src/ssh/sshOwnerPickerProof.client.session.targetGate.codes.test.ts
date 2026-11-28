@@ -20,6 +20,11 @@ describe("replay-safe classification", () => {
       expect(isReplaySafe({ kind: "proofWorkspaceGit", action } as never)).toBe(false);
   });
 
+  it("classifies the upstream lookup as a replay-safe read, not a mutation", () => {
+    expect(isReplaySafe({ kind: "proofWorkspaceGit", action: "upstreamRef" } as never)).toBe(true);
+    expect(isTemplateMutation("upstreamRef")).toBe(false);
+  });
+
   it("treats terminal input, writes and unknown verbs as unsafe", () => {
     for (const kind of ["proofTerminalInput", "proofWorkspaceWrite", "openProofTerminal", "nope"])
       expect(isReplaySafe({ kind } as never)).toBe(false);

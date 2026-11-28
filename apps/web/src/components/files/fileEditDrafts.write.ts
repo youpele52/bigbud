@@ -1,3 +1,4 @@
+import { readSshErrorDetails } from "../../lib/ssh.errorInfo";
 import { readNativeApi } from "../../rpc/nativeApi";
 import { pauseSaveWhileDisconnected } from "./fileEditDrafts.connection";
 import {
@@ -9,6 +10,7 @@ import {
   type DraftEntry,
   type WriteDisposition,
 } from "./fileEditDrafts.state";
+import { presentFilesErrorMessage } from "./FilesPanel.errors";
 
 export function scheduleFileEditSave(entry: DraftEntry): void {
   cancelFileEditTimer(entry);
@@ -104,17 +106,21 @@ async function save(entry: DraftEntry): Promise<void> {
   } catch (cause) {
     const disposition = dispatched ? writeDisposition(cause) : "not-dispatched";
     entry.failure = { contents, baseHash, hash: nextHash, operationId, disposition };
-    const detail = cause instanceof Error ? cause.message : String(cause);
+    const raw = cause instanceof Error ? cause.message : String(cause);
     const conflict =
       (typeof cause === "object" &&
         cause !== null &&
         "conflict" in cause &&
         cause.conflict === true) ||
-      /workspace file changed since it was read/i.test(detail);
+      /workspace file changed since it was read/i.test(raw);
+    const detail = presentFilesErrorMessage(raw, entry.executionTargetId);
+    // A conflict is about the file, not the host: its message carries no SSH specifics.
+    const sshDetails = conflict ? null : readSshErrorDetails(cause);
     entry.writing = false;
     update(entry, {
       ...entry.draft,
       status: disposition === "unknown" ? "error" : conflict ? "conflict" : "error",
+      sshDetails,
       retryAllowed: disposition === "not-dispatched",
       diskVerified: false,
       needsVerification: true,

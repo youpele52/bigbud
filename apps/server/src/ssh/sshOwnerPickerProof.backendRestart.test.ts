@@ -17,7 +17,7 @@ import { withBaselineServer } from "../server.sshOwnerBaseline.fixture.ts";
 import { attemptRawUpgrade } from "../server.test.remote.ts";
 import { withWsRpcClient, type WsRpcClient } from "../server.test.rpc.ts";
 import { REMOTE_TARGET_DISCONNECTED_MESSAGE } from "./sshTargetDisconnects.ts";
-import { SSH_HOST_TRUST_REQUIRED_PREFIX } from "./sshTargetUnavailable.ts";
+import { SSH_HOST_TRUST_REQUIRED_MESSAGE } from "./sshTargetUnavailable.ts";
 
 const host = "127.0.0.1";
 const entry = fileURLToPath(new URL("../bin.ts", import.meta.url));
@@ -250,9 +250,10 @@ it.skipIf(process.env.BIGBUD_TEST_SSH_OWNER_BACKEND_RESTART !== "1")(
         expect(await first.traffic()).toEqual(emptyTraffic);
         await expect(disconnected()).resolves.toEqual({ executionTargetIds: [] });
         const unknown = await fixture.rpc((client) => list(client).pipe(Effect.flip));
-        expect(unknown.message.startsWith(SSH_HOST_TRUST_REQUIRED_PREFIX)).toBe(true);
+        // The message is value-free; the challenge travels as a structured detail.
+        expect(unknown.message).toBe(SSH_HOST_TRUST_REQUIRED_MESSAGE);
         const { challengeId } = Schema.decodeUnknownSync(SshHostTrustChallenge)(
-          JSON.parse(unknown.message.slice(SSH_HOST_TRUST_REQUIRED_PREFIX.length)),
+          (unknown as { ssh?: { details?: { hostTrust?: unknown } } }).ssh?.details?.hostTrust,
         );
         expect(challengeId).toMatch(/^rust-dev:/);
         await expect(

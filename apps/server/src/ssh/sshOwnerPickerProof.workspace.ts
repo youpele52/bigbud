@@ -3,10 +3,10 @@ import type { WorkspaceDirectoryReadOwnerShape } from "../workspace/Services/Wor
 import type { WorkspaceFileReadOwnerShape } from "../workspace/Services/WorkspaceFileReadOwner.ts";
 import type { WorkspaceIndexReadOwnerShape } from "../workspace/Services/WorkspaceIndexReadOwner.ts";
 import type { WorkspaceMutationWatchOwnerShape } from "../workspace/Services/WorkspaceMutationWatchOwner.ts";
-import { decodeWorkspaceFilePreview } from "../workspace/WorkspaceFilePreview.ts";
 import { PickerProofOwnerError } from "./sshOwnerPickerProof.client.ts";
 import type { PickerProofWorkspaceClient } from "./sshOwnerPickerProof.client.workspace.ts";
 import { MAX_WORKSPACE_STAGED_WRITE_BYTES } from "./sshOwnerPickerProof.codec.workspace.mutation.ts";
+import { readOwnerFilePreview } from "./sshOwnerPickerProof.workspace.preview.ts";
 
 export function workspaceContentSearchForPickerProof(
   owner: PickerProofWorkspaceClient,
@@ -80,20 +80,9 @@ export function workspaceReadsForPickerProof(
   owner: PickerProofWorkspaceClient,
 ): WorkspaceFileReadOwnerShape {
   return {
-    async readFilePreview({ executionTargetId, cwd, relativePath }) {
-      const result = await owner.readProofWorkspaceFile({
-        executionTargetId,
-        workspaceRoot: cwd,
-        relativePath,
-        kind: "preview",
-      });
-      return {
-        contents: decodeWorkspaceFilePreview(result.data),
-        sizeBytes: result.sizeBytes,
-        truncated: result.truncated,
-        ...(result.sha256 ? { sha256: result.sha256 } : {}),
-      };
-    },
+    // Small UTF-8 files in one request; larger or non-UTF-8 files read whole and decoded (E4b).
+    // The host's own `test -w` verdict, not permission bits read on this side, marks read only.
+    readFilePreview: (input, signal) => readOwnerFilePreview(owner, input, signal),
     async readFileRange({ executionTargetId, cwd, relativePath, offset, maxBytes }) {
       const result = await owner.readProofWorkspaceFile({
         executionTargetId,

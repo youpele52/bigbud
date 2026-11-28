@@ -13,6 +13,8 @@ interface WorkspaceFileReadOwnerInput {
 export interface WorkspaceFileReadOwnerShape {
   readonly readFilePreview: (
     input: WorkspaceFileReadOwnerInput,
+    /** Cancels a long (E4b chunked) read between parts and at the owner's waits. */
+    signal?: AbortSignal,
   ) => Promise<Omit<ProjectReadFilePreviewResult, "relativePath">>;
   readonly readFileRange: (
     input: WorkspaceFileReadOwnerInput & { readonly offset: number; readonly maxBytes: number },

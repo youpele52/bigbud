@@ -72,7 +72,7 @@ describe("W2 T-files session-FS entry codec", () => {
   it("refuses unsafe operands before the wire", () => {
     const root = "/srv/work";
     for (const operation of [
-      { kind: "workspaceEntryInfo", workspaceRoot: "/", relativePath: "" },
+      { kind: "workspaceEntryInfo", workspaceRoot: "srv/work", relativePath: "" },
       { kind: "workspaceEntryInfo", workspaceRoot: root, relativePath: "../x" },
       { kind: "workspaceRename", workspaceRoot: root, relativePath: "a", destinationPath: "a" },
       { kind: "workspaceRename", workspaceRoot: root, relativePath: "a", destinationPath: "/b" },

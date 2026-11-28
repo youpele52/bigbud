@@ -7,6 +7,7 @@ import { MessageCopyButton } from "../common/MessageCopyButton";
 import { cn } from "~/lib/utils";
 import { readNativeApi } from "../../../rpc/nativeApi";
 import { getPassphraseProtectedSshKeyPath, getSshAuthFailureToastTitle } from "../../../lib/ssh";
+import { sshAuthModeFromText } from "../../../lib/ssh.errorInfo";
 import { presentSshErrorMessage } from "../../remote/SshSignIn.logic";
 import { describeSshTargetNow } from "../../remote/SshTargetLine.target";
 import { SidebarUnlockSshKeyDialog } from "../../sidebar/SidebarUnlockSshKeyDialog";
@@ -23,13 +24,14 @@ export const WorkEntryActionButtons = memo(function WorkEntryActionButtons(props
   const [sshKeyPassphrase, setSshKeyPassphrase] = useState("");
   const [sshKeyUnlockError, setSshKeyUnlockError] = useState<string | null>(null);
   const [isUnlockingSshKey, setIsUnlockingSshKey] = useState(false);
-  const sshKeyPath = useMemo(
-    () =>
-      executionTargetId && executionTargetId !== LOCAL_EXECUTION_TARGET_ID
-        ? getPassphraseProtectedSshKeyPath(workEntry.detail)
-        : null,
-    [executionTargetId, workEntry.detail],
-  );
+  // The key path from older servers' text; current servers' value-free text names no key, so
+  // the prompt keeps that text as its label and shows generic copy.
+  const sshKeyPath = useMemo(() => {
+    if (!executionTargetId || executionTargetId === LOCAL_EXECUTION_TARGET_ID) return null;
+    const detail = workEntry.detail?.trim();
+    if (!detail || sshAuthModeFromText(detail) !== "ssh-key-passphrase") return null;
+    return getPassphraseProtectedSshKeyPath(detail) ?? detail;
+  }, [executionTargetId, workEntry.detail]);
 
   const submitSshKeyUnlock = async () => {
     const passphrase = sshKeyPassphrase.trim();

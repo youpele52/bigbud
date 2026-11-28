@@ -30,3 +30,51 @@ export function localBackendFileEdit(
     executionTargetId?.startsWith("ssh:") ? "directSshPendingOwner" : "unsupportedTarget",
   );
 }
+
+const MAX_EDIT_COMPONENT_BYTES = 255;
+const MAX_EDIT_PATH_BYTES = 4_095;
+// ASCII-only case folding, like the owner and agent: `.BigBud-` is reserved too.
+const RESERVED_NAME = /^\.bigbud-/i;
+// UTF-8 encoding would silently replace an unpaired UTF-16 surrogate.
+const UNPAIRED_SURROGATE = /[\uD800-\uDFFF]/u;
+
+/**
+ * D10: any POSIX name is editable (spaces, quotes, `$`, newlines, a leading `-`, any Unicode as
+ * stored, NFC and NFD alike). Refused: an empty, `.` or `..` component, NUL, a backslash, a component over
+ * 255 UTF-8 bytes, the reserved `.bigbud-` prefix, and a path over 4095 bytes. The owner and the
+ * agent apply the same rules before touching the host.
+ */
+export function isEditableRelativePath(path: string): boolean {
+  return (
+    !path.includes("\0") &&
+    // A backslash is a separator on Windows; no transport addresses such a name.
+    !path.includes("\\") &&
+    !UNPAIRED_SURROGATE.test(path) &&
+    Buffer.byteLength(path) <= MAX_EDIT_PATH_BYTES &&
+    path
+      .split("/")
+      .every(
+        (part) =>
+          part.length > 0 &&
+          part !== "." &&
+          part !== ".." &&
+          Buffer.byteLength(part) <= MAX_EDIT_COMPONENT_BYTES &&
+          !RESERVED_NAME.test(part),
+      )
+  );
+}
+
+/** The host-side write check from a whole-file read (E4a); `undefined` claims nothing. */
+export interface HostWriteAccess {
+  readonly fileWritable?: boolean | undefined;
+  readonly folderWritable?: boolean | undefined;
+}
+
+/** A read-only capability when the host said the file or its folder can't be written. */
+export function hostWriteAccessReadOnly(
+  access: HostWriteAccess,
+): ProjectFileEditCapability | undefined {
+  if (access.fileWritable === false) return readOnlyFileEdit("fileNotWritable");
+  if (access.folderWritable === false) return readOnlyFileEdit("folderNotWritable");
+  return undefined;
+}

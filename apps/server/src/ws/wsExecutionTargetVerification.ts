@@ -12,6 +12,7 @@ import {
   type ServerInstallRemoteAgentInput,
   type ServerInstallRemoteAgentResult,
 } from "@bigbud/contracts";
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import { Effect } from "effect";
 import type {
   RemoteAgentHealth,
@@ -23,6 +24,7 @@ import {
   unlockProductionSshCredential,
   verifyProductionTarget,
 } from "../ssh/sshOwnerProductionPicker.ts";
+import { splitRawSshOutput, sshRpcFailure } from "../ssh/sshErrorDetails.ts";
 import { isRemoteAgentExecutionTarget } from "../remote-agent/remoteAgentDefault.ts";
 import { remoteAgentFailureMessage } from "../remote-agent/remoteAgentFailure.ts";
 import type {
@@ -47,8 +49,7 @@ export const verifyExecutionTargetEffect = Effect.fn("verifyExecutionTargetEffec
       }),
     catch: (cause) =>
       new ServerVerifyExecutionTargetError({
-        message: cause instanceof Error ? cause.message : "Failed to verify SSH execution target.",
-        cause,
+        ...sshRpcFailure(cause, "Failed to verify SSH execution target.", input.executionTargetId),
       }),
   });
   const usesRemoteAgent = isRemoteAgentExecutionTarget(input.executionTargetId);
@@ -65,14 +66,17 @@ export const verifyExecutionTargetEffect = Effect.fn("verifyExecutionTargetEffec
 
   const agent = yield* Effect.tryPromise({
     try: (signal) => remoteAgentHealth.verify(input.executionTargetId, signal),
-    catch: (cause) =>
-      new ServerVerifyExecutionTargetError({
-        message:
-          cause instanceof Error
-            ? `SSH access is available, but the configured remote agent is unavailable: ${cause.message}`
-            : "SSH access is available, but the configured remote agent is unavailable.",
-        cause,
-      }),
+    catch: (cause) => {
+      // Any OpenSSH output in the agent failure moves to the structured details.
+      const failure = sshRpcFailure(cause, "", input.executionTargetId);
+      return new ServerVerifyExecutionTargetError({
+        message: failure.message
+          ? `SSH access is available, but the configured remote agent is unavailable: ${failure.message}`
+          : "SSH access is available, but the configured remote agent is unavailable.",
+        ...(failure.ssh === undefined ? {} : { ssh: failure.ssh }),
+        cause: failure.cause,
+      });
+    },
   });
   if (agent.status === "install-required") {
     return {
@@ -212,16 +216,15 @@ export const installRemoteAgentEffect = Effect.fn("installRemoteAgentEffect")(fu
 /** The user-facing text for a refused in-app credential; the web re-prompts on it. */
 function credentialFailureMessage(
   cause: unknown,
-  executionTargetId: string,
   credential: "password" | "keyPassphrase",
 ): string {
   const code = (cause as { readonly code?: unknown } | undefined)?.code;
   if (code === "credentialRejected")
     return credential === "password"
-      ? `Incorrect password for ${executionTargetId}.`
+      ? `Incorrect password for ${SSH_HOST_PHRASE}.`
       : "Incorrect passphrase for this SSH key.";
   return cause instanceof Error && cause.message
-    ? cause.message
+    ? splitRawSshOutput(cause.message).message
     : "The SSH owner could not unlock this target.";
 }
 
@@ -243,7 +246,7 @@ export const unlockSshKeyEffect = Effect.fn("unlockSshKeyEffect")(function* (
       }),
     catch: (cause) =>
       new ServerUnlockSshKeyError({
-        message: credentialFailureMessage(cause, input.executionTargetId, "keyPassphrase"),
+        message: credentialFailureMessage(cause, "keyPassphrase"),
       }),
   });
 });
@@ -260,7 +263,7 @@ export const unlockSshPasswordEffect = Effect.fn("unlockSshPasswordEffect")(func
       }),
     catch: (cause) =>
       new ServerUnlockSshPasswordError({
-        message: credentialFailureMessage(cause, input.executionTargetId, "password"),
+        message: credentialFailureMessage(cause, "password"),
       }),
   });
 });

@@ -27,6 +27,8 @@ export async function readRemoteFile(input: {
   let totalBytes = 0;
   let truncated = false;
   let last: RemoteAgentReadFileResponse | undefined;
+  // Only the offset-0 reply carries the agent's host-side write check (E4a).
+  let first: RemoteAgentReadFileResponse | undefined;
   const boundedMaxBytes = Math.max(0, Math.floor(input.maxBytes));
 
   while (chunks.reduce((total, chunk) => total + chunk.byteLength, 0) < boundedMaxBytes) {
@@ -40,6 +42,7 @@ export async function readRemoteFile(input: {
       maxBytes: Math.min(MAX_REMOTE_READ_CHUNK_BYTES, boundedMaxBytes - receivedBytes),
     });
     last = response;
+    first ??= response;
     totalBytes = response.totalBytes;
     truncated = response.truncated;
     if (response.bytes.byteLength === 0) break;
@@ -61,8 +64,11 @@ export async function readRemoteFile(input: {
     truncated = last.truncated;
   }
 
+  const access = first ?? last;
   return {
     ...last,
+    ...(access.fileWritable === undefined ? {} : { fileWritable: access.fileWritable }),
+    ...(access.folderWritable === undefined ? {} : { folderWritable: access.folderWritable }),
     bytes: combineBytes(chunks),
     totalBytes,
     truncated: truncated || nextOffset < totalBytes,

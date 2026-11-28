@@ -48,6 +48,23 @@ export class WireWriter {
     this.varint(1);
   }
 
+  /** A proto3 `optional bool`: present `false` is written, absent (`undefined`) is not. */
+  fieldOptionalBool(field: number, value: boolean | undefined): void {
+    if (value === undefined) return;
+    this.tag(field, 0);
+    this.varint(value ? 1 : 0);
+  }
+
+  /** A proto3 `optional uint64`: present `0` is written, absent (`undefined`) is not. */
+  fieldOptionalUint(field: number, value: number | undefined): void {
+    if (value === undefined) return;
+    if (!Number.isSafeInteger(value) || value < 0) {
+      throw new RangeError(`protobuf uint must be a non-negative safe integer: ${value}`);
+    }
+    this.tag(field, 0);
+    this.varint(value);
+  }
+
   fieldUint(field: number, value: number): void {
     if (value === 0) return;
     if (!Number.isSafeInteger(value) || value < 0) {

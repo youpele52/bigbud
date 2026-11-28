@@ -24,15 +24,13 @@ import type { WorkspaceWatchShape } from "../Services/WorkspaceWatch.ts";
 import { RemoteWorkspaceRuntime as RemoteWorkspaceRuntimeService } from "../Services/WorkspaceRuntime.ts";
 import { makeRemoteWorkspaceWatch } from "../../remote-agent/remoteAgentWorkspaceWatch.ts";
 import { readRemoteFile } from "./WorkspaceRuntime.remote.read.ts";
+import { readRemoteFilePreview } from "./WorkspaceRuntime.remote.preview.ts";
 import { withRemoteReadReconnect } from "./WorkspaceRuntime.remote.reconnect.ts";
 import { makeRemoteWorkspaceContentSearch } from "./WorkspaceRuntime.remote.search.ts";
 import { makeRemoteWorkspaceEntrySearch } from "./WorkspaceRuntime.remote.searchEntries.ts";
 import { makeRemoteWorkspaceWriteFile } from "./WorkspaceRuntime.remote.write.ts";
 import { makeRemoteWorkspaceMutations } from "./WorkspaceRuntime.remote.mutations.ts";
 import type { WorkspaceMutationsShape } from "../Services/WorkspaceMutations.ts";
-import { guardedFileEdit, readOnlyFileEdit } from "../fileEditCapability.ts";
-
-const REMOTE_AGENT_WRITE_CAPABILITY = "workspace.write";
 import { remoteAgentRequestDigest } from "../../remote-agent/remoteAgentRequestDigest.ts";
 
 export interface RemoteAgentClientResolver {
@@ -46,8 +44,6 @@ export interface RemoteWorkspaceRuntimeShape {
   readonly watch: WorkspaceWatchShape;
   readonly mutations: WorkspaceMutationsShape;
 }
-
-const MAX_PREVIEW_BYTES = 5 * 1024 * 1024;
 
 function stableId(prefix: string, value: unknown): string {
   return `${prefix}-${createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 32)}`;
@@ -78,6 +74,7 @@ function projectEntry(entry: {
   readonly path: string;
   readonly isDirectory: boolean;
   readonly isFile: boolean;
+  readonly nameNotUtf8?: boolean;
 }): ProjectEntry {
   const parentPath = entry.path.includes("/")
     ? entry.path.slice(0, entry.path.lastIndexOf("/"))
@@ -86,6 +83,7 @@ function projectEntry(entry: {
     path: entry.path,
     kind: entry.isDirectory ? "directory" : entry.isFile ? "file" : "file",
     ...(parentPath ? { parentPath } : {}),
+    ...(entry.nameNotUtf8 ? { nameNotUtf8: true } : {}),
   };
 }
 
@@ -130,28 +128,16 @@ export function makeRemoteWorkspaceRuntime(
     "RemoteWorkspaceFiles.readFilePreview",
   )(function* (input: ProjectReadFilePreviewInput) {
     const target = remoteTarget(input.executionTargetId);
-    const id = operationId("read");
-    let canWrite = false;
-    const response = yield* Effect.tryPromise({
-      try: async () => {
-        return withRemoteReadReconnect({
+    const preview = yield* Effect.tryPromise({
+      try: (signal) =>
+        readRemoteFilePreview({
           resolver,
           target,
-          operation: async (client) => {
-            const handle = await open(client, target, input.cwd);
-            canWrite = client.connection.supportsCapability(REMOTE_AGENT_WRITE_CAPABILITY);
-            return readRemoteFile({
-              client,
-              workspaceHandle: handle,
-              path: input.relativePath,
-              operationId: id,
-              requestDigest: remoteAgentRequestDigest(input),
-              offset: 0,
-              maxBytes: MAX_PREVIEW_BYTES,
-            });
-          },
-        });
-      },
+          open,
+          preview: input,
+          operationId: operationId("read"),
+          signal,
+        }),
       catch: (cause) =>
         workspaceError({
           cwd: input.cwd,
@@ -160,41 +146,7 @@ export function makeRemoteWorkspaceRuntime(
           cause,
         }),
     });
-    if (response.totalBytes > MAX_PREVIEW_BYTES || response.truncated) {
-      return yield* new WorkspaceFileSystemError({
-        cwd: input.cwd,
-        relativePath: input.relativePath,
-        operation: "remoteWorkspace.readFilePreview",
-        detail: "File is too large to preview (maximum 5 MiB).",
-      });
-    }
-    if (response.bytes.includes(0)) {
-      return yield* new WorkspaceFileSystemError({
-        cwd: input.cwd,
-        relativePath: input.relativePath,
-        operation: "remoteWorkspace.readFilePreview",
-        detail: "File is not valid UTF-8 text and cannot be previewed.",
-      });
-    }
-    const contents = yield* Effect.try({
-      try: () => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(response.bytes),
-      catch: (cause) =>
-        new WorkspaceFileSystemError({
-          cwd: input.cwd,
-          relativePath: input.relativePath,
-          operation: "remoteWorkspace.readFilePreview",
-          detail: "File is not valid UTF-8 text and cannot be previewed.",
-          cause,
-        }),
-    });
-    return {
-      relativePath: input.relativePath,
-      contents,
-      sizeBytes: response.totalBytes,
-      truncated: false,
-      sha256: createHash("sha256").update(response.bytes).digest("hex"),
-      edit: canWrite ? guardedFileEdit : readOnlyFileEdit("agentTooOld"),
-    };
+    return { relativePath: input.relativePath, ...preview };
   });
 
   const writeFile = makeRemoteWorkspaceWriteFile({ resolve: resolver.resolve, remoteTarget, open });

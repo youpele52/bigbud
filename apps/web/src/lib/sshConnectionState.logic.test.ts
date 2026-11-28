@@ -60,6 +60,32 @@ describe("per-host SSH connection status", () => {
     expect(sshConnectionCheck(event("needsCredential")).check.authMode).toBeNull();
   });
 
+  it("reads a value-free prompt's kind and label from its structured details", () => {
+    const hostTrust = {
+      challengeId: "rust-owner:a",
+      host: "box",
+      keyType: "ED25519",
+      fingerprint: "SHA256:x",
+    };
+    const trust = sshConnectionCheck(
+      event("needsCredential", {
+        prompt: "SSH host trust is required for this SSH host. Verify the server fingerprint.",
+        promptDetails: { target: "ssh:box", hostTrust },
+      }),
+    ).check;
+    expect(trust).toMatchObject({ authMode: "host-trust", details: { hostTrust } });
+    const key = sshConnectionCheck(
+      event("needsCredential", {
+        prompt: "SSH key for this SSH host requires a passphrase. Enter it to unlock this target.",
+        promptDetails: { keyPath: "/home/u/.ssh/id" },
+      }),
+    ).check;
+    expect(key).toMatchObject({ authMode: "ssh-key-passphrase", promptLabel: "/home/u/.ssh/id" });
+    // A shown prompt keeps its details when the state names none.
+    const bare = sshConnectionCheck(event("needsCredential")).check;
+    expect(keepSignInPrompt("needsCredential", trust, bare).details).toEqual(trust.details);
+  });
+
   it("shows the state's own prompt, and keeps the shown one only when the state names none", () => {
     const fresh = sshConnectionCheck(
       event("needsCredential", {

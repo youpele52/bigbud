@@ -291,6 +291,8 @@ export const FilesPanelContent = memo(function FilesPanelContent({
       requestPending: rootDirectoryState?.requestPending,
       onRetryDirectory: handleRetryDirectory,
       error: rootDirectoryState?.error,
+      sshDetails: rootDirectoryState?.sshDetails,
+      executionTargetId: activeWorkspaceExecutionTargetId,
       entries: sortedRootEntries,
       pendingEntry: entryUi.pendingEntrySlot,
       workspaceRoot: activeWorkspaceRoot,

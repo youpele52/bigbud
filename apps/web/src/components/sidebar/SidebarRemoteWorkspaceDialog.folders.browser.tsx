@@ -100,6 +100,23 @@ describe("SidebarRemoteWorkspaceDialog — remote folders", () => {
     await expect.element(page.getByText(/your whole home folder the workspace/u)).toBeVisible();
   });
 
+  it("allows the remote root with the whole-machine note and no error", async () => {
+    const createProject = vi.fn<CreateProject>().mockResolvedValue({ ok: true });
+    baseApi();
+    await using _ = await mountHarness(createProject);
+
+    await openAddDialogWithHost();
+    await page.getByLabelText("Remote workspace path").fill("/");
+    await expect.element(page.getByText(/the whole machine the\s+workspace/u)).toBeVisible();
+    await expect
+      .element(page.getByLabelText("Remote workspace path"))
+      .not.toHaveAttribute("aria-invalid");
+    await page.getByRole("button", { name: "Add remote workspace" }).click();
+
+    await vi.waitFor(() => expect(createProject).toHaveBeenCalledOnce());
+    expect(createProject).toHaveBeenCalledWith(expect.objectContaining({ rawCwd: "/" }));
+  });
+
   it("unlocks a passphrase-protected key and retries browsing", async () => {
     const unlockSshKey = vi.fn().mockResolvedValue({ message: "Unlocked." });
     const listRemoteFolders = vi

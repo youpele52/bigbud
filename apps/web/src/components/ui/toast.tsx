@@ -236,16 +236,28 @@ function Toasts({ position, limit }: { position: ToastPosition; limit: number })
                   description={showErrorCopyButton ? toast.description : null}
                   hideCopyButton={!showErrorCopyButton}
                 />
-                {actionProps && (
+                {actionProps || toast.data?.secondaryAction ? (
                   <div className="flex shrink-0 items-center justify-end gap-2">
-                    <Toast.Action
-                      className={cn(buttonVariants({ size: "xs" }), "shrink-0")}
-                      data-slot="toast-action"
-                    >
-                      {actionProps.children}
-                    </Toast.Action>
+                    {toast.data?.secondaryAction ? (
+                      <button
+                        type="button"
+                        className={cn(buttonVariants({ size: "xs", variant: "ghost" }), "shrink-0")}
+                        data-slot="toast-secondary-action"
+                        onClick={toast.data.secondaryAction.onClick}
+                      >
+                        {toast.data.secondaryAction.label}
+                      </button>
+                    ) : null}
+                    {actionProps ? (
+                      <Toast.Action
+                        className={cn(buttonVariants({ size: "xs" }), "shrink-0")}
+                        data-slot="toast-action"
+                      >
+                        {actionProps.children}
+                      </Toast.Action>
+                    ) : null}
                   </div>
-                )}
+                ) : null}
               </Toast.Content>
             </Toast.Root>
           );

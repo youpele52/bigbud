@@ -6,7 +6,7 @@ import { RemoteRuntimeUpdateSetupAuthority } from "@bigbud/contracts/server/rpc.
 import type { RemoteRuntimeUpdateError } from "@bigbud/contracts/server/remoteBackendUpdate.ts";
 import { ProviderProvisioningSetupAuthority } from "@bigbud/contracts/server/rpc.providerProvisioning.ts";
 import type { ProviderProvisioningError } from "@bigbud/contracts/server/providerProvisioning.ts";
-import { RpcSerialization, RpcServer } from "effect/unstable/rpc";
+import { RpcSchema, RpcSerialization, RpcServer } from "effect/unstable/rpc";
 import type * as RpcMiddleware from "effect/unstable/rpc/RpcMiddleware";
 
 const allowRetentionMutations: RpcMiddleware.RpcMiddleware<
@@ -45,17 +45,17 @@ interface BrowserWsRpcHarnessOptions {
   ) => ReadonlyArray<unknown> | undefined;
 }
 
-const STREAM_METHODS = new Set<string>([
-  WS_METHODS.gitRunStackedAction,
-  WS_METHODS.subscribeOrchestrationDomainEvents,
-  WS_METHODS.subscribeTerminalEvents,
-  WS_METHODS.subscribeTerminalSession,
-  WS_METHODS.subscribeServerConfig,
-  WS_METHODS.subscribeServerLifecycle,
-  WS_METHODS.subscribeThinkingActivityDeltas,
-]);
-
 const ALL_RPC_METHODS = Array.from(WsRpcGroup.requests.keys());
+
+/**
+ * Every `stream: true` RPC, read from the group: a stream answered as a unary `{}` crashes the
+ * RpcServer, whose connection-level Defect retires the client's socket as a protocol failure.
+ */
+const STREAM_METHODS = new Set<string>(
+  Array.from(WsRpcGroup.requests.values())
+    .filter((rpc) => RpcSchema.isStreamSchema(rpc.successSchema))
+    .map((rpc) => rpc._tag),
+);
 
 function normalizeRequest(tag: string, payload: unknown): NormalizedWsRpcRequestBody {
   if (payload && typeof payload === "object" && !Array.isArray(payload)) {

@@ -61,6 +61,8 @@ mod windows_dispatcher;
 mod windows_picker;
 #[cfg(windows)]
 mod windows_transport;
+#[cfg(unix)]
+mod workspace_root;
 
 #[cfg(any(unix, windows))]
 mod v1 {

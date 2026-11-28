@@ -73,7 +73,8 @@ fn writes_preserve_existing_unix_permission_bits() {
     let root = TestRoot::new();
     let workspace = WorkspaceRoot::open(&root.0).unwrap();
     let expected_sha256 = format!("{:x}", Sha256::digest(b"replacement"));
-    for mode in [0o755, 0o751, 0o640, 0o444, 0o2750, 0o4750, 0o1700] {
+    // A mode without owner write is refused instead (E4a, `access.tests.rs`).
+    for mode in [0o755, 0o751, 0o640, 0o644, 0o2750, 0o4750, 0o1700] {
         let name = format!("file-{mode:o}");
         let path = root.0.join(&name);
         fs::write(&path, b"original").unwrap();

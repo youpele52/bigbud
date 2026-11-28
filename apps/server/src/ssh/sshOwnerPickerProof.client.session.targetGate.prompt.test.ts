@@ -3,8 +3,12 @@ import { setTimeout as delay } from "node:timers/promises";
 import { expect, it } from "vitest";
 
 import { makeTargetGate } from "./sshOwnerPickerProof.client.session.targetGate.ts";
+import type { TargetGateChange } from "./sshOwnerPickerProof.client.session.targetGate.types.ts";
 import type { HandshakeAttempt } from "./sshOwnerPickerProof.client.session.targetGate.wait.ts";
-import { SshTargetAuthRequiredError } from "./sshTargetUnavailable.ts";
+import {
+  buildSshKeyPassphraseRequiredMessage,
+  SshTargetAuthRequiredError,
+} from "./sshTargetUnavailable.ts";
 
 /**
  * Found live on a Linux VM: after a password host dropped and came back, requests already past
@@ -47,4 +51,28 @@ it("one prompt when requests already in flight meet a sign-in requirement", asyn
   expect(results.filter((result) => result === "prompt")).toHaveLength(1);
   expect(results.filter((result) => result === "ok")).toHaveLength(5);
   expect(gate.state()).toBe("connected");
+});
+
+it("publishes a prompt's value-free text with its structured details apart", async () => {
+  const changes: TargetGateChange[] = [];
+  const details = { target: "ssh:box", keyPath: "/home/u/.ssh/id_ed25519" };
+  const prompt = new SshTargetAuthRequiredError(
+    "ssh:box",
+    "ssh-key-passphrase",
+    buildSshKeyPassphraseRequiredMessage(),
+    details,
+  );
+  const gate = makeTargetGate({
+    sleep: async () => undefined,
+    onChange: (change) => changes.push(change),
+    handshake: async ({ onDispatch }: HandshakeAttempt) => {
+      onDispatch();
+      throw prompt;
+    },
+  });
+  await gate.run("listFolders", async () => "never").catch(() => undefined);
+  const needs = changes.find((change) => change.phase === "needsCredential");
+  expect(needs?.prompt).toBe(buildSshKeyPassphraseRequiredMessage());
+  expect(needs?.prompt).not.toContain("id_ed25519");
+  expect(needs?.promptDetails).toEqual(details);
 });

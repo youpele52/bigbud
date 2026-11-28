@@ -14,19 +14,10 @@ import {
 } from "../ssh/sshOwnerPickerProof.workspace.ts";
 import type { WorkspaceFilesShape } from "../workspace-runtime/Services/WorkspaceFiles.ts";
 import type { WorkspaceRuntimeShape } from "../workspace-runtime/Services/WorkspaceRuntime.ts";
-import { IGNORED_DIRECTORY_NAMES } from "../workspace/Layers/WorkspaceEntries.constants.ts";
-import {
-  buildOwnedRemoteWorkspaceIndex,
-  listRemoteWorkspaceDirectory,
-} from "../workspace/Layers/WorkspaceEntries.remote.ts";
+import { buildOwnedRemoteWorkspaceIndex } from "../workspace/Layers/WorkspaceEntries.remote.ts";
 import { limitSearchResult } from "../workspace/Layers/WorkspaceFileSystem.search.ts";
 import { watchRemoteDirectoryViaSsh } from "../workspace/Layers/WorkspaceFileSystem.remoteWatch.ts";
-import {
-  isPathInIgnoredDirectory,
-  rankWorkspaceIndex,
-  toSearchableWorkspaceEntry,
-} from "../workspace/Layers/WorkspaceEntriesSearch.ts";
-import type { WorkspaceDirectoryReadOwnerShape } from "../workspace/Services/WorkspaceDirectoryReadOwner.ts";
+import { rankWorkspaceIndex } from "../workspace/Layers/WorkspaceEntriesSearch.ts";
 import { WorkspaceEntriesError } from "../workspace/Services/WorkspaceEntries.ts";
 import type { WorkspaceFileReadOwnerShape } from "../workspace/Services/WorkspaceFileReadOwner.ts";
 import { WorkspaceFileSystemError } from "../workspace/Services/WorkspaceFileSystem.ts";
@@ -35,6 +26,7 @@ import {
   WorkspacePaths,
 } from "../workspace/Services/WorkspacePaths.ts";
 
+import { projectDirectoryEntries } from "./wsSshOwnerDev.workspace.listing.ts";
 import {
   guardedPreview,
   writeGuardedDevWorkspaceFile,
@@ -97,30 +89,6 @@ const fileError = (
     ...(input.relativePath === undefined ? {} : { relativePath: input.relativePath }),
     ...(cause === undefined ? { retryable: false } : { cause }),
   });
-
-function projectDirectoryEntries(
-  relativeDir: string,
-  entries: Awaited<ReturnType<WorkspaceDirectoryReadOwnerShape["listDirectory"]>>["entries"],
-) {
-  return listRemoteWorkspaceDirectory(
-    entries.flatMap(({ name, directory }) => {
-      if (!name || name === "." || name === ".." || /[/\\]/.test(name) || name.includes("\0")) {
-        return [];
-      }
-      const path = relativeDir ? `${relativeDir}/${name}` : name;
-      return isPathInIgnoredDirectory(path, IGNORED_DIRECTORY_NAMES)
-        ? []
-        : [
-            toSearchableWorkspaceEntry({
-              path,
-              kind: directory ? "directory" : "file",
-              ...(relativeDir ? { parentPath: relativeDir } : {}),
-            }),
-          ];
-    }),
-    relativeDir,
-  );
-}
 
 /** Only installed for the selected normal-dev WebSocket route. Never dispatch SSH to its default runtime. */
 export const withWsSshOwnerDevWorkspace = (
@@ -196,20 +164,32 @@ export const withWsSshOwnerWorkspace = Effect.fn("withWsSshOwnerWorkspace")(func
   const readFile = <A>(
     input: FileInput,
     operation: string,
-    read: (files: WorkspaceFileReadOwnerShape, request: OwnerFileInput) => Promise<A>,
+    read: (
+      files: WorkspaceFileReadOwnerShape,
+      request: OwnerFileInput,
+      signal: AbortSignal,
+    ) => Promise<A>,
   ) =>
     Effect.gen(function* () {
       const binding = bindingFor(input);
       if (typeof binding === "string") return yield* fileError(input, operation, binding);
       const { relativePath } = yield* resolvePath(input.relativePath, binding);
       const result = yield* Effect.tryPromise({
-        try: () =>
-          binding.withOwner(binding.targetId, (owner) =>
-            read(workspaceReadsForPickerProof(owner), {
-              cwd: binding.workspaceRoot,
-              executionTargetId: binding.targetId,
-              relativePath,
-            }),
+        // The caller's interruption reaches the target's connection waits and each request.
+        try: (signal) =>
+          binding.withOwner(
+            binding.targetId,
+            (owner) =>
+              read(
+                workspaceReadsForPickerProof(owner),
+                {
+                  cwd: binding.workspaceRoot,
+                  executionTargetId: binding.targetId,
+                  relativePath,
+                },
+                signal,
+              ),
+            signal,
           ),
         catch: (cause) => fileError(input, operation, errorDetail(cause), cause),
       });
@@ -226,8 +206,8 @@ export const withWsSshOwnerWorkspace = Effect.fn("withWsSshOwnerWorkspace")(func
       listDirectory,
       readFilePreview: (input) =>
         isWsSshOwnerWorkspaceTarget(input.executionTargetId)
-          ? readFile(input, "workspaceFileSystem.readFilePreviewRemote", (files, request) =>
-              files.readFilePreview(request),
+          ? readFile(input, "workspaceFileSystem.readFilePreviewRemote", (files, request, signal) =>
+              files.readFilePreview(request, signal),
             ).pipe(Effect.map((preview) => guardedPreview(preview, guardedWriteFor(input))))
           : runtime.files.readFilePreview(input),
       readFileRange: (input) =>

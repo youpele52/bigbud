@@ -2,10 +2,15 @@ import type { ThreadId } from "@bigbud/contracts";
 
 import type { TerminalAgentKind } from "../../stores/terminal/terminal.store.agentKind";
 import type { ThreadTerminalLiveness } from "../../stores/terminal/terminalLiveness.store";
+import type {
+  RunningTerminalIdentity,
+  RunningTerminalListRow,
+  RunningTerminalState,
+} from "../terminal/RunningTerminalList.logic";
 import { livenessForThreadPanes } from "./SidebarThreadRow.status";
 
 /** Row tone: blue while a program runs, amber while an idle warning is pending, muted otherwise. */
-export type ProjectTerminalState = "busy" | "idle" | "closing";
+export type ProjectTerminalState = Extract<RunningTerminalState, "busy" | "idle" | "closing">;
 
 export interface ProjectTerminalRow {
   readonly threadId: ThreadId;
@@ -16,16 +21,15 @@ export interface ProjectTerminalRow {
   /** The user's rename, else the agent's name, else the tab label ("Terminal 2"). */
   readonly title: string;
   readonly agent: TerminalAgentKind | null;
+  /** A rename or tab label: never numbered when names repeat. */
+  readonly fixed?: boolean | undefined;
   readonly state: ProjectTerminalState;
   /** Whole minutes until the idle close, while `state` is `closing`. */
   readonly closesInMinutes: number | null;
 }
 
 /** How the popover names one terminal. */
-export interface ProjectTerminalIdentity {
-  readonly title: string;
-  readonly agent: TerminalAgentKind | null;
-}
+export type ProjectTerminalIdentity = RunningTerminalIdentity;
 
 export interface ProjectTerminalThread {
   readonly threadId: ThreadId;
@@ -74,7 +78,7 @@ export function projectTerminalRows(input: {
   const rows = input.threads.flatMap((thread) =>
     Object.entries(visibleThreadLiveness(thread))
       .map(([terminalId, entry]): ProjectTerminalRow => {
-        const { title, agent } = input.identify(thread.threadId, terminalId);
+        const { title, agent, fixed } = input.identify(thread.threadId, terminalId);
         const { state, closesInMinutes } = rowState(entry.busy, entry.idleClosesAt, input.nowMs);
         return {
           threadId: thread.threadId,
@@ -83,6 +87,7 @@ export function projectTerminalRows(input: {
           terminalId,
           title,
           agent,
+          fixed,
           state,
           closesInMinutes,
         };
@@ -90,11 +95,6 @@ export function projectTerminalRows(input: {
       .toSorted((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true })),
   );
   return rows;
-}
-
-/** The dot's meaning, for its tooltip and screen readers. */
-export function projectTerminalStateLabel(state: ProjectTerminalState): string {
-  return state === "busy" ? "Busy" : state === "closing" ? "Idle, closing soon" : "Idle";
 }
 
 /** The row's second line: only the idle-close countdown, which the dot cannot convey. */
@@ -115,4 +115,38 @@ export function idleProjectTerminals(
   rows: ReadonlyArray<ProjectTerminalRow>,
 ): ProjectTerminalRow[] {
   return rows.filter((row) => row.state !== "busy");
+}
+
+/** A project row as the shared running-terminal list shows it. */
+export function toRunningTerminalListRow(
+  row: ProjectTerminalRow,
+): ProjectTerminalRow & RunningTerminalListRow {
+  return {
+    ...row,
+    key: `${row.threadId}:${row.terminalId}`,
+    detail: projectTerminalDetailText(row),
+    tooltip: projectTerminalLocationText(row),
+    marker: null,
+    order: `${row.threadId}:${row.terminalId}`,
+  };
+}
+
+/**
+ * The header badge: open panes as the number, background shells as a muted "+N" after it, so
+ * the familiar count keeps its meaning. The tooltip spells both out.
+ */
+export function projectTerminalBadgeText(input: {
+  readonly open: number;
+  readonly background: number;
+  readonly title?: string | undefined;
+}): { readonly label: string; readonly tooltip: string } {
+  const plural = input.open === 1 ? "terminal" : "terminals";
+  const where = input.title ? ` in ${input.title}` : "";
+  if (input.background === 0)
+    return {
+      label: `${input.open} running ${plural}${where}`,
+      tooltip: `${input.open} running ${plural}`,
+    };
+  const tooltip = `${input.open} open · ${input.background} in background`;
+  return { label: `${tooltip}${where}`, tooltip };
 }

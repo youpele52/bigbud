@@ -73,12 +73,13 @@ describe("in-app credential through the production owner", () => {
     expect(passphrase.every((byte) => byte === 0) && newline.every((b) => b === 0)).toBe(true);
   });
 
-  it("maps a required credential to the prompts the web client parses", async () => {
+  it("maps a required credential to value-free prompts with structured details", async () => {
     const password = await credentialRequiredError(
       { targetId: "t", inspectCredential: async () => locked },
       "ssh:host=h",
     );
-    expect(password?.message).toMatch(/^SSH password is required for ssh:host=h\./u);
+    expect(password?.message).toMatch(/^SSH password is required for this SSH host\./u);
+    expect(password?.details).toEqual({ target: "ssh:host=h" });
     const key = await credentialRequiredError(
       {
         targetId: "t",
@@ -91,9 +92,8 @@ describe("in-app credential through the production owner", () => {
       },
       "ssh:host=h",
     );
-    expect(key?.message).toMatch(
-      /^SSH key '\/home\/u\/\.ssh\/id_ed25519' requires a passphrase\./u,
-    );
+    expect(key?.message).toMatch(/^SSH key for this SSH host requires a passphrase\./u);
+    expect(key?.details).toEqual({ target: "ssh:host=h", keyPath: "/home/u/.ssh/id_ed25519" });
     expect(key?.authMode).toBe("ssh-key-passphrase");
   });
 });

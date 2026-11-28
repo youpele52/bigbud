@@ -7,6 +7,7 @@ import type { SshConfigAliasHint } from "./sshConfigProfileAliases.ts";
 import { parseSshExecutionTarget } from "./sshExecutionTarget.ts";
 import { isDescriptorHost, validateTargetDescriptor } from "./sshOwnerPickerProof.codec.target.ts";
 import type { SshOwnerTargetDescriptor } from "./sshOwnerProductionClient.launch.ts";
+import { overridesAlias, resolveStructuredAlias } from "./sshOwnerProductionTargets.alias.ts";
 import { firstDefaultIdentity } from "./sshOwnerProductionTargets.identities.ts";
 
 /**
@@ -19,9 +20,11 @@ import { firstDefaultIdentity } from "./sshOwnerProductionTargets.identities.ts"
  * unchanged: the owner resolves it, never this process. An alias whose key lives
  * only in an agent is an agent-mode descriptor (U33). Anything that cannot be
  * determined is a typed refusal rather than a guess. A password target names an identity only when one is configured;
- * its master authenticates only with the password entered in the app. A password target whose
- * host is a declared config alias is an alias descriptor (as plain `ssh` applies the alias, its
- * ProxyJump route included); it names no identity.
+ * its master authenticates only with the password entered in the app. A structured target whose
+ * host is a declared config alias (any auth mode or transport, as the workspace dialog saves an
+ * SSH-config host) is an alias descriptor, as plain `ssh` applies the alias, its ProxyJump route
+ * included; explicit fields that differ from the alias win (`sshOwnerProductionTargets.alias`).
+ * A password alias names no identity.
  *
  * @module sshOwnerProductionTargets
  */
@@ -35,11 +38,30 @@ export type SshOwnerTargetRefusalReason =
   | "host-invalid"
   | "config-unreadable"
   | "config-refused"
-  | "descriptor-invalid";
+  | "descriptor-invalid"
+  | "alias-override";
+
+/** Plain-language text per refusal; the typed `reason` stays on the error for logic. */
+const REFUSAL_MESSAGES: Record<SshOwnerTargetRefusalReason, string> = {
+  "not-ssh-target": "This workspace is not an SSH workspace.",
+  "password-auth": "A password sign-in needs the host's details. Edit the workspace and retry.",
+  "no-identity":
+    "No SSH key was found for this host. Choose a key, set IdentityFile in your SSH config, or sign in with a password.",
+  "no-known-hosts":
+    "Your SSH known_hosts file was not found. Connect to the host once with ssh, or set UserKnownHostsFile in your SSH config.",
+  "no-user": "No SSH user is set for this host. Enter a user, or set User in your SSH config.",
+  "host-invalid": "The SSH host name is not valid. Check the host name.",
+  "config-unreadable": "Your SSH config could not be read. Check its permissions and retry.",
+  "config-refused":
+    "The SSH config for this host could not be used. Check that the host is declared in your SSH config and uses only supported settings.",
+  "descriptor-invalid": "The SSH settings for this host are not valid. Review them and retry.",
+  "alias-override":
+    "This host's SSH config connects through a jump host or proxy command, which cannot be combined with a different user, port or key. Clear those fields to use the SSH config's values, or change them in the SSH config.",
+};
 
 export class SshOwnerTargetRefusal extends Error {
   constructor(readonly reason: SshOwnerTargetRefusalReason) {
-    super(`The SSH owner cannot resolve this target (${reason}); it stays refused.`);
+    super(REFUSAL_MESSAGES[reason]);
     this.name = "SshOwnerTargetRefusal";
   }
 }
@@ -138,13 +160,15 @@ export function descriptorServesTarget(
 ): boolean {
   if (descriptor.kind !== "alias") return descriptor.targetId === targetId;
   if (`ssh:${descriptor.targetId}` === targetId) return true;
-  // A password alias is named by a structured id whose host is the alias.
+  // A structured id whose host is the alias names it too (any auth mode or transport), unless
+  // it overrides the alias (that resolves to a structured descriptor instead).
   const target = parseSshExecutionTarget(targetId);
   return (
-    descriptor.authMode === "password" &&
-    target?.authMode === "password" &&
+    target !== null &&
     target.executionTargetId.includes("=") &&
-    target.host === descriptor.targetId
+    target.host === descriptor.targetId &&
+    (target.authMode === "password") === (descriptor.authMode === "password") &&
+    !overridesAlias(target, descriptor)
   );
 }
 
@@ -166,21 +190,18 @@ export async function resolveProductionTargetDescriptor(
   const parameterised = target.executionTargetId.includes("=");
   if (password && !parameterised) throw new SshOwnerTargetRefusal("password-auth");
   const { hint, auth, scope, declared } = await readHostConfig(home, target.host, !parameterised);
-  // A password target naming a declared alias uses that alias, as plain `ssh` does. Explicit
-  // user, port or key fields must not contradict it (the owner re-resolves the alias exactly).
-  const passwordAlias = password && declared === true && hint !== undefined;
-  if (
-    passwordAlias &&
-    (target.keyPath !== undefined ||
-      (target.user !== undefined && target.user !== hint.user) ||
-      (target.port !== undefined && target.port !== hint.port))
-  )
-    throw new SshOwnerTargetRefusal("config-refused");
-  const kind = !parameterised || passwordAlias ? "alias" : "structured";
+  // A structured target naming a declared alias uses that alias, as plain `ssh` does, in every
+  // auth mode; explicit fields that differ win over it (`sshOwnerProductionTargets.alias`).
+  const structuredAlias =
+    parameterised && declared === true && hint !== undefined
+      ? resolveStructuredAlias(target, hint)
+      : undefined;
+  if (structuredAlias === "override-refused") throw new SshOwnerTargetRefusal("alias-override");
+  const kind = !parameterised || structuredAlias === "alias" ? "alias" : "structured";
   if (kind === "alias" && !hint) throw new SshOwnerTargetRefusal("config-refused");
+  const passwordAlias = password && kind === "alias";
   // U17: no IdentityFile means OpenSSH's default keys, as the owner resolves them.
-  const configuredIdentity = target.keyPath ?? auth.identityFile;
-  const identity = configuredIdentity ?? (await firstDefaultIdentity(home));
+  const identity = target.keyPath ?? auth.identityFile ?? (await firstDefaultIdentity(home));
   // U33: an alias whose key lives only in an agent (an `IdentityAgent` such as 1Password, or
   // the launcher's `SSH_AUTH_SOCK`) names its `.pub`, or no key file at all.
   const agentOnly =
@@ -194,7 +215,8 @@ export async function resolveProductionTargetDescriptor(
   // Without a configured file, OpenSSH's documented default must exist.
   if (configuredTrust === undefined && !(await exists(knownHostsFile)))
     throw new SshOwnerTargetRefusal("no-known-hosts");
-  const host = kind === "alias" ? (hint?.hostName ?? target.host) : target.host;
+  // An alias, or an override of one, dials the alias's `HostName`; never the alias name itself.
+  const host = kind === "alias" || structuredAlias ? (hint?.hostName ?? target.host) : target.host;
   if (!isDescriptorHost(host)) throw new SshOwnerTargetRefusal("host-invalid");
   const user = target.user ?? hint?.user;
   if (!user) throw new SshOwnerTargetRefusal("no-user");

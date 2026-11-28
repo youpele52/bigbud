@@ -83,7 +83,11 @@ impl WorkspaceRoot {
                 let name = entry.file_name();
                 // The wire path is UTF-8. An unrepresentable discovered candidate
                 // must not prevent searching its representable siblings.
-                if name.to_str().is_none() {
+                // On Unix a backslash is part of a name that no read accepts (see `wire_path`).
+                if name
+                    .to_str()
+                    .is_none_or(|name| cfg!(unix) && name.contains('\\'))
+                {
                     continue;
                 }
                 if metadata.is_dir() && IGNORED_DIRECTORIES.iter().any(|ignored| name == *ignored) {
@@ -178,6 +182,7 @@ impl WorkspaceRoot {
             is_file: metadata.is_file(),
             size_bytes: metadata.len(),
             modified_unix_ms: super::metadata_modified_unix_ms(metadata)?,
+            name_not_utf8: false,
         })
     }
 }

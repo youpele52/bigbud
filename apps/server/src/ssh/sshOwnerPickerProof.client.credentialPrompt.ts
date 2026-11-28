@@ -1,16 +1,17 @@
 import type { PickerProofOperation } from "./sshOwnerPickerProof.codec.ts";
 import type { Outcome } from "./sshOwnerPickerProof.codec.outcome.ts";
 import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
-import { buildSshKeyPassphraseRequiredMessage } from "./sshOwnerProductionCredential.prompt.ts";
 import {
+  buildSshKeyPassphraseRequiredMessage,
   buildSshPasswordRequiredMessage,
   SshTargetAuthRequiredError,
 } from "./sshTargetUnavailable.ts";
 
 /**
  * Turns an owner `credentialRequired` refusal on any bound-target verb (picker, provider,
- * terminal, Git, workspace, shell) into the typed prompt error the web client already parses,
- * so every path opens the same in-app password or passphrase dialog and retries its action.
+ * terminal, Git, workspace, shell) into the typed prompt error (value-free message, structured
+ * details) the web client reads, so every path opens the same in-app password or passphrase
+ * dialog and retries its action.
  * The credential kind comes from one `inspectCredential` on the same target; any other error
  * passes through unchanged.
  *
@@ -35,13 +36,15 @@ export async function credentialPromptFor(
     return new SshTargetAuthRequiredError(
       runtimeId,
       "password",
-      buildSshPasswordRequiredMessage(runtimeId),
+      buildSshPasswordRequiredMessage(),
+      { target: runtimeId },
     );
   if (state?.credential === "keyPassphrase" && state.identity)
     return new SshTargetAuthRequiredError(
       runtimeId,
       "ssh-key-passphrase",
-      buildSshKeyPassphraseRequiredMessage(state.identity),
+      buildSshKeyPassphraseRequiredMessage(),
+      { target: runtimeId, keyPath: state.identity },
     );
   return error;
 }

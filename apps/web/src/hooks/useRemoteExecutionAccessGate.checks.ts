@@ -2,6 +2,7 @@ import {
   isSshUnreachableMessage,
   presentSshErrorMessage,
 } from "../components/remote/SshSignIn.logic";
+import { sshErrorDetailsToastAction } from "../components/remote/SshErrorDetailsDialog.store";
 import { describeSshTargetNow } from "../components/remote/SshTargetLine.target";
 import { toastManager } from "../components/ui/toast";
 import type { RemoteExecutionCheckState } from "../stores/remoteAccess/remoteAccess.store";
@@ -16,6 +17,7 @@ import {
   resolveRemoteExecutionFailureStatus,
   resolveRemoteExecutionVerifiedStatus,
 } from "./useRemoteExecutionAccessGate.shared";
+import { readSshErrorInfo } from "../lib/ssh.errorInfo";
 
 /**
  * The toast text for a check. With the target, internal SSH target ids read as the target's
@@ -102,18 +104,39 @@ export function ensureBackgroundRemoteExecutionToast(input: {
   }, REMOTE_EXECUTION_BACKGROUND_TOAST_INTERVAL_MS);
 }
 
+/** A toast's "Show details" for a check with structured specifics (target, raw SSH output). */
+function detailsAction(
+  title: string,
+  description: string,
+  check: Pick<RemoteExecutionCheckState, "details">,
+  executionTargetId: string,
+) {
+  const action = sshErrorDetailsToastAction({
+    title,
+    message: description,
+    details: check.details,
+    executionTargetId,
+  });
+  return action ? { secondaryAction: action } : {};
+}
+
 export function showRemoteExecutionFailureToast(input: {
   readonly executionTargetId: string;
   readonly unavailableTitle?: string;
-  readonly check: Pick<RemoteExecutionCheckState, "message" | "tip">;
+  readonly check: Pick<RemoteExecutionCheckState, "message" | "tip" | "details">;
   readonly retry: () => Promise<void> | void;
 }) {
+  const title = input.unavailableTitle ?? "Remote project unavailable";
+  const description = formatRemoteExecutionToastDescription(input.check, input.executionTargetId);
   const toast = {
     type: "error" as const,
-    title: input.unavailableTitle ?? "Remote project unavailable",
-    description: formatRemoteExecutionToastDescription(input.check, input.executionTargetId),
+    title,
+    description,
     // Actionable failure: show the whole reason and tip with Retry, never an inner scrollbar.
-    data: { fitContent: true },
+    data: {
+      fitContent: true,
+      ...detailsAction(title, description, input.check, input.executionTargetId),
+    },
     actionProps: {
       children: "Retry",
       onClick: () => {
@@ -156,10 +179,13 @@ function notifyRemoteExecutionCheckCompleted(executionTargetId: string) {
     return;
   }
   if (check.status === "auth_required") {
+    const title = "Remote authentication required";
+    const description = formatRemoteExecutionToastDescription(check, executionTargetId);
     toastManager.add({
       type: "warning",
-      title: "Remote authentication required",
-      description: formatRemoteExecutionToastDescription(check, executionTargetId),
+      title,
+      description,
+      data: detailsAction(title, description, check, executionTargetId),
     });
     return;
   }
@@ -217,7 +243,7 @@ export function startRemoteExecutionCheck(input: {
           .getState()
           .setExecutionTargetCheck(
             input.executionTargetId,
-            resolveRemoteExecutionFailureStatus(errorMessage),
+            resolveRemoteExecutionFailureStatus(errorMessage, readSshErrorInfo(error)),
           );
       } finally {
         notifyRemoteExecutionCheckCompleted(input.executionTargetId);

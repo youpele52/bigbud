@@ -5,7 +5,12 @@ import { readNativeApi } from "../../rpc/nativeApi";
 import { useStore } from "../../stores/main/main.store";
 import { isSshExecutionTargetId } from "../sidebar/Sidebar.remoteWorkspaces.logic";
 import { resolveSshHostDisplayName } from "./SshHostDisplayName.logic";
-import { describeSshTarget, type SshTargetDescriptor } from "./SshTargetLine.logic";
+import {
+  describeSshTarget,
+  formatSshTargetName,
+  nameSshHostPhrase,
+  type SshTargetDescriptor,
+} from "./SshTargetLine.logic";
 
 /** The backend's SSH config aliases change rarely; one listing serves every prompt for a while. */
 const CONFIG_HOSTS_TTL_MS = 5 * 60_000;
@@ -87,4 +92,13 @@ export function describeSshTargetNow(
     readCachedSshConfigHosts(),
     resolveSshHostDisplayName(executionTargetId, useStore.getState().projects),
   );
+}
+
+/**
+ * Server text with its neutral SSH host phrase replaced by the target's name (Display name,
+ * else alias, else `user@host`). Server errors never carry the host; the web names it here.
+ */
+export function nameSshHostNow(text: string, executionTargetId: string | null | undefined): string {
+  const target = describeSshTargetNow(executionTargetId);
+  return nameSshHostPhrase(text, target ? formatSshTargetName(target) : null);
 }

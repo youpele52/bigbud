@@ -103,7 +103,10 @@ impl WorkspaceRoot {
                 .map_err(|_| WorkspaceError::InvalidPath(relative_path.to_owned()))?;
             let last = index + 1 == components.len();
             let flags = if last {
-                libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW
+                // O_NONBLOCK: a FIFO swapped in at the path must not hang the open (E4b
+                // review); reads of regular files are unaffected, and callers refuse
+                // anything that isn't a regular file (or a folder for listings).
+                libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_NONBLOCK
             } else {
                 libc::O_RDONLY | libc::O_DIRECTORY | libc::O_CLOEXEC | libc::O_NOFOLLOW
             };
@@ -197,11 +200,25 @@ impl WorkspaceRoot {
         path.strip_prefix(&self.canonical_root)
             .map_err(|_| WorkspaceError::OutsideRoot)
             .and_then(|relative| {
-                relative
+                let value = relative
                     .to_str()
-                    .map(|value| value.replace('\\', "/"))
-                    .ok_or_else(|| WorkspaceError::InvalidPath("non-UTF-8 path".to_owned()))
+                    .ok_or_else(|| WorkspaceError::InvalidPath("non-UTF-8 path".to_owned()))?;
+                wire_path(value)
             })
+    }
+}
+
+/// A native relative path as a `/`-separated wire path. On Unix a backslash is part of a name,
+/// so rewriting it to `/` would alias another entry (`a\\b` would become `a/b`); such a path
+/// is refused instead (no read or write accepts a backslash). Windows separators are rewritten.
+pub(super) fn wire_path(value: &str) -> Result<String, WorkspaceError> {
+    if cfg!(unix) {
+        if value.contains('\\') {
+            return Err(WorkspaceError::InvalidPath("backslash in name".to_owned()));
+        }
+        Ok(value.to_owned())
+    } else {
+        Ok(value.replace('\\', "/"))
     }
 }
 
@@ -224,6 +241,30 @@ pub(super) fn validate_relative_path(relative_path: &str) -> Result<PathBuf, Wor
         }
     }
     Ok(normalized)
+}
+
+/// [`validate_relative_path`] plus the D10 name rules for a write, create or folder create:
+/// every component must be [`editable_component`](crate::workspace::names::editable_component).
+/// Like reads, `./` and repeated separators are normalised away first; the root has no
+/// components and keeps its own refusal at the caller.
+pub(super) fn validate_editable_path(relative_path: &str) -> Result<PathBuf, WorkspaceError> {
+    let relative = validate_relative_path(relative_path)?;
+    #[cfg(unix)]
+    let editable = relative.components().all(|component| {
+        crate::workspace::names::editable_component(component.as_os_str().as_bytes())
+    });
+    #[cfg(not(unix))]
+    let editable = relative.components().all(|component| {
+        component
+            .as_os_str()
+            .to_str()
+            .is_some_and(|name| crate::workspace::names::editable_component(name.as_bytes()))
+    });
+    if editable {
+        Ok(relative)
+    } else {
+        Err(WorkspaceError::InvalidPath(relative_path.to_owned()))
+    }
 }
 
 #[cfg(unix)]

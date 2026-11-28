@@ -1,3 +1,4 @@
+import { relativeToRemoteWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -87,8 +88,8 @@ export function createSelectedSessionFsProvider(input: SelectedProviderInput): S
   const relative = (pathname: string): string | undefined => {
     const resolved = resolve(pathname);
     if (resolved.kind !== "workspace") return undefined;
-    if (!resolved.path.startsWith(`${capability.workspaceRoot}/`)) throw unsupported("path");
-    const value = resolved.path.slice(capability.workspaceRoot.length + 1);
+    const value = relativeToRemoteWorkspaceRoot(capability.workspaceRoot, resolved.path);
+    if (value === null) throw unsupported("path");
     if (
       !value ||
       value === REMOTE_WORKSPACE_SESSION_STATE_PATH ||

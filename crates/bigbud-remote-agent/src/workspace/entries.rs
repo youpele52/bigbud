@@ -7,7 +7,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use super::path::validate_relative_path;
+use super::path::{validate_editable_path, validate_relative_path};
 use super::{WorkspaceError, WorkspaceRoot};
 
 /// Most entries (files, links and folders) one recursive delete may remove.
@@ -79,6 +79,7 @@ impl WorkspaceRoot {
     /// [`WorkspaceError::AlreadyExists`].
     pub fn create_directory(&self, relative_path: &str) -> Result<(), WorkspaceError> {
         let (parent, name) = split_entry(relative_path)?;
+        validate_editable_path(relative_path)?;
         #[cfg(unix)]
         {
             self.create_directory_unix(&parent, &name)

@@ -6,7 +6,11 @@ import * as Schema from "effect/Schema";
 import { TerminalShellProfileInventory } from "@bigbud/contracts/workspace/terminal.shellProfiles.ts";
 import { isLocalExecutionTarget } from "../../executionTargets.ts";
 import { LOCAL_SHELL_HOST } from "./ShellProfiles.identity";
-import { remoteShellHost } from "./ShellProfiles.remote.identity";
+import { terminalShellHost, terminalShellHostLabel } from "./ShellProfiles.host";
+import {
+  shellProfileDiscoveryReasonText,
+  type ShellProfileDiscoveryReason,
+} from "../Services/ShellProfiles";
 import { sameShellHost } from "./ShellProfiles.launch";
 import type { SessionApiContext, TerminalManagerShape } from "./Manager.session.types";
 
@@ -45,27 +49,26 @@ export function makeListTerminalShellProfiles(
       input.threadId,
       Effect.gen(function* () {
         const session = yield* ctx.requireSession(input.threadId, input.terminalId);
-        const failure = () =>
+        const failure = (reason?: ShellProfileDiscoveryReason) =>
           new TerminalExecutionTargetError({
             threadId: session.threadId,
             terminalId: session.terminalId,
             executionTargetId: session.executionTargetId,
-            detail:
-              "Shell profile inventory is unavailable for this terminal. Refresh profiles and retry.",
+            detail: shellInventoryUnavailableDetail(session.executionTargetId, reason),
           });
         if (!ctx.listShellProfiles) return yield* failure();
         const target = {
           executionTargetId: session.executionTargetId,
           ...(session.wslIdentity ? { wslIdentity: session.wslIdentity } : {}),
         };
-        const result = yield* ctx.listShellProfiles(target).pipe(Effect.mapError(failure));
+        const result = yield* ctx
+          .listShellProfiles(target)
+          .pipe(Effect.mapError((error) => failure(error.reason)));
         return yield* Effect.try({
           try: () => {
             const inventory = Schema.decodeUnknownSync(TerminalShellProfileInventory)(result);
-            const host = isLocalExecutionTarget(target.executionTargetId)
-              ? LOCAL_SHELL_HOST
-              : remoteShellHost(target);
-            if (!sameShellHost(host, inventory.host))
+            // The same rule as the listing source (owner, agent, WSL or local), never a second one.
+            if (!sameShellHost(terminalShellHost(target), inventory.host))
               throw new Error("Inventory does not match the retained terminal host.");
             return {
               ...inventory,
@@ -75,9 +78,18 @@ export function makeListTerminalShellProfiles(
                 : isRemoteAgentExecutionTarget(session.executionTargetId),
             };
           },
-          catch: failure,
+          catch: () => failure("probe-failed"),
         });
       }),
     );
   };
+}
+
+/** Names the host and why, and points at the launch that still works; no retry jargon. */
+export function shellInventoryUnavailableDetail(
+  executionTargetId: string,
+  reason?: ShellProfileDiscoveryReason,
+): string {
+  const why = reason ? ` (${shellProfileDiscoveryReasonText(reason)})` : "";
+  return `Couldn't list the shells on ${terminalShellHostLabel(executionTargetId)}${why}. Open Automatic terminal still starts your login shell there.`;
 }

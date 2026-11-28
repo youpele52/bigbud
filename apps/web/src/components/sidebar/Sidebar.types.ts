@@ -195,6 +195,7 @@ export interface SidebarState {
   isRemoteWorkspaceUnlockDialogOpen: boolean;
   remoteWorkspaceUnlockMode: import("../../lib/ssh").SshAuthMode | null;
   remoteWorkspaceUnlockKeyPath: string;
+  remoteWorkspaceUnlockDetails: SidebarRemoteWorkspaceAddActionsOutput["remoteWorkspaceUnlockDetails"];
   remoteWorkspaceUnlockPassphrase: string;
   remoteWorkspaceUnlockError: string | null;
   isUnlockingRemoteWorkspaceKey: boolean;

@@ -1,72 +1,16 @@
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import { describe, expect, it, vi } from "vitest";
 
-import { PickerProofOwnerError, type PickerProofOwner } from "../ssh/sshOwnerPickerProof.client.ts";
-import type { WorkspaceRuntimeShape } from "../workspace-runtime/Services/WorkspaceRuntime.ts";
-import { WorkspacePathsLive } from "../workspace/Layers/WorkspacePaths.ts";
+import { PickerProofOwnerError } from "../ssh/sshOwnerPickerProof.client.ts";
 import type { SelectedGuardedWorkspaceWrite } from "./wsSshOwnerDev.workspace.guarded.ts";
-import { withWsSshOwnerDevWorkspace } from "./wsSshOwnerDev.workspace.ts";
-
-const executionTargetId = "ssh:host=rust-ssh-owner-dev&auth=ssh-key&transport=direct-ssh";
-const cwd = "/fixture/picker's folders; literal";
-const fixture = { executionTargetId, cwd };
-const pathsLayer = WorkspacePathsLive.pipe(Layer.provide(NodeServices.layer));
-
-async function setup(guardedWrite?: SelectedGuardedWorkspaceWrite) {
-  const fallback = vi.fn(() => Effect.die("unexpected default workspace operation"));
-  const listDirectory = vi.fn<PickerProofOwner["listProofWorkspaceDirectory"]>();
-  const readFile = vi.fn<PickerProofOwner["readProofWorkspaceFile"]>();
-  const snapshotDirectory = vi.fn<PickerProofOwner["snapshotProofWorkspaceDirectory"]>();
-  const index = vi.fn<PickerProofOwner["indexProofWorkspace"]>();
-  const search = vi.fn<PickerProofOwner["searchProofWorkspaceContents"]>();
-  const write = vi.fn<PickerProofOwner["writeProofWorkspaceFile"]>();
-  const owner = {
-    writeProofWorkspaceFile: write,
-    indexProofWorkspace: index,
-    searchProofWorkspaceContents: search,
-    listProofWorkspaceDirectory: listDirectory,
-    readProofWorkspaceFile: readFile,
-    snapshotProofWorkspaceDirectory: snapshotDirectory,
-  } as unknown as PickerProofOwner;
-  const acquireOwner = vi.fn(async (targetId: string) => {
-    expect(targetId).toBe(executionTargetId);
-    return owner;
-  });
-  const original: WorkspaceRuntimeShape = {
-    files: {
-      listDirectory: fallback,
-      readFilePreview: fallback,
-      readFileRange: fallback,
-      writeFile: fallback,
-    },
-    search: { searchEntries: fallback, searchFileContents: fallback },
-    watch: { watchDirectory: fallback },
-  };
-  const runtime = await Effect.runPromise(
-    withWsSshOwnerDevWorkspace(original, {
-      targetId: executionTargetId,
-      workspaceRoot: cwd,
-      ...(guardedWrite ? { guardedWrite } : {}),
-      withOwner: async (targetId, use) => use(await acquireOwner(targetId)),
-    }).pipe(Effect.provide(pathsLayer)),
-  );
-  return {
-    runtime,
-    withOwner: acquireOwner,
-    fallback,
-    listDirectory,
-    readFile,
-    snapshotDirectory,
-    index,
-    search,
-    write,
-  };
-}
-
-const failure = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(Effect.flip(effect));
+import {
+  cwd,
+  executionTargetId,
+  failure,
+  fixture,
+  setup,
+} from "./wsSshOwnerDev.workspace.fixture.ts";
 
 describe("selected normal-dev SSH workspace", () => {
   it("refuses an incomplete directory listing instead of reporting a complete tree", async () => {
@@ -135,6 +79,7 @@ describe("selected normal-dev SSH workspace", () => {
       contents: "héllo\n",
       sizeBytes: 7,
       truncated: false,
+      textFormat: { encoding: "utf-8", bom: false, lineEnding: "lf" },
     });
     await expect(
       Effect.runPromise(
@@ -147,7 +92,11 @@ describe("selected normal-dev SSH workspace", () => {
       truncated: true,
     });
     const wireInput = { executionTargetId, workspaceRoot: cwd, relativePath: "Z repo/notes.txt" };
-    expect(readFile).toHaveBeenNthCalledWith(1, { ...wireInput, kind: "preview" });
+    expect(readFile).toHaveBeenNthCalledWith(
+      1,
+      { ...wireInput, kind: "preview" },
+      expect.any(AbortSignal),
+    );
     expect(readFile).toHaveBeenNthCalledWith(2, {
       ...wireInput,
       kind: "range",

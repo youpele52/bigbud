@@ -33,4 +33,7 @@ message ProofWorkspaceDirectory {
 message ProofWorkspaceEntry {
   string name = 1;
   bool directory = 2;
+  // The host name is not valid UTF-8, so `name` is its lossless escape (`\xHH` per invalid
+  // byte, `\\` for a backslash). Listed read only; the escape never names a real entry.
+  bool name_not_utf8 = 3;
 }

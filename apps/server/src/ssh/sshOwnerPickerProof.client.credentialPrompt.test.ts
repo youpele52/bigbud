@@ -16,12 +16,16 @@ describe("credential prompt for any bound-target verb", () => {
       state({ credential: "password", unlocked: false, attemptsRemaining: 3 }),
     );
     expect(error).toBeInstanceOf(SshTargetAuthRequiredError);
-    expect((error as SshTargetAuthRequiredError).message).toMatch(
-      /^SSH password is required for ssh:host=h&auth=password\./u,
+    // Value-free text; the target is a structured detail.
+    expect((error as SshTargetAuthRequiredError).message).toBe(
+      "SSH password is required for this SSH host. Re-enter it before using this target.",
     );
+    expect((error as SshTargetAuthRequiredError).details).toEqual({
+      target: "ssh:host=h&auth=password",
+    });
   });
 
-  it("names the encrypted identity for a passphrase and keeps other errors", async () => {
+  it("carries the encrypted identity as a detail for a passphrase and keeps other errors", async () => {
     const passphrase = await credentialPromptFor(
       new PickerProofOwnerError("credentialRequired"),
       shell,
@@ -30,6 +34,11 @@ describe("credential prompt for any bound-target verb", () => {
     );
     expect((passphrase as SshTargetAuthRequiredError).authMode).toBe("ssh-key-passphrase");
     expect((passphrase as SshTargetAuthRequiredError).executionTargetId).toBe("ssh:box");
+    expect((passphrase as SshTargetAuthRequiredError).message).not.toContain("/k");
+    expect((passphrase as SshTargetAuthRequiredError).details).toEqual({
+      target: "ssh:box",
+      keyPath: "/k",
+    });
     const other = new PickerProofOwnerError("transportLost");
     const inspect = vi.fn();
     expect(await credentialPromptFor(other, shell, "box", inspect)).toBe(other);

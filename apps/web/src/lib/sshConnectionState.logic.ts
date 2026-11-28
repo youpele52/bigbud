@@ -2,6 +2,7 @@ import type { SshConnectionStateEvent } from "@bigbud/contracts/server/server.ss
 
 import type { RemoteExecutionCheckState } from "../stores/remoteAccess/remoteAccess.store";
 import { getSshAuthPrompt } from "./ssh";
+import { sshPromptInfo } from "./ssh.errorInfo";
 
 /**
  * The server's per-host SSH connection state as the app's one per-host status: the remote
@@ -88,13 +89,19 @@ export function sshConnectionCheck(event: SshConnectionStateEvent): SshConnectio
         verified: undefined,
       };
     case "needsCredential": {
-      // The prompt's own message names its kind and label, so the access gate can open the
-      // right sign-in (password, passphrase, host trust or command approval) directly.
-      const prompt = event.prompt === undefined ? null : getSshAuthPrompt(event.prompt);
+      // The prompt's structured details (else its own text, from older servers) name its kind
+      // and label, so the access gate can open the right sign-in (password, passphrase, host
+      // trust or command approval) directly.
+      const prompt =
+        event.prompt === undefined
+          ? null
+          : getSshAuthPrompt(event.prompt, sshPromptInfo(event.prompt, event.promptDetails));
       return {
         check: {
           ...check("auth_required", "Sign in to continue."),
-          ...(prompt ? { authMode: prompt.mode, promptLabel: prompt.label } : {}),
+          ...(prompt
+            ? { authMode: prompt.mode, promptLabel: prompt.label, details: prompt.details }
+            : {}),
         },
         verified: false,
       };
@@ -128,5 +135,10 @@ export function keepSignInPrompt(
   // The state's own prompt is the current one (a trust prompt may become a password prompt);
   // the shown prompt is kept, mode and label together, only when the state names none.
   if (check.authMode !== null && check.authMode !== undefined) return check;
-  return { ...check, authMode: previous.authMode, promptLabel: previous.promptLabel };
+  return {
+    ...check,
+    authMode: previous.authMode,
+    promptLabel: previous.promptLabel,
+    details: previous.details ?? null,
+  };
 }

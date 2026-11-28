@@ -16,6 +16,7 @@ import type { PickerProofOperation } from "./sshOwnerPickerProof.codec.ts";
 import type { Outcome } from "./sshOwnerPickerProof.codec.outcome.ts";
 import type { PickerProofWorkspaceReadiness } from "./sshOwnerPickerProof.codec.readiness.ts";
 import { invalid, PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
+import { withHostNamedFolderRefusals } from "./sshOwnerPickerProof.client.workspace.hostNamed.ts";
 import {
   clampWorkspaceContentSearchLimit,
   isWorkspaceWriteContents,
@@ -140,7 +141,7 @@ export function makePickerProofWorkspaceClient(
     return execute(operation);
   }
 
-  return {
+  return withHostNamedFolderRefusals<PickerProofWorkspaceClient>({
     async inspectProofWorkspaceMode(input) {
       requireTarget(input);
       const outcome = await execute({ kind: "proofWorkspaceModeInspect", root: input.root });
@@ -159,9 +160,15 @@ export function makePickerProofWorkspaceClient(
     },
     async readProofWorkspaceFile(input, signal) {
       requireTarget(input);
-      const { workspaceRoot, relativePath, kind } = input;
+      const { workspaceRoot, relativePath } = input;
       const read =
-        kind === "range" ? { kind, offset: input.offset, maxBytes: input.maxBytes } : { kind };
+        input.kind === "range"
+          ? { kind: input.kind, offset: input.offset, maxBytes: input.maxBytes }
+          : input.kind === "chunk"
+            ? { kind: input.kind, offset: input.offset }
+            : input.kind === "digest"
+              ? { kind: input.kind, offset: input.offset, length: input.length }
+              : { kind: input.kind };
       const request = { kind: "proofWorkspaceRead", workspaceRoot, relativePath, read } as const;
       const outcome =
         signal && sendCancel
@@ -364,5 +371,5 @@ export function makePickerProofWorkspaceClient(
       const outcome = await execute({ kind: "proofWorkspaceGit", ...operands });
       return outcome.kind === "proofWorkspaceGit" ? outcome.value : invalid();
     },
-  };
+  });
 }

@@ -46,6 +46,19 @@ describe("remote shell host identity", () => {
     ).not.toEqual(host);
   });
 
+  it("identifies an SSH config alias without a user, apart from explicit accounts", () => {
+    const alias = remoteShellHost({ executionTargetId: "ssh:host=example.test" });
+    expect(alias).toEqual({ kind: "ssh", hostId: expect.stringMatching(/^[a-f0-9]{64}$/) });
+    expect(remoteShellHost({ executionTargetId: "ssh:example.test" })).toEqual(alias);
+    // The target parser drops an empty `user`, so it is the same alias.
+    expect(remoteShellHost({ executionTargetId: "ssh:host=example.test&user=" })).toEqual(alias);
+    expect(
+      remoteShellHost({ executionTargetId: "ssh:host=example.test&auth=password&transport=agent" }),
+    ).toEqual(alias);
+    expect(alias).not.toEqual(remoteShellHost(ssh));
+    expect(remoteShellHost({ executionTargetId: "ssh:host=other.test" })).not.toEqual(alias);
+  });
+
   it("isolates WSL distributions/users and matches the pinned target", () => {
     const host = remoteShellHost(wsl);
     expect(host).toMatchObject({
@@ -68,11 +81,7 @@ describe("remote shell host identity", () => {
   it.each([
     { executionTargetId: "local" },
     { executionTargetId: "agent:host" },
-    { executionTargetId: "ssh:host=x&transport=agent" },
     { executionTargetId: "ssh:" },
-    { executionTargetId: "ssh:example.test" },
-    { executionTargetId: "ssh:host=example.test" },
-    { executionTargetId: "ssh:host=example.test&user=" },
     { executionTargetId: "ssh:@example.test" },
     { executionTargetId: "ssh:host=x&port=0&user=alice" },
     { executionTargetId: "ssh:host=x&port=65536&user=alice" },

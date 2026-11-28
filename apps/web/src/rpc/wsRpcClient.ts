@@ -104,8 +104,8 @@ export function createWsRpcClient(
           listener,
           options,
         ),
-      readFilePreview: (input) =>
-        transport.request((client) => client[WS_METHODS.projectsReadFilePreview](input)),
+      readFilePreview: (input, options) =>
+        transport.request((client) => client[WS_METHODS.projectsReadFilePreview](input), options),
       searchFileContents: (input) =>
         transport.request((client) => client[WS_METHODS.projectsSearchFileContents](input)),
       searchEntries: (input) =>

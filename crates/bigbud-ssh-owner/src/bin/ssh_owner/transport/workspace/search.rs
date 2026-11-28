@@ -29,9 +29,19 @@ command -v rg >/dev/null 2>&1 || exit 127
 # rg does not follow search-result symlinks by default, but opens ignore files
 # separately. Reject linked or special ignore files before handing over the tree.
 # Like the normal workspace path walk, this is not a remote race guarantee.
-unsafe_ignore=$(/usr/bin/find . \( -name .gitignore -o -name .ignore -o -name .rgignore \) ! -type f -print -quit) || exit 3
+"#;
+const IGNORE_CHECK: &str = r#"unsafe_ignore=$(/usr/bin/find . \( -name .gitignore -o -name .ignore -o -name .rgignore \) ! -type f -print -quit) || exit 3
 [ -z "$unsafe_ignore" ] || exit 3
-exec /usr/bin/env -i PATH="$PATH" LC_ALL=C rg --no-config --no-ignore-global --no-ignore-parent --no-ignore-exclude --json --hidden --ignore-case --fixed-strings"#;
+exec "#;
+// A workspace at the remote root `/`: the same check, but it prunes the kernel's
+// pseudo-filesystems and skips folders the SSH user cannot read (rg cannot read them
+// either), instead of refusing the whole search because find reported them.
+const IGNORE_CHECK_WHOLE_MACHINE: &str = r#"[ -x /usr/bin/find ] || exit 3
+unsafe_ignore=$(/usr/bin/find . \( -path ./proc -o -path ./sys -o -path ./dev -o -path ./run \) -prune -o \( -name .gitignore -o -name .ignore -o -name .rgignore \) ! -type f -print -quit 2>/dev/null)
+[ -z "$unsafe_ignore" ] || exit 3
+"#;
+const RG: &str = "/usr/bin/env -i PATH=\"$PATH\" LC_ALL=C rg --no-config --no-ignore-global --no-ignore-parent --no-ignore-exclude --json --hidden --ignore-case --fixed-strings";
+const PSEUDO_FILESYSTEMS: &[&str] = &["proc", "sys", "dev", "run"];
 
 pub(in super::super) fn search(
     transport: &Transport,
@@ -60,16 +70,42 @@ fn command(root: &str, query: &str) -> Result<String, ErrorCode> {
     {
         return Err(ErrorCode::InvalidOperands);
     }
+    Ok(format!(
+        "{} {}",
+        workspace_command(&script(root == "/"), root, ""),
+        quote(query)
+    ))
+}
+
+/// `whole_machine` selects the bounded search for a workspace at the remote root `/`: rg
+/// skips the pseudo-filesystems and unreadable folders quietly, and its output stops one
+/// byte past the owner's capture, so a flood of matches ends at once as a truncated
+/// result instead of streaming until the deadline. `head -c` exits 0, which `decode`
+/// reads like rg's own success.
+fn script(whole_machine: bool) -> String {
     let mut script = START.to_owned();
+    script.push_str(if whole_machine {
+        IGNORE_CHECK_WHOLE_MACHINE
+    } else {
+        IGNORE_CHECK
+    });
+    script.push_str(RG);
     for directory in EXCLUDED_DIRECTORIES {
         script.push_str(&format!(" --glob '!**/{directory}/**'"));
     }
-    script.push_str(" -- \"$3\" .\n");
-    Ok(format!(
-        "{} {}",
-        workspace_command(&script, root, ""),
-        quote(query)
-    ))
+    if whole_machine {
+        script.push_str(" --no-messages");
+        for directory in PSEUDO_FILESYSTEMS {
+            script.push_str(&format!(" --glob '!/{directory}'"));
+        }
+        script.push_str(&format!(
+            " -- \"$3\" . 2>/dev/null | head -c {}\n",
+            CAPTURE_LIMIT + 1
+        ));
+    } else {
+        script.push_str(" -- \"$3\" .\n");
+    }
+    script
 }
 
 fn decode(

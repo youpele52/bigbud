@@ -20,6 +20,10 @@ PREFIX = "BIGBUD_WORKSPACE_CREATE_V1"
 DIRECTORY = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 
 
+NAME_MAX = 255
+RESERVED = b".bigbud-"
+
+
 def components(path: str) -> list[str]:
     parts = path.split("/")
     if (
@@ -28,6 +32,21 @@ def components(path: str) -> list[str]:
         or "\0" in path
     ):
         raise ValueError("invalid path")
+    return parts
+
+
+def editable_components(path: str) -> list[str]:
+    """D10 for a new entry: no component over NAME_MAX bytes, no backslash, no reserved name.
+
+    The `.bigbud-` prefix (ASCII case-insensitive) belongs to lock and staging files. Names
+    are bytes on the host and are never Unicode-normalised.
+    """
+    parts = components(path)
+    for part in parts:
+        raw = os.fsencode(part)
+        reserved = raw[: len(RESERVED)].lower() == RESERVED
+        if len(raw) > NAME_MAX or reserved or b"\\" in raw:
+            raise ValueError("invalid path")
     return parts
 
 
@@ -78,7 +97,9 @@ def run(args: Sequence[str], stdin: BinaryIO) -> str:
     if count > CAP:
         return "invalidRequest"
     try:
-        roots, parts = components(root[1:]), components(relative)
+        # The remote root `/` is an admitted workspace root with no components.
+        roots = [] if root == "/" else components(root[1:])
+        parts = editable_components(relative)
     except ValueError:
         return "invalidRequest"
     data = stdin.read(count + 1)

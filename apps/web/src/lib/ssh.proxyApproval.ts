@@ -1,7 +1,8 @@
 import { Schema } from "effect";
+import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails";
 import { SshProxyApprovalChallenge } from "@bigbud/contracts/server/server.sshProxyApproval";
 
-/** Must match the server's `SSH_PROXY_APPROVAL_REQUIRED_PREFIX` (sshOwnerProductionProxyApproval). */
+/** Older servers' `SSH_PROXY_APPROVAL_REQUIRED_PREFIX` (sshOwnerProductionProxyApproval). */
 const PREFIX = "SSH command approval is required: ";
 
 /**
@@ -10,7 +11,10 @@ const PREFIX = "SSH command approval is required: ";
  */
 export function getSshProxyApprovalChallenge(
   message: string | null | undefined,
+  details?: SshErrorDetails | null,
 ): SshProxyApprovalChallenge | null {
+  // The structured detail wins; older servers appended the challenge JSON to the text.
+  if (details?.proxyApproval) return details.proxyApproval;
   if (!message?.startsWith(PREFIX)) return null;
   try {
     return Schema.decodeUnknownSync(SshProxyApprovalChallenge)(

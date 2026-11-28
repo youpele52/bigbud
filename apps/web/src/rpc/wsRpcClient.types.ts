@@ -166,7 +166,10 @@ export interface WsRpcClient {
       listener: (event: ProjectDirectoryWatchEvent) => void,
       options?: StreamSubscriptionOptions,
     ) => () => void;
-    readonly readFilePreview: RpcUnaryMethod<typeof WS_METHODS.projectsReadFilePreview>;
+    readonly readFilePreview: RpcUnaryMethod<
+      typeof WS_METHODS.projectsReadFilePreview,
+      [options?: { readonly signal?: AbortSignal }]
+    >;
     readonly searchFileContents: RpcUnaryMethod<typeof WS_METHODS.projectsSearchFileContents>;
     readonly searchEntries: RpcUnaryMethod<typeof WS_METHODS.projectsSearchEntries>;
     readonly writeFile: RpcUnaryMethod<typeof WS_METHODS.projectsWriteFile>;

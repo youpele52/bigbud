@@ -126,7 +126,10 @@ export function selectHistoryRead(
       }
       return { action: "commitLog", paths: [], limit, ...(skip > 0 ? { skip } : {}) };
     }
+    // The History panel and the status/push/pull upstream lookup issue the same fixed read; a
+    // branch without one exits nonzero with empty stdout, which callers map to "no upstream".
     case "GitCore.listCommits.upstreamRef":
+    case "GitCore.resolveCurrentUpstream":
       return args.length === 4 &&
         same(args, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"])
         ? { action: "upstreamRef", paths: [] }

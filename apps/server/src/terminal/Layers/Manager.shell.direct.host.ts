@@ -7,12 +7,12 @@
  *
  * @module Manager.shell.direct.host
  */
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import * as Effect from "effect/Effect";
 
 import { PtySpawnError, type PtyProcess, type PtySpawnInput } from "../Services/PTY";
 import { directShellOwnerKey } from "./DirectShellLaunch.owner";
 import {
-  hostedDirectShellHost,
   hostedDirectShellOwner,
   type HostedDirectShellOwner,
   type HostedDirectShellOwnerStore,
@@ -77,7 +77,7 @@ const spawnHostedDirectShell = Effect.fn("terminal.spawnHostedDirectShell")(func
     );
     if (state.status !== "gone")
       return yield* spawnError(
-        `This pane still runs an SSH session on ${hostedDirectShellHost(existing)}. Close it before opening a terminal on another host.`,
+        `This pane still runs an SSH session on ${SSH_HOST_PHRASE}. Close it before opening a terminal on another host.`,
       );
     if (store) yield* Effect.promise(() => store.releaseHosted(existing).catch(() => false));
   }

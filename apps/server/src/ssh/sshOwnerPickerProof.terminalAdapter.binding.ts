@@ -1,4 +1,4 @@
-import { sshHostLabel } from "./sshHostLabel.ts";
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import type { NativeDirectSshTerminalBinding } from "../terminal-host/localTerminalHost.directSsh.owner.port.ts";
 import type { PickerProofTerminal } from "./sshOwnerPickerProof.codec.terminal.ts";
 import type { PickerProofTerminalAdapterClient } from "./sshOwnerPickerProof.terminalAdapter.ts";
@@ -16,7 +16,7 @@ export function makeProofTerminalBinding(
   // The terminal belongs to an earlier SSH connection (or another host).
   const outside = () =>
     new Error(
-      `This terminal on ${sshHostLabel(targetId)} belongs to an earlier SSH connection. Open it again.`,
+      `This terminal on ${SSH_HOST_PHRASE} belongs to an earlier SSH connection. Open it again.`,
     );
   let lastPid: number | undefined;
   let verifiedOwnerEpoch: string | undefined;
@@ -57,7 +57,7 @@ export function makeProofTerminalBinding(
         (lastPid !== undefined && lastPid !== receipt.pid)
       )
         throw new Error(
-          `The terminal on ${sshHostLabel(targetId)} answered for another session. Open it again.`,
+          `The terminal on ${SSH_HOST_PHRASE} answered for another session. Open it again.`,
         );
       lastPid = receipt.pid;
       verifiedOwnerEpoch = binding.ownerEpoch;

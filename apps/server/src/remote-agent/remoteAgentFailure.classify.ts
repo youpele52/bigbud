@@ -141,7 +141,7 @@ export function classifyRemoteAgentFailure(
   if (remote) return classifyRemoteCommand(remote);
   let current: unknown = cause;
   for (let depth = 0; depth < 8 && current instanceof Error; depth += 1) {
-    if (current.message.startsWith("SSH host trust is required:"))
+    if (current.message.startsWith("SSH host trust is required"))
       return {
         kind: "ssh-host-trust",
         message:

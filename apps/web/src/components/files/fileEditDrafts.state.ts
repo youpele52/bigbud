@@ -1,3 +1,4 @@
+import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails";
 import type { ProjectWriteFileDisposition } from "@bigbud/contracts/workspace/project";
 
 export const MAX_EDIT_BYTES = 512 * 1024;
@@ -15,6 +16,8 @@ export interface FileEditDraft {
   /** Timestamp of the most recent acknowledged write, not an initial read. */
   readonly savedAt: number | null;
   readonly message: string | null;
+  /** The server's structured SSH specifics for `message`; never persisted. */
+  readonly sshDetails?: SshErrorDetails | null;
   readonly diskVerified: boolean;
   readonly retryAllowed: boolean;
   readonly verificationEpoch: number;
@@ -60,9 +63,23 @@ export function onFileEditDraftUpdated(listener: (entry: DraftEntry) => void): v
 
 /** Unresolved attempts are retired explicitly, never merely by displaying matching bytes. */
 export function updateFileEditDraft(entry: DraftEntry, draft: FileEditDraft): void {
-  entry.draft = draft;
+  entry.draft = withoutStaleSshDetails(entry.draft, draft);
   afterDraftUpdate?.(entry);
   for (const listener of fileEditListeners.get(entry.key) ?? []) listener();
+}
+
+/**
+ * SSH details belong to the message they arrived with: a new message that only carried the
+ * previous draft's details forward (`...entry.draft`) drops them.
+ */
+export function withoutStaleSshDetails(
+  previous: FileEditDraft,
+  next: FileEditDraft,
+): FileEditDraft {
+  if (next.message === previous.message || next.sshDetails !== previous.sshDetails) return next;
+  if (next.sshDetails === undefined) return next;
+  const { sshDetails: _stale, ...rest } = next;
+  return rest;
 }
 
 export function cancelFileEditTimer(entry: DraftEntry): void {

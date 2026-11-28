@@ -3,16 +3,17 @@
  *
  * @module sshOwnerPickerProof.client.session.targetGate.helpers
  */
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
+import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails.ts";
 import {
   gateCodeOf,
   RESOLVING_KINDS,
 } from "./sshOwnerPickerProof.client.session.targetGate.codes.ts";
 import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
-import { sshHostLabel } from "./sshHostLabel.ts";
 
-/** The plain, host-named answer of a target the owner fenced (typed `outcomeUnknown`). */
-export function hostFenceError(targetId: string): PickerProofOwnerError {
-  const host = sshHostLabel(targetId);
+/** The plain, value-free answer of a target the owner fenced (typed `outcomeUnknown`). */
+export function hostFenceError(): PickerProofOwnerError {
+  const host = SSH_HOST_PHRASE;
   const error = new PickerProofOwnerError("outcomeUnknown");
   error.message = `A terminal on ${host} did not start cleanly and may still be running. Reconnect ${host} to continue.`;
   return error;
@@ -26,11 +27,21 @@ export function resolvesConnection(kind: string, result: unknown): boolean {
   return !(outcome?.kind === "credentialState" && outcome.value?.unlocked === false);
 }
 
-/** The sign-in prompt's message (`SshTargetAuthRequiredError`), which the web parses. */
+/** The sign-in prompt's value-free message (`SshTargetAuthRequiredError`), as the web shows it. */
 export function promptOf(error: unknown): string | undefined {
   const value = error as { name?: unknown; message?: unknown } | null;
   return value?.name === "SshTargetAuthRequiredError" && typeof value.message === "string"
     ? value.message.slice(0, 2048)
+    : undefined;
+}
+
+/** The sign-in prompt's structured details (key path, challenge), which only the web receives. */
+export function promptDetailsOf(error: unknown): SshErrorDetails | undefined {
+  const value = error as { name?: unknown; details?: unknown } | null;
+  return value?.name === "SshTargetAuthRequiredError" &&
+    typeof value.details === "object" &&
+    value.details !== null
+    ? (value.details as SshErrorDetails)
     : undefined;
 }
 

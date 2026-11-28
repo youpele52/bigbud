@@ -99,6 +99,8 @@ describe("production SSH Files over the live owner", () => {
     expect(preview).toMatchObject({ contents: "hi\n", relativePath: "README.md" });
     expect(bound.readProofWorkspaceFile).toHaveBeenCalledWith(
       expect.objectContaining({ executionTargetId: alias, workspaceRoot: cwd, kind: "preview" }),
+      // The request's own signal reaches the owner read (E4b cancellation).
+      expect.any(AbortSignal),
     );
     expect(descriptorFor).toHaveBeenCalledWith(alias);
     // Bound with the request's binding: its signal and the owner-loss dispatch record.

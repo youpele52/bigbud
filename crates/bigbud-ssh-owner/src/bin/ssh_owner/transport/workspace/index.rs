@@ -1,6 +1,6 @@
 use super::{
     ErrorCode, Transport, normal_components, process, ssh_failure, v1, validate_path,
-    workspace_command,
+    workspace_command, workspace_command_with_arg,
 };
 use prost::{Message, length_delimiter_len};
 use std::collections::BTreeMap;
@@ -70,6 +70,20 @@ exec find . \( -name '.[gG][iI][tT]' -o -name .convex -o -name node_modules -o -
   \( -type f -exec /usr/bin/printf 'f\t%s\000' {} + \)
 "#;
 
+// The same walk for a workspace at the remote root `/`. It also prunes the kernel's
+// pseudo-filesystems, skips folders the SSH user cannot read (find reports those and
+// exits non-zero, which would fail the whole index), and stops the walk one byte past
+// the owner's capture so a whole machine ends as a truncated index at once instead of
+// streaming until the deadline. `head -c` exits 0, so a capture-sized result is truncated.
+const FIND_WHOLE_MACHINE: &str = r#"
+printf 'BIGBUD_WORKSPACE_INDEX_FIND_V1\000' || exit 1
+find . \( -path ./proc -o -path ./sys -o -path ./dev -o -path ./run \) -prune -o \
+  \( -name '.[gG][iI][tT]' -o -name .convex -o -name node_modules -o -name .next \
+  -o -name .turbo -o -name dist -o -name build -o -name out -o -name .cache \) -prune -o \
+  \( ! -name . -type d -exec /usr/bin/printf 'd\t%s\000' {} + \) -o \
+  \( -type f -exec /usr/bin/printf 'f\t%s\000' {} + \) 2>/dev/null | head -c "$3"
+"#;
+
 const TRY_GIT: &str = r#"
 git_index 2>/dev/null
 case $? in
@@ -80,12 +94,27 @@ esac
 "#;
 
 fn command(root: &str, try_git: bool) -> String {
-    let script = if try_git {
-        format!("{ENTER}{GIT}{TRY_GIT}{FIND}")
+    scan_command(root, try_git, root == "/")
+}
+
+/// `whole_machine` selects the bounded walk for a workspace at the remote root `/`.
+fn scan_command(root: &str, try_git: bool, whole_machine: bool) -> String {
+    let find = if whole_machine {
+        FIND_WHOLE_MACHINE
     } else {
-        format!("{ENTER}{FIND}")
+        FIND
     };
-    workspace_command(&script, root, "")
+    let script = if try_git {
+        format!("{ENTER}{GIT}{TRY_GIT}{find}")
+    } else {
+        format!("{ENTER}{find}")
+    };
+    if whole_machine {
+        // `$3` caps the walk's output one byte past the owner's capture.
+        workspace_command_with_arg(&script, root, "", &(WIRE_LIMIT + 1).to_string())
+    } else {
+        workspace_command(&script, root, "")
+    }
 }
 
 pub(in super::super) fn index(
@@ -167,7 +196,17 @@ fn parse(
                 _ => return Err(failed),
             }
         };
-        let path = std::str::from_utf8(path).map_err(|_| failed)?;
+        // A name the protocol can't carry is left out of search rather than failing the whole
+        // index; the Files listing still shows it, escaped and read only (E4a).
+        let Ok(path) = std::str::from_utf8(path) else {
+            if path
+                .split(|&byte| byte == b'/')
+                .any(|part| matches!(part, b"" | b"." | b".."))
+            {
+                return Err(failed);
+            }
+            continue;
+        };
         if !normal_components(path) {
             return Err(failed);
         }

@@ -107,8 +107,12 @@ describe("W2 T-shell production lease codec", () => {
 
   it("refuses roots, escaping cwds, bad leases and extra operands before dispatch", () => {
     expect(shellLeaseAdmits("/srv/work", "/srv/work/a")).toBe(true);
+    // The remote root `/` is a workspace root; every exact cwd lies inside it.
+    expect(shellLeaseAdmits("/", "/")).toBe(true);
+    expect(shellLeaseAdmits("/", "/etc/ssh")).toBe(true);
     for (const [root, cwd] of [
-      ["/", "/"],
+      ["//", "//"],
+      ["/", "/etc/../root"],
       ["/srv/work", "/srv/workshop"],
       ["/srv/work", "/srv/work/../x"],
       ["srv/work", "srv/work"],

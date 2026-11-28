@@ -7,6 +7,10 @@ import type { GuardedWriteResult } from "../ssh/sshOwnerPickerProof.codec.guarde
 import { MAX_GUARDED_WRITE_BYTES } from "../ssh/sshOwnerPickerProof.guardedWriteStage.ts";
 import { RemoteTargetDisconnectedError } from "../ssh/sshTargetDisconnects.ts";
 import { WorkspaceFileSystemError } from "../workspace/Services/WorkspaceFileSystem.ts";
+import {
+  isEditableRelativePath,
+  readOnlyFileEdit,
+} from "../workspace-runtime/fileEditCapability.ts";
 
 export interface SelectedGuardedWorkspaceWrite {
   /** Provided only by a qualified, exact-scope dev composition with durable intent. */
@@ -21,32 +25,22 @@ export interface SelectedGuardedWorkspaceWrite {
 }
 
 const sha256 = (value: string | undefined) => value?.length === 64 && !/[^0-9a-f]/.test(value);
-const guardedPath = (path: string) =>
-  path.length <= 4_095 &&
-  path
-    .split("/")
-    .every(
-      (part) =>
-        part.length > 0 &&
-        part.length <= 255 &&
-        !/[^A-Za-z0-9._-]/.test(part) &&
-        part !== "." &&
-        part !== ".." &&
-        !part.toLowerCase().startsWith(".bigbud-"),
-    );
-
+/**
+ * The edit capability of a Direct SSH preview. A read-only verdict from the read (the host
+ * says the file or its folder isn't writable, or E4b: too large, binary, another encoding)
+ * wins; otherwise the file is editable when a guarded write is bound and the full, hashed
+ * text has a D10-editable name. A full text over the save limit keeps the guarded capability
+ * with its `maxBytes`, like the agent's: the app reports it as too large to save (until E4c)
+ * and can still reconcile a retained draft against it.
+ */
 export function guardedPreview(
   preview: ProjectReadFilePreviewResult,
   guarded: SelectedGuardedWorkspaceWrite | undefined,
 ): ProjectReadFilePreviewResult {
-  if (
-    !guarded ||
-    !sha256(preview.sha256) ||
-    preview.truncated ||
-    preview.sizeBytes > MAX_GUARDED_WRITE_BYTES ||
-    !guardedPath(preview.relativePath)
-  )
+  if (preview.edit?.mode === "readOnly" || !guarded || !sha256(preview.sha256) || preview.truncated)
     return preview;
+  if (!isEditableRelativePath(preview.relativePath))
+    return { ...preview, edit: readOnlyFileEdit("unsupportedTarget") };
   return { ...preview, edit: { mode: "guarded", maxBytes: MAX_GUARDED_WRITE_BYTES } };
 }
 
@@ -72,7 +66,12 @@ export const writeGuardedDevWorkspaceFile = Effect.fn("WsSshOwnerWorkspace.guard
         ...options,
       });
     const { expectedSha256, operationId } = input;
-    if (!expectedSha256 || !sha256(expectedSha256) || !operationId || !guardedPath(relativePath))
+    if (
+      !expectedSha256 ||
+      !sha256(expectedSha256) ||
+      !operationId ||
+      !isEditableRelativePath(relativePath)
+    )
       return yield* error("A guarded save requires an exact file, version hash and operation ID.");
     if (
       input.contents.length > MAX_GUARDED_WRITE_BYTES ||

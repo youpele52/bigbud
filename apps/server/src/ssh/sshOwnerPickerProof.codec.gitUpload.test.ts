@@ -63,7 +63,10 @@ describe("U15 Git upload codec", () => {
 
   it("refuses paths outside the root before encoding", () => {
     expect(gitUploadAdmits("/srv/work", "/srv/workshop/r.git")).toBe(false);
-    expect(gitUploadAdmits("/", "/etc")).toBe(false);
+    // A workspace at the remote root `/` contains every exact repository path.
+    expect(gitUploadAdmits("/", "/srv/r.git")).toBe(true);
+    expect(gitUploadAdmits("/", "/srv/../r.git")).toBe(false);
+    expect(gitUploadAdmits("//", "/srv/r.git")).toBe(false);
     expect(gitUploadAdmits("/srv/work", "/srv/work/../x")).toBe(false);
     expect(() =>
       encode({

@@ -6,6 +6,8 @@ import { ownerFailure } from "../../ssh/sshOwnerOperation.errors.ts";
 import { PickerProofOwnerError } from "../../ssh/sshOwnerPickerProof.codec.wire.ts";
 import { RemoteTargetDisconnectedError } from "../../ssh/sshTargetDisconnects.ts";
 import {
+  buildSshHostTrustRequiredMessage,
+  buildSshKeyPassphraseRequiredMessage,
   buildSshPasswordRequiredMessage,
   SshTargetAuthRequiredError,
 } from "../../ssh/sshTargetUnavailable.ts";
@@ -25,11 +27,7 @@ describe("remote-target turn-start classification", () => {
   it("a process error wrapping an SSH auth-required error is auth-or-quota, not session-dead", () => {
     const error = processError(
       "Failed to prepare Codex remote workspace bridge.",
-      new SshTargetAuthRequiredError(
-        TARGET,
-        "password",
-        buildSshPasswordRequiredMessage("ice-2-kg"),
-      ),
+      new SshTargetAuthRequiredError(TARGET, "password", buildSshPasswordRequiredMessage()),
     );
     expect(classifyTurnStartFailure(error)).toBe("auth-or-quota");
     expect(classifyTurnStartFailure(Cause.fail(error))).toBe("auth-or-quota");
@@ -46,9 +44,11 @@ describe("remote-target turn-start classification", () => {
   });
 
   it.each([
-    [buildSshPasswordRequiredMessage("ice-2-kg"), "auth-or-quota"],
+    [buildSshPasswordRequiredMessage(), "auth-or-quota"],
     ["SSH key '~/.ssh/id' requires a passphrase. Load it into ssh-agent.", "auth-or-quota"],
     ['SSH host trust is required: {"challengeId":"c"}', "auth-or-quota"],
+    [buildSshKeyPassphraseRequiredMessage(), "auth-or-quota"],
+    [buildSshHostTrustRequiredMessage(), "auth-or-quota"],
     ["Remote workspace is disconnected. Connect it to continue.", "unknown"],
     ["ssh: connect to host box port 22: Operation timed out", "unknown"],
   ])("message-only fallback: %s", (detail, expected) => {
@@ -89,5 +89,31 @@ describe("remote-target turn-start classification", () => {
       expect(
         describeRemoteTargetTurnStartFailure(processError("x", new PickerProofOwnerError(code))),
       ).toEqual({ reason: "unreachable" });
+  });
+
+  it("stores the failure's SSH specifics on the marker, never a challenge", () => {
+    const error = processError(
+      "Failed to prepare Codex remote workspace bridge.",
+      new SshTargetAuthRequiredError(
+        TARGET,
+        "ssh-key-passphrase",
+        buildSshKeyPassphraseRequiredMessage(),
+        { target: TARGET, keyPath: "/home/u/.ssh/id_ed25519" },
+      ),
+    );
+    expect(describeRemoteTargetTurnStartFailure(Cause.fail(error))).toEqual({
+      reason: "auth-required",
+      executionTargetId: TARGET,
+      authMode: "ssh-key-passphrase",
+      details: { keyPath: "/home/u/.ssh/id_ed25519" },
+    });
+    const trust = processError(
+      "x",
+      new SshTargetAuthRequiredError(TARGET, "host-trust", buildSshHostTrustRequiredMessage(), {
+        target: TARGET,
+        hostTrust: { challengeId: "c", host: "h", keyType: "ED25519", fingerprint: "SHA256:f" },
+      }),
+    );
+    expect(describeRemoteTargetTurnStartFailure(trust)?.details).toBeUndefined();
   });
 });

@@ -2,7 +2,7 @@ use super::super::tests::Fixture;
 use super::*;
 use serde_json::json;
 use std::fs;
-use std::os::unix::fs::symlink;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::os::unix::process::ExitStatusExt;
 use std::process::{Command, ExitStatus};
 use std::time::Instant;
@@ -169,4 +169,68 @@ fn real_ripgrep_uses_literal_arguments_hidden_files_and_legacy_exclusions() {
         Err(error) => panic!("unexpected fixture failure: {error:?}"),
     }
     assert!(!fixture.0.join("SHOULD_NOT_EXIST").exists());
+}
+
+#[test]
+fn the_remote_root_selects_the_bounded_whole_machine_search() {
+    let root = command("/", "needle").expect("root search command");
+    assert_eq!(
+        root,
+        format!(
+            "{} {}",
+            workspace_command(&script(true), "/", ""),
+            quote("needle")
+        )
+    );
+    let root = script(true);
+    for part in [
+        "-path ./proc -o -path ./sys -o -path ./dev -o -path ./run",
+        "--no-messages --glob '!/proc' --glob '!/sys' --glob '!/dev' --glob '!/run'",
+        &format!("| head -c {}", CAPTURE_LIMIT + 1),
+    ] {
+        assert!(root.contains(part), "{part}");
+    }
+    let project = command("/srv/app", "needle").expect("project search command");
+    assert!(!project.contains("head -c") && !project.contains("--no-messages"));
+}
+
+#[test]
+fn whole_machine_search_skips_pseudo_filesystems_and_unreadable_folders() {
+    let fixture = Fixture::new();
+    for directory in ["proc/1", "a/proc", "locked"] {
+        fs::create_dir_all(fixture.0.join(directory)).expect("create search fixture folder");
+    }
+    for file in ["proc/1/status", "a/proc/kept", "locked/hidden", "top"] {
+        fs::write(fixture.0.join(file), "needle\n").expect("write search fixture");
+    }
+    let locked = fixture.0.join("locked");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).expect("lock folder");
+    let remote = format!(
+        "{} {}",
+        workspace_command(&script(true), fixture.root(), ""),
+        quote("needle")
+    );
+    let mut local = Command::new("/bin/sh");
+    local.args(["-c", &remote]);
+    let output = process::run(local, Instant::now() + TIMEOUT, CAPTURE_LIMIT);
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o700)).expect("unlock folder");
+    let output = output
+        .map_err(|_| "local whole-machine search did not complete")
+        .expect("run local whole-machine search");
+    let has_rg = [
+        "/usr/bin/rg",
+        "/bin/rg",
+        "/opt/homebrew/bin/rg",
+        "/usr/local/bin/rg",
+    ]
+    .iter()
+    .any(|path| Path::new(path).is_file());
+    if !has_rg {
+        assert_eq!(output.status.code(), Some(127));
+        return;
+    }
+    let result = decode(output, fixture.root(), 10).expect("whole-machine search result");
+    let mut paths: Vec<_> = result.matches.into_iter().map(|hit| hit.path).collect();
+    paths.sort();
+    assert_eq!(paths, ["a/proc/kept", "top"]);
 }

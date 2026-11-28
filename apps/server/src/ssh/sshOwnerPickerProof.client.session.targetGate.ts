@@ -48,6 +48,7 @@ import {
 } from "./sshOwnerPickerProof.client.session.targetGate.wait.ts";
 import {
   pauseFor,
+  promptDetailsOf,
   promptOf,
   resolvesConnection,
   unsentReason,
@@ -101,12 +102,15 @@ export function makeTargetGate(options: TargetGateOptions = {}): TargetGate {
     // stay "Connecting…"); the gate itself stays idle and tries again after the cooldown.
     const failed = next.phase === "idle" && next.failure !== undefined;
     const prompt = next.phase === "needsCredential" ? promptOf(next.error) : undefined;
+    const promptDetails =
+      next.phase === "needsCredential" ? promptDetailsOf(next.error) : undefined;
     options.onChange?.({
       phase: failed ? "disconnected" : next.phase,
       ...(failed ? { reason: unsentReason(next.failure!.error) } : {}),
       ...(reason === undefined ? {} : { reason }),
       ...(step === undefined ? {} : { attempt: step }),
       ...(prompt === undefined ? {} : { prompt }),
+      ...(promptDetails === undefined ? {} : { promptDetails }),
     });
   };
   /** A new attempt supersedes the previous one: its loop stops and its queued request leaves. */

@@ -35,7 +35,7 @@ export function makePickerProofTerminalAdapter(
   recoverRetained = false,
 ) {
   const interactive = "withOwner" in client;
-  const messages = terminalAdapterMessages(targetId);
+  const messages = terminalAdapterMessages();
   const useOwner = <A>(
     use: (owner: PickerProofTerminalAdapterClient) => Promise<A>,
     background = false,

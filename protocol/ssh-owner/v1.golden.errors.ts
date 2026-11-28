@@ -49,4 +49,7 @@ export const errorCases = {
   error_terminal_limit: error(56),
   error_owner_capacity: error(91),
   error_target_connecting: error(92),
+  error_workspace_file_changed: error(95),
+  error_workspace_hash_tool_unavailable: error(96),
+  error_workspace_read_timed_out: error(97),
 } satisfies Record<string, Message>;

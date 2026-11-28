@@ -5,15 +5,16 @@ import {
 import { Option, Schema } from "effect";
 
 import { REMOTE_EXECUTION_TARGET_DISCONNECTED_MESSAGE } from "../stores/remoteAccess/remoteAccess.store";
-import { getSshAuthPrompt } from "./ssh";
+import { sshAuthModeFromText } from "./ssh.errorInfo";
 
 const decodeRemoteTarget = Schema.decodeUnknownOption(TurnStartRemoteTargetFailure);
 
 /** Where an SSH auth message can start inside a longer provider failure detail. */
 const SSH_AUTH_MESSAGE_STARTS = [
   "SSH password is required for ",
-  "SSH key '",
-  "SSH host trust is required: ",
+  "SSH key ",
+  "SSH host trust is required",
+  "SSH command approval is required",
   "Incorrect password for ",
 ] as const;
 
@@ -28,7 +29,8 @@ export function decodeRemoteTargetFailure(
 
 /**
  * The SSH auth message embedded in a failure detail (adapters may prefix it), so the existing
- * `getSshAuthPrompt` parsers and `resolveRemoteExecutionFailureStatus` can read it.
+ * `getSshAuthPrompt` parsers and `resolveRemoteExecutionFailureStatus` can read it. A failure
+ * detail is persisted text: it carries the value-free prompt text, never its structured details.
  */
 export function extractRemoteTargetMessage(text: string | null | undefined): string | null {
   if (!text) return null;
@@ -39,7 +41,7 @@ export function extractRemoteTargetMessage(text: string | null | undefined): str
     const index = text.indexOf(start);
     if (index < 0) continue;
     const message = text.slice(index).trim();
-    if (getSshAuthPrompt(message)) return message;
+    if (sshAuthModeFromText(message)) return message;
   }
   return null;
 }
@@ -51,8 +53,8 @@ export function inferRemoteTargetFailure(
   const message = extractRemoteTargetMessage(text);
   if (!message) return undefined;
   if (message === REMOTE_EXECUTION_TARGET_DISCONNECTED_MESSAGE) return { reason: "disconnected" };
-  const prompt = getSshAuthPrompt(message);
-  return prompt ? { reason: "auth-required", authMode: prompt.mode } : undefined;
+  const authMode = sshAuthModeFromText(message);
+  return authMode ? { reason: "auth-required", authMode } : undefined;
 }
 
 /** True for thread error text that the remote-target notice presents instead. */

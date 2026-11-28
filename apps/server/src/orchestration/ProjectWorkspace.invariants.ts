@@ -53,9 +53,10 @@ export function requireProjectWorkspaceChangeSafe(input: {
 }
 
 /**
- * An SSH workspace root the owner would refuse (the remote `/`, or a non-normalized path)
+ * An SSH workspace root the owner would refuse (a non-normalized path such as `/srv/./app`)
  * makes every request for the workspace fail, so creating or moving a workspace there is
- * refused here, before any event. Existing workspaces are never re-validated.
+ * refused here, before any event. The remote `/` is admitted; whether the SSH user may read
+ * it is for the host to say. Existing workspaces are never re-validated.
  */
 export function requireSshWorkspaceRootAdmitted(input: {
   readonly commandType: OrchestrationCommand["type"];

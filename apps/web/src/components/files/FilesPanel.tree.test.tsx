@@ -66,4 +66,32 @@ describe("renderFilesPanelTree", () => {
 
     expect(markup).toContain("Loading...");
   });
+
+  it("marks an undecodable name read only with the reason", () => {
+    const markup = renderToStaticMarkup(
+      <div>
+        {renderFilesPanelTree({
+          entries: [
+            { path: "caf\\xE9.txt", kind: "file", nameNotUtf8: true },
+            { path: "plain.txt", kind: "file" },
+          ],
+          depth: 0,
+          workspaceRoot: "/tmp/workspace",
+          previewPath: null,
+          resolvedTheme: "dark",
+          expandedDirectories: {},
+          directoryStateByPath: {},
+          onToggleDirectory: () => undefined,
+          onOpenFile: () => undefined,
+          onOpenContextMenu: () => undefined,
+        })}
+      </div>,
+    );
+
+    expect(markup).toContain("caf\\xE9.txt");
+    expect(markup).toContain('aria-disabled="true"');
+    expect(markup).toContain('draggable="false"');
+    expect(markup.match(/Read only/g)).toHaveLength(1);
+    expect(markup).toContain("isn&#x27;t valid UTF-8");
+  });
 });

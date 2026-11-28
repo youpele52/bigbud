@@ -1,5 +1,6 @@
 import { sshAuthModeNeedsSecret } from "../lib/ssh";
 import { submitSshAuthentication } from "../lib/ssh.auth";
+import { readSshErrorInfo } from "../lib/ssh.errorInfo";
 import { useRemoteAccessStore } from "../stores/remoteAccess/remoteAccess.store";
 import {
   resolveRemoteExecutionCheckingStatus,
@@ -17,7 +18,7 @@ export async function submitRemoteExecutionAuth(
   authenticated = false,
 ): Promise<void> {
   const state = useRemoteAccessStore.getState();
-  const { pendingAction, authMode, authPromptLabel } = state;
+  const { pendingAction, authMode, authPromptLabel, authPromptDetails } = state;
   const secret = state.authSecret.trim();
   if (!authenticated && sshAuthModeNeedsSecret(authMode) && secret.length === 0) {
     state.setAuthError(
@@ -38,6 +39,7 @@ export async function submitRemoteExecutionAuth(
         executionTargetId,
         mode: authMode,
         promptLabel: authPromptLabel,
+        promptDetails: authPromptDetails,
         secret,
       });
     if (!pendingAction.skipAgentVerification) {
@@ -53,11 +55,11 @@ export async function submitRemoteExecutionAuth(
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to authenticate the SSH connection.";
-    const failure = resolveRemoteExecutionFailureStatus(message);
+    const failure = resolveRemoteExecutionFailureStatus(message, readSshErrorInfo(error));
     state.setExecutionTargetCheck(pendingAction.executionTargetId, failure);
     if (failure.status === "auth_required" && failure.authMode && failure.promptLabel) {
       if (failure.authMode !== authMode || failure.promptLabel !== authPromptLabel) {
-        state.setAuthPrompt(failure.authMode, failure.promptLabel);
+        state.setAuthPrompt(failure.authMode, failure.promptLabel, failure.details);
       } else state.setAuthError(message);
       return;
     }

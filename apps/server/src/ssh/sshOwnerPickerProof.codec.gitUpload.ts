@@ -1,3 +1,4 @@
+import { isWithinRemoteWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 import { decodeMessage, WireWriter } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
 import {
   bytesValue,
@@ -42,11 +43,12 @@ export function isExactRemotePath(path: string): boolean {
     .some((part) => part === "" || part === "." || part === "..");
 }
 
+/** Mirrors the owner: exact paths (the root may be `/`), the repository at or under the root. */
 export function gitUploadAdmits(workspaceRoot: string, repositoryPath: string): boolean {
   return (
-    isExactRemotePath(workspaceRoot) &&
+    (workspaceRoot === "/" || isExactRemotePath(workspaceRoot)) &&
     isExactRemotePath(repositoryPath) &&
-    (repositoryPath === workspaceRoot || repositoryPath.startsWith(`${workspaceRoot}/`))
+    isWithinRemoteWorkspaceRoot(workspaceRoot, repositoryPath)
   );
 }
 

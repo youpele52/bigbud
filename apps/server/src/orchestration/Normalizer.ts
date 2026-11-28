@@ -33,7 +33,7 @@ export const normalizeDispatchCommand = (command: ClientOrchestrationCommand) =>
       executionTargetId: string | null | undefined,
     ) => {
       const trimmedWorkspaceRoot = workspaceRoot.trim();
-      // SSH: stored as the owner admits it (`/srv/app/` → `/srv/app`); the decider refuses `/`.
+      // SSH: stored as the owner admits it (`/srv/app/` → `/srv/app`, `//` → `/`).
       if (executionTargetId?.startsWith("ssh:"))
         return Effect.succeed(normalizeSshWorkspaceRoot(trimmedWorkspaceRoot));
       if (!isLocalExecutionTargetId(executionTargetId)) {

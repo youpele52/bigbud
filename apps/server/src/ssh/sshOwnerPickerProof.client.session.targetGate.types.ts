@@ -1,3 +1,5 @@
+import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails.ts";
+
 import type {
   Barrier,
   HandshakeAttempt,
@@ -24,6 +26,8 @@ export interface TargetGateChange {
   readonly attempt?: number;
   /** `needsCredential`: the sign-in prompt's own message, so the UI can open the right dialog. */
   readonly prompt?: string;
+  /** `needsCredential`: the prompt's structured details (key path, host-key or command challenge). */
+  readonly promptDetails?: SshErrorDetails;
 }
 
 export const GATE_HANDSHAKE_TIMEOUT_MS = 30_000;

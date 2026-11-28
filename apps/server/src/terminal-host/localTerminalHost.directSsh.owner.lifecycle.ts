@@ -1,5 +1,5 @@
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import type { RemoteAgentOwner } from "../remote-agent/remoteAgentOwners.ts";
-import { sshHostLabel } from "../ssh/sshHostLabel.ts";
 import type { OwnedPtyLocalSshClient } from "../terminal/Services/OwnedPtyRuntime.ts";
 import { NativeSshPtyHostLostError, type PtyProcess } from "../terminal/Services/PTY.ts";
 import type { NativeDirectSshTerminalOptions } from "./localTerminalHost.directSsh.owner.ts";
@@ -72,7 +72,7 @@ export async function observeNativeHostFailure(
   if (!(cause instanceof NativeSshPtyHostLostError)) return cause;
   if (await recordNativeHostLoss(options, route).catch(() => false)) return cause;
   return new Error(
-    `The terminal on ${sshHostLabel(route.target)} could not be confirmed, so no second terminal was started. Try again.`,
+    `The terminal on ${SSH_HOST_PHRASE} could not be confirmed, so no second terminal was started. Try again.`,
   );
 }
 

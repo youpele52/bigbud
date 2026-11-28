@@ -6,16 +6,21 @@
  * works again once the target is reachable. Turn-start classification uses
  * `describeRemoteTargetUnavailable` so these failures are never auto-recovered or auto-forked.
  *
- * Message texts are part of the contract with the web client (`apps/web/src/lib/ssh.ts` parses
- * them), so the builders here are the single source for both the thrown text and the fallback
- * text detection used when an adapter flattens the cause into a string.
+ * Message texts are value-free (they reach traces and logs): they name "this SSH host", never the
+ * host, user, port, key path or a challenge. The specifics travel as structured `details` on the
+ * typed error, which the RPC error payload carries to the web (`apps/web/src/lib/ssh.ts` reads them
+ * first and parses these texts only as a fallback). The builders here are the single source for
+ * both the thrown text and the fallback text detection used when an adapter flattens the cause
+ * into a string.
  *
  * @module sshTargetUnavailable
  */
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import type {
   TurnStartRemoteTargetAuthMode,
   TurnStartRemoteTargetFailure,
 } from "@bigbud/contracts/orchestration/orchestration.turnFailure.ts";
+import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails.ts";
 
 import {
   REMOTE_TARGET_DISCONNECTED_CODE,
@@ -26,27 +31,34 @@ const SSH_PASSWORD_REQUIRED_PREFIX = "SSH password is required for ";
 const SSH_PASSWORD_REQUIRED_SUFFIX = ". Re-enter it before using this target.";
 export const SSH_PASSWORD_AUTH_REQUIRED_MESSAGE =
   "SSH password authentication is required before using this target.";
+/** Older servers named the key: `SSH key '<path>' requires a passphrase.` */
 const SSH_KEY_PASSPHRASE_PREFIX = "SSH key '";
 const SSH_KEY_PASSPHRASE_MARKER = "' requires a passphrase.";
+export const SSH_KEY_PASSPHRASE_REQUIRED_MESSAGE = `SSH key for ${SSH_HOST_PHRASE} requires a passphrase. Enter it to unlock this target.`;
+/** Older servers appended the challenge JSON to this prefix. */
 export const SSH_HOST_TRUST_REQUIRED_PREFIX = "SSH host trust is required: ";
+export const SSH_HOST_TRUST_REQUIRED_MESSAGE = `SSH host trust is required for ${SSH_HOST_PHRASE}. Verify the server fingerprint to continue.`;
 /** OpenSSH's own texts for a host that cannot be reached at all (no credential involved). */
 const SSH_UNREACHABLE_DETAIL =
   /ssh: connect to host \S+ port \d+: (?:Connection refused|Connection timed out|Operation timed out|No route to host|Network is unreachable|Host is down)|ssh: Could not resolve hostname|Connection timed out during banner exchange/i;
 const MAX_CAUSE_DEPTH = 8;
 
-export function buildSshPasswordRequiredMessage(destination: string): string {
-  return `${SSH_PASSWORD_REQUIRED_PREFIX}${destination}${SSH_PASSWORD_REQUIRED_SUFFIX}`;
+export function buildSshPasswordRequiredMessage(): string {
+  return `${SSH_PASSWORD_REQUIRED_PREFIX}${SSH_HOST_PHRASE}${SSH_PASSWORD_REQUIRED_SUFFIX}`;
 }
 
-export function buildSshKeyLoadMessage(keyPath: string): string {
-  return `${SSH_KEY_PASSPHRASE_PREFIX}${keyPath}${SSH_KEY_PASSPHRASE_MARKER} Load it into ssh-agent with 'ssh-add ${keyPath}' before using this target.`;
+export function buildSshKeyPassphraseRequiredMessage(): string {
+  return SSH_KEY_PASSPHRASE_REQUIRED_MESSAGE;
 }
 
-export function buildSshHostTrustRequiredMessage(challengeJson: string): string {
-  return `${SSH_HOST_TRUST_REQUIRED_PREFIX}${challengeJson}`;
+export function buildSshHostTrustRequiredMessage(): string {
+  return SSH_HOST_TRUST_REQUIRED_MESSAGE;
 }
 
-/** The target needs a credential or a host-identity decision from the user before it can be used. */
+/**
+ * The target needs a credential or a host-identity decision from the user before it can be used.
+ * `message` is value-free; `details` (target, key path, challenge) goes only to the client.
+ */
 export class SshTargetAuthRequiredError extends Error {
   readonly _tag = "SshTargetAuthRequiredError";
 
@@ -54,6 +66,7 @@ export class SshTargetAuthRequiredError extends Error {
     readonly executionTargetId: string,
     readonly authMode: TurnStartRemoteTargetAuthMode,
     message: string,
+    readonly details?: SshErrorDetails,
   ) {
     super(message);
     this.name = "SshTargetAuthRequiredError";
@@ -67,10 +80,18 @@ const authModeFromText = (text: string): TurnStartRemoteTargetAuthMode | undefin
   ) {
     return "password";
   }
-  if (text.includes(SSH_KEY_PASSPHRASE_PREFIX) && text.includes(SSH_KEY_PASSPHRASE_MARKER)) {
+  if (
+    (text.includes(SSH_KEY_PASSPHRASE_PREFIX) && text.includes(SSH_KEY_PASSPHRASE_MARKER)) ||
+    text.includes(SSH_KEY_PASSPHRASE_REQUIRED_MESSAGE)
+  ) {
     return "ssh-key-passphrase";
   }
-  if (text.includes(SSH_HOST_TRUST_REQUIRED_PREFIX)) return "host-trust";
+  if (
+    text.includes(SSH_HOST_TRUST_REQUIRED_PREFIX) ||
+    text.includes(SSH_HOST_TRUST_REQUIRED_MESSAGE)
+  ) {
+    return "host-trust";
+  }
   return undefined;
 };
 

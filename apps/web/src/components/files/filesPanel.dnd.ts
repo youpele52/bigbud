@@ -56,6 +56,7 @@ export function joinWorkspaceEntryPath(
   }
   const root = workspaceRoot.replace(/\/+$/, "");
   const rel = relativePath.replace(/^\/+/, "");
-  if (rel.length === 0) return root;
+  // A workspace at the filesystem root `/` trims to "", so its own path stays `/`.
+  if (rel.length === 0) return root || "/";
   return `${root}/${rel}`;
 }

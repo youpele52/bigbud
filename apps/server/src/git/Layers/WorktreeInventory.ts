@@ -5,6 +5,13 @@ import { GitCommandError } from "@bigbud/contracts/workspace/git.errors.ts";
 import type { WorktreeContext, WorktreeEntry } from "@bigbud/contracts/workspace/worktrees.ts";
 import type { GitCoreShape } from "../Services/GitCore.ts";
 import { isLocalExecutionTarget } from "../../executionTargets.ts";
+import { isDirectSshExecutionTarget } from "../../remote-agent/remoteAgentTransport.ts";
+import {
+  NOT_A_REPOSITORY_DETAIL,
+  ownerRepositoryPath,
+  porcelainLinesToNul,
+  readOwnerWorktreeListing,
+} from "./WorktreeInventory.owner.ts";
 
 /** Parse NUL-delimited attributes without trimming or unquoting filesystem names. */
 export function parseWorktreeInventory(output: string): WorktreeEntry[] {
@@ -47,8 +54,10 @@ export const worktreeFailure = (cwd: string, detail: string, cause?: unknown) =>
     ...(cause !== undefined ? { cause } : {}),
   });
 
+const isNotRepository = (stderr: string) => /not a git repository/iu.test(stderr);
+
 /** Route every observation through GitCore; remote paths never touch the host filesystem. */
-export function makeWorktreeInventory(git: Pick<GitCoreShape, "execute">) {
+export function makeWorktreeInventory(git: Pick<GitCoreShape, "execute" | "isInsideWorkTree">) {
   const run = (input: WorktreeContext, args: string[]) =>
     git
       .execute({
@@ -63,23 +72,48 @@ export function makeWorktreeInventory(git: Pick<GitCoreShape, "execute">) {
             ? Effect.fail(
                 worktreeFailure(
                   input.cwd,
-                  result.stderr || "Git worktree inventory failed or exceeded its limit.",
+                  isNotRepository(result.stderr)
+                    ? NOT_A_REPOSITORY_DETAIL
+                    : result.stderr || "Git worktree inventory failed or exceeded its limit.",
                 ),
               )
             : Effect.succeed(result.stdout),
         ),
       );
-  return (input: WorktreeContext) =>
+  // Direct-SSH workspaces run Git only through the owner's fixed recipes (same rule as
+  // `makeSshOwnerGitLayer`); everything else keeps the exact NUL-delimited recipes.
+  const readOwned = (input: WorktreeContext) =>
+    readOwnerWorktreeListing(git, input).pipe(
+      Effect.flatMap((listing) =>
+        listing.kind === "not-repository"
+          ? Effect.fail(worktreeFailure(input.cwd, NOT_A_REPOSITORY_DETAIL))
+          : Effect.try({
+              try: () => {
+                const parsed = parseWorktreeInventory(porcelainLinesToNul(listing.porcelain));
+                return { repository: ownerRepositoryPath(parsed), parsed };
+              },
+              catch: (cause) =>
+                worktreeFailure(input.cwd, "Invalid or incomplete Git worktree inventory.", cause),
+            }),
+      ),
+    );
+  const readExact = (input: WorktreeContext) =>
     Effect.gen(function* () {
-      const local = isLocalExecutionTarget(input.executionTargetId);
       const common = yield* run(input, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
-      const repository = common.replace(/\r?\n$/, "");
       const raw = yield* run(input, ["worktree", "list", "--porcelain", "-z"]);
       const parsed = yield* Effect.try({
         try: () => parseWorktreeInventory(raw),
         catch: (cause) =>
           worktreeFailure(input.cwd, "Invalid or incomplete Git worktree inventory.", cause),
       });
+      return { repository: common.replace(/\r?\n$/, ""), parsed };
+    });
+  return (input: WorktreeContext) =>
+    Effect.gen(function* () {
+      const local = isLocalExecutionTarget(input.executionTargetId);
+      const { repository, parsed } = isDirectSshExecutionTarget(input.executionTargetId)
+        ? yield* readOwned(input)
+        : yield* readExact(input);
       const entries = local
         ? yield* Effect.forEach(
             parsed,

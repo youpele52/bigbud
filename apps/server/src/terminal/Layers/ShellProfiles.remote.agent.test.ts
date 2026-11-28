@@ -49,6 +49,26 @@ describe("authenticated agent-host inventory routing", () => {
     });
   });
 
+  it("lists an SSH config alias without a user through the account-free probe mode", async () => {
+    const alias = "ssh:host=dev-1&auth=password&transport=agent";
+    const calls: { executionTargetId: string; args: readonly string[] }[] = [];
+    const profiles = await Effect.runPromise(
+      discoverRemoteShellProfiles(
+        { executionTargetId: alias },
+        {
+          runRemoteAgentShellInventory: async (input) => {
+            calls.push(input);
+            return result();
+          },
+        },
+      ),
+    );
+    expect(profiles[0]?.host).toEqual(remoteShellHost({ executionTargetId: alias }));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.executionTargetId).toBe(alias);
+    expect(calls[0]?.args.slice(-3)).toEqual([REMOTE_SHELL_PROBE_SCRIPT, "sh", "ssh-config"]);
+  });
+
   it.each([
     { stdout: "﻿" + inventory() },
     { stdout: inventory().slice(0, -1) },

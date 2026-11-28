@@ -222,6 +222,10 @@ describe("owner session admission under concurrency", () => {
       .catch((error: unknown) => error as PickerProofOwnerError);
     expect(failure).toMatchObject({ code: "workspacePathDenied" });
     expect((failure as Error).message).not.toMatch(/picker proof|workspacePathDenied/u);
-    expect((failure as Error).message).toContain("not / itself");
+    // A host-side refusal is the host's own answer, value-free (the web names the host);
+    // bigbud adds no folder policy of its own.
+    expect((failure as Error).message).toBe(
+      "This SSH host refused this workspace folder: it is missing, the SSH user cannot open it, or it is reached through a symlink.",
+    );
   });
 });

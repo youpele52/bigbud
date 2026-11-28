@@ -1,10 +1,16 @@
 import type { ThreadId } from "@bigbud/contracts/core/baseSchemas";
+import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails";
+import { sshErrorDetailsToastAction } from "../remote/SshErrorDetailsDialog.store";
 import { toastManager } from "../ui/toast.manager";
 import type { TerminalRendererState } from "./TerminalRendererController";
 
 export interface TerminalViewportToastState {
   inputEnabled: boolean;
   deliveryError: string | null;
+  /** The delivery error's SSH specifics (target, raw SSH output), behind "Show details". */
+  deliveryErrorDetails?: SshErrorDetails | null;
+  /** The remote workspace's execution target, when the terminal runs on an SSH host. */
+  executionTargetId?: string | null;
   rendering: TerminalRendererState;
   retryGpu: () => void;
   retryDelivery?: () => void;
@@ -56,11 +62,21 @@ export class TerminalViewportToasts {
         (state.startupPending
           ? "Resolving terminal folder..."
           : "Restoring legacy terminal history — input paused");
+      const title = state.deliveryError
+        ? `${state.terminalLabel}${state.hostName ? ` on ${state.hostName}` : ""}: ${state.startupFailed ? "terminal startup failed" : "terminal input paused"}`
+        : `${state.terminalLabel}: ${state.startupPending ? "resolving terminal folder" : "restoring terminal history"}`;
+      const secondaryAction = state.deliveryError
+        ? sshErrorDetailsToastAction({
+            title,
+            message: description,
+            details: state.deliveryErrorDetails,
+            executionTargetId: state.executionTargetId ?? null,
+          })
+        : undefined;
       this.show(this.input, `${state.terminalLabel}:${description}`, {
         type: state.deliveryError ? "error" : "loading",
-        title: state.deliveryError
-          ? `${state.terminalLabel}${state.hostName ? ` on ${state.hostName}` : ""}: ${state.startupFailed ? "terminal startup failed" : "terminal input paused"}`
-          : `${state.terminalLabel}: ${state.startupPending ? "resolving terminal folder" : "restoring terminal history"}`,
+        title,
+        ...(secondaryAction ? { data: { secondaryAction } } : {}),
         description:
           state.deliveryError &&
           state.retryDelivery &&
@@ -144,7 +160,7 @@ export class TerminalViewportToasts {
   private show(lane: ToastLane, key: string, options: ToastOptions): void {
     if (lane.key === key) return;
     lane.key = key;
-    const toast = { ...options, data: { threadId: this.threadId } };
+    const toast = { ...options, data: { ...options.data, threadId: this.threadId } };
     if (lane.id !== null) {
       toastManager.update(lane.id, toast);
     } else {

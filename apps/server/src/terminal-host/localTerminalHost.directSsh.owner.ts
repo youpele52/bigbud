@@ -1,6 +1,6 @@
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import { randomUUID } from "node:crypto";
 
-import { sshHostLabel } from "../ssh/sshHostLabel.ts";
 import { Effect } from "effect";
 
 import { RemoteAgentConnectionPool } from "../remote-agent/remoteAgentConnectionPool.ts";
@@ -139,7 +139,7 @@ export function makeNativeDirectSshTerminal(
           const retained = await store.get(key);
           assertAvailable();
           if (retained?.target === targetId && isNativeDirectSshHostLost(retained))
-            throw new NativeSshPtyHostLostError(sshHostLabel(targetId));
+            throw new NativeSshPtyHostLostError(SSH_HOST_PHRASE);
           if (
             retained &&
             input.replaceTerminalOwner &&
@@ -256,7 +256,7 @@ export function makeNativeDirectSshTerminal(
               cause instanceof NativeSshPtyHostLostError ||
               cause instanceof NativeDirectSshTerminalRefusedError
                 ? cause.message
-                : `The terminal on ${sshHostLabel(input.executionTargetId)} could not be confirmed, so no second terminal was started. Try again.`,
+                : `The terminal on ${SSH_HOST_PHRASE} could not be confirmed, so no second terminal was started. Try again.`,
           }),
       });
     },

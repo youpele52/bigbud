@@ -7,6 +7,7 @@
  *
  * @module Manager.shell.direct.settle
  */
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { TerminalExecutionTargetError } from "@bigbud/contracts/workspace/terminal.ts";
@@ -14,7 +15,7 @@ import { TerminalExecutionTargetError } from "@bigbud/contracts/workspace/termin
 import type { RemoteAgentOwner } from "../../remote-agent/remoteAgentOwners";
 import type { OwnedPtyHostedStatus, OwnedPtyLocalSshClient } from "../Services/OwnedPtyRuntime";
 import { directShellOwnerKey } from "./DirectShellLaunch.owner";
-import { hostedDirectShellHost, type HostedDirectShellOwner } from "./DirectShellLaunch.hosted";
+import type { HostedDirectShellOwner } from "./DirectShellLaunch.hosted";
 import type { SessionApiContext } from "./Manager.session.types";
 import { ownedTerminalOwnerRouteKey } from "./OwnedPtyRuntime.owner";
 import { sessionOwnedPtyRuntime } from "./OwnedPtyRuntime.resolve";
@@ -31,8 +32,7 @@ type HostedState =
 const failure = (threadId: string, terminalId: string, executionTargetId: string, detail: string) =>
   new TerminalExecutionTargetError({ threadId, terminalId, executionTargetId, detail });
 
-const unreachableDetail = (record: HostedDirectShellOwner) =>
-  `The terminal host running the SSH session on ${hostedDirectShellHost(record)} can't be reached, so it couldn't be closed. Nothing was closed; the remote shell may still be running.`;
+const UNREACHABLE_DETAIL = `The terminal host running the SSH session on ${SSH_HOST_PHRASE} can't be reached, so it couldn't be closed. Nothing was closed; the remote shell may still be running.`;
 
 /** What the host says about one record's PTY. Never throws: unreadable facts are `unknown`. */
 export const hostedDirectShellState = Effect.fn("terminal.hostedDirectShellState")(function* (
@@ -81,12 +81,7 @@ const settleRecord = Effect.fn("terminal.settleHostedDirectShell")(function* (
   const { threadId, terminalId } = record.pane;
   const state = yield* hostedDirectShellState(ctx, record);
   if (state.status === "unknown")
-    return yield* failure(
-      threadId,
-      terminalId,
-      record.executionTargetId,
-      unreachableDetail(record),
-    );
+    return yield* failure(threadId, terminalId, record.executionTargetId, UNREACHABLE_DETAIL);
   if (state.status === "live")
     yield* Effect.tryPromise({
       try: () => state.client.close(state.owner),
@@ -95,7 +90,7 @@ const settleRecord = Effect.fn("terminal.settleHostedDirectShell")(function* (
           threadId,
           terminalId,
           record.executionTargetId,
-          `The SSH session on ${hostedDirectShellHost(record)} didn't confirm that it ended. Its record was kept; the remote shell may still be running.`,
+          `The SSH session on ${SSH_HOST_PHRASE} didn't confirm that it ended. Its record was kept; the remote shell may still be running.`,
         ),
     });
   yield* releaseRecord(ctx, record);
@@ -144,7 +139,7 @@ export const assertHostedDirectShellsReachable = Effect.fn(
         threadId,
         record.pane.terminalId,
         record.executionTargetId,
-        unreachableDetail(record),
+        UNREACHABLE_DETAIL,
       );
   }
   return records;

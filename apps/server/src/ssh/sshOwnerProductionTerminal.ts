@@ -1,6 +1,7 @@
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import * as Effect from "effect/Effect";
 
-import { isRemoteAgentExecutionTarget } from "../remote-agent/remoteAgentDefault.ts";
+import { isDirectSshExecutionTarget } from "../remote-agent/remoteAgentTransport.ts";
 import type { RemoteAgentOwnerStore } from "../remote-agent/remoteAgentOwners.ts";
 import type { RemoteAgentRuntime } from "../remote-agent/remoteAgentRuntime.ts";
 import { nativeDirectSshBinding } from "../terminal-host/localTerminalHost.directSsh.owner.lifecycle.ts";
@@ -22,8 +23,6 @@ import {
   type PtyAdapterShape,
   type PtySpawnInput,
 } from "../terminal/Services/PTY.ts";
-import { parseSshExecutionTarget } from "./sshExecutionTarget.ts";
-import { sshHostLabel } from "./sshHostLabel.ts";
 import { RemoteAgentPtyLimitError } from "../remote-agent/remoteAgentPtyClient.types.ts";
 import { PickerProofOwnerError } from "./sshOwnerPickerProof.client.ts";
 import type { TargetBinding } from "./sshOwnerPickerProof.client.session.bind.ts";
@@ -69,7 +68,7 @@ export interface SshOwnerProductionTerminalOptions {
 
 /** A direct (non-agent) SSH execution target. */
 export const isProductionDirectSshTarget = (id: string | undefined): id is string =>
-  parseSshExecutionTarget(id) !== null && !isRemoteAgentExecutionTarget(id);
+  isDirectSshExecutionTarget(id);
 
 /** The live owner's terminal client for this exact runtime target. */
 async function terminalClientOn(
@@ -97,12 +96,12 @@ export async function withProductionTerminalOwner<A>(
 ): Promise<A> {
   const live = read();
   // A missing or dead owner is host loss: the durable lease is kept, never replaced.
-  if (!live) throw new NativeSshPtyHostLostError(sshHostLabel(targetId));
+  if (!live) throw new NativeSshPtyHostLostError(SSH_HOST_PHRASE);
   try {
     return await use(await terminalClientOn(live, targetId, { signal, background }));
   } catch (cause) {
     if (cause instanceof PickerProofOwnerError && cause.code === "ownerUnavailable")
-      throw new NativeSshPtyHostLostError(sshHostLabel(targetId));
+      throw new NativeSshPtyHostLostError(SSH_HOST_PHRASE);
     throw cause;
   }
 }
@@ -264,7 +263,7 @@ export function makeSshOwnerProductionTerminal(options: SshOwnerProductionTermin
         // An owner being respawned is waited for by the new pane's reservation.
         if (!read() && !sshOwnerProductionRecentlyLost(OWNER_REATTACH_WAIT_MS))
           return refuse(
-            `bigbud's SSH connection service is not running, so no terminal was started on ${sshHostLabel(input.executionTargetId)}.`,
+            `bigbud's SSH connection service is not running, so no terminal was started on ${SSH_HOST_PHRASE}.`,
           );
         // The manager's legacy executable, argv and env are not native launch operands.
         return native.spawn(input);

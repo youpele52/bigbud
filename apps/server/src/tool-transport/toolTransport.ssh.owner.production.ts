@@ -18,7 +18,7 @@ export function makeProductionTypedSshToolCapability(
   workspaceRoot: string,
   read: () => SshOwnerProductionRegistration | undefined = readSshOwnerProductionOwner,
 ): TypedSshToolCapability {
-  if (!targetId.startsWith("ssh:") || !workspaceRoot.startsWith("/") || workspaceRoot === "/")
+  if (!targetId.startsWith("ssh:") || !workspaceRoot.startsWith("/"))
     throw new Error("A production typed SSH tool needs an SSH target and an absolute root.");
   return {
     targetId,

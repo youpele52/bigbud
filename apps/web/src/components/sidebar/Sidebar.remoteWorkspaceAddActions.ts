@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { ProjectId } from "@bigbud/contracts";
+import { readSshErrorInfo } from "../../lib/ssh.errorInfo";
 import { readNativeApi } from "../../rpc/nativeApi";
 import { connectExecutionTargetForSetup } from "../../stores/remoteAccess/remoteAccess.connect";
 import {
@@ -222,7 +223,7 @@ export function useSidebarRemoteWorkspaceAddActions({
           ? error.message
           : "Failed to verify the SSH connection for this remote workspace.";
       setRemoteWorkspaceVerificationMessage(null);
-      if (requestUnlock(errorMessage)) {
+      if (requestUnlock(errorMessage, undefined, readSshErrorInfo(error))) {
         return "unlock-required" as const;
       }
       setRemoteWorkspaceError(errorMessage);
@@ -297,6 +298,7 @@ export function useSidebarRemoteWorkspaceAddActions({
     isRemoteWorkspaceUnlockDialogOpen: unlock.isOpen,
     remoteWorkspaceUnlockMode: unlock.mode,
     remoteWorkspaceUnlockKeyPath: unlock.keyPath,
+    remoteWorkspaceUnlockDetails: unlock.details,
     remoteWorkspaceUnlockPassphrase: unlock.passphrase,
     remoteWorkspaceUnlockError: unlock.error,
     isUnlockingRemoteWorkspaceKey: unlock.isUnlocking,

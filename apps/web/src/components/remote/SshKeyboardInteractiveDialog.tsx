@@ -1,3 +1,5 @@
+import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails";
+
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -10,6 +12,7 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
+import { SshErrorDetailsDisclosure } from "./SshErrorDetails";
 import { useSshKeyboardInteractiveLogin } from "./SshKeyboardInteractiveDialog.logic";
 import { presentSshKeyboardInteractiveStep } from "./SshKeyboardInteractiveDialog.present";
 import { SSH_SIGN_IN_NOTE } from "./SshSignIn.logic";
@@ -22,6 +25,8 @@ interface SshKeyboardInteractiveDialogProps {
   executionTargetId: string | null;
   /** An error from continuing the pending action after the login, if any. */
   externalError: string | null;
+  /** The prompt's structured details (target, destination), under a collapsed "Details". */
+  details?: SshErrorDetails | null;
   onClose: () => void;
   onUnlocked: () => Promise<void>;
 }
@@ -38,6 +43,7 @@ export function SshKeyboardInteractiveDialog({
   open,
   executionTargetId,
   externalError,
+  details = null,
   onClose,
   onUnlocked,
 }: SshKeyboardInteractiveDialogProps) {
@@ -118,6 +124,7 @@ export function SshKeyboardInteractiveDialog({
             <p className="text-xs text-muted-foreground">The sign-in stopped.</p>
           ) : null}
           <p className="text-xs text-muted-foreground">{SSH_SIGN_IN_NOTE}</p>
+          <SshErrorDetailsDisclosure details={details} executionTargetId={executionTargetId} />
         </DialogPanel>
 
         <DialogFooter>

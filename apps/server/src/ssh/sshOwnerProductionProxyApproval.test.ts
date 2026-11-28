@@ -6,7 +6,7 @@ import type { SshOwnerTargetDescriptor } from "./sshOwnerProductionClient.launch
 import {
   approveProductionSshProxyCommand,
   proxyApprovalRequired,
-  SSH_PROXY_APPROVAL_REQUIRED_PREFIX,
+  SSH_PROXY_APPROVAL_REQUIRED_MESSAGE,
 } from "./sshOwnerProductionProxyApproval.ts";
 import type { SshOwnerProductionRegistration } from "./sshOwnerProductionRegistry.ts";
 import { SshTargetAuthRequiredError } from "./sshTargetUnavailable.ts";
@@ -50,7 +50,10 @@ describe("production proxy command approval (U27 step 4 / U32)", () => {
     const error = prompt as SshTargetAuthRequiredError;
     expect(error.authMode).toBe("proxy-command");
     expect(client.inspect).toHaveBeenCalledWith("devbox");
-    const challenge = JSON.parse(error.message.slice(SSH_PROXY_APPROVAL_REQUIRED_PREFIX.length));
+    // The command, path and digest are structured details, never message text.
+    expect(error.message).toBe(SSH_PROXY_APPROVAL_REQUIRED_MESSAGE);
+    expect(error.message).not.toContain("/opt/tools/connect");
+    const challenge = error.details!.proxyApproval!;
     expect(challenge).toMatchObject({
       kind: "proxy-command",
       executablePath: "/opt/tools/connect",
@@ -70,9 +73,11 @@ describe("production proxy command approval (U27 step 4 / U32)", () => {
 
   it("names a refused directive and never prompts for a structured target", async () => {
     const refused = owner(answer("directiveRefused"));
-    await expect(proxyApprovalRequired(descriptor, TARGET, required, refused.read)).rejects.toThrow(
-      /uses KnownHostsCommand/u,
+    const refusal = await proxyApprovalRequired(descriptor, TARGET, required, refused.read).catch(
+      (error: unknown) => error as Error,
     );
+    expect(refusal.message).toMatch(/this SSH host uses KnownHostsCommand/u);
+    expect(refusal.message).not.toContain("devbox");
     const structured = { kind: "structured", targetId: TARGET } as SshOwnerTargetDescriptor;
     const other = owner(answer("required"));
     await expect(
@@ -86,9 +91,7 @@ describe("production proxy command approval (U27 step 4 / U32)", () => {
     const prompt = (await proxyApprovalRequired(descriptor, TARGET, required, read).catch(
       (error: unknown) => error,
     )) as SshTargetAuthRequiredError;
-    const { challengeId, changed } = JSON.parse(
-      prompt.message.slice(SSH_PROXY_APPROVAL_REQUIRED_PREFIX.length),
-    );
+    const { challengeId, changed } = prompt.details!.proxyApproval!;
     expect(changed).toBe(true);
     await approveProductionSshProxyCommand(
       { executionTargetId: TARGET, challengeId, cancel: true },

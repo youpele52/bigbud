@@ -335,6 +335,10 @@
       "types": "./src/DevLauncher.ts",
       "import": "./src/DevLauncher.ts"
     },
+    "./sshRawOutput": {
+      "types": "./src/sshRawOutput.ts",
+      "import": "./src/sshRawOutput.ts"
+    },
     "./remoteWorkspaceRoot": {
       "types": "./src/remoteWorkspaceRoot.ts",
       "import": "./src/remoteWorkspaceRoot.ts"

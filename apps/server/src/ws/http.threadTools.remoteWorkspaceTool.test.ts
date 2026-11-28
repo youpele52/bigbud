@@ -62,6 +62,14 @@ it("resolves paths inside the root only", () => {
   expect(() => decodeRemoteWorkspaceTool({ tool: "exec" })).toThrow();
 });
 
+it("treats every absolute path as inside a workspace at the remote root", () => {
+  expect(rootRelative("/", "/etc/hosts")).toBe("etc/hosts");
+  expect(rootRelative("/", "srv/app")).toBe("srv/app");
+  expect(rootRelative("/", "/")).toBe("");
+  // `..` cannot climb above `/`, so it normalizes back inside the root.
+  expect(rootRelative("/", "../etc")).toBe("etc");
+});
+
 it("runs read, write (with parents), list and literal search on the owner's typed verbs", async () => {
   const { cap, owner, files } = capability({ "f.txt": "one\n" });
   await expect(

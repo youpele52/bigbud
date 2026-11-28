@@ -1,4 +1,4 @@
-import { sshHostLabel } from "./sshHostLabel.ts";
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import { isUnsentOwnerError } from "./sshOwnerPickerProof.client.session.queue.ts";
 
 export const THREAD_SHELL_DEFAULT_TIMEOUT_MS = 30_000;
@@ -25,9 +25,9 @@ export function boundedTimeout(timeoutMs: number | null | undefined): number {
   return Math.max(1, Math.min(Math.floor(timeoutMs), THREAD_SHELL_MAX_TIMEOUT_MS));
 }
 
-/** Typed owner refusals as user-facing text naming the host; nothing is replayed. */
-export function ownerShellError(cause: unknown, executionTargetId?: string): string {
-  const host = sshHostLabel(executionTargetId);
+/** Typed owner refusals as value-free user text (the web names the host); nothing is replayed. */
+export function ownerShellError(cause: unknown): string {
+  const host = SSH_HOST_PHRASE;
   if (cause instanceof Error && "code" in cause) {
     switch ((cause as { code?: unknown }).code) {
       case "shellTimedOut":
@@ -37,7 +37,7 @@ export function ownerShellError(cause: unknown, executionTargetId?: string): str
       case "outcomeUnknown":
         return `bigbud could not confirm whether the command on ${host} finished. It was not run again; check its result.`;
       case "workspacePathDenied":
-        return `The command's folder on ${host} could not be used. Choose a project folder and retry.`;
+        return `This SSH host refused the command's folder: it is missing, the SSH user cannot open it, or it is reached through a symlink.`;
       case "ownerUnavailable":
         // Sent before the owner was lost: the command may have run on the host.
         return isUnsentOwnerError(cause)

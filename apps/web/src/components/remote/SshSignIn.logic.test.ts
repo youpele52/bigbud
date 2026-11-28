@@ -184,3 +184,25 @@ describe("presentSshKeyboardInteractiveStep", () => {
     ).toBe(SSH_TOO_MANY_ATTEMPTS_MESSAGE);
   });
 });
+
+describe("neutral server host phrase", () => {
+  it("names the target where value-free server text says this SSH host", () => {
+    expect(
+      presentSshErrorMessage("The terminal on this SSH host stopped responding.", named, ID),
+    ).toBe("The terminal on dev 1 stopped responding.");
+    expect(
+      presentSshErrorMessage(
+        "This SSH host refused this workspace folder: it is missing.",
+        alias,
+        ID,
+      ),
+    ).toBe("dev-1 refused this workspace folder: it is missing.");
+    expect(
+      presentSshErrorMessage("Reconnect this SSH host to continue.", null, "ssh:host=box&user=me"),
+    ).toBe("Reconnect me@box to continue.");
+    // Without a known target the neutral phrase stays readable.
+    expect(presentSshErrorMessage("The command on this SSH host timed out.", null)).toBe(
+      "The command on this SSH host timed out.",
+    );
+  });
+});

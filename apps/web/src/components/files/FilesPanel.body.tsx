@@ -1,3 +1,4 @@
+import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails";
 import type { ProjectEntry } from "@bigbud/contracts/workspace/project";
 import type { ReactNode } from "react";
 
@@ -13,6 +14,8 @@ interface FilesPanelTreeBodyInput {
   readonly requestPending?: boolean | undefined;
   readonly onRetryDirectory?: ((path: string) => void) | undefined;
   readonly error: string | null | undefined;
+  readonly sshDetails?: SshErrorDetails | null | undefined;
+  readonly executionTargetId?: string | undefined;
   readonly entries: ReadonlyArray<ProjectEntry>;
   readonly pendingEntry?: FilesPanelPendingEntrySlot | null | undefined;
   readonly workspaceRoot: string | null;
@@ -47,12 +50,15 @@ export function renderFilesPanelTreeBody(input: FilesPanelTreeBodyInput): ReactN
           recovering={input.recovering}
           pending={input.requestPending}
           onRetry={() => input.onRetryDirectory?.("")}
+          sshDetails={input.sshDetails}
+          executionTargetId={input.executionTargetId}
         />
       ) : null}
       {input.pendingEntry?.parentPath === "" ? input.pendingEntry.render(0) : null}
       {renderFilesPanelTree({
         pendingEntry: input.pendingEntry,
         remote: input.remote,
+        executionTargetId: input.executionTargetId,
         onRetryDirectory: input.onRetryDirectory,
         entries: input.entries ?? EMPTY_ENTRIES,
         depth: 0,

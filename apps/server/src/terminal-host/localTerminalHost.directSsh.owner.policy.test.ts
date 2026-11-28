@@ -64,7 +64,7 @@ describe("native direct SSH terminal policy actions target only the exact lease"
     expect(f.port.status).not.toHaveBeenCalled();
     await expect(
       Effect.runPromise(f.native.spawn({ ...input, replaceTerminalOwner: true })),
-    ).rejects.toThrow("SSH connection to fixture.invalid was lost");
+    ).rejects.toThrow("SSH connection to this SSH host was lost");
     expect(f.port.prepareOpen).toHaveBeenCalledOnce();
     expect(f.port.open).toHaveBeenCalledOnce();
   });

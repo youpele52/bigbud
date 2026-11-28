@@ -151,10 +151,10 @@ export async function runTypedSshToolCommand(
       );
       return {
         kind: "directory",
-        entries: directory.entries.map(({ name, directory: isDirectory }) => ({
-          name,
-          directory: isDirectory,
-        })),
+        // An escaped non-UTF-8 name (E4a) is for the Files list only; it names no openable file.
+        entries: directory.entries.flatMap(({ name, directory: isDirectory, nameNotUtf8 }) =>
+          nameNotUtf8 ? [] : [{ name, directory: isDirectory }],
+        ),
         truncated: directory.truncated,
       };
     }

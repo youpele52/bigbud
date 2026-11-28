@@ -1,3 +1,4 @@
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import { Effect } from "effect";
 
 import {
@@ -13,7 +14,6 @@ import {
   type SshOwnerProductionRegistration,
 } from "./sshOwnerProductionRegistry.ts";
 import { OWNER_REATTACH_WAIT_MS, withOwnerReattach } from "./sshOwnerProductionRetry.ts";
-import { sshHostLabel } from "./sshHostLabel.ts";
 import { boundedTimeout, ownerShellError, truncateShellOutput } from "./sshShellRunner.owner.ts";
 
 /**
@@ -43,7 +43,7 @@ async function boundOn(
     const reason =
       cause instanceof Error && "reason" in cause ? String(cause.reason) : "unresolved target";
     throw new ProductionShellUnavailableError(
-      `the SSH settings for ${sshHostLabel(executionTargetId)} could not be used (${reason})`,
+      `the SSH settings for ${SSH_HOST_PHRASE} could not be used (${reason})`,
     );
   });
   return live.handle.target(descriptor, binding);
@@ -128,8 +128,7 @@ export function makeProductionShellRunner(
             activeThreads.delete(input.threadId);
           }
         },
-        catch: (cause) =>
-          new ThreadShellRunnerError({ message: ownerShellError(cause, executionTargetId), cause }),
+        catch: (cause) => new ThreadShellRunnerError({ message: ownerShellError(cause), cause }),
       }),
     closeThread: () => Effect.void,
   };

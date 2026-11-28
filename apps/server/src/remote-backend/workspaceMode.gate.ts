@@ -15,6 +15,7 @@
 import os from "node:os";
 
 import { Effect, Layer, ServiceMap } from "effect";
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import { machineIdentity } from "@bigbud/shared/machineIdentity";
 import {
   isLocalExecutionTargetId,
@@ -23,6 +24,7 @@ import {
 } from "@bigbud/contracts";
 
 import { OrchestrationCommandInvariantError } from "../orchestration/Errors.ts";
+import { sshRpcFailure } from "../ssh/sshErrorDetails.ts";
 import { parseSshExecutionTarget } from "../ssh/sshExecutionTarget.ts";
 import { ServerConfig, type RuntimeMode } from "../startup/config.ts";
 import {
@@ -178,7 +180,8 @@ export function makeWorkspaceModeGate(options: WorkspaceModeGateOptions): Worksp
     const cacheKey = `${executionTargetId}\0${workspaceRoot}`;
     // The legacy TTL cannot prove that an owner grant is still valid in the current generation.
     if (!selected && (confirmed.get(cacheKey) ?? 0) > now()) return;
-    const host = isLocalExecutionTargetId(executionTargetId) ? "this host" : executionTargetId;
+    // Value-free: details and logs reach traces; the web names an SSH host (`SSH_HOST_PHRASE`).
+    const host = isLocalExecutionTargetId(executionTargetId) ? "this host" : SSH_HOST_PHRASE;
     const outcome = yield* Effect.tryPromise({
       try: async () => {
         const store = "openStore" in resolved ? resolved.openStore() : resolved.store;
@@ -186,20 +189,27 @@ export function makeWorkspaceModeGate(options: WorkspaceModeGateOptions): Worksp
         if (selected && reservation.kind === "unsupported") throw new Error(reservation.reason);
         return reservation;
       },
-      catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
+      catch: (cause) => cause,
     }).pipe(Effect.result);
     if (outcome._tag === "Failure") {
+      // Value-free text (OpenSSH output moves to `ssh.details.raw`); details go to the client only.
+      const failure = sshRpcFailure(
+        outcome.failure,
+        "The reservation failed.",
+        isLocalExecutionTargetId(executionTargetId) ? undefined : executionTargetId,
+      );
       if (request.intent === "lazy" && !selected) {
         yield* Effect.logWarning("workspace mode lazy claim skipped", {
           host,
-          cause: outcome.failure,
+          cause: failure.message,
         });
         confirmed.set(cacheKey, now() + ttl);
         return;
       }
       return yield* new OrchestrationCommandInvariantError({
         commandType: command.type,
-        detail: `Could not reserve '${request.workspaceRoot}' on ${host} for ${resolved.mode} use: ${outcome.failure} Check the connection and folder, then retry.`,
+        detail: `Could not reserve '${request.workspaceRoot}' on ${host} for ${resolved.mode} use: ${failure.message} Check the connection and folder, then retry.`,
+        ...(failure.ssh === undefined ? {} : { ssh: failure.ssh }),
       });
     }
     if (outcome.success.kind === "conflict")

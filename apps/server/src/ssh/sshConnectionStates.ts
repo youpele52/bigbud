@@ -6,7 +6,8 @@
  * descriptor serves, so one transition updates every id the UI knows the host by. The
  * latest state per id survives an owner respawn: an owner loss moves every live target
  * to `reconnecting` until the new owner's first request for it settles. Subscribers get
- * the snapshot, then every change. Value-free: ids and owner codes only.
+ * the snapshot, then every change. Value-free: ids and owner codes only (a sign-in prompt's
+ * structured details go to the subscribed client, never to traces or logs).
  *
  * @module sshConnectionStates
  */
@@ -14,6 +15,7 @@ import type {
   SshConnectionPhase,
   SshConnectionStateEvent,
 } from "@bigbud/contracts/server/server.sshConnectionState";
+import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails.ts";
 
 export type { SshConnectionPhase, SshConnectionStateEvent };
 
@@ -27,8 +29,10 @@ export interface SshTargetPhaseChange {
   readonly reason?: string;
   readonly attempt?: number;
   readonly missedHeartbeats?: number;
-  /** `needsCredential`: the sign-in prompt's message (the web parses its kind and label). */
+  /** `needsCredential`: the sign-in prompt's value-free message (the web reads its kind). */
   readonly prompt?: string;
+  /** `needsCredential`: the prompt's structured details, for the client only (never logged). */
+  readonly promptDetails?: SshErrorDetails;
 }
 
 function emit(
@@ -42,6 +46,7 @@ function emit(
     ...(change.attempt === undefined ? {} : { attempt: change.attempt }),
     ...(change.missedHeartbeats === undefined ? {} : { missedHeartbeats: change.missedHeartbeats }),
     ...(change.prompt === undefined ? {} : { prompt: change.prompt }),
+    ...(change.promptDetails === undefined ? {} : { promptDetails: change.promptDetails }),
     updatedAt: new Date().toISOString(),
   };
   const previous = latest.get(executionTargetId);
@@ -50,7 +55,8 @@ function emit(
     previous.reason === event.reason &&
     previous.attempt === event.attempt &&
     previous.missedHeartbeats === event.missedHeartbeats &&
-    previous.prompt === event.prompt
+    previous.prompt === event.prompt &&
+    JSON.stringify(previous.promptDetails) === JSON.stringify(event.promptDetails)
   )
     return;
   latest.delete(executionTargetId);

@@ -48,4 +48,10 @@ pub(crate) const ERROR_CODES: &[(&str, ErrorCode)] = &[
     ("terminal_limit", ErrorCode::TerminalLimit),
     ("owner_capacity", ErrorCode::OwnerCapacity),
     ("target_connecting", ErrorCode::TargetConnecting),
+    ("workspace_file_changed", ErrorCode::WorkspaceFileChanged),
+    (
+        "workspace_hash_tool_unavailable",
+        ErrorCode::WorkspaceHashToolUnavailable,
+    ),
+    ("workspace_read_timed_out", ErrorCode::WorkspaceReadTimedOut),
 ];

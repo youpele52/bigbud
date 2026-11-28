@@ -89,8 +89,15 @@ export const listRemoteWorkspaceDirectoryFromSsh = Effect.fn("listRemoteWorkspac
         if (directoryReadOwner && isDirectSshWorkspaceTarget(input.executionTargetId)) {
           // The public directory listing has no truncation field, just as for the legacy read.
           const { entries } = await directoryReadOwner.listDirectory({ ...input, relativeDir });
-          return entries.map(({ name, directory }) =>
-            name && name !== "." && name !== ".." && !name.includes("/") && !name.includes("\0")
+          // An escaped non-UTF-8 name (E4a) names no file and this listing can't mark it read
+          // only, so it is left out; only the Files router shows it, flagged.
+          return entries.map(({ name, directory, nameNotUtf8 }) =>
+            name &&
+            !nameNotUtf8 &&
+            name !== "." &&
+            name !== ".." &&
+            !name.includes("/") &&
+            !name.includes("\0")
               ? { path: name, kind: directory ? ("directory" as const) : ("file" as const) }
               : null,
           );

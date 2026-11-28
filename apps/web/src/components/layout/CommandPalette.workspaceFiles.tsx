@@ -4,6 +4,7 @@ import type { ProjectEntry } from "@bigbud/contracts/workspace/project.ts";
 import { FileIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { readSshErrorDetails } from "../../lib/ssh.errorInfo";
 import { workspaceErrorMessage } from "../../lib/workspaceRequestRecovery.errors";
 import { WorkspaceRequestStatus } from "../common/WorkspaceRequestStatus";
 import { useWorkspaceFileSearch } from "./useWorkspaceFileSearch";
@@ -122,6 +123,8 @@ export function CommandPaletteWorkspaceFiles({
           recovering={remote && workspaceEntriesQuery.recovering}
           pending={workspaceEntriesQuery.requestPending}
           onRetry={() => void workspaceEntriesQuery.refetch()}
+          sshDetails={error ? readSshErrorDetails(workspaceEntriesQuery.error) : null}
+          executionTargetId={workspaceExecutionTargetId}
         />
       ) : current && fileEntries.length === 0 ? (
         <div className="px-2 py-3 text-xs text-muted-foreground" role="status">

@@ -79,20 +79,26 @@ describe("FilePreview existing numeric history integration", () => {
       moveReader(await waitForPreviewAt(610), 947);
       document.querySelector<HTMLButtonElement>('[aria-label="Forward"]')!.click();
       await vi.waitFor(() =>
-        expect(previewMocks.read).toHaveBeenLastCalledWith({
-          cwd: "/workspace",
-          relativePath: "docs/OTHER.mdx",
-        }),
+        expect(previewMocks.read).toHaveBeenLastCalledWith(
+          {
+            cwd: "/workspace",
+            relativePath: "docs/OTHER.mdx",
+          },
+          expect.objectContaining({ signal: expect.any(AbortSignal) }),
+        ),
       );
       const next = await waitForPreviewAt(0);
       expect(historyEntry(0).scrollTop).toBe(947);
       moveReader(next, 432);
       document.querySelector<HTMLButtonElement>('[aria-label="Back"]')!.click();
       await vi.waitFor(() =>
-        expect(previewMocks.read).toHaveBeenLastCalledWith({
-          cwd: "/workspace",
-          relativePath: "docs/CHANGELOG.md",
-        }),
+        expect(previewMocks.read).toHaveBeenLastCalledWith(
+          {
+            cwd: "/workspace",
+            relativePath: "docs/CHANGELOG.md",
+          },
+          expect.objectContaining({ signal: expect.any(AbortSignal) }),
+        ),
       );
       await waitForPreviewAt(947);
       expect(historyEntry(1).scrollTop).toBe(432);

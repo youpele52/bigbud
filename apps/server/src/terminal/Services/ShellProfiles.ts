@@ -7,10 +7,28 @@ import type * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as ServiceMap from "effect/ServiceMap";
 
+export type ShellProfileDiscoveryReason = "probe-failed" | "timed-out" | "unsupported-target";
+
+/** Plain, value-free text for each discovery reason (no host, account, or path). */
+export function shellProfileDiscoveryReasonText(reason: ShellProfileDiscoveryReason): string {
+  switch (reason) {
+    case "timed-out":
+      return "the host did not answer in time";
+    case "unsupported-target":
+      return "this workspace's host cannot list shells";
+    case "probe-failed":
+      return "the host did not return a usable shell list";
+  }
+}
+
 export class ShellProfileDiscoveryError extends Schema.TaggedErrorClass<ShellProfileDiscoveryError>()(
   "ShellProfileDiscoveryError",
   { reason: Schema.Literals(["probe-failed", "timed-out", "unsupported-target"]) },
-) {}
+) {
+  override get message() {
+    return `Shell discovery failed: ${shellProfileDiscoveryReasonText(this.reason)}.`;
+  }
+}
 
 /** Server-resolved target context, never a client-supplied executable or account override. */
 export interface ShellProfileTarget {

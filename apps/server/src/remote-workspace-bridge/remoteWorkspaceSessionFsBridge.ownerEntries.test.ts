@@ -70,6 +70,18 @@ describe("session-FS entry operations over typed owner verbs", () => {
     await expect(entries.stat("zz", "/srv/zz")).rejects.toMatchObject({ code: "ENOENT" });
   });
 
+  it("never offers an escaped non-UTF-8 name to a provider (E4a)", async () => {
+    const { entries, methods } = owner({ "": "directory", a: "file" }, { "": ["a"] });
+    methods.listProofWorkspaceDirectory.mockResolvedValueOnce({
+      entries: [
+        { name: "a", directory: false },
+        { name: "caf\\xE9", directory: false, nameNotUtf8: true } as never,
+      ],
+      truncated: false,
+    });
+    expect(await entries.readdir("")).toEqual(["a"]);
+  });
+
   it("removes by the owner-reported kind and honours recursive and force", async () => {
     const { entries, methods } = owner({ a: "file", d: "directory", "d/x": "file" }, { d: ["x"] });
     await expect(entries.rm("d", false, false, "/srv/d")).rejects.toMatchObject({

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { cn } from "~/lib/utils";
 import { VscodeEntryIcon } from "../chat/common/VscodeEntryIcon";
 import { WorkspaceRequestStatus } from "../common/WorkspaceRequestStatus";
+import { FILE_EDIT_READ_ONLY_COPY } from "./fileEditEligibility";
 import { EMPTY_ENTRIES, entryName, type DirectoryState } from "./FilesPanel.shared";
 import { joinWorkspaceEntryPath, writeFilesPanelDragEntry } from "./filesPanel.dnd";
 
@@ -24,6 +25,8 @@ interface FilesPanelTreeProps {
   expandedDirectories: Readonly<Record<string, boolean>>;
   directoryStateByPath: Readonly<Record<string, DirectoryState>>;
   remote?: boolean | undefined;
+  /** Names the SSH host in a remote folder's error "Details". */
+  executionTargetId?: string | undefined;
   onRetryDirectory?: ((path: string) => void) | undefined;
   onToggleDirectory: (entry: ProjectEntry) => void;
   onOpenFile: (entry: ProjectEntry) => void;
@@ -43,15 +46,20 @@ export function renderFilesPanelTree(props: FilesPanelTreeProps): ReactNode {
     const showNestedLoading = nestedState?.loading && nestedEntries.length === 0;
     const name = entryName(entry);
     const isDirectory = entry.kind === "directory";
+    // An escaped non-UTF-8 name (E4a) is shown read only: its path names no real file, so
+    // it is never opened, expanded, dragged or offered file actions.
+    const undecodable = entry.nameNotUtf8 === true;
 
     return (
       <div key={entry.path}>
         <button
           type="button"
           aria-current={!isDirectory && props.previewPath === entry.path ? "page" : undefined}
-          draggable
+          aria-disabled={undecodable || undefined}
+          title={undecodable ? FILE_EDIT_READ_ONLY_COPY.nameNotUtf8 : undefined}
+          draggable={!undecodable}
           onDragStart={(event) => {
-            if (!props.workspaceRoot) return;
+            if (undecodable || !props.workspaceRoot) return;
             const absolutePath = joinWorkspaceEntryPath(props.workspaceRoot, entry.path);
             writeFilesPanelDragEntry(event.dataTransfer, {
               name,
@@ -60,6 +68,7 @@ export function renderFilesPanelTree(props: FilesPanelTreeProps): ReactNode {
             });
           }}
           onClick={() => {
+            if (undecodable) return;
             if (isDirectory) {
               props.onToggleDirectory(entry);
               return;
@@ -67,13 +76,13 @@ export function renderFilesPanelTree(props: FilesPanelTreeProps): ReactNode {
             props.onOpenFile(entry);
           }}
           onDoubleClick={() => {
-            if (isDirectory) return;
+            if (undecodable || isDirectory) return;
             props.onOpenFile(entry);
           }}
           onContextMenu={(event) => {
             event.preventDefault();
             event.stopPropagation();
-            if (!props.workspaceRoot) return;
+            if (undecodable || !props.workspaceRoot) return;
             props.onOpenContextMenu({
               path: joinWorkspaceEntryPath(props.workspaceRoot, entry.path),
               kind: isDirectory ? "directory" : "file",
@@ -83,6 +92,7 @@ export function renderFilesPanelTree(props: FilesPanelTreeProps): ReactNode {
           }}
           className={cn(
             "flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left hover:bg-accent/40",
+            undecodable && "cursor-default hover:bg-transparent",
             !isDirectory &&
               props.previewPath === entry.path &&
               "bg-accent/45 text-accent-foreground",
@@ -103,6 +113,9 @@ export function renderFilesPanelTree(props: FilesPanelTreeProps): ReactNode {
             className="size-3.5 shrink-0"
           />
           <span className="truncate text-xs text-foreground/80">{name}</span>
+          {undecodable ? (
+            <span className="ml-auto shrink-0 text-xs text-muted-foreground/70">Read only</span>
+          ) : null}
         </button>
         {isDirectory && expanded ? (
           <div>
@@ -118,6 +131,8 @@ export function renderFilesPanelTree(props: FilesPanelTreeProps): ReactNode {
                       recovering={nestedState.recovering}
                       pending={nestedState.requestPending}
                       onRetry={() => props.onRetryDirectory?.(entry.path)}
+                      sshDetails={nestedState.sshDetails}
+                      executionTargetId={props.executionTargetId}
                     />
                   </div>
                 ) : null}

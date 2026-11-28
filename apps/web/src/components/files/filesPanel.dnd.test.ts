@@ -32,6 +32,11 @@ describe("writeFilesPanelDragEntry", () => {
 });
 
 describe("joinWorkspaceEntryPath", () => {
+  it("joins below a workspace at the filesystem root", () => {
+    expect(joinWorkspaceEntryPath("/", "etc/hosts")).toBe("/etc/hosts");
+    expect(joinWorkspaceEntryPath("/", "")).toBe("/");
+  });
+
   it("joins a workspace root with a relative path", () => {
     expect(joinWorkspaceEntryPath("/Users/alice/project", "src/index.ts")).toBe(
       "/Users/alice/project/src/index.ts",

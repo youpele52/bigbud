@@ -9,13 +9,17 @@ import {
 
 import { readNativeApi } from "../../rpc/nativeApi";
 import { useWorkspaceRequestRecovery } from "../../hooks/useWorkspaceRequestRecovery";
+import { readSshErrorDetails } from "../../lib/ssh.errorInfo";
 import { workspaceErrorMessage } from "../../lib/workspaceRequestRecovery.errors";
 import {
   getRemovedEntryPaths,
   reconcilePreviewPathAfterDirectoryRefresh,
 } from "./FilesPanel.logic";
 import { EMPTY_ENTRIES, type DirectoryState } from "./FilesPanel.shared";
-import { isConfirmedMissingWorkspacePathError } from "./FilesPanel.errors";
+import {
+  isConfirmedMissingWorkspacePathError,
+  presentFilesErrorMessage,
+} from "./FilesPanel.errors";
 import { pruneRemovedPaths } from "./FilesPanel.pathState";
 
 interface UseFilesPanelDirectoryLoaderInput {
@@ -211,7 +215,11 @@ export function useFilesPanelDirectoryLoader({
               [relativePath]: {
                 entries: current[relativePath]?.entries ?? EMPTY_ENTRIES,
                 loading: false,
-                error: workspaceErrorMessage(error),
+                error: presentFilesErrorMessage(
+                  workspaceErrorMessage(error),
+                  workspaceExecutionTargetId,
+                ),
+                sshDetails: readSshErrorDetails(error),
                 requestPending: pending,
               },
             }));

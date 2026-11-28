@@ -13,7 +13,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use sha2::{Digest, Sha256};
 
 #[cfg(not(unix))]
-use super::path::validate_relative_path;
+use super::path::validate_editable_path;
 use super::{MAX_TEXT_PREVIEW_BYTES, MAX_WRITE_BYTES};
 use super::{WorkspaceError, WorkspaceRoot, map_io};
 
@@ -86,7 +86,7 @@ impl WorkspaceRoot {
         bytes: &[u8],
         expected_sha256: Option<&str>,
     ) -> Result<u64, WorkspaceError> {
-        let relative = validate_relative_path(relative_path)?;
+        let relative = validate_editable_path(relative_path)?;
         let Some(file_name) = relative.file_name() else {
             return Err(WorkspaceError::InvalidPath(relative_path.to_owned()));
         };

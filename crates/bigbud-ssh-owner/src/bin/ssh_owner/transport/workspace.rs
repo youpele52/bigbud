@@ -3,6 +3,7 @@ pub(super) mod cwd;
 pub(super) mod directory;
 pub(super) mod directory_ops;
 pub(crate) mod entry_ops;
+mod full_read;
 pub(super) mod git;
 pub(super) mod index;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -13,6 +14,7 @@ pub(super) mod staged_write;
 pub(super) mod write;
 
 use super::{ErrorCode, Transport, process, ssh_failure, v1};
+use crate::workspace_root::is_normal_absolute;
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -24,16 +26,19 @@ const PREVIEW_LIMIT: usize = 5 * 1024 * 1024;
 const RANGE_LIMIT: u32 = 512 * 1024;
 const MAX_SAFE_OFFSET: u64 = (1 << 53) - 1;
 const MARKER: &[u8] = b"BIGBUD_WORKSPACE_FILE_V1 ";
-const HEADER_LIMIT: usize = MARKER.len() + 20 + 1; // u64 decimal and LF
+// u64 decimal, the preview's " <file><folder>" write flags, and LF.
+const HEADER_LIMIT: usize = MARKER.len() + 20 + 3 + 1;
 
 // Paths are validated as POSIX components before launch and only passed as
 // quoted positional arguments. This proof rejects static symlinks, including
 // the trusted root's ancestors; it does not defend against remote path races.
+// The root `/` contributes no component, so `/` + `etc` walks `/etc`, not `//etc`.
 const PATH_WALK: &str = r#"
 PATH=/usr/bin:/bin
 LC_ALL=C
 export PATH LC_ALL
-rest=${1#/}${2:+/$2}
+rest=${1#/}
+if [ -n "$2" ]; then rest=${rest:+$rest/}$2; fi
 target=
 while :; do
   target=$target/${rest%%/*}
@@ -53,8 +58,17 @@ read -r size <<EOF || exit 1
 $size
 EOF
 case "$size" in ''|*[!0-9]*) exit 1 ;; esac
-if [ "$3" = preview ] && [ "$size" -gt "$5" ]; then exit 4; fi
-printf 'BIGBUD_WORKSPACE_FILE_V1 %s\n' "$size" || exit 1
+if [ "$3" = preview ]; then
+  [ "$size" -gt "$5" ] && exit 4
+  # The host's own verdict for the editor (E4a): the file, and its folder, which a guarded
+  # save stages, locks and renames in. Permission bits alone miss ACLs and read-only mounts.
+  writable=0; [ -w "$target" ] && writable=1
+  folder=${target%/*}; folder=${folder:-/}
+  folder_writable=0; [ -w "$folder" ] && [ -x "$folder" ] && folder_writable=1
+  printf 'BIGBUD_WORKSPACE_FILE_V1 %s %s%s\n' "$size" "$writable" "$folder_writable" || exit 1
+else
+  printf 'BIGBUD_WORKSPACE_FILE_V1 %s\n' "$size" || exit 1
+fi
 case "$3" in
   preview)
     # Fixed 5 MiB plus a sentinel byte if the file has grown since wc.
@@ -131,7 +145,14 @@ impl Read {
             .position(|&byte| byte == b'\n')
             .ok_or(failed)?;
         let (header, rest) = data.split_at_checked(header_end).ok_or(failed)?;
-        let size = header.strip_prefix(MARKER).ok_or(failed)?;
+        let fields = header.strip_prefix(MARKER).ok_or(failed)?;
+        let (size, access) = match (self, fields) {
+            (Self::Preview, [size @ .., b' ', file, folder]) => {
+                (size, Some((flag(*file)?, flag(*folder)?)))
+            }
+            (Self::Preview, _) => return Err(failed),
+            (Self::Range { .. }, size) => (size, None),
+        };
         if size.is_empty() || !size.iter().all(u8::is_ascii_digit) {
             return Err(failed);
         }
@@ -170,14 +191,26 @@ impl Read {
             size_bytes,
             truncated,
             sha256,
+            file_writable: access.map(|(file, _)| file),
+            folder_writable: access.map(|(_, folder)| folder),
+            version: None,
         })
     }
 }
 
+fn flag(byte: u8) -> Result<bool, ErrorCode> {
+    match byte {
+        b'0' => Ok(false),
+        b'1' => Ok(true),
+        _ => Err(ErrorCode::WorkspaceReadFailed),
+    }
+}
+
+/// An admitted workspace root: absolute and normalized, including `/` itself.
 pub(super) fn configured_root(root: &Path) -> Option<&str> {
     let root = root.to_str()?;
-    // The fixture does not grant a whole remote filesystem.
-    normal_components(root.strip_prefix('/')?).then_some(root)
+    (root.len() <= MAX_PATH_BYTES && !root.contains('\0') && is_normal_absolute(root))
+        .then_some(root)
 }
 
 fn normal_components(path: &str) -> bool {
@@ -188,8 +221,8 @@ fn normal_components(path: &str) -> bool {
 
 /// Root authority for one workspace file request. A fixture keeps its trusted
 /// startup root. A production target has none, so it admits the request's own
-/// root: `validate_path` still requires it to be absolute and normalized (never
-/// `/`), and the remote `PATH_WALK` refuses a symlink anywhere on it. The
+/// root: `validate_path` still requires it to be absolute and normalized (`/`
+/// included), and the remote `PATH_WALK` refuses a symlink anywhere on it. The
 /// server chooses that root from the project bound to this exact target.
 pub(super) fn root_authority<'a>(transport: &'a Transport, requested: &'a str) -> Option<&'a Path> {
     match transport.config.workspace_root.as_deref() {
@@ -208,8 +241,10 @@ pub(super) fn validate_path<'a>(
     let root = root
         .and_then(configured_root)
         .ok_or(ErrorCode::WorkspacePathDenied)?;
+    // A backslash anywhere is refused: it is a separator on Windows, and the server and the
+    // agent never address such a name (defence in depth, E4a).
     let normal_relative = normal_components(relative)
-        && !relative.starts_with('\\')
+        && !relative.contains('\\')
         && !matches!(relative.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
     if root == requested_root && (normal_relative || (allow_root && relative.is_empty())) {
         Ok(root)
@@ -258,6 +293,9 @@ pub(super) fn read(
         &operand.relative_path,
         false,
     )?;
+    if let Some(full) = full_read::FullRead::from_selection(operand.read.as_ref()) {
+        return full_read::read(transport, root, &operand.relative_path, full?);
+    }
     let read = Read::from_selection(operand.read.as_ref())?;
     let remote = read.command(root, &operand.relative_path);
     read.decode(run(transport, &remote, READ_TIMEOUT, read.capture_limit())?)
@@ -303,6 +341,9 @@ pub(super) fn pinned_workspace_command(
     Ok((pinned, deadline))
 }
 
+#[cfg(test)]
+#[path = "workspace/preview_access.tests.rs"]
+mod preview_access_tests;
 #[cfg(test)]
 #[path = "workspace/production.tests.rs"]
 mod production_tests;

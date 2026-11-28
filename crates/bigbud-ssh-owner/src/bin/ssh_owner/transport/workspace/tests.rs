@@ -67,6 +67,8 @@ fn workspace_binding_is_exact_and_rejects_non_normal_paths() {
         "C:foo",
         "C:/foo",
         "\\server\\share",
+        "nested\\file.txt",
+        "a\\b",
     ] {
         assert_eq!(
             validate_path(Some(root), requested, path, false),
@@ -85,9 +87,12 @@ fn workspace_binding_is_exact_and_rejects_non_normal_paths() {
             Err(ErrorCode::WorkspacePathDenied)
         );
     }
+    // `/` is an admitted root; a fixture refuses it in its startup config instead.
+    assert_eq!(configured_root(Path::new("/")), Some("/"));
     for invalid in [
         "relative",
-        "/",
+        "//",
+        "/..",
         "//fixtures",
         "/a/../b",
         "/a/.hidden/",
@@ -259,4 +264,26 @@ fn workspace_decoder_rejects_inconsistent_or_malformed_output() {
         read.parse(b"BIGBUD_WORKSPACE_FILE_V1 4\nabc".to_vec(), true),
         Err(ErrorCode::WorkspaceReadFailed)
     );
+}
+
+#[test]
+fn the_path_walk_reaches_files_below_the_remote_root() {
+    let fixture = Fixture::new();
+    fs::write(fixture.0.join("file"), b"under root").expect("write fixture file");
+    // The fixture is canonical, so walking it from `/` meets no symlink. (`validate_path`
+    // refuses `..` before any walk; see the production tests.)
+    let relative = format!("{}/file", fixture.root().trim_start_matches('/'));
+    assert_eq!(
+        validate_path(Some(Path::new("/")), "/", &relative, false),
+        Ok("/")
+    );
+    let result = run("/", &relative, Read::Preview).expect("read below the remote root");
+    assert_eq!(result.data, b"under root");
+    let linked = fixture.0.join("linked");
+    symlink(fixture.0.join("file"), &linked).expect("link fixture file");
+    let relative = format!("{}/linked", fixture.root().trim_start_matches('/'));
+    assert!(matches!(
+        run("/", &relative, Read::Preview),
+        Err(ErrorCode::WorkspacePathDenied)
+    ));
 }

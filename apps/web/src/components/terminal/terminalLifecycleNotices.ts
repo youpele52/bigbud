@@ -4,6 +4,8 @@ import type { TerminalLifecycleNotice } from "@bigbud/contracts/workspace/termin
 import { TERMINAL_CLOSING_NOTICE_KINDS } from "../../stores/terminal/terminalLiveness.store";
 import type { toastManager } from "../ui/toast.manager";
 import { resolveTerminalNoticeNames, type TerminalNoticeNames } from "./terminalLifecycle.labels";
+import { sshErrorToastData } from "../remote/SshErrorDetailsDialog.store";
+import { namePaneSshHost } from "./terminalHostNaming";
 import {
   describeClosedDrainingHosts,
   describeTerminalLifecycleNotice,
@@ -47,6 +49,14 @@ export function createTerminalLifecycleNotices(
   let disposed = false;
 
   const add = (options: ToastOptions): string => deps.toasts.add(options);
+  // A failed request's SSH specifics (target, raw output) go behind "Show details".
+  const addError = (title: string, description: string, error: unknown) =>
+    add({
+      type: "error",
+      title,
+      description,
+      data: sshErrorToastData(error, { title, message: description }),
+    });
   const closeWarning = (notice: TerminalLifecycleNotice) => {
     const key = warningKey(notice);
     const id = key ? warningToastIds.get(key) : undefined;
@@ -63,11 +73,11 @@ export function createTerminalLifecycleNotices(
       await deps.terminal.keepOpen({ threadId, terminalId });
     } catch (error) {
       if (disposed) return;
-      add({
-        type: "error",
-        title: "Couldn't keep the terminal open",
-        description: errorMessage(error),
-      });
+      addError(
+        "Couldn't keep the terminal open",
+        namePaneSshHost(errorMessage(error), threadId, terminalId),
+        error,
+      );
     }
   };
 
@@ -88,11 +98,7 @@ export function createTerminalLifecycleNotices(
       );
     } catch (error) {
       if (disposed) return;
-      add({
-        type: "error",
-        title: "The setup script didn't start",
-        description: errorMessage(error),
-      });
+      addError("The setup script didn't start", errorMessage(error), error);
     }
   };
 
@@ -105,11 +111,7 @@ export function createTerminalLifecycleNotices(
       add(describeClosedDrainingHosts(result));
     } catch (error) {
       if (disposed) return;
-      add({
-        type: "error",
-        title: "Couldn't close the old terminals",
-        description: errorMessage(error),
-      });
+      addError("Couldn't close the old terminals", errorMessage(error), error);
     }
   };
 

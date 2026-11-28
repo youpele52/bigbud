@@ -15,7 +15,11 @@ export interface SessionFsEntryOwnerMethods {
     workspaceRoot: string;
     relativeDir: string;
   }): Promise<{
-    entries: ReadonlyArray<{ readonly name: string; readonly directory: boolean }>;
+    entries: ReadonlyArray<{
+      readonly name: string;
+      readonly directory: boolean;
+      readonly nameNotUtf8?: boolean;
+    }>;
     truncated: boolean;
   }>;
   workspaceEntryInfo(input: {
@@ -88,7 +92,8 @@ export function makeSessionFsOwnerEntries(capability: EntryCapability) {
     );
     // An incomplete listing is never reported as the directory's contents.
     if (listing.truncated) throw unsupported("readdir");
-    return listing.entries;
+    // An escaped non-UTF-8 name (E4a) is for the Files list only; it names no openable file.
+    return listing.entries.filter((entry) => !entry.nameNotUtf8);
   };
 
   return {

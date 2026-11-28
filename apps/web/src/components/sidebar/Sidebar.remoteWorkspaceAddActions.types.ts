@@ -57,6 +57,9 @@ export interface SidebarRemoteWorkspaceAddActionsOutput {
   readonly isRemoteWorkspaceUnlockDialogOpen: boolean;
   readonly remoteWorkspaceUnlockMode: import("../../lib/ssh").SshAuthMode | null;
   readonly remoteWorkspaceUnlockKeyPath: string;
+  readonly remoteWorkspaceUnlockDetails:
+    | import("@bigbud/contracts/server/server.sshErrorDetails").SshErrorDetails
+    | null;
   readonly remoteWorkspaceUnlockPassphrase: string;
   readonly remoteWorkspaceUnlockError: string | null;
   readonly isUnlockingRemoteWorkspaceKey: boolean;

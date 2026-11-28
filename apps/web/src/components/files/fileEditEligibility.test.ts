@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canEditFilePreview,
   canReconcileFilePreview,
+  FILE_EDIT_READ_ONLY_COPY,
   fileEditReadOnlyReason,
 } from "./fileEditEligibility";
 
@@ -81,5 +82,34 @@ describe("file preview edit eligibility", () => {
       "directSshPendingOwner",
     );
     expect(fileEditReadOnlyReason({ executionTargetId: "local" })).toBeNull();
+  });
+});
+
+describe("host-reported read-only reasons (E4a)", () => {
+  it.each(["nameNotUtf8", "fileNotWritable", "folderNotWritable"] as const)(
+    "keeps %s read only with its own copy",
+    (reason) => {
+      const edit = { mode: "readOnly", maxBytes: 0, reason } as const;
+      expect(
+        canEditFilePreview({
+          executionTargetId: "ssh:host=dev&transport=agent",
+          sha256: hash,
+          sizeBytes: 5,
+          truncated: false,
+          edit,
+        }),
+      ).toBe(false);
+      expect(fileEditReadOnlyReason({ executionTargetId: "local", edit })).toBe(reason);
+      expect(FILE_EDIT_READ_ONLY_COPY[reason]).toBeTruthy();
+    },
+  );
+
+  it("uses the agreed wording", () => {
+    expect(FILE_EDIT_READ_ONLY_COPY).toMatchObject({
+      nameNotUtf8: "This file's name isn't valid UTF-8, so it can't be opened or edited here yet.",
+      fileNotWritable: "You don't have permission to change this file.",
+      folderNotWritable:
+        "You can't save here: the folder isn't writable, so the file can't be replaced safely.",
+    });
   });
 });

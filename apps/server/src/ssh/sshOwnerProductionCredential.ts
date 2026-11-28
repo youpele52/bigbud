@@ -5,6 +5,7 @@ import type { PickerProofBoundTarget } from "./sshOwnerPickerProof.client.sessio
 import type { CredentialState } from "./sshOwnerPickerProof.codec.credential.ts";
 import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
 import {
+  buildSshKeyPassphraseRequiredMessage,
   buildSshPasswordRequiredMessage,
   SshTargetAuthRequiredError,
 } from "./sshTargetUnavailable.ts";
@@ -23,10 +24,10 @@ export type InAppCredential = "password" | "keyPassphrase";
 const MAX_SECRET_BYTES = 511;
 const WRITE_TIMEOUT_MS = 5_000;
 
-export { buildSshKeyPassphraseRequiredMessage } from "./sshOwnerProductionCredential.prompt.ts";
-import { buildSshKeyPassphraseRequiredMessage } from "./sshOwnerProductionCredential.prompt.ts";
-
-/** The typed prompt error for a target whose owner answered `credentialRequired`. */
+/**
+ * The typed prompt error for a target whose owner answered `credentialRequired`. Its message is
+ * value-free; the target and key path travel as structured details.
+ */
 export async function credentialRequiredError(
   target: Pick<PickerProofBoundTarget, "targetId" | "inspectCredential">,
   executionTargetId: string,
@@ -36,13 +37,15 @@ export async function credentialRequiredError(
     return new SshTargetAuthRequiredError(
       executionTargetId,
       "password",
-      buildSshPasswordRequiredMessage(executionTargetId),
+      buildSshPasswordRequiredMessage(),
+      { target: executionTargetId },
     );
   if (state?.credential === "keyPassphrase" && state.identity)
     return new SshTargetAuthRequiredError(
       executionTargetId,
       "ssh-key-passphrase",
-      buildSshKeyPassphraseRequiredMessage(state.identity),
+      buildSshKeyPassphraseRequiredMessage(),
+      { target: executionTargetId, keyPath: state.identity },
     );
   return undefined;
 }

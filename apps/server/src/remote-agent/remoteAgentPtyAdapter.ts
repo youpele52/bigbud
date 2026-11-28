@@ -1,3 +1,4 @@
+import { relativeToRemoteWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 import { createHash } from "node:crypto";
 import posixPath from "node:path/posix";
 
@@ -61,10 +62,11 @@ function resolveRemotePtyCwd(root: string, cwd: string | undefined): string {
       ? posixPath.resolve(cwd)
       : posixPath.resolve(normalizedRoot, cwd)
     : normalizedRoot;
-  if (resolved !== normalizedRoot && !resolved.startsWith(`${normalizedRoot}/`)) {
+  const relative = relativeToRemoteWorkspaceRoot(normalizedRoot, resolved);
+  if (relative === null) {
     throw new Error(`Remote PTY cwd escapes workspace root: ${cwd}`);
   }
-  return resolved === normalizedRoot ? "" : posixPath.relative(normalizedRoot, resolved);
+  return relative;
 }
 
 export async function createRemoteAgentWorkspacePty(

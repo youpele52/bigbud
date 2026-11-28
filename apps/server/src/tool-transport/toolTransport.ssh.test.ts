@@ -65,7 +65,6 @@ describe("W7 generic SSH tool commands over the provider shell grant", () => {
       { ...base, env: { TOKEN: "x" } },
       { ...base, cwd: undefined },
       { ...base, cwd: "relative" },
-      { ...base, cwd: "/" },
     ]) {
       await expect(runSshToolCommand(input, shellFor)).rejects.toBeInstanceOf(
         SelectedSshToolTransportError,

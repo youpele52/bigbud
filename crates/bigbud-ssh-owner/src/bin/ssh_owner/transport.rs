@@ -235,7 +235,8 @@ impl Transport {
             || config
                 .workspace_root
                 .as_deref()
-                .is_some_and(|root| workspace::configured_root(root).is_none())
+                // A fixture never grants a whole remote filesystem; production admits `/`.
+                .is_some_and(|root| workspace::configured_root(root).is_none_or(|root| root == "/"))
         {
             return Err(ErrorCode::ConfigUnsupported);
         }

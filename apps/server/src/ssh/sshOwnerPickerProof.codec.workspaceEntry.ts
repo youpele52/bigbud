@@ -58,8 +58,9 @@ export function isWorkspaceEntryOperation<O extends { readonly kind: string }>(
   return KINDS.has(operation.kind);
 }
 
+// The remote root `/` is a valid workspace root; the owner judges the rest.
 const validRoot = (root: string) =>
-  root.startsWith("/") && root !== "/" && !root.includes("\0") && Buffer.byteLength(root) <= 4096;
+  root.startsWith("/") && !root.includes("\0") && Buffer.byteLength(root) <= 4096;
 
 export function writeWorkspaceEntryOperation(
   writer: WireWriter,

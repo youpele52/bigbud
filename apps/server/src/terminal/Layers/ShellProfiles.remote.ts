@@ -74,6 +74,7 @@ export const discoverRemoteShellProfiles = Effect.fn("discoverRemoteShellProfile
           },
         );
       } else {
+        const user = sshShellTarget(input).user;
         const args = [
           "-i",
           "PATH=/usr/bin:/bin",
@@ -82,8 +83,7 @@ export const discoverRemoteShellProfiles = Effect.fn("discoverRemoteShellProfile
           "-c",
           REMOTE_SHELL_PROBE_SCRIPT,
           "sh",
-          "ssh",
-          sshShellTarget(input).user,
+          ...(user === undefined ? ["ssh-config"] : ["ssh", user]),
         ];
         const options = {
           executionTargetId: input.executionTargetId,

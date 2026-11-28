@@ -1,3 +1,4 @@
+import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails";
 import type { SshProxyApprovalChallenge } from "@bigbud/contracts/server/server.sshProxyApproval";
 
 import { describeSshProxyApprovalKind } from "../../lib/ssh.proxyApproval";
@@ -11,6 +12,7 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../ui/dialog";
+import { SshErrorDetailsDisclosure } from "./SshErrorDetails";
 import { SshTargetLine } from "./SshTargetLine";
 import type { SshTargetDescriptor } from "./SshTargetLine.logic";
 
@@ -19,6 +21,9 @@ interface SshProxyCommandApprovalDialogProps {
   /** The SSH target whose config runs the command; shown under the title. */
   target: SshTargetDescriptor | null;
   challenge: SshProxyApprovalChallenge;
+  /** The prompt's structured details (target, raw SSH output), under a collapsed "Details". */
+  details?: SshErrorDetails | null;
+  executionTargetId?: string | null;
   error: string | null;
   isSubmitting: boolean;
   onOpenChange: (open: boolean) => void;
@@ -34,6 +39,8 @@ export function SshProxyCommandApprovalDialog({
   open,
   target,
   challenge,
+  details = null,
+  executionTargetId = null,
   error,
   isSubmitting,
   onOpenChange,
@@ -79,6 +86,7 @@ export function SshProxyCommandApprovalDialog({
               {error}
             </p>
           ) : null}
+          <SshErrorDetailsDisclosure details={details} executionTargetId={executionTargetId} />
         </DialogPanel>
 
         <DialogFooter>

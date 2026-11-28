@@ -25,7 +25,9 @@ describe("provider lease codec", () => {
   it("refuses operands the owner would refuse, before any round trip", () => {
     const write = (operation: Parameters<typeof writeProviderLease>[1]) =>
       writeProviderLease(new WireWriter(), operation);
-    expect(() => write({ kind: "providerProbe", scope: { ...scope, cwd: "/" } })).toThrow(
+    // The remote root `/` is a provider cwd like any workspace root; `//` is not normalized.
+    expect(() => write({ kind: "providerProbe", scope: { ...scope, cwd: "/" } })).not.toThrow();
+    expect(() => write({ kind: "providerProbe", scope: { ...scope, cwd: "//" } })).toThrow(
       PickerProofOwnerError,
     );
     expect(() =>

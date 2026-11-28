@@ -728,6 +728,15 @@ enum ErrorCode {
   // The target's connection (its master) is still being established. Answered at once
   // instead of holding the owner for the whole dial; the client polls again shortly.
   ERROR_CODE_TARGET_CONNECTING = 92;
+  // E4b full read: the file changed under one part (its length no longer matches the
+  // size the part reported). The client starts the read again.
+  ERROR_CODE_WORKSPACE_FILE_CHANGED = 95;
+  // E4b full read: the host has no SHA-256 tool (`sha256sum`, `shasum` or `openssl`), so
+  // the digest step can't verify the file.
+  ERROR_CODE_WORKSPACE_HASH_TOOL_UNAVAILABLE = 96;
+  // E4b full read: one part or digest step didn't finish within its own timeout (a stuck
+  // or very slow host). Reported as itself, never as a change to retry.
+  ERROR_CODE_WORKSPACE_READ_TIMED_OUT = 97;
 }
 
 message Trust {
@@ -778,6 +787,14 @@ message ProofWorkspaceRead {
   oneof read {
     Empty preview = 3;
     ProofFileRange range = 4;
+    // E4b full read, part by part: raw bytes of any encoding, with the file's version.
+    ProofFileChunk chunk = 5;
+    // E4b full read, final steps: the host's own SHA-256 of one bounded segment of the file,
+    // and its version after hashing. A client hashes every segment of the file in turn and
+    // compares each with the bytes it read, starting again on any difference, so a file that
+    // changed during the read is never presented as one version. Segments keep each owner
+    // step short, so the client can stop between them.
+    ProofFileDigest digest = 6;
   }
 }
 
@@ -786,12 +803,42 @@ message ProofFileRange {
   uint32 max_bytes = 2;
 }
 
+// One 1 MiB part (offset a multiple of 1 MiB), any bytes. Offset 0 also carries the
+// host's write verdict, like a preview.
+message ProofFileChunk {
+  uint64 offset = 1;
+}
+
+// One digest segment: `length` bytes from `offset`, both multiples of 1 MiB, length at most
+// 32 MiB. The hash covers the bytes the file has there (fewer at its end, none past it).
+message ProofFileDigest {
+  uint64 offset = 1;
+  uint64 length = 2;
+}
+
+// What a full read compares between its parts and its digest. Seconds, as `stat` reports
+// them on every host; the digest's hash catches a change within the same second.
+message ProofFileVersion {
+  uint64 size_bytes = 1;
+  uint64 modified_unix_seconds = 2;
+  uint64 changed_unix_seconds = 3;
+  uint64 inode = 4;
+}
+
 message ProofWorkspaceFile {
   bytes data = 1;
   uint64 size_bytes = 2;
   bool truncated = 3;
-  // SHA-256 of the complete raw preview payload. Never set for a range.
+  // SHA-256 of the complete raw preview payload, or (digest) of the requested segment as
+  // hashed on the host. Never set for a range or a chunk.
   optional bytes sha256 = 4;
+  // Preview only: the host's `test -w` on the file and on its folder, from the SSH
+  // identity. Absent claims nothing (older owners, ranges).
+  optional bool file_writable = 5;
+  optional bool folder_writable = 6;
+  // Chunk and digest only (E4b): the file's version. A digest carries `sha256` (host-side,
+  // the requested segment) and no data.
+  optional ProofFileVersion version = 7;
 }
 
 // Exact bound workspace root; the private direct fixture runs its fixed read-only probe.
