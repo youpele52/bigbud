@@ -2,7 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, Layer, ManagedRuntime } from "effect";
 import * as SqlClient from "effect/unstable/sql/SqlClient";
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { findWorkspaceAgentTarget } from "../../../../scripts/lib/workspace-agent-target.ts";
@@ -58,8 +58,14 @@ const ownerBin = process.env.BIGBUD_TEST_SSH_OWNER_BIN;
 export const vmEnabled =
   vmConfig !== undefined && ownerBin !== undefined && process.platform === "darwin";
 
-export type VmMode = "key" | "password" | "passphrase";
-const PORTS: Record<VmMode, number> = { key: 42110, password: 42111, passphrase: 42112 };
+/** `key2`: a second, independent key host (the per-host isolation scenarios). */
+export type VmMode = "key" | "password" | "passphrase" | "key2";
+const PORTS: Record<VmMode, number> = {
+  key: 42110,
+  password: 42111,
+  passphrase: 42112,
+  key2: 42113,
+};
 
 /** Runs one VM control command (`start`, `stop`, `blackhole on|off`, `count`, `log`, ...). */
 export const vm = (...args: string[]) =>
@@ -79,7 +85,9 @@ export function vmDescriptor(mode: VmMode): SshOwnerTargetDescriptor {
     user,
     authMode: mode === "password" ? "password" : "key",
     identityFile:
-      mode === "password" ? "" : path.join(keyDir, mode === "key" ? "identity" : "identity_pp"),
+      mode === "password"
+        ? ""
+        : path.join(keyDir, mode === "passphrase" ? "identity_pp" : "identity"),
     knownHostsFile: path.join(keyDir, `known_hosts_${mode}`),
   };
 }
@@ -120,6 +128,8 @@ export interface VmOwner {
   readonly kill: () => number;
   readonly losses: () => number;
   readonly opens: () => number;
+  /** Debug owners only: the next terminal start ends `outcomeUnknown`, its child left running. */
+  readonly faultTerminalStart: () => Promise<void>;
 }
 
 /** A production owner registered like the boot layer does, with respawn after loss. */
@@ -202,6 +212,10 @@ export async function withVmOwner<A>(run: (owner: VmOwner) => Promise<A>): Promi
       kill: () => killFixtureOwner(ownerBin!),
       losses: () => losses,
       opens: () => opens,
+      faultTerminalStart: () =>
+        writeFile(path.join(facts.directory, "fault-terminal-start-outcome-unknown"), "", {
+          mode: 0o600,
+        }),
     });
   } finally {
     disposed = true;
