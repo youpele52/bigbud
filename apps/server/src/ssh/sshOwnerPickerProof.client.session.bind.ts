@@ -37,7 +37,11 @@ import type {
 } from "./sshOwnerPickerProof.codec.ts";
 import { invalid as invalidProtocol } from "./sshOwnerPickerProof.codec.wire.ts";
 import { descriptorServesTarget } from "./sshOwnerProductionTargets.ts";
-import { isReplaySafe } from "./sshOwnerPickerProof.client.session.targetGate.codes.ts";
+import {
+  isReplaySafe,
+  REPAIR_KINDS,
+} from "./sshOwnerPickerProof.client.session.targetGate.codes.ts";
+import { isBackgroundSignal } from "./sshOwnerBackground.ts";
 
 type Run = ReturnType<typeof createSessionExchange>["run"];
 
@@ -45,6 +49,11 @@ type Run = ReturnType<typeof createSessionExchange>["run"];
 export interface TargetBinding {
   readonly signal?: AbortSignal | undefined;
   readonly dispatches?: DispatchRecord | undefined;
+  /**
+   * Background work nobody is looking at (terminal output polls, monitors, re-probes): its
+   * requests never take the one sign-in prompt, which stays for the user's next action.
+   */
+  readonly background?: boolean | undefined;
 }
 
 /** Set when any request that is not replay-safe reached the owner pipe. */
@@ -73,6 +82,8 @@ export function makeBindTarget(deps: BindTargetDeps) {
   ): PickerProofBoundTarget => {
     // The caller's cancellation (Effect interruption) reaches every wait and the queue.
     const { signal, dispatches } = binding;
+    // Automatic work is marked on the binding or on its signal (`sshOwnerBackground`).
+    const background = binding.background === true || isBackgroundSignal(signal);
     const existing = states.get(descriptor.targetId);
     const state: TargetState = existing ?? {
       targetId: descriptor.targetId,
@@ -97,6 +108,9 @@ export function makeBindTarget(deps: BindTargetDeps) {
             return await admit(() => run(state, operation, beforeDispatch), {
               signal,
               interactive: isInteractiveOperation(operation),
+              // Repair verbs (a sign-in, a trust approval, Connect) are how the user ends a
+              // loss: withdrawing them for that loss would fail the user's own repair.
+              group: REPAIR_KINDS.has(operation.kind) ? undefined : state.targetId,
               // The rest of the request's single deadline bounds its queue wait too.
               waitMs: remainingMs,
               // A caller retrying after an owner loss must know if anything unsafe went out.
@@ -111,6 +125,7 @@ export function makeBindTarget(deps: BindTargetDeps) {
           }
         },
         signal,
+        background,
       );
     const trust = async (operation: PickerProofOperation) => {
       const outcome = await runBound(operation);

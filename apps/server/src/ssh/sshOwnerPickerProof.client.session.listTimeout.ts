@@ -31,15 +31,25 @@ export async function classifyListTimeout(
   error: unknown,
   ping: (attempt: HandshakeAttempt) => Promise<unknown>,
   connected: () => boolean,
+  /** The list's caller: a caller that gave up gets its own timeout, with no ping. */
+  signal?: AbortSignal,
 ): Promise<unknown> {
   if (kind !== "listFolders" || gateCodeOf(error) !== "listTimedOut") return error;
+  if (signal?.aborted) return error;
   if (!connected()) return dialFailureOf(kind, error);
-  return (await hostAnswers(ping)) ? error : dialFailureOf(kind, error);
+  return (await hostAnswers(ping, signal)) ? error : dialFailureOf(kind, error);
 }
 
-async function hostAnswers(ping: (attempt: HandshakeAttempt) => Promise<unknown>) {
+async function hostAnswers(
+  ping: (attempt: HandshakeAttempt) => Promise<unknown>,
+  signal: AbortSignal | undefined,
+) {
+  const controller = new AbortController();
+  // The caller giving up withdraws the ping (queued or answered later, it decides nothing).
+  const abort = () => controller.abort(signal?.reason);
+  signal?.addEventListener("abort", abort, { once: true });
   try {
-    await runHandshakeAttempt(ping, new AbortController(), {
+    await runHandshakeAttempt(ping, controller, {
       answerMs: HEARTBEAT_TIMEOUT_MS,
       queueWaitMs: LIST_PING_QUEUE_MS,
     });
@@ -48,5 +58,7 @@ async function hostAnswers(ping: (attempt: HandshakeAttempt) => Promise<unknown>
     if (isUnsentOwnerError(failure)) return true;
     const code = gateCodeOf(failure);
     return code === undefined || !TRANSPORT_CODES.has(code);
+  } finally {
+    signal?.removeEventListener("abort", abort);
   }
 }

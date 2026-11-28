@@ -84,7 +84,7 @@ export function makeLazySshOwnerProductionTerminal(options: LazyProductionTermin
     Effect.fail(
       new PtySpawnError({
         adapter: "native-ssh-owner",
-        message: "sshOwnerUnavailable: The SSH owner is not running; no SSH terminal was started.",
+        message: "bigbud's SSH connection service is not running, so no terminal was started.",
       }),
     );
 
@@ -117,7 +117,8 @@ export function makeLazySshOwnerProductionTerminal(options: LazyProductionTermin
   const cwdOwner: DirectSshTerminalCwdOwner = {
     probeCwd: (input, signal) => {
       const composition = current();
-      if (!composition) return Promise.reject(new Error("The SSH owner is not running."));
+      if (!composition)
+        return Promise.reject(new Error("bigbud's SSH connection service is not running."));
       return composition.cwdOwner.probeCwd(input, signal);
     },
   };

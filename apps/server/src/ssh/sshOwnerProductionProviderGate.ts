@@ -52,8 +52,13 @@ interface SessionHold {
 }
 
 async function acquireSessionHold(targetId: string): Promise<SessionHold> {
-  const gate = gateFor(targetId);
-  while (gate.exclusive) await gate.exclusive;
+  let gate = gateFor(targetId);
+  // A finished exclusive probe may have dropped this gate object and a new one may hold the
+  // target now: re-read the target's current gate after every wait.
+  while (gate.exclusive) {
+    await gate.exclusive;
+    gate = gateFor(targetId);
+  }
   gate.holds += 1;
   let released = false;
   const release = () => {
@@ -73,8 +78,11 @@ export async function runExclusiveProviderProbe<T>(
   targetId: string,
   probe: () => Promise<T>,
 ): Promise<T> {
-  const gate = gateFor(targetId);
-  while (gate.exclusive) await gate.exclusive;
+  let gate = gateFor(targetId);
+  while (gate.exclusive) {
+    await gate.exclusive;
+    gate = gateFor(targetId);
+  }
   let finish!: () => void;
   gate.exclusive = new Promise<void>((resolve) => (finish = resolve));
   try {

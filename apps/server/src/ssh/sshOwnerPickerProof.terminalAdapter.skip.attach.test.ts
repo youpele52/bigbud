@@ -119,14 +119,18 @@ describe("interactive reattach after a ring overrun", () => {
   });
 
   it.each([
-    { name: "foreign lease", reply: { ...gap(9), lease: Buffer.alloc(32, 9) }, error: "match" },
+    {
+      name: "foreign lease",
+      reply: { ...gap(9), lease: Buffer.alloc(32, 9) },
+      error: "came from another session",
+    },
     {
       name: "gap reply with chunks",
       reply: { ...gap(5, 7), chunks: [chunk(5, "x")] },
-      error: "cut is invalid",
+      error: "could not be verified",
     },
-    { name: "retention past the next sequence", reply: gap(5, 4), error: "cut is invalid" },
-    { name: "gap flag without a cursor jump", reply: gap(1), error: "cut is invalid" },
+    { name: "retention past the next sequence", reply: gap(5, 4), error: "could not be verified" },
+    { name: "gap flag without a cursor jump", reply: gap(1), error: "could not be verified" },
   ])("refuses a $name", async ({ reply, error }) => {
     const { port } = interactiveAdapter([reply]);
     await expect(port.reattach(durableBinding, signal)).rejects.toThrow(error);
@@ -145,12 +149,12 @@ describe("strict attach cuts", () => {
     const client = { withOwner: <A>(use: (o: Owner) => Promise<A>) => use(owner) };
     const { port } = makePickerProofTerminalAdapter(client, targetId);
     const binding = await port.prepareOpen(input, signal);
-    await expect(port.open(input, binding, signal)).rejects.toThrow("has a gap");
+    await expect(port.open(input, binding, signal)).rejects.toThrow("lost part of its output");
   });
 
   it("fails a non-interactive (fixture) reattach that starts after a gap", async () => {
     const owner = makeOwner([gap(40, 41)]);
     const { port } = makePickerProofTerminalAdapter(owner, targetId, true);
-    await expect(port.reattach(durableBinding, signal)).rejects.toThrow("has a gap");
+    await expect(port.reattach(durableBinding, signal)).rejects.toThrow("lost part of its output");
   });
 });

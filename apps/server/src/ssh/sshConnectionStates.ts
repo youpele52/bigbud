@@ -27,6 +27,8 @@ export interface SshTargetPhaseChange {
   readonly reason?: string;
   readonly attempt?: number;
   readonly missedHeartbeats?: number;
+  /** `needsCredential`: the sign-in prompt's message (the web parses its kind and label). */
+  readonly prompt?: string;
 }
 
 function emit(
@@ -39,6 +41,7 @@ function emit(
     ...(change.reason === undefined ? {} : { reason: change.reason }),
     ...(change.attempt === undefined ? {} : { attempt: change.attempt }),
     ...(change.missedHeartbeats === undefined ? {} : { missedHeartbeats: change.missedHeartbeats }),
+    ...(change.prompt === undefined ? {} : { prompt: change.prompt }),
     updatedAt: new Date().toISOString(),
   };
   const previous = latest.get(executionTargetId);
@@ -46,7 +49,8 @@ function emit(
     previous?.phase === event.phase &&
     previous.reason === event.reason &&
     previous.attempt === event.attempt &&
-    previous.missedHeartbeats === event.missedHeartbeats
+    previous.missedHeartbeats === event.missedHeartbeats &&
+    previous.prompt === event.prompt
   )
     return;
   latest.delete(executionTargetId);

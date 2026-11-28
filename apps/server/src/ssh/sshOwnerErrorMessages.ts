@@ -44,7 +44,7 @@ const messages: Partial<Record<PickerProofOwnerErrorCode, string>> = {
   configUnsupported:
     "The SSH settings for this alias are unsupported or changed. Review the alias configuration before retrying.",
   routeUnavailable:
-    "The SSH route helper for this alias is missing, substituted or not qualified. Only a qualified nc connector is supported.",
+    "The SSH route to this host could not be used: a jump host refused to forward the connection (check AllowTcpForwarding and PermitOpen on it), or the route helper is missing, substituted or not qualified.",
   trustRequired: "SSH host trust is not yet established. Retry to check the host key.",
   hostKeyChanged: "The SSH host key changed, so bigbud refused to connect.",
   trustStoreReadOnly:
@@ -61,6 +61,9 @@ const messages: Partial<Record<PickerProofOwnerErrorCode, string>> = {
   credentialRejected: "The SSH password or key passphrase was not accepted.",
   credentialAttemptsExhausted:
     "Too many incorrect SSH password or passphrase attempts. Disconnect and reconnect the target before trying again.",
+  targetConnecting: "The SSH connection to this host is still being set up. Retry in a moment.",
+  ownerCapacity:
+    "bigbud's SSH connection service is handling as much work as it can right now. It retries automatically; if this keeps happening, close some terminals or panels.",
   sessionQuota:
     "The SSH server reached its session limit. Close another SSH session for this host and retry.",
   transportLost:

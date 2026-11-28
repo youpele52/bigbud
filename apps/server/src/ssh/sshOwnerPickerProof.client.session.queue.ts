@@ -34,6 +34,20 @@ export const markUnsent = <E extends object>(error: E): E => {
 export const isUnsentOwnerError = (error: unknown): boolean =>
   typeof error === "object" && error !== null && unsentErrors.has(error);
 
+/**
+ * A request taken back from the queue, unsent, because its target stopped answering: the
+ * target's gate holds it until the reconnect settles, instead of letting it block every
+ * other host's requests on the shared pipe until its own timeout.
+ */
+const withdrawnErrors = new WeakSet<object>();
+export const isWithdrawnRequest = (error: unknown): boolean =>
+  typeof error === "object" && error !== null && withdrawnErrors.has(error);
+const withdrawn = () => {
+  const error = markUnsent(new PickerProofOwnerError("connectionTimedOut"));
+  withdrawnErrors.add(error);
+  return error;
+};
+
 /** Waiters beyond the one in-flight exchange. */
 export const SESSION_QUEUE_MAX_WAITERS = 512;
 /** Longest a request waits for its turn; each exchange still has its own reply deadline. */
@@ -53,6 +67,8 @@ export interface SessionQueueRunOptions {
   readonly interactive?: boolean | undefined;
   /** Called right before the request is written to the pipe (its turn has come). */
   readonly onDispatch?: (() => void) | undefined;
+  /** The target this request is for (`withdraw` takes a lost target's waiters back). */
+  readonly group?: string | undefined;
 }
 
 /** Interactive requests served in a row before one waiting bulk request goes. */
@@ -61,6 +77,7 @@ export const INTERACTIVE_STREAK = 4;
 interface Waiter {
   readonly start: () => Promise<unknown>;
   readonly interactive: boolean;
+  readonly group: string | undefined;
   readonly resolve: (value: unknown) => void;
   readonly reject: (error: unknown) => void;
   readonly cleanup: () => void;
@@ -77,6 +94,8 @@ export interface SessionQueue {
   readonly waiting: () => number;
   /** Rejects every waiter `ownerUnavailable` and refuses new requests; the in-flight one settles. */
   readonly close: () => void;
+  /** Takes every waiting (unsent) request of `group` back, typed `isWithdrawnRequest`. */
+  readonly withdraw: (group: string) => number;
 }
 
 export function makeSessionQueue(
@@ -149,6 +168,7 @@ export function makeSessionQueue(
             return start();
           },
           interactive: runOptions.interactive === true,
+          group: runOptions.group,
           resolve: resolve as (value: unknown) => void,
           reject,
           cleanup: () => {
@@ -175,6 +195,14 @@ export function makeSessionQueue(
     active: () => current,
     busy: () => current !== undefined || waiters.length > 0,
     waiting: () => waiters.length,
+    withdraw(group) {
+      const taken = waiters.filter((waiter) => waiter.group === group);
+      for (const waiter of taken) {
+        remove(waiter);
+        waiter.reject(withdrawn());
+      }
+      return taken.length;
+    },
     close() {
       closed = true;
       for (const waiter of waiters.splice(0)) {

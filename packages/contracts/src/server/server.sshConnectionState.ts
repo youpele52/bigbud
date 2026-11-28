@@ -29,6 +29,11 @@ export const SshConnectionStateEvent = Schema.Struct({
   attempt: Schema.optional(Schema.Number),
   /** Consecutive missed heartbeats while `heartbeatMissed`. */
   missedHeartbeats: Schema.optional(Schema.Number),
+  /**
+   * `needsCredential`: the sign-in prompt's own message (password, key passphrase, host trust
+   * or command approval), so any surface can open the right dialog without another request.
+   */
+  prompt: Schema.optional(Schema.String.check(Schema.isMaxLength(2048))),
   updatedAt: Schema.String,
 });
 export type SshConnectionStateEvent = typeof SshConnectionStateEvent.Type;

@@ -7,6 +7,7 @@ import {
   type ProjectionProjectRepositoryShape,
 } from "../../persistence/Services/ProjectionProjects.ts";
 import { parseSshExecutionTarget } from "../../ssh/sshExecutionTarget.ts";
+import { markIfBackground } from "../../ssh/sshOwnerBackground.ts";
 import { resolveProductionTargetDescriptor } from "../../ssh/sshOwnerProductionTargets.ts";
 import {
   InitiatingFetchOwner,
@@ -162,11 +163,14 @@ export const fetchThroughSelectedRoute = Effect.fn("fetchThroughSelectedRoute")(
   const owner = Option.getOrUndefined(yield* Effect.serviceOption(InitiatingFetchOwner));
   const services = yield* Effect.services<never>();
   const targets = () => Effect.runPromiseWith(services)(readSshTargets());
+  // A background region (the upstream refresh) marks the signal the owner binding sees.
+  const run = yield* markIfBackground((signal) =>
+    routeSelectedFetch({ operands, owner, targets }, signal, {
+      resolveRemoteUrl: async () => url,
+    }),
+  );
   yield* Effect.tryPromise({
-    try: (signal) =>
-      routeSelectedFetch({ operands, owner, targets }, signal, {
-        resolveRemoteUrl: async () => url,
-      }),
+    try: run,
     catch: (cause) =>
       Schema.is(GitCommandError)(cause)
         ? cause

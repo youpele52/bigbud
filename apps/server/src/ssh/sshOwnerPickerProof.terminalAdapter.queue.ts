@@ -19,9 +19,9 @@ export function makeProofTerminalQueue(interactive: boolean) {
   return {
     async control<A>(operation: () => Promise<A>, closing = false) {
       if (!interactive && pending?.kind === "control")
-        throw new Error("A proof terminal operation is already in flight.");
+        throw new Error("This terminal is still finishing another action. Try again in a moment.");
       if (queuedControls >= MAX_QUEUED_CONTROLS + (closing ? 1 : 0))
-        throw new Error("The proof terminal operation queue is busy.");
+        throw new Error("This terminal is busy with other actions. Try again in a moment.");
       queuedControls++;
       try {
         return await enqueue("control", operation);

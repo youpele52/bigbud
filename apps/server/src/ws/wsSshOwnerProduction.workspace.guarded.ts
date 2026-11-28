@@ -32,15 +32,18 @@ export function productionGuardedWrite(
       const descriptor = await live.descriptorFor(targetId);
       if (!descriptorServesTarget(descriptor, targetId))
         throw new PickerProofOwnerError("targetMismatch");
-      const bound = live.handle.target(descriptor, { signal: undefined });
+      // The save's own cancellation reaches every wait before dispatch; a sent write is never
+      // cancelled mid-flight by the queue (the owner settles it, and the journal records it).
+      const bound = live.handle.target(descriptor, { signal: input.signal });
       // An unresolved target has no generation yet: first resolve it.
       if (bound.generation.length === 0) await bound.inspectTrust();
       const profileId = `production:${hex(live.handle.ownerEpoch)}:${hex(bound.generation)}`;
+      const { signal: _signal, ...write } = input;
       return applyGuardedWriteWithJournal(journal, bound, {
         profileId,
         targetId,
         cwd,
-        ...input,
+        ...write,
       });
     },
   };

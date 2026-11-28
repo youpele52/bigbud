@@ -118,7 +118,7 @@ it("surfaces typed owner failures and refuses without an owner or a resolvable t
       }),
     ),
   );
-  expect(none.message).toContain("no production owner is open");
+  expect(none.message).toContain("SSH connection service is not running");
   const refused = {
     handle: { target: () => timedOut.owner.client },
     descriptorFor: async () => {
@@ -134,7 +134,7 @@ it("surfaces typed owner failures and refuses without an owner or a resolvable t
       }),
     ),
   );
-  expect(target.message).toContain("target refused (password-auth)");
+  expect(target.message).toContain("could not be used (password-auth)");
   const root = await Effect.runPromise(
     Effect.flip(
       makeProductionShellRunner(TARGET, () => timedOut.live).run({
@@ -152,5 +152,5 @@ it("production activation selects the owner runner and never the legacy SSH laun
   const failure = await Effect.runPromise(
     Effect.flip(runner.run({ threadId: "t", cwd: "/srv/work", command: "true" })),
   );
-  expect(failure.message).toContain("No legacy shell was started");
+  expect(failure.message).toContain("Nothing was started");
 });

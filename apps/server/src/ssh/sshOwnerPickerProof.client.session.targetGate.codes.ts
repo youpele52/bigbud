@@ -20,7 +20,12 @@ export const TRANSPORT_CODES: ReadonlySet<string> = new Set([
  * `MaxSessions`, refused the request before anything started. The connection is fine; the gate
  * runs the request again when capacity frees up, within its deadline.
  */
-export const CAPACITY_CODE = "sessionQuota";
+export const CAPACITY_CODES: ReadonlySet<string> = new Set([
+  "sessionQuota",
+  "ownerCapacity",
+  // The target's dial is under way (the owner answered at once instead of holding the pipe).
+  "targetConnecting",
+]);
 /** A capacity refusal runs again after this pause, doubling up to the max. */
 export const CAPACITY_PAUSE_MS = 100;
 export const CAPACITY_PAUSE_MAX_MS = 2_000;

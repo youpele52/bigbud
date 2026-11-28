@@ -127,3 +127,31 @@ it("a slow folder list on a host that still answers keeps the host connected", a
     stop();
   }
 }, 20_000);
+
+/** Review round 3 (finding 5): a dial under way answers at once; the handshake polls it. */
+it("a handshake polls a dial that is still under way and connects when it is ready", async () => {
+  recordSshRuntimeTarget("box", "ssh:box");
+  const phases: string[] = [];
+  const stop = subscribeSshConnectionStates((event) => phases.push(event.phase));
+  let polls = 0;
+  const connections = makeSessionTargetConnections({
+    production: true,
+    closed: () => false,
+    send: async (_targetId, operation, options) => {
+      options?.onDispatch?.();
+      if (operation.kind === "listFolders" && ++polls < 3)
+        throw new PickerProofOwnerError("targetConnecting");
+      return undefined;
+    },
+  });
+  try {
+    expect(await connections.run("box", { kind: "listTerminalShells" }, async () => "ran")).toBe(
+      "ran",
+    );
+    expect(polls).toBe(3);
+    expect(phases).toEqual(["connecting", "connected"]);
+  } finally {
+    connections.stop();
+    stop();
+  }
+}, 20_000);

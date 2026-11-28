@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+
+import { sshHostLabel } from "../ssh/sshHostLabel.ts";
 import { Effect } from "effect";
 
 import { RemoteAgentConnectionPool } from "../remote-agent/remoteAgentConnectionPool.ts";
@@ -56,9 +58,7 @@ function paneOf(ownerKey: string | undefined) {
     !value[1] ||
     !identity(`terminal:${ownerKey}`)
   )
-    throw new NativeTerminalPolicyError(
-      "An authorized pane identity is required for a native SSH terminal.",
-    );
+    throw new NativeTerminalPolicyError("This pane cannot open an SSH terminal.");
   return { threadId: value[0], terminalId: value[1] };
 }
 
@@ -71,7 +71,7 @@ function openRequest(
   const cwd = input.remoteCwd;
   if (!cwd?.startsWith("/") || cwd.includes("\0") || Buffer.byteLength(cwd) > 4096)
     throw new NativeTerminalPolicyError(
-      "An authorized absolute remote directory is required for a native SSH terminal.",
+      "An SSH terminal needs an absolute folder on the remote host.",
     );
   if (
     !Number.isInteger(input.cols) ||
@@ -81,14 +81,10 @@ function openRequest(
     input.rows < 1 ||
     input.rows > 500
   )
-    throw new NativeTerminalPolicyError(
-      "The native SSH terminal size is outside the product limits.",
-    );
+    throw new NativeTerminalPolicyError("The terminal size is too large.");
   const shell = input.shellProfile ? shellFor?.(input) : undefined;
   if (input.shellLaunch || (input.shellProfile && !shell) || input.hostLifecycle?.evictPtyId)
-    throw new NativeTerminalPolicyError(
-      "The native SSH terminal does not support this launch policy.",
-    );
+    throw new NativeTerminalPolicyError("An SSH terminal cannot be started this way.");
   return Object.freeze({
     pane: Object.freeze(pane),
     targetId,
@@ -131,7 +127,7 @@ export function makeNativeDirectSshTerminal(
             : fiberSignal;
           const assertAvailable = () => {
             signal.throwIfAborted();
-            if (isClosed()) throw new Error("The native SSH terminal transport is closed.");
+            if (isClosed()) throw new Error("bigbud is shutting down its SSH terminals.");
           };
           assertAvailable();
           const targetId = input.executionTargetId;
@@ -143,7 +139,7 @@ export function makeNativeDirectSshTerminal(
           const retained = await store.get(key);
           assertAvailable();
           if (retained?.target === targetId && isNativeDirectSshHostLost(retained))
-            throw new NativeSshPtyHostLostError();
+            throw new NativeSshPtyHostLostError(sshHostLabel(targetId));
           if (
             retained &&
             input.replaceTerminalOwner &&
@@ -151,7 +147,7 @@ export function makeNativeDirectSshTerminal(
             retained.state !== "terminal"
           )
             throw new NativeTerminalPolicyError(
-              "The previous native SSH terminal is not confirmed stopped; no replacement was started.",
+              "The previous SSH terminal in this pane is not confirmed stopped, so no new one was started.",
             );
           if (
             retained &&
@@ -171,7 +167,7 @@ export function makeNativeDirectSshTerminal(
                 retained.resourceId !== input.expectedRemoteResourceId)
             )
               throw new NativeTerminalPolicyError(
-                "The pane has no matching recoverable native SSH binding; no replacement was started.",
+                "This pane's SSH terminal can no longer be restored, so no new one was started. Open a new terminal.",
               );
             const binding = nativeDirectSshBinding(retained);
             const attached = await port.reattach(binding, signal).catch(async (cause: unknown) => {
@@ -188,7 +184,7 @@ export function makeNativeDirectSshTerminal(
           }
           if (input.recoverOnly || input.expectedRemoteResourceId !== undefined)
             throw new NativeTerminalPolicyError(
-              "The pane has no retained native SSH binding; no replacement was started.",
+              "This pane has no SSH terminal to restore, so no new one was started. Open a new terminal.",
             );
 
           const request = openRequest(input, targetId, pane, options.shellFor);
@@ -201,7 +197,7 @@ export function makeNativeDirectSshTerminal(
             !identity(binding.targetGeneration, 256 - NATIVE_SSH_CONNECTION_PREFIX.length)
           )
             throw new NativeTerminalPolicyError(
-              "The native SSH owner returned an invalid binding.",
+              "bigbud's SSH connection service returned an invalid terminal. Try again.",
             );
           const reservationId = randomUUID();
           const route = await store.reserve(
@@ -260,7 +256,7 @@ export function makeNativeDirectSshTerminal(
               cause instanceof NativeSshPtyHostLostError ||
               cause instanceof NativeDirectSshTerminalRefusedError
                 ? cause.message
-                : "sshOwnerUnavailable: The native SSH terminal could not be confirmed; no replacement was started.",
+                : `The terminal on ${sshHostLabel(input.executionTargetId)} could not be confirmed, so no second terminal was started. Try again.`,
           }),
       });
     },

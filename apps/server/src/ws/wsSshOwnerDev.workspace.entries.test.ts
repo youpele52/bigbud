@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 import { expect, it, vi } from "vitest";
 
+import { sshOwnerErrorMessage } from "../ssh/sshOwnerErrorMessages.ts";
 import { PickerProofOwnerError } from "../ssh/sshOwnerPickerProof.client.ts";
 import { RemoteTargetDisconnectedError } from "../ssh/sshTargetDisconnects.ts";
 import {
@@ -43,12 +44,16 @@ it("maps typed folder mutations and refuses ambiguous outcomes without replay", 
   const create = { executionTargetId: targetId, cwd, relativePath: "folder" };
   const remove = { ...create, relativePath: "folder", expectedKind: "directory" as const };
   expect(await run(runtime.createDirectory(create))).toMatchObject({
-    detail: expect.stringContaining("outcomeUnknown"),
+    // The owner's typed code stays on the cause; the detail is its plain message.
+    detail: sshOwnerErrorMessage("outcomeUnknown"),
+    cause: expect.objectContaining({ code: "outcomeUnknown" }),
     writeDisposition: "unknown",
     retryable: false,
   });
   expect(await run(runtime.deleteEntry(remove))).toMatchObject({
-    detail: expect.stringContaining("outcomeUnknown"),
+    // The owner's typed code stays on the cause; the detail is its plain message.
+    detail: sshOwnerErrorMessage("outcomeUnknown"),
+    cause: expect.objectContaining({ code: "outcomeUnknown" }),
     writeDisposition: "unknown",
     retryable: false,
   });

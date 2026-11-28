@@ -2,6 +2,7 @@ import { Effect, Queue, Stream } from "effect";
 
 import type { ProjectDirectoryWatchEvent } from "@bigbud/contracts/workspace/project.ts";
 
+import { markBackgroundSignal } from "../../ssh/sshOwnerBackground.ts";
 import { SshOwnerRequiredError } from "../../ssh/sshOwnerRequired.ts";
 import { WorkspaceFileSystemError } from "../Services/WorkspaceFileSystem.ts";
 import type {
@@ -79,7 +80,10 @@ export function createRemoteDirectoryPollingStream(
 
           while (!abortController.signal.aborted) {
             try {
-              const nextSnapshot = await input.readSnapshot(abortController.signal);
+              // A 1 s poll nobody started: it never takes the target's sign-in prompt.
+              const nextSnapshot = await input.readSnapshot(
+                markBackgroundSignal(abortController.signal),
+              );
               if (abortController.signal.aborted) break;
               failureCount = 0;
 

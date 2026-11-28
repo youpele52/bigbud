@@ -13,6 +13,7 @@ import {
   type SshOwnerProductionRegistration,
 } from "./sshOwnerProductionRegistry.ts";
 import { OWNER_REATTACH_WAIT_MS, withOwnerReattach } from "./sshOwnerProductionRetry.ts";
+import { sshHostLabel } from "./sshHostLabel.ts";
 import { boundedTimeout, ownerShellError, truncateShellOutput } from "./sshShellRunner.owner.ts";
 
 /**
@@ -28,9 +29,7 @@ export type ProductionOwnerSource = () => SshOwnerProductionRegistration | undef
 
 export class ProductionShellUnavailableError extends Error {
   constructor(detail: string) {
-    super(
-      `The production SSH owner cannot run this shell command: ${detail}. No legacy shell was started.`,
-    );
+    super(`The command could not be run: ${detail}. Nothing was started.`);
     this.name = "ProductionShellUnavailableError";
   }
 }
@@ -43,7 +42,9 @@ async function boundOn(
   const descriptor = await live.descriptorFor(executionTargetId).catch((cause: unknown) => {
     const reason =
       cause instanceof Error && "reason" in cause ? String(cause.reason) : "unresolved target";
-    throw new ProductionShellUnavailableError(`target refused (${reason})`);
+    throw new ProductionShellUnavailableError(
+      `the SSH settings for ${sshHostLabel(executionTargetId)} could not be used (${reason})`,
+    );
   });
   return live.handle.target(descriptor, binding);
 }
@@ -56,7 +57,8 @@ export async function productionShellTarget(
   signal?: AbortSignal,
 ): Promise<PickerProofBoundTarget> {
   const live = owner();
-  if (!live) throw new ProductionShellUnavailableError("no production owner is open");
+  if (!live)
+    throw new ProductionShellUnavailableError("bigbud's SSH connection service is not running");
   return boundOn(live, executionTargetId, { signal });
 }
 
@@ -72,7 +74,7 @@ export async function withProductionShellTarget<A>(
   signal?: AbortSignal,
 ): Promise<A> {
   if (!owner() && !sshOwnerProductionRecentlyLost(OWNER_REATTACH_WAIT_MS))
-    throw new ProductionShellUnavailableError("no production owner is open");
+    throw new ProductionShellUnavailableError("bigbud's SSH connection service is not running");
   return withOwnerReattach(
     owner,
     async (live, dispatches) => use(await boundOn(live, executionTargetId, { signal, dispatches })),
@@ -126,7 +128,8 @@ export function makeProductionShellRunner(
             activeThreads.delete(input.threadId);
           }
         },
-        catch: (cause) => new ThreadShellRunnerError({ message: ownerShellError(cause), cause }),
+        catch: (cause) =>
+          new ThreadShellRunnerError({ message: ownerShellError(cause, executionTargetId), cause }),
       }),
     closeThread: () => Effect.void,
   };

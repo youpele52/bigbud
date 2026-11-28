@@ -13,6 +13,8 @@
  *
  * @module sshOwnerPickerProof.client.session.targetConnection
  */
+import { setTimeout as delay } from "node:timers/promises";
+
 import { publishSshTargetPhase } from "./sshConnectionStates.ts";
 import {
   HEARTBEAT_INTERVAL_MS,
@@ -20,9 +22,11 @@ import {
   type TargetHeartbeat,
 } from "./sshOwnerPickerProof.client.session.heartbeat.ts";
 import { classifyListTimeout } from "./sshOwnerPickerProof.client.session.listTimeout.ts";
+import { hostFenceError } from "./sshOwnerPickerProof.client.session.targetGate.helpers.ts";
 import { isUnsentOwnerError, markUnsent } from "./sshOwnerPickerProof.client.session.queue.ts";
 import {
   dialFailureOf,
+  gateCodeOf,
   isReplaySafe,
 } from "./sshOwnerPickerProof.client.session.targetGate.codes.ts";
 import {
@@ -41,6 +45,8 @@ interface Entry {
 
 /** A target with no request this long is no longer pinged. */
 export const HEARTBEAT_IDLE_MS = 10 * 60_000;
+/** How often a handshake asks again while the target's dial is still under way. */
+export const DIAL_POLL_MS = 250;
 /** A target idle this long (and settled) is forgotten; its next request handshakes again. */
 export const ENTRY_EVICT_MS = 30 * 60_000;
 
@@ -61,6 +67,11 @@ export interface SessionTargetConnectionsInput {
     options?: SendOptions,
   ) => Promise<unknown>;
   readonly heartbeatIntervalMs?: number;
+  /**
+   * Takes a target's waiting (unsent) requests back from the shared queue when it starts to
+   * reconnect, so they wait at its gate instead of each blocking every other host's requests.
+   */
+  readonly withdraw?: (targetId: string) => void;
   readonly now?: () => number;
 }
 
@@ -95,14 +106,29 @@ export function makeSessionTargetConnections(input: SessionTargetConnectionsInpu
       // The ready handshake and every reconnect attempt: one dialling read, in the interactive
       // lane, timed from dispatch and withdrawn from the queue when its attempt ends.
       // A dial that timed out (`listTimedOut`) never reached the host: not an answer.
-      handshake: ({ signal, onDispatch }) =>
-        input
-          .send(targetId, { kind: "listFolders" }, { signal, onDispatch, interactive: true })
-          .catch((error: unknown) => {
-            throw dialFailureOf("listFolders", error);
-          }),
+      // A dial still under way answers `targetConnecting` at once (the owner never holds the
+      // shared pipe for it): poll again until it settles, within the attempt's own bounds.
+      handshake: async ({ signal, onDispatch }) => {
+        for (;;) {
+          try {
+            return await input.send(
+              targetId,
+              { kind: "listFolders" },
+              { signal, onDispatch, interactive: true },
+            );
+          } catch (error: unknown) {
+            if (gateCodeOf(error) !== "targetConnecting" || signal.aborted)
+              throw dialFailureOf("listFolders", error);
+            await delay(DIAL_POLL_MS, undefined, { ref: false });
+          }
+        }
+      },
       closed: input.closed,
-      onChange: (change) => publish(targetId, change),
+      describeFence: () => hostFenceError(targetId),
+      onChange: (change) => {
+        if (change.phase === "reconnecting" && change.attempt === 1) input.withdraw?.(targetId);
+        publish(targetId, change);
+      },
     });
     const heartbeat = makeTargetHeartbeat({
       gate,
@@ -111,7 +137,8 @@ export function makeSessionTargetConnections(input: SessionTargetConnectionsInpu
         gate.run(
           "listTerminalShells",
           () => input.send(targetId, { kind: "listTerminalShells" }, { signal, onDispatch }),
-          { replaySafe: true, signal },
+          // A heartbeat is background work: it never takes the sign-in prompt.
+          { replaySafe: true, signal, carriesPrompt: false },
         ),
       onMissed: (missed) =>
         publish(targetId, { phase: "heartbeatMissed", missedHeartbeats: missed }),
@@ -160,6 +187,8 @@ export function makeSessionTargetConnections(input: SessionTargetConnectionsInpu
       operation: PickerProofOperation,
       start: (remainingMs: number) => Promise<T>,
       signal?: AbortSignal,
+      /** Background work (polls, monitors, re-probes): never takes the sign-in prompt. */
+      background = false,
     ): Promise<T> {
       const entry = entryFor(targetId);
       entry.lastUsed = now();
@@ -183,15 +212,18 @@ export function makeSessionTargetConnections(input: SessionTargetConnectionsInpu
                   { ...attempt, interactive: true },
                 ),
               () => gate.state() === "connected",
+              signal,
             );
             throw lostInFlight(failure, operation);
           }
         },
-        { replaySafe: isReplaySafe(operation), signal },
+        { replaySafe: isReplaySafe(operation), signal, carriesPrompt: !background },
       );
     },
     /** Manual Reconnect: publish `connecting`, run the handshake, publish its outcome. */
     reset(targetId: string): Promise<void> {
+      // A fenced host's handshake is its first request since the fence (every other one is
+      // held here): the owner confirms the unconfirmed terminal's reap on it, or keeps it.
       return entryFor(targetId).gate.reset();
     },
     stop() {

@@ -50,9 +50,13 @@ export interface SessionExchangeInput {
   readonly sql: SqlClient.SqlClient;
   readonly ownerEpoch: Uint8Array;
   readonly states: Map<string, TargetState>;
-  /** The session cannot continue; it closes admission and the pipe. */
   /** Closes the session; `reason` is a value-free owner or client code for the log. */
   readonly failClosed: (reason: string) => void;
+  /**
+   * A multi-target (production) owner fences an uncertain target itself, per target, so the
+   * owner's own `outcomeUnknown` for one host never closes the session the other hosts share.
+   */
+  readonly multiTarget?: boolean;
 }
 
 export function createSessionExchange(input: SessionExchangeInput) {
@@ -268,7 +272,13 @@ export function createSessionExchange(input: SessionExchangeInput) {
     if (outcome.kind === "error") {
       // A correlated close timeout can still be reconciled by read-only status.
       const unknown = outcome.code === "outcomeUnknown";
-      if (sent && proofMutation && unknown && operation.kind !== "closeProofAgentProxy")
+      if (
+        sent &&
+        proofMutation &&
+        unknown &&
+        operation.kind !== "closeProofAgentProxy" &&
+        input.multiTarget !== true
+      )
         failClosed("outcomeUnknown");
       throw new PickerProofOwnerError(outcome.code, outcome.jumpFailure);
     }

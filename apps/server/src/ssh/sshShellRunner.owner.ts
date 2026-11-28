@@ -1,3 +1,4 @@
+import { sshHostLabel } from "./sshHostLabel.ts";
 import { isUnsentOwnerError } from "./sshOwnerPickerProof.client.session.queue.ts";
 
 export const THREAD_SHELL_DEFAULT_TIMEOUT_MS = 30_000;
@@ -24,26 +25,27 @@ export function boundedTimeout(timeoutMs: number | null | undefined): number {
   return Math.max(1, Math.min(Math.floor(timeoutMs), THREAD_SHELL_MAX_TIMEOUT_MS));
 }
 
-/** Typed owner refusals as user-facing text; nothing is replayed. */
-export function ownerShellError(cause: unknown): string {
+/** Typed owner refusals as user-facing text naming the host; nothing is replayed. */
+export function ownerShellError(cause: unknown, executionTargetId?: string): string {
+  const host = sshHostLabel(executionTargetId);
   if (cause instanceof Error && "code" in cause) {
     switch ((cause as { code?: unknown }).code) {
       case "shellTimedOut":
-        return "The remote shell command timed out. The owner lease was terminated and the command was not replayed.";
+        return `The command on ${host} timed out and was stopped. It was not run again.`;
       case "shellCancelled":
-        return "The remote shell command was cancelled for this thread. It was not replayed.";
+        return `The command on ${host} was cancelled. It was not run again.`;
       case "outcomeUnknown":
-        return "The remote shell outcome is unknown. The command was not replayed.";
+        return `bigbud could not confirm whether the command on ${host} finished. It was not run again; check its result.`;
       case "workspacePathDenied":
-        return "The remote shell workspace or cwd was refused by the owner.";
+        return `The command's folder on ${host} could not be used. Choose a project folder and retry.`;
       case "ownerUnavailable":
         // Sent before the owner was lost: the command may have run on the host.
         return isUnsentOwnerError(cause)
-          ? "The SSH owner is unavailable. No legacy shell was started."
-          : "The SSH connection service stopped while this command was running. It was not run again; check its result before retrying.";
+          ? `bigbud's SSH connection service is not running, so the command was not started on ${host}.`
+          : `bigbud's SSH connection service stopped while the command was running on ${host}. It was not run again; check its result before retrying.`;
       case "sessionQuota":
-        return "Too many remote shell commands are running on this SSH target. No command was started.";
+        return `Too many commands are running on ${host}. This one was not started.`;
     }
   }
-  return cause instanceof Error ? cause.message : "Failed to run shell command over the SSH owner.";
+  return cause instanceof Error ? cause.message : `The command could not be run on ${host}.`;
 }

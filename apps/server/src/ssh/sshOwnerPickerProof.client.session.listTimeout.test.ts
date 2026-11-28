@@ -47,3 +47,33 @@ it("a ping never sent says nothing about the host; other errors and verbs are un
   const read = timedOut();
   expect(await classifyListTimeout("proofWorkspaceRead", read, unsent, () => false)).toBe(read);
 });
+
+it("a caller that gave up gets its own timeout, with no ping, and a pending ping is withdrawn (round 3)", async () => {
+  const ping = vi.fn(answered);
+  const gone = AbortSignal.abort(new Error("caller gave up"));
+  expect(codeOf(await classifyListTimeout("listFolders", timedOut(), ping, () => true, gone))).toBe(
+    "listTimedOut",
+  );
+  expect(ping).not.toHaveBeenCalled();
+  const controller = new AbortController();
+  let withdrawn = false;
+  const queued = vi.fn(
+    ({ signal }: { signal: AbortSignal }) =>
+      new Promise((_, reject) =>
+        signal.addEventListener("abort", () => {
+          withdrawn = true;
+          reject(markUnsent(new PickerProofOwnerError("ownerBusy")));
+        }),
+      ),
+  );
+  const pending = classifyListTimeout(
+    "listFolders",
+    timedOut(),
+    queued,
+    () => true,
+    controller.signal,
+  );
+  controller.abort(new Error("caller gave up"));
+  expect(codeOf(await pending)).toBe("listTimedOut");
+  expect(withdrawn).toBe(true);
+});

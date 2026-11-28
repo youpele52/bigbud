@@ -5,6 +5,7 @@
  */
 import { Cache, Duration, Effect, Exit, Path, Option } from "effect";
 import { RemoteAgentGitActionBinding } from "../../remote-agent/remoteAgentGit.action.ts";
+import { asSshOwnerBackground } from "../../ssh/sshOwnerBackground.ts";
 
 import { GitCommandError } from "@bigbud/contracts";
 import { parseRemoteNames } from "../remoteRefs.ts";
@@ -96,7 +97,9 @@ export const makeUpstreamOps = Effect.fn("makeUpstreamOps")(function* (
   const refreshStatusRemoteCacheEntry = Effect.fn("refreshStatusRemoteCacheEntry")(function* (
     cacheKey: StatusRemoteRefreshCacheKey,
   ) {
+    // The upstream refresh is automatic: it never takes an SSH target's sign-in prompt.
     return yield* fetchRemoteForStatus(cacheKey.gitCommonDir, cacheKey.remoteName).pipe(
+      asSshOwnerBackground,
       Effect.as("fetched" as const),
       Effect.catchIf(isInitiatingTransportUnavailable, () =>
         Effect.logInfo(

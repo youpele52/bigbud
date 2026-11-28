@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import { GitCommandError } from "@bigbud/contracts/workspace/git.errors.ts";
 
 import { parseSshExecutionTarget } from "../../ssh/sshExecutionTarget.ts";
+import { markIfBackground } from "../../ssh/sshOwnerBackground.ts";
 import { PickerProofOwnerError } from "../../ssh/sshOwnerPickerProof.codec.wire.ts";
 import type { ExecuteGitInput, ExecuteGitResult } from "../Services/GitCore.ts";
 import { DEFAULT_MAX_OUTPUT_BYTES, DEFAULT_TIMEOUT_MS } from "./GitCoreExecutor.ts";
@@ -292,29 +293,32 @@ export function executeOwnedWorkspaceGit(
     );
   }
 
-  return Effect.tryPromise({
-    try: execute,
-    // Do not let owner/transport errors look like Git's ordinary repository discovery failures.
-    catch: (cause) =>
-      cause instanceof DirectWorkspaceGitOutcomeUnknown || cause instanceof PickerProofOwnerError
-        ? // An owner refusal carries plain text (for example a workspace folder it refuses).
-          fail((cause as Error).message, cause)
-        : fail("The direct workspace Git owner could not complete the request.", cause),
-  }).pipe(
-    Effect.flatMap((result) => {
-      // Only the per-file commit diff reports a cut instead of failing (typed "too large").
-      const capped =
-        (history?.action === "commitFileDiff" || template?.capped === true) &&
-        !result.stderrTruncated;
-      if (!capped && (result.stdoutTruncated || result.stderrTruncated)) {
-        return Effect.fail(fail("The direct workspace Git owner exceeded the output limit."));
-      }
-      if (!Number.isInteger(result.code) || result.code < 0 || result.code >= 255) {
-        return Effect.fail(
-          fail("The direct workspace Git owner did not return an ordinary Git exit."),
-        );
-      }
-      return Effect.succeed(result);
-    }),
+  // A background region (the remote status poll) marks the signal the owner binding sees.
+  return Effect.flatMap(markIfBackground(execute), (run) =>
+    Effect.tryPromise({
+      try: run,
+      // Do not let owner/transport errors look like Git's ordinary repository discovery failures.
+      catch: (cause) =>
+        cause instanceof DirectWorkspaceGitOutcomeUnknown || cause instanceof PickerProofOwnerError
+          ? // An owner refusal carries plain text (for example a workspace folder it refuses).
+            fail((cause as Error).message, cause)
+          : fail("The direct workspace Git owner could not complete the request.", cause),
+    }).pipe(
+      Effect.flatMap((result) => {
+        // Only the per-file commit diff reports a cut instead of failing (typed "too large").
+        const capped =
+          (history?.action === "commitFileDiff" || template?.capped === true) &&
+          !result.stderrTruncated;
+        if (!capped && (result.stdoutTruncated || result.stderrTruncated)) {
+          return Effect.fail(fail("The direct workspace Git owner exceeded the output limit."));
+        }
+        if (!Number.isInteger(result.code) || result.code < 0 || result.code >= 255) {
+          return Effect.fail(
+            fail("The direct workspace Git owner did not return an ordinary Git exit."),
+          );
+        }
+        return Effect.succeed(result);
+      }),
+    ),
   );
 }

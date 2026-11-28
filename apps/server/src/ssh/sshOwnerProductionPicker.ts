@@ -20,6 +20,8 @@ import {
   type SshOwnerProductionRegistration,
 } from "./sshOwnerProductionRegistry.ts";
 import { descriptorServesTarget } from "./sshOwnerProductionTargets.ts";
+import { publishSshRuntimePhase } from "./sshConnectionStates.ts";
+import { gateCodeOf } from "./sshOwnerPickerProof.client.session.targetGate.codes.ts";
 import {
   credentialRequiredError,
   type InAppCredential,
@@ -245,6 +247,33 @@ export function unlockProductionSshCredential(input: {
 }
 
 /** Manual Reconnect: the target's connection gate leaves `disconnected` and probes afresh. */
-export async function resetProductionTargetConnection(executionTargetId: string): Promise<void> {
-  await withProductionTarget(executionTargetId, async (target) => target.resetConnection?.());
+/**
+ * Manual Reconnect. When it cannot even start (no owner, the target refused), the shown status
+ * settles on `disconnected` with why, instead of staying as it was with nothing visible.
+ */
+export async function resetProductionTargetConnection(
+  executionTargetId: string,
+  read: ProductionRead = readSshOwnerProductionOwner,
+): Promise<void> {
+  try {
+    await withProductionTarget(
+      executionTargetId,
+      async (target) => target.resetConnection?.(),
+      undefined,
+      read,
+    );
+  } catch (error) {
+    publishSshRuntimePhase(executionTargetId, {
+      phase: "disconnected",
+      reason: reconnectFailureReason(error),
+    });
+    throw error;
+  }
+}
+
+/** A value-free reason: the owner code, or the typed refusal's own code. */
+function reconnectFailureReason(error: unknown): string {
+  const code = gateCodeOf(error) ?? (error as { code?: unknown } | null)?.code;
+  if (code === "sshOwnerUnavailable" || code === undefined) return "ownerUnavailable";
+  return typeof code === "string" && /^[A-Za-z:]{1,64}$/u.test(code) ? code : "reprobeFailed";
 }

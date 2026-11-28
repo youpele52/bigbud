@@ -52,23 +52,27 @@ async function fixture() {
 }
 
 it.each([
-  { name: "reported gap", receipt: { ...cut(1), gap: true }, error: "has a gap" },
-  { name: "missing prefix", receipt: { ...cut(2), firstRetainedSequence: 2 }, error: "has a gap" },
+  { name: "reported gap", receipt: { ...cut(1), gap: true }, error: "lost part of its output" },
+  {
+    name: "missing prefix",
+    receipt: { ...cut(2), firstRetainedSequence: 2 },
+    error: "lost part of its output",
+  },
   {
     name: "foreign lease",
     receipt: { ...cut(1), lease: Buffer.alloc(32, 9) },
-    error: "does not match",
+    error: "came from another session",
   },
-  { name: "missing suffix", receipt: cut(3, [chunk(1, "one")]), error: "cut is invalid" },
+  { name: "missing suffix", receipt: cut(3, [chunk(1, "one")]), error: "could not be verified" },
   {
     name: "reordered chunks",
     receipt: cut(3, [chunk(2, "two"), chunk(1, "one")]),
-    error: "cut is invalid",
+    error: "could not be verified",
   },
   {
     name: "oversized cut",
     receipt: cut(2, [chunk(1, "x".repeat(64 * 1024 + 1))]),
-    error: "cut is invalid",
+    error: "could not be verified",
   },
 ])("rejects $name on attach without reopening or closing the PTY", async ({ receipt, error }) => {
   const { owner, port, binding, process } = await fixture();
@@ -85,7 +89,7 @@ it("rejects a mismatched PID before replaying the bound lease", async () => {
   process.detach();
   owner.proofTerminalStatus.mockResolvedValueOnce({ ...live, pid: live.pid + 1 });
   owner.replayProofTerminal.mockClear();
-  await expect(port.reattach(binding, signal)).rejects.toThrow("does not match the proof PTY");
+  await expect(port.reattach(binding, signal)).rejects.toThrow("answered for another session");
   expect(owner.replayProofTerminal).not.toHaveBeenCalled();
   expect(owner.openReservedProofTerminal).toHaveBeenCalledTimes(1);
 });
@@ -109,7 +113,7 @@ it("decodes across the exact cut and emits no suffix from a failed live replay",
     attached.onExit(onExit);
     await vi.waitFor(() => expect(onError).toHaveBeenCalledOnce());
     expect(onError).toHaveBeenCalledWith(
-      expect.objectContaining({ message: expect.stringContaining("has a gap") }),
+      expect.objectContaining({ message: expect.stringContaining("lost part of its output") }),
     );
     expect(events).toEqual([
       { sequence: 1, data: "before " },
@@ -165,7 +169,7 @@ it.each([
   try {
     owner.closeProofTerminal.mockResolvedValueOnce(receipt);
     await expect(port.close(binding, signal)).rejects.toThrow();
-    await expect(port.prepareOpen(input, signal)).rejects.toThrow("lease already dispatched");
+    await expect(port.prepareOpen(input, signal)).rejects.toThrow("already open in another pane");
     expect(owner.prepareProofTerminal).toHaveBeenCalledTimes(1);
     expect(owner.openReservedProofTerminal).toHaveBeenCalledTimes(1);
   } finally {
@@ -184,8 +188,10 @@ it("does not replay or close a cold route from a different birth generation", as
   const owner = ownerFixture();
   const { port } = makePickerProofTerminalAdapter(owner, targetId, true);
   owner.proofTerminalStatus.mockResolvedValue({ ...live, birthGeneration: Buffer.alloc(32, 4) });
-  await expect(port.reattach(durableBinding, signal)).rejects.toThrow("does not match");
-  await expect(port.close(durableBinding, signal)).rejects.toThrow("does not match");
+  await expect(port.reattach(durableBinding, signal)).rejects.toThrow(
+    "answered for another session",
+  );
+  await expect(port.close(durableBinding, signal)).rejects.toThrow("answered for another session");
   expect(owner.replayProofTerminal).not.toHaveBeenCalled();
   expect(owner.closeProofTerminal).not.toHaveBeenCalled();
   expect(owner.openReservedProofTerminal).not.toHaveBeenCalled();

@@ -114,4 +114,33 @@ describe("provider probe gate", () => {
     await runExclusiveProviderProbe("ssh:g", async () => events.push("other-target"));
     expect(events).toEqual(["session-probe", "other-target"]);
   });
+
+  it("a session probe that waited on a finished dialog probe holds the next dialog probe off", async () => {
+    // Review finding: A ends and drops the gate; the waiting session probe S then took its hold
+    // on the dropped object, so a new dialog probe B ran between S's probe and S's open.
+    const events: string[] = [];
+    const { client, open } = fakeClient(events);
+    const session = gateSessionProviderClient(client, "ssh:order");
+    const releaseA = deferred<void>();
+    const dialogA = runExclusiveProviderProbe("ssh:order", async () => {
+      events.push("dialog-a");
+      await releaseA.promise;
+    });
+    await flush();
+    const probing = session.probeProvider(scope);
+    await flush();
+    releaseA.resolve();
+    await dialogA;
+    const dialogB = runExclusiveProviderProbe("ssh:order", async () => events.push("dialog-b"));
+    await probing;
+    await flush();
+    expect(events).toEqual(["dialog-a", "session-probe"]);
+    const opening = session.openProviderLease(lease, scope).catch(() => undefined);
+    await flush();
+    expect(events).toEqual(["dialog-a", "session-probe", "session-open"]);
+    open.reject(new Error("settled either way"));
+    await opening;
+    await dialogB;
+    expect(events).toEqual(["dialog-a", "session-probe", "session-open", "dialog-b"]);
+  });
 });

@@ -119,17 +119,21 @@ describe("makeProofTerminalOutput gap skipping", () => {
 
 describe("verifyProofTerminalReplay skipGap", () => {
   it("accepts only a well-formed gap, and only when asked", () => {
-    expect(() => verifyProofTerminalReplay(lease, 0, gap(5))).toThrow("has a gap");
+    expect(() => verifyProofTerminalReplay(lease, 0, gap(5))).toThrow("lost part of its output");
     expect(verifyProofTerminalReplay(lease, 0, gap(5), true)).toEqual(gap(5));
     expect(() =>
       verifyProofTerminalReplay(lease, 0, { ...gap(5, 7), chunks: [chunk(5, "x")] }, true),
-    ).toThrow("cut is invalid");
-    expect(() => verifyProofTerminalReplay(lease, 0, gap(5, 4), true)).toThrow("cut is invalid");
+    ).toThrow("could not be verified");
+    expect(() => verifyProofTerminalReplay(lease, 0, gap(5, 4), true)).toThrow(
+      "could not be verified",
+    );
     // A gap flag whose retention does not lie past the cursor is not a skip.
-    expect(() => verifyProofTerminalReplay(lease, 4, gap(5), true)).toThrow("cut is invalid");
+    expect(() => verifyProofTerminalReplay(lease, 4, gap(5), true)).toThrow(
+      "could not be verified",
+    );
     expect(() =>
       verifyProofTerminalReplay(lease, 0, { ...gap(5), lease: Buffer.alloc(32, 9) }, true),
-    ).toThrow("does not match");
+    ).toThrow("came from another session");
   });
 });
 
@@ -194,7 +198,7 @@ describe("interactive adapter", () => {
   it("still ends the pane for a foreign lease or a lost owner", async () => {
     const foreign = await open([cut(0), { ...gap(9), lease: Buffer.alloc(32, 9) }]);
     await vi.waitFor(() => expect(foreign.onError).toHaveBeenCalledOnce());
-    expect(foreign.onError.mock.calls[0]![0].message).toContain("does not match");
+    expect(foreign.onError.mock.calls[0]![0].message).toContain("came from another session");
     foreign.process.detach();
 
     const lost = await open([]);

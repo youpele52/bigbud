@@ -23,126 +23,60 @@
  *
  * @module sshOwnerPickerProof.client.session.targetGate
  */
-import { isUnsentOwnerError, markUnsent } from "./sshOwnerPickerProof.client.session.queue.ts";
 import {
-  CAPACITY_CODE,
+  isUnsentOwnerError,
+  isWithdrawnRequest,
+  markUnsent,
+} from "./sshOwnerPickerProof.client.session.queue.ts";
+import {
+  CAPACITY_CODES,
   CAPACITY_PAUSE_MAX_MS,
   CAPACITY_PAUSE_MS,
   gateCodeOf,
   isConnectionFailure,
   REPAIR_KINDS,
-  RESOLVING_KINDS,
   TERMINAL_CODES,
   TRANSPORT_CODES,
   USER_ACTION_CODES,
 } from "./sshOwnerPickerProof.client.session.targetGate.codes.ts";
 import {
   type Barrier,
-  type HandshakeAttempt,
   makeBarrier,
   runHandshakeAttempt,
   waitAtBarrier,
   yieldToEventLoop,
 } from "./sshOwnerPickerProof.client.session.targetGate.wait.ts";
+import {
+  pauseFor,
+  promptOf,
+  resolvesConnection,
+  unsentReason,
+} from "./sshOwnerPickerProof.client.session.targetGate.helpers.ts";
 import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
 
 export { isConnectionFailure } from "./sshOwnerPickerProof.client.session.targetGate.codes.ts";
 
-export type TargetGatePhase =
-  | "idle"
-  | "connecting"
-  | "connected"
-  | "needsCredential"
-  | "reconnecting"
-  | "disconnected";
+import {
+  barrierOf,
+  defaultSleep,
+  FENCE_CODE,
+  FENCE_START_KIND,
+  GATE_ATTEMPT_COOLDOWN_MS,
+  GATE_CREDENTIAL_WAIT_MS,
+  GATE_HANDSHAKE_TIMEOUT_MS,
+  GATE_MAX_WAITERS,
+  GATE_PROMPT_REARM_MS,
+  GATE_RECONNECT_DELAYS_MS,
+  GATE_REQUEST_DEADLINE_MS,
+  GATE_TRANSPORT_HOLD_MS,
+  GATE_UNSAFE_LOSS_WAIT_MS,
+  GATE_USER_ACTION_HOLD_MS,
+  type State,
+  type TargetGate,
+  type TargetGateOptions,
+} from "./sshOwnerPickerProof.client.session.targetGate.types.ts";
 
-export interface TargetGateChange {
-  readonly phase: TargetGatePhase;
-  readonly reason?: string;
-  readonly attempt?: number;
-}
-
-export const GATE_HANDSHAKE_TIMEOUT_MS = 30_000;
-/** One deadline per request for all of its waits (handshake, reconnect, sign-in, queue). */
-export const GATE_REQUEST_DEADLINE_MS = 60_000;
-export const GATE_CREDENTIAL_WAIT_MS = 60_000;
-/** A delivered sign-in prompt not acted on this long is delivered again to the next caller. */
-export const GATE_PROMPT_REARM_MS = 20_000;
-/** After a handshake that never reached the owner (busy queue) or failed untyped. */
-export const GATE_ATTEMPT_COOLDOWN_MS = 1_000;
-export const GATE_MAX_WAITERS = 256;
-/** Fixture sessions (no handshake) share a failure this long before the next probe. */
-export const GATE_TRANSPORT_HOLD_MS = 5_000;
-export const GATE_USER_ACTION_HOLD_MS = 30_000;
-export const GATE_RECONNECT_DELAYS_MS: readonly number[] = [500, 2_000, 5_000];
-
-export interface TargetGateOptions {
-  readonly now?: () => number;
-  readonly sleep?: (ms: number) => Promise<void>;
-  /** The dedicated dialling read; absent (fixtures): no handshake and no reconnects. */
-  readonly handshake?: (attempt: HandshakeAttempt) => Promise<unknown>;
-  readonly handshakeTimeoutMs?: number;
-  readonly reconnectDelaysMs?: readonly number[];
-  readonly requestDeadlineMs?: number;
-  readonly credentialWaitMs?: number;
-  readonly maxWaiters?: number;
-  /** The session is closed: stop publishing and end reconnect loops. */
-  readonly closed?: () => boolean;
-  readonly onChange?: (change: TargetGateChange) => void;
-}
-
-export interface TargetGateRunOptions {
-  readonly replaySafe?: boolean;
-  readonly signal?: AbortSignal | undefined;
-}
-
-type State =
-  /** `failure`: a handshake that never reached the owner, shared until `until`. */
-  | {
-      readonly phase: "idle";
-      readonly failure?: { readonly error: unknown; readonly until: number };
-    }
-  | { readonly phase: "connected" }
-  | {
-      readonly phase: "connecting" | "reconnecting";
-      readonly barrier: Barrier;
-      readonly epoch: number;
-    }
-  | {
-      readonly phase: "needsCredential";
-      readonly error: unknown;
-      readonly barrier: Barrier;
-      deliveredAt: number | undefined;
-      /** Fixture sessions: fail fast until then. */
-      readonly until?: number;
-    }
-  | { readonly phase: "disconnected"; readonly error: unknown; readonly until?: number };
-
-export interface TargetGate {
-  /** `start` gets the time left of the request's single deadline (for its queue wait). */
-  run<T>(
-    kind: string,
-    start: (remainingMs: number) => Promise<T>,
-    options?: TargetGateRunOptions,
-  ): Promise<T>;
-  readonly state: () => TargetGatePhase;
-  /** Manual Reconnect (or a new owner adopting the target): run the handshake afresh. */
-  readonly reset: () => Promise<void>;
-  /** A missed-heartbeat limit: reconnect (no-op unless connected). */
-  readonly connectionLost: (reason: string) => void;
-}
-
-const defaultSleep = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms).unref?.());
-const barrierOf = (state: State) => ("barrier" in state ? state.barrier : undefined);
-
-/** Whether a repair verb's result makes the target usable (a final sign-in, not a round). */
-function resolvesConnection(kind: string, result: unknown): boolean {
-  if (!RESOLVING_KINDS.has(kind)) return false;
-  const outcome = result as { kind?: unknown; value?: { unlocked?: unknown } } | undefined;
-  if (outcome?.kind === "keyboardInteractivePrompt") return false;
-  return !(outcome?.kind === "credentialState" && outcome.value?.unlocked === false);
-}
+export * from "./sshOwnerPickerProof.client.session.targetGate.types.ts";
 
 export function makeTargetGate(options: TargetGateOptions = {}): TargetGate {
   const now = options.now ?? Date.now;
@@ -163,10 +97,16 @@ export function makeTargetGate(options: TargetGateOptions = {}): TargetGate {
     const before = barrierOf(previous);
     if (before && before !== barrierOf(next)) before.release();
     if (closed()) return;
+    // An attempt that never reached the owner settles the shown status too (it would otherwise
+    // stay "Connecting…"); the gate itself stays idle and tries again after the cooldown.
+    const failed = next.phase === "idle" && next.failure !== undefined;
+    const prompt = next.phase === "needsCredential" ? promptOf(next.error) : undefined;
     options.onChange?.({
-      phase: next.phase,
+      phase: failed ? "disconnected" : next.phase,
+      ...(failed ? { reason: unsentReason(next.failure!.error) } : {}),
       ...(reason === undefined ? {} : { reason }),
       ...(step === undefined ? {} : { attempt: step }),
+      ...(prompt === undefined ? {} : { prompt }),
     });
   };
   /** A new attempt supersedes the previous one: its loop stops and its queued request leaves. */
@@ -180,10 +120,20 @@ export function makeTargetGate(options: TargetGateOptions = {}): TargetGate {
     return runHandshakeAttempt(handshake!, attempt, { answerMs, queueWaitMs: answerMs });
   };
 
+  /** The owner fenced the target: disconnected until a manual Reconnect (never "connected"). */
+  const fence = (error: unknown) => {
+    supersede();
+    const described = options.describeFence?.(error) ?? error;
+    set({ phase: "disconnected", error: described, fenced: true }, FENCE_CODE);
+    return described;
+  };
+
   /** Settles a failed handshake, reconnect attempt or request into the next phase. */
   const settle = (error: unknown, delivered = false) => {
     if (closed()) return set({ phase: "idle" });
     const code = isUnsentOwnerError(error) ? undefined : gateCodeOf(error);
+    // The dialling read answered with the owner's fence: the target is not usable.
+    if (code === FENCE_CODE) return void fence(error);
     // Never sent (a busy queue) or untyped: this attempt's waiters get the error, and the next
     // handshake waits a cooldown (no tight retry loop, ever).
     if (code === undefined)
@@ -201,6 +151,7 @@ export function makeTargetGate(options: TargetGateOptions = {}): TargetGate {
         error,
         barrier: makeBarrier(),
         deliveredAt: delivered ? now() : undefined,
+        deliveries: delivered ? 1 : 0,
         ...(handshake ? {} : { until: now() + GATE_USER_ACTION_HOLD_MS }),
       },
       code,
@@ -271,10 +222,11 @@ export function makeTargetGate(options: TargetGateOptions = {}): TargetGate {
   return {
     async run(kind, start, runOptions = {}) {
       // One deadline for every wait this request makes, whatever phases it passes through.
-      const deadline = Date.now() + (options.requestDeadlineMs ?? GATE_REQUEST_DEADLINE_MS);
-      const remaining = () => Math.max(0, deadline - Date.now());
+      const deadline = now() + (options.requestDeadlineMs ?? GATE_REQUEST_DEADLINE_MS);
+      const remaining = () => Math.max(0, deadline - now());
       if (REPAIR_KINDS.has(kind)) return repair(kind, () => start(remaining()));
       const { signal } = runOptions;
+      const carriesPrompt = runOptions.carriesPrompt !== false;
       const waitFor = (
         barrier: Barrier,
         capMs = Number.POSITIVE_INFINITY,
@@ -310,14 +262,23 @@ export function makeTargetGate(options: TargetGateOptions = {}): TargetGate {
           const stale =
             current.deliveredAt !== undefined && now() - current.deliveredAt > GATE_PROMPT_REARM_MS;
           if (current.deliveredAt === undefined || stale) {
+            // Background work never takes the prompt: it fails, and the prompt stays for a user.
+            if (!carriesPrompt) throw markUnsent(new PickerProofOwnerError("credentialRequired"));
             current.deliveredAt = now();
+            current.deliveries += 1;
             throw current.error;
           }
+          const seen = current.deliveries;
           await waitFor(
             current.barrier,
             options.credentialWaitMs ?? GATE_CREDENTIAL_WAIT_MS,
             () => {
-              current.deliveredAt = undefined; // the next caller re-opens the prompt
+              // Nobody signed in: the first user waiter to give up re-opens the prompt (it may
+              // have been dismissed); every other waiter times out, typed and never sent.
+              if (!carriesPrompt || current.deliveries !== seen)
+                return markUnsent(new PickerProofOwnerError("connectionTimedOut"));
+              current.deliveredAt = now();
+              current.deliveries += 1;
               return current.error;
             },
           );
@@ -343,14 +304,23 @@ export function makeTargetGate(options: TargetGateOptions = {}): TargetGate {
           if (state.phase === "connecting" || state.phase === "idle") set({ phase: "connected" });
           return result;
         } catch (error) {
-          if (gateCodeOf(error) === CAPACITY_CODE && !isUnsentOwnerError(error)) {
+          if (CAPACITY_CODES.has(gateCodeOf(error) ?? "") && !isUnsentOwnerError(error)) {
             // Refused before it started (busy, not lost): wait for capacity, then run it again.
             if (probing && state.phase === "connecting") set({ phase: "connected" });
             if (remaining() <= capacityPauseMs) throw error;
-            await sleep(capacityPauseMs);
+            await pauseFor(sleep, capacityPauseMs, signal);
             capacityPauseMs = Math.min(capacityPauseMs * 2, CAPACITY_PAUSE_MAX_MS);
             continue;
           }
+          // Taken back from the queue unsent because the target stopped answering: wait at the
+          // barrier for the reconnect, then run.
+          if (isWithdrawnRequest(error)) continue;
+          if (
+            gateCodeOf(error) === FENCE_CODE &&
+            !isUnsentOwnerError(error) &&
+            (runOptions.replaySafe === true || kind === FENCE_START_KIND)
+          )
+            throw fence(error);
           if (!isConnectionFailure(error) || isUnsentOwnerError(error)) {
             if (probing && state.phase === "connecting") set({ phase: "idle" });
             throw error;
@@ -367,8 +337,11 @@ export function makeTargetGate(options: TargetGateOptions = {}): TargetGate {
                 : undefined;
             if (handshake && USER_ACTION_CODES.has(code) && (attempting || prompt === code))
               continue;
-            // This caller receives the failure (and any prompt) itself.
-            settle(error, true);
+            // This caller receives the failure (and any prompt) itself; background work leaves
+            // the prompt for the next user action.
+            settle(error, carriesPrompt);
+            if (!carriesPrompt && USER_ACTION_CODES.has(code))
+              throw markUnsent(new PickerProofOwnerError("credentialRequired"));
             throw error;
           }
           if (state.phase === "connected") void reconnect(code, error);
@@ -376,7 +349,11 @@ export function makeTargetGate(options: TargetGateOptions = {}): TargetGate {
           if (!runOptions.replaySafe) {
             // Sent and its connection dropped: say how the reconnect ended, never resend.
             const after = state;
-            if (after.phase === "reconnecting") await waitFor(after.barrier).catch(() => undefined);
+            if (after.phase === "reconnecting")
+              await waitFor(
+                after.barrier,
+                options.unsafeLossWaitMs ?? GATE_UNSAFE_LOSS_WAIT_MS,
+              ).catch(() => undefined);
             const settled = state;
             if (settled.phase === "disconnected" || settled.phase === "needsCredential")
               throw settled.error;
@@ -393,6 +370,7 @@ export function makeTargetGate(options: TargetGateOptions = {}): TargetGate {
       if (handshake) await connect();
       else set({ phase: "idle" });
     },
+    fenced: () => state.phase === "disconnected" && state.fenced === true,
     connectionLost(reason) {
       if (state.phase === "connected" && handshake) void reconnect(reason);
     },

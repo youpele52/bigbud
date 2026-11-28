@@ -2,12 +2,7 @@ import type {
   NativeDirectSshTerminalBinding,
   NativeDirectSshTerminalOwner,
 } from "../terminal-host/localTerminalHost.directSsh.owner.port.ts";
-import {
-  NativeSshPtyHostLostError,
-  type PtyExitEvent,
-  type PtyProcess,
-} from "../terminal/Services/PTY.ts";
-import type { PickerProofOwner } from "./sshOwnerPickerProof.client.ts";
+import { NativeSshPtyHostLostError, type PtyExitEvent } from "../terminal/Services/PTY.ts";
 import type { PickerProofTerminal } from "./sshOwnerPickerProof.codec.terminal.ts";
 import { makeProofTerminalDispatch } from "./sshOwnerPickerProof.terminalAdapter.dispatch.ts";
 import { makeProofTerminalQueue } from "./sshOwnerPickerProof.terminalAdapter.queue.ts";
@@ -20,30 +15,18 @@ import {
   hexProofToken as hex,
   makeProofTerminalBinding,
 } from "./sshOwnerPickerProof.terminalAdapter.binding.ts";
-export type PickerProofTerminalAdapterClient = Pick<
-  PickerProofOwner,
-  | "ownerEpoch"
-  | "prepareProofTerminal"
-  | "cancelProofTerminalReservation"
-  | "openReservedProofTerminal"
-  | "proofTerminalStatus"
-  | "closeProofTerminal"
-  | "writeProofTerminalInput"
-  | "resizeProofTerminal"
-  | "replayProofTerminal"
->;
+import {
+  INPUT_CHUNK_BYTES,
+  type InteractiveClient,
+  MAX_INPUT_BYTES,
+  type Observer,
+  type PickerProofTerminalAdapterClient,
+  type ReplayCut,
+  STATUS_INTERVAL_MS,
+  terminalAdapterMessages,
+} from "./sshOwnerPickerProof.terminalAdapter.types.ts";
 
-type ReplayCut = ReturnType<typeof verifyProofTerminalReplay> & { readonly final?: boolean };
-type InteractiveClient = {
-  readonly withOwner: <A>(
-    use: (owner: PickerProofTerminalAdapterClient) => Promise<A>,
-  ) => Promise<A>;
-};
-type Observer = PtyProcess & { detach(): void; finish(): void };
-
-const INPUT_CHUNK_BYTES = 4096;
-const MAX_INPUT_BYTES = 256 * 1024;
-const STATUS_INTERVAL_MS = 250;
+export type { PickerProofTerminalAdapterClient } from "./sshOwnerPickerProof.terminalAdapter.types.ts";
 
 /** The exact output cut is byte replay, not a renderer snapshot. */
 export function makePickerProofTerminalAdapter(
@@ -52,8 +35,11 @@ export function makePickerProofTerminalAdapter(
   recoverRetained = false,
 ) {
   const interactive = "withOwner" in client;
-  const useOwner = <A>(use: (owner: PickerProofTerminalAdapterClient) => Promise<A>) =>
-    interactive ? client.withOwner(use) : use(client);
+  const messages = terminalAdapterMessages(targetId);
+  const useOwner = <A>(
+    use: (owner: PickerProofTerminalAdapterClient) => Promise<A>,
+    background = false,
+  ) => (interactive ? client.withOwner(use, { background }) : use(client));
   const dispatch = makeProofTerminalDispatch(targetId, recoverRetained);
   let closed: PickerProofTerminal | undefined;
   let exited: PickerProofTerminal | undefined;
@@ -96,7 +82,7 @@ export function makePickerProofTerminalAdapter(
           return owner.closeProofTerminal(lease);
         })),
     );
-    if (receipt.live) throw new Error("The proof owner did not confirm local PTY exit.");
+    if (receipt.live) throw new Error(messages.closeUnconfirmed);
     closed = receipt;
     try {
       signal.throwIfAborted();
@@ -127,7 +113,7 @@ export function makePickerProofTerminalAdapter(
     reattaching = false,
   ) {
     signal.throwIfAborted();
-    if (!receipt.live && !interactive) throw new Error("The proof PTY is not live.");
+    if (!receipt.live && !interactive) throw new Error(messages.ended);
     // A cold observer needs the complete byte prefix from zero, not an arbitrary retained tail.
     // Only an interactive reattach whose ring overran while detached skips the evicted prefix
     // (as a live poll does); the cut is then not from birth, so it never claims full history.
@@ -198,7 +184,7 @@ export function makePickerProofTerminalAdapter(
       control(async () => {
         const lease = leaseFor(binding, signal);
         if (observer || closed || (!recoverRetained && !hasReceipt()))
-          throw new Error("The proof PTY does not have a confirmed detached lease.");
+          throw new Error(messages.notReattachable);
         return attach(
           verify(
             binding,
@@ -235,7 +221,7 @@ export function makePickerProofTerminalAdapter(
     let failure: Error | undefined;
     const fail = (cause: unknown) => {
       if (lifetime.signal.aborted || failure) return;
-      failure = cause instanceof Error ? cause : new Error("Proof terminal operation failed.");
+      failure = cause instanceof Error ? cause : new Error(messages.stopped);
       output.stop();
       for (const notify of errors) notify(failure);
     };
@@ -245,21 +231,26 @@ export function makePickerProofTerminalAdapter(
         closed || exited
           ? undefined
           : poll(() =>
-              useBinding(binding, lifetime.signal, async (owner) => {
-                const status =
-                  interactive && Date.now() >= nextStatusAt
-                    ? verify(binding, lease, await owner.proofTerminalStatus(lease))
-                    : undefined;
-                if (status) nextStatusAt = Date.now() + STATUS_INTERVAL_MS;
-                lifetime.signal.throwIfAborted();
-                // A live interactive pane skips output its ring overran (a flood), like scrollback.
-                const received = await replay(owner, lease, afterSequence, interactive);
-                if (status && !status.live) {
-                  exited = status;
-                  return { ...received, final: true };
-                }
-                return received;
-              }),
+              useBinding(
+                binding,
+                lifetime.signal,
+                async (owner) => {
+                  const status =
+                    interactive && Date.now() >= nextStatusAt
+                      ? verify(binding, lease, await owner.proofTerminalStatus(lease))
+                      : undefined;
+                  if (status) nextStatusAt = Date.now() + STATUS_INTERVAL_MS;
+                  lifetime.signal.throwIfAborted();
+                  // A live interactive pane skips output its ring overran (a flood), like scrollback.
+                  const received = await replay(owner, lease, afterSequence, interactive);
+                  if (status && !status.live) {
+                    exited = status;
+                    return { ...received, final: true };
+                  }
+                  return received;
+                },
+                true,
+              ),
             ),
       fail,
       () => process.finish(),
@@ -319,7 +310,7 @@ export function makePickerProofTerminalAdapter(
                     ),
                   ),
                 );
-                if (!receipt.live && !interactive) throw new Error("The proof PTY is not live.");
+                if (!receipt.live && !interactive) throw new Error(messages.ended);
                 nextInput = recoverRetained ? receipt.nextInputSequence : sequence + 1;
                 if (!receipt.live) break; // The next poll drains the verified exit's output.
               }
@@ -330,7 +321,9 @@ export function makePickerProofTerminalAdapter(
               inputFailure =
                 cause instanceof NativeSshPtyHostLostError
                   ? cause
-                  : new Error("The proof terminal input could not be confirmed.", { cause });
+                  : new Error(messages.inputUnconfirmed, {
+                      cause,
+                    });
               throw inputFailure;
             }
           },
@@ -347,13 +340,13 @@ export function makePickerProofTerminalAdapter(
               owner.resizeProofTerminal(lease, cols, rows),
             ),
           );
-          if (!receipt.live && !interactive) throw new Error("The proof PTY is not live.");
+          if (!receipt.live && !interactive) throw new Error(messages.ended);
           output.nudge();
         });
       },
       kill(signal) {
         if (signal !== undefined && signal !== "SIGTERM")
-          return fail(new Error("The proof terminal supports managed close only."));
+          return fail(new Error(messages.closeOnly));
         if (closeQueued) return;
         closeQueued = true;
         act(async () => {

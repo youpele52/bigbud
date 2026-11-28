@@ -23,8 +23,12 @@ export class PtySpawnError extends Schema.TaggedErrorClass<PtySpawnError>()("Pty
 
 /** Loss of the exact native SSH owner channel; never evidence of child exit. */
 export class NativeSshPtyHostLostError extends Error {
-  constructor() {
-    super("sshOwnerUnavailable: The native SSH terminal host was lost; its pane stays reserved.");
+  readonly code = "sshOwnerUnavailable";
+  /** `host`: the host as the user knows it (`user@host`), never an internal id. */
+  constructor(host = "the remote host") {
+    super(
+      `The SSH connection to ${host} was lost. The terminal is kept and comes back when bigbud reconnects.`,
+    );
   }
 }
 

@@ -1,15 +1,23 @@
+import { sshHostLabel } from "./sshHostLabel.ts";
 import type { NativeDirectSshTerminalBinding } from "../terminal-host/localTerminalHost.directSsh.owner.port.ts";
 import type { PickerProofTerminal } from "./sshOwnerPickerProof.codec.terminal.ts";
 import type { PickerProofTerminalAdapterClient } from "./sshOwnerPickerProof.terminalAdapter.ts";
 
 export const hexProofToken = (value: Uint8Array) => Buffer.from(value).toString("hex");
-const outside = () => new Error("The fixture binding is outside this proof owner.");
 
 export function makeProofTerminalBinding(
   targetId: string,
   recoverRetained: boolean,
-  useOwner: <A>(use: (owner: PickerProofTerminalAdapterClient) => Promise<A>) => Promise<A>,
+  useOwner: <A>(
+    use: (owner: PickerProofTerminalAdapterClient) => Promise<A>,
+    background?: boolean,
+  ) => Promise<A>,
 ) {
+  // The terminal belongs to an earlier SSH connection (or another host).
+  const outside = () =>
+    new Error(
+      `This terminal on ${sshHostLabel(targetId)} belongs to an earlier SSH connection. Open it again.`,
+    );
   let lastPid: number | undefined;
   let verifiedOwnerEpoch: string | undefined;
   const signalCheck = (binding: NativeDirectSshTerminalBinding, signal: AbortSignal) => {
@@ -28,12 +36,14 @@ export function makeProofTerminalBinding(
       binding: NativeDirectSshTerminalBinding,
       signal: AbortSignal,
       use: (owner: PickerProofTerminalAdapterClient) => Promise<A>,
+      /** Output polls: never take the host's sign-in prompt. */
+      background = false,
     ) =>
       useOwner((owner) => {
         signalCheck(binding, signal);
         if (binding.ownerEpoch !== hexProofToken(owner.ownerEpoch)) throw outside();
         return use(owner);
-      }),
+      }, background),
     verify(
       binding: NativeDirectSshTerminalBinding,
       lease: Uint8Array,
@@ -46,7 +56,9 @@ export function makeProofTerminalBinding(
             hexProofToken(receipt.birthGeneration) !== binding.targetGeneration)) ||
         (lastPid !== undefined && lastPid !== receipt.pid)
       )
-        throw new Error("The native receipt does not match the proof PTY.");
+        throw new Error(
+          `The terminal on ${sshHostLabel(targetId)} answered for another session. Open it again.`,
+        );
       lastPid = receipt.pid;
       verifiedOwnerEpoch = binding.ownerEpoch;
       return receipt;

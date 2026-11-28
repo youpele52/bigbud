@@ -24,7 +24,8 @@ export function makeProductionSshMonitorHealth(
         if (!live) return "unavailable";
         const descriptor = await live.descriptorFor(targetId);
         if (!descriptorServesTarget(descriptor, targetId) || signal.aborted) return "unavailable";
-        const bound = live.handle.target(descriptor, { signal });
+        // Background health: it never takes the host's sign-in prompt from a user action.
+        const bound = live.handle.target(descriptor, { signal, background: true });
         const reachable = await bound.sampleCancellableProofHealth(bound.targetId, signal);
         if (signal.aborted) return "unavailable";
         return reachable ? "reachable" : "unreachable";

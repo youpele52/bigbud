@@ -1,3 +1,4 @@
+import { sshHostLabel } from "./sshHostLabel.ts";
 import type {
   NativeDirectSshTerminalBinding,
   NativeDirectSshTerminalOpen,
@@ -32,7 +33,9 @@ export function makeProofTerminalDispatch(targetId: string, recoverRetained: boo
           !closedLease ||
           Buffer.from(closedLease).toString("hex") !== dispatched.binding.leaseId))
     ) {
-      throw new Error("Wrong proof target or lease already dispatched.");
+      throw new Error(
+        `This terminal on ${sshHostLabel(targetId)} is already open in another pane.`,
+      );
     }
   };
 
@@ -57,7 +60,9 @@ export function makeProofTerminalDispatch(targetId: string, recoverRetained: boo
         prepared.input.shell !== input.shell ||
         binding.leaseId === dispatched?.binding.leaseId
       ) {
-        throw new Error("Open does not match the prepared proof reservation.");
+        throw new Error(
+          `This terminal on ${sshHostLabel(targetId)} no longer matches its reservation. Open it again.`,
+        );
       }
       // Consume the grant before the only spawn RPC, even if its acknowledgement is lost.
       dispatched = prepared;
@@ -74,7 +79,9 @@ export function makeProofTerminalDispatch(targetId: string, recoverRetained: boo
       )
         return Buffer.from(binding.leaseId, "hex");
       if (!dispatched || !sameBinding(binding, dispatched.binding))
-        throw new Error("The fixture binding does not match the dispatched lease.");
+        throw new Error(
+          `This terminal on ${sshHostLabel(targetId)} no longer matches its connection. Open it again.`,
+        );
       return Buffer.from(binding.leaseId, "hex");
     },
   };

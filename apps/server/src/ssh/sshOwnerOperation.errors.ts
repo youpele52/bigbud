@@ -63,7 +63,8 @@ export function ownerFailure(error: unknown) {
   // The typed in-app credential prompt keeps its text and auth mode for the web.
   if (error instanceof SshTargetAuthRequiredError) return error;
   if (error instanceof PickerProofOwnerError) {
-    const message = sshOwnerErrorMessage(error.code);
+    // Its own plain text (a host-named one, such as a fenced host's, is kept).
+    const message = error.message || sshOwnerErrorMessage(error.code);
     return new SshOwnerOperationError(
       error.code,
       error.jumpFailure ? jumpFailureMessage(error.jumpFailure, error.code, message) : message,

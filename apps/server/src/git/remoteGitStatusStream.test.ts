@@ -1,6 +1,7 @@
 import { Effect, Option, Stream } from "effect";
 import { describe, expect, it } from "vitest";
 
+import { SshOwnerBackground } from "../ssh/sshOwnerBackground.ts";
 import type { GitCoreShape } from "./Services/GitCore.ts";
 import { makeRemoteGitStatusStream } from "./remoteGitStatusStream.ts";
 
@@ -101,5 +102,38 @@ describe("remote Git status stream", () => {
       _tag: "localUpdated",
       local: { hasWorkingTreeChanges: true },
     });
+  });
+
+  it("polls as background owner work, so a poll never takes the sign-in prompt", async () => {
+    const background: boolean[] = [];
+    const git = {
+      status: () =>
+        Effect.gen(function* () {
+          background.push(yield* SshOwnerBackground);
+          return {
+            isRepo: true,
+            hasOriginRemote: true,
+            isDefaultBranch: true,
+            branch: "main",
+            hasWorkingTreeChanges: false,
+            workingTree: { files: [], insertions: 0, deletions: 0 },
+            hasUpstream: true,
+            aheadCount: 0,
+            behindCount: background.length,
+            pr: null,
+          };
+        }),
+    } as unknown as GitCoreShape;
+    const stream = await Effect.runPromise(
+      makeRemoteGitStatusStream({
+        git,
+        cwd: "/remote/project",
+        executionTargetId: "ssh:example",
+        invalidation: { invalidate: () => Effect.void, changes: () => Stream.make(undefined) },
+      }),
+    );
+    await Effect.runPromise(stream.pipe(Stream.take(2), Stream.runCollect));
+    // The first snapshot answers the user opening the view; the refreshes are automatic.
+    expect(background).toEqual([false, true]);
   });
 });

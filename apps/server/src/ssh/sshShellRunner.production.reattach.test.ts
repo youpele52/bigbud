@@ -59,8 +59,8 @@ it("refuses at once, typed, when no owner is open and none was lost", async () =
 });
 
 it("tells a command lost in flight from one that never started", () => {
-  expect(ownerShellError(lost())).toContain("No legacy shell was started");
-  const inFlight = ownerShellError(new PickerProofOwnerError("ownerUnavailable"));
+  expect(ownerShellError(lost(), TARGET)).toContain("was not started on devbox");
+  const inFlight = ownerShellError(new PickerProofOwnerError("ownerUnavailable"), TARGET);
   expect(inFlight).toContain("check its result");
-  expect(inFlight).not.toContain("No legacy shell was started");
+  expect(inFlight).not.toContain("was not started");
 });

@@ -37,9 +37,9 @@ export function verifyProofTerminalReplay(
 ) {
   const { gap, firstRetainedSequence, nextSequence, chunks } = receipt;
   if (!Buffer.from(receipt.lease).equals(lease))
-    throw new Error("The replay does not match the proof PTY lease.");
+    throw new Error("The terminal's output came from another session, so it was stopped.");
   if (gap || firstRetainedSequence > afterSequence + 1) {
-    if (!skipGap) throw new Error("The proof terminal replay has a gap.");
+    if (!skipGap) throw new Error("The terminal lost part of its output, so it was stopped.");
     if (
       !Number.isSafeInteger(nextSequence) ||
       !Number.isSafeInteger(firstRetainedSequence) ||
@@ -47,7 +47,7 @@ export function verifyProofTerminalReplay(
       firstRetainedSequence > nextSequence ||
       chunks.length
     )
-      throw new Error("The proof terminal replay cut is invalid.");
+      throw new Error("The terminal's output could not be verified, so it was stopped.");
     return receipt;
   }
   if (
@@ -58,7 +58,7 @@ export function verifyProofTerminalReplay(
     chunks.length !== nextSequence - afterSequence - 1 ||
     chunks.length > MAX_REPLAY_BYTES
   )
-    throw new Error("The proof terminal replay cut is invalid.");
+    throw new Error("The terminal's output could not be verified, so it was stopped.");
   let bytes = 0;
   for (const [index, chunk] of chunks.entries()) {
     bytes += chunk.data.byteLength;
@@ -67,7 +67,7 @@ export function verifyProofTerminalReplay(
       !chunk.data.byteLength ||
       bytes > MAX_REPLAY_BYTES
     )
-      throw new Error("The proof terminal replay cut is invalid.");
+      throw new Error("The terminal's output could not be verified, so it was stopped.");
   }
   return receipt;
 }

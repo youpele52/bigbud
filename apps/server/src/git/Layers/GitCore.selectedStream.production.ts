@@ -6,6 +6,7 @@ import {
   gitUploadAdmits,
   isExactRemotePath,
 } from "../../ssh/sshOwnerPickerProof.codec.gitUpload.ts";
+import { isBackgroundSignal } from "../../ssh/sshOwnerBackground.ts";
 import { runProcess } from "../../utils/processRunner";
 import {
   initiatingTransportUnavailable,
@@ -135,7 +136,11 @@ function productionSession(
       operation({
         openGitUpload: (input, innerSignal) =>
           openProductionUploadLease(
-            live.handle.target(descriptor, { signal: innerSignal ?? signal }),
+            live.handle.target(descriptor, {
+              signal: innerSignal ?? signal,
+              // The upstream refresh fetch is automatic (`sshOwnerBackground`).
+              background: isBackgroundSignal(signal) || isBackgroundSignal(innerSignal),
+            }),
             workspaceRoot,
             input.repositoryPath,
             innerSignal ?? signal,

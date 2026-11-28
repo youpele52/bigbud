@@ -91,3 +91,32 @@ describe("requests lost with their owner session", () => {
     expect(connections.size()).toBe(0);
   });
 });
+
+/** Review round 3 (finding 5): a host that starts to reconnect gives its queued work back. */
+it("a target that starts to reconnect has its queued requests taken back once", async () => {
+  const withdrawn: string[] = [];
+  let reachable = true;
+  const connections = makeSessionTargetConnections({
+    production: true,
+    closed: () => false,
+    withdraw: (targetId) => withdrawn.push(targetId),
+    send: async (_targetId, operation, options) => {
+      options?.onDispatch?.();
+      if (operation.kind === "listFolders" && !reachable)
+        throw new PickerProofOwnerError("transportLost");
+      return undefined;
+    },
+  });
+  try {
+    await connections.run("box", { kind: "listTerminalShells" }, async () => "ready");
+    reachable = false;
+    await connections
+      .run("box", { kind: "listTerminalShells" }, async () => {
+        throw new PickerProofOwnerError("transportLost");
+      })
+      .catch(() => undefined);
+    expect(withdrawn).toEqual(["box"]);
+  } finally {
+    connections.stop();
+  }
+}, 20_000);

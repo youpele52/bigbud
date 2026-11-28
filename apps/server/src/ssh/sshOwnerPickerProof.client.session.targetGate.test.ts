@@ -106,9 +106,9 @@ describe("per-target connection gate: handshake and buffering", () => {
     });
     await expect(gate.run("listFolders", async () => "x")).rejects.toBe(prompt); // prompt 1
     await expect(gate.run("listFolders", async () => "x")).rejects.toBe(prompt); // waited 15 ms
-    const started = Date.now();
-    await expect(gate.run("listFolders", async () => "x")).rejects.toBe(prompt); // prompt again
-    expect(Date.now() - started).toBeLessThan(10);
+    // The waiter that gave up re-opened the prompt, so the next caller waits once more and
+    // then carries it (round 3: one prompt per round, never one per waiter).
+    await expect(gate.run("listFolders", async () => "x")).rejects.toBe(prompt);
   });
 
   it("a prompt lookup (inspect) never resets a waiting target", async () => {

@@ -15,6 +15,8 @@ export interface SelectedGuardedWorkspaceWrite {
     readonly operationId: string;
     readonly baseSha256: string;
     readonly contents: Uint8Array;
+    /** The caller's cancellation: it reaches the target's connection waits and the queue. */
+    readonly signal?: AbortSignal;
   }) => Promise<GuardedWriteResult>;
 }
 
@@ -82,7 +84,8 @@ export const writeGuardedDevWorkspaceFile = Effect.fn("WsSshOwnerWorkspace.guard
     if (contents.byteLength > MAX_GUARDED_WRITE_BYTES)
       return yield* error("The guarded save requires UTF-8 text of at most 512 KiB.");
     const result = yield* Effect.tryPromise({
-      try: () => guarded.apply({ relativePath, operationId, baseSha256: expectedSha256, contents }),
+      try: (signal) =>
+        guarded.apply({ relativePath, operationId, baseSha256: expectedSha256, contents, signal }),
       catch: (cause) =>
         cause instanceof RemoteTargetDisconnectedError
           ? error("The SSH workspace is disconnected.")

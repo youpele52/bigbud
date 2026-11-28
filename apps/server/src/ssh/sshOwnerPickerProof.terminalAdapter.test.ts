@@ -122,7 +122,7 @@ it.skipIf(!pickerProofOptedIn)(
             };
             const recover = { ...input, recoverOnly: true };
             await expect(Effect.runPromise(first.spawn(recover))).rejects.toThrow(
-              "no retained native SSH binding",
+              "has no SSH terminal to restore",
             );
             expect(await independent.get(routeKey)).toBeUndefined();
             expect(prepare).not.toHaveBeenCalled();

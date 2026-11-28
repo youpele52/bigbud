@@ -8,8 +8,13 @@ import { readPickerProofStartupConfigDiagnostic } from "./sshOwnerPickerProof.st
 
 const CLIENT_TO_OWNER_MAX = 64 * 1024;
 const OWNER_TO_CLIENT_MAX = 8 * 1024 * 1024;
-const EXCHANGE_TIMEOUT_MS = 20_000;
-const WORKSPACE_EXCHANGE_TIMEOUT_MS = 40_000;
+/**
+ * A reply this late means the owner is wedged, and the shared pipe is closed for every host.
+ * It must stay well above the owner's own longest chained bound for one request (opening a
+ * master, 10 s, then the request, 10 s), so one host's slow dial never closes the others.
+ */
+const EXCHANGE_TIMEOUT_MS = 45_000;
+const WORKSPACE_EXCHANGE_TIMEOUT_MS = 60_000;
 const EXIT_TIMEOUT_MS = 2_000;
 
 type OwnerFrame = ReturnType<typeof decodeOwnerFrame>;

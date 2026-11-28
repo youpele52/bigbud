@@ -130,7 +130,8 @@ it("a full host is a plain, typed refusal; no owner at all fails at once", async
   const port = makeProductionTerminalPort(() => full.value);
   const refusal = await port.prepareOpen(pane, signal()).catch((error: unknown) => error);
   expect(refusal).toBeInstanceOf(NativeDirectSshTerminalRefusedError);
-  expect((refusal as Error).message).toMatch(/^sshTerminalLimit: .*Close a terminal/u);
+  expect(refusal).toMatchObject({ code: "sshTerminalLimit" });
+  expect((refusal as Error).message).toContain("Close a terminal to open another");
   // The manager turns it into the app's terminal-limit dialog (no eviction candidate).
   const spawnError = new PtySpawnError({
     adapter: "native-ssh-owner",

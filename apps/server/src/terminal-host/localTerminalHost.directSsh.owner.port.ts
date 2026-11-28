@@ -38,7 +38,16 @@ export interface NativeDirectSshTerminalStatus {
  * for example because the host already has as many terminals as allowed. Its message is
  * already user-facing; the pane is not reserved.
  */
-export class NativeDirectSshTerminalRefusedError extends Error {}
+export class NativeDirectSshTerminalRefusedError extends Error {
+  /** A value-free code for logic and logs (`sshTerminalLimit`, `sshOwnerUnavailable`). */
+  constructor(
+    readonly code: string,
+    message: string,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+  }
+}
 
 export interface NativeDirectSshTerminalOwner {
   /** No child may start here. Prepare a unique lease bound to this intent; unused grants expire. */

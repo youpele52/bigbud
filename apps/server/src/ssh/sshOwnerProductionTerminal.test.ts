@@ -127,7 +127,9 @@ describe("production direct-SSH terminals", () => {
     const failure = await Effect.runPromise(
       Effect.flip(adapter.spawn({ ...input, executionTargetId: target })),
     );
-    expect(failure).toMatchObject({ message: expect.stringContaining("sshOwnerUnavailable") });
+    expect(failure).toMatchObject({
+      message: expect.stringContaining("SSH connection service is not running"),
+    });
     expect(original.spawn).not.toHaveBeenCalled();
     expect(adapter.ownedRuntimeForTarget?.(target)).toBeUndefined();
     await expect(

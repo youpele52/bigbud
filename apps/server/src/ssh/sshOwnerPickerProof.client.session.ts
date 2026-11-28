@@ -49,6 +49,7 @@ import {
 } from "./sshOwnerPickerProof.client.session.queue.ts";
 import { makeSessionTargetConnections } from "./sshOwnerPickerProof.client.session.targetConnection.ts";
 import { makeBindTarget } from "./sshOwnerPickerProof.client.session.bind.ts";
+import { makeAgentStatusThrottle } from "./sshOwnerPickerProof.client.session.agentStatus.ts";
 
 /** A skipped agent-proxy status poll still runs at least this often. */
 const AGENT_STATUS_MAX_SKIP_MS = 10_000;
@@ -193,6 +194,7 @@ export async function openPickerProofSession(
     ownerEpoch,
     states,
     failClosed,
+    multiTarget: ownerMultiTarget,
   });
   const run = exchange.run;
   const admit = <T>(start: () => Promise<T>, options?: SessionQueueRunOptions): Promise<T> => {
@@ -208,6 +210,7 @@ export async function openPickerProofSession(
   const connections = makeSessionTargetConnections({
     production: ownerMultiTarget,
     closed: () => closed,
+    withdraw: (id) => void queue.withdraw(id),
     // Handshake and heartbeat requests: the same prompt conversion as any bound request.
     send: (id, operation, options) => {
       const raw = (op: PickerProofOperation) => admit(() => run(states.get(id), op), options);
@@ -236,33 +239,30 @@ export async function openPickerProofSession(
   });
 
   // Per proxy lease: one busy proxy's polls never stand in for another's.
-  const lastAgentStatusAt = new Map<string, number>();
+  const agentStatus = makeAgentStatusThrottle(AGENT_STATUS_MAX_SKIP_MS);
   const executeProofAgentProxy = async (
     operation: ProofAgentProxyOperation,
     beforeDispatch?: () => void,
   ) => {
-    // A status poll is advisory: skipped while other work holds the pipe, but never for longer
-    // than AGENT_STATUS_MAX_SKIP_MS, so a busy session cannot starve it.
-    if (operation.kind === "proofAgentProxyStatus") {
-      const key = Buffer.from(operation.lease).toString("hex");
-      if (!lastAgentStatusAt.has(key)) lastAgentStatusAt.set(key, Date.now());
-      if (
-        !closed &&
-        queue.busy() &&
-        Date.now() - lastAgentStatusAt.get(key)! < AGENT_STATUS_MAX_SKIP_MS
-      )
-        return;
-      lastAgentStatusAt.set(key, Date.now());
-    }
-    if (operation.kind === "closeProofAgentProxy")
-      lastAgentStatusAt.delete(Buffer.from(operation.lease).toString("hex"));
+    const key = "lease" in operation ? Buffer.from(operation.lease).toString("hex") : "";
+    const status = operation.kind === "proofAgentProxyStatus";
+    if (status && !closed && agentStatus.skip(key, queue.busy())) return;
+    if (operation.kind === "closeProofAgentProxy") agentStatus.forget(key);
     // A close waits its turn only up to its own deadline, refused typed `ownerBusy`.
     const options: SessionQueueRunOptions | undefined =
       operation.kind === "closeProofAgentProxy"
         ? { waitMs: operation.timeoutMs, expiredCode: "ownerBusy" }
         : undefined;
-    const outcome = await execute(operation, beforeDispatch, options);
-    return outcome.kind === "proofAgentProxy" ? outcome.value : invalidProtocol();
+    try {
+      const outcome = await execute(operation, beforeDispatch, options);
+      if (outcome.kind !== "proofAgentProxy") return invalidProtocol();
+      // A lease reported closed has no further polls to pace.
+      if (outcome.value.closed) agentStatus.forget(key);
+      return outcome.value;
+    } catch (error) {
+      if (status) agentStatus.forget(key);
+      throw error;
+    }
   };
   const trust = async (operation: PickerProofOperation) => {
     const outcome = await execute(operation);
