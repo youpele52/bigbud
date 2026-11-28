@@ -5,6 +5,11 @@ use crate::v1::{Connection, ConnectionState, reply::Outcome};
 
 impl Owner {
     pub(super) fn revoke_network_leases(&mut self) -> Result<(), ErrorCode> {
+        // E4c: cut-off patch uploads' staged files go while the master still runs (bounded,
+        // best effort; anything left waits for the next request or the host's own sweep).
+        if let Some(transport) = self.transport.as_ref() {
+            self.lanes.workspace_patch.clean_up(transport);
+        }
         // One failed local reap cannot skip the other owned transport's cleanup.
         let terminal = self.revoke_terminal();
         let agent = self.revoke_agent_proxy();

@@ -2,6 +2,7 @@ import { FilesystemPath } from "./filesystemPath";
 import { Schema } from "effect";
 import { ExecutionTargetId, PositiveInt, TrimmedNonEmptyString } from "../core/baseSchemas";
 import { SshErrorInfo } from "../server/server.sshErrorDetails";
+import { ProjectWriteFilePatch, ProjectWriteFileRefusal } from "./projectWritePatch";
 
 const PROJECT_SEARCH_ENTRIES_MAX_LIMIT = 200;
 const PROJECT_SEARCH_FILE_CONTENTS_MAX_LIMIT = 100;
@@ -215,7 +216,10 @@ export const ProjectFileEditReadOnlyReason = Schema.Literals([
   "tooLarge",
   /** E4b: the file is binary (signature, NULs or control bytes); no text is shown. */
   "binary",
-  /** E4b: text in an encoding other than UTF-8; saving re-encodes in E4c. */
+  /**
+   * Text a save can't write back byte for byte: a decode that isn't lossless (NEC/IBM
+   * duplicates, JIS X 0212), or a non-UTF-8 file on a backend without patch saves (E4c).
+   */
   "encodingNotSaveable",
   /** E4b: the text encoding couldn't be identified; "Reopen with encoding…" comes in E4d. */
   "encodingUnknown",
@@ -231,6 +235,11 @@ export const ProjectFileEditCapability = Schema.Struct({
   reason: Schema.optional(ProjectFileEditReadOnlyReason),
   /** With `tooLarge`: the read limit that applied, in bytes. */
   limitBytes: Schema.optional(Schema.Number),
+  /**
+   * E4c: the backend takes patch saves (`ProjectWriteFileInput.patch`) up to `maxBytes`, in
+   * the file's own encoding. Absent: only whole-file UTF-8 saves (older agents and owners).
+   */
+  patch: Schema.optional(Schema.Boolean),
 });
 export type ProjectFileEditCapability = typeof ProjectFileEditCapability.Type;
 
@@ -281,6 +290,8 @@ export const ProjectWriteFileInput = Schema.Struct({
   expectedSha256: Schema.optional(Schema.String),
   /** Create the file exclusively; fails with `alreadyExists` instead of overwriting. */
   createOnly: Schema.optional(Schema.Boolean),
+  /** E4c: a patch save against `expectedSha256`; `contents` is then empty and ignored. */
+  patch: Schema.optional(ProjectWriteFilePatch),
 });
 export type ProjectWriteFileInput = typeof ProjectWriteFileInput.Type;
 
@@ -308,6 +319,8 @@ export class ProjectWriteFileError extends Schema.TaggedErrorClass<ProjectWriteF
     currentSha256: Schema.optional(Schema.String),
     /** A create-only write found the file already present and left it untouched. */
     alreadyExists: Schema.optional(Schema.Boolean),
+    /** E4c: the host refused the save before writing anything, and why. */
+    refusal: Schema.optional(ProjectWriteFileRefusal),
     writeDisposition: Schema.optional(ProjectWriteFileDisposition),
     /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
     ssh: Schema.optional(SshErrorInfo),

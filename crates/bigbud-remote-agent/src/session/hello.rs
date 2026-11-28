@@ -51,6 +51,8 @@ impl AgentSession {
             ("os-index.search", 1),
             ("workspace.write", 1),
             ("workspace.write-create-only", 1),
+            // E4c: patch saves (`WritePatchRequest`), resumable and staged beside the target.
+            ("workspace.write-patch", 1),
             ("workspace.mkdir", 1),
             ("workspace.delete", 1),
             ("workspace.watch", 1),
@@ -67,7 +69,11 @@ impl AgentSession {
         ]
         .into_iter()
         .filter(|(name, _)| {
-            (*name != "terminal.pty-input-reconcile" || cfg!(unix))
+            (cfg!(unix)
+                || !matches!(
+                    *name,
+                    "terminal.pty-input-reconcile" | "workspace.write-patch"
+                ))
                 && (*name != "terminal.paste-staging" || self.has_paste_staging())
                 && (*name != "os-index.search" || self.has_os_index())
                 && (*name != "service.lease" || self.has_managed_service_account())

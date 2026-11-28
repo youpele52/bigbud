@@ -52,6 +52,8 @@ mod trusted_targets_vectors;
 mod wire_helpers;
 #[path = "support/workspace_git_production_vectors.rs"]
 mod workspace_git_production_vectors;
+#[path = "support/workspace_patch_vectors.rs"]
+mod workspace_patch_vectors;
 #[path = "support/workspace_vectors.rs"]
 mod workspace_vectors;
 use operands::operand_preimage;
@@ -194,6 +196,7 @@ fn s1_wire_goldens() {
     terminal_vectors::verify(&mut values);
     transfer_vectors::verify(&mut values);
     workspace_vectors::verify(&mut values);
+    workspace_patch_vectors::verify(&mut values);
     workspace_git_production_vectors::verify(&mut values);
     for (name, payload) in [
         ("hello", hello(1)),

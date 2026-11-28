@@ -153,6 +153,8 @@ test("W7 promoted every frozen proof_* operation to its production name", () => 
       { name: "keyboard_interactive_cancel", field: 206 },
       // Owner-private verified-target record (v1.trusted_targets.proto).
       { name: "list_trusted_targets", field: 210 },
+      // E4c patch saves over Direct SSH (v1.workspace_write.proto).
+      { name: "workspace_patch", field: 220 },
     ],
   );
 

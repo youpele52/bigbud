@@ -37,7 +37,7 @@ describe("E4b read-only reasons", () => {
     expect(fileEditReadOnlyReason({ ...input, sizeBytes: 512 * 1024 })).toBeNull();
     expect(fileEditReadOnlyReason({ ...input, sizeBytes: 512 * 1024 + 1 })).toBe("tooLargeToSave");
     expect(fileEditReadOnlyCopy("tooLargeToSave", edit)).toBe(
-      "This file is larger than 512 KiB, the most that can be saved here for now, so it's read only.",
+      "This file is larger than 512 KiB, the most that can be saved here, so it's read only.",
     );
   });
 

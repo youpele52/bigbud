@@ -85,6 +85,9 @@ mod workspace_entries;
 mod workspace_full_read;
 #[path = "workspace_handlers.rs"]
 mod workspace_handlers;
+#[cfg(unix)]
+#[path = "workspace_patch.rs"]
+mod workspace_patch;
 #[path = "workspace_receipt.rs"]
 mod workspace_receipt;
 #[path = "workspace_watch_handlers.rs"]
@@ -124,6 +127,9 @@ mod workspace_entries_tests;
 #[cfg(test)]
 #[path = "workspace_full_read.tests.rs"]
 mod workspace_full_read_tests;
+#[cfg(all(test, unix))]
+#[path = "workspace_patch.tests.rs"]
+mod workspace_patch_tests;
 #[cfg(test)]
 #[path = "workspace_receipt.tests.rs"]
 mod workspace_receipt_tests;
@@ -207,6 +213,9 @@ pub struct AgentSession {
     workspace_refs: HashMap<String, usize>,
     /// Open E4b full reads (bounded, idle-expiring).
     full_reads: crate::workspace::FullReadLeases,
+    /// E4c patch-save uploads (bounded, idle-expiring; staged files outlive the session).
+    #[cfg(unix)]
+    patch_uploads: crate::workspace::PatchUploads,
     /// Terminal lifecycle state; only a supervisor (terminal host) enables it.
     terminal_host: Option<Arc<HostLifecycle>>,
     agent_instance_id: String,
@@ -301,6 +310,8 @@ impl AgentSession {
             workspace_roots: HashMap::new(),
             workspace_refs: HashMap::new(),
             full_reads: crate::workspace::FullReadLeases::default(),
+            #[cfg(unix)]
+            patch_uploads: crate::workspace::PatchUploads::default(),
             terminal_host: None,
             agent_instance_id: format!("agent-{}", std::process::id()),
             agent_epoch: epoch,

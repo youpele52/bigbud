@@ -24,7 +24,9 @@ export interface SshOwnerProductionRegistration {
     // The drain's owner shutdown (cutover §d1); fakes may omit it.
     Partial<Pick<SshOwnerProductionHandle, "shutdownForDrain">> &
     // U27 step 4 / U32 proxy command approvals; fakes may omit it.
-    Partial<Pick<SshOwnerProductionHandle, "proxyApprovals">>;
+    Partial<Pick<SshOwnerProductionHandle, "proxyApprovals">> &
+    // E4c: optional verbs the owner announced; fakes may omit it (no patch saves).
+    Partial<Pick<SshOwnerProductionHandle, "capabilities">>;
   /**
    * Exact descriptor for a runtime target (`resolveProductionTargetDescriptor`
    * in production). Rejects with a typed `SshOwnerTargetRefusal` when the

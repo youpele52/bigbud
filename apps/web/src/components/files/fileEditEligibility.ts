@@ -36,9 +36,19 @@ export function canReconcileFilePreview(input: FileEditPreviewInput): boolean {
   );
 }
 
+/**
+ * The largest file a save may write: the backend's cap for patch saves (E4c: 1 GiB on the
+ * agent, 256 MiB over Direct SSH, in practice bounded by the 128 MiB text the app receives),
+ * otherwise the whole-file UTF-8 limit.
+ */
+export function fileSaveLimit(edit: ProjectFileEditCapability | null | undefined): number {
+  if (!edit) return MAX_EDIT_BYTES;
+  return edit.patch === true ? edit.maxBytes : Math.min(edit.maxBytes, MAX_EDIT_BYTES);
+}
+
 /** Editing requires a transport with conditional writes and a bounded, verified text file. */
 export function canEditFilePreview(input: FileEditPreviewInput): boolean {
-  const limit = input.edit ? Math.min(input.edit.maxBytes, MAX_EDIT_BYTES) : MAX_EDIT_BYTES;
+  const limit = fileSaveLimit(input.edit);
   return canReconcileFilePreview(input) && input.sizeBytes !== null && input.sizeBytes <= limit;
 }
 
@@ -54,7 +64,7 @@ export function fileEditReadOnlyReason(input: {
   const { edit, sizeBytes } = input;
   if (edit?.mode === "readOnly") return edit.reason ?? "unsupportedTarget";
   if (edit)
-    return typeof sizeBytes === "number" && sizeBytes > Math.min(edit.maxBytes, MAX_EDIT_BYTES)
+    return typeof sizeBytes === "number" && sizeBytes > fileSaveLimit(edit)
       ? "tooLargeToSave"
       : null;
   return input.executionTargetId?.includes("transport=direct-ssh") ? "directSshPendingOwner" : null;
@@ -80,7 +90,7 @@ export function fileEditReadOnlyCopy(
   if (reason === "tooLarge" && edit?.limitBytes)
     return `This file is larger than ${formatSizeLimit(edit.limitBytes)}, the most that opens whole here. Only its start is shown, read only.`;
   if (reason === "tooLargeToSave")
-    return `This file is larger than ${formatSizeLimit(Math.min(edit?.maxBytes ?? MAX_EDIT_BYTES, MAX_EDIT_BYTES))}, the most that can be saved here for now, so it's read only.`;
+    return `This file is larger than ${formatSizeLimit(fileSaveLimit(edit))}, the most that can be saved here, so it's read only.`;
   return FILE_EDIT_READ_ONLY_COPY[reason];
 }
 
@@ -97,7 +107,7 @@ export const FILE_EDIT_READ_ONLY_COPY: Record<ProjectFileEditReadOnlyReason, str
   tooLarge: "This file is too large to open whole here. Only its start is shown, read only.",
   binary: "This is a binary file, so it isn't shown as text.",
   encodingNotSaveable:
-    "This file isn't UTF-8, so it's read only for now. Saving in its own encoding comes later.",
+    "This file's text can't be saved back in its own encoding byte for byte here, so it's read only.",
   encodingUnknown:
     "This file's text encoding couldn't be identified, so it isn't shown. Choosing an encoding comes later.",
   fileChanging:

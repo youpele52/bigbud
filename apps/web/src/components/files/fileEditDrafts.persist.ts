@@ -115,23 +115,41 @@ function toRecord(entry: DraftEntry, updatedAt: number): StoredDraft {
 }
 
 function tooLarge(contents: string): boolean {
-  // Cheap bound first: UTF-8 never needs more than three bytes per UTF-16 code unit.
+  // Cheap bounds first: every UTF-16 code unit takes at least one UTF-8 byte and at most three,
+  // so only strings between the two bounds are encoded (at most MAX_EDIT_BYTES characters).
+  if (contents.length > MAX_EDIT_BYTES) return true;
   return (
     contents.length * 3 > MAX_EDIT_BYTES &&
     new TextEncoder().encode(contents).byteLength > MAX_EDIT_BYTES
   );
 }
 
+/**
+ * Every text a record would store (E4c review finding 7: the base and a failed attempt's
+ * contents can be as large as the file, up to the patch caps), each within the edit limit.
+ */
+function recordTooLarge(entry: DraftEntry): boolean {
+  const { contents, baseContents } = entry.draft;
+  const failure = entry.failure?.contents;
+  return (
+    tooLarge(contents) ||
+    tooLarge(baseContents) ||
+    (failure !== undefined && failure !== contents && tooLarge(failure))
+  );
+}
+
 function write(refused: DraftEntry[]): void {
-  // On a full quota, drop the oldest records one at a time instead of losing every draft.
+  // On a full quota, drop the oldest records one at a time instead of losing every draft. Each
+  // record is serialized once (all are bounded by the edit limit), so a retry only re-joins.
   const oldestFirst = [...records.values()].toSorted(
     (left, right) => left.updatedAt - right.updatedAt,
   );
+  const serialized = new Map([...records].map(([key, record]) => [key, JSON.stringify(record)]));
   for (;;) {
     try {
       if (records.size) {
-        const serialized = JSON.stringify([...records.values()]);
-        backendScopedLocalStorage.setItem(REMOTE_DRAFT_STORAGE_KEY, serialized);
+        const joined = `[${[...records.keys()].map((key) => serialized.get(key)).join(",")}]`;
+        backendScopedLocalStorage.setItem(REMOTE_DRAFT_STORAGE_KEY, joined);
       } else {
         backendScopedLocalStorage.removeItem(REMOTE_DRAFT_STORAGE_KEY);
       }
@@ -160,10 +178,7 @@ export function flushRemoteFileEditDrafts(now = Date.now()): void {
       records.delete(key);
       continue;
     }
-    if (
-      tooLarge(entry.draft.contents) ||
-      (!records.has(key) && records.size >= MAX_STORED_DRAFTS)
-    ) {
+    if (recordTooLarge(entry) || (!records.has(key) && records.size >= MAX_STORED_DRAFTS)) {
       records.delete(key);
       refused.push(entry);
       continue;

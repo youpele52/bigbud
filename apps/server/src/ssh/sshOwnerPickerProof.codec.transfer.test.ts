@@ -57,8 +57,13 @@ test("reserved transfer fields still match the frozen protocol declarations", ()
     new URL("../../../../protocol/ssh-owner/v1.proto", import.meta.url),
     "utf8",
   );
+  // The Reply moved to its own file in the E4c split (wire unchanged).
+  const reply = readFileSync(
+    new URL("../../../../protocol/ssh-owner/v1.reply.proto", import.meta.url),
+    "utf8",
+  );
   const operations = /\boneof operation\s*\{([^}]+)\}/.exec(proto)?.[1];
-  const outcomes = /\boneof outcome\s*\{([^}]+)\}/.exec(proto)?.[1];
+  const outcomes = /\boneof outcome\s*\{([^}]+)\}/.exec(reply)?.[1];
   assert.ok(operations, "missing oneof operation");
   assert.ok(outcomes, "missing oneof outcome");
   for (const verb of RESERVED_TRANSFER_VERBS) {

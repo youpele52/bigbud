@@ -32,6 +32,8 @@ pub(super) fn production_workspace_verb(operation: &Operation) -> bool {
             | Operation::WorkspaceEntryInfo(_)
             | Operation::WorkspaceRename(_)
             | Operation::WorkspaceAppend(_)
+            // E4c patch saves on the target's own lane (owner/workspace_patch.rs).
+            | Operation::WorkspacePatch(_)
             // W7 workspace-mode reservation: the request's own root, resolved again
             // on the host; the single-use observation lives in the target's lanes.
             | Operation::WorkspaceModeInspect(_)
@@ -66,6 +68,9 @@ mod tests {
         )));
         assert!(production_workspace_verb(&Operation::WorkspaceGit(
             ProofWorkspaceGit::default()
+        )));
+        assert!(production_workspace_verb(&Operation::WorkspacePatch(
+            Box::default()
         )));
         assert!(!production_workspace_verb(&Operation::Connect(Empty {})));
     }

@@ -264,6 +264,7 @@ export const readOutcome = (field: number, bytes: Uint8Array): Outcome => {
     case 73:
     case 74:
     case 101:
+    case 120:
       return readLaneOutcome(field, bytes);
     case 15:
       return { kind: "proofWorkspaceFile", value: readWorkspaceFile(bytes) };

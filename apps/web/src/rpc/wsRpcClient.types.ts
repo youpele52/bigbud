@@ -1,4 +1,5 @@
 import type { RemoteBackendRelayNativeApi } from "@bigbud/contracts/server/remoteBackendRelay.ts";
+import type { ProjectsRpcClient } from "./wsRpcClient.projects.types";
 import type { TerminalRpcClient } from "./wsRpcClient.terminal.types";
 import type { OrganizationRpcClient } from "./wsRpcClient.organization.ts";
 import type { BranchCopyRpcMethods } from "./wsRpcClient.branchCopy";
@@ -43,8 +44,6 @@ import {
   type NotesListResult,
   type NotesUpdateInput,
   ORCHESTRATION_WS_METHODS,
-  type ProjectDirectoryWatchEvent,
-  type ProjectDirectoryWatchInput,
   type ServerAutomationResult,
   type ServerCreateAutomationInput,
   type ServerCreateOwnedAutomationInput,
@@ -159,24 +158,7 @@ export interface WsRpcClient {
       options?: StreamSubscriptionOptions,
     ) => () => void;
   };
-  readonly projects: {
-    readonly listDirectory: RpcUnaryMethod<typeof WS_METHODS.projectsListDirectory>;
-    readonly onDirectoryChange: (
-      input: ProjectDirectoryWatchInput,
-      listener: (event: ProjectDirectoryWatchEvent) => void,
-      options?: StreamSubscriptionOptions,
-    ) => () => void;
-    readonly readFilePreview: RpcUnaryMethod<
-      typeof WS_METHODS.projectsReadFilePreview,
-      [options?: { readonly signal?: AbortSignal }]
-    >;
-    readonly searchFileContents: RpcUnaryMethod<typeof WS_METHODS.projectsSearchFileContents>;
-    readonly searchEntries: RpcUnaryMethod<typeof WS_METHODS.projectsSearchEntries>;
-    readonly writeFile: RpcUnaryMethod<typeof WS_METHODS.projectsWriteFile>;
-    readonly entryActions: RpcUnaryMethod<typeof WS_METHODS.projectsEntryActions>;
-    readonly createDirectory: RpcUnaryMethod<typeof WS_METHODS.projectsCreateDirectory>;
-    readonly deleteEntry: RpcUnaryMethod<typeof WS_METHODS.projectsDeleteEntry>;
-  };
+  readonly projects: ProjectsRpcClient;
   readonly notes: {
     readonly list: (input: NotesListInput) => Promise<NotesListResult>;
     readonly get: (input: NotesGetInput) => Promise<Note>;

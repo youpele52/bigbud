@@ -129,5 +129,8 @@ message Frame {
     TerminalHostInventoryResponse terminal_host_inventory_response = 129;
     TerminalHostRetireSshSpawnRequest terminal_host_retire_ssh_spawn_request = 130;
     TerminalHostRetireSshSpawnResponse terminal_host_retire_ssh_spawn_response = 131;
+    // E4c patch saves (`workspace.write-patch` 1.0).
+    WritePatchRequest write_patch_request = 140;
+    WritePatchResponse write_patch_response = 141;
   }
 }

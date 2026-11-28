@@ -12,8 +12,12 @@
  *
  * @module WorkspaceFileText.legacy
  */
+import {
+  WINDOWS_1252_HIGH,
+  type LegacyEncoding as SharedLegacyEncoding,
+} from "@bigbud/shared/textEncoding.legacy";
 
-export type LegacyEncoding = "shift_jis" | "euc-jp" | "windows-1252";
+export type LegacyEncoding = SharedLegacyEncoding;
 
 /** How much of the file the statistics look at; the confirming decode covers all of it. */
 const SAMPLE_BYTES = 256 * 1024;
@@ -25,12 +29,9 @@ export interface StreamDecoder {
   decode(input?: Uint8Array, options?: { stream?: boolean }): string;
 }
 
-// Windows-1252 0x80-0x9F. Node decodes the `windows-1252` label as ISO-8859-1 (C1 controls
-// there), so this code page is decoded here, the same in every runtime. The five undefined
-// bytes stay C1 controls, as in the WHATWG index, and never pass as text.
-const WINDOWS_1252_HIGH =
-  "\u20ac\u0081\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u008d\u017d\u008f" +
-  "\u0090\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u009d\u017e\u0178";
+// Windows-1252 0x80-0x9F (`WINDOWS_1252_HIGH`): Node decodes the `windows-1252` label as
+// ISO-8859-1 (C1 controls there), so this code page is decoded here, the same in every
+// runtime. The five undefined bytes stay C1 controls and never pass as text.
 const C1_RANGE = /[\u0080-\u009f]/g;
 
 const windows1252: StreamDecoder = {
@@ -40,10 +41,50 @@ const windows1252: StreamDecoder = {
       .replace(C1_RANGE, (char) => WINDOWS_1252_HIGH.charAt(char.charCodeAt(0) - 0x80)),
 };
 
+/**
+ * Node's ICU Shift_JIS decoder swaps three ASCII controls (0x1A as U+001C, 0x1C as U+007F, 0x7F
+ * as U+001A: the IBM table), where WHATWG, Bun and browsers decode every byte below 0x80 as
+ * itself. None of the three is ever a trail byte, so the swap is undone on the decoded text and
+ * a file opens (and round-trips through the shared encoder) the same in every runtime (E4c
+ * second review, finding 11).
+ */
+/** Node's decoded code unit (0x1C, 0x7F, 0x1A) → the WHATWG one (0x1A, 0x1C, 0x7F). */
+const SHIFT_JIS_ICU_CONTROLS: Readonly<Record<number, string>> = {
+  0x1c: String.fromCharCode(0x1a),
+  0x7f: String.fromCharCode(0x1c),
+  0x1a: String.fromCharCode(0x7f),
+};
+
+function unswapControls(text: string): string {
+  let out = "";
+  let last = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    const swapped = SHIFT_JIS_ICU_CONTROLS[text.charCodeAt(index)];
+    if (swapped === undefined) continue;
+    out += text.slice(last, index) + swapped;
+    last = index + 1;
+  }
+  return last === 0 ? text : out + text.slice(last);
+}
+
+function swapsShiftJisControls(): boolean {
+  try {
+    return new TextDecoder("shift_jis" as DecoderLabel).decode(Uint8Array.of(0x7f)) !== "\u007f";
+  } catch {
+    return false;
+  }
+}
+
+let shiftJisSwap: boolean | undefined;
+
 /** A strict decoder for any WHATWG label (Bun's types list only its built-in three). */
 export function strictTextDecoder(label: string, ignoreBOM = false): StreamDecoder {
   if (label === "windows-1252") return windows1252;
-  return new TextDecoder(label as DecoderLabel, { fatal: true, ignoreBOM });
+  const decoder = new TextDecoder(label as DecoderLabel, { fatal: true, ignoreBOM });
+  if (label !== "shift_jis" || !(shiftJisSwap ??= swapsShiftJisControls())) return decoder;
+  return {
+    decode: (input, options) => unswapControls(decoder.decode(input, options)),
+  };
 }
 
 function decodeSample(label: LegacyEncoding | "euc-kr", sample: Uint8Array): string | undefined {

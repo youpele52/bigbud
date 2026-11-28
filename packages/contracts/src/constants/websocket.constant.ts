@@ -32,6 +32,8 @@ export const WS_METHODS = {
   subscribeProjectDirectoryChanges: "subscribeProjectDirectoryChanges",
   projectsReadFilePreview: "projects.readFilePreview",
   projectsWriteFile: "projects.writeFile",
+  projectsWriteFileProgress: "projects.writeFileProgress",
+  projectsWriteFileUpload: "projects.writeFileUpload",
   projectsEntryActions: "projects.entryActions",
   projectsCreateDirectory: "projects.createDirectory",
   projectsDeleteEntry: "projects.deleteEntry",
@@ -219,3 +221,13 @@ export const ORCHESTRATION_WS_METHODS = {
   acknowledgeDelivery: "orchestration.acknowledgeDelivery",
   acknowledgeDeliveryBaseline: "orchestration.acknowledgeDeliveryBaseline",
 } as const;
+
+/**
+ * Largest WebSocket message the server accepts, set explicitly on both runtimes (Node `ws`
+ * `maxPayload`, Bun `maxPayloadLength`; E4c review finding 1). The largest legitimate inbound
+ * message is a turn carrying `PROVIDER_SEND_TURN_MAX_ATTACHMENTS` (8) attachments of up to
+ * 14,000,000 data-URL characters each (about 107 MiB); every patch-save message is far smaller
+ * (inline inserts up to 1 MiB, upload parts of 4 MiB, about 5.6 MB as base64). A larger message
+ * closes the socket (1009), so nothing may depend on sending more than this in one message.
+ */
+export const WS_MAX_INBOUND_MESSAGE_BYTES = 128 * 1024 * 1024;

@@ -280,6 +280,11 @@ pub(super) fn workspace_error_code(error: &WorkspaceError) -> &'static str {
         WorkspaceError::FileChanged => "FILE_CHANGED",
         WorkspaceError::ReadLeaseUnknown => "READ_LEASE_UNKNOWN",
         WorkspaceError::ReadLeaseEvicted => "READ_LEASE_EVICTED",
+        WorkspaceError::InsufficientSpace { .. } => "INSUFFICIENT_SPACE",
+        WorkspaceError::UploadUnknown => "UPLOAD_UNKNOWN",
+        WorkspaceError::UploadOutOfOrder { .. } => "UPLOAD_OUT_OF_ORDER",
+        WorkspaceError::PatchInvalid(_) => "PATCH_INVALID",
+        WorkspaceError::PatchMismatch => "PATCH_MISMATCH",
         WorkspaceError::Io(_) => "IO_ERROR",
     }
 }

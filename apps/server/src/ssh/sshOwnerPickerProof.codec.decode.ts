@@ -29,6 +29,8 @@ export type Frame =
       retirementCount: number;
       paneCount: number;
       reconciliationError: number;
+      /** E4c review finding 16: optional verbs the owner build serves. */
+      capabilities: ReadonlyArray<string>;
     }
   | {
       kind: "reply";
@@ -77,6 +79,7 @@ const readFrame = (field: number, bytes: Uint8Array): Frame => {
         retirementCount = 0,
         paneCount = 0,
         reconciliationError = 0;
+      const capabilities: string[] = [];
       decodeMessage(bytes, (number, wire, reader) => {
         if (number === 1) major = uintValue(wire, reader);
         else if (number === 2) minor = uintValue(wire, reader);
@@ -91,6 +94,8 @@ const readFrame = (field: number, bytes: Uint8Array): Frame => {
         else if (number === 11) retirementCount = uintValue(wire, reader);
         else if (number === 12) paneCount = uintValue(wire, reader);
         else if (number === 13) reconciliationError = uintValue(wire, reader);
+        else if (number === 14 && capabilities.length < 64)
+          capabilities.push(stringValue(wire, reader));
         else reader.skip(wire);
       });
       return {
@@ -108,6 +113,7 @@ const readFrame = (field: number, bytes: Uint8Array): Frame => {
         retirementCount,
         paneCount,
         reconciliationError,
+        capabilities,
       };
     }
     case 4:

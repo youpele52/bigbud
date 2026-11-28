@@ -48,6 +48,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "terminal_host_inventory_response",
         "terminal_host_retire_ssh_spawn_request",
         "terminal_host_retire_ssh_spawn_response",
+        "write_patch_request",
+        "write_patch_response",
     ] {
         config.boxed(format!(".bigbud.remote_agent.v1.Frame.payload.{field}"));
     }

@@ -59,6 +59,14 @@ impl Owner {
             | Operation::WorkspaceGuardedWriteApply(_)) => {
                 Ok(self.execute_guarded_write(operation))
             }
+            // E4c patch saves on the target's own lane (owner/workspace_patch.rs).
+            Operation::WorkspacePatch(request) => {
+                let generation = self.generation;
+                let lane = &mut self.lanes.workspace_patch;
+                lane.bind(generation);
+                Ok(super::workspace_patch::handle(lane, transport!(), *request)
+                    .map(Outcome::WorkspacePatchState))
+            }
             Operation::Connect(_) => self.transition(pipe, id, false),
             Operation::Disconnect(_) => self.transition(pipe, id, true),
             // Trust inspection/approval and the verified-target record

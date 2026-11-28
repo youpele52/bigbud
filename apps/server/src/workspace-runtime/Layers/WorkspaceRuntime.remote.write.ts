@@ -18,6 +18,7 @@ import {
 } from "../../workspace/Services/WorkspaceFileSystem.ts";
 import type { WorkspaceFilesShape } from "../Services/WorkspaceFiles.ts";
 import { FILE_EDIT_MAX_BYTES } from "../fileEditCapability.ts";
+import { saveRemoteAgentPatch } from "./WorkspaceRuntime.remote.patch.ts";
 import { resolveRemoteWriteReceipt } from "./WorkspaceRuntime.remote.writeReceipt.ts";
 
 const MAX_REMOTE_WRITE_BYTES = FILE_EDIT_MAX_BYTES;
@@ -36,6 +37,13 @@ export function makeRemoteWorkspaceWriteFile(options: {
 }): WorkspaceFilesShape["writeFile"] {
   return Effect.fn("RemoteWorkspaceFiles.writeFile")(function* (input: ProjectWriteFileInput) {
     const target = options.remoteTarget(input.executionTargetId);
+    // E4c: every editor save on a patch-capable agent, at any size.
+    if (input.patch !== undefined)
+      return yield* saveRemoteAgentPatch(input, {
+        target,
+        resolve: options.resolve,
+        open: options.open,
+      });
     const bytes = new TextEncoder().encode(input.contents);
     const error = (cause: unknown, writeDisposition?: ProjectWriteFileDisposition) =>
       cause instanceof RemoteAgentWorkspaceError && cause.code === REMOTE_AGENT_ALREADY_EXISTS

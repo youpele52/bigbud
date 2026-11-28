@@ -1,5 +1,6 @@
 import { bytes, type Message } from "./v1.golden.codec.ts";
 import { workspaceGitCases } from "./v1.golden.git.ts";
+import { workspacePatchWireCases } from "./v1.golden.workspacePatch.ts";
 import { workspaceReadWireCases } from "./v1.golden.workspaceRead.ts";
 import { providerCases, relayOpenCase } from "./v1.golden.relay.ts";
 import { controlCases } from "./v1.golden.control.ts";
@@ -315,6 +316,7 @@ export const wireCases: Record<string, Message> = {
     [2, "folder with space"],
   ]),
   ...workspaceReadWireCases(request, reply),
+  ...workspacePatchWireCases(request, reply),
   // Empty operands keep these vectors purely syntactic; semantic admission is owner-tested.
   proof_workspace_guarded_write_begin: request(55, []),
   proof_workspace_guarded_write_chunk: request(56, []),

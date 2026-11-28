@@ -35,7 +35,12 @@ import {
   readFullPreview,
   type FullReadPreview,
 } from "../../workspace/WorkspaceFilePreview.fullRead.ts";
+import type { WorkspaceTextFormat } from "../../workspace/WorkspaceFileText.ts";
 import { sniffWorkspaceFile } from "../../workspace/WorkspaceFileText.sniff.ts";
+import {
+  REMOTE_AGENT_PATCH_MAX_BYTES,
+  supportsRemoteAgentPatch,
+} from "../../remote-agent/remoteAgentWorkspaceClient.patch.ts";
 import {
   guardedFileEdit,
   hostWriteAccessReadOnly,
@@ -205,16 +210,23 @@ async function previewOn(
   client: RemoteAgentWorkspaceClient,
 ): Promise<FullReadPreview> {
   const canWrite = client.connection.supportsCapability(REMOTE_AGENT_WRITE_CAPABILITY);
-  const utf8Edit = (outcome: FullReadOutcome) => (): ProjectFileEditCapability => {
-    if (!canWrite) return readOnlyFileEdit("agentTooOld");
-    const access = outcome.kind === "complete" ? outcome.access : {};
-    return (
-      hostWriteAccessReadOnly(access) ??
-      (isEditableRelativePath(input.preview.relativePath)
+  const canPatch = supportsRemoteAgentPatch(client);
+  // E4c: a patch-capable agent saves any lossless text in its own encoding, up to 1 GiB; an
+  // older one saves UTF-8 whole (512 KiB), so another encoding stays read only there.
+  const utf8Edit =
+    (outcome: FullReadOutcome) =>
+    (format: WorkspaceTextFormat): ProjectFileEditCapability => {
+      if (!canWrite) return readOnlyFileEdit("agentTooOld");
+      const access = outcome.kind === "complete" ? outcome.access : {};
+      if (!isEditableRelativePath(input.preview.relativePath))
+        return hostWriteAccessReadOnly(access) ?? readOnlyFileEdit("unsupportedTarget");
+      const denied = hostWriteAccessReadOnly(access);
+      if (denied) return denied;
+      if (canPatch) return { mode: "guarded", maxBytes: REMOTE_AGENT_PATCH_MAX_BYTES, patch: true };
+      return format.encoding === "utf-8"
         ? guardedFileEdit
-        : readOnlyFileEdit("unsupportedTarget"))
-    );
-  };
+        : readOnlyFileEdit("encodingNotSaveable");
+    };
   if (!client.connection.supportsCapability(REMOTE_AGENT_FULL_READ_CAPABILITY)) {
     const outcome = await legacyOutcome(input, client);
     return previewFromFullRead(outcome, utf8Edit(outcome), input.signal);

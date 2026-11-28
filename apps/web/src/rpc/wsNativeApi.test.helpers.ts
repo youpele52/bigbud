@@ -107,6 +107,8 @@ export const rpcClientMock: DeepMock<WsRpcClient> = {
     searchFileContents: vi.fn(),
     searchEntries: vi.fn(),
     writeFile: vi.fn(),
+    writeFileProgress: vi.fn(),
+    writeFileUpload: vi.fn(),
     entryActions: vi.fn(),
     createDirectory: vi.fn(),
     deleteEntry: vi.fn(),

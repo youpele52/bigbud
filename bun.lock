@@ -273,6 +273,8 @@
     "node-pty",
   ],
   "patchedDependencies": {
+    "@effect/platform-bun@4.0.0-beta.43": "patches/@effect%2Fplatform-bun@4.0.0-beta.43.patch",
+    "@effect/platform-node@4.0.0-beta.43": "patches/@effect%2Fplatform-node@4.0.0-beta.43.patch",
     "effect@4.0.0-beta.43": "patches/effect@4.0.0-beta.43.patch",
   },
   "overrides": {

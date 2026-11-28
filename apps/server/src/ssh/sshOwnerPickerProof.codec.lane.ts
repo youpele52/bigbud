@@ -16,6 +16,14 @@ import {
   type WorkspaceEntryOutcome,
 } from "./sshOwnerPickerProof.codec.workspaceEntry.ts";
 import {
+  isWorkspacePatchOperation,
+  readWorkspacePatchOutcome,
+  WORKSPACE_PATCH_REPLY_FIELD,
+  writeWorkspacePatchOperation,
+  type WorkspacePatchOperation,
+  type WorkspacePatchOutcome,
+} from "./sshOwnerPickerProof.codec.workspacePatch.ts";
+import {
   isSystemStatusOperation,
   readSystemStatusOutcome,
   SYSTEM_STATUS_REPLY_FIELD,
@@ -33,8 +41,13 @@ import {
 export type LaneOperation =
   | ProofTerminalOperation
   | WorkspaceEntryOperation
+  | WorkspacePatchOperation
   | SystemStatusOperation;
-export type LaneOutcome = TerminalOutcome | WorkspaceEntryOutcome | SystemStatusOutcome;
+export type LaneOutcome =
+  | TerminalOutcome
+  | WorkspaceEntryOutcome
+  | WorkspacePatchOutcome
+  | SystemStatusOutcome;
 
 export function isLaneOperation<O extends { readonly kind: string }>(
   operation: O,
@@ -42,6 +55,7 @@ export function isLaneOperation<O extends { readonly kind: string }>(
   return (
     isProofTerminalOperation(operation) ||
     isWorkspaceEntryOperation(operation) ||
+    isWorkspacePatchOperation(operation) ||
     isSystemStatusOperation(operation)
   );
 }
@@ -52,12 +66,14 @@ export function writeLaneOperation(
   operation: LaneOperation,
 ) {
   if (isWorkspaceEntryOperation(operation)) return writeWorkspaceEntryOperation(writer, operation);
+  if (isWorkspacePatchOperation(operation)) return writeWorkspacePatchOperation(writer, operation);
   if (isSystemStatusOperation(operation)) return writeSystemStatusOperation(writer);
   return writeProofTerminalOperation(writer, operands, operation);
 }
 
 export function readLaneOutcome(field: number, bytes: Uint8Array): LaneOutcome {
   if (field === SYSTEM_STATUS_REPLY_FIELD) return readSystemStatusOutcome(bytes);
+  if (field === WORKSPACE_PATCH_REPLY_FIELD) return readWorkspacePatchOutcome(bytes);
   return field === 73 || field === 74
     ? readWorkspaceEntryOutcome(field, bytes)
     : readTerminalOutcome(field, bytes);

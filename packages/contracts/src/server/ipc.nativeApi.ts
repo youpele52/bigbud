@@ -40,6 +40,7 @@ import type { SshOwnerAdmissionNativeApi } from "./sshOwnerAdmission";
 import type * as Worktrees from "../workspace/worktrees";
 import type * as Project from "../workspace/project";
 import type * as ProjectEntryMutation from "../workspace/projectEntryMutation";
+import type { ProjectWritePatchNativeApi } from "./ipc.nativeApi.projectWrite";
 import type * as SystemSearch from "../search/systemSearch";
 import type { TerminalNativeApi } from "./ipc.nativeApi.terminal";
 import type * as Automation from "./automation";
@@ -83,7 +84,7 @@ export interface NativeApi {
     ) => Promise<{ success: boolean; granted: string[]; denied: string[] }>;
   };
   terminal: TerminalNativeApi;
-  projects: {
+  projects: ProjectWritePatchNativeApi & {
     listDirectory: (
       input: Project.ProjectListDirectoryInput,
     ) => Promise<Project.ProjectListDirectoryResult>;

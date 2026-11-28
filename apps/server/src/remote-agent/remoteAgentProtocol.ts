@@ -3,6 +3,7 @@ import type { RemoteAgentTerminalHostFrame } from "./remoteAgentProtocol.termina
 import type { RemoteAgentWorkspaceWatchFrame } from "./remoteAgentProtocol.workspaceWatch.ts";
 import type { RemoteAgentPasteStagingFrame } from "./remoteAgentProtocol.pasteStaging.ts";
 import type { RemoteAgentSearchFrame } from "./remoteAgentProtocol.search.ts";
+import type { RemoteAgentWritePatchFrame } from "./remoteAgentProtocol.writePatch.ts";
 import type { RemoteAgentWriteReceiptFrame } from "./remoteAgentProtocol.writeReceipt.ts";
 import type { RemoteAgentEntryMutationFrame } from "./remoteAgentProtocol.entryMutation.ts";
 import type { RemoteAgentResourceCleanupFrame } from "./remoteAgentProtocol.resourceCleanup.ts";
@@ -12,6 +13,20 @@ import type {
   RemoteAgentHelloProcessFields,
   RemoteAgentPtyLifecycleFrame,
 } from "./remoteAgentProtocol.ptyLifecycle.ts";
+import type {
+  RemoteAgentContentMatch,
+  RemoteAgentContentSearchRequest,
+  RemoteAgentContentSearchResponse,
+  RemoteAgentFilenameSearchRequest,
+  RemoteAgentFilenameSearchResponse,
+} from "./remoteAgentProtocol.workspaceSearch.ts";
+export type {
+  RemoteAgentContentMatch,
+  RemoteAgentContentSearchRequest,
+  RemoteAgentContentSearchResponse,
+  RemoteAgentFilenameSearchRequest,
+  RemoteAgentFilenameSearchResponse,
+} from "./remoteAgentProtocol.workspaceSearch.ts";
 export type {
   RemoteAgentSupervisorShutdownRequest,
   RemoteAgentSupervisorShutdownResponse,
@@ -157,53 +172,6 @@ export interface RemoteAgentListDirectoryResponse {
   readonly errorMessage: string;
 }
 
-export interface RemoteAgentFilenameSearchRequest {
-  readonly requestId: string;
-  readonly operationId: string;
-  readonly requestDigest: Uint8Array;
-  readonly workspaceHandle: string;
-  readonly path: string;
-  readonly query: string;
-  readonly maxResults: number;
-}
-
-export interface RemoteAgentFilenameSearchResponse {
-  readonly requestId: string;
-  readonly operationId: string;
-  readonly terminal: boolean;
-  readonly entries: ReadonlyArray<RemoteAgentDirectoryEntry>;
-  readonly truncated: boolean;
-  readonly errorCode: string;
-  readonly errorMessage: string;
-}
-
-export interface RemoteAgentContentMatch {
-  readonly path: string;
-  readonly line: number;
-  readonly column: number;
-  readonly excerpt: string;
-}
-
-export interface RemoteAgentContentSearchRequest {
-  readonly requestId: string;
-  readonly operationId: string;
-  readonly requestDigest: Uint8Array;
-  readonly workspaceHandle: string;
-  readonly path: string;
-  readonly query: string;
-  readonly maxResults: number;
-}
-
-export interface RemoteAgentContentSearchResponse {
-  readonly requestId: string;
-  readonly operationId: string;
-  readonly terminal: boolean;
-  readonly matches: ReadonlyArray<RemoteAgentContentMatch>;
-  readonly truncated: boolean;
-  readonly errorCode: string;
-  readonly errorMessage: string;
-}
-
 export interface RemoteAgentWriteFileRequest {
   readonly requestId: string;
   readonly operationId: string;
@@ -334,6 +302,7 @@ export type RemoteAgentFrame =
   | RemoteAgentPasteStagingFrame
   | RemoteAgentSearchFrame
   | RemoteAgentWriteReceiptFrame
+  | RemoteAgentWritePatchFrame
   | RemoteAgentEntryMutationFrame
   | { readonly type: "clientHello"; readonly value: RemoteAgentClientHello }
   | { readonly type: "agentHello"; readonly value: RemoteAgentHello }

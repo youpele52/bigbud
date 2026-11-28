@@ -58,7 +58,8 @@ describe.skipIf(!enabled)("E4a names and write checks against a real remote agen
     const relativePath = `dir 'quoted'/${name}`;
     await writeFile(join(root, relativePath), "before\n");
     const opened = await read(relativePath);
-    expect(opened.edit).toEqual({ mode: "guarded", maxBytes: 512 * 1024 });
+    // E4c: a patch-capable agent edits up to its 1 GiB cap.
+    expect(opened.edit).toEqual({ mode: "guarded", maxBytes: 1024 * 1024 * 1024, patch: true });
     const saved = await Effect.runPromise(
       runtime.files.writeFile({
         executionTargetId: target,

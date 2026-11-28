@@ -57,6 +57,12 @@ import {
   ProjectWriteFileResult,
 } from "../workspace/project";
 import {
+  ProjectWriteFileProgress,
+  ProjectWriteFileProgressInput,
+  ProjectWriteFileUploadInput,
+  ProjectWriteFileUploadResult,
+} from "../workspace/projectWritePatch";
+import {
   ProjectCreateDirectoryInput,
   ProjectCreateDirectoryResult,
   ProjectDeleteEntryInput,
@@ -104,6 +110,22 @@ export const WsProjectsWriteFileRpc = Rpc.make(WS_METHODS.projectsWriteFile, {
   payload: ProjectWriteFileInput,
   success: ProjectWriteFileResult,
   error: ProjectWriteFileError,
+});
+
+/**
+ * E4c review finding 1: one part of a large patch save's inserted bytes, sent before the save
+ * so no single message carries the whole insert.
+ */
+export const WsProjectsWriteFileUploadRpc = Rpc.make(WS_METHODS.projectsWriteFileUpload, {
+  payload: ProjectWriteFileUploadInput,
+  success: ProjectWriteFileUploadResult,
+  error: ProjectWriteFileError,
+});
+
+/** E4c: how far a large patch save has got (polled by the app while it runs). */
+export const WsProjectsWriteFileProgressRpc = Rpc.make(WS_METHODS.projectsWriteFileProgress, {
+  payload: ProjectWriteFileProgressInput,
+  success: ProjectWriteFileProgress,
 });
 
 export const WsProjectsEntryActionsRpc = Rpc.make(WS_METHODS.projectsEntryActions, {
@@ -200,3 +222,9 @@ export const WsTeachListProjectsRpc = Rpc.make(WS_METHODS.teachListProjects, {
   success: TeachListProjectsResult,
   error: TeachListProjectsError,
 });
+
+/** E4c patch-save companions of `projects.writeFile` (progress polling, upload parts). */
+export const WsProjectsWritePatchRpcs = [
+  WsProjectsWriteFileProgressRpc,
+  WsProjectsWriteFileUploadRpc,
+] as const;

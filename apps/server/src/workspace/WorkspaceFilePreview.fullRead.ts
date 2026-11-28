@@ -1,8 +1,9 @@
 /**
  * Turns an E4b full read into a Files preview: the decoded text with its format, and the
- * read-only reason a file has before any transport rule (too large, binary, an encoding a
- * save can't write yet, or no identifiable encoding). UTF-8 text gets the transport's own
- * capability from `utf8Edit` (none: the caller decides later, as Direct SSH does).
+ * read-only reason a file has before any transport rule (too large, binary, a decode a save
+ * can't write back byte for byte, or no identifiable encoding). Other text gets the
+ * transport's own capability from `textEdit` for its format (none: the caller decides later,
+ * as Direct SSH does).
  *
  * Decoding is asynchronous (1 MiB steps between event-loop turns). A text whose JSON reply
  * would exceed `FULL_READ_TEXT_DELIVERY_MAX_BYTES` in UTF-8 (escapes counted) degrades to
@@ -27,10 +28,15 @@ import {
   type FullReadOutcome,
   type FullReadPort,
 } from "./WorkspaceFileFullRead.ts";
-import { decodeWorkspaceFileAsync, type WorkspaceFileDecode } from "./WorkspaceFileText.ts";
+import {
+  decodeWorkspaceFileAsync,
+  type WorkspaceFileDecode,
+  type WorkspaceTextFormat,
+} from "./WorkspaceFileText.ts";
 
 export type FullReadPreview = Omit<ProjectReadFilePreviewResult, "relativePath">;
-type Utf8Edit = () => ProjectFileEditCapability | undefined;
+/** The transport's capability for a whole, losslessly decoded text in `format`. */
+type TextEdit = (format: WorkspaceTextFormat) => ProjectFileEditCapability | undefined;
 type Text = Extract<WorkspaceFileDecode, { kind: "text" }>;
 
 /** How much of an over-limit text the preview still shows. */
@@ -98,7 +104,7 @@ async function decodeSafely(
 
 export async function previewFromFullRead(
   outcome: FullReadOutcome,
-  utf8Edit: Utf8Edit,
+  textEdit: TextEdit,
   signal?: AbortSignal,
 ): Promise<FullReadPreview> {
   if (outcome.kind === "binary") return unreadable(outcome.sizeBytes, readOnlyFileEdit("binary"));
@@ -115,9 +121,12 @@ export async function previewFromFullRead(
     return unreadable(bytes.byteLength, readOnlyFileEdit("encodingUnknown"));
   // Escapes and multi-byte characters make the reply longer than the file's bytes.
   if (decoded.jsonBytes > limit) return headText(decoded, bytes.byteLength, tooLargeEdit(limit));
-  // Saves write UTF-8 until E4c, so any other encoding stays read only.
+  // E4c: a save writes the file's own encoding back, so only a decode that re-encodes to
+  // exactly these bytes may become editable; the transport decides the rest.
   const edit =
-    decoded.format.encoding === "utf-8" ? utf8Edit() : readOnlyFileEdit("encodingNotSaveable");
+    decoded.format.lossless === false
+      ? readOnlyFileEdit("encodingNotSaveable")
+      : textEdit(decoded.format);
   return {
     contents: decoded.contents,
     sizeBytes: bytes.byteLength,
@@ -136,11 +145,11 @@ export async function previewFromFullRead(
 export async function readFullPreview(
   port: FullReadPort,
   options: FullReadOptions,
-  utf8Edit: (outcome: FullReadOutcome) => Utf8Edit,
+  textEdit: (outcome: FullReadOutcome) => TextEdit,
 ): Promise<FullReadPreview> {
   const outcome = await readFullFile(port, options);
   try {
-    return await previewFromFullRead(outcome, utf8Edit(outcome), options.signal);
+    return await previewFromFullRead(outcome, textEdit(outcome), options.signal);
   } finally {
     if (outcome.kind === "complete") outcome.release?.();
   }

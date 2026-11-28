@@ -20,9 +20,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=../v1.keyboard_interactive.proto");
     println!("cargo:rerun-if-changed=../v1.trusted_targets.proto");
     println!("cargo:rerun-if-changed=../v1.proxy_approval.proto");
+    println!("cargo:rerun-if-changed=../v1.errors.proto");
+    println!("cargo:rerun-if-changed=../v1.targets.proto");
+    println!("cargo:rerun-if-changed=../v1.workspace_read.proto");
+    println!("cargo:rerun-if-changed=../v1.handshake.proto");
+    println!("cargo:rerun-if-changed=../v1.reply.proto");
+    println!("cargo:rerun-if-changed=../v1.proof_storage.proto");
     prost_build::Config::new()
         .boxed(".bigbud.ssh_owner.v1.Request.operation.git_tracked_push")
         .boxed(".bigbud.ssh_owner.v1.Request.operation.agent_control_open")
+        .boxed(".bigbud.ssh_owner.v1.Request.operation.workspace_patch")
         .message_attribute(
             ".bigbud.ssh_owner.v1.ProofTransferStreamControl",
             "#[allow(dead_code)]",

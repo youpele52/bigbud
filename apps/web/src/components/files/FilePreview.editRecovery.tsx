@@ -1,6 +1,6 @@
 import { Button } from "../ui/button";
 import type { FileEditDraft } from "./fileEditDrafts";
-import { retryFileEditDraft } from "./fileEditDrafts";
+import { retryFileEditDraft, saveFileEditDraftAsUtf8 } from "./fileEditDrafts";
 import { FilePreviewEditCompare } from "./FilePreview.editCompare";
 
 interface FilePreviewEditRecoveryProps {
@@ -30,6 +30,11 @@ export function FilePreviewEditRecovery({
   }
   return (
     <>
+      {draft.status === "error" && draft.saveAsUtf8 ? (
+        <Button size="xs" variant="ghost" onClick={() => saveFileEditDraftAsUtf8(draftKey)}>
+          Save as UTF-8
+        </Button>
+      ) : null}
       {draft.status === "error" ? (
         <>
           <Button size="xs" variant="ghost" onClick={() => void onRefresh()}>

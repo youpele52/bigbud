@@ -40,7 +40,10 @@ const unavailable = (detail: string) =>
   });
 
 export function makeProjectShellOwnerApi(deps: ProjectShellOwnerDeps) {
-  const { retainedShellOwners, forgetRetainedShellOwners } = deps.terminalManager;
+  // Read on each call, like every other terminal handler: building the handlers must not
+  // require a terminal manager (contexts for unrelated handlers omit it).
+  const manager = (): Partial<ProjectShellOwnerDeps["terminalManager"]> =>
+    deps.terminalManager ?? {};
 
   const inspect = Effect.fn("terminal.projectRetainedShellOwners")(function* (
     input: TerminalProjectShellOwnersInput,
@@ -49,6 +52,7 @@ export function makeProjectShellOwnerApi(deps: ProjectShellOwnerDeps) {
     TerminalError
   > {
     const empty = { hosts: [], count: 0, legacyCount: 0, threadCount: 0, threadIds: [] };
+    const { retainedShellOwners } = manager();
     if (!retainedShellOwners) return empty;
     const hosts = new Set<string>();
     const threadIds: ThreadId[] = [];
@@ -77,6 +81,7 @@ export function makeProjectShellOwnerApi(deps: ProjectShellOwnerDeps) {
       function* (
         input: TerminalProjectShellOwnersInput,
       ): Effect.fn.Return<TerminalForgetRetainedShellOwnersResult, TerminalError> {
+        const { forgetRetainedShellOwners } = manager();
         if (!forgetRetainedShellOwners)
           return yield* unavailable("This bigbud server cannot forget remote shell records.");
         const { threadIds } = yield* inspect(input);

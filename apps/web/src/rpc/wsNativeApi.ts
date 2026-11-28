@@ -95,6 +95,8 @@ export function createWsNativeApiContext({
       searchFileContents: rpcClient.projects.searchFileContents,
       searchEntries: rpcClient.projects.searchEntries,
       writeFile: rpcClient.projects.writeFile,
+      writeFileProgress: rpcClient.projects.writeFileProgress,
+      writeFileUpload: rpcClient.projects.writeFileUpload,
       entryActions: rpcClient.projects.entryActions,
       createDirectory: rpcClient.projects.createDirectory,
       deleteEntry: rpcClient.projects.deleteEntry,

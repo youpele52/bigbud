@@ -79,7 +79,7 @@ describe("selected normal-dev SSH workspace", () => {
       contents: "héllo\n",
       sizeBytes: 7,
       truncated: false,
-      textFormat: { encoding: "utf-8", bom: false, lineEnding: "lf" },
+      textFormat: { encoding: "utf-8", bom: false, lineEnding: "lf", lossless: true },
     });
     await expect(
       Effect.runPromise(
@@ -169,6 +169,18 @@ describe("selected normal-dev SSH workspace", () => {
       { ...request, contents: "a".repeat(512 * 1024 + 1) },
       { ...request, cwd: `${cwd}/other` },
       { ...request, executionTargetId: "ssh:other" },
+      // E4c review finding 6: a patch without its base hash would otherwise write "".
+      {
+        ...request,
+        contents: "",
+        patch: {
+          baseSize: 2,
+          resultSha256: "b".repeat(64),
+          resultSize: 2,
+          edits: [],
+          inserted: "",
+        },
+      },
     ]) {
       expect(await failure(runtime.files.writeFile(invalid))).toMatchObject({
         retryable: false,

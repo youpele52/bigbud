@@ -77,8 +77,8 @@ describe.skipIf(!enabled)("E4b full reads against a real remote agent", () => {
         sha256: sha(bytes),
         textFormat: { encoding: "utf-8", lineEnding: "lf" },
       });
-      // A full UTF-8 file over the save limit stays guarded, so the app says "too large to save".
-      expect(preview.edit).toEqual({ mode: "guarded", maxBytes: 512 * 1024 });
+      // E4c: a whole file under the agent's cap is editable through patch saves.
+      expect(preview.edit).toEqual({ mode: "guarded", maxBytes: 1024 * MiB, patch: true });
       const entry = {
         kind: "e4b-full-read-agent",
         sizeMiB: size,
@@ -146,12 +146,13 @@ describe.skipIf(!enabled)("E4b full reads against a real remote agent", () => {
     );
     await expect(read("jp.txt")).resolves.toMatchObject({
       contents: "こんにちは\r\n",
-      edit: { mode: "readOnly", reason: "encodingNotSaveable" },
+      // E4c: a lossless legacy decode saves back in its own encoding.
+      edit: { mode: "guarded", patch: true },
       textFormat: { encoding: "shift_jis", bom: false, lineEnding: "crlf" },
     });
     await expect(read("utf16.txt")).resolves.toMatchObject({
       contents: text,
-      edit: { mode: "readOnly", reason: "encodingNotSaveable" },
+      edit: { mode: "guarded", patch: true },
       textFormat: { encoding: "utf-16le", bom: false, lineEnding: "lf" },
     });
     await expect(read("image.dat")).resolves.toMatchObject({

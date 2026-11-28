@@ -6,6 +6,7 @@ pub(crate) mod entry_ops;
 mod full_read;
 pub(super) mod git;
 pub(super) mod index;
+pub(crate) mod patch_recipe;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod readiness;
 pub(super) mod search;

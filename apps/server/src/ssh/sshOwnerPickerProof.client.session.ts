@@ -87,6 +87,7 @@ export async function openPickerProofSession(
   let ownerEpoch: Uint8Array;
   let ownerMultiTarget = false;
   let aliasDescriptor: Uint8Array | undefined;
+  let ownerCapabilities: ReadonlySet<string> = new Set();
   let defaultTarget: TargetState | undefined;
   let reconciliation: PickerProofOwner["reconciliation"];
   let acknowledgedSnapshot: SshOwnerHydrationSnapshot | undefined;
@@ -150,6 +151,7 @@ export async function openPickerProofSession(
     } else return invalidProtocol();
     ({ ownerEpoch, aliasDescriptor } = accepted);
     ownerMultiTarget = accepted.multiTarget;
+    ownerCapabilities = accepted.capabilities;
     reconciliation =
       accepted.reconciliation === undefined
         ? undefined
@@ -300,6 +302,9 @@ export async function openPickerProofSession(
     },
     get aliasDescriptor() {
       return aliasDescriptor && Uint8Array.from(aliasDescriptor);
+    },
+    get capabilities() {
+      return ownerCapabilities;
     },
     get hydratedStorage() {
       return hydrated(defaultTarget?.snapshot);

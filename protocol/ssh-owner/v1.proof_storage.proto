@@ -1,0 +1,110 @@
+syntax = "proto3";
+package bigbud.ssh_owner.v1;
+import "v1.errors.proto";
+
+// Owner health, grants, storage hydration and restart reconciliation (split from v1.proto;
+// same package, field numbers unchanged).
+
+// An observed failure is different from no sample (reported as a typed error).
+message ProofHealth {
+  bool reachable = 1;
+}
+
+// Direct-workspace Git reads; initiating-side fetch/push authority is separate.
+// Isolated executable proof only. The trusted backend dispatcher exchanges
+// these messages over inherited private handles. They cannot arrive from a
+// renderer, provider, or remote agent. Only an authenticated private Unix
+// attachment can rebind an already running owner to a replacement client.
+message ProofGrantReply {
+  bytes request_id = 1;
+  bytes grant = 2;
+  ErrorCode error = 3;
+}
+
+message ProofStorageHydrate {
+  string target_id = 1;
+}
+
+message ProofStorageSnapshot {
+  string target_id = 1;
+  string writer_epoch = 2;
+  uint64 seq = 3;
+  bool disconnected = 4;
+  ErrorCode error = 5;
+}
+
+message ProofStorageTransition {
+  bytes request_id = 1;
+  string target_id = 2;
+  string writer_epoch = 3;
+  uint64 expected_seq = 4;
+  bool disconnected = 5;
+}
+
+message ProofStorageResult {
+  bytes request_id = 1;
+  uint64 seq = 2;
+  bool committed = 3;
+  ErrorCode error = 4;
+}
+
+// Owner-initiated restart reconciliation (W3.7). A production owner sends this
+// before HelloAccepted, and again after every writer rebind or generation
+// rotation. `request_id` correlates this exact round; the backend echoes it in
+// the snapshot and the owner echoes it in HelloAccepted, so a previous round's
+// acknowledgement is never accepted.
+message ProofReconcileHydrate {
+  bytes request_id = 1;
+  // This owner epoch and the generation the round applies to (empty for the
+  // multi-target at-rest state, exactly like HelloAccepted.multi_target).
+  bytes owner_epoch = 2;
+  bytes generation = 3;
+}
+
+// One unresolved backend retirement-mirror row. Read-only evidence: the owner
+// verifies the exact instance and never signals, adopts or clears it here.
+message ProofRetirementEntry {
+  string target_id = 1;
+  // "owner" for the pre-spawn owner intent; "master" or "connector" when the
+  // backend recorded an exact child instance.
+  string kind = 2;
+  // "intent" (unresolved) or "bound" (exact identity recorded).
+  string state = 3;
+  string owner_epoch = 4;
+  uint32 pid = 5;
+  uint64 start = 6;
+  // Linux PID-namespace dev/ino; absent where the platform has no namespaces.
+  optional uint64 namespace = 7;
+  // Bounded operator-facing detail; never used to infer process identity.
+  string detail = 8;
+}
+
+// One retained direct pane binding. The owner classifies it without spawning:
+// a live reservation is attach-only, unprovable ownership is host-lost, and a
+// verified-gone recorded shell is closed. Uncertain reservations are retained.
+message ProofPaneBinding {
+  string owner_key = 1;
+  string thread_id = 2;
+  string terminal_id = 3;
+  string owner_epoch = 4;
+  string target_id = 5;
+  string generation = 6;
+  string lease_id = 7;
+  // "prepared", "may-have-been-sent" or "outcome-unknown".
+  string state = 8;
+  // Recorded remote login shell PID, when the backend journal has it.
+  optional uint32 remote_shell_pid = 9;
+  // A trusted lifecycle receipt recorded confirmed termination for this exact
+  // reservation. Never inferred from a missing socket, lock or process.
+  bool terminated = 10;
+}
+
+message ProofReconcileSnapshot {
+  bytes request_id = 1;
+  // SHA-256 over the canonical reconciliation rows below. The owner echoes it
+  // in HelloAccepted so the backend proves the owner acknowledged this exact set.
+  bytes digest = 2;
+  repeated ProofRetirementEntry retirements = 3;
+  repeated ProofPaneBinding panes = 4;
+  ErrorCode error = 5;
+}

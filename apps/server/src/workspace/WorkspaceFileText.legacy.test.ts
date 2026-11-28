@@ -35,6 +35,17 @@ const SHIFT_JIS = bytes(0x82, 0xb1, 0x82, 0xf1, 0x82, 0xc9, 0x82, 0xbf, 0x82, 0x
 const EUC_JP = bytes(0xa4, 0xb3, 0xa4, 0xf3, 0xa4, 0xcb, 0xa4, 0xc1, 0xa4, 0xcf, 0xc0, 0xa4);
 
 describe("E4b legacy encodings: lossless round trip", () => {
+  it("decodes Shift_JIS ASCII controls as themselves in every runtime (E4c second review)", () => {
+    // Node's ICU table swaps 0x1A, 0x1C and 0x7F; WHATWG, Bun and browsers don't.
+    const line = concat(SHIFT_JIS, ascii(" plain text on this line\n"));
+    const text = concat(...Array.from({ length: 40 }, () => line), bytes(0x7f), line);
+    const decoded = decodeWorkspaceFile(text, complete);
+    expect(decoded).toMatchObject({ format: { encoding: "shift_jis", lossless: true } });
+    const contents = decoded.kind === "text" ? decoded.contents : "";
+    expect(contents).toContain("\u007f");
+    expect(contents).not.toContain("\u001a");
+  });
+
   it("marks genuine Shift_JIS, EUC-JP and Windows-1252 text lossless", () => {
     expect(decodeWorkspaceFile(concat(SHIFT_JIS, ascii("\n")), complete)).toMatchObject({
       format: { encoding: "shift_jis", lossless: true },

@@ -9,6 +9,8 @@ export function proofRequestPolicy(operation: PickerProofOperation) {
     operation.kind === "proofWorkspaceDeleteEntry" ||
     operation.kind === "workspaceRename" ||
     operation.kind === "workspaceAppend" ||
+    // E4c: every step but status may change the host's staged files or the target.
+    (operation.kind === "workspacePatch" && operation.step !== "status") ||
     operation.kind === "proofWorkspaceWriteBegin" ||
     operation.kind === "proofWorkspaceWriteChunk" ||
     operation.kind === "proofWorkspaceWriteCommit" ||
@@ -69,6 +71,7 @@ export function proofRequestPolicy(operation: PickerProofOperation) {
     (operation.kind === "proofAgentAction" && agentActionMutates(operation.action));
   const longWorkspaceOperation =
     workspaceWrite ||
+    operation.kind === "workspacePatch" ||
     operation.kind === "proofWorkspaceRead" ||
     operation.kind === "proofWorkspaceSnapshot" ||
     operation.kind === "proofWorkspaceModeInspect" ||

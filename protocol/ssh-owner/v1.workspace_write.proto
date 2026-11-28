@@ -194,3 +194,81 @@ message WorkspaceAppendRequest {
 message WorkspaceEntryChange {
   uint32 result = 1;
 }
+
+// E4c patch saves over Direct SSH (Request 220 `workspace_patch`, Reply 120), the same steps
+// as the remote agent's `WritePatchRequest`. The client declares ordered edits against the
+// base it read; the inserted bytes arrive in parts of at most 48 KiB, which the owner sends to
+// the host in 1 MiB parts appended to `.bigbud-upload-<id>.payload` beside the target. Compose
+// steps build `.bigbud-upload-<id>.stage` on the host (bounded per step, each a short fixed
+// recipe), the final step checks its SHA-256, and `commit` applies D13: the target must still
+// hash to the base, then the stage takes its mode and group and replaces it by rename(2), and
+// the folder is synced. Paths reach the host only as quoted arguments walked by PATH_WALK.
+message WorkspacePatchEdit {
+  uint64 offset = 1;
+  uint64 delete_length = 2;
+  uint64 insert_length = 3;
+}
+
+message WorkspacePatchRequest {
+  string workspace_root = 1;
+  string relative_path = 2;
+  // 1 begin, 2 part, 3 compose, 4 commit, 5 status, 6 abort.
+  uint32 step = 3;
+  // 16 bytes, issued by `begin`. A `begin` naming one re-attaches to the host's staged
+  // inserted bytes when it was issued for this binding (after a reconnect or owner restart).
+  bytes upload_id = 4;
+  // Begin only: the binding. Hashes are 32 raw bytes.
+  bytes base_sha256 = 5;
+  uint64 base_size = 6;
+  bytes result_sha256 = 7;
+  uint64 result_size = 8;
+  repeated WorkspacePatchEdit edits = 9;
+  // Part only: where `data` (1..48 KiB) starts in the inserted bytes; at most what is held.
+  uint64 offset = 10;
+  bytes data = 11;
+}
+
+// Why a step refused. Nothing was published by any refusal except `OUTCOME_UNKNOWN`, which
+// only `commit` reports (the rename may have happened; read back, never commit again).
+enum WorkspacePatchRefusal {
+  WORKSPACE_PATCH_REFUSAL_NONE = 0;
+  // The target is missing or no longer holds the base (`current_sha256` when known).
+  WORKSPACE_PATCH_REFUSAL_CONFLICT = 1;
+  WORKSPACE_PATCH_REFUSAL_INSUFFICIENT_SPACE = 2;
+  // D16: a rename would split the hard link.
+  WORKSPACE_PATCH_REFUSAL_HARD_LINKED = 3;
+  WORKSPACE_PATCH_REFUSAL_FILE_NOT_WRITABLE = 4;
+  WORKSPACE_PATCH_REFUSAL_FOLDER_NOT_WRITABLE = 5;
+  // An ACL or extended attributes a rename would drop.
+  WORKSPACE_PATCH_REFUSAL_EXTENDED_ATTRIBUTES = 6;
+  // Another user's file, or a group the stage can't take: a rename would change it.
+  WORKSPACE_PATCH_REFUSAL_FOREIGN_OWNER = 7;
+  // The owner or host no longer holds this upload: begin again (re-attach or fresh).
+  WORKSPACE_PATCH_REFUSAL_UPLOAD_UNKNOWN = 8;
+  // The part starts past what is held; `received` says where to resume.
+  WORKSPACE_PATCH_REFUSAL_OUT_OF_ORDER = 9;
+  // The edits applied to the base don't produce the declared result.
+  WORKSPACE_PATCH_REFUSAL_PATCH_MISMATCH = 10;
+  // The host has no SHA-256 tool, `df` or `stat` the recipes need.
+  WORKSPACE_PATCH_REFUSAL_HOST_TOOL_UNAVAILABLE = 11;
+  WORKSPACE_PATCH_REFUSAL_OUTCOME_UNKNOWN = 12;
+  WORKSPACE_PATCH_REFUSAL_NOT_REGULAR = 13;
+  // Another save holds this file's lock.
+  WORKSPACE_PATCH_REFUSAL_BUSY = 14;
+  WORKSPACE_PATCH_REFUSAL_INVALID = 15;
+  // E4c second review: every upload slot of the target holds a live save.
+  WORKSPACE_PATCH_REFUSAL_TOO_MANY_SAVES = 16;
+}
+
+message WorkspacePatchState {
+  bytes upload_id = 1;
+  // 1 uploading, 2 composing, 3 composed, 4 committed, 5 aborted.
+  uint32 state = 2;
+  // Inserted bytes held (sent to the host or buffered by the owner): resume here.
+  uint64 received = 3;
+  uint64 composed = 4;
+  WorkspacePatchRefusal refusal = 5;
+  bytes current_sha256 = 6;
+  // Committed: the SHA-256 of the bytes now on disk.
+  bytes result_sha256 = 7;
+}

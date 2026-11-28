@@ -5,6 +5,10 @@ import type {
   WorkspaceEntryChange,
   WorkspaceEntryInfo,
 } from "./sshOwnerPickerProof.codec.workspaceEntry.ts";
+import type {
+  WorkspacePatchOperation,
+  WorkspacePatchState,
+} from "./sshOwnerPickerProof.codec.workspacePatch.ts";
 
 type EntryInput = {
   readonly executionTargetId: string;
@@ -21,6 +25,10 @@ export interface PickerProofWorkspaceEntryClient {
   appendWorkspaceFile(
     input: EntryInput & { readonly contents: Uint8Array },
   ): Promise<WorkspaceEntryChange>;
+  /** E4c patch-save step (Request 220) on this target's own lane. */
+  workspacePatch(
+    input: Omit<WorkspacePatchOperation, "kind"> & { readonly executionTargetId: string },
+  ): Promise<WorkspacePatchState>;
 }
 
 export function makeWorkspaceEntryClient(
@@ -52,6 +60,11 @@ export function makeWorkspaceEntryClient(
         destinationPath,
         ...(replace === true ? { replace } : {}),
       });
+    },
+    async workspacePatch({ executionTargetId, ...operation }) {
+      requireTarget({ executionTargetId });
+      const outcome = await execute({ kind: "workspacePatch", ...operation });
+      return outcome.kind === "workspacePatchState" ? outcome.value : invalid();
     },
     appendWorkspaceFile({ executionTargetId, workspaceRoot, relativePath, contents }) {
       requireTarget({ executionTargetId });

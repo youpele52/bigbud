@@ -21,6 +21,7 @@ interface HelloAcceptedFrame {
   readonly retirementCount?: number;
   readonly paneCount?: number;
   readonly reconciliationError?: number;
+  readonly capabilities?: ReadonlyArray<string>;
 }
 
 export interface ExpectedReconciliation {
@@ -68,6 +69,7 @@ export function acceptPickerProofHello(
     retirementCount = 0,
     paneCount = 0,
     reconciliationError = 0,
+    capabilities = [],
   } = accepted;
   if (
     ownerEpoch?.length !== PROOF_TOKEN_BYTES ||
@@ -102,6 +104,7 @@ export function acceptPickerProofHello(
     ownerEpoch,
     generation,
     multiTarget,
+    capabilities: new Set(capabilities) as ReadonlySet<string>,
     aliasDescriptor: aliasDescriptor.length ? Uint8Array.from(aliasDescriptor) : undefined,
     reconciliation:
       reconciliation === undefined

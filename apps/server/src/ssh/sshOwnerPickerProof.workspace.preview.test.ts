@@ -119,13 +119,27 @@ describe("Direct SSH full read through the owner (E4b)", () => {
     expect(guarded.edit).toEqual({ mode: "guarded", maxBytes: 512 * 1024 });
   });
 
-  it("decodes BOM-less UTF-16 the preview refused, read only until E4c", async () => {
+  it("decodes BOM-less UTF-16 the preview refused; E4c leaves the save verdict to the lane", async () => {
     const { client } = owner({ bytes: UTF16 }, notUtf8);
-    await expect(readOwnerFilePreview(client, input)).resolves.toMatchObject({
+    const preview = await readOwnerFilePreview(client, input);
+    expect(preview).toMatchObject({
       contents: UTF16_TEXT,
       sha256: sha(UTF16),
-      edit: { mode: "readOnly", reason: "encodingNotSaveable" },
-      textFormat: { encoding: "utf-16le", bom: false },
+      textFormat: { encoding: "utf-16le", bom: false, lossless: true },
+    });
+    // A lossless decode is no longer read only here: the patch-capable lane makes it editable,
+    // an older owner keeps it read only (`guardedPreview`).
+    expect(preview.edit).toBeUndefined();
+    const lane = { apply: async () => ({}) as never };
+    expect(guardedPreview({ relativePath: "a.txt", ...preview }, lane).edit).toMatchObject({
+      mode: "readOnly",
+      reason: "encodingNotSaveable",
+    });
+    const patchLane = { ...lane, patch: async () => ({}) as never };
+    expect(guardedPreview({ relativePath: "a.txt", ...preview }, patchLane).edit).toEqual({
+      mode: "guarded",
+      maxBytes: 256 * 1024 * 1024,
+      patch: true,
     });
   });
 

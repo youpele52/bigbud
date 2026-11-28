@@ -83,9 +83,35 @@ export function productionWorkspaceBindingFor(
       targetId,
       workspaceRoot,
       withOwner: (id, use, signal) => withProductionWorkspaceOwner(read, id, use, signal),
-      // Guarded saves need the durable journal; without it they stay refused.
+      // Guarded saves need the durable journal; without it they stay refused. E4c patch saves
+      // run on the same lane; a second commit can never apply, because each commit re-checks
+      // the base hash on the host.
       ...(journal
-        ? { guardedWrite: productionGuardedWrite(read, journal, targetId, workspaceRoot) }
+        ? {
+            guardedWrite: {
+              ...productionGuardedWrite(read, journal, targetId, workspaceRoot),
+              patch: (relativePath, step, signal) =>
+                withProductionWorkspaceOwner(
+                  read,
+                  targetId,
+                  (owner) =>
+                    owner.workspacePatch({
+                      executionTargetId: targetId,
+                      workspaceRoot,
+                      relativePath,
+                      ...step,
+                    }),
+                  signal,
+                ),
+              // Review finding 16: offered only when the owner announced the verb.
+              patchSupported: (signal) =>
+                withOwnerReattach(
+                  read,
+                  async (live) => live.handle.capabilities?.has("workspace.patch") === true,
+                  signal === undefined ? {} : { signal },
+                ),
+            },
+          }
         : {}),
       exclusiveCreate: {
         apply: ({ relativePath, contents }) =>

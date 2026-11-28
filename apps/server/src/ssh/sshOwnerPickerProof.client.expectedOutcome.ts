@@ -23,6 +23,7 @@ export const expectedOutcome = {
   workspaceEntryInfo: "workspaceEntryInfo",
   workspaceRename: "workspaceEntryChange",
   workspaceAppend: "workspaceEntryChange",
+  workspacePatch: "workspacePatchState",
   proofWorkspaceRead: "proofWorkspaceFile",
   proofWorkspaceList: "proofWorkspaceDirectory",
   proofWorkspaceSnapshot: "proofWorkspaceSnapshot",

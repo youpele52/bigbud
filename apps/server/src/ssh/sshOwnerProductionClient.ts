@@ -57,6 +57,8 @@ export interface SshOwnerProductionHandle extends SshOwnerProductionOwner {
   /** Typed settings refusal when the configured v2 binding is unusable. */
   readonly opencodeV2Refusal?: DevOpencodeV2ServiceRefusal;
   readonly state: () => SshOwnerOwnerState;
+  /** Optional verbs the owner announced in HelloAccepted (E4c review finding 16). */
+  readonly capabilities?: ReadonlySet<string>;
   /**
    * Binds one target on the shared owner (W3.7). Every request carries the
    * descriptor; grants are bound to that exact target and generation.
@@ -154,6 +156,9 @@ function makeHandle(input: {
     // handle exists before any target is bound (and never throws on creation).
     get targetGeneration() {
       return input.owner.targetGeneration;
+    },
+    get capabilities() {
+      return input.owner.capabilities ?? new Set<string>();
     },
     ...(input.facts.opencodeV2Service === undefined
       ? {}

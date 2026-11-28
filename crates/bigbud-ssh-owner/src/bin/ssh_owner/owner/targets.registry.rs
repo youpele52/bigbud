@@ -276,6 +276,7 @@ impl Registry {
         let mut result = Ok(());
         for entry in self.entries.values_mut() {
             if let Some(transport) = &entry.transport {
+                entry.lanes.workspace_patch.clean_up(transport);
                 result = result.and(entry.lanes.revoke());
                 #[cfg(any(target_os = "macos", target_os = "linux"))]
                 {

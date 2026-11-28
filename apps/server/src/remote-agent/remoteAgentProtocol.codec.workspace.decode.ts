@@ -24,6 +24,7 @@ import {
   decodeWriteFileResponse,
 } from "./remoteAgentProtocol.codec.workspace.decode.write.ts";
 import { decodeWorkspaceWatchFrame } from "./remoteAgentProtocol.codec.workspace.watch.ts";
+import { decodeWritePatchFrame } from "./remoteAgentProtocol.codec.workspace.writePatch.ts";
 import { decodeWriteReceiptFrame } from "./remoteAgentProtocol.codec.workspace.writeReceipt.ts";
 import { decodeEntryMutationFrame } from "./remoteAgentProtocol.codec.workspace.entryMutation.ts";
 
@@ -293,6 +294,7 @@ export function decodeWorkspaceFrame(
     decodePasteStagingFrame(field, bytes) ??
     decodeSearchFrame(field, bytes) ??
     decodeWriteReceiptFrame(field, bytes) ??
+    decodeWritePatchFrame(field, bytes) ??
     decodeEntryMutationFrame(field, bytes);
   if (watchFrame) return watchFrame;
   switch (field) {

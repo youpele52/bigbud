@@ -186,6 +186,7 @@ fn normalized_operand(operation: &Operation) -> (Verb, [u8; 32]) {
         | Operation::WorkspaceEntryInfo(_)
         | Operation::WorkspaceRename(_)
         | Operation::WorkspaceAppend(_)
+        | Operation::WorkspacePatch(_)
         | Operation::AgentControlOpen(_)
         | Operation::AgentControlStatus(_)
         | Operation::AgentControlCancel(_)

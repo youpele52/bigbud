@@ -23,6 +23,20 @@ mod files_inplace;
 #[path = "files.lock.rs"]
 mod files_lock;
 #[cfg(unix)]
+#[path = "files.patch.rs"]
+mod files_patch;
+#[cfg(unix)]
+#[path = "files.patch.commit.rs"]
+mod files_patch_commit;
+#[cfg(unix)]
+#[path = "files.patch.compose.rs"]
+mod files_patch_compose;
+#[cfg(unix)]
+#[path = "files.patch.disk.rs"]
+mod files_patch_disk;
+#[path = "files.patch.plan.rs"]
+mod files_patch_plan;
+#[cfg(unix)]
 #[path = "files.seams.rs"]
 mod files_seams;
 #[cfg(unix)]
@@ -45,6 +59,15 @@ mod full_read_tests;
 #[cfg(test)]
 #[path = "files.lock.tests.rs"]
 mod lock_tests;
+#[cfg(all(test, unix))]
+#[path = "files.patch.commit.tests.rs"]
+mod patch_commit_tests;
+#[cfg(all(test, unix))]
+#[path = "files.patch.sweep.tests.rs"]
+mod patch_sweep_tests;
+#[cfg(all(test, unix))]
+#[path = "files.patch.tests.rs"]
+mod patch_tests;
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
@@ -67,6 +90,14 @@ pub use files_full_read::{
     MAX_FULL_READ_LEASES,
 };
 pub use files_full_read_version::FULL_READ_REHASH_MAX_BYTES;
+#[cfg(unix)]
+pub use files_patch::{
+    MAX_PATCH_UPLOADS, PATCH_SPACE_MARGIN, PATCH_UPLOAD_IDLE, PatchProgress, PatchState,
+    PatchUploads,
+};
+#[cfg(unix)]
+pub use files_patch_compose::PATCH_COMPOSE_STEP_BYTES;
+pub use files_patch_plan::{PATCH_MAX_BYTES, PATCH_MAX_EDITS, PatchBinding, PatchEdit};
 pub use path::WorkspaceRoot;
 pub use search::ContentMatch;
 
@@ -136,6 +167,21 @@ pub enum WorkspaceError {
     /// E4b: the lease was dropped for room or after idling; not a change to the file.
     #[error("workspace full read lease was dropped: too many reads at once, or it idled")]
     ReadLeaseEvicted,
+    /// E4c: the folder's filesystem can't hold the staged save; nothing was staged.
+    #[error("not enough free space on the host to stage this save ({needed} bytes needed)")]
+    InsufficientSpace { needed: u64 },
+    /// E4c: no upload with this id (expired, dropped for room, or another agent's).
+    #[error("the save's upload is no longer held; start it again")]
+    UploadUnknown,
+    /// E4c: a part started past the inserted bytes the agent holds.
+    #[error("the save's upload part is out of order; the agent holds {received} bytes")]
+    UploadOutOfOrder { received: u64 },
+    /// E4c: the declared edits are malformed.
+    #[error("the save's edits are invalid: {0}")]
+    PatchInvalid(String),
+    /// E4c: the edits applied to the base don't produce the declared result.
+    #[error("the save's edits don't produce the declared result; nothing was written")]
+    PatchMismatch,
     #[error("workspace I/O failed: {0}")]
     Io(#[source] io::Error),
 }

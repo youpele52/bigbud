@@ -99,6 +99,8 @@ impl<T: PickerTransport> Session<T> {
             retirement_count: 0,
             pane_count: 0,
             reconciliation_error: 0,
+            // The Windows fixture serves no optional verbs (no E4c patch saves).
+            capabilities: Vec::new(),
         }))?;
         Ok(session)
     }

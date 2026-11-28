@@ -36,7 +36,7 @@ describe("Files preview shows the file's encoding and E4b read-only reasons", ()
         .element(badge)
         .toHaveAttribute(
           "title",
-          "This file isn't UTF-8, so it's read only for now. Saving in its own encoding comes later.",
+          "This file's text can't be saved back in its own encoding byte for byte here, so it's read only.",
         );
       await expect.element(page.getByRole("button", { name: "Edit file" })).not.toBeInTheDocument();
     } finally {
@@ -116,7 +116,7 @@ describe("Files preview shows the file's encoding and E4b read-only reasons", ()
       await vi.waitFor(() =>
         expect(page.getByText("Read only")).toHaveAttribute(
           "title",
-          "This file is larger than 512 KiB, the most that can be saved here for now, so it's read only.",
+          "This file is larger than 512 KiB, the most that can be saved here, so it's read only.",
         ),
       );
     } finally {

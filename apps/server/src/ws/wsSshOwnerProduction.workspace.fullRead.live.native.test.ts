@@ -108,8 +108,9 @@ it.skipIf(!enabled)(
       const jp = await run(files.readFilePreview(at("jp.txt")));
       expect(jp).toMatchObject({
         contents: "こんにちは\n",
-        edit: { mode: "readOnly", reason: "encodingNotSaveable" },
-        textFormat: { encoding: "shift_jis", bom: false, lineEnding: "lf" },
+        // E4c: no read-only reason for a lossless Shift_JIS file (this composition has no
+        // save journal, so it offers no guarded writes either).
+        textFormat: { encoding: "shift_jis", bom: false, lineEnding: "lf", lossless: true },
       });
       const utf16 = await run(files.readFilePreview(at("utf16.txt")));
       expect(utf16).toMatchObject({

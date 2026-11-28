@@ -81,6 +81,8 @@ export interface PickerProofOwner
   readonly targetGeneration: Uint8Array;
   /** Owner-resolved alias route/trust digest; undefined without an alias policy. */
   readonly aliasDescriptor?: Uint8Array | undefined;
+  /** Optional verbs the owner announced (HelloAccepted 14), such as `workspace.patch`. */
+  readonly capabilities?: ReadonlySet<string>;
   /** The exact storage snapshot this session acknowledged during its handshake. */
   readonly hydratedStorage?: PickerProofHydratedStorage | undefined;
   /** The owner acknowledged the restart reconciliation this session answered. */

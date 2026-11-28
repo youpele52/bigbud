@@ -78,6 +78,8 @@ pub(crate) struct Lanes {
     pub(crate) git_receive: Option<crate::owner::git_receive::Lease>,
     /// W2 T-files production guarded-write lane (in-memory draft, no process).
     pub(crate) guarded_write: Option<crate::owner::guarded_write::GuardedWrite>,
+    /// E4c patch-save uploads (bound to the generation; staged files live on the host).
+    pub(crate) workspace_patch: crate::owner::workspace_patch::PatchLane,
     /// W7 workspace-mode observation: single use, bound to this target's
     /// generation and root, so another target's inspection cannot consume it.
     pub(in crate::owner) workspace_mode: Option<crate::owner::workspace_mode::Observation>,
@@ -177,6 +179,9 @@ impl Lanes {
     /// Confirmed teardown of every live lease this target owns. One failed reap
     /// cannot skip the others; the first error is returned after all attempts.
     pub(crate) fn revoke(&mut self) -> Result<(), ErrorCode> {
+        // Cut-off uploads' staged files are removed by `clean_up` (callers with a transport)
+        // or by the next patch request.
+        self.workspace_patch.orphan_all();
         let terminal = self.revoke_terminal();
         let agent = self.revoke_agent_proxy();
         #[cfg(any(target_os = "macos", target_os = "linux"))]

@@ -1,0 +1,128 @@
+syntax = "proto3";
+package bigbud.ssh_owner.v1;
+import "v1.agent_control.proto";
+import "v1.agent_proxy.proto";
+import "v1.credential.proto";
+import "v1.deployment.proto";
+import "v1.errors.proto";
+import "v1.keyboard_interactive.proto";
+import "v1.owner_shutdown.proto";
+import "v1.peer.proto";
+import "v1.proof_storage.proto";
+import "v1.provider.proto";
+import "v1.provider_lease.proto";
+import "v1.proxy_approval.proto";
+import "v1.remote_backend.proto";
+import "v1.shell.proto";
+import "v1.system_status.proto";
+import "v1.targets.proto";
+import "v1.terminal.proto";
+import "v1.transfer.proto";
+import "v1.trusted_targets.proto";
+import "v1.workspace_directory.proto";
+import "v1.workspace_git.proto";
+import "v1.workspace_read.proto";
+import "v1.workspace_write.proto";
+
+// The owner's Reply (split from v1.proto; same package, field numbers unchanged).
+
+// Correlate by request ID and fence results by owner epoch/target generation.
+// Connect and Disconnect require explicit intent and durable commit before a
+// transition is acknowledged. The privileged SQLite hydration/writer proof
+// messages below are not picker operations. Disconnect revokes the old generation and
+// blocks network work across restart until explicit Connect. Never replay an
+// accepted mutation with an ambiguous outcome or fall back to TS SSH.
+message Reply {
+  // Permanent unknown-outcome sentinel used by the TS/Rust wire fixtures.
+  reserved 127;
+  bytes request_id = 1;
+  bytes owner_epoch = 2;
+  bytes target_generation = 3;
+
+  oneof outcome {
+    Error error = 10;
+    Trust trust = 11;
+    Connection connection = 12;
+    Folders folders = 13;
+    ProofTerminal proof_terminal = 14;
+    ProofWorkspaceFile proof_workspace_file = 15;
+    ProofWorkspaceDirectory proof_workspace_directory = 16;
+    ProofWorkspaceSnapshotResult proof_workspace_snapshot = 17;
+    ProofWorkspaceIndexResult proof_workspace_index = 18;
+    Empty proof_workspace_written = 19;
+    ProofWorkspaceContentMatches proof_workspace_content_matches = 20;
+    ProofHealth proof_health = 21;
+    ProofWorkspaceGitResult proof_workspace_git = 22;
+    ProofTerminalReservation proof_terminal_reservation = 23;
+    ProofAgentProxyStatus proof_agent_proxy = 24;
+    ProofTerminalReplay proof_terminal_replay = 25;
+    ProofTerminalCwd proof_terminal_cwd = 26;
+    ProofDeploymentHostResult proof_deployment_host_result = 27;
+    ProofProviderVersion proof_codex_version = 28;
+    ProofProviderVersion proof_pi_version = 29;
+    ProofWorkspaceModeInspection proof_workspace_mode_inspection = 30;
+    ProofWorkspaceModePublication proof_workspace_mode_publication = 31;
+    ProofGitTrackedPushReceipt proof_git_tracked_push = 32;
+    ProofOpencodeState proof_opencode = 33;
+    Empty proof_synthetic_posix_password_unlocked = 34;
+    ProofWorkspaceReadinessResult proof_workspace_readiness = 35;
+    ProofWorkspaceGuardedWriteStage proof_workspace_guarded_write_stage = 36;
+    ProofWorkspaceGuardedWriteResult proof_workspace_guarded_write_result = 37;
+    ProofWorkspaceCreateResult proof_workspace_create_result = 38;
+    ProofWorkspaceEntryMutation proof_workspace_entry_mutation = 39;
+    ProofWorkspaceWriteStage proof_workspace_write_stage = 40;
+    ProofShellResult proof_thread_shell = 41;
+    ProofShellResult proof_provider_workspace_shell = 42;
+    ProofAcpCommandResult proof_acp_command = 43;
+    ShellState shell = 56;
+    AgentActionResult proof_agent_action = 44;
+    // Peer enrollment metadata only. Never private key material, credentials or
+    // a stored pin; a host-key reply carries only the presented key type and
+    // OpenSSH fingerprint (no pin, no relay authorization).
+    ProofPeerCoordinatorKey proof_peer_coordinator_key = 45;
+    ProofPeerHostKey proof_peer_host_key = 46;
+    // Reservation only: C15 / W2 T-xfer. Counters and exit metadata; never
+    // content bytes and never a replay of an unknown outcome.
+    ProofTransferStreamState proof_transfer_stream_state = 47;
+    ProofTransferChildState proof_transfer_child_state = 48;
+    // Read-only alias discovery metadata; never a credential path or raw value.
+    ProofAliases proof_aliases = 49;
+    GitUploadState git_upload = 50;
+    // W2 T-prov production provider probe and lease state.
+    ProviderVersion provider_version = 51;
+    ProviderLeaseState provider_lease = 52;
+    // W2 T-backend production lease states (v1.remote_backend.proto).
+    DeploymentStepState deployment_step = 61;
+    ClientRelayLeaseState client_relay_lease = 62;
+    GitReceiveState git_receive = 66;
+    // W2 T-term production terminal replies (v1.terminal.proto).
+    TerminalProcesses terminal_processes = 71;
+    TerminalShells terminal_shells = 72;
+    WorkspaceEntryInfo workspace_entry_info = 73;
+    WorkspaceEntryChange workspace_entry_change = 74;
+    // U24 production peer replies (v1.peer.proto).
+    PeerCoordinatorKey peer_coordinator_key = 76;
+    PeerHostKey peer_host_key = 77;
+    PeerPin peer_pin = 78;
+    PeerRelayState peer_relay = 79;
+    // U25 remote-agent control lease state (v1.agent_control.proto).
+    AgentControlState agent_control = 81;
+    ClientRelayLeaseState agent_proxy_lease = 82;
+    // W7 remote system stats sample (v1.system_status.proto).
+    SystemStatusSample system_status_sample = 101;
+    // In-app credential entry (v1.credential.proto).
+    CredentialState credential_state = 106;
+    CredentialUnlockLease credential_unlock_lease = 107;
+    // Drain-time owner shutdown report (v1.owner_shutdown.proto).
+    OwnerShutdownReport owner_shutdown = 108;
+    // U27 step 4 / U32 proxy command approval (v1.proxy_approval.proto).
+    ProxyCommandApproval proxy_command_approval = 111;
+    ProxyApprovals proxy_approvals = 112;
+    // U26 keyboard-interactive prompt (v1.keyboard_interactive.proto).
+    KeyboardInteractivePrompt keyboard_interactive_prompt = 113;
+    // Owner-private verified-target record (v1.trusted_targets.proto).
+    TrustedTargets trusted_targets = 116;
+    // E4c patch saves (v1.workspace_write.proto).
+    WorkspacePatchState workspace_patch_state = 120;
+  }
+}

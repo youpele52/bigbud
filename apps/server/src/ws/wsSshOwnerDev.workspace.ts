@@ -21,6 +21,7 @@ import { rankWorkspaceIndex } from "../workspace/Layers/WorkspaceEntriesSearch.t
 import { WorkspaceEntriesError } from "../workspace/Services/WorkspaceEntries.ts";
 import type { WorkspaceFileReadOwnerShape } from "../workspace/Services/WorkspaceFileReadOwner.ts";
 import { WorkspaceFileSystemError } from "../workspace/Services/WorkspaceFileSystem.ts";
+import { patchInputProblem } from "../workspace/WorkspaceFilePatch.guard.ts";
 import {
   WorkspacePathOutsideRootError,
   WorkspacePaths,
@@ -28,6 +29,7 @@ import {
 
 import { projectDirectoryEntries } from "./wsSshOwnerDev.workspace.listing.ts";
 import {
+  guardedPatchSupported,
   guardedPreview,
   writeGuardedDevWorkspaceFile,
   type SelectedGuardedWorkspaceWrite,
@@ -208,7 +210,14 @@ export const withWsSshOwnerWorkspace = Effect.fn("withWsSshOwnerWorkspace")(func
         isWsSshOwnerWorkspaceTarget(input.executionTargetId)
           ? readFile(input, "workspaceFileSystem.readFilePreviewRemote", (files, request, signal) =>
               files.readFilePreview(request, signal),
-            ).pipe(Effect.map((preview) => guardedPreview(preview, guardedWriteFor(input))))
+            ).pipe(
+              Effect.flatMap((preview) => {
+                const guarded = guardedWriteFor(input);
+                return Effect.promise(() => guardedPatchSupported(guarded)).pipe(
+                  Effect.map((supported) => guardedPreview(preview, guarded, supported)),
+                );
+              }),
+            )
           : runtime.files.readFilePreview(input),
       readFileRange: (input) =>
         isWsSshOwnerWorkspaceTarget(input.executionTargetId)
@@ -235,6 +244,9 @@ export const withWsSshOwnerWorkspace = Effect.fn("withWsSshOwnerWorkspace")(func
                 });
               const binding = bindingFor(input);
               if (typeof binding === "string") return yield* refuse(binding);
+              // E4c: only the guarded path applies patches; elsewhere "" would be written.
+              const patchProblem = patchInputProblem(input);
+              if (patchProblem) return yield* refuse(patchProblem);
               if (input.createOnly) {
                 const create = binding.exclusiveCreate;
                 if (!create)

@@ -19,6 +19,7 @@ import {
 } from "./remoteAgentProtocol.ts";
 import { WireWriter } from "./remoteAgentProtocol.codec.wire.ts";
 import { encodeWorkspaceWatchFrame } from "./remoteAgentProtocol.codec.workspace.watch.ts";
+import { encodeWritePatchFrame } from "./remoteAgentProtocol.codec.workspace.writePatch.ts";
 import { encodeWriteReceiptFrame } from "./remoteAgentProtocol.codec.workspace.writeReceipt.ts";
 import { encodeEntryMutationFrame } from "./remoteAgentProtocol.codec.workspace.entryMutation.ts";
 
@@ -188,6 +189,7 @@ export function encodeWorkspaceFrame(
     encodePasteStagingFrame(frame) ??
     encodeSearchFrame(frame) ??
     encodeWriteReceiptFrame(frame) ??
+    encodeWritePatchFrame(frame) ??
     encodeEntryMutationFrame(frame);
   if (watchFrame) return watchFrame;
   switch (frame.type) {

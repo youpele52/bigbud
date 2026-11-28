@@ -1,0 +1,159 @@
+syntax = "proto3";
+package bigbud.ssh_owner.v1;
+
+// Trust approval, folder and alias discovery, target descriptors and connection state
+// (split from v1.proto; same package, field numbers unchanged).
+
+// Explicit approval of the exact presented key. The owner binds the opaque
+// challenge to the target, key type/fingerprint, effective trust policy,
+// generation and epoch. Revalidate at approval and at live admission; reject
+// stale approval, changed or revoked keys before supplying credentials.
+// U27: an empty operand inspects the whole route (first leg needing
+// approval). `jump_leg` (1-based, the destination last) asks for that leg;
+// an earlier unpinned leg is then `trustRequired` with its JumpFailure.
+message InspectTrust {
+  optional uint32 jump_leg = 1;
+}
+
+message ApproveTrust {
+  bytes challenge = 1;
+  // U27: when present, must name the leg the challenge was issued for.
+  optional uint32 jump_leg = 2;
+}
+
+// Authorized picker scope only. Pass path as data to the fixed owner script;
+// omitted or empty selects the remote home as in the existing picker. Preserve
+// the 10 s deadline, 1 MiB output truncation and 1,000-entry limit. Read
+// retries must be bounded and cancellable; explicit cancellation is not
+// encoded here.
+message ListFolders {
+  optional string path = 1;
+}
+
+// Empty operand: the owner reads only its own bound config scope.
+message ListAliases {}
+
+// Where the target came from. `ALIAS` means `target_id` names an alias in the
+// owner's own alias config scope and the owner re-resolves it; `STRUCTURED`
+// means the explicit fields win and no alias policy is consulted.
+enum TargetKind {
+  TARGET_KIND_UNSPECIFIED = 0;
+  TARGET_KIND_ALIAS = 1;
+  TARGET_KIND_STRUCTURED = 2;
+}
+
+// Authentication mode offered for this target. v1 admits key mode only; agent
+// and password are typed as unsupported policy before any dial. This is a mode,
+// never credential material.
+enum TargetAuthMode {
+  TARGET_AUTH_MODE_UNSPECIFIED = 0;
+  TARGET_AUTH_MODE_KEY = 1;
+  TARGET_AUTH_MODE_AGENT = 2;
+  TARGET_AUTH_MODE_PASSWORD = 3;
+}
+
+// Additive target descriptor (W3.7). It carries exactly the facts the owner
+// needs to resolve one target and nothing else: no credential bytes, no raw
+// config text and no caller-chosen transport options. Bounds, enforced by both
+// the owner and the TypeScript client before use:
+//
+//   encoded descriptor             <= 4 KiB
+//   target_id                     1..1024 bytes
+//   host                          1..45 bytes, IP literal only
+//   user                          1..64 bytes, [A-Za-z0-9._-]
+//   identity_reference            1..1024 bytes, absolute literal path
+//   trust_reference               1..1024 bytes, absolute literal path
+//   host_key_alias                0..255 bytes
+//   generation                    0 or 32 bytes; empty requests first use
+//
+// `generation` is the target generation the caller last observed. The owner
+// mints it on first use, binds it to every grant and reports it in each Reply;
+// a request that names a stale generation is refused before any transport work.
+message TargetDescriptor {
+  string target_id = 1;
+  TargetKind kind = 2;
+  // An IP literal or an RFC 1123 DNS name (at most 253 bytes). The owner
+  // resolves a name itself on every resolution of this target and keeps the
+  // address only as long as the registry entry; the server never resolves it.
+  string host = 3;
+  uint32 port = 4;
+  string user = 5;
+  TargetAuthMode auth_mode = 6;
+  string identity_reference = 7;
+  string host_key_alias = 8;
+  string trust_reference = 9;
+  bytes generation = 10;
+}
+
+// The route kind is a fact, not a display string. `jump_hops` is meaningful
+// only for `ALIAS_ROUTE_KIND_JUMP`.
+enum AliasRouteKind {
+  ALIAS_ROUTE_KIND_UNSPECIFIED = 0;
+  ALIAS_ROUTE_KIND_DIRECT = 1;
+  ALIAS_ROUTE_KIND_RESTRICTED_CONNECTOR = 2;
+  ALIAS_ROUTE_KIND_JUMP = 3;
+}
+
+// A per-alias policy refusal. `reason` is a parser-owned identifier and
+// `remedy` is the shared redacted remedy text; neither echoes a raw value.
+message ProofAliasUnsupported {
+  string reason = 1;
+  string remedy = 2;
+  // Declaring source class: "user_config", "user_include", "system_config"
+  // or "system_include". Never a filesystem path.
+  string source = 3;
+  uint32 line = 4;
+}
+
+// Metadata for one concrete alias. Absent `unsupported` means the owner could
+// resolve a supported policy for it. This is discovery data, not approval.
+message ProofAliasEntry {
+  string alias = 1;
+  // Resolved destination, login and effective port (including the port 22
+  // default). Empty `user` means no config or local-account default applied.
+  string host_name = 2;
+  uint32 port = 3;
+  string user = 4;
+  string host_key_alias = 5;
+  AliasRouteKind route_kind = 6;
+  uint32 jump_hops = 7;
+  string source = 8;
+  uint32 line = 9;
+  ProofAliasUnsupported unsupported = 10;
+}
+
+// Bounded alias list. `truncated` reports that discovery stopped adding entries
+// at `max_entries`; the remainder of the config was still parsed and validated.
+// Owner bounds: at most 256 entries, alias names at most 64 bytes and every
+// metadata field at most 255 bytes. Longer metadata refuses the whole list.
+message ProofAliases {
+  repeated ProofAliasEntry entries = 1;
+  bool truncated = 2;
+  uint32 max_entries = 3;
+}
+
+message Trust {
+  TrustState state = 1;
+  bytes challenge = 2;
+  string key_type = 3;
+  string fingerprint = 4;
+  uint32 jump_leg = 5; // Zero for direct inspection, otherwise one through five.
+  uint32 jump_legs = 6; // U27: legs in the route (hops plus destination); zero when direct.
+  string jump_host = 7; // U27: the inspected leg's known-hosts label.
+}
+
+enum TrustState {
+  TRUST_STATE_UNSPECIFIED = 0;
+  TRUST_STATE_VERIFIED = 1;
+  TRUST_STATE_APPROVAL_REQUIRED = 2;
+}
+
+message Connection {
+  ConnectionState state = 1;
+}
+
+enum ConnectionState {
+  CONNECTION_STATE_UNSPECIFIED = 0;
+  CONNECTION_STATE_CONNECTED = 1;
+  CONNECTION_STATE_DISCONNECTED = 2;
+}

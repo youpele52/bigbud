@@ -1,11 +1,16 @@
 import { isLocalExecutionTargetId } from "@bigbud/contracts/core/baseSchemas";
+import type {
+  ProjectFileEditCapability,
+  ProjectFileTextFormat,
+} from "@bigbud/contracts/workspace/project";
 import {
   cancelFileEditTimer,
+  draftSaveLimit,
   fileEditEncoder,
   fileEditEntries as entries,
   fileEditListeners as listeners,
   updateFileEditDraft as update,
-  MAX_EDIT_BYTES,
+  type DraftSaveCapability,
   type FileEditDraft,
 } from "./fileEditDrafts.state";
 import { scheduleFileEditSave as schedule } from "./fileEditDrafts.write";
@@ -66,6 +71,13 @@ function trimSavedDrafts(): void {
   }
 }
 
+/** What the backend said it can save for a file (E4c), as the draft keeps it. */
+function saveCapability(edit: ProjectFileEditCapability | null | undefined): DraftSaveCapability {
+  return edit?.mode === "guarded" && edit.patch === true
+    ? { patch: true, maxBytes: edit.maxBytes }
+    : { patch: false, maxBytes: edit?.maxBytes ?? 0 };
+}
+
 /** Observe only complete, hash-verified reads; oversized files may still resolve retained drafts. */
 export function observeFileEditRead(input: {
   cwd: string;
@@ -74,11 +86,17 @@ export function observeFileEditRead(input: {
   contents: string;
   sha256: string;
   readEpoch?: number;
+  /** E4c: the read's size, encoding and the backend's save capability. */
+  sizeBytes?: number;
+  textFormat?: ProjectFileTextFormat;
+  edit?: ProjectFileEditCapability | null;
 }) {
   const key = fileEditKey(input.cwd, input.relativePath, input.executionTargetId);
   const entry = entries.get(key);
+  const capability = saveCapability(input.edit);
+  const byteSize = () => input.sizeBytes ?? fileEditEncoder.encode(input.contents).byteLength;
   if (!entry) {
-    if (fileEditEncoder.encode(input.contents).byteLength > MAX_EDIT_BYTES) return;
+    if (byteSize() > draftSaveLimit({ capability })) return;
     entries.set(key, {
       key,
       cwd: input.cwd,
@@ -96,7 +114,10 @@ export function observeFileEditRead(input: {
         verificationEpoch: 0,
         needsVerification: false,
         remote: !isLocalExecutionTargetId(input.executionTargetId),
+        ...(input.sizeBytes === undefined ? {} : { baseBytes: input.sizeBytes }),
       },
+      ...(input.textFormat ? { format: input.textFormat } : {}),
+      capability,
       timer: null,
       writing: false,
       readDuringWrite: false,
@@ -117,7 +138,16 @@ export function observeFileEditRead(input: {
     return;
   }
   entry.disk = { contents: input.contents, hash: input.sha256 };
-  const verified = { ...entry.draft, needsVerification: false };
+  // The latest verified read decides how later saves encode and what they may send.
+  entry.capability = capability;
+  if (input.textFormat && !entry.writeFormat) entry.format = input.textFormat;
+  const verified = {
+    ...entry.draft,
+    needsVerification: false,
+    ...(input.sizeBytes === undefined || entry.draft.baseHash !== input.sha256
+      ? {}
+      : { baseBytes: input.sizeBytes }),
+  };
   // An unknown save is resolved only by what this fresh read shows: the attempted bytes mean it
   // landed (handled below); the original bytes mean a new guarded save is safe, because any late
   // original write checks the same base hash and loses; anything else is a conflict.
@@ -210,8 +240,11 @@ export function changeFileEditDraft(key: string, contents: string) {
   const entry = entries.get(key);
   if (!entry) return;
   entry.revision++;
+  // An encoding refusal wrote nothing: editing the character away saves again.
+  const encodingStop = entry.draft.saveAsUtf8 === true && !entry.failure;
   const status =
-    entry.failure || entry.draft.status === "conflict" || entry.draft.status === "error"
+    !encodingStop &&
+    (entry.failure || entry.draft.status === "conflict" || entry.draft.status === "error")
       ? entry.draft.status
       : entry.writing
         ? "saving"
@@ -226,6 +259,29 @@ export function changeFileEditDraft(key: string, contents: string) {
   });
   if (status === "pending") schedule(entry);
   else cancelFileEditTimer(entry);
+}
+
+/**
+ * "Save as UTF-8" (E4c): the draft holds a character the file's encoding can't; save it as
+ * UTF-8 (no BOM, same line endings) instead, which changes the file's encoding.
+ */
+export function saveFileEditDraftAsUtf8(key: string) {
+  const entry = entries.get(key);
+  if (!entry || entry.writing || entry.draft.saveAsUtf8 !== true) return;
+  entry.writeFormat = {
+    encoding: "utf-8",
+    bom: false,
+    lineEnding: entry.format?.lineEnding ?? "lf",
+  };
+  delete entry.failure;
+  update(entry, {
+    ...entry.draft,
+    status: "pending",
+    retryAllowed: false,
+    saveAsUtf8: false,
+    message: null,
+  });
+  schedule(entry);
 }
 
 /** Only finished attempts may be retired; unknown execution cannot be retried even after edits. */

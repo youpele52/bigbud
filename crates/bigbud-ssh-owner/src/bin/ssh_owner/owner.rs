@@ -67,6 +67,8 @@ mod trusted_targets;
 #[cfg(target_os = "linux")]
 pub(super) use tracked_push::Startup as TrackedPushStartup;
 pub(crate) mod workspace_mode;
+pub(crate) mod workspace_patch;
+mod workspace_patch_plan;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod workspace_readiness;
 pub(crate) use bootstrap::bootstrap;
@@ -96,6 +98,8 @@ use crate::{
 
 const MAJOR: u32 = 1;
 const MINOR: u32 = 0;
+/// Optional verbs this build serves, announced in HelloAccepted (E4c review finding 16).
+pub(crate) const CAPABILITIES: &[&str] = &["workspace.patch"];
 
 pub(super) struct OwnerStartup<'a> {
     pub(super) profile: &'a [u8],
@@ -228,6 +232,7 @@ impl Owner {
             retirement_count: reconciliation.map_or(0, |ack| ack.retirements),
             pane_count: reconciliation.map_or(0, |ack| ack.panes),
             reconciliation_error: self.admission_error as i32,
+            capabilities: CAPABILITIES.iter().map(|name| (*name).to_owned()).collect(),
         }))
     }
 

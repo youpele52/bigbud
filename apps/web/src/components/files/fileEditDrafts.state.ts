@@ -1,8 +1,24 @@
 import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails";
-import type { ProjectWriteFileDisposition } from "@bigbud/contracts/workspace/project";
+import type {
+  ProjectFileTextFormat,
+  ProjectWriteFileDisposition,
+} from "@bigbud/contracts/workspace/project";
+import type { ProjectWriteFileProgress } from "@bigbud/contracts/workspace/projectWritePatch.ts";
 
 export const MAX_EDIT_BYTES = 512 * 1024;
 export const SAVE_DELAY_MS = 650;
+
+/**
+ * Autosave pause for a draft of `length` characters (review finding 13): every save of a large
+ * file encodes, diffs and hashes it on the main thread, so large drafts wait for a longer pause
+ * in typing. Moving that work off the main thread is part of E4d.
+ */
+export function saveDelayFor(length: number): number {
+  if (length >= 32 * 1024 * 1024) return 5_000;
+  if (length >= 4 * 1024 * 1024) return 2_500;
+  if (length >= 512 * 1024) return 1_200;
+  return SAVE_DELAY_MS;
+}
 export const fileEditEncoder = new TextEncoder();
 
 export type DraftStatus = "saved" | "pending" | "saving" | "error" | "conflict";
@@ -24,6 +40,22 @@ export interface FileEditDraft {
   readonly needsVerification: boolean;
   /** Remote targets: "saved" means the host acknowledged the write. */
   readonly remote: boolean;
+  /** Bytes of `baseContents` on disk, when known (E4c: saves and limits use it). */
+  readonly baseBytes?: number;
+  /** A large save in flight: how far it has got (E4c). */
+  readonly progress?: Omit<ProjectWriteFileProgress, "phase"> & {
+    /** `sending`: from the app to the server, before the host sees anything. */
+    readonly phase: Exclude<ProjectWriteFileProgress["phase"], "idle"> | "sending";
+  };
+  /** The draft holds a character the file's encoding can't: offer "Save as UTF-8" (E4c). */
+  readonly saveAsUtf8?: boolean;
+}
+
+/** What the backend can save for this file (E4c), from the latest verified read. */
+export interface DraftSaveCapability {
+  /** Patch saves in the file's own encoding; false: whole UTF-8 saves only. */
+  readonly patch: boolean;
+  readonly maxBytes: number;
 }
 
 export interface FileEditAttempt {
@@ -49,6 +81,18 @@ export interface DraftEntry {
   failure?: FileEditAttempt;
   /** Set on Connect: the next verified read resumes the paused autosave. */
   resumeAfterRead?: boolean;
+  /** E4c: how the base is stored on disk, and what the backend can save. */
+  format?: ProjectFileTextFormat;
+  capability?: DraftSaveCapability;
+  /** E4c: "Save as UTF-8" writes this format instead of `format` (once the user chose it). */
+  writeFormat?: ProjectFileTextFormat;
+  /** The base hash whose re-encoded text was checked against the disk bytes. */
+  verifiedBase?: string;
+}
+
+/** The largest draft a save may send for this entry. */
+export function draftSaveLimit(entry: Pick<DraftEntry, "capability">): number {
+  return entry.capability?.patch ? entry.capability.maxBytes : MAX_EDIT_BYTES;
 }
 
 export const fileEditEntries = new Map<string, DraftEntry>();
