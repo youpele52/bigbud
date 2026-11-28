@@ -23,6 +23,8 @@ export function createNativeTerminalApi(terminal: TerminalRpcClient): NativeApi[
 
     retainedShellOwners: (input) => terminal.retainedShellOwners(input),
     forgetRetainedShellOwners: (input) => terminal.forgetRetainedShellOwners(input),
+    projectRetainedShellOwners: (input) => terminal.projectRetainedShellOwners(input),
+    forgetProjectRetainedShellOwners: (input) => terminal.forgetProjectRetainedShellOwners(input),
     shellProfiles: (input) => terminal.shellProfiles(input),
     wslDistributions: () => terminal.wslDistributions(),
     snapshot: (input) => terminal.snapshot(input as never),

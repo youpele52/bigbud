@@ -17,6 +17,12 @@ export function createTerminalRpcClient(transport: WsTransport): WsRpcClient["te
       transport.request((client) => client[WS_METHODS.terminalRetainedShellOwners](input)),
     forgetRetainedShellOwners: (input) =>
       transport.request((client) => client[WS_METHODS.terminalForgetRetainedShellOwners](input)),
+    projectRetainedShellOwners: (input) =>
+      transport.request((client) => client[WS_METHODS.terminalProjectRetainedShellOwners](input)),
+    forgetProjectRetainedShellOwners: (input) =>
+      transport.request((client) =>
+        client[WS_METHODS.terminalForgetProjectRetainedShellOwners](input),
+      ),
 
     shellProfiles: (input) =>
       transport.request((client) => client[WS_METHODS.terminalShellProfiles](input)),

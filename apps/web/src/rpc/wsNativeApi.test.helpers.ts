@@ -68,6 +68,8 @@ export const rpcClientMock: DeepMock<WsRpcClient> = {
     remoteStop: vi.fn(),
     retainedShellOwners: vi.fn(),
     forgetRetainedShellOwners: vi.fn(),
+    projectRetainedShellOwners: vi.fn(),
+    forgetProjectRetainedShellOwners: vi.fn(),
     shellProfiles: vi.fn(),
     wslDistributions: vi.fn(),
     snapshot: vi.fn(),

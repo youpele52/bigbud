@@ -28,6 +28,12 @@ export interface TerminalNativeApi {
   forgetRetainedShellOwners?: (
     input: ShellOwners.TerminalRetainedShellOwnersInput,
   ) => Promise<ShellOwners.TerminalForgetRetainedShellOwnersResult>;
+  projectRetainedShellOwners?: (
+    input: ShellOwners.TerminalProjectShellOwnersInput,
+  ) => Promise<ShellOwners.TerminalProjectRetainedShellOwners>;
+  forgetProjectRetainedShellOwners?: (
+    input: ShellOwners.TerminalProjectShellOwnersInput,
+  ) => Promise<ShellOwners.TerminalForgetRetainedShellOwnersResult>;
   shellProfiles?: (input: TerminalShellProfilesInput) => Promise<TerminalShellProfileInventory>;
   recovery?: (
     input: TerminalRecovery.TerminalRecoveryInput,

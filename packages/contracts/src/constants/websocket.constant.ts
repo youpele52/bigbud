@@ -92,6 +92,8 @@ export const WS_METHODS = {
   terminalRemoteStop: "terminal.remoteStop",
   terminalRetainedShellOwners: "terminal.retainedShellOwners",
   terminalForgetRetainedShellOwners: "terminal.forgetRetainedShellOwners",
+  terminalProjectRetainedShellOwners: "terminal.projectRetainedShellOwners",
+  terminalForgetProjectRetainedShellOwners: "terminal.forgetProjectRetainedShellOwners",
   terminalRecovery: "terminal.recovery",
   terminalWrite: "terminal.write",
   terminalResize: "terminal.resize",

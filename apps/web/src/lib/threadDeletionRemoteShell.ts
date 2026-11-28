@@ -1,7 +1,8 @@
 /**
  * Recovery for a deletion blocked by an unverifiable direct SSH/WSL shell record: the failure
- * toast offers "Forget remote shell and delete", which asks for confirmation, forgets only that
- * thread's records on the server, then retries the deletion.
+ * toast turns amber and offers "Forget remote shell and delete", which asks for confirmation,
+ * forgets only that thread's records on the server, then retries the deletion. Project removal
+ * has the project-wide equivalent in `projectDeletionRemoteShell`.
  *
  * @module threadDeletionRemoteShell
  */
@@ -16,19 +17,28 @@ import {
   THREAD_DELETION_FAILED_TOAST_ID,
 } from "~/logic/orchestration/thread-deletion.logic";
 import { readNativeApi } from "~/rpc/nativeApi";
+import {
+  claimDeletionToast,
+  joinNoticeParagraphs,
+  legacyRemoteShellNotice,
+  ownsDeletionToast,
+  remoteShellHostsLabel,
+  remoteShellMayStillRunNotice,
+} from "~/lib/remoteShellForget.copy";
 
 export const FORGET_REMOTE_SHELL_ACTION_LABEL = "Forget remote shell and delete";
 
-/** The thread the shared deletion-failure toast currently describes. */
-let toastThreadId: ThreadId | null = null;
+const toastOwner = (threadId: ThreadId) => `thread:${threadId}`;
 
-export function forgetRemoteShellConfirmMessage(hosts: ReadonlyArray<string>): string {
-  const where = hosts.length > 0 ? hosts.join(", ") : "a remote host";
-  return [
-    `Forget the remote shell on ${where} and delete this thread?`,
-    `A shell on ${where} may still be running. bigbud cannot verify or stop it, and will stop ` +
-      "tracking it. Stop it on that host yourself if it is still needed or still running.",
-  ].join("\n\n");
+export function forgetRemoteShellConfirmMessage(
+  hosts: ReadonlyArray<string>,
+  legacyCount?: number,
+): string {
+  return joinNoticeParagraphs([
+    `Forget the remote shell on ${remoteShellHostsLabel(hosts)} and delete this thread?`,
+    remoteShellMayStillRunNotice(hosts),
+    legacyRemoteShellNotice(legacyCount),
+  ]);
 }
 
 /** Re-sends a person's deletion of one thread. */
@@ -46,11 +56,13 @@ export async function forgetRemoteShellAndDelete(input: {
   readonly api: Pick<NativeApi, "dialogs" | "terminal">;
   readonly threadId: ThreadId;
   readonly hosts: ReadonlyArray<string>;
+  readonly legacyCount?: number | undefined;
   readonly retryDelete: () => Promise<void>;
 }): Promise<boolean> {
   const forget = input.api.terminal.forgetRetainedShellOwners;
   if (!forget) return false;
-  if (!(await input.api.dialogs.confirm(forgetRemoteShellConfirmMessage(input.hosts)))) {
+  const message = forgetRemoteShellConfirmMessage(input.hosts, input.legacyCount);
+  if (!(await input.api.dialogs.confirm(message))) {
     return false;
   }
   toastManager.close(THREAD_DELETION_FAILED_TOAST_ID);
@@ -71,24 +83,31 @@ export async function forgetRemoteShellAndDelete(input: {
 
 /**
  * Called right after the shared failure toast was shown for `threadId`: when the thread is held
- * by unverifiable remote shell records, the toast gains the forget-and-delete action.
+ * by unverifiable remote shell records, the toast turns amber (a kept thread is a non-fatal,
+ * recoverable state) and gains the forget-and-delete action.
  */
 export async function offerForgetRemoteShell(input: {
   readonly threadId: ThreadId;
   readonly retryDelete: () => Promise<void>;
 }): Promise<void> {
-  toastThreadId = input.threadId;
+  claimDeletionToast(toastOwner(input.threadId));
   const api = readNativeApi();
   const inspect = api?.terminal?.retainedShellOwners;
   if (!api || !inspect) return;
   const owners = await inspect({ threadId: input.threadId }).catch(() => null);
   // Another failure may have taken over the toast while the records were being read.
-  if (!owners || owners.count === 0 || toastThreadId !== input.threadId) return;
+  if (!owners || owners.count === 0 || !ownsDeletionToast(toastOwner(input.threadId))) return;
   toastManager.update(THREAD_DELETION_FAILED_TOAST_ID, {
+    type: "warning",
     actionProps: {
       children: FORGET_REMOTE_SHELL_ACTION_LABEL,
       onClick: () => {
-        void forgetRemoteShellAndDelete({ api, ...input, hosts: owners.hosts });
+        void forgetRemoteShellAndDelete({
+          api,
+          ...input,
+          hosts: owners.hosts,
+          legacyCount: owners.legacyCount,
+        });
       },
     },
   });
@@ -111,6 +130,6 @@ export function notifyFailedThreadDeletions(input: {
       retryDelete: () => retryThreadDeletion(only.threadId),
     });
   } else {
-    toastThreadId = null;
+    claimDeletionToast(null);
   }
 }

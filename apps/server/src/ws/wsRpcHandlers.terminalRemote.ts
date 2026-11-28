@@ -6,9 +6,14 @@ import type {
   TerminalRemoteAttachInput,
   TerminalRemoteDetachInput,
 } from "@bigbud/contracts/workspace/terminal.remote.ts";
-import type { TerminalRetainedShellOwnersInput } from "@bigbud/contracts/workspace/terminal.shellOwners.ts";
+import type {
+  TerminalProjectShellOwnersInput,
+  TerminalRetainedShellOwnersInput,
+} from "@bigbud/contracts/workspace/terminal.shellOwners.ts";
 import { observeRpcEffect } from "../observability/RpcInstrumentation";
+import { listOrchestrationProjectThreadIds } from "../orchestration/Services/OrchestrationEngine";
 import type { WsRpcContext } from "./wsRpcContext";
+import { makeProjectShellOwnerApi } from "./wsTerminalShellOwners.project";
 
 const unavailable = () =>
   Effect.fail(
@@ -22,6 +27,11 @@ const unavailable = () =>
   );
 
 export function makeRemoteTerminalHandlers(context: WsRpcContext) {
+  const projectShellOwners = makeProjectShellOwnerApi({
+    terminalManager: context.terminalManager,
+    listProjectThreadIds: (projectId) =>
+      listOrchestrationProjectThreadIds(context.orchestrationEngine, projectId),
+  });
   return {
     [WS_METHODS.terminalRemoteInventory]: (input: TerminalRemoteInventoryInput) =>
       observeRpcEffect(
@@ -53,6 +63,18 @@ export function makeRemoteTerminalHandlers(context: WsRpcContext) {
       observeRpcEffect(
         WS_METHODS.terminalForgetRetainedShellOwners,
         context.terminalManager.forgetRetainedShellOwners?.(input) ?? unavailable(),
+      ),
+    [WS_METHODS.terminalProjectRetainedShellOwners]: (input: TerminalProjectShellOwnersInput) =>
+      observeRpcEffect(
+        WS_METHODS.terminalProjectRetainedShellOwners,
+        projectShellOwners.projectRetainedShellOwners(input),
+      ),
+    [WS_METHODS.terminalForgetProjectRetainedShellOwners]: (
+      input: TerminalProjectShellOwnersInput,
+    ) =>
+      observeRpcEffect(
+        WS_METHODS.terminalForgetProjectRetainedShellOwners,
+        projectShellOwners.forgetProjectRetainedShellOwners(input),
       ),
   };
 }

@@ -13,7 +13,7 @@
 import { randomUUID } from "node:crypto";
 import * as Schema from "effect/Schema";
 
-import { parseSshExecutionTarget } from "../../ssh/sshExecutionTarget";
+import { sshHostLabel } from "../../ssh/sshHostLabel";
 import { directShellOwnerKey } from "./DirectShellLaunch.owner";
 
 const Token = Schema.String.check(Schema.isPattern(/^[\x21-\x7e]{1,128}$/));
@@ -57,9 +57,9 @@ export function withHostedRemoteShellPid(
   );
 }
 
-/** The SSH host name a person recognises for a hosted record. */
+/** The SSH host a person recognises for a hosted record (`user@host` or alias), never an id. */
 export function hostedDirectShellHost(owner: HostedDirectShellOwner): string {
-  return parseSshExecutionTarget(owner.executionTargetId)?.host ?? owner.executionTargetId;
+  return sshHostLabel(owner.executionTargetId);
 }
 
 /** Whether stored JSON is a version 2 (hosted) record, before choosing its decoder. */

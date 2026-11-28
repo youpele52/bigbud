@@ -34,7 +34,9 @@ it.layer(NodeServices.layer, { excludeTestServices: true })(
         expect(blocked._tag).toBe("Failure");
         const retained = yield* manager.retainedShellOwners!({ threadId: "thread-1" });
         expect(retained.count).toBe(1);
-        expect(retained.hosts).toEqual(["example.test"]);
+        // Named as the person knows the host, and marked as retired-launcher legacy.
+        expect(retained.hosts).toEqual(["tester@example.test"]);
+        expect(retained.legacyCount).toBe(1);
 
         expect(yield* manager.forgetRetainedShellOwners!({ threadId: "thread-1" })).toEqual({
           forgotten: 1,
@@ -50,6 +52,7 @@ it.layer(NodeServices.layer, { excludeTestServices: true })(
         expect(yield* manager.retainedShellOwners!({ threadId: "thread-1" })).toEqual({
           hosts: [],
           count: 0,
+          legacyCount: 0,
         });
       }),
     );

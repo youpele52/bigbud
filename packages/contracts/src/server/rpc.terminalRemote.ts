@@ -10,6 +10,8 @@ import {
 } from "../workspace/terminal.remote";
 import {
   TerminalForgetRetainedShellOwnersResult,
+  TerminalProjectRetainedShellOwners,
+  TerminalProjectShellOwnersInput,
   TerminalRetainedShellOwners,
   TerminalRetainedShellOwnersInput,
 } from "../workspace/terminal.shellOwners";
@@ -49,6 +51,24 @@ export const WsTerminalForgetRetainedShellOwnersRpc = Rpc.make(
   },
 );
 
+export const WsTerminalProjectRetainedShellOwnersRpc = Rpc.make(
+  WS_METHODS.terminalProjectRetainedShellOwners,
+  {
+    payload: TerminalProjectShellOwnersInput,
+    success: TerminalProjectRetainedShellOwners,
+    error: TerminalError,
+  },
+);
+/** Forgets the records of every live thread in the project; live hosted shells are closed first. */
+export const WsTerminalForgetProjectRetainedShellOwnersRpc = Rpc.make(
+  WS_METHODS.terminalForgetProjectRetainedShellOwners,
+  {
+    payload: TerminalProjectShellOwnersInput,
+    success: TerminalForgetRetainedShellOwnersResult,
+    error: TerminalError,
+  },
+);
+
 export const TerminalRemoteRpcs = [
   WsTerminalRemoteInventoryRpc,
   WsTerminalRemoteAttachRpc,
@@ -56,4 +76,6 @@ export const TerminalRemoteRpcs = [
   WsTerminalRemoteStopRpc,
   WsTerminalRetainedShellOwnersRpc,
   WsTerminalForgetRetainedShellOwnersRpc,
+  WsTerminalProjectRetainedShellOwnersRpc,
+  WsTerminalForgetProjectRetainedShellOwnersRpc,
 ] as const;
