@@ -291,7 +291,7 @@ it("keeps the repository picker for an unresolved thread through a status error"
 });
 
 it.each(["nonrepo", "error"])(
-  "keeps a cached worktree placeholder when status resolves to %s",
+  "shows the appropriate state with cached worktrees when status resolves to %s",
   async (outcome) => {
     let finish!: (value: unknown) => void;
     let fail!: (reason: Error) => void;
@@ -319,7 +319,17 @@ it.each(["nonrepo", "error"])(
       else finish({ ...status, isRepo: false });
       if (outcome === "error")
         await expect.element(screen.getByText(/Failed to load Git state/)).toBeVisible();
-      else await expect.element(screen.getByTestId("git-panel-not-repo")).toBeVisible();
+      else {
+        await expect.element(screen.getByTestId("git-panel-not-repo")).toBeVisible();
+        for (const label of ["Current repository", "Current branch", "Current worktree"]) {
+          expect(screen.getByText(label).elements()).toHaveLength(0);
+        }
+        for (const name of ["Changes", "History", "Fetch"]) {
+          expect(screen.getByRole("button", { name }).elements()).toHaveLength(0);
+        }
+        expect(screen.getByRole("button").elements()).toHaveLength(0);
+        return;
+      }
       const after = field();
       expect([after.x, after.y, after.width, after.height]).toEqual([
         before.x,
@@ -336,7 +346,7 @@ it.each(["nonrepo", "error"])(
 );
 
 it.each(["nonrepo", "error"])(
-  "keeps the real picker layout when status resolves to %s",
+  "shows the appropriate picker state when status resolves to %s",
   async (outcome) => {
     let finish!: (value: unknown) => void;
     let fail!: (reason: Error) => void;
@@ -364,7 +374,11 @@ it.each(["nonrepo", "error"])(
       else finish({ ...status, isRepo: false });
       if (outcome === "error")
         await expect.element(screen.getByText(/Failed to load Git state/)).toBeVisible();
-      else await expect.element(screen.getByTestId("git-panel-not-repo")).toBeVisible();
+      else {
+        await expect.element(screen.getByTestId("git-panel-not-repo")).toBeVisible();
+        expect(screen.getByRole("button").elements()).toHaveLength(0);
+        return;
+      }
       const after = field();
       expect([after.x, after.y, after.width, after.height]).toEqual([
         before.x,
