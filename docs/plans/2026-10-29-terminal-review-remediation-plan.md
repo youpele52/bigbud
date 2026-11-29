@@ -1,7 +1,8 @@
 # Terminal lifecycle review remediation
 
+> **Status: Implemented** (28 November 2026). The original seven fixes and six follow-up fixes were committed in `f8c6e9e37e0` (5 November 2026). The earlier note about a server typecheck blocked by unrelated Effect diagnostics is historical.
+
 **Date:** 29 October, 2026
-**Status:** Original seven fixes and six follow-up correctness fixes implemented and regression-tested in the working tree; configured server typecheck remains blocked by unrelated Effect diagnostics
 **Owner:** Terminal reliability implementation (A)
 
 ## Summary

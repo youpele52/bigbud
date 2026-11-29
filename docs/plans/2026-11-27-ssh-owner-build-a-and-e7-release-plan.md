@@ -1,6 +1,7 @@
 # SSH owner Build A release (W4) and E7 release-trusted agent bytes
 
-- **Status:** Ready for implementation (D1–D6 decided 2026-11-26; A2 and A3 passed, see §12). Outward steps A4 commit/cut, B1–B3 and M1 still need explicit user approval each.
+> **Status: Implemented** (28 November 2026). Build A `v0.4.1-beta.1` was cut and published (tag at `9ebafafadd`), E7 release-trusted agent bytes were verified (`c5c8a0f4e9`) and `marketing` was synced (`754570213a`). Build A′ `v0.4.1-beta.2` later became the rollback floor.
+
 - **Created:** 2026-11-26 (local, Europe time zone of the workstation)
 - **Last modified:** 2026-11-26 (decisions recorded, A1–A3/A5 run at `a763e31ab3`)
 - **Project root:** `/Users/youpele/DevWorld/bigbud`

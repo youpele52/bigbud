@@ -1,7 +1,8 @@
 # Bounded Database Growth And On-Demand Loading
 
+> **Status: Implemented** (28 November 2026). All phases were committed in `80faf6a947` (7 November 2026) with migrations 153 to 158, and the review follow-ups in `093625ad6d` (migration 159). Remaining: in-app live verification and a comparison with the 5 November health report baseline, as listed under Open.
+
 **Date:** 6 November, 2026
-**Status:** Proposed
 **Owner:** bigbud server/web
 
 ## Summary
@@ -370,7 +371,7 @@ Internal rules this plan fixes, with no user setting:
 
 ## Implementation Status (7 November, 2026)
 
-All phases are implemented in the working tree and pass focused checks. Nothing is committed, and none of it has run in the app yet.
+All phases are implemented and pass focused checks. They were committed in `80faf6a947` (7 November 2026); the follow-ups below were committed in `093625ad6d`. In-app live verification is not recorded.
 
 **Migrations:** 153 (retention exclusion counts), 154 (sidebar paging indexes), 155 (lease expiry, deferred-cleanup retries, and the `orchestration_event_ids(sequence)` index pulled forward from 3b), 156 (event-log maintenance state; drops `idx_orch_events_correlation_id`), 157 (one-time backfill of usage attribution onto `projection_turns`), 158 (orphan-claim pruning cursor).
 

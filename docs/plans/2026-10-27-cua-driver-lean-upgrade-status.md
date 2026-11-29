@@ -1,5 +1,7 @@
 # Cua Driver lean upgrade: M0–M4 status
 
+> **Status: Historical record (completed)** (28 November 2026). This M0 to M4 checkpoint is out of date: M5 (pin flip to 0.38.0) and the packaged build were completed later, committed in `f8c6e9e37e0` (5 November 2026), with the socket-path fix in `43d75ee0cc`. See the [lean upgrade plan](2026-10-27-cua-driver-lean-upgrade-plan.md) for the current status.
+
 Tracker for the [lean upgrade plan](2026-10-27-cua-driver-lean-upgrade-plan.md), M0–M4 only. The pin stays `0.9.1`; M5 (pin flip, dev install) and M6 (packaging) are not started. The parked supervised system is untouched. Nothing is committed or pushed. Last checkpoint: 2026-10-27.
 
 ## M0: Baseline

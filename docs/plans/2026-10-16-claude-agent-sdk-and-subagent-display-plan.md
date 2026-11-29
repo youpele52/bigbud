@@ -1,9 +1,10 @@
 # Claude Agent SDK 0.3.301 Adoption and Provider-Native Subagent Display
 
+> **Status: Implemented** (28 November 2026). The SDK upgrade, provider-native subagent display and prompt-suggestion work landed and were committed in `07356fbac1a` (25 October 2026); see the [implementation ledger](../validation/claude-sdk-subagent-display-2026-10-16.md). Not done by decision: 6.5 (subagent transcript) and 6.7 (native rewind/fork). OpenCode native-family production enablement stays gated on the [current family evidence](../validation/opencode-v2-subagent-evidence-2026-10-16.md). The planning snapshots below are historical, not a missing-code checklist.
+
 **Date:** 16 October, 2026
 **Created:** 16 October, 2026, 07:55 CEST
 **Last modified:** 16 October, 2026, 08:10 CEST
-**Status:** Core SDK, subagent display and prompt-suggestion work implemented; see the [implementation ledger](../validation/claude-sdk-subagent-display-2026-10-16.md). OpenCode native-family production enablement remains externally qualified/gated in the [current family evidence](../validation/opencode-v2-subagent-evidence-2026-10-16.md), not proved by the older observer-only checkpoint. Deferred by decision: 6.5 (subagent transcript) and 6.7 (native rewind/fork). Historical planning snapshots below are not today's missing-code checklist.
 **Owner:** bigbud server/provider and web maintainers (implementation agent to be assigned)
 **Repository baseline:** worktree `/Users/youpele/DevWorld/bigbud/.claude/worktrees/claude-sdk-subagent-display`, branch `feat/claude-sdk-subagent-display`, created from HEAD `f690b7fd65` of `plan/terminal-rust-gpu-reliability`; clean except this plan. Research began at `6bb04aefe2`; the user's later commits `3029f9bc15` (node-pty) and `f690b7fd65` (Rust plan) touch nothing in scope.
 

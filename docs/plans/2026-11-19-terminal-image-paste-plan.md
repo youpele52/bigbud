@@ -1,7 +1,8 @@
 # Terminal image and file paste as absolute paths
 
+> **Status: Implemented** (28 November 2026). Committed in `01abc10f40` (19 November 2026), with OSC 5522 replay and shared helpers in `48389482b7`. Remaining: the items under Pending live verification.
+
 **Date:** 19 November, 2026
-**Status:** Implemented (pending live verification below)
 **Owner:** implementer agent
 
 ## Summary

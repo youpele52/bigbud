@@ -1,7 +1,9 @@
 # Desktop Delivery Supervisor Production Integration Plan
 
+> **Status: Implemented** (28 November 2026). `bigbud-desktop-supervisor` integration was committed in `098dcfddaa` (28 August 2026). The packaged supervisor smoke test runs in `release-desktop-build.yml`, and published releases include it.
+
 **Date:** 27 August, 2026
-**Status:** Implemented locally; external native release gates pending
+**Earlier status:** Implemented locally; external native release gates pending
 **Owner:** bigbud team
 
 ## Summary

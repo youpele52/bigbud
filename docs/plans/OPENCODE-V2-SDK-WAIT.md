@@ -1,10 +1,12 @@
 # OpenCode V2 SDK Migration Reassessment
 
+> **Status: Superseded by [OpenCode V2 preview completion](2026-10-08-opencode-v2-preview-completion-plan.md)** (28 November 2026). Waiting for an SDK is obsolete: a separate OpenCode V2 provider exists alongside V1/Kilo. This document is a September 2026 research snapshot.
+
 **Original decision:** 11 August 2026
 
 **Reassessed:** 29 September 2026
 
-**Status:** Upstream publication blocker resolved; production migration still gated
+**Earlier status (29 September 2026):** Upstream publication blocker resolved; production migration still gated
 
 **Owner:** bigbud
 

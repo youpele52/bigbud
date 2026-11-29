@@ -1,8 +1,10 @@
 # Rust Resource Cleanup Executor Plan
 
+> **Status: Implemented** (28 November 2026). The Rust executor (`crates/bigbud-remote-agent/src/resource_cleanup/`) landed in `a1a8f99a20`. TypeScript integration followed in `64008345b4`, and recovery gaps were closed in `1dafd8b475` (all 30 August 2026).
+
 ## Metadata
 
-- **Status:** Ready for implementation
+- **Earlier status:** Ready for implementation
 - **Created:** 2026-08-29 15:18:06 CEST (+0200)
 - **Last modified:** 2026-08-29 15:37:07 CEST (+0200)
 - **Project root:** `/Users/youpele/DevWorld/bigbud`

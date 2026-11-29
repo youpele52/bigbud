@@ -1,5 +1,13 @@
 # CLIProxy Model Locking And Safe Switching
 
+> **Status: Phase 1 implemented (uncommitted); Phase 2 gated — not started** (28 November 2026).
+>
+> - **Snapshot capability:** `ServerProvider.sessionModelSwitch` (optional `in-session | restart-session | unsupported`) lives in `packages/contracts/src/server/server.providers.ts`. `buildServerProvider` publishes it from `apps/server/src/provider/providerSessionModelSwitch.ts`, a per-provider table that `providerSessionModelSwitch.test.ts` keeps in sync with each production adapter's literal. Older servers omit it, which applies no restriction. Muse and the OpenCode V2 development composition build snapshots directly and omit it; both are `in-session`.
+> - **Web lock:** `isSessionModelSelectionLocked` (`apps/web/src/models/provider/sessionModelLock.models.ts`) derives `modelSelectionLocked` from started thread + `lockedProvider` + `sessionModelSwitch: "unsupported"`, with no provider special case. The picker keeps the active model visible, cannot open, shows a lock icon and exposes the planned wording through `title` and `aria-describedby`. `handleModelChange` and `onProviderModelSelect` both reject a locked same-provider change before any draft or sticky mutation; the slash-menu model list is empty while locked. Different-provider picks keep their branch confirmation flow.
+> - **Known limits:** the whole picker is disabled while locked, so the provider-switch branch entry in the picker is unavailable for pinned sessions (other branch/handoff entries are unchanged). A composer draft written before this change can still show its stale model; the server already rejects a mismatched captured model for unsupported adapters.
+> - **Checks:** focused server/web Vitest, browser tests for the footer lock and hook guard, existing picker/footer browser tests, CLIProxy adapter/routing/recovery/unsupported-model tests, per-package typechecks for the changed files, and focused oxfmt/oxlint. Repository-wide `bun fmt`/`lint`/`typecheck`/`run test` from Validation were not run (approval required).
+> - Phase 2 (explicit safe model replacement) stays gated behind its decision gates.
+
 **Date:** 4 August, 2026
 
 ## Problem

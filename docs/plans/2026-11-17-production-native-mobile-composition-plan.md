@@ -1,7 +1,9 @@
 # Production native mobile composition
 
+> **Status: Partially implemented** (28 November 2026). Increments 1–6 are committed and increment 7 passed live on arm64 Lima after the F1–F8 fixes. Remaining: the x86_64 run on a real VPS and a physical phone with real Tailscale Serve (authenticated `/mobile-ws` admission, F9).
+
 **Date:** 17 November 2026
-**Status:** Increments 1–6 implemented and committed on `dev`; increment 7 partial (as of
+**Earlier status:** Increments 1–6 implemented and committed on `dev`; increment 7 partial (as of
 `e84335fe60`, 18 November 2026):
 
 - Increments 1–2: `5048b457df`.

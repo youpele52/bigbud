@@ -1,7 +1,9 @@
 # Project Trunk And Tributary Threads
 
+> **Status: Proposed — not started (rough draft)** (28 November 2026). There is no persistent per-project trunk or sidebar trunk/tributary switch. The terms are used only in delegated-thread model choice ([create-thread model choice plan](2026-10-15-create-thread-model-choice-plan.md)).
+
 **Date:** 26 September, 2026  
-**Status:** Rough draft — evolving requirements; not a final or implementation-ready plan  
+**Earlier status:** Rough draft — evolving requirements; not a final or implementation-ready plan  
 **Owner:** bigbud team
 
 ## Summary

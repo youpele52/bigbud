@@ -1,7 +1,9 @@
 # OpenCode V2 Preview Completion Plan
 
+> **Status: Implemented; deferred items remain** (28 November 2026). The provider shipped as the default OpenCode option in 48d79ed1d0 (10 October 2026), with shared-service borrowing, attachments, catalogs and thread tools committed in 89c8db2822 and 07356fbac1 (17 and 25 October 2026); OpenCode 2.4.2 support followed in 46ac81ac2e. Remaining: owned native deletion (Phase E, deferred in the [owned deletion design](2026-10-09-opencode-v2-owned-deletion-design.md)), [Windows and Linux native qualification](2026-10-15-opencode-v2-windows-linux-native-qualification-plan.md) (deferred) Full release conformance moved to the [gap-closure plan](2026-10-15-opencode-v2-gap-closure-plan.md), which the user closed by decision on 28 November 2026 for macOS ARM64 shared-service scope without a CI qualification run (the release registry stays empty by decision). Only the two deferred items above remain.
+
 **Date:** 8 October, 2026
-**Status:** In progress — implementation-ready remaining-work sequence; release conformance incomplete
+**Earlier status:** In progress — implementation-ready remaining-work sequence; release conformance incomplete
 **Owner:** bigbud
 
 ## Latest authoritative attachment amendment — 9 October 2026

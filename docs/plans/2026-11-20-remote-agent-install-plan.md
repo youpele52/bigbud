@@ -1,8 +1,6 @@
 # Remote agent install, replace and remove: stable links and UI
 
-Status: **ready to implement**. All questions are resolved (20 November 2026). Nothing has been
-implemented yet. The marketing site deploys only after the user says go for v0.4.0-beta.6
-(Milestone 9).
+> **Status: Implemented** (28 November 2026). M1–M9 landed in `fc107c4a3a`, `525a74ce43`, `3fa4751bad` and `de2cd4c61a`, and shipped in v0.4.0-beta.6 (`58d67590d6`). The download links are served from a Pages worker (`23ff4ab014`, `716d02a18f`) rather than the planned Function. Live Linux VM verification is not separately recorded here.
 
 ## Decisions
 

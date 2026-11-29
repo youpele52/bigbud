@@ -1,5 +1,7 @@
 # P6a checkpoint feasibility — bounded implementation findings
 
+> **Status: Historical record** (28 November 2026). P6a feasibility findings. The exact-checkpoint direction was not adopted; see the [terminal lifecycle plan](2026-11-21-terminal-lifecycle-plan.md) for the screen-copy approach that replaced it.
+
 ## Verified artifacts and reproduction
 
 `python3 scripts/terminal-reliability/checkpoint.py` now materializes the previously unsaved experiment. All four SerializeAddon counterexamples reproduce with the exact recorded cursor pairs. Published headless 6.0.0 / serialize 0.14.0 tarballs are loaded in memory, not added as product dependencies. The report includes archive/bundle hashes, Python/Node versions and synthetic callback latency. `node scripts/terminal-reliability/checkpoint.inventory.mjs` verifies the field names below against **installed browser xterm 6.0.0** source and emits per-source hashes. No private runtime access was added to the application.

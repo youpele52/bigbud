@@ -1,7 +1,8 @@
 # Terminal confirmed lifecycle and Orca follow-ups
 
+> **Status: Implemented** (28 November 2026). Confirmed Close and Restart and the Orca follow-ups were committed in `f8c6e9e37e0` (5 November 2026). The earlier note that the strict verification gate was partial on unrelated server diagnostics is historical.
+
 **Date:** 29 October, 2026
-**Status:** Implemented in source — strict verification gate remains partial on unrelated server diagnostics
 **Owner:** Terminal reliability implementation thread
 
 ## Summary

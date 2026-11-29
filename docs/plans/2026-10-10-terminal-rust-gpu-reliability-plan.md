@@ -1,8 +1,10 @@
 # Terminal rendering and process reliability plan
 
+> **Status: Partially implemented** (28 November 2026). The bounded first milestones, O0–O5 (§18) and G1–G12 (§19) are committed, in 89c8db2822 and 07356fbac1 (17 and 25 October 2026). The local Rust owner (§6.1) and O6 never started here and are superseded by the [terminal lifecycle plan](2026-11-21-terminal-lifecycle-plan.md); exact recovery was dropped for bounded snapshots.
+
 ## 1. Metadata
 
-- **Status:** Draft for the full native/exact-recovery rollout. **Ready for implementation: reviewed bounded first milestones only** (P0 reproduction/baseline, P6a bounded feasibility, scoped P1/P3, public-API P2), per the parent's subsequent independent-review handoff. That later explicit handoff supersedes the original prohibition on starting any implementation; it does not approve broad native rollout or waive exactness/platform/security gates.
+- **Earlier status:** Draft for the full native/exact-recovery rollout. **Ready for implementation: reviewed bounded first milestones only** (P0 reproduction/baseline, P6a bounded feasibility, scoped P1/P3, public-API P2), per the parent's subsequent independent-review handoff. That later explicit handoff supersedes the original prohibition on starting any implementation; it does not approve broad native rollout or waive exactness/platform/security gates.
 - **Created:** 2026-10-10T16:24:01+02:00
 - **Last modified:** 2026-10-21 — added section 18 (Orca-derived delivery and rendering phases O0–O6, user decisions Q1–Q3) and its implementation record; added section 19 (Orca parity items G1–G12).
 - **Owner:** bigbud engineering; prepared by the planning agent.
@@ -908,7 +910,7 @@ Earlier Off-default/Auto-gated progress and acceptance snapshots above remain hi
 
 ## 18. Orca-derived delivery and rendering phases (O0–O6) — 2026-10-21
 
-**Status:** O0–O5 implemented and validated on the working tree (2026-10-21; not committed). O6 stays behind the unchanged D2 Windows-parity gate. See "Implementation record" at the end of this section for as-built deviations and evidence.
+**Status:** O0–O5 implemented and validated (2026-10-21); committed in 07356fbac1 (25 October 2026). O6 stays behind the unchanged D2 Windows-parity gate. See "Implementation record" at the end of this section for as-built deviations and evidence.
 
 ### Why
 

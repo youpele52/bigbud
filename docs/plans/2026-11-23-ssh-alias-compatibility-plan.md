@@ -1,5 +1,7 @@
 # SSH alias compatibility in bigbud
 
+> **Status: Partially implemented** (28 November 2026). Aliases are listed and resolved by the Rust SSH owner (`b4545bd154`) and prefill the remote workspace dialog (`858615d0cc`); refusals are typed and readable (`ff2ad165b6`, `5a76d1ca31`); proxy commands, agent-only hosts and jump routes run through the owner with VM jump scenarios (`449d8babf7`, `d7b5cfff25`); shared masters landed in `e1b7072e73`. Remaining: real-world route qualification and native Windows validation, tracked in [What remains for S4](2026-11-25-rust-ssh-ownership-finish-line-plan.md#what-remains-for-s4).
+
 People who already connect with an SSH alias should be able to select it in bigbud. The connection should use the same supported destination, login, port, and identity. Zed demonstrates this experience by using the initiating machine’s OpenSSH client and presenting its prompts in the app. [Zed remote development](https://zed.dev/docs/remote-development)
 
 1. **Use the existing alias picker.** Bind the selected macOS development alias to a generated, private config and resolve it through the Rust owner in normal development composition. Keep the fixture bound to its generated identity, known-hosts file, and exact loopback endpoint. Verify the alias through the same picker used by the server, including first-use trust and a real folder read.

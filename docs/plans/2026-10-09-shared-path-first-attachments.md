@@ -1,6 +1,8 @@
 # Shared path-first attachments
 
-Status: **Ready for implementation**. Latest user authorization: all providers,
+> **Status: Implemented** (28 November 2026). Path-first attachments for all providers, including OpenCode V2, landed in ec69072a67 (10 October 2026).
+
+Earlier status: **Ready for implementation**. Latest user authorization: all providers,
 including OpenCode v2, with document/OCR supplemental context. This supersedes
 the earlier V2 text-only attachment exclusion, not SDK/security/replay limits.
 

@@ -1,6 +1,8 @@
 # Terminal GPU default — user-authorized D1 override
 
-**Status:** Implemented; parent independent review and final integration pending. **Date:** 2026-10-10.
+> **Status: Implemented** (28 November 2026). Auto GPU is the default (`terminalGpuAcceleration: "auto"` in `packages/contracts/src/core/settings.ts`), committed in 89c8db2822 (17 October 2026). Packaged native GPU validation was never claimed.
+
+**Earlier status:** Implemented; parent independent review and final integration pending. **Date:** 2026-10-10.
 
 ## Authoritative scope
 

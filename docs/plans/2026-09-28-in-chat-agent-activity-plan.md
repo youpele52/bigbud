@@ -1,8 +1,10 @@
 # In-Chat Agent Activity Visualization
 
+> **Status: Implemented** (28 November 2026). The work described as uncommitted below was committed in 70d95136a5 (28 September 2026) and refined in 96ff41d9a3 (29 September 2026). Live-provider smoke checks remained environment-dependent.
+
 **Date:** 28 September, 2026, 14:47 SAST  
 **Last modified:** 28 September, 2026, 18:53 SAST  
-**Status:** Implemented in the uncommitted worktree; repository checks green; live-provider smoke checks remain environment-dependent  
+**Earlier status:** Implemented in the uncommitted worktree; repository checks green; live-provider smoke checks remain environment-dependent  
 **Owner:** bigbud team  
 **Repository baseline:** `dev` at `7cf1e96167f39d70d1e94e8060060741616b40cb`; the plan itself was the sole untracked worktree file at revision time
 

@@ -1,8 +1,10 @@
 # Terminal owner security and lifecycle contract
 
+> **Status: Superseded by [terminal lifecycle plan](2026-11-21-terminal-lifecycle-plan.md)** (28 November 2026) for the local native owner. The accepted pure prerequisites landed as contract models in 89c8db2822 (17 October 2026); the native owner and release gates in §11 were never built in this form.
+
 ## 1. Metadata
 
-- **Status:** Draft overall — parent security review accepted the pure auth/canonical/role/takeover/lease/environment/trust-DAG prerequisites. The bounded cleanup/quota model revision below is ready for parent follow-up; full native implementation/release gates in §11 remain unsatisfied. No runtime proof or implementation approval is inferred.
+- **Earlier status:** Draft overall — parent security review accepted the pure auth/canonical/role/takeover/lease/environment/trust-DAG prerequisites. The bounded cleanup/quota model revision below is ready for parent follow-up; full native implementation/release gates in §11 remain unsatisfied. No runtime proof or implementation approval is inferred.
 - **Created:** 2026-10-10T19:18:39+02:00
 - **Last modified:** 2026-10-10T20:04:52+02:00
 - **Project root:** `/Users/youpele/DevWorld/bigbud`

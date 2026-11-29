@@ -1,8 +1,10 @@
 # CI and release pipeline speedup plan
 
+> **Status: Implemented** (28 November 2026). M1 landed in `08157c89ba`, M2–M4 in `a0d5286cbf`, and the M5 ruleset "main: CI passed" has been active on `main` since 20 November 2026.
+
 | Field                | Value                                                                                                                                                                           |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status               | Ready for implementation (M1–M4). The user answered every open question (section 13). M5 (ruleset) needs the user's explicit approval at the time it is applied.                |
+| Status               | Implemented (see the status note above).                                                                                                                                        |
 | Created              | 2026-11-20 12:45 CET (+0100)                                                                                                                                                    |
 | Last modified        | 2026-11-20 13:01 CET (+0100), revised with independent plan-reviewer findings and the user's answers                                                                            |
 | Project root         | `/Users/youpele/DevWorld/bigbud`                                                                                                                                                |

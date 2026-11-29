@@ -1,7 +1,8 @@
 # Terminal lifecycle: Rust-owned terminals, screen copies, parking, idle close and limits
 
+> **Status: Partially implemented** (28 November 2026). The R, S, C1, D1, W and M7 milestones and the automatable Q1 work are committed (`6a28d45b13` through `c7724dddd8`, 21–22 November 2026); the local terminal host stays opt-in. Remaining: Q1 manual qualification and the idle-machine release bench that now sets the ingest target (the 50 MiB/s target was replaced by user decision on 28 November 2026; see §13; the bench has not been run yet) before turning it on by default, and M10 (Windows).
+
 **Date:** 21 November, 2026
-**Status:** Ready for implementation (plan guide status: Proposed). Revision 2 addressed the first review (findings 1–20). Revision 3 addresses the re-review (N1–N12 and the other fixes). §24 maps them all. Two engineering gates remain. They are part of the plan, not open product decisions: dependency approval for the VT emulator crate (M0) and the Q1 qualification before default-on.
 **Owner:** bigbud engineering; written by the planning agent.
 
 ## 0. Metadata
@@ -664,7 +665,7 @@ Settings → Terminal → new `TerminalLifecycleSettings.tsx`:
 
 | Item                              | Budget                                                                                                                |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Screen ingest                     | ≥ 50 MiB/s per terminal (Apple Silicon, release); < 2% of a core at 100 KB/s                                          |
+| Screen ingest                     | Set from the idle-machine release bench (decision of 28 November 2026, below); < 2% of a core at 100 KB/s             |
 | PTY reader                        | Never blocks longer than 50 ms on the screen or spool queues (§14)                                                    |
 | Screen model                      | ≤ 6 MiB per terminal at 200×50 + 1,000 rows; host RSS ≤ 256 MiB at 24 PTYs                                            |
 | Snapshot                          | Serialize p95 ≤ 15 ms; ≤ 3 MiB UTF-8 and ≤ 1,048,576 UTF-16 units; chunks ≤ 192 KiB; ≤ 2 transfers in flight per host |
@@ -674,6 +675,8 @@ Settings → Terminal → new `TerminalLifecycleSettings.tsx`:
 | Probes                            | Foreground every 2 s; memory every 10 s; tree RSS every 30 s; no descendant scans                                     |
 | Web warm set                      | ≤ 4 surfaces and ≤ 12 xterm instances                                                                                 |
 | Server                            | No 1 MiB history per host session; search tail ≤ 512 KiB per session                                                  |
+
+**Ingest target decision (28 November 2026, user).** The original screen-ingest budget was ≥ 50 MiB/s per terminal (Apple Silicon, release build). Plain `vt100` parsing reaches only 35–39 MiB/s on the development machine, so bigbud's code cannot reach that figure. The 50 MiB/s target is replaced by a target set from an idle-machine release-build bench: `bun run --cwd apps/server benchmark:terminal-host -- --runs 3`. The bench has not been run yet (28 November 2026); record its result and the resulting target here before turning the local terminal host on by default. Interactive output is far below either figure.
 
 ## 14. Failure handling
 
@@ -1450,7 +1453,7 @@ External facts were checked on 2026-11-21.
     - **Leftovers:** `Manager.history.orphans.ts` sweeps them a minute after startup and then hourly (`Manager.history.orphans.schedule.ts`). It removes a file only when its thread has no projection row, has no session, and no rule holds the pane.
     - **Tests:** `ThreadDeletion.logs.test.ts`, `EntityPurge.terminalHistory.test.ts`, `Manager.history.orphans.test.ts`.
 - Q1 fidelity (committed): 1000/1000 randomized restores identical, with 0 silent mismatches, on four seed ranges. The R1 residuals "character-set restore follows the save-time designations only" (fixed) and "attributes on an orphaned half" (now reported as `unsupported_attributes`) are resolved. New exclusion kind `charset_state`, reported only when DECSTR leaves a charset state that cannot be recreated.
-- **Ingest rate:** plain `vt100` reaches only 35–39 MiB/s on the development machine, and the bigbud layer costs about 10%, so the 50 MiB/s target can't be met by optimising bigbud's code. Decide after the idle-machine release bench (`benchmark:terminal-host -- --runs 3`): keep the target and replace the parser, or set the target from the measured idle number. Interactive output is far below either figure.
+- **Ingest rate:** plain `vt100` reaches only 35–39 MiB/s on the development machine, and the bigbud layer costs about 10%, so the 50 MiB/s target can't be met by optimising bigbud's code. Decide after the idle-machine release bench (`benchmark:terminal-host -- --runs 3`): keep the target and replace the parser, or set the target from the measured idle number. **Decided 28 November 2026:** set the target from the measured idle number (see §13); the bench has not been run yet. Interactive output is far below either figure.
 - Review fixes (independent review of the lifecycle redesign, 2026-11-22):
   1. **Host-closed panes never respawn (§11.1, D1).** On every close notice except `hostLost` (idle, memory, limit, orphan, quit) the web removes the pane in the store, mounted or not (`terminal.store.ended.ts`, wired in `-__root.terminal-events.ts`); the last pane empties the surface, and the parked view is disposed. On the server, a plain open of a session whose `endedReason` is idle, memory, limit or orphan returns that ended snapshot and never spawns (`TERMINAL_HOST_CLOSED_REASONS`, `Manager.session.open.ts`); a view that gets such a snapshot also drops its pane. A fresh shell needs **New terminal** (a new id). A pane whose session was evicted from the manager's retained set is not covered. Tests: `terminal.store.ended.test.ts`, `TerminalViewRegistry.ended.browser.tsx`, `Manager.hostClosed.test.ts`, and the real-binary `localTerminalHost.e2e.ended.it.test.ts`.
   2. **Sidebar counts only running terminals.** Inventory entries gained an additive `live` field: `false` for exited or failed sessions and for lost host PTYs, absent otherwise (in-process running sessions stay byte-identical). Membership is unchanged, so restored and host-lost panes are kept; `applyLivenessInventory` skips non-live entries.

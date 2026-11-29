@@ -1,7 +1,9 @@
 # Desktop App Size Reduction
 
+> **Status: Partially implemented** (28 November 2026). Phase 1 was delivered in a different form by [Optional GitHub Copilot runtime](2026-11-01-optional-copilot-runtime.md): `bridge`/`slim` packaging modes and a managed Copilot runtime (`f8c6e9e37e`, `287fef211f`). `bridge` is still the default, so the base artifact still ships the Copilot packages. Remaining: the Phase 2 measurement-gated reductions (installed-size reports, CUA copy and locale review, and the signed-bundle `node_modules` link fix). Pruning source maps from the external tree is already done.
+
 **Date:** 4 August, 2026
-**Status:** Proposed
+**Earlier status:** Proposed
 **Owner:** bigbud desktop and server team
 
 ## Summary

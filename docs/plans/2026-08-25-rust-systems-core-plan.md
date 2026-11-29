@@ -1,5 +1,7 @@
 # Rust Systems Core Plan
 
+> **Status: Partially implemented (umbrella roadmap)** (28 November 2026). Landed so far: the remote workspace agent, the shared watcher, the direct resource cleanup executor, the desktop delivery supervisor, and the Rust SSH owner (`bigbud-ssh-owner`; W7 `dd28a7c876` made SSH Rust-only). Remaining: the later-scope phases (local Rust sidecar, consolidation) and S4 acceptance per the [finish-line plan](2026-11-25-rust-ssh-ownership-finish-line-plan.md).
+
 ## Status
 
 Accepted architecture with incremental implementation. The remote workspace agent, the shared local/managed-remote workspace watcher, the direct managed-resource cleanup executor, and the packaged-desktop orchestration delivery supervisor are implemented. Release-matrix evidence and the remaining systems-core scope retain the rollout gates in this document.

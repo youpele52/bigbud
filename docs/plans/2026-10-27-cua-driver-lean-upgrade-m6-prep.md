@@ -1,5 +1,7 @@
 # Cua Driver 0.38: M6 packaging preparation
 
+> **Status: Historical record** (28 November 2026). Read-only M6 research for the [lean upgrade plan](2026-10-27-cua-driver-lean-upgrade-plan.md). Its main finding, the 105-byte beta socket path, was fixed in `43d75ee0cc` (20 November 2026) with a short private socket under `/tmp/bigbud-<uid>/`.
+
 **Date:** 2026-10-27. **Scope:** read-only research for the [lean upgrade plan](2026-10-27-cua-driver-lean-upgrade-plan.md), not the parked supervised design. Local checkout: `feature/computer-use`, HEAD `c015538b2ad999a1a76fb62186b8d8a3c540d9f8`; concurrent M1–M4 edits were present. References describe files as inspected, including the new `cuaDriver.runtime.ts` split.
 
 **V** = verified source behavior; **I** = inference / requires runtime confirmation. Upstream links are pinned to `85e2b1318bd77ccf3cfa88ccdf875a4bb7eaed19` (0.38), or `683e8b7420d10f37cd935c4b50e335d3fa3855a8` (0.9.1). No binaries were downloaded or executed; no app was started, installed state changed, or project file edited except this document.

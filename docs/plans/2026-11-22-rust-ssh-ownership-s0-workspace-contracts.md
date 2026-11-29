@@ -1,6 +1,8 @@
 # Rust SSH ownership: S0 workspace contracts
 
-**Static comparison only; S0 remains open.** Inspected `dev` at `17264af378410b9a04393b83d1ad34821f7fe988` plus the existing uncommitted proof sources. This is a per-verb supplement to the [plan](/Users/youpele/DevWorld/bigbud/docs/plans/2026-11-22-rust-ssh-ownership-plan.md), [operation inventory](/Users/youpele/DevWorld/bigbud/docs/plans/2026-11-22-rust-ssh-ownership-s0-operations.md), and [qualification ledger](/Users/youpele/DevWorld/bigbud/docs/plans/2026-11-22-rust-ssh-ownership-s0-ledger.md). Catalog names below identify candidate mappings, not released wire arms. Fixture descriptions are assertions in source, not results from this pass.
+> **Status: Historical record** (28 November 2026). S0 evidence written on 22–23 November 2026 while S0 was open. S0 was later closed for contracts and local baselines by explicit approval (see the [plan](2026-11-22-rust-ssh-ownership-plan.md)), and W7 (`dd28a7c876`) deleted the legacy TypeScript SSH paths, so some links into `apps/server/src/ssh/` no longer resolve. The [S0 ledger](2026-11-22-rust-ssh-ownership-s0-ledger.md) remains the evidence authority.
+
+**Static comparison only (S0 was open when this was written).** Inspected `dev` at `17264af378410b9a04393b83d1ad34821f7fe988` plus the existing uncommitted proof sources. This is a per-verb supplement to the [plan](/Users/youpele/DevWorld/bigbud/docs/plans/2026-11-22-rust-ssh-ownership-plan.md), [operation inventory](/Users/youpele/DevWorld/bigbud/docs/plans/2026-11-22-rust-ssh-ownership-s0-operations.md), and [qualification ledger](/Users/youpele/DevWorld/bigbud/docs/plans/2026-11-22-rust-ssh-ownership-s0-ledger.md). Catalog names below identify candidate mappings, not released wire arms. Fixture descriptions are assertions in source, not results from this pass.
 
 ## Authority before operands
 

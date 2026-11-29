@@ -1,7 +1,8 @@
 # Inyosira mode: implementation plan
 
+> **Status: Implemented, later extended** (28 November 2026). The Inyosira arrangement landed in `f8c6e9e37e0` (5 November 2026) (for example `apps/web/src/stores/inyosira/inyosira.store.ts`). Scheduling moved to Rust and the UX changed (order Needs you, Present, Later, Done) under the [Rust Inyosira organiser plan](2026-11-05-inyosira-rust-organiser-plan.md), which is the authority where the two conflict.
+
 Date: 2026-10-30
-Status: proposed implementation plan, ready for implementation approval. Planning and repository investigation are complete; production implementation and its validation have not started.
 
 ## 1. Goal and agreed experience
 

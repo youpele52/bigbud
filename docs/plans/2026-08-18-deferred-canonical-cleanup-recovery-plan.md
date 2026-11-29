@@ -1,7 +1,9 @@
 # Deferred Canonical Cleanup Recovery Plan
 
+> **Status: Implemented** (28 November 2026). The bounded `canonical-thread-cleanup` recovery (`CanonicalThreadCleanup.ts`) was committed in `bc6f06c9bf` (19 August 2026), and recovery gaps were closed in `1dafd8b475` (30 August 2026).
+
 **Date:** 18 August, 2026
-**Status:** Implemented; verification pending
+**Earlier status:** Implemented; verification pending
 **Owner:** bigbud team
 
 ## Summary

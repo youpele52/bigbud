@@ -1,6 +1,6 @@
 # KiloCode removal
 
-Status: Implemented; focused validation complete, including the mobile queue rejection-reason compatibility fix. See [validation](../validation/kilocode-removal-2026-10-29.md).
+> **Status: Implemented** (28 November 2026). KiloCode was removed in `f8c6e9e37e0` (5 November 2026); only historical-selection and rejection tests still mention it. See the [validation record](../validation/kilocode-removal-2026-10-29.md).
 
 ## Research and compatibility
 
