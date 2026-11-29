@@ -1,5 +1,8 @@
 export const DESKTOP_SUPERVISOR_PROTOCOL_MAJOR = 1;
-export const DESKTOP_SUPERVISOR_PROTOCOL_MINOR = 3;
+/** Advertised in ClientHello; 1.5 tells the supervisor this owner consumes pushed link snapshots. */
+export const DESKTOP_SUPERVISOR_PROTOCOL_MINOR = 5;
+/** Oldest supervisor accepted: 1.3 added application ACK confirmation. Later minors are additive. */
+export const DESKTOP_SUPERVISOR_REQUIRED_PROTOCOL_MINOR = 3;
 export const DESKTOP_SUPERVISOR_MAX_FRAME_BYTES = 1024 * 1024;
 
 export interface DesktopSupervisorLimits {
@@ -50,6 +53,26 @@ export interface DesktopSupervisorBaselineInstall {
   readonly consumerGeneration: number;
   readonly serverEpoch: string;
   readonly appliedProjectionSequence: number;
+}
+
+/** Protocol 1.5 `LinkState`: the supervisor's view of its link to this server. */
+export const DESKTOP_SUPERVISOR_LINK_STATES = [
+  "unspecified",
+  "disconnected",
+  "connecting",
+  "catching-up",
+  "live",
+  "suspect",
+  "reconnecting",
+  "bootstrap-required",
+  "shutting-down",
+] as const;
+export type DesktopSupervisorLinkState = (typeof DESKTOP_SUPERVISOR_LINK_STATES)[number];
+
+export interface DesktopSupervisorMetricsSnapshot {
+  /** Absent from supervisors older than protocol 1.5. */
+  readonly linkState?: DesktopSupervisorLinkState;
+  readonly linkSilenceMs?: number;
 }
 
 export type DesktopSupervisorFrame =
@@ -140,7 +163,7 @@ export type DesktopSupervisorFrame =
         readonly reasonCode: string;
       };
     }
-  | { readonly type: "metricsSnapshot" }
+  | { readonly type: "metricsSnapshot"; readonly value?: DesktopSupervisorMetricsSnapshot }
   | { readonly type: "shutdown"; readonly value: { readonly reason: string } }
   | {
       readonly type: "protocolError";

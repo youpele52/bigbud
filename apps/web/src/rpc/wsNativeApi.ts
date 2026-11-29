@@ -11,7 +11,9 @@ import { resetServerStateForTests } from "./serverState";
 import { resetWsConnectionStateForTests } from "./wsConnectionState";
 import {
   resetOrchestrationDeliveryLifecycleForTests,
+  setOrchestrationDeliveryCatchUp,
   setOrchestrationDeliveryLifecycle,
+  type OrchestrationDeliveryCatchUp,
 } from "./orchestrationDeliveryState";
 import {
   persistDeliveryCursor,
@@ -49,6 +51,7 @@ export function createWsNativeApi(): NativeApi {
       write: (sequence) => persistDeliveryCursor(consumerId, sequence),
     },
     onDeliveryLifecycle: setOrchestrationDeliveryLifecycle,
+    onDeliveryCatchUp: setOrchestrationDeliveryCatchUp,
   });
   return instance.api;
 }
@@ -59,12 +62,19 @@ export function createWsNativeApiContext({
   rpcClient,
   deliveryCursor,
   onDeliveryLifecycle = () => {},
+  onDeliveryCatchUp = () => {},
 }: {
   readonly rpcClient: WsRpcClient;
   readonly deliveryCursor: NativeDeliveryCursor;
   readonly onDeliveryLifecycle?: (event: OrchestrationDeliveryLifecycle) => void;
+  readonly onDeliveryCatchUp?: (catchUp: OrchestrationDeliveryCatchUp | null) => void;
 }) {
-  const delivery = createNativeDelivery(rpcClient, deliveryCursor, onDeliveryLifecycle);
+  const delivery = createNativeDelivery(
+    rpcClient,
+    deliveryCursor,
+    onDeliveryLifecycle,
+    onDeliveryCatchUp,
+  );
   const api: NativeApi = {
     dialogs: {
       pickFolder: async () => {
@@ -97,6 +107,8 @@ export function createWsNativeApiContext({
       writeFile: rpcClient.projects.writeFile,
       writeFileProgress: rpcClient.projects.writeFileProgress,
       writeFileUpload: rpcClient.projects.writeFileUpload,
+      readFilePreviewPart: rpcClient.projects.readFilePreviewPart,
+      statFile: rpcClient.projects.statFile,
       entryActions: rpcClient.projects.entryActions,
       createDirectory: rpcClient.projects.createDirectory,
       deleteEntry: rpcClient.projects.deleteEntry,

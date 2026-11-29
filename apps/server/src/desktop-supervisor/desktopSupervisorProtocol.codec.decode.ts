@@ -4,6 +4,7 @@ import {
   type WireReader,
 } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
 import {
+  DESKTOP_SUPERVISOR_LINK_STATES,
   DesktopSupervisorProtocolError,
   type DesktopSupervisorApplicationAck,
   type DesktopSupervisorBaselineInstall,
@@ -229,6 +230,25 @@ function decodeHeartbeat(bytes: Uint8Array): DesktopSupervisorFrame {
   };
 }
 
+function decodeMetricsSnapshot(bytes: Uint8Array): DesktopSupervisorFrame {
+  let linkState: number | undefined;
+  let linkSilenceMs: number | undefined;
+  decodeMessage(bytes, (field, wireType, reader) => {
+    if (field === 2) linkState = readUint(wireType, reader);
+    else if (field === 3) linkSilenceMs = readUint(wireType, reader);
+    else reader.skip(wireType);
+  });
+  if (linkState === undefined && linkSilenceMs === undefined) return { type: "metricsSnapshot" };
+  return {
+    type: "metricsSnapshot",
+    value: {
+      // Unknown future states read as "unspecified" rather than failing the connection.
+      linkState: DESKTOP_SUPERVISOR_LINK_STATES[linkState ?? 0] ?? "unspecified",
+      ...(linkSilenceMs !== undefined ? { linkSilenceMs } : {}),
+    },
+  };
+}
+
 function decodeSimpleFrame(field: number, bytes: Uint8Array): DesktopSupervisorFrame {
   if (field === 1 || field === 2) return decodeHello(bytes, field === 2);
   if (field === 8) return decodeHeartbeat(bytes);
@@ -237,7 +257,7 @@ function decodeSimpleFrame(field: number, bytes: Uint8Array): DesktopSupervisorF
   if (field === 7) return { type: "applicationAck", value: decodeApplicationAck(bytes) };
   if (field === 14) return { type: "installBaseline", value: decodeBaselineInstall(bytes) };
   if (field === 15) return decodeBaselineInstalled(bytes);
-  if (field === 10) return { type: "metricsSnapshot" };
+  if (field === 10) return decodeMetricsSnapshot(bytes);
   const value = { first: "", second: "", generation: 0, sequence: 0, kind: 0 };
   decodeMessage(bytes, (nested, wireType, reader) => {
     if (nested === 1) value.first = readString(wireType, reader);

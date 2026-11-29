@@ -1,6 +1,7 @@
+use crate::owner_link::{LinkTiming, OwnerLink};
 use crate::{
-    Limits, PROTOCOL_MAJOR, PROTOCOL_MINOR, RecoveryAction, Supervisor, SupervisorError,
-    SuspendedTime, v1,
+    ConnectionAction, ConnectionState, Limits, PROTOCOL_MAJOR, PROTOCOL_MINOR, RecoveryAction,
+    Supervisor, SupervisorError, SuspendedTime, v1,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,6 +23,7 @@ pub struct OwnerSession {
     limits: Limits,
     supervisor_instance_id: String,
     suspended_time: SuspendedTime,
+    link: OwnerLink,
 }
 
 impl OwnerSession {
@@ -39,7 +41,27 @@ impl OwnerSession {
             limits,
             supervisor_instance_id,
             suspended_time,
+            link: OwnerLink::new(LinkTiming::default()),
         }
+    }
+
+    pub fn with_link_timing(mut self, timing: LinkTiming) -> Self {
+        self.link = OwnerLink::new(timing);
+        self
+    }
+
+    pub fn link_state(&self) -> &ConnectionState {
+        self.link.state()
+    }
+
+    /// Advances owner-link health on the watchdog clock.
+    pub fn tick_link(&mut self, now_ms: u64) -> ConnectionAction {
+        self.link.tick(now_ms)
+    }
+
+    /// An unsolicited link snapshot for the owner, when one is due.
+    pub fn link_report(&mut self, supervisor: &Supervisor, now_ms: u64) -> Option<v1::Frame> {
+        self.link.report(|| supervisor.metrics(now_ms), now_ms)
     }
 
     pub fn handle_frame(
@@ -49,7 +71,7 @@ impl OwnerSession {
         now_ms: u64,
     ) -> Result<SessionResult, SupervisorError> {
         match self.state {
-            HandshakeState::AwaitingHello => return Ok(self.handle_hello(frame)),
+            HandshakeState::AwaitingHello => return Ok(self.handle_hello(frame, now_ms)),
             HandshakeState::Rejected => {
                 return Ok(SessionResult {
                     responses: vec![protocol_error(
@@ -61,6 +83,7 @@ impl OwnerSession {
             }
             HandshakeState::Ready => {}
         }
+        self.link.observe_owner_frame(now_ms);
 
         let mut close = false;
         let operation = (|| -> Result<Vec<v1::Frame>, SupervisorError> {
@@ -148,12 +171,15 @@ impl OwnerSession {
                         suspended_millis: self.suspended_time.read_millis(),
                     })),
                 }],
-                Some(v1::frame::Payload::MetricsSnapshot(_)) => vec![v1::Frame {
-                    payload: Some(v1::frame::Payload::MetricsSnapshot(
-                        supervisor.metrics(now_ms),
-                    )),
-                }],
+                Some(v1::frame::Payload::MetricsSnapshot(_)) => {
+                    let mut snapshot = supervisor.metrics(now_ms);
+                    self.link.annotate(&mut snapshot, now_ms);
+                    vec![v1::Frame {
+                        payload: Some(v1::frame::Payload::MetricsSnapshot(snapshot)),
+                    }]
+                }
                 Some(v1::frame::Payload::Shutdown(_)) => {
+                    self.link.shutdown();
                     close = true;
                     Vec::new()
                 }
@@ -171,7 +197,10 @@ impl OwnerSession {
             })
         })();
         match operation {
-            Ok(responses) => Ok(SessionResult { responses, close }),
+            Ok(responses) => {
+                self.link.observe_responses(&responses, now_ms);
+                Ok(SessionResult { responses, close })
+            }
             Err(error) if error.is_fatal_session_error() => {
                 self.state = HandshakeState::Rejected;
                 Ok(SessionResult {
@@ -183,7 +212,7 @@ impl OwnerSession {
         }
     }
 
-    fn handle_hello(&mut self, frame: v1::Frame) -> SessionResult {
+    fn handle_hello(&mut self, frame: v1::Frame, now_ms: u64) -> SessionResult {
         let Some(v1::frame::Payload::ClientHello(hello)) = frame.payload else {
             self.state = HandshakeState::Rejected;
             return SessionResult {
@@ -205,6 +234,8 @@ impl OwnerSession {
             };
         }
         self.state = HandshakeState::Ready;
+        self.link
+            .handshake(hello.client_instance_id, hello.protocol_minor, now_ms);
         SessionResult {
             responses: vec![v1::Frame {
                 payload: Some(v1::frame::Payload::SupervisorHello(v1::SupervisorHello {
@@ -289,3 +320,7 @@ fn protocol_error(code: &str, message: &str) -> v1::Frame {
 #[cfg(test)]
 #[path = "owner_session.tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "owner_session.link.tests.rs"]
+mod link_tests;

@@ -153,8 +153,30 @@ message ConsumerMetrics {
   string state = 11;
 }
 
+// Added in protocol 1.5. The supervisor's view of its link to the owning
+// server, driven by the frames it receives from that server.
+enum LinkState {
+  LINK_STATE_UNSPECIFIED = 0;
+  LINK_STATE_DISCONNECTED = 1;
+  LINK_STATE_CONNECTING = 2;
+  LINK_STATE_CATCHING_UP = 3;
+  LINK_STATE_LIVE = 4;
+  LINK_STATE_SUSPECT = 5;
+  LINK_STATE_RECONNECTING = 6;
+  LINK_STATE_BOOTSTRAP_REQUIRED = 7;
+  LINK_STATE_SHUTTING_DOWN = 8;
+}
+
 message MetricsSnapshot {
   repeated ConsumerMetrics consumers = 1;
+  // Added in protocol 1.5. Older supervisors never set these, so readers must
+  // treat LINK_STATE_UNSPECIFIED as "unknown". A supervisor pushes an
+  // unsolicited snapshot only to owners that sent protocol_minor >= 5: when the
+  // link enters or leaves SUSPECT or RECONNECTING, and as a heartbeat while the
+  // owner is silent. RECONNECTING asks the owner to restart the supervisor.
+  LinkState link_state = 2;
+  // Milliseconds since the supervisor last received a frame from the owner.
+  uint64 link_silence_ms = 3;
 }
 
 message Shutdown {

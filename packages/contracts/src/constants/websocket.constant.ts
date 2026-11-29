@@ -34,6 +34,8 @@ export const WS_METHODS = {
   projectsWriteFile: "projects.writeFile",
   projectsWriteFileProgress: "projects.writeFileProgress",
   projectsWriteFileUpload: "projects.writeFileUpload",
+  projectsReadFilePreviewPart: "projects.readFilePreviewPart",
+  projectsStatFile: "projects.statFile",
   projectsEntryActions: "projects.entryActions",
   projectsCreateDirectory: "projects.createDirectory",
   projectsDeleteEntry: "projects.deleteEntry",

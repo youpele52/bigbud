@@ -354,7 +354,7 @@ fn heartbeat_echo_reports_suspended_time_and_protocol_1_4() {
     assert!(matches!(
         greeting.responses.first().and_then(|frame| frame.payload.as_ref()),
         Some(v1::frame::Payload::SupervisorHello(hello))
-            if hello.protocol_major == 1 && hello.protocol_minor == 4
+            if hello.protocol_major == 1 && hello.protocol_minor >= 4
     ));
 
     let heartbeat = v1::Frame {
