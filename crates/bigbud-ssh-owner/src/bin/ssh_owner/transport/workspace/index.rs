@@ -8,6 +8,10 @@ use std::time::{Duration, Instant};
 use v1::{ProofWorkspaceIndex, ProofWorkspaceIndexResult, ProofWorkspaceIndexedEntry};
 
 const TIMEOUT: Duration = Duration::from_secs(30);
+// A whole-machine walk (`/`) stops here, well inside the server's and the app's 30-second waits,
+// and answers with what it found so far as a truncated index instead of failing. The app names
+// this budget when it explains incomplete results; keep the two in step.
+const WHOLE_MACHINE_BUDGET: Duration = Duration::from_secs(20);
 const MAX_ENTRIES: usize = 25_000;
 const WIRE_LIMIT: usize = 8 * 1024 * 1024;
 // Reserve space for the enclosing frame and reply (128-byte request ID, two
@@ -61,13 +65,15 @@ git_index() (
 
 // The default find walk is physical (no -L or -H). POSIX batched -exec and
 // printf keep NUL records portable across BSD and GNU find, without a shell
-// interpreting filenames. Keep this prune list aligned with the legacy scan.
+// interpreting filenames. Keep this prune list aligned with the legacy scan. The -exec
+// primaries stay outside `\( \)`: BusyBox find never runs a batched -exec inside a group
+// (an empty index), and `-exec … {} +` is always true, so the meaning is unchanged.
 const FIND: &str = r#"
 printf 'BIGBUD_WORKSPACE_INDEX_FIND_V1\000' || exit 1
 exec find . \( -name '.[gG][iI][tT]' -o -name .convex -o -name node_modules -o -name .next \
   -o -name .turbo -o -name dist -o -name build -o -name out -o -name .cache \) -prune -o \
-  \( ! -name . -type d -exec /usr/bin/printf 'd\t%s\000' {} + \) -o \
-  \( -type f -exec /usr/bin/printf 'f\t%s\000' {} + \)
+  ! -name . -type d -exec /usr/bin/printf 'd\t%s\000' {} + -o \
+  -type f -exec /usr/bin/printf 'f\t%s\000' {} +
 "#;
 
 // The same walk for a workspace at the remote root `/`. It also prunes the kernel's
@@ -80,8 +86,8 @@ printf 'BIGBUD_WORKSPACE_INDEX_FIND_V1\000' || exit 1
 find . \( -path ./proc -o -path ./sys -o -path ./dev -o -path ./run \) -prune -o \
   \( -name '.[gG][iI][tT]' -o -name .convex -o -name node_modules -o -name .next \
   -o -name .turbo -o -name dist -o -name build -o -name out -o -name .cache \) -prune -o \
-  \( ! -name . -type d -exec /usr/bin/printf 'd\t%s\000' {} + \) -o \
-  \( -type f -exec /usr/bin/printf 'f\t%s\000' {} + \) 2>/dev/null | head -c "$3"
+  ! -name . -type d -exec /usr/bin/printf 'd\t%s\000' {} + -o \
+  -type f -exec /usr/bin/printf 'f\t%s\000' {} + 2>/dev/null | head -c "$3"
 "#;
 
 const TRY_GIT: &str = r#"
@@ -121,7 +127,8 @@ pub(in super::super) fn index(
     transport: &Transport,
     operand: &ProofWorkspaceIndex,
 ) -> Result<ProofWorkspaceIndexResult, ErrorCode> {
-    let deadline = Instant::now() + TIMEOUT;
+    let started = Instant::now();
+    let deadline = started + TIMEOUT;
     let root = validate_path(
         super::root_authority(transport, &operand.workspace_root),
         &operand.workspace_root,
@@ -139,15 +146,24 @@ pub(in super::super) fn index(
         pinned
             .command
             .args(["--", &transport.host, &command(root, try_git)]);
-        process::run(pinned.command, deadline, WIRE_LIMIT).map_err(|error| match error {
+        let run = if root == "/" {
+            let budget = deadline.min(started + WHOLE_MACHINE_BUDGET);
+            process::run_until_deadline(pinned.command, budget, WIRE_LIMIT)
+        } else {
+            process::run(pinned.command, deadline, WIRE_LIMIT).map(|output| (output, false))
+        };
+        run.map_err(|error| match error {
             process::Failure::TimedOut => ErrorCode::WorkspaceReadFailed,
             process::Failure::Spawn => ErrorCode::OwnerUnavailable,
             process::Failure::Io => ErrorCode::TransportLost,
         })
     };
-    let mut output = scan(true)?;
-    if output.status.code() == Some(5) {
-        output = scan(false)?;
+    let (mut output, mut stopped) = scan(true)?;
+    if !stopped && output.status.code() == Some(5) {
+        (output, stopped) = scan(false)?;
+    }
+    if stopped {
+        return parse_stopped(&output.stdout);
     }
     let result = match output.status.code() {
         Some(0) => parse(&output.stdout, output.truncated, ENTRIES_WIRE_LIMIT),
@@ -160,6 +176,21 @@ pub(in super::super) fn index(
         return Err(ErrorCode::WorkspaceReadFailed);
     }
     Ok(result)
+}
+
+/// What a whole-machine walk stopped at its budget had found: always truncated, and empty when
+/// the walk had not printed its header yet (a slow connection, or Git still probing).
+fn parse_stopped(bytes: &[u8]) -> Result<ProofWorkspaceIndexResult, ErrorCode> {
+    let started = [GIT_MARKER, FIND_MARKER]
+        .iter()
+        .any(|marker| bytes.starts_with(marker));
+    if !started {
+        return Ok(ProofWorkspaceIndexResult {
+            entries: Vec::new(),
+            truncated: true,
+        });
+    }
+    parse(bytes, true, ENTRIES_WIRE_LIMIT)
 }
 
 fn parse(

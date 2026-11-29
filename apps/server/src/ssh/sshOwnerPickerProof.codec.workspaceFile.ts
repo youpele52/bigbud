@@ -98,6 +98,17 @@ export function verifyWorkspaceFile(
       truncated !== data.length < remaining
     )
       return invalid();
+  } else if (read.kind === "stat") {
+    // E4d: the version alone.
+    if (
+      file.version?.sizeBytes !== sizeBytes ||
+      file.sha256 !== undefined ||
+      data.length !== 0 ||
+      truncated ||
+      file.fileWritable !== undefined ||
+      file.folderWritable !== undefined
+    )
+      return invalid();
   } else if (read.kind === "digest") {
     if (
       file.version?.sizeBytes !== sizeBytes ||

@@ -7,6 +7,7 @@ import { PickerProofOwnerError } from "./sshOwnerPickerProof.client.ts";
 import type { PickerProofWorkspaceClient } from "./sshOwnerPickerProof.client.workspace.ts";
 import { MAX_WORKSPACE_STAGED_WRITE_BYTES } from "./sshOwnerPickerProof.codec.workspace.mutation.ts";
 import { readOwnerFilePreview } from "./sshOwnerPickerProof.workspace.preview.ts";
+import { statOwnerFile } from "./sshOwnerPickerProof.workspace.stat.ts";
 
 export function workspaceContentSearchForPickerProof(
   owner: PickerProofWorkspaceClient,
@@ -83,6 +84,7 @@ export function workspaceReadsForPickerProof(
     // Small UTF-8 files in one request; larger or non-UTF-8 files read whole and decoded (E4b).
     // The host's own `test -w` verdict, not permission bits read on this side, marks read only.
     readFilePreview: (input, signal) => readOwnerFilePreview(owner, input, signal),
+    statFile: (input, signal) => statOwnerFile(owner, input, signal),
     async readFileRange({ executionTargetId, cwd, relativePath, offset, maxBytes }) {
       const result = await owner.readProofWorkspaceFile({
         executionTargetId,

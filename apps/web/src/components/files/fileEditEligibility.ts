@@ -100,7 +100,7 @@ export const FILE_EDIT_READ_ONLY_COPY: Record<ProjectFileEditReadOnlyReason, str
   agentTooOld: "This host's remote agent is too old to save files. Update the agent to edit.",
   ownerUnavailable: "Editing is unavailable because the remote connection owner isn't running.",
   unsupportedTarget: "Editing isn't supported for this location.",
-  nameNotUtf8: "This file's name isn't valid UTF-8, so it can't be opened or edited here yet.",
+  nameNotUtf8: "This file's name isn't valid UTF-8, so it opens read only here.",
   fileNotWritable: "You don't have permission to change this file.",
   folderNotWritable:
     "You can't save here: the folder isn't writable, so the file can't be replaced safely.",
@@ -109,7 +109,9 @@ export const FILE_EDIT_READ_ONLY_COPY: Record<ProjectFileEditReadOnlyReason, str
   encodingNotSaveable:
     "This file's text can't be saved back in its own encoding byte for byte here, so it's read only.",
   encodingUnknown:
-    "This file's text encoding couldn't be identified, so it isn't shown. Choosing an encoding comes later.",
+    "This file's text encoding couldn't be identified, so it isn't shown. Choose one with Reopen with encoding.",
+  encodingInvalid:
+    "This file isn't valid text in the chosen encoding, so it isn't shown. Choose another encoding.",
   fileChanging:
     "This file kept changing while it was being read, so only its start is shown, read only. Reload to try again.",
 };

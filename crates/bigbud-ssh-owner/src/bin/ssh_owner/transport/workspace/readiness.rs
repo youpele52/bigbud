@@ -6,10 +6,12 @@ use crate::transport::DEADLINE;
 use v1::{ProofWorkspaceReadiness, ProofWorkspaceReadinessResult};
 
 const OUTPUT_LIMIT: usize = 4 * 1024;
+// `uname` by name: PATH_WALK sets PATH, and hosts without a merged /usr (Alpine) only
+// ship /bin/uname.
 const RECIPE: &str = r#"
 [ -d "$target" ] && [ -x "$target" ] && cd -P "$target" && [ "$PWD" = "$target" ] || exit 3
-/usr/bin/uname -s || exit 1
-exec /usr/bin/uname -m
+uname -s || exit 1
+exec uname -m
 "#;
 
 impl Transport {

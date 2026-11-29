@@ -68,13 +68,15 @@ impl AgentSession {
         let operation_id = request.operation_id.clone();
         let _ = self.accept_operation(&request.operation_id, request.request_digest.clone())?;
         let result = self.workspace(&request.workspace_handle).map(|workspace| {
-            workspace
-                .read_file(
-                    &request.path,
-                    request.offset,
-                    usize::try_from(request.max_bytes).unwrap_or(usize::MAX),
-                )
-                .map(|read| (read, whole_file_write_access(workspace, &request)))
+            read_file_path(&request).and_then(|path| {
+                workspace
+                    .read_file_os(
+                        path,
+                        request.offset,
+                        usize::try_from(request.max_bytes).unwrap_or(usize::MAX),
+                    )
+                    .map(|read| (read, whole_file_write_access(workspace, &request)))
+            })
         });
         self.accepted_operations.remove(&operation_id);
         let result = result?;
@@ -320,14 +322,32 @@ impl AgentSession {
     }
 }
 
-/// The host-side write check for a whole-file read; a range read or a failed check claims
-/// nothing, so the server keeps its own rules (E4a).
+/// A read's path: text, or (E4d) the raw bytes of a name that isn't UTF-8 (read only), never
+/// both. Non-Unix hosts take text paths only.
+pub(super) fn read_file_path(
+    request: &v1::ReadFileRequest,
+) -> Result<&std::ffi::OsStr, WorkspaceError> {
+    if request.path_bytes.is_empty() {
+        return Ok(std::ffi::OsStr::new(&request.path));
+    }
+    #[cfg(unix)]
+    if request.path.is_empty() {
+        use std::os::unix::ffi::OsStrExt;
+        return Ok(std::ffi::OsStr::from_bytes(&request.path_bytes));
+    }
+    Err(WorkspaceError::InvalidPath(
+        String::from_utf8_lossy(&request.path_bytes).into_owned(),
+    ))
+}
+
+/// The host-side write check for a whole-file read; a range read, a byte path (E4d, never
+/// saved) or a failed check claims nothing, so the server keeps its own rules (E4a).
 fn whole_file_write_access(
     workspace: &WorkspaceRoot,
     request: &v1::ReadFileRequest,
 ) -> Option<(bool, bool)> {
     #[cfg(unix)]
-    if request.offset == 0 {
+    if request.offset == 0 && request.path_bytes.is_empty() {
         return workspace
             .write_access(&request.path)
             .ok()

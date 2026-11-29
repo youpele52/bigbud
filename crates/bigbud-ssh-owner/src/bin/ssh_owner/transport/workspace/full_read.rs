@@ -1,4 +1,5 @@
-//! E4b full reads over Direct SSH: 1 MiB parts of any bytes, then host-side digests.
+//! E4b full reads over Direct SSH: 1 MiB parts of any bytes, then host-side digests. E4d adds
+//! a version-only `stat` step for the "changed on disk" hint.
 //!
 //! Each part is one short exec (the owner pipe is free between parts, so terminal input is
 //! served in between). Every reply carries the file's version (`stat` size, mtime, ctime,
@@ -9,9 +10,7 @@
 //! steps (production owners have no cancellation inbox). Paths are walked by the shared
 //! `PATH_WALK` and passed only as quoted arguments.
 
-use super::{
-    ErrorCode, Transport, pinned_workspace_command, process, ssh_failure, v1, workspace_command,
-};
+use super::{ErrorCode, Relative, Transport, pinned_workspace_command, process, ssh_failure, v1};
 use std::time::Duration;
 use v1::proof_workspace_read::Read as Selection;
 
@@ -20,11 +19,14 @@ pub(super) const CHUNK_BYTES: u64 = 1024 * 1024;
 /// The most one digest step hashes: well under a second on a warm host.
 pub(super) const DIGEST_MAX_BYTES: u64 = 32 * CHUNK_BYTES;
 const CHUNK_TIMEOUT: Duration = Duration::from_secs(30);
+/// One `stat` (E4d "changed on disk" hint): a stuck host is bounded well below a part.
+const STAT_TIMEOUT: Duration = Duration::from_secs(10);
 /// One segment from a cold, slow disk; this bounds a stuck host.
 const DIGEST_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_SAFE_OFFSET: u64 = (1 << 53) - 1;
 const CHUNK_MARKER: &[u8] = b"BIGBUD_WORKSPACE_CHUNK_V1 ";
 const DIGEST_MARKER: &[u8] = b"BIGBUD_WORKSPACE_DIGEST_V1 ";
+const STAT_MARKER: &[u8] = b"BIGBUD_WORKSPACE_STAT_V1 ";
 // Marker, four u64 decimals with spaces, " <file><folder>" or the hash, and LF.
 const HEADER_LIMIT: usize = 32 + 4 * 21 + 65 + 1;
 
@@ -37,6 +39,9 @@ version() {
   case "$v" in *[!0-9\ ]*|'') exit 1 ;; esac
 }
 [ -f "$target" ] || exit 3
+"#;
+
+const BLOCKS: &str = r#"
 # blocks SKIP COUNT: COUNT 1 MiB blocks from block SKIP. GNU dd keeps reading until a block
 # is full; elsewhere a short read of a regular file only happens when it changed, which the
 # client sees as a length or hash mismatch and reads again.
@@ -60,6 +65,12 @@ if [ "$3" -eq 0 ]; then
 fi
 printf 'BIGBUD_WORKSPACE_CHUNK_V1 %s%s\n' "$v" "$access" || exit 1
 blocks "$3" 1
+"#;
+
+// E4d: the version alone, for the "changed on disk" hint (no data, no hash).
+const STAT_SCRIPT: &str = r#"
+version
+printf 'BIGBUD_WORKSPACE_STAT_V1 %s\n' "$v"
 "#;
 
 // $3 = first MiB, $4 = MiB count. The first SHA-256 tool the host has; the version is taken
@@ -95,6 +106,8 @@ pub(super) enum FullRead {
         index: u64,
         count: u64,
     },
+    /// The version only (E4d).
+    Stat,
 }
 
 impl FullRead {
@@ -108,6 +121,7 @@ impl FullRead {
                     })
                     .ok_or(ErrorCode::InvalidOperands),
             ),
+            Some(Selection::Stat(_)) => Some(Ok(Self::Stat)),
             Some(Selection::Digest(digest)) => Some(
                 (digest.offset <= MAX_SAFE_OFFSET
                     && digest.offset % CHUNK_BYTES == 0
@@ -123,16 +137,18 @@ impl FullRead {
         }
     }
 
-    fn command(self, root: &str, relative: &str) -> String {
+    fn command<'a>(self, root: &str, relative: impl Into<Relative<'a>>) -> String {
+        let relative = relative.into();
         match self {
             Self::Chunk { index } => format!(
                 "{} {index}",
-                workspace_command(&format!("{VERSION}{CHUNK_SCRIPT}"), root, relative)
+                relative.command(&format!("{VERSION}{BLOCKS}{CHUNK_SCRIPT}"), root)
             ),
             Self::Digest { index, count } => format!(
                 "{} {index} {count}",
-                workspace_command(&format!("{VERSION}{DIGEST_SCRIPT}"), root, relative)
+                relative.command(&format!("{VERSION}{BLOCKS}{DIGEST_SCRIPT}"), root)
             ),
+            Self::Stat => relative.command(&format!("{VERSION}{STAT_SCRIPT}"), root),
         }
     }
 
@@ -140,6 +156,7 @@ impl FullRead {
         match self {
             Self::Chunk { .. } => CHUNK_TIMEOUT,
             Self::Digest { .. } => DIGEST_TIMEOUT,
+            Self::Stat => STAT_TIMEOUT,
         }
     }
 
@@ -147,13 +164,13 @@ impl FullRead {
         HEADER_LIMIT
             + match self {
                 Self::Chunk { .. } => CHUNK_BYTES as usize,
-                Self::Digest { .. } => 0,
+                Self::Digest { .. } | Self::Stat => 0,
             }
     }
 
     /// Any step after part 0: the file was already found and read once.
     fn after_first_part(self) -> bool {
-        !matches!(self, Self::Chunk { index: 0 })
+        !matches!(self, Self::Chunk { index: 0 } | Self::Stat)
     }
 
     pub(super) fn decode(
@@ -192,6 +209,7 @@ impl FullRead {
         let marker = match self {
             Self::Chunk { .. } => CHUNK_MARKER,
             Self::Digest { .. } => DIGEST_MARKER,
+            Self::Stat => STAT_MARKER,
         };
         let fields = std::str::from_utf8(header.strip_prefix(marker).ok_or(failed)?)
             .map_err(|_| failed)?
@@ -217,6 +235,7 @@ impl FullRead {
             ..Default::default()
         };
         match (self, rest) {
+            (Self::Stat, []) if data.len() == header_end + 1 => {}
             (Self::Digest { .. }, [hash]) => {
                 if data.len() != header_end + 1 {
                     return Err(failed);
@@ -273,11 +292,11 @@ fn hex_digest(value: &str) -> Option<Vec<u8>> {
         .collect()
 }
 
-/// Runs one admitted part or digest; `root` was validated by the caller.
+/// Runs one admitted part, digest or stat; `root` was validated by the caller.
 pub(super) fn read(
     transport: &Transport,
     root: &str,
-    relative: &str,
+    relative: Relative<'_>,
     full: FullRead,
 ) -> Result<v1::ProofWorkspaceFile, ErrorCode> {
     let remote = full.command(root, relative);

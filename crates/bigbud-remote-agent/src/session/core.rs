@@ -127,6 +127,9 @@ mod workspace_entries_tests;
 #[cfg(test)]
 #[path = "workspace_full_read.tests.rs"]
 mod workspace_full_read_tests;
+#[cfg(test)]
+#[path = "workspace_name_bytes.tests.rs"]
+mod workspace_name_bytes_tests;
 #[cfg(all(test, unix))]
 #[path = "workspace_patch.tests.rs"]
 mod workspace_patch_tests;

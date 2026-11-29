@@ -31,7 +31,17 @@ impl WorkspaceRoot {
         offset: u64,
         requested_bytes: usize,
     ) -> Result<ReadFileResult, WorkspaceError> {
-        let mut file = self.open_file(relative_path)?;
+        self.read_file_os(std::ffi::OsStr::new(relative_path), offset, requested_bytes)
+    }
+
+    /// [`read_file`](Self::read_file) for any path bytes (E4d: names that aren't UTF-8).
+    pub fn read_file_os(
+        &self,
+        relative_path: &std::ffi::OsStr,
+        offset: u64,
+        requested_bytes: usize,
+    ) -> Result<ReadFileResult, WorkspaceError> {
+        let mut file = self.open_file_os(relative_path)?;
         let metadata = file.metadata().map_err(map_io)?;
         if !metadata.is_file() {
             return Err(WorkspaceError::NotRegularFile);

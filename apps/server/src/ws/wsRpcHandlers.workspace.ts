@@ -9,6 +9,10 @@ import {
 } from "@bigbud/contracts/workspace/project.ts";
 import { WS_METHODS } from "@bigbud/contracts/constants/websocket.constant.ts";
 import type { ProjectWriteFileUploadInput } from "@bigbud/contracts/workspace/projectWritePatch.ts";
+import type {
+  ProjectFileStatInput,
+  ProjectReadFilePreviewPartInput,
+} from "@bigbud/contracts/workspace/projectReadPreview.ts";
 
 import { observeRpcEffect, observeRpcStreamEffect } from "../observability/RpcInstrumentation";
 import {
@@ -20,6 +24,11 @@ import { WorkspacePathOutsideRootError } from "../workspace/Services/WorkspacePa
 import { readPatchProgress } from "../workspace/WorkspaceFilePatch.progress.ts";
 import { writePatchAware } from "./wsRpcHandlers.workspace.patch.ts";
 import { patchConnection, receiveUploadPart } from "./wsRpcHandlers.workspace.upload.ts";
+import {
+  bindPreviewToConnection,
+  readPreviewPart,
+  statFile,
+} from "./wsRpcHandlers.workspace.readPreview.ts";
 import type { WsRpcContext } from "./wsRpcContext";
 import { makeWorkspaceEntryWsRpcHandlers } from "./wsRpcHandlers.workspace.entries";
 
@@ -140,10 +149,15 @@ export function makeWorkspaceWsRpcHandlers(
       ),
     [WS_METHODS.projectsReadFilePreview]: (
       input: Parameters<WsRpcContext["workspaceRuntime"]["files"]["readFilePreview"]>[0],
+      options?: { readonly clientId?: number },
     ) =>
       observeRpcEffect(
         WS_METHODS.projectsReadFilePreview,
         context.workspaceRuntime.files.readFilePreview(input).pipe(
+          // E4d: a text held for parts belongs to this connection only.
+          Effect.map((result) =>
+            bindPreviewToConnection(result, patchConnection(options?.clientId)),
+          ),
           Effect.mapError((cause) => {
             const message = Schema.is(WorkspacePathOutsideRootError)(cause)
               ? "Workspace file path must stay within the project root."
@@ -153,6 +167,19 @@ export function makeWorkspaceWsRpcHandlers(
         ),
         { "rpc.aggregate": "workspace" },
       ),
+    [WS_METHODS.projectsReadFilePreviewPart]: (
+      input: ProjectReadFilePreviewPartInput,
+      options?: { readonly clientId?: number },
+    ) =>
+      observeRpcEffect(
+        WS_METHODS.projectsReadFilePreviewPart,
+        readPreviewPart(input, patchConnection(options?.clientId)),
+        { "rpc.aggregate": "workspace" },
+      ),
+    [WS_METHODS.projectsStatFile]: (input: ProjectFileStatInput) =>
+      observeRpcEffect(WS_METHODS.projectsStatFile, statFile(context, input), {
+        "rpc.aggregate": "workspace",
+      }),
     [WS_METHODS.projectsWriteFile]: (
       input: Parameters<WsRpcContext["workspaceRuntime"]["files"]["writeFile"]>[0],
       options?: { readonly clientId?: number },

@@ -14,8 +14,8 @@ const entries: ProjectEntry[] = [
   { path: "My Notes ü — $(x).txt", kind: "file" },
 ];
 
-describe("undecodable names in the Files tree (E4a)", () => {
-  it("shows them read only and never opens, expands or offers actions for them", async () => {
+describe("undecodable names in the Files tree (E4a, E4d)", () => {
+  it("opens such a file read only, never expands such a folder, and offers no actions", async () => {
     const onOpenFile = vi.fn();
     const onToggleDirectory = vi.fn();
     const onOpenContextMenu = vi.fn();
@@ -37,16 +37,18 @@ describe("undecodable names in the Files tree (E4a)", () => {
     );
 
     const file = page.getByRole("button", { name: /caf\\xE9\.txt/ });
-    await expect.element(file).toHaveAttribute("aria-disabled", "true");
+    await expect.element(file).not.toHaveAttribute("aria-disabled");
     await expect.element(file).toHaveAttribute("title", FILE_EDIT_READ_ONLY_COPY.nameNotUtf8);
-    // `aria-disabled` keeps the row focusable for its tooltip; force the clicks through it.
-    await userEvent.click(file, { force: true });
-    await userEvent.dblClick(file, { force: true });
-    await userEvent.click(file, { button: "right", force: true });
-    await userEvent.click(page.getByRole("button", { name: /bad\\xFFdir/ }), { force: true });
-    expect(onOpenFile).not.toHaveBeenCalled();
+    await userEvent.click(file);
+    expect(onOpenFile).toHaveBeenCalledWith(entries[1]);
+    await userEvent.click(file, { button: "right" });
+    const folder = page.getByRole("button", { name: /bad\\xFFdir/ });
+    await expect.element(folder).toHaveAttribute("aria-disabled", "true");
+    // `aria-disabled` keeps the row focusable for its tooltip; force the click through it.
+    await userEvent.click(folder, { force: true });
     expect(onToggleDirectory).not.toHaveBeenCalled();
     expect(onOpenContextMenu).not.toHaveBeenCalled();
+    onOpenFile.mockClear();
 
     // A valid Unicode name with shell metacharacters stays an ordinary, openable file.
     const notes = page.getByRole("button", { name: /My Notes ü/ });

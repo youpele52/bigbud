@@ -8,6 +8,8 @@
  *
  * @module WorkspaceFileText
  */
+import type { ProjectFileReopenEncoding } from "@bigbud/contracts/workspace/projectReadPreview.ts";
+
 import { LegacyRoundTrip } from "./WorkspaceFileText.encode.ts";
 import {
   detectLegacyEncoding,
@@ -16,12 +18,17 @@ import {
   type LegacyEncoding,
   type StreamDecoder,
 } from "./WorkspaceFileText.legacy.ts";
-import { sniffWorkspaceFile, type UnicodeEncoding } from "./WorkspaceFileText.sniff.ts";
+import {
+  matchingBomBytes,
+  sniffWorkspaceFile,
+  type UnicodeEncoding,
+} from "./WorkspaceFileText.sniff.ts";
 import { TextStatsBuilder, type WorkspaceLineEnding } from "./WorkspaceFileText.stats.ts";
 
 export { detectLineEnding, type WorkspaceLineEnding } from "./WorkspaceFileText.stats.ts";
 
-export type WorkspaceTextEncoding = UnicodeEncoding | LegacyEncoding;
+/** Detected encodings, plus any label chosen with "Reopen with encoding…" (E4d). */
+export type WorkspaceTextEncoding = UnicodeEncoding | LegacyEncoding | ProjectFileReopenEncoding;
 
 export interface WorkspaceTextFormat {
   /** WHATWG encoding label. */
@@ -35,19 +42,40 @@ export interface WorkspaceTextFormat {
 export type WorkspaceFileDecode =
   | {
       readonly kind: "text";
+      /** The whole text; empty when the decode kept `pieces` instead (E4d parts delivery). */
       readonly contents: string;
+      /** With `keepPieces`: the text in decode order, never joined (no string-length limit). */
+      readonly pieces?: readonly string[];
+      /** UTF-16 code units of the text. */
+      readonly length: number;
       readonly format: WorkspaceTextFormat;
       /** UTF-8 bytes of `JSON.stringify(contents)`, for the delivery limit. */
       readonly jsonBytes: number;
     }
   | { readonly kind: "binary" }
-  | { readonly kind: "unknownEncoding" };
+  | { readonly kind: "unknownEncoding" }
+  /** E4d: the bytes aren't valid in the encoding the user chose. */
+  | { readonly kind: "invalidEncoding" };
+
+export interface DecodeOptions {
+  readonly complete: boolean;
+  /** E4d "Reopen with encoding…": decode strictly as this label instead of detecting. */
+  readonly encoding?: string | undefined;
+  /** E4d: return the decoded pieces instead of joining them into `contents`. */
+  readonly keepPieces?: boolean | undefined;
+}
+
+const SAVEABLE_LEGACY: ReadonlySet<string> = new Set<LegacyEncoding>([
+  "shift_jis",
+  "euc-jp",
+  "windows-1252",
+]);
 
 /** Bytes decoded between yields. */
 export const DECODE_STEP_BYTES = 1024 * 1024;
 
 type Step = Generator<void, WorkspaceFileDecode | undefined>;
-type Label = "utf-8" | "utf-16le" | "utf-16be" | LegacyEncoding;
+type Label = "utf-8" | "utf-16le" | "utf-16be" | LegacyEncoding | ProjectFileReopenEncoding;
 
 /** Strict streaming decode; `undefined` when the bytes aren't valid in `label`. */
 function* decodePieces(
@@ -112,11 +140,15 @@ function* decodeAs(
   bytes: Uint8Array,
   complete: boolean,
   bom: boolean,
+  keepPieces = false,
 ): Step {
   const pieces: string[] = [];
   const stats = new TextStatsBuilder();
+  const unicode = label.startsWith("utf-");
+  // Only the encodings a save can write back are checked; any other (a label chosen with
+  // "Reopen with encoding…") is never lossless, so it stays read only.
   const roundTrip =
-    complete && label !== "utf-8" && !label.startsWith("utf-")
+    complete && SAVEABLE_LEGACY.has(label)
       ? new LegacyRoundTrip(label as LegacyEncoding, bytes)
       : undefined;
   const ok = yield* decodePieces(label, bytes, complete, (piece) => {
@@ -130,42 +162,77 @@ function* decodeAs(
   // preview; so is UTF-16 that decodes to more than a tenth control characters.
   if (result.hasNul) return { kind: "binary" };
   if (label.startsWith("utf-16") && result.controls > result.length / 10) return { kind: "binary" };
-  const contents = pieces.join("");
-  if (label === "windows-1252" && hasC1Control(contents)) return undefined;
+  if (label === "windows-1252" && pieces.some(hasC1Control)) return undefined;
   return {
     kind: "text",
-    contents,
+    contents: keepPieces ? "" : pieces.join(""),
+    ...(keepPieces ? { pieces } : {}),
+    length: result.length,
     jsonBytes: result.jsonBytes,
     format: {
       encoding: label,
       bom,
       lineEnding: result.lineEnding,
-      ...(complete ? { lossless: roundTrip ? roundTrip.finish() : true } : {}),
+      ...(complete ? { lossless: roundTrip ? roundTrip.finish() : unicode } : {}),
     },
   };
 }
 
-function* decodeSteps(bytes: Uint8Array, complete: boolean): Generator<void, WorkspaceFileDecode> {
+function* decodeSteps(
+  bytes: Uint8Array,
+  { complete, encoding, keepPieces = false }: DecodeOptions,
+): Generator<void, WorkspaceFileDecode> {
+  if (encoding !== undefined) return yield* decodeForced(bytes, encoding, complete, keepPieces);
   const sniff = sniffWorkspaceFile(bytes);
   switch (sniff.kind) {
     case "binary":
       return { kind: "binary" };
     case "bom": {
       const body = sniff.encoding.startsWith("utf-32") ? bytes.subarray(sniff.bomBytes) : bytes;
-      return (yield* decodeAs(sniff.encoding, body, complete, true)) ?? { kind: "unknownEncoding" };
+      return (
+        (yield* decodeAs(sniff.encoding, body, complete, true, keepPieces)) ?? {
+          kind: "unknownEncoding",
+        }
+      );
     }
     case "utf16":
       // Parity said UTF-16; NULs that don't decode as UTF-16 are a binary file.
-      return (yield* decodeAs(sniff.encoding, bytes, complete, false)) ?? { kind: "binary" };
+      return (
+        (yield* decodeAs(sniff.encoding, bytes, complete, false, keepPieces)) ?? { kind: "binary" }
+      );
     case "text": {
-      const utf8 = yield* decodeAs("utf-8", bytes, complete, false);
+      const utf8 = yield* decodeAs("utf-8", bytes, complete, false, keepPieces);
       if (utf8) return utf8;
       const legacy = detectLegacyEncoding(bytes);
       return (
-        (legacy && (yield* decodeAs(legacy, bytes, complete, false))) || { kind: "unknownEncoding" }
+        (legacy && (yield* decodeAs(legacy, bytes, complete, false, keepPieces))) || {
+          kind: "unknownEncoding",
+        }
       );
     }
   }
+}
+
+/**
+ * E4d "Reopen with encoding…": the whole file strictly in `label`, no detection. A BOM that
+ * matches the label is recognised like a detected one (UTF-8 keeps it in the text).
+ */
+function* decodeForced(
+  bytes: Uint8Array,
+  label: string,
+  complete: boolean,
+  keepPieces: boolean,
+): Generator<void, WorkspaceFileDecode> {
+  const bomBytes = matchingBomBytes(bytes, label);
+  const body = label.startsWith("utf-32") ? bytes.subarray(bomBytes) : bytes;
+  const decoded = yield* decodeAs(
+    label as ProjectFileReopenEncoding,
+    body,
+    complete,
+    bomBytes > 0,
+    keepPieces,
+  );
+  return decoded ?? { kind: "invalidEncoding" };
 }
 
 function settle(step: Generator<void, WorkspaceFileDecode>): WorkspaceFileDecode {
@@ -181,9 +248,9 @@ function settle(step: Generator<void, WorkspaceFileDecode>): WorkspaceFileDecode
  */
 export function decodeWorkspaceFile(
   bytes: Uint8Array,
-  options: { readonly complete: boolean },
+  options: DecodeOptions,
 ): WorkspaceFileDecode {
-  return settle(decodeSteps(bytes, options.complete));
+  return settle(decodeSteps(bytes, options));
 }
 
 const yieldToEventLoop = () => new Promise<void>((resolve) => setImmediate(resolve));
@@ -191,9 +258,9 @@ const yieldToEventLoop = () => new Promise<void>((resolve) => setImmediate(resol
 /** `decodeWorkspaceFile`, yielding to the event loop after every 1 MiB. */
 export async function decodeWorkspaceFileAsync(
   bytes: Uint8Array,
-  options: { readonly complete: boolean; readonly signal?: AbortSignal | undefined },
+  options: DecodeOptions & { readonly signal?: AbortSignal | undefined },
 ): Promise<WorkspaceFileDecode> {
-  const step = decodeSteps(bytes, options.complete);
+  const step = decodeSteps(bytes, options);
   for (;;) {
     const next = step.next();
     if (next.done) return next.value;

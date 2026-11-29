@@ -97,6 +97,8 @@ export class RemoteAgentWorkspaceClient {
     readonly readLease?: string;
     /** Drops `readLease` on the agent instead of reading (best effort). */
     readonly releaseLease?: boolean;
+    /** E4d: the raw path of a non-UTF-8 name; `path` is then empty. */
+    readonly pathBytes?: Uint8Array;
     /** Stops waiting for the reply (the agent still finishes its one bounded read). */
     readonly signal?: AbortSignal;
   }): Promise<RemoteAgentReadFileResponse> {
@@ -114,6 +116,7 @@ export class RemoteAgentWorkspaceClient {
           maxBytes: input.maxBytes ?? 5 * 1024 * 1024,
           ...(input.readLease === undefined ? {} : { readLease: input.readLease }),
           ...(input.releaseLease ? { releaseLease: true } : {}),
+          ...(input.pathBytes ? { pathBytes: input.pathBytes } : {}),
         },
       },
       (frame) => frame.type === "readFileResponse" && frame.value.requestId === requestId,

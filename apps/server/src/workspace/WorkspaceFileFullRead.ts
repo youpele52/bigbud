@@ -23,10 +23,9 @@ const MiB = 1024 * 1024;
 export const REMOTE_AGENT_FULL_READ_MAX_BYTES = 1024 * MiB;
 export const DIRECT_SSH_FULL_READ_MAX_BYTES = 256 * MiB;
 /**
- * The decoded text travels to the app as one JSON reply. Until E4d streams large files
- * (user decision after the E4b review), no file above this many bytes, and no text whose
- * JSON string takes more UTF-8 bytes, is sent whole: it opens read only, `tooLarge`, naming
- * this limit.
+ * The decoded text travels to the app as one JSON reply unless the app asks for parts (E4d).
+ * Without parts, no file above this many bytes, and no text whose JSON string takes more
+ * UTF-8 bytes, is sent whole: it opens read only, `tooLarge`, naming this limit.
  */
 export const FULL_READ_TEXT_DELIVERY_MAX_BYTES = 128 * MiB;
 export const FULL_READ_MAX_ATTEMPTS = 3;
@@ -146,6 +145,7 @@ function backoff(ms: number, signal: AbortSignal): Promise<void> {
 
 interface AttemptOptions {
   readonly maxBytes: number;
+  readonly deliveryMaxBytes?: number | undefined;
   readonly signal: AbortSignal | undefined;
   readonly budget: FullReadBudget;
   /** Told of every first part, so a file that never settles can still show its start. */
@@ -177,14 +177,14 @@ async function attemptRead(
 async function readAttempt(
   port: FullReadPort,
   attempt: number,
-  { maxBytes, signal, budget, onFirstPart }: AttemptOptions,
+  { maxBytes, deliveryMaxBytes, signal, budget, onFirstPart }: AttemptOptions,
   hold: (release: () => void) => void,
 ): Promise<FullReadOutcome | "changed"> {
   const first = await port.readPart({ offset: 0, attempt }, signal);
   onFirstPart(first);
   const access = first.access ?? {};
   const { sizeBytes, version } = first;
-  const limitBytes = Math.min(maxBytes, FULL_READ_TEXT_DELIVERY_MAX_BYTES);
+  const limitBytes = Math.min(maxBytes, deliveryMaxBytes ?? FULL_READ_TEXT_DELIVERY_MAX_BYTES);
   if (sniffWorkspaceFile(first.bytes.subarray(0, SNIFF_BYTES)).kind === "binary")
     return { kind: "binary", sizeBytes, access };
   if (sizeBytes > limitBytes)
@@ -239,6 +239,11 @@ async function hostSegmentsMatch(
 
 export interface FullReadOptions {
   readonly maxBytes: number;
+  /**
+   * What the app can be sent (default `FULL_READ_TEXT_DELIVERY_MAX_BYTES`, one JSON reply);
+   * E4d parts delivery raises it to `maxBytes`.
+   */
+  readonly deliveryMaxBytes?: number | undefined;
   readonly signal?: AbortSignal | undefined;
   /** Defaults to the process-wide budget. */
   readonly budget?: FullReadBudget;
@@ -259,6 +264,7 @@ export async function readFullFile(
   let latest: FullReadPart | undefined;
   const attemptOptions: AttemptOptions = {
     maxBytes: options.maxBytes,
+    deliveryMaxBytes: options.deliveryMaxBytes,
     signal,
     budget: options.budget ?? fullReadBudget,
     onFirstPart: (part) => (latest = part),

@@ -13,6 +13,8 @@ pub(super) use cancellable::run_with_combined_output_limit_cancellable;
 #[cfg(any(target_os = "macos", target_os = "linux", test))]
 pub(super) use cancellable::{PickerFailure, run_picker_cancellable};
 pub(in super::super) use failure::{provider_exit, ssh_failure};
+#[cfg(test)]
+mod deadline_tests;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod streamed;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -40,6 +42,7 @@ struct CaptureLimits {
     stdout: usize,
     stderr: usize,
     combined: Option<usize>,
+    keep_on_deadline: bool,
 }
 
 impl CaptureLimits {
@@ -48,6 +51,7 @@ impl CaptureLimits {
             stdout,
             stderr: STDERR_LIMIT,
             combined: None,
+            keep_on_deadline: false,
         }
     }
 
@@ -56,6 +60,7 @@ impl CaptureLimits {
             stdout: limit,
             stderr: limit,
             combined: Some(limit),
+            keep_on_deadline: false,
         }
     }
 
@@ -74,6 +79,24 @@ pub(super) fn run(command: Command, deadline: Instant, limit: usize) -> Result<O
         || Ok(()),
         None,
     )
+}
+
+/// Like `run`, but reaching the deadline stops the command and returns what it printed so far,
+/// marked truncated, for walks whose partial output is still useful. The flag is true when the
+/// deadline stopped it: only that teardown kills the local process with `SIGKILL`.
+pub(super) fn run_until_deadline(
+    command: Command,
+    deadline: Instant,
+    limit: usize,
+) -> Result<(Output, bool), Failure> {
+    let limits = CaptureLimits {
+        keep_on_deadline: true,
+        ..CaptureLimits::separate(limit)
+    };
+    let output = run_command(clean(command), deadline, limits, None, || Ok(()), None)?;
+    // An output-cap cutoff also truncates and may kill, so only a passed deadline counts as a stop.
+    let stopped = output.truncated && Instant::now() >= deadline;
+    Ok((output, stopped))
 }
 
 // Picker commands have already had their environment cleared and rebuilt
@@ -181,6 +204,14 @@ fn collect<E: From<Failure>>(
         // output cannot starve the next cancellation/deadline checkpoint.
         checkpoint()?;
         if Instant::now() >= deadline {
+            if limits.keep_on_deadline && teardown(child) {
+                return Ok(Output {
+                    status: child.try_wait().ok().flatten().ok_or(Failure::Io)?,
+                    stdout: stdout.bytes,
+                    stderr: stderr.bytes,
+                    truncated: true,
+                });
+            }
             return Err(Failure::TimedOut.into());
         }
         let stdout_progress =

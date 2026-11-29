@@ -18,6 +18,7 @@ const complete = { complete: true } as const;
 const text = (contents: string, format: Record<string, unknown>) => ({
   kind: "text",
   contents,
+  length: contents.length,
   jsonBytes: Buffer.byteLength(JSON.stringify(contents)),
   format: { lossless: true, ...format },
 });

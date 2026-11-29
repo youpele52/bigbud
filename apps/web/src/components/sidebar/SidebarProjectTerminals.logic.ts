@@ -133,7 +133,8 @@ export function toRunningTerminalListRow(
 
 /**
  * The header badge: open panes as the number, background shells as a muted "+N" after it, so
- * the familiar count keeps its meaning. The tooltip spells both out.
+ * the familiar count keeps its meaning. With no open panes the badge counts background shells
+ * alone. The tooltip spells both out.
  */
 export function projectTerminalBadgeText(input: {
   readonly open: number;
@@ -147,6 +148,13 @@ export function projectTerminalBadgeText(input: {
       label: `${input.open} running ${plural}${where}`,
       tooltip: `${input.open} running ${plural}`,
     };
+  if (input.open === 0) {
+    const shells = input.background === 1 ? "terminal" : "terminals";
+    return {
+      label: `${input.background} ${shells} running in background${where}`,
+      tooltip: `${input.background} in background`,
+    };
+  }
   const tooltip = `${input.open} open · ${input.background} in background`;
   return { label: `${tooltip}${where}`, tooltip };
 }

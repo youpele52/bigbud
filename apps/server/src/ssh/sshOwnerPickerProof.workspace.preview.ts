@@ -29,9 +29,15 @@ interface OwnerPreviewInput {
   readonly executionTargetId: string;
   readonly cwd: string;
   readonly relativePath: string;
+  /** E4d: the raw path of a non-UTF-8 name. */
+  readonly relativePathBytes?: Uint8Array | undefined;
+  /** E4d: a large text may go to the app in parts. */
+  readonly delivery?: "parts" | undefined;
+  /** E4d "Reopen with encoding…". */
+  readonly encoding?: string | undefined;
 }
 
-const versionKey = (file: PickerProofWorkspaceFile) => {
+export const versionKey = (file: PickerProofWorkspaceFile) => {
   const version = file.version;
   if (!version) throw new PickerProofOwnerError("invalidOperands");
   const { sizeBytes, modifiedUnixSeconds, changedUnixSeconds, inode } = version;
@@ -61,11 +67,7 @@ function stepFailure(error: unknown): unknown {
 }
 
 function ownerPort(owner: PickerProofWorkspaceClient, input: OwnerPreviewInput): FullReadPort {
-  const paths = {
-    executionTargetId: input.executionTargetId,
-    workspaceRoot: input.cwd,
-    relativePath: input.relativePath,
-  };
+  const paths = ownerPaths(input);
   return {
     partBytes: PROOF_FILE_CHUNK_BYTES,
     readPart: async ({ offset }, signal) => {
@@ -100,6 +102,19 @@ function ownerPort(owner: PickerProofWorkspaceClient, input: OwnerPreviewInput):
 const fromHost = (access: Parameters<typeof hostWriteAccessReadOnly>[0]) => () =>
   hostWriteAccessReadOnly(access);
 
+/** The owner's path operands: text, or (E4d) the raw bytes of a non-UTF-8 name. */
+export const ownerPaths = (input: Omit<OwnerPreviewInput, "delivery" | "encoding">) => ({
+  executionTargetId: input.executionTargetId,
+  workspaceRoot: input.cwd,
+  relativePath: input.relativePath,
+  ...(input.relativePathBytes ? { relativePathBytes: input.relativePathBytes } : {}),
+});
+
+const previewOptions = (input: OwnerPreviewInput) => ({
+  parts: input.delivery === "parts",
+  encoding: input.encoding,
+});
+
 export async function readOwnerFilePreview(
   owner: PickerProofWorkspaceClient,
   input: OwnerPreviewInput,
@@ -108,12 +123,7 @@ export async function readOwnerFilePreview(
   let refusal: unknown;
   try {
     const file = await owner.readProofWorkspaceFile(
-      {
-        executionTargetId: input.executionTargetId,
-        workspaceRoot: input.cwd,
-        relativePath: input.relativePath,
-        kind: "preview",
-      },
+      { ...ownerPaths(input), kind: "preview" },
       signal,
     );
     // The owner's preview is already strict UTF-8 without NULs, hashed whole.
@@ -121,6 +131,7 @@ export async function readOwnerFilePreview(
       { kind: "complete", bytes: file.data, sha256: file.sha256 ?? "", access: file },
       fromHost(file),
       signal,
+      previewOptions(input),
     );
     if (file.sha256 !== undefined) return preview;
     // No hash (an older owner): never presented as a saveable version.
@@ -135,7 +146,7 @@ export async function readOwnerFilePreview(
   try {
     return await readFullPreview(
       ownerPort(owner, input),
-      { maxBytes: DIRECT_SSH_FULL_READ_MAX_BYTES, signal },
+      { maxBytes: DIRECT_SSH_FULL_READ_MAX_BYTES, signal, ...previewOptions(input) },
       (outcome) => fromHost(outcome.access),
     );
   } catch (error) {

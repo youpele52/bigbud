@@ -131,9 +131,44 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
                 workspace_root: "/fixture/root".into(),
                 relative_path: "data.bin".into(),
                 read: Some(read),
+                relative_path_bytes: Vec::new(),
             })),
         );
     }
+    // E4d: the stat step, and a preview by the raw bytes of a non-UTF-8 name.
+    assert_frame(
+        values,
+        "proof_workspace_stat",
+        request(Operation::WorkspaceRead(ProofWorkspaceRead {
+            workspace_root: "/fixture/root".into(),
+            relative_path: "data.bin".into(),
+            read: Some(Read::Stat(Empty {})),
+            relative_path_bytes: Vec::new(),
+        })),
+    );
+    assert_frame(
+        values,
+        "proof_workspace_preview_name_bytes",
+        request(Operation::WorkspaceRead(ProofWorkspaceRead {
+            workspace_root: "/fixture/root".into(),
+            relative_path: String::new(),
+            read: Some(Read::Preview(Empty {})),
+            relative_path_bytes: b"caf\xe9.txt".to_vec(),
+        })),
+    );
+    assert_frame(
+        values,
+        "proof_workspace_result_stat",
+        reply(Outcome::ProofWorkspaceFile(ProofWorkspaceFile {
+            data: Vec::new(),
+            size_bytes: 1_048_578,
+            truncated: false,
+            sha256: None,
+            file_writable: None,
+            folder_writable: None,
+            version: Some(version),
+        })),
+    );
     assert_frame(
         values,
         "proof_workspace_result",

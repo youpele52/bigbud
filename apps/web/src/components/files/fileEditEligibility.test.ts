@@ -106,7 +106,7 @@ describe("host-reported read-only reasons (E4a)", () => {
 
   it("uses the agreed wording", () => {
     expect(FILE_EDIT_READ_ONLY_COPY).toMatchObject({
-      nameNotUtf8: "This file's name isn't valid UTF-8, so it can't be opened or edited here yet.",
+      nameNotUtf8: "This file's name isn't valid UTF-8, so it opens read only here.",
       fileNotWritable: "You don't have permission to change this file.",
       folderNotWritable:
         "You can't save here: the folder isn't writable, so the file can't be replaced safely.",

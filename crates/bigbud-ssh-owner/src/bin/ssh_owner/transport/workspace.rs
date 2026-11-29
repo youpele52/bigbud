@@ -9,6 +9,7 @@ pub(super) mod index;
 pub(crate) mod patch_recipe;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod readiness;
+mod relative;
 pub(super) mod search;
 pub(super) mod snapshot;
 pub(super) mod staged_write;
@@ -20,6 +21,8 @@ use sha2::{Digest, Sha256};
 use std::path::Path;
 use std::time::{Duration, Instant};
 use v1::proof_workspace_read::Read as Selection;
+
+pub(super) use relative::Relative;
 
 const READ_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_PATH_BYTES: usize = 4096;
@@ -104,14 +107,14 @@ impl Read {
         }
     }
 
-    fn command(self, root: &str, relative: &str) -> String {
+    fn command<'a>(self, root: &str, relative: impl Into<Relative<'a>>) -> String {
         let (mode, offset, limit) = match self {
             Self::Preview => ("preview", 0, PREVIEW_LIMIT),
             Self::Range { offset, max_bytes } => ("range", offset, max_bytes as usize),
         };
         format!(
             "{} {mode} {offset} {limit}",
-            workspace_command(READ_SCRIPT, root, relative)
+            relative.into().command(READ_SCRIPT, root)
         )
     }
 
@@ -284,21 +287,41 @@ pub(super) fn quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', "'\\''"))
 }
 
+/// The read's path: text, or (E4d) the raw bytes of a non-UTF-8 name, never both.
+fn read_relative(operand: &v1::ProofWorkspaceRead) -> Result<Relative<'_>, ErrorCode> {
+    match (
+        operand.relative_path.is_empty(),
+        operand.relative_path_bytes.is_empty(),
+    ) {
+        (_, true) => Ok(Relative::Text(&operand.relative_path)),
+        (true, false) if relative::valid_byte_path(&operand.relative_path_bytes) => {
+            Ok(Relative::Bytes(&operand.relative_path_bytes))
+        }
+        _ => Err(ErrorCode::WorkspacePathDenied),
+    }
+}
+
 pub(super) fn read(
     transport: &Transport,
     operand: &v1::ProofWorkspaceRead,
 ) -> Result<v1::ProofWorkspaceFile, ErrorCode> {
+    let relative = read_relative(operand)?;
+    // A byte path is checked above; the root is checked here either way.
+    let (text, root_only) = match relative {
+        Relative::Text(text) => (text, false),
+        Relative::Bytes(_) => ("", true),
+    };
     let root = validate_path(
         root_authority(transport, &operand.workspace_root),
         &operand.workspace_root,
-        &operand.relative_path,
-        false,
+        text,
+        root_only,
     )?;
     if let Some(full) = full_read::FullRead::from_selection(operand.read.as_ref()) {
-        return full_read::read(transport, root, &operand.relative_path, full?);
+        return full_read::read(transport, root, relative, full?);
     }
     let read = Read::from_selection(operand.read.as_ref())?;
-    let remote = read.command(root, &operand.relative_path);
+    let remote = read.command(root, relative);
     read.decode(run(transport, &remote, READ_TIMEOUT, read.capture_limit())?)
 }
 

@@ -164,6 +164,10 @@ function decodeReadFileRequest(bytes: Uint8Array): RemoteAgentReadFileRequest {
         requireWireType(wireType, 0);
         if (reader.uint() !== 0) value.releaseLease = true;
         break;
+      case 10:
+        requireWireType(wireType, 2);
+        value.pathBytes = reader.bytesValue();
+        break;
       default:
         reader.skip(wireType);
     }

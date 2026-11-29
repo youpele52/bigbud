@@ -353,3 +353,35 @@ fn whole_machine_walk_stops_at_its_output_cap() {
     assert!(output.status.success(), "{:?}", output.status);
     assert_eq!(output.stdout.len(), FIND_MARKER.len() + 40);
 }
+
+#[test]
+fn a_whole_machine_walk_stopped_at_its_budget_answers_with_what_it_found() {
+    let mut shell = Command::new("/bin/sh");
+    shell.args([
+        "-c",
+        r"printf 'BIGBUD_WORKSPACE_INDEX_FIND_V1\000d\t./etc\000f\t./etc/hosts\000f\t./et'; exec /bin/sleep 8",
+    ]);
+    let (output, stopped) = process::run_until_deadline(
+        shell,
+        Instant::now() + Duration::from_millis(300),
+        WIRE_LIMIT,
+    )
+    .map_err(|_| "stopped walk did not return")
+    .expect("a stopped walk keeps its output");
+    assert!(stopped);
+    let result = parse_stopped(&output.stdout).expect("partial index");
+    assert!(result.truncated);
+    assert_eq!(
+        result.entries,
+        vec![entry("etc", true), entry("etc/hosts", false)]
+    );
+    // Nothing printed yet (the connection or Git probe took the budget): empty, still truncated.
+    for header in [&b""[..], &FIND_MARKER[..10]] {
+        let empty = parse_stopped(header).expect("empty partial index");
+        assert!(empty.entries.is_empty() && empty.truncated);
+    }
+    assert_eq!(
+        parse_stopped(b"BIGBUD_WORKSPACE_INDEX_FIND_V1\0x\0"),
+        Err(ErrorCode::WorkspaceReadFailed)
+    );
+}

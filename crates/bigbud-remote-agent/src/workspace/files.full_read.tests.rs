@@ -34,7 +34,7 @@ fn request<'a>(lease: &'a str, path: &'a str, offset: u64) -> FullReadRequest<'a
     FullReadRequest {
         workspace_handle: "workspace-1",
         lease,
-        path,
+        path: std::ffi::OsStr::new(path),
         offset,
         max_bytes: FULL_READ_PART_BYTES,
     }

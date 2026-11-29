@@ -34,6 +34,10 @@ message ReadFileRequest {
   // cancelled) and answer with an empty, successful response. Older agents ignore it and
   // drop the lease when it idles.
   bool release_lease = 9;
+  // E4d: the path as raw bytes, for a name that isn't valid UTF-8 (read only). Set only with
+  // an empty `path`; the agent opens it by a descriptor walk like any path (no symlinks, no
+  // `.`/`..`, no NUL or backslash). Older agents ignore it and refuse the empty `path`.
+  bytes path_bytes = 10;
 }
 
 message ReadFileResponse {

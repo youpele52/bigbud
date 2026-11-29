@@ -23,6 +23,11 @@ export interface ProjectsRpcClient {
   readonly writeFile: RpcUnaryMethod<typeof WS_METHODS.projectsWriteFile>;
   readonly writeFileProgress: RpcUnaryMethod<typeof WS_METHODS.projectsWriteFileProgress>;
   readonly writeFileUpload: RpcUnaryMethod<typeof WS_METHODS.projectsWriteFileUpload>;
+  readonly readFilePreviewPart: RpcUnaryMethod<
+    typeof WS_METHODS.projectsReadFilePreviewPart,
+    [options?: { readonly signal?: AbortSignal }]
+  >;
+  readonly statFile: RpcUnaryMethod<typeof WS_METHODS.projectsStatFile>;
   readonly entryActions: RpcUnaryMethod<typeof WS_METHODS.projectsEntryActions>;
   readonly createDirectory: RpcUnaryMethod<typeof WS_METHODS.projectsCreateDirectory>;
   readonly deleteEntry: RpcUnaryMethod<typeof WS_METHODS.projectsDeleteEntry>;

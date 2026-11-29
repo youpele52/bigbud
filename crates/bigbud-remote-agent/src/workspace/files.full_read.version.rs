@@ -70,14 +70,15 @@ fn platform_version(metadata: &Metadata) -> FileVersion {
 #[cfg(unix)]
 pub(super) fn named_version(
     workspace: &WorkspaceRoot,
-    relative_path: &str,
+    relative_os: &std::ffi::OsStr,
 ) -> Result<FileVersion, WorkspaceError> {
     use std::ffi::CString;
     use std::os::fd::AsRawFd;
     use std::os::unix::ffi::OsStrExt;
-    let relative = super::path::validate_relative_path(relative_path)?;
+    let relative_path = relative_os.to_string_lossy().into_owned();
+    let relative = super::path::validate_relative_os(relative_os)?;
     let (Some(name), Some(parent)) = (relative.file_name(), relative.parent()) else {
-        return Err(WorkspaceError::InvalidPath(relative_path.to_owned()));
+        return Err(WorkspaceError::InvalidPath(relative_path));
     };
     let Some(directory) = workspace.open_existing_directory(parent)? else {
         return Err(WorkspaceError::FileChanged);
@@ -115,9 +116,9 @@ pub(super) fn named_version(
 #[cfg(not(unix))]
 pub(super) fn named_version(
     workspace: &WorkspaceRoot,
-    relative_path: &str,
+    relative_path: &std::ffi::OsStr,
 ) -> Result<FileVersion, WorkspaceError> {
-    let current = workspace.open_file(relative_path)?;
+    let current = workspace.open_file_os(relative_path)?;
     FileVersion::of(&current.metadata().map_err(map_io)?)
 }
 

@@ -1,6 +1,6 @@
 /**
- * The `ProofWorkspaceRead` selection on the owner wire: a preview, a range, or the E4b
- * full-read steps (one 1 MiB part, and a bounded host digest segment).
+ * The `ProofWorkspaceRead` selection on the owner wire: a preview, a range, the E4b full-read
+ * steps (one 1 MiB part, and a bounded host digest segment), or the E4d version-only stat.
  *
  * @module sshOwnerPickerProof.codec.workspace.read
  */
@@ -22,7 +22,9 @@ export type WorkspaceRead =
    * E4b full read, final steps: the host's SHA-256 of `length` bytes from `offset` (both
    * multiples of 1 MiB, at most 32 MiB; clipped at the end of the file).
    */
-  | { readonly kind: "digest"; readonly offset: number; readonly length: number };
+  | { readonly kind: "digest"; readonly offset: number; readonly length: number }
+  /** E4d: the file's version only, for the "changed on disk" hint. */
+  | { readonly kind: "stat" };
 
 const alignedOffset = (offset: number) =>
   Number.isSafeInteger(offset) && offset >= 0 && offset % PROOF_FILE_CHUNK_BYTES === 0;
@@ -71,6 +73,9 @@ export function writeWorkspaceReadSelection(writer: WireWriter, read: WorkspaceR
       writer.fieldRepeatedMessage(6, digest.finish());
       break;
     }
+    case "stat":
+      writer.fieldRepeatedMessage(7, EMPTY);
+      break;
     default:
       throw new PickerProofOwnerError("invalidOperands");
   }

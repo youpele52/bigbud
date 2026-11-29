@@ -10,6 +10,7 @@
 //! that stops early (too large, binary, cancelled) releases its lease explicitly.
 
 use std::collections::{HashMap, VecDeque};
+use std::ffi::{OsStr, OsString};
 use std::fs::File;
 use std::time::{Duration, Instant};
 
@@ -40,7 +41,7 @@ pub struct FullReadPart {
 
 struct Lease {
     workspace_handle: String,
-    path: String,
+    path: OsString,
     file: File,
     version: FileVersion,
     next_offset: u64,
@@ -59,7 +60,8 @@ pub struct FullReadLeases {
 pub struct FullReadRequest<'a> {
     pub workspace_handle: &'a str,
     pub lease: &'a str,
-    pub path: &'a str,
+    /// Any path bytes (E4d: names that aren't UTF-8 are read by their bytes).
+    pub path: &'a OsStr,
     pub offset: u64,
     pub max_bytes: usize,
 }
@@ -101,7 +103,7 @@ impl FullReadLeases {
             });
         };
         if lease.workspace_handle != request.workspace_handle
-            || lease.path != request.path
+            || lease.path.as_os_str() != request.path
             || lease.next_offset != request.offset
         {
             self.leases.remove(request.lease);
@@ -156,7 +158,7 @@ fn open_lease(
     request: &FullReadRequest<'_>,
     now: Instant,
 ) -> Result<Lease, WorkspaceError> {
-    let file = workspace.open_file(request.path)?;
+    let file = workspace.open_file_os(request.path)?;
     let version = FileVersion::of(&file.metadata().map_err(map_io)?)?;
     Ok(Lease {
         workspace_handle: request.workspace_handle.to_owned(),

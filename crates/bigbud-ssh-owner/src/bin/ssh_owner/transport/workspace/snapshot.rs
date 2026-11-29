@@ -8,13 +8,18 @@ const CAPTURE_LIMIT: usize = 4 * 1024 * 1024;
 const MARKER: &[u8] = b"BIGBUD_WORKSPACE_SNAPSHOT_V1\0";
 
 // Both GNU %.9Y and BSD %.9Fm request epoch seconds with nanoseconds, and
-// neither stat dereferences links by default. Batching avoids one process per
+// neither stat dereferences links by default. BusyBox ignores the precision in
+// %.9Y (whole seconds, no `.`), so its flavour appends %y, whose time has the
+// nanoseconds, and keeps only that fraction. Batching avoids one process per
 // child; names never pass through stat's output.
 const SCRIPT: &str = r#"
 [ -d "$target" ] && cd -P "$target" && [ "$PWD" = "$target" ] || exit 3
 [ -r . ] && [ -x . ] || exit 3
 if probe=$(stat -c '%F:%s:%.9Y' . 2>/dev/null) && [ "${probe%%:*}" = directory ]; then
-  stat_flavor=gnu
+  case "${probe##*:}" in
+    *.*) stat_flavor=gnu ;;
+    *) stat_flavor=busybox ;;
+  esac
 elif probe=$(stat -f '%HT:%z:%.9Fm' . 2>/dev/null) && [ "${probe%%:*}" = Directory ]; then
   stat_flavor=bsd
 else
@@ -24,10 +29,16 @@ snapshot_batch() {
   case "$stat_flavor" in
     gnu) records=$(stat -c '%F:%s:%.9Y' "$@") || exit 1 ;;
     bsd) records=$(stat -f '%HT:%z:%.9Fm' "$@") || exit 1 ;;
+    busybox) records=$(stat -c '%F:%s:%Y.%y' "$@") || exit 1 ;;
   esac
   {
     for name do
       IFS= read -r record || exit 1
+      if [ "$stat_flavor" = busybox ]; then
+        # `type:size:seconds.YYYY-MM-DD hh:mm:ss.nnnnnnnnn +zone`; type names have no `.`.
+        fraction=${record##*.}
+        record="${record%%.*}.${fraction%% *}"
+      fi
       case "${record%%:*}" in
         directory|Directory) kind=d ;;
         'regular file'|'regular empty file'|'Regular File') kind=f ;;

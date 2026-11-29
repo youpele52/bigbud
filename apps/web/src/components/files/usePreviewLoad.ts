@@ -4,10 +4,12 @@ import type {
   ProjectFileEditCapability,
   ProjectFileTextFormat,
 } from "@bigbud/contracts/workspace/project";
+import type { ProjectFileReopenEncoding } from "@bigbud/contracts/workspace/projectReadPreview";
 import { readSshErrorDetails } from "../../lib/ssh.errorInfo";
 import { readNativeApi } from "../../rpc/nativeApi";
 import { getFileEditReadEpoch } from "./fileEditDrafts.state";
 import { presentFilesErrorMessage } from "./FilesPanel.errors";
+import { readPreviewTextParts } from "./usePreviewLoad.parts";
 
 interface PreviewState {
   fileKey: string | null;
@@ -27,12 +29,18 @@ interface PreviewState {
   errorSshDetails: SshErrorDetails | null;
   readVersion: number;
   readEpoch: number;
+  /** E4d: characters of a large text received so far, while it arrives in parts. */
+  partsProgress?: { readonly done: number; readonly total: number } | undefined;
 }
 
 interface UsePreviewLoadInput {
   cwd: string;
   relativePath: string;
   executionTargetId?: string | undefined;
+  /** E4d "Reopen with encoding…": the encoding the user chose, if any. */
+  encoding?: ProjectFileReopenEncoding | undefined;
+  /** E4d: `relativePath` names a non-UTF-8 entry by its listing escape. */
+  nameEscaped?: boolean | undefined;
   onLoadError?: ((error: unknown) => void) | undefined;
 }
 
@@ -94,6 +102,8 @@ export function usePreviewLoad({
   cwd,
   relativePath,
   executionTargetId,
+  encoding,
+  nameEscaped,
   onLoadError,
 }: UsePreviewLoadInput) {
   const fileKey = JSON.stringify([executionTargetId ?? null, cwd, relativePath]);
@@ -166,10 +176,23 @@ export function usePreviewLoad({
             cwd,
             relativePath,
             ...(executionTargetId ? { executionTargetId } : {}),
+            delivery: "parts",
+            ...(encoding ? { encoding } : {}),
+            ...(nameEscaped ? { nameEscaped: true } : {}),
           },
           { signal: controller.signal },
         )
-        .then((result) => {
+        .then(async (result) => {
+          // E4d: a large text comes in parts; the preview shows how much has arrived.
+          const contents = result.textParts
+            ? await readPreviewTextParts(api, result.textParts, controller.signal, (done, total) =>
+                setState((current) =>
+                  requestId === previewRequestIdRef.current
+                    ? { ...current, partsProgress: { done, total } }
+                    : current,
+                ),
+              )
+            : result.contents;
           setState((current) => {
             if (requestId !== previewRequestIdRef.current) {
               return current;
@@ -179,7 +202,7 @@ export function usePreviewLoad({
               fileKey,
               loading: false,
               loaded: true,
-              contents: result.contents,
+              contents,
               truncated: result.truncated,
               sizeBytes: result.sizeBytes ?? null,
               sha256: result.sha256 ?? null,
@@ -240,7 +263,7 @@ export function usePreviewLoad({
       inFlightRef.current = { fileKey, controller, promise: read, trailing: null };
       return read;
     },
-    [cwd, executionTargetId, fileKey, onLoadError, relativePath],
+    [cwd, encoding, executionTargetId, fileKey, nameEscaped, onLoadError, relativePath],
   );
   useEffect(() => {
     latestLoadRef.current = loadPreview;

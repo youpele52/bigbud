@@ -240,6 +240,8 @@ export function changeFileEditDraft(key: string, contents: string) {
   const entry = entries.get(key);
   if (!entry) return;
   entry.revision++;
+  // A patch still being built for older text is stale: stop it (the save restarts).
+  entry.patchAbort?.abort();
   // An encoding refusal wrote nothing: editing the character away saves again.
   const encodingStop = entry.draft.saveAsUtf8 === true && !entry.failure;
   const status =

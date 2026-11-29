@@ -56,6 +56,17 @@ checks() {
         [ "$name" = com.apple.provenance ] || say refused attributes
       done ;;
   esac
+  # Linux, when the tools exist: BusyBox ls never shows `+`, and no ls marks a user xattr.
+  # Any extended ACL or extended attribute is refused; only the SELinux label is ignored.
+  if command -v getfacl >/dev/null 2>&1; then
+    acl=$(getfacl -cs -- "$target" 2>/dev/null)
+    [ -z "$acl" ] || say refused attributes
+  fi
+  if command -v getfattr >/dev/null 2>&1; then
+    names=$(getfattr -m - --absolute-names -- "$target" 2>/dev/null |
+      sed '/^#/d;/^$/d;/^security\.selinux$/d')
+    [ -z "$names" ] || say refused attributes
+  fi
 }
 # fsync one file (dd conv=fsync: GNU, BSD/macOS, BusyBox), else Perl, else a global sync.
 fsync_file() {

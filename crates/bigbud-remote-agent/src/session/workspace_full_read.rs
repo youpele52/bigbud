@@ -31,22 +31,25 @@ impl AgentSession {
                 None => Err(SessionError::UnknownWorkspace(
                     request.workspace_handle.clone(),
                 )),
-                Some(workspace) => {
-                    let read = FullReadRequest {
-                        workspace_handle: &request.workspace_handle,
-                        lease: &request.read_lease,
-                        path: &request.path,
-                        offset: request.offset,
-                        max_bytes: usize::try_from(request.max_bytes).unwrap_or(usize::MAX),
-                    };
-                    let part = self.full_reads.read(workspace, &read, Instant::now());
-                    let access = if request.offset == 0 && part.is_ok() {
-                        full_read_write_access(workspace, &request.path)
-                    } else {
-                        None
-                    };
-                    Ok(part.map(|part| (part, access)))
-                }
+                Some(workspace) => Ok(super::workspace_handlers::read_file_path(&request)
+                    .and_then(|path| {
+                        let read = FullReadRequest {
+                            workspace_handle: &request.workspace_handle,
+                            lease: &request.read_lease,
+                            path,
+                            offset: request.offset,
+                            max_bytes: usize::try_from(request.max_bytes).unwrap_or(usize::MAX),
+                        };
+                        let part = self.full_reads.read(workspace, &read, Instant::now());
+                        // A byte path (E4d) is never saved, so its write verdict isn't asked.
+                        let text = request.path_bytes.is_empty();
+                        let access = if request.offset == 0 && text && part.is_ok() {
+                            full_read_write_access(workspace, &request.path)
+                        } else {
+                            None
+                        };
+                        part.map(|part| (part, access))
+                    })),
             }
         };
         self.accepted_operations.remove(&operation_id);

@@ -35,7 +35,14 @@ message ProofWorkspaceRead {
     // changed during the read is never presented as one version. Segments keep each owner
     // step short, so the client can stop between them.
     ProofFileDigest digest = 6;
+    // E4d "changed on disk" hint: the file's version only (no data, no hash), one short step.
+    Empty stat = 7;
   }
+  // E4d: the path as raw bytes, for a name that isn't valid UTF-8 (opened read only). Set
+  // only with an empty `relative_path`; the owner validates it byte-wise (no NUL, no `\`,
+  // no empty, `.` or `..` component, at most 4096 bytes) and passes it to the host only as an
+  // octal-escaped argument the fixed recipe decodes with `printf %b`.
+  bytes relative_path_bytes = 8;
 }
 
 message ProofFileRange {
@@ -76,8 +83,8 @@ message ProofWorkspaceFile {
   // identity. Absent claims nothing (older owners, ranges).
   optional bool file_writable = 5;
   optional bool folder_writable = 6;
-  // Chunk and digest only (E4b): the file's version. A digest carries `sha256` (host-side,
-  // the requested segment) and no data.
+  // Chunk, digest and stat only (E4b, E4d): the file's version. A digest carries `sha256`
+  // (host-side, the requested segment) and no data; a stat carries neither.
   optional ProofFileVersion version = 7;
 }
 

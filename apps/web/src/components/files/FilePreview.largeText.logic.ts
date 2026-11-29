@@ -63,3 +63,15 @@ export function clipLargeLine(contents: string, start: number, end: number) {
   if (last >= 0xd800 && last <= 0xdbff) cut -= 1;
   return { text: contents.slice(start, cut), hidden: end - cut };
 }
+
+/** E4d: the large view's one-time notice (no mode switch; dismissed once per session). */
+export const LARGE_VIEW_NOTICE =
+  "Large file: colours cover the lines on screen, and annotations are off.";
+
+/** The loader's label; with E4d parts, how much of the text has arrived. */
+export function previewLoadingLabel(
+  progress: { readonly done: number; readonly total: number } | undefined,
+): string {
+  if (!progress || progress.total <= 0) return "Loading file preview...";
+  return `Loading file preview... ${Math.floor((progress.done / progress.total) * 100)}%`;
+}

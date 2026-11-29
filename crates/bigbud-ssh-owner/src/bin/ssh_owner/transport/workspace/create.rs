@@ -5,6 +5,9 @@ use v1::proof_workspace_create_result::Outcome;
 
 const RECIPE: &str = include_str!("create_recipe.py");
 const ACK_LIMIT: usize = b"BIGBUD_WORKSPACE_CREATE_V1 invalidRequest\n".len();
+// A host without python3 answers 126 before the recipe starts, so nothing changed.
+const LAUNCH: &str =
+    r#"[ -x /usr/bin/python3 ] || exit 126; exec /usr/bin/python3 -I -B -c "$0" "$@""#;
 
 pub(in super::super::super) fn run(
     transport: &Transport,
@@ -22,7 +25,8 @@ pub(in super::super::super) fn run(
         return Err(ErrorCode::InvalidOperands);
     }
     let remote = format!(
-        "/usr/bin/python3 -I -B -c {} {} {} {size}",
+        "/bin/sh -c {} {} {} {} {size}",
+        quote(LAUNCH),
         quote(RECIPE),
         quote(root),
         quote(&operand.relative_path),
@@ -44,6 +48,9 @@ pub(in super::super::super) fn run(
 }
 
 fn decode(output: process::Output) -> Result<v1::ProofWorkspaceCreateResult, ErrorCode> {
+    if output.status.code() == Some(126) && output.stdout.is_empty() {
+        return Err(ErrorCode::WorkspaceHostToolUnavailable);
+    }
     if output.truncated || !output.status.success() {
         return Err(ErrorCode::OutcomeUnknown);
     }
@@ -89,7 +96,12 @@ fn create_ack_requires_exact_marker_and_successful_exit() {
         reply(255, created, false),
         reply(0, created, true),
         reply(0, &created[..created.len() - 1], false),
+        reply(126, created, false),
     ] {
         assert_eq!(result.unwrap_err(), ErrorCode::OutcomeUnknown);
     }
+    assert_eq!(
+        reply(126, b"", false).unwrap_err(),
+        ErrorCode::WorkspaceHostToolUnavailable
+    );
 }

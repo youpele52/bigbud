@@ -1,5 +1,6 @@
 import type { ProjectId, ThreadId } from "@bigbud/contracts";
 import type { TerminalRemoteSession } from "@bigbud/contracts/workspace/terminal.remote.ts";
+import { useEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
 
 import { useStore } from "../../stores/main";
@@ -22,10 +23,26 @@ const NO_SESSIONS: ReadonlyArray<TerminalRemoteSession> = [];
 const NO_THREADS: ReadonlyArray<string> = [];
 
 /**
+ * Warms the host's inventory when the header mounts and when the window regains focus, so a
+ * project whose only shells run in the background still shows a badge (there is no badge to
+ * hover until then). The shared cache's freshness window and in-flight request make repeats
+ * no-ops: one request per host however many projects use it, and never a poll.
+ */
+function useWarmRemoteInventory(target: string | undefined): void {
+  useEffect(() => {
+    if (!target) return;
+    const warm = () => void prefetchRemoteInventory(target);
+    warm();
+    window.addEventListener("focus", warm);
+    return () => window.removeEventListener("focus", warm);
+  }, [target]);
+}
+
+/**
  * A remote-agent workspace's shells running in the background: the host's cached inventory
- * (filled when the popover opens or the badge is hovered, never polled), limited to the
- * project's live threads and minus the terminals already listed as open. Other workspaces get
- * no rows and make no requests.
+ * (warmed on mount and focus, refreshed when the popover opens or the badge is hovered, never
+ * polled), limited to the project's live threads and minus the terminals already listed as
+ * open. Other workspaces get no rows and make no requests.
  */
 export function useBackgroundProjectTerminals(input: {
   readonly projectId: ProjectId | null;
@@ -37,6 +54,7 @@ export function useBackgroundProjectTerminals(input: {
       ? input.executionTargetId
       : undefined;
   const remote = useRemoteTerminals({ target });
+  useWarmRemoteInventory(target);
   const sessions = useRemoteInventoryCache((state) =>
     target ? (state.byTarget[target]?.sessions ?? NO_SESSIONS) : NO_SESSIONS,
   );

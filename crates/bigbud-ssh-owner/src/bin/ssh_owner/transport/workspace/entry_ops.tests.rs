@@ -145,4 +145,17 @@ fn acknowledgements_require_the_exact_marker() {
         decode_info(output(0, b"BIGBUD_WORKSPACE_INFO_V1 5 0 0 0\n")).unwrap_err(),
         ErrorCode::WorkspaceReadFailed
     );
+    // The python3 guard's 126 means nothing ran; a 126 with output proves nothing.
+    assert_eq!(
+        decode_info(output(126, b"")).unwrap_err(),
+        ErrorCode::WorkspaceHostToolUnavailable
+    );
+    assert_eq!(
+        decode_change(output(126, b"")).unwrap_err(),
+        ErrorCode::WorkspaceHostToolUnavailable
+    );
+    assert_eq!(
+        decode_change(output(126, b"BIGBUD_WORKSPACE_CHANGE_V1 1\n")).unwrap_err(),
+        ErrorCode::OutcomeUnknown
+    );
 }

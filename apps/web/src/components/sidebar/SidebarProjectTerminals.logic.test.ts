@@ -112,4 +112,15 @@ describe("project terminal list", () => {
       tooltip: "1 open · 10 in background",
     });
   });
+
+  it("counts background shells alone when no pane is open", () => {
+    expect(projectTerminalBadgeText({ open: 0, background: 3, title: "Proj" })).toEqual({
+      label: "3 terminals running in background in Proj",
+      tooltip: "3 in background",
+    });
+    expect(projectTerminalBadgeText({ open: 0, background: 1 })).toEqual({
+      label: "1 terminal running in background",
+      tooltip: "1 in background",
+    });
+  });
 });

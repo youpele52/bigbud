@@ -5,6 +5,7 @@ import { useServerConfig } from "../../rpc/serverState";
 import { getFilePreviewWatchRelativePath } from "./FilePreview.logic";
 import { useFilesPanelRefreshContext } from "./FilesPanelRefreshCoordinator";
 import { createDebouncedFilePreviewRefresh } from "./useFilePreviewRefresh.logic";
+import { useFilePreviewDiskPoll } from "./useFilePreviewDiskPoll";
 import {
   shouldRetryWorkspaceDirectoryWatch,
   supportsWorkspaceDirectoryWatch,
@@ -18,6 +19,8 @@ interface FilePreviewRefreshInput {
 
 interface UseFilePreviewRefreshInput extends FilePreviewRefreshInput {
   readonly refreshPreview: () => void;
+  /** E4d: the path is a non-UTF-8 entry's listing escape. */
+  readonly nameEscaped?: boolean | undefined;
   /** The shown read's size and version: a large file is not re-read on every change. */
   readonly sizeBytes?: number | null;
   readonly readVersion?: number;
@@ -56,6 +59,7 @@ export function useFilePreviewRefresh({
   refreshPreview: readAgain,
   sizeBytes = null,
   readVersion = 0,
+  nameEscaped,
 }: UseFilePreviewRefreshInput) {
   const manual = sizeBytes !== null && sizeBytes > FILE_PREVIEW_AUTO_REFRESH_MAX_BYTES;
   const readKey = `${JSON.stringify([executionTargetId ?? null, cwd, relativePath])}@${readVersion}`;
@@ -113,6 +117,16 @@ export function useFilePreviewRefresh({
       unsubscribe();
     };
   }, [cwd, executionTargetId, refreshContext, relativePath, remoteAgentWatchEnabled]);
+
+  // E4d: Direct SSH has no watcher; the open file's size and mtime are polled instead.
+  useFilePreviewDiskPoll({
+    cwd,
+    relativePath,
+    executionTargetId,
+    nameEscaped,
+    readVersion,
+    onChanged: () => debouncedRefreshRef.current.schedule(),
+  });
 
   // Cleared by any newer read (its version differs) or another file.
   return { changedOnDisk: changedRead === readKey, reload };

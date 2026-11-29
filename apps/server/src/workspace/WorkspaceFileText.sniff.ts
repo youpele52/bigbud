@@ -78,6 +78,12 @@ function hasSignature(bytes: Uint8Array): boolean {
 }
 
 /** Byte order marks, longest first (UTF-32LE starts with the UTF-16LE mark). */
+/** E4d: the length of a BOM at the start of `bytes` that names `label` itself, else 0. */
+export function matchingBomBytes(bytes: Uint8Array, label: string): number {
+  const marked = bom(bytes);
+  return marked?.kind === "bom" && marked.encoding === label ? marked.bomBytes : 0;
+}
+
 function bom(bytes: Uint8Array): Sniff | undefined {
   if (startsWith(bytes, [0xef, 0xbb, 0xbf])) return { kind: "bom", encoding: "utf-8", bomBytes: 3 };
   if (startsWith(bytes, [0xff, 0xfe, 0x00, 0x00]))

@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import { ExecutionTargetId, PositiveInt, TrimmedNonEmptyString } from "../core/baseSchemas";
 import { SshErrorInfo } from "../server/server.sshErrorDetails";
 import { ProjectWriteFilePatch, ProjectWriteFileRefusal } from "./projectWritePatch";
+import { ProjectFileReopenEncoding, ProjectPreviewTextParts } from "./projectReadPreview";
 
 const PROJECT_SEARCH_ENTRIES_MAX_LIMIT = 200;
 const PROJECT_SEARCH_FILE_CONTENTS_MAX_LIMIT = 100;
@@ -198,6 +199,12 @@ export const ProjectReadFilePreviewInput = Schema.Struct({
   executionTargetId: Schema.optional(ExecutionTargetId),
   cwd: FilesystemPath,
   relativePath: FilesystemPath.check(Schema.isMaxLength(4096)),
+  /** E4d: a large text may come back as `textParts` instead of one `contents` string. */
+  delivery: Schema.optional(Schema.Literal("parts")),
+  /** E4d "Reopen with encoding…": decode strictly with this encoding instead of detecting. */
+  encoding: Schema.optional(ProjectFileReopenEncoding),
+  /** E4d: `relativePath` names a non-UTF-8 entry by its listing escape (read only). */
+  nameEscaped: Schema.optional(Schema.Boolean),
 });
 export type ProjectReadFilePreviewInput = typeof ProjectReadFilePreviewInput.Type;
 
@@ -221,10 +228,12 @@ export const ProjectFileEditReadOnlyReason = Schema.Literals([
    * duplicates, JIS X 0212), or a non-UTF-8 file on a backend without patch saves (E4c).
    */
   "encodingNotSaveable",
-  /** E4b: the text encoding couldn't be identified; "Reopen with encoding…" comes in E4d. */
+  /** E4b: the text encoding couldn't be identified; "Reopen with encoding…" lets the user pick. */
   "encodingUnknown",
   /** E4b: the file kept changing while it was read (a growing log); its start is shown. */
   "fileChanging",
+  /** E4d: the file isn't valid text in the encoding chosen with "Reopen with encoding…". */
+  "encodingInvalid",
 ]);
 export type ProjectFileEditReadOnlyReason = typeof ProjectFileEditReadOnlyReason.Type;
 
@@ -266,6 +275,8 @@ export const ProjectReadFilePreviewResult = Schema.Struct({
   edit: Schema.optional(ProjectFileEditCapability),
   /** The detected encoding, byte order mark and line endings, when the text was decoded. */
   textFormat: Schema.optional(ProjectFileTextFormat),
+  /** E4d: the text is fetched in parts (`contents` is empty); only with `delivery: "parts"`. */
+  textParts: Schema.optional(ProjectPreviewTextParts),
 });
 export type ProjectReadFilePreviewResult = typeof ProjectReadFilePreviewResult.Type;
 

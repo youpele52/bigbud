@@ -54,4 +54,8 @@ pub(crate) const ERROR_CODES: &[(&str, ErrorCode)] = &[
         ErrorCode::WorkspaceHashToolUnavailable,
     ),
     ("workspace_read_timed_out", ErrorCode::WorkspaceReadTimedOut),
+    (
+        "workspace_host_tool_unavailable",
+        ErrorCode::WorkspaceHostToolUnavailable,
+    ),
 ];

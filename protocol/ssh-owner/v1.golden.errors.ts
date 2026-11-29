@@ -52,4 +52,5 @@ export const errorCases = {
   error_workspace_file_changed: error(95),
   error_workspace_hash_tool_unavailable: error(96),
   error_workspace_read_timed_out: error(97),
+  error_workspace_host_tool_unavailable: error(98),
 } satisfies Record<string, Message>;

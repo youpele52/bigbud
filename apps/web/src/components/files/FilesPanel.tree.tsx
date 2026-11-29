@@ -46,16 +46,17 @@ export function renderFilesPanelTree(props: FilesPanelTreeProps): ReactNode {
     const showNestedLoading = nestedState?.loading && nestedEntries.length === 0;
     const name = entryName(entry);
     const isDirectory = entry.kind === "directory";
-    // An escaped non-UTF-8 name (E4a) is shown read only: its path names no real file, so
-    // it is never opened, expanded, dragged or offered file actions.
+    // An escaped non-UTF-8 name (E4a) is shown read only. A file opens read only by its raw
+    // bytes (E4d); a folder never expands, and neither is dragged or offered file actions.
     const undecodable = entry.nameNotUtf8 === true;
+    const inert = undecodable && isDirectory;
 
     return (
       <div key={entry.path}>
         <button
           type="button"
           aria-current={!isDirectory && props.previewPath === entry.path ? "page" : undefined}
-          aria-disabled={undecodable || undefined}
+          aria-disabled={inert || undefined}
           title={undecodable ? FILE_EDIT_READ_ONLY_COPY.nameNotUtf8 : undefined}
           draggable={!undecodable}
           onDragStart={(event) => {
@@ -68,7 +69,7 @@ export function renderFilesPanelTree(props: FilesPanelTreeProps): ReactNode {
             });
           }}
           onClick={() => {
-            if (undecodable) return;
+            if (inert) return;
             if (isDirectory) {
               props.onToggleDirectory(entry);
               return;
@@ -76,7 +77,7 @@ export function renderFilesPanelTree(props: FilesPanelTreeProps): ReactNode {
             props.onOpenFile(entry);
           }}
           onDoubleClick={() => {
-            if (undecodable || isDirectory) return;
+            if (isDirectory) return;
             props.onOpenFile(entry);
           }}
           onContextMenu={(event) => {
@@ -92,7 +93,7 @@ export function renderFilesPanelTree(props: FilesPanelTreeProps): ReactNode {
           }}
           className={cn(
             "flex w-full cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left hover:bg-accent/40",
-            undecodable && "cursor-default hover:bg-transparent",
+            inert && "cursor-default hover:bg-transparent",
             !isDirectory &&
               props.previewPath === entry.path &&
               "bg-accent/45 text-accent-foreground",

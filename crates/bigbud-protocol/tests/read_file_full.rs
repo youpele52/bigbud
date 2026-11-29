@@ -30,6 +30,7 @@ fn fixtures() -> Vec<(&'static str, v1::frame::Payload)> {
                 max_bytes: 1_032_192,
                 read_lease: "lease-1".to_owned(),
                 release_lease: false,
+                path_bytes: Vec::new(),
             }),
         ),
         (
@@ -44,6 +45,23 @@ fn fixtures() -> Vec<(&'static str, v1::frame::Payload)> {
                 max_bytes: 0,
                 read_lease: "lease-1".to_owned(),
                 release_lease: true,
+                path_bytes: Vec::new(),
+            }),
+        ),
+        // E4d: a read by the raw bytes of a non-UTF-8 name; `path` is empty.
+        (
+            "read_file_request_name_bytes",
+            ReadFileRequest(v1::ReadFileRequest {
+                request_id: "read-5".to_owned(),
+                operation_id: "full-read-2-0".to_owned(),
+                request_digest: vec![7],
+                workspace_handle: "workspace-1".to_owned(),
+                path: String::new(),
+                offset: 0,
+                max_bytes: 1_032_192,
+                read_lease: "lease-2".to_owned(),
+                release_lease: false,
+                path_bytes: b"caf\xe9.txt".to_vec(),
             }),
         ),
         (

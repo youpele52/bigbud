@@ -9,9 +9,9 @@ export const MAX_EDIT_BYTES = 512 * 1024;
 export const SAVE_DELAY_MS = 650;
 
 /**
- * Autosave pause for a draft of `length` characters (review finding 13): every save of a large
- * file encodes, diffs and hashes it on the main thread, so large drafts wait for a longer pause
- * in typing. Moving that work off the main thread is part of E4d.
+ * Autosave pause for a draft of `length` characters (review finding 13). The encode, diff and
+ * hash run in the patch worker (E4d), but each save still copies the draft to it and moves the
+ * file across the network, so large drafts wait for a longer pause in typing.
  */
 export function saveDelayFor(length: number): number {
   if (length >= 32 * 1024 * 1024) return 5_000;
@@ -88,6 +88,8 @@ export interface DraftEntry {
   writeFormat?: ProjectFileTextFormat;
   /** The base hash whose re-encoded text was checked against the disk bytes. */
   verifiedBase?: string;
+  /** E4d: cancels the patch build of the save in progress when a newer edit arrives. */
+  patchAbort?: AbortController;
 }
 
 /** The largest draft a save may send for this entry. */

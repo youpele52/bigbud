@@ -11,6 +11,7 @@ fn workspace_read() -> Operation {
         workspace_root: "/fixture/root".into(),
         relative_path: "a.txt".into(),
         read: Some(proof_workspace_read::Read::Preview(Empty {})),
+        relative_path_bytes: Vec::new(),
     })
 }
 

@@ -6,8 +6,8 @@ const id = bytes("0123456789abcdef0123456789abcdef");
 
 /**
  * E4c patch saves over Direct SSH: Request 220 `workspace_patch` (begin with one edit, a part,
- * a commit) and Reply 120 `workspace_patch_state` (committed, and a conflict with the host's
- * current SHA-256), and the HelloAccepted capability that announces them.
+ * a commit) and Reply 120 `workspace_patch_state` (committed, a conflict with the host's current
+ * SHA-256, and too many live saves), and the HelloAccepted capability that announces them.
  */
 export function workspacePatchWireCases(request: Frame, reply: Frame): Record<string, Message> {
   return {
@@ -53,6 +53,13 @@ export function workspacePatchWireCases(request: Frame, reply: Frame): Record<st
       [2, 5],
       [5, 1],
       [6, bytes("ef".repeat(32))],
+    ]),
+    // E4c second review: `begin` refused because every upload slot of the target holds a live
+    // save (WorkspacePatchRefusal 16 `TOO_MANY_SAVES`), reported as aborted with nothing held.
+    workspace_patch_state_too_many_saves: reply(120, [
+      [1, id],
+      [2, 5],
+      [5, 16],
     ]),
     // Review finding 16: the owner announces patch saves (HelloAccepted field 14).
     hello_accepted_capabilities: [

@@ -48,6 +48,7 @@ import {
   readOnlyFileEdit,
 } from "../fileEditCapability.ts";
 import { readRemoteFile } from "./WorkspaceRuntime.remote.read.ts";
+import { ESCAPED_NAME_REFUSED, entryPathBytes } from "../../workspace/WorkspaceEntryNameEscape.ts";
 import {
   withRemoteReadReconnect,
   type RemoteWorkspaceReadResolver,
@@ -109,8 +110,17 @@ function partFailure(cause: unknown): unknown {
  * Parts on one connection; a lost connection replays the whole read once (the caller). The
  * workspace is opened once per read and opened again only when the agent no longer knows it.
  */
+/** The agent's path operands: text, or (E4d) the raw bytes of a non-UTF-8 name. */
+function agentPath(preview: ProjectReadFilePreviewInput) {
+  if (!preview.nameEscaped) return { path: preview.relativePath };
+  const pathBytes = entryPathBytes(preview.relativePath);
+  if (!pathBytes) throw new Error(ESCAPED_NAME_REFUSED);
+  return { path: "", pathBytes };
+}
+
 function agentPort(input: RemotePreviewInput, client: RemoteAgentWorkspaceClient): FullReadPort {
   const { preview, operationId } = input;
+  const target = agentPath(preview);
   const requestDigest = remoteAgentRequestDigest(preview);
   let handle: string | undefined;
   const workspace = async (reopen: boolean) => {
@@ -126,7 +136,7 @@ function agentPort(input: RemotePreviewInput, client: RemoteAgentWorkspaceClient
   ) =>
     client.readFile({
       workspaceHandle,
-      path: preview.relativePath,
+      ...target,
       operationId: `${operationId}-${attempt}-${offset}`,
       requestDigest,
       offset,
@@ -161,7 +171,7 @@ function agentPort(input: RemotePreviewInput, client: RemoteAgentWorkspaceClient
       void client
         .readFile({
           workspaceHandle: handle,
-          path: preview.relativePath,
+          ...target,
           operationId: `${operationId}-${attempt}-release`,
           requestDigest,
           offset: 1,
@@ -183,7 +193,7 @@ async function legacyOutcome(
   const response = await readRemoteFile({
     client,
     workspaceHandle: await input.open(client, input.target, preview.cwd),
-    path: preview.relativePath,
+    ...agentPath(preview),
     operationId: input.operationId,
     requestDigest: remoteAgentRequestDigest(preview),
     offset: 0,
@@ -217,6 +227,8 @@ async function previewOn(
     (outcome: FullReadOutcome) =>
     (format: WorkspaceTextFormat): ProjectFileEditCapability => {
       if (!canWrite) return readOnlyFileEdit("agentTooOld");
+      // E4d: a non-UTF-8 name is read by its bytes and never saved.
+      if (input.preview.nameEscaped) return readOnlyFileEdit("nameNotUtf8");
       const access = outcome.kind === "complete" ? outcome.access : {};
       if (!isEditableRelativePath(input.preview.relativePath))
         return hostWriteAccessReadOnly(access) ?? readOnlyFileEdit("unsupportedTarget");
@@ -227,15 +239,17 @@ async function previewOn(
         ? guardedFileEdit
         : readOnlyFileEdit("encodingNotSaveable");
     };
+  // E4d: a large text may go to the app in parts; "Reopen with encoding…" forces a label.
+  const options = { parts: input.preview.delivery === "parts", encoding: input.preview.encoding };
   if (!client.connection.supportsCapability(REMOTE_AGENT_FULL_READ_CAPABILITY)) {
     const outcome = await legacyOutcome(input, client);
-    return previewFromFullRead(outcome, utf8Edit(outcome), input.signal);
+    return previewFromFullRead(outcome, utf8Edit(outcome), input.signal, options);
   }
   const release = await slotsFor(client.connection).acquire(1, input.signal);
   try {
     return await readFullPreview(
       agentPort(input, client),
-      { maxBytes: REMOTE_AGENT_FULL_READ_MAX_BYTES, signal: input.signal },
+      { maxBytes: REMOTE_AGENT_FULL_READ_MAX_BYTES, signal: input.signal, ...options },
       utf8Edit,
     );
   } finally {

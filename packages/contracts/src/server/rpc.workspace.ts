@@ -1,6 +1,7 @@
 import * as Rpc from "effect/unstable/rpc/Rpc";
 
 import { WS_METHODS } from "../constants/websocket.constant";
+import { WsProjectsReadPreviewRpcs } from "./rpc.workspace.readPreview";
 import {
   KanbanCard,
   KanbanCreateError,
@@ -223,8 +224,12 @@ export const WsTeachListProjectsRpc = Rpc.make(WS_METHODS.teachListProjects, {
   error: TeachListProjectsError,
 });
 
-/** E4c patch-save companions of `projects.writeFile` (progress polling, upload parts). */
+/**
+ * E4c patch-save companions of `projects.writeFile` (progress polling, upload parts), and the
+ * E4d preview companions (text parts, file stat).
+ */
 export const WsProjectsWritePatchRpcs = [
   WsProjectsWriteFileProgressRpc,
   WsProjectsWriteFileUploadRpc,
+  ...WsProjectsReadPreviewRpcs,
 ] as const;

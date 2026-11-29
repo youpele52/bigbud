@@ -88,6 +88,8 @@ const messages: Partial<Record<PickerProofOwnerErrorCode, string>> = {
   ownerArtifactMismatch:
     "The running SSH connection service belongs to another bigbud installation or build and was not used. bigbud starts its own; if SSH stays unavailable, quit the other bigbud and retry.",
   storageUnavailable: "bigbud's SSH connection service could not read its saved connection state.",
+  workspaceHostToolUnavailable:
+    "The remote host is missing a program this action needs (python3 at /usr/bin/python3). Nothing was changed. Install python3 on the host and retry.",
   outcomeUnknown:
     "bigbud's SSH connection service could not confirm whether this action finished. It was not retried.",
   versionIncompatible:

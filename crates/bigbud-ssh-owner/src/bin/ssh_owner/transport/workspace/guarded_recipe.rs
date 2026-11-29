@@ -12,6 +12,10 @@ use std::{
 const RECIPE: &str =
     include_str!("../../../../../../../protocol/ssh-owner/workspace-write-guarded.py");
 const PREFIX: &[u8] = b"BIGBUD_GUARDED_WRITE_V1 ";
+// A host without python3 gets the recipe's own typed refusal; nothing ran.
+const LAUNCH: &str = "[ -x /usr/bin/python3 ] || \
+{ printf 'BIGBUD_GUARDED_WRITE_V1 terminal hostToolUnavailable\\n'; exit 0; }; \
+exec /usr/bin/python3 -I -B -c \"$0\" \"$@\"";
 const ACK_LIMIT: usize = PREFIX.len() + b"saved inPlace ".len() + 64 + 1;
 const WRITE_LIMIT: usize = 512 * 1024;
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -115,7 +119,8 @@ impl StagedWrite<'_> {
         }
         // Quote every argument, including the exact generated root with spaces and punctuation.
         Ok(format!(
-            "exec /usr/bin/python3 -I -B -c {} {} {} {} {:x} {:x} {}",
+            "/bin/sh -c {} {} {} {} {} {:x} {:x} {}",
+            quote(LAUNCH),
             quote(RECIPE),
             quote(self.root),
             quote(self.path),

@@ -51,6 +51,7 @@ fn request(
                 max_bytes: 2 * 1024 * 1024,
                 read_lease: lease.to_owned(),
                 release_lease,
+                path_bytes: Vec::new(),
             })),
         })
         .unwrap();

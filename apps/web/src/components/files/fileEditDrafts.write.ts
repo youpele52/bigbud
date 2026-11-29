@@ -95,7 +95,16 @@ async function save(entry: DraftEntry): Promise<void> {
     };
     let request: ProjectWriteFileInput;
     if (patching) {
-      const built = await buildDraftPatch(entry, contents);
+      // E4d: a newer edit cancels this build; the save then starts over with it.
+      const abort = new AbortController();
+      entry.patchAbort = abort;
+      const built = await buildDraftPatch(entry, contents, abort.signal);
+      if (entry.patchAbort === abort) delete entry.patchAbort;
+      if (built.kind === "cancelled") {
+        entry.writing = false;
+        update(entry, { ...entry.draft, status: "pending" });
+        return;
+      }
       if (built.kind !== "patch") {
         entry.writing = false;
         update(entry, {

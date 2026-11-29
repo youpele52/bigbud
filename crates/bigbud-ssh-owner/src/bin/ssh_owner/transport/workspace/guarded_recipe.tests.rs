@@ -34,7 +34,7 @@ fn decode(status: i32, bytes: impl Into<Vec<u8>>, truncated: bool) -> Outcome {
 fn command_uses_exact_scope_operands_and_only_the_fixed_interpreter() {
     let write = request();
     let command = write.command(Some(Path::new(write.root))).unwrap();
-    assert!(command.starts_with("exec /usr/bin/python3 -I -B -c '"));
+    assert!(command.starts_with(&format!("/bin/sh -c {} '", quote(LAUNCH))));
     assert!(command.ends_with(&format!(
         "' '{}' '{}' '{OP}' {} {} 9",
         write.root,

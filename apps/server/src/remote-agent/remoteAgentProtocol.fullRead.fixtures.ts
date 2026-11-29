@@ -35,6 +35,24 @@ export const fullReadGoldenFrames: ReadonlyArray<readonly [string, RemoteAgentFr
       },
     },
   ],
+  // E4d: a read by the raw bytes of a name that isn't UTF-8 ("caf\xE9.txt"); `path` is empty.
+  [
+    "read_file_request_name_bytes",
+    {
+      type: "readFileRequest",
+      value: {
+        requestId: "read-5",
+        operationId: "full-read-2-0",
+        requestDigest: new Uint8Array([7]),
+        workspaceHandle: "workspace-1",
+        path: "",
+        offset: 0,
+        maxBytes: 1_032_192,
+        readLease: "lease-2",
+        pathBytes: new Uint8Array([0x63, 0x61, 0x66, 0xe9, 0x2e, 0x74, 0x78, 0x74]),
+      },
+    },
+  ],
   [
     "read_file_response_full_read_part",
     {

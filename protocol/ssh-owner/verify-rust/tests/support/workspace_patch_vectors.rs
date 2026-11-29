@@ -76,6 +76,15 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
                 ..Default::default()
             })),
         ),
+        (
+            "workspace_patch_state_too_many_saves",
+            reply(Outcome::WorkspacePatchState(v1::WorkspacePatchState {
+                upload_id: id.clone(),
+                state: 5,
+                refusal: v1::WorkspacePatchRefusal::TooManySaves as i32,
+                ..Default::default()
+            })),
+        ),
     ] {
         assert_frame(values, name, payload);
     }

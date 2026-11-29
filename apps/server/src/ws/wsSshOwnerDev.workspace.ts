@@ -10,7 +10,6 @@ import {
   workspaceDirectoryForPickerProof,
   workspaceIndexForPickerProof,
   workspaceMutationWatchForPickerProof,
-  workspaceReadsForPickerProof,
 } from "../ssh/sshOwnerPickerProof.workspace.ts";
 import type { WorkspaceFilesShape } from "../workspace-runtime/Services/WorkspaceFiles.ts";
 import type { WorkspaceRuntimeShape } from "../workspace-runtime/Services/WorkspaceRuntime.ts";
@@ -19,7 +18,6 @@ import { limitSearchResult } from "../workspace/Layers/WorkspaceFileSystem.searc
 import { watchRemoteDirectoryViaSsh } from "../workspace/Layers/WorkspaceFileSystem.remoteWatch.ts";
 import { rankWorkspaceIndex } from "../workspace/Layers/WorkspaceEntriesSearch.ts";
 import { WorkspaceEntriesError } from "../workspace/Services/WorkspaceEntries.ts";
-import type { WorkspaceFileReadOwnerShape } from "../workspace/Services/WorkspaceFileReadOwner.ts";
 import { WorkspaceFileSystemError } from "../workspace/Services/WorkspaceFileSystem.ts";
 import { patchInputProblem } from "../workspace/WorkspaceFilePatch.guard.ts";
 import {
@@ -28,9 +26,9 @@ import {
 } from "../workspace/Services/WorkspacePaths.ts";
 
 import { projectDirectoryEntries } from "./wsSshOwnerDev.workspace.listing.ts";
+import { explainWholeMachineIndexFailure } from "./wsSshOwnerDev.workspace.search.ts";
+import { makeOwnerFileReads } from "./wsSshOwnerDev.workspace.reads.ts";
 import {
-  guardedPatchSupported,
-  guardedPreview,
   writeGuardedDevWorkspaceFile,
   type SelectedGuardedWorkspaceWrite,
 } from "./wsSshOwnerDev.workspace.guarded.ts";
@@ -62,8 +60,6 @@ export type SshOwnerWorkspaceBindingFor = (input: {
 }) => SshOwnerWorkspaceBinding | string;
 
 type WorkspaceInput = { readonly cwd: string; readonly executionTargetId?: string | undefined };
-type FileInput = WorkspaceInput & { readonly relativePath: string };
-type OwnerFileInput = Parameters<WorkspaceFileReadOwnerShape["readFilePreview"]>[0];
 
 const unsupported = "This operation is unavailable in Rust SSH owner development mode.";
 const fixtureOnly =
@@ -163,72 +159,12 @@ export const withWsSshOwnerWorkspace = Effect.fn("withWsSshOwnerWorkspace")(func
     return { entries: projectDirectoryEntries(relativeDir, entries) };
   });
 
-  const readFile = <A>(
-    input: FileInput,
-    operation: string,
-    read: (
-      files: WorkspaceFileReadOwnerShape,
-      request: OwnerFileInput,
-      signal: AbortSignal,
-    ) => Promise<A>,
-  ) =>
-    Effect.gen(function* () {
-      const binding = bindingFor(input);
-      if (typeof binding === "string") return yield* fileError(input, operation, binding);
-      const { relativePath } = yield* resolvePath(input.relativePath, binding);
-      const result = yield* Effect.tryPromise({
-        // The caller's interruption reaches the target's connection waits and each request.
-        try: (signal) =>
-          binding.withOwner(
-            binding.targetId,
-            (owner) =>
-              read(
-                workspaceReadsForPickerProof(owner),
-                {
-                  cwd: binding.workspaceRoot,
-                  executionTargetId: binding.targetId,
-                  relativePath,
-                },
-                signal,
-              ),
-            signal,
-          ),
-        catch: (cause) => fileError(input, operation, errorDetail(cause), cause),
-      });
-      return { ...result, relativePath };
-    });
-  // The guarded-write capability of the binding that served this exact request.
-  const guardedWriteFor = (input: WorkspaceInput) => {
-    const binding = bindingFor(input);
-    return typeof binding === "string" ? undefined : binding.guardedWrite;
-  };
+  const reads = makeOwnerFileReads({ runtime, bindingFor, resolvePath });
 
   return {
     files: {
       listDirectory,
-      readFilePreview: (input) =>
-        isWsSshOwnerWorkspaceTarget(input.executionTargetId)
-          ? readFile(input, "workspaceFileSystem.readFilePreviewRemote", (files, request, signal) =>
-              files.readFilePreview(request, signal),
-            ).pipe(
-              Effect.flatMap((preview) => {
-                const guarded = guardedWriteFor(input);
-                return Effect.promise(() => guardedPatchSupported(guarded)).pipe(
-                  Effect.map((supported) => guardedPreview(preview, guarded, supported)),
-                );
-              }),
-            )
-          : runtime.files.readFilePreview(input),
-      readFileRange: (input) =>
-        isWsSshOwnerWorkspaceTarget(input.executionTargetId)
-          ? readFile(input, "workspaceFileSystem.readFileRangeRemote", (files, request) =>
-              files.readFileRange({
-                ...request,
-                offset: Math.max(0, Math.floor(input.offset)),
-                maxBytes: Math.min(512 * 1024, Math.max(0, Math.floor(input.maxBytes))),
-              }),
-            )
-          : runtime.files.readFileRange(input),
+      ...reads,
       writeFile: (input) =>
         isWsSshOwnerWorkspaceTarget(input.executionTargetId)
           ? Effect.gen(function* () {
@@ -327,7 +263,7 @@ export const withWsSshOwnerWorkspace = Effect.fn("withWsSshOwnerWorkspace")(func
                       workspaceIndexForPickerProof(owner).indexWorkspace(request),
                     ),
                 },
-              );
+              ).pipe(Effect.mapError(explainWholeMachineIndexFailure));
               return rankWorkspaceIndex(index, input);
             })
           : runtime.search.searchEntries(input),

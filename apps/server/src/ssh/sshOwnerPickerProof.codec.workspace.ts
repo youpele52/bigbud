@@ -1,6 +1,7 @@
 import { posix } from "node:path";
 
 import { decodeMessage, WireWriter } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
+import { isReadableBytePath } from "../workspace/WorkspaceEntryNameEscape.ts";
 import {
   boolValue,
   bytesValue,
@@ -38,11 +39,17 @@ export interface ProofFileVersion {
 }
 
 export type PickerProofWorkspaceReadInput = WorkspacePaths &
-  WorkspaceRead & { readonly executionTargetId: string };
+  WorkspaceRead & {
+    readonly executionTargetId: string;
+    /** E4d: the raw path of a non-UTF-8 name (read only); `relativePath` is then empty. */
+    readonly relativePathBytes?: Uint8Array | undefined;
+  };
 
 export type ProofWorkspaceReadOperation = WorkspacePaths & {
   readonly kind: "proofWorkspaceRead";
   readonly read: WorkspaceRead;
+  /** E4d: the raw path of a non-UTF-8 name; `relativePath` is then empty. */
+  readonly relativePathBytes?: Uint8Array | undefined;
 };
 
 export interface PickerProofWorkspaceFile {
@@ -53,7 +60,7 @@ export interface PickerProofWorkspaceFile {
   /** Host `test -w` on the file and its folder, preview only (E4a); absent claims nothing. */
   readonly fileWritable?: boolean;
   readonly folderWritable?: boolean;
-  /** Chunk and digest only (E4b). */
+  /** Chunk, digest and stat only (E4b, E4d). */
   readonly version?: ProofFileVersion;
 }
 
@@ -340,16 +347,20 @@ export function readWorkspaceDirectory(bytes: Uint8Array): PickerProofWorkspaceD
 }
 
 export function writeWorkspaceRead(writer: WireWriter, operation: ProofWorkspaceReadOperation) {
-  const { workspaceRoot, relativePath, read } = operation;
+  const { workspaceRoot, relativePath, read, relativePathBytes } = operation;
+  const byName = relativePathBytes !== undefined && relativePathBytes.byteLength > 0;
   // The owner, not the client, authorizes and resolves the remote relative path.
   if (
     !validPathOperand(workspaceRoot) ||
     !posix.isAbsolute(workspaceRoot) ||
-    !validPathOperand(relativePath)
+    (byName
+      ? relativePath !== "" || !isReadableBytePath(relativePathBytes)
+      : !validPathOperand(relativePath))
   ) {
     throw new PickerProofOwnerError("invalidOperands");
   }
   writer.fieldString(1, workspaceRoot);
-  writer.fieldString(2, relativePath);
+  if (!byName) writer.fieldString(2, relativePath);
   writeWorkspaceReadSelection(writer, read);
+  if (byName) writer.fieldBytes(8, relativePathBytes);
 }

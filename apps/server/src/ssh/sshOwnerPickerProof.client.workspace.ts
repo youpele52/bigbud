@@ -160,7 +160,7 @@ export function makePickerProofWorkspaceClient(
     },
     async readProofWorkspaceFile(input, signal) {
       requireTarget(input);
-      const { workspaceRoot, relativePath } = input;
+      const { workspaceRoot, relativePath, relativePathBytes } = input;
       const read =
         input.kind === "range"
           ? { kind: input.kind, offset: input.offset, maxBytes: input.maxBytes }
@@ -169,7 +169,13 @@ export function makePickerProofWorkspaceClient(
             : input.kind === "digest"
               ? { kind: input.kind, offset: input.offset, length: input.length }
               : { kind: input.kind };
-      const request = { kind: "proofWorkspaceRead", workspaceRoot, relativePath, read } as const;
+      const request = {
+        kind: "proofWorkspaceRead",
+        workspaceRoot,
+        relativePath,
+        read,
+        ...(relativePathBytes ? { relativePathBytes } : {}),
+      } as const;
       const outcome =
         signal && sendCancel
           ? await withPickerReadCancellation(

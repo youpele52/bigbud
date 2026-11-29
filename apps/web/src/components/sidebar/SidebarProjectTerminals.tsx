@@ -64,7 +64,8 @@ function useNow(ticking: boolean): number {
 /**
  * The project header's live-terminal count. Clicking it lists the project's running terminals by
  * thread, with open, close and keep-open actions, and, for a remote-agent workspace, its shells
- * running in the background (attach or stop). Hidden while the project has none.
+ * running in the background (attach or stop), counted even when no pane is open. Hidden while
+ * the project has none.
  */
 export function SidebarProjectTerminals({
   scope,
@@ -190,7 +191,12 @@ export function SidebarProjectTerminals({
       >
         <TerminalIcon aria-hidden="true" className="size-2.5" />
         {count > 0 ? count : null}
-        {hidden > 0 ? <span className="font-normal opacity-70">+{hidden}</span> : null}
+        {hidden > 0 ? (
+          <span className="font-normal opacity-70">
+            {count > 0 ? "+" : null}
+            {hidden}
+          </span>
+        ) : null}
       </PopoverTrigger>
       <PopoverPopup
         side="right"

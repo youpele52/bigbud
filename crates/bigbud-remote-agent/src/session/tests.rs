@@ -195,6 +195,7 @@ fn opens_a_root_and_reads_through_the_bounded_workspace_protocol() {
                 max_bytes: 5,
                 read_lease: String::new(),
                 release_lease: false,
+                path_bytes: Vec::new(),
             })),
         })
         .unwrap();
@@ -269,6 +270,7 @@ fn retryable_workspace_reads_do_not_exhaust_retained_mutation_slots() {
                     max_bytes: 5,
                     read_lease: String::new(),
                     release_lease: false,
+                    path_bytes: Vec::new(),
                 })),
             })
             .unwrap();

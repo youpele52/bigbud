@@ -81,7 +81,18 @@ impl WorkspaceRoot {
 
     #[cfg(unix)]
     pub(crate) fn open_file(&self, relative_path: &str) -> Result<fs::File, WorkspaceError> {
-        let relative = validate_relative_path(relative_path)?;
+        self.open_file_os(std::ffi::OsStr::new(relative_path))
+    }
+
+    /// [`open_file`](Self::open_file) for any path bytes (E4d: names that aren't UTF-8).
+    #[cfg(unix)]
+    pub(crate) fn open_file_os(
+        &self,
+        relative_os: &std::ffi::OsStr,
+    ) -> Result<fs::File, WorkspaceError> {
+        let label = relative_os.to_string_lossy();
+        let relative_path: &str = &label;
+        let relative = validate_relative_os(relative_os)?;
         let components = relative
             .components()
             .map(|component| match component {
@@ -165,6 +176,18 @@ impl WorkspaceRoot {
         fs::File::open(self.resolve_existing(relative_path)?).map_err(map_io)
     }
 
+    /// Non-Unix hosts address UTF-8 paths only.
+    #[cfg(not(unix))]
+    pub(crate) fn open_file_os(
+        &self,
+        relative_os: &std::ffi::OsStr,
+    ) -> Result<fs::File, WorkspaceError> {
+        let relative_path = relative_os.to_str().ok_or_else(|| {
+            WorkspaceError::InvalidPath(relative_os.to_string_lossy().into_owned())
+        })?;
+        self.open_file(relative_path)
+    }
+
     #[cfg(not(unix))]
     pub(super) fn resolve_or_create_directory(
         &self,
@@ -223,12 +246,22 @@ pub(super) fn wire_path(value: &str) -> Result<String, WorkspaceError> {
 }
 
 pub(super) fn validate_relative_path(relative_path: &str) -> Result<PathBuf, WorkspaceError> {
-    if relative_path.contains('\0') || relative_path.contains('\\') {
-        return Err(WorkspaceError::InvalidPath(relative_path.to_owned()));
+    validate_relative_os(std::ffi::OsStr::new(relative_path))
+}
+
+/// [`validate_relative_path`] for any path bytes (E4d: a name that isn't UTF-8 is read by its
+/// bytes, with the same rules).
+pub(super) fn validate_relative_os(
+    relative_os: &std::ffi::OsStr,
+) -> Result<PathBuf, WorkspaceError> {
+    let relative_path = relative_os.to_string_lossy();
+    let bytes = relative_os.as_encoded_bytes();
+    if bytes.contains(&0) || bytes.contains(&b'\\') {
+        return Err(WorkspaceError::InvalidPath(relative_path.into_owned()));
     }
-    let path = Path::new(relative_path);
+    let path = Path::new(relative_os);
     if path.is_absolute() {
-        return Err(WorkspaceError::InvalidPath(relative_path.to_owned()));
+        return Err(WorkspaceError::InvalidPath(relative_path.into_owned()));
     }
     let mut normalized = PathBuf::new();
     for component in path.components() {
@@ -236,7 +269,7 @@ pub(super) fn validate_relative_path(relative_path: &str) -> Result<PathBuf, Wor
             Component::Normal(name) => normalized.push(name),
             Component::CurDir => {}
             Component::RootDir | Component::Prefix(_) | Component::ParentDir => {
-                return Err(WorkspaceError::InvalidPath(relative_path.to_owned()));
+                return Err(WorkspaceError::InvalidPath(relative_path.into_owned()));
             }
         }
     }

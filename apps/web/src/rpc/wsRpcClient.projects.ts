@@ -29,6 +29,9 @@ export function createProjectsRpcClient(transport: WsTransport): WsRpcClient["pr
       transport.request((client) => client[WS_METHODS.projectsWriteFileProgress](input)),
     writeFileUpload: (input) =>
       transport.request((client) => client[WS_METHODS.projectsWriteFileUpload](input)),
+    readFilePreviewPart: (input, options) =>
+      transport.request((client) => client[WS_METHODS.projectsReadFilePreviewPart](input), options),
+    statFile: (input) => transport.request((client) => client[WS_METHODS.projectsStatFile](input)),
     entryActions: (input) =>
       transport.request((client) => client[WS_METHODS.projectsEntryActions](input)),
     createDirectory: (input) =>

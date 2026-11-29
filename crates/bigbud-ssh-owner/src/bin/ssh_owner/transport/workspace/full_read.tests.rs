@@ -293,3 +293,27 @@ fn a_read_error_or_timeout_is_reported_as_itself() {
         ErrorCode::WorkspaceReadTimedOut
     );
 }
+
+#[test]
+fn stat_reports_the_version_alone_and_moves_with_the_file() {
+    let fixture = Fixture::new();
+    let path = fixture.0.join("watched file.txt");
+    fs::write(&path, b"first").expect("write fixture");
+    let before = run_local(fixture.root(), "watched file.txt", FullRead::Stat).expect("stat");
+    assert!(before.data.is_empty() && before.sha256.is_none());
+    assert_eq!(before.size_bytes, 5);
+    let part = run_local(fixture.root(), "watched file.txt", chunk(0)).expect("part");
+    assert_eq!(before.version, part.version);
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    fs::write(&path, b"second").expect("rewrite fixture");
+    let after = run_local(fixture.root(), "watched file.txt", FullRead::Stat).expect("stat");
+    assert_ne!(after.version, before.version);
+    assert_eq!(
+        run_local(fixture.root(), "gone.txt", FullRead::Stat),
+        Err(ErrorCode::WorkspacePathDenied)
+    );
+    assert_eq!(
+        FullRead::from_selection(Some(&Selection::Stat(Empty {}))),
+        Some(Ok(FullRead::Stat))
+    );
+}

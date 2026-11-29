@@ -17,11 +17,14 @@ export async function readRemoteFile(input: {
   readonly client: RemoteAgentWorkspaceClient;
   readonly workspaceHandle: string;
   readonly path: string;
+  /** E4d: the raw path of a non-UTF-8 name; `path` is then empty. */
+  readonly pathBytes?: Uint8Array | undefined;
   readonly operationId: string;
   readonly requestDigest: Uint8Array;
   readonly offset: number;
   readonly maxBytes: number;
 }): Promise<RemoteAgentReadFileResponse> {
+  const pathBytes = input.pathBytes ? { pathBytes: input.pathBytes } : {};
   const chunks: Uint8Array[] = [];
   let nextOffset = input.offset;
   let totalBytes = 0;
@@ -36,6 +39,7 @@ export async function readRemoteFile(input: {
     const response = await input.client.readFile({
       workspaceHandle: input.workspaceHandle,
       path: input.path,
+      ...pathBytes,
       operationId: `${input.operationId}-${nextOffset}`,
       requestDigest: input.requestDigest,
       offset: nextOffset,
@@ -55,6 +59,7 @@ export async function readRemoteFile(input: {
     last = await input.client.readFile({
       workspaceHandle: input.workspaceHandle,
       path: input.path,
+      ...pathBytes,
       operationId: `${input.operationId}-${input.offset}`,
       requestDigest: input.requestDigest,
       offset: input.offset,

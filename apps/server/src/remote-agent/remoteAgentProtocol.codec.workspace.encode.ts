@@ -63,6 +63,8 @@ function encodeReadFileRequest(value: RemoteAgentReadFileRequest): Uint8Array {
   writer.fieldUint(7, value.maxBytes);
   if (value.readLease !== undefined) writer.fieldString(8, value.readLease);
   if (value.releaseLease) writer.fieldBool(9, true);
+  if (value.pathBytes !== undefined && value.pathBytes.byteLength > 0)
+    writer.fieldBytes(10, value.pathBytes);
   return writer.finish();
 }
 

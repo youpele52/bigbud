@@ -136,17 +136,58 @@ async function openPopover() {
 }
 
 describe("sidebar running terminals with background shells", () => {
-  it("counts background shells lazily on hover as a muted +N with a split tooltip", async () => {
+  it("counts background shells once on mount as a muted +N with a split tooltip", async () => {
     await renderBadge();
-    await expect.element(badge()).toHaveAccessibleName("1 running terminal in Proj");
-    expect(mocks.inventory).not.toHaveBeenCalled();
-    await badge().hover();
     await expect.element(badge()).toHaveAttribute("title", "1 open · 3 in background");
     await expect.element(badge()).toHaveTextContent("1+3");
+    await badge().hover();
     await badge().unhover();
     await badge().hover();
     // A fresh cached count is reused, not fetched again.
     expect(mocks.inventory).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a badge for background shells when no pane is open", async () => {
+    useTerminalLivenessStore.setState({ byThreadId: {} });
+    await renderBadge();
+    await expect.element(badge()).toHaveAccessibleName("4 terminals running in background in Proj");
+    await expect.element(badge()).toHaveAttribute("title", "4 in background");
+    await expect.element(badge()).toHaveTextContent("4");
+    expect(badge().element().textContent).not.toContain("+");
+    await badge().click();
+    await expect.element(page.getByText("In background (4)")).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Open Server" })).toBeVisible();
+  });
+
+  it("shares one inventory request per host across project headers", async () => {
+    useTerminalLivenessStore.setState({ byThreadId: {} });
+    mounted = await render(
+      <>
+        {["One", "Two"].map((title) => (
+          <SidebarProjectTerminals
+            key={title}
+            scope={{ kind: "project", projectId }}
+            title={title}
+            executionTargetId={AGENT}
+            navigateToThread={vi.fn()}
+          />
+        ))}
+      </>,
+    );
+    await expect.element(page.getByRole("button", { name: /in background in Two/ })).toBeVisible();
+    window.dispatchEvent(new Event("focus"));
+    expect(mocks.inventory).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a failed count when the window regains focus", async () => {
+    useTerminalLivenessStore.setState({ byThreadId: {} });
+    mocks.inventory.mockRejectedValueOnce(new Error("agent offline"));
+    await renderBadge();
+    await expect.poll(() => mocks.inventory.mock.calls.length).toBe(1);
+    expect(badge().query()).toBeNull();
+    window.dispatchEvent(new Event("focus"));
+    await expect.element(badge()).toHaveAttribute("title", "4 in background");
+    expect(mocks.inventory).toHaveBeenCalledTimes(2);
   });
 
   it("lists open panes, then numbered background shells under a divider", async () => {

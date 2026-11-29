@@ -125,6 +125,8 @@ export interface RemoteAgentReadFileRequest {
   /** E4b full read (`workspace.read-full`) lease id, and a request to drop that lease. */
   readonly readLease?: string;
   readonly releaseLease?: boolean;
+  /** E4d: the raw path of a non-UTF-8 name (read only); `path` is then empty. */
+  readonly pathBytes?: Uint8Array;
 }
 
 export interface RemoteAgentReadFileResponse {
