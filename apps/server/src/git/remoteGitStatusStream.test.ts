@@ -24,6 +24,7 @@ describe("remote Git status stream", () => {
           hasUpstream: true,
           aheadCount: 2,
           behindCount: 1,
+          lastFetchAt: "2026-11-29T12:00:00.000Z",
           pr: null,
         });
       },
@@ -56,7 +57,13 @@ describe("remote Git status stream", () => {
           deletions: 0,
         },
       },
-      remote: { hasUpstream: true, aheadCount: 2, behindCount: 1, pr: null },
+      remote: {
+        hasUpstream: true,
+        aheadCount: 2,
+        behindCount: 1,
+        lastFetchAt: "2026-11-29T12:00:00.000Z",
+        pr: null,
+      },
     });
   });
 

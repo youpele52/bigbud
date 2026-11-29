@@ -82,6 +82,31 @@ Options: (a) refuse and require the agent; (b) offer to install the agent, and u
 
 ### R8.6 UX
 
+- **Universal drag-and-drop path rule:** Every file path produced or inserted by drag-and-drop
+  is the full absolute path on that file's host, with no exceptions for the same project or
+  repository. This applies to every drop target, including chat and terminals: never use a
+  relative path, `~` or a bare filename. For a path insertion, it must also be valid in the
+  destination's filesystem namespace; use the existing terminal quoting rules where applicable.
+- **Cross-project and cross-target file drops:** A file from one project or repository can be
+  dragged into another on the same host, including a terminal or chat. Prove that the source and
+  destination share an accessible filesystem namespace before reusing a source path; host labels
+  alone are not proof. Respect source authorization and destination confinement for file operations.
+- **Different targets:** Determine the destination from the actual drop target and its current
+  server-owned workspace or terminal session, not the source or a client-supplied path. For
+  local-to-remote, remote-to-local and different remote-workspace drops, use the existing
+  transfer/staging design when the source path is not valid at the destination; only insert a
+  destination-side absolute path after successful publication or staging and the existing
+  session/generation and type-ahead checks. Never paste a source-host path as though it were
+  destination-local. If a safe route, capability, authorization or connection is unavailable,
+  reject without a partial path insertion and show an actionable warning or error; do not
+  silently ignore the drop. Do not assume remote-to-remote transfer support exists: implement
+  a safe routed transfer or report it unavailable.
+- **Drop coverage:** Test same-project and different-repository drops into chat and terminals on
+  the same verified filesystem (including spaces and shell quoting), local-to-remote,
+  remote-to-local, same-host but distinct filesystem
+  namespaces, and different remote workspaces. Cover unavailable capabilities/connections,
+  unauthorized sources, transfer failure, stale destination sessions and user typing; verify
+  destination-side absolute paths, no unsafe insertion and visible feedback on failure.
 - **Finder to remote:** drop files or folders on a remote file-tree folder (destination: that folder) or on a remote terminal (U3 staging, then paths are inserted per Goal 2). Folders are recursive; multiple drops join one queue.
 - **Remote to local:** Electron `webContents.startDrag` needs a file that already exists locally, and the drag must start synchronously, so v1 offers: (1) **Download** to the Downloads folder and **Save to…** (folder picker through the M6a grant); (2) drag a remote row onto a local workspace folder in bigbud's own Files panel (agent to agent, no OS drag); (3) the **tray**: once a download finishes into the private cache, its row is draggable to Finder through `startDrag` with the real file. True drag-out to Finder before download (macOS file promises, N1) stays a later phase.
 - **Queue and progress:** one global transfer panel: per-transfer and per-file bytes, rate, ETA, files done/total, and "saved by delta" bytes; transfers over 10 MiB always show byte progress (Goal 5). Concurrency: 2 transfers per target, 4 files in flight per transfer for small files, 1 for files above 64 MiB.

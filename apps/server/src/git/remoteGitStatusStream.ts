@@ -31,6 +31,7 @@ function toSnapshot(status: GitStatusResult): {
       hasUpstream: status.hasUpstream,
       aheadCount: status.aheadCount,
       behindCount: status.behindCount,
+      lastFetchAt: status.lastFetchAt ?? null,
       pr: status.pr,
     },
   };

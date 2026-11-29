@@ -98,6 +98,55 @@ describe("direct SSH upstream lookup", () => {
     expect(template).not.toHaveBeenCalled();
   });
 
+  it("records timestamps using the real direct-owner worktree recipe across linked worktrees", async () => {
+    const history = vi.fn(async () => exit(0, "origin/main\n"));
+    const template = vi.fn(async (request: DirectWorkspaceGitTemplateRequest) => {
+      if (request.action === "remoteNames") return exit(0, "origin\n");
+      if (request.action === "worktreeList")
+        return exit(0, "worktree /srv/repo\nHEAD abc\n\nworktree /srv/linked\nHEAD abc\n\n");
+      return exit(1);
+    });
+    const git = makeSshGitExecutor({
+      execute: async () => exit(1),
+      history: { execute: history },
+      template: { execute: template },
+    });
+    const [recorded, linked, isolated] = await Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const helpers = makeGitHelpers((input) => git({ ...input, executionTargetId }));
+      const remotes = makeRemoteOps(helpers, path);
+      const first = yield* makeUpstreamOps(helpers, path, remotes, () => false, {
+        directOwner: true,
+      });
+      const second = yield* makeUpstreamOps(helpers, path, remotes, () => false, {
+        directOwner: true,
+      });
+      yield* first.rememberExplicitFetch(cwd, "origin");
+      return yield* Effect.all([
+        first.lastFetchForStatus(cwd),
+        first.lastFetchForStatus("/srv/linked"),
+        second.lastFetchForStatus(cwd),
+      ]);
+    }).pipe(Effect.provide(Path.layer), Effect.runPromise);
+    expect(recorded).toEqual(expect.any(String));
+    expect(linked).toBe(recorded);
+    expect(isolated).toBeNull();
+    expect(template.mock.calls.some(([request]) => request.action === "worktreeList")).toBe(true);
+  });
+
+  it("refuses an explicit direct-owner fetch rather than claiming it succeeded", async () => {
+    const target = makeSshGitExecutor({
+      execute: async () => exit(0, "# branch.head main\n"),
+      statusMetadata: { execute: async () => exit(0, "ssh://example/repo\n") },
+    });
+    const failure = await Effect.gen(function* () {
+      const forTarget = yield* makeRemoteGitOps(target, yield* Path.Path, "/unused");
+      const { statusOps } = yield* forTarget(executionTargetId);
+      return yield* Effect.flip(statusOps.fetch(cwd));
+    }).pipe(Effect.provide(Path.layer), Effect.runPromise);
+    expect(failure.detail).toMatch(/not supported|not available|not permitted|refus/i);
+  });
+
   it("skips the status-time upstream refresh, which the owner cannot fetch for", async () => {
     const { history } = fixture(exit(0, "origin/main\n"));
     const status = vi.fn(async () => exit(0, "# branch.head main\n"));

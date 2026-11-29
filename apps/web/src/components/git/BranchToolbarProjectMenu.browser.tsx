@@ -23,6 +23,7 @@ vi.mock("../../hooks/useSettings", () => ({
 }));
 
 import BranchToolbarProjectMenu from "./BranchToolbarProjectMenu";
+import { BranchToolbarPanelLayout } from "./BranchToolbar.panel";
 import { RemoteTargetDialogsHost } from "../remote/RemoteTargetDialogsHost";
 import { useRemoteTargetActionsStore } from "../../stores/remoteAccess/remoteTargetActions.store";
 import { useRemoteAccessStore } from "../../stores/remoteAccess/remoteAccess.store";
@@ -44,6 +45,25 @@ describe("BranchToolbarProjectMenu", () => {
     document.body.innerHTML = "";
     useStore.setState({ projects: [], threads: [] });
     useRemoteTargetActionsStore.setState({ pendingReconnect: null, pendingDisconnect: null });
+  });
+
+  it("opens the existing project menu from the narrow panel overflow", async () => {
+    useStore.setState({ projects: [activeProject], threads: [] });
+    await render(
+      <div style={{ width: 400 }}>
+        <BranchToolbarPanelLayout
+          project={
+            <BranchToolbarProjectMenu activeProject={activeProject} activeThreadId={undefined} />
+          }
+          worktree={null}
+          branch={<button>Branch</button>}
+          sync={<button>Fetch</button>}
+        />
+      </div>,
+    );
+    await page.getByRole("button", { name: "More repository and worktree options" }).click();
+    await page.getByRole("button", { name: "Selector project" }).click();
+    await expect.element(page.getByRole("menuitem", { name: "Add new project" })).toBeVisible();
   });
 
   it("mounts with a stable standard-thread store snapshot", async () => {

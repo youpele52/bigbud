@@ -29,6 +29,7 @@ export const makeRemoteGitOps = Effect.fn("makeRemoteGitOps")(function* (
         const statusOps = yield* makeGitStatusOps(helpers, path, "target", undefined, {
           boundedUntrackedCounts: direct,
           skipStatusRemoteRefresh: direct,
+          directOwner: direct,
         });
         return {
           statusOps,

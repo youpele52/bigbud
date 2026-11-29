@@ -60,13 +60,19 @@ export function renderFilesPanelTree(props: FilesPanelTreeProps): ReactNode {
           title={undecodable ? FILE_EDIT_READ_ONLY_COPY.nameNotUtf8 : undefined}
           draggable={!undecodable}
           onDragStart={(event) => {
-            if (undecodable || !props.workspaceRoot) return;
+            if (undecodable || !props.workspaceRoot) {
+              event.preventDefault();
+              return;
+            }
             const absolutePath = joinWorkspaceEntryPath(props.workspaceRoot, entry.path);
-            writeFilesPanelDragEntry(event.dataTransfer, {
-              name,
-              path: absolutePath,
-              entryKind: isDirectory ? "directory" : "file",
-            });
+            if (
+              !writeFilesPanelDragEntry(event.dataTransfer, {
+                name,
+                path: absolutePath,
+                entryKind: isDirectory ? "directory" : "file",
+              })
+            )
+              event.preventDefault();
           }}
           onClick={() => {
             if (inert) return;

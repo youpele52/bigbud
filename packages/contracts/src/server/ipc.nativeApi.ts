@@ -153,7 +153,10 @@ export interface NativeApi {
     openExternal: (url: string) => Promise<void>;
   };
   git: {
-    listBranches: (input: Git.GitListBranchesInput) => Promise<Git.GitListBranchesResult>;
+    listBranches: (
+      input: Git.GitListBranchesInput,
+      options?: { readonly signal?: AbortSignal },
+    ) => Promise<Git.GitListBranchesResult>;
     listCommits: (input: Git.GitListCommitsInput) => Promise<Git.GitListCommitsResult>;
     getCommitDetails: (
       input: Git.GitGetCommitDetailsInput,

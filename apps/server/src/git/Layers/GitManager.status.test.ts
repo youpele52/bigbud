@@ -71,6 +71,7 @@ it.layer(GitManagerTestLayer)("GitManager", (it) => {
         hasUpstream: false,
         aheadCount: 0,
         behindCount: 0,
+        lastFetchAt: null,
         pr: null,
       });
     }),
@@ -99,6 +100,7 @@ it.layer(GitManagerTestLayer)("GitManager", (it) => {
         hasUpstream: false,
         aheadCount: 0,
         behindCount: 0,
+        lastFetchAt: null,
         pr: null,
       });
     }),

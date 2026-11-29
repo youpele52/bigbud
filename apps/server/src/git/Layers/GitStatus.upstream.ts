@@ -17,6 +17,8 @@ import { isInitiatingTransportUnavailable } from "./GitCore.initiatingTransport.
 import { fetchThroughSelectedRoute } from "./GitCore.fetchRoute.hosts.ts";
 import { StatusRemoteRefreshCacheKey, type GitHelpers } from "./GitCoreExecutor.ts";
 import { type RemoteOps } from "./GitStatus.remotes.ts";
+import { ownerRepositoryPath, porcelainLinesToNul } from "./WorktreeInventory.owner.ts";
+import { parseWorktreeInventory } from "./WorktreeInventory.ts";
 
 const DEFAULT_BASE_BRANCH_CANDIDATES = ["main", "master"] as const;
 
@@ -26,13 +28,15 @@ const STATUS_UPSTREAM_REFRESH_FAILURE_COOLDOWN = Duration.seconds(5);
 const STATUS_UPSTREAM_REFRESH_CACHE_CAPACITY = 2_048;
 // An SSH remote without a bound owner transport will not change by retrying; back off hard.
 const STATUS_UPSTREAM_REFRESH_REFUSED_COOLDOWN = Duration.minutes(10);
+const fetchKey = (gitCommonDir: string, remoteName: string) =>
+  JSON.stringify([gitCommonDir, remoteName]);
 
 export const makeUpstreamOps = Effect.fn("makeUpstreamOps")(function* (
   helpers: GitHelpers,
   path: Path.Path,
   remoteOps: RemoteOps,
   initiatingTransportDisabled: () => boolean,
-  options?: { readonly skipStatusRemoteRefresh?: boolean },
+  options?: { readonly skipStatusRemoteRefresh?: boolean; readonly directOwner?: boolean },
 ) {
   const { executeGit, runGitStdout } = helpers;
   const {
@@ -65,10 +69,86 @@ export const makeUpstreamOps = Effect.fn("makeUpstreamOps")(function* (
     );
   });
 
+  // Only successful fetches observed by this target's operation bundle are recorded.
+  // FETCH_HEAD mtime is not proof of success: Git may truncate it before a failed fetch.
+  const fetchedAt = new Map<string, string>();
+  const repositoryFetchedAt = new Map<string, string>();
+  const rememberFetch = (gitCommonDir: string, remoteName: string | null) => {
+    const timestamp = new Date().toISOString();
+    if (remoteName !== null) {
+      const key = fetchKey(gitCommonDir, remoteName);
+      fetchedAt.delete(key);
+      fetchedAt.set(key, timestamp);
+    }
+    repositoryFetchedAt.delete(gitCommonDir);
+    repositoryFetchedAt.set(gitCommonDir, timestamp);
+    if (fetchedAt.size > 2_048) fetchedAt.delete(fetchedAt.keys().next().value!);
+    if (repositoryFetchedAt.size > 2_048)
+      repositoryFetchedAt.delete(repositoryFetchedAt.keys().next().value!);
+  };
+  const repositoryKey = Effect.fn("fetchRepositoryKey")(function* (cwd: string) {
+    if (!options?.directOwner) return yield* resolveGitCommonDir(cwd);
+    const result = yield* executeGit("worktree.inventory", cwd, [
+      "worktree",
+      "list",
+      "--porcelain",
+    ]);
+    return yield* Effect.try({
+      try: () => {
+        if (result.stdoutTruncated) throw new Error("Truncated worktree inventory");
+        return ownerRepositoryPath(parseWorktreeInventory(porcelainLinesToNul(result.stdout)));
+      },
+      catch: () =>
+        new GitCommandError({
+          operation: "fetchRepositoryKey",
+          command: "git worktree list",
+          cwd,
+          detail: "Invalid worktree inventory.",
+        }),
+    });
+  });
+  // Do not attribute a fetch to a remote if its selection cannot be established.
+  const defaultFetchRemote = Effect.fn("defaultFetchRemote")(function* (cwd: string) {
+    const branch = yield* executeGit(
+      "GitCore.fetchBranch",
+      cwd,
+      ["symbolic-ref", "--short", "HEAD"],
+      { allowNonZeroExit: true },
+    );
+    if (branch.code !== 0 || !branch.stdout.trim()) return null;
+    const remote = yield* executeGit(
+      "GitCore.fetchBranchRemote",
+      cwd,
+      ["config", "--get", `branch.${branch.stdout.trim()}.remote`],
+      { allowNonZeroExit: true },
+    );
+    if (remote.code === 1) return "origin";
+    return remote.code === 0 ? remote.stdout.trim() || null : null;
+  });
+  const lastFetchForStatus = Effect.fn("lastFetchForStatus")(function* (cwd: string) {
+    if (repositoryFetchedAt.size === 0) return null;
+    const upstream = yield* resolveCurrentUpstream(cwd);
+    const repository = yield* repositoryKey(cwd);
+    // With no upstream the display describes the latest fetch of any remote in this repository.
+    return upstream
+      ? (fetchedAt.get(fetchKey(repository, upstream.remoteName)) ?? null)
+      : (repositoryFetchedAt.get(repository) ?? null);
+  });
+  const rememberExplicitFetch = Effect.fn("rememberExplicitFetch")(function* (
+    cwd: string,
+    onlyRemote?: string | null,
+  ) {
+    const remoteName =
+      onlyRemote === undefined
+        ? yield* defaultFetchRemote(cwd).pipe(Effect.orElseSucceed(() => null))
+        : onlyRemote;
+    rememberFetch(yield* repositoryKey(cwd), remoteName);
+  });
+
   const fetchRemoteForStatus = (
     gitCommonDir: string,
     remoteName: string,
-  ): Effect.Effect<void, GitCommandError> =>
+  ): Effect.Effect<boolean, GitCommandError> =>
     Effect.gen(function* () {
       const fetchCwd =
         path.basename(gitCommonDir) === ".git" ? path.dirname(gitCommonDir) : gitCommonDir;
@@ -82,9 +162,9 @@ export const makeUpstreamOps = Effect.fn("makeUpstreamOps")(function* (
           },
           runGitStdout,
         );
-        return;
+        return true;
       }
-      yield* executeGit(
+      const result = yield* executeGit(
         "GitCore.fetchRemoteForStatus",
         fetchCwd,
         ["--git-dir", gitCommonDir, "fetch", "--quiet", "--no-tags", remoteName],
@@ -93,6 +173,7 @@ export const makeUpstreamOps = Effect.fn("makeUpstreamOps")(function* (
           timeoutMs: Duration.toMillis(STATUS_UPSTREAM_REFRESH_TIMEOUT),
         },
       );
+      return result.code === 0;
     });
 
   const refreshStatusRemoteCacheEntry = Effect.fn("refreshStatusRemoteCacheEntry")(function* (
@@ -101,6 +182,11 @@ export const makeUpstreamOps = Effect.fn("makeUpstreamOps")(function* (
     // The upstream refresh is automatic: it never takes an SSH target's sign-in prompt.
     return yield* fetchRemoteForStatus(cacheKey.gitCommonDir, cacheKey.remoteName).pipe(
       asSshOwnerBackground,
+      Effect.tap((success) =>
+        Effect.sync(() => {
+          if (success) rememberFetch(cacheKey.gitCommonDir, cacheKey.remoteName);
+        }),
+      ),
       Effect.as("fetched" as const),
       Effect.catchIf(isInitiatingTransportUnavailable, () =>
         Effect.logInfo(
@@ -222,6 +308,9 @@ export const makeUpstreamOps = Effect.fn("makeUpstreamOps")(function* (
 
   return {
     resolveCurrentUpstream,
+    defaultFetchRemote,
+    lastFetchForStatus,
+    rememberExplicitFetch,
     refreshStatusUpstreamIfStale,
     resolveBaseBranchForNoUpstream,
     computeAheadCountAgainstBase,

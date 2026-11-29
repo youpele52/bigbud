@@ -43,6 +43,7 @@ describe("GitPanelChanges", () => {
   it("marks changed file paths so clicks can open the files panel", () => {
     const html = renderToStaticMarkup(
       <GitPanelChanges
+        allowFileDrag={true}
         diffError={null}
         diffPatch=""
         gitStatus={gitStatus}
@@ -55,6 +56,8 @@ describe("GitPanelChanges", () => {
 
     expect(html).toContain('data-git-file-path="true"');
     expect(html).toContain("docs/CHANGELOG.md");
+    expect(html).toContain(">CHANGELOG.md</span>");
+    expect(html).toContain(">docs</span>");
     expect(html).toContain("hover:underline");
   });
 });

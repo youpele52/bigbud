@@ -193,7 +193,14 @@ export function useChatViewInteractionFiles({
         const payload = parseFilesPanelDragEntry(
           event.dataTransfer.getData(BIGBUD_FILES_PANEL_DRAG_MIME),
         );
-        if (payload) {
+        if (!payload) {
+          toastManager.add({
+            type: "warning",
+            title: "Cannot attach a file without an absolute path.",
+          });
+          return;
+        }
+        {
           const nextCount = base.composerFilesRef.current.length + base.composerImages.length;
           if (nextCount >= PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
             toastManager.add({

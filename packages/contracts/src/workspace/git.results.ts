@@ -49,6 +49,7 @@ const GitStatusRemoteShape = {
   hasUpstream: Schema.Boolean,
   aheadCount: NonNegativeInt,
   behindCount: NonNegativeInt,
+  lastFetchAt: Schema.optional(Schema.NullOr(IsoDateTime)),
   pr: Schema.NullOr(GitStatusPr),
 };
 

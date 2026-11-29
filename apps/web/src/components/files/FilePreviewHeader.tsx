@@ -80,11 +80,14 @@ export function FilePreviewHeader({
                         draggable
                         className="cursor-grab truncate font-medium text-foreground active:cursor-grabbing"
                         onDragStart={(event) => {
-                          writeFilesPanelDragEntry(event.dataTransfer, {
-                            name: part.label,
-                            path: absolutePath,
-                            entryKind: "file",
-                          });
+                          if (
+                            !writeFilesPanelDragEntry(event.dataTransfer, {
+                              name: part.label,
+                              path: absolutePath,
+                              entryKind: "file",
+                            })
+                          )
+                            event.preventDefault();
                         }}
                       >
                         {part.label}

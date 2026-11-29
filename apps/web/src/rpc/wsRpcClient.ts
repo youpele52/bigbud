@@ -148,8 +148,8 @@ export function createWsRpcClient(
       onStatus: (input, listener) =>
         transport.subscribe((client) => client[WS_METHODS.subscribeGitStatus](input), listener),
       runStackedAction: (input, options) => runGitStackedAction(transport, input, options),
-      listBranches: (input) =>
-        transport.request((client) => client[WS_METHODS.gitListBranches](input)),
+      listBranches: (input, options) =>
+        transport.request((client) => client[WS_METHODS.gitListBranches](input), options),
       createWorktree: (input) => {
         const operationInput = withGitMutationOperationId(input);
         return transport.request((client) => client[WS_METHODS.gitCreateWorktree](operationInput));

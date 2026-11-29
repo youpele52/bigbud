@@ -5,8 +5,17 @@ import { useEffect, useMemo, useState } from "react";
 
 import { isElectron } from "~/config/env";
 import { BigbudLoader } from "~/components/layout/BigbudLoader";
+import { WorkspaceKindIcon } from "~/components/project/WorkspaceKindIcon";
+import BranchToolbar from "~/components/git/BranchToolbar";
+import { BranchToolbarPanelLayout } from "~/components/git/BranchToolbar.panel";
+import {
+  GitPanelRepositoryPicker,
+  repositoryKey,
+  type PanelRepository,
+} from "./GitPanelRepositoryPicker";
 import { useResolvedGitWorkspace } from "~/hooks/useResolvedGitWorkspace";
 import { cn } from "~/lib/utils";
+import type { Project } from "~/models/types";
 import {
   gitCommitDetailsQueryOptions,
   gitListCommitsInfiniteQueryOptions,
@@ -23,8 +32,8 @@ import { StatusBanner } from "../common/StatusBanner";
 import { ToggleGroup, Toggle } from "../ui/toggle-group";
 
 interface GitPanelProps {
-  activeThreadId?: ThreadId | null;
-  visible?: boolean;
+  activeThreadId?: ThreadId | null | undefined;
+  visible?: boolean | undefined;
 }
 
 function queryErrorMessage(error: unknown, fallback: string): string {
@@ -32,7 +41,95 @@ function queryErrorMessage(error: unknown, fallback: string): string {
 }
 
 export function GitPanelContent({ activeThreadId, visible = true }: GitPanelProps) {
-  const { cwd, executionTargetId } = useResolvedGitWorkspace(activeThreadId);
+  const { cwd, executionTargetId, project } = useResolvedGitWorkspace(activeThreadId);
+  const workspace = cwd
+    ? { cwd, executionTargetId, name: project?.name ?? cwd, projectId: project?.id }
+    : null;
+  return (
+    <GitPanelSelection
+      key={`${activeThreadId ?? ""}:${workspace ? repositoryKey(workspace) : "none"}`}
+      workspace={workspace}
+      project={project}
+      workspaceTargetId={executionTargetId}
+      activeThreadId={activeThreadId}
+      visible={visible}
+    />
+  );
+}
+
+function GitPanelSelection({
+  workspace,
+  project,
+  workspaceTargetId,
+  activeThreadId,
+  visible,
+}: GitPanelProps & {
+  workspace: PanelRepository | null;
+  project: Project | undefined;
+  workspaceTargetId: string | undefined;
+}) {
+  const [selection, setSelection] = useState<PanelRepository | null>(null);
+  const selected = selection ?? workspace;
+  const currentWorkspace = Boolean(
+    selected && workspace && repositoryKey(selected) === repositoryKey(workspace),
+  );
+  const picker = (
+    <GitPanelRepositoryPicker current={selected} workspace={workspace} onSelect={setSelection} />
+  );
+  const projectContext =
+    project &&
+    selected &&
+    (selected.projectId !== project.id ||
+      (selected.executionTargetId ?? "local") !== (workspaceTargetId ?? "local")) ? (
+      <div
+        className="flex h-6 min-w-0 items-center gap-1.5 text-xs font-medium"
+        title={project.name}
+      >
+        <WorkspaceKindIcon className="size-3" workspaceExecutionTargetId={workspaceTargetId} />
+        <span className="truncate">{project.name}</span>
+      </div>
+    ) : null;
+  if (!selected)
+    return (
+      <div className="p-4 text-sm text-muted-foreground">
+        {picker}
+        <p>Open a project to inspect git state.</p>
+      </div>
+    );
+  return (
+    <GitPanelRepositoryContent
+      key={repositoryKey(selected)}
+      activeThreadId={currentWorkspace ? activeThreadId : null}
+      visible={visible}
+      repository={selected}
+      picker={picker}
+      currentWorkspace={currentWorkspace}
+      projectContext={projectContext}
+      allowFileDrag={Boolean(
+        activeThreadId &&
+        workspace &&
+        (selected.executionTargetId ?? "local") === (workspace.executionTargetId ?? "local"),
+      )}
+    />
+  );
+}
+
+function GitPanelRepositoryContent({
+  activeThreadId,
+  visible = true,
+  repository,
+  picker,
+  currentWorkspace,
+  projectContext,
+  allowFileDrag,
+}: GitPanelProps & {
+  repository: PanelRepository;
+  picker: React.ReactNode;
+  currentWorkspace: boolean;
+  projectContext: React.ReactNode;
+  allowFileDrag: boolean;
+}) {
+  const { cwd, executionTargetId } = repository;
   const activeView = useGitPanelViewStore((state) => state.activeView);
   const setActiveView = useGitPanelViewStore((state) => state.setActiveView);
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
@@ -114,19 +211,31 @@ export function GitPanelContent({ activeThreadId, visible = true }: GitPanelProp
     selectCommit(commitHistory[0]?.sha ?? null);
   }, [commitHistory, selectedCommitSha, selectCommit]);
 
-  if (!cwd) {
-    return (
-      <div className="p-4 text-sm text-muted-foreground">Open a project to inspect git state.</div>
-    );
-  }
-
   if (gitStatusQuery.isLoading && !gitStatusQuery.data) {
-    return <BigbudLoader label="Loading git state..." />;
+    return (
+      <div>
+        {projectContext ? (
+          <div>
+            <span>Current project</span>
+            {projectContext}
+          </div>
+        ) : null}
+        {picker}
+        <BigbudLoader label="Loading git state..." />
+      </div>
+    );
   }
 
   if (gitStatusError && !gitStatusQuery.data) {
     return (
       <div className="space-y-3 p-4 text-sm text-destructive">
+        {projectContext ? (
+          <div className="text-foreground">
+            <span>Current project</span>
+            {projectContext}
+          </div>
+        ) : null}
+        {picker}
         <p>Failed to load Git state: {gitStatusError}</p>
         <GitPanelSyncControl
           activeThreadId={activeThreadId}
@@ -140,30 +249,58 @@ export function GitPanelContent({ activeThreadId, visible = true }: GitPanelProp
   }
 
   if (!isGitRepo || !gitStatus) {
-    return <GitPanelNotRepository />;
+    return (
+      <div>
+        {projectContext ? (
+          <div>
+            <span>Current project</span>
+            {projectContext}
+          </div>
+        ) : null}
+        {picker}
+        <GitPanelNotRepository />
+      </div>
+    );
   }
 
   const branchLabel = gitStatus.branch ?? "Detached HEAD";
+  const branchFallback = (
+    <div className="flex min-w-0 items-center gap-2 text-sm font-medium">
+      <GitBranchIcon className="size-4 shrink-0" />
+      <span className="truncate">{branchLabel}</span>
+    </div>
+  );
+  const syncControl = (
+    <GitPanelSyncControl
+      activeThreadId={activeThreadId}
+      cwd={cwd}
+      executionTargetId={executionTargetId}
+      gitStatus={gitStatus}
+      gitStatusError={gitStatusError}
+    />
+  );
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--app-shell-pane-fill)]">
-      <div className={cn("border-b border-border/60 px-3 py-2", isElectron && "drag-region")}>
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-              <GitBranchIcon className="size-4" />
-              <span className="truncate">{branchLabel}</span>
-            </div>
-            <div className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground/80">
-              <GitPanelSyncControl
-                activeThreadId={activeThreadId}
-                cwd={cwd}
-                executionTargetId={executionTargetId}
-                gitStatus={gitStatus}
-                gitStatusError={gitStatusError}
-              />
-            </div>
-          </div>
+      <div className={cn("border-b border-border/60", isElectron && "drag-region")}>
+        {activeThreadId ? (
+          <BranchToolbar
+            threadId={activeThreadId}
+            isGitRepo
+            panelSync={syncControl}
+            panelBranchFallback={branchFallback}
+            panelRepository={picker}
+          />
+        ) : (
+          <BranchToolbarPanelLayout
+            project={picker}
+            projectContext={projectContext}
+            worktree={null}
+            branch={branchFallback}
+            sync={syncControl}
+          />
+        )}
+        <div className="flex min-h-12 items-center border-t border-border/60 px-3 py-2">
           <ToggleGroup
             aria-label="Switch Git panel view"
             className={cn(isElectron && "[-webkit-app-region:no-drag]")}
@@ -178,7 +315,7 @@ export function GitPanelContent({ activeThreadId, visible = true }: GitPanelProp
             }}
           >
             <Toggle aria-label="Changes" value="changes">
-              Changes
+              Changes ({gitStatus.workingTree.files.length})
             </Toggle>
             <Toggle aria-label="History" value="history">
               History
@@ -186,6 +323,11 @@ export function GitPanelContent({ activeThreadId, visible = true }: GitPanelProp
           </ToggleGroup>
         </div>
       </div>
+      {!currentWorkspace ? (
+        <div className="px-3 py-1 text-xs text-muted-foreground">
+          Branch and worktree switching are unavailable outside the current chat workspace.
+        </div>
+      ) : null}
       {gitStatusError ? (
         <StatusBanner
           dismissalKey={["git-panel", executionTargetId, cwd, "status-refresh"]}
@@ -196,6 +338,7 @@ export function GitPanelContent({ activeThreadId, visible = true }: GitPanelProp
       ) : null}
       {activeView === "changes" ? (
         <GitPanelChanges
+          allowFileDrag={allowFileDrag}
           diffError={
             workingTreeDiffQuery.error instanceof Error
               ? workingTreeDiffQuery.error.message

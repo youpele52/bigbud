@@ -46,14 +46,11 @@ export const makeGitStatusOps = Effect.fn("makeGitStatusOps")(function* (
   path: Path.Path,
   lane: GitExecutionLane,
   trashOverride?: WorkspaceTrash,
-  /**
-   * Direct SSH targets (C06, B): count untracked lines through the owner's bounded single-path
-   * recipe instead of an unbounded per-path numstat the owner does not serve, and skip the
-   * status-time upstream fetch the owner does not serve either.
-   */
+  /** Direct SSH targets use bounded reads and owner-supported recipes. */
   options?: {
     readonly boundedUntrackedCounts?: boolean;
     readonly skipStatusRemoteRefresh?: boolean;
+    readonly directOwner?: boolean;
   },
 ) {
   const { executeGit, runGit, runGitStdout } = helpers;
@@ -79,6 +76,9 @@ export const makeGitStatusOps = Effect.fn("makeGitStatusOps")(function* (
   } = remoteOps;
   const {
     resolveCurrentUpstream,
+    defaultFetchRemote,
+    lastFetchForStatus,
+    rememberExplicitFetch,
     refreshStatusUpstreamIfStale,
     resolveBaseBranchForNoUpstream,
     computeAheadCountAgainstBase,
@@ -97,7 +97,9 @@ export const makeGitStatusOps = Effect.fn("makeGitStatusOps")(function* (
       Effect.catchIf(isMissingGitCwdError, () => Effect.void),
       Effect.ignoreCause({ log: true }),
     );
-    return yield* readStatusDetails(cwd, "GitCore.statusDetails");
+    const details = yield* readStatusDetails(cwd, "GitCore.statusDetails");
+    const lastFetchAt = yield* lastFetchForStatus(cwd).pipe(Effect.orElseSucceed(() => null));
+    return { ...details, lastFetchAt };
   });
 
   /**
@@ -123,6 +125,7 @@ export const makeGitStatusOps = Effect.fn("makeGitStatusOps")(function* (
         hasUpstream: details.hasUpstream,
         aheadCount: details.aheadCount,
         behindCount: details.behindCount,
+        lastFetchAt: details.lastFetchAt ?? null,
         pr: null,
       })),
     );
@@ -331,15 +334,18 @@ export const makeGitStatusOps = Effect.fn("makeGitStatusOps")(function* (
           },
           runGitStdout,
         );
+        yield* rememberExplicitFetch(cwd, "origin").pipe(Effect.ignore);
         return { status: "fetched" as const };
       }
 
+      const fetchRemote = yield* defaultFetchRemote(cwd).pipe(Effect.orElseSucceed(() => null));
       yield* executeGit("GitCore.fetch", cwd, ["fetch", "--quiet"], {
         timeoutMs: 30_000,
         fallbackErrorMessage: "git fetch failed",
         operationId: gitMutationOperationId(operationId, "fetch"),
       });
 
+      yield* rememberExplicitFetch(cwd, fetchRemote).pipe(Effect.ignore);
       return { status: "fetched" as const };
     },
   );

@@ -13,6 +13,7 @@ import { GitPatchViewer } from "./GitPatchViewer";
 import { GitPanelSplitView } from "./GitPanelSplitView";
 
 interface GitPanelChangesProps {
+  allowFileDrag: boolean;
   diffError: string | null;
   diffPatch: string;
   gitStatus: GitStatusResult;
@@ -24,6 +25,7 @@ interface GitPanelChangesProps {
 }
 
 export function GitPanelChanges({
+  allowFileDrag,
   diffError,
   diffPatch,
   gitStatus,
@@ -33,6 +35,7 @@ export function GitPanelChanges({
   workspaceRoot,
   executionTargetId,
 }: GitPanelChangesProps) {
+  const canDragFile = allowFileDrag && /^(?:\/|[a-zA-Z]:[\\/]|\\\\)/.test(workspaceRoot);
   const files = gitStatus.workingTree.files;
   const [visibleCount, setVisibleCount] = useState(20);
   const [discardRequest, setDiscardRequest] = useState<GitDiscardRequest | null>(null);
@@ -77,25 +80,35 @@ export function GitPanelChanges({
         resizeAriaLabel="Resize git changes list"
         sidebar={
           <>
-            <div className="border-b border-border/60 px-3 py-2 text-xs text-muted-foreground">
-              {files.length} changed file{files.length === 1 ? "" : "s"}
-            </div>
             <div>
               {visibleFiles.map((file) => {
                 const isSelected = file.path === selectedFilePath;
+                const separator = file.path.lastIndexOf("/");
+                const name = file.path.slice(separator + 1);
+                const directory = separator < 0 ? "" : file.path.slice(0, separator);
                 return (
                   <div
                     key={file.path}
                     role="button"
                     tabIndex={0}
-                    draggable
+                    draggable={canDragFile}
+                    title={
+                      canDragFile
+                        ? undefined
+                        : "Dragging requires an absolute repository path and an active chat on the same execution target."
+                    }
                     className={cn(
-                      "flex w-full flex-col border-b border-border/40 px-3 py-2 text-left transition-colors select-text outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
+                      "flex w-full flex-col border-b border-l-2 border-border/40 px-3 py-2 text-left transition-colors select-text outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
                       isSelected
-                        ? "bg-accent text-accent-foreground"
-                        : "text-foreground hover:bg-accent/40",
+                        ? "border-l-primary bg-accent text-accent-foreground"
+                        : "border-l-transparent text-foreground hover:bg-accent/40",
                     )}
                     onDragStart={(event) => {
+                      if (!canDragFile) {
+                        event.preventDefault();
+                        return;
+                      }
+                      event.dataTransfer.effectAllowed = "copy";
                       const absolutePath = joinWorkspaceEntryPath(workspaceRoot, file.path);
                       const name = file.path.split("/").at(-1) ?? file.path;
                       writeFilesPanelDragEntry(event.dataTransfer, {
@@ -107,7 +120,11 @@ export function GitPanelChanges({
                     onClick={(event) => {
                       onSelectFile(file.path);
                       if ((event.target as HTMLElement).closest("[data-git-file-path]")) {
-                        openRootFileInFilesPanel(workspaceRoot, file.path, executionTargetId);
+                        openRootFileInFilesPanel(
+                          workspaceRoot,
+                          file.path,
+                          executionTargetId ?? "local",
+                        );
                       }
                     }}
                     onContextMenu={(event) => {
@@ -128,13 +145,19 @@ export function GitPanelChanges({
                   >
                     <span
                       data-git-file-path
-                      className="truncate text-sm font-light underline-offset-2 hover:underline"
+                      className="max-w-full truncate text-sm font-medium underline-offset-2 hover:underline"
+                      title={file.path}
                     >
-                      {file.path}
+                      {name}
                     </span>
-                    <span className="text-xs text-muted-foreground">
-                      +{file.insertions} -{file.deletions}
-                    </span>
+                    {directory ? (
+                      <span
+                        className="max-w-full truncate text-xs text-muted-foreground"
+                        title={directory}
+                      >
+                        {directory}
+                      </span>
+                    ) : null}
                   </div>
                 );
               })}

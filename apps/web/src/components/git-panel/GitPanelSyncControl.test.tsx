@@ -38,7 +38,8 @@ describe("GitPanelSyncControl", () => {
   it("shows Pull when the branch is behind", () => {
     const output = markup(status({ behindCount: 2 }));
 
-    expect(output).toContain("Pull 2 commits");
+    expect(output).toContain('aria-label="Pull 2 commits"');
+    expect(output).toContain(">Pull (2)</span>");
     expect(output).not.toContain("Push");
   });
 
@@ -46,6 +47,32 @@ describe("GitPanelSyncControl", () => {
     const output = markup(status({ aheadCount: 3, behindCount: 2 }));
 
     expect(output.indexOf("Pull 2 commits")).toBeLessThan(output.indexOf("Push 3 commits"));
+    expect(output).toContain(">Pull (2)</span>");
+    expect(output).toContain(">Push (3)</span>");
+    expect(output).not.toContain("Push origin");
+    expect(output).toContain('title="Push 3 commits"');
+    expect(output).not.toContain("Push 3 commits — Review this Git issue");
+    expect(output).not.toContain("rounded-full bg-accent");
+  });
+
+  it("shows a confirmed fetch time and hides unavailable timestamps", () => {
+    expect(markup(status())).not.toContain("Last fetch");
+    expect(markup(status({ lastFetchAt: null }))).not.toContain("Last fetch");
+    expect(markup(status({ lastFetchAt: "invalid" }))).not.toContain("Last fetch");
+    expect(markup(status({ lastFetchAt: new Date().toISOString() }), "disconnected")).not.toContain(
+      "Last fetch",
+    );
+    expect(markup(status({ lastFetchAt: new Date().toISOString() }))).toContain(
+      "Last fetch just now",
+    );
+    const output = markup(
+      status({ aheadCount: 47, lastFetchAt: new Date(Date.now() - 10_000).toISOString() }),
+    );
+    expect(output).toContain("Last fetch 10s");
+    expect(output).toContain('title="Push 47 commits"');
+    expect(output).not.toContain("47 ahead ·");
+    expect(output).not.toContain("Last observed fetch");
+    expect(output).not.toContain("10s ago");
   });
 
   it("shows Fetch when there are no directional commits", () => {
@@ -62,6 +89,6 @@ describe("GitPanelSyncControl", () => {
     const output = markup(null, "Remote Git transport disconnected.");
 
     expect(output).toContain("Investigate Git status");
-    expect(output).toContain("Remote status unavailable");
+    expect(output).not.toContain("Last fetch");
   });
 });

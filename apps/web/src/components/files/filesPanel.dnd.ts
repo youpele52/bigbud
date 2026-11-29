@@ -1,3 +1,5 @@
+import { isAbsolutePath } from "@bigbud/shared/path";
+
 export const BIGBUD_FILES_PANEL_DRAG_MIME = "application/x-bigbud-files-panel-entry";
 
 export interface FilesPanelDragEntry {
@@ -13,10 +15,12 @@ export function serializeFilesPanelDragEntry(entry: FilesPanelDragEntry): string
 export function writeFilesPanelDragEntry(
   dataTransfer: DataTransfer,
   entry: FilesPanelDragEntry,
-): void {
+): boolean {
+  if (!isAbsolutePath(entry.path) || entry.path.includes("\0")) return false;
   dataTransfer.effectAllowed = "copy";
   dataTransfer.setData(BIGBUD_FILES_PANEL_DRAG_MIME, serializeFilesPanelDragEntry(entry));
   dataTransfer.setData("text/plain", entry.path);
+  return true;
 }
 
 export function parseFilesPanelDragEntry(value: string): FilesPanelDragEntry | null {
@@ -26,7 +30,8 @@ export function parseFilesPanelDragEntry(value: string): FilesPanelDragEntry | n
       typeof parsed.name !== "string" ||
       parsed.name.length === 0 ||
       typeof parsed.path !== "string" ||
-      parsed.path.length === 0 ||
+      !isAbsolutePath(parsed.path) ||
+      parsed.path.includes("\0") ||
       (parsed.entryKind !== "file" && parsed.entryKind !== "directory")
     ) {
       return null;
