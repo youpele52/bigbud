@@ -336,3 +336,7 @@ fn seal_tells_a_changed_base_from_a_wrong_patch_and_commit_rechecks_the_base() {
     assert_eq!(fs::read(fixture.0.join("f.txt")).unwrap(), b"base!");
     assert!(staged(&fixture).is_empty(), "{:?}", staged(&fixture));
 }
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[path = "patch_recipe.metadata.tests.rs"]
+mod metadata_tests;

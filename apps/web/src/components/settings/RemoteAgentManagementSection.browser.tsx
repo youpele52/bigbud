@@ -14,6 +14,7 @@ const fixture = vi.hoisted(() => ({
   accessCheck: vi.fn(),
   loadAll: vi.fn(),
   install: vi.fn(),
+  installAndConnect: vi.fn(),
   manual: vi.fn(),
   remove: vi.fn(),
   projects: [] as Array<Record<string, unknown>>,
@@ -42,6 +43,10 @@ vi.mock("../../stores/remoteAccess/remoteTargetActions.connection", () => ({
 }));
 vi.mock("../../hooks/useRemoteExecutionAccessGate.access", () => ({
   beginRemoteExecutionTargetAccessCheck: fixture.accessCheck,
+}));
+vi.mock("../sidebar/Sidebar.remoteWorkspaceAgentInstall", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../sidebar/Sidebar.remoteWorkspaceAgentInstall")>()),
+  installAndConnectRemoteAgent: fixture.installAndConnect,
 }));
 vi.mock("../sidebar/SidebarRemoteAgentInstallDialog", () => ({
   SidebarRemoteAgentInstallDialog: ({ request }: { request: unknown }) =>
@@ -178,6 +183,53 @@ describe("Settings → Remote agents", () => {
     await expect
       .element(page.getByRole("button", { name: "Install agent", exact: true }))
       .toBeEnabled();
+  });
+
+  it("shows removal only after a confirmed install on a verified Direct SSH host", async () => {
+    fixture.projects = [project("Plain", DIRECT)];
+    fixture.installAndConnect.mockResolvedValue({ message: "Agent installed.", warning: false });
+    fixture.remove.mockResolvedValue({
+      outcome: "removed",
+      disconnected: 0,
+      switchedWorkspaceIds: [],
+    });
+    useRemoteAccessStore.setState({
+      remoteConnections: {},
+      verifiedExecutionTargetIds: { [DIRECT]: true },
+    });
+    await render(<RemoteAgentManagementSection />);
+    const card = page.getByTestId("remote-agent-host");
+    const remove = card.getByRole("button", { name: "Remove agent", exact: true });
+    const install = card.getByRole("button", { name: "Install agent", exact: true });
+    await expect.element(card).toHaveTextContent("Not checked");
+    await expect.element(remove).not.toBeInTheDocument();
+    await expect.element(card.getByText(/Deletes .* on this host/)).not.toBeInTheDocument();
+    await install.click();
+    await expect.element(remove).toBeEnabled();
+    await remove.click();
+    clickInDialog(
+      page.getByRole("alertdialog").getByRole("button", { name: "Remove agent" }).element(),
+    );
+    await expect.element(card).toHaveTextContent("Direct SSH · Not installed");
+    await expect
+      .element(card)
+      .toHaveTextContent("Removed. Reconnect over SSH or the remote agent.");
+    await expect.element(remove).not.toBeInTheDocument();
+    await expect.element(card.getByText(/Deletes .* on this host/)).not.toBeInTheDocument();
+    await expect.element(install).toBeEnabled();
+  });
+
+  it("does not assume an agent is installed from the saved connection method", async () => {
+    useRemoteAccessStore.setState({
+      remoteConnections: {},
+      verifiedExecutionTargetIds: { [AGENT]: true },
+    });
+    await render(<RemoteAgentManagementSection />);
+    const card = page.getByTestId("remote-agent-host");
+    await expect.element(card).toHaveTextContent("Remote agent · Not checked");
+    await expect
+      .element(card.getByRole("button", { name: "Remove agent", exact: true }))
+      .not.toBeInTheDocument();
   });
 
   it("confirms removal with the Direct SSH switch on and lists blockers in amber", async () => {

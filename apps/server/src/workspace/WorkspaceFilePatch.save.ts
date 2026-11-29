@@ -46,8 +46,7 @@ export const PATCH_REFUSAL_COPY: Record<ProjectWriteFileRefusal, string> = {
     "This file belongs to another user or group, and saving would change that, so it wasn't saved.",
   notRegular: "This isn't a regular file, so it can't be saved here.",
   busy: "Another save of this file is in progress. Try again in a moment.",
-  hostToolUnavailable:
-    "The host is missing a tool saving needs (sha256sum, shasum or openssl, df and stat).",
+  hostToolUnavailable: "The host is missing a tool needed to verify or safely save this file.",
   tooLarge: "This file is too large to save here.",
   serverBusy: "The server is busy with other large saves. Try again in a moment.",
   tooManySaves: "Too many saves are running on this host. Try again in a moment.",

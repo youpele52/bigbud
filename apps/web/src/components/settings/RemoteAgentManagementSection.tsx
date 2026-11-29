@@ -4,6 +4,7 @@ import type { SidebarRemoteAgentInstallRequest } from "../sidebar/Sidebar.remote
 import { createRemoteWorkspaceDraft } from "../sidebar/Sidebar.remoteWorkspaces.logic";
 import { SidebarRemoteAgentInstallDialog } from "../sidebar/SidebarRemoteAgentInstallDialog";
 import { SettingsHostGroups } from "./SettingsHostGroups";
+import { SETTINGS_ANCHORS } from "./settingsAnchor.ids";
 import { SettingsSection } from "./settingsLayout";
 import { useRemoteAgentHostActions } from "./RemoteAgentManagementSection.actions";
 import { RemoteAgentHostRow, RemoteAgentNotice } from "./RemoteAgentManagementSection.host";
@@ -32,7 +33,7 @@ export function RemoteAgentManagementSection() {
       });
   };
   return (
-    <SettingsSection title="Remote agents">
+    <SettingsSection id={SETTINGS_ANCHORS.remoteAgents} title="Remote agents">
       {orphanNotices.map(([target, notice]) => (
         <div key={target} className="space-y-1 border-t p-4 first:border-t-0">
           <p className="text-sm font-medium">{notice.hostLabel}</p>

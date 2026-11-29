@@ -3,6 +3,7 @@ import type { ProjectWriteFileInput } from "@bigbud/contracts/workspace/project"
 import { readSshErrorDetails } from "../../lib/ssh.errorInfo";
 import { readNativeApi } from "../../rpc/nativeApi";
 import { pauseSaveWhileDisconnected } from "./fileEditDrafts.connection";
+import { notifyDirectSshSaveRefused } from "./fileEditDrafts.notifications";
 import { buildDraftPatch } from "./fileEditDrafts.patch";
 import {
   clearFileEditSaveProgress,
@@ -19,6 +20,7 @@ import {
   type WriteDisposition,
 } from "./fileEditDrafts.state";
 import { abortPatchUpload, uploadPatchInserted } from "./fileEditDrafts.upload";
+import { isDirectSshTargetId } from "./fileEditEligibility";
 import { presentFilesErrorMessage } from "./FilesPanel.errors";
 
 export function scheduleFileEditSave(entry: DraftEntry): void {
@@ -229,6 +231,13 @@ async function save(entry: DraftEntry): Promise<void> {
                 ? "Saves paused: the host isn't reachable. Your draft is retained; retry once connected."
                 : `${detail}. Draft retained; verify the file before retrying.`,
     });
+    if (
+      disposition === "terminal" &&
+      (refusal === "extendedAttributes" || refusal === "hostToolUnavailable") &&
+      isDirectSshTargetId(entry.executionTargetId)
+    ) {
+      notifyDirectSshSaveRefused();
+    }
   } finally {
     stopProgress?.();
     clearFileEditSaveProgress(entry);

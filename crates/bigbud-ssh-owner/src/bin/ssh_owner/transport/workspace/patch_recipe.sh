@@ -42,31 +42,31 @@ checks() {
   [ "$owner" = "$(id -u)" ] || say refused owner
   [ -w "$target" ] || say refused fileNotWritable
   { [ -w "$dir" ] && [ -x "$dir" ]; } || say refused folderNotWritable
-  listing=$(ls -ld -- "$target") || exit 1
-  case "$listing" in
-    ??????????+*) say refused attributes ;;
-    # macOS lists any extended attribute as `@`, which hides an ACL's `+`: `ls -le` prints
-    # ACL entries on lines of their own. A rename drops both, so only the system's own
-    # provenance stamp (on every file an app writes) may be lost. BusyBox ls marks neither.
-    ??????????@*)
-      acl=$(ls -led -- "$target" 2>/dev/null | sed -n 2p) || say refused attributes
-      [ -z "$acl" ] || say refused attributes
-      names=$(xattr -- "$target" 2>/dev/null) || say refused attributes
-      for name in $names; do
-        [ "$name" = com.apple.provenance ] || say refused attributes
-      done ;;
+}
+# Refuse before replacing a file if a rename could drop ACLs or extended attributes.
+# Linux ls does not show user xattrs, and BusyBox ls can also miss ACLs.
+require_no_metadata() {
+  case "$2" in
+    Linux)
+      command -v getfacl >/dev/null 2>&1 && command -v getfattr >/dev/null 2>&1 ||
+        say refused hostTool
+      acl=$(getfacl -cs -- "$1" 2>/dev/null) || say refused hostTool
+      names=$(getfattr -m - --absolute-names -- "$1" 2>/dev/null) || say refused hostTool
+      [ -z "$acl" ] && [ -z "$(printf '%s\n' "$names" | sed '/^#/d;/^$/d')" ] ||
+        say refused attributes ;;
+    Darwin)
+      listing=$(ls -ld -- "$1") || say refused hostTool
+      case "$listing" in
+        ??????????+*) say refused attributes ;;
+        # macOS lists @ instead of + when a file has both an ACL and attributes.
+        ??????????@*)
+          acl=$(ls -led -- "$1" 2>/dev/null) || say refused hostTool
+          [ -z "$(printf '%s\n' "$acl" | sed -n 2p)" ] || say refused attributes
+          names=$(xattr -- "$1" 2>/dev/null) || say refused hostTool
+          case "$names" in ''|com.apple.provenance) ;; *) say refused attributes ;; esac ;;
+      esac ;;
+    *) say refused hostTool ;;
   esac
-  # Linux, when the tools exist: BusyBox ls never shows `+`, and no ls marks a user xattr.
-  # Any extended ACL or extended attribute is refused; only the SELinux label is ignored.
-  if command -v getfacl >/dev/null 2>&1; then
-    acl=$(getfacl -cs -- "$target" 2>/dev/null)
-    [ -z "$acl" ] || say refused attributes
-  fi
-  if command -v getfattr >/dev/null 2>&1; then
-    names=$(getfattr -m - --absolute-names -- "$target" 2>/dev/null |
-      sed '/^#/d;/^$/d;/^security\.selinux$/d')
-    [ -z "$names" ] || say refused attributes
-  fi
 }
 # fsync one file (dd conv=fsync: GNU, BSD/macOS, BusyBox), else Perl, else a global sync.
 fsync_file() {
@@ -142,6 +142,8 @@ begin)
   # $5 new|resume, $6 KiB the staged files need with margin, $7 the base size.
   number "$6"; number "$7"
   checks
+  platform=$(uname -s) || say refused hostTool
+  require_no_metadata "$target" "$platform"
   [ "$size" = "$7" ] || say refused conflict -
   if [ "$5" = resume ]; then
     plain "$payload" || say refused unknownUpload
@@ -243,10 +245,13 @@ commit)
   set +f
   mode=$1 group=$2
   case "$mode" in ????*) [ "${mode%???}" = 0 ] || say refused attributes ;; esac
-  chmod "${mode#0}" "$stage" 2>/dev/null || exit 1
   statf '%g' "$stage" '%g'
   if [ "$v" != "$group" ]; then chgrp "$group" "$stage" 2>/dev/null || say refused owner; fi
-  fsync_file "$stage"
+  platform=$(uname -s) || say refused hostTool
+  require_no_metadata "$target" "$platform"
+  require_no_metadata "$stage" "$platform"
+  chmod "${mode#0}" "$stage" 2>/dev/null || exit 1
+  fsync_file "$stage" || exit 1
   # The stage was sealed earlier: hash it again, so bytes changed since (by anything) are
   # never published (review finding 2). Then the target's version, then the rename.
   plain "$stage" || say refused mismatch

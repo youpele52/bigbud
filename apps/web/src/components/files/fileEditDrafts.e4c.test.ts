@@ -13,6 +13,8 @@ import {
 
 const write = vi.hoisted(() => vi.fn());
 const progress = vi.hoisted(() => vi.fn());
+const addToast = vi.hoisted(() => vi.fn());
+vi.mock("../ui/toast.manager", () => ({ toastManager: { add: addToast } }));
 vi.mock("../../rpc/nativeApi", () => ({
   readNativeApi: () => ({
     projects: { writeFile: write, writeFileProgress: progress, writeFileUpload: vi.fn() },
@@ -27,10 +29,10 @@ function open(
   contents: string,
   textFormat: { encoding: string; bom: boolean; lineEnding: "lf" | "crlf" },
   edit: { mode: "guarded"; maxBytes: number; patch?: true } = patchCapability,
+  executionTargetId = "ssh:host=box&transport=direct-ssh",
 ) {
   const cwd = `/workspace/${crypto.randomUUID()}`;
   const relativePath = "notes.txt";
-  const executionTargetId = "ssh:host=box&transport=direct-ssh";
   observeFileEditRead({
     cwd,
     relativePath,
@@ -57,6 +59,7 @@ const settle = () =>
 afterEach(() => {
   write.mockReset();
   progress.mockReset();
+  addToast.mockReset();
 });
 
 describe("E4c patch saves from drafts", () => {
@@ -135,6 +138,57 @@ describe("E4c patch saves from drafts", () => {
     expect(draft.retryAllowed).toBe(true);
     expect(draft.needsVerification).toBe(false);
   });
+
+  it.each([
+    ["direct-ssh", "extendedAttributes", "terminal", true],
+    ["direct-ssh", "hostToolUnavailable", "terminal", true],
+    ["direct-ssh", "extendedAttributes", "unknown", false],
+    ["direct-ssh", "fileNotWritable", "terminal", false],
+    ["agent", "extendedAttributes", "terminal", false],
+  ])(
+    "only suggests the remote agent for a safe-to-retry direct SSH refusal: %s %s %s",
+    async (transport, refusal, writeDisposition, notify) => {
+      const key = open(
+        new TextEncoder().encode("base"),
+        "base",
+        { encoding: "utf-8", bom: false, lineEnding: "lf" },
+        patchCapability,
+        `ssh:host=box&transport=${transport}`,
+      );
+      write.mockRejectedValue(
+        Object.assign(new Error("Save refused"), { refusal, writeDisposition }),
+      );
+      changeFileEditDraft(key, "edited");
+      await vi.waitFor(() => expect(getFileEditDraft(key)?.status).toBe("error"), {
+        timeout: 3_000,
+      });
+      expect(getFileEditDraft(key)?.contents).toBe("edited");
+      if (notify) {
+        expect(addToast).toHaveBeenCalledExactlyOnceWith({
+          type: "warning",
+          title: "Your changes couldn't be saved",
+          description: expect.objectContaining({
+            props: expect.objectContaining({
+              children: [
+                "Your draft is retained. Copy your edits, then reconnect to this workspace using the bigbud remote agent.",
+                " ",
+                expect.objectContaining({
+                  props: expect.objectContaining({
+                    to: "/settings/remote",
+                    hash: "remote-agents",
+                    children: "Open Remote settings",
+                  }),
+                }),
+              ],
+            }),
+          }),
+        });
+        expect(getFileEditDraft(key)?.message).toContain("Nothing was written");
+      } else {
+        expect(addToast).not.toHaveBeenCalled();
+      }
+    },
+  );
 
   it("refuses to patch when the loaded text doesn't re-encode to the disk bytes", async () => {
     const key = open(new TextEncoder().encode("abc"), "abX", {

@@ -120,7 +120,8 @@ export function RemoteAgentHostRow(props: RemoteAgentHostRowProps) {
       ),
     );
   }
-  if (agentPresent || canInstallOnDirect) {
+  // SSH reachability and the saved transport do not prove there is anything to remove.
+  if (!props.removed && (status.kind === "version" || (canInstallOnDirect && props.installed))) {
     actions.push(
       action(
         "remove",

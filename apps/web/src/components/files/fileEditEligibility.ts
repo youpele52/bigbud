@@ -14,6 +14,13 @@ interface FileEditPreviewInput {
   edit?: ProjectFileEditCapability | null | undefined;
 }
 
+export function isDirectSshTargetId(executionTargetId: string | undefined): boolean {
+  return (
+    executionTargetId?.startsWith("ssh:") === true &&
+    new URLSearchParams(executionTargetId.slice(4)).get("transport") === "direct-ssh"
+  );
+}
+
 /** Pre-capability servers: local targets and remote-agent SSH targets support guarded writes. */
 function targetSupportsGuardedWrites(executionTargetId: string | undefined): boolean {
   const agent =
@@ -67,7 +74,7 @@ export function fileEditReadOnlyReason(input: {
     return typeof sizeBytes === "number" && sizeBytes > fileSaveLimit(edit)
       ? "tooLargeToSave"
       : null;
-  return input.executionTargetId?.includes("transport=direct-ssh") ? "directSshPendingOwner" : null;
+  return isDirectSshTargetId(input.executionTargetId) ? "directSshPendingOwner" : null;
 }
 
 /** `256 MiB`, `512 KiB`: limits are whole units. */

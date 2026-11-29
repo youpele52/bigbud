@@ -14,16 +14,10 @@ import { useEffect, useRef } from "react";
 
 import { readNativeApi } from "../../rpc/nativeApi";
 import { isExecutionTargetDisconnected } from "../../stores/remoteAccess/remoteAccess.store";
+import { isDirectSshTargetId } from "./fileEditEligibility";
 
 export const DISK_POLL_INTERVAL_MS = 3_000;
 const MAX_BACKOFF_MS = 30_000;
-
-export function isDirectSshTargetId(executionTargetId: string | undefined): boolean {
-  return (
-    executionTargetId?.startsWith("ssh:") === true &&
-    new URLSearchParams(executionTargetId.slice(4)).get("transport") === "direct-ssh"
-  );
-}
 
 const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
 
