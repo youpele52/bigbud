@@ -12,14 +12,37 @@ const mocks = vi.hoisted(() => ({
   ],
   listBranches: vi.fn(),
   refreshStatus: vi.fn(),
+  loadMore: vi.fn(),
+  listeners: new Set<() => void>(),
+  catalog: {
+    projectCatalogCursorByScope: { local: null, remote: null } as Record<string, string | null>,
+    projectCatalogLoadingByScope: { local: false, remote: false },
+    projectCatalogRemainingCountByScope: { local: 0, remote: 0 },
+    projectCatalogErrorByScope: { local: null, remote: null } as Record<string, string | null>,
+    projectCatalogRetryHeadByScope: { local: false, remote: false },
+  },
 }));
-vi.mock("~/stores/main", () => ({
-  useStore: (selector: (state: unknown) => unknown) => selector({ projects: mocks.projects }),
-}));
+vi.mock("~/stores/main", async () => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    useStore: (selector: (state: unknown) => unknown) =>
+      useSyncExternalStore(
+        (listener) => {
+          mocks.listeners.add(listener);
+          return () => mocks.listeners.delete(listener);
+        },
+        () => selector({ projects: mocks.projects, ...mocks.catalog }),
+      ),
+  };
+});
 vi.mock("~/rpc/nativeApi", () => ({
   ensureNativeApi: () => ({
     git: { listBranches: mocks.listBranches, refreshStatus: mocks.refreshStatus },
   }),
+  readNativeApi: () => ({}),
+}));
+vi.mock("~/routes/-__root.bounded-bootstrap", () => ({
+  loadMoreProjectCatalog: mocks.loadMore,
 }));
 import { GitPanelRepositoryPicker } from "./GitPanelRepositoryPicker";
 
@@ -57,7 +80,7 @@ it("checks with bounded concurrency across reopen and lists only verified reposi
     { signal: expect.any(AbortSignal) },
   );
   expect(mocks.refreshStatus).not.toHaveBeenCalled();
-  await expect.element(page.getByText("1 candidates unavailable")).toBeVisible();
+  await expect.element(page.getByText(/candidates unavailable/)).not.toBeInTheDocument();
   await expect.element(page.getByRole("menuitem", { name: /Current/ })).toBeVisible();
   await expect.element(page.getByText("Not Git")).not.toBeInTheDocument();
   await expect.element(page.getByText("Offline")).not.toBeInTheDocument();
@@ -65,7 +88,7 @@ it("checks with bounded concurrency across reopen and lists only verified reposi
   await screen.getByRole("button", { name: "Switch Git repository" }).click();
   await screen.getByRole("button", { name: "Switch Git repository" }).click();
   await expect.element(page.getByRole("menuitem", { name: /Current/ })).toBeVisible();
-  await expect.element(page.getByText("1 candidates unavailable")).toBeVisible();
+  await expect.element(page.getByText(/candidates unavailable/)).not.toBeInTheDocument();
   expect(maximum).toBeLessThanOrEqual(3);
   release?.();
   await expect.element(page.getByRole("menuitem", { name: /Other/ })).toBeVisible();
@@ -135,9 +158,55 @@ it("cancels stalled checks before starting queued candidates, including after re
     })
     .toBe(true);
   await expect.element(page.getByRole("menuitem", { name: /healthy/ })).toBeVisible();
-  await expect.element(page.getByText("3 candidates unavailable")).toBeVisible();
+  await expect.element(page.getByText(/candidates unavailable/)).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("menuitem", { name: /slow-a|slow-b|slow-c/ }))
+    .not.toBeInTheDocument();
   expect(maxActive).toBeLessThanOrEqual(3);
   expect(mocks.listBranches.mock.calls.filter(([input]) => input.cwd === "/slow-a")).toHaveLength(
     1,
   );
 }, 20_000);
+
+it("loads catalog pages per scope and exposes loading and retry states", async () => {
+  mocks.projects.splice(0);
+  mocks.listBranches.mockReset().mockResolvedValue({ isRepo: true });
+  mocks.loadMore.mockReset().mockResolvedValue(undefined);
+  mocks.catalog.projectCatalogCursorByScope.local = "next";
+  mocks.catalog.projectCatalogRetryHeadByScope.remote = true;
+  mocks.catalog.projectCatalogRemainingCountByScope.local = 2;
+  mocks.catalog.projectCatalogErrorByScope.remote = "offline";
+  const client = new QueryClient();
+  const renderPicker = () => (
+    <QueryClientProvider client={client}>
+      <GitPanelRepositoryPicker current={null} workspace={null} onSelect={vi.fn()} />
+    </QueryClientProvider>
+  );
+  const screen = await render(renderPicker());
+  await screen.getByRole("button", { name: "Switch Git repository" }).click();
+  await page.getByRole("menuitem", { name: "Load 2 more projects" }).click();
+  expect(mocks.loadMore).toHaveBeenCalledWith({ api: {}, scope: "local" });
+  await page.getByRole("menuitem", { name: "Retry loading workspaces" }).click();
+  expect(mocks.loadMore).toHaveBeenCalledWith({ api: {}, scope: "remote" });
+  mocks.catalog.projectCatalogLoadingByScope.local = true;
+  mocks.listeners.forEach((listener) => listener());
+  await expect
+    .element(page.getByRole("menuitem", { name: "Loading projects..." }))
+    .toHaveAttribute("data-disabled", "");
+  mocks.projects = [{ id: "new", name: "New repository", cwd: "/new", executionTargetId: "local" }];
+  mocks.catalog.projectCatalogLoadingByScope.local = false;
+  mocks.catalog.projectCatalogCursorByScope.local = null;
+  mocks.catalog.projectCatalogRetryHeadByScope.remote = false;
+  mocks.listeners.forEach((listener) => listener());
+  await expect.element(page.getByRole("menuitem", { name: /New repository/ })).toBeVisible();
+  expect(mocks.listBranches).toHaveBeenCalledWith(
+    { cwd: "/new", executionTargetId: "local", limit: 1 },
+    { signal: expect.any(AbortSignal) },
+  );
+  await expect
+    .element(page.getByRole("menuitem", { name: /more projects/ }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("menuitem", { name: /loading workspaces/ }))
+    .not.toBeInTheDocument();
+});

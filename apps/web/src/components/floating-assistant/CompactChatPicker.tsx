@@ -1,7 +1,7 @@
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { NewChatIcon } from "../common/NewChatIcon";
 import { BUILT_IN_CHATS_PROJECT_ID, type ProjectId, type ThreadId } from "@bigbud/contracts";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import {
   getComposerPickerChatRecents,
@@ -28,6 +28,7 @@ import { cn } from "~/lib/utils";
 import { useStore } from "~/stores/main";
 import { useUiStateStore } from "~/stores/ui";
 import { ProjectLocationIcon } from "~/components/project/ProjectLocationIcon";
+import { ProjectCatalogLoadMore } from "~/components/project/ProjectCatalogMenuItems";
 
 const PROJECT_ITEM_LIMIT = 6;
 const compactPickerItemClassName = "min-h-7 py-1 text-xs sm:min-h-7";
@@ -37,6 +38,7 @@ export function CompactChatPicker({
 }: {
   compactChat: ReturnType<typeof useCompactChatThread>;
 }) {
+  const [showAllProjects, setShowAllProjects] = useState(false);
   const appSettings = useSettings();
   const projects = useStore((state) => state.projects);
   const sidebarThreadsById = useStore((state) => state.sidebarThreadsById);
@@ -64,7 +66,7 @@ export function CompactChatPicker({
       projects,
       sidebarThreadsById,
       sortOrder: appSettings.sidebarProjectSortOrder,
-    }).slice(0, PROJECT_ITEM_LIMIT);
+    });
   }, [appSettings.sidebarProjectSortOrder, projectOrder, projects, sidebarThreadsById]);
 
   const selectThread = (threadId: ThreadId, projectId: ProjectId) => {
@@ -79,7 +81,11 @@ export function CompactChatPicker({
     });
 
   return (
-    <Menu>
+    <Menu
+      onOpenChange={(open) => {
+        if (open) void compactChat.refreshPickerCatalog();
+      }}
+    >
       <MenuTrigger
         render={
           <Button
@@ -88,7 +94,6 @@ export function CompactChatPicker({
             size="xs"
             className="gap-2 text-muted-foreground/60 hover:text-foreground/80"
             aria-label="Choose floating chat"
-            onClick={() => void compactChat.loadMoreProjects()}
           />
         }
       >
@@ -112,53 +117,65 @@ export function CompactChatPicker({
           <MenuGroup>
             <MenuSeparator />
             <MenuGroupLabel className="sm:text-xs">Projects</MenuGroupLabel>
-            {recentProjects.map((project) => {
-              const projectThreads = getProjectThreads(project.id);
-              return (
-                <MenuSub key={project.id}>
-                  <MenuSubTrigger
-                    className={cn(
-                      compactPickerItemClassName,
-                      project.id === compactChat.projectId
-                        ? "text-foreground"
-                        : "text-muted-foreground",
-                    )}
-                    onClick={() => void compactChat.loadProjectThreads(project.id)}
-                  >
-                    <span className="inline-flex w-2.5 shrink-0 items-center justify-center">
-                      {project.id === compactChat.projectId ? (
-                        <CheckIcon className="size-3" />
-                      ) : null}
-                    </span>
-                    <ProjectLocationIcon
-                      className={cn("size-3", project.id !== compactChat.projectId && "opacity-60")}
-                      project={project}
-                    />
-                    {project.name}
-                  </MenuSubTrigger>
-                  <MenuSubPopup sideOffset={-1} className="min-w-56">
-                    <MenuItem
+            {(showAllProjects ? recentProjects : recentProjects.slice(0, PROJECT_ITEM_LIMIT)).map(
+              (project) => {
+                const projectThreads = getProjectThreads(project.id);
+                return (
+                  <MenuSub key={project.id}>
+                    <MenuSubTrigger
                       className={cn(
-                        "justify-start text-muted-foreground",
                         compactPickerItemClassName,
+                        project.id === compactChat.projectId
+                          ? "text-foreground"
+                          : "text-muted-foreground",
                       )}
-                      onClick={() => void compactChat.newChat(project.id)}
+                      onClick={() => void compactChat.loadProjectThreads(project.id)}
                     >
-                      <NewChatIcon className="size-3 opacity-60" />
-                      New thread
-                    </MenuItem>
-                    <MenuSeparator />
-                    <ThreadMenuItems
-                      threads={projectThreads}
-                      currentThreadId={compactChat.threadId}
-                      onSelect={selectThread}
-                    />
-                  </MenuSubPopup>
-                </MenuSub>
-              );
-            })}
+                      <span className="inline-flex w-2.5 shrink-0 items-center justify-center">
+                        {project.id === compactChat.projectId ? (
+                          <CheckIcon className="size-3" />
+                        ) : null}
+                      </span>
+                      <ProjectLocationIcon
+                        className={cn(
+                          "size-3",
+                          project.id !== compactChat.projectId && "opacity-60",
+                        )}
+                        project={project}
+                      />
+                      {project.name}
+                    </MenuSubTrigger>
+                    <MenuSubPopup sideOffset={-1} className="min-w-56">
+                      <MenuItem
+                        className={cn(
+                          "justify-start text-muted-foreground",
+                          compactPickerItemClassName,
+                        )}
+                        onClick={() => void compactChat.newChat(project.id)}
+                      >
+                        <NewChatIcon className="size-3 opacity-60" />
+                        New thread
+                      </MenuItem>
+                      <MenuSeparator />
+                      <ThreadMenuItems
+                        threads={projectThreads}
+                        currentThreadId={compactChat.threadId}
+                        onSelect={selectThread}
+                      />
+                    </MenuSubPopup>
+                  </MenuSub>
+                );
+              },
+            )}
           </MenuGroup>
         ) : null}
+        {!showAllProjects && recentProjects.length > PROJECT_ITEM_LIMIT ? (
+          <MenuItem className={compactPickerItemClassName} onClick={() => setShowAllProjects(true)}>
+            Show all loaded projects
+          </MenuItem>
+        ) : null}
+        <ProjectCatalogLoadMore scope="local" onLoad={() => setShowAllProjects(true)} />
+        <ProjectCatalogLoadMore scope="remote" onLoad={() => setShowAllProjects(true)} />
       </MenuPopup>
     </Menu>
   );

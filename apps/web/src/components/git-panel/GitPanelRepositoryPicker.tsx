@@ -6,6 +6,7 @@ import { useStore } from "~/stores/main";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 
+import { ProjectCatalogLoadMore } from "../project/ProjectCatalogMenuItems";
 import {
   repositoryKey,
   useRepositoryVerification,
@@ -45,9 +46,6 @@ export function GitPanelRepositoryPicker({
   }, [projects, workspace]);
   const verification = useRepositoryVerification(candidates, open);
   const checking = candidates.filter((candidate) => !verification[repositoryKey(candidate)]).length;
-  const unavailable = candidates.filter(
-    (candidate) => verification[repositoryKey(candidate)] === "unavailable",
-  ).length;
   return (
     <Menu open={open} onOpenChange={setOpen}>
       <MenuTrigger render={<Button variant="ghost" size="xs" aria-label="Switch Git repository" />}>
@@ -75,14 +73,11 @@ export function GitPanelRepositoryPicker({
             </MenuItem>
           );
         })}
+        <ProjectCatalogLoadMore scope="local" />
+        <ProjectCatalogLoadMore scope="remote" />
         {checking > 0 ? (
           <div className="px-2 py-1 text-xs text-muted-foreground">
             Checking {checking} candidates…
-          </div>
-        ) : null}
-        {unavailable > 0 ? (
-          <div className="px-2 py-1 text-xs text-muted-foreground">
-            {unavailable} candidates unavailable
           </div>
         ) : null}
       </MenuPopup>

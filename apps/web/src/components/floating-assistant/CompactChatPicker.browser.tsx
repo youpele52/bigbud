@@ -15,6 +15,16 @@ import {
 import { useStore } from "../../stores/main";
 import { useRemoteAccessStore } from "../../stores/remoteAccess/remoteAccess.store";
 
+const mocks = vi.hoisted(() => ({ loadMore: vi.fn(), api: {} }));
+vi.mock("../../rpc/nativeApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../rpc/nativeApi")>()),
+  readNativeApi: () => mocks.api,
+}));
+vi.mock("../../routes/-__root.bounded-bootstrap", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../routes/-__root.bounded-bootstrap")>()),
+  loadMoreProjectCatalog: mocks.loadMore,
+}));
+
 vi.mock("../../hooks/useSettings", () => ({
   useSettings: () => ({ sidebarThreadSortOrder: "updated", sidebarProjectSortOrder: "manual" }),
 }));
@@ -35,11 +45,12 @@ const down = {
   workspaceExecutionTargetId: "ssh:down",
 } as Project;
 
+const refreshPickerCatalog = vi.fn(async () => {});
 const compactChat = {
   projectId: local.id,
   projectName: "Local repo",
   threadId: null,
-  loadMoreProjects: vi.fn(async () => {}),
+  refreshPickerCatalog,
   loadProjectThreads: vi.fn(async () => {}),
   newChat: vi.fn(),
   selectThread: vi.fn(async () => {}),
@@ -61,9 +72,75 @@ describe("CompactChatPicker workspace kind icons", () => {
   afterEach(async () => {
     await cleanup();
     document.body.innerHTML = "";
-    useStore.setState({ projects: [] });
+    useStore.setState({
+      projects: [],
+      projectCatalogRetryHeadByScope: { local: false, remote: false },
+      projectCatalogCursorByScope: { local: null, remote: null },
+    });
+    mocks.loadMore.mockReset();
+    refreshPickerCatalog.mockClear();
     setBackendScope({ kind: "local" });
     resetWsConnectionStateForTests();
+  });
+
+  it.each(["local", "remote"] as const)(
+    "loads %s explicitly and reveals the new project beyond the preview",
+    async (scope) => {
+      const projects = Array.from({ length: 6 }, (_, index) => ({
+        ...local,
+        id: ProjectId.makeUnsafe(`base-${index}`),
+        name: `Base ${index}`,
+      }));
+      useStore.setState({
+        projects,
+        projectCatalogRetryHeadByScope: { local: true, remote: true },
+        projectCatalogRemainingCountByScope: { local: 1, remote: 1 },
+      });
+      mocks.loadMore.mockImplementation(async ({ scope: selectedScope }) => {
+        useStore.setState({
+          projects: [
+            ...projects,
+            {
+              ...local,
+              id: ProjectId.makeUnsafe(`new-${selectedScope}`),
+              name: `New ${selectedScope}`,
+            },
+          ],
+        });
+      });
+      await renderPicker();
+      const trigger = page.getByRole("button", { name: "Choose floating chat" });
+      await trigger.click();
+      expect(refreshPickerCatalog).toHaveBeenCalledTimes(1);
+      expect(mocks.loadMore).not.toHaveBeenCalled();
+      await trigger.click();
+      expect(refreshPickerCatalog).toHaveBeenCalledTimes(1);
+      expect(mocks.loadMore).not.toHaveBeenCalled();
+      await trigger.click();
+      expect(refreshPickerCatalog).toHaveBeenCalledTimes(2);
+      await page
+        .getByRole("menuitem", {
+          name: scope === "local" ? "Load 1 more project" : "Load 1 more workspace",
+        })
+        .click();
+      expect(mocks.loadMore).toHaveBeenCalledExactlyOnceWith({ api: mocks.api, scope });
+      await expect.element(page.getByRole("menuitem", { name: `New ${scope}` })).toBeVisible();
+    },
+  );
+
+  it("exposes already loaded projects beyond the six-item preview", async () => {
+    const projects = Array.from({ length: 8 }, (_, index) => ({
+      ...local,
+      id: ProjectId.makeUnsafe(`preview-${index}`),
+      name: `Preview ${index}`,
+    }));
+    useStore.setState({ projects });
+    await renderPicker();
+    const trigger = page.getByRole("button", { name: "Choose floating chat" });
+    await trigger.click();
+    await page.getByRole("menuitem", { name: "Show all loaded projects" }).click();
+    await trigger.click();
+    await expect.element(page.getByRole("menuitem", { name: "Preview 7" })).toBeVisible();
   });
 
   it("shows laptop, reachable and unreachable remote icons in the project list", async () => {
