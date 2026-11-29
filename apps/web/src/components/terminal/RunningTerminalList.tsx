@@ -97,21 +97,27 @@ export function RunningTerminalList<Row extends RunningTerminalListRow>(
         </span>
       </div>
       {props.notice}
-      {props.rows.map((row) => renderRow(row, false))}
-      {sections.map((section) =>
-        section.rows.length > 0 || section.notice ? (
-          <div key={section.key} className="contents">
-            <div className="mt-1 flex items-center justify-between gap-2 border-t border-border pt-2 text-xs text-muted-foreground">
-              <span>
-                {section.title}
-                {section.rows.length > 0 ? ` (${section.rows.length})` : ""}
-              </span>
+      {/* Only the rows scroll, so the title and the Close all footer stay visible. */}
+      <div
+        data-running-terminal-rows
+        className="flex max-h-72 min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto overscroll-contain"
+      >
+        {props.rows.map((row) => renderRow(row, false))}
+        {sections.map((section) =>
+          section.rows.length > 0 || section.notice ? (
+            <div key={section.key} className="contents">
+              <div className="mt-1 flex items-center justify-between gap-2 border-t border-border pt-2 text-xs text-muted-foreground">
+                <span>
+                  {section.title}
+                  {section.rows.length > 0 ? ` (${section.rows.length})` : ""}
+                </span>
+              </div>
+              {section.notice}
+              {section.rows.map((row) => renderRow(row, section.muted === true))}
             </div>
-            {section.notice}
-            {section.rows.map((row) => renderRow(row, section.muted === true))}
-          </div>
-        ) : null,
-      )}
+          ) : null,
+        )}
+      </div>
       {listed > 0 || props.footerStart ? (
         <div className="mt-1 flex items-center justify-end gap-2 border-t border-border pt-2">
           {props.footerStart ? <div className="mr-auto">{props.footerStart}</div> : null}

@@ -1,20 +1,195 @@
-# Remote file transfer over rsync: drag out, download, folder upload, progress and cleanup
+# Remote file transfer with a built-in rsync engine: drag and drop, download, folder upload, progress, resume and cleanup
 
-**Status: Blocked on prerequisite S4 accepted.** Do not start transfer implementation, including M0, until the [Rust SSH ownership plan](2026-11-22-rust-ssh-ownership-plan.md) records the all-consumer cutover and build-specific capability evidence. A passing vertical slice is not acceptance. Transfer qualification is separate and still pending.
+> **Status: Proposed — decision recorded (29 November 2026); not started.** The user decided that the transfer engine is built into the bigbud agent in Rust (rsync algorithm, no external rsync or other tool on the host or the Mac). [Revision 8.0](#revision-80-native-transfer-engine-in-the-bigbud-agent-user-decision-29-november-2026) records the decision and the revised design and phases; it supersedes the bundled-GNU-rsync design below (D1, D4, §4, W0–W1). The earlier hard block on S4 accepted is re-evaluated in R8.9: implementation can start before S4, with beta/stable claims after it, pending the user's answer to Q1. No transfer code exists yet.
+
 **Created:** 2026-11-21 21:21 CET (+0100)
-**Last modified:** 2026-11-22
+**Last modified:** 2026-11-29 (Revision 8.0, user decision of 29 November 2026)
 **Project root:** `/Users/youpele/DevWorld/bigbud`
 **Inspected baseline:** original source audit at `c7724dddd8`; Windows review against the plan introduced at `dd58798049`. Refresh file ownership before implementation.
 **Related issues:** None supplied or found in the reviewed plan context.
-**Revision:** 7.11. The Rust SSH owner replaces the earlier TS SSH policy and spawn-helper design. Design §2 governs transfer execution and outcome; historical review logs are not implementation instructions.
+**Revision:** 8.0 (native agent engine; supersedes the bundled-rsync design). Previous: 7.11. The Rust SSH owner replaces the earlier TS SSH policy and spawn-helper design. Design §2 governs transfer execution and outcome; historical review logs are not implementation instructions.
+
+## Revision 8.0: native transfer engine in the bigbud agent (user decision, 29 November 2026)
+
+This section is binding and takes precedence over every earlier section of this plan where they conflict. Earlier sections stay as history and as a source of requirements that still hold (listed under "What carries over" below). Where an earlier section names bundled GNU rsync, a Cygwin build, a local Rust "transfer worker", the transient POSIX stream helper or owner verbs 74/75 as the transfer route, read it as superseded.
+
+### R8.1 The decision
+
+The user decided on 29 November 2026:
+
+> "We want rsync baked into the bigbud remote agent for file transfer (drag-and-drop between local and remote, both directions): for speed and resumability, and so the user doesn't need to install any additional tool."
+
+What the decision settles (do not reopen without new evidence and an explicit user decision):
+
+- **R8-D1.** The transfer engine lives in the bigbud remote agent, written in Rust. It implements the rsync algorithm: a rolling weak checksum plus a strong hash for block matching, delta transfer, optional compression, resumable partial files, atomic staging and commit, mode and mtime preservation, and a defined symlink policy.
+- **R8-D2.** No external rsync, and no other external tool, is installed, bundled, staged or run, on the remote host or on the Mac. This supersedes **D1** (bundle GNU rsync 3.5.2), **D4** and **W0–W1** (Windows Cygwin rsync), §4 (bundled rsync staging), gate 2 and gate 5 under "Engineering gates still open", and the "Use bundled rsync" setting in M7.
+- **R8-D3.** Drag-and-drop in both directions (local to remote, remote to local) is the primary entry point. Speed and resumability are goals, not extras.
+
+What carries over unchanged: **D2** (both directions, recursive folders), **D3** (native drag-out with fallbacks), **U1** (auto-rename, never overwrite, never merge, never prompt), **U3** (terminal-drop staging and its 24 h retention, with "through rsync" read as "through the transfer engine"), U2 and U4–U8 (credentials stay in the SSH owner), the limits table in §5, the security rules in §6 (confinement, special-file policy, redaction) and the lifecycle rules in §7 (separate cancel and shutdown budgets, indexed cleanup, "Remove bigbud transfer files").
+
+### R8.2 Current state (inspected for this revision)
+
+- **Inspected:** branch `feat/ssh-rust-only`, HEAD `82874ee814` ("Added patch saves for remote files on both transports"). The worktree is dirty (337 `git status --short` entries, E4c/E4d and SSH work from other sessions); none of it was touched.
+- **The agent already runs on both ends.** The server runs one local `bigbud-remote-agent --ephemeral` for local workspaces (`apps/server/src/workspace-runtime/Services/LocalWorkspaceAgent.ts:1-19`), and the desktop ships that binary (`apps/desktop/src/env/pathResolver.platform.ts:170`). So the Mac side of the engine needs no new binary or sidecar: it is the same crate, run locally.
+- **The remote agent is reached through the SSH owner's agent proxy lease**, which is production since W2 T-agent (Request 143 `agent_proxy_lease_open`, 144 status, 145 close, Reply 82; artifact bytes over a per-lease socket; live 3/3) and activated by W7 (`dd28a7c876`). See the [finish-line plan](2026-11-25-rust-ssh-ownership-finish-line-plan.md), T-agent row and "Proxy binding (as built)".
+- **Reusable agent code** (`crates/bigbud-remote-agent/src/workspace/`): descriptor-walk confinement (`access.rs`, `path.rs`), raw non-UTF-8 names (`names.rs`), staging, disk-space check and D13-style commit with fsync and rename (`files.patch.commit.rs`, `files.patch.disk.rs`, `files.patch.compose.rs`), staging sweep (`files.patch.sweep.tests.rs`), chunked leased reads (`files.full_read.rs`). Terminal paste staging is `paste_staging/store.rs`.
+- **Existing wire.** Agent `Frame` numbers end at 141 (`write_patch_request = 140`, `write_patch_response = 141`, `protocol/remote-agent/v1.proto:133-134`); `reserved 58, 59`. Frames are capped at 1 MiB (`DEFAULT_MAX_FRAME_BYTES`, `crates/bigbud-protocol/src/lib.rs:12`). Owner verbs 74 `proof_transfer_stream` (`transferStream`) and 75 `proof_packaged_rsync` (`packagedRsync`), outcomes 47/48 in `v1.transfer.proto`, are reserved, fixture-only and refused in production (C15).
+- **Direct SSH (no agent) already has resumable chunked I/O** from the [remote file editing plan](2026-11-24-remote-file-editing-plan.md): E4b chunked reads (`workspace_read` chunk/digest selections, Request 18) and E4c resumable patch uploads (owner Request 220 `workspace_patch`, Reply 120; 48 KiB per frame; 256 MiB cap; staged beside the target; D13 commit). E4c is uncommitted and under review.
+- **Dependencies already in the agent:** `sha2` (workspace `0.10`), `libc 0.2`, `thiserror`, `anyhow`. Workspace licence is MIT (`Cargo.toml:17`). None of `fast_rsync`, `librsync`, `blake3`, `zstd`, `lz4_flex`, `filetime` is in `Cargo.lock`.
+
+### R8.3 Engine options and recommendation
+
+Facts from crates.io (queried 29 November 2026):
+
+| Option                                                                         | Version, licence, last release                     | Assessment                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------ | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **A. Native implementation in a new in-repo crate** (`crates/bigbud-transfer`) | ours, MIT                                          | Streaming by design (no whole file in memory), our choice of strong hash, our framing, resumable by construction, pure Rust, cross-compiles to every agent target the agent already builds for. Cost: about 1.5–2.5k lines with tests; the algorithm is small and well documented (Tridgell 1996). **Recommended.**                                                                                          |
+| B. `fast_rsync` (Dropbox)                                                      | 0.2.0, Apache-2.0, last release 2023-03-31         | Pure Rust and fast, but unmaintained for over 3½ years, MD4 strong hash (librsync-compatible format), and an in-memory API (`Signature::calculate(&[u8])`, `diff(.., &[u8], ..)`, `apply(base: &[u8], ..)`) that needs the whole file in memory: unusable for 1 GiB+ files within the agent's memory budget. Rejected; may be used as a test oracle only if the user approves a dev-dependency (not needed). |
+| C. `librsync` / `librsync-sys` (bindings)                                      | 0.2.6 / 0.1.4, MIT/Apache-2.0 bindings, 2026-08-26 | Builds the C librsync, which is LGPL-2.1: a C toolchain for every musl/cross target and LGPL obligations for a statically linked agent. Rejected (not pure Rust, licence friction).                                                                                                                                                                                                                          |
+| D. Speak the rsync wire protocol (talk to or emulate `rsync --server`)         | n/a                                                | Only useful to interoperate with a host's own rsync, which R8-D2 forbids relying on. The protocol is large, versioned (27–32), poorly specified and GPL-reference-only; emulating it gives no user benefit here. Rejected.                                                                                                                                                                                   |
+
+**Recommendation (A).** Build `crates/bigbud-transfer` as a library with no I/O policy of its own: signature generation, delta generation and delta application over `Read`/`Write`/`Seek` streams, plus the manifest and resume-journal types. Both ends link it: the remote agent (receiver or sender) and the local ephemeral agent (the other side). Algorithm parameters:
+
+- Block size: `clamp(round_to_1KiB(sqrt(file_size)), 2 KiB, 256 KiB)`, the rsync heuristic, recorded in the signature header so both sides agree.
+- Weak checksum: rsync's 32-bit rolling checksum (two 16-bit sums), hashed into a table of block indices.
+- Strong hash: SHA-256 truncated to 16 bytes per block, using the already-approved `sha2` (no new crate). Whole-file integrity: full SHA-256, checked before commit. If M1 benchmarks miss the targets in R8.8, the fallback is `blake3` (approval item, R8.10), behind the same trait.
+- Delta ops: `Copy { block, count }` and `Literal { bytes }`, framed so a delta is a stream, never a buffer.
+- Compression: off in v1 (SSH and most transferred media gain little; avoids a dependency). Optional `lz4_flex` for literals later (approval item).
+
+### R8.4 Architecture and data flow
+
+- **Two agents, one relay.** Upload: the local ephemeral agent is the sender, the remote agent the receiver. Download: reversed. The server's transfer manager (`apps/server/src/transfer/`, new) opens a dedicated agent connection per active transfer session on each side and splices transfer frames between them with a bounded window (for example 8 MiB in flight per transfer). Node relays frames but never parses file bytes, hashes or paths beyond the manifest summary it shows the user.
+- **Dedicated lane.** Transfer frames must not share the PTY/editor connection, so bulk bytes never delay terminal frames (today's paste-staging problem, Problem 2). On the remote side that is its own agent proxy lease. Whether the owner admits a second concurrent proxy lease per target is an assumption to verify in M0 (A8-1).
+- **Per file, receiver-driven:** (1) sender sends the manifest entry (raw relative path bytes, kind, size, mode, mtime, symlink target if kept); (2) receiver picks a basis: the transfer's own partial file (resume) or, for uploads that overwrite nothing (U1), an optional same-named existing file used only as a read-only basis; (3) receiver streams the basis signature; (4) sender streams the delta; (5) receiver writes into its staging file, then checks size and whole-file SHA-256, applies mode and mtime, fsyncs, and acknowledges.
+- **Staging and commit.** A transfer stages under `<destination parent>/.bigbud-xfer-<32 hex>/` (same filesystem, so commit is a rename), `0700`, swept by marker and owner like the E4c sweep. Files publish with a no-replace rename (Linux `renameat2(RENAME_NOREPLACE)`, falling back to `link`+`unlink`; macOS `renamex_np(RENAME_EXCL)`); a folder is built whole in staging and published by one no-replace rename of its root. A collision publishes as `name (2)` per U1. Terminal drops stage under U3's `<home>/.bigbud/transfers/<scope>/<id>/` instead.
+- **Metadata policy.** Mode: permission bits only, with setuid, setgid and sticky cleared and the receiver's umask applied to group/other write. Mtime: preserved (nanoseconds where the filesystem allows), via `libc::utimensat`/`futimens` (no `filetime` crate). Owner, group, xattrs, ACLs and hard links: not preserved (hard links arrive as separate files).
+- **Symlinks (recommended default).** Never followed on the sending side. A symlink whose target is relative and resolves inside the transferred tree is recreated as a symlink; any other symlink (absolute, escaping, dangling) is skipped and listed in the result as a warning. Devices, FIFOs and sockets are skipped and listed. This matches §6 and needs confirmation (Q4).
+- **Resume.** The receiver keeps a small journal in the staging directory (manifest digest, per-file state, verified byte count and the SHA-256 state's prefix length). After a reconnect, the manager reopens the lanes and asks `status`; finished files are skipped, and a partial file becomes the basis, so only the missing tail moves. The default resume window is 24 hours, then the sweep removes the stage. Resume across an app restart is now in scope (it was a non-goal) because resumability is a stated goal; it needs the server journal described in §7 (Q3).
+- **Integrity.** Each file is verified by whole-file SHA-256 before publish; a mismatch discards that file's stage and retries it once without a basis, then fails that entry.
+- **Pause and cancel.** Pause stops the sender after the current frame and keeps leases for up to 10 minutes, then releases them and keeps the stage (resumable). Cancel removes the stage immediately while connected, or queues indexed cleanup if disconnected (§7). Published entries are never removed by cancel; the result lists them.
+- **Full disk.** The receiver checks free space for the file (or the whole remaining manifest for a folder) before each file using the E4c disk check, and fails typed `insufficientSpace` with nothing published for that entry.
+
+### R8.5 Direct SSH (no agent installed)
+
+Options: (a) refuse and require the agent; (b) offer to install the agent, and until then fall back to the E4b/E4c chunked path without delta; (c) always use the chunked path on Direct SSH.
+
+**Recommendation (b).** Installing the bigbud agent is bigbud's own one-click action (the existing `agentAction` install over the owner), not a user-installed tool, so it respects R8-D2. But transfers must not be blocked behind it:
+
+- Direct SSH transfers run on the existing owner verbs: downloads through `workspace_read` chunk/digest parts, uploads through `workspace_patch` as a whole-file insert, folders through the existing directory-create verb, all with the same manager, queue, progress, U1 naming and cleanup. No delta, no compression; resumable at part granularity (E4c upload ids); per-file cap 256 MiB (the owner cap).
+- The first Direct SSH transfer over 64 MiB, or any file over the 256 MiB cap, shows an amber notice: "Install the bigbud agent on this host for faster, resumable transfers of any size", with Install and Not now. Above the cap the entry fails with that remedy.
+- Gap to verify in M0 (A8-2): E4c `begin` is defined against an existing base file; creating a new file may need one additive field (for example `create_new`) in `WorkspacePatchRequest`. That would be a new field number in an existing message, allocated and ledgered in M0.
+- Owner verbs 74/75 are not used. Recommendation: retire 75 (`packagedRsync`) as a named `reserved` entry, and keep 74 (`transferStream`) reserved for a possible later Direct SSH streaming lane; no promotion in W7 (Q5).
+
+### R8.6 UX
+
+- **Finder to remote:** drop files or folders on a remote file-tree folder (destination: that folder) or on a remote terminal (U3 staging, then paths are inserted per Goal 2). Folders are recursive; multiple drops join one queue.
+- **Remote to local:** Electron `webContents.startDrag` needs a file that already exists locally, and the drag must start synchronously, so v1 offers: (1) **Download** to the Downloads folder and **Save to…** (folder picker through the M6a grant); (2) drag a remote row onto a local workspace folder in bigbud's own Files panel (agent to agent, no OS drag); (3) the **tray**: once a download finishes into the private cache, its row is draggable to Finder through `startDrag` with the real file. True drag-out to Finder before download (macOS file promises, N1) stays a later phase.
+- **Queue and progress:** one global transfer panel: per-transfer and per-file bytes, rate, ETA, files done/total, and "saved by delta" bytes; transfers over 10 MiB always show byte progress (Goal 5). Concurrency: 2 transfers per target, 4 files in flight per transfer for small files, 1 for files above 64 MiB.
+- **Pause, resume, cancel:** per transfer and for all. A lost connection shows "Paused: reconnecting" (blue), then resumes on its own.
+- **Conflicts:** U1, no prompt; the result toast names any renamed entry.
+- **Toasts** follow the repository colours: blue in progress, green done, amber warnings (skipped symlinks, renamed entries), red failure.
+- **Web and mobile fallbacks:** no local agent exists in a browser. Uploads use the browser's file input or drop and stream through the server into the remote receiver as literal-only deltas (no basis, still resumable per part). Downloads of single files use a browser download from a server streaming endpoint; folder downloads in the browser are disabled with the reason in v1 (an archive format would need a new dependency; Q6).
+
+### R8.7 Wire and contracts
+
+- **Remote agent (new fresh range, Frame 150–163, each checked unused in M0 and recorded in the [S0 ledger](2026-11-22-rust-ssh-ownership-s0-ledger.md) under "Transfer engine wire"):** `transfer_open` (role, direction, staging root, limits), `transfer_manifest` (entries, raw path bytes), `transfer_signature`, `transfer_delta`, `transfer_file_result`, `transfer_status` (resume query and answer), `transfer_control` (pause, resume, cancel, commit) and their responses. Payloads respect the 1 MiB frame cap (literal chunks at most 512 KiB). New hello capability `transfer.delta` 1.0, advertised by Unix agents first. String error codes reuse `INSUFFICIENT_SPACE`, `CONFLICT`, `UNKNOWN_OUTCOME` and add only what M0 shows is missing (for example `TRANSFER_UNKNOWN`, `SIGNATURE_MISMATCH`).
+- **Goldens:** agent frames in `protocol/remote-agent/v1.golden.frames`, checked by `crates/bigbud-protocol/tests/transfer.rs` (new) and `apps/server/src/remote-agent/remoteAgentProtocol.transfer.test.ts` (new).
+- **SSH owner:** no new verbs for the agent route. Direct SSH reuses Request 18, 220 and the directory-create verb; any additive field (A8-2) gets a golden, a grant digest if it changes a request's grant, and a ledger entry.
+- **App to server (no wire number):** a `transfers.*` RPC family in `packages/contracts/src/transfer/` (new subpath): start, pause, resume, cancel, list, and a subscription for snapshots, reusing the state names from M0 (queued, scanning, running, paused, finalizing, done, failed, cancelled, outcomeUnknown).
+
+### R8.8 Performance targets (measured in M3 on the Debian dev VM and the x86_64 VPS)
+
+- Cold upload or download of one 1 GiB file over a 1 Gbit LAN: at least 80% of `scp` throughput for the same pair (measured with the host's own `scp` as a yardstick only, never used by bigbud).
+- Re-transfer of a 1 GiB file with 1 MiB of scattered changes: at most 3% of the file's bytes on the wire, done in under 10 s on that LAN.
+- Tree of 10,000 small files (100 MB total): within 2× of `tar | ssh tar` for the same pair.
+- Signature of a 1 GiB file: under 3 s on the VPS. Agent memory per transfer: under 64 MiB resident regardless of file size.
+- Resume after a cut connection: at most one in-flight window (8 MiB) is re-sent per file.
+- Terminal input latency during a transfer: no measurable regression versus idle (the dedicated lane).
+
+### R8.9 Phases
+
+The S4 dependency, re-evaluated: the earlier block existed because transfers were to run through new owner verbs (74/75) and the bundled-rsync child under the owner, which S4 had to accept first (AC4). Under R8 the agent route uses only the agent proxy lease (production since W2/W7) plus new agent frames, and the Direct SSH route uses only existing production owner verbs (plus at most one additive field). Neither needs an owner verb that S4 has to accept. S4 acceptance still matters for **release claims**, because the proxy lease and owner verbs are part of the S4 evidence. Recommendation (Q1): build and ship to nightly before S4; claim beta or stable support only after the S4 accepted record exists; replace AC4 with "transfer adds no owner verbs; the agent route uses only the production proxy lease, and the Direct SSH route only production workspace verbs".
+
+| Phase                                   | Scope                                                                                                                                                                                                                                           | Before S4?                          | Exit                                                                                                                      |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **M0** Contracts, wire and verification | `transfer.delta` frames 150–163, goldens (Rust and TS), ledger entry; contracts subpath; verify A8-1 (second proxy lease) and A8-2 (patch create)                                                                                               | Yes                                 | Goldens pass on both sides; assumptions answered in the plan                                                              |
+| **M1** Engine crate                     | `crates/bigbud-transfer`: rolling checksum, signature, delta, apply, manifest, journal; streaming; unit and property tests with a seeded generator (no new test crate); benchmarks                                                              | Yes                                 | Round-trip tests on random and adversarial inputs; signature/delta benchmark meets R8.8 or triggers the `blake3` decision |
+| **M2** Agent roles                      | Sender and receiver in `crates/bigbud-remote-agent/src/transfer/` (new), reusing `workspace/access.rs`, `names.rs`, `files.patch.disk.rs`, commit and sweep; staging, no-replace publish, metadata, symlink policy, resume journal, disk checks | Yes                                 | Agent-to-agent tests in-process and across two real agent processes                                                       |
+| **M3** Server manager and relay         | `apps/server/src/transfer/`: dedicated lanes, splice with window, queue, concurrency, pause/resume/cancel, reconnect and resume, server journal for restart resume, cleanup queue                                                               | Yes                                 | Live agent tests (R8.10) and the performance targets                                                                      |
+| **M4** Direct SSH route                 | Chunked route on the owner verbs, install notice, cap handling                                                                                                                                                                                  | Yes (needs E4c committed)           | Live Direct SSH tests on Debian and Alpine                                                                                |
+| **M5** UX                               | Finder drop to file tree and terminal, Download / Save to…, in-app local-folder drop, tray drag via `startDrag`, transfer panel, web/mobile fallbacks                                                                                           | Yes                                 | Browser tests and manual checks                                                                                           |
+| **M6** Release qualification            | Packaged desktop and agent artifacts, release matrix rows, docs (`docs/` user docs), settings removal of "bundled rsync"                                                                                                                        | Nightly yes; beta after S4 accepted | Matrix evidence; S4 accepted record referenced                                                                            |
+| **M7** Later                            | Native drag-out before download (N1 macOS promises, N2 Windows), Windows remote agents, optional compression, browser folder downloads                                                                                                          | After M6                            | Separate decision per item                                                                                                |
+
+### R8.10 Testing and validation
+
+- **Engine (M1):** `cargo test --locked -p bigbud-transfer`: identical, empty, appended, prepended, inserted, deleted, shuffled-block, all-literal and boundary-sized files; weak-checksum collisions forced by crafted inputs (strong hash must reject); block-size edges (2 KiB, 256 KiB); truncated and corrupt deltas rejected without panics. Clippy `-D warnings` for the crate.
+- **Agent roles (M2):** `cargo test --locked -p bigbud-remote-agent --lib transfer`: confinement (`..`, absolute, symlinked parents), non-UTF-8 names, case-insensitive destination collisions (APFS), U1 naming, no-replace publish races, mode masking, mtime, symlink policy, special files, full disk (small tmpfs or injected seam), stage sweep.
+- **Protocol (M0):** `cargo test --locked -p bigbud-protocol` and `bun run --cwd apps/server vitest run src/remote-agent/remoteAgentProtocol.transfer.test.ts`.
+- **Live agent tests (M3), gated like the existing `*.realAgent.*.test.ts` files:** upload and download of a 1 GiB file, a 100,000-entry tree, and a tree with empty folders, hidden files and symlinks; on Debian 13 (glibc) and **Alpine with BusyBox** (musl; proves no host tool is used: run with a `PATH` holding only BusyBox and no rsync, and assert no `exec` by the agent during a transfer).
+- **Interruptions:** kill the proxy lease mid-file, drop the network (firewall rule), restart the server, restart the remote agent, sleep the Mac; each resumes from the journal and re-sends at most one window. Cancel during each phase leaves no stage (connected) or a queued cleanup (disconnected).
+- **Full disk:** remote tmpfs of 64 MiB, upload 100 MiB; typed failure, nothing published, stage removed.
+- **Huge trees:** 100,000 entries and 10 GiB total; memory and time recorded against R8.8.
+- **Direct SSH (M4):** Debian and Alpine via the owner: file, folder, resume after reconnect, the 256 MiB cap and install notice.
+- **UX (M5):** browser tests under `apps/web` (`bun run --cwd apps/web test:browser …`) for the panel, pause/resume, cancel and toasts; manual Finder drag checks on a packaged build.
+- Focused repository checks only (file length, `oxfmt`, `oxlint`, package typecheck, crate tests); full-suite or workspace-wide checks need the user's approval per `AGENTS.md`.
+
+### R8.11 Risks and decision gates
+
+- **Throughput through Node.** Splicing frames in the server may cap speed. Mitigation: dedicated lanes, bounded window, measure in M3; if Node is the bottleneck, a later step can hand the two agent streams to each other directly (decision gate after M3, not v1).
+- **Proxy lease concurrency (A8-1).** If the owner admits only one live proxy lease per target, transfers would share the main agent connection; then M0 adds a priority scheduler in the agent connection so PTY frames always go first. Decision gate at M0.
+- **Algorithm correctness.** A homegrown engine can corrupt data silently. Mitigation: whole-file SHA-256 before every publish, never in-place writes, adversarial tests.
+- **Old agents.** An agent without `transfer.delta` gets the Direct SSH-style chunked route over its existing frames where available, or the update prompt. No transfer frame is ever sent to an agent that did not advertise the capability.
+- **E4c dependency.** M4 and the shared commit helpers depend on E4c, which is uncommitted and under review. M2 must reuse, not copy, its commit and disk helpers; if they change in review, M2 follows.
+- **Rollback.** All new wire is additive and capability-gated; a release without the feature simply does not advertise `transfer.delta`. Stages are swept by marker, so a rolled-back build leaves at most 24 h of hidden staging, removed by "Remove bigbud transfer files".
+
+### R8.12 Assumptions
+
+- **A8-1:** the owner admits a second concurrent agent proxy lease per target for a transfer lane. Evidence: "two-slot capacity" in the W2 T-agent run; the older W3.7 note says one live lease per process. Verify in M0 against `admission` and the lanes code.
+- **A8-2:** E4c `workspace_patch` cannot create a new file without a base. Verify in M0 in `owner/workspace_patch.rs`; if true, add one field.
+- **A8-3:** the local ephemeral agent can run as a transfer role alongside watch and search without a second process. If it can't, the manager starts a second `--ephemeral` agent for transfers (same binary, no new artifact).
+- **A8-4:** every published Linux agent target is built from the same crate set, so `bigbud-transfer` adds no per-target toolchain need (pure Rust). Verify with the release build in M6.
+
+### R8.13 Acceptance criteria (replace Goals 4 and 8 and AC4)
+
+- No rsync or other external transfer tool is bundled, staged or executed anywhere; a packaged-artifact audit and the BusyBox run prove it.
+- Files and recursive folders transfer in both directions between the Mac and a Linux agent host, with delta on re-transfer, resume after interruption and app restart within 24 h, U1 naming, mode and mtime preserved, symlink policy applied and integrity verified.
+- Direct SSH hosts transfer files and folders up to the 256 MiB per-file cap without the agent, and are offered the agent install for more.
+- The R8.8 performance targets are met and recorded.
+- Transfer adds no SSH-owner verbs; beta or stable claims reference the S4 accepted record.
+
+### R8.14 Open questions (Revision 8)
+
+- **Q1. S4 gating.** Build and ship to nightly before S4 is accepted, and claim beta/stable only after it? _Recommendation: yes._
+- **Q2. Direct SSH behaviour.** Offer the agent install, and fall back to the chunked, non-delta path (256 MiB per file) until then? _Recommendation: yes (R8.5 (b))._
+- **Q3. Resume across app restart.** Bring it into scope with a 24 h window (it was a non-goal)? _Recommendation: yes; resumability is part of the decision._
+- **Q4. Symlink policy.** Recreate only relative symlinks that stay inside the tree; skip and list the rest? _Recommendation: yes._
+- **Q5. Owner reservations.** Retire 75 `packagedRsync`, keep 74 `transferStream` reserved? _Recommendation: yes._
+- **Q6. Browser folder downloads.** Leave out of v1? _Recommendation: yes; revisit with an archive format later._
+- **Q7. Strong hash and compression dependencies.** Start with `sha2` and no compression, and approve `blake3` or `lz4_flex` only if M1/M3 measurements require them? _Recommendation: yes._
+
+### R8.15 Dependency approvals
+
+None are required for the recommended v1: `sha2`, `libc`, `thiserror` and `anyhow` are already dependencies. Conditional requests, each only if the named measurement fails, pinned exactly:
+
+| Crate      | Exact version                  | Licence               | Purpose                                                                                                  | Trigger                                                  |
+| ---------- | ------------------------------ | --------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `blake3`   | `=1.8.8` (stable, 2026-11-26)  | CC0-1.0 OR Apache-2.0 | Faster strong hash; use the `pure` feature to avoid the C/assembly build if cross-compiling is a problem | M1 signature or delta benchmark misses R8.8 with SHA-256 |
+| `lz4_flex` | `=0.14.2` (stable, 2026-11-15) | MIT                   | Optional literal compression, pure Rust                                                                  | M3 shows slow links where compression pays off           |
+
+Rejected: `fast_rsync 0.2.0` (unmaintained since 2023-03, in-memory API), `librsync 0.2.6`/`librsync-sys 0.1.4` (C librsync, LGPL-2.1), `zstd 0.14.5` (C `zstd-sys` build), `filetime 0.2.30` (not needed; `libc` covers `utimensat`).
 
 ## Windows v1 decisions
+
+> Superseded by Revision 8.0 where it names packaged rsync or Cygwin; Windows remote agents are a later phase (R8.9 M7).
 
 After SSH-owner S4, qualify two transfer routes independently. Key-auth may use packaged rsync after W0/W1; Windows password targets always select the recursive built-in route, even with a working bundle and the setting enabled. Never probe or stage rsync on a password target. Unsupported Windows password capability returns `windowsPasswordUnsupported` with “Use an SSH key for this host”; a missing SSH owner returns `sshOwnerUnavailable`, never a TS fallback. Keep the >10 MiB progress, cancellation, cleanup and no-overwrite guarantees on both routes.
 
 The SSH prerequisite owns the former W-2–W-4 and W-6–W-12 caller, credential, PTY and lifecycle work. W-1/W-5 survive here as route/credential-isolation tests: no rsync operation for Windows passwords, and no password grant in key-auth rsync. Consume the native capability snapshot; there is no parallel password milestone in this plan. Verify the packaged transfer sequence under **Real SSH integration and manual checks** after cutover.
 
 ## Summary
+
+> Superseded by Revision 8.0: no rsync is bundled; the engine is built into the bigbud agent on both ends. The text below is the 7.x design.
 
 Provide reliable, bidirectional transfers between the local desktop and remote workspaces: files and recursive folders in both directions, progress for transfers larger than 10 MiB (including fallback uploads), terminal/file-tree uploads, download/save-as, and native drag-out with platform fallbacks. macOS, Windows, Linux, and supported remote hosts must not require the user to install or configure rsync. bigbud bundles and stages its pinned rsync locally and remotely; it never invokes a PATH/system rsync.
 
@@ -24,10 +199,10 @@ The rsync route is preferred for large and incremental transfers. The fallback m
 
 ## Agreed decisions (settled; do not reopen without new evidence)
 
-- **D1:** Bundle GNU rsync 3.5.2, pinned and checksummed, subject to security, licensing and release sign-off. A newer pin requires documented security evidence and requalification. Never use a system/PATH rsync. Refusal of GPL/release sign-off blocks release; it does not silently cut the feature or replace the settled direction.
+- **D1 (superseded by R8-D2, 29 November 2026):** Bundle GNU rsync 3.5.2, pinned and checksummed, subject to security, licensing and release sign-off. A newer pin requires documented security evidence and requalification. Never use a system/PATH rsync. Refusal of GPL/release sign-off blocks release; it does not silently cut the feature or replace the settled direction.
 - **D2:** Transfers **must** work in both directions and recursively for folders, including uploads to Mac remotes and other supported platforms. Routing for single terminal files: a file of 10 MiB or less uses the legacy paste staging when the remote agent advertises `terminal.paste-staging`; otherwise, and for everything larger or any folder, it uses bundled rsync (or the built-in fallback).
 - **D3:** Native drag-out is included, with platform-appropriate native implementations and graceful in-app/download/save fallbacks.
-- **D4:** If the Windows rsync build fails its spike, Windows automatically uses the built-in recursive fallback; it is not a product blocker for other platforms. Fallback uploads larger than 10 MiB show byte progress.
+- **D4 (superseded by R8-D2):** If the Windows rsync build fails its spike, Windows automatically uses the built-in recursive fallback; it is not a product blocker for other platforms. Fallback uploads larger than 10 MiB show byte progress.
 - Folder upload, large-transfer progress, cleanup, no-extra-setup, private IPC authorization and “no system rsync” are acceptance requirements, not optional follow-up work.
 - Direct SSH and remote-agent transports are distinct modes. Do not infer a POSIX remote shell on stock Windows OpenSSH.
 
@@ -155,6 +330,8 @@ U4: support the agent, file tree and built-in transfers on qualified password ta
 
 ## Engineering gates still open
 
+> Under Revision 8.0, gates 2 and 5 no longer apply and gate 4 applies only to the later Windows agent phase.
+
 1. Prove the exact desktop/remote-agent platform pairs and shipping sidecar layout against release manifests (matrix below is the observed baseline, not a promise of undocumented targets).
 2. Complete the cross-platform bundled-rsync staging and no-PATH audit; test both architectures of macOS and all supported Linux/Windows targets.
 3. Build and prove recursive, progress-reporting built-in transfer on every supported pair lacking staged rsync, including uploads; negotiate old-agent protocol behavior and document forced-command limits.
@@ -167,7 +344,7 @@ These are implementation and release gates, not additional product choices. Do n
 
 ## Related Work
 
-- **Hard predecessor:** [Rust SSH ownership plan](2026-11-22-rust-ssh-ownership-plan.md) — S4 accepted for this build before M0. Its evidence does not waive either transfer proof in §2.
+- **Predecessor (re-evaluated in R8.9):** [Rust SSH ownership plan](2026-11-22-rust-ssh-ownership-plan.md) — S4 accepted for this build before M0. Its evidence does not waive either transfer proof in §2.
 
 - Plan: [Terminal image and file paste as absolute paths](2026-11-19-terminal-image-paste-plan.md),
   the source of today's upload path. Report:
@@ -510,6 +687,8 @@ The two transports share a canonical relative-path manifest, limits, conflict/co
 - Transfers over 10 MiB show byte progress, rate and ETA when computable, on both rsync and fallback paths and both directions. Fallback upload reports acknowledged/sent bytes, not just completed chunks; final completion is separately confirmed.
 
 ### 4. Bundled rsync staging, process and protocol behavior
+
+> Superseded by Revision 8.0 (R8-D2). Kept as history only.
 
 - Pin GNU rsync version and source checksums in the existing transfer-tool pin source. Package and resolve by desktop target, CPU architecture and remote OS/ABI. Include desktop-local executables plus remote Linux release targets and Direct SSH macOS x64/arm64 remote payloads.
 - **macOS payload (settled): one universal binary.** M1 builds the arm64 and x86_64 slices from the same pinned source and patch, joins them with `lipo -create`, signs the result with hardened runtime, and notarizes it once. The same file is the local rsync in both macOS desktop apps and the payload staged to macOS remotes of either architecture. Verification (M1, release proof):
@@ -1122,6 +1301,8 @@ Document bundle staging, fallback behavior, cleanup, host support limits, protoc
 
 ### W0–W1: Windows rsync (conditional acceleration, never feature gate for other OS)
 
+> Superseded by Revision 8.0 (R8-D2). Do not implement.
+
 **W0 (spike, two independent verdicts).**
 
 - **The key-auth rsync verdict:** a reproducible Cygwin build, the actual Windows x64 packaged executable,
@@ -1450,3 +1631,15 @@ Windows issues (for external review)" (W-1 to W-12).
 - Revision 7.6: the 15 review issues are fixed and U7 is applied. Both passes were re-run, and stale contradictions were searched outside the historical change logs. No independent post-edit review tool was available.
 - Revision 7.7: the 12 review issues are fixed and U8 is applied; both passes were re-run. No independent post-edit review tool was available.
 - Revision 7.8 (final, per the user): the non-Windows issues are fixed, and the Windows issues are recorded for external review. Plan status: ready for implementation for non-Windows work; the Windows sections are pending.
+
+## R8 decisions (user, 29 November 2026)
+
+1. **Q1 yes:** build now; nightly may ship before S4 is accepted; beta/stable claims only after the S4 accepted record.
+2. **Q2 yes:** Direct SSH offers the one-click agent install and falls back to the chunked, non-delta path (256 MiB per file) until then.
+3. **Q3 yes:** resume across an app restart is in scope, within 24 hours.
+4. **Q4 yes:** copy only relative symlinks that stay inside the tree; skip and list the rest.
+5. **Q5 clarified:** owner verb 75 (`packagedRsync`) was reserved for running a bundled external rsync through the owner. The built-in agent engine replaces that role, so nothing uses it. It stays reserved and documented as unused (never reassigned); no capability is lost. Verb 74 (`transferStream`) stays reserved.
+6. **Q6 yes, with a condition:** browser folder downloads stay out of v1, but desktop drag-and-drop must work both ways: Finder → remote folder or terminal, and remote → local Files panel folder or the tray (drag a finished download to Finder).
+7. **Q7, after research** (`compression-research`, 29 Nov): no compression in v1. Bigger wins come first: many block requests in flight (window sized from bandwidth × RTT, 4–16 MiB), streamed file lists with no per-file round trip, 2–8 small files in parallel, square-root block sizing, whole-file send when there's no basis or on a fast LAN. Later (M7), compress only literal (unmatched) data with `lz4_flex =0.14.2` (MIT, pure Rust), adaptive: negotiated codec byte per frame; skip known-compressed types by extension and magic bytes; per-block probe, send raw unless it shrinks below ~90–95%; stop probing a file after repeated misses; auto-enable below ~200–300 Mbit/s measured throughput, with an off/auto/on setting. Safety: each frame declares its uncompressed length with a hard cap and must match exactly; per-block hash over uncompressed bytes with re-request and raw fallback; the full-file SHA-256 before publish stays final; fuzz the decoder. Ship lz4 only if M1/M3 measurements show ≥25% wall-time saved on slow links with text data and ≤3% cost on LAN in auto mode. `zstd` (C build) stays benchmark-only.
+
+**Update (user, 29 November 2026): compression is skipped.** No compression in v1 or later phases; the M7 `lz4_flex` item is dropped, along with the compression measurements in M1/M3. Speed comes from the delta engine, in-flight request windows, streamed file lists, parallel small files and whole-file sends. Revisit only if the user asks.

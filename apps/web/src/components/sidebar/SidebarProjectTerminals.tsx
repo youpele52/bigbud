@@ -201,7 +201,7 @@ export function SidebarProjectTerminals({
       <PopoverPopup
         side="right"
         align="start"
-        className="w-80 max-h-96"
+        className="w-max min-w-80 max-w-[min(28rem,var(--available-width))] max-h-96"
         // Focus the first row only when opened from the keyboard; a click shows no focus ring.
         initialFocus={(openType) => openType === "keyboard"}
         data-thread-selection-safe

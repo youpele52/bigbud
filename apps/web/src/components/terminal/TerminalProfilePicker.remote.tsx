@@ -135,7 +135,7 @@ export function RemoteTerminalMenuItems(props: Props) {
         }}
       >
         <MenuSubTrigger>Remote terminals</MenuSubTrigger>
-        <MenuSubPopup className="w-80 max-w-[90vw]">
+        <MenuSubPopup className="w-max min-w-80 max-w-[min(28rem,90vw)]">
           <RemoteTerminalSubmenu {...props} />
         </MenuSubPopup>
       </MenuSub>

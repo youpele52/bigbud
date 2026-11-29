@@ -17,6 +17,12 @@ import { useTerminalStateStore } from "../../stores/terminal";
 import { toastManager } from "../ui/toast.manager";
 import { isRemoteAgentTerminalTarget } from "./RemoteTerminalList.logic";
 import { rememberRemoteInventory } from "./remoteTerminalInventory.cache";
+import {
+  MISSING_TERMINAL_CWD,
+  remoteStopCwds,
+  stopEach,
+  stopWithCwds,
+} from "./remoteTerminalStop.logic";
 import { isTerminalBusy } from "./terminalCloseGuard";
 import { withTerminalLifecycleDeadline } from "./terminalLifecycle.operations";
 import { resolveTerminalExecutionTargetId } from "./useThreadTerminalDrawer";
@@ -124,25 +130,25 @@ export function useRemoteTerminals({
       mounted.current &&
       readTerminalLaunch(owner, row.terminalId)?.runtimeGeneration === expectedView;
     const isCurrentPane = row.threadId === threadId && row.terminalId === terminalId;
-    const cwd = row.cwd ?? (isCurrentPane ? launch?.cwd : undefined);
-    if (!cwd)
-      throw new Error(
-        "Reopen this terminal from its original workspace to recover its saved directory.",
-      );
-    const input = {
+    const base = {
       threadId: owner,
       terminalId: row.terminalId,
       executionTargetId: target,
       resourceId: row.resourceId,
-      cwd,
     };
     if (action === "stop") {
-      if (!api.terminal.remoteStop)
-        throw new Error("This backend does not support confirmed Stop.");
-      await withTerminalLifecycleDeadline(api.terminal.remoteStop(input));
+      const remoteStop = api.terminal.remoteStop;
+      if (!remoteStop) throw new Error("This backend does not support confirmed Stop.");
+      // One resolver owns the folder order; a stale worktree falls back to the project folder.
+      await stopWithCwds(remoteStopCwds(row, isCurrentPane ? launch?.cwd : undefined), (cwd) =>
+        withTerminalLifecycleDeadline(remoteStop({ ...base, cwd })),
+      );
       if (viewIsCurrent()) removePane(owner, row.terminalId);
       return;
     }
+    const cwd = row.cwd ?? (isCurrentPane ? launch?.cwd : undefined);
+    if (!cwd) throw new Error(MISSING_TERMINAL_CWD);
+    const input = { ...base, cwd };
     if (!api.terminal.remoteAttach)
       throw new Error("This backend does not support attach-only recovery.");
     const snapshot = await withTerminalLifecycleDeadline(api.terminal.remoteAttach(input));
@@ -214,15 +220,15 @@ export function useRemoteTerminals({
     refresh: (after?: string) => void refresh(after),
     attach: (row: TerminalRemoteSession) => perform("attach", () => runOne("attach", row)),
     stop: (row: TerminalRemoteSession) => perform("stop", () => runOne("stop", row)),
-    /** "Close all" / "Close idle": stops in turn and stops at the first failure. */
+    /** "Close all" / "Close idle": stops each in turn, then reports any failures together. */
     stopMany: (rows: ReadonlyArray<TerminalRemoteSession>, options?: { skipBusy?: boolean }) =>
-      perform("stop", async () => {
-        for (const row of rows) {
+      perform("stop", () =>
+        stopEach(rows, async (row) => {
           // A shell that turned busy since the list rendered is skipped, never stopped by "idle".
-          if (options?.skipBusy && isTerminalBusy(row.threadId, row.terminalId)) continue;
+          if (options?.skipBusy && isTerminalBusy(row.threadId, row.terminalId)) return;
           await runOne("stop", row);
-        }
-      }),
+        }),
+      ),
     detach: () => perform("detach", detachCurrent),
   };
 }
