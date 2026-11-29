@@ -66,7 +66,7 @@ describe("SidebarUnlockSshKeyDialog presentation", () => {
       .toBeVisible();
     await expect.element(page.getByText("~/.ssh/open_stack")).toHaveClass(/font-mono/u);
     await expect
-      .element(page.getByText("Used for this connection only, never saved."))
+      .element(page.getByText("(used for this connection only, never saved)"))
       .toBeVisible();
     await expect.element(page.getByRole("button", { name: "Sign in" })).toBeDisabled();
     expect(page.getByRole("alert").query()).toBeNull();
@@ -95,7 +95,7 @@ describe("SidebarUnlockSshKeyDialog presentation", () => {
     await expect
       .element(page.getByRole("alert"))
       .toHaveTextContent(
-        "Can't reach dev-1 (root@159.195.252.150). Check your VPN or network connection, then retry.",
+        "Can't reach dev-1 (159.195.252.150). Check your VPN or network connection, then retry.",
       );
   });
 
@@ -133,7 +133,7 @@ describe("SidebarUnlockSshKeyDialog presentation", () => {
       .element(page.getByTestId("ssh-target-line"))
       .toHaveTextContent("ops@devbox.example.test:2222");
     await expect.element(page.getByRole("button", { name: "Trust and connect" })).toBeEnabled();
-    expect(page.getByText("Used for this connection only, never saved.").query()).toBeNull();
+    expect(page.getByText("(used for this connection only, never saved)").query()).toBeNull();
     const value = page.getByText(fingerprint);
     await expect.element(value).toBeVisible();
     const element = value.element() as HTMLElement;

@@ -20,7 +20,7 @@ import { SshProxyCommandApprovalDialog } from "../remote/SshProxyCommandApproval
 import {
   formatSshSignInTitle,
   presentSshErrorMessage,
-  SSH_SIGN_IN_NOTE,
+  SSH_SIGN_IN_NOTE_SHORT,
 } from "../remote/SshSignIn.logic";
 import { SshTargetLine } from "../remote/SshTargetLine";
 import { abbreviateHomePath } from "../remote/SshTargetLine.logic";
@@ -117,9 +117,12 @@ export function SidebarUnlockSshKeyDialog({
 
         <DialogPanel className="space-y-3">
           <div>
-            <Label htmlFor="remote-workspace-key-passphrase" className="text-xs sm:text-xs">
-              Key passphrase
-            </Label>
+            <div className="flex flex-wrap items-baseline gap-x-1">
+              <Label htmlFor="remote-workspace-key-passphrase" className="text-xs sm:text-xs">
+                Key passphrase
+              </Label>
+              <span className="text-xs text-muted-foreground">({SSH_SIGN_IN_NOTE_SHORT})</span>
+            </div>
             <Input
               id="remote-workspace-key-passphrase"
               autoFocus
@@ -143,7 +146,6 @@ export function SidebarUnlockSshKeyDialog({
               </p>
             ) : null}
           </div>
-          <p className="text-xs text-muted-foreground">{SSH_SIGN_IN_NOTE}</p>
           <SshErrorDetailsDisclosure details={details} executionTargetId={executionTargetId} />
         </DialogPanel>
 

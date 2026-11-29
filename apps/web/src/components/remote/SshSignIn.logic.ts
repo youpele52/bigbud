@@ -1,14 +1,15 @@
 import {
   describeSshTarget,
-  formatSshTargetLabel,
   formatSshTargetName,
+  formatSshTargetPhrase,
   nameSshHostPhrase,
   replaceSshTargetIds,
   type SshTargetDescriptor,
 } from "./SshTargetLine.logic";
 
 /** Footer of every SSH sign-in prompt. */
-export const SSH_SIGN_IN_NOTE = "Used for this connection only, never saved.";
+/** The note as shown in brackets next to the password or passphrase label. */
+export const SSH_SIGN_IN_NOTE_SHORT = "used for this connection only, never saved";
 export const SSH_PASSWORD_PROMPT_LINE = "The server is asking for your password.";
 export const SSH_TOO_MANY_ATTEMPTS_MESSAGE =
   "Too many wrong attempts. Disconnect and reconnect to start a new sign-in.";
@@ -79,9 +80,9 @@ export function presentSshErrorMessage(
 ): string {
   const trimmed = message.trim();
   if (UNREACHABLE_JUMP.test(trimmed))
-    return `Can't reach the jump host for ${target ? formatSshTargetLabel(target) : "the server"}. Check your VPN or network connection, then retry.`;
+    return `Can't reach the jump host for ${target ? formatSshTargetPhrase(target) : "the server"}. Check your VPN or network connection, then retry.`;
   if (isSshUnreachableMessage(trimmed))
-    return `Can't reach ${target ? formatSshTargetLabel(target) : "the server"}. Check your VPN or network connection, then retry.`;
+    return `Can't reach ${target ? formatSshTargetPhrase(target) : "the server"}. Check your VPN or network connection, then retry.`;
   if (HOST_KEY_CHANGED.test(trimmed)) return SSH_HOST_IDENTITY_CHANGED_MESSAGE;
   if (trimmed === "Incorrect passphrase for this SSH key.")
     return formatSshWrongAttempt("passphrase");
@@ -90,8 +91,8 @@ export function presentSshErrorMessage(
   return nameSshHostPhrase(
     replaceSshTargetIds(trimmed, (id) => {
       const described = id === executionTargetId && target ? target : describeSshTarget(id);
-      return described ? formatSshTargetName(described) : null;
+      return described ? formatSshTargetPhrase(described) : null;
     }),
-    own ? formatSshTargetName(own) : null,
+    own ? formatSshTargetPhrase(own) : null,
   );
 }

@@ -3,7 +3,7 @@ import {
   presentSshErrorMessage,
 } from "../components/remote/SshSignIn.logic";
 import { sshErrorDetailsToastAction } from "../components/remote/SshErrorDetailsDialog.store";
-import { describeSshTargetNow } from "../components/remote/SshTargetLine.target";
+import { describeSshTargetNow, nameSshTargetNow } from "../components/remote/SshTargetLine.target";
 import { toastManager } from "../components/ui/toast";
 import type { RemoteExecutionCheckState } from "../stores/remoteAccess/remoteAccess.store";
 import {
@@ -33,6 +33,12 @@ export function formatRemoteExecutionToastDescription(
   const message = presentSshErrorMessage(check.message, target, executionTargetId);
   const tip = isSshUnreachableMessage(check.message) ? null : check.tip;
   return tip ? `${message}\n${tip}` : message;
+}
+
+/** A check toast's title naming its workspace: `Remote project unavailable: clawded (46.225.127.53)`. */
+export function formatRemoteExecutionToastTitle(title: string, executionTargetId: string): string {
+  const name = nameSshTargetNow(executionTargetId, null);
+  return name ? `${title}: ${name}` : title;
 }
 
 type ActiveRemoteExecutionCheck = {
@@ -77,7 +83,10 @@ export function ensureBackgroundRemoteExecutionToast(input: {
     return;
   }
 
-  const title = input.unavailableTitle ?? "Checking remote workspace";
+  const title = formatRemoteExecutionToastTitle(
+    input.unavailableTitle ?? "Checking remote workspace",
+    input.executionTargetId,
+  );
   active.backgroundToastId = toastManager.add({
     type: "loading",
     title,
@@ -126,7 +135,10 @@ export function showRemoteExecutionFailureToast(input: {
   readonly check: Pick<RemoteExecutionCheckState, "message" | "tip" | "details">;
   readonly retry: () => Promise<void> | void;
 }) {
-  const title = input.unavailableTitle ?? "Remote project unavailable";
+  const title = formatRemoteExecutionToastTitle(
+    input.unavailableTitle ?? "Remote project unavailable",
+    input.executionTargetId,
+  );
   const description = formatRemoteExecutionToastDescription(input.check, input.executionTargetId);
   const toast = {
     type: "error" as const,
@@ -157,6 +169,29 @@ export function showRemoteExecutionFailureToast(input: {
   remoteExecutionFailureToastIds.set(input.executionTargetId, toastId);
 }
 
+/**
+ * Opens the one sign-in dialog for a check that needs a password, passphrase or approval.
+ * A sign-in already open (any target) is left alone: false, and the caller offers Sign in later.
+ */
+export function openBackgroundSignIn(
+  executionTargetId: string,
+  check: Pick<RemoteExecutionCheckState, "authMode" | "promptLabel" | "details">,
+  unavailableTitle?: string,
+): boolean {
+  if (check.authMode === null || check.promptLabel === null) return false;
+  return useRemoteAccessStore.getState().openAuthDialog({
+    pendingAction: {
+      executionTargetId,
+      // Signing in re-verifies and marks the target ready; there is no action to resume.
+      onVerified: () => undefined,
+      ...(unavailableTitle ? { unavailableTitle } : {}),
+    },
+    authMode: check.authMode,
+    promptLabel: check.promptLabel,
+    promptDetails: check.details ?? null,
+  });
+}
+
 function notifyRemoteExecutionCheckCompleted(executionTargetId: string) {
   const active = activeRemoteExecutionChecks.get(executionTargetId);
   const check = readRemoteExecutionCheck(executionTargetId);
@@ -173,19 +208,33 @@ function notifyRemoteExecutionCheckCompleted(executionTargetId: string) {
   if (check.status === "verified") {
     toastManager.add({
       type: "success",
-      title: "Remote project ready",
+      title: formatRemoteExecutionToastTitle("Remote project ready", executionTargetId),
       description: check.message,
     });
     return;
   }
   if (check.status === "auth_required") {
-    const title = "Remote authentication required";
+    // The check finished in the background and asks for a sign-in: open the sign-in itself
+    // (password field and Sign in), never a read-only notice the user cannot act on.
+    if (openBackgroundSignIn(executionTargetId, check, active.unavailableTitle)) return;
+    const title = formatRemoteExecutionToastTitle(
+      "Remote authentication required",
+      executionTargetId,
+    );
     const description = formatRemoteExecutionToastDescription(check, executionTargetId);
     toastManager.add({
       type: "warning",
       title,
       description,
-      data: detailsAction(title, description, check, executionTargetId),
+      ...(check.authMode !== null && check.promptLabel !== null
+        ? {
+            actionProps: {
+              children: "Sign in",
+              onClick: () =>
+                void openBackgroundSignIn(executionTargetId, check, active.unavailableTitle),
+            },
+          }
+        : { data: detailsAction(title, description, check, executionTargetId) }),
     });
     return;
   }

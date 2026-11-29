@@ -7,7 +7,7 @@ import {
 } from "./TerminalViewportStatus.toasts";
 import { useThreadRemoteTarget } from "../../hooks/useThreadRemoteTarget";
 import { describeSshTargetNow } from "../remote/SshTargetLine.target";
-import { formatSshTargetName } from "../remote/SshTargetLine.logic";
+import { formatSshTargetPhrase } from "../remote/SshTargetLine.logic";
 import { presentSshErrorMessage } from "../remote/SshSignIn.logic";
 import { splitSshErrorText } from "../remote/SshErrorDetails.logic";
 
@@ -39,7 +39,7 @@ export function TerminalViewportStatus(
       : null;
     return {
       ...input,
-      hostName: host ? formatSshTargetName(host) : remote.hostLabel,
+      hostName: host ? formatSshTargetPhrase(host) : remote.hostLabel,
       executionTargetId: remote.executionTargetId,
       ...(input.deliveryError
         ? {

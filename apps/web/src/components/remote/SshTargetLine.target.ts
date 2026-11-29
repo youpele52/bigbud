@@ -7,7 +7,7 @@ import { isSshExecutionTargetId } from "../sidebar/Sidebar.remoteWorkspaces.logi
 import { resolveSshHostDisplayName } from "./SshHostDisplayName.logic";
 import {
   describeSshTarget,
-  formatSshTargetName,
+  formatSshTargetPhrase,
   nameSshHostPhrase,
   type SshTargetDescriptor,
 } from "./SshTargetLine.logic";
@@ -95,10 +95,18 @@ export function describeSshTargetNow(
 }
 
 /**
- * Server text with its neutral SSH host phrase replaced by the target's name (Display name,
- * else alias, else `user@host`). Server errors never carry the host; the web names it here.
+ * Server text with its neutral SSH host phrase replaced by the target's name (`clawded (46.225.127.53)`). Server errors never carry the host; the web names it here.
  */
 export function nameSshHostNow(text: string, executionTargetId: string | null | undefined): string {
   const target = describeSshTargetNow(executionTargetId);
-  return nameSshHostPhrase(text, target ? formatSshTargetName(target) : null);
+  return nameSshHostPhrase(text, target ? formatSshTargetPhrase(target) : null);
+}
+
+/** `clawded (46.225.127.53)` for a target right now (`formatSshTargetPhrase`), else `fallback`. */
+export function nameSshTargetNow<T extends string | null>(
+  executionTargetId: string | null | undefined,
+  fallback: T,
+): string | T {
+  const target = describeSshTargetNow(executionTargetId);
+  return target ? formatSshTargetPhrase(target) : fallback;
 }

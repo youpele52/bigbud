@@ -75,6 +75,18 @@ export function formatSshTargetName(target: SshTargetDescriptor): string {
   return target.displayName ?? target.alias ?? formatSshDestination(target);
 }
 
+/**
+ * How messages name a workspace's host: `clawded (46.225.127.53)` — the Display name (else the
+ * SSH config alias) with the hostname or IP, no login. Just the host when there is no other
+ * name or the name is the host itself.
+ */
+export function formatSshTargetPhrase(
+  target: Pick<SshTargetDescriptor, "displayName" | "alias" | "host">,
+): string {
+  const name = (target.displayName ?? target.alias)?.trim();
+  return name && name !== target.host ? `${name} (${target.host})` : target.host;
+}
+
 /** `dev 1 (root@203.0.113.7)`, or just `user@host` when the host has no other name. */
 export function formatSshTargetLabel(target: SshTargetDescriptor): string {
   const name = formatSshTargetName(target);

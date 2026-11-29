@@ -1,4 +1,5 @@
 import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails";
+import { useRef } from "react";
 
 import { Button } from "../ui/button";
 import {
@@ -15,7 +16,7 @@ import { Label } from "../ui/label";
 import { SshErrorDetailsDisclosure } from "./SshErrorDetails";
 import { useSshKeyboardInteractiveLogin } from "./SshKeyboardInteractiveDialog.logic";
 import { presentSshKeyboardInteractiveStep } from "./SshKeyboardInteractiveDialog.present";
-import { SSH_SIGN_IN_NOTE } from "./SshSignIn.logic";
+import { SSH_SIGN_IN_NOTE_SHORT } from "./SshSignIn.logic";
 import { SshTargetLine } from "./SshTargetLine";
 import { useSshTargetDescriptor } from "./SshTargetLine.target";
 
@@ -50,6 +51,8 @@ export function SshKeyboardInteractiveDialog({
   const target = useSshTargetDescriptor(executionTargetId, open);
   const login = useSshKeyboardInteractiveLogin({ open, executionTargetId, onUnlocked });
   const { prompt } = login;
+  const answerRef = useRef<HTMLInputElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const view = presentSshKeyboardInteractiveStep({
     target,
     executionTargetId,
@@ -71,7 +74,11 @@ export function SshKeyboardInteractiveDialog({
         if (!next) close();
       }}
     >
-      <DialogPopup className="max-w-md">
+      {/* Focus starts on the answer (else Cancel while the prompt loads), never on Details. */}
+      <DialogPopup
+        className="max-w-md"
+        initialFocus={() => answerRef.current ?? cancelRef.current ?? true}
+      >
         <DialogHeader>
           <DialogTitle>{view.title}</DialogTitle>
           <SshTargetLine target={target} />
@@ -89,14 +96,18 @@ export function SshKeyboardInteractiveDialog({
           ) : null}
           {prompt ? (
             <div>
-              <Label
-                htmlFor="ssh-keyboard-interactive-answer"
-                className="text-xs wrap-break-word sm:text-xs"
-              >
-                {view.fieldLabel}
-              </Label>
+              <div className="flex flex-wrap items-baseline gap-x-1">
+                <Label
+                  htmlFor="ssh-keyboard-interactive-answer"
+                  className="text-xs wrap-break-word sm:text-xs"
+                >
+                  {view.fieldLabel}
+                </Label>
+                <span className="text-xs text-muted-foreground">({SSH_SIGN_IN_NOTE_SHORT})</span>
+              </div>
               <Input
                 id="ssh-keyboard-interactive-answer"
+                ref={answerRef}
                 autoFocus
                 autoComplete="off"
                 type={prompt.echo ? "text" : "password"}
@@ -123,12 +134,11 @@ export function SshKeyboardInteractiveDialog({
           ) : login.finished && !prompt ? (
             <p className="text-xs text-muted-foreground">The sign-in stopped.</p>
           ) : null}
-          <p className="text-xs text-muted-foreground">{SSH_SIGN_IN_NOTE}</p>
           <SshErrorDetailsDisclosure details={details} executionTargetId={executionTargetId} />
         </DialogPanel>
 
         <DialogFooter>
-          <Button variant="outline" size="sm" onClick={close}>
+          <Button ref={cancelRef} variant="outline" size="sm" onClick={close}>
             Cancel
           </Button>
           <Button size="sm" disabled={login.busy || prompt === null} onClick={login.submit}>

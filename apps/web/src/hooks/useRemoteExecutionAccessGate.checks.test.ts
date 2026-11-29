@@ -4,7 +4,9 @@ import type { Project } from "../models/types";
 import { useStore } from "../stores/main/main.store";
 import { useRemoteAccessStore } from "../stores/remoteAccess/remoteAccess.store";
 import {
+  ensureBackgroundRemoteExecutionToast,
   formatRemoteExecutionToastDescription,
+  formatRemoteExecutionToastTitle,
   startRemoteExecutionCheck,
 } from "./useRemoteExecutionAccessGate.checks";
 
@@ -46,6 +48,32 @@ describe("startRemoteExecutionCheck", () => {
   });
 });
 
+describe("a background check that ends asking for a password", () => {
+  it("opens the password sign-in, not a read-only notice", async () => {
+    useRemoteAccessStore.setState({
+      verifiedExecutionTargetIds: {},
+      disconnectedExecutionTargetIds: {},
+      executionTargetChecks: {},
+      pendingAction: null,
+      isAuthDialogOpen: false,
+    });
+    vi.stubGlobal("window", { setInterval, clearInterval });
+    let fail!: (error: Error) => void;
+    const active = startRemoteExecutionCheck({
+      executionTargetId: target,
+      verify: () => new Promise<void>((_, reject) => (fail = reject)),
+    });
+    ensureBackgroundRemoteExecutionToast({ executionTargetId: target });
+    fail(new Error("SSH password is required for dev 1. Re-enter it before using this target."));
+    await active.promise;
+    const state = useRemoteAccessStore.getState();
+    expect(state.isAuthDialogOpen).toBe(true);
+    expect(state.authMode).toBe("password");
+    expect(state.pendingAction?.executionTargetId).toBe(target);
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("formatRemoteExecutionToastDescription", () => {
   it("names the target instead of its id and words an unreachable host", () => {
     expect(
@@ -57,7 +85,7 @@ describe("formatRemoteExecutionToastDescription", () => {
         target,
       ),
     ).toBe(
-      "SSH password is required for root@devbox. Re-enter it before using this target.\nEnter the SSH password.",
+      "SSH password is required for devbox. Re-enter it before using this target.\nEnter the SSH password.",
     );
     expect(
       formatRemoteExecutionToastDescription(
@@ -67,7 +95,7 @@ describe("formatRemoteExecutionToastDescription", () => {
         },
         target,
       ),
-    ).toBe("Can't reach root@devbox. Check your VPN or network connection, then retry.");
+    ).toBe("Can't reach devbox. Check your VPN or network connection, then retry.");
   });
 
   it("names the host by its workspace Display name in the toast", () => {
@@ -87,7 +115,10 @@ describe("formatRemoteExecutionToastDescription", () => {
           { message: "ssh: connect to host devbox port 22: Connection timed out", tip: null },
           target,
         ),
-      ).toBe("Can't reach dev 1 (root@devbox). Check your VPN or network connection, then retry.");
+      ).toBe("Can't reach dev 1 (devbox). Check your VPN or network connection, then retry.");
+      expect(formatRemoteExecutionToastTitle("Remote project unavailable", target)).toBe(
+        "Remote project unavailable: dev 1 (devbox)",
+      );
     } finally {
       useStore.setState({ projects: [] });
     }

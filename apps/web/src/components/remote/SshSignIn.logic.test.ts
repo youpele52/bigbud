@@ -74,7 +74,7 @@ describe("presentSshErrorMessage", () => {
         ID,
       ),
     ).toBe(
-      "Can't reach dev-1 (root@159.195.252.150). Check your VPN or network connection, then retry.",
+      "Can't reach dev-1 (159.195.252.150). Check your VPN or network connection, then retry.",
     );
     expect(
       presentSshErrorMessage(
@@ -83,7 +83,7 @@ describe("presentSshErrorMessage", () => {
         ID,
       ),
     ).toBe(
-      "Can't reach dev 1 (root@159.195.252.150). Check your VPN or network connection, then retry.",
+      "Can't reach dev 1 (159.195.252.150). Check your VPN or network connection, then retry.",
     );
     expect(
       presentSshErrorMessage(
@@ -91,7 +91,7 @@ describe("presentSshErrorMessage", () => {
         plain,
         ID,
       ),
-    ).toBe("Can't reach root@159.195.252.150. Check your VPN or network connection, then retry.");
+    ).toBe("Can't reach 159.195.252.150. Check your VPN or network connection, then retry.");
     // The SSH owner's own unreachable-host text names the host the same way.
     expect(
       presentSshErrorMessage(
@@ -100,7 +100,7 @@ describe("presentSshErrorMessage", () => {
         ID,
       ),
     ).toBe(
-      "Can't reach dev-1 (root@159.195.252.150). Check your VPN or network connection, then retry.",
+      "Can't reach dev-1 (159.195.252.150). Check your VPN or network connection, then retry.",
     );
     expect(
       presentSshErrorMessage(
@@ -109,7 +109,7 @@ describe("presentSshErrorMessage", () => {
         ID,
       ),
     ).toBe(
-      "Can't reach the jump host for dev-1 (root@159.195.252.150). Check your VPN or network connection, then retry.",
+      "Can't reach the jump host for dev-1 (159.195.252.150). Check your VPN or network connection, then retry.",
     );
     expect(
       presentSshErrorMessage(
@@ -130,7 +130,9 @@ describe("presentSshErrorMessage", () => {
       alias,
       ID,
     );
-    expect(text).toBe("SSH password is required for dev-1. Re-enter it before using this target.");
+    expect(text).toBe(
+      "SSH password is required for dev-1 (159.195.252.150). Re-enter it before using this target.",
+    );
     expect(presentSshErrorMessage(`Incorrect password for ${ID}.`, alias, ID)).toBe(
       "Wrong password.",
     );
@@ -212,17 +214,17 @@ describe("neutral server host phrase", () => {
   it("names the target where value-free server text says this SSH host", () => {
     expect(
       presentSshErrorMessage("The terminal on this SSH host stopped responding.", named, ID),
-    ).toBe("The terminal on dev 1 stopped responding.");
+    ).toBe("The terminal on dev 1 (159.195.252.150) stopped responding.");
     expect(
       presentSshErrorMessage(
         "This SSH host refused this workspace folder: it is missing.",
         alias,
         ID,
       ),
-    ).toBe("dev-1 refused this workspace folder: it is missing.");
+    ).toBe("dev-1 (159.195.252.150) refused this workspace folder: it is missing.");
     expect(
       presentSshErrorMessage("Reconnect this SSH host to continue.", null, "ssh:host=box&user=me"),
-    ).toBe("Reconnect me@box to continue.");
+    ).toBe("Reconnect box to continue.");
     // Without a known target the neutral phrase stays readable.
     expect(presentSshErrorMessage("The command on this SSH host timed out.", null)).toBe(
       "The command on this SSH host timed out.",

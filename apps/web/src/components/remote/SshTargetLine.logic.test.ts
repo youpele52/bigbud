@@ -5,6 +5,7 @@ import {
   abbreviateHomePath,
   describeSshTarget,
   formatSshTargetLabel,
+  formatSshTargetPhrase,
   formatSshDestination,
   formatSshJumpLeg,
   formatSshJumpRoute,
@@ -70,6 +71,24 @@ describe("describeSshTarget", () => {
     expect(formatSshTargetLabel(target)).toBe("dev 1 (root@159.195.252.150)");
     const plain = describeSshTarget("ssh:host=vm&user=ops&auth=password")!;
     expect(formatSshTargetLabel(plain)).toBe("ops@vm");
+  });
+
+  it("phrases a host as `<display name> (<host>)`, without the login or a repeat", () => {
+    const named = describeSshTarget(
+      "ssh:host=46.225.127.53&user=root&auth=password",
+      [],
+      "clawded",
+    )!;
+    expect(formatSshTargetPhrase(named)).toBe("clawded (46.225.127.53)");
+    expect(formatSshTargetPhrase(describeSshTarget("ssh:dev-1", [configHost()])!)).toBe(
+      "dev-1 (159.195.252.150)",
+    );
+    expect(formatSshTargetPhrase(describeSshTarget("ssh:host=vm&user=ops&auth=password")!)).toBe(
+      "vm",
+    );
+    expect(
+      formatSshTargetPhrase(describeSshTarget("ssh:host=vm&user=ops&auth=password", [], "vm")!),
+    ).toBe("vm");
   });
 
   it("returns null for local or malformed targets", () => {

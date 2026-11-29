@@ -1,8 +1,8 @@
 import type { SshConnectionStateEvent } from "@bigbud/contracts/server/server.sshConnectionState";
 import { useEffect } from "react";
 
-import { describeSshTargetNow } from "../components/remote/SshTargetLine.target";
-import { formatSshTargetName } from "../components/remote/SshTargetLine.logic";
+import { nameSshTargetNow } from "../components/remote/SshTargetLine.target";
+import { forgetRemoteInventory } from "../components/terminal/remoteTerminalInventory.cache";
 import { toastManager } from "../components/ui/toast";
 import {
   keepSignInPrompt,
@@ -18,10 +18,7 @@ import { useRemoteAccessStore } from "../stores/remoteAccess/remoteAccess.store"
 /** Open disconnected toasts by host+reason; closed when the host connects again. */
 const openToasts = new Map<string, ReturnType<typeof toastManager.add>>();
 
-const hostName = (executionTargetId: string) => {
-  const target = describeSshTargetNow(executionTargetId);
-  return target ? formatSshTargetName(target) : "The SSH host";
-};
+const hostName = (executionTargetId: string) => nameSshTargetNow(executionTargetId, "The SSH host");
 
 function closeHostToasts(executionTargetId: string) {
   for (const [key, id] of openToasts) {
@@ -64,6 +61,7 @@ function toastOnce(event: SshConnectionStateEvent) {
 
 /** Applies one server state to the remote access status every surface reads. */
 export function applySshConnectionState(event: SshConnectionStateEvent): void {
+  if (event.phase === "disconnected") forgetRemoteInventory(event.executionTargetId);
   const store = useRemoteAccessStore.getState();
   // The user's own Disconnect keeps its paused status.
   if (store.disconnectedExecutionTargetIds[event.executionTargetId]) return;

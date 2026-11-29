@@ -56,6 +56,9 @@ import {
 } from "./sshOwnerPickerProof.client.session.targetGate.helpers.ts";
 import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
 
+/** A user waiter woke because the prompt it waited behind went stale: re-read the state. */
+const PROMPT_STALE = Symbol("promptStale");
+
 export { isConnectionFailure } from "./sshOwnerPickerProof.client.session.targetGate.codes.ts";
 
 import {
@@ -279,19 +282,27 @@ export function makeTargetGate(options: TargetGateOptions = {}): TargetGate {
             throw current.error;
           }
           const seen = current.deliveries;
+          const credentialWaitMs = options.credentialWaitMs ?? GATE_CREDENTIAL_WAIT_MS;
+          // A user's waiter never outlasts a stale prompt: it wakes and re-opens it (above).
+          const untilStale = current.deliveredAt + GATE_PROMPT_REARM_MS - now();
+          const rearms = carriesPrompt && untilStale < credentialWaitMs;
           await waitFor(
             current.barrier,
-            options.credentialWaitMs ?? GATE_CREDENTIAL_WAIT_MS,
+            rearms ? Math.max(0, untilStale) : credentialWaitMs,
             () => {
+              if (rearms && remaining() > 0) return PROMPT_STALE;
               // Nobody signed in: the first user waiter to give up re-opens the prompt (it may
-              // have been dismissed); every other waiter times out, typed and never sent.
+              // have been dismissed). Every other waiter fails with the real cause, a missing
+              // sign-in (typed, never sent), never as a connection that "did not become ready".
               if (!carriesPrompt || current.deliveries !== seen)
-                return markUnsent(new PickerProofOwnerError("connectionTimedOut"));
+                return markUnsent(new PickerProofOwnerError("credentialRequired"));
               current.deliveredAt = now();
               current.deliveries += 1;
               return current.error;
             },
-          );
+          ).catch((error: unknown) => {
+            if (error !== PROMPT_STALE) throw error;
+          });
           continue;
         }
         if (current.phase === "connecting" || current.phase === "reconnecting") {

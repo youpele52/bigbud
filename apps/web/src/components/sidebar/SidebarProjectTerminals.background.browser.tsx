@@ -7,6 +7,7 @@ import { render } from "vitest-browser-react";
 import { useStore } from "../../stores/main";
 import { useTerminalStateStore } from "../../stores/terminal";
 import { useTerminalLivenessStore } from "../../stores/terminal/terminalLiveness.store";
+import { useRemoteAccessStore } from "../../stores/remoteAccess/remoteAccess.store";
 import { useRemoteInventoryCache } from "../terminal/remoteTerminalInventory.cache";
 import { TerminalCloseConfirmation } from "../terminal/TerminalCloseConfirmation";
 import { SidebarProjectTerminals } from "./SidebarProjectTerminals";
@@ -88,6 +89,7 @@ beforeEach(() => {
   mocks.stop.mockResolvedValue(undefined);
   mocks.close.mockResolvedValue(undefined);
   useRemoteInventoryCache.setState({ byTarget: {} });
+  useRemoteAccessStore.setState({ verifiedExecutionTargetIds: { [AGENT]: true } });
   useStore.setState({
     sidebarThreadsById: {
       [main]: summary(main, "Main"),
@@ -109,6 +111,7 @@ afterEach(async () => {
   useStore.setState(original.main, true);
   useTerminalStateStore.setState(original.terminal, true);
   useTerminalLivenessStore.setState({ byThreadId: {} });
+  useRemoteAccessStore.setState({ verifiedExecutionTargetIds: {}, executionTargetChecks: {} });
 });
 
 async function renderBadge(target = AGENT) {
@@ -247,6 +250,22 @@ describe("sidebar running terminals with background shells", () => {
   it("has no background section or requests for a direct-SSH workspace", async () => {
     await renderBadge("ssh:host=box&transport=direct-ssh");
     await badge().hover();
+    await badge().click();
+    await expect.element(page.getByRole("button", { name: "Show Server" })).toBeVisible();
+    expect(page.getByText(/In background/).query()).toBeNull();
+    expect(mocks.inventory).not.toHaveBeenCalled();
+  });
+
+  it("shows no background shells, and asks nothing, for a host that is not connected", async () => {
+    useRemoteAccessStore.setState({ verifiedExecutionTargetIds: {} });
+    useRemoteAccessStore.getState().setExecutionTargetCheck(AGENT, {
+      status: "error",
+      message: "Unavailable",
+      tip: null,
+      authMode: null,
+      promptLabel: null,
+    });
+    await renderBadge();
     await badge().click();
     await expect.element(page.getByRole("button", { name: "Show Server" })).toBeVisible();
     expect(page.getByText(/In background/).query()).toBeNull();

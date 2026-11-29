@@ -5,6 +5,8 @@ import {
   isSshExecutionTargetId,
   parseRemoteExecutionTarget,
 } from "../components/sidebar/Sidebar.remoteWorkspaces.logic";
+import { formatSshTargetPhrase } from "../components/remote/SshTargetLine.logic";
+import { useSshTargetDescriptor } from "../components/remote/SshTargetLine.target";
 import { resolveWorkspaceExecutionTargetId } from "../lib/providerExecutionTargets";
 import type { Project, Thread } from "../models/types";
 import { useStore } from "../stores/main";
@@ -13,7 +15,7 @@ export interface ThreadRemoteTarget {
   readonly threadId: ThreadId;
   readonly projectId: ProjectId;
   readonly executionTargetId: string;
-  /** Host shown in "Reconnecting to <host>…". */
+  /** Host shown in "Reconnecting to <host>…": `clawded (46.225.127.53)` once named. */
   readonly hostLabel: string;
   readonly projectName: string | undefined;
   /** Remote path to verify and to re-open terminals in. */
@@ -68,8 +70,14 @@ export function useThreadRemoteTarget(
   const project = useStore((state) =>
     resolvedProjectId ? state.projects.find((entry) => entry.id === resolvedProjectId) : undefined,
   );
-  return useMemo(
+  const target = useMemo(
     () => resolveThreadRemoteTarget({ threadId, projectId, thread, project }),
     [threadId, projectId, thread, project],
+  );
+  const descriptor = useSshTargetDescriptor(target?.executionTargetId, target !== null);
+  return useMemo(
+    () =>
+      target && descriptor ? { ...target, hostLabel: formatSshTargetPhrase(descriptor) } : target,
+    [target, descriptor],
   );
 }

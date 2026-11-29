@@ -132,7 +132,7 @@ it("keeps a thread's view while ThreadRemoteTargetGate replaces ChatView for a g
   const element = terminal.element;
 
   await screen.rerender(<Chat threadId={REMOTE} />);
-  await expect.element(page.getByText("Reconnecting to ice-2-kg…")).toBeVisible();
+  await expect.element(page.getByText("Reconnecting to gate-remote (ice-2-kg)…")).toBeVisible();
   expect(element?.closest("[data-terminal-view-holder]")).not.toBeNull();
 
   await screen.rerender(<Chat threadId={LOCAL} />);

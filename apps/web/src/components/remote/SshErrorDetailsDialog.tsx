@@ -1,3 +1,5 @@
+import { useRef } from "react";
+
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -15,6 +17,7 @@ import { useSshErrorDetailsDialogStore } from "./SshErrorDetailsDialog.store";
 export function SshErrorDetailsDialog() {
   const content = useSshErrorDetailsDialogStore((state) => state.content);
   const close = useSshErrorDetailsDialogStore((state) => state.close);
+  const closeRef = useRef<HTMLButtonElement>(null);
   return (
     <Dialog
       open={content !== null}
@@ -22,7 +25,8 @@ export function SshErrorDetailsDialog() {
         if (!open) close();
       }}
     >
-      <DialogPopup className="max-w-md">
+      {/* Focus starts on Close, not on the Details disclosure (no stray focus box). */}
+      <DialogPopup className="max-w-md" initialFocus={closeRef}>
         <DialogHeader>
           <DialogTitle>{content?.title ?? "SSH details"}</DialogTitle>
           {content?.message ? (
@@ -37,7 +41,7 @@ export function SshErrorDetailsDialog() {
           />
         </DialogPanel>
         <DialogFooter>
-          <Button variant="outline" size="sm" onClick={close}>
+          <Button ref={closeRef} variant="outline" size="sm" onClick={close}>
             Close
           </Button>
         </DialogFooter>

@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { makeTargetGate } from "./sshOwnerPickerProof.client.session.targetGate.ts";
 import type { TargetGateChange } from "./sshOwnerPickerProof.client.session.targetGate.types.ts";
@@ -75,4 +75,35 @@ it("publishes a prompt's value-free text with its structured details apart", asy
   expect(needs?.prompt).toBe(buildSshKeyPassphraseRequiredMessage());
   expect(needs?.prompt).not.toContain("id_ed25519");
   expect(needs?.promptDetails).toEqual(details);
+});
+
+/**
+ * Found live (dev, password host): a Verify issued while another caller's prompt was open waited
+ * the full 60 s, then failed as "did not become ready in time". A user's waiter now re-opens a
+ * stale prompt itself, so it gets the sign-in request after the re-arm time, never a timeout.
+ */
+it("a user waiter behind an unanswered prompt re-opens it once stale, not a timeout", async () => {
+  vi.useFakeTimers();
+  try {
+    const prompt = new SshTargetAuthRequiredError("ssh:box", "password", "sign in");
+    const gate = makeTargetGate({
+      sleep: async () => undefined,
+      handshake: async ({ onDispatch }: HandshakeAttempt) => {
+        onDispatch();
+        throw prompt;
+      },
+    });
+    const first = gate.run("listFolders", async () => "x").catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(5);
+    expect(await first).toBe(prompt);
+    const waiter = gate.run("listFolders", async () => "x").catch((error: unknown) => error);
+    let settled: unknown;
+    void waiter.then((value) => (settled = value));
+    await vi.advanceTimersByTimeAsync(19_000);
+    expect(settled).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1_100);
+    expect(settled).toBe(prompt);
+  } finally {
+    vi.useRealTimers();
+  }
 });

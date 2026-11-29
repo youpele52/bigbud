@@ -4,8 +4,13 @@ const toast = vi.hoisted(() => ({ add: vi.fn(() => "toast-1"), close: vi.fn() })
 vi.mock("../components/ui/toast", () => ({ toastManager: toast }));
 vi.mock("../components/remote/SshTargetLine.target", () => ({
   describeSshTargetNow: () => null,
+  nameSshTargetNow: (_id: string, fallback: string) => fallback,
 }));
 
+import {
+  rememberRemoteInventory,
+  useRemoteInventoryCache,
+} from "../components/terminal/remoteTerminalInventory.cache";
 import { useRemoteAccessStore } from "../stores/remoteAccess/remoteAccess.store";
 import {
   applySshConnectionState,
@@ -25,6 +30,14 @@ afterEach(() => {
 });
 
 describe("per-host SSH connection status sync", () => {
+  it("forgets a host's cached shell inventory when it disconnects, not while it connects", () => {
+    rememberRemoteInventory("ssh:box", [{ threadId: "t", terminalId: "a" }] as never);
+    applySshConnectionState(event("connecting"));
+    expect(useRemoteInventoryCache.getState().byTarget["ssh:box"]).toBeDefined();
+    applySshConnectionState(event("disconnected", { reason: "transportLost" }));
+    expect(useRemoteInventoryCache.getState().byTarget["ssh:box"]).toBeUndefined();
+  });
+
   it("shows one disconnected toast per host and reason, and closes it on reconnect", () => {
     applySshConnectionState(event("disconnected", { reason: "transportLost" }));
     applySshConnectionState(event("disconnected", { reason: "transportLost" }));

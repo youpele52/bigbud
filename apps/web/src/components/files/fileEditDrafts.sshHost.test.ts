@@ -33,6 +33,6 @@ describe("SSH save errors", () => {
     await vi.waitFor(() => expect(getFileEditDraft(key)?.status).toBe("error"), {
       timeout: 5000,
     });
-    expect(getFileEditDraft(key)?.message).toContain("The save on me@box was refused");
+    expect(getFileEditDraft(key)?.message).toContain("The save on box was refused");
   });
 });

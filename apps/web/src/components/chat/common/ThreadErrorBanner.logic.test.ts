@@ -20,7 +20,7 @@ describe("thread failure banner copy", () => {
       remote: { executionTargetId: id, hostLabel: "10.0.0.5" },
       host,
     });
-    expect(copy.title).toBe("Thread failed on CAESAR");
+    expect(copy.title).toBe("Thread failed on CAESAR (10.0.0.5)");
     expect(copy.description).not.toContain("ssh:host=");
   });
 

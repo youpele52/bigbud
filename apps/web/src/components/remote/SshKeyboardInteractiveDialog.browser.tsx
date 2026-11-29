@@ -71,7 +71,7 @@ describe("SshKeyboardInteractiveDialog", () => {
     await expect.element(page.getByTestId("ssh-target-line")).toHaveTextContent("bbcred@vm:42998");
     await expect.element(page.getByText("The server is asking for your password.")).toBeVisible();
     await expect
-      .element(page.getByText("Used for this connection only, never saved."))
+      .element(page.getByText("(used for this connection only, never saved)"))
       .toBeVisible();
     expect(page.getByRole("alert").query()).toBeNull();
     expect(document.body.textContent).not.toMatch(/attempts? left|Prompt 1|ssh:/u);
@@ -181,5 +181,25 @@ describe("SshKeyboardInteractiveDialog", () => {
       action: "cancel",
     });
     expect(onUnlocked).not.toHaveBeenCalled();
+  });
+
+  it("puts focus on the password field (not Details) with a Sign in button", async () => {
+    mocks.api.server.sshKeyboardInteractive.mockResolvedValueOnce(
+      prompt(1, "(bbcred@vm) Password:", false),
+    );
+    render(
+      <SshKeyboardInteractiveDialog
+        open
+        executionTargetId={SSH}
+        externalError={null}
+        details={{ target: SSH, destination: "bbcred@vm" } as never}
+        onClose={vi.fn()}
+        onUnlocked={vi.fn(async () => undefined)}
+      />,
+    );
+    const field = page.getByLabelText(/password/i);
+    await expect.element(field).toBeVisible();
+    await expect.element(field).toHaveFocus();
+    await expect.element(page.getByRole("button", { name: /sign in/i })).toBeVisible();
   });
 });

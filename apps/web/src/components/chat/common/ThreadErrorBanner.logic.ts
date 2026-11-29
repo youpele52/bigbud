@@ -1,4 +1,4 @@
-import { formatSshTargetName, type SshTargetDescriptor } from "../../remote/SshTargetLine.logic";
+import { formatSshTargetPhrase, type SshTargetDescriptor } from "../../remote/SshTargetLine.logic";
 import { presentSshErrorMessage } from "../../remote/SshSignIn.logic";
 
 /**
@@ -12,7 +12,7 @@ export function threadFailureCopy(input: {
 }): { readonly title: string; readonly description: string } {
   const { error, remote, host } = input;
   if (!remote) return { title: "Thread failed", description: error };
-  const name = host ? formatSshTargetName(host) : remote.hostLabel;
+  const name = host ? formatSshTargetPhrase(host) : remote.hostLabel;
   return {
     title: `Thread failed on ${name}`,
     description: presentSshErrorMessage(error, host, remote.executionTargetId),

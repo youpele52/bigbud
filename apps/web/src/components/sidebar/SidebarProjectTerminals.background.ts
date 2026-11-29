@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useShallow } from "zustand/react/shallow";
 
 import { useStore } from "../../stores/main";
+import { useRemoteReachability } from "../project/WorkspaceKindIcon.logic";
 import { useTerminalStateStore } from "../../stores/terminal";
 import { useTerminalLivenessStore } from "../../stores/terminal/terminalLiveness.store";
 import {
@@ -49,8 +50,11 @@ export function useBackgroundProjectTerminals(input: {
   readonly executionTargetId: string | undefined;
   readonly openKeys: ReadonlySet<string>;
 }) {
+  // A host that is not connected lists nothing and is never asked: a cached inventory from
+  // before it dropped would show shells nobody can reach (and is cleared on disconnect).
+  const connected = useRemoteReachability(input.executionTargetId ?? "local") === "connected";
   const target =
-    input.projectId && isRemoteAgentTerminalTarget(input.executionTargetId)
+    connected && input.projectId && isRemoteAgentTerminalTarget(input.executionTargetId)
       ? input.executionTargetId
       : undefined;
   const remote = useRemoteTerminals({ target });

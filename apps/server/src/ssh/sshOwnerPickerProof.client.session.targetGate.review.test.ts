@@ -102,9 +102,10 @@ it("when nobody signs in, only the first waiter re-opens the prompt (finding 6)"
       .catch((failure: unknown) => failure),
   ]);
   expect(waiters.filter((failure) => failure === error)).toHaveLength(1);
-  const timedOut = waiters.filter((failure) => codeOf(failure) === "connectionTimedOut");
-  expect(timedOut).toHaveLength(4);
-  expect(timedOut.every((failure) => isUnsentOwnerError(failure))).toBe(true);
+  // The others fail with the real cause (a missing sign-in), never "did not become ready".
+  const waiting = waiters.filter((failure) => codeOf(failure) === "credentialRequired");
+  expect(waiting).toHaveLength(4);
+  expect(waiting.every((failure) => isUnsentOwnerError(failure))).toBe(true);
 });
 
 it("a capacity pause ends at once when the caller gives up (finding 7)", async () => {

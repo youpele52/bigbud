@@ -44,7 +44,8 @@ export interface WorkspaceKindState {
   readonly statusLabel: string | null;
 }
 
-function useRemoteReachability(targetId: string): RemoteReachability {
+/** One SSH target's reachability, from the published connection states (and user disconnects). */
+export function useRemoteReachability(targetId: string): RemoteReachability {
   const checkStatus = useRemoteAccessStore(
     (store) => store.executionTargetChecks[targetId]?.status,
   );

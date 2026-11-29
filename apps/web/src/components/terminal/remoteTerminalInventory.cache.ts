@@ -54,3 +54,12 @@ export function prefetchRemoteInventory(target: string, now = Date.now()): Promi
   inFlight.set(target, load);
   return load;
 }
+
+/** Drops a host's cached inventory (it stopped being connected: its shells are unknown now). */
+export function forgetRemoteInventory(target: string): void {
+  if (!(target in useRemoteInventoryCache.getState().byTarget)) return;
+  useRemoteInventoryCache.setState((state) => {
+    const { [target]: _dropped, ...rest } = state.byTarget;
+    return { byTarget: rest };
+  });
+}
