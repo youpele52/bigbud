@@ -8,6 +8,7 @@ const calls = vi.hoisted(() => ({
   diff: [] as string[],
   history: [] as string[],
   waitCurrent: null as Promise<void> | null,
+  waitOther: null as Promise<void> | null,
   workspaceTarget: "local",
 }));
 vi.mock("~/hooks/useResolvedGitWorkspace", () => ({
@@ -71,14 +72,35 @@ vi.mock("./GitPanelRepositoryPicker", () => ({
     </>
   ),
 }));
-vi.mock("~/components/git/BranchToolbar", () => ({
-  default: ({ panelRepository }: { panelRepository: React.ReactNode }) => (
-    <div>
-      {panelRepository}
-      <span>Workspace branch controls</span>
-    </div>
-  ),
-}));
+vi.mock("~/components/git/BranchToolbar", async () => {
+  const { BranchToolbarPanelLayout } = await import("~/components/git/BranchToolbar.panel");
+  return {
+    default: ({
+      panelRepository,
+      isGitRepo,
+      panelSync,
+      panelBranchFallback,
+    }: {
+      panelRepository: React.ReactNode;
+      isGitRepo: boolean;
+      panelSync: React.ReactNode;
+      panelBranchFallback: React.ReactNode;
+    }) =>
+      isGitRepo ? (
+        <div>
+          {panelRepository}
+          <span>Workspace branch controls</span>
+        </div>
+      ) : (
+        <BranchToolbarPanelLayout
+          project={panelRepository}
+          worktree={null}
+          branch={panelBranchFallback}
+          sync={panelSync}
+        />
+      ),
+  };
+});
 vi.mock("./GitPanelSyncControl", () => ({
   GitPanelSyncControl: ({
     cwd,
@@ -126,6 +148,7 @@ vi.mock("~/lib/gitReactQuery", () => ({
     queryFn: async () => {
       calls.status.push(`${target}:${cwd}`);
       if (cwd === "/current" && calls.waitCurrent) await calls.waitCurrent;
+      if (cwd === "/other" && calls.waitOther) await calls.waitOther;
       return {
         isRepo: true,
         branch: "main",
@@ -201,24 +224,82 @@ it("binds panel queries and controls to the selected repository without binding 
   expect(calls.diff).toContain("ssh:other:/other");
 });
 
+it.each([550, 900])(
+  "preserves the header and fills the panel while switching at %ipx",
+  async (width) => {
+    let finish!: () => void;
+    calls.waitOther = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    useGitPanelViewStore.getState().setActiveView("changes");
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    try {
+      const screen = await render(
+        <QueryClientProvider client={client}>
+          <div data-testid="panel" style={{ height: 600, width }}>
+            <GitPanelContent activeThreadId={"thread" as never} />
+          </div>
+        </QueryClientProvider>,
+      );
+      await expect.element(screen.getByText("Workspace branch controls")).toBeVisible();
+      await screen.getByRole("button", { name: "Select other" }).click();
+      const loader = screen.getByRole("status");
+      await expect.element(loader).toBeVisible();
+      await expect.element(screen.getByText("Loading git state...")).toBeInTheDocument();
+      await expect.element(screen.getByRole("button", { name: "Select other" })).toBeVisible();
+      const panelBounds = screen.getByTestId("panel").element().getBoundingClientRect();
+      const loaderBounds = loader.element().getBoundingClientRect();
+      expect(loaderBounds.width).toBe(panelBounds.width);
+      expect(loaderBounds.bottom).toBe(panelBounds.bottom);
+      expect(loaderBounds.height).toBeGreaterThan(panelBounds.height / 2);
+      const fieldBounds = (label: string) => {
+        const field = screen.getByText(label).element().parentElement!;
+        const { x, y, width, height } = field.getBoundingClientRect();
+        return { x, y, width, height };
+      };
+      const loadingRepository = fieldBounds("Current repository");
+      const loadingBranch = fieldBounds("Current branch");
+      await expect.element(screen.getByText("Sync /other no thread")).not.toBeInTheDocument();
+      finish();
+      await expect.element(screen.getByText("Changes ssh:other /other")).toBeVisible();
+      await expect.element(loader).not.toBeInTheDocument();
+      expect(fieldBounds("Current repository")).toEqual(loadingRepository);
+      expect(fieldBounds("Current branch")).toEqual(loadingBranch);
+      const header = screen.getByText("Current branch").element().closest(".border-b")!;
+      expect(header.getBoundingClientRect().bottom).toBe(loaderBounds.top);
+    } finally {
+      finish();
+      calls.waitOther = null;
+    }
+  },
+);
+
 it("keeps the selected repository when an earlier status request finishes late", async () => {
   let finish!: () => void;
   calls.waitCurrent = new Promise<void>((resolve) => {
     finish = resolve;
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const screen = await render(
-    <QueryClientProvider client={client}>
-      <GitPanelContent activeThreadId={"thread" as never} />
-    </QueryClientProvider>,
-  );
-  await screen.getByRole("button", { name: "Select other" }).click();
-  await expect.element(screen.getByText("Sync /other no thread")).toBeVisible();
-  finish();
-  await vi.waitFor(() => expect(client.getQueryData(["status", "local", "/current"])).toBeTruthy());
-  await expect.element(screen.getByText("Sync /other no thread")).toBeVisible();
-  await expect.element(screen.getByText("Workspace branch controls")).not.toBeInTheDocument();
-  calls.waitCurrent = null;
+  try {
+    const screen = await render(
+      <QueryClientProvider client={client}>
+        <div style={{ width: 900, height: 600 }}>
+          <GitPanelContent activeThreadId={"thread" as never} />
+        </div>
+      </QueryClientProvider>,
+    );
+    await screen.getByRole("button", { name: "Select other" }).click();
+    await expect.element(screen.getByText("Sync /other no thread")).toBeVisible();
+    finish();
+    await vi.waitFor(() =>
+      expect(client.getQueryData(["status", "local", "/current"])).toBeTruthy(),
+    );
+    await expect.element(screen.getByText("Sync /other no thread")).toBeVisible();
+    await expect.element(screen.getByText("Workspace branch controls")).not.toBeInTheDocument();
+  } finally {
+    finish();
+    calls.waitCurrent = null;
+  }
 });
 
 it("allows dragging for different paths on the same execution target", async () => {

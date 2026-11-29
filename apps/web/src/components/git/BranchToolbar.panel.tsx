@@ -47,7 +47,7 @@ export function BranchToolbarPanelLayout({
 }) {
   return (
     <div className="@container min-w-0 [&_button]:gap-1.5 [-webkit-app-region:no-drag]">
-      <div className="flex min-w-0 items-stretch">
+      <div className="flex min-h-[3.75rem] min-w-0 items-stretch">
         {projectContext ? (
           <PanelField
             label="Current project"

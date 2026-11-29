@@ -4,7 +4,7 @@ import { GitBranchIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { isElectron } from "~/config/env";
-import { BigbudLoader } from "~/components/layout/BigbudLoader";
+import { GitPanelStateFrame } from "./GitPanel.loading";
 import { WorkspaceKindIcon } from "~/components/project/WorkspaceKindIcon";
 import BranchToolbar from "~/components/git/BranchToolbar";
 import { BranchToolbarPanelLayout } from "~/components/git/BranchToolbar.panel";
@@ -36,9 +36,8 @@ interface GitPanelProps {
   visible?: boolean | undefined;
 }
 
-function queryErrorMessage(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
+const queryErrorMessage = (error: unknown, fallback: string) =>
+  error instanceof Error ? error.message : fallback;
 
 export function GitPanelContent({ activeThreadId, visible = true }: GitPanelProps) {
   const { cwd, executionTargetId, project } = useResolvedGitWorkspace(activeThreadId);
@@ -213,53 +212,44 @@ function GitPanelRepositoryContent({
 
   if (gitStatusQuery.isLoading && !gitStatusQuery.data) {
     return (
-      <div>
-        {projectContext ? (
-          <div>
-            <span>Current project</span>
-            {projectContext}
-          </div>
-        ) : null}
-        {picker}
-        <BigbudLoader label="Loading git state..." />
-      </div>
+      <GitPanelStateFrame
+        activeThreadId={activeThreadId}
+        picker={picker}
+        projectContext={projectContext}
+      />
     );
   }
 
   if (gitStatusError && !gitStatusQuery.data) {
     return (
-      <div className="space-y-3 p-4 text-sm text-destructive">
-        {projectContext ? (
-          <div className="text-foreground">
-            <span>Current project</span>
-            {projectContext}
-          </div>
-        ) : null}
-        {picker}
-        <p>Failed to load Git state: {gitStatusError}</p>
-        <GitPanelSyncControl
-          activeThreadId={activeThreadId}
-          cwd={cwd}
-          executionTargetId={executionTargetId}
-          gitStatus={null}
-          gitStatusError={gitStatusError}
-        />
-      </div>
+      <GitPanelStateFrame
+        activeThreadId={activeThreadId}
+        picker={picker}
+        projectContext={projectContext}
+      >
+        <div className="space-y-3 p-4 text-sm text-destructive">
+          <p>Failed to load Git state: {gitStatusError}</p>
+          <GitPanelSyncControl
+            activeThreadId={activeThreadId}
+            cwd={cwd}
+            executionTargetId={executionTargetId}
+            gitStatus={null}
+            gitStatusError={gitStatusError}
+          />
+        </div>
+      </GitPanelStateFrame>
     );
   }
 
   if (!isGitRepo || !gitStatus) {
     return (
-      <div>
-        {projectContext ? (
-          <div>
-            <span>Current project</span>
-            {projectContext}
-          </div>
-        ) : null}
-        {picker}
+      <GitPanelStateFrame
+        activeThreadId={activeThreadId}
+        picker={picker}
+        projectContext={projectContext}
+      >
         <GitPanelNotRepository />
-      </div>
+      </GitPanelStateFrame>
     );
   }
 

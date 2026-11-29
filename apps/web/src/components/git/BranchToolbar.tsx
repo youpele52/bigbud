@@ -210,7 +210,7 @@ export default function BranchToolbar({
   if (!activeThreadId) {
     return panelSync !== undefined ? (
       <BranchToolbarPanelLayout
-        project={null}
+        project={panelRepository ?? null}
         worktree={null}
         branch={panelBranchFallback}
         sync={panelSync}
@@ -270,7 +270,15 @@ export default function BranchToolbar({
             panelRepository ??
             (activeProject ? <GitPanelRepositoryLabel name={activeProject.name} /> : null)
           }
-          worktree={worktrees.inventory.data?.linkedCount ? worktreeControl : null}
+          worktree={
+            worktrees.inventory.data?.linkedCount ? (
+              isGitRepo ? (
+                worktreeControl
+              ) : (
+                <div className="h-6" />
+              )
+            ) : null
+          }
           branch={branchControl ?? panelBranchFallback}
           sync={panelSync}
         />
@@ -305,6 +313,24 @@ export default function BranchToolbar({
           }
         />
       ) : null}
+      {panelSync !== undefined &&
+        isGitRepo &&
+        !activeWorktreePath &&
+        !worktrees.inventory.data &&
+        worktrees.inventory.error && (
+          <StatusBanner
+            dismissalKey={[
+              "worktree",
+              threadId,
+              workspaceTargetId,
+              branchCwd,
+              "inventory-unavailable",
+            ]}
+            variant="warning"
+            dismissLabel="Dismiss worktree inventory warning"
+            description="Worktree inventory is unavailable. Git changes and history remain accessible."
+          />
+        )}
       {activeWorktreePath && worktrees.inventory.error && (
         <StatusBanner
           dismissalKey={[
