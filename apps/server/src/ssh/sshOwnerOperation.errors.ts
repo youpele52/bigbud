@@ -110,6 +110,11 @@ const folderCodes = {
   windowsPasswordUnsupported: "sshWindowsPasswordUnsupported",
   sessionQuota: "sshSessionQuota",
   transportLost: "sshTransportLost",
+  // An unreachable host keeps the picker's connection category; its cause is in `ssh`.
+  targetUnreachableTimedOut: "sshTransportLost",
+  targetUnreachableRefused: "sshTransportLost",
+  targetUnreachableNoRoute: "sshTransportLost",
+  jumpHostUnreachable: "sshTransportLost",
 } as const satisfies Partial<
   Record<SshOwnerOperationError["code"], ServerListRemoteFoldersError["code"]>
 >;

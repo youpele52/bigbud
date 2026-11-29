@@ -16,6 +16,19 @@ export const TRANSPORT_CODES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The host could not be reached at all (connect phase: timed out, refused, no route). A first
+ * dial reports it at once as a disconnected target with its cause, held briefly so a request
+ * after a VPN or network change dials again; a reconnect of a lost connection keeps its bounded
+ * attempts, then ends disconnected with this cause instead of an unexplained loss.
+ */
+export const UNREACHABLE_CODES: ReadonlySet<string> = new Set([
+  "targetUnreachableTimedOut",
+  "targetUnreachableRefused",
+  "targetUnreachableNoRoute",
+  "jumpHostUnreachable",
+]);
+
+/**
  * Capacity, not connectivity: the owner's grant budget or per-target lease cap, or the server's
  * `MaxSessions`, refused the request before anything started. The connection is fine; the gate
  * runs the request again when capacity frees up, within its deadline.
@@ -79,7 +92,10 @@ export function isConnectionFailure(error: unknown): boolean {
   const code = gateCodeOf(error);
   return (
     code !== undefined &&
-    (TRANSPORT_CODES.has(code) || USER_ACTION_CODES.has(code) || TERMINAL_CODES.has(code))
+    (TRANSPORT_CODES.has(code) ||
+      UNREACHABLE_CODES.has(code) ||
+      USER_ACTION_CODES.has(code) ||
+      TERMINAL_CODES.has(code))
   );
 }
 

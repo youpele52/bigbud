@@ -26,4 +26,7 @@ pub(super) struct Master {
     /// The key target's route marked "starting" for this master; cleared when the start
     /// ends, including a reap before it was verified.
     pub(super) starting_mux: Option<crate::transport::credential::MuxPath>,
+    /// The master's own OpenSSH diagnostics (its stderr): a dial that fails names why the
+    /// host could not be reached. A jump leg reads its own (`jump::Diagnostics`) instead.
+    pub(super) diagnostics: Option<super::jump::Diagnostics>,
 }

@@ -1,6 +1,6 @@
 import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails";
 
-import { findRawSshOutput } from "@bigbud/shared/sshRawOutput";
+import { findRawSshOutput, sanitizeSshRawOutput } from "@bigbud/shared/sshRawOutput";
 
 import { isSshUnreachableMessage } from "./SshSignIn.logic";
 import { describeSshTarget, formatSshDestination } from "./SshTargetLine.logic";
@@ -30,13 +30,28 @@ export function sshErrorDetailRows(
   if (!details) return [];
   const rows: SshErrorDetailRow[] = [];
   const target = describeSshTarget(details.target ?? executionTargetId);
-  const destination = details.destination ?? (target ? formatSshDestination(target) : null);
+  const destination = visibleText(
+    details.destination ?? (target ? formatSshDestination(target) : null),
+  );
   if (destination) rows.push({ label: "Target", value: destination, block: false });
-  if (target?.alias && target.alias !== destination)
-    rows.push({ label: "SSH config alias", value: target.alias, block: false });
-  if (details.keyPath) rows.push({ label: "Key", value: details.keyPath, block: false });
-  if (details.raw) rows.push({ label: "SSH output", value: details.raw, block: true });
+  const alias = visibleText(target?.alias);
+  if (alias && alias !== destination)
+    rows.push({ label: "SSH config alias", value: alias, block: false });
+  const cause = visibleText(details.cause);
+  if (cause) rows.push({ label: "Cause", value: cause, block: false });
+  const keyPath = visibleText(details.keyPath);
+  if (keyPath) rows.push({ label: "Key", value: keyPath, block: false });
+  // Blank or control-only output would render an empty "SSH output" field (and an otherwise
+  // empty Details box with just a copy button): sanitize it the way the server does, or drop it.
+  const raw = details.raw ? sanitizeSshRawOutput(details.raw) : undefined;
+  if (raw) rows.push({ label: "SSH output", value: raw, block: true });
   return rows;
+}
+
+/** The value with surrounding whitespace removed, or `null` when nothing visible is left. */
+function visibleText(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
 }
 
 /** The rows as plain text for the clipboard. */

@@ -41,6 +41,8 @@ export const SshErrorDetails = Schema.Struct({
   destination: Schema.optional(DetailText),
   /** The private key that needs its passphrase. */
   keyPath: Schema.optional(Schema.String.check(Schema.isMaxLength(4096))),
+  /** Why the host could not be reached (timed out, refused, no route, name not found). */
+  cause: Schema.optional(DetailText),
   /** OpenSSH's own output, bounded and without control characters. */
   raw: Schema.optional(Schema.String.check(Schema.isMaxLength(SSH_ERROR_DETAILS_RAW_MAX_LENGTH))),
   /** The host-key decision a `host-trust` prompt waits for. */

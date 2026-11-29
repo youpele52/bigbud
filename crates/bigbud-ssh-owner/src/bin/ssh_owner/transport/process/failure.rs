@@ -29,6 +29,9 @@ pub(crate) fn ssh_failure(stderr: &[u8]) -> ErrorCode {
     // The master refused a mux session; nothing else went wrong.
     } else if stderr.contains("Session open refused by peer") {
         ErrorCode::SessionQuota
+    // The host could not be reached at all (connect phase, before any key exchange).
+    } else if let Some(unreachable) = crate::ssh_unreachable::unreachable_failure(&stderr) {
+        unreachable
     } else {
         ErrorCode::TransportLost
     }
@@ -176,6 +179,30 @@ mod tests {
             ssh_failure(b"stdio forwarding failed\r\nHost key verification failed."),
             ErrorCode::HostKeyChanged
         ));
+    }
+
+    #[test]
+    fn an_unreachable_host_is_typed_but_never_hides_a_more_specific_failure() {
+        assert_eq!(
+            ssh_failure(b"ssh: connect to host 10.0.0.5 port 22: Operation timed out\r\n"),
+            ErrorCode::TargetUnreachableTimedOut
+        );
+        assert_eq!(
+            provider_exit(
+                Some(255),
+                b"ssh: connect to host 10.0.0.5 port 22: Connection refused"
+            ),
+            Err(ErrorCode::TargetUnreachableRefused)
+        );
+        // A refused mux session whose fallback cannot dial stays capacity.
+        assert_eq!(
+            ssh_failure(b"session request failed: Session open refused by peer\nssh: connect to host 10.0.0.5 port 22: Connection refused"),
+            ErrorCode::SessionQuota
+        );
+        assert_eq!(
+            ssh_failure(b"ssh: connect to host 10.0.0.5 port 22: Connection refused\nHost key verification failed."),
+            ErrorCode::HostKeyChanged
+        );
     }
 
     #[test]

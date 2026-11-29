@@ -58,7 +58,7 @@ const wireErrorCodes = [
 ] as const;
 /** Lane-allocated codes past the dense table (W2 T-term owns 55–58, U24 peer 59–62,
  * in-app credentials 79–81, owner artifact identity 82, U27/U32 proxy approval 83–85,
- * U26 keyboard-interactive 86–87, connection states 91–94, E4b full reads 95–97, E4e host tool 98). */
+ * U26 keyboard-interactive 86–87, connection states 91–94, E4b full reads 95–97, E4e host tool 98, unreachable 99–102). */
 const sparseErrorCodes = {
   79: "credentialRequired",
   80: "credentialRejected",
@@ -77,6 +77,10 @@ const sparseErrorCodes = {
   96: "workspaceHashToolUnavailable",
   97: "workspaceReadTimedOut",
   98: "workspaceHostToolUnavailable",
+  99: "targetUnreachableTimedOut",
+  100: "targetUnreachableRefused",
+  101: "targetUnreachableNoRoute",
+  102: "jumpHostUnreachable",
   59: "peerKeyCorrupt",
   60: "peerPinUnknown",
   61: "peerPinMismatch",

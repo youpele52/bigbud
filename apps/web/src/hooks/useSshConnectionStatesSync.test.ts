@@ -51,6 +51,22 @@ describe("per-host SSH connection status sync", () => {
     });
   });
 
+  it("names an unreachable host's cause and the VPN check in its toast", () => {
+    applySshConnectionState(event("disconnected", { reason: "targetUnreachableTimedOut" }));
+    expect(toast.add).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "error",
+        title: "Can't reach The SSH host",
+        description: "The connection timed out. Check your VPN or network connection, then retry.",
+      }),
+    );
+    expect(useRemoteAccessStore.getState().executionTargetChecks["ssh:box"]).toMatchObject({
+      status: "error",
+      message:
+        "The connection timed out. Check your VPN or network connection, then retry. Reconnect to continue.",
+    });
+  });
+
   it("leaves a host the user disconnected alone", () => {
     useRemoteAccessStore.setState({ disconnectedExecutionTargetIds: { "ssh:box": true } });
     applySshConnectionState(event("disconnected", { reason: "transportLost" }));

@@ -8,7 +8,7 @@ import {
   readFrames,
   sendFrame,
   signedEnvelope,
-} from "./loopbackControl.frames";
+} from "./loopbackControl.frames.ts";
 
 /**
  * Windows transport for the backend drain control (W3.4). Windows has no owner-only Unix

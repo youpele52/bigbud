@@ -53,4 +53,8 @@ export const errorCases = {
   error_workspace_hash_tool_unavailable: error(96),
   error_workspace_read_timed_out: error(97),
   error_workspace_host_tool_unavailable: error(98),
+  error_target_unreachable_timed_out: error(99),
+  error_target_unreachable_refused: error(100),
+  error_target_unreachable_no_route: error(101),
+  error_jump_host_unreachable: error(102),
 } satisfies Record<string, Message>;

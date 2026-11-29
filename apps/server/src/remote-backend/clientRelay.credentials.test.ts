@@ -5,6 +5,9 @@ import { join } from "node:path";
 import { readClientRelayCredentials } from "./clientRelay.credentials.ts";
 import { encodeLocalSupervisorServiceConfig } from "./localSupervisorService.config.ts";
 
+// The relay helpers refuse non-Linux hosts by design (Linux account authority only).
+const linuxIt = it.skipIf(process.platform !== "linux");
+
 const cleanup: Array<() => Promise<void>> = [];
 afterEach(async () => {
   for (const close of cleanup.splice(0).toReversed()) await close();
@@ -54,7 +57,7 @@ async function fixture() {
   );
   return { home, authorityId, socketPath, tokenPath };
 }
-it("reads only the stable authority's private token and client UDS", async () => {
+linuxIt("reads only the stable authority's private token and client UDS", async () => {
   const f = await fixture();
   expect(await readClientRelayCredentials(f.home, f.authorityId)).toEqual({
     socketPath: f.socketPath,
@@ -62,15 +65,18 @@ it("reads only the stable authority's private token and client UDS", async () =>
   });
   await expect(readClientRelayCredentials(f.home, "../other")).rejects.toThrow();
 });
-it("refuses symlink credentials and never normalizes a newline into a valid secret", async () => {
-  const f = await fixture();
-  await fs.writeFile(f.tokenPath, "private-client-value\n");
-  await expect(readClientRelayCredentials(f.home, f.authorityId)).rejects.toThrow("credential");
-  await fs.rename(f.tokenPath, f.tokenPath + ".original");
-  await fs.symlink(f.tokenPath + ".original", f.tokenPath);
-  await expect(readClientRelayCredentials(f.home, f.authorityId)).rejects.toThrow();
-});
-it("refuses a client socket with unsafe permissions before any request", async () => {
+linuxIt(
+  "refuses symlink credentials and never normalizes a newline into a valid secret",
+  async () => {
+    const f = await fixture();
+    await fs.writeFile(f.tokenPath, "private-client-value\n");
+    await expect(readClientRelayCredentials(f.home, f.authorityId)).rejects.toThrow("credential");
+    await fs.rename(f.tokenPath, f.tokenPath + ".original");
+    await fs.symlink(f.tokenPath + ".original", f.tokenPath);
+    await expect(readClientRelayCredentials(f.home, f.authorityId)).rejects.toThrow();
+  },
+);
+linuxIt("refuses a client socket with unsafe permissions before any request", async () => {
   const f = await fixture();
   await fs.chmod(f.socketPath, 0o644);
   await expect(readClientRelayCredentials(f.home, f.authorityId)).rejects.toThrow("socket");

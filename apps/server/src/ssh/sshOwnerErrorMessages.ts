@@ -1,3 +1,5 @@
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
+
 import type { PickerProofOwnerErrorCode } from "./sshOwnerPickerProof.codec.wire.ts";
 
 /**
@@ -11,6 +13,12 @@ import type { PickerProofOwnerErrorCode } from "./sshOwnerPickerProof.codec.wire
  *
  * @module sshOwnerErrorMessages
  */
+/** The headline for a host that could not be reached at all (the web names the host). */
+export const SSH_UNREACHABLE_HOST_MESSAGE = `Can't reach ${SSH_HOST_PHRASE}. Check your VPN or network connection, then retry.`;
+
+/** The headline for a jump host on the way that could not be reached (never the host itself). */
+export const SSH_UNREACHABLE_JUMP_HOST_MESSAGE = `Can't reach the jump host for ${SSH_HOST_PHRASE}. Check your VPN or network connection, then retry.`;
+
 const messages: Partial<Record<PickerProofOwnerErrorCode, string>> = {
   ownerUnavailable:
     "The SSH connection service stopped. bigbud restarts it automatically; retry in a moment.",
@@ -27,6 +35,11 @@ const messages: Partial<Record<PickerProofOwnerErrorCode, string>> = {
     "This request does not match the workspace's SSH connection. Reconnect the workspace and retry.",
   targetUnknown: "bigbud does not know this SSH host yet. Reconnect the workspace and retry.",
   targetHostUnresolved: "The SSH host name could not be resolved. Check the host name and network.",
+  // One headline for every connect-phase cause; the cause itself goes to Details.
+  targetUnreachableTimedOut: SSH_UNREACHABLE_HOST_MESSAGE,
+  targetUnreachableRefused: SSH_UNREACHABLE_HOST_MESSAGE,
+  targetUnreachableNoRoute: SSH_UNREACHABLE_HOST_MESSAGE,
+  jumpHostUnreachable: SSH_UNREACHABLE_JUMP_HOST_MESSAGE,
   workspacePathDenied:
     "The remote host refused this workspace folder: it is missing, the SSH user cannot open it, or it is reached through a symlink.",
   workspaceReadFailed: "The remote file could not be read.",
@@ -124,4 +137,21 @@ export function sshOwnerHostErrorMessage(
 /** Whether `code` has its own text (rather than the generic fallback). */
 export function hasSshOwnerErrorMessage(code: PickerProofOwnerErrorCode): boolean {
   return Object.hasOwn(messages, code);
+}
+
+/** Why the host could not be reached, for the failure's Details (never in the headline or logs). */
+const unreachableCauses: Partial<Record<PickerProofOwnerErrorCode, string>> = {
+  targetUnreachableTimedOut: "Connection timed out (the host did not answer)",
+  targetUnreachableRefused: "Connection refused (nothing accepted the connection on the SSH port)",
+  targetUnreachableNoRoute: "No route to host (the network has no path to it)",
+  targetHostUnresolved: "Host name not found",
+  jumpHostUnreachable:
+    "A jump host on the way (ProxyJump or ProxyCommand) could not be reached, or could not reach the next hop",
+};
+
+/** The Details cause of an unreachable-host `code`, else undefined. */
+export function sshOwnerUnreachableCause(code: string): string | undefined {
+  return Object.hasOwn(unreachableCauses, code)
+    ? unreachableCauses[code as PickerProofOwnerErrorCode]
+    : undefined;
 }

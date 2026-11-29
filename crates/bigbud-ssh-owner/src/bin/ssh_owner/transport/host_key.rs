@@ -213,6 +213,12 @@ fn letter(bits: u8) -> char {
     BASE64[usize::from(bits & 63)] as char
 }
 
+/// ssh-keyscan's per-host connect and read bound (`-T`), in seconds.
+#[cfg(unix)]
+const SCAN_TIMEOUT_SECONDS: u64 = 10;
+#[cfg(unix)]
+const SCAN_TIMEOUT: &str = "10";
+
 #[cfg(unix)]
 impl super::Transport {
     /// Every accepted host key the server offers, in preference order.
@@ -231,18 +237,31 @@ impl super::Transport {
             return self.observe_via_proxy(deadline);
         }
         let mut scanner = self.images.keyscan()?;
+        let started = Instant::now();
+        // ssh-keyscan says nothing about a failed connect: a probe names the cause.
+        let unreachable = || {
+            super::tcp_probe::scan_failure(
+                std::net::SocketAddr::new(self.config.host, self.config.port),
+                started,
+                std::time::Duration::from_secs(SCAN_TIMEOUT_SECONDS),
+                deadline,
+            )
+        };
         scanner
-            .args([self.family, "-T", "10", "-t", SCAN_TYPES, "-p"])
+            .args([self.family, "-T", SCAN_TIMEOUT, "-t", SCAN_TYPES, "-p"])
             .arg(self.config.port.to_string())
             .arg(&self.host);
         let output = process::run(scanner, deadline, 16 * 1024).map_err(|error| match error {
             process::Failure::Spawn => ErrorCode::OwnerUnavailable,
-            _ => ErrorCode::TransportLost,
+            _ => unreachable(),
         })?;
-        if !output.status.success() || output.truncated {
+        if output.truncated {
             return Err(ErrorCode::TransportLost);
         }
-        HostKey::from_keyscan_all(&output.stdout, &self.scan_label).ok_or(ErrorCode::TransportLost)
+        if !output.status.success() {
+            return Err(unreachable());
+        }
+        HostKey::from_keyscan_all(&output.stdout, &self.scan_label).ok_or_else(unreachable)
     }
 
     /// The most preferred host key the server offers.

@@ -79,6 +79,13 @@ pub(super) const MASTER_KEEPALIVE: [&str; 2] = ["ServerAliveInterval=5", "Server
 pub(super) const KEY_MASTER_KEEPALIVE: [&str; 2] =
     ["ServerAliveInterval=3", "ServerAliveCountMax=2"];
 
+/// A master's TCP connect (and banner) bound. Shorter than its 10 s ready bound
+/// (`READY_LIMIT`), so a host that drops packets (one behind a VPN, say) fails with OpenSSH's
+/// own `Operation timed out` while the start is still observed, and is reported as unreachable
+/// instead of an unexplained loss. Matches the jump probes' bound; a slow but reachable host
+/// still has the whole bound to answer.
+pub(super) const MASTER_CONNECT_TIMEOUT: &str = "ConnectTimeout=8";
+
 pub(super) fn master_command_for_link(
     pinned: &PinnedSsh,
     socket: &Path,
@@ -104,6 +111,7 @@ pub(super) fn master_command_for_link(
     // liveness check for every session riding it. A silently lost master exits
     // after its keepalive bound and every multiplexed client gets EOF.
     command.args(keepalive.iter().flat_map(|option| ["-o", *option]));
+    command.args(["-o", MASTER_CONNECT_TIMEOUT]);
     for option in auth_options {
         command.args(["-o", option]);
     }

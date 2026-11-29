@@ -6,7 +6,7 @@ import {
   readFrames,
   sendFrame,
   signedEnvelope,
-} from "./loopbackControl.frames";
+} from "./loopbackControl.frames.ts";
 export type OwnershipAction = "inspect" | "prepare" | "commit" | "status";
 export interface OwnershipRequest {
   readonly version: 1;

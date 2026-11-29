@@ -110,7 +110,7 @@ impl PosixMasterSlot {
             } else {
                 &launch::MASTER_KEEPALIVE
             };
-        let command = launch::master_command_for_link(
+        let mut command = launch::master_command_for_link(
             &pinned,
             &path.socket,
             transport.host(),
@@ -118,6 +118,9 @@ impl PosixMasterSlot {
             forwarded,
             keepalive,
         );
+        // Bounded, non-blocking capture: a failed dial reports why the host was unreachable.
+        let (diagnostics, stderr) = super::jump::Diagnostics::new()?;
+        command.stderr(stderr);
         // The slot keeps the exact pin through checked reap, including when a
         // failed launch cannot yet be reaped and must remain unavailable.
         self.master = Some(Master {
@@ -137,6 +140,7 @@ impl PosixMasterSlot {
             published: None,
             starting_until: None,
             starting_mux: None,
+            diagnostics: Some(diagnostics),
         });
         Ok(command)
     }

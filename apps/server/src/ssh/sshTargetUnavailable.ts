@@ -117,6 +117,10 @@ const SSH_OWNER_ERROR_NAMES = new Set(["PickerProofOwnerError", "SshOwnerOperati
 const SSH_OWNER_UNREACHABLE_CODES = new Set([
   "transportLost",
   "targetHostUnresolved",
+  "targetUnreachableTimedOut",
+  "targetUnreachableRefused",
+  "targetUnreachableNoRoute",
+  "jumpHostUnreachable",
   "sessionQuota",
   // The connection did not become ready in time, or dropped mid-request (not resent).
   "connectionTimedOut",
@@ -141,14 +145,20 @@ function sshOwnerFailureReason(value: unknown): TurnStartRemoteTargetFailure["re
  * provider session, failed: turn-start classification never treats it as a dead session.
  */
 export function hasSshOwnerFailure(error: unknown): boolean {
+  return sshOwnerFailureCode(error) !== undefined;
+}
+
+/** The owner code of the first SSH owner failure on the `.cause` chain, if any. */
+export function sshOwnerFailureCode(error: unknown): string | undefined {
   let current: unknown = error;
   for (let depth = 0; depth < MAX_CAUSE_DEPTH && current != null; depth++) {
-    if (sshOwnerCode(current) !== undefined) return true;
+    const code = sshOwnerCode(current);
+    if (code !== undefined) return code;
     const next = readField(current, "cause");
     if (next === current) break;
     current = next;
   }
-  return false;
+  return undefined;
 }
 
 /** Typed match by `_tag`/`code`, so errors from another module instance still match. */

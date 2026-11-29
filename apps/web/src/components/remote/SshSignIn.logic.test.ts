@@ -73,21 +73,44 @@ describe("presentSshErrorMessage", () => {
         alias,
         ID,
       ),
-    ).toBe("Can't reach dev-1 (root@159.195.252.150). Check the network or VPN, then try again.");
+    ).toBe(
+      "Can't reach dev-1 (root@159.195.252.150). Check your VPN or network connection, then retry.",
+    );
     expect(
       presentSshErrorMessage(
         "ssh: connect to host 159.195.252.150 port 22: Connection refused",
         named,
         ID,
       ),
-    ).toBe("Can't reach dev 1 (root@159.195.252.150). Check the network or VPN, then try again.");
+    ).toBe(
+      "Can't reach dev 1 (root@159.195.252.150). Check your VPN or network connection, then retry.",
+    );
     expect(
       presentSshErrorMessage(
         "ssh: connect to host 159.195.252.150 port 22: Connection refused",
         plain,
         ID,
       ),
-    ).toBe("Can't reach root@159.195.252.150. Check the network or VPN, then try again.");
+    ).toBe("Can't reach root@159.195.252.150. Check your VPN or network connection, then retry.");
+    // The SSH owner's own unreachable-host text names the host the same way.
+    expect(
+      presentSshErrorMessage(
+        "Can't reach this SSH host. Check your VPN or network connection, then retry.",
+        alias,
+        ID,
+      ),
+    ).toBe(
+      "Can't reach dev-1 (root@159.195.252.150). Check your VPN or network connection, then retry.",
+    );
+    expect(
+      presentSshErrorMessage(
+        "Can't reach the jump host for this SSH host. Check your VPN or network connection, then retry.",
+        alias,
+        ID,
+      ),
+    ).toBe(
+      "Can't reach the jump host for dev-1 (root@159.195.252.150). Check your VPN or network connection, then retry.",
+    );
     expect(
       presentSshErrorMessage(
         "The SSH host key changed. The SSH owner refused the connection.",

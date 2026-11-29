@@ -17,6 +17,15 @@ export const SSH_RECONNECT_ATTEMPTS = 3;
 const REASONS: Record<string, string> = {
   transportLost: "The connection to the host was lost.",
   targetHostUnresolved: "The host name could not be resolved.",
+  // The host could not be reached at all (connect phase): say why, and what to check.
+  targetUnreachableTimedOut:
+    "The connection timed out. Check your VPN or network connection, then retry.",
+  targetUnreachableRefused:
+    "The host refused the connection. Check your VPN or network connection, then retry.",
+  targetUnreachableNoRoute:
+    "There is no network route to the host. Check your VPN or network connection, then retry.",
+  jumpHostUnreachable:
+    "A jump host on the way could not be reached. Check your VPN or network connection, then retry.",
   sessionQuota: "The host reached its SSH session limit.",
   ownerCapacity: "bigbud's SSH connection service is at capacity for all hosts.",
   ownerBusy: "bigbud's SSH connection service was busy and could not check the host.",
@@ -112,6 +121,20 @@ export function sshConnectionCheck(event: SshConnectionStateEvent): SshConnectio
         verified: false,
       };
   }
+}
+
+const UNREACHABLE_REASONS: ReadonlySet<string> = new Set([
+  "targetUnreachableTimedOut",
+  "targetUnreachableRefused",
+  "targetUnreachableNoRoute",
+]);
+
+/** A disconnected host's toast title: `Can't reach <host>` when it could not be reached at all. */
+export function sshConnectionToastTitle(event: SshConnectionStateEvent, host: string): string {
+  if (event.reason === "jumpHostUnreachable") return `Can't reach the jump host for ${host}`;
+  return event.reason !== undefined && UNREACHABLE_REASONS.has(event.reason)
+    ? `Can't reach ${host}`
+    : `${host} is disconnected`;
 }
 
 /** One toast per host and reason while the host stays in that failure state. */

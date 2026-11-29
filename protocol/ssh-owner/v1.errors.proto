@@ -145,4 +145,17 @@ enum ErrorCode {
   // entry info and rename-replace). Answered before anything on the host changed; never a
   // possible-partial outcome.
   ERROR_CODE_WORKSPACE_HOST_TOOL_UNAVAILABLE = 98;
+  // Unreachable target (99–102): OpenSSH (or the owner's keyscan probe) could not open
+  // the TCP connection to the host, before any key exchange or authentication. Carries
+  // no host or address. A name that does not resolve stays TARGET_HOST_UNRESOLVED.
+  // The connect attempt ran out of time (`Operation timed out`, `Connection timed out`):
+  // typically a host that drops packets, such as one reachable only over a VPN.
+  ERROR_CODE_TARGET_UNREACHABLE_TIMED_OUT = 99;
+  // The host answered and refused the port (`Connection refused`).
+  ERROR_CODE_TARGET_UNREACHABLE_REFUSED = 100;
+  // No route to the host (`No route to host`, `Network is unreachable`, `Host is down`).
+  ERROR_CODE_TARGET_UNREACHABLE_NO_ROUTE = 101;
+  // A jump host on the way (a ProxyJump hop, or a ProxyCommand's own `ssh`) could not be
+  // reached, or could not reach the next hop. Never blamed on the target itself.
+  ERROR_CODE_JUMP_HOST_UNREACHABLE = 102;
 }

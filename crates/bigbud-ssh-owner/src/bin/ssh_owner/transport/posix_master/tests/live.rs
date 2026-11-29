@@ -241,6 +241,7 @@ fn launch_outside(transport: &Transport) -> PosixMasterSlot {
             published: None,
             starting_until: None,
             starting_mux: None,
+            diagnostics: None,
             _pin: pinned._snapshot,
         }),
         retirement: None,

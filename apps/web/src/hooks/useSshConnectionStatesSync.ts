@@ -9,6 +9,7 @@ import {
   sshConnectionCheck,
   sshConnectionReasonText,
   sshConnectionToastKey,
+  sshConnectionToastTitle,
 } from "../lib/sshConnectionState.logic";
 import { readNativeApi } from "../rpc/nativeApi";
 import { getWsRpcClient } from "../rpc/wsRpcClient";
@@ -45,7 +46,7 @@ function toastOnce(event: SshConnectionStateEvent) {
   if (access.pendingAction?.executionTargetId === event.executionTargetId) return;
   const id = toastManager.add({
     type: "error",
-    title: `${hostName(event.executionTargetId)} is disconnected`,
+    title: sshConnectionToastTitle(event, hostName(event.executionTargetId)),
     description: sshConnectionReasonText(event.reason),
     timeout: 0,
     actionProps: {

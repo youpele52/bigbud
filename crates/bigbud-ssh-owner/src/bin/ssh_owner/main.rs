@@ -39,6 +39,8 @@ mod owner_storage;
 mod owner_terminal;
 #[cfg(any(unix, windows))]
 mod owner_trust;
+#[cfg(any(unix, windows))]
+mod ssh_unreachable;
 #[cfg(unix)]
 mod startup_bindings;
 #[cfg(unix)]

@@ -298,6 +298,14 @@ impl PosixMasterSlot {
         generation: Token,
         result: Result<T, ErrorCode>,
     ) -> Result<T, ErrorCode> {
+        // A lost dial that OpenSSH explained as an unreachable host keeps that cause.
+        let result = result.map_err(|error| {
+            self.master.as_ref().map_or(error, |master| {
+                master.diagnostics.as_ref().map_or(error, |diagnostics| {
+                    diagnostics.unreachable(error, &master.binding.scope.host.to_string())
+                })
+            })
+        });
         if result.is_err() {
             self.invalidate(generation)?;
         }

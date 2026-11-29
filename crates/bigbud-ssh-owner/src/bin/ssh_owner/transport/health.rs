@@ -72,7 +72,9 @@ fn decode(output: process::Output, host: &str, port: u16) -> Result<v1::ProofHea
     }
     let stderr = String::from_utf8_lossy(&output.stderr);
     match ssh_failure(&output.stderr) {
+        // An unreachable host is a health answer (`reachable: false`), decided below.
         ErrorCode::TransportLost => {}
+        code if crate::ssh_unreachable::is_unreachable(code) => {}
         unavailable => return Err(unavailable),
     }
     if stderr

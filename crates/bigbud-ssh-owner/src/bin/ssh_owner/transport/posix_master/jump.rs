@@ -218,7 +218,7 @@ impl Route {
             error(
                 index + 1,
                 Stage::Forward,
-                self.refused_by_previous_leg(index, code),
+                self.refused_by_previous_leg(index, code, index + 1 == route.len()),
             )
         })
     }
@@ -256,8 +256,15 @@ impl Route {
             (self.lease_root.as_deref(), self.production),
             io,
             leg_deadline,
+            index + 1 < route.len(),
         );
-        started.map_err(|code| error(Stage::Handshake, self.refused_by_previous_leg(index, code)))
+        let last = index + 1 == route.len();
+        started.map_err(|code| {
+            error(
+                Stage::Handshake,
+                self.refused_by_previous_leg(index, code, last),
+            )
+        })
     }
 
     fn launch(
@@ -267,6 +274,7 @@ impl Route {
         (lease_root, production): (Option<&Path>, bool),
         io: Option<session::forward::ForwardIo>,
         deadline: Instant,
+        hop: bool,
     ) -> Result<(), ErrorCode> {
         let root = transport.config.identity.parent().ok_or(UNAVAILABLE)?;
         let mut command = slot.prepare_link(
@@ -298,25 +306,29 @@ impl Route {
         started?;
         master
             .await_ready(deadline)
-            .map_err(|error| diagnostics.classify(error))?;
+            .map_err(|error| diagnostics.classify(error, hop))?;
         master.binding.revalidate(transport)?;
         slot.leg_diagnostics = Some(diagnostics);
         Ok(())
     }
 
-    /// A leg that could not start because the previous leg's jump host refused to
-    /// forward to it: a route refusal no retry can fix, not a lost connection.
-    fn refused_by_previous_leg(&self, index: usize, code: ErrorCode) -> ErrorCode {
-        let refused = code == LOST
-            && index
-                .checked_sub(1)
-                .and_then(|previous| self.legs.get(previous))
-                .and_then(|(slot, _)| slot.leg_diagnostics.as_ref())
-                .is_some_and(Diagnostics::forward_refused);
-        if refused {
-            ErrorCode::RouteUnavailable
-        } else {
-            code
+    /// A leg that could not start because the previous leg's jump host refused to forward
+    /// to it (a route refusal no retry can fix), or could not reach it: the destination's
+    /// own cause when it is the `last` leg, else a jump host that could not be reached.
+    fn refused_by_previous_leg(&self, index: usize, code: ErrorCode, last: bool) -> ErrorCode {
+        if code != LOST {
+            return code;
+        }
+        let failure = index
+            .checked_sub(1)
+            .and_then(|previous| self.legs.get(previous))
+            .and_then(|(slot, _)| slot.leg_diagnostics.as_ref())
+            .and_then(Diagnostics::forward_failure);
+        match failure {
+            Some(ErrorCode::RouteUnavailable) => ErrorCode::RouteUnavailable,
+            Some(cause) if last => cause,
+            Some(cause) => crate::ssh_unreachable::as_hop(cause),
+            None => code,
         }
     }
 

@@ -7,6 +7,7 @@ import { createFakeAcpSessionRuntime } from "../../acp/AcpSessionRuntime.test.he
 import { makeAcpStartSessionTestDeps } from "../AcpAdapter.startSession.test.helpers.ts";
 import type { CursorSessionContext } from "./Adapter.helpers.ts";
 import { makeStartSessionEffect } from "./Adapter.startSession.ts";
+import { sshOwnerErrorMessage } from "../../../ssh/sshOwnerErrorMessages.ts";
 
 const capturedAcpInputs: Array<{
   readonly cwd?: string;
@@ -162,7 +163,11 @@ describe("CursorAdapter startSession orchestration wiring", () => {
       // W7: Direct SSH workspaces bind only through the Rust SSH owner. Without an owner the
       // start is refused before any ACP runtime is created; it never falls back to the agent PTY.
       assert.isTrue(Exit.isFailure(exit));
-      assert.include(String(Exit.isFailure(exit) ? exit.cause : ""), "ownerUnavailable");
+      // Owner errors carry plain text (the typed code is not in the message).
+      assert.include(
+        String(Exit.isFailure(exit) ? exit.cause : ""),
+        sshOwnerErrorMessage("ownerUnavailable"),
+      );
       assert.strictEqual(capturedAcpInputs.length, 0);
       assert.strictEqual(sessions.has(threadId), false);
       yield* Effect.ignore(Scope.close(notificationScope, Exit.void));

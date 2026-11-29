@@ -60,6 +60,10 @@ impl ReconnectAdmission {
             Ok(ProofHealth { reachable: false }) | Err(ErrorCode::TransportLost) => {
                 self.retry.record_failure(now(), jitter);
             }
+            // An unreachable host is a transport observation too: back off, never pause.
+            Err(code) if crate::ssh_unreachable::is_unreachable(*code) => {
+                self.retry.record_failure(now(), jitter);
+            }
             Err(
                 code @ (ErrorCode::AuthRequired
                 | ErrorCode::TrustRequired
@@ -198,6 +202,29 @@ mod tests {
             ),
             Ok(ProofHealth { reachable: true })
         );
+    }
+
+    #[test]
+    fn an_unreachable_host_backs_off_like_a_loss_and_never_pauses() {
+        for code in [
+            ErrorCode::TargetUnreachableTimedOut,
+            ErrorCode::TargetUnreachableRefused,
+            ErrorCode::TargetUnreachableNoRoute,
+        ] {
+            let mut admission = ReconnectAdmission::default();
+            let now = Instant::now();
+            assert_eq!(admission.sample(|| now, 0, || Err(code)), Err(code));
+            assert_eq!(admission.retry.failures, 1);
+            assert!(admission.paused.is_none());
+            assert_eq!(
+                admission.sample(
+                    || now + Duration::from_millis(BASE_MS / 2),
+                    0,
+                    || Ok(ProofHealth { reachable: true })
+                ),
+                Ok(ProofHealth { reachable: true })
+            );
+        }
     }
 
     #[test]

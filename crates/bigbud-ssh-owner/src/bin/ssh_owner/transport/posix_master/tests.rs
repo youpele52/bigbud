@@ -76,6 +76,7 @@ impl Fixture {
                 published: None,
                 starting_until: None,
                 starting_mux: None,
+                diagnostics: None,
                 _pin: self
                     .transport
                     .pinned_ssh("-T")

@@ -52,7 +52,7 @@ it("opens the same Details from a toast's Show details", async () => {
   await render(<SshErrorDetailsDialog />);
   useSshErrorDetailsDialogStore.getState().show({
     title: "Remote project unavailable",
-    message: "Can't reach devbox. Check the network or VPN, then try again.",
+    message: "Can't reach devbox. Check your VPN or network connection, then retry.",
     details: {
       target: "ssh:host=devbox&user=root",
       raw: "ssh: connect to host devbox port 22: Connection refused",

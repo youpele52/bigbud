@@ -18,6 +18,7 @@ mod host_identity;
 pub(crate) use host_identity::HostIdentity;
 mod host_key;
 mod identity;
+mod tcp_probe;
 pub(crate) use identity::literal_path as identity_is_literal;
 #[cfg(target_os = "linux")]
 pub(super) mod jump_binding;

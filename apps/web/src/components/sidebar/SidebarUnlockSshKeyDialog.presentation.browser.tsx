@@ -95,7 +95,7 @@ describe("SidebarUnlockSshKeyDialog presentation", () => {
     await expect
       .element(page.getByRole("alert"))
       .toHaveTextContent(
-        "Can't reach dev-1 (root@159.195.252.150). Check the network or VPN, then try again.",
+        "Can't reach dev-1 (root@159.195.252.150). Check your VPN or network connection, then retry.",
       );
   });
 

@@ -6,6 +6,7 @@ import {
   splitSshErrorText,
   sshErrorDetailRows,
 } from "./SshErrorDetails.logic";
+import { sshErrorDetailsToastAction } from "./SshErrorDetailsDialog.store";
 
 const TARGET = "ssh:host=devbox.example&user=alice&port=2222";
 
@@ -32,6 +33,19 @@ describe("SSH error details rows", () => {
     ]);
     expect(sshErrorDetailRows(null, TARGET)).toEqual([]);
     expect(sshErrorDetailRows({}, null)).toEqual([]);
+  });
+
+  it("drops blank or control-only values so Details never shows an empty field", () => {
+    expect(sshErrorDetailRows({ raw: "\n  \n" }, null)).toEqual([]);
+    expect(sshErrorDetailRows({ raw: "\u001b[0m\r\n", keyPath: "  " }, null)).toEqual([]);
+    expect(sshErrorDetailRows({ destination: " ", raw: "  " })).toEqual([]);
+    expect(sshErrorDetailRows({ raw: "  \u001b[31mPermission denied\u001b[0m\n" }, null)).toEqual([
+      { label: "SSH output", value: "Permission denied", block: true },
+    ]);
+    // No rows means no "Show details" button on the toast either.
+    expect(
+      sshErrorDetailsToastAction({ title: "t", message: "m", details: { raw: " \n" } }),
+    ).toBeUndefined();
   });
 
   it("moves raw OpenSSH output of a text-only failure to the details", () => {

@@ -58,7 +58,8 @@ export function formatSshTrustTitle(target: SshTargetDescriptor | null): string 
 
 /** OpenSSH's and the SSH owner's texts for a host that cannot be reached at all. */
 const UNREACHABLE =
-  /ssh: connect to host \S+ port \d+: (?:Connection refused|Connection timed out|Operation timed out|No route to host|Network is unreachable|Host is down)|ssh: Could not resolve hostname|Connection timed out during banner exchange|The SSH connection failed\. Check that the configured host and port are reachable\./iu;
+  /ssh: connect to host \S+ port \d+: (?:Connection refused|Connection timed out|Operation timed out|No route to host|Network is unreachable|Host is down)|ssh: Could not resolve hostname|Connection timed out during banner exchange|The SSH connection failed\. Check that the configured host and port are reachable\.|Can't reach (?:the jump host for )?this SSH host\. Check your VPN or network connection/iu;
+const UNREACHABLE_JUMP = /^Can't reach the jump host for this SSH host\./u;
 const HOST_KEY_CHANGED =
   /The SSH host key changed(?:\. The SSH owner refused the connection\.|, so bigbud refused to connect\.)|REMOTE HOST IDENTIFICATION HAS CHANGED/u;
 
@@ -77,8 +78,10 @@ export function presentSshErrorMessage(
   executionTargetId?: string | null,
 ): string {
   const trimmed = message.trim();
+  if (UNREACHABLE_JUMP.test(trimmed))
+    return `Can't reach the jump host for ${target ? formatSshTargetLabel(target) : "the server"}. Check your VPN or network connection, then retry.`;
   if (isSshUnreachableMessage(trimmed))
-    return `Can't reach ${target ? formatSshTargetLabel(target) : "the server"}. Check the network or VPN, then try again.`;
+    return `Can't reach ${target ? formatSshTargetLabel(target) : "the server"}. Check your VPN or network connection, then retry.`;
   if (HOST_KEY_CHANGED.test(trimmed)) return SSH_HOST_IDENTITY_CHANGED_MESSAGE;
   if (trimmed === "Incorrect passphrase for this SSH key.")
     return formatSshWrongAttempt("passphrase");

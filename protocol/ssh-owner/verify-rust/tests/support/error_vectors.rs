@@ -58,4 +58,17 @@ pub(crate) const ERROR_CODES: &[(&str, ErrorCode)] = &[
         "workspace_host_tool_unavailable",
         ErrorCode::WorkspaceHostToolUnavailable,
     ),
+    (
+        "target_unreachable_timed_out",
+        ErrorCode::TargetUnreachableTimedOut,
+    ),
+    (
+        "target_unreachable_refused",
+        ErrorCode::TargetUnreachableRefused,
+    ),
+    (
+        "target_unreachable_no_route",
+        ErrorCode::TargetUnreachableNoRoute,
+    ),
+    ("jump_host_unreachable", ErrorCode::JumpHostUnreachable),
 ];

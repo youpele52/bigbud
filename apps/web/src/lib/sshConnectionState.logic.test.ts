@@ -4,6 +4,7 @@ import {
   keepSignInPrompt,
   sshConnectionCheck,
   sshConnectionToastKey,
+  sshConnectionToastTitle,
 } from "./sshConnectionState.logic";
 
 const event = (phase: string, extra: Record<string, unknown> = {}) =>
@@ -31,6 +32,28 @@ describe("per-host SSH connection status", () => {
     const fenced = sshConnectionCheck(event("disconnected", { reason: "outcomeUnknown" }));
     expect(fenced.check.message).toBe(
       "A terminal on this host did not start cleanly and may still be running. Reconnect to continue.",
+    );
+  });
+
+  it("says an unreachable host can't be reached, with its cause", () => {
+    for (const [reason, text] of [
+      ["targetUnreachableTimedOut", "The connection timed out."],
+      ["targetUnreachableRefused", "The host refused the connection."],
+      ["targetUnreachableNoRoute", "There is no network route to the host."],
+    ] as const) {
+      const down = event("disconnected", { reason });
+      expect(sshConnectionToastTitle(down, "dev-1")).toBe("Can't reach dev-1");
+      expect(sshConnectionCheck(down).check.message).toBe(
+        `${text} Check your VPN or network connection, then retry. Reconnect to continue.`,
+      );
+    }
+    expect(
+      sshConnectionToastTitle(event("disconnected", { reason: "transportLost" }), "dev-1"),
+    ).toBe("dev-1 is disconnected");
+    const jump = event("disconnected", { reason: "jumpHostUnreachable" });
+    expect(sshConnectionToastTitle(jump, "dev-1")).toBe("Can't reach the jump host for dev-1");
+    expect(sshConnectionCheck(jump).check.message).toBe(
+      "A jump host on the way could not be reached. Check your VPN or network connection, then retry. Reconnect to continue.",
     );
   });
 

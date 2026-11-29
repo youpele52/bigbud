@@ -14,7 +14,8 @@ import type {
 } from "@bigbud/contracts/server/server.sshErrorDetails.ts";
 import { findRawSshOutput } from "@bigbud/shared/sshRawOutput";
 
-import { describeRemoteTargetUnavailable } from "./sshTargetUnavailable.ts";
+import { sshOwnerUnreachableCause } from "./sshOwnerErrorMessages.ts";
+import { describeRemoteTargetUnavailable, sshOwnerFailureCode } from "./sshTargetUnavailable.ts";
 
 /** The neutral text for an unreachable host (the web names the host in its place). */
 export const SSH_UNREACHABLE_MESSAGE =
@@ -86,11 +87,14 @@ export function sshErrorInfoOf(error: unknown, target?: string): SshErrorInfo | 
   const raw = rawOutputOf(error);
   if (described === undefined && raw === undefined) return undefined;
   const prompt = promptDetailsOf(error);
+  const ownerCode = sshOwnerFailureCode(error);
+  const cause = ownerCode === undefined ? undefined : sshOwnerUnreachableCause(ownerCode);
   const executionTarget = described?.executionTargetId ?? target;
   const details: SshErrorDetails = {
     ...(executionTarget === undefined ? {} : { target: executionTarget }),
     ...prompt,
     ...(raw === undefined ? {} : { raw }),
+    ...(cause === undefined ? {} : { cause }),
   };
   return {
     reason: described?.reason ?? "failed",

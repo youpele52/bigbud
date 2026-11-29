@@ -67,7 +67,7 @@ describe("formatRemoteExecutionToastDescription", () => {
         },
         target,
       ),
-    ).toBe("Can't reach root@devbox. Check the network or VPN, then try again.");
+    ).toBe("Can't reach root@devbox. Check your VPN or network connection, then retry.");
   });
 
   it("names the host by its workspace Display name in the toast", () => {
@@ -87,7 +87,7 @@ describe("formatRemoteExecutionToastDescription", () => {
           { message: "ssh: connect to host devbox port 22: Connection timed out", tip: null },
           target,
         ),
-      ).toBe("Can't reach dev 1 (root@devbox). Check the network or VPN, then try again.");
+      ).toBe("Can't reach dev 1 (root@devbox). Check your VPN or network connection, then retry.");
     } finally {
       useStore.setState({ projects: [] });
     }

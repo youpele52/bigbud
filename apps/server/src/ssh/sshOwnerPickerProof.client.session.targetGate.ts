@@ -37,6 +37,7 @@ import {
   REPAIR_KINDS,
   TERMINAL_CODES,
   TRANSPORT_CODES,
+  UNREACHABLE_CODES,
   USER_ACTION_CODES,
 } from "./sshOwnerPickerProof.client.session.targetGate.codes.ts";
 import {
@@ -148,6 +149,9 @@ export function makeTargetGate(options: TargetGateOptions = {}): TargetGate {
       if (handshake) return void reconnect(code, error);
       return set({ phase: "disconnected", error, until: now() + GATE_TRANSPORT_HOLD_MS }, code);
     }
+    // Unreachable: disconnected with its cause now, not after the request deadline.
+    if (UNREACHABLE_CODES.has(code))
+      return set({ phase: "disconnected", error, until: now() + GATE_TRANSPORT_HOLD_MS }, code);
     if (TERMINAL_CODES.has(code)) return set({ phase: "disconnected", error }, code);
     set(
       {
@@ -197,7 +201,9 @@ export function makeTargetGate(options: TargetGateOptions = {}): TargetGate {
         } catch (error) {
           lastError = error;
           const code = isUnsentOwnerError(error) ? undefined : gateCodeOf(error);
-          if (code === undefined || !TRANSPORT_CODES.has(code)) {
+          // An unreachable host during a reconnect uses up the remaining attempts, then the
+          // target ends disconnected with that cause (below).
+          if (code === undefined || !(TRANSPORT_CODES.has(code) || UNREACHABLE_CODES.has(code))) {
             if (mine === epoch) settle(error);
             return;
           }
