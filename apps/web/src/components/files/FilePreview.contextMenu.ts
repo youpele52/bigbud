@@ -12,6 +12,7 @@ import { createSharedFileActionItems, type SharedFileActionId } from "./FileActi
 export type FilePreviewContextMenuAction =
   | "copy-selected-text"
   | "annotate-selection"
+  | "reopen-with-encoding"
   | SharedFileActionId;
 
 interface CreateFilePreviewContextMenuItemsInput {
@@ -20,6 +21,8 @@ interface CreateFilePreviewContextMenuItemsInput {
   readonly canAnnotateSelection: boolean;
   /** False for remote files: their absolute path only exists on the remote host. */
   readonly canOpenExternally?: boolean | undefined;
+  /** A text file: "Reopen with encoding…" opens the header's encoding choices. */
+  readonly canReopenWithEncoding?: boolean | undefined;
 }
 
 interface RunFilePreviewContextMenuActionInput {
@@ -29,6 +32,9 @@ interface RunFilePreviewContextMenuActionInput {
   readonly selectedText: string;
   readonly onAnnotateSelection?: (() => void) | undefined;
   readonly onSelectAll?: (() => void) | undefined;
+  readonly onReopenWithEncoding?: ((at: { x: number; y: number }) => void) | undefined;
+  /** Where the context menu opened; the encoding choices open there too. */
+  readonly position?: { x: number; y: number } | undefined;
 }
 
 interface ShowFilePreviewContextMenuInput {
@@ -41,6 +47,7 @@ interface ShowFilePreviewContextMenuInput {
   readonly executionTargetId?: ExecutionTargetId | null | undefined;
   readonly onAnnotateSelection?: (() => void) | undefined;
   readonly onSelectAll?: (() => void) | undefined;
+  readonly onReopenWithEncoding?: ((at: { x: number; y: number }) => void) | undefined;
 }
 
 export function createFilePreviewContextMenuItems(
@@ -56,6 +63,9 @@ export function createFilePreviewContextMenuItems(
     }),
     ...(input.canAnnotateSelection
       ? [{ id: "annotate-selection" as const, label: "Annotate selection" }]
+      : []),
+    ...(input.canReopenWithEncoding
+      ? [{ id: "reopen-with-encoding" as const, label: "Reopen with encoding…" }]
       : []),
   ];
 }
@@ -98,6 +108,11 @@ export async function runFilePreviewContextMenuAction(
     return;
   }
 
+  if (input.action === "reopen-with-encoding") {
+    input.onReopenWithEncoding?.(input.position ?? { x: 0, y: 0 });
+    return;
+  }
+
   if (input.action === "open-externally") {
     await openPathInPreferredApp(ensureNativeApi(), input.absolutePath);
     return;
@@ -125,6 +140,7 @@ export async function showFilePreviewContextMenu(
       canSelectAll: input.canSelectAll,
       canAnnotateSelection: Boolean(input.onAnnotateSelection),
       canOpenExternally: !isRemoteExecutionTargetId(input.executionTargetId),
+      canReopenWithEncoding: Boolean(input.onReopenWithEncoding),
     }),
     input.position,
   );
@@ -136,5 +152,7 @@ export async function showFilePreviewContextMenu(
     selectedText: input.selectedText,
     onAnnotateSelection: input.onAnnotateSelection,
     onSelectAll: input.onSelectAll,
+    onReopenWithEncoding: input.onReopenWithEncoding,
+    position: input.position,
   });
 }

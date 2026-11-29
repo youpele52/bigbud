@@ -45,7 +45,7 @@ import { FilePreviewEncodingMenu } from "./FilePreview.encodingMenu";
 import { offersEncodingChoice } from "./FilePreview.encoding.logic";
 import { startsFor } from "./FilePreview.largeEdit.logic";
 import { FilePreviewLargeEditor, LARGE_EDIT_MIN_CHARS } from "./FilePreview.largeEditor";
-import { reopenBlockedReason, useFilePreviewEncoding } from "./useFilePreviewEncoding";
+import { encodingMenusFor, useFilePreviewEncoding } from "./useFilePreviewEncoding";
 import { useFileEditDraft } from "./useFileEditDraft";
 import { useRestoreScrollAfterEdit, type EditScrollMark } from "./useFilePreviewEditScroll";
 import { useFilePreviewContextMenus } from "./useFilePreviewContextMenus";
@@ -99,14 +99,14 @@ export const FilePreview = memo(function FilePreview({
   const codeContainerRef = useRef<HTMLDivElement>(null);
   const { resolvedTheme } = useTheme();
   const themeName = resolveDiffThemeName(resolvedTheme);
-  const { encoding, reopen } = useFilePreviewEncoding(
+  const encodingHook = useFilePreviewEncoding(
     JSON.stringify([executionTargetId ?? null, cwd, relativePath]),
   );
   const { state, loadPreview, refreshPreview, refreshPreviewOnChange } = usePreviewLoad({
     cwd,
     relativePath,
     executionTargetId,
-    encoding,
+    encoding: encodingHook.encoding,
     nameEscaped,
     onLoadError: onPreviewLoadError,
   });
@@ -217,12 +217,7 @@ export const FilePreview = memo(function FilePreview({
 
   const selectLine = (lineNumber: number, extend: boolean) =>
     setSelectedRange((current) => extendLineSelection(current, lineNumber, extend));
-  // E4d: the encoding status line and an unreadable file's action share one menu.
-  const encodingMenu = {
-    chosen: encoding,
-    blockedReason: reopenBlockedReason(draft, editing),
-    onReopen: reopen,
-  };
+  const menus = encodingMenusFor(encodingHook, state.textFormat, draft, editing, readOnlyReason);
 
   const { handlePreviewContextMenu, handleHeaderContextMenu } = useFilePreviewContextMenus({
     contents,
@@ -235,6 +230,7 @@ export const FilePreview = memo(function FilePreview({
     codeContainerRef,
     scrollContainerRef,
     setSelectedRange,
+    onReopenWithEncoding: menus.openMenu,
   });
 
   return (
@@ -274,7 +270,7 @@ export const FilePreview = memo(function FilePreview({
         actions={
           <>
             {state.textFormat ? (
-              <FilePreviewEncodingMenu format={state.textFormat} {...encodingMenu} />
+              <FilePreviewEncodingMenu format={state.textFormat} {...menus.status} />
             ) : null}
             <FilePreviewEditRecovery
               eligible={eligible}
@@ -325,7 +321,7 @@ export const FilePreview = memo(function FilePreview({
           message={readOnlyCopy}
           action={
             offersEncodingChoice(readOnlyReason) ? (
-              <FilePreviewEncodingMenu variant="button" format={null} {...encodingMenu} />
+              <FilePreviewEncodingMenu variant="button" format={null} {...menus.menu} />
             ) : null
           }
         />

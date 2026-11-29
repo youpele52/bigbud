@@ -21,6 +21,14 @@ export function describeTextFormat(format: ProjectFileTextFormat): string {
     .join(" · ");
 }
 
+/**
+ * A clean UTF-8 file's header status: nothing for LF or no line breaks, otherwise just the
+ * line endings worth noticing (`CRLF`, `CR`, `Mixed line endings`).
+ */
+export function describeUnusualLineEnding(format: ProjectFileTextFormat): string | null {
+  return format.lineEnding === "lf" ? null : LINE_ENDING_NAMES[format.lineEnding];
+}
+
 /** The file's encoding and line endings, in the preview header's status area. */
 export function FilePreviewTextFormat({
   format,

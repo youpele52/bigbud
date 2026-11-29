@@ -8,6 +8,7 @@ const mocks: {
   write: Mock;
   upload: Mock;
   progress: Mock;
+  contextMenu: Mock;
 } = vi.hoisted(() => ({
   read: vi.fn(),
   part: vi.fn(),
@@ -15,6 +16,7 @@ const mocks: {
   write: vi.fn(),
   upload: vi.fn(),
   progress: vi.fn(),
+  contextMenu: vi.fn(),
 }));
 export { mocks };
 
@@ -29,7 +31,7 @@ const projects = () => ({
 });
 vi.mock("../../rpc/nativeApi", () => ({
   readNativeApi: () => ({ projects: projects() }),
-  ensureNativeApi: () => ({ projects: projects() }),
+  ensureNativeApi: () => ({ projects: projects(), contextMenu: { show: mocks.contextMenu } }),
 }));
 vi.mock("../../rpc/serverState", () => ({ useServerConfig: () => ({}) }));
 vi.mock("../../hooks/useTheme", () => ({ useTheme: () => ({ resolvedTheme: "light" }) }));

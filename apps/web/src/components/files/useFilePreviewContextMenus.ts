@@ -27,6 +27,8 @@ interface FilePreviewContextMenusInput {
   readonly codeContainerRef: React.RefObject<HTMLDivElement | null>;
   readonly scrollContainerRef: React.RefObject<HTMLDivElement | null>;
   readonly setSelectedRange: (range: AnnotationRange) => void;
+  /** Opens the encoding choices; undefined when no text was decoded. */
+  readonly onReopenWithEncoding?: ((at: { x: number; y: number }) => void) | undefined;
 }
 
 /** The preview body's and header's context menus. */
@@ -42,6 +44,7 @@ export function useFilePreviewContextMenus(input: FilePreviewContextMenusInput) 
     codeContainerRef,
     scrollContainerRef,
     setSelectedRange,
+    onReopenWithEncoding,
   } = input;
 
   const handlePreviewContextMenu = useCallback(
@@ -85,6 +88,7 @@ export function useFilePreviewContextMenus(input: FilePreviewContextMenusInput) 
             : () => {
                 setSelectedRange(annotationRange);
               },
+        onReopenWithEncoding,
       });
     },
     [
@@ -95,6 +99,7 @@ export function useFilePreviewContextMenus(input: FilePreviewContextMenusInput) 
       executionTargetId,
       markdownContentRef,
       markdownPreview,
+      onReopenWithEncoding,
       relativePath,
       scrollContainerRef,
       setSelectedRange,
@@ -113,9 +118,10 @@ export function useFilePreviewContextMenus(input: FilePreviewContextMenusInput) 
         relativePath,
         selectedText: "",
         canSelectAll: false,
+        onReopenWithEncoding,
       });
     },
-    [absolutePath, executionTargetId, relativePath],
+    [absolutePath, executionTargetId, onReopenWithEncoding, relativePath],
   );
 
   return { handlePreviewContextMenu, handleHeaderContextMenu };

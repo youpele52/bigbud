@@ -77,3 +77,17 @@ export const REOPEN_ENCODINGS: readonly ProjectFileReopenEncoding[] = [
 export function offersEncodingChoice(reason: string | null | undefined): boolean {
   return reason === "encodingUnknown" || reason === "encodingInvalid";
 }
+
+/**
+ * Whether the header's encoding status is the "Reopen with encoding…" menu rather than plain
+ * text: anything but a clean, lossless, auto-detected UTF-8 decode needs the user's attention.
+ */
+export function encodingNeedsAttention(
+  format: { readonly encoding: string; readonly lossless?: boolean | undefined } | null,
+  chosen: ProjectFileReopenEncoding | undefined,
+  readOnlyReason?: string | null,
+): boolean {
+  if (chosen !== undefined || offersEncodingChoice(readOnlyReason)) return true;
+  if (!format) return true;
+  return format.encoding !== "utf-8" || format.lossless === false;
+}

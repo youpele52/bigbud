@@ -36,6 +36,9 @@ export function FilePreviewSearchFocus({
     <div
       className={className}
       data-file-preview-search-focus
+      // Focusable from script only (closing the encoding menu returns focus here).
+      tabIndex={-1}
+      style={{ outline: "none" }}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
           clearFileSearchContext(context);

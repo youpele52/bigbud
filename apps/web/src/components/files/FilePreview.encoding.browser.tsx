@@ -44,7 +44,7 @@ describe("Files preview shows the file's encoding and E4b read-only reasons", ()
     }
   });
 
-  it("shows UTF-8 with a BOM and CRLF in the status area of an editable file", async () => {
+  it("shows only CRLF in the status area of an editable UTF-8 file", async () => {
     mocks.read.mockReset().mockResolvedValue({
       contents: "﻿a\r\nb",
       truncated: false,
@@ -55,7 +55,9 @@ describe("Files preview shows the file's encoding and E4b read-only reasons", ()
     });
     const mounted = await render(preview("bom.txt"));
     try {
-      await vi.waitFor(() => expect(page.getByText("UTF-8 with BOM · CRLF")).toBeVisible());
+      // Clean UTF-8 names no encoding; only the line endings worth noticing show.
+      await vi.waitFor(() => expect(page.getByText("CRLF", { exact: true })).toBeVisible());
+      await expect.element(page.getByText(/UTF-8/)).not.toBeInTheDocument();
       await expect.element(page.getByRole("button", { name: "Edit file" })).toBeVisible();
     } finally {
       await mounted.unmount();

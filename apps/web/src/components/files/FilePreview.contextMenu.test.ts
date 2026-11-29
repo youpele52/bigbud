@@ -120,4 +120,26 @@ describe("FilePreview.contextMenu", () => {
     );
     expect(onAnnotateSelection).toHaveBeenCalledTimes(1);
   });
+
+  it("offers Reopen with encoding for a text file and opens the choices", async () => {
+    const onReopenWithEncoding = vi.fn();
+    showContextMenu.mockResolvedValue("reopen-with-encoding");
+
+    await showFilePreviewContextMenu({
+      position: { x: 1, y: 2 },
+      absolutePath: "/workspace/notes.txt",
+      relativePath: "notes.txt",
+      selectedText: "",
+      canSelectAll: false,
+      executionTargetId: "ssh:host=dev&transport=agent",
+      onReopenWithEncoding,
+    });
+
+    expect(showContextMenu.mock.calls[0]![0]).toContainEqual({
+      id: "reopen-with-encoding",
+      label: "Reopen with encoding…",
+    });
+    expect(onReopenWithEncoding).toHaveBeenCalledWith({ x: 1, y: 2 });
+    expect(copyTextToClipboard).not.toHaveBeenCalled();
+  });
 });
