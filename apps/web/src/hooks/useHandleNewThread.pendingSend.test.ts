@@ -1,4 +1,10 @@
-import { CommandId, MessageId, ProjectId, ThreadId } from "@bigbud/contracts";
+import {
+  BUILT_IN_CHATS_PROJECT_ID,
+  CommandId,
+  MessageId,
+  ProjectId,
+  ThreadId,
+} from "@bigbud/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useComposerDraftStore } from "../stores/composer/composer.store";
 import { resetComposerDraftStore } from "../stores/composer/composer.store.test.utils";
@@ -7,12 +13,13 @@ import {
   MATERIALIZATION_LEDGER_KEY,
   readMaterializationLedger,
 } from "../stores/materialization/materializationLedger";
-import { readOwnershipLedger } from "../stores/ownership/ownershipLedger";
+import { readOwnershipLedger, registerDraftOwnership } from "../stores/ownership/ownershipLedger";
 import {
   initializeOwnershipFromComposer,
   reconcileComposerFromOwnershipLedger,
 } from "../stores/ownership/ownershipLedger.reconcile";
 import { preservePendingSendForNewThread } from "./useHandleNewThread.pendingSend";
+import { startIndependentStartupDraft } from "../routes/-__root.startup-fresh-draft";
 
 const projectId = ProjectId.makeUnsafe("remote-project");
 const threadId = ThreadId.makeUnsafe("uncertain-thread");
@@ -74,6 +81,40 @@ describe("New Thread with an unresolved send", () => {
     expect(useComposerDraftStore.getState().getDraftThreadByProjectId(projectId)?.threadId).toBe(
       fresh,
     );
+  });
+
+  it("keeps an uncertain draft and pending send when startup opens a separate Chats draft", async () => {
+    const attempt = await saveAttempt();
+    const existingChat = ThreadId.makeUnsafe("existing-chats-draft");
+    useComposerDraftStore
+      .getState()
+      .setProjectDraftThreadId(BUILT_IN_CHATS_PROJECT_ID, existingChat);
+    useComposerDraftStore.getState().setPrompt(existingChat, "Preserve this Chats draft");
+    await registerDraftOwnership({
+      threadId: existingChat,
+      draft: useComposerDraftStore.getState().getDraftThread(existingChat)!,
+      bindProject: true,
+    });
+    const navigate = vi.fn(async (_threadId: ThreadId) => undefined);
+    await startIndependentStartupDraft({ isCurrent: () => true, navigate });
+    const opened = navigate.mock.calls[0]?.[0];
+    expect(opened).toBeTruthy();
+    expect(opened).not.toBe(threadId);
+    expect(
+      useComposerDraftStore.getState().getDraftThreadByProjectId(BUILT_IN_CHATS_PROJECT_ID)
+        ?.threadId,
+    ).toBe(existingChat);
+    expect(useComposerDraftStore.getState().draftsByThreadId[existingChat]?.prompt).toBe(
+      "Preserve this Chats draft",
+    );
+    expect(useComposerDraftStore.getState().getDraftThreadByProjectId(projectId)?.threadId).toBe(
+      threadId,
+    );
+    expect(useComposerDraftStore.getState().draftsByThreadId[threadId]?.prompt).toBe(
+      "Keep my unresolved prompt",
+    );
+    const ledger = readMaterializationLedger();
+    expect(ledger.status === "ready" && ledger.value.attemptsByThreadId[threadId]).toEqual(attempt);
   });
 
   it("reuses the same fresh draft for overlapping New Thread requests", async () => {

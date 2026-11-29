@@ -318,7 +318,11 @@ export const useUiStateStore = create<UiStateStore>((set) => ({
     set((state) => reorderProjects(state, draggedProjectId, targetProjectId)),
 }));
 
-useUiStateStore.subscribe((state) => debouncedPersistState.maybeExecute(state));
+useUiStateStore.subscribe((state, previousState) => {
+  debouncedPersistState.maybeExecute(state);
+  // An abrupt renderer exit does not fire beforeunload. Commit the active thread now.
+  if (state.lastActiveThreadId !== previousState.lastActiveThreadId) debouncedPersistState.flush();
+});
 // A bound window learns its backend identity after store creation; re-read that backend's state.
 // The resulting update also replaces any pending debounced write captured before the identity.
 onBackendStorageReady(() => useUiStateStore.setState(readPersistedState()));
