@@ -22,11 +22,16 @@ export function describeTextFormat(format: ProjectFileTextFormat): string {
 }
 
 /**
- * A clean UTF-8 file's header status: nothing for LF or no line breaks, otherwise just the
- * line endings worth noticing (`CRLF`, `CR`, `Mixed line endings`).
+ * A clean UTF-8 file's header status: nothing for a plain LF file; otherwise only what is worth
+ * noticing — a byte order mark (`UTF-8 with BOM`, which can trip scripts and parsers) and
+ * unusual line endings (`CRLF`, `CR`, `Mixed line endings`).
  */
-export function describeUnusualLineEnding(format: ProjectFileTextFormat): string | null {
-  return format.lineEnding === "lf" ? null : LINE_ENDING_NAMES[format.lineEnding];
+export function describeCleanTextStatus(format: ProjectFileTextFormat): string | null {
+  const parts = [
+    format.bom ? "UTF-8 with BOM" : null,
+    format.lineEnding === "lf" ? null : LINE_ENDING_NAMES[format.lineEnding],
+  ].filter((part): part is string => part !== null);
+  return parts.length > 0 ? parts.join(" · ") : null;
 }
 
 /** The file's encoding and line endings, in the preview header's status area. */

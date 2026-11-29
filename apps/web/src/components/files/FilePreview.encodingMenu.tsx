@@ -15,7 +15,7 @@ import {
   MenuTrigger,
 } from "../ui/menu";
 import { ENCODING_NAMES, REOPEN_ENCODINGS } from "./FilePreview.encoding.logic";
-import { describeTextFormat, describeUnusualLineEnding } from "./FilePreview.textStatus";
+import { describeTextFormat, describeCleanTextStatus } from "./FilePreview.textStatus";
 
 const AUTOMATIC = "automatic";
 
@@ -94,7 +94,7 @@ export function FilePreviewEncodingMenu({
           className="px-1 text-xs whitespace-nowrap text-muted-foreground empty:px-0"
           data-file-text-format
         >
-          {format ? describeUnusualLineEnding(format) : null}
+          {format ? describeCleanTextStatus(format) : null}
         </span>
       ) : (
         <MenuTrigger
