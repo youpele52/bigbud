@@ -55,7 +55,9 @@ export interface ProviderMcpOperations<TError> {
   ) => Effect.Effect<void, TError>;
 }
 
-export type ProviderSessionModelSwitchMode = "in-session" | "restart-session" | "unsupported";
+/** Same literals the provider snapshot publishes to clients. */
+export type ProviderSessionModelSwitchMode =
+  import("@bigbud/contracts/server/server.providers.ts").ServerProviderSessionModelSwitch;
 export type ProviderSessionRecoveryMode =
   | "reinitialize"
   | "resume-restart"

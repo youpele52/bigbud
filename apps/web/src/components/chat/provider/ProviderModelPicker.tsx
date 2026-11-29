@@ -1,7 +1,7 @@
 import { isLocalExecutionTargetId, type ProviderKind } from "@bigbud/contracts";
 import { resolveSelectableModel } from "@bigbud/shared/model";
-import { memo, useCallback, useMemo, useState } from "react";
-import { ChevronDownIcon } from "lucide-react";
+import { memo, useCallback, useId, useMemo, useState } from "react";
+import { ChevronDownIcon, LockIcon } from "lucide-react";
 import { Button } from "../../ui/button";
 import { Menu, MenuPopup, MenuTrigger } from "../../ui/menu";
 import { cn } from "~/lib/utils";
@@ -47,6 +47,9 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(
     visibleProviderOptions,
   );
   const { activateCliProxy, isActivatingCliProxy } = useCliProxyActivation();
+  const lockedReasonId = useId();
+  const lockedReason = props.modelSelectionLockedReason;
+  const interactionDisabled = props.disabled === true || lockedReason !== undefined;
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [openedModelProviders, setOpenedModelProviders] = useState<ReadonlySet<ProviderKind>>(
     () => new Set(),
@@ -91,7 +94,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(
   const ProviderIcon = PROVIDER_ICON_BY_PROVIDER[activeProvider];
 
   const handleModelChange = async (provider: ProviderKind, value: string) => {
-    if (props.disabled) return;
+    if (interactionDisabled) return;
     if (!value) return;
     if (provider === "copilot" && !(await ensureCopilotRuntimeForChat())) return;
     const matchedOption = props.modelOptionsByProvider[provider].find(
@@ -113,11 +116,11 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(
   };
 
   const triggerLabel = props.triggerLabel ?? selectedModelLabel;
-  return (
+  const picker = (
     <Menu
       open={isMenuOpen}
       onOpenChange={(open) => {
-        if (props.disabled) {
+        if (interactionDisabled) {
           setIsMenuOpen(false);
           return;
         }
@@ -138,8 +141,11 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(
               props.compact ? "max-w-42 shrink-0" : "max-w-48 shrink sm:max-w-56 sm:px-3",
               props.triggerClassName,
             )}
-            disabled={props.disabled || noComposerProviders}
-            title={noComposerProviders ? "No composer providers are visible" : undefined}
+            disabled={interactionDisabled || noComposerProviders}
+            title={noComposerProviders ? "No composer providers are visible" : lockedReason}
+            {...(lockedReason !== undefined
+              ? { "aria-describedby": lockedReasonId, "data-model-selection-locked": "true" }
+              : {})}
           />
         }
       >
@@ -161,7 +167,11 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(
           <span className="min-w-0 flex-1 truncate">
             {noComposerProviders ? "No composer providers" : triggerLabel}
           </span>
-          <ChevronDownIcon aria-hidden="true" className="size-3 shrink-0 opacity-60" />
+          {lockedReason !== undefined ? (
+            <LockIcon aria-hidden="true" className="size-3 shrink-0 opacity-60" />
+          ) : (
+            <ChevronDownIcon aria-hidden="true" className="size-3 shrink-0 opacity-60" />
+          )}
         </span>
       </MenuTrigger>
       <MenuPopup align="start" className={cn(selectedProviderPopupClassName, props.popupClassName)}>
@@ -217,5 +227,16 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(
         )}
       </MenuPopup>
     </Menu>
+  );
+  // A disabled trigger ignores pointer events, so hover help lives on a wrapper.
+  return lockedReason !== undefined ? (
+    <span title={lockedReason} className="inline-flex min-w-0 shrink-0">
+      {picker}
+      <span id={lockedReasonId} className="sr-only">
+        {lockedReason}
+      </span>
+    </span>
+  ) : (
+    picker
   );
 });

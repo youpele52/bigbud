@@ -238,6 +238,7 @@ export function ChatViewComposer({
                   composer.selectedModelForPickerWithCustomFallback
                 }
                 lockedProvider={composer.lockedProvider}
+                modelSelectionLocked={composer.modelSelectionLocked}
                 providerStatuses={composer.providerStatuses}
                 workspaceExecutionTargetId={
                   base.activeProject?.workspaceExecutionTargetId ??
