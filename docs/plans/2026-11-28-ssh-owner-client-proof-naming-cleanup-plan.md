@@ -1,7 +1,7 @@
 # SSH owner client: retire "proof" and "dev" naming
 
 **Date:** 28 November 2026
-**Status:** Implementation underway; validation pending (29 November 2026). Decisions are recorded below. The rename work is present in the shared checkout; focused validation remains pending. The change is intended to land before `v0.4.1-beta.3`.
+**Status:** Implemented (30 November 2026) in `ff9dd5db96`. `sshOwnerPickerProof.*` → `sshOwnerClient.*` and `wsSshOwnerDev.*` → `wsSshOwner.*` (260 tracked renames); the production `Proof*` protocol message types are renamed (none remain in `protocol/ssh-owner/*.proto`). Only seven fixture/test-utility files keep the old prefix by design. Focused checks passed: oxfmt/oxlint, rustfmt, 400-line limit, tsc for contracts/shared/web/server, clippy for the owner, agent and protocol crates, protocol goldens and verify-rust goldens + grant_admission.
 **Owner:** bigbud agent (on the user's go-ahead)
 
 **Review baseline:** branch `feat/ssh-rust-only`, commit `4568d2385e06f895a377b60ae4ca781213f2c0f1`; the plan had uncommitted decision updates. Revalidate the inventory, destination collisions and active work immediately before implementation, and again if the relevant files or branch change.
