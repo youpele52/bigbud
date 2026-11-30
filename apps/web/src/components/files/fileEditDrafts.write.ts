@@ -6,6 +6,12 @@ import { pauseSaveWhileDisconnected } from "./fileEditDrafts.connection";
 import { notifyDirectSshSaveRefused } from "./fileEditDrafts.notifications";
 import { buildDraftPatch } from "./fileEditDrafts.patch";
 import {
+  fallbackWroteNothing,
+  isPermanentRefusal,
+  refusalMessage,
+  wholeSaveFallbackAllowed,
+} from "./fileEditDrafts.refusals";
+import {
   clearFileEditSaveProgress,
   PROGRESS_MIN_BYTES,
   watchFileEditSaveProgress,
@@ -54,7 +60,7 @@ async function save(entry: DraftEntry): Promise<void> {
   if (entry.writing || entry.failure || entry.draft.status !== "pending") return;
   if (pauseSaveWhileDisconnected(entry)) return;
   const { contents, baseHash } = entry.draft;
-  const operationId = `file-edit-${crypto.randomUUID()}`;
+  let operationId = `file-edit-${crypto.randomUUID()}`;
   const revision = entry.revision;
   // E4c: a backend with patch saves takes any size up to its cap, in the file's encoding.
   const patching = entry.capability?.patch === true;
@@ -148,7 +154,23 @@ async function save(entry: DraftEntry): Promise<void> {
       request = { ...target, contents };
     }
     dispatched = true;
-    const result = await api.projects.writeFile(request);
+    let result: Awaited<ReturnType<typeof api.projects.writeFile>>;
+    try {
+      result = await api.projects.writeFile(request);
+    } catch (cause) {
+      if (!patching || !wholeSaveFallbackAllowed(entry, cause, written)) throw cause;
+      // The host can't run the patch recipe's checks; nothing was written. Its whole-file
+      // guarded save checks on its own (refusing too if it can't), so try it once.
+      if (uploaded !== undefined) abortPatchUpload(api, operationId, uploaded);
+      uploaded = undefined;
+      operationId = `file-edit-${crypto.randomUUID()}`;
+      nextHash = await sha256(written);
+      try {
+        result = await api.projects.writeFile({ ...target, operationId, contents: written });
+      } catch (fallback) {
+        throw fallbackWroteNothing(fallback) ? cause : fallback;
+      }
+    }
     const newer = entry.revision !== revision;
     // A backend that reports different bytes than were sent must be re-read before trusting it.
     const reported = result?.resultSha256;
@@ -215,7 +237,8 @@ async function save(entry: DraftEntry): Promise<void> {
       ...entry.draft,
       status: disposition === "unknown" ? "error" : conflict ? "conflict" : "error",
       sshDetails,
-      retryAllowed: disposition === "not-dispatched" || refusal !== undefined,
+      retryAllowed:
+        disposition === "not-dispatched" || (refusal !== undefined && !isPermanentRefusal(refusal)),
       diskVerified: false,
       // A refusal wrote nothing: the draft's own message stands until the user retries.
       needsVerification: refusal === undefined,
@@ -224,7 +247,10 @@ async function save(entry: DraftEntry): Promise<void> {
         disposition === "unknown"
           ? `${detail}. Save outcome unknown; draft retained. Further saves are blocked because the original write may still finish.`
           : refusal
-            ? `${detail} Nothing was written; your draft is retained.`
+            ? presentFilesErrorMessage(
+                refusalMessage(detail, refusal, isDirectSshTargetId(entry.executionTargetId)),
+                entry.executionTargetId,
+              )
             : conflict
               ? "File changed on disk. Draft retained; refresh to inspect the latest version before resolving."
               : disposition === "not-dispatched" && entry.draft.remote

@@ -44,16 +44,28 @@ checks() {
   { [ -w "$dir" ] && [ -x "$dir" ]; } || say refused folderNotWritable
 }
 # Refuse before replacing a file if a rename could drop ACLs or extended attributes.
-# Linux ls does not show user xattrs, and BusyBox ls can also miss ACLs.
+# Linux ls does not show user xattrs, and BusyBox ls can also miss ACLs, so Linux asks getfattr
+# (ACLs are system.posix_acl_* xattrs, so it sees both), else python3's os.listxattr, as the
+# whole-file recipe does; with neither the save is refused (D16a). An SELinux label is not
+# user metadata: the replacement gets the folder's. A filesystem without xattr support has none.
+linux_xattrs() {
+  if command -v getfattr >/dev/null 2>&1 &&
+    names=$(getfattr -m - --absolute-names -- "$1" 2>/dev/null); then
+    names=$(printf '%s\n' "$names" | sed '/^#/d;/^$/d;/^security\.selinux$/d')
+    [ -z "$names" ] || return 3
+    return 0
+  fi
+  command -v python3 >/dev/null 2>&1 || return 1
+  python3 -I -c 'import errno, os, sys
+try: n = os.listxattr(sys.argv[1], follow_symlinks=False)
+except OSError as e: sys.exit(0 if e.errno in (errno.ENOTSUP, errno.EOPNOTSUPP) else 1)
+sys.exit(3 if [x for x in n if x != "security.selinux"] else 0)' "$1" 2>/dev/null
+}
 require_no_metadata() {
   case "$2" in
     Linux)
-      command -v getfacl >/dev/null 2>&1 && command -v getfattr >/dev/null 2>&1 ||
-        say refused hostTool
-      acl=$(getfacl -cs -- "$1" 2>/dev/null) || say refused hostTool
-      names=$(getfattr -m - --absolute-names -- "$1" 2>/dev/null) || say refused hostTool
-      [ -z "$acl" ] && [ -z "$(printf '%s\n' "$names" | sed '/^#/d;/^$/d')" ] ||
-        say refused attributes ;;
+      linux_xattrs "$1"
+      case $? in 0) ;; 3) say refused attributes ;; *) say refused hostTool ;; esac ;;
     Darwin)
       listing=$(ls -ld -- "$1") || say refused hostTool
       case "$listing" in
