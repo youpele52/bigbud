@@ -26,8 +26,8 @@ done
 
 pub(in super::super) fn list(
     transport: &Transport,
-    operand: &v1::ProofWorkspaceList,
-) -> Result<v1::ProofWorkspaceDirectory, ErrorCode> {
+    operand: &v1::WorkspaceList,
+) -> Result<v1::WorkspaceDirectory, ErrorCode> {
     let root = validate_path(
         super::root_authority(transport, &operand.workspace_root),
         &operand.workspace_root,
@@ -38,7 +38,7 @@ pub(in super::super) fn list(
     decode(run(transport, &remote, DEADLINE, CAPTURE_LIMIT)?)
 }
 
-fn decode(output: process::Output) -> Result<v1::ProofWorkspaceDirectory, ErrorCode> {
+fn decode(output: process::Output) -> Result<v1::WorkspaceDirectory, ErrorCode> {
     match output.status.code() {
         Some(0) => parse(&output.stdout, output.truncated),
         Some(3) => Err(ErrorCode::WorkspacePathDenied),
@@ -48,7 +48,7 @@ fn decode(output: process::Output) -> Result<v1::ProofWorkspaceDirectory, ErrorC
     }
 }
 
-fn parse(bytes: &[u8], truncated: bool) -> Result<v1::ProofWorkspaceDirectory, ErrorCode> {
+fn parse(bytes: &[u8], truncated: bool) -> Result<v1::WorkspaceDirectory, ErrorCode> {
     let failed = ErrorCode::WorkspaceReadFailed;
     let payload = bytes.strip_prefix(MARKER).ok_or(failed)?;
     let mut entries = Vec::new();
@@ -70,13 +70,13 @@ fn parse(bytes: &[u8], truncated: bool) -> Result<v1::ProofWorkspaceDirectory, E
         // A non-UTF-8 name is listed by its lossless escape, read only, instead of failing
         // the whole listing (E4a).
         let (name, name_not_utf8) = display_name(name);
-        entries.push(v1::ProofWorkspaceEntry {
+        entries.push(v1::WorkspaceEntry {
             name,
             directory,
             name_not_utf8,
         });
     }
-    Ok(v1::ProofWorkspaceDirectory { entries, truncated })
+    Ok(v1::WorkspaceDirectory { entries, truncated })
 }
 
 #[cfg(test)]
@@ -89,7 +89,7 @@ mod tests {
     use std::process::Command;
     use std::time::Instant;
 
-    fn list_local(root: &str, relative: &str) -> Result<v1::ProofWorkspaceDirectory, ErrorCode> {
+    fn list_local(root: &str, relative: &str) -> Result<v1::WorkspaceDirectory, ErrorCode> {
         list_local_with_limit(root, relative, CAPTURE_LIMIT)
     }
 
@@ -97,7 +97,7 @@ mod tests {
         root: &str,
         relative: &str,
         limit: usize,
-    ) -> Result<v1::ProofWorkspaceDirectory, ErrorCode> {
+    ) -> Result<v1::WorkspaceDirectory, ErrorCode> {
         let mut command = Command::new("/bin/sh");
         command.args(["-c", &workspace_command(SCRIPT, root, relative)]);
         let output = process::run(command, Instant::now() + DEADLINE, limit)
@@ -178,7 +178,7 @@ mod tests {
         let listing = list_local(root, nested).expect("list quoted nested directory");
         assert_eq!(
             listing.entries,
-            [v1::ProofWorkspaceEntry {
+            [v1::WorkspaceEntry {
                 name: "child".into(),
                 directory: false,
                 name_not_utf8: false,
@@ -230,7 +230,7 @@ mod tests {
             assert!(listing.truncated);
             assert_eq!(
                 listing.entries,
-                [v1::ProofWorkspaceEntry {
+                [v1::WorkspaceEntry {
                     name: "first".into(),
                     directory: false,
                     name_not_utf8: false,
@@ -249,12 +249,12 @@ mod tests {
         assert_eq!(
             listing.entries,
             [
-                v1::ProofWorkspaceEntry {
+                v1::WorkspaceEntry {
                     name: ".hidden".into(),
                     directory: true,
                     name_not_utf8: false,
                 },
-                v1::ProofWorkspaceEntry {
+                v1::WorkspaceEntry {
                     name: "name\twith\nwhitespace".into(),
                     directory: false,
                     name_not_utf8: false,
@@ -304,7 +304,7 @@ mod tests {
         let listing = list_local(fixture.root(), "").expect("list undecodable name");
         assert_eq!(
             listing.entries,
-            [v1::ProofWorkspaceEntry {
+            [v1::WorkspaceEntry {
                 name: "caf\\xE9 $(x).txt".into(),
                 directory: false,
                 name_not_utf8: true,

@@ -5,10 +5,10 @@ import type {
   ServerSshKeyboardInteractiveResult,
 } from "@bigbud/contracts/server/server.sshKeyboardInteractive";
 
-import type { KeyboardInteractiveStep } from "./sshOwnerPickerProof.client.productionCredential.ts";
-import type { PickerProofBoundTarget } from "./sshOwnerPickerProof.client.session.types.ts";
-import type { KeyboardInteractivePrompt } from "./sshOwnerPickerProof.codec.keyboardInteractive.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
+import type { KeyboardInteractiveStep } from "./sshOwnerClient.client.productionCredential.ts";
+import type { SshOwnerClientBoundTarget } from "./sshOwnerClient.client.session.types.ts";
+import type { KeyboardInteractivePrompt } from "./sshOwnerClient.codec.keyboardInteractive.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";
 import { writeSecret } from "./sshOwnerProductionCredential.ts";
 
 /**
@@ -20,7 +20,7 @@ import { writeSecret } from "./sshOwnerProductionCredential.ts";
  * @module sshOwnerProductionKeyboardInteractive
  */
 type LoginTarget = Pick<
-  PickerProofBoundTarget,
+  SshOwnerClientBoundTarget,
   | "inspectCredential"
   | "beginKeyboardInteractive"
   | "answerKeyboardInteractive"
@@ -70,19 +70,19 @@ async function begin(targetId: string, target: LoginTarget) {
   logins.delete(targetId);
   const state = await target.inspectCredential();
   if (state.unlocked) return { status: "unlocked", message: "SSH login accepted." } as const;
-  if (state.credential !== "password") throw new PickerProofOwnerError("operationDenied");
+  if (state.credential !== "password") throw new SshOwnerClientOwnerError("operationDenied");
   const lease = randomBytes(32);
   return settle(targetId, lease, await target.beginKeyboardInteractive(lease));
 }
 
 async function answer(targetId: string, target: LoginTarget, round: number, secret: Buffer) {
   const login = logins.get(targetId);
-  if (!login || login.prompt.round !== round) throw new PickerProofOwnerError("operationDenied");
+  if (!login || login.prompt.round !== round) throw new SshOwnerClientOwnerError("operationDenied");
   if (
     secret.length > MAX_ANSWER_BYTES ||
     secret.some((byte) => byte === 0 || byte === 10 || byte === 13)
   )
-    throw new PickerProofOwnerError("invalidOperands");
+    throw new SshOwnerClientOwnerError("invalidOperands");
   // The prompt is consumed: a refused or expired login must begin again.
   logins.delete(targetId);
   const channel = await writeSecret(login.prompt.socketPath, secret);

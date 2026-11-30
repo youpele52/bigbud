@@ -10,7 +10,7 @@ const workspace = { location: "remote" as const, executionTargetId: targetId, cw
 function fakeOwner(readiness: { os: string; architecture: string }) {
   const probe = vi.fn(async () => readiness);
   const registration = {
-    handle: { target: () => ({ probeProofWorkspaceReadiness: probe }) },
+    handle: { target: () => ({ probeSshOwnerWorkspaceReadiness: probe }) },
     descriptorFor: async () => ({ targetId, kind: "structured" }),
   } as unknown as SshOwnerProductionRegistration;
   return { probe, read: () => registration };

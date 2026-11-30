@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::{ErrorCode, Transport, process, ssh_failure};
-use crate::v1::{ProofDeploymentCompletion, ProofDeploymentHostProbe, ProofDeploymentHostResult};
+use crate::v1::{DeploymentCompletion, DeploymentHostProbe, DeploymentHostResult};
 
 const SCRIPT: &str = include_str!("../../../../../../protocol/ssh-owner/deployment-host-probe.sh");
 const READ_COMPLETION: &str =
@@ -13,15 +13,15 @@ const STDERR_MAX: usize = 16 * 1024;
 impl Transport {
     pub(in super::super) fn probe_deployment_host(
         &self,
-        request: &ProofDeploymentHostProbe,
-    ) -> Result<ProofDeploymentHostResult, ErrorCode> {
+        request: &DeploymentHostProbe,
+    ) -> Result<DeploymentHostResult, ErrorCode> {
         self.run_deployment_read(&command(&request.deployment_request_id)?, STDOUT_MAX)
     }
 
     pub(in super::super) fn read_deployment_completion(
         &self,
-        request: &ProofDeploymentCompletion,
-    ) -> Result<ProofDeploymentHostResult, ErrorCode> {
+        request: &DeploymentCompletion,
+    ) -> Result<DeploymentHostResult, ErrorCode> {
         if !valid_request_id(&request.deployment_request_id)
             || request.authority_id.len() != 32
             || !request.authority_id.bytes().all(lower_hex)
@@ -40,7 +40,7 @@ impl Transport {
         &self,
         remote: &str,
         stdout_max: usize,
-    ) -> Result<ProofDeploymentHostResult, ErrorCode> {
+    ) -> Result<DeploymentHostResult, ErrorCode> {
         self.revalidate_policy()?;
         let deadline = Instant::now() + Duration::from_secs(30);
         let mut pinned = self.pinned_ssh("-T")?;
@@ -85,10 +85,7 @@ fn valid_request_id(id: &str) -> bool {
         })
 }
 
-fn decode(
-    output: process::Output,
-    stdout_max: usize,
-) -> Result<ProofDeploymentHostResult, ErrorCode> {
+fn decode(output: process::Output, stdout_max: usize) -> Result<DeploymentHostResult, ErrorCode> {
     if output.truncated || output.stdout.len() > stdout_max || output.stderr.len() > STDERR_MAX {
         return Err(ErrorCode::ProofDeploymentOutputLimit);
     }
@@ -98,7 +95,7 @@ fn decode(
         _ => return Err(ErrorCode::TransportLost),
     };
     let bounded = |bytes| String::from_utf8(bytes).map_err(|_| ErrorCode::ListInvalidOutput);
-    Ok(ProofDeploymentHostResult {
+    Ok(DeploymentHostResult {
         code: Some(code),
         stdout: bounded(output.stdout)?,
         stderr: bounded(output.stderr)?,

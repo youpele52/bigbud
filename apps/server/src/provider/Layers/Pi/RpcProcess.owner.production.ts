@@ -1,6 +1,6 @@
-import type { PickerProofProductionProviderClient } from "../../../ssh/sshOwnerPickerProof.client.productionProvider.ts";
-import type { ProviderLeaseScope } from "../../../ssh/sshOwnerPickerProof.codec.providerLease.ts";
-import { PickerProofOwnerError } from "../../../ssh/sshOwnerPickerProof.codec.wire.ts";
+import type { SshOwnerClientProductionProviderClient } from "../../../ssh/sshOwnerClient.client.productionProvider.ts";
+import type { ProviderLeaseScope } from "../../../ssh/sshOwnerClient.codec.providerLease.ts";
+import { SshOwnerClientOwnerError } from "../../../ssh/sshOwnerClient.codec.wire.ts";
 import { gateSessionProviderClient } from "../../../ssh/sshOwnerProductionProviderGate.ts";
 import { startProductionProviderLease } from "../../../ssh/sshOwnerProductionProviderLease.ts";
 import {
@@ -36,8 +36,8 @@ function scopeFor(
   targetId: string,
 ): ProviderLeaseScope {
   if (runtime.provider !== "pi" || runtime.executionTargetId !== targetId)
-    throw new PickerProofOwnerError("operationDenied");
-  if (runtime.cwd === undefined) throw new PickerProofOwnerError("invalidOperands");
+    throw new SshOwnerClientOwnerError("operationDenied");
+  if (runtime.cwd === undefined) throw new SshOwnerClientOwnerError("invalidOperands");
   return {
     provider: "pi",
     threadId: runtime.threadId,
@@ -48,7 +48,7 @@ function scopeFor(
 }
 
 export function makeProductionPiRpcOwner(
-  ownerClient: PickerProofProductionProviderClient,
+  ownerClient: SshOwnerClientProductionProviderClient,
   targetId: string,
 ): PiRpcOwner {
   // Probe-then-open never overlaps the dialog's availability probe (it would disarm the scope).
@@ -63,7 +63,7 @@ export function makeProductionPiRpcOwner(
         Buffer.byteLength(result.stdout) > PI_VERSION_PROBE_MAX_BYTES ||
         Buffer.byteLength(result.stderr) > PI_VERSION_PROBE_MAX_BYTES
       )
-        throw new PickerProofOwnerError("operationDenied");
+        throw new SshOwnerClientOwnerError("operationDenied");
       return result.stdout;
     },
     startProvider(request) {
@@ -72,11 +72,11 @@ export function makeProductionPiRpcOwner(
       // The open must match a probe of this exact resume scope (the owner arms per scope).
       return startProductionProviderLease(client, scope, async () => {
         const result = await client.probeProvider(scope).catch((cause: unknown) => {
-          throw cause instanceof PickerProofOwnerError && cause.code === "operationDenied"
+          throw cause instanceof SshOwnerClientOwnerError && cause.code === "operationDenied"
             ? new PiProductionResumeRefusedError({ cause })
             : cause;
         });
-        if (result.code !== 0) throw new PickerProofOwnerError("operationDenied");
+        if (result.code !== 0) throw new SshOwnerClientOwnerError("operationDenied");
       });
     },
   };

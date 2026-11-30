@@ -13,7 +13,7 @@ import {
   type SshConnectionStateEvent,
 } from "./sshConnectionStates.ts";
 import { reprobeSshTargetsOnOwner } from "./sshConnectionStates.owner.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";
 import { SshOwnerTargetRefusal } from "./sshOwnerProductionTargets.ts";
 
 afterEach(() => resetSshConnectionStatesForTest());
@@ -66,7 +66,7 @@ describe("published SSH connection states", () => {
             targetId: descriptor.targetId,
             listRemoteFolders: async () => {
               probed.push(descriptor.targetId);
-              throw new PickerProofOwnerError("ownerUnavailable");
+              throw new SshOwnerClientOwnerError("ownerUnavailable");
             },
           }) as never,
       },

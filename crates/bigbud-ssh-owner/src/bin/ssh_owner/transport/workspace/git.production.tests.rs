@@ -14,7 +14,7 @@ fn run(
     recipe: Recipe,
     paths: &[&str],
     production: bool,
-) -> Result<ProofWorkspaceGitResult, ErrorCode> {
+) -> Result<WorkspaceGitResult, ErrorCode> {
     let paths = paths
         .iter()
         .map(|path| path.to_string())

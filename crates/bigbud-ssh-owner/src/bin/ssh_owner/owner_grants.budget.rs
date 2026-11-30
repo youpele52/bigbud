@@ -155,7 +155,7 @@ mod tests {
 
     use super::*;
     use crate::owner_grants::{Binding, Grants};
-    use crate::v1::{Empty, ListFolders, ProofWorkspaceIndex, Request};
+    use crate::v1::{Empty, ListFolders, Request, WorkspaceIndex};
 
     fn request(id: u8) -> Request {
         Request {
@@ -177,7 +177,7 @@ mod tests {
     }
 
     fn index() -> Operation {
-        Operation::WorkspaceIndex(ProofWorkspaceIndex {
+        Operation::WorkspaceIndex(WorkspaceIndex {
             workspace_root: "/fixture/root".into(),
         })
     }

@@ -107,7 +107,7 @@ describe("W7 production SSH workspace-mode store", () => {
 
   it("routes each call to the live owner's client for the exact target", async () => {
     const bound: string[] = [];
-    const inspectProofWorkspaceMode = vi.fn(async () => ({
+    const inspectSshOwnerWorkspaceMode = vi.fn(async () => ({
       state: "refused" as const,
       reason: "notLinux" as const,
     }));
@@ -116,7 +116,7 @@ describe("W7 production SSH workspace-mode store", () => {
       handle: {
         target: (descriptor: { targetId: string }) => {
           bound.push(descriptor.targetId);
-          return { inspectProofWorkspaceMode };
+          return { inspectSshOwnerWorkspaceMode };
         },
       },
     } as unknown as SshOwnerProductionRegistration;
@@ -126,7 +126,7 @@ describe("W7 production SSH workspace-mode store", () => {
       owner.inspectWorkspaceMode({ executionTargetId: target, workspaceRoot: "/srv/a" }, signal),
     ).resolves.toEqual({ kind: "unsupported", reason: "not-linux" });
     expect(bound).toEqual([target]);
-    expect(inspectProofWorkspaceMode).toHaveBeenCalledWith({
+    expect(inspectSshOwnerWorkspaceMode).toHaveBeenCalledWith({
       executionTargetId: target,
       root: "/srv/a",
     });

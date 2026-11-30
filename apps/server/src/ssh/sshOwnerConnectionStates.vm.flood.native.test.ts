@@ -121,7 +121,7 @@ for (const [name, flood] of Object.entries(FLOODS))
           panes: PANES,
           floodMs,
           shownKiB: Math.round(panes.reduce((sum, pane) => sum + pane.bytes(), 0) / 1024),
-          replaysPerSecond: Math.round(polls("replayProofTerminal") / (floodMs / 1_000)),
+          replaysPerSecond: Math.round(polls("replaySshOwnerTerminal") / (floodMs / 1_000)),
           ownerLatencyFloodingMs: flooding,
           panesWithNotice: notices.filter((count) => count > 0).length,
           noticesPerPane: { min: Math.min(...notices), max: Math.max(...notices) },

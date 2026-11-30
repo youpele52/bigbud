@@ -16,7 +16,7 @@ import {
   reconnectingSshTargets,
   sshRuntimePhase,
 } from "./sshConnectionStates.ts";
-import { gateCodeOf } from "./sshOwnerPickerProof.client.session.targetGate.codes.ts";
+import { gateCodeOf } from "./sshOwnerClient.client.session.targetGate.codes.ts";
 import type { SshOwnerProductionHandle } from "./sshOwnerProductionClient.ts";
 import {
   resolveProductionTargetDescriptor,

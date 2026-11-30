@@ -7,9 +7,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { NativeDirectSshTerminalRefusedError } from "../terminal-host/localTerminalHost.directSsh.owner.port.ts";
 import { findTerminalHostLimitError } from "../terminal/Layers/Manager.hostLimit.ts";
 import { NativeSshPtyHostLostError, PtySpawnError } from "../terminal/Services/PTY.ts";
-import type { DispatchRecord } from "./sshOwnerPickerProof.client.session.bind.ts";
-import { markUnsent } from "./sshOwnerPickerProof.client.session.queue.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.client.ts";
+import type { DispatchRecord } from "./sshOwnerClient.client.session.bind.ts";
+import { markUnsent } from "./sshOwnerClient.client.session.queue.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.client.ts";
 import type { SshOwnerTargetDescriptor } from "./sshOwnerProductionClient.launch.ts";
 import {
   noteSshOwnerProductionLost,
@@ -33,12 +33,12 @@ type Prepare = (dispatches: DispatchRecord | undefined) => Promise<unknown>;
 
 function registration(prepare: Prepare) {
   let next = 10;
-  const prepareProofTerminal = vi.fn();
+  const prepareSshOwnerTerminal = vi.fn();
   const value = {
     handle: {
       target: vi.fn((_: unknown, binding: { dispatches?: DispatchRecord }) => ({
-        prepareProofTerminal: (input: unknown) => {
-          prepareProofTerminal(input);
+        prepareSshOwnerTerminal: (input: unknown) => {
+          prepareSshOwnerTerminal(input);
           return prepare(binding.dispatches).then(() => ({
             lease: new Uint8Array(32).fill(next++),
             ownerEpoch: epoch,
@@ -58,7 +58,7 @@ function registration(prepare: Prepare) {
     },
     descriptorFor: vi.fn(async () => ({ targetId: target }) as SshOwnerTargetDescriptor),
   } as unknown as SshOwnerProductionRegistration;
-  return { value, prepareProofTerminal };
+  return { value, prepareSshOwnerTerminal };
 }
 
 const pane = {
@@ -81,7 +81,7 @@ it("a new pane opened during an owner respawn waits for the new owner and reserv
   const port = makeProductionTerminalPort(() => current);
   const binding = await port.prepareOpen(pane, signal());
   expect(binding.ownerEpoch).toBe(Buffer.from(epoch).toString("hex"));
-  expect(next.prepareProofTerminal).toHaveBeenCalledTimes(1);
+  expect(next.prepareSshOwnerTerminal).toHaveBeenCalledTimes(1);
 });
 
 it("a reservation refused unsent by a closing owner runs once on the respawned owner", async () => {
@@ -91,7 +91,7 @@ it("a reservation refused unsent by a closing owner runs once on the respawned o
   setTimeout(() => (current = next.value), 40);
   const port = makeProductionTerminalPort(() => current);
   await expect(port.prepareOpen(pane, signal())).resolves.toMatchObject({ targetId: target });
-  expect(next.prepareProofTerminal).toHaveBeenCalledTimes(1);
+  expect(next.prepareSshOwnerTerminal).toHaveBeenCalledTimes(1);
 });
 
 it("a reservation that reached a lost owner is not repeated; it is refused typed", async () => {
@@ -106,7 +106,7 @@ it("a reservation that reached a lost owner is not repeated; it is refused typed
   await expect(port.prepareOpen(pane, signal())).rejects.toBeInstanceOf(
     NativeDirectSshTerminalRefusedError,
   );
-  expect(next.prepareProofTerminal).not.toHaveBeenCalled();
+  expect(next.prepareSshOwnerTerminal).not.toHaveBeenCalled();
 });
 
 it("once reserved, a pane keeps host-loss semantics while the owner is away", async () => {
@@ -120,12 +120,12 @@ it("once reserved, a pane keeps host-loss semantics while the owner is away", as
   await expect(port.open(pane, binding, signal())).rejects.toBeInstanceOf(
     NativeSshPtyHostLostError,
   );
-  expect(live.prepareProofTerminal).toHaveBeenCalledTimes(1);
+  expect(live.prepareSshOwnerTerminal).toHaveBeenCalledTimes(1);
 });
 
 it("a full host is a plain, typed refusal; no owner at all fails at once", async () => {
   const full = registration(async () => {
-    throw new PickerProofOwnerError("terminalLimit");
+    throw new SshOwnerClientOwnerError("terminalLimit");
   });
   const port = makeProductionTerminalPort(() => full.value);
   const refusal = await port.prepareOpen(pane, signal()).catch((error: unknown) => error);
@@ -148,7 +148,7 @@ it("a full host is a plain, typed refusal; no owner at all fails at once", async
 });
 
 function lostError() {
-  return new PickerProofOwnerError("ownerUnavailable");
+  return new SshOwnerClientOwnerError("ownerUnavailable");
 }
 
 it("the app's lazy composition keeps serving a new pane's folder probe across a respawn", async () => {
@@ -159,7 +159,7 @@ it("the app's lazy composition keeps serving a new pane's folder probe across a 
     const probe = vi.fn(async () => "/home/dev/work");
     const owner = {
       handle: {
-        target: () => ({ probeProofTerminalCwd: probe }),
+        target: () => ({ probeSshOwnerTerminalCwd: probe }),
         ownerEpoch: epoch,
         state: () => "open",
         artifactPath,

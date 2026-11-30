@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { PickerProofProductionProviderClient } from "./sshOwnerPickerProof.client.productionProvider.ts";
-import type { ProviderLeaseScope } from "./sshOwnerPickerProof.codec.providerLease.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
+import type { SshOwnerClientProductionProviderClient } from "./sshOwnerClient.client.productionProvider.ts";
+import type { ProviderLeaseScope } from "./sshOwnerClient.codec.providerLease.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";
 import {
   probeRemoteHostProviders,
   REMOTE_HOST_PROBE_THREAD_ID,
@@ -16,7 +16,7 @@ function client(
   const probeProvider = vi.fn(probe);
   return {
     probeProvider,
-    client: { probeProvider } as unknown as PickerProofProductionProviderClient,
+    client: { probeProvider } as unknown as SshOwnerClientProductionProviderClient,
   };
 }
 
@@ -25,7 +25,7 @@ describe("remote host provider probe (production owner)", () => {
     const fake = client(async (scope) =>
       scope.provider === "codex"
         ? { code: 0, stdout: "codex-cli 0.63.0\n", stderr: "" }
-        : Promise.reject(new PickerProofOwnerError("providerExecutableUnavailable")),
+        : Promise.reject(new SshOwnerClientOwnerError("providerExecutableUnavailable")),
     );
     const bind = vi.fn(async () => fake.client);
     await expect(probeRemoteHostProviders(input, { bind })).resolves.toEqual({
@@ -58,12 +58,14 @@ describe("remote host provider probe (production owner)", () => {
   it("reports owner refusals and bad version answers as unavailable with the owner's text", async () => {
     const fake = client(async (scope) =>
       scope.provider === "codex"
-        ? Promise.reject(new PickerProofOwnerError("transportLost"))
+        ? Promise.reject(new SshOwnerClientOwnerError("transportLost"))
         : { code: 2, stdout: "", stderr: "boom" },
     );
     const result = await probeRemoteHostProviders(input, { bind: async () => fake.client });
     expect(result.providers.map((row) => row.status)).toEqual(["unavailable", "unavailable"]);
-    expect(result.providers[0]?.message).toBe(new PickerProofOwnerError("transportLost").message);
+    expect(result.providers[0]?.message).toBe(
+      new SshOwnerClientOwnerError("transportLost").message,
+    );
     expect(result.providers[1]?.message).toMatch(/exit 2/);
   });
 

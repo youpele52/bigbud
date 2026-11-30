@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SshOwnerProductionRegistration } from "../../ssh/sshOwnerProductionRegistry.ts";
-import type { GitUploadState } from "../../ssh/sshOwnerPickerProof.codec.gitUpload.ts";
+import type { GitUploadState } from "../../ssh/sshOwnerClient.codec.gitUpload.ts";
 import { isInitiatingTransportUnavailable } from "./GitCore.initiatingTransport.ts";
 import {
   makeProductionInitiatingFetchBinding,

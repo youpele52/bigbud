@@ -20,7 +20,7 @@ use crate::workspace_root::is_normal_absolute;
 use sha2::{Digest, Sha256};
 use std::path::Path;
 use std::time::{Duration, Instant};
-use v1::proof_workspace_read::Read as Selection;
+use v1::workspace_read::Read as Selection;
 
 pub(super) use relative::Relative;
 
@@ -126,7 +126,7 @@ impl Read {
             }
     }
 
-    fn decode(self, output: process::Output) -> Result<v1::ProofWorkspaceFile, ErrorCode> {
+    fn decode(self, output: process::Output) -> Result<v1::WorkspaceFile, ErrorCode> {
         match output.status.code() {
             Some(0) => self.parse(output.stdout, output.truncated),
             Some(3) => Err(ErrorCode::WorkspacePathDenied),
@@ -141,7 +141,7 @@ impl Read {
         self,
         mut data: Vec<u8>,
         capture_truncated: bool,
-    ) -> Result<v1::ProofWorkspaceFile, ErrorCode> {
+    ) -> Result<v1::WorkspaceFile, ErrorCode> {
         let failed = ErrorCode::WorkspaceReadFailed;
         let header_end = data
             .iter()
@@ -190,7 +190,7 @@ impl Read {
         };
         let sha256 = matches!(self, Self::Preview).then(|| Sha256::digest(payload).to_vec());
         data.drain(..=header_end);
-        Ok(v1::ProofWorkspaceFile {
+        Ok(v1::WorkspaceFile {
             data,
             size_bytes,
             truncated,
@@ -288,7 +288,7 @@ pub(super) fn quote(value: &str) -> String {
 }
 
 /// The read's path: text, or (E4d) the raw bytes of a non-UTF-8 name, never both.
-fn read_relative(operand: &v1::ProofWorkspaceRead) -> Result<Relative<'_>, ErrorCode> {
+fn read_relative(operand: &v1::WorkspaceRead) -> Result<Relative<'_>, ErrorCode> {
     match (
         operand.relative_path.is_empty(),
         operand.relative_path_bytes.is_empty(),
@@ -303,8 +303,8 @@ fn read_relative(operand: &v1::ProofWorkspaceRead) -> Result<Relative<'_>, Error
 
 pub(super) fn read(
     transport: &Transport,
-    operand: &v1::ProofWorkspaceRead,
-) -> Result<v1::ProofWorkspaceFile, ErrorCode> {
+    operand: &v1::WorkspaceRead,
+) -> Result<v1::WorkspaceFile, ErrorCode> {
     let relative = read_relative(operand)?;
     // A byte path is checked above; the root is checked here either way.
     let (text, root_only) = match relative {

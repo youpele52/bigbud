@@ -12,10 +12,10 @@ import { expect } from "vitest";
 import { makeSqlitePersistenceLive } from "../persistence/Layers/Sqlite.ts";
 import { listRemoteFoldersEffect } from "../ws/wsRemoteFolders.ts";
 import type { makeLoopbackPickerFixture } from "./sshPicker.loopback.fixture.ts";
-import type { PickerProofOwner, PickerProofOwnerErrorCode } from "./sshOwnerPickerProof.client.ts";
+import type { SshOwnerClientOwner, SshOwnerClientOwnerErrorCode } from "./sshOwnerClient.client.ts";
 import { installIsolatedPickerOwner } from "./sshOwnerPickerProof.fixture.ts";
 
-export const pickerProofOptedIn = process.env.BIGBUD_TEST_SSH_OWNER_PICKER_PROOF === "1";
+export const sshOwnerClientOptedIn = process.env.BIGBUD_TEST_SSH_OWNER_PICKER_PROOF === "1";
 const pickerRpc = WS_METHODS.serverListRemoteFolders;
 const pickerRequest = WsRpcGroup.requests.get(pickerRpc);
 if (pickerRequest?._tag !== pickerRpc) throw new Error("The folder picker RPC is not registered.");
@@ -23,7 +23,7 @@ const rpcGroup = RpcGroup.make(pickerRequest);
 type Fixture = Awaited<ReturnType<typeof makeLoopbackPickerFixture>>;
 
 export function picker(
-  owner: PickerProofOwner,
+  owner: SshOwnerClientOwner,
   fixture: Pick<Fixture, "folder" | "executionTargetId">,
   executionTargetId = fixture.executionTargetId,
 ) {
@@ -83,8 +83,8 @@ export async function proofOptions(
 }
 
 export async function rejectStartup(
-  attempt: Promise<PickerProofOwner>,
-  code: PickerProofOwnerErrorCode,
+  attempt: Promise<SshOwnerClientOwner>,
+  code: SshOwnerClientOwnerErrorCode,
 ) {
   await expect(
     attempt.then(async (unexpectedOwner) => {

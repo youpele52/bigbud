@@ -1,5 +1,5 @@
 use super::*;
-use crate::v1::{ProofPaneBinding, ProofRetirementEntry};
+use crate::v1::{PaneBinding, RetirementEntry};
 use std::process::{Child, Command, Stdio};
 
 const EPOCH: &str = "aa";
@@ -19,8 +19,8 @@ fn reap(mut child: Child) {
     let _ = child.wait();
 }
 
-fn bound(target: &str, pid: u32, start: u64, namespace: Option<u64>) -> ProofRetirementEntry {
-    ProofRetirementEntry {
+fn bound(target: &str, pid: u32, start: u64, namespace: Option<u64>) -> RetirementEntry {
+    RetirementEntry {
         target_id: target.into(),
         kind: "owner".into(),
         state: "bound".into(),
@@ -34,10 +34,10 @@ fn bound(target: &str, pid: u32, start: u64, namespace: Option<u64>) -> ProofRet
 
 fn snapshot(
     request_id: &[u8],
-    retirements: Vec<ProofRetirementEntry>,
-    panes: Vec<ProofPaneBinding>,
-) -> ProofReconcileSnapshot {
-    ProofReconcileSnapshot {
+    retirements: Vec<RetirementEntry>,
+    panes: Vec<PaneBinding>,
+) -> ReconcileSnapshot {
+    ReconcileSnapshot {
         request_id: request_id.to_vec(),
         digest: vec![7; 32],
         retirements,
@@ -46,14 +46,14 @@ fn snapshot(
     }
 }
 
-fn verify(request_id: &[u8], retirements: Vec<ProofRetirementEntry>) -> Ack {
+fn verify(request_id: &[u8], retirements: Vec<RetirementEntry>) -> Ack {
     verify_with_panes(request_id, retirements, Vec::new())
 }
 
 fn verify_with_panes(
     request_id: &[u8],
-    retirements: Vec<ProofRetirementEntry>,
-    panes: Vec<ProofPaneBinding>,
+    retirements: Vec<RetirementEntry>,
+    panes: Vec<PaneBinding>,
 ) -> Ack {
     super::verify(
         request_id.to_vec(),
@@ -63,8 +63,8 @@ fn verify_with_panes(
     .unwrap()
 }
 
-fn pane(state: &str, owner_epoch: &str) -> ProofPaneBinding {
-    ProofPaneBinding {
+fn pane(state: &str, owner_epoch: &str) -> PaneBinding {
+    PaneBinding {
         owner_key: format!("terminal:{}", "b".repeat(64)),
         thread_id: "thread-1".into(),
         terminal_id: "terminal-1".into(),
@@ -80,7 +80,7 @@ fn pane(state: &str, owner_epoch: &str) -> ProofPaneBinding {
 
 #[test]
 fn unresolved_retirement_entry_refuses_admission() {
-    let intent = ProofRetirementEntry {
+    let intent = RetirementEntry {
         target_id: "ssh:host=a".into(),
         kind: "owner".into(),
         state: "intent".into(),
@@ -180,7 +180,7 @@ fn failed_hydration_is_typed_and_does_not_mutate_anything() {
     let request_id = [6; 32];
     let ack = super::verify(
         request_id.to_vec(),
-        ProofReconcileSnapshot {
+        ReconcileSnapshot {
             request_id: request_id.to_vec(),
             digest: vec![1; 32],
             retirements: Vec::new(),

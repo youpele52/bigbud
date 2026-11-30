@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, it } from "vitest";
 
-import type { ProofOpencodeState } from "../../../ssh/sshOwnerPickerProof.codec.opencode.ts";
+import type { SshOwnerOpencodeState } from "../../../ssh/sshOwnerClient.codec.opencode.ts";
 import type { SshOwnerProductionHandle } from "../../../ssh/sshOwnerProductionClient.ts";
 import type { SshOwnerTargetDescriptor } from "../../../ssh/sshOwnerProductionClient.launch.ts";
 import { OPENCODE_V2_CLIENT_VERSION } from "./Compatibility.ts";
@@ -47,7 +47,7 @@ async function trust(handle: SshOwnerProductionHandle, target: LiveTarget) {
 function sourceFor(
   handle: SshOwnerProductionHandle,
   target: LiveTarget,
-  states: ProofOpencodeState[],
+  states: SshOwnerOpencodeState[],
 ) {
   const recordingHandle = Object.assign(Object.create(handle) as typeof handle, {
     target: (descriptor: SshOwnerTargetDescriptor) =>
@@ -76,7 +76,7 @@ async function discoversTwice(executableOrTarget: Parameters<typeof withProducti
       expect(target!.descriptor).toMatchObject({ kind: "alias", targetId: LIVE_ALIAS });
       await trust(handle, target!);
       for (const round of [1, 2]) {
-        const states: ProofOpencodeState[] = [];
+        const states: SshOwnerOpencodeState[] = [];
         const process = await startSelectedV2OwnerProcess(
           configFor(target!),
           sourceFor(handle, target!, states),
@@ -119,7 +119,7 @@ it.skipIf(!externalEnabled || expectation !== "unavailable")(
       async ({ handle, targets }) => {
         const [target] = targets;
         await trust(handle, target!);
-        const states: ProofOpencodeState[] = [];
+        const states: SshOwnerOpencodeState[] = [];
         const failure = await startSelectedV2OwnerProcess(
           configFor(target!),
           sourceFor(handle, target!, states),
@@ -145,7 +145,7 @@ it.skipIf(!enabled)(
       async ({ handle, targets }) => {
         const [target] = targets;
         await trust(handle, target!);
-        const states: ProofOpencodeState[] = [];
+        const states: SshOwnerOpencodeState[] = [];
         const failure = await startSelectedV2OwnerProcess(
           configFor(target!),
           sourceFor(handle, target!, states),

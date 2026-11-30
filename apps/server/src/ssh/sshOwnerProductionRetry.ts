@@ -1,8 +1,8 @@
 import { setTimeout as delay } from "node:timers/promises";
 
-import { isUnsentOwnerError, markUnsent } from "./sshOwnerPickerProof.client.session.queue.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
-import type { DispatchRecord } from "./sshOwnerPickerProof.client.session.bind.ts";
+import { isUnsentOwnerError, markUnsent } from "./sshOwnerClient.client.session.queue.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";
+import type { DispatchRecord } from "./sshOwnerClient.client.session.bind.ts";
 import { SSH_OWNER_RESPAWN_WINDOW_MS } from "./sshOwnerProductionRespawn.ts";
 import {
   sshOwnerProductionRecentlyLost,
@@ -32,7 +32,7 @@ type Read = () => SshOwnerProductionRegistration | undefined;
 /** The live owner, failing typed (never sent) when none is open. */
 export function requireLiveOwner(read: Read): SshOwnerProductionRegistration {
   const live = read();
-  if (!live) throw markUnsent(new PickerProofOwnerError("ownerUnavailable"));
+  if (!live) throw markUnsent(new SshOwnerClientOwnerError("ownerUnavailable"));
   return live;
 }
 
@@ -76,7 +76,7 @@ export async function withOwnerReattach<A>(
     // Wait only across a real owner loss (this request's session closed, or a respawn is under
     // way); without any owner (production SSH off or refused at boot) fail at once.
     // Only a lost owner is waited out; a busy refusal (`ownerBusy`) surfaces at once.
-    const lost = error instanceof PickerProofOwnerError && error.code === "ownerUnavailable";
+    const lost = error instanceof SshOwnerClientOwnerError && error.code === "ownerUnavailable";
     if (!lost || !isUnsentOwnerError(error)) throw error;
     if (first === undefined && !sshOwnerProductionRecentlyLost(OWNER_LOSS_WINDOW_MS)) throw error;
     const next = await nextOwner(

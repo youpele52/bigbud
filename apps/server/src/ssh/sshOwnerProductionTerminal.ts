@@ -24,13 +24,13 @@ import {
   type PtySpawnInput,
 } from "../terminal/Services/PTY.ts";
 import { RemoteAgentPtyLimitError } from "../remote-agent/remoteAgentPtyClient.types.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.client.ts";
-import type { TargetBinding } from "./sshOwnerPickerProof.client.session.bind.ts";
-import type { PickerProofBoundTarget } from "./sshOwnerPickerProof.client.session.types.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.client.ts";
+import type { TargetBinding } from "./sshOwnerClient.client.session.bind.ts";
+import type { SshOwnerClientBoundTarget } from "./sshOwnerClient.client.session.types.ts";
 import {
-  makePickerProofTerminalAdapter,
-  type PickerProofTerminalAdapterClient,
-} from "./sshOwnerPickerProof.terminalAdapter.ts";
+  makeSshOwnerClientTerminalAdapter,
+  type SshOwnerClientTerminalAdapterClient,
+} from "./sshOwnerClient.terminalAdapter.ts";
 import {
   sshOwnerProductionRecentlyLost,
   type SshOwnerProductionRegistration,
@@ -52,8 +52,11 @@ import { descriptorServesTarget } from "./sshOwnerProductionTargets.ts";
  */
 
 type ProductionRead = () => SshOwnerProductionRegistration | undefined;
-type TerminalClient = PickerProofTerminalAdapterClient &
-  Pick<PickerProofBoundTarget, "probeProofTerminalCwd" | "inspectTerminal" | "listTerminalShells">;
+type TerminalClient = SshOwnerClientTerminalAdapterClient &
+  Pick<
+    SshOwnerClientBoundTarget,
+    "probeSshOwnerTerminalCwd" | "inspectTerminal" | "listTerminalShells"
+  >;
 
 export interface SshOwnerProductionTerminalOptions {
   readonly read: ProductionRead;
@@ -78,9 +81,9 @@ async function terminalClientOn(
 ): Promise<TerminalClient> {
   const descriptor = await live.descriptorFor(targetId);
   if (!descriptorServesTarget(descriptor, targetId))
-    throw new PickerProofOwnerError("targetMismatch");
+    throw new SshOwnerClientOwnerError("targetMismatch");
   const bound = live.handle.target(descriptor, binding);
-  return Object.assign(Object.create(bound) as PickerProofBoundTarget, {
+  return Object.assign(Object.create(bound) as SshOwnerClientBoundTarget, {
     ownerEpoch: Uint8Array.from(live.handle.ownerEpoch),
   });
 }
@@ -100,7 +103,7 @@ export async function withProductionTerminalOwner<A>(
   try {
     return await use(await terminalClientOn(live, targetId, { signal, background }));
   } catch (cause) {
-    if (cause instanceof PickerProofOwnerError && cause.code === "ownerUnavailable")
+    if (cause instanceof SshOwnerClientOwnerError && cause.code === "ownerUnavailable")
       throw new NativeSshPtyHostLostError(SSH_HOST_PHRASE);
     throw cause;
   }
@@ -141,7 +144,7 @@ export async function withNewTerminalOwner<A>(
   try {
     return await withRespawnedOwner(read, targetId, use, signal);
   } catch (cause) {
-    if (!(cause instanceof PickerProofOwnerError)) throw cause;
+    if (!(cause instanceof SshOwnerClientOwnerError)) throw cause;
     if (cause.code === "terminalLimit") {
       const count = livePanes();
       throw new NativeDirectSshTerminalRefusedError("sshTerminalLimit", cause.message, {
@@ -165,7 +168,7 @@ export function makeProductionTerminalPort(read: ProductionRead): NativeDirectSs
   const fresh = (targetId: string, recover: boolean) => {
     // Until its reservation exists, a new pane waits out an owner respawn (`withNewTerminalOwner`).
     const phase: { reserving: boolean; signal?: AbortSignal } = { reserving: !recover };
-    const port = makePickerProofTerminalAdapter(
+    const port = makeSshOwnerClientTerminalAdapter(
       {
         withOwner: (use, options) =>
           phase.reserving
@@ -283,7 +286,7 @@ export function makeSshOwnerProductionTerminal(options: SshOwnerProductionTermin
       const cwd = await withRespawnedOwner(
         read,
         input.executionTargetId,
-        (owner) => owner.probeProofTerminalCwd(input.cwd),
+        (owner) => owner.probeSshOwnerTerminalCwd(input.cwd),
         signal,
       );
       signal.throwIfAborted();

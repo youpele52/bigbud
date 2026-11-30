@@ -63,7 +63,7 @@ export function vmOps(mode: VmMode) {
     readFile: (relativePath: string) =>
       outcome(
         withProductionWorkspaceOwner(read, id, (owner) =>
-          owner.readProofWorkspaceFile({
+          owner.readSshOwnerWorkspaceFile({
             executionTargetId: id,
             workspaceRoot: cwd,
             relativePath,
@@ -74,7 +74,7 @@ export function vmOps(mode: VmMode) {
     createFile: (relativePath: string) =>
       outcome(
         withProductionWorkspaceOwner(read, id, (owner) =>
-          owner.createProofWorkspaceFile({
+          owner.createSshOwnerWorkspaceFile({
             executionTargetId: id,
             workspaceRoot: cwd,
             relativePath,

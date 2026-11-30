@@ -68,7 +68,7 @@ fn production_admits_the_four_provider_verbs_only() {
         ProviderLeaseHandle::default()
     )));
     assert!(!production_verb(&Operation::PiProbe(
-        crate::v1::ProofProviderScope::default()
+        crate::v1::ProviderScope::default()
     )));
     let fixture = support::Fixture::new();
     let owner = fixture.owner(None);

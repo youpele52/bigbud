@@ -15,7 +15,7 @@
  *
  * @module workspaceMode.ssh.production
  */
-import { workspaceModeForPickerProof } from "../ssh/sshOwnerPickerProof.workspaceMode.ts";
+import { workspaceModeForSshOwnerClient } from "../ssh/sshOwnerClient.workspaceMode.ts";
 import {
   readSshOwnerProductionOwner,
   type SshOwnerProductionRegistration,
@@ -35,14 +35,14 @@ export function makeProductionWorkspaceModeSshOwner(
   read: () => SshOwnerProductionRegistration | undefined = readSshOwnerProductionOwner,
 ): WorkspaceModeSshOwner {
   const forScope = (scope: WorkspaceModeSshScope) =>
-    workspaceModeForPickerProof(scope, {
-      inspectProofWorkspaceMode: (input) =>
+    workspaceModeForSshOwnerClient(scope, {
+      inspectSshOwnerWorkspaceMode: (input) =>
         withProductionWorkspaceOwner(read, scope.executionTargetId, (owner) =>
-          owner.inspectProofWorkspaceMode(input),
+          owner.inspectSshOwnerWorkspaceMode(input),
         ),
-      publishProofWorkspaceMode: (request) =>
+      publishSshOwnerWorkspaceMode: (request) =>
         withProductionWorkspaceOwner(read, scope.executionTargetId, (owner) =>
-          owner.publishProofWorkspaceMode(request),
+          owner.publishSshOwnerWorkspaceMode(request),
         ),
     });
   return {

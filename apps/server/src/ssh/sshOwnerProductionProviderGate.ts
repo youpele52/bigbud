@@ -1,5 +1,5 @@
-import type { PickerProofProductionProviderClient } from "./sshOwnerPickerProof.client.productionProvider.ts";
-import type { ProviderLeaseScope } from "./sshOwnerPickerProof.codec.providerLease.ts";
+import type { SshOwnerClientProductionProviderClient } from "./sshOwnerClient.client.productionProvider.ts";
+import type { ProviderLeaseScope } from "./sshOwnerClient.codec.providerLease.ts";
 
 /**
  * Keeps the dialog's provider availability probe from disturbing a session start.
@@ -100,9 +100,9 @@ const scopeKey = (scope: ProviderLeaseScope) =>
 
 /** The session-start view of a target's provider client: probes hold until their open settles. */
 export function gateSessionProviderClient(
-  client: PickerProofProductionProviderClient,
+  client: SshOwnerClientProductionProviderClient,
   targetId: string,
-): PickerProofProductionProviderClient {
+): SshOwnerClientProductionProviderClient {
   const pending = new Map<string, Array<SessionHold>>();
   // Oldest live hold for this scope; holds already released by their timeout are skipped.
   const releaseOne = (key: string) => {

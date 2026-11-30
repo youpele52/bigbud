@@ -46,13 +46,13 @@ it.skipIf(!enabled)(
         switch (index % 3) {
           case 0:
             return () =>
-              bound.probeProofWorkspaceReadiness({
+              bound.probeSshOwnerWorkspaceReadiness({
                 executionTargetId: id,
                 workspaceRoot: cwd,
               } as never);
           case 1:
             return () =>
-              bound.createProofWorkspaceFile({
+              bound.createSshOwnerWorkspaceFile({
                 executionTargetId: id,
                 workspaceRoot: cwd,
                 relativePath: `auth-${index}.txt`,
@@ -64,7 +64,7 @@ it.skipIf(!enabled)(
       });
       // Eight terminals open at the same time on one host, each its own lease.
       const panes = Array.from({ length: 8 }, (_, index) => async () => {
-        const reservation = await bound.prepareProofTerminal({
+        const reservation = await bound.prepareSshOwnerTerminal({
           cwd,
           threadId: "thread",
           terminalId: `pane-${index}`,
@@ -72,7 +72,7 @@ it.skipIf(!enabled)(
           rows: 24,
           shell: "/bin/sh",
         });
-        return bound.openReservedProofTerminal(reservation.lease).then(() => reservation.lease);
+        return bound.openReservedSshOwnerTerminal(reservation.lease).then(() => reservation.lease);
       });
       const started = Date.now();
       const [results, opened] = await Promise.all([
@@ -84,11 +84,11 @@ it.skipIf(!enabled)(
       );
       const echoes = await Promise.allSettled(
         leases.map((lease, index) =>
-          bound.writeProofTerminalInput(lease, 1, Buffer.from(`echo pane-${index}\n`)),
+          bound.writeSshOwnerTerminalInput(lease, 1, Buffer.from(`echo pane-${index}\n`)),
         ),
       );
       const closed = await Promise.allSettled(
-        leases.map((lease) => bound.closeProofTerminal(lease)),
+        leases.map((lease) => bound.closeSshOwnerTerminal(lease)),
       );
       const ms = Date.now() - started;
       const during = (await authentications(log)) - before;

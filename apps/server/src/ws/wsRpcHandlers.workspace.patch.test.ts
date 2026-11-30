@@ -2,7 +2,7 @@ import { ProjectWriteFileError } from "@bigbud/contracts/workspace/project.ts";
 import { Effect } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { readWorkspacePatchOutcome } from "../ssh/sshOwnerPickerProof.codec.workspacePatch.ts";
+import { readWorkspacePatchOutcome } from "../ssh/sshOwnerClient.codec.workspacePatch.ts";
 import {
   claimPatchProgress,
   readPatchProgress,

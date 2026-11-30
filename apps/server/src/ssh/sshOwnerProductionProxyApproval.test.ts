@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { ProxyCommandApproval } from "./sshOwnerPickerProof.codec.proxyApproval.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
+import type { ProxyCommandApproval } from "./sshOwnerClient.codec.proxyApproval.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";
 import type { SshOwnerTargetDescriptor } from "./sshOwnerProductionClient.launch.ts";
 import {
   approveProductionSshProxyCommand,
@@ -38,7 +38,7 @@ function owner(inspect: ProxyCommandApproval, approve = answer("clear")) {
   return { client, read };
 }
 
-const required = new PickerProofOwnerError("proxyCommandApprovalRequired");
+const required = new SshOwnerClientOwnerError("proxyCommandApprovalRequired");
 
 describe("production proxy command approval (U27 step 4 / U32)", () => {
   it("prompts with the exact command and approves it once through an opaque id", async () => {

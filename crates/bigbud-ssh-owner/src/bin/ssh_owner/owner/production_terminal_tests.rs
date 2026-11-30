@@ -19,7 +19,7 @@ const IDENTITY: &str = "/home/tester/work";
 
 #[test]
 fn production_admits_terminal_verbs_and_keeps_fixture_only_verbs_refused() {
-    use crate::v1::{ProofTerminalLease, request::Operation};
+    use crate::v1::{TerminalLease, request::Operation};
 
     let fixture = Fixture::new();
     let owner = fixture.owner(None);
@@ -40,7 +40,7 @@ fn production_admits_terminal_verbs_and_keeps_fixture_only_verbs_refused() {
     assert!(
         owner
             .validate(&envelope(Operation::OpenTerminal(
-                crate::v1::ProofTerminalOpen::default()
+                crate::v1::TerminalOpen::default()
             )))
             .is_ok()
     );
@@ -49,29 +49,29 @@ fn production_admits_terminal_verbs_and_keeps_fixture_only_verbs_refused() {
     assert!(
         owner
             .validate(&envelope(Operation::AgentProxyOpen(
-                crate::v1::ProofAgentProxyOpen::default()
+                crate::v1::AgentProxyOpen::default()
             )))
             .is_ok()
     );
     assert!(
         owner
             .validate(&envelope(Operation::AgentProxyStatus(
-                ProofTerminalLease::default()
+                TerminalLease::default()
             )))
             .is_ok()
     );
     assert!(
         owner
             .validate(&envelope(Operation::AgentProxyClose(
-                crate::v1::ProofAgentProxyClose::default()
+                crate::v1::AgentProxyClose::default()
             )))
             .is_ok()
     );
     // OpenCode is Linux-only in v1; every other POSIX host keeps the refusal.
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     for refused in [
-        Operation::OpencodeOpen(crate::v1::ProofOpencodeOpen::default()),
-        Operation::OpencodeClose(crate::v1::ProofOpencodeLease::default()),
+        Operation::OpencodeOpen(crate::v1::OpencodeOpen::default()),
+        Operation::OpencodeClose(crate::v1::OpencodeLease::default()),
     ] {
         assert_eq!(
             owner.validate(&envelope(refused)).err(),
@@ -80,8 +80,8 @@ fn production_admits_terminal_verbs_and_keeps_fixture_only_verbs_refused() {
     }
     // Verbs without a production provider stay refused at admission.
     for refused in [
-        Operation::GitAdvertisementOpen(crate::v1::ProofGitAdvertisementOpen::default()),
-        Operation::CodexOpen(crate::v1::ProofProviderScope::default()),
+        Operation::GitAdvertisementOpen(crate::v1::GitAdvertisementOpen::default()),
+        Operation::CodexOpen(crate::v1::ProviderScope::default()),
     ] {
         assert_eq!(
             owner.validate(&envelope(refused)).err(),

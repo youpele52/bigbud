@@ -9,8 +9,8 @@ const COMMAND: &str = "[ -d \"$target\" ] && [ -x \"$target\" ] && cd -P \"$targ
 
 pub(in super::super) fn probe(
     transport: &Transport,
-    input: v1::ProofTerminalCwd,
-) -> Result<v1::ProofTerminalCwd, ErrorCode> {
+    input: v1::TerminalCwd,
+) -> Result<v1::TerminalCwd, ErrorCode> {
     // Fixture: the startup root. Production: the requested directory is its
     // own root, still absolute, normalized and walked without symlinks.
     let root_path = super::root_authority(transport, &input.cwd);

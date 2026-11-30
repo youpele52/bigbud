@@ -61,7 +61,7 @@ it.skipIf(!vmEnabled)(
       const streaming = await probeLatency(sleep(STREAM_MS));
       const polls = (name: string) => (counts.get(name) ?? 0) - (before.get(name) ?? 0);
       const requestsPerSecond = Math.round(
-        (polls("replayProofTerminal") + polls("proofTerminalStatus")) / (STREAM_MS / 1_000),
+        (polls("replaySshOwnerTerminal") + polls("proofTerminalStatus")) / (STREAM_MS / 1_000),
       );
       const streamedKiB = Math.round(panes.reduce((sum, pane) => sum + pane.bytes(), 0) / 1024);
       const closeMs: number[] = [];

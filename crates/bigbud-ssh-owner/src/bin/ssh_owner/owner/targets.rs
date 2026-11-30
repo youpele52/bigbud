@@ -154,7 +154,7 @@ impl TargetAuthority {
 
     /// Read-only alias discovery over the owner's own config scope. No dial, DNS
     /// or credential path; the caller has already consumed a control grant.
-    pub(super) fn list_aliases(&self) -> Result<v1::ProofAliases, ErrorCode> {
+    pub(super) fn list_aliases(&self) -> Result<v1::Aliases, ErrorCode> {
         let path = self
             .alias_config
             .as_ref()

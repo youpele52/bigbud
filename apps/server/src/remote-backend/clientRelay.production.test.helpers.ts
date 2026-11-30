@@ -3,7 +3,7 @@ import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { ClientRelayLeaseState } from "../ssh/sshOwnerPickerProof.codec.backend.ts";
+import type { ClientRelayLeaseState } from "../ssh/sshOwnerClient.codec.backend.ts";
 import type { SshOwnerProductionRegistration } from "../ssh/sshOwnerProductionRegistry.ts";
 import { serveClientRelayStream } from "./clientRelay.remote.ts";
 

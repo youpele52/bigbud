@@ -1,7 +1,7 @@
 use super::{ErrorCode, Transport, process, quote, v1, validate_path};
 use bigbud_remote_agent::workspace::names::editable_relative_path;
 use std::time::{Duration, Instant};
-use v1::proof_workspace_create_result::Outcome;
+use v1::workspace_create_result::Outcome;
 
 const RECIPE: &str = include_str!("create_recipe.py");
 const ACK_LIMIT: usize = b"BIGBUD_WORKSPACE_CREATE_V1 invalidRequest\n".len();
@@ -11,8 +11,8 @@ const LAUNCH: &str =
 
 pub(in super::super::super) fn run(
     transport: &Transport,
-    operand: &v1::ProofWorkspaceCreate,
-) -> Result<v1::ProofWorkspaceCreateResult, ErrorCode> {
+    operand: &v1::WorkspaceCreate,
+) -> Result<v1::WorkspaceCreateResult, ErrorCode> {
     let root = validate_path(
         super::root_authority(transport, &operand.workspace_root),
         &operand.workspace_root,
@@ -47,7 +47,7 @@ pub(in super::super::super) fn run(
     decode(output)
 }
 
-fn decode(output: process::Output) -> Result<v1::ProofWorkspaceCreateResult, ErrorCode> {
+fn decode(output: process::Output) -> Result<v1::WorkspaceCreateResult, ErrorCode> {
     if output.status.code() == Some(126) && output.stdout.is_empty() {
         return Err(ErrorCode::WorkspaceHostToolUnavailable);
     }
@@ -61,7 +61,7 @@ fn decode(output: process::Output) -> Result<v1::ProofWorkspaceCreateResult, Err
         b"BIGBUD_WORKSPACE_CREATE_V1 invalidRequest\n" => return Err(ErrorCode::InvalidOperands),
         _ => return Err(ErrorCode::OutcomeUnknown),
     };
-    Ok(v1::ProofWorkspaceCreateResult {
+    Ok(v1::WorkspaceCreateResult {
         outcome: Some(outcome),
     })
 }

@@ -9,7 +9,7 @@ use crate::{
     Token,
     owner_opencode::{Outcome as WorkerOutcome, ReadyPort},
     owner_opencode_v2::ProductRecipe as V2Recipe,
-    v1::{ProofOpencodeOpen, ProofOpencodePhase as Phase, ProofOpencodeState},
+    v1::{OpencodeOpen, OpencodeState, ProofOpencodePhase as Phase},
 };
 use std::{
     sync::{
@@ -102,7 +102,7 @@ impl Lease {
         if !matches!(phase, Phase::Ready) {
             self.published.forget();
         }
-        Outcome::ProofOpencode(ProofOpencodeState {
+        Outcome::ProofOpencode(OpencodeState {
             lease: self.token.to_vec(),
             phase: phase.into(),
             local_port,
@@ -138,10 +138,7 @@ impl Drop for Lease {
 impl Owner {
     /// A request without a v2 service scope (the retired v1 fixture and
     /// product transports) is refused before any lane or SSH child exists.
-    pub(super) fn open_opencode(
-        &mut self,
-        request: ProofOpencodeOpen,
-    ) -> Result<Outcome, ErrorCode> {
+    pub(super) fn open_opencode(&mut self, request: OpencodeOpen) -> Result<Outcome, ErrorCode> {
         match request.service_scope.clone() {
             Some(scope) if scope.transport() == crate::v1::ProviderServiceTransport::V2 => {
                 self.open_opencode_v2(&request, &scope)
@@ -155,7 +152,7 @@ impl Owner {
     /// owner-selected. The request names only the authorized workspace.
     fn open_opencode_v2(
         &mut self,
-        request: &ProofOpencodeOpen,
+        request: &OpencodeOpen,
         scope: &crate::v1::ProviderServiceScope,
     ) -> Result<Outcome, ErrorCode> {
         let token: Token = *<&Token>::try_from(request.lease.as_slice())

@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, it } from "vitest";
 
-import type { ProofOpencodeState } from "../../../ssh/sshOwnerPickerProof.codec.opencode.ts";
+import type { SshOwnerOpencodeState } from "../../../ssh/sshOwnerClient.codec.opencode.ts";
 import type { SshOwnerTargetDescriptor } from "../../../ssh/sshOwnerProductionClient.launch.ts";
 import { OPENCODE_V2_CLIENT_VERSION } from "./Compatibility.ts";
 import {
@@ -36,7 +36,7 @@ it.skipIf(!enabled)(
   async () => {
     await withProductionV2Owner(executable!, 2, async ({ handle, targets }) => {
       expect(handle.opencodeV2Service).toBeDefined();
-      const states = new Map<string, ProofOpencodeState[]>();
+      const states = new Map<string, SshOwnerOpencodeState[]>();
       const byId = new Map<string, SshOwnerTargetDescriptor>();
       for (const target of targets) {
         byId.set(target.descriptor.targetId, target.descriptor);
@@ -107,7 +107,7 @@ it.skipIf(
       const bound = handle.target(target!.descriptor, { signal: undefined });
       const trust = await bound.inspectTrust();
       if (trust.state === "approvalRequired") await bound.approveTrust(trust.challenge);
-      const states: ProofOpencodeState[] = [];
+      const states: SshOwnerOpencodeState[] = [];
       const recordingHandle = Object.assign(Object.create(handle) as typeof handle, {
         target: (descriptor: SshOwnerTargetDescriptor) =>
           recording(handle.target(descriptor, { signal: undefined }), states),

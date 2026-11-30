@@ -1,14 +1,12 @@
 //! Drain-time owner shutdown and attach artifact identity vectors (Request
-//! 194, Reply 108, ErrorCode 82, ProofAttachProbe field 2 and
-//! ProofAttachChallenge field 3; v1.owner_shutdown.proto), encoded
+//! 194, Reply 108, ErrorCode 82, AttachProbe field 2 and
+//! AttachChallenge field 3; v1.owner_shutdown.proto), encoded
 //! independently with prost.
 
 use std::collections::BTreeMap;
 
 use super::{assert_frame, reply, request, v1};
-use v1::{
-    ProofAttachChallenge, ProofAttachProbe, frame::Payload, reply::Outcome, request::Operation,
-};
+use v1::{AttachChallenge, AttachProbe, frame::Payload, reply::Outcome, request::Operation};
 
 fn run(first: u8) -> Vec<u8> {
     (first..first + 32).collect()
@@ -41,14 +39,14 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     for (name, payload) in [
         (
             "attach_probe_identity",
-            Payload::ProofAttachProbe(ProofAttachProbe {
+            Payload::ProofAttachProbe(AttachProbe {
                 client_nonce: run(32),
                 expected_artifact_identity: run(128),
             }),
         ),
         (
             "attach_challenge_identity",
-            Payload::ProofAttachChallenge(ProofAttachChallenge {
+            Payload::ProofAttachChallenge(AttachChallenge {
                 server_nonce: run(64),
                 proof: run(96),
                 owner_artifact_identity: run(160),

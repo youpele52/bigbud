@@ -9,8 +9,8 @@ use super::{Owner, OwnerStartup, Pipe, TargetAuthority, TargetStartup, bootstrap
 use crate::owner_agent_proxy::{AgentProxy, ServiceRecipe, test_support::echo_proxy};
 use crate::owner_pipe::encode_payload;
 use crate::v1::{
-    self, ErrorCode, Hello, ProofAgentProxyOpen, ProofTerminalLease, TargetAuthMode,
-    TargetDescriptor, TargetKind, frame::Payload, request::Operation,
+    self, AgentProxyOpen, ErrorCode, Hello, TargetAuthMode, TargetDescriptor, TargetKind,
+    TerminalLease, frame::Payload, request::Operation,
 };
 use bigbud_ssh_owner::framing::Endpoint;
 use std::{
@@ -70,11 +70,11 @@ impl Fixture {
         Endpoint::Client.write_frame(&mut input, &hello).unwrap();
         crate::owner::reconciliation::pin_test_request_id([9; 32]);
         let reconcile = encode_payload(Payload::ProofReconcileSnapshot(
-            crate::v1::ProofReconcileSnapshot {
+            crate::v1::ReconcileSnapshot {
                 request_id: vec![9; 32],
                 digest: vec![0; 32],
                 error: 0,
-                ..crate::v1::ProofReconcileSnapshot::default()
+                ..crate::v1::ReconcileSnapshot::default()
             },
         ));
         Endpoint::Client
@@ -172,12 +172,12 @@ fn production_admits_agent_proxy_and_refuses_a_stale_generation() {
     fixture.bind(&mut owner);
     let epoch = owner.epoch.to_vec();
     let current = owner.generation;
-    let mut request = envelope(Operation::AgentProxyOpen(ProofAgentProxyOpen::default()));
+    let mut request = envelope(Operation::AgentProxyOpen(AgentProxyOpen::default()));
     request.owner_epoch = epoch.clone();
     request.target_generation = current.to_vec();
     assert!(owner.validate(&request).is_ok());
 
-    let mut stale = envelope(Operation::AgentProxyStatus(ProofTerminalLease::default()));
+    let mut stale = envelope(Operation::AgentProxyStatus(TerminalLease::default()));
     stale.owner_epoch = epoch;
     stale.target_generation = vec![0x99; 32];
     assert_eq!(
@@ -198,9 +198,7 @@ fn production_refuses_an_unbound_provider_before_touching_the_master() {
     // No owner-selected agent binding: the target's master is never opened and
     // no lease is stored or left ambiguous.
     assert_eq!(
-        owner
-            .open_agent_proxy(&ProofAgentProxyOpen::default())
-            .err(),
+        owner.open_agent_proxy(&AgentProxyOpen::default()).err(),
         Some(ErrorCode::ConfigUnsupported)
     );
     assert!(owner.lanes.agent_proxy.is_none());
@@ -222,7 +220,7 @@ fn production_rejects_a_wire_selected_agent_executable() {
         )
         .unwrap(),
     ));
-    let selected = ProofAgentProxyOpen {
+    let selected = AgentProxyOpen {
         binary_path: "/tmp/attacker".into(),
         sha256: "0".repeat(64),
     };
@@ -233,9 +231,7 @@ fn production_rejects_a_wire_selected_agent_executable() {
     // The bound recipe still goes through the target master, which refuses the
     // non-system image before any spawn.
     assert_eq!(
-        owner
-            .open_agent_proxy(&ProofAgentProxyOpen::default())
-            .err(),
+        owner.open_agent_proxy(&AgentProxyOpen::default()).err(),
         Some(ErrorCode::ConfigUnsupported)
     );
     assert!(owner.lanes.agent_proxy.is_none());

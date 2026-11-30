@@ -12,7 +12,7 @@
 
 use super::{ErrorCode, Relative, Transport, pinned_workspace_command, process, ssh_failure, v1};
 use std::time::Duration;
-use v1::proof_workspace_read::Read as Selection;
+use v1::workspace_read::Read as Selection;
 
 /// One part. Owner → client replies are capped at 8 MiB, so 1 MiB fits with room.
 pub(super) const CHUNK_BYTES: u64 = 1024 * 1024;
@@ -173,10 +173,7 @@ impl FullRead {
         !matches!(self, Self::Chunk { index: 0 } | Self::Stat)
     }
 
-    pub(super) fn decode(
-        self,
-        output: process::Output,
-    ) -> Result<v1::ProofWorkspaceFile, ErrorCode> {
+    pub(super) fn decode(self, output: process::Output) -> Result<v1::WorkspaceFile, ErrorCode> {
         match output.status.code() {
             Some(0) => self.parse(output.stdout, output.truncated),
             // Gone or no longer a regular file after the read began: it changed under it.
@@ -195,7 +192,7 @@ impl FullRead {
         self,
         mut data: Vec<u8>,
         capture_truncated: bool,
-    ) -> Result<v1::ProofWorkspaceFile, ErrorCode> {
+    ) -> Result<v1::WorkspaceFile, ErrorCode> {
         let failed = ErrorCode::WorkspaceReadFailed;
         if capture_truncated {
             return Err(failed);
@@ -222,14 +219,14 @@ impl FullRead {
                 .flatten()
                 .ok_or(failed)
         };
-        let version = v1::ProofFileVersion {
+        let version = v1::FileVersion {
             size_bytes: number(numbers.first().ok_or(failed)?)?,
             modified_unix_seconds: number(numbers.get(1).ok_or(failed)?)?,
             changed_unix_seconds: number(numbers.get(2).ok_or(failed)?)?,
             inode: number(numbers.get(3).ok_or(failed)?)?,
         };
         let size_bytes = version.size_bytes;
-        let mut file = v1::ProofWorkspaceFile {
+        let mut file = v1::WorkspaceFile {
             size_bytes,
             version: Some(version),
             ..Default::default()
@@ -298,7 +295,7 @@ pub(super) fn read(
     root: &str,
     relative: Relative<'_>,
     full: FullRead,
-) -> Result<v1::ProofWorkspaceFile, ErrorCode> {
+) -> Result<v1::WorkspaceFile, ErrorCode> {
     let remote = full.command(root, relative);
     let (pinned, deadline) = pinned_workspace_command(transport, &remote, full.timeout())?;
     let output =

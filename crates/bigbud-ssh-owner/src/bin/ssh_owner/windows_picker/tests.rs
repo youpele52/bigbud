@@ -8,7 +8,7 @@ mod storage;
 use super::*;
 use crate::{
     owner_trust::Observation,
-    v1::{ApproveTrust, Empty, Hello, ListFolders, ProofStorageSnapshot, TrustState},
+    v1::{ApproveTrust, Empty, Hello, ListFolders, StorageSnapshot, TrustState},
 };
 
 const TARGET: &str = "picker-target";
@@ -102,7 +102,7 @@ fn start(disconnected: bool) -> (Session<FakeTransport>, Wire, HelloAccepted) {
     let mut wire = Wire {
         input: VecDeque::from([
             Payload::Hello(hello()),
-            Payload::ProofStorageSnapshot(ProofStorageSnapshot {
+            Payload::ProofStorageSnapshot(StorageSnapshot {
                 writer_epoch: "writer".into(),
                 target_id: TARGET.into(),
                 seq: 6,
@@ -138,7 +138,7 @@ fn request(accepted: &HelloAccepted, id: u8, operation: Operation) -> Request {
     }
 }
 
-fn issue(session: &mut Session<FakeTransport>, wire: &mut Wire, req: &Request) -> ProofGrantReply {
+fn issue(session: &mut Session<FakeTransport>, wire: &mut Wire, req: &Request) -> GrantReply {
     session
         .dispatch(wire, Payload::ProofGrantRequest(req.clone()))
         .expect("dispatch grant request");

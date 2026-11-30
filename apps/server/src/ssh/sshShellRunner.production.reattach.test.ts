@@ -1,8 +1,8 @@
 import { expect, it, vi } from "vitest";
 
-import type { DispatchRecord } from "./sshOwnerPickerProof.client.session.bind.ts";
-import { markUnsent } from "./sshOwnerPickerProof.client.session.queue.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
+import type { DispatchRecord } from "./sshOwnerClient.client.session.bind.ts";
+import { markUnsent } from "./sshOwnerClient.client.session.queue.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";
 import type { SshOwnerProductionRegistration } from "./sshOwnerProductionRegistry.ts";
 import { ownerShellError } from "./sshShellRunner.owner.ts";
 import { withProductionShellTarget } from "./sshShellRunner.production.ts";
@@ -25,7 +25,7 @@ function registration(use: (binding: { dispatches?: DispatchRecord }) => Promise
     descriptorFor: async (targetId: string) => ({ targetId }) as never,
   } as unknown as SshOwnerProductionRegistration;
 }
-const lost = () => markUnsent(new PickerProofOwnerError("ownerUnavailable"));
+const lost = () => markUnsent(new SshOwnerClientOwnerError("ownerUnavailable"));
 const run = (bound: unknown) => (bound as { use: () => Promise<string> }).use();
 
 it("runs a never-sent request once on the respawned owner", async () => {
@@ -60,7 +60,7 @@ it("refuses at once, typed, when no owner is open and none was lost", async () =
 
 it("tells a command lost in flight from one that never started", () => {
   expect(ownerShellError(lost())).toContain("was not started on this SSH host");
-  const inFlight = ownerShellError(new PickerProofOwnerError("ownerUnavailable"));
+  const inFlight = ownerShellError(new SshOwnerClientOwnerError("ownerUnavailable"));
   expect(inFlight).toContain("check its result");
   expect(inFlight).not.toContain("was not started");
 });

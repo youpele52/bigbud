@@ -11,8 +11,8 @@ import { randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
 
 import { withProductionV2Owner } from "../provider/Layers/OpencodeV2/ServerManager.sshOwner.production.native.fixture.ts";
-import type { PickerProofPeerProductionClient } from "../ssh/sshOwnerPickerProof.client.peerProduction.ts";
-import { PickerProofOwnerError } from "../ssh/sshOwnerPickerProof.codec.wire.ts";
+import type { SshOwnerClientPeerProductionClient } from "../ssh/sshOwnerClient.client.peerProduction.ts";
+import { SshOwnerClientOwnerError } from "../ssh/sshOwnerClient.codec.wire.ts";
 import type { SshOwnerProductionRegistration } from "../ssh/sshOwnerProductionRegistry.ts";
 import { makeProductionPeerOwnerAdapters } from "./peerCoordinator.owner.production.ts";
 import { sshHostKeyFingerprint } from "./peerCoordinator.transport.ts";
@@ -51,17 +51,17 @@ function fakeClient() {
       coordinatorKeyFingerprint: COORDINATOR,
     })),
     revokePin: vi.fn(async () => {
-      throw new PickerProofOwnerError("peerPinUnknown");
+      throw new SshOwnerClientOwnerError("peerPinUnknown");
     }),
     openRelay: vi.fn(async () => {
-      throw new PickerProofOwnerError("peerPinMismatch");
+      throw new SshOwnerClientOwnerError("peerPinMismatch");
     }),
     relayStatus: vi.fn(),
     closeRelay: vi.fn(),
-  } satisfies PickerProofPeerProductionClient;
+  } satisfies SshOwnerClientPeerProductionClient;
 }
 
-const registration = (peer: PickerProofPeerProductionClient | undefined) =>
+const registration = (peer: SshOwnerClientPeerProductionClient | undefined) =>
   ({
     handle: { peer },
     descriptorFor: async () => undefined,

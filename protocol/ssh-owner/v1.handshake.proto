@@ -44,8 +44,8 @@ message HelloAccepted {
   bool multi_target = 7;
   // W3.7 restart reconciliation. A multi-target owner admits only after it
   // validated the backend's unresolved retirement mirror and direct pane
-  // bindings. `reconciliation_id` echoes ProofReconcileHydrate.request_id and
-  // `reconciliation_digest` echoes ProofReconcileSnapshot.digest, so an
+  // bindings. `reconciliation_id` echoes ReconcileHydrate.request_id and
+  // `reconciliation_digest` echoes ReconcileSnapshot.digest, so an
   // acknowledgement is bound to one exact set. A refused set keeps admission
   // closed with `reconciliation_error` (retirement or pane) and the session
   // must not be used.
@@ -63,21 +63,21 @@ message HelloAccepted {
 
 // The private Unix socket requires OS peer identification and mutual proof
 // of the inherited capability; neither nonce nor a profile ID grants access.
-message ProofAttachProbe {
+message AttachProbe {
   bytes client_nonce = 1;
   // 32-byte artifact identity the backend would launch (v1.owner_shutdown.proto);
   // empty in fixtures, which skip the check.
   bytes expected_artifact_identity = 2;
 }
 
-message ProofAttachChallenge {
+message AttachChallenge {
   bytes server_nonce = 1;
   bytes proof = 2;
   // The owner's own 32-byte artifact identity, measured at startup.
   bytes owner_artifact_identity = 3;
 }
 
-message ProofAttachHello {
+message AttachHello {
   Hello hello = 1;
   bytes proof = 2;
 }

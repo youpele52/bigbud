@@ -5,7 +5,7 @@ import { GitCommandError } from "@bigbud/contracts/workspace/git.errors.ts";
 
 import { parseSshExecutionTarget } from "../../ssh/sshExecutionTarget.ts";
 import { markIfBackground } from "../../ssh/sshOwnerBackground.ts";
-import { PickerProofOwnerError } from "../../ssh/sshOwnerPickerProof.codec.wire.ts";
+import { SshOwnerClientOwnerError } from "../../ssh/sshOwnerClient.codec.wire.ts";
 import type { ExecuteGitInput, ExecuteGitResult } from "../Services/GitCore.ts";
 import { DEFAULT_MAX_OUTPUT_BYTES, DEFAULT_TIMEOUT_MS } from "./GitCoreExecutor.ts";
 import {
@@ -299,7 +299,8 @@ export function executeOwnedWorkspaceGit(
       try: run,
       // Do not let owner/transport errors look like Git's ordinary repository discovery failures.
       catch: (cause) =>
-        cause instanceof DirectWorkspaceGitOutcomeUnknown || cause instanceof PickerProofOwnerError
+        cause instanceof DirectWorkspaceGitOutcomeUnknown ||
+        cause instanceof SshOwnerClientOwnerError
           ? // An owner refusal carries plain text (for example a workspace folder it refuses).
             fail((cause as Error).message, cause)
           : fail("The direct workspace Git owner could not complete the request.", cause),

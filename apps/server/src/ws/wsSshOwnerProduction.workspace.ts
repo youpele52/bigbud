@@ -1,5 +1,5 @@
-import { PickerProofOwnerError } from "../ssh/sshOwnerPickerProof.client.ts";
-import type { PickerProofWorkspaceClient } from "../ssh/sshOwnerPickerProof.client.workspace.ts";
+import { SshOwnerClientOwnerError } from "../ssh/sshOwnerClient.client.ts";
+import type { SshOwnerClientWorkspaceClient } from "../ssh/sshOwnerClient.client.workspace.ts";
 import {
   readSshOwnerProductionOwner,
   type SshOwnerProductionRegistration,
@@ -15,11 +15,8 @@ import type { WorkspaceRuntimeShape } from "../workspace-runtime/Services/Worksp
 import {
   isWsSshOwnerWorkspaceTarget,
   withWsSshOwnerEntryActions,
-} from "./wsSshOwnerDev.workspace.create.ts";
-import {
-  withWsSshOwnerWorkspace,
-  type SshOwnerWorkspaceBinding,
-} from "./wsSshOwnerDev.workspace.ts";
+} from "./wsSshOwner.workspace.create.ts";
+import { withWsSshOwnerWorkspace, type SshOwnerWorkspaceBinding } from "./wsSshOwner.workspace.ts";
 
 /**
  * W2 T-files production Files composition.
@@ -45,7 +42,7 @@ export type ProductionOwnerRead = () => SshOwnerProductionRegistration | undefin
 export async function withProductionWorkspaceOwner<A>(
   read: ProductionOwnerRead,
   targetId: string,
-  use: (owner: PickerProofWorkspaceClient) => Promise<A>,
+  use: (owner: SshOwnerClientWorkspaceClient) => Promise<A>,
   signal?: AbortSignal,
 ): Promise<A> {
   signal?.throwIfAborted();
@@ -56,7 +53,7 @@ export async function withProductionWorkspaceOwner<A>(
       // A resolver refusal is a typed `SshOwnerTargetRefusal`; it never dispatches.
       const descriptor = await live.descriptorFor(targetId);
       if (!descriptorServesTarget(descriptor, targetId))
-        throw new PickerProofOwnerError("targetMismatch");
+        throw new SshOwnerClientOwnerError("targetMismatch");
       signal?.throwIfAborted();
       return use(live.handle.target(descriptor, { signal, dispatches }));
     },
@@ -116,7 +113,7 @@ export function productionWorkspaceBindingFor(
       exclusiveCreate: {
         apply: ({ relativePath, contents }) =>
           withProductionWorkspaceOwner(read, targetId, (owner) =>
-            owner.createProofWorkspaceFile({
+            owner.createSshOwnerWorkspaceFile({
               executionTargetId: targetId,
               workspaceRoot,
               relativePath,

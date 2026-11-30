@@ -4,14 +4,14 @@ import { sshRpcFailure } from "./sshErrorDetails.ts";
 import { SshTargetAuthRequiredError } from "./sshTargetUnavailable.ts";
 import { sshOwnerErrorMessage } from "./sshOwnerErrorMessages.ts";
 import {
-  PickerProofStartupConfigError,
-  PickerProofStartupRetirementError,
-} from "./sshOwnerPickerProof.startupDiagnostic.ts";
+  SshOwnerClientStartupConfigError,
+  SshOwnerClientStartupRetirementError,
+} from "./sshOwnerClient.startupDiagnostic.ts";
 import {
-  PickerProofOwnerError,
-  type PickerProofOwnerErrorCode,
+  SshOwnerClientOwnerError,
+  type SshOwnerClientOwnerErrorCode,
   type JumpFailure,
-} from "./sshOwnerPickerProof.codec.wire.ts";
+} from "./sshOwnerClient.codec.wire.ts";
 
 /** Keep startup and subsequent owner failures distinct, without surfacing private startup operands. */
 export class SshOwnerOperationError extends Error {
@@ -24,9 +24,9 @@ export class SshOwnerOperationError extends Error {
       | "busy"
       | "ownerFailure"
       | "aliasChanged"
-      | PickerProofOwnerErrorCode,
+      | SshOwnerClientOwnerErrorCode,
     message: string,
-    cause?: PickerProofOwnerError,
+    cause?: SshOwnerClientOwnerError,
   ) {
     super(message, { cause });
     this.name = "SshOwnerOperationError";
@@ -49,7 +49,7 @@ const jumpStageText = {
 
 function jumpFailureMessage(
   failure: JumpFailure,
-  code: PickerProofOwnerErrorCode,
+  code: SshOwnerClientOwnerErrorCode,
   message: string,
 ) {
   const location = failure.leg === 0 ? "SSH jump route" : `SSH route hop ${failure.leg}`;
@@ -63,7 +63,7 @@ function jumpFailureMessage(
 export function ownerFailure(error: unknown) {
   // The typed in-app credential prompt keeps its text, auth mode and details for the web.
   if (error instanceof SshTargetAuthRequiredError) return error;
-  if (error instanceof PickerProofOwnerError) {
+  if (error instanceof SshOwnerClientOwnerError) {
     // Its own plain text (a host-named one, such as a fenced host's, is kept).
     const message = error.message || sshOwnerErrorMessage(error.code);
     return new SshOwnerOperationError(
@@ -76,14 +76,16 @@ export function ownerFailure(error: unknown) {
 }
 
 export function startupFailure(error: unknown) {
-  if (error instanceof PickerProofStartupConfigError) {
+  if (error instanceof SshOwnerClientStartupConfigError) {
     return new SshOwnerOperationError(error.code, error.message, error);
   }
-  if (error instanceof PickerProofStartupRetirementError) {
+  if (error instanceof SshOwnerClientStartupRetirementError) {
     return new SshOwnerOperationError(error.code, error.message, error);
   }
   const cause =
-    error instanceof PickerProofOwnerError ? new PickerProofOwnerError(error.code) : undefined;
+    error instanceof SshOwnerClientOwnerError
+      ? new SshOwnerClientOwnerError(error.code)
+      : undefined;
   if (cause?.code === "configUnsupported") return ownerFailure(cause);
   return new SshOwnerOperationError(
     "startupFailed",

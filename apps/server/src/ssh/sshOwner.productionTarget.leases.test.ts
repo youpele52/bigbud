@@ -82,31 +82,37 @@ describe("production owner per-target lease identity", () => {
 
         // Production now serves the PTY lane. Each target reserves, opens and
         // closes its own lease; one target's close cannot reach the other.
-        const firstLease = yield* Effect.promise(() => first.prepareProofTerminal(terminal));
-        const secondLease = yield* Effect.promise(() => second.prepareProofTerminal(terminal));
+        const firstLease = yield* Effect.promise(() => first.prepareSshOwnerTerminal(terminal));
+        const secondLease = yield* Effect.promise(() => second.prepareSshOwnerTerminal(terminal));
         expect(firstLease.lease).toHaveLength(32);
         expect(secondLease.lease).toHaveLength(32);
         expect(Buffer.from(firstLease.lease).equals(Buffer.from(secondLease.lease))).toBe(false);
 
         const opened = yield* Effect.promise(() =>
-          first.openReservedProofTerminal(firstLease.lease),
+          first.openReservedSshOwnerTerminal(firstLease.lease),
         );
         expect(opened.live).toBe(true);
-        yield* Effect.promise(() => second.openReservedProofTerminal(secondLease.lease));
+        yield* Effect.promise(() => second.openReservedSshOwnerTerminal(secondLease.lease));
         yield* Effect.promise(() =>
-          first.writeProofTerminalInput(firstLease.lease, 1, new TextEncoder().encode("echo hi\n")),
+          first.writeSshOwnerTerminalInput(
+            firstLease.lease,
+            1,
+            new TextEncoder().encode("echo hi\n"),
+          ),
         );
-        yield* Effect.promise(() => first.resizeProofTerminal(firstLease.lease, 100, 40));
-        const replay = yield* Effect.promise(() => first.replayProofTerminal(firstLease.lease, 0));
+        yield* Effect.promise(() => first.resizeSshOwnerTerminal(firstLease.lease, 100, 40));
+        const replay = yield* Effect.promise(() =>
+          first.replaySshOwnerTerminal(firstLease.lease, 0),
+        );
         expect(replay.chunks.length).toBeGreaterThan(0);
 
-        const closed = yield* Effect.promise(() => first.closeProofTerminal(firstLease.lease));
+        const closed = yield* Effect.promise(() => first.closeSshOwnerTerminal(firstLease.lease));
         expect(closed.live).toBe(false);
         const stillLive = yield* Effect.promise(() =>
           second.proofTerminalStatus(secondLease.lease),
         );
         expect(stillLive.live).toBe(true);
-        yield* Effect.promise(() => second.closeProofTerminal(secondLease.lease));
+        yield* Effect.promise(() => second.closeSshOwnerTerminal(secondLease.lease));
 
         yield* Effect.promise(() => second.inspectTrust());
         yield* Effect.promise(() => first.inspectTrust());
@@ -138,7 +144,7 @@ describe("production owner per-target lease identity", () => {
         // A stale generation is refused before the terminal lane is reached,
         // and the fresh target keeps its lease identity.
         yield* Effect.promise(() =>
-          expectCode(() => stale.prepareProofTerminal(terminal), "staleGeneration"),
+          expectCode(() => stale.prepareSshOwnerTerminal(terminal), "staleGeneration"),
         );
         expect(fresh.generation).toHaveLength(32);
         yield* Effect.promise(() => fresh.inspectTrust());

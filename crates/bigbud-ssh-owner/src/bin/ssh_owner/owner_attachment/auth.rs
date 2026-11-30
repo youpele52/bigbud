@@ -8,7 +8,7 @@ use crate::{
     owner::valid_hello,
     owner_pipe::{Pipe, protocol_error},
     random_token,
-    v1::{ProofAttachChallenge, frame::Payload},
+    v1::{AttachChallenge, frame::Payload},
 };
 
 use attachment_proof::{Role, proof_matches, transcript_proof};
@@ -38,7 +38,7 @@ pub(super) fn authenticate<R: Read, W: Write>(
         client_nonce,
         &server_nonce,
     );
-    pipe.send(Payload::ProofAttachChallenge(ProofAttachChallenge {
+    pipe.send(Payload::ProofAttachChallenge(AttachChallenge {
         server_nonce: server_nonce.to_vec(),
         proof: proof.to_vec(),
         owner_artifact_identity: identity.to_vec(),

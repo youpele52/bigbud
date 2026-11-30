@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 const TIMEOUT: Duration = Duration::from_secs(3);
 const CAPTURE_LIMIT: usize = 4 * 1024;
 
-pub(super) fn sample(transport: &Transport) -> Result<v1::ProofHealth, ErrorCode> {
+pub(super) fn sample(transport: &Transport) -> Result<v1::Health, ErrorCode> {
     let deadline = Instant::now() + TIMEOUT;
     transport.revalidate_policy()?;
     let mut pinned = transport.pinned_ssh("-T")?;
@@ -19,7 +19,7 @@ impl Transport {
     pub(in super::super) fn sample_health_cancellable(
         &self,
         is_cancelled: impl Fn() -> bool,
-    ) -> Result<v1::ProofHealth, ErrorCode> {
+    ) -> Result<v1::Health, ErrorCode> {
         let deadline = Instant::now() + TIMEOUT;
         if is_cancelled() {
             return Err(ErrorCode::HealthCancelled);
@@ -66,7 +66,7 @@ fn cancellable_failure(failure: process::PickerFailure) -> ErrorCode {
     }
 }
 
-fn decode(output: process::Output, host: &str, port: u16) -> Result<v1::ProofHealth, ErrorCode> {
+fn decode(output: process::Output, host: &str, port: u16) -> Result<v1::Health, ErrorCode> {
     if output.truncated || output.stdout.len() + output.stderr.len() > CAPTURE_LIMIT {
         return Err(ErrorCode::OwnerUnavailable);
     }
@@ -89,10 +89,8 @@ fn decode(output: process::Output, host: &str, port: u16) -> Result<v1::ProofHea
         return Err(ErrorCode::ConfigUnsupported);
     }
     match output.status.code() {
-        Some(0) => Ok(v1::ProofHealth { reachable: true }),
-        Some(255) if connect_failed(&stderr, host, port) => {
-            Ok(v1::ProofHealth { reachable: false })
-        }
+        Some(0) => Ok(v1::Health { reachable: true }),
+        Some(255) if connect_failed(&stderr, host, port) => Ok(v1::Health { reachable: false }),
         Some(255) => Err(ErrorCode::TransportLost),
         _ => Err(ErrorCode::OwnerUnavailable),
     }

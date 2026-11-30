@@ -24,7 +24,7 @@ export interface SelectedWorkspaceOwnerCapability {
   readonly withOwner: <A>(
     targetId: string,
     use: (owner: {
-      probeProofWorkspaceReadiness(input: {
+      probeSshOwnerWorkspaceReadiness(input: {
         executionTargetId: string;
         workspaceRoot: string;
       }): Promise<RemoteWorkspaceReadiness>;
@@ -143,14 +143,14 @@ export const probeRemoteWorkspaceReadiness: RemoteWorkspaceReadinessProbe = asyn
 /** A selected caller supplies its admitted owner capability, never a shell runner. */
 export async function probeSelectedSshOwnerWorkspaceReadiness(
   owner: {
-    probeProofWorkspaceReadiness(input: {
+    probeSshOwnerWorkspaceReadiness(input: {
       executionTargetId: string;
       workspaceRoot: string;
     }): Promise<RemoteWorkspaceReadiness>;
   },
   input: { executionTargetId: string; workspaceRoot: string },
 ): Promise<RemoteWorkspaceReadiness> {
-  const { os, architecture } = await owner.probeProofWorkspaceReadiness(input);
+  const { os, architecture } = await owner.probeSshOwnerWorkspaceReadiness(input);
   return { os: normalizeRemoteOs(os), architecture: normalizeRemoteArchitecture(architecture) };
 }
 
@@ -167,7 +167,7 @@ export function makeSelectedOwnerReadinessProbe(
       throw new SelectedSshOwnerWorkspaceBridgeError("readiness");
     }
     const readiness = await capability.withOwner(capability.targetId, (owner) =>
-      owner.probeProofWorkspaceReadiness({
+      owner.probeSshOwnerWorkspaceReadiness({
         executionTargetId: capability.targetId,
         workspaceRoot: capability.workspaceRoot,
       }),

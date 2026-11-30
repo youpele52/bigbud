@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { connect, type Socket } from "node:net";
 
-import type { ClientRelayLeaseState } from "../ssh/sshOwnerPickerProof.codec.backend.ts";
+import type { ClientRelayLeaseState } from "../ssh/sshOwnerClient.codec.backend.ts";
 import type { SshOwnerProductionRegistration } from "../ssh/sshOwnerProductionRegistry.ts";
 import type {
   ClientRelayOwnerExit,

@@ -12,7 +12,7 @@ function live(sample: () => Promise<boolean>) {
     handle: {
       target: (descriptor: { targetId: string }) => ({
         targetId: descriptor.targetId,
-        sampleCancellableProofHealth: async (id: string) => {
+        sampleCancellableSshOwnerHealth: async (id: string) => {
           calls.push(id);
           return sample();
         },

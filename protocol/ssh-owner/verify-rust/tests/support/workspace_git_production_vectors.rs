@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::{assert_frame, request, v1};
-use v1::{ProofWorkspaceGit, ProofWorkspaceGitAction, request::Operation};
+use v1::{ProofWorkspaceGitAction, WorkspaceGit, request::Operation};
 
 pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     for (name, action, paths) in [
@@ -26,7 +26,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         assert_frame(
             values,
             name,
-            request(Operation::WorkspaceGit(ProofWorkspaceGit {
+            request(Operation::WorkspaceGit(WorkspaceGit {
                 workspace_root: "/home/fixture/project".into(),
                 action: action.into(),
                 paths,
@@ -37,7 +37,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     assert_frame(
         values,
         "workspace_git_commit_log",
-        request(Operation::WorkspaceGit(ProofWorkspaceGit {
+        request(Operation::WorkspaceGit(WorkspaceGit {
             workspace_root: "/home/fixture/project".into(),
             action: ProofWorkspaceGitAction::CommitLog.into(),
             limit: 21,
@@ -48,7 +48,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     assert_frame(
         values,
         "workspace_git_commit_file_diff",
-        request(Operation::WorkspaceGit(ProofWorkspaceGit {
+        request(Operation::WorkspaceGit(WorkspaceGit {
             workspace_root: "/home/fixture/project".into(),
             action: ProofWorkspaceGitAction::CommitFileDiff.into(),
             paths: vec!["src/a.ts".into()],
@@ -60,7 +60,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     assert_frame(
         values,
         "workspace_git_commit_with_body",
-        request(Operation::WorkspaceGit(ProofWorkspaceGit {
+        request(Operation::WorkspaceGit(WorkspaceGit {
             workspace_root: "/home/fixture/project".into(),
             action: ProofWorkspaceGitAction::CommitWithBody.into(),
             operands: vec!["feat: subject".into(), "body".into()],
@@ -70,7 +70,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     assert_frame(
         values,
         "workspace_git_remote_add",
-        request(Operation::WorkspaceGit(ProofWorkspaceGit {
+        request(Operation::WorkspaceGit(WorkspaceGit {
             workspace_root: "/home/fixture/project".into(),
             action: ProofWorkspaceGitAction::RemoteAdd.into(),
             operands: vec!["upstream".into(), "git@example.invalid:o/r.git".into()],

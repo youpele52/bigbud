@@ -67,7 +67,10 @@ it.skipIf(external === undefined)(
       });
       // Typed glob over the owner's workspace index.
       const index = (indexSignal?: AbortSignal) =>
-        bound.indexProofWorkspace({ executionTargetId: descriptor.targetId, workspaceRoot: root });
+        bound.indexSshOwnerWorkspace({
+          executionTargetId: descriptor.targetId,
+          workspaceRoot: root,
+        });
       expect(
         await runOwnedRemoteWorkspaceTool(
           capability,

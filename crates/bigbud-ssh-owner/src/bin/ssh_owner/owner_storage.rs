@@ -3,8 +3,8 @@ use crate::{
     owner_pipe::{PayloadPipe, protocol_error},
     random_token,
     v1::{
-        ErrorCode, ProofStorageHydrate, ProofStorageResult, ProofStorageSnapshot,
-        ProofStorageTransition, frame::Payload,
+        ErrorCode, StorageHydrate, StorageResult, StorageSnapshot, StorageTransition,
+        frame::Payload,
     },
 };
 
@@ -31,7 +31,7 @@ impl Storage {
     }
 
     pub(super) fn hydrate(pipe: &mut impl PayloadPipe, target: &str) -> RunResult<Self> {
-        pipe.send(Payload::ProofStorageHydrate(ProofStorageHydrate {
+        pipe.send(Payload::ProofStorageHydrate(StorageHydrate {
             target_id: target.into(),
         }))?;
         let Some(Payload::ProofStorageSnapshot(snapshot)) = pipe.recv()? else {
@@ -40,7 +40,7 @@ impl Storage {
         Self::from_snapshot(snapshot, target)
     }
 
-    fn from_snapshot(snapshot: ProofStorageSnapshot, target: &str) -> RunResult<Self> {
+    fn from_snapshot(snapshot: StorageSnapshot, target: &str) -> RunResult<Self> {
         if snapshot.target_id != target
             || snapshot.error != ErrorCode::Unspecified as i32
             || snapshot.writer_epoch.is_empty()
@@ -90,7 +90,7 @@ impl Storage {
         }
         // Generate the next fence before sending any potentially durable mutation.
         let next_generation = random_token()?;
-        let request = ProofStorageTransition {
+        let request = StorageTransition {
             request_id: request_id.to_vec(),
             target_id: target.into(),
             writer_epoch: self.writer_epoch.clone(),
@@ -107,8 +107,8 @@ impl Storage {
 
     fn apply_ack(
         &mut self,
-        request: &ProofStorageTransition,
-        ack: ProofStorageResult,
+        request: &StorageTransition,
+        ack: StorageResult,
     ) -> Result<(), ErrorCode> {
         if ack.request_id != request.request_id {
             self.failed = true;
@@ -134,7 +134,7 @@ mod tests {
 
     fn hydrated() -> Storage {
         Storage::from_snapshot(
-            ProofStorageSnapshot {
+            StorageSnapshot {
                 target_id: "target".into(),
                 writer_epoch: "writer".into(),
                 seq: 3,
@@ -149,16 +149,16 @@ mod tests {
     #[test]
     fn hydrated_disconnect_requires_a_matching_commit_to_reopen() {
         let mut state = hydrated();
-        let request = ProofStorageTransition {
+        let request = StorageTransition {
             request_id: vec![1],
             disconnected: false,
-            ..ProofStorageTransition::default()
+            ..StorageTransition::default()
         };
         assert_eq!(state.allow_network(), Err(ErrorCode::TargetDisconnected));
         state
             .apply_ack(
                 &request,
-                ProofStorageResult {
+                StorageResult {
                     request_id: vec![1],
                     seq: 4,
                     committed: true,
@@ -172,31 +172,31 @@ mod tests {
 
     #[test]
     fn invalid_or_unconfirmed_commit_poison_admission() {
-        let request = ProofStorageTransition {
+        let request = StorageTransition {
             request_id: vec![1],
             disconnected: false,
-            ..ProofStorageTransition::default()
+            ..StorageTransition::default()
         };
-        let good = ProofStorageResult {
+        let good = StorageResult {
             request_id: request.request_id.clone(),
             seq: 4,
             committed: true,
             error: 0,
         };
         for bad in [
-            ProofStorageResult {
+            StorageResult {
                 request_id: vec![9],
                 ..good.clone()
             },
-            ProofStorageResult {
+            StorageResult {
                 seq: 3,
                 ..good.clone()
             },
-            ProofStorageResult {
+            StorageResult {
                 error: 99,
                 ..good.clone()
             },
-            ProofStorageResult {
+            StorageResult {
                 committed: false,
                 ..good
             },

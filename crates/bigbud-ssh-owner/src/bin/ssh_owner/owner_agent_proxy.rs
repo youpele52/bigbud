@@ -100,7 +100,7 @@ impl AgentProxyFixture {
     pub(super) fn open(
         &mut self,
         transport: &Transport,
-        input: &v1::ProofAgentProxyOpen,
+        input: &v1::AgentProxyOpen,
     ) -> Result<AgentProxyLease, ErrorCode> {
         let binary = self.binary.to_str().ok_or(ErrorCode::OperationDenied)?;
         if self.relay.is_some()

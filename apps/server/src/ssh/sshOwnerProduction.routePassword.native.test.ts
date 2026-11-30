@@ -11,7 +11,7 @@ import {
   readExternalV2Target,
   withProductionV2Owner,
 } from "../provider/Layers/OpencodeV2/ServerManager.sshOwner.production.native.fixture.ts";
-import type { PickerProofBoundTarget } from "./sshOwnerPickerProof.client.session.types.ts";
+import type { SshOwnerClientBoundTarget } from "./sshOwnerClient.client.session.types.ts";
 import { unlockProductionCredential } from "./sshOwnerProductionCredential.ts";
 import { stepKeyboardInteractiveLogin } from "./sshOwnerProductionKeyboardInteractive.ts";
 import type { SshOwnerProductionRegistration } from "./sshOwnerProductionRegistry.ts";
@@ -73,7 +73,7 @@ const aliasHome = (port: number, namesKey: boolean) => async (root: string, live
 async function listAndRun(
   handle: Parameters<Parameters<typeof withProductionV2Owner>[2]>[0]["handle"],
   live: LiveTarget,
-  unlock: (bound: PickerProofBoundTarget) => Promise<void>,
+  unlock: (bound: SshOwnerClientBoundTarget) => Promise<void>,
 ) {
   const { descriptor, cwd } = live;
   const bound = handle.target(descriptor, { signal: undefined });

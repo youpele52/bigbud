@@ -10,18 +10,18 @@ import type {
 } from "@bigbud/contracts/server/server.sshHostTrust";
 
 import { invalidChallenge, ownerFailure } from "./sshOwnerOperation.errors.ts";
-import type { PickerProofBoundTarget } from "./sshOwnerPickerProof.client.session.types.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
-import { isUnsentOwnerError } from "./sshOwnerPickerProof.client.session.queue.ts";
+import type { SshOwnerClientBoundTarget } from "./sshOwnerClient.client.session.types.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";
+import { isUnsentOwnerError } from "./sshOwnerClient.client.session.queue.ts";
 import { withOwnerReattach } from "./sshOwnerProductionRetry.ts";
-import type { DispatchRecord } from "./sshOwnerPickerProof.client.session.bind.ts";
+import type { DispatchRecord } from "./sshOwnerClient.client.session.bind.ts";
 import {
   readSshOwnerProductionOwner,
   type SshOwnerProductionRegistration,
 } from "./sshOwnerProductionRegistry.ts";
 import { descriptorServesTarget } from "./sshOwnerProductionTargets.ts";
 import { publishSshRuntimePhase } from "./sshConnectionStates.ts";
-import { gateCodeOf } from "./sshOwnerPickerProof.client.session.targetGate.codes.ts";
+import { gateCodeOf } from "./sshOwnerClient.client.session.targetGate.codes.ts";
 import {
   credentialRequiredError,
   type InAppCredential,
@@ -60,7 +60,7 @@ const MAX_PENDING_CHALLENGES = 64;
 
 export async function withProductionTarget<A>(
   targetId: string,
-  use: (target: PickerProofBoundTarget) => Promise<A>,
+  use: (target: SshOwnerClientBoundTarget) => Promise<A>,
   signal?: AbortSignal,
   read: ProductionRead = readSshOwnerProductionOwner,
 ): Promise<A> {
@@ -73,21 +73,21 @@ export async function withProductionTarget<A>(
       signal === undefined ? {} : { signal },
     );
   } catch (error) {
-    throw error instanceof PickerProofOwnerError ? ownerFailure(error) : error;
+    throw error instanceof SshOwnerClientOwnerError ? ownerFailure(error) : error;
   }
 }
 
 async function onLiveTarget<A>(
   live: SshOwnerProductionRegistration,
   targetId: string,
-  use: (target: PickerProofBoundTarget) => Promise<A>,
+  use: (target: SshOwnerClientBoundTarget) => Promise<A>,
   read: ProductionRead,
   signal?: AbortSignal,
   dispatches?: DispatchRecord,
 ): Promise<A> {
   const descriptor = await live.descriptorFor(targetId);
   if (!descriptorServesTarget(descriptor, targetId))
-    throw ownerFailure(new PickerProofOwnerError("targetMismatch"));
+    throw ownerFailure(new SshOwnerClientOwnerError("targetMismatch"));
   signal?.throwIfAborted();
   const target = live.handle.target(descriptor, { signal, dispatches });
   try {
@@ -96,21 +96,21 @@ async function onLiveTarget<A>(
     // Never sent: the caller retries it once on the next owner (converted there if final).
     if (error instanceof SshTargetAuthRequiredError || isUnsentOwnerError(error)) throw error;
     // A password or encrypted-key target without its unlocked master: prompt in the app.
-    if (error instanceof PickerProofOwnerError && error.code === "credentialRequired")
+    if (error instanceof SshOwnerClientOwnerError && error.code === "credentialRequired")
       throw (await credentialRequiredError(target, targetId)) ?? ownerFailure(error);
-    if (error instanceof PickerProofOwnerError && error.code === "targetDisconnected")
+    if (error instanceof SshOwnerClientOwnerError && error.code === "targetDisconnected")
       throw new RemoteTargetDisconnectedError(targetId);
     // U27 step 4 / U32: a config command awaiting approval, or a refused directive.
     if (isProxyApprovalFailure(error))
       return proxyApprovalRequired(descriptor, targetId, error, read);
-    throw error instanceof PickerProofOwnerError ? ownerFailure(error) : error;
+    throw error instanceof SshOwnerClientOwnerError ? ownerFailure(error) : error;
   }
 }
 
 /** A trust challenge the owner raised, exposed to the UI as an opaque id. */
 async function hostTrustRequired(
-  target: PickerProofBoundTarget,
-  error: PickerProofOwnerError,
+  target: SshOwnerClientBoundTarget,
+  error: SshOwnerClientOwnerError,
 ): Promise<never> {
   const trust = await target.inspectTrust();
   if (trust.state === "verified") throw error;
@@ -143,7 +143,7 @@ async function hostTrustRequired(
 }
 
 async function listOnTarget(
-  target: PickerProofBoundTarget,
+  target: SshOwnerClientBoundTarget,
   input: ServerListRemoteFoldersInput,
 ): Promise<ServerListRemoteFoldersResult> {
   try {
@@ -154,7 +154,7 @@ async function listOnTarget(
     recordTrustedSshTarget(input.executionTargetId);
     return listed;
   } catch (error) {
-    if (error instanceof PickerProofOwnerError && error.code === "trustRequired")
+    if (error instanceof SshOwnerClientOwnerError && error.code === "trustRequired")
       return hostTrustRequired(target, error);
     throw error;
   }
@@ -203,11 +203,11 @@ export async function trustProductionSshHost(
   return withProductionTarget(pending.targetId, async (target) => {
     try {
       const trust = await target.approveTrust(pending.ownerToken);
-      if (trust.state !== "verified") throw new PickerProofOwnerError("protocolError");
+      if (trust.state !== "verified") throw new SshOwnerClientOwnerError("protocolError");
       recordTrustedSshTarget(pending.targetId);
       return { message: "SSH host trusted." };
     } catch (error) {
-      if (error instanceof PickerProofOwnerError && error.code === "operationDenied")
+      if (error instanceof SshOwnerClientOwnerError && error.code === "operationDenied")
         throw invalidChallenge();
       throw error;
     }
@@ -222,7 +222,7 @@ export function transitionProductionTarget(
   return withProductionTarget(executionTargetId, async (target) => {
     const result = action === "connect" ? await target.connect() : await target.disconnect();
     if (result.state !== (action === "connect" ? "connected" : "disconnected"))
-      throw ownerFailure(new PickerProofOwnerError("protocolError"));
+      throw ownerFailure(new SshOwnerClientOwnerError("protocolError"));
     return { executionTargetId, disconnected: result.state === "disconnected" };
   });
 }

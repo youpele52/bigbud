@@ -1,6 +1,6 @@
 import { isRemoteAgentExecutionTarget } from "../remote-agent/remoteAgentDefault.ts";
-import type { PickerProofBoundTarget } from "../ssh/sshOwnerPickerProof.client.session.types.ts";
-import { PickerProofOwnerError } from "../ssh/sshOwnerPickerProof.codec.wire.ts";
+import type { SshOwnerClientBoundTarget } from "../ssh/sshOwnerClient.client.session.types.ts";
+import { SshOwnerClientOwnerError } from "../ssh/sshOwnerClient.codec.wire.ts";
 import { readSshOwnerProductionOwner } from "../ssh/sshOwnerProductionRegistry.ts";
 import { descriptorServesTarget } from "../ssh/sshOwnerProductionTargets.ts";
 import type { ProductionOwnerSource } from "../ssh/sshShellRunner.production.ts";
@@ -48,12 +48,12 @@ export function makeProductionAcpWorkspace(input: {
   const { targetId, workspaceRoot } = input;
   // The generation observed on the latest resolution; approvals are bound to it.
   let generation = "";
-  const resolve = async (): Promise<{ epoch: Uint8Array; bound: PickerProofBoundTarget }> => {
+  const resolve = async (): Promise<{ epoch: Uint8Array; bound: SshOwnerClientBoundTarget }> => {
     const live = read();
-    if (!live) throw new PickerProofOwnerError("ownerUnavailable");
+    if (!live) throw new SshOwnerClientOwnerError("ownerUnavailable");
     const descriptor = await live.descriptorFor(targetId);
     if (!descriptorServesTarget(descriptor, targetId))
-      throw new PickerProofOwnerError("targetMismatch");
+      throw new SshOwnerClientOwnerError("targetMismatch");
     // Resolved once per ACP operation set; each operation carries its own lifetime.
     return {
       epoch: live.handle.ownerEpoch,
@@ -64,7 +64,7 @@ export function makeProductionAcpWorkspace(input: {
     targetId,
     workspaceRoot,
     withOwner: async (id, use) => {
-      if (id !== targetId) throw new PickerProofOwnerError("targetMismatch");
+      if (id !== targetId) throw new SshOwnerClientOwnerError("targetMismatch");
       const { epoch, bound } = await resolve();
       generation = hex(bound.generation);
       // The session-FS fence compares owner epoch and target generation.
@@ -73,11 +73,13 @@ export function makeProductionAcpWorkspace(input: {
         get trackedGitTargetGeneration() {
           return hex(bound.generation);
         },
-        probeProofWorkspaceReadiness: (request) => bound.probeProofWorkspaceReadiness(request),
-        readProofWorkspaceFile: (request) => bound.readProofWorkspaceFile(request),
-        writeProofWorkspaceFile: (request) => bound.writeProofWorkspaceFile(request),
-        createProofWorkspaceDirectory: (request) => bound.createProofWorkspaceDirectory(request),
-        deleteProofWorkspaceEntry: (request) => bound.deleteProofWorkspaceEntry(request),
+        probeSshOwnerWorkspaceReadiness: (request) =>
+          bound.probeSshOwnerWorkspaceReadiness(request),
+        readSshOwnerWorkspaceFile: (request) => bound.readSshOwnerWorkspaceFile(request),
+        writeSshOwnerWorkspaceFile: (request) => bound.writeSshOwnerWorkspaceFile(request),
+        createSshOwnerWorkspaceDirectory: (request) =>
+          bound.createSshOwnerWorkspaceDirectory(request),
+        deleteSshOwnerWorkspaceEntry: (request) => bound.deleteSshOwnerWorkspaceEntry(request),
       });
     },
   };

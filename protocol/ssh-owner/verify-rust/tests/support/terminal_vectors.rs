@@ -6,9 +6,7 @@ mod system_status_vectors;
 mod terminal_inspect_vectors;
 
 use super::{assert_frame, reply, request, v1};
-use v1::{
-    ProofTerminal, ProofTerminalLease, ProofTerminalOpen, reply::Outcome, request::Operation,
-};
+use v1::{Terminal, TerminalLease, TerminalOpen, reply::Outcome, request::Operation};
 
 pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     terminal_inspect_vectors::verify(values);
@@ -17,23 +15,19 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     for (name, payload) in [
         (
             "proof_terminal_open",
-            request(Operation::OpenTerminal(ProofTerminalOpen::default())),
+            request(Operation::OpenTerminal(TerminalOpen::default())),
         ),
         (
             "proof_terminal_status",
-            request(Operation::TerminalStatus(ProofTerminalLease {
-                lease: lease(),
-            })),
+            request(Operation::TerminalStatus(TerminalLease { lease: lease() })),
         ),
         (
             "proof_terminal_close",
-            request(Operation::CloseTerminal(ProofTerminalLease {
-                lease: lease(),
-            })),
+            request(Operation::CloseTerminal(TerminalLease { lease: lease() })),
         ),
         (
             "proof_terminal_reply",
-            reply(Outcome::ProofTerminal(ProofTerminal {
+            reply(Outcome::ProofTerminal(Terminal {
                 lease: lease(),
                 pid: 271,
                 live: true,

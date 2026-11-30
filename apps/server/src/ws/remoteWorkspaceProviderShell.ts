@@ -1,4 +1,4 @@
-import type { ProofShellResult } from "../ssh/sshOwnerPickerProof.codec.shell.ts";
+import type { SshOwnerShellResult } from "../ssh/sshOwnerClient.codec.shell.ts";
 import { readSshOwnerProductionOwner } from "../ssh/sshOwnerProductionRegistry.ts";
 import {
   withProductionShellTarget,
@@ -18,7 +18,10 @@ export interface SelectedProviderWorkspaceShellInput {
 export interface SelectedProviderWorkspaceShell {
   readonly targetId: string;
   readonly workspaceRoot: string;
-  run(input: SelectedProviderWorkspaceShellInput, signal?: AbortSignal): Promise<ProofShellResult>;
+  run(
+    input: SelectedProviderWorkspaceShellInput,
+    signal?: AbortSignal,
+  ): Promise<SshOwnerShellResult>;
 }
 
 /**

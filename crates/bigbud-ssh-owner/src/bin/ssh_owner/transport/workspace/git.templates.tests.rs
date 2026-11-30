@@ -15,7 +15,7 @@ fn run(
     home: &Path,
     action: A,
     operands: &[&str],
-) -> Result<ProofWorkspaceGitResult, ErrorCode> {
+) -> Result<WorkspaceGitResult, ErrorCode> {
     let action = action as i32;
     let template = templates::template(action).expect("template action");
     let operands = operands.iter().map(|o| o.to_string()).collect::<Vec<_>>();
@@ -82,7 +82,7 @@ fn home_with_identity(fixture: &Fixture) -> std::path::PathBuf {
     home
 }
 
-fn stdout(result: Result<ProofWorkspaceGitResult, ErrorCode>) -> String {
+fn stdout(result: Result<WorkspaceGitResult, ErrorCode>) -> String {
     let result = result.unwrap();
     assert_eq!(result.code, Some(0), "{result:?}");
     result.stdout

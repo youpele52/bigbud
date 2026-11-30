@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { RemoteAgentOwnerStore } from "../remote-agent/remoteAgentOwners.ts";
 import { makeNativeDirectSshQuitCloser } from "../terminal-host/localTerminalHost.directSsh.owner.quit.ts";
 import { NativeSshPtyHostLostError, type PtyAdapterShape } from "../terminal/Services/PTY.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.client.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.client.ts";
 import type { SshOwnerTargetDescriptor } from "./sshOwnerProductionClient.launch.ts";
 import type { SshOwnerProductionRegistration } from "./sshOwnerProductionRegistry.ts";
 import {
@@ -23,7 +23,7 @@ function registration(overrides: { descriptorTarget?: string } = {}) {
   let next = 10;
   const terminals = new Map<string, boolean>();
   const bound = {
-    prepareProofTerminal: vi.fn(async (_input: { readonly shell?: string }) => ({
+    prepareSshOwnerTerminal: vi.fn(async (_input: { readonly shell?: string }) => ({
       lease: new Uint8Array(32).fill(next++),
       ownerEpoch: epoch,
       targetGeneration: generation,
@@ -35,7 +35,7 @@ function registration(overrides: { descriptorTarget?: string } = {}) {
       sample: new Uint8Array(),
       birthGeneration: generation,
     })),
-    closeProofTerminal: vi.fn(async (lease: Uint8Array) => {
+    closeSshOwnerTerminal: vi.fn(async (lease: Uint8Array) => {
       terminals.set(hex(lease), false);
       return { lease, pid: 7, live: false, sample: new Uint8Array(), birthGeneration: generation };
     }),
@@ -86,7 +86,7 @@ describe("production direct-SSH terminals", () => {
         () => lost.value,
         target,
         async () => {
-          throw new PickerProofOwnerError("ownerUnavailable");
+          throw new SshOwnerClientOwnerError("ownerUnavailable");
         },
       ),
     ).rejects.toBeInstanceOf(NativeSshPtyHostLostError);
@@ -97,7 +97,7 @@ describe("production direct-SSH terminals", () => {
     const port = makeProductionTerminalPort(() => live.value);
     const signal = new AbortController().signal;
     const first = await port.prepareOpen(open("/usr/bin/zsh"), signal);
-    expect(live.bound.prepareProofTerminal).toHaveBeenCalledWith(
+    expect(live.bound.prepareSshOwnerTerminal).toHaveBeenCalledWith(
       expect.objectContaining({ shell: "/usr/bin/zsh", cwd: "/home/dev/work" }),
     );
     const second = await port.prepareOpen(open(), signal);

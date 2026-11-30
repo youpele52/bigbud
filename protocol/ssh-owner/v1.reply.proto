@@ -44,49 +44,49 @@ message Reply {
     Trust trust = 11;
     Connection connection = 12;
     Folders folders = 13;
-    ProofTerminal proof_terminal = 14;
-    ProofWorkspaceFile proof_workspace_file = 15;
-    ProofWorkspaceDirectory proof_workspace_directory = 16;
-    ProofWorkspaceSnapshotResult proof_workspace_snapshot = 17;
-    ProofWorkspaceIndexResult proof_workspace_index = 18;
+    Terminal proof_terminal = 14;
+    WorkspaceFile proof_workspace_file = 15;
+    WorkspaceDirectory proof_workspace_directory = 16;
+    WorkspaceSnapshotResult proof_workspace_snapshot = 17;
+    WorkspaceIndexResult proof_workspace_index = 18;
     Empty proof_workspace_written = 19;
-    ProofWorkspaceContentMatches proof_workspace_content_matches = 20;
-    ProofHealth proof_health = 21;
-    ProofWorkspaceGitResult proof_workspace_git = 22;
-    ProofTerminalReservation proof_terminal_reservation = 23;
-    ProofAgentProxyStatus proof_agent_proxy = 24;
-    ProofTerminalReplay proof_terminal_replay = 25;
-    ProofTerminalCwd proof_terminal_cwd = 26;
-    ProofDeploymentHostResult proof_deployment_host_result = 27;
-    ProofProviderVersion proof_codex_version = 28;
-    ProofProviderVersion proof_pi_version = 29;
-    ProofWorkspaceModeInspection proof_workspace_mode_inspection = 30;
-    ProofWorkspaceModePublication proof_workspace_mode_publication = 31;
-    ProofGitTrackedPushReceipt proof_git_tracked_push = 32;
-    ProofOpencodeState proof_opencode = 33;
+    WorkspaceContentMatches proof_workspace_content_matches = 20;
+    Health proof_health = 21;
+    WorkspaceGitResult proof_workspace_git = 22;
+    TerminalReservation proof_terminal_reservation = 23;
+    AgentProxyStatus proof_agent_proxy = 24;
+    TerminalReplay proof_terminal_replay = 25;
+    TerminalCwd proof_terminal_cwd = 26;
+    DeploymentHostResult proof_deployment_host_result = 27;
+    OwnerProviderVersion proof_codex_version = 28;
+    OwnerProviderVersion proof_pi_version = 29;
+    WorkspaceModeInspection proof_workspace_mode_inspection = 30;
+    WorkspaceModePublication proof_workspace_mode_publication = 31;
+    GitTrackedPushReceipt proof_git_tracked_push = 32;
+    OpencodeState proof_opencode = 33;
     Empty proof_synthetic_posix_password_unlocked = 34;
-    ProofWorkspaceReadinessResult proof_workspace_readiness = 35;
-    ProofWorkspaceGuardedWriteStage proof_workspace_guarded_write_stage = 36;
-    ProofWorkspaceGuardedWriteResult proof_workspace_guarded_write_result = 37;
-    ProofWorkspaceCreateResult proof_workspace_create_result = 38;
-    ProofWorkspaceEntryMutation proof_workspace_entry_mutation = 39;
-    ProofWorkspaceWriteStage proof_workspace_write_stage = 40;
-    ProofShellResult proof_thread_shell = 41;
-    ProofShellResult proof_provider_workspace_shell = 42;
-    ProofAcpCommandResult proof_acp_command = 43;
+    WorkspaceReadinessResult proof_workspace_readiness = 35;
+    WorkspaceGuardedWriteStage proof_workspace_guarded_write_stage = 36;
+    WorkspaceGuardedWriteResult proof_workspace_guarded_write_result = 37;
+    WorkspaceCreateResult proof_workspace_create_result = 38;
+    WorkspaceEntryMutation proof_workspace_entry_mutation = 39;
+    WorkspaceWriteStage proof_workspace_write_stage = 40;
+    ShellResult proof_thread_shell = 41;
+    ShellResult proof_provider_workspace_shell = 42;
+    AcpCommandResult proof_acp_command = 43;
     ShellState shell = 56;
     AgentActionResult proof_agent_action = 44;
     // Peer enrollment metadata only. Never private key material, credentials or
     // a stored pin; a host-key reply carries only the presented key type and
     // OpenSSH fingerprint (no pin, no relay authorization).
-    ProofPeerCoordinatorKey proof_peer_coordinator_key = 45;
-    ProofPeerHostKey proof_peer_host_key = 46;
+    OwnerPeerCoordinatorKey proof_peer_coordinator_key = 45;
+    OwnerPeerHostKey proof_peer_host_key = 46;
     // Reservation only: C15 / W2 T-xfer. Counters and exit metadata; never
     // content bytes and never a replay of an unknown outcome.
-    ProofTransferStreamState proof_transfer_stream_state = 47;
-    ProofTransferChildState proof_transfer_child_state = 48;
+    TransferStreamState proof_transfer_stream_state = 47;
+    TransferChildState proof_transfer_child_state = 48;
     // Read-only alias discovery metadata; never a credential path or raw value.
-    ProofAliases proof_aliases = 49;
+    Aliases proof_aliases = 49;
     GitUploadState git_upload = 50;
     // W2 T-prov production provider probe and lease state.
     ProviderVersion provider_version = 51;

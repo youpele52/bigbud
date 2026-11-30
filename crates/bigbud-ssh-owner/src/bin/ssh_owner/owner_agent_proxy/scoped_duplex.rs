@@ -7,7 +7,7 @@ use super::{
 use v1::request::Operation;
 
 pub(in super::super) enum ScopedDuplex {
-    Git(v1::ProofGitAdvertisementOpen),
+    Git(v1::GitAdvertisementOpen),
 }
 
 impl AgentProxyFixture {
@@ -92,7 +92,7 @@ fn validate_scope(scope: &ScopedDuplex) -> io::Result<()> {
     }
 }
 
-fn git_recipe(scope: &v1::ProofGitAdvertisementOpen) -> io::Result<git_receive::Recipe> {
+fn git_recipe(scope: &v1::GitAdvertisementOpen) -> io::Result<git_receive::Recipe> {
     // The only approved path class is the bare repo in a disposable Linux fixture.
     let root = scope
         .repository_path

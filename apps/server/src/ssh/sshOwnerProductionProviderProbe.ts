@@ -5,12 +5,12 @@ import type {
   ServerProbeRemoteHostProvidersResult,
 } from "@bigbud/contracts/server/server.remoteHostProviders.ts";
 
-import type { PickerProofProductionProviderClient } from "./sshOwnerPickerProof.client.productionProvider.ts";
+import type { SshOwnerClientProductionProviderClient } from "./sshOwnerClient.client.productionProvider.ts";
 import {
   providerLeaseScopeAdmits,
   type ProviderLeaseScope,
-} from "./sshOwnerPickerProof.codec.providerLease.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
+} from "./sshOwnerClient.codec.providerLease.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";
 import { runExclusiveProviderProbe } from "./sshOwnerProductionProviderGate.ts";
 import { bindProductionProviderTarget } from "./sshOwnerProductionProviderSource.ts";
 
@@ -31,7 +31,7 @@ const MAX_VERSION_CHARS = 80;
 
 export interface RemoteHostProviderProbeOptions {
   /** Test seam; production binds the live registered owner to the exact target. */
-  readonly bind?: (targetId: string) => Promise<PickerProofProductionProviderClient | undefined>;
+  readonly bind?: (targetId: string) => Promise<SshOwnerClientProductionProviderClient | undefined>;
 }
 
 const messageOf = (cause: unknown, fallback: string) =>
@@ -45,7 +45,7 @@ const every = (
 });
 
 async function probeOne(
-  client: PickerProofProductionProviderClient,
+  client: SshOwnerClientProductionProviderClient,
   scope: ProviderLeaseScope,
 ): Promise<RemoteHostProviderAvailability> {
   const provider = scope.provider;
@@ -66,7 +66,7 @@ async function probeOne(
       message: `${label} on the remote host did not report a version (exit ${result.code}).`,
     };
   } catch (cause) {
-    if (cause instanceof PickerProofOwnerError && cause.code === "providerExecutableUnavailable")
+    if (cause instanceof SshOwnerClientOwnerError && cause.code === "providerExecutableUnavailable")
       return {
         provider,
         status: "not-installed",
@@ -94,7 +94,7 @@ export async function probeRemoteHostProviders(
   );
   if (!scopes.every((scope) => providerLeaseScopeAdmits(scope, true)))
     return every("unavailable", "Choose an absolute folder on the remote host (not /) first.");
-  let client: PickerProofProductionProviderClient | undefined;
+  let client: SshOwnerClientProductionProviderClient | undefined;
   try {
     client = await (options.bind ?? bindProductionProviderTarget)(input.executionTargetId);
   } catch (cause) {

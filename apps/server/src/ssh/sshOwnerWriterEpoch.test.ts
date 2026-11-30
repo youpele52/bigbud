@@ -9,7 +9,7 @@ import {
 import { rotateSshOwnerWriterAndHydrate } from "../persistence/Layers/SshOwnerTransitions.ts";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as NodeSqliteClient from "../persistence/NodeSqliteClient.ts";
-import { hydratePickerProofTarget } from "./sshOwnerPickerProof.storage.ts";
+import { hydrateSshOwnerClientTarget } from "./sshOwnerClient.storage.ts";
 import {
   resetSshOwnerStartupGateForTest,
   runSshOwnerProductionStartup,
@@ -67,8 +67,8 @@ it.effect("installs the writer epoch at takeover, before admission opens", () =>
     assert.equal(installedSshOwnerWriterEpoch(sql), takeover);
 
     // Every later target request shares the takeover epoch; nothing rotates.
-    const first = yield* Effect.promise(() => hydratePickerProofTarget(sql, "ssh:a"));
-    const second = yield* Effect.promise(() => hydratePickerProofTarget(sql, "ssh:b"));
+    const first = yield* Effect.promise(() => hydrateSshOwnerClientTarget(sql, "ssh:a"));
+    const second = yield* Effect.promise(() => hydrateSshOwnerClientTarget(sql, "ssh:b"));
     assert.equal(first.writerEpoch, takeover);
     assert.equal(second.writerEpoch, takeover);
     assert.equal(yield* storedEpoch(sql), takeover);
@@ -84,7 +84,7 @@ it.effect("keeps compare-and-swap: a foreign writer fences later requests", () =
     const foreign = yield* rotateSshOwnerWriterAndHydrate(sql, mine.writerEpoch);
     assert.equal(foreign.kind, "hydrated");
     const fenced = yield* Effect.promise(() =>
-      hydratePickerProofTarget(sql, "ssh:a").then(
+      hydrateSshOwnerClientTarget(sql, "ssh:a").then(
         () => "hydrated",
         (error: Error) => error.message,
       ),

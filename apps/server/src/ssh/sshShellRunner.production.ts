@@ -5,9 +5,9 @@ import {
   ThreadShellRunnerError,
   type ThreadShellRunnerShape,
 } from "../shell/Services/ThreadShellRunner.ts";
-import type { PickerProofBoundTarget } from "./sshOwnerPickerProof.client.session.types.ts";
-import { shellLeaseAdmits } from "./sshOwnerPickerProof.codec.shellLease.ts";
-import type { TargetBinding } from "./sshOwnerPickerProof.client.session.bind.ts";
+import type { SshOwnerClientBoundTarget } from "./sshOwnerClient.client.session.types.ts";
+import { shellLeaseAdmits } from "./sshOwnerClient.codec.shellLease.ts";
+import type { TargetBinding } from "./sshOwnerClient.client.session.bind.ts";
 import {
   readSshOwnerProductionOwner,
   sshOwnerProductionRecentlyLost,
@@ -38,7 +38,7 @@ async function boundOn(
   live: SshOwnerProductionRegistration,
   executionTargetId: string,
   binding: TargetBinding,
-): Promise<PickerProofBoundTarget> {
+): Promise<SshOwnerClientBoundTarget> {
   const descriptor = await live.descriptorFor(executionTargetId).catch((cause: unknown) => {
     const reason =
       cause instanceof Error && "reason" in cause ? String(cause.reason) : "unresolved target";
@@ -55,7 +55,7 @@ export async function productionShellTarget(
   executionTargetId: string,
   /** The caller's cancellation: it reaches the target's connection waits and the queue. */
   signal?: AbortSignal,
-): Promise<PickerProofBoundTarget> {
+): Promise<SshOwnerClientBoundTarget> {
   const live = owner();
   if (!live)
     throw new ProductionShellUnavailableError("bigbud's SSH connection service is not running");
@@ -70,7 +70,7 @@ export async function productionShellTarget(
 export async function withProductionShellTarget<A>(
   owner: ProductionOwnerSource,
   executionTargetId: string,
-  use: (bound: PickerProofBoundTarget) => Promise<A>,
+  use: (bound: SshOwnerClientBoundTarget) => Promise<A>,
   signal?: AbortSignal,
 ): Promise<A> {
   if (!owner() && !sshOwnerProductionRecentlyLost(OWNER_REATTACH_WAIT_MS))

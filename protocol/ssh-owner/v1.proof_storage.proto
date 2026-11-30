@@ -6,7 +6,7 @@ import "v1.errors.proto";
 // same package, field numbers unchanged).
 
 // An observed failure is different from no sample (reported as a typed error).
-message ProofHealth {
+message Health {
   bool reachable = 1;
 }
 
@@ -15,17 +15,17 @@ message ProofHealth {
 // these messages over inherited private handles. They cannot arrive from a
 // renderer, provider, or remote agent. Only an authenticated private Unix
 // attachment can rebind an already running owner to a replacement client.
-message ProofGrantReply {
+message GrantReply {
   bytes request_id = 1;
   bytes grant = 2;
   ErrorCode error = 3;
 }
 
-message ProofStorageHydrate {
+message StorageHydrate {
   string target_id = 1;
 }
 
-message ProofStorageSnapshot {
+message StorageSnapshot {
   string target_id = 1;
   string writer_epoch = 2;
   uint64 seq = 3;
@@ -33,7 +33,7 @@ message ProofStorageSnapshot {
   ErrorCode error = 5;
 }
 
-message ProofStorageTransition {
+message StorageTransition {
   bytes request_id = 1;
   string target_id = 2;
   string writer_epoch = 3;
@@ -41,7 +41,7 @@ message ProofStorageTransition {
   bool disconnected = 5;
 }
 
-message ProofStorageResult {
+message StorageResult {
   bytes request_id = 1;
   uint64 seq = 2;
   bool committed = 3;
@@ -53,7 +53,7 @@ message ProofStorageResult {
 // rotation. `request_id` correlates this exact round; the backend echoes it in
 // the snapshot and the owner echoes it in HelloAccepted, so a previous round's
 // acknowledgement is never accepted.
-message ProofReconcileHydrate {
+message ReconcileHydrate {
   bytes request_id = 1;
   // This owner epoch and the generation the round applies to (empty for the
   // multi-target at-rest state, exactly like HelloAccepted.multi_target).
@@ -63,7 +63,7 @@ message ProofReconcileHydrate {
 
 // One unresolved backend retirement-mirror row. Read-only evidence: the owner
 // verifies the exact instance and never signals, adopts or clears it here.
-message ProofRetirementEntry {
+message RetirementEntry {
   string target_id = 1;
   // "owner" for the pre-spawn owner intent; "master" or "connector" when the
   // backend recorded an exact child instance.
@@ -82,7 +82,7 @@ message ProofRetirementEntry {
 // One retained direct pane binding. The owner classifies it without spawning:
 // a live reservation is attach-only, unprovable ownership is host-lost, and a
 // verified-gone recorded shell is closed. Uncertain reservations are retained.
-message ProofPaneBinding {
+message PaneBinding {
   string owner_key = 1;
   string thread_id = 2;
   string terminal_id = 3;
@@ -99,12 +99,12 @@ message ProofPaneBinding {
   bool terminated = 10;
 }
 
-message ProofReconcileSnapshot {
+message ReconcileSnapshot {
   bytes request_id = 1;
   // SHA-256 over the canonical reconciliation rows below. The owner echoes it
   // in HelloAccepted so the backend proves the owner acknowledged this exact set.
   bytes digest = 2;
-  repeated ProofRetirementEntry retirements = 3;
-  repeated ProofPaneBinding panes = 4;
+  repeated RetirementEntry retirements = 3;
+  repeated PaneBinding panes = 4;
   ErrorCode error = 5;
 }

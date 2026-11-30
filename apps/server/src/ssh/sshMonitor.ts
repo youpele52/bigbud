@@ -2,7 +2,7 @@ import type { MonitorSnapshot } from "@bigbud/contracts/system-monitor/types";
 
 import { parseSshMonitor } from "./sshMonitor.parse.ts";
 import { applyNetworkRates, cpuSection, withCpuWindow } from "./sshMonitor.rates.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";
 import {
   readSshOwnerProductionOwner,
   type SshOwnerProductionRegistration,
@@ -46,7 +46,7 @@ export function productionSystemStatusSource(
     if (!live) throw new SshOwnerRequiredError();
     const descriptor = await live.descriptorFor(target);
     if (!descriptorServesTarget(descriptor, target))
-      throw new PickerProofOwnerError("targetMismatch");
+      throw new SshOwnerClientOwnerError("targetMismatch");
     // Background sampling: it never takes the host's sign-in prompt from a user action.
     return live.handle
       .target(descriptor, { signal: undefined, background: true })

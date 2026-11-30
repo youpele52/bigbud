@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use super::{ErrorCode, Transport, process, provider_exit};
-use crate::v1::ProofProviderVersion;
+use crate::v1::OwnerProviderVersion;
 
 // W2 T-prov production probe and lease constructor (kept beside the proof
 // probe so `transport.rs` does not grow).
@@ -16,7 +16,7 @@ impl Transport {
         recipe: &str,
         timeout: Duration,
         stream_limit: usize,
-    ) -> Result<ProofProviderVersion, ErrorCode> {
+    ) -> Result<OwnerProviderVersion, ErrorCode> {
         self.revalidate_policy()?;
         let deadline = Instant::now() + timeout;
         let mut pinned = self.pinned_ssh("-T")?;
@@ -34,7 +34,7 @@ impl Transport {
             return Err(ErrorCode::InvalidOperands);
         }
         let code = provider_exit(output.status.code(), &output.stderr)?;
-        Ok(ProofProviderVersion {
+        Ok(OwnerProviderVersion {
             code: Some(code),
             stdout: String::from_utf8(output.stdout).map_err(|_| ErrorCode::ListInvalidOutput)?,
             stderr: String::from_utf8(output.stderr).map_err(|_| ErrorCode::ListInvalidOutput)?,

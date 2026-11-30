@@ -58,7 +58,7 @@ it.skipIf(!vmEnabled)(
       const duringIdle = await probeLatency(idleWindow);
       const polls = (name: string) => (counts.get(name) ?? 0) - (before.get(name) ?? 0);
       const idleRequestsPerSecond = Math.round(
-        (polls("replayProofTerminal") + polls("proofTerminalStatus")) / 5,
+        (polls("replaySshOwnerTerminal") + polls("proofTerminalStatus")) / 5,
       );
       for (const pane of panes) pane.stop();
       const closed = await Promise.allSettled(

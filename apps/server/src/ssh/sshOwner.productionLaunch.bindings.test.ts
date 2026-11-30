@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { pickerProofLaunchArgs } from "./sshOwnerPickerProof.client.args.ts";
-import type { PickerProofOwnerOptions } from "./sshOwnerPickerProof.client.types.ts";
+import { sshOwnerClientLaunchArgs } from "./sshOwnerClient.client.args.ts";
+import type { SshOwnerClientOwnerOptions } from "./sshOwnerClient.client.types.ts";
 import {
   resolveProductionSshConfigPaths,
   sshOwnerForwardAgentSocket,
@@ -14,7 +14,7 @@ const base = {
   keyscanBinary: "/usr/bin/ssh-keyscan",
   profileBinding: Buffer.alloc(32, 1),
   sql: undefined as never,
-} satisfies Partial<PickerProofOwnerOptions>;
+} satisfies Partial<SshOwnerClientOwnerOptions>;
 
 const production = {
   startupDeadlineMs: 1_000,
@@ -24,8 +24,8 @@ const production = {
 
 const present = (paths: string[]) => async (path: string) => paths.includes(path);
 
-const argv = (options: Partial<PickerProofOwnerOptions>) =>
-  pickerProofLaunchArgs({ ...base, ...options } as PickerProofOwnerOptions, {
+const argv = (options: Partial<SshOwnerClientOwnerOptions>) =>
+  sshOwnerClientLaunchArgs({ ...base, ...options } as SshOwnerClientOwnerOptions, {
     profileBindingHex: "01",
     aliasArgs: [],
     scopedArgs: [],

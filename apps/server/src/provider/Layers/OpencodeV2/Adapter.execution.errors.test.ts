@@ -3,7 +3,7 @@ import { OpencodeV2SharedBindingConflict } from "../../../persistence/Services/O
 import { V2SharedServiceError } from "./SharedService.errors.ts";
 import { v2ExecutionIssue } from "./Adapter.execution.errors.ts";
 import { makeOwnedClient, v2Request } from "./Client.ts";
-import { PickerProofOwnerError } from "../../../ssh/sshOwnerPickerProof.codec.wire.ts";
+import { SshOwnerClientOwnerError } from "../../../ssh/sshOwnerClient.codec.wire.ts";
 import { SshOwnerTargetRefusal } from "../../../ssh/sshOwnerProductionTargets.ts";
 import { V2ResponseSizeError } from "./Client.response.ts";
 
@@ -20,7 +20,7 @@ it("exposes local binding conflict and response-bound details without claiming i
 });
 
 it("exposes the SSH owner's fixed plain text instead of the generic fallback", () => {
-  expect(v2ExecutionIssue(new PickerProofOwnerError("targetHostUnresolved"))).toBe(
+  expect(v2ExecutionIssue(new SshOwnerClientOwnerError("targetHostUnresolved"))).toBe(
     "The SSH host name could not be resolved. Check the host name and network.",
   );
   expect(v2ExecutionIssue(new SshOwnerTargetRefusal("alias-override"))).toMatch(

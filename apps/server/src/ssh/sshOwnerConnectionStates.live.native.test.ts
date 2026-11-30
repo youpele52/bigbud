@@ -3,7 +3,7 @@ import { readdir } from "node:fs/promises";
 import { expect, it } from "vitest";
 
 import { withProductionV2Owner } from "../provider/Layers/OpencodeV2/ServerManager.sshOwner.production.native.fixture.ts";
-import { isUnsentOwnerError } from "./sshOwnerPickerProof.client.session.queue.ts";
+import { isUnsentOwnerError } from "./sshOwnerClient.client.session.queue.ts";
 import {
   subscribeSshConnectionStates,
   tagDescriptorRuntimeId,
@@ -53,7 +53,7 @@ it.skipIf(!enabled)(
             return () => bound.listTerminalShells();
           case 2:
             return () =>
-              bound.probeProofWorkspaceReadiness({
+              bound.probeSshOwnerWorkspaceReadiness({
                 executionTargetId: id,
                 workspaceRoot: cwd,
               } as never);
@@ -66,7 +66,7 @@ it.skipIf(!enabled)(
       const creates = Array.from(
         { length: 6 },
         (_, index) => () =>
-          bound.createProofWorkspaceFile({
+          bound.createSshOwnerWorkspaceFile({
             executionTargetId: id,
             workspaceRoot: cwd,
             relativePath: `burst-${index}.txt`,
@@ -74,7 +74,7 @@ it.skipIf(!enabled)(
           } as never),
       );
       const terminal = async () => {
-        const reservation = await bound.prepareProofTerminal({
+        const reservation = await bound.prepareSshOwnerTerminal({
           cwd,
           threadId: "thread",
           terminalId: "burst",
@@ -82,9 +82,9 @@ it.skipIf(!enabled)(
           rows: 24,
           shell: "/bin/sh",
         });
-        await bound.openReservedProofTerminal(reservation.lease);
-        await bound.writeProofTerminalInput(reservation.lease, 1, Buffer.from("echo burst\n"));
-        await bound.closeProofTerminal(reservation.lease);
+        await bound.openReservedSshOwnerTerminal(reservation.lease);
+        await bound.writeSshOwnerTerminalInput(reservation.lease, 1, Buffer.from("echo burst\n"));
+        await bound.closeSshOwnerTerminal(reservation.lease);
       };
       const results = await Promise.allSettled(
         [...mixed, ...creates, terminal].map((call) => call()),

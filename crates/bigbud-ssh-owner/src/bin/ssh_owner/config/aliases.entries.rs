@@ -6,7 +6,7 @@ use super::*;
 pub(super) fn resolve(
     discovery: &Discovery,
     facts: &RouteFacts,
-) -> Result<Vec<ProofAliasEntry>, ConfigFailure> {
+) -> Result<Vec<AliasEntry>, ConfigFailure> {
     discovery
         .aliases
         .iter()
@@ -18,7 +18,7 @@ fn resolve_one(
     discovery: &Discovery,
     facts: &RouteFacts,
     alias: &AliasName,
-) -> Result<ProofAliasEntry, ConfigFailure> {
+) -> Result<AliasEntry, ConfigFailure> {
     let mut settings = Settings::default();
     let mut refusal: Option<ConfigDiagnostic> = None;
     'stanzas: for stanza in &discovery.stanzas {
@@ -69,7 +69,7 @@ fn entry(
     settings: &Settings,
     route: Route<'_>,
     unsupported: Option<ConfigDiagnostic>,
-) -> Result<ProofAliasEntry, ConfigFailure> {
+) -> Result<AliasEntry, ConfigFailure> {
     let jump_hops = settings
         .jump
         .as_ref()
@@ -91,7 +91,7 @@ fn entry(
         }
         Ok(value.to_owned())
     };
-    Ok(ProofAliasEntry {
+    Ok(AliasEntry {
         alias: metadata(&alias.name)?,
         host_name: metadata(route.host)?,
         port: u32::from(route.port),
@@ -101,7 +101,7 @@ fn entry(
         jump_hops,
         source: alias.source.identifier().to_owned(),
         line: alias.line as u32,
-        unsupported: unsupported.map(|site| ProofAliasUnsupported {
+        unsupported: unsupported.map(|site| AliasUnsupported {
             reason: site.directive.identifier().to_ascii_lowercase(),
             remedy: site.remedy().to_owned(),
             source: site.source.identifier().to_owned(),

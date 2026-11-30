@@ -111,8 +111,12 @@ const stringField = (value: unknown, key: string): string | undefined => {
   return typeof field === "string" ? field : undefined;
 };
 
-/** SSH owner errors (`PickerProofOwnerError`, `SshOwnerOperationError`) by name, any instance. */
-const SSH_OWNER_ERROR_NAMES = new Set(["PickerProofOwnerError", "SshOwnerOperationError"]);
+/** SSH owner errors by name, including the legacy owner-error name, across module instances. */
+const SSH_OWNER_ERROR_NAMES = new Set([
+  "SshOwnerClientOwnerError",
+  "PickerProofOwnerError",
+  "SshOwnerOperationError",
+]);
 /** Owner codes that mean the target itself cannot be reached right now. */
 const SSH_OWNER_UNREACHABLE_CODES = new Set([
   "transportLost",

@@ -13,7 +13,7 @@ fn transition(owner: &mut Owner, id: u8, disconnect: bool, seq: u64) -> TestResu
         Operation::Connect(Empty {})
     };
     let request = grant(owner, id, operation);
-    let ack = frames([Payload::ProofStorageResult(ProofStorageResult {
+    let ack = frames([Payload::ProofStorageResult(StorageResult {
         request_id: request.request_id.clone(),
         seq,
         committed: true,

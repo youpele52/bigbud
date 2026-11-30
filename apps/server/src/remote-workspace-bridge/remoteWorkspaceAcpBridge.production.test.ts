@@ -27,15 +27,15 @@ function setup() {
   const bound = {
     ...shell.client,
     generation: Uint8Array.of(7),
-    probeProofWorkspaceReadiness: vi.fn(),
-    readProofWorkspaceFile: vi.fn(async (_: unknown) => ({
+    probeSshOwnerWorkspaceReadiness: vi.fn(),
+    readSshOwnerWorkspaceFile: vi.fn(async (_: unknown) => ({
       data,
       sizeBytes: data.length,
       truncated: false,
     })),
-    writeProofWorkspaceFile: vi.fn(async (_: unknown) => undefined),
-    createProofWorkspaceDirectory: vi.fn(),
-    deleteProofWorkspaceEntry: vi.fn(),
+    writeSshOwnerWorkspaceFile: vi.fn(async (_: unknown) => undefined),
+    createSshOwnerWorkspaceDirectory: vi.fn(),
+    deleteSshOwnerWorkspaceEntry: vi.fn(),
   };
   const live = {
     handle: { ownerEpoch: Uint8Array.of(1), target: () => bound },
@@ -94,7 +94,7 @@ it("composes owner reads, writes and the approved pwd terminal on the exact targ
     await expect(
       call("handleWriteTextFile", { sessionId: "acp-1", path, content: "new" }),
     ).resolves.toEqual({});
-    expect(bound.writeProofWorkspaceFile).toHaveBeenCalledWith(
+    expect(bound.writeSshOwnerWorkspaceFile).toHaveBeenCalledWith(
       expect.objectContaining({
         executionTargetId: targetId,
         workspaceRoot,

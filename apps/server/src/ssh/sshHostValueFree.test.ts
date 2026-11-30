@@ -10,13 +10,13 @@ import { toDispatchCommandError } from "../ws/wsDispatchCommandError.ts";
 import { OrchestrationCommandInvariantError } from "../orchestration/Errors.ts";
 import { NativeSshPtyHostLostError } from "../terminal/Services/PTY.ts";
 import { shellInventoryUnavailableDetail } from "../terminal/Layers/Manager.shell.inventory.ts";
-import { hostFenceError } from "./sshOwnerPickerProof.client.session.targetGate.helpers.ts";
-import { nameFolderRefusalHost } from "./sshOwnerPickerProof.client.workspace.hostNamed.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
-import { terminalAdapterMessages } from "./sshOwnerPickerProof.terminalAdapter.types.ts";
+import { hostFenceError } from "./sshOwnerClient.client.session.targetGate.helpers.ts";
+import { nameFolderRefusalHost } from "./sshOwnerClient.client.workspace.hostNamed.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";
+import { terminalAdapterMessages } from "./sshOwnerClient.terminalAdapter.types.ts";
 import { ownerShellError } from "./sshShellRunner.owner.ts";
 import { sshRpcFailure } from "./sshErrorDetails.ts";
-import { credentialPromptFor } from "./sshOwnerPickerProof.client.credentialPrompt.ts";
+import { credentialPromptFor } from "./sshOwnerClient.client.credentialPrompt.ts";
 import {
   buildSshHostTrustRequiredMessage,
   buildSshKeyPassphraseRequiredMessage,
@@ -51,7 +51,7 @@ describe("value-free SSH server messages", () => {
         "sessionQuota",
       ].map((code) => ownerShellError(coded(code))),
       (
-        nameFolderRefusalHost(new PickerProofOwnerError("workspacePathDenied"), {
+        nameFolderRefusalHost(new SshOwnerClientOwnerError("workspacePathDenied"), {
           executionTargetId: target,
         }) as Error
       ).message,
@@ -70,7 +70,7 @@ describe("value-free SSH sign-in prompts and errors", () => {
 
   it("keeps prompt texts free of the destination, key path and challenges", async () => {
     const passphrase = (await credentialPromptFor(
-      new PickerProofOwnerError("credentialRequired"),
+      new SshOwnerClientOwnerError("credentialRequired"),
       { kind: "credentialLock" },
       target,
       async () =>

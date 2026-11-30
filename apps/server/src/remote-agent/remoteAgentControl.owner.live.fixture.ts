@@ -7,7 +7,7 @@ import {
   withProductionV2Owner,
   type ExternalV2Target,
 } from "../provider/Layers/OpencodeV2/ServerManager.sshOwner.production.native.fixture.ts";
-import type { PickerProofBoundTarget } from "../ssh/sshOwnerPickerProof.client.session.types.ts";
+import type { SshOwnerClientBoundTarget } from "../ssh/sshOwnerClient.client.session.types.ts";
 import type { SshOwnerProductionRegistration } from "../ssh/sshOwnerProductionRegistry.ts";
 import {
   canonicalizeRemoteAgentArtifact,
@@ -135,7 +135,7 @@ export function harnessShell(target: ExternalV2Target, script: string, input?: U
 }
 
 export interface OwnerLive {
-  readonly bound: PickerProofBoundTarget;
+  readonly bound: SshOwnerClientBoundTarget;
   readonly targetId: string;
   readonly live: RemoteAgentOwnerControlDependencies;
 }

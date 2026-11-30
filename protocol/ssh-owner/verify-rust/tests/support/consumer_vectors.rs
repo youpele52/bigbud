@@ -2,11 +2,10 @@ use std::collections::BTreeMap;
 
 use super::{assert_frame, reply, request, v1};
 use v1::{
-    Empty, Error, ErrorCode, ProofHealth, ProofWorkspaceContentMatches,
-    ProofWorkspaceContentSearch, ProofWorkspaceGit, ProofWorkspaceGitAction,
-    ProofWorkspaceGitOutcome, ProofWorkspaceGitResult, ProofWorkspaceIndex,
-    ProofWorkspaceIndexResult, ProofWorkspaceIndexedEntry, ProofWorkspaceList, ProofWorkspaceMatch,
-    ProofWorkspaceSnapshotResult, ProofWorkspaceWrite, reply::Outcome, request::Operation,
+    Empty, Error, ErrorCode, Health, ProofWorkspaceGitAction, ProofWorkspaceGitOutcome,
+    WorkspaceContentMatches, WorkspaceContentSearch, WorkspaceGit, WorkspaceGitResult,
+    WorkspaceIndex, WorkspaceIndexResult, WorkspaceIndexedEntry, WorkspaceList, WorkspaceMatch,
+    WorkspaceSnapshotResult, WorkspaceWrite, reply::Outcome, request::Operation,
 };
 
 pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
@@ -15,64 +14,56 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     assert_frame(
         values,
         "proof_git_tracked_push",
-        request(Operation::GitTrackedPush(Box::new(
-            v1::ProofGitTrackedPush {
-                repository: Some(v1::ProofGitPushRepository {
-                    worktree: worktree.into(),
-                    git_dir: git_dir.clone(),
-                    common_dir: git_dir,
-                }),
-                remote_name: "origin".into(),
-                source_ref: "refs/heads/main".into(),
-                destination_ref: "refs/heads/main".into(),
-                source_oid: "1".repeat(40),
-                destination: Some(v1::ProofGitPushDestination {
-                    effective_url: "ssh://picker@127.0.0.1:22222/receive.git".into(),
-                    execution_target_id: "ssh:fixture-target".into(),
-                    target_generation: vec![82; 32],
-                    host: "127.0.0.1".into(),
-                    user: "picker".into(),
-                    port: 22222,
-                    repository_path: "/receive.git".into(),
-                    expected_old_oid: "2".repeat(40),
-                }),
-                timeout_ms: 30_000,
-            },
-        ))),
+        request(Operation::GitTrackedPush(Box::new(v1::GitTrackedPush {
+            repository: Some(v1::GitPushRepository {
+                worktree: worktree.into(),
+                git_dir: git_dir.clone(),
+                common_dir: git_dir,
+            }),
+            remote_name: "origin".into(),
+            source_ref: "refs/heads/main".into(),
+            destination_ref: "refs/heads/main".into(),
+            source_oid: "1".repeat(40),
+            destination: Some(v1::GitPushDestination {
+                effective_url: "ssh://picker@127.0.0.1:22222/receive.git".into(),
+                execution_target_id: "ssh:fixture-target".into(),
+                target_generation: vec![82; 32],
+                host: "127.0.0.1".into(),
+                user: "picker".into(),
+                port: 22222,
+                repository_path: "/receive.git".into(),
+                expected_old_oid: "2".repeat(40),
+            }),
+            timeout_ms: 30_000,
+        }))),
     );
     assert_frame(
         values,
         "proof_git_tracked_push_reply",
-        reply(Outcome::ProofGitTrackedPush(
-            v1::ProofGitTrackedPushReceipt {
-                status: v1::ProofGitTrackedPushStatus::Accepted.into(),
-            },
-        )),
+        reply(Outcome::ProofGitTrackedPush(v1::GitTrackedPushReceipt {
+            status: v1::ProofGitTrackedPushStatus::Accepted.into(),
+        })),
     );
     assert_frame(
         values,
         "proof_deployment_completion_request",
-        request(Operation::DeploymentCompletion(
-            v1::ProofDeploymentCompletion {
-                deployment_request_id: "2e789a0b-6e7b-411b-8d34-4107f1c18902".into(),
-                authority_id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
-            },
-        )),
+        request(Operation::DeploymentCompletion(v1::DeploymentCompletion {
+            deployment_request_id: "2e789a0b-6e7b-411b-8d34-4107f1c18902".into(),
+            authority_id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into(),
+        })),
     );
     assert_frame(
         values,
         "proof_deployment_request",
-        request(Operation::DeploymentHostProbe(
-            v1::ProofDeploymentHostProbe {
-                deployment_request_id: "2e789a0b-6e7b-411b-8d34-4107f1c18902".into(),
-            },
-        )),
+        request(Operation::DeploymentHostProbe(v1::DeploymentHostProbe {
+            deployment_request_id: "2e789a0b-6e7b-411b-8d34-4107f1c18902".into(),
+        })),
     );
     assert_frame(
         values,
         "proof_deployment_reply",
         reply(Outcome::ProofDeploymentHostResult(
-            v1::ProofDeploymentHostResult {
+            v1::DeploymentHostResult {
                 code: Some(70),
                 stdout: String::new(),
                 stderr: "synthetic failure\n".into(),
@@ -83,7 +74,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     assert_frame(
         values,
         "proof_deployment_action",
-        request(Operation::DeploymentAction(v1::ProofDeploymentAction {
+        request(Operation::DeploymentAction(v1::DeploymentAction {
             request_id: "2e789a0b-6e7b-411b-8d34-4107f1c18902".into(),
             kind: v1::ProofDeploymentActionKind::Publish.into(),
             install_name: "1.2.3-aarch64-unknown-linux-gnu-0011223344556677".into(),
@@ -96,7 +87,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
             enable_boot: false,
             node_path: "bin/node".into(),
             entry_path: "app/entry.mjs".into(),
-            pins: vec![v1::ProofDeploymentPinnedFile {
+            pins: vec![v1::DeploymentPinnedFile {
                 path: "bin/node".into(),
                 sha256: "d".repeat(64),
             }],
@@ -106,7 +97,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         values,
         "proof_deployment_action_result",
         reply(Outcome::ProofDeploymentHostResult(
-            v1::ProofDeploymentHostResult {
+            v1::DeploymentHostResult {
                 code: Some(0),
                 stdout: "published\n".into(),
                 stderr: String::new(),
@@ -162,7 +153,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         assert_frame(
             values,
             name,
-            request(Operation::WorkspaceGit(ProofWorkspaceGit {
+            request(Operation::WorkspaceGit(WorkspaceGit {
                 workspace_root: "/fixture/root".into(),
                 action: action.into(),
                 paths: Vec::new(),
@@ -205,7 +196,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         assert_frame(
             values,
             name,
-            request(Operation::WorkspaceGit(ProofWorkspaceGit {
+            request(Operation::WorkspaceGit(WorkspaceGit {
                 workspace_root: "/tmp/bigbud-picker-linux-Fixture/client".into(),
                 action: action.into(),
                 paths,
@@ -220,7 +211,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         assert_frame(
             values,
             name,
-            reply(Outcome::ProofWorkspaceGit(ProofWorkspaceGitResult {
+            reply(Outcome::ProofWorkspaceGit(WorkspaceGitResult {
                 code: Some(code),
                 stdout: stdout.into(),
                 stderr: stderr.into(),
@@ -242,7 +233,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         assert_frame(
             values,
             name,
-            reply(Outcome::ProofWorkspaceGit(ProofWorkspaceGitResult {
+            reply(Outcome::ProofWorkspaceGit(WorkspaceGitResult {
                 code: None,
                 stdout: String::new(),
                 stderr: String::new(),
@@ -254,20 +245,20 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     for (name, operation) in [
         (
             "proof_snapshot_request",
-            Operation::WorkspaceSnapshot(ProofWorkspaceList {
+            Operation::WorkspaceSnapshot(WorkspaceList {
                 workspace_root: "/fixture/root".into(),
                 relative_dir: "watched".into(),
             }),
         ),
         (
             "proof_index_request",
-            Operation::WorkspaceIndex(ProofWorkspaceIndex {
+            Operation::WorkspaceIndex(WorkspaceIndex {
                 workspace_root: "/fixture/root".into(),
             }),
         ),
         (
             "proof_write_request",
-            Operation::WorkspaceWrite(ProofWorkspaceWrite {
+            Operation::WorkspaceWrite(WorkspaceWrite {
                 workspace_root: "/fixture/root".into(),
                 relative_path: "dir/a.txt".into(),
                 contents: b"a\0b".to_vec(),
@@ -275,7 +266,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         ),
         (
             "proof_search_request",
-            Operation::WorkspaceContentSearch(ProofWorkspaceContentSearch {
+            Operation::WorkspaceContentSearch(WorkspaceContentSearch {
                 workspace_root: "/fixture/root".into(),
                 query: "abc.(".into(),
                 limit: 5,
@@ -288,19 +279,19 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     for (name, outcome) in [
         (
             "proof_snapshot_reply",
-            Outcome::ProofWorkspaceSnapshot(ProofWorkspaceSnapshotResult {
+            Outcome::ProofWorkspaceSnapshot(WorkspaceSnapshotResult {
                 digest: "a".repeat(64),
             }),
         ),
         (
             "proof_index_reply",
-            Outcome::ProofWorkspaceIndex(ProofWorkspaceIndexResult {
+            Outcome::ProofWorkspaceIndex(WorkspaceIndexResult {
                 entries: vec![
-                    ProofWorkspaceIndexedEntry {
+                    WorkspaceIndexedEntry {
                         path: "dir".into(),
                         directory: true,
                     },
-                    ProofWorkspaceIndexedEntry {
+                    WorkspaceIndexedEntry {
                         path: "dir/a.txt".into(),
                         directory: false,
                     },
@@ -314,8 +305,8 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         ),
         (
             "proof_search_reply",
-            Outcome::ProofWorkspaceContentMatches(ProofWorkspaceContentMatches {
-                matches: vec![ProofWorkspaceMatch {
+            Outcome::ProofWorkspaceContentMatches(WorkspaceContentMatches {
+                matches: vec![WorkspaceMatch {
                     path: "dir/a.txt".into(),
                     line: 2,
                     column: Some(1),
@@ -326,11 +317,11 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         ),
         (
             "proof_health_success",
-            Outcome::ProofHealth(ProofHealth { reachable: true }),
+            Outcome::ProofHealth(Health { reachable: true }),
         ),
         (
             "proof_health_unreachable",
-            Outcome::ProofHealth(ProofHealth { reachable: false }),
+            Outcome::ProofHealth(Health { reachable: false }),
         ),
         (
             "error_workspace_write_failed",

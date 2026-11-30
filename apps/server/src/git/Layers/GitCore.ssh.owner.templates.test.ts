@@ -2,8 +2,8 @@ import { Effect, Path } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
 import { WireWriter } from "../../remote-agent/remoteAgentProtocol.codec.wire.ts";
-import { writeWorkspaceGit } from "../../ssh/sshOwnerPickerProof.codec.git.ts";
-import { proofRequestPolicy } from "../../ssh/sshOwnerPickerProof.client.requestPolicy.ts";
+import { writeWorkspaceGit } from "../../ssh/sshOwnerClient.codec.git.ts";
+import { sshOwnerRequestPolicy } from "../../ssh/sshOwnerClient.client.requestPolicy.ts";
 import type { ExecuteGitResult } from "../Services/GitCore.ts";
 import { makeRemoteGitOps } from "./GitCore.remoteOps.ts";
 import type { DirectWorkspaceGitTemplateRequest } from "./GitCore.ssh.owner.ts";
@@ -133,7 +133,7 @@ describe("direct SSH branch, commit, worktree and range Git (B)", () => {
     expect(hex).toContain("102e"); // action 46
     expect(hex).toContain(`4203${Buffer.from("msg").toString("hex")}`);
     const policy = (action: string) =>
-      proofRequestPolicy({
+      sshOwnerRequestPolicy({
         kind: "proofWorkspaceGit",
         workspaceRoot: cwd,
         action: action as "commit",

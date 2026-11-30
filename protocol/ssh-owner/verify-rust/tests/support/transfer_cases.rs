@@ -1,12 +1,11 @@
 use super::cases::Fixture;
 use super::v1::{
-    PeerRelayOpen, ProofPackagedRsync, ProofTerminalOpen, ProofTransferScope, ProofTransferStream,
-    RunThreadShell,
+    PackagedRsync, PeerRelayOpen, RunThreadShell, TerminalOpen, TransferScope, TransferStream,
 };
 use super::*;
 
-fn transfer_scope() -> ProofTransferScope {
-    ProofTransferScope {
+fn transfer_scope() -> TransferScope {
+    TransferScope {
         transfer_id: vec![0x11; 32],
         target_id: "fixture-target".into(),
         target_generation: vec![3],
@@ -15,7 +14,7 @@ fn transfer_scope() -> ProofTransferScope {
 }
 
 fn stream() -> Operation {
-    Operation::TransferStream(ProofTransferStream {
+    Operation::TransferStream(TransferStream {
         scope: Some(transfer_scope()),
         operands: None,
         launch_attempt: None,
@@ -23,8 +22,8 @@ fn stream() -> Operation {
 }
 
 fn packaged_rsync() -> Operation {
-    Operation::PackagedRsync(ProofPackagedRsync {
-        scope: Some(ProofTransferScope {
+    Operation::PackagedRsync(PackagedRsync {
+        scope: Some(TransferScope {
             auth_mode: 1,
             ..transfer_scope()
         }),
@@ -34,7 +33,7 @@ fn packaged_rsync() -> Operation {
 }
 
 fn pty() -> Operation {
-    Operation::OpenTerminal(ProofTerminalOpen { lease: Vec::new() })
+    Operation::OpenTerminal(TerminalOpen { lease: Vec::new() })
 }
 
 fn thread_shell() -> Operation {

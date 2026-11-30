@@ -12,9 +12,9 @@ import {
   ownerFailure,
   SshOwnerOperationError,
 } from "./sshOwnerOperation.errors.ts";
-import type { PickerProofProxyApprovalClient } from "./sshOwnerPickerProof.client.proxyApproval.ts";
-import type { ProxyCommandApproval } from "./sshOwnerPickerProof.codec.proxyApproval.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
+import type { SshOwnerClientProxyApprovalClient } from "./sshOwnerClient.client.proxyApproval.ts";
+import type { ProxyCommandApproval } from "./sshOwnerClient.codec.proxyApproval.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";
 import type { SshOwnerTargetDescriptor } from "./sshOwnerProductionClient.launch.ts";
 import {
   readSshOwnerProductionOwner,
@@ -48,15 +48,15 @@ const MAX_PENDING = 64;
 
 type ProductionRead = () => SshOwnerProductionRegistration | undefined;
 
-const approvalClient = (read: ProductionRead): PickerProofProxyApprovalClient => {
+const approvalClient = (read: ProductionRead): SshOwnerClientProxyApprovalClient => {
   const client = read()?.handle.proxyApprovals;
-  if (!client) throw ownerFailure(new PickerProofOwnerError("ownerUnavailable"));
+  if (!client) throw ownerFailure(new SshOwnerClientOwnerError("ownerUnavailable"));
   return client;
 };
 
 /** Whether an owner failure is one this module turns into a prompt or a named refusal. */
-export const isProxyApprovalFailure = (error: unknown): error is PickerProofOwnerError =>
-  error instanceof PickerProofOwnerError &&
+export const isProxyApprovalFailure = (error: unknown): error is SshOwnerClientOwnerError =>
+  error instanceof SshOwnerClientOwnerError &&
   (PROXY_CODES.has(error.code) || error.code === "directiveRefused");
 
 function challengeOf(approval: ProxyCommandApproval, challengeId: string) {
@@ -96,7 +96,7 @@ function raise(targetId: string, approval: ProxyCommandApproval): void {
 export async function proxyApprovalRequired(
   descriptor: SshOwnerTargetDescriptor,
   targetId: string,
-  error: PickerProofOwnerError,
+  error: SshOwnerClientOwnerError,
   read: ProductionRead = readSshOwnerProductionOwner,
 ): Promise<never> {
   if (descriptor.kind !== "alias") throw ownerFailure(error);
@@ -118,9 +118,9 @@ export async function approveProductionSshProxyCommand(
     raise(pending.targetId, await approvalClient(read).approve(pending.ownerToken));
     return { message: "SSH command approved." };
   } catch (error) {
-    if (error instanceof PickerProofOwnerError && error.code === "operationDenied")
+    if (error instanceof SshOwnerClientOwnerError && error.code === "operationDenied")
       throw invalidChallenge();
-    throw error instanceof PickerProofOwnerError ? ownerFailure(error) : error;
+    throw error instanceof SshOwnerClientOwnerError ? ownerFailure(error) : error;
   }
 }
 

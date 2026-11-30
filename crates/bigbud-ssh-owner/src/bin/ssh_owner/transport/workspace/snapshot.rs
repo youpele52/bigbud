@@ -70,8 +70,8 @@ if [ "$#" -gt 0 ]; then snapshot_batch "$@" || exit 1; fi
 
 pub(in super::super) fn snapshot(
     transport: &Transport,
-    operand: &v1::ProofWorkspaceList,
-) -> Result<v1::ProofWorkspaceSnapshotResult, ErrorCode> {
+    operand: &v1::WorkspaceList,
+) -> Result<v1::WorkspaceSnapshotResult, ErrorCode> {
     let remote = snapshot_command(transport, operand)?;
     decode(run(transport, &remote, DEADLINE, CAPTURE_LIMIT)?)
 }
@@ -86,9 +86,9 @@ impl Transport {
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(in super::super) fn snapshot_cancellable(
     transport: &Transport,
-    operand: &v1::ProofWorkspaceList,
+    operand: &v1::WorkspaceList,
     cancelled: impl Fn() -> bool,
-) -> Result<v1::ProofWorkspaceSnapshotResult, ErrorCode> {
+) -> Result<v1::WorkspaceSnapshotResult, ErrorCode> {
     let remote = snapshot_command(transport, operand)?;
     if cancelled() {
         return Err(ErrorCode::ListCancelled);
@@ -104,7 +104,7 @@ fn run_cancellable(
     command: std::process::Command,
     deadline: std::time::Instant,
     cancelled: impl Fn() -> bool,
-) -> Result<v1::ProofWorkspaceSnapshotResult, ErrorCode> {
+) -> Result<v1::WorkspaceSnapshotResult, ErrorCode> {
     let output = process::run_picker_cancellable(
         process::clean(command),
         deadline,
@@ -125,7 +125,7 @@ fn run_cancellable(
 
 fn snapshot_command(
     transport: &Transport,
-    operand: &v1::ProofWorkspaceList,
+    operand: &v1::WorkspaceList,
 ) -> Result<String, ErrorCode> {
     let root = validate_path(
         super::root_authority(transport, &operand.workspace_root),
@@ -136,7 +136,7 @@ fn snapshot_command(
     Ok(workspace_command(SCRIPT, root, &operand.relative_dir))
 }
 
-fn decode(output: process::Output) -> Result<v1::ProofWorkspaceSnapshotResult, ErrorCode> {
+fn decode(output: process::Output) -> Result<v1::WorkspaceSnapshotResult, ErrorCode> {
     match output.status.code() {
         Some(0) => parse(&output.stdout, output.truncated),
         Some(3) => Err(ErrorCode::WorkspacePathDenied),
@@ -146,7 +146,7 @@ fn decode(output: process::Output) -> Result<v1::ProofWorkspaceSnapshotResult, E
     }
 }
 
-fn parse(bytes: &[u8], truncated: bool) -> Result<v1::ProofWorkspaceSnapshotResult, ErrorCode> {
+fn parse(bytes: &[u8], truncated: bool) -> Result<v1::WorkspaceSnapshotResult, ErrorCode> {
     let failed = ErrorCode::WorkspaceReadFailed;
     if truncated || bytes.len() > CAPTURE_LIMIT {
         return Err(failed);
@@ -193,7 +193,7 @@ fn parse(bytes: &[u8], truncated: bool) -> Result<v1::ProofWorkspaceSnapshotResu
         digest.update(raw);
         previous = Some(name);
     }
-    Ok(v1::ProofWorkspaceSnapshotResult {
+    Ok(v1::WorkspaceSnapshotResult {
         digest: format!("{:x}", digest.finalize()),
     })
 }

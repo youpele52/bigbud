@@ -31,7 +31,7 @@ impl Drop for Fixture {
     }
 }
 
-fn run(root: &str, relative: &str, read: Read) -> Result<v1::ProofWorkspaceFile, ErrorCode> {
+fn run(root: &str, relative: &str, read: Read) -> Result<v1::WorkspaceFile, ErrorCode> {
     let mut command = Command::new("/bin/sh");
     command.args(["-c", &read.command(root, relative)]);
     let output = process::run(command, Instant::now() + READ_TIMEOUT, read.capture_limit())
@@ -104,7 +104,7 @@ fn workspace_binding_is_exact_and_rejects_non_normal_paths() {
 
 #[test]
 fn workspace_range_limits_fail_before_launch() {
-    let select = |offset, max_bytes| Selection::Range(v1::ProofFileRange { offset, max_bytes });
+    let select = |offset, max_bytes| Selection::Range(v1::FileRange { offset, max_bytes });
     assert!(Read::from_selection(Some(&select(MAX_SAFE_OFFSET, RANGE_LIMIT))).is_ok());
     for operand in [
         None,

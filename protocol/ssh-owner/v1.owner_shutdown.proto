@@ -16,8 +16,8 @@ package bigbud.ssh_owner.v1;
 //   4. removes its attach socket and exits. A watchdog hard-exits the process
 //      when graceful exit exceeds the owner's bounded deadline.
 //
-// Attach identity (ProofAttachProbe.expected_artifact_identity and
-// ProofAttachChallenge.owner_artifact_identity) is SHA-256 over
+// Attach identity (AttachProbe.expected_artifact_identity and
+// AttachChallenge.owner_artifact_identity) is SHA-256 over
 // "bigbud.ssh-owner.artifact.v1\0" || canonical executable path || "\0" ||
 // SHA-256(executable bytes), measured by the owner once at startup. An
 // authenticated attach that names another identity is refused with

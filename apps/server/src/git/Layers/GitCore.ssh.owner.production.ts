@@ -1,4 +1,4 @@
-import { workspaceGitForPickerProof } from "../../ssh/sshOwnerPickerProof.git.ts";
+import { workspaceGitForSshOwnerClient } from "../../ssh/sshOwnerClient.git.ts";
 import { readSshOwnerProductionOwner } from "../../ssh/sshOwnerProductionRegistry.ts";
 import {
   type ProductionOwnerSource,
@@ -21,12 +21,12 @@ export function makeProductionWorkspaceGitOwner(
   // The request's own signal (Effect interruption) reaches the target's waits and the queue.
   // Across an owner loss a never-sent request runs once on the respawned owner; a sent
   // mutation is never repeated (`withProductionShellTarget`).
-  type Git = ReturnType<typeof workspaceGitForPickerProof>;
+  type Git = ReturnType<typeof workspaceGitForSshOwnerClient>;
   const on = <A>(executionTargetId: string, signal: AbortSignal, use: (git: Git) => Promise<A>) =>
     withProductionShellTarget(
       owner,
       executionTargetId,
-      (bound) => use(workspaceGitForPickerProof(bound)),
+      (bound) => use(workspaceGitForSshOwnerClient(bound)),
       signal,
     );
   return {

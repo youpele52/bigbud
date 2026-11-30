@@ -5,9 +5,9 @@ import { connect, type Socket } from "node:net";
 import { pipeline } from "node:stream/promises";
 
 import { parseSshExecutionTarget } from "../ssh/sshExecutionTarget.ts";
-import type { DeploymentStepState } from "../ssh/sshOwnerPickerProof.codec.backend.ts";
+import type { DeploymentStepState } from "../ssh/sshOwnerClient.codec.backend.ts";
 import type { SshOwnerProductionRegistration } from "../ssh/sshOwnerProductionRegistry.ts";
-import { PickerProofOwnerError } from "../ssh/sshOwnerPickerProof.codec.wire.ts";
+import { SshOwnerClientOwnerError } from "../ssh/sshOwnerClient.codec.wire.ts";
 import {
   matchProductionDeploymentStep,
   type ProductionStep,
@@ -65,7 +65,7 @@ const REFUSED_BEFORE_DISPATCH = new Set([
 
 function ownerFailure(error: unknown) {
   if ((error as { _tag?: unknown })?._tag === "RemoteBackendDeploymentError") return error;
-  return error instanceof PickerProofOwnerError && REFUSED_BEFORE_DISPATCH.has(error.code)
+  return error instanceof SshOwnerClientOwnerError && REFUSED_BEFORE_DISPATCH.has(error.code)
     ? unavailable(`The SSH owner refused this deployment step (${error.code}).`)
     : unavailable(UNCONFIRMED);
 }

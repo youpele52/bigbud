@@ -9,7 +9,7 @@ use crate::{
     owner::{self, OwnerStartup, Pipe, TargetStartup},
     owner_pipe::encode_payload,
     transport::TransportConfig,
-    v1::{ErrorCode, Hello, ProofStorageSnapshot, frame::Payload},
+    v1::{ErrorCode, Hello, StorageSnapshot, frame::Payload},
 };
 use bigbud_ssh_owner::framing::Endpoint;
 use std::{
@@ -63,7 +63,7 @@ impl Fixture {
             profile_binding: vec![1],
             ..Hello::default()
         }));
-        input.extend(frame(Payload::ProofStorageSnapshot(ProofStorageSnapshot {
+        input.extend(frame(Payload::ProofStorageSnapshot(StorageSnapshot {
             target_id: TARGET.into(),
             writer_epoch: "writer".into(),
             seq: 1,

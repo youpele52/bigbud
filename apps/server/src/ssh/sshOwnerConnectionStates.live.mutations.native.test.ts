@@ -38,7 +38,7 @@ it.skipIf(!enabled)(
       await bound.listRemoteFolders({ executionTargetId: id, path: cwd });
 
       // 1. A real login PTY: output arrives, and the launch witness is filtered out of it.
-      const reservation = await bound.prepareProofTerminal({
+      const reservation = await bound.prepareSshOwnerTerminal({
         cwd,
         threadId: "thread",
         terminalId: "pane",
@@ -46,12 +46,16 @@ it.skipIf(!enabled)(
         rows: 30,
         shell: "/bin/sh",
       });
-      const opened = await bound.openReservedProofTerminal(reservation.lease);
-      await bound.writeProofTerminalInput(reservation.lease, 1, Buffer.from("echo bb-live-ok\n"));
+      const opened = await bound.openReservedSshOwnerTerminal(reservation.lease);
+      await bound.writeSshOwnerTerminalInput(
+        reservation.lease,
+        1,
+        Buffer.from("echo bb-live-ok\n"),
+      );
       let raw = "";
       const deadline = Date.now() + 15_000;
       while (!raw.includes("bb-live-ok\r\n") && Date.now() < deadline) {
-        const cut = await bound.replayProofTerminal(reservation.lease, 0);
+        const cut = await bound.replaySshOwnerTerminal(reservation.lease, 0);
         raw = cut.chunks.map((chunk) => text(chunk.data)).join("");
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
@@ -66,13 +70,13 @@ it.skipIf(!enabled)(
       });
       expect(shown).toContain("bb-live-ok");
       expect(shown).not.toContain(LOGIN_PTY_WITNESS);
-      await bound.closeProofTerminal(reservation.lease);
+      await bound.closeSshOwnerTerminal(reservation.lease);
 
       // 2. An unsafe mutation sent while the network is down: one typed failure, never resent.
       dropNetwork(sshd.configPath);
       setTimeout(() => sshd.start(), 1_500);
       const create = await bound
-        .createProofWorkspaceFile({
+        .createSshOwnerWorkspaceFile({
           executionTargetId: id,
           workspaceRoot: cwd,
           relativePath: "live-mutation.txt",

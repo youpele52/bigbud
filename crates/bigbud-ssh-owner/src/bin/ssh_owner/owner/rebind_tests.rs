@@ -5,7 +5,7 @@ use super::*;
 use crate::{
     owner_pipe::{decode_payload, encode_payload},
     startup_bindings::PosixPickerFixture,
-    v1::{ListFolders, ProofStorageSnapshot},
+    v1::{ListFolders, StorageSnapshot},
 };
 use bigbud_ssh_owner::framing::{Endpoint, FrameError};
 use std::{fs, net::Ipv4Addr, os::unix::fs::DirBuilderExt, path::PathBuf};
@@ -122,12 +122,10 @@ fn snapshot_fixture_scopes_cancellation_to_one_admitted_request() {
         owner.validate(&request).err(),
         Some(ErrorCode::OperationDenied)
     );
-    request.operation = Some(Operation::WorkspaceSnapshot(
-        crate::v1::ProofWorkspaceList {
-            workspace_root: workspace.to_str().unwrap().into(),
-            relative_dir: String::new(),
-        },
-    ));
+    request.operation = Some(Operation::WorkspaceSnapshot(crate::v1::WorkspaceList {
+        workspace_root: workspace.to_str().unwrap().into(),
+        relative_dir: String::new(),
+    }));
     let generation = std::mem::take(&mut request.target_generation);
     assert_eq!(
         owner.validate(&request).err(),
@@ -172,7 +170,7 @@ fn input(frames: impl IntoIterator<Item = Payload>) -> Result<Vec<u8>, FrameErro
 }
 
 fn snapshot(writer: &str) -> Payload {
-    Payload::ProofStorageSnapshot(ProofStorageSnapshot {
+    Payload::ProofStorageSnapshot(StorageSnapshot {
         target_id: TARGET.into(),
         writer_epoch: writer.into(),
         seq: 1,

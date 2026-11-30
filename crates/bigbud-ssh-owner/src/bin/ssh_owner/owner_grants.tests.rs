@@ -148,7 +148,7 @@ fn dispatch(
 fn polling_reads_never_exhaust_the_dispatched_id_ledger() {
     let now = Instant::now();
     let mut grants = Grants::default();
-    let status = Operation::TerminalStatus(crate::v1::ProofTerminalLease::default());
+    let status = Operation::TerminalStatus(crate::v1::TerminalLease::default());
     for id in 0..20_000 {
         assert_eq!(
             dispatch(&mut grants, id, &status, now),
@@ -192,7 +192,7 @@ fn request(id: u32) -> Request {
 }
 
 fn input() -> Operation {
-    Operation::TerminalInput(crate::v1::ProofTerminalInput::default())
+    Operation::TerminalInput(crate::v1::TerminalInput::default())
 }
 
 /// Security review F1–F3, F6: a full ledger refuses only new recorded work.
@@ -223,7 +223,7 @@ fn a_full_ledger_still_serves_fenced_verbs_and_teardown_and_frees_refused_grants
         Err(ErrorCode::OperationDenied)
     );
     // F1: terminals keep working while the ledger is full.
-    let status = Operation::TerminalStatus(crate::v1::ProofTerminalLease::default());
+    let status = Operation::TerminalStatus(crate::v1::TerminalLease::default());
     assert_eq!(dispatch(&mut grants, capacity + 1, &status, now), Ok(()));
     assert_eq!(dispatch(&mut grants, capacity + 2, &input(), now), Ok(()));
     assert_eq!(
@@ -231,7 +231,7 @@ fn a_full_ledger_still_serves_fenced_verbs_and_teardown_and_frees_refused_grants
         Err(ErrorCode::OwnerCapacity)
     );
     // F2: teardown has a reserve past the capacity, and is still recorded.
-    let close = Operation::CloseTerminal(crate::v1::ProofTerminalLease::default());
+    let close = Operation::CloseTerminal(crate::v1::TerminalLease::default());
     let shutdown = Operation::OwnerShutdown(Default::default());
     assert_eq!(dispatch(&mut grants, capacity + 4, &close, now), Ok(()));
     assert_eq!(dispatch(&mut grants, capacity + 5, &shutdown, now), Ok(()));
@@ -259,7 +259,7 @@ fn a_full_ledger_still_serves_fenced_verbs_and_teardown_and_frees_refused_grants
 fn fenced_verbs_keep_single_use_grants_and_a_recent_duplicate_window() {
     let now = Instant::now();
     let mut grants = Grants::default();
-    let status = Operation::TerminalStatus(crate::v1::ProofTerminalLease::default());
+    let status = Operation::TerminalStatus(crate::v1::TerminalLease::default());
     for (id, operation) in [(1, input()), (2, status)] {
         let mut req = request(id);
         req.grant = grants

@@ -14,7 +14,7 @@ import {
 import type {
   GitReceiveApproval,
   GitReceiveState,
-} from "../../ssh/sshOwnerPickerProof.codec.gitReceive.ts";
+} from "../../ssh/sshOwnerClient.codec.gitReceive.ts";
 import type { SshOwnerProductionRegistration } from "../../ssh/sshOwnerProductionRegistry.ts";
 import type { ExecuteGitInput } from "../Services/GitCore.ts";
 import { makeGitHelpers } from "./GitCoreExecutor.ts";

@@ -13,8 +13,8 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     assert_frame(
         values,
         "proof_opencode_open",
-        request(Operation::OpencodeOpen(v1::ProofOpencodeOpen {
-            scope: Some(v1::ProofProviderScope {
+        request(Operation::OpencodeOpen(v1::OpencodeOpen {
+            scope: Some(v1::ProviderScope {
                 thread_id: "thread-opencode".into(),
                 session_epoch: 7,
                 cwd: "/fixture/work".into(),
@@ -28,7 +28,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     assert_frame(
         values,
         "proof_opencode_service_open",
-        request(Operation::OpencodeOpen(v1::ProofOpencodeOpen {
+        request(Operation::OpencodeOpen(v1::OpencodeOpen {
             scope: None,
             lease: lease.clone(),
             service_scope: Some(v1::ProviderServiceScope {
@@ -42,7 +42,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     assert_frame(
         values,
         "proof_opencode_service_open_v2",
-        request(Operation::OpencodeOpen(v1::ProofOpencodeOpen {
+        request(Operation::OpencodeOpen(v1::OpencodeOpen {
             scope: None,
             lease: lease.clone(),
             service_scope: Some(v1::ProviderServiceScope {
@@ -56,14 +56,14 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     assert_frame(
         values,
         "proof_opencode_status",
-        request(Operation::OpencodeStatus(v1::ProofOpencodeLease {
+        request(Operation::OpencodeStatus(v1::OpencodeLease {
             lease: lease.clone(),
         })),
     );
     assert_frame(
         values,
         "proof_opencode_close",
-        request(Operation::OpencodeClose(v1::ProofOpencodeLease {
+        request(Operation::OpencodeClose(v1::OpencodeLease {
             lease: lease.clone(),
         })),
     );
@@ -82,7 +82,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         assert_frame(
             values,
             name,
-            reply(Outcome::ProofOpencode(v1::ProofOpencodeState {
+            reply(Outcome::ProofOpencode(v1::OpencodeState {
                 lease: lease.clone(),
                 phase: phase.into(),
                 local_port,
@@ -94,7 +94,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     assert_frame(
         values,
         "proof_opencode_ready_v2",
-        reply(Outcome::ProofOpencode(v1::ProofOpencodeState {
+        reply(Outcome::ProofOpencode(v1::OpencodeState {
             lease: lease.clone(),
             phase: v1::ProofOpencodePhase::Ready.into(),
             local_port: Some(49152),

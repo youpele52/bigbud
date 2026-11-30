@@ -25,7 +25,7 @@ fn retains_only_complete_records_and_applies_the_result_limit() {
     assert!(!full.truncated);
     assert_eq!(
         full.matches[0],
-        ProofWorkspaceMatch {
+        WorkspaceMatch {
             path: ".hidden/one".into(),
             line: 7,
             column: Some(3),
@@ -94,7 +94,7 @@ fn rejects_invalid_queries_and_maps_missing_ripgrep() {
     assert_eq!(ErrorCode::ProofRipgrepUnavailable as i32, 22);
 }
 
-fn run_local(root: &str, query: &str) -> Result<ProofWorkspaceContentMatches, ErrorCode> {
+fn run_local(root: &str, query: &str) -> Result<WorkspaceContentMatches, ErrorCode> {
     let mut local = Command::new("/bin/sh");
     local.args(["-c", &command(root, query)?]);
     let output = process::run(local, Instant::now() + TIMEOUT, CAPTURE_LIMIT)
@@ -138,7 +138,7 @@ fn real_ripgrep_uses_literal_arguments_hidden_files_and_legacy_exclusions() {
             assert!(!result.truncated);
             assert_eq!(
                 result.matches,
-                [ProofWorkspaceMatch {
+                [WorkspaceMatch {
                     path: ".visible".into(),
                     line: 1,
                     column: Some(4),

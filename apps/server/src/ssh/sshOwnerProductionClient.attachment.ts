@@ -3,7 +3,7 @@ import { constants } from "node:fs";
 import { lstat, mkdir, open, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
 import { isAbsolute, join, normalize } from "node:path";
 
-import { PROOF_TOKEN_BYTES } from "./sshOwnerPickerProof.codec.ts";
+import { PROOF_TOKEN_BYTES } from "./sshOwnerClient.codec.ts";
 import { SshOwnerClientError } from "./sshOwnerProductionClient.errors.ts";
 
 /**

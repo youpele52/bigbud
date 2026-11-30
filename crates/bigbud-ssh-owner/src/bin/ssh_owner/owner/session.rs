@@ -1,7 +1,7 @@
 use super::targets::Lanes;
 use super::{
-    Error, ErrorCode, Instant, Operation, Outcome, Owner, Payload, Pipe, ProofGrantReply, Read,
-    Reply, Request, RunResult, Write, protocol_error,
+    Error, ErrorCode, GrantReply, Instant, Operation, Outcome, Owner, Payload, Pipe, Read, Reply,
+    Request, RunResult, Write, protocol_error,
 };
 use crate::owner_grants::Binding;
 
@@ -33,7 +33,7 @@ impl Owner {
         }
     }
 
-    pub(super) fn issue(&mut self, request: Request) -> ProofGrantReply {
+    pub(super) fn issue(&mut self, request: Request) -> GrantReply {
         let grant = self.validate(&request).and_then(|operation| {
             // Resolution validates and caches the target; it dials nothing.
             let mut resolved = None;
@@ -73,7 +73,7 @@ impl Owner {
             Ok(token) => (token.to_vec(), ErrorCode::Unspecified),
             Err(error) => (Vec::new(), error),
         };
-        ProofGrantReply {
+        GrantReply {
             request_id: request.request_id,
             grant,
             error: error.into(),

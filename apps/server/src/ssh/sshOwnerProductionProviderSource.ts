@@ -1,4 +1,4 @@
-import type { PickerProofProductionProviderClient } from "./sshOwnerPickerProof.client.productionProvider.ts";
+import type { SshOwnerClientProductionProviderClient } from "./sshOwnerClient.client.productionProvider.ts";
 import {
   readSshOwnerProductionOwner,
   type SshOwnerProductionRegistration,
@@ -25,7 +25,7 @@ export interface ProductionProviderSourceOptions {
 export async function bindProductionProviderTarget(
   targetId: string,
   options: ProductionProviderSourceOptions = {},
-): Promise<PickerProofProductionProviderClient | undefined> {
+): Promise<SshOwnerClientProductionProviderClient | undefined> {
   const live = (options.production ?? readSshOwnerProductionOwner)();
   if (!live) return undefined;
   const descriptor = await live.descriptorFor(targetId);

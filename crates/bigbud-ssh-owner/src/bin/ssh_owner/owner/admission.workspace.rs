@@ -59,15 +59,15 @@ pub(super) fn production_terminal_verb(operation: &Operation) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::v1::{Empty, ProofWorkspaceGit, ProofWorkspaceList};
+    use crate::v1::{Empty, WorkspaceGit, WorkspaceList};
 
     #[test]
     fn admits_file_and_git_verbs_and_keeps_fixture_only_verbs_out() {
         assert!(production_workspace_verb(&Operation::WorkspaceList(
-            ProofWorkspaceList::default()
+            WorkspaceList::default()
         )));
         assert!(production_workspace_verb(&Operation::WorkspaceGit(
-            ProofWorkspaceGit::default()
+            WorkspaceGit::default()
         )));
         assert!(production_workspace_verb(&Operation::WorkspacePatch(
             Box::default()
@@ -78,10 +78,10 @@ mod tests {
     #[test]
     fn admits_w7_workspace_mode_and_system_status_in_production() {
         assert!(production_workspace_verb(&Operation::WorkspaceModeInspect(
-            crate::v1::ProofWorkspaceModeInspect::default()
+            crate::v1::WorkspaceModeInspect::default()
         )));
         assert!(production_workspace_verb(&Operation::WorkspaceModePublish(
-            crate::v1::ProofWorkspaceModePublish::default()
+            crate::v1::WorkspaceModePublish::default()
         )));
         assert!(production_terminal_verb(&Operation::SampleSystemStatus(
             crate::v1::SampleSystemStatus {}

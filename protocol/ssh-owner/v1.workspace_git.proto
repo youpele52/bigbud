@@ -2,7 +2,7 @@ syntax = "proto3";
 package bigbud.ssh_owner.v1;
 
 // Fixed read-only recipes; do not add arbitrary Git arguments here.
-message ProofWorkspaceGit {
+message WorkspaceGit {
   string workspace_root = 1;
   ProofWorkspaceGitAction action = 2;
   // Validated repository-relative operands for the fixed mutation recipes only.
@@ -112,7 +112,7 @@ enum ProofWorkspaceGitAction {
   PROOF_WORKSPACE_GIT_ACTION_WORKTREE_ADD_NEW_BRANCH_AT = 74;
 }
 
-message ProofWorkspaceGitResult {
+message WorkspaceGitResult {
   optional int32 code = 1;
   string stdout = 2;
   string stderr = 3;
@@ -131,23 +131,23 @@ enum ProofWorkspaceGitOutcome {
 
 // One destination only in the fixture. Bind all inputs to the trusted startup
 // approval and current owner generation before starting either child.
-message ProofGitTrackedPush {
-  ProofGitPushRepository repository = 1;
+message GitTrackedPush {
+  GitPushRepository repository = 1;
   string remote_name = 2;
   string source_ref = 3;
   string destination_ref = 4;
   string source_oid = 5;
-  ProofGitPushDestination destination = 6;
+  GitPushDestination destination = 6;
   uint32 timeout_ms = 7;
 }
 
-message ProofGitPushRepository {
+message GitPushRepository {
   string worktree = 1;
   string git_dir = 2;
   string common_dir = 3;
 }
 
-message ProofGitPushDestination {
+message GitPushDestination {
   string effective_url = 1;
   string execution_target_id = 2;
   bytes target_generation = 3;
@@ -158,7 +158,7 @@ message ProofGitPushDestination {
   string expected_old_oid = 8;
 }
 
-message ProofGitTrackedPushReceipt {
+message GitTrackedPushReceipt {
   ProofGitTrackedPushStatus status = 1;
 }
 

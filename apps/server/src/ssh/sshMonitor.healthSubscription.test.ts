@@ -111,7 +111,7 @@ describe("monitor composition", () => {
       async (_id, sample) => {
         samples += 1;
         return sample({
-          sampleCancellableProofHealth: async () => {
+          sampleCancellableSshOwnerHealth: async () => {
             samples += 1;
             return true;
           },

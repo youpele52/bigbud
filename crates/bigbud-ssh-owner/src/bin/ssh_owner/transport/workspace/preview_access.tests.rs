@@ -7,7 +7,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 
-fn run(root: &str, relative: &str, read: Read) -> Result<v1::ProofWorkspaceFile, ErrorCode> {
+fn run(root: &str, relative: &str, read: Read) -> Result<v1::WorkspaceFile, ErrorCode> {
     let mut command = Command::new("/bin/sh");
     command.args(["-c", &read.command(root, relative)]);
     let output = process::run(command, Instant::now() + READ_TIMEOUT, read.capture_limit())

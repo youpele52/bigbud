@@ -204,7 +204,7 @@ impl Transport {
     /// Read-only alias discovery over this owner's bound config scope. The
     /// caller has already authenticated and consumed a control grant; discovery
     /// itself opens no socket and starts no process.
-    pub(super) fn list_aliases(&self) -> Result<v1::ProofAliases, ErrorCode> {
+    pub(super) fn list_aliases(&self) -> Result<v1::Aliases, ErrorCode> {
         let Some((path, _alias)) = &self.config.alias_config else {
             return Err(ErrorCode::ConfigUnsupported);
         };
@@ -310,7 +310,7 @@ impl Transport {
         })
     }
 
-    pub(super) fn sample_health(&self) -> Result<v1::ProofHealth, ErrorCode> {
+    pub(super) fn sample_health(&self) -> Result<v1::Health, ErrorCode> {
         health::sample(self)
     }
 

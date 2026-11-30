@@ -1,12 +1,12 @@
 import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 
-import type { PickerProofOwnerErrorCode } from "./sshOwnerPickerProof.codec.wire.ts";
+import type { SshOwnerClientOwnerErrorCode } from "./sshOwnerClient.codec.wire.ts";
 
 /**
  * Plain-language text for every SSH owner error code.
  *
  * This is the single source for what a user reads when an SSH owner request fails:
- * `PickerProofOwnerError.message` and `ownerFailure` both use it, so no surface shows
+ * `SshOwnerClientOwnerError.message` and `ownerFailure` both use it, so no surface shows
  * an internal code or module name. The typed `code` stays on the error for logic and
  * diagnostics. Some texts are matched by the web client (`SshSignIn.logic.ts`
  * unreachable and host-key patterns); keep those exact.
@@ -19,7 +19,7 @@ export const SSH_UNREACHABLE_HOST_MESSAGE = `Can't reach ${SSH_HOST_PHRASE}. Che
 /** The headline for a jump host on the way that could not be reached (never the host itself). */
 export const SSH_UNREACHABLE_JUMP_HOST_MESSAGE = `Can't reach the jump host for ${SSH_HOST_PHRASE}. Check your VPN or network connection, then retry.`;
 
-const messages: Partial<Record<PickerProofOwnerErrorCode, string>> = {
+const messages: Partial<Record<SshOwnerClientOwnerErrorCode, string>> = {
   ownerUnavailable:
     "The SSH connection service stopped. bigbud restarts it automatically; retry in a moment.",
   connectionLostNotRetried:
@@ -114,12 +114,12 @@ export const SSH_OWNER_GENERIC_ERROR_MESSAGE =
   "The SSH connection could not complete this request.";
 
 /** The user-facing text for `code`; never the code itself. */
-export function sshOwnerErrorMessage(code: PickerProofOwnerErrorCode): string {
+export function sshOwnerErrorMessage(code: SshOwnerClientOwnerErrorCode): string {
   return messages[code] ?? SSH_OWNER_GENERIC_ERROR_MESSAGE;
 }
 
 /** Host-side folder refusals, worded as the named host's own answer. */
-const hostMessages: Partial<Record<PickerProofOwnerErrorCode, (host: string) => string>> = {
+const hostMessages: Partial<Record<SshOwnerClientOwnerErrorCode, (host: string) => string>> = {
   workspacePathDenied: (host) =>
     `${host.charAt(0).toUpperCase()}${host.slice(1)} refused this workspace folder: it is missing, the SSH user cannot open it, or it is reached through a symlink.`,
   listPathUnavailable: (host) =>
@@ -128,19 +128,19 @@ const hostMessages: Partial<Record<PickerProofOwnerErrorCode, (host: string) => 
 
 /** The text for a host-side folder refusal (`host` is `SSH_HOST_PHRASE`; the web names it), else undefined. */
 export function sshOwnerHostErrorMessage(
-  code: PickerProofOwnerErrorCode,
+  code: SshOwnerClientOwnerErrorCode,
   host: string,
 ): string | undefined {
   return hostMessages[code]?.(host);
 }
 
 /** Whether `code` has its own text (rather than the generic fallback). */
-export function hasSshOwnerErrorMessage(code: PickerProofOwnerErrorCode): boolean {
+export function hasSshOwnerErrorMessage(code: SshOwnerClientOwnerErrorCode): boolean {
   return Object.hasOwn(messages, code);
 }
 
 /** Why the host could not be reached, for the failure's Details (never in the headline or logs). */
-const unreachableCauses: Partial<Record<PickerProofOwnerErrorCode, string>> = {
+const unreachableCauses: Partial<Record<SshOwnerClientOwnerErrorCode, string>> = {
   targetUnreachableTimedOut: "Connection timed out (the host did not answer)",
   targetUnreachableRefused: "Connection refused (nothing accepted the connection on the SSH port)",
   targetUnreachableNoRoute: "No route to host (the network has no path to it)",
@@ -152,6 +152,6 @@ const unreachableCauses: Partial<Record<PickerProofOwnerErrorCode, string>> = {
 /** The Details cause of an unreachable-host `code`, else undefined. */
 export function sshOwnerUnreachableCause(code: string): string | undefined {
   return Object.hasOwn(unreachableCauses, code)
-    ? unreachableCauses[code as PickerProofOwnerErrorCode]
+    ? unreachableCauses[code as SshOwnerClientOwnerErrorCode]
     : undefined;
 }

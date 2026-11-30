@@ -37,7 +37,7 @@ pub(super) fn init(root: &Path) {
     setup(root, &["init", "-q", "--template=", "-b", "proof"]);
 }
 
-pub(super) fn local(root: &Path, recipe: Recipe) -> Result<ProofWorkspaceGitResult, ErrorCode> {
+pub(super) fn local(root: &Path, recipe: Recipe) -> Result<WorkspaceGitResult, ErrorCode> {
     local_with(root, recipe, &[])
 }
 
@@ -45,7 +45,7 @@ pub(super) fn local_with(
     root: &Path,
     recipe: Recipe,
     paths: &[String],
-) -> Result<ProofWorkspaceGitResult, ErrorCode> {
+) -> Result<WorkspaceGitResult, ErrorCode> {
     let mut cmd = Command::new("/bin/sh");
     let remote = recipe.command(root.to_str().unwrap(), paths, History::default(), false);
     // Exercise the same shell recipe without OpenSSH or ambient Git settings.

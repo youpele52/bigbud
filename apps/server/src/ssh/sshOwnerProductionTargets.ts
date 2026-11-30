@@ -5,7 +5,7 @@ import path from "node:path";
 import { resolveProfileHostAuth, type SshConfigHostAuth } from "./sshConfigProfileAliases.ts";
 import type { SshConfigAliasHint } from "./sshConfigProfileAliases.ts";
 import { parseSshExecutionTarget } from "./sshExecutionTarget.ts";
-import { isDescriptorHost, validateTargetDescriptor } from "./sshOwnerPickerProof.codec.target.ts";
+import { isDescriptorHost, validateTargetDescriptor } from "./sshOwnerClient.codec.target.ts";
 import type { SshOwnerTargetDescriptor } from "./sshOwnerProductionClient.launch.ts";
 import { overridesAlias, resolveStructuredAlias } from "./sshOwnerProductionTargets.alias.ts";
 import { firstDefaultIdentity } from "./sshOwnerProductionTargets.identities.ts";

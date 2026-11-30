@@ -4,7 +4,7 @@ use super::{
 };
 // `quote` and `workspace_command` are used by the recipe child module.
 use std::time::Instant;
-use v1::{ProofWorkspaceGit, ProofWorkspaceGitOutcome as Outcome, ProofWorkspaceGitResult};
+use v1::{ProofWorkspaceGitOutcome as Outcome, WorkspaceGit, WorkspaceGitResult};
 
 #[path = "git.guard.rs"]
 mod guard;
@@ -46,8 +46,8 @@ fn validate_paths(recipe: Recipe, paths: &[String]) -> Result<(), ErrorCode> {
 
 pub(in super::super) fn execute(
     transport: &Transport,
-    operand: &ProofWorkspaceGit,
-) -> Result<ProofWorkspaceGitResult, ErrorCode> {
+    operand: &WorkspaceGit,
+) -> Result<WorkspaceGitResult, ErrorCode> {
     let recipe = Recipe::from_action(operand.action)?;
     validate_paths(recipe, &operand.paths)?;
     let history = History {
@@ -110,7 +110,7 @@ fn decode_capped(
     mut output: process::Output,
     stream_limit: usize,
     cap: usize,
-) -> Result<ProofWorkspaceGitResult, ErrorCode> {
+) -> Result<WorkspaceGitResult, ErrorCode> {
     if output.stdout.len() <= cap {
         return decode(output, stream_limit);
     }
@@ -118,7 +118,7 @@ fn decode_capped(
     if output.truncated || output.stderr.len() > stream_limit {
         return Err(ErrorCode::WorkspaceReadFailed);
     }
-    Ok(ProofWorkspaceGitResult {
+    Ok(WorkspaceGitResult {
         code: Some(0),
         stdout: decode_text(&output.stdout),
         stderr: String::new(),
@@ -127,8 +127,8 @@ fn decode_capped(
     })
 }
 
-fn ambiguous() -> ProofWorkspaceGitResult {
-    ProofWorkspaceGitResult {
+fn ambiguous() -> WorkspaceGitResult {
+    WorkspaceGitResult {
         code: None,
         stdout: String::new(),
         stderr: String::new(),
@@ -137,10 +137,7 @@ fn ambiguous() -> ProofWorkspaceGitResult {
     }
 }
 
-fn decode(
-    output: process::Output,
-    stream_limit: usize,
-) -> Result<ProofWorkspaceGitResult, ErrorCode> {
+fn decode(output: process::Output, stream_limit: usize) -> Result<WorkspaceGitResult, ErrorCode> {
     let code = match output.status.code() {
         // Reserved shell guard/exec failures are not Git exits. The selected
         // builtins use zero or Git's fatal/usage exit codes.
@@ -154,7 +151,7 @@ fn decode(
     {
         return Err(ErrorCode::WorkspaceReadFailed);
     }
-    Ok(ProofWorkspaceGitResult {
+    Ok(WorkspaceGitResult {
         code: Some(code),
         stdout: decode_text(&output.stdout),
         stderr: decode_text(&output.stderr),

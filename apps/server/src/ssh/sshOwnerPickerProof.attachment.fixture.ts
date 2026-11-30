@@ -5,17 +5,17 @@ import { expect, vi } from "vitest";
 
 import { applySshOwnerTransition } from "../persistence/Layers/SshOwnerTransitions.ts";
 import {
-  connectPickerProofAttachment,
-  exchangePickerProofAttachmentHello,
-} from "./sshOwnerPickerProof.attachment.ts";
-import type { PickerProofOwner } from "./sshOwnerPickerProof.client.ts";
+  connectSshOwnerClientAttachment,
+  exchangeSshOwnerClientAttachmentHello,
+} from "./sshOwnerClient.attachment.ts";
+import type { SshOwnerClientOwner } from "./sshOwnerClient.client.ts";
 import {
   encodeRequest,
   encodeStorageSnapshot,
   OWNER_MAJOR,
-  type PickerProofRequest,
-} from "./sshOwnerPickerProof.codec.ts";
-import { hydratePickerProofTarget } from "./sshOwnerPickerProof.storage.ts";
+  type SshOwnerClientRequest,
+} from "./sshOwnerClient.codec.ts";
+import { hydrateSshOwnerClientTarget } from "./sshOwnerClient.storage.ts";
 
 export async function writerEpoch(sql: SqlClient.SqlClient) {
   const [row] = await Effect.runPromise(sql<{ epoch: string }>`
@@ -34,21 +34,21 @@ export async function commitTransitionWithoutReply(options: {
   action: "connect" | "disconnect";
 }) {
   const disconnected = options.action === "disconnect";
-  const pipe = await connectPickerProofAttachment(options.socketPath);
+  const pipe = await connectSshOwnerClientAttachment(options.socketPath);
   try {
-    const hydrate = await exchangePickerProofAttachmentHello(
+    const hydrate = await exchangeSshOwnerClientAttachmentHello(
       pipe,
       options.capability,
       options.profileBinding,
       OWNER_MAJOR,
     );
     expect(hydrate).toMatchObject({ kind: "storageHydrate", targetId: options.targetId });
-    const snapshot = await hydratePickerProofTarget(options.sql, options.targetId);
+    const snapshot = await hydrateSshOwnerClientTarget(options.sql, options.targetId);
     const hello = await pipe.exchange(encodeStorageSnapshot(options.targetId, snapshot));
     if (hello.kind !== "helloAccepted")
       throw new Error("Expected isolated owner to rebind storage");
     const id = randomBytes(16);
-    const request: PickerProofRequest = {
+    const request: SshOwnerClientRequest = {
       requestId: id,
       ownerEpoch: hello.ownerEpoch,
       generation: hello.generation,
@@ -76,7 +76,7 @@ export async function commitTransitionWithoutReply(options: {
       }),
     );
     expect(receipt).toEqual({ kind: "committed", seq: snapshot.seq + 1 });
-    // Intentionally never send ProofStorageResult. The owner sees EOF, not success.
+    // Intentionally never send StorageResult. The owner sees EOF, not success.
     return { writerEpoch: snapshot.writerEpoch, seq: snapshot.seq + 1 };
   } finally {
     await pipe.close();
@@ -94,8 +94,8 @@ export function isFixtureChildAlive(pid: number) {
   }
 }
 
-export async function openReadyTerminal(owner: PickerProofOwner) {
-  const terminal = await owner.openProofTerminal();
+export async function openReadyTerminal(owner: SshOwnerClientOwner) {
+  const terminal = await owner.openSshOwnerTerminal();
   await vi.waitFor(
     async () => {
       const status = await owner.proofTerminalStatus(terminal.lease);
@@ -132,19 +132,19 @@ export async function sendStaleConnect(options: {
   sql: SqlClient.SqlClient;
   staleGeneration?: Uint8Array;
 }) {
-  const pipe = await connectPickerProofAttachment(options.socketPath);
+  const pipe = await connectSshOwnerClientAttachment(options.socketPath);
   try {
-    await exchangePickerProofAttachmentHello(
+    await exchangeSshOwnerClientAttachmentHello(
       pipe,
       options.capability,
       options.profileBinding,
       OWNER_MAJOR,
     );
-    const snapshot = await hydratePickerProofTarget(options.sql, options.targetId);
+    const snapshot = await hydrateSshOwnerClientTarget(options.sql, options.targetId);
     const hello = await pipe.exchange(encodeStorageSnapshot(options.targetId, snapshot));
     if (hello.kind !== "helloAccepted") throw new Error("Expected the owner to rebind storage");
     if (!options.staleGeneration) return Uint8Array.from(hello.generation);
-    const request: PickerProofRequest = {
+    const request: SshOwnerClientRequest = {
       requestId: randomBytes(16),
       ownerEpoch: hello.ownerEpoch,
       generation: options.staleGeneration,

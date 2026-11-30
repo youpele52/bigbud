@@ -6,15 +6,11 @@ use sha2::{Digest, Sha256};
 use std::fs;
 use std::process::Command;
 use std::time::Instant;
-use v1::{Empty, ProofFileChunk, ProofFileDigest};
+use v1::{Empty, FileChunk, FileDigest};
 
 const DIGEST_TIMEOUT_FOR_TESTS: std::time::Duration = std::time::Duration::from_secs(30);
 
-fn run_local(
-    root: &str,
-    relative: &str,
-    full: FullRead,
-) -> Result<v1::ProofWorkspaceFile, ErrorCode> {
+fn run_local(root: &str, relative: &str, full: FullRead) -> Result<v1::WorkspaceFile, ErrorCode> {
     let mut command = Command::new("/bin/sh");
     command.args(["-c", &full.command(root, relative)]);
     let output = process::run(
@@ -41,7 +37,7 @@ fn patterned(len: usize) -> Vec<u8> {
     (0..len).map(|index| (index % 256) as u8).collect()
 }
 
-fn read_whole(root: &str, relative: &str) -> (Vec<u8>, Vec<v1::ProofWorkspaceFile>) {
+fn read_whole(root: &str, relative: &str) -> (Vec<u8>, Vec<v1::WorkspaceFile>) {
     let mut joined = Vec::new();
     let mut parts = Vec::new();
     for index in 0.. {
@@ -132,16 +128,16 @@ fn a_change_between_parts_moves_the_version_and_the_digest() {
 
 #[test]
 fn selections_admit_only_aligned_offsets() {
-    let aligned = Selection::Chunk(ProofFileChunk {
+    let aligned = Selection::Chunk(FileChunk {
         offset: 3 * CHUNK_BYTES,
     });
     assert_eq!(FullRead::from_selection(Some(&aligned)), Some(Ok(chunk(3))));
-    let unaligned = Selection::Chunk(ProofFileChunk { offset: 7 });
+    let unaligned = Selection::Chunk(FileChunk { offset: 7 });
     assert_eq!(
         FullRead::from_selection(Some(&unaligned)),
         Some(Err(ErrorCode::InvalidOperands))
     );
-    let huge = Selection::Chunk(ProofFileChunk {
+    let huge = Selection::Chunk(FileChunk {
         offset: u64::MAX - u64::MAX % CHUNK_BYTES,
     });
     assert_eq!(
@@ -149,7 +145,7 @@ fn selections_admit_only_aligned_offsets() {
         Some(Err(ErrorCode::InvalidOperands))
     );
     let digest = |offset: u64, length: u64| {
-        FullRead::from_selection(Some(&Selection::Digest(ProofFileDigest { offset, length })))
+        FullRead::from_selection(Some(&Selection::Digest(FileDigest { offset, length })))
     };
     assert_eq!(digest(0, DIGEST_MAX_BYTES), Some(Ok(WHOLE)));
     assert_eq!(

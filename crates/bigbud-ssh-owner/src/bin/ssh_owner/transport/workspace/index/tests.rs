@@ -230,8 +230,8 @@ fn parser_leaves_undecodable_names_out_of_search_without_failing() {
     assert_eq!(parsed.entries, [entry("ok.txt", false)]);
 }
 
-fn entry(path: &str, directory: bool) -> ProofWorkspaceIndexedEntry {
-    ProofWorkspaceIndexedEntry {
+fn entry(path: &str, directory: bool) -> WorkspaceIndexedEntry {
+    WorkspaceIndexedEntry {
         path: path.into(),
         directory,
     }

@@ -243,8 +243,8 @@ impl StreamFixture {
         self.settled = true;
     }
 
-    pub(super) fn state(&self) -> v1::ProofTransferStreamState {
-        v1::ProofTransferStreamState {
+    pub(super) fn state(&self) -> v1::TransferStreamState {
+        v1::TransferStreamState {
             lease: self.lease.to_vec(),
             sequence: self.sequence,
             credits: self.credits,
@@ -263,9 +263,9 @@ impl StreamFixture {
     #[cfg(test)]
     pub(super) fn control(
         &self,
-        action: v1::proof_transfer_stream_control::Action,
-    ) -> v1::ProofTransferStreamControl {
-        v1::ProofTransferStreamControl {
+        action: v1::transfer_stream_control::Action,
+    ) -> v1::TransferStreamControl {
+        v1::TransferStreamControl {
             lease: self.lease.to_vec(),
             sequence: self.sequence,
             action: Some(action),

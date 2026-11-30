@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { markUnsent } from "./sshOwnerPickerProof.client.session.queue.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
+import { markUnsent } from "./sshOwnerClient.client.session.queue.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";
 import {
   noteSshOwnerProductionLost,
   resetSshOwnerProductionOwnerForTest,
@@ -22,7 +22,7 @@ describe("owner reattach retry", () => {
       if (registration === old) {
         live = undefined;
         setTimeout(() => (live = respawned), 30);
-        throw markUnsent(new PickerProofOwnerError("ownerUnavailable"));
+        throw markUnsent(new SshOwnerClientOwnerError("ownerUnavailable"));
       }
       return "served";
     });
@@ -33,7 +33,7 @@ describe("owner reattach retry", () => {
 
   it("never replays a request that may have reached the owner", async () => {
     const live = owner();
-    const sent = new PickerProofOwnerError("ownerUnavailable");
+    const sent = new SshOwnerClientOwnerError("ownerUnavailable");
     const use = vi.fn(async () => Promise.reject(sent));
     await expect(withOwnerReattach(() => live, use, { waitMs: 50 })).rejects.toBe(sent);
     expect(use).toHaveBeenCalledTimes(1);
@@ -41,7 +41,7 @@ describe("owner reattach retry", () => {
 
   it("surfaces a busy refusal at once instead of waiting for another owner", async () => {
     const live = owner();
-    const busy = markUnsent(new PickerProofOwnerError("ownerBusy"));
+    const busy = markUnsent(new SshOwnerClientOwnerError("ownerBusy"));
     const started = Date.now();
     await expect(
       withOwnerReattach(
@@ -79,7 +79,7 @@ describe("owner reattach retry", () => {
       dispatches.unsafe = true; // a write reached the owner
       live = undefined;
       setTimeout(() => (live = owner()), 10);
-      throw markUnsent(new PickerProofOwnerError("ownerUnavailable")); // then a read was refused
+      throw markUnsent(new SshOwnerClientOwnerError("ownerUnavailable")); // then a read was refused
     });
     await expect(withOwnerReattach(() => live, use, { waitMs: 500 })).rejects.toMatchObject({
       code: "ownerUnavailable",

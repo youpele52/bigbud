@@ -13,7 +13,7 @@ import { V2SharedServiceError, v2AcquisitionFailure } from "./SharedService.erro
 import { V2NativeCompatibilityError } from "./NativeCompatibility.types.ts";
 import { V2DiagnosticError } from "./PluginSetup.diagnostics.ts";
 import { V2SavedPermissionConflict } from "./Runtime.permissions.saved.ts";
-import { PickerProofOwnerError } from "../../../ssh/sshOwnerPickerProof.codec.wire.ts";
+import { SshOwnerClientOwnerError } from "../../../ssh/sshOwnerClient.codec.wire.ts";
 import { SshOwnerTargetRefusal } from "../../../ssh/sshOwnerProductionTargets.ts";
 
 /** Only local classifications escape the adapter; native SDK causes may contain credentials. */
@@ -31,7 +31,7 @@ export function v2ExecutionIssue(error: unknown): string {
     ).message;
   if (error instanceof V2SavedPermissionConflict) return error.message;
   // SSH owner failures carry fixed plain text (`sshOwnerErrorMessages`), never a host or path.
-  if (error instanceof PickerProofOwnerError || error instanceof SshOwnerTargetRefusal)
+  if (error instanceof SshOwnerClientOwnerError || error instanceof SshOwnerTargetRefusal)
     return error.message;
   if (
     Schema.is(V2AdmissionUnconfirmed)(error) ||

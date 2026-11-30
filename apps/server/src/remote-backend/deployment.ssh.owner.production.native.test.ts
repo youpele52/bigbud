@@ -20,7 +20,7 @@ import {
   makeOwnedClientRelaySshChannels,
   type ClientRelayDeployment,
 } from "./clientRelay.ssh.owner.ts";
-import type { DeploymentStepOperands } from "../ssh/sshOwnerPickerProof.codec.backend.ts";
+import type { DeploymentStepOperands } from "../ssh/sshOwnerClient.codec.backend.ts";
 import { makeProductionClientRelayOwner } from "./clientRelay.ssh.owner.production.ts";
 import { resolvedRelayProfile } from "./deployment.profiles.store.ts";
 import {

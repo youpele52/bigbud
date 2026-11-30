@@ -2,8 +2,8 @@ import { ThreadId } from "@bigbud/contracts/core/baseSchemas";
 import { describe, expect, it, vi } from "vitest";
 
 import { makeProductionCodexSshOwner } from "../../../codex/codexAppServerManager.process.remote.production.ts";
-import type { PickerProofProductionProviderClient } from "../../../ssh/sshOwnerPickerProof.client.productionProvider.ts";
-import { PickerProofOwnerError } from "../../../ssh/sshOwnerPickerProof.codec.wire.ts";
+import type { SshOwnerClientProductionProviderClient } from "../../../ssh/sshOwnerClient.client.productionProvider.ts";
+import { SshOwnerClientOwnerError } from "../../../ssh/sshOwnerClient.codec.wire.ts";
 import type { SshOwnerProductionRegistration } from "../../../ssh/sshOwnerProductionRegistry.ts";
 import {
   makeProductionPiRpcOwner,
@@ -23,7 +23,7 @@ const runtime = {
   cwd: "/srv/work",
 };
 
-function fakeClient(code = 0): PickerProofProductionProviderClient {
+function fakeClient(code = 0): SshOwnerClientProductionProviderClient {
   return {
     probeProvider: vi.fn(async () => ({ code, stdout: "0.70.2\n", stderr: "" })),
     openProviderLease: vi.fn(async () => {
@@ -66,7 +66,7 @@ describe("production Pi owner port", () => {
   it("probes the exact resume scope before opening and types a refused resume file", async () => {
     const client = fakeClient();
     vi.mocked(client.probeProvider).mockRejectedValueOnce(
-      new PickerProofOwnerError("operationDenied"),
+      new SshOwnerClientOwnerError("operationDenied"),
     );
     const owner = makeProductionPiRpcOwner(client, TARGET);
     const sessionFile = "/home/dev/.pi/agent/sessions/w/s.jsonl";
@@ -140,7 +140,7 @@ describe("production Codex owner port", () => {
       expect.objectContaining({ provider: "codex", codexHome: "/home/dev/.codex" }),
     );
     vi.mocked(client.probeProvider).mockRejectedValueOnce(
-      new PickerProofOwnerError("operationDenied"),
+      new SshOwnerClientOwnerError("operationDenied"),
     );
     await expect(
       owner.probeProvider({ ...codexRuntime, homePath: "/etc" }, new AbortController().signal),

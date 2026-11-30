@@ -4,7 +4,7 @@ use super::targets::LeaseScope;
 use super::{ErrorCode, Owner, Token, random_token};
 use crate::{
     owner_terminal::TerminalLease,
-    v1::{ProofPrepareTerminal, ProofTerminal, ProofTerminalReservation},
+    v1::{PrepareTerminal, Terminal, TerminalReservation},
 };
 
 const RESERVATION_TTL: Duration = Duration::from_secs(20);
@@ -65,8 +65,8 @@ impl Owner {
 
     pub(super) fn prepare_terminal(
         &mut self,
-        request: ProofPrepareTerminal,
-    ) -> Result<ProofTerminalReservation, ErrorCode> {
+        request: PrepareTerminal,
+    ) -> Result<TerminalReservation, ErrorCode> {
         if !self.terminal_cwd_allowed(&request.cwd)?
             || !valid_id(&request.thread_id)
             || !valid_id(&request.terminal_id)
@@ -95,7 +95,7 @@ impl Owner {
             shell: request.shell,
             expires: Instant::now() + RESERVATION_TTL,
         });
-        Ok(ProofTerminalReservation {
+        Ok(TerminalReservation {
             lease: lease.to_vec(),
             cancelled: false,
         })
@@ -104,7 +104,7 @@ impl Owner {
     pub(super) fn cancel_terminal_reservation(
         &mut self,
         lease: &[u8],
-    ) -> Result<ProofTerminalReservation, ErrorCode> {
+    ) -> Result<TerminalReservation, ErrorCode> {
         self.lanes
             .terminals
             .reservation(lease)
@@ -115,13 +115,13 @@ impl Owner {
             .terminals
             .take_reservation(lease)
             .ok_or(ErrorCode::OperationDenied)?;
-        Ok(ProofTerminalReservation {
+        Ok(TerminalReservation {
             lease: prep.lease.to_vec(),
             cancelled: true,
         })
     }
 
-    pub(super) fn open_terminal(&mut self, requested: &[u8]) -> Result<ProofTerminal, ErrorCode> {
+    pub(super) fn open_terminal(&mut self, requested: &[u8]) -> Result<Terminal, ErrorCode> {
         // The empty-lease fixture path runs a fixed proof command. Production
         // never uses it: a real target always opens a reserved login shell.
         let fixture_open = !self.production
@@ -254,10 +254,10 @@ impl Owner {
         Ok(())
     }
 
-    pub(super) fn terminal_status(&self, requested: &[u8]) -> Result<ProofTerminal, ErrorCode> {
+    pub(super) fn terminal_status(&self, requested: &[u8]) -> Result<Terminal, ErrorCode> {
         let terminal = self.live_terminal(requested)?;
         let status = terminal.lease.snapshot()?;
-        Ok(ProofTerminal {
+        Ok(Terminal {
             lease: requested.to_vec(),
             pid: status.pid,
             live: status.live,
@@ -274,24 +274,24 @@ impl Owner {
         &self,
         requested: &[u8],
         after: u64,
-    ) -> Result<crate::v1::ProofTerminalReplay, ErrorCode> {
+    ) -> Result<crate::v1::TerminalReplay, ErrorCode> {
         let replay = self
             .leased_terminal(requested)?
             .replay_proof_terminal(after)?;
-        Ok(crate::v1::ProofTerminalReplay {
+        Ok(crate::v1::TerminalReplay {
             lease: requested.to_vec(),
             first_retained_sequence: replay.first_retained_sequence,
             next_sequence: replay.next_sequence,
             chunks: replay
                 .chunks
                 .into_iter()
-                .map(|(sequence, data)| crate::v1::ProofTerminalReplayChunk { sequence, data })
+                .map(|(sequence, data)| crate::v1::TerminalReplayChunk { sequence, data })
                 .collect(),
             gap: replay.gap,
         })
     }
 
-    pub(super) fn close_terminal(&mut self, requested: &[u8]) -> Result<ProofTerminal, ErrorCode> {
+    pub(super) fn close_terminal(&mut self, requested: &[u8]) -> Result<Terminal, ErrorCode> {
         // An unsettled terminal answers a retried close (and nothing else).
         let terminal = self.owned_terminal(requested)?;
         let pid = terminal.lease.pid();
@@ -299,7 +299,7 @@ impl Owner {
         // Only this terminal closes. An unconfirmed reap fences this lease only
         // (and keeps its cap slot) until a retried close or revoke confirms it.
         self.lanes.terminals.revoke_one(requested)?;
-        Ok(ProofTerminal {
+        Ok(Terminal {
             lease: requested.to_vec(),
             pid,
             live: false,

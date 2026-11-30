@@ -1,24 +1,24 @@
 import { join } from "node:path";
 import type { OpencodeV2ServiceBinding } from "./sshOwnerRemotePath.ts";
-import type { DevOpencodeV2ServiceRefusal } from "./sshOwnerDevRuntime.providerServices.ts";
+import type { SshOwnerOpencodeV2ServiceRefusal } from "./sshOwnerProviderServices.ts";
 
 import {
-  attachPickerProofOwner,
-  startPickerProofOwner,
-  type LaunchedPickerProofOwner,
-  type PickerProofOwner,
-} from "./sshOwnerPickerProof.client.ts";
-import type { PickerProofSessionOptions } from "./sshOwnerPickerProof.client.session.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.ts";
+  attachSshOwnerClientOwner,
+  startSshOwnerClientOwner,
+  type LaunchedSshOwnerClientOwner,
+  type SshOwnerClientOwner,
+} from "./sshOwnerClient.client.ts";
+import type { SshOwnerClientSessionOptions } from "./sshOwnerClient.client.session.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.ts";
 import {
   validateTargetDescriptor,
-  type ProofTargetDescriptorInput,
-} from "./sshOwnerPickerProof.codec.target.ts";
+  type SshOwnerTargetDescriptorInput,
+} from "./sshOwnerClient.codec.target.ts";
 import {
-  PickerProofStartupTimeoutError,
-  PickerProofStartupConfigError,
-  PickerProofStartupRetirementError,
-} from "./sshOwnerPickerProof.startupDiagnostic.ts";
+  SshOwnerClientStartupTimeoutError,
+  SshOwnerClientStartupConfigError,
+  SshOwnerClientStartupRetirementError,
+} from "./sshOwnerClient.startupDiagnostic.ts";
 import type { SshOwnerArtifact, SshOwnerProfile } from "./sshOwnerProductionArtifact.ts";
 import {
   absolutePath,
@@ -58,7 +58,7 @@ const LOCK_FILE = "owner.lock";
 const SOCKET_FILE = "owner.sock";
 
 /** One target a production owner may serve, named per request. */
-export type SshOwnerTargetDescriptor = ProofTargetDescriptorInput;
+export type SshOwnerTargetDescriptor = SshOwnerTargetDescriptorInput;
 
 export interface SshOwnerProductionProfile {
   /** Private state directory whose `ssh-owner/` child holds the profile's owner facts. */
@@ -84,7 +84,7 @@ export interface SshOwnerProductionProfile {
    */
   readonly opencodeV2Service?: OpencodeV2ServiceBinding;
   /** Typed settings refusal when the configured v2 binding is unusable. */
-  readonly opencodeV2Refusal?: DevOpencodeV2ServiceRefusal;
+  readonly opencodeV2Refusal?: SshOwnerOpencodeV2ServiceRefusal;
   /** The user's `~/.ssh/config`, so alias targets resolve in the owner. */
   readonly aliasConfig?: string;
   /** The system SSH config read beside it; only with `aliasConfig`. */
@@ -107,7 +107,7 @@ export interface SshOwnerLaunchFacts {
     readonly stateDir: string;
   };
   readonly opencodeV2Service?: OpencodeV2ServiceBinding;
-  readonly opencodeV2Refusal?: DevOpencodeV2ServiceRefusal;
+  readonly opencodeV2Refusal?: SshOwnerOpencodeV2ServiceRefusal;
   readonly aliasConfig?: string;
   readonly systemConfig?: string;
 }
@@ -186,7 +186,7 @@ export function resolveSshOwnerLaunchFacts(
   };
 }
 
-export interface SshOwnerLaunchInput extends Omit<PickerProofSessionOptions, "major"> {
+export interface SshOwnerLaunchInput extends Omit<SshOwnerClientSessionOptions, "major"> {
   readonly artifact: SshOwnerArtifact;
   readonly facts: SshOwnerLaunchFacts;
   readonly capability: Buffer;
@@ -226,10 +226,10 @@ const forwardAgentSocketOption = () => {
 /** Spawns the resolved artifact with private inherited handles and no shell. */
 export async function spawnSshOwnerProduction(
   input: SshOwnerLaunchInput,
-): Promise<LaunchedPickerProofOwner> {
+): Promise<LaunchedSshOwnerClientOwner> {
   const { facts } = input;
   await ensurePrivateSshOwnerDirectory(facts.directory);
-  return startPickerProofOwner({
+  return startSshOwnerClientOwner({
     binary: input.artifact.path,
     profileBinding: input.profileBinding,
     sql: input.sql,
@@ -250,12 +250,12 @@ export async function spawnSshOwnerProduction(
 
 /** Attaches to the live owner named by the profile descriptor; never spawns. */
 export async function attachSshOwnerProduction(
-  input: Omit<PickerProofSessionOptions, "major"> & {
+  input: Omit<SshOwnerClientSessionOptions, "major"> & {
     readonly descriptor: SshOwnerAttachmentDescriptor;
     readonly expectedArtifactIdentity?: Uint8Array;
   },
-): Promise<PickerProofOwner> {
-  return attachPickerProofOwner({
+): Promise<SshOwnerClientOwner> {
+  return attachSshOwnerClientOwner({
     profileBinding: input.profileBinding,
     ...(input.targetId === undefined ? {} : { targetId: input.targetId }),
     sql: input.sql,
@@ -271,16 +271,16 @@ export async function attachSshOwnerProduction(
 /** Maps a shared proof-client startup failure into a typed production failure. */
 export function classifyStartupError(error: unknown): SshOwnerClientError {
   if (error instanceof SshOwnerClientError) return error;
-  if (error instanceof PickerProofStartupTimeoutError) {
+  if (error instanceof SshOwnerClientStartupTimeoutError) {
     return new SshOwnerClientError("startup-timeout", error.message, error);
   }
   if (
-    error instanceof PickerProofStartupConfigError ||
-    error instanceof PickerProofStartupRetirementError
+    error instanceof SshOwnerClientStartupConfigError ||
+    error instanceof SshOwnerClientStartupRetirementError
   ) {
     return new SshOwnerClientError("owner-start-failed", error.message, error);
   }
-  if (error instanceof PickerProofOwnerError) {
+  if (error instanceof SshOwnerClientOwnerError) {
     if (error.code === "versionIncompatible") {
       return new SshOwnerClientError("version-incompatible", error.message, error);
     }

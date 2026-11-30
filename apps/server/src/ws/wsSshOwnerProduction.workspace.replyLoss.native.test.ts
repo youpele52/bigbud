@@ -7,7 +7,7 @@ import {
   readExternalV2Target,
   withProductionV2Owner,
 } from "../provider/Layers/OpencodeV2/ServerManager.sshOwner.production.native.fixture.ts";
-import { PickerProofOwnerError } from "../ssh/sshOwnerPickerProof.client.ts";
+import { SshOwnerClientOwnerError } from "../ssh/sshOwnerClient.client.ts";
 import type { SshOwnerTargetDescriptor } from "../ssh/sshOwnerProductionClient.launch.ts";
 import type { SshOwnerProductionRegistration } from "../ssh/sshOwnerProductionRegistry.ts";
 import { unsupportedWorkspaceMutations } from "../workspace-runtime/Services/WorkspaceMutations.ts";
@@ -17,7 +17,7 @@ import { withWsSshOwnerProductionWorkspace } from "./wsSshOwnerProduction.worksp
 
 // W2 T-files deterministic reply loss: the staged write really reaches the
 // live owner and the target, then the client boundary drops the owner's reply
-// (fault injection at `bound.writeProofWorkspaceFile`). The write must surface
+// (fault injection at `bound.writeWorkspaceFile`). The write must surface
 // as `unknown`, never retried, and the target must show the applied bytes.
 // Same target JSON as `wsSshOwnerProduction.workspace.native.test.ts`.
 const external = readExternalV2Target(process.env.BIGBUD_TEST_SSH_OWNER_PRODUCTION_FILES_TARGET);
@@ -41,13 +41,13 @@ it.skipIf(!enabled)(
           target: (value: SshOwnerTargetDescriptor) => {
             const bound = handle.target(value, { signal: undefined });
             return Object.assign(Object.create(bound) as typeof bound, {
-              writeProofWorkspaceFile: async (
-                input: Parameters<typeof bound.writeProofWorkspaceFile>[0],
+              writeSshOwnerWorkspaceFile: async (
+                input: Parameters<typeof bound.writeSshOwnerWorkspaceFile>[0],
               ) => {
                 dispatched += 1;
-                await bound.writeProofWorkspaceFile(input);
+                await bound.writeSshOwnerWorkspaceFile(input);
                 // The owner acknowledged; the reply never reaches the caller.
-                throw new PickerProofOwnerError("transportLost");
+                throw new SshOwnerClientOwnerError("transportLost");
               },
             });
           },

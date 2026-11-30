@@ -16,32 +16,32 @@ const root = "/srv/work";
 
 function capability(files: Record<string, string>) {
   const owner = {
-    readProofWorkspaceFile: vi.fn(async (input: { relativePath: string }) => {
+    readSshOwnerWorkspaceFile: vi.fn(async (input: { relativePath: string }) => {
       const data = files[input.relativePath];
       if (data === undefined) throw new Error("missing");
       const bytes = new TextEncoder().encode(data);
       return { data: bytes, sizeBytes: bytes.length, truncated: false };
     }),
-    writeProofWorkspaceFile: vi.fn(
+    writeSshOwnerWorkspaceFile: vi.fn(
       async (input: { relativePath: string; contents: Uint8Array }) => {
         files[input.relativePath] = new TextDecoder().decode(input.contents);
       },
     ),
-    listProofWorkspaceDirectory: vi.fn(async () => ({
+    listSshOwnerWorkspaceDirectory: vi.fn(async () => ({
       entries: [{ name: "a", directory: false }],
       truncated: false,
     })),
-    searchProofWorkspaceContents: vi.fn(async () => ({
+    searchSshOwnerWorkspaceContents: vi.fn(async () => ({
       matches: [
         { path: "src/x.ts", line: 1, lineText: "needle" },
         { path: "lib/y.ts", line: 2, lineText: "needle" },
       ],
       truncated: false,
     })),
-    createProofWorkspaceDirectory: vi.fn(
+    createSshOwnerWorkspaceDirectory: vi.fn(
       async (_input: { relativePath: string }) => "created" as const,
     ),
-    deleteProofWorkspaceEntry: vi.fn(
+    deleteSshOwnerWorkspaceEntry: vi.fn(
       async (_input: { relativePath: string }) => "deleted" as const,
     ),
   };
@@ -77,7 +77,7 @@ it("runs read, write (with parents), list and literal search on the owner's type
   ).resolves.toEqual({ tool: "read_text", content: "one\n" });
   await runOwnedRemoteWorkspaceTool(cap, { tool: "write_text", path: "d/e/g.txt", content: "x" });
   expect(
-    owner.createProofWorkspaceDirectory.mock.calls.map(([input]) => input.relativePath),
+    owner.createSshOwnerWorkspaceDirectory.mock.calls.map(([input]) => input.relativePath),
   ).toEqual(["d", "d/e"]);
   expect(files["d/e/g.txt"]).toBe("x");
   const found = await runOwnedRemoteWorkspaceTool(cap, {
@@ -118,15 +118,15 @@ it("applies a unified patch through typed reads and writes, all-or-nothing", asy
   });
   expect(files["a.txt"]).toBe("one\nTWO\nthree\n");
   expect(files["new/n.txt"]).toBe("fresh\n");
-  expect(owner.deleteProofWorkspaceEntry).toHaveBeenCalledWith(
+  expect(owner.deleteSshOwnerWorkspaceEntry).toHaveBeenCalledWith(
     expect.objectContaining({ relativePath: "gone.txt", expectedDirectory: false }),
   );
-  const writes = owner.writeProofWorkspaceFile.mock.calls.length;
+  const writes = owner.writeSshOwnerWorkspaceFile.mock.calls.length;
   const bad = "--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-missing\n+x\n";
   await expect(
     runOwnedRemoteWorkspaceTool(cap, { tool: "apply_patch", patch: bad }),
   ).rejects.toThrow(/does not apply/);
-  expect(owner.writeProofWorkspaceFile.mock.calls.length).toBe(writes);
+  expect(owner.writeSshOwnerWorkspaceFile.mock.calls.length).toBe(writes);
 });
 
 it("keeps trailing-newline state and hunk offsets", () => {

@@ -4,7 +4,7 @@ import { runTypedSshToolCommand, type TypedSshToolOwner } from "./toolTransport.
 
 it("never lists an escaped non-UTF-8 name to a provider tool (E4a)", async () => {
   const owner = {
-    listProofWorkspaceDirectory: vi.fn(async () => ({
+    listSshOwnerWorkspaceDirectory: vi.fn(async () => ({
       entries: [
         { name: "My Notes ü — $(x).txt", directory: false },
         { name: "caf\\xE9.txt", directory: false, nameNotUtf8: true },

@@ -16,8 +16,8 @@ import { makeProductionFixture } from "./sshOwnerProductionClient.fixture.ts";
 // The first owner frame after the handshake is rejected as malformed, exactly as a
 // decoder protocol error would be, so the session fails closed on the REAL owner.
 const injected = vi.hoisted(() => ({ armed: false }));
-vi.mock("./sshOwnerPickerProof.codec.decode.ts", async (original) => {
-  const actual = await original<typeof import("./sshOwnerPickerProof.codec.decode.ts")>();
+vi.mock("./sshOwnerClient.codec.decode.ts", async (original) => {
+  const actual = await original<typeof import("./sshOwnerClient.codec.decode.ts")>();
   return {
     ...actual,
     decodeOwnerFrame: (bytes: Uint8Array) => {

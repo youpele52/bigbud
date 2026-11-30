@@ -1,4 +1,4 @@
-import { isUnsentOwnerError } from "./sshOwnerPickerProof.client.session.queue.ts";
+import { isUnsentOwnerError } from "./sshOwnerClient.client.session.queue.ts";
 import { sleep, vmDescriptor } from "./sshOwnerConnectionStates.vm.fixture.ts";
 import {
   readSshOwnerProductionOwner,

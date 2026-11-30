@@ -4,8 +4,8 @@ import { connect } from "node:net";
 
 import { expect, it } from "vitest";
 
-import type { AgentControlState } from "../ssh/sshOwnerPickerProof.codec.agentControl.ts";
-import { PickerProofOwnerError } from "../ssh/sshOwnerPickerProof.codec.wire.ts";
+import type { AgentControlState } from "../ssh/sshOwnerClient.codec.agentControl.ts";
+import { SshOwnerClientOwnerError } from "../ssh/sshOwnerClient.codec.wire.ts";
 import { openOwnerRemoteAgentControl } from "./remoteAgentControl.owner.install.ts";
 import { remoteAgentOwnerOperands } from "./remoteAgentControl.owner.ts";
 import {
@@ -63,9 +63,9 @@ it.skipIf(!liveReady)(
       await owner.bound.connect().catch(() => undefined);
       const after = await owner.bound.agentControlStatus(lease).catch((cause: unknown) => cause);
       console.log(
-        `tagent-live reattach-after-reconnect=${after instanceof PickerProofOwnerError ? after.code : "retained"}`,
+        `tagent-live reattach-after-reconnect=${after instanceof SshOwnerClientOwnerError ? after.code : "retained"}`,
       );
-      if (after instanceof PickerProofOwnerError) {
+      if (after instanceof SshOwnerClientOwnerError) {
         // A reconnect that retires the target's lanes drops the retained outcome: the token is
         // then refused, never re-run.
         expect(after.code).toBe("operationDenied");

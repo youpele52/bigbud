@@ -19,8 +19,8 @@ use crate::{
     owner_trust::{TrustApproval, TrustTransport},
     random_token,
     v1::{
-        Connection, ConnectionState, Error, ErrorCode, Folders, HelloAccepted, OwnerShutdownReport,
-        ProofGrantReply, Reply, Request, frame::Payload, reply::Outcome, request::Operation,
+        Connection, ConnectionState, Error, ErrorCode, Folders, GrantReply, HelloAccepted,
+        OwnerShutdownReport, Reply, Request, frame::Payload, reply::Outcome, request::Operation,
     },
 };
 
@@ -142,7 +142,7 @@ impl<T: PickerTransport> Session<T> {
         }
     }
 
-    fn issue(&mut self, request: Request) -> ProofGrantReply {
+    fn issue(&mut self, request: Request) -> GrantReply {
         let grant = self.validate(&request).and_then(|operation| {
             // Like POSIX, the drain-time shutdown needs no storage admission.
             if !matches!(operation, Operation::OwnerShutdown(_)) {
@@ -162,7 +162,7 @@ impl<T: PickerTransport> Session<T> {
             Ok(token) => (token.to_vec(), ErrorCode::Unspecified),
             Err(error) => (Vec::new(), error),
         };
-        ProofGrantReply {
+        GrantReply {
             request_id: request.request_id,
             grant,
             error: error.into(),

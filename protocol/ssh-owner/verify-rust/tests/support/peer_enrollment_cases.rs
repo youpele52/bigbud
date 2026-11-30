@@ -1,5 +1,5 @@
 use super::cases::Fixture;
-use super::v1::{Empty, InspectPeerHostKey, ProofTerminalOpen};
+use super::v1::{Empty, InspectPeerHostKey, TerminalOpen};
 use super::*;
 
 #[test]
@@ -14,7 +14,7 @@ fn peer_enrollment_grants_are_separate_from_trust_monitor_and_pty() {
         port: 2222,
     });
     let health = Operation::SampleHealth(Empty {});
-    let pty = Operation::OpenTerminal(ProofTerminalOpen { lease: Vec::new() });
+    let pty = Operation::OpenTerminal(TerminalOpen { lease: Vec::new() });
 
     // An issued peer-enrollment grant cannot be spent on ordinary trust, a
     // monitor sample or a PTY lease.

@@ -96,7 +96,7 @@ enum AliasRouteKind {
 
 // A per-alias policy refusal. `reason` is a parser-owned identifier and
 // `remedy` is the shared redacted remedy text; neither echoes a raw value.
-message ProofAliasUnsupported {
+message AliasUnsupported {
   string reason = 1;
   string remedy = 2;
   // Declaring source class: "user_config", "user_include", "system_config"
@@ -107,7 +107,7 @@ message ProofAliasUnsupported {
 
 // Metadata for one concrete alias. Absent `unsupported` means the owner could
 // resolve a supported policy for it. This is discovery data, not approval.
-message ProofAliasEntry {
+message AliasEntry {
   string alias = 1;
   // Resolved destination, login and effective port (including the port 22
   // default). Empty `user` means no config or local-account default applied.
@@ -119,15 +119,15 @@ message ProofAliasEntry {
   uint32 jump_hops = 7;
   string source = 8;
   uint32 line = 9;
-  ProofAliasUnsupported unsupported = 10;
+  AliasUnsupported unsupported = 10;
 }
 
 // Bounded alias list. `truncated` reports that discovery stopped adding entries
 // at `max_entries`; the remainder of the config was still parsed and validated.
 // Owner bounds: at most 256 entries, alias names at most 64 bytes and every
 // metadata field at most 255 bytes. Longer metadata refuses the whole list.
-message ProofAliases {
-  repeated ProofAliasEntry entries = 1;
+message Aliases {
+  repeated AliasEntry entries = 1;
   bool truncated = 2;
   uint32 max_entries = 3;
 }

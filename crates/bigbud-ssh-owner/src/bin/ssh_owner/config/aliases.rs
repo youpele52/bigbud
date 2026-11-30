@@ -13,7 +13,7 @@ use super::paths::{Route, include_path};
 use super::source::{FileId, Scope};
 use super::syntax::{Tokens, host_matches};
 use super::{RouteFacts, Settings, UNSUPPORTED};
-use crate::v1::{AliasRouteKind, ErrorCode, ProofAliasEntry, ProofAliasUnsupported, ProofAliases};
+use crate::v1::{AliasEntry, AliasRouteKind, AliasUnsupported, Aliases, ErrorCode};
 use std::collections::HashSet;
 use std::path::Path;
 
@@ -71,7 +71,7 @@ pub(crate) fn list(
     user_path: &Path,
     system_path: Option<&Path>,
     facts: &RouteFacts,
-) -> Result<ProofAliases, ErrorCode> {
+) -> Result<Aliases, ErrorCode> {
     // U17: production discovery uses the same OpenSSH-style scope as admission.
     let openssh = facts.production();
     let scope = Scope::open_with(user_path, openssh)?;
@@ -100,7 +100,7 @@ pub(crate) fn list(
             .map_err(|failure| failure.code)?;
     }
     let entries = resolve(&discovery, facts).map_err(|failure| failure.code)?;
-    Ok(ProofAliases {
+    Ok(Aliases {
         entries,
         truncated: discovery.truncated,
         max_entries: MAX_ALIASES as u32,

@@ -1,5 +1,5 @@
 import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
-import { isUnsentOwnerError } from "./sshOwnerPickerProof.client.session.queue.ts";
+import { isUnsentOwnerError } from "./sshOwnerClient.client.session.queue.ts";
 
 export const THREAD_SHELL_DEFAULT_TIMEOUT_MS = 30_000;
 export const THREAD_SHELL_MAX_TIMEOUT_MS = 120_000;

@@ -9,7 +9,7 @@ use crate::{
     owner::{self, OwnerStartup, Pipe, TargetStartup},
     owner_pipe::encode_payload,
     transport::TransportConfig,
-    v1::{ErrorCode, Hello, ProofStorageSnapshot, ProofTerminalReservation, frame::Payload},
+    v1::{ErrorCode, Hello, StorageSnapshot, TerminalReservation, frame::Payload},
 };
 use bigbud_ssh_owner::framing::Endpoint;
 use std::{fs, net::Ipv4Addr, os::unix::fs::DirBuilderExt, path::PathBuf};
@@ -76,7 +76,7 @@ impl Fixture {
             profile_binding: vec![1],
             ..Hello::default()
         }));
-        input.extend(frame(Payload::ProofStorageSnapshot(ProofStorageSnapshot {
+        input.extend(frame(Payload::ProofStorageSnapshot(StorageSnapshot {
             target_id: TARGET.into(),
             writer_epoch: "writer".into(),
             seq: 1,
@@ -119,9 +119,9 @@ impl Drop for Fixture {
     }
 }
 
-fn prepare(owner: &mut Owner) -> ProofTerminalReservation {
+fn prepare(owner: &mut Owner) -> TerminalReservation {
     owner
-        .prepare_terminal(ProofPrepareTerminal {
+        .prepare_terminal(PrepareTerminal {
             cwd: WORKSPACE.into(),
             thread_id: "thread".into(),
             terminal_id: "terminal".into(),

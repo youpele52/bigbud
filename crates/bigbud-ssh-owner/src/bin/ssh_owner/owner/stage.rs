@@ -5,7 +5,7 @@ use crate::{
     Token,
     transport::deployment_manifest::{ManifestOperands, PutResult, valid_manifest_payload},
     transport::deployment_stage::{BeginResult, FixtureRoot, StageOperands},
-    v1::{ProofDeploymentHostResult, ProofDeploymentManifestPut, ProofDeploymentStageBegin},
+    v1::{DeploymentHostResult, DeploymentManifestPut, DeploymentStageBegin},
 };
 
 pub(in super::super) struct StageBinding {
@@ -14,14 +14,14 @@ pub(in super::super) struct StageBinding {
     pub(super) acknowledged_generation: Option<Token>,
     /// The approved stage scope outlives the manifest put so later typed steps can
     /// bind the same request, install and digests to the same staging root.
-    pub(super) approved: ProofDeploymentStageBegin,
+    pub(super) approved: DeploymentStageBegin,
     pub(super) manifest_put: bool,
 }
 
 impl StageBinding {
     pub(in super::super) fn new(
         root: &Path,
-        approved: ProofDeploymentStageBegin,
+        approved: DeploymentStageBegin,
     ) -> Result<Self, ErrorCode> {
         Ok(Self {
             root: FixtureRoot::new(root)?,
@@ -36,8 +36,8 @@ impl StageBinding {
 impl Owner {
     pub(super) fn begin_stage(
         &mut self,
-        request: &ProofDeploymentStageBegin,
-    ) -> Result<ProofDeploymentHostResult, ErrorCode> {
+        request: &DeploymentStageBegin,
+    ) -> Result<DeploymentHostResult, ErrorCode> {
         if self.stage.as_ref().is_none_or(|binding| {
             &binding.approved != request || binding.acknowledged_generation.is_some()
         }) {
@@ -65,8 +65,8 @@ impl Owner {
 
     pub(super) fn put_manifest(
         &mut self,
-        request: &ProofDeploymentManifestPut,
-    ) -> Result<ProofDeploymentHostResult, ErrorCode> {
+        request: &DeploymentManifestPut,
+    ) -> Result<DeploymentHostResult, ErrorCode> {
         let mut binding = self.stage.take().ok_or(ErrorCode::OperationDenied)?;
         if binding.acknowledged_generation != Some(self.generation)
             || binding.manifest_put
@@ -107,8 +107,8 @@ impl Owner {
     }
 }
 
-fn result(code: i32, stdout: &str) -> ProofDeploymentHostResult {
-    ProofDeploymentHostResult {
+fn result(code: i32, stdout: &str) -> DeploymentHostResult {
+    DeploymentHostResult {
         code: Some(code),
         stdout: stdout.into(),
         stderr: String::new(),
@@ -116,7 +116,7 @@ fn result(code: i32, stdout: &str) -> ProofDeploymentHostResult {
     }
 }
 
-fn operands(scope: &ProofDeploymentStageBegin) -> StageOperands<'_> {
+fn operands(scope: &DeploymentStageBegin) -> StageOperands<'_> {
     StageOperands {
         request_id: &scope.request_id,
         install_name: &scope.install_name,

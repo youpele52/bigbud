@@ -91,7 +91,7 @@ use crate::{
     random_token,
     transport::TransportConfig,
     v1::{
-        Error, ErrorCode, Hello, HelloAccepted, ProofGrantReply, Reply, Request, frame::Payload,
+        Error, ErrorCode, GrantReply, Hello, HelloAccepted, Reply, Request, frame::Payload,
         reply::Outcome, request::Operation,
     },
 };

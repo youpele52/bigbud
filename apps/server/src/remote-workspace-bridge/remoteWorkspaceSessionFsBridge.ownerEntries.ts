@@ -1,6 +1,6 @@
 import type { SessionFsFileInfo } from "@github/copilot-sdk";
 
-import type { WorkspaceEntryInfo } from "../ssh/sshOwnerPickerProof.codec.workspaceEntry.ts";
+import type { WorkspaceEntryInfo } from "../ssh/sshOwnerClient.codec.workspaceEntry.ts";
 import { SelectedSshOwnerWorkspaceBridgeError } from "./remoteWorkspaceReadiness.ts";
 import { createErrnoError } from "./remoteWorkspaceSessionFsBridge.paths.ts";
 
@@ -10,7 +10,7 @@ import { createErrnoError } from "./remoteWorkspaceSessionFsBridge.paths.ts";
  * bounded append (124). Every path is root-relative; nothing runs a shell.
  */
 export interface SessionFsEntryOwnerMethods {
-  listProofWorkspaceDirectory(input: {
+  listSshOwnerWorkspaceDirectory(input: {
     executionTargetId: string;
     workspaceRoot: string;
     relativeDir: string;
@@ -27,7 +27,7 @@ export interface SessionFsEntryOwnerMethods {
     workspaceRoot: string;
     relativePath: string;
   }): Promise<WorkspaceEntryInfo>;
-  deleteProofWorkspaceEntry(input: {
+  deleteSshOwnerWorkspaceEntry(input: {
     executionTargetId: string;
     workspaceRoot: string;
     relativePath: string;
@@ -68,16 +68,16 @@ export function makeSessionFsOwnerEntries(capability: EntryCapability) {
   const run = <A>(use: (owner: SessionFsEntryOwnerMethods) => Promise<A>) =>
     capability.withOwner(capability.targetId, (owner) => {
       const {
-        listProofWorkspaceDirectory,
+        listSshOwnerWorkspaceDirectory,
         workspaceEntryInfo,
-        deleteProofWorkspaceEntry,
+        deleteSshOwnerWorkspaceEntry,
         renameWorkspaceEntry,
         appendWorkspaceFile,
       } = owner;
       if (
-        !listProofWorkspaceDirectory ||
+        !listSshOwnerWorkspaceDirectory ||
         !workspaceEntryInfo ||
-        !deleteProofWorkspaceEntry ||
+        !deleteSshOwnerWorkspaceEntry ||
         !renameWorkspaceEntry ||
         !appendWorkspaceFile
       )
@@ -88,7 +88,7 @@ export function makeSessionFsOwnerEntries(capability: EntryCapability) {
     run((owner) => owner.workspaceEntryInfo({ ...scope, relativePath }));
   const list = async (relativeDir: string) => {
     const listing = await run((owner) =>
-      owner.listProofWorkspaceDirectory({ ...scope, relativeDir }),
+      owner.listSshOwnerWorkspaceDirectory({ ...scope, relativeDir }),
     );
     // An incomplete listing is never reported as the directory's contents.
     if (listing.truncated) throw unsupported("readdir");
@@ -131,7 +131,11 @@ export function makeSessionFsOwnerEntries(capability: EntryCapability) {
       if (directory && !recursive && (await list(relativePath)).length > 0)
         throw createErrnoError("ENOTEMPTY", `Directory not empty: ${display}`);
       const result = await run((owner) =>
-        owner.deleteProofWorkspaceEntry({ ...scope, relativePath, expectedDirectory: directory }),
+        owner.deleteSshOwnerWorkspaceEntry({
+          ...scope,
+          relativePath,
+          expectedDirectory: directory,
+        }),
       );
       if (result === "notFound" && !force) throw enoent(display);
     },

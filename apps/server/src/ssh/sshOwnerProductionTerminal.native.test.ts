@@ -4,7 +4,7 @@ import {
   readExternalV2Target,
   withProductionV2Owner,
 } from "../provider/Layers/OpencodeV2/ServerManager.sshOwner.production.native.fixture.ts";
-import type { PickerProofBoundTarget } from "./sshOwnerPickerProof.client.session.types.ts";
+import type { SshOwnerClientBoundTarget } from "./sshOwnerClient.client.session.types.ts";
 
 // W2 T-term / U16 live proof: a real target-free `bigbud-ssh-owner --production`
 // against an already-running disposable sshd (PermitTTY yes). Same target JSON
@@ -26,8 +26,8 @@ async function until<A>(read: () => Promise<A>, done: (value: A) => boolean, lab
   }
 }
 
-async function openShell(bound: PickerProofBoundTarget, cwd: string, shell?: string) {
-  const reservation = await bound.prepareProofTerminal({
+async function openShell(bound: SshOwnerClientBoundTarget, cwd: string, shell?: string) {
+  const reservation = await bound.prepareSshOwnerTerminal({
     cwd,
     threadId: "thread",
     terminalId: "pane",
@@ -37,7 +37,7 @@ async function openShell(bound: PickerProofBoundTarget, cwd: string, shell?: str
   });
   return {
     lease: reservation.lease,
-    opened: await bound.openReservedProofTerminal(reservation.lease),
+    opened: await bound.openReservedSshOwnerTerminal(reservation.lease),
   };
 }
 
@@ -62,7 +62,7 @@ it.skipIf(!enabled)(
         // Default: the account's login shell, then a foreground child in its tree.
         const first = await openShell(bound, cwd);
         expect(first.opened.live).toBe(true);
-        await bound.writeProofTerminalInput(first.lease, 1, Buffer.from("sleep 41\n"));
+        await bound.writeSshOwnerTerminalInput(first.lease, 1, Buffer.from("sleep 41\n"));
         const busy = await until(
           () => bound.inspectTerminal(first.lease),
           (snapshot) => snapshot.processes.some((process) => /sleep 41/.test(process.command)),
@@ -72,11 +72,11 @@ it.skipIf(!enabled)(
         const sleeper = busy.processes.find((process) => /sleep 41/.test(process.command))!;
         expect(sleeper.parentPid).toBe(busy.shellPid);
         expect(busy.processes.every((process) => !/sshd/.test(process.command))).toBe(true);
-        expect((await bound.closeProofTerminal(first.lease)).live).toBe(false);
+        expect((await bound.closeSshOwnerTerminal(first.lease)).live).toBe(false);
 
         // U16: a listed shell launches; an unlisted executable is a typed refusal.
         const bash = await openShell(bound, cwd, "/bin/bash");
-        await bound.writeProofTerminalInput(bash.lease, 1, Buffer.from("echo shell=$0\n"));
+        await bound.writeSshOwnerTerminalInput(bash.lease, 1, Buffer.from("echo shell=$0\n"));
         await until(
           () => bound.proofTerminalStatus(bash.lease),
           (status) => /shell=-?(\/bin\/)?bash/.test(text(status.sample)),
@@ -84,7 +84,7 @@ it.skipIf(!enabled)(
         );
         const bashTree = await bound.inspectTerminal(bash.lease);
         expect(bashTree.processes[0]!.command).toMatch(/bash/);
-        expect((await bound.closeProofTerminal(bash.lease)).live).toBe(false);
+        expect((await bound.closeSshOwnerTerminal(bash.lease)).live).toBe(false);
         await expect(openShell(bound, cwd, "/usr/bin/env")).rejects.toMatchObject({
           code: "terminalShellUnavailable",
         });

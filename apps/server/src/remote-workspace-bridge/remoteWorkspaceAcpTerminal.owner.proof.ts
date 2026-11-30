@@ -2,7 +2,7 @@ import { isWithinRemoteWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot"
 import { posix } from "node:path";
 import { Readable } from "node:stream";
 
-import type { PickerProofTerminalClient } from "../ssh/sshOwnerPickerProof.client.terminal.ts";
+import type { SshOwnerClientTerminalClient } from "../ssh/sshOwnerClient.client.terminal.ts";
 import { AcpTerminalOwnerError, type AcpOwnerCommand } from "./remoteWorkspaceAcpTerminal.owner.ts";
 
 export interface AcpTerminalCwdObservation {
@@ -19,15 +19,15 @@ export interface AcpTerminalCwdObserver {
   ) => Promise<AcpTerminalCwdObservation>;
 }
 
-type ProofCwdClient = Pick<PickerProofTerminalClient, "probeProofTerminalCwd">;
+type AcpTerminalCwdClient = Pick<SshOwnerClientTerminalClient, "probeSshOwnerTerminalCwd">;
 
-interface AcpTerminalCwdProofOptions {
+interface AcpTerminalCwdObserverOptions {
   readonly targetId: string;
   readonly workspaceRoot: string;
   /** Supplies the existing private owner session for exactly this fixture target and root. */
   readonly withOwner: <A>(
     targetId: string,
-    use: (owner: ProofCwdClient) => Promise<A>,
+    use: (owner: AcpTerminalCwdClient) => Promise<A>,
   ) => Promise<A>;
 }
 
@@ -66,11 +66,11 @@ export function validatedScope(
   return cwd;
 }
 
-export function makeAcpTerminalCwdProofObserver({
+export function makeAcpTerminalCwdObserver({
   targetId,
   workspaceRoot,
   withOwner,
-}: AcpTerminalCwdProofOptions): AcpTerminalCwdObserver {
+}: AcpTerminalCwdObserverOptions): AcpTerminalCwdObserver {
   return {
     async observeAcpCwd(approved, signal) {
       signal.throwIfAborted();
@@ -79,7 +79,7 @@ export function makeAcpTerminalCwdProofObserver({
       const observed = await withOwner(targetId, (owner) => {
         // Admission may have waited in the shared owner's queue. Do not start a stale probe.
         signal.throwIfAborted();
-        return owner.probeProofTerminalCwd(cwd);
+        return owner.probeSshOwnerTerminalCwd(cwd);
       });
       // The probe is bounded by the existing session. Abort suppresses a late result without
       // closing the shared owner or pretending the observation is a cancellable process.

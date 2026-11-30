@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { PickerProofOwnerError } from "../ssh/sshOwnerPickerProof.codec.wire.ts";
-import type { WorkspacePatchState } from "../ssh/sshOwnerPickerProof.codec.workspacePatch.ts";
+import { SshOwnerClientOwnerError } from "../ssh/sshOwnerClient.codec.wire.ts";
+import type { WorkspacePatchState } from "../ssh/sshOwnerClient.codec.workspacePatch.ts";
 import { makeOwnerPatchPort, type OwnerPatchStep } from "./wsSshOwnerProduction.workspace.patch.ts";
 
 const id = new Uint8Array(16).fill(0xab);
@@ -55,14 +55,14 @@ describe("Direct SSH patch port (E4c)", () => {
   it("treats a lost connection as resumable and a too-large file as a refusal", async () => {
     const port = makeOwnerPatchPort({
       run: async () => {
-        throw new PickerProofOwnerError("workspaceFileTooLarge");
+        throw new SshOwnerClientOwnerError("workspaceFileTooLarge");
       },
       binding,
     });
     expect(await port.begin(undefined)).toMatchObject({ refusal: "tooLarge" });
-    expect(port.isTransient(new PickerProofOwnerError("transportLost"))).toBe(true);
-    expect(port.isTransient(new PickerProofOwnerError("targetConnecting"))).toBe(true);
-    expect(port.isTransient(new PickerProofOwnerError("workspacePathDenied"))).toBe(false);
+    expect(port.isTransient(new SshOwnerClientOwnerError("transportLost"))).toBe(true);
+    expect(port.isTransient(new SshOwnerClientOwnerError("targetConnecting"))).toBe(true);
+    expect(port.isTransient(new SshOwnerClientOwnerError("workspacePathDenied"))).toBe(false);
     expect(port.isTransient(new Error("other"))).toBe(false);
   });
 });

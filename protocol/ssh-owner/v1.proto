@@ -44,18 +44,18 @@ message Frame {
     Reply reply = 4;
     // Reserved for the inherited-pipe S1 proof, not a public dispatcher API.
     Request proof_grant_request = 5;
-    ProofGrantReply proof_grant_reply = 6;
-    ProofStorageHydrate proof_storage_hydrate = 7;
-    ProofStorageSnapshot proof_storage_snapshot = 8;
-    ProofStorageTransition proof_storage_transition = 9;
-    ProofStorageResult proof_storage_result = 10;
-    ProofAttachProbe proof_attach_probe = 11;
-    ProofAttachChallenge proof_attach_challenge = 12;
-    ProofAttachHello proof_attach_hello = 13;
+    GrantReply proof_grant_reply = 6;
+    StorageHydrate proof_storage_hydrate = 7;
+    StorageSnapshot proof_storage_snapshot = 8;
+    StorageTransition proof_storage_transition = 9;
+    StorageResult proof_storage_result = 10;
+    AttachProbe proof_attach_probe = 11;
+    AttachChallenge proof_attach_challenge = 12;
+    AttachHello proof_attach_hello = 13;
     // Owner-initiated restart reconciliation. The owner asks before it accepts
     // the session; the backend answers from durable storage only.
-    ProofReconcileHydrate proof_reconcile_hydrate = 18;
-    ProofReconcileSnapshot proof_reconcile_snapshot = 19;
+    ReconcileHydrate proof_reconcile_hydrate = 18;
+    ReconcileSnapshot proof_reconcile_snapshot = 19;
   }
 }
 
@@ -171,56 +171,56 @@ message Request {
     ListFolders list_folders = 14;
     // These three fixture-only operations exercise one native PTY lease. The
     // child command and dimensions are fixed; the client cannot supply input.
-    ProofTerminalOpen open_terminal = 15;
-    ProofTerminalLease terminal_status = 16;
-    ProofTerminalLease close_terminal = 17;
-    ProofWorkspaceRead workspace_read = 18;
-    ProofWorkspaceList workspace_list = 19;
-    ProofWorkspaceList workspace_snapshot = 20;
-    ProofWorkspaceIndex workspace_index = 21;
-    ProofWorkspaceWrite workspace_write = 22;
-    ProofWorkspaceContentSearch workspace_content_search = 23;
+    TerminalOpen open_terminal = 15;
+    TerminalLease terminal_status = 16;
+    TerminalLease close_terminal = 17;
+    WorkspaceRead workspace_read = 18;
+    WorkspaceList workspace_list = 19;
+    WorkspaceList workspace_snapshot = 20;
+    WorkspaceIndex workspace_index = 21;
+    WorkspaceWrite workspace_write = 22;
+    WorkspaceContentSearch workspace_content_search = 23;
     Empty sample_health = 24;
-    ProofWorkspaceGit workspace_git = 25;
-    ProofTerminalInput terminal_input = 26;
-    ProofTerminalResize terminal_resize = 27;
-    ProofPrepareTerminal prepare_terminal = 28;
-    ProofAgentProxyOpen agent_proxy_open = 29;
-    ProofTerminalLease agent_proxy_status = 30;
-    ProofAgentProxyClose agent_proxy_close = 31;
-    ProofTerminalLease cancel_terminal_reservation = 32;
-    ProofTerminalReplayRequest terminal_replay = 33;
-    ProofTerminalCwd terminal_cwd = 34;
-    ProofDeploymentHostProbe deployment_host_probe = 35;
-    ProofDeploymentCompletion deployment_completion = 36;
-    ProofClientRelayOpen client_relay_open = 37;
-    ProofProviderScope codex_probe = 38;
-    ProofProviderScope codex_open = 39;
-    ProofProviderScope pi_probe = 40;
-    ProofProviderScope pi_open = 41;
-    ProofGitAdvertisementOpen git_advertisement_open = 43;
-    ProofDeploymentStageBegin deployment_stage_begin = 44;
-    ProofDeploymentManifestPut deployment_manifest_put = 46;
-    ProofWorkspaceModeInspect workspace_mode_inspect = 47;
-    ProofWorkspaceModePublish workspace_mode_publish = 48;
-    ProofGitTrackedPush git_tracked_push = 49;
-    ProofOpencodeOpen opencode_open = 50;
-    ProofOpencodeLease opencode_status = 51;
-    ProofOpencodeLease opencode_close = 52;
+    WorkspaceGit workspace_git = 25;
+    TerminalInput terminal_input = 26;
+    TerminalResize terminal_resize = 27;
+    PrepareTerminal prepare_terminal = 28;
+    AgentProxyOpen agent_proxy_open = 29;
+    TerminalLease agent_proxy_status = 30;
+    AgentProxyClose agent_proxy_close = 31;
+    TerminalLease cancel_terminal_reservation = 32;
+    TerminalReplayRequest terminal_replay = 33;
+    TerminalCwd terminal_cwd = 34;
+    DeploymentHostProbe deployment_host_probe = 35;
+    DeploymentCompletion deployment_completion = 36;
+    ClientRelayOpen client_relay_open = 37;
+    ProviderScope codex_probe = 38;
+    ProviderScope codex_open = 39;
+    ProviderScope pi_probe = 40;
+    ProviderScope pi_open = 41;
+    GitAdvertisementOpen git_advertisement_open = 43;
+    DeploymentStageBegin deployment_stage_begin = 44;
+    DeploymentManifestPut deployment_manifest_put = 46;
+    WorkspaceModeInspect workspace_mode_inspect = 47;
+    WorkspaceModePublish workspace_mode_publish = 48;
+    GitTrackedPush git_tracked_push = 49;
+    OpencodeOpen opencode_open = 50;
+    OpencodeLease opencode_status = 51;
+    OpencodeLease opencode_close = 52;
     Empty unlock_posix_password = 53;
-    ProofWorkspaceReadiness workspace_readiness = 54;
-    ProofWorkspaceGuardedWriteBegin workspace_guarded_write_begin = 55;
-    ProofWorkspaceGuardedWriteChunk workspace_guarded_write_chunk = 56;
-    ProofWorkspaceGuardedWriteCommit workspace_guarded_write_commit = 57;
-    ProofWorkspaceGuardedWriteAbort workspace_guarded_write_abort = 58;
-    ProofWorkspaceGuardedWriteApply workspace_guarded_write_apply = 59;
-    ProofWorkspaceCreate workspace_create = 60;
-    ProofWorkspaceCreateDirectory workspace_create_directory = 61;
-    ProofWorkspaceDeleteEntry workspace_delete_entry = 62;
-    ProofWorkspaceWriteBegin workspace_write_begin = 63;
-    ProofWorkspaceWriteChunk workspace_write_chunk = 64;
-    ProofWorkspaceWriteCommit workspace_write_commit = 65;
-    ProofWorkspaceWriteAbort workspace_write_abort = 66;
+    WorkspaceReadiness workspace_readiness = 54;
+    WorkspaceGuardedWriteBegin workspace_guarded_write_begin = 55;
+    WorkspaceGuardedWriteChunk workspace_guarded_write_chunk = 56;
+    WorkspaceGuardedWriteCommit workspace_guarded_write_commit = 57;
+    WorkspaceGuardedWriteAbort workspace_guarded_write_abort = 58;
+    WorkspaceGuardedWriteApply workspace_guarded_write_apply = 59;
+    WorkspaceCreate workspace_create = 60;
+    WorkspaceCreateDirectory workspace_create_directory = 61;
+    WorkspaceDeleteEntry workspace_delete_entry = 62;
+    WorkspaceWriteBegin workspace_write_begin = 63;
+    WorkspaceWriteChunk workspace_write_chunk = 64;
+    WorkspaceWriteCommit workspace_write_commit = 65;
+    WorkspaceWriteAbort workspace_write_abort = 66;
     // W2 T-shell production exec leases (see v1.shell.proto). Per target and
     // generation; each open is its own grant and no role answers another.
     RunThreadShell run_thread_shell = 90;
@@ -235,13 +235,13 @@ message Request {
     AgentAction agent_action = 70;
     // Typed deployment steps: bounded archive upload, reset, fetch, publish,
     // backend start, operation-only cancellation and reattach by request id.
-    ProofDeploymentAction deployment_action = 73;
+    DeploymentAction deployment_action = 73;
     // Reservation only: C15 / W2 T-xfer. Not enabled for real transfers in
     // S1-S4. The dispatcher denies both verbs typed; the disposable native
     // fixture is the only consumer. No recursive transfer, rsync packaging or
     // publication is implemented behind these fields.
-    ProofTransferStream transfer_stream = 74;
-    ProofPackagedRsync packaged_rsync = 75;
+    TransferStream transfer_stream = 74;
+    PackagedRsync packaged_rsync = 75;
     // Read-only discovery of the aliases declared in the owner's own config
     // scope. Metadata only: no dial, DNS, credential path, raw config value or
     // `Match exec` evaluation. Connection UI only; the monitor never lists.

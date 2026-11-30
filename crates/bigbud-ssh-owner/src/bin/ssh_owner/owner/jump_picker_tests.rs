@@ -3,7 +3,7 @@
 use super::*;
 use crate::{
     owner_pipe::encode_payload,
-    v1::{Empty, ListFolders, ProofStorageResult, ProofStorageSnapshot},
+    v1::{Empty, ListFolders, StorageResult, StorageSnapshot},
 };
 use bigbud_ssh_owner::framing::Endpoint;
 use std::{env, fs, net::Ipv4Addr};
@@ -29,7 +29,7 @@ fn bound_alias_browses_through_selected_owner_dispatch() {
             profile_binding: PROFILE.to_vec(),
             ..Hello::default()
         }),
-        Payload::ProofStorageSnapshot(ProofStorageSnapshot {
+        Payload::ProofStorageSnapshot(StorageSnapshot {
             target_id: TARGET.into(),
             writer_epoch: "disposable-writer".into(),
             seq: 1,
@@ -183,7 +183,7 @@ fn reply(owner: &mut Owner, id: u8, operation: Operation, seq: Option<u64>) -> R
     req.grant = grant.grant;
     let mut input = Vec::new();
     if let Some(seq) = seq {
-        let frame = Payload::ProofStorageResult(ProofStorageResult {
+        let frame = Payload::ProofStorageResult(StorageResult {
             request_id: vec![id],
             committed: true,
             seq,

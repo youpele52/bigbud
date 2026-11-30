@@ -1,7 +1,7 @@
 import { relativeToRemoteWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 import { posix } from "node:path";
 
-import type { PickerProofWorkspaceIndex } from "../ssh/sshOwnerPickerProof.codec.workspace.ts";
+import type { SshOwnerClientWorkspaceIndex } from "../ssh/sshOwnerClient.codec.workspace.ts";
 import { matchGlob } from "./http.threadTools.remoteWorkspaceGlob.ts";
 import { applyFilePatch, parseUnifiedPatch } from "./http.threadTools.remoteWorkspacePatch.ts";
 import {
@@ -58,7 +58,7 @@ export type RemoteWorkspaceToolResult =
   | { readonly tool: "glob"; readonly paths: ReadonlyArray<string>; readonly truncated: boolean };
 
 /** The owner's bounded workspace index, for the typed `glob`. */
-export type WorkspaceIndexRead = (signal?: AbortSignal) => Promise<PickerProofWorkspaceIndex>;
+export type WorkspaceIndexRead = (signal?: AbortSignal) => Promise<SshOwnerClientWorkspaceIndex>;
 
 /** The legacy fixed-script runner (unchanged remote process transport). */
 export type LegacyToolRun = (

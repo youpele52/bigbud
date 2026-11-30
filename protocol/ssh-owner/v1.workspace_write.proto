@@ -3,7 +3,7 @@ package bigbud.ssh_owner.v1;
 
 message Empty {}
 
-message ProofWorkspaceWrite {
+message WorkspaceWrite {
   string workspace_root = 1;
   string relative_path = 2;
   // The isolated proof limits content to 48 KiB within the control frame.
@@ -12,13 +12,13 @@ message ProofWorkspaceWrite {
 }
 
 // Exclusive publication into an existing parent. Never interpret as overwrite.
-message ProofWorkspaceCreate {
+message WorkspaceCreate {
   string workspace_root = 1;
   string relative_path = 2;
   bytes contents = 3; // At most 48 KiB, including empty.
 }
 
-message ProofWorkspaceCreateResult {
+message WorkspaceCreateResult {
   oneof outcome {
     Empty created = 1;
     Empty already_exists = 2;
@@ -28,19 +28,19 @@ message ProofWorkspaceCreateResult {
 // Folder creation and permanent entry deletion for the exact bound workspace
 // root. Paths are relative components: no traversal, NUL, drive prefix or
 // symlink component is admitted. The parent must already exist.
-message ProofWorkspaceCreateDirectory {
+message WorkspaceCreateDirectory {
   string workspace_root = 1;
   string relative_path = 2;
 }
 
-message ProofWorkspaceDeleteEntry {
+message WorkspaceDeleteEntry {
   string workspace_root = 1;
   string relative_path = 2;
   // The kind the user confirmed. A different real entry is refused.
   bool expected_directory = 3;
 }
 
-message ProofWorkspaceEntryMutation {
+message WorkspaceEntryMutation {
   oneof outcome {
     Empty created = 1;
     Empty already_exists = 2;
@@ -52,35 +52,35 @@ message ProofWorkspaceEntryMutation {
 // Unguarded overwrite staged in contiguous bounded chunks. The owner holds at
 // most 512 KiB for one draft and dispatches exactly one bounded mutating write
 // on commit. A missing acknowledgement is unknown and is never replayed.
-message ProofWorkspaceWriteBinding {
+message WorkspaceWriteBinding {
   string operation_id = 1;
   string workspace_root = 2;
   string relative_path = 3;
   optional uint32 body_bytes = 4; // Required, including for an empty body; at most 512 KiB.
 }
 
-message ProofWorkspaceWriteBegin {
-  ProofWorkspaceWriteBinding binding = 1;
+message WorkspaceWriteBegin {
+  WorkspaceWriteBinding binding = 1;
 }
 
-message ProofWorkspaceWriteChunk {
-  ProofWorkspaceWriteBinding binding = 1;
+message WorkspaceWriteChunk {
+  WorkspaceWriteBinding binding = 1;
   bytes lease = 2; // Exactly 40 opaque bytes.
   uint32 offset = 3;
   bytes data = 4; // Nonempty; at most 48 KiB.
 }
 
-message ProofWorkspaceWriteCommit {
-  ProofWorkspaceWriteBinding binding = 1;
+message WorkspaceWriteCommit {
+  WorkspaceWriteBinding binding = 1;
   bytes lease = 2;
 }
 
-message ProofWorkspaceWriteAbort {
-  ProofWorkspaceWriteBinding binding = 1;
+message WorkspaceWriteAbort {
+  WorkspaceWriteBinding binding = 1;
   bytes lease = 2;
 }
 
-message ProofWorkspaceWriteStage {
+message WorkspaceWriteStage {
   oneof outcome {
     bytes begun = 1; // Exactly 40 opaque bytes.
     uint32 chunk_accepted = 2; // Next contiguous offset.
@@ -91,7 +91,7 @@ message ProofWorkspaceWriteStage {
 
 // Private direct-workspace fixture only. Each packet has a fresh request ID
 // and a canonical operand-bound grant; operation_id is stable across packets.
-message ProofWorkspaceGuardedWriteBinding {
+message WorkspaceGuardedWriteBinding {
   string operation_id = 1;
   string workspace_root = 2;
   string relative_path = 3;
@@ -100,28 +100,28 @@ message ProofWorkspaceGuardedWriteBinding {
   optional uint32 body_bytes = 6; // Required, including for an empty body; at most 512 KiB.
 }
 
-message ProofWorkspaceGuardedWriteBegin {
-  ProofWorkspaceGuardedWriteBinding binding = 1;
+message WorkspaceGuardedWriteBegin {
+  WorkspaceGuardedWriteBinding binding = 1;
 }
 
-message ProofWorkspaceGuardedWriteChunk {
-  ProofWorkspaceGuardedWriteBinding binding = 1;
+message WorkspaceGuardedWriteChunk {
+  WorkspaceGuardedWriteBinding binding = 1;
   bytes lease = 2; // Exactly 40 opaque bytes.
   uint32 offset = 3;
   bytes data = 4; // Nonempty; at most 48 KiB.
 }
 
-message ProofWorkspaceGuardedWriteCommit {
-  ProofWorkspaceGuardedWriteBinding binding = 1;
+message WorkspaceGuardedWriteCommit {
+  WorkspaceGuardedWriteBinding binding = 1;
   bytes lease = 2;
 }
 
-message ProofWorkspaceGuardedWriteAbort {
-  ProofWorkspaceGuardedWriteBinding binding = 1;
+message WorkspaceGuardedWriteAbort {
+  WorkspaceGuardedWriteBinding binding = 1;
   bytes lease = 2;
 }
 
-message ProofWorkspaceGuardedWriteStage {
+message WorkspaceGuardedWriteStage {
   oneof outcome {
     bytes begun = 1; // Exactly 40 opaque bytes.
     uint32 chunk_accepted = 2; // Next contiguous offset.
@@ -132,19 +132,19 @@ message ProofWorkspaceGuardedWriteStage {
 
 // Disposable proof only. The coordinator must commit durable intent before
 // requesting APPLY. Unlike validation-only COMMIT, APPLY can mutate the host.
-message ProofWorkspaceGuardedWriteApply {
-  ProofWorkspaceGuardedWriteBinding binding = 1;
+message WorkspaceGuardedWriteApply {
+  WorkspaceGuardedWriteBinding binding = 1;
   bytes lease = 2;
 }
 
-message ProofGuardedWriteConflict {
+message GuardedWriteConflict {
   optional bytes current_sha256 = 1; // Exactly 32 bytes when known; absent on missing/changed.
 }
 
-message ProofWorkspaceGuardedWriteResult {
+message WorkspaceGuardedWriteResult {
   oneof outcome {
     bytes saved_sha256 = 1; // Exactly 32 raw bytes, equal to attempted_sha256.
-    ProofGuardedWriteConflict conflict = 2;
+    GuardedWriteConflict conflict = 2;
     Empty terminal = 3; // Definitively did not publish.
     Empty unknown = 4; // May have published; never replay APPLY.
   }

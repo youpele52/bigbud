@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { PickerProofProductionProviderClient } from "./sshOwnerPickerProof.client.productionProvider.ts";
-import type { ProviderLeaseScope } from "./sshOwnerPickerProof.codec.providerLease.ts";
+import type { SshOwnerClientProductionProviderClient } from "./sshOwnerClient.client.productionProvider.ts";
+import type { ProviderLeaseScope } from "./sshOwnerClient.codec.providerLease.ts";
 import {
   gateSessionProviderClient,
   runExclusiveProviderProbe,
@@ -37,7 +37,7 @@ function fakeClient(events: string[], code = 0) {
     }),
     providerLeaseStatus: vi.fn(),
     closeProviderLease: vi.fn(),
-  } as unknown as PickerProofProductionProviderClient;
+  } as unknown as SshOwnerClientProductionProviderClient;
   return { client, open };
 }
 

@@ -1,5 +1,5 @@
 use super::*;
-use crate::v1::{ProofStorageResult, ProofStorageTransition};
+use crate::v1::{StorageResult, StorageTransition};
 
 #[test]
 fn transitions_change_fences_only_after_commit_and_revoke_approval() {
@@ -64,7 +64,7 @@ fn transition(
     };
     let request = grant(session, wire, request(accepted, id, operation));
     wire.input
-        .push_back(Payload::ProofStorageResult(ProofStorageResult {
+        .push_back(Payload::ProofStorageResult(StorageResult {
             request_id: request.request_id.clone(),
             seq: expected_seq + 1,
             committed: true,
@@ -75,7 +75,7 @@ fn transition(
         .expect("dispatch transition");
     assert_eq!(
         wire.output.pop_front(),
-        Some(Payload::ProofStorageTransition(ProofStorageTransition {
+        Some(Payload::ProofStorageTransition(StorageTransition {
             request_id: vec![id],
             target_id: TARGET.into(),
             writer_epoch: "writer".into(),

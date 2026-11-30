@@ -5,7 +5,7 @@ use super::{
 use prost::{Message, length_delimiter_len};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
-use v1::{ProofWorkspaceIndex, ProofWorkspaceIndexResult, ProofWorkspaceIndexedEntry};
+use v1::{WorkspaceIndex, WorkspaceIndexResult, WorkspaceIndexedEntry};
 
 const TIMEOUT: Duration = Duration::from_secs(30);
 // A whole-machine walk (`/`) stops here, well inside the server's and the app's 30-second waits,
@@ -125,8 +125,8 @@ fn scan_command(root: &str, try_git: bool, whole_machine: bool) -> String {
 
 pub(in super::super) fn index(
     transport: &Transport,
-    operand: &ProofWorkspaceIndex,
-) -> Result<ProofWorkspaceIndexResult, ErrorCode> {
+    operand: &WorkspaceIndex,
+) -> Result<WorkspaceIndexResult, ErrorCode> {
     let started = Instant::now();
     let deadline = started + TIMEOUT;
     let root = validate_path(
@@ -180,12 +180,12 @@ pub(in super::super) fn index(
 
 /// What a whole-machine walk stopped at its budget had found: always truncated, and empty when
 /// the walk had not printed its header yet (a slow connection, or Git still probing).
-fn parse_stopped(bytes: &[u8]) -> Result<ProofWorkspaceIndexResult, ErrorCode> {
+fn parse_stopped(bytes: &[u8]) -> Result<WorkspaceIndexResult, ErrorCode> {
     let started = [GIT_MARKER, FIND_MARKER]
         .iter()
         .any(|marker| bytes.starts_with(marker));
     if !started {
-        return Ok(ProofWorkspaceIndexResult {
+        return Ok(WorkspaceIndexResult {
             entries: Vec::new(),
             truncated: true,
         });
@@ -197,7 +197,7 @@ fn parse(
     bytes: &[u8],
     capture_truncated: bool,
     entries_wire_limit: usize,
-) -> Result<ProofWorkspaceIndexResult, ErrorCode> {
+) -> Result<WorkspaceIndexResult, ErrorCode> {
     let failed = ErrorCode::WorkspaceReadFailed;
     let (git, payload) = if let Some(payload) = bytes.strip_prefix(GIT_MARKER) {
         (true, payload)
@@ -267,14 +267,14 @@ fn parse(
             break;
         }
     }
-    Ok(ProofWorkspaceIndexResult {
+    Ok(WorkspaceIndexResult {
         entries: entries.paths.into_values().collect(),
         truncated,
     })
 }
 
 struct Entries {
-    paths: BTreeMap<String, ProofWorkspaceIndexedEntry>,
+    paths: BTreeMap<String, WorkspaceIndexedEntry>,
     bytes_left: usize,
 }
 
@@ -316,7 +316,7 @@ impl Entries {
         if self.paths.len() >= MAX_ENTRIES {
             return false;
         }
-        let entry = ProofWorkspaceIndexedEntry {
+        let entry = WorkspaceIndexedEntry {
             path: path.to_owned(),
             directory,
         };
@@ -329,7 +329,7 @@ impl Entries {
     }
 }
 
-fn repeated_entry_len(entry: &ProofWorkspaceIndexedEntry) -> usize {
+fn repeated_entry_len(entry: &WorkspaceIndexedEntry) -> usize {
     let len = entry.encoded_len();
     1 + length_delimiter_len(len) + len // Repeated field tag, length, and message.
 }

@@ -5,9 +5,9 @@ import {
   type SshOwnerProductionRegistration,
 } from "../../../ssh/sshOwnerProductionRegistry.ts";
 import { isTrustedRemoteExecutablePath } from "../../../ssh/sshOwnerRemotePath.ts";
-import type { PickerProofOpencodeV2Lane } from "../../../ssh/sshOwnerPickerProof.client.providerPorts.ts";
-import type { LaunchedPickerProofOwner } from "../../../ssh/sshOwnerPickerProof.client.types.ts";
-import type { DevOpencodeV2ServiceRefusal } from "../../../ssh/sshOwnerDevRuntime.providerServices.ts";
+import type { SshOwnerClientOpencodeV2Lane } from "../../../ssh/sshOwnerClient.client.providerPorts.ts";
+import type { LaunchedSshOwnerClientOwner } from "../../../ssh/sshOwnerClient.client.types.ts";
+import type { SshOwnerOpencodeV2ServiceRefusal } from "../../../ssh/sshOwnerProviderServices.ts";
 import type { V2SshOwner } from "./ServerManager.sshOwner.ts";
 
 /**
@@ -57,7 +57,7 @@ export type V2OwnerServiceBinding =
  */
 export function resolveV2OwnerServiceBinding(
   value: unknown,
-  refusal?: DevOpencodeV2ServiceRefusal,
+  refusal?: SshOwnerOpencodeV2ServiceRefusal,
 ): V2OwnerServiceBinding {
   if (typeof value !== "string") return { kind: "refused", reason: refusal ?? "no-binding" };
   if (!isTrustedRemoteExecutablePath(value))
@@ -70,11 +70,11 @@ export interface V2OwnerTargetSession {
   /** Absent when the selected owner exists but has no v2 port bound. */
   readonly owner: V2SshOwner | undefined;
   /** Raw owner lane; the launcher builds the transport from it on demand. */
-  readonly lane?: PickerProofOpencodeV2Lane;
+  readonly lane?: SshOwnerClientOpencodeV2Lane;
   /** Trusted executable the selected owner was configured with, if any. */
   readonly serviceBinding: unknown;
   /** Settings-level refusal when the profile carries no usable binding. */
-  readonly bindingRefusal?: DevOpencodeV2ServiceRefusal;
+  readonly bindingRefusal?: SshOwnerOpencodeV2ServiceRefusal;
 }
 
 /** A selected owner session per exact target; never a caller-supplied program. */
@@ -84,10 +84,10 @@ export interface V2OwnerSessionSource {
 
 /**
  * The typed OpenCode v2 facts a launched owner carries. Renaming any of them on
- * `LaunchedPickerProofOwner` fails typecheck here instead of silently refusing.
+ * `LaunchedSshOwnerClient` fails typecheck here instead of silently refusing.
  */
 export type V2LaunchFacts = Pick<
-  LaunchedPickerProofOwner,
+  LaunchedSshOwnerClientOwner,
   "opencodeV2Lane" | "opencodeV2Service" | "opencodeV2Refusal"
 >;
 

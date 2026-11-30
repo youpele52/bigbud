@@ -1,5 +1,5 @@
-import type { PickerProofOwner } from "./sshOwnerPickerProof.client.session.types.ts";
-import type { OwnerShutdownReport } from "./sshOwnerPickerProof.codec.ownerShutdown.ts";
+import type { SshOwnerClientOwner } from "./sshOwnerClient.client.session.types.ts";
+import type { OwnerShutdownReport } from "./sshOwnerClient.codec.ownerShutdown.ts";
 import { clearSshOwnerAttachmentDescriptor } from "./sshOwnerProductionClient.attachment.ts";
 import { SshOwnerClientError } from "./sshOwnerProductionClient.errors.ts";
 import { waitForSshOwnerSocketGone } from "./sshOwnerProductionClient.identity.ts";
@@ -14,7 +14,7 @@ import { waitForSshOwnerSocketGone } from "./sshOwnerProductionClient.identity.t
  * @module sshOwnerProductionClient.shutdown
  */
 export async function shutdownSshOwnerForDrain(input: {
-  readonly owner: PickerProofOwner;
+  readonly owner: SshOwnerClientOwner;
   readonly socketPath: string;
   readonly attachFile: string;
   readonly exitWaitMs?: number;

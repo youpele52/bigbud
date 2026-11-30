@@ -4,7 +4,7 @@ import type { SshOwnerProductionRegistration } from "../../ssh/sshOwnerProductio
 import {
   gitReceiveApprovalAdmits,
   type GitReceiveState,
-} from "../../ssh/sshOwnerPickerProof.codec.gitReceive.ts";
+} from "../../ssh/sshOwnerClient.codec.gitReceive.ts";
 import { runProcess } from "../../utils/processRunner";
 import type {
   BoundedInitiatingGitTransport,

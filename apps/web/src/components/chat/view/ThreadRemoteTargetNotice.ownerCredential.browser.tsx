@@ -29,7 +29,7 @@ vi.mock("../../../rpc/nativeApi", () => ({ readNativeApi: () => mocks.api }));
 import { ThreadRemoteTargetNotice } from "./ThreadRemoteTargetNotice";
 
 /**
- * The exact texts the server's `credentialPromptFor` (sshOwnerPickerProof.client.credentialPrompt)
+ * The exact texts the server's `credentialPromptFor` (sshOwnerClient.client.credentialPrompt)
  * produces when the SSH owner refuses a non-picker verb (provider start, terminal, Git) with
  * `credential_required`: the destination is the `ssh:` runtime id, and the passphrase text is the
  * owner's "Enter it to unlock this target." variant, not the ssh-agent one.

@@ -3,10 +3,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Effect } from "effect";
 import {
-  startPickerProofOwner,
-  type LaunchedPickerProofOwner,
-} from "./sshOwnerPickerProof.client.ts";
-import type { ScopedProofStartupOptions } from "./sshOwnerPickerProof.client.scopedStartup.ts";
+  startSshOwnerClientOwner,
+  type LaunchedSshOwnerClientOwner,
+} from "./sshOwnerClient.client.ts";
+import type { ScopedSshOwnerStartupOptions } from "./sshOwnerClient.client.scopedStartup.ts";
 import { storageScope } from "./sshOwnerPickerProof.integration.testUtils.ts";
 import { makeLinuxLoopbackPickerFixture } from "./sshPicker.loopback.fixture.linux.ts";
 
@@ -26,8 +26,8 @@ export async function withFixture<A>(run: (fixture: Fixture) => Promise<A>) {
 
 export async function withOwner<A>(
   fixture: Fixture,
-  scope: ScopedProofStartupOptions,
-  run: (owner: LaunchedPickerProofOwner, targetId: string) => Promise<A>,
+  scope: ScopedSshOwnerStartupOptions,
+  run: (owner: LaunchedSshOwnerClientOwner, targetId: string) => Promise<A>,
   { reuseLauncher = false } = {},
 ) {
   const binary = reuseLauncher
@@ -38,7 +38,7 @@ export async function withOwner<A>(
   const targetId = `ssh:${new URLSearchParams({ host: fixture.loopback, port: String(fixture.port), user: fixture.user })}`;
   return storageScope(path.join(fixture.root, "scoped.sqlite"), (sql) =>
     Effect.promise(async () => {
-      const owner = await startPickerProofOwner({
+      const owner = await startSshOwnerClientOwner({
         ...scope,
         binary,
         sql,
@@ -62,7 +62,7 @@ export async function withOwner<A>(
   );
 }
 
-export async function approve(owner: LaunchedPickerProofOwner) {
+export async function approve(owner: LaunchedSshOwnerClientOwner) {
   const trust = await owner.inspectTrust();
   if (trust.state !== "approvalRequired") throw new Error("Expected first-use approval");
   await owner.approveTrust(trust.challenge);

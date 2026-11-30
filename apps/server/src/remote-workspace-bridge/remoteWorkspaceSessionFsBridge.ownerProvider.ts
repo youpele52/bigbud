@@ -19,11 +19,11 @@ const MAX_FILE_BYTES = 512 * 1024;
 
 /** Entry verbs are optional: an owner without them keeps the typed refusal. */
 export interface SessionFsOwnerMethods extends Partial<SessionFsEntryOwnerMethods> {
-  probeProofWorkspaceReadiness(input: {
+  probeSshOwnerWorkspaceReadiness(input: {
     executionTargetId: string;
     workspaceRoot: string;
   }): Promise<{ os: "darwin" | "linux"; architecture: string }>;
-  readProofWorkspaceFile(input: {
+  readSshOwnerWorkspaceFile(input: {
     executionTargetId: string;
     workspaceRoot: string;
     relativePath: string;
@@ -31,18 +31,18 @@ export interface SessionFsOwnerMethods extends Partial<SessionFsEntryOwnerMethod
     offset: number;
     maxBytes: number;
   }): Promise<{ data: Uint8Array; sizeBytes: number; truncated: boolean }>;
-  writeProofWorkspaceFile(input: {
+  writeSshOwnerWorkspaceFile(input: {
     executionTargetId: string;
     workspaceRoot: string;
     relativePath: string;
     contents: Uint8Array;
   }): Promise<void>;
-  createProofWorkspaceDirectory(input: {
+  createSshOwnerWorkspaceDirectory(input: {
     executionTargetId: string;
     workspaceRoot: string;
     relativePath: string;
   }): Promise<"created" | "alreadyExists">;
-  deleteProofWorkspaceEntry(input: {
+  deleteSshOwnerWorkspaceEntry(input: {
     executionTargetId: string;
     workspaceRoot: string;
     relativePath: string;
@@ -115,7 +115,7 @@ export function createSelectedSessionFsProvider(input: SelectedProviderInput): S
       const relativePath = relative(pathname);
       if (!relativePath) throw unsupported("read");
       const file = await capability.withOwner(capability.targetId, (owner) =>
-        owner.readProofWorkspaceFile({
+        owner.readSshOwnerWorkspaceFile({
           executionTargetId: capability.targetId,
           workspaceRoot: capability.workspaceRoot,
           relativePath,
@@ -144,7 +144,7 @@ export function createSelectedSessionFsProvider(input: SelectedProviderInput): S
       const contents = new TextEncoder().encode(content);
       if (contents.byteLength > MAX_FILE_BYTES) throw unsupported("write");
       await capability.withOwner(capability.targetId, (owner) =>
-        owner.writeProofWorkspaceFile({
+        owner.writeSshOwnerWorkspaceFile({
           executionTargetId: capability.targetId,
           workspaceRoot: capability.workspaceRoot,
           relativePath,
@@ -193,7 +193,7 @@ export function createSelectedSessionFsProvider(input: SelectedProviderInput): S
       const relativePath = relative(pathname);
       if (!relativePath) throw unsupported("mkdir");
       await capability.withOwner(capability.targetId, (owner) =>
-        owner.createProofWorkspaceDirectory({
+        owner.createSshOwnerWorkspaceDirectory({
           executionTargetId: capability.targetId,
           workspaceRoot: capability.workspaceRoot,
           relativePath,

@@ -2,10 +2,7 @@ import { randomBytes } from "node:crypto";
 
 import type { SshOwnerTargetDescriptor } from "../../ssh/sshOwnerProductionClient.launch.ts";
 import type { SshOwnerProductionRegistration } from "../../ssh/sshOwnerProductionRegistry.ts";
-import {
-  gitUploadAdmits,
-  isExactRemotePath,
-} from "../../ssh/sshOwnerPickerProof.codec.gitUpload.ts";
+import { gitUploadAdmits, isExactRemotePath } from "../../ssh/sshOwnerClient.codec.gitUpload.ts";
 import { isBackgroundSignal } from "../../ssh/sshOwnerBackground.ts";
 import { runProcess } from "../../utils/processRunner";
 import {

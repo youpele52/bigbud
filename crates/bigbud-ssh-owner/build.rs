@@ -32,11 +32,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .boxed(".bigbud.ssh_owner.v1.Request.operation.agent_control_open")
         .boxed(".bigbud.ssh_owner.v1.Request.operation.workspace_patch")
         .message_attribute(
-            ".bigbud.ssh_owner.v1.ProofTransferStreamControl",
+            ".bigbud.ssh_owner.v1.TransferStreamControl",
             "#[allow(dead_code)]",
         )
         .message_attribute(
-            ".bigbud.ssh_owner.v1.ProofTransferChildProgress",
+            ".bigbud.ssh_owner.v1.TransferChildProgress",
             "#[allow(dead_code)]",
         )
         .protoc_executable(protoc_bin_vendored::protoc_bin_path()?)

@@ -2,12 +2,12 @@ import { randomBytes } from "node:crypto";
 import { connect, type Socket } from "node:net";
 import type { Readable, Writable } from "node:stream";
 
-import type { PickerProofProductionProviderClient } from "./sshOwnerPickerProof.client.productionProvider.ts";
+import type { SshOwnerClientProductionProviderClient } from "./sshOwnerClient.client.productionProvider.ts";
 import type {
   ProviderLeaseScope,
   ProviderLeaseState,
-} from "./sshOwnerPickerProof.codec.providerLease.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
+} from "./sshOwnerClient.codec.providerLease.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";
 
 /**
  * W2 T-prov: one production Pi/Codex owner lease exposed as the provider-neutral pipes, exit and
@@ -45,7 +45,7 @@ export interface ProviderLeaseStart {
 }
 
 type LeaseClient = Pick<
-  PickerProofProductionProviderClient,
+  SshOwnerClientProductionProviderClient,
   "openProviderLease" | "providerLeaseStatus" | "closeProviderLease"
 >;
 
@@ -57,7 +57,7 @@ function connectSocket(path: string): Promise<Socket> {
     const socket = connect({ path, allowHalfOpen: true });
     const timer = setTimeout(() => {
       socket.destroy();
-      reject(new PickerProofOwnerError("transportLost"));
+      reject(new SshOwnerClientOwnerError("transportLost"));
     }, PROVIDER_LEASE_CONNECT_TIMEOUT_MS);
     socket.once("connect", () => {
       clearTimeout(timer);
@@ -103,15 +103,15 @@ export function startProductionProviderLease(
     if (state.phase === "exited") return { kind: "exited", code: state.exitCode };
     // Our own close settles as `closed`: the owner killed the session after stdin EOF.
     if (state.phase === "closed" && cancelled) return { kind: "signaled", signal: "SIGKILL" };
-    throw new PickerProofOwnerError(
+    throw new SshOwnerClientOwnerError(
       state.phase === "unconfirmed" ? "outcomeUnknown" : "transportLost",
     );
   };
 
   const ready = (async (): Promise<ProviderLeaseSession> => {
     const state = await opened;
-    if (state.phase !== "listening") throw new PickerProofOwnerError("protocolError");
-    if (cancelled) throw new PickerProofOwnerError("outcomeUnknown");
+    if (state.phase !== "listening") throw new SshOwnerClientOwnerError("protocolError");
+    if (cancelled) throw new SshOwnerClientOwnerError("outcomeUnknown");
     const connecting = [
       connectSocket(state.stdioSocketPath),
       connectSocket(state.stderrSocketPath),
@@ -123,7 +123,7 @@ export function startProductionProviderLease(
     const [stdio, stderr] = sockets as [Socket, Socket];
     // Nothing is ever written to stderr: half-close it so it closes when the remote ends.
     stderr.end();
-    if (cancelled) throw new PickerProofOwnerError("outcomeUnknown");
+    if (cancelled) throw new SshOwnerClientOwnerError("outcomeUnknown");
     const exit = Promise.all([closed(stdio), closed(stderr)])
       .then(pollSettled)
       .then(exitFrom);
@@ -150,7 +150,7 @@ export function startProductionProviderLease(
       if (!settledPhase(state)) state = await client.closeProviderLease(lease);
       for (const socket of sockets) socket.destroy();
       if (state.phase === "unconfirmed" || !settledPhase(state))
-        throw new PickerProofOwnerError("outcomeUnknown");
+        throw new SshOwnerClientOwnerError("outcomeUnknown");
     })());
 
   return { ready, cancel };

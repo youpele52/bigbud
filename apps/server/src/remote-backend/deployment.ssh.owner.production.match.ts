@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { DeploymentStepOperands } from "../ssh/sshOwnerPickerProof.codec.backend.ts";
+import type { DeploymentStepOperands } from "../ssh/sshOwnerClient.codec.backend.ts";
 import { GRAPH_STAGE_SCRIPT } from "./deployment.fetch.ts";
 import { REMOTE_PROBE_SCRIPT, SSH_HOST_KEY_DIR } from "./deployment.remoteSetup.ts";
 import {

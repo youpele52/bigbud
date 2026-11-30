@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { CredentialState } from "./sshOwnerPickerProof.codec.credential.ts";
+import type { CredentialState } from "./sshOwnerClient.codec.credential.ts";
 import {
   credentialRequiredError,
   unlockProductionCredential,

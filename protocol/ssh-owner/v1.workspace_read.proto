@@ -21,20 +21,20 @@ message Folder {
 
 // Fixture-only, workspace-bound file operations. No script, executable,
 // transport flags, environment or remote shell text can cross this boundary.
-message ProofWorkspaceRead {
+message WorkspaceRead {
   string workspace_root = 1;
   string relative_path = 2;
   oneof read {
     Empty preview = 3;
-    ProofFileRange range = 4;
+    FileRange range = 4;
     // E4b full read, part by part: raw bytes of any encoding, with the file's version.
-    ProofFileChunk chunk = 5;
+    FileChunk chunk = 5;
     // E4b full read, final steps: the host's own SHA-256 of one bounded segment of the file,
     // and its version after hashing. A client hashes every segment of the file in turn and
     // compares each with the bytes it read, starting again on any difference, so a file that
     // changed during the read is never presented as one version. Segments keep each owner
     // step short, so the client can stop between them.
-    ProofFileDigest digest = 6;
+    FileDigest digest = 6;
     // E4d "changed on disk" hint: the file's version only (no data, no hash), one short step.
     Empty stat = 7;
   }
@@ -45,34 +45,34 @@ message ProofWorkspaceRead {
   bytes relative_path_bytes = 8;
 }
 
-message ProofFileRange {
+message FileRange {
   uint64 offset = 1;
   uint32 max_bytes = 2;
 }
 
 // One 1 MiB part (offset a multiple of 1 MiB), any bytes. Offset 0 also carries the
 // host's write verdict, like a preview.
-message ProofFileChunk {
+message FileChunk {
   uint64 offset = 1;
 }
 
 // One digest segment: `length` bytes from `offset`, both multiples of 1 MiB, length at most
 // 32 MiB. The hash covers the bytes the file has there (fewer at its end, none past it).
-message ProofFileDigest {
+message FileDigest {
   uint64 offset = 1;
   uint64 length = 2;
 }
 
 // What a full read compares between its parts and its digest. Seconds, as `stat` reports
 // them on every host; the digest's hash catches a change within the same second.
-message ProofFileVersion {
+message FileVersion {
   uint64 size_bytes = 1;
   uint64 modified_unix_seconds = 2;
   uint64 changed_unix_seconds = 3;
   uint64 inode = 4;
 }
 
-message ProofWorkspaceFile {
+message WorkspaceFile {
   bytes data = 1;
   uint64 size_bytes = 2;
   bool truncated = 3;
@@ -85,34 +85,34 @@ message ProofWorkspaceFile {
   optional bool folder_writable = 6;
   // Chunk, digest and stat only (E4b, E4d): the file's version. A digest carries `sha256`
   // (host-side, the requested segment) and no data; a stat carries neither.
-  optional ProofFileVersion version = 7;
+  optional FileVersion version = 7;
 }
 
 // Exact bound workspace root; the private direct fixture runs its fixed read-only probe.
-message ProofWorkspaceReadiness {
+message WorkspaceReadiness {
   string workspace_root = 1;
 }
 
 // Known POSIX host facts, validated by the owner and returned in lowercase.
-message ProofWorkspaceReadinessResult {
+message WorkspaceReadinessResult {
   string os = 1;
   string architecture = 2;
 }
 
-message ProofWorkspaceContentSearch {
+message WorkspaceContentSearch {
   string workspace_root = 1;
   string query = 2;
   uint32 limit = 3;
 }
 
-message ProofWorkspaceMatch {
+message WorkspaceMatch {
   string path = 1;
   uint64 line = 2;
   optional uint32 column = 3;
   string line_text = 4;
 }
 
-message ProofWorkspaceContentMatches {
-  repeated ProofWorkspaceMatch matches = 1;
+message WorkspaceContentMatches {
+  repeated WorkspaceMatch matches = 1;
   bool truncated = 2;
 }

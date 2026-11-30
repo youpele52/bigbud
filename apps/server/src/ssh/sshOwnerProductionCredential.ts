@@ -1,9 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { createConnection, type Socket } from "node:net";
 
-import type { PickerProofBoundTarget } from "./sshOwnerPickerProof.client.session.types.ts";
-import type { CredentialState } from "./sshOwnerPickerProof.codec.credential.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
+import type { SshOwnerClientBoundTarget } from "./sshOwnerClient.client.session.types.ts";
+import type { CredentialState } from "./sshOwnerClient.codec.credential.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";
 import {
   buildSshKeyPassphraseRequiredMessage,
   buildSshPasswordRequiredMessage,
@@ -29,7 +29,7 @@ const WRITE_TIMEOUT_MS = 5_000;
  * value-free; the target and key path travel as structured details.
  */
 export async function credentialRequiredError(
-  target: Pick<PickerProofBoundTarget, "targetId" | "inspectCredential">,
+  target: Pick<SshOwnerClientBoundTarget, "targetId" | "inspectCredential">,
   executionTargetId: string,
 ): Promise<SshTargetAuthRequiredError | undefined> {
   const state = await target.inspectCredential().catch(() => undefined);
@@ -78,7 +78,7 @@ export function writeSecret(socketPath: string, secret: Buffer): Promise<Socket>
  */
 export async function unlockProductionCredential(
   target: Pick<
-    PickerProofBoundTarget,
+    SshOwnerClientBoundTarget,
     "inspectCredential" | "openCredentialUnlock" | "commitCredentialUnlock"
   >,
   credential: InAppCredential,
@@ -90,10 +90,10 @@ export async function unlockProductionCredential(
       secret.length > MAX_SECRET_BYTES ||
       secret.some((byte) => byte === 0 || byte === 10 || byte === 13)
     )
-      throw new PickerProofOwnerError("invalidOperands");
+      throw new SshOwnerClientOwnerError("invalidOperands");
     const state = await target.inspectCredential();
     if (state.unlocked) return state;
-    if (state.credential !== credential) throw new PickerProofOwnerError("operationDenied");
+    if (state.credential !== credential) throw new SshOwnerClientOwnerError("operationDenied");
     const lease = randomBytes(32);
     const { socketPath } = await target.openCredentialUnlock(lease, credential);
     const channel = await writeSecret(socketPath, secret);

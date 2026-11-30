@@ -1,7 +1,7 @@
 import { access } from "node:fs/promises";
 import { homedir } from "node:os";
 
-import { readProductionOpencodeV2Service } from "./sshOwnerDevRuntime.providerServices.ts";
+import { readProductionOpencodeV2Service } from "./sshOwnerProviderServices.ts";
 import {
   resolveProductionSshConfigPaths,
   type SshOwnerProductionProfile,

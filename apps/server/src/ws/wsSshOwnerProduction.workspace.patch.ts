@@ -6,13 +6,13 @@
  *
  * @module wsSshOwnerProduction.workspace.patch
  */
-import { PickerProofOwnerError } from "../ssh/sshOwnerPickerProof.codec.wire.ts";
+import { SshOwnerClientOwnerError } from "../ssh/sshOwnerClient.codec.wire.ts";
 import {
   MAX_WORKSPACE_PATCH_FRAME_BYTES,
   type WorkspacePatchEdit,
   type WorkspacePatchOperation,
   type WorkspacePatchState,
-} from "../ssh/sshOwnerPickerProof.codec.workspacePatch.ts";
+} from "../ssh/sshOwnerClient.codec.workspacePatch.ts";
 import type { PatchPort, PatchState } from "../workspace/WorkspaceFilePatch.ts";
 
 /** The Direct SSH cap (decision 1). */
@@ -78,7 +78,7 @@ export function makeOwnerPatchPort(options: {
           },
         });
       } catch (cause) {
-        if (cause instanceof PickerProofOwnerError && cause.code === "workspaceFileTooLarge")
+        if (cause instanceof SshOwnerClientOwnerError && cause.code === "workspaceFileTooLarge")
           return { uploadId: "", state: "aborted", received: 0, composed: 0, refusal: "tooLarge" };
         throw cause;
       }
@@ -90,6 +90,6 @@ export function makeOwnerPatchPort(options: {
     abort: async (uploadId) => {
       await step({ step: "abort", uploadId: id(uploadId) });
     },
-    isTransient: (cause) => cause instanceof PickerProofOwnerError && TRANSIENT.has(cause.code),
+    isTransient: (cause) => cause instanceof SshOwnerClientOwnerError && TRANSIENT.has(cause.code),
   };
 }

@@ -16,9 +16,9 @@ import type {
 } from "@bigbud/contracts/server/server.sshConfig";
 
 import type {
-  PickerProofAliasEntry,
-  PickerProofAliasList,
-} from "./sshOwnerPickerProof.codec.aliases.ts";
+  SshOwnerClientAliasEntry,
+  SshOwnerClientAliasList,
+} from "./sshOwnerClient.codec.aliases.ts";
 import { parseSshConfig } from "./sshConfigParse.ts";
 import {
   defaultSshConfigRoots,
@@ -235,7 +235,7 @@ export async function discoverSshConfigHosts(
   };
 }
 
-function ownerRoute(entry: PickerProofAliasEntry): string {
+function ownerRoute(entry: SshOwnerClientAliasEntry): string {
   switch (entry.routeKind) {
     case "jump":
       return `via ${entry.jumpHops} ${entry.jumpHops === 1 ? "hop" : "hops"}`;
@@ -252,7 +252,7 @@ function ownerRoute(entry: PickerProofAliasEntry): string {
  * display label for the profile it started the owner from.
  */
 export function sshConfigHostFromOwnerAlias(
-  entry: PickerProofAliasEntry,
+  entry: SshOwnerClientAliasEntry,
   displaySourcePath: string,
 ): ServerSshConfigHost {
   return {
@@ -271,7 +271,7 @@ export function sshConfigHostFromOwnerAlias(
 
 /** Build the connection-UI result from the owner list for the selected domain. */
 export function sshConfigHostsFromOwnerAliases(
-  aliases: PickerProofAliasList,
+  aliases: SshOwnerClientAliasList,
   displaySourcePath: string,
   machineName: string,
 ): ServerListSshConfigHostsResult {

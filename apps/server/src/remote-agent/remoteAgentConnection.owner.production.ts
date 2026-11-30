@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { connect } from "node:net";
 import { PassThrough } from "node:stream";
 
-import type { ClientRelayLeaseState } from "../ssh/sshOwnerPickerProof.codec.backend.ts";
+import type { ClientRelayLeaseState } from "../ssh/sshOwnerClient.codec.backend.ts";
 import {
   bindRemoteAgentOwnerTarget,
   type RemoteAgentOwnerControlDependencies,

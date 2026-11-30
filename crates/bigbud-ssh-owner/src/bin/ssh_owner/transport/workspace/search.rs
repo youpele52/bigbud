@@ -4,7 +4,7 @@ use super::{
 use serde_json::Value;
 use std::path::Path;
 use std::time::Duration;
-use v1::{ProofWorkspaceContentMatches, ProofWorkspaceContentSearch, ProofWorkspaceMatch};
+use v1::{WorkspaceContentMatches, WorkspaceContentSearch, WorkspaceMatch};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 const CAPTURE_LIMIT: usize = 512 * 1024;
@@ -45,8 +45,8 @@ const PSEUDO_FILESYSTEMS: &[&str] = &["proc", "sys", "dev", "run"];
 
 pub(in super::super) fn search(
     transport: &Transport,
-    operand: &ProofWorkspaceContentSearch,
-) -> Result<ProofWorkspaceContentMatches, ErrorCode> {
+    operand: &WorkspaceContentSearch,
+) -> Result<WorkspaceContentMatches, ErrorCode> {
     let root = validate_path(
         super::root_authority(transport, &operand.workspace_root),
         &operand.workspace_root,
@@ -112,7 +112,7 @@ fn decode(
     output: process::Output,
     root: &str,
     limit: u32,
-) -> Result<ProofWorkspaceContentMatches, ErrorCode> {
+) -> Result<WorkspaceContentMatches, ErrorCode> {
     match output.status.code() {
         Some(0 | 1) => parse(&output.stdout, output.truncated, root, limit),
         Some(3) => Err(ErrorCode::WorkspacePathDenied),
@@ -128,9 +128,9 @@ fn parse(
     capture_truncated: bool,
     root: &str,
     limit: u32,
-) -> Result<ProofWorkspaceContentMatches, ErrorCode> {
+) -> Result<WorkspaceContentMatches, ErrorCode> {
     let failed = ErrorCode::WorkspaceReadFailed;
-    let mut result = ProofWorkspaceContentMatches {
+    let mut result = WorkspaceContentMatches {
         matches: Vec::new(),
         truncated: capture_truncated,
     };
@@ -159,7 +159,7 @@ fn parse(
     Ok(result)
 }
 
-fn parse_match(data: &Value, root: &str) -> Result<Option<ProofWorkspaceMatch>, ErrorCode> {
+fn parse_match(data: &Value, root: &str) -> Result<Option<WorkspaceMatch>, ErrorCode> {
     let failed = ErrorCode::WorkspaceReadFailed;
     let (Some(path), Some(line_text)) = (
         rg_text(data.get("path").ok_or(failed)?)?,
@@ -204,7 +204,7 @@ fn parse_match(data: &Value, root: &str) -> Result<Option<ProofWorkspaceMatch>, 
         }
         None => None,
     };
-    Ok(Some(ProofWorkspaceMatch {
+    Ok(Some(WorkspaceMatch {
         path: path.to_owned(),
         line,
         column,

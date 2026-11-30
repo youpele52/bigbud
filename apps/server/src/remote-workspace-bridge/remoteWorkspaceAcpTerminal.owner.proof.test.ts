@@ -3,10 +3,10 @@ import { text } from "node:stream/consumers";
 import { ApprovalRequestId, ThreadId } from "@bigbud/contracts/core/baseSchemas";
 import { expect, it, vi } from "vitest";
 
-import { makePickerProofTerminalClient } from "../ssh/sshOwnerPickerProof.client.terminal.ts";
-import type { Outcome } from "../ssh/sshOwnerPickerProof.codec.outcome.ts";
-import { PickerProofOwnerError } from "../ssh/sshOwnerPickerProof.codec.wire.ts";
-import { makeAcpTerminalCwdProofObserver } from "./remoteWorkspaceAcpTerminal.owner.proof.ts";
+import { makeSshOwnerClientTerminalClient } from "../ssh/sshOwnerClient.client.terminal.ts";
+import type { Outcome } from "../ssh/sshOwnerClient.codec.outcome.ts";
+import { SshOwnerClientOwnerError } from "../ssh/sshOwnerClient.codec.wire.ts";
+import { makeAcpTerminalCwdObserver } from "./remoteWorkspaceAcpTerminal.owner.proof.ts";
 import type { AcpOwnerCommand } from "./remoteWorkspaceAcpTerminal.owner.ts";
 
 const targetId = "ssh:host=fixture&transport=direct-ssh";
@@ -27,7 +27,7 @@ const approved = {
 } satisfies AcpOwnerCommand;
 
 function fixture(beforeAdmission?: Promise<void>) {
-  const execute = vi.fn<Parameters<typeof makePickerProofTerminalClient>[0]>();
+  const execute = vi.fn<Parameters<typeof makeSshOwnerClientTerminalClient>[0]>();
   execute.mockImplementation(async (operation) => {
     if (operation.kind !== "proofTerminalCwd") throw new Error("Unexpected native operation");
     return { kind: "proofTerminalCwd", value: operation.cwd };
@@ -35,9 +35,9 @@ function fixture(beforeAdmission?: Promise<void>) {
   const copyBinding = vi.fn(() => {
     throw new Error("An observation does not acquire a terminal lease");
   });
-  const owner = makePickerProofTerminalClient(execute, copyBinding);
+  const owner = makeSshOwnerClientTerminalClient(execute, copyBinding);
   const admissions = vi.fn<(target: string) => void>();
-  const observer = makeAcpTerminalCwdProofObserver({
+  const observer = makeAcpTerminalCwdObserver({
     targetId,
     workspaceRoot,
     async withOwner(target, use) {
@@ -106,7 +106,7 @@ it("refuses a different physical cwd, wrong typed reply, or native refusal witho
   await expect(f.observer.observeAcpCwd(approved, signal)).rejects.toMatchObject({
     code: "protocolError",
   });
-  const error = new PickerProofOwnerError("targetDisconnected");
+  const error = new SshOwnerClientOwnerError("targetDisconnected");
   f.execute.mockRejectedValueOnce(error);
   await expect(f.observer.observeAcpCwd(approved, signal)).rejects.toBe(error);
   expect(f.execute).toHaveBeenCalledTimes(3);

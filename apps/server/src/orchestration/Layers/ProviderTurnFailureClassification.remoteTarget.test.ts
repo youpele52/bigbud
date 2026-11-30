@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { ProviderAdapterProcessError } from "../../provider/Errors.ts";
 import { ownerFailure } from "../../ssh/sshOwnerOperation.errors.ts";
-import { PickerProofOwnerError } from "../../ssh/sshOwnerPickerProof.codec.wire.ts";
+import { SshOwnerClientOwnerError } from "../../ssh/sshOwnerClient.codec.wire.ts";
 import { RemoteTargetDisconnectedError } from "../../ssh/sshTargetDisconnects.ts";
 import {
   buildSshHostTrustRequiredMessage,
@@ -65,7 +65,7 @@ describe("remote-target turn-start classification", () => {
   it.each(["workspacePathDenied", "invalidOperands", "operationDenied", "ownerBusy"] as const)(
     "a process error wrapping the SSH owner refusal %s is unknown, not session-dead",
     (code) => {
-      const error = processError("bridge failed", new PickerProofOwnerError(code));
+      const error = processError("bridge failed", new SshOwnerClientOwnerError(code));
       expect(classifyTurnStartFailure(error)).toBe("unknown");
       expect(classifyTurnStartFailure(error, { dispatched: true })).toBe("unknown");
       expect(classifyTurnStartFailure(processError("x", ownerFailure(error.cause)))).toBe(
@@ -77,17 +77,17 @@ describe("remote-target turn-start classification", () => {
   it("maps SSH owner transport loss and Disconnect to the remote-target marker", () => {
     expect(
       describeRemoteTargetTurnStartFailure(
-        processError("x", new PickerProofOwnerError("transportLost")),
+        processError("x", new SshOwnerClientOwnerError("transportLost")),
       ),
     ).toEqual({ reason: "unreachable" });
     expect(
       describeRemoteTargetTurnStartFailure(
-        processError("x", ownerFailure(new PickerProofOwnerError("targetDisconnected"))),
+        processError("x", ownerFailure(new SshOwnerClientOwnerError("targetDisconnected"))),
       ),
     ).toEqual({ reason: "disconnected" });
     for (const code of ["connectionTimedOut", "connectionLostNotRetried"] as const)
       expect(
-        describeRemoteTargetTurnStartFailure(processError("x", new PickerProofOwnerError(code))),
+        describeRemoteTargetTurnStartFailure(processError("x", new SshOwnerClientOwnerError(code))),
       ).toEqual({ reason: "unreachable" });
   });
 

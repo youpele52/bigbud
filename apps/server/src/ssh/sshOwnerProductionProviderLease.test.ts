@@ -6,13 +6,13 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { WireWriter } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
-import type { PickerProofProductionProviderClient } from "./sshOwnerPickerProof.client.productionProvider.ts";
+import type { SshOwnerClientProductionProviderClient } from "./sshOwnerClient.client.productionProvider.ts";
 import {
   readProviderLeaseState,
   writeProviderLease,
   type ProviderLeaseState,
-} from "./sshOwnerPickerProof.codec.providerLease.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
+} from "./sshOwnerClient.codec.providerLease.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";
 import { startProductionProviderLease } from "./sshOwnerProductionProviderLease.ts";
 
 const scope = { provider: "pi", threadId: "thread-1", sessionEpoch: 1, cwd: "/srv/work" } as const;
@@ -28,20 +28,20 @@ describe("provider lease codec", () => {
     // The remote root `/` is a provider cwd like any workspace root; `//` is not normalized.
     expect(() => write({ kind: "providerProbe", scope: { ...scope, cwd: "/" } })).not.toThrow();
     expect(() => write({ kind: "providerProbe", scope: { ...scope, cwd: "//" } })).toThrow(
-      PickerProofOwnerError,
+      SshOwnerClientOwnerError,
     );
     expect(() =>
       write({ kind: "providerProbe", scope: { ...scope, defaultModeUserInput: true } }),
-    ).toThrow(PickerProofOwnerError);
+    ).toThrow(SshOwnerClientOwnerError);
     expect(() =>
       write({
         kind: "providerLeaseOpen",
         lease: new Uint8Array(32),
         scope: { ...scope, defaultModeUserInput: true },
       }),
-    ).toThrow(PickerProofOwnerError);
+    ).toThrow(SshOwnerClientOwnerError);
     expect(() => write({ kind: "providerLeaseStatus", lease: new Uint8Array(31) })).toThrow(
-      PickerProofOwnerError,
+      SshOwnerClientOwnerError,
     );
     write({
       kind: "providerLeaseOpen",
@@ -78,7 +78,7 @@ describe("provider lease codec", () => {
         writer.fieldUint(5, 1);
       }),
     ])
-      expect(() => readProviderLeaseState(invalid)).toThrow(PickerProofOwnerError);
+      expect(() => readProviderLeaseState(invalid)).toThrow(SshOwnerClientOwnerError);
     expect(
       readProviderLeaseState(
         encode((writer) => {
@@ -117,7 +117,7 @@ function fakeOwner() {
         ? { lease, phase, exitCode }
         : { lease, phase };
   const client: Pick<
-    PickerProofProductionProviderClient,
+    SshOwnerClientProductionProviderClient,
     "openProviderLease" | "providerLeaseStatus" | "closeProviderLease"
   > = {
     openProviderLease: async (lease) => {
@@ -192,7 +192,7 @@ describe("startProductionProviderLease", () => {
     const owner = fakeOwner();
     const start = startProductionProviderLease(owner.client, scope);
     await start.cancel();
-    await expect(start.ready).rejects.toBeInstanceOf(PickerProofOwnerError);
+    await expect(start.ready).rejects.toBeInstanceOf(SshOwnerClientOwnerError);
     expect(owner.calls).toContain("close");
   });
 
@@ -200,7 +200,7 @@ describe("startProductionProviderLease", () => {
     const start = startProductionProviderLease(
       {
         openProviderLease: async () => {
-          throw new PickerProofOwnerError("providerExecutableUnavailable");
+          throw new SshOwnerClientOwnerError("providerExecutableUnavailable");
         },
         providerLeaseStatus: async () => {
           throw new Error("unreachable");

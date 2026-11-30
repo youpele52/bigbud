@@ -9,8 +9,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { makeSqlitePersistenceLive } from "../../../persistence/Layers/Sqlite.ts";
-import type { PickerProofBoundTarget } from "../../../ssh/sshOwnerPickerProof.client.session.types.ts";
-import type { ProofOpencodeState } from "../../../ssh/sshOwnerPickerProof.codec.opencode.ts";
+import type { SshOwnerClientBoundTarget } from "../../../ssh/sshOwnerClient.client.session.types.ts";
+import type { SshOwnerOpencodeState } from "../../../ssh/sshOwnerClient.codec.opencode.ts";
 import {
   resolveSshOwnerLaunchFacts,
   type SshOwnerTargetDescriptor,
@@ -382,15 +382,15 @@ export const info = (port: number, password?: string) =>
   });
 
 /** Records each target's owner states without changing what the owner sees. */
-export function recording(bound: PickerProofBoundTarget, states: ProofOpencodeState[]) {
-  const record = (state: ProofOpencodeState) => {
+export function recording(bound: SshOwnerClientBoundTarget, states: SshOwnerOpencodeState[]) {
+  const record = (state: SshOwnerOpencodeState) => {
     states.push(state);
     return state;
   };
-  return Object.assign(Object.create(bound) as PickerProofBoundTarget, {
-    openOpencodeV2: async (...args: Parameters<PickerProofBoundTarget["openOpencodeV2"]>) =>
+  return Object.assign(Object.create(bound) as SshOwnerClientBoundTarget, {
+    openOpencodeV2: async (...args: Parameters<SshOwnerClientBoundTarget["openOpencodeV2"]>) =>
       record(await bound.openOpencodeV2(...args)),
-    opencodeV2Status: async (...args: Parameters<PickerProofBoundTarget["opencodeV2Status"]>) =>
+    opencodeV2Status: async (...args: Parameters<SshOwnerClientBoundTarget["opencodeV2Status"]>) =>
       record(await bound.opencodeV2Status(...args)),
   });
 }

@@ -19,7 +19,7 @@ import {
   PatchUploadTooLargeError,
   receivePatchUploadPart,
 } from "../workspace/WorkspaceFilePatch.upload.ts";
-import { isWsSshOwnerWorkspaceTarget } from "./wsSshOwnerDev.workspace.create.ts";
+import { isWsSshOwnerWorkspaceTarget } from "./wsSshOwner.workspace.create.ts";
 import { DIRECT_SSH_PATCH_MAX_BYTES } from "./wsSshOwnerProduction.workspace.patch.ts";
 
 /** What the save's backend takes (second review, finding 1); local saves take no patch. */

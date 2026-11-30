@@ -39,8 +39,8 @@ fn dev_shell() -> String {
 impl Transport {
     pub(in super::super) fn probe_terminal_cwd(
         &self,
-        input: crate::v1::ProofTerminalCwd,
-    ) -> Result<crate::v1::ProofTerminalCwd, ErrorCode> {
+        input: crate::v1::TerminalCwd,
+    ) -> Result<crate::v1::TerminalCwd, ErrorCode> {
         workspace::cwd::probe(self, input)
     }
 

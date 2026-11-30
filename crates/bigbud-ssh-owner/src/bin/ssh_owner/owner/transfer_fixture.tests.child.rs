@@ -46,7 +46,7 @@ fn wait_for_file(path: &Path) {
     }
 }
 
-fn drain_progress(child: &SupervisedChild, expected: usize) -> Vec<v1::ProofTransferChildProgress> {
+fn drain_progress(child: &SupervisedChild, expected: usize) -> Vec<v1::TransferChildProgress> {
     let mut samples = Vec::new();
     let deadline = Instant::now() + Duration::from_secs(2);
     while samples.len() < expected && Instant::now() < deadline {
@@ -58,8 +58,8 @@ fn drain_progress(child: &SupervisedChild, expected: usize) -> Vec<v1::ProofTran
     samples
 }
 
-fn progress(lease: &[u8], bytes: u64, items: u32) -> v1::ProofTransferChildProgress {
-    v1::ProofTransferChildProgress {
+fn progress(lease: &[u8], bytes: u64, items: u32) -> v1::TransferChildProgress {
+    v1::TransferChildProgress {
         lease: lease.to_vec(),
         phase: "progress".into(),
         bytes,
@@ -303,9 +303,9 @@ fn hex32(hex: &str) -> [u8; 32] {
 fn transfer_fixture_grant_digest_separates_transfer_from_pty_shell_and_peer() {
     use v1::request::Operation;
 
-    let stream = Operation::TransferStream(v1::ProofTransferStream {
+    let stream = Operation::TransferStream(v1::TransferStream {
         scope: Some(scope(2)),
-        operands: Some(v1::ProofTransferOperands {
+        operands: Some(v1::TransferOperands {
             source: "fixture/source".into(),
             destination: "fixture/destination".into(),
             max_bytes: 4096,
@@ -313,9 +313,9 @@ fn transfer_fixture_grant_digest_separates_transfer_from_pty_shell_and_peer() {
         }),
         launch_attempt: None,
     });
-    let packaged = Operation::PackagedRsync(v1::ProofPackagedRsync {
+    let packaged = Operation::PackagedRsync(v1::PackagedRsync {
         scope: Some(scope(1)),
-        operands: Some(v1::ProofTransferOperands {
+        operands: Some(v1::TransferOperands {
             source: "fixture/tree-a".into(),
             destination: "fixture/tree-b".into(),
             max_bytes: 8192,
@@ -323,7 +323,7 @@ fn transfer_fixture_grant_digest_separates_transfer_from_pty_shell_and_peer() {
         }),
         launch_attempt: None,
     });
-    let pty = Operation::OpenTerminal(v1::ProofTerminalOpen { lease: vec![1] });
+    let pty = Operation::OpenTerminal(v1::TerminalOpen { lease: vec![1] });
     // The production exec and peer verbs (the fixture-only proof verbs are retired).
     let shell = Operation::RunThreadShell(v1::RunThreadShell::default());
     let peer = Operation::PeerRelayOpen(v1::PeerRelayOpen::default());

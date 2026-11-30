@@ -1,5 +1,5 @@
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.ts";
-import type { PickerProofOwner } from "./sshOwnerPickerProof.client.session.types.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.ts";
+import type { SshOwnerClientOwner } from "./sshOwnerClient.client.session.types.ts";
 import { SshOwnerClientError } from "./sshOwnerProductionClient.errors.ts";
 import {
   attachSshOwnerProduction,
@@ -22,7 +22,7 @@ export async function tryAttachSshOwnerProduction(
   input: Pick<StartSshOwnerProductionInput, "facts" | "sql">,
   descriptor: SshOwnerAttachmentDescriptor,
   expectedArtifactIdentity: Uint8Array,
-): Promise<PickerProofOwner | undefined | "artifact-mismatch"> {
+): Promise<SshOwnerClientOwner | undefined | "artifact-mismatch"> {
   try {
     return await attachSshOwnerProduction({
       expectedArtifactIdentity,
@@ -33,7 +33,7 @@ export async function tryAttachSshOwnerProduction(
       descriptor,
     });
   } catch (cause) {
-    const code = cause instanceof PickerProofOwnerError ? cause.code : "";
+    const code = cause instanceof SshOwnerClientOwnerError ? cause.code : "";
     // No listener: the descriptor is stale. Only then may this backend spawn.
     if (code === "ownerUnavailable") return undefined;
     // Another install path or build: the owner refused typed and retires itself.

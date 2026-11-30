@@ -3,10 +3,10 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type {
-  ProofOpencodeServiceScope,
-  ProofOpencodeState,
-} from "../../../ssh/sshOwnerPickerProof.codec.opencode.ts";
-import type { PickerProofProductionProxyClient } from "../../../ssh/sshOwnerPickerProof.client.productionProxy.ts";
+  SshOwnerOpencodeServiceScope,
+  SshOwnerOpencodeState,
+} from "../../../ssh/sshOwnerClient.codec.opencode.ts";
+import type { SshOwnerClientProductionProxyClient } from "../../../ssh/sshOwnerClient.client.productionProxy.ts";
 import { V2SshOwnerUnavailable, makeV2SshOwner } from "./ServerManager.sshOwner.ts";
 import { startOwnedV2Process } from "./ServerManager.child.ts";
 import { OpencodeV2ServerManager } from "./ServerManager.ts";
@@ -94,7 +94,7 @@ function ownerClient(
 ) {
   let lease: Uint8Array | undefined;
   const client: Pick<
-    PickerProofProductionProxyClient,
+    SshOwnerClientProductionProxyClient,
     "openOpencodeV2" | "opencodeV2Status" | "closeOpencodeV2"
   > = {
     async openOpencodeV2(ticket, scope) {
@@ -110,7 +110,7 @@ function ownerClient(
     },
     async closeOpencodeV2(ticket) {
       calls.push("close");
-      const state: ProofOpencodeState = { lease: ticket, phase: closePhase };
+      const state: SshOwnerOpencodeState = { lease: ticket, phase: closePhase };
       lease = undefined;
       return state;
     },
@@ -239,7 +239,7 @@ describe("OpenCode v2 SSH owner acquisition", () => {
     const client = ownerClient(port, "b".repeat(64), calls);
     const uncredentialed = {
       ...client,
-      async openOpencodeV2(ticket: Uint8Array, scope: ProofOpencodeServiceScope) {
+      async openOpencodeV2(ticket: Uint8Array, scope: SshOwnerOpencodeServiceScope) {
         const state = await client.openOpencodeV2(ticket, scope);
         return { lease: state.lease, phase: "ready" as const, localPort: port };
       },

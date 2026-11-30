@@ -1,16 +1,16 @@
 use super::cases::Fixture;
-use super::v1::{Empty, ProofTerminalOpen, ProofWorkspaceRead, proof_workspace_read};
+use super::v1::{Empty, TerminalOpen, WorkspaceRead, workspace_read};
 use super::*;
 
 fn terminal() -> Operation {
-    Operation::OpenTerminal(ProofTerminalOpen { lease: Vec::new() })
+    Operation::OpenTerminal(TerminalOpen { lease: Vec::new() })
 }
 
 fn workspace_read() -> Operation {
-    Operation::WorkspaceRead(ProofWorkspaceRead {
+    Operation::WorkspaceRead(WorkspaceRead {
         workspace_root: "/fixture/root".into(),
         relative_path: "a.txt".into(),
-        read: Some(proof_workspace_read::Read::Preview(Empty {})),
+        read: Some(workspace_read::Read::Preview(Empty {})),
         relative_path_bytes: Vec::new(),
     })
 }

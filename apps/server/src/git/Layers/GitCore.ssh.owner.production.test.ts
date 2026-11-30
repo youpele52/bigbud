@@ -2,8 +2,8 @@ import { Effect } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
 import { WireWriter } from "../../remote-agent/remoteAgentProtocol.codec.wire.ts";
-import { writeWorkspaceGit } from "../../ssh/sshOwnerPickerProof.codec.git.ts";
-import type { PickerProofWorkspaceGitInput } from "../../ssh/sshOwnerPickerProof.codec.git.ts";
+import { writeWorkspaceGit } from "../../ssh/sshOwnerClient.codec.git.ts";
+import type { SshOwnerClientWorkspaceGitInput } from "../../ssh/sshOwnerClient.codec.git.ts";
 import type { SshOwnerProductionRegistration } from "../../ssh/sshOwnerProductionRegistry.ts";
 import type { ExecuteGitInput } from "../Services/GitCore.ts";
 import { makeProductionWorkspaceGitOwner } from "./GitCore.ssh.owner.production.ts";
@@ -15,18 +15,18 @@ const cwd = "/srv/repo";
 const base = { executionTargetId: targetId, cwd, allowNonZeroExit: true } as const;
 
 function liveOwner() {
-  const executeProofWorkspaceGit = vi.fn(async (_input: PickerProofWorkspaceGitInput) => ({
+  const executeSshOwnerWorkspaceGit = vi.fn(async (_input: SshOwnerClientWorkspaceGitInput) => ({
     code: 0,
     stdout: "diff --git a/a b/a\n",
     stderr: "",
   }));
   const descriptorFor = vi.fn(async (_id: string) => ({ targetId: _id }));
-  const target = vi.fn((_descriptor: unknown) => ({ executeProofWorkspaceGit }));
+  const target = vi.fn((_descriptor: unknown) => ({ executeSshOwnerWorkspaceGit }));
   const registration = {
     handle: { target, state: () => "open" },
     descriptorFor,
   } as unknown as SshOwnerProductionRegistration;
-  return { registration, executeProofWorkspaceGit, descriptorFor, target };
+  return { registration, executeSshOwnerWorkspaceGit, descriptorFor, target };
 }
 
 describe("production direct workspace Git (C06)", () => {
@@ -42,7 +42,7 @@ describe("production direct workspace Git (C06)", () => {
     );
     expect(result.stdout).toBe("diff --git a/a b/a\n");
     expect(live.descriptorFor).toHaveBeenCalledWith(targetId);
-    expect(live.executeProofWorkspaceGit).toHaveBeenCalledExactlyOnceWith({
+    expect(live.executeSshOwnerWorkspaceGit).toHaveBeenCalledExactlyOnceWith({
       action: "diffUnstaged",
       workspaceRoot: cwd,
       executionTargetId: targetId,
@@ -74,7 +74,7 @@ describe("production direct workspace Git (C06)", () => {
         args: ["diff", "--no-index", "/dev/null", "new.txt"],
       }),
     );
-    expect(live.executeProofWorkspaceGit.mock.calls.map(([input]) => input.action)).toEqual([
+    expect(live.executeSshOwnerWorkspaceGit.mock.calls.map(([input]) => input.action)).toEqual([
       "statusPorcelainV2",
       "localBranches",
       "untrackedFileDiff",
@@ -83,7 +83,7 @@ describe("production direct workspace Git (C06)", () => {
       Effect.flip(git({ ...base, operation: "GitCore.listCommits", args: ["log", "-n", "5"] })),
     );
     expect(refused.detail).toContain("not supported by the direct workspace Git owner");
-    expect(live.executeProofWorkspaceGit).toHaveBeenCalledTimes(3);
+    expect(live.executeSshOwnerWorkspaceGit).toHaveBeenCalledTimes(3);
   });
 
   it("refuses typed without an open owner and starts nothing", async () => {

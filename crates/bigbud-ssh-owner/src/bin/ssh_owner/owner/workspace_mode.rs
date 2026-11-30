@@ -3,8 +3,8 @@ use crate::{
     Token, random_token,
     transport::workspace_mode::{Inspection, Publication},
     v1::{
-        ProofWorkspaceModeInspection, ProofWorkspaceModePublication, ProofWorkspaceModePublish,
-        ProofWorkspaceModePublishStatus as Status, proof_workspace_mode_inspection,
+        ProofWorkspaceModePublishStatus as Status, WorkspaceModeInspection,
+        WorkspaceModePublication, WorkspaceModePublish, workspace_mode_inspection,
     },
 };
 use std::time::{Duration, Instant};
@@ -23,8 +23,8 @@ impl Owner {
     pub(super) fn inspect_workspace_mode(&mut self, root: String) -> Result<Outcome, ErrorCode> {
         self.lanes.workspace_mode = None;
         let data = super::present(&self.transport)?.inspect_workspace_mode(&root)?;
-        let mut reply = ProofWorkspaceModeInspection::from(data.clone());
-        if let Some(proof_workspace_mode_inspection::Result::Ready(ready)) = &mut reply.result {
+        let mut reply = WorkspaceModeInspection::from(data.clone());
+        if let Some(workspace_mode_inspection::Result::Ready(ready)) = &mut reply.result {
             let token = random_token().map_err(|_| ErrorCode::OwnerUnavailable)?;
             ready.publication_token = token.to_vec();
             self.lanes.workspace_mode = Some(Observation {
@@ -40,7 +40,7 @@ impl Owner {
 
     pub(super) fn publish_workspace_mode(
         &mut self,
-        request: ProofWorkspaceModePublish,
+        request: WorkspaceModePublish,
     ) -> Result<Outcome, ErrorCode> {
         let matching = self.lanes.workspace_mode.as_ref().is_some_and(|observed| {
             observed.generation == self.generation
@@ -72,7 +72,7 @@ impl Owner {
             }
         };
         Ok(Outcome::ProofWorkspaceModePublication(
-            ProofWorkspaceModePublication {
+            WorkspaceModePublication {
                 status: status.into(),
             },
         ))

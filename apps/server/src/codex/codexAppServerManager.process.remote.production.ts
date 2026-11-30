@@ -1,6 +1,6 @@
-import type { PickerProofProductionProviderClient } from "../ssh/sshOwnerPickerProof.client.productionProvider.ts";
-import type { ProviderLeaseScope } from "../ssh/sshOwnerPickerProof.codec.providerLease.ts";
-import { PickerProofOwnerError } from "../ssh/sshOwnerPickerProof.codec.wire.ts";
+import type { SshOwnerClientProductionProviderClient } from "../ssh/sshOwnerClient.client.productionProvider.ts";
+import type { ProviderLeaseScope } from "../ssh/sshOwnerClient.codec.providerLease.ts";
+import { SshOwnerClientOwnerError } from "../ssh/sshOwnerClient.codec.wire.ts";
 import { gateSessionProviderClient } from "../ssh/sshOwnerProductionProviderGate.ts";
 import { startProductionProviderLease } from "../ssh/sshOwnerProductionProviderLease.ts";
 import {
@@ -37,7 +37,7 @@ export class CodexProductionHomeRefusedError extends Error {
 
 function scopeFor(runtime: CodexOwnerRuntime, targetId: string): ProviderLeaseScope {
   if (runtime.provider !== "codex" || runtime.executionTargetId !== targetId)
-    throw new PickerProofOwnerError("operationDenied");
+    throw new SshOwnerClientOwnerError("operationDenied");
   return {
     provider: "codex",
     threadId: runtime.threadId,
@@ -48,7 +48,7 @@ function scopeFor(runtime: CodexOwnerRuntime, targetId: string): ProviderLeaseSc
 }
 
 export function makeProductionCodexSshOwner(
-  ownerClient: PickerProofProductionProviderClient,
+  ownerClient: SshOwnerClientProductionProviderClient,
   targetId: string,
 ): CodexSshOwner {
   // Probe-then-open never overlaps the dialog's availability probe (it would disarm the scope).
@@ -59,7 +59,7 @@ export function makeProductionCodexSshOwner(
       const scope = scopeFor(runtime, targetId);
       const result = await client.probeProvider(scope).catch((cause: unknown) => {
         throw scope.codexHome !== undefined &&
-          cause instanceof PickerProofOwnerError &&
+          cause instanceof SshOwnerClientOwnerError &&
           cause.code === "operationDenied"
           ? new CodexProductionHomeRefusedError({ cause })
           : cause;

@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 import { expect, it } from "vitest";
 
 import { withProductionV2Owner } from "../provider/Layers/OpencodeV2/ServerManager.sshOwner.production.native.fixture.ts";
-import type { PickerProofBoundTarget } from "./sshOwnerPickerProof.client.session.types.ts";
+import type { SshOwnerClientBoundTarget } from "./sshOwnerClient.client.session.types.ts";
 import { stepKeyboardInteractiveLogin } from "./sshOwnerProductionKeyboardInteractive.ts";
 
 // Live proof of U26 keyboard-interactive login through a PRODUCTION owner on this host against
@@ -51,7 +51,7 @@ const code = (promise: Promise<unknown>) =>
 
 /** Answers every relayed prompt from `answers` (by prompt text) and returns the prompts seen. */
 async function login(
-  bound: PickerProofBoundTarget,
+  bound: SshOwnerClientBoundTarget,
   targetId: string,
   answers: (prompt: string) => string,
 ) {
@@ -122,7 +122,7 @@ it.skipIf(live === undefined || process.platform === "win32")(
         });
         // Non-picker lanes answer the typed in-app prompt before any SSH process starts.
         const readiness = () =>
-          bound.probeProofWorkspaceReadiness({
+          bound.probeSshOwnerWorkspaceReadiness({
             executionTargetId: targetId,
             workspaceRoot: target.cwd,
           });

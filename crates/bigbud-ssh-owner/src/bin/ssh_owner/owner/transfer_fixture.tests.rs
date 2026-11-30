@@ -8,7 +8,7 @@ use sha2::{Digest, Sha256};
 
 use super::stream::StreamFixture;
 use super::*;
-use crate::v1::{self, ProofTransferOperands, ProofTransferScope};
+use crate::v1::{self, TransferOperands as WireTransferOperands, TransferScope};
 
 pub(super) struct FixtureDirectory(PathBuf);
 
@@ -49,8 +49,8 @@ impl Drop for FixtureDirectory {
     }
 }
 
-pub(super) fn scope(auth_mode: i32) -> ProofTransferScope {
-    ProofTransferScope {
+pub(super) fn scope(auth_mode: i32) -> TransferScope {
+    TransferScope {
         transfer_id: vec![0x11; TRANSFER_ID_BYTES],
         target_id: "fixture-target".into(),
         target_generation: vec![4],
@@ -63,7 +63,7 @@ pub(super) fn grant(verb: TransferVerb, auth_mode: i32) -> TransferGrant {
 }
 
 pub(super) fn operands(max_bytes: u64) -> TransferOperands {
-    validate_operands(&ProofTransferOperands {
+    validate_operands(&WireTransferOperands {
         source: "fixture/source".into(),
         destination: "fixture/destination".into(),
         max_bytes,
@@ -173,13 +173,13 @@ fn transfer_fixture_stream_never_relays_content_through_control() {
     // counters only: the content stayed on the native socket pair.
     let controls = [
         stream
-            .control(v1::proof_transfer_stream_control::Action::GrantCredit(64))
+            .control(v1::transfer_stream_control::Action::GrantCredit(64))
             .encode_to_vec(),
         stream
-            .control(v1::proof_transfer_stream_control::Action::HalfClose(true))
+            .control(v1::transfer_stream_control::Action::HalfClose(true))
             .encode_to_vec(),
         stream
-            .control(v1::proof_transfer_stream_control::Action::Cancel(true))
+            .control(v1::transfer_stream_control::Action::Cancel(true))
             .encode_to_vec(),
         stream.state().encode_to_vec(),
     ];

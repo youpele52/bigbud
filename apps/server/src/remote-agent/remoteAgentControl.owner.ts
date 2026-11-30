@@ -4,7 +4,7 @@ import { connect, type Socket } from "node:net";
 import type {
   AgentControlOperands,
   AgentControlState,
-} from "../ssh/sshOwnerPickerProof.codec.agentControl.ts";
+} from "../ssh/sshOwnerClient.codec.agentControl.ts";
 import type { SshOwnerProductionRegistration } from "../ssh/sshOwnerProductionRegistry.ts";
 import type { RemoteAgentControlOp } from "./remoteAgentControl.ops.ts";
 import type { RemoteAgentInstallControlOp } from "./remoteAgentControl.ops.install.ts";

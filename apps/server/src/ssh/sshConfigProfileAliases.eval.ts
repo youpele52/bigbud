@@ -2,7 +2,7 @@ import OS from "node:os";
 
 import type { SshConfigAliasRefusal } from "./sshConfigProfileAliases.ts";
 import { isOpenSshKeyword } from "./sshConfigOpenSshKeywords.ts";
-import { sshConfigDirectiveRemedy } from "./sshOwnerPickerProof.startupDiagnostic.ts";
+import { sshConfigDirectiveRemedy } from "./sshOwnerClient.startupDiagnostic.ts";
 
 /**
  * Per-host evaluation for the profile alias resolver (U17), mirroring the owner's

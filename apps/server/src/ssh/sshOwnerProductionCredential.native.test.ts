@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import { withProductionV2Owner } from "../provider/Layers/OpencodeV2/ServerManager.sshOwner.production.native.fixture.ts";
-import type { PickerProofBoundTarget } from "./sshOwnerPickerProof.client.session.types.ts";
+import type { SshOwnerClientBoundTarget } from "./sshOwnerClient.client.session.types.ts";
 import type { SshOwnerTargetDescriptor } from "./sshOwnerProductionClient.launch.ts";
 import { unlockProductionCredential } from "./sshOwnerProductionCredential.ts";
 import { registerSshOwnerProductionOwner } from "./sshOwnerProductionRegistry.ts";
@@ -60,7 +60,7 @@ const code = (promise: Promise<unknown>) =>
   );
 
 async function exercise(
-  bound: PickerProofBoundTarget,
+  bound: SshOwnerClientBoundTarget,
   targets: CredentialTargets,
   credential: "password" | "keyPassphrase",
   secret: string,
@@ -70,7 +70,7 @@ async function exercise(
   if (trust.state === "approvalRequired") await bound.approveTrust(trust.challenge);
   const executionTargetId = bound.targetId;
   const readiness = () =>
-    bound.probeProofWorkspaceReadiness({ executionTargetId, workspaceRoot: targets.cwd });
+    bound.probeSshOwnerWorkspaceReadiness({ executionTargetId, workspaceRoot: targets.cwd });
   let invocation = 0;
   const shell = (command: string, signal: AbortSignal) =>
     bound.runProviderWorkspaceShell(

@@ -1,13 +1,13 @@
 use std::collections::BTreeMap;
 
 use super::{assert_frame, reply, request, v1};
-use v1::{ProofAcpCommandResult, ProofShellResult, reply::Outcome, request::Operation};
+use v1::{AcpCommandResult, ShellResult, reply::Outcome, request::Operation};
 
 pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     for (name, payload) in [
         (
             "proof_thread_shell_reply",
-            reply(Outcome::ProofThreadShell(ProofShellResult {
+            reply(Outcome::ProofThreadShell(ShellResult {
                 output: b"thread\n".to_vec(),
                 exit_code: 7,
                 truncated: true,
@@ -16,7 +16,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         ),
         (
             "proof_provider_shell_reply",
-            reply(Outcome::ProofProviderWorkspaceShell(ProofShellResult {
+            reply(Outcome::ProofProviderWorkspaceShell(ShellResult {
                 output: b"provider\n".to_vec(),
                 exit_code: 9,
                 truncated: true,
@@ -25,7 +25,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         ),
         (
             "proof_acp_command_reply",
-            reply(Outcome::ProofAcpCommand(ProofAcpCommandResult {
+            reply(Outcome::ProofAcpCommand(AcpCommandResult {
                 output: b"/fixture/root\n".to_vec(),
                 exit_code: 5,
                 truncated: true,

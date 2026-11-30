@@ -15,7 +15,7 @@ use crate::{
     RunResult, Token,
     owner_pipe::{PayloadPipe, protocol_error},
     random_token,
-    v1::{ErrorCode, ProofReconcileHydrate, ProofReconcileSnapshot, frame::Payload},
+    v1::{ErrorCode, ReconcileHydrate, ReconcileSnapshot, frame::Payload},
 };
 
 mod pane;
@@ -54,7 +54,7 @@ pub(crate) fn reconcile(
 ) -> RunResult<Ack> {
     let request_id = next_request_id()?;
     let owner_epoch = retirement::epoch_hex(epoch);
-    pipe.send(Payload::ProofReconcileHydrate(ProofReconcileHydrate {
+    pipe.send(Payload::ProofReconcileHydrate(ReconcileHydrate {
         request_id: request_id.clone(),
         // The hex token lets a pane journal compare the owner epoch as recorded.
         owner_epoch: owner_epoch.clone().into_bytes(),
@@ -69,7 +69,7 @@ pub(crate) fn reconcile(
 /// Verifies an already-received snapshot with the exact rules.
 pub(crate) fn verify(
     request_id: Vec<u8>,
-    snapshot: ProofReconcileSnapshot,
+    snapshot: ReconcileSnapshot,
     owner_epoch: &str,
 ) -> RunResult<Ack> {
     if snapshot.request_id != request_id || snapshot.digest.len() != DIGEST_BYTES {

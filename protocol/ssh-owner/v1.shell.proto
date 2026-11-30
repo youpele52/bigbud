@@ -9,7 +9,7 @@ package bigbud.ssh_owner.v1;
 
 // Buffered owner-selected shell result. Truncation is not an error; an
 // ambiguous or timed-out outcome is a typed error and is never replayed.
-message ProofShellResult {
+message ShellResult {
   bytes output = 1;
   uint32 exit_code = 2;
   bool truncated = 3;
@@ -17,7 +17,7 @@ message ProofShellResult {
 }
 
 // Fixed-recipe ACP command result. Output is the recipe stdout only.
-message ProofAcpCommandResult {
+message AcpCommandResult {
   bytes output = 1;
   uint32 exit_code = 2;
   bool truncated = 3;

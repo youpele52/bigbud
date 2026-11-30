@@ -9,12 +9,12 @@ import { expect, it } from "vitest";
  * errors. Every string these user-facing modules can throw or return is checked here.
  */
 const USER_FACING = [
-  "sshOwnerPickerProof.terminalAdapter.ts",
-  "sshOwnerPickerProof.terminalAdapter.types.ts",
-  "sshOwnerPickerProof.terminalAdapter.binding.ts",
-  "sshOwnerPickerProof.terminalAdapter.dispatch.ts",
-  "sshOwnerPickerProof.terminalAdapter.queue.ts",
-  "sshOwnerPickerProof.terminalAdapter.replay.ts",
+  "sshOwnerClient.terminalAdapter.ts",
+  "sshOwnerClient.terminalAdapter.types.ts",
+  "sshOwnerClient.terminalAdapter.binding.ts",
+  "sshOwnerClient.terminalAdapter.dispatch.ts",
+  "sshOwnerClient.terminalAdapter.queue.ts",
+  "sshOwnerClient.terminalAdapter.replay.ts",
   "sshOwnerProductionTerminal.ts",
   "sshOwnerProductionTerminal.lazy.ts",
   "sshShellRunner.owner.ts",

@@ -10,13 +10,13 @@ import {
 import {
   isConnectionFailure,
   UNREACHABLE_CODES,
-} from "./sshOwnerPickerProof.client.session.targetGate.codes.ts";
+} from "./sshOwnerClient.client.session.targetGate.codes.ts";
 import {
   makeTargetGate,
   type TargetGateChange,
-} from "./sshOwnerPickerProof.client.session.targetGate.ts";
-import type { HandshakeAttempt } from "./sshOwnerPickerProof.client.session.targetGate.wait.ts";
-import { decodeOwnerError, PickerProofOwnerError } from "./sshOwnerPickerProof.codec.wire.ts";
+} from "./sshOwnerClient.client.session.targetGate.ts";
+import type { HandshakeAttempt } from "./sshOwnerClient.client.session.targetGate.wait.ts";
+import { decodeOwnerError, SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";
 import { describeRemoteTargetUnavailable } from "./sshTargetUnavailable.ts";
 
 const CODES = [
@@ -33,7 +33,7 @@ const failing =
   (code: (typeof CODES)[number][1]) =>
   ({ onDispatch }: HandshakeAttempt) => {
     onDispatch();
-    return Promise.reject(new PickerProofOwnerError(code));
+    return Promise.reject(new SshOwnerClientOwnerError(code));
   };
 
 describe("unreachable SSH host", () => {
@@ -43,7 +43,7 @@ describe("unreachable SSH host", () => {
       expect(sshOwnerErrorMessage(code)).toBe(SSH_UNREACHABLE_HOST_MESSAGE);
       expect(sshOwnerUnreachableCause(code)).toBe(cause);
       expect(UNREACHABLE_CODES.has(code)).toBe(true);
-      expect(isConnectionFailure(new PickerProofOwnerError(code))).toBe(true);
+      expect(isConnectionFailure(new SshOwnerClientOwnerError(code))).toBe(true);
     }
     expect(SSH_UNREACHABLE_HOST_MESSAGE).toBe(
       "Can't reach this SSH host. Check your VPN or network connection, then retry.",
@@ -58,13 +58,17 @@ describe("unreachable SSH host", () => {
     expect(sshOwnerUnreachableCause("jumpHostUnreachable")).toMatch(/^A jump host on the way/u);
     expect(UNREACHABLE_CODES.has("jumpHostUnreachable")).toBe(true);
     expect(
-      describeRemoteTargetUnavailable(new PickerProofOwnerError("jumpHostUnreachable"))?.reason,
+      describeRemoteTargetUnavailable(new SshOwnerClientOwnerError("jumpHostUnreachable"))?.reason,
     ).toBe("unreachable");
     expect(sshOwnerUnreachableCause("transportLost")).toBeUndefined();
   });
 
   it("is an unreachable target with its cause only in the client's details", () => {
-    const error = new PickerProofOwnerError("targetUnreachableTimedOut");
+    const error = new SshOwnerClientOwnerError("targetUnreachableTimedOut");
+    expect(error.name).toBe("SshOwnerClientOwnerError");
+    const legacyError = { name: "PickerProofOwnerError", code: "targetUnreachableTimedOut" };
+    expect(isConnectionFailure(legacyError)).toBe(true);
+    expect(describeRemoteTargetUnavailable(legacyError)?.reason).toBe("unreachable");
     expect(describeRemoteTargetUnavailable(error)?.reason).toBe("unreachable");
     expect(sshErrorInfoOf(error, "ssh:host=10.0.0.5&user=dev&port=22")).toEqual({
       reason: "unreachable",
@@ -107,7 +111,7 @@ describe("unreachable SSH host", () => {
       onDispatch();
       return reachable
         ? Promise.resolve()
-        : Promise.reject(new PickerProofOwnerError("targetUnreachableTimedOut"));
+        : Promise.reject(new SshOwnerClientOwnerError("targetUnreachableTimedOut"));
     });
     const gate = makeTargetGate({ sleep: async () => undefined, handshake });
     await expect(gate.run("listFolders", async () => "x")).rejects.toMatchObject({
@@ -138,7 +142,7 @@ describe("unreachable SSH host", () => {
         connected = true;
         return Promise.resolve();
       }
-      return Promise.reject(new PickerProofOwnerError("targetUnreachableNoRoute"));
+      return Promise.reject(new SshOwnerClientOwnerError("targetUnreachableNoRoute"));
     });
     const gate = makeTargetGate({
       sleep: async () => undefined,
