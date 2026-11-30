@@ -1,4 +1,9 @@
-import { CollapseIcon, ExpandIcon } from "@hugeicons/core-free-icons";
+import {
+  CollapseIcon,
+  ExpandIcon,
+  SidebarRight01Icon,
+  SidebarRightIcon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Minus, Plus, SquareSplitHorizontal, XIcon } from "lucide-react";
 
@@ -27,6 +32,7 @@ export interface ThreadTerminalDrawerToolbarProps {
   onToggleExpanded?: (() => void) | undefined;
   onMinimize?: (() => void) | undefined;
   variant?: "floating" | "sidebar";
+  terminalList?: { id: string; visible: boolean; label: string; onToggle: () => void };
 }
 
 /** Shared action strip for the single-terminal and multi-terminal drawer layouts. */
@@ -46,6 +52,7 @@ export function ThreadTerminalDrawerToolbar({
   onToggleExpanded,
   onMinimize,
   variant = "floating",
+  terminalList,
 }: ThreadTerminalDrawerToolbarProps) {
   const sidebar = variant === "sidebar";
   const buttonClassName = cn(
@@ -81,7 +88,6 @@ export function ThreadTerminalDrawerToolbar({
           onRename={onRenameTerminalAction}
         />
       )}
-      <div className={dividerClassName} />
       <TerminalActionButton
         className={cn(
           buttonClassName,
@@ -100,7 +106,6 @@ export function ThreadTerminalDrawerToolbar({
       >
         <XIcon className="size-3.25" />
       </TerminalActionButton>
-      {(onMinimize || onToggleExpanded) && <div className={dividerClassName} />}
       {onMinimize && (
         <TerminalActionButton
           className={buttonClassName}
@@ -136,6 +141,23 @@ export function ThreadTerminalDrawerToolbar({
             {expansionLabel}
           </TooltipPopup>
         </Tooltip>
+      )}
+      {terminalList && (
+        <TerminalActionButton
+          className={buttonClassName}
+          onClick={terminalList.onToggle}
+          label={terminalList.label}
+          aria-controls={terminalList.id}
+          aria-expanded={terminalList.visible}
+        >
+          <HugeiconsIcon
+            aria-hidden="true"
+            className="size-3.5"
+            icon={terminalList.visible ? SidebarRight01Icon : SidebarRightIcon}
+            size={14}
+            strokeWidth={1.5}
+          />
+        </TerminalActionButton>
       )}
     </div>
   );

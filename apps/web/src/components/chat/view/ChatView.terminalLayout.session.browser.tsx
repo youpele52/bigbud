@@ -8,6 +8,7 @@ import { render } from "vitest-browser-react";
 
 import { ChatLayoutMenu } from "../common/ChatHeader.layoutMenu";
 import ThreadTerminalDrawer from "../../terminal/ThreadTerminalDrawer";
+import { TERMINAL_LIST_PINNED_KEY } from "../../terminal/ThreadTerminalDrawer.list";
 import { publishTerminalOutput } from "../../terminal/TerminalOutputStream";
 import { ToastProvider, toastManager } from "../../ui/toast";
 import { useTerminalLayout } from "./chat-view/terminalLayout.hooks";
@@ -239,6 +240,87 @@ it.each(
   },
 );
 
+it.each(["drawer", "panel"] as const)(
+  "toggles the terminal list in the %s without replacing the active terminal",
+  async (mode) => {
+    vi.clearAllMocks();
+    localStorage.removeItem(TERMINAL_LIST_PINNED_KEY);
+    await page.viewport(900, 600);
+    const opened = vi.spyOn(Terminal.prototype, "open");
+    const provider = await render(<ToastProvider />);
+    const screen = await render(
+      <TerminalSessionLayoutHarness mode={mode} terminalIds={["synthetic", "synthetic-2"]} />,
+    );
+    try {
+      await selectLayout("Chat x terminal");
+      await expect.poll(() => opened.mock.instances.length).toBe(1);
+      await expect.poll(() => mocks.resize.mock.calls.length).toBeGreaterThan(0);
+      const terminal = opened.mock.instances[0] as Terminal;
+      const buffer = terminal.buffer.active;
+      const initialCols = terminal.cols;
+      const openCount = mocks.open.mock.calls.length;
+      const hide = page.getByRole("button", { name: "Hide terminal list" });
+      const show = page.getByRole("button", { name: "Show terminal list" });
+      const pin = page.getByRole("button", { name: "Pin terminal list open" });
+      const button = show.element() as HTMLButtonElement;
+      const list = document.getElementById(button.getAttribute("aria-controls")!)!;
+      const textarea = terminal.textarea!;
+      const viewport = textarea.closest<HTMLElement>("[data-terminal-list-edge]")!;
+      const hoverViewport = (offset: number) =>
+        page.elementLocator(viewport).hover({
+          position: { x: viewport.clientWidth - offset, y: viewport.clientHeight / 2 },
+        });
+      expect(list).not.toBeVisible();
+      await expect.element(show).toHaveAttribute("aria-expanded", "false");
+      textarea.focus();
+      await hoverViewport(2);
+      await expect.element(pin).toHaveAttribute("aria-expanded", "true");
+      await page.elementLocator(list).hover();
+      expect(list).toBeVisible();
+      expect(terminal.cols).toBe(initialCols);
+      await userEvent.keyboard("x");
+      await expect.element(show).toHaveAttribute("aria-expanded", "false");
+      await expect
+        .poll(() => mocks.write)
+        .toHaveBeenCalledWith(expect.objectContaining({ data: "x" }));
+      expect(textarea).toHaveFocus();
+      expect(list).not.toBeVisible();
+      await hoverViewport(3);
+      await expect.element(pin).toBeVisible();
+      await hoverViewport(200);
+      await expect.element(show).toBeVisible();
+      await hoverViewport(2);
+      await expect.element(pin).toBeVisible();
+      button.focus();
+      await userEvent.keyboard("{Enter}");
+      await expect.element(hide).toHaveFocus();
+      expect(list).toBeVisible();
+      expect(localStorage.getItem(TERMINAL_LIST_PINNED_KEY)).toBe("true");
+      await expect.poll(() => terminal.cols).toBeLessThan(initialCols);
+      textarea.focus();
+      await userEvent.keyboard("y");
+      expect(list).toBeVisible();
+      button.focus();
+      await userEvent.keyboard(" ");
+      await expect.element(show).toHaveFocus();
+      expect(show.element()).toBe(button);
+      expect(list).not.toBeVisible();
+      expect(localStorage.getItem(TERMINAL_LIST_PINNED_KEY)).toBe("false");
+      await expect.poll(() => terminal.cols).toBe(initialCols);
+      expect(terminal.buffer.active).toBe(buffer);
+      expect(opened).toHaveBeenCalledOnce();
+      expect(mocks.open).toHaveBeenCalledTimes(openCount);
+      expect(mocks.close).not.toHaveBeenCalled();
+    } finally {
+      await screen.unmount();
+      toastManager.close();
+      await provider.unmount();
+      opened.mockRestore();
+      localStorage.removeItem(TERMINAL_LIST_PINNED_KEY);
+    }
+  },
+);
+
 it.each([
   { variant: "floating", terminalIds: ["synthetic"] },
   { variant: "sidebar", terminalIds: ["synthetic", "synthetic-2"] },
@@ -267,14 +349,13 @@ it.each([
         "Terminal actions",
         "Split Terminal",
         "Close Terminal",
+        ...(terminalIds.length > 1 ? ["Show terminal list"] : []),
       ]);
       const toolbar = buttons[0]!.parentElement!;
       const dividers = toolbar.querySelectorAll("div.w-px");
-      expect(dividers).toHaveLength(2);
-      expect(dividers[0]!.previousElementSibling).toBe(buttons[1]);
-      expect(dividers[0]!.nextElementSibling).toBe(buttons[2]);
-      expect(dividers[1]!.previousElementSibling).toBe(buttons[2]);
-      expect(dividers[1]!.nextElementSibling).toBe(buttons[3]);
+      expect(dividers).toHaveLength(1);
+      expect(dividers[0]!.previousElementSibling).toBe(buttons[2]);
+      expect(dividers[0]!.nextElementSibling).toBe(buttons[3]);
       const colors = buttons.map((button) => getComputedStyle(button).color);
       for (const [index, button] of buttons.entries()) {
         await page.getByRole("button", { name: button.ariaLabel!, exact: true }).hover();

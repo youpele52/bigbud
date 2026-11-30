@@ -36,9 +36,8 @@ const baseProps: ComponentProps<typeof ThreadTerminalDrawer> = {
 
 function expectToolbar(markup: string, labels: string[]) {
   // Sidebar row-close buttons can share the toolbar's accessible names.
-  const buttons = (markup.match(/<button[^>]+aria-label="[^"]+"[^>]*>/g) ?? []).filter(
-    (button) =>
-      button.includes("transition-colors") && !button.includes('aria-label="Terminal actions"'),
+  const buttons = (markup.match(/<button[^>]+aria-label="[^"]+"[^>]*>/g) ?? []).filter((button) =>
+    button.includes("transition-colors"),
   );
   expect(buttons.map((button) => button.match(/aria-label="([^"]+)"/)?.[1])).toEqual(labels);
   expect(markup).toContain("lucide-x");
@@ -51,8 +50,7 @@ function expectToolbar(markup: string, labels: string[]) {
     expect(button).toContain("focus-visible:text-foreground");
   }
   const dividers = markup.match(/<div class="[^"]*w-px bg-border\/[^"]+"><\/div>/g) ?? [];
-  const closeIndex = labels.indexOf("Close Terminal");
-  const dividerAfterButtonIndices = closeIndex < labels.length - 1 ? [0, 1, closeIndex] : [0, 1];
+  const dividerAfterButtonIndices = [labels.indexOf("Split Terminal")];
   expect(dividers).toHaveLength(dividerAfterButtonIndices.length);
   for (const [index, buttonIndex] of dividerAfterButtonIndices.entries()) {
     // Identical divider markup needs a forward search to preserve its position.
@@ -91,10 +89,12 @@ describe.each([
       expect(markup).not.toContain("lucide-minimize");
       expectToolbar(markup, [
         "New Terminal",
+        "Terminal actions",
         "Split Terminal",
         "Close Terminal",
         "Minimize terminal",
         label,
+        ...(terminalIds.length > 1 ? ["Show terminal list"] : []),
       ]);
     },
   );
@@ -106,7 +106,13 @@ describe.each([
     expect(markup).not.toContain('aria-label="Expand terminal"');
     expect(markup).not.toContain('aria-label="Restore split view"');
     expect(markup).not.toContain('aria-label="Minimize terminal"');
-    expectToolbar(markup, ["New Terminal", "Split Terminal", "Close Terminal"]);
+    expectToolbar(markup, [
+      "New Terminal",
+      "Terminal actions",
+      "Split Terminal",
+      "Close Terminal",
+      ...(terminalIds.length > 1 ? ["Show terminal list"] : []),
+    ]);
   });
 });
 

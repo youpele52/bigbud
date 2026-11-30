@@ -1,5 +1,6 @@
 import { type ThreadId } from "@bigbud/contracts";
 import { TerminalSquare, XIcon } from "lucide-react";
+import { useId } from "react";
 
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 
@@ -21,6 +22,9 @@ interface ThreadTerminalDrawerSidebarProps {
   renameInputRef: (element: HTMLInputElement | null) => void;
   terminalProviderById: Readonly<Record<string, TerminalAgentKind>>;
   showGroupHeaders: boolean;
+  sidebarPinned: boolean;
+  sidebarPreview: boolean;
+  onToggleSidebar: () => void;
   hasReachedSplitLimit: boolean;
   renameTerminalActionLabel: string;
   splitTerminalActionLabel: string;
@@ -55,6 +59,9 @@ export function ThreadTerminalDrawerSidebar({
   renameInputRef,
   terminalProviderById,
   showGroupHeaders,
+  sidebarPinned,
+  sidebarPreview,
+  onToggleSidebar,
   hasReachedSplitLimit,
   renameTerminalActionLabel,
   splitTerminalActionLabel,
@@ -75,14 +82,31 @@ export function ThreadTerminalDrawerSidebar({
   onToggleExpanded,
   onMinimize,
 }: ThreadTerminalDrawerSidebarProps) {
+  const listId = useId();
+  const sidebarVisible = sidebarPinned || sidebarPreview;
+  const sidebarWidth = onMinimize ? "w-40" : "w-36";
   return (
     <aside
-      className={`flex flex-col border border-border/70 bg-muted/10 ${onMinimize ? "w-40 min-w-40" : "w-36 min-w-36"}`}
+      className={`flex shrink-0 flex-col border border-border/70 bg-muted/10 ${
+        sidebarPinned ? sidebarWidth : "order-first border-x-0 border-t-0"
+      }`}
     >
-      <div className="flex h-[22px] items-stretch justify-end border-b border-border/70">
+      <div
+        className={`flex h-[22px] items-stretch justify-end ${sidebarPinned ? "border-b border-border/70" : ""}`}
+      >
         <ThreadTerminalDrawerToolbar
           threadId={threadId}
           variant="sidebar"
+          terminalList={{
+            id: listId,
+            visible: sidebarVisible,
+            label: sidebarPinned
+              ? "Hide terminal list"
+              : sidebarPreview
+                ? "Pin terminal list open"
+                : "Show terminal list",
+            onToggle: onToggleSidebar,
+          }}
           hasReachedSplitLimit={hasReachedSplitLimit}
           renameTerminalActionLabel={renameTerminalActionLabel}
           splitTerminalActionLabel={splitTerminalActionLabel}
@@ -100,7 +124,16 @@ export function ThreadTerminalDrawerSidebar({
         />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-1 py-1">
+      <div
+        id={listId}
+        data-terminal-list
+        hidden={!sidebarVisible}
+        className={`min-h-0 flex-1 overflow-y-auto px-1 py-1 ${
+          sidebarPreview
+            ? `absolute bottom-0 right-0 top-[22px] z-10 border border-border/70 bg-[var(--app-shell-pane-fill)] ${sidebarWidth}`
+            : ""
+        }`}
+      >
         {resolvedTerminalGroups.map((terminalGroup, groupIndex) => {
           const isGroupActive = terminalGroup.terminalIds.includes(resolvedActiveTerminalId);
           const groupActiveTerminalId = isGroupActive
