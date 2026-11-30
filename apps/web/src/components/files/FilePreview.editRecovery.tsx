@@ -1,6 +1,7 @@
 import { Button } from "../ui/button";
 import type { FileEditDraft } from "./fileEditDrafts";
 import { retryFileEditDraft, saveFileEditDraftAsUtf8 } from "./fileEditDrafts";
+import { requestFileEditCheckDisk } from "./fileEditDrafts.refusalReads";
 import { FilePreviewEditCompare } from "./FilePreview.editCompare";
 
 interface FilePreviewEditRecoveryProps {
@@ -37,7 +38,14 @@ export function FilePreviewEditRecovery({
       ) : null}
       {draft.status === "error" ? (
         <>
-          <Button size="xs" variant="ghost" onClick={() => void onRefresh()}>
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() => {
+              requestFileEditCheckDisk(draftKey);
+              void onRefresh();
+            }}
+          >
             Check disk
           </Button>
           <Button

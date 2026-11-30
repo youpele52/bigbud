@@ -11,6 +11,7 @@ import {
   refusalMessage,
   wholeSaveFallbackAllowed,
 } from "./fileEditDrafts.refusals";
+import { clearPermanentRefusal } from "./fileEditDrafts.refusalReads";
 import {
   clearFileEditSaveProgress,
   PROGRESS_MIN_BYTES,
@@ -233,6 +234,8 @@ async function save(entry: DraftEntry): Promise<void> {
     // A conflict is about the file, not the host: its message carries no SSH specifics.
     const sshDetails = conflict ? null : readSshErrorDetails(cause);
     entry.writing = false;
+    if (refusal !== undefined && isPermanentRefusal(refusal)) entry.permanentRefusal = true;
+    else clearPermanentRefusal(entry);
     update(entry, {
       ...entry.draft,
       status: disposition === "unknown" ? "error" : conflict ? "conflict" : "error",

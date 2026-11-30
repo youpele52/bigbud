@@ -90,6 +90,10 @@ export interface DraftEntry {
   verifiedBase?: string;
   /** E4d: cancels the patch build of the save in progress when a newer edit arrives. */
   patchAbort?: AbortController;
+  /** A refusal no retry can fix stands: only "Check disk" re-offers Retry (4e45c7cfa7). */
+  permanentRefusal?: boolean;
+  /** The user pressed "Check disk" since that refusal. */
+  checkDiskRequested?: boolean;
 }
 
 /** The largest draft a save may send for this entry. */

@@ -14,6 +14,10 @@ import {
   type FileEditDraft,
 } from "./fileEditDrafts.state";
 import { scheduleFileEditSave as schedule } from "./fileEditDrafts.write";
+import {
+  clearPermanentRefusal,
+  observeReadAfterPermanentRefusal,
+} from "./fileEditDrafts.refusalReads";
 import { forgetStoredRemoteFileEditDrafts } from "./fileEditDrafts.persist";
 
 export { MAX_EDIT_BYTES, getFileEditReadEpoch } from "./fileEditDrafts.state";
@@ -49,6 +53,8 @@ export function subscribeFileEditDraft(key: string, listener: () => void): () =>
 /** Failed or incomplete reads cannot authorize recovery from an older disk snapshot. */
 export function invalidateFileEditRead(key: string): void {
   const entry = entries.get(key);
+  // A failed "Check disk" read verified nothing: the next automatic read can't offer Retry.
+  if (entry) delete entry.checkDiskRequested;
   if (
     !entry ||
     (!entry.draft.diskVerified && !entry.draft.needsVerification && !entry.draft.retryAllowed)
@@ -218,6 +224,8 @@ export function observeFileEditRead(input: {
       message: null,
       diskVerified: false,
     });
+  } else if (observeReadAfterPermanentRefusal(entry, verified)) {
+    // A permanent refusal keeps its message; only "Check disk" offers Retry again.
   } else if (entry.failure || entry.draft.status === "conflict" || entry.draft.status === "error") {
     update(entry, {
       ...verified,
@@ -299,6 +307,7 @@ export function retryFileEditDraft(key: string) {
   )
     return;
   delete entry.failure;
+  clearPermanentRefusal(entry);
   update(entry, { ...entry.draft, status: "pending", retryAllowed: false, message: null });
   schedule(entry);
 }

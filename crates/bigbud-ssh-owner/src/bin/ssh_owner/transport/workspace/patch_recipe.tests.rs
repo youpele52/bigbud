@@ -340,3 +340,15 @@ fn seal_tells_a_changed_base_from_a_wrong_patch_and_commit_rechecks_the_base() {
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 #[path = "patch_recipe.metadata.tests.rs"]
 mod metadata_tests;
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[path = "patch_recipe.hostbin.tests.rs"]
+mod hostbin;
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[path = "patch_recipe.metadata.matrix.tests.rs"]
+mod metadata_matrix_tests;
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[path = "patch_recipe.realshell.tests.rs"]
+mod realshell_tests;

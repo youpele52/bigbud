@@ -47,13 +47,21 @@ checks() {
 # Linux ls does not show user xattrs, and BusyBox ls can also miss ACLs, so Linux asks getfattr
 # (ACLs are system.posix_acl_* xattrs, so it sees both), else python3's os.listxattr, as the
 # whole-file recipe does; with neither the save is refused (D16a). An SELinux label is not
-# user metadata: the replacement gets the folder's. A filesystem without xattr support has none.
+# user metadata: the replacement gets the folder's. A filesystem without xattr support has none
+# (getfattr's ENOTSUP and python3's alike).
 linux_xattrs() {
   if command -v getfattr >/dev/null 2>&1 &&
     names=$(getfattr -m - --absolute-names -- "$1" 2>/dev/null); then
     names=$(printf '%s\n' "$names" | sed '/^#/d;/^$/d;/^security\.selinux$/d')
     [ -z "$names" ] || return 3
     return 0
+  fi
+  # getfattr failed: on a filesystem without xattr support (ENOTSUP, as python3 below treats
+  # it; LC_ALL=C keeps the message English) there is no metadata to lose.
+  if command -v getfattr >/dev/null 2>&1; then
+    case $(getfattr -m - --absolute-names -- "$1" 2>&1 >/dev/null) in
+      *'Operation not supported'*) return 0 ;;
+    esac
   fi
   command -v python3 >/dev/null 2>&1 || return 1
   python3 -I -c 'import errno, os, sys
