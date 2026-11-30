@@ -8,6 +8,7 @@ members = [
   "crates/bigbud-ssh-owner",
   "crates/bigbud-system",
   "crates/bigbud-remote-agent",
+  "crates/bigbud-transfer",
   "crates/bigbud-workspace-watch",
 ]
 resolver = "2"

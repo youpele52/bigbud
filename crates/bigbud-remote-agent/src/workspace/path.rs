@@ -16,7 +16,7 @@ use super::{WorkspaceError, map_io};
 pub struct WorkspaceRoot {
     canonical_root: PathBuf,
     #[cfg(unix)]
-    root_directory: Arc<fs::File>,
+    pub(super) root_directory: Arc<fs::File>,
 }
 
 impl WorkspaceRoot {
@@ -315,7 +315,10 @@ fn map_open_error(relative_path: &str) -> WorkspaceError {
 }
 
 #[cfg(unix)]
-fn open_directory_at(directory_fd: std::os::unix::io::RawFd, name: &CString) -> io::Result<i32> {
+pub(super) fn open_directory_at(
+    directory_fd: std::os::unix::io::RawFd,
+    name: &CString,
+) -> io::Result<i32> {
     let descriptor = unsafe {
         libc::openat(
             directory_fd,

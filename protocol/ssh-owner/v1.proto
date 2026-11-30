@@ -159,10 +159,9 @@ message Request {
   //   subscribe_status, git_remote_transport. (`probe_provider` is allocated
   //   as field 80, W2 T-prov; `terminal_inspect` as field 120, W2 T-term.)
   //
-  // The two transfer names above are frozen but **not enabled for real
-  // transfers in S1-S4**: the owner dispatcher denies both verbs and only the
-  // disposable native fixture (`owner/transfer_fixture*.rs`, cfg(test))
-  // exercises them. See v1.transfer.proto.
+  // The two transfer names above remain reserved and are never reassigned.
+  // `packaged_rsync` is unused: the built-in agent transfer engine replaced
+  // its planned role. The owner dispatcher continues to deny both verbs.
   oneof operation {
     InspectTrust inspect_trust = 10;
     ApproveTrust approve_trust = 11;

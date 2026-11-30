@@ -47,8 +47,13 @@ mod files_target;
 mod files_write;
 #[path = "path.rs"]
 mod path;
+#[cfg(unix)]
+#[path = "path.transfer.rs"]
+mod path_transfer;
 #[path = "search.rs"]
 mod search;
+#[path = "transfer_visibility.rs"]
+mod transfer_visibility;
 
 #[cfg(test)]
 #[path = "entries.tests.rs"]
@@ -71,6 +76,9 @@ mod patch_tests;
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+#[cfg(all(test, unix))]
+#[path = "transfer_visibility.tests.rs"]
+mod transfer_visibility_tests;
 #[cfg(test)]
 #[path = "files.tests.support.rs"]
 mod write_test_support;
@@ -97,6 +105,8 @@ pub use files_patch::{
 };
 #[cfg(unix)]
 pub use files_patch_compose::PATCH_COMPOSE_STEP_BYTES;
+#[cfg(unix)]
+pub(crate) use files_patch_disk::ensure_space;
 pub use files_patch_plan::{PATCH_MAX_BYTES, PATCH_MAX_EDITS, PatchBinding, PatchEdit};
 pub use path::WorkspaceRoot;
 pub use search::ContentMatch;
@@ -182,6 +192,8 @@ pub enum WorkspaceError {
     /// E4c: the edits applied to the base don't produce the declared result.
     #[error("the save's edits don't produce the declared result; nothing was written")]
     PatchMismatch,
+    #[error("transfer exceeds the configured item or byte limit")]
+    TransferLimitExceeded,
     #[error("workspace I/O failed: {0}")]
     Io(#[source] io::Error),
 }

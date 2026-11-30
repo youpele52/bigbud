@@ -3,6 +3,8 @@ pub mod names;
 
 #[cfg(unix)]
 pub use core::WriteAccess;
+#[cfg(unix)]
+pub(crate) use core::ensure_space;
 pub use core::{
     ContentMatch, DirectoryEntry, EntryKind, FULL_READ_LEASE_IDLE, FULL_READ_PART_BYTES,
     FULL_READ_REHASH_MAX_BYTES, FullReadLeases, FullReadPart, FullReadRequest,

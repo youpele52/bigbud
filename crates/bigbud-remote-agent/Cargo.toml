@@ -8,6 +8,7 @@ rust-version.workspace = true
 [dependencies]
 anyhow.workspace = true
 bigbud-protocol = { path = "../bigbud-protocol" }
+bigbud-transfer = { path = "../bigbud-transfer" }
 bigbud-workspace-watch = { path = "../bigbud-workspace-watch" }
 # ripgrep's library crates back workspace search (approved; see the system-wide search plan).
 grep-matcher = "0.1.9"

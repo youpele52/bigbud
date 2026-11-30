@@ -53,6 +53,7 @@ impl AgentSession {
             ("workspace.write-create-only", 1),
             // E4c: patch saves (`WritePatchRequest`), resumable and staged beside the target.
             ("workspace.write-patch", 1),
+            ("transfer.delta", 1),
             ("workspace.mkdir", 1),
             ("workspace.delete", 1),
             ("workspace.watch", 1),
@@ -72,7 +73,7 @@ impl AgentSession {
             (cfg!(unix)
                 || !matches!(
                     *name,
-                    "terminal.pty-input-reconcile" | "workspace.write-patch"
+                    "terminal.pty-input-reconcile" | "workspace.write-patch" | "transfer.delta"
                 ))
                 && (*name != "terminal.paste-staging" || self.has_paste_staging())
                 && (*name != "os-index.search" || self.has_os_index())

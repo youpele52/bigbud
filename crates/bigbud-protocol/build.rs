@@ -10,6 +10,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=../../protocol/remote-agent/search.proto");
     println!("cargo:rerun-if-changed=../../protocol/remote-agent/workspace.proto");
     println!("cargo:rerun-if-changed=../../protocol/remote-agent/terminal_host.proto");
+    println!("cargo:rerun-if-changed=../../protocol/remote-agent/transfer.proto");
 
     let protoc = protoc_bin_vendored::protoc_bin_path()
         .map_err(|error| format!("failed to resolve the vendored protobuf compiler: {error}"))?;
@@ -50,6 +51,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "terminal_host_retire_ssh_spawn_response",
         "write_patch_request",
         "write_patch_response",
+        "transfer_open_request",
+        "transfer_open_response",
+        "transfer_manifest",
+        "transfer_file_request",
+        "transfer_signature",
+        "transfer_delta",
+        "transfer_file_result",
+        "transfer_credit",
+        "transfer_status_request",
+        "transfer_status_response",
+        "transfer_control_request",
+        "transfer_control_response",
+        "transfer_sweep_request",
+        "transfer_sweep_response",
     ] {
         config.boxed(format!(".bigbud.remote_agent.v1.Frame.payload.{field}"));
     }

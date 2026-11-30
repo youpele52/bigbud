@@ -24,6 +24,8 @@ pub fn protocol_error_frame(error: &SessionError) -> v1::Frame {
         SessionError::ClockBeforeUnixEpoch(_) => "CLOCK_BEFORE_UNIX_EPOCH",
         SessionError::UnexpectedMessage => "UNEXPECTED_MESSAGE",
         SessionError::Restarting => "SUPERVISOR_RESTARTING",
+        SessionError::TransferStreamClosed => "IO_ERROR",
+        SessionError::Transfer(_) => "TRANSFER_ERROR",
         SessionError::ServiceLeaseUnavailable => "SERVICE_LEASE_UNAVAILABLE",
     };
     v1::Frame {
@@ -285,6 +287,7 @@ pub(super) fn workspace_error_code(error: &WorkspaceError) -> &'static str {
         WorkspaceError::UploadOutOfOrder { .. } => "UPLOAD_OUT_OF_ORDER",
         WorkspaceError::PatchInvalid(_) => "PATCH_INVALID",
         WorkspaceError::PatchMismatch => "PATCH_MISMATCH",
+        WorkspaceError::TransferLimitExceeded => "TRANSFER_LIMIT",
         WorkspaceError::Io(_) => "IO_ERROR",
     }
 }

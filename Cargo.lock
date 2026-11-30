@@ -119,6 +119,7 @@ dependencies = [
  "alacritty_terminal",
  "anyhow",
  "bigbud-protocol",
+ "bigbud-transfer",
  "bigbud-workspace-watch",
  "grep-matcher",
  "grep-regex",
@@ -155,6 +156,15 @@ name = "bigbud-system"
 version = "0.1.0"
 dependencies = [
  "sysinfo",
+ "thiserror",
+]
+
+[[package]]
+name = "bigbud-transfer"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "sha2",
  "thiserror",
 ]
 

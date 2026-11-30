@@ -1,5 +1,7 @@
 use super::shutdown_response;
 use crate::AgentSession;
+#[cfg(unix)]
+use crate::transfer::TransferWorkers;
 use bigbud_protocol::v1;
 use bigbud_workspace_watch::WorkspaceWatchRegistry;
 use std::collections::HashMap;
@@ -116,6 +118,7 @@ fn serve_connection(
     } = shared;
     let mut subscriptions = HashSet::new();
     let mut searches = search::workers(&sessions)?;
+    let mut transfers = TransferWorkers::default();
     let result = connection::serve_connection_loop(
         stream,
         sessions,
@@ -127,6 +130,7 @@ fn serve_connection(
             Arc::clone(&writer),
             handshake,
             &mut searches,
+            &mut transfers,
             runtime.as_ref(),
         ),
     );
@@ -134,6 +138,7 @@ fn serve_connection(
         runtime.remove_owner(&writer);
     }
     searches.cancel_and_join();
+    transfers.cancel_and_join();
     for subscription_id in subscriptions {
         watchers.unsubscribe(&subscription_id);
         remove_all_subscribers(&watch_subscribers, &subscription_id);

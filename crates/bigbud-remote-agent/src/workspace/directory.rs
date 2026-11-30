@@ -7,6 +7,7 @@ use std::path::Path;
 
 #[cfg(unix)]
 use super::path::validate_relative_path;
+use super::transfer_visibility::is_transfer_stage_name;
 use super::{WorkspaceError, WorkspaceRoot, map_io};
 
 pub const MAX_DIRECTORY_ENTRIES: usize = 10_000;
@@ -90,7 +91,7 @@ fn list_directory_unix(
             break;
         }
         let name = unsafe { CStr::from_ptr((*entry).d_name.as_ptr()) }.to_bytes();
-        if name == b"." || name == b".." {
+        if name == b"." || name == b".." || is_transfer_stage_name(name) {
             continue;
         }
         if visited_entries >= MAX_DIRECTORY_ENTRIES {

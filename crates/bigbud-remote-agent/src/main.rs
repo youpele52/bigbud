@@ -1,19 +1,17 @@
-use std::collections::HashSet;
-use std::io::{self, BufReader, BufWriter, Write};
-use std::sync::{Arc, Mutex};
+#[path = "main.stdio.rs"]
+mod stdio;
+
+use std::io;
 
 use anyhow::{Context, Result};
-use bigbud_protocol::{DEFAULT_MAX_FRAME_BYTES, read_frame, write_frame};
+use bigbud_protocol::{PROTOCOL_MAJOR, PROTOCOL_MINOR};
 use bigbud_remote_agent::{
-    AgentSession, identity, protocol_error_frame,
-    search::SearchWorkers,
+    AgentSession, identity,
     state::{AgentState, supervisor_socket_path},
     supervisor::{
         SupervisorPreparation, prepare_supervisor, request_restart, request_shutdown, run_proxy,
     },
-    workspace_watch_event_frame,
 };
-use bigbud_workspace_watch::WorkspaceWatchRegistry;
 
 #[cfg(unix)]
 use bigbud_remote_agent::supervisor::run_supervisor_with;
@@ -28,7 +26,7 @@ fn state_root() -> Option<std::path::PathBuf> {
 }
 
 /// Paste staging lives beside the state folder (`~/.bigbud/agent/paste`). Without it the agent
-/// still runs; it just does not advertise `terminal.paste-staging`.
+/// still does not advertise `terminal.paste-staging`.
 fn enable_paste_staging(session: &mut AgentSession, state_root: &std::path::Path) {
     let Some(root) = state_root.parent().map(|parent| parent.join("paste")) else {
         return;
@@ -36,6 +34,13 @@ fn enable_paste_staging(session: &mut AgentSession, state_root: &std::path::Path
     if let Err(error) = session.enable_paste_staging(&root) {
         eprintln!("bigbud remote agent paste staging unavailable: {error}");
     }
+}
+
+fn sweep_terminal_transfer_stages() {
+    let _removed = bigbud_remote_agent::transfer::TransferStage::sweep_terminal_all(
+        bigbud_remote_agent::transfer::TRANSFER_STAGE_RETENTION_SECS,
+        &[],
+    );
 }
 
 fn create_session() -> Result<AgentSession> {
@@ -50,132 +55,24 @@ fn create_session() -> Result<AgentSession> {
             )
             .context("failed to restore the agent session journal")?;
             enable_paste_staging(&mut session, &root);
+            sweep_terminal_transfer_stages();
             Ok(session)
         }
-        None => AgentSession::new().context("failed to create an ephemeral agent session"),
-    }
-}
-
-fn run_stdio(mut session: AgentSession) -> io::Result<()> {
-    #[cfg(unix)]
-    let _cleanup = bigbud_remote_agent::pty::CleanupOwner::start()?;
-    let stdin = io::stdin();
-    let mut reader = BufReader::new(stdin.lock());
-    let writer = Arc::new(Mutex::new(BufWriter::new(io::stdout())));
-    let watch_writer = Arc::clone(&writer);
-    let watchers = WorkspaceWatchRegistry::new(move |event| {
-        let _ = write_stdio_responses(&watch_writer, vec![workspace_watch_event_frame(event)]);
-    });
-    let mut watch_subscriptions = HashSet::new();
-    let mut searches = SearchWorkers::new(session.search_registry().clone());
-    let mut os_index_searches = SearchWorkers::new(session.os_index_registry().clone());
-    loop {
-        let frame = match read_frame(&mut reader, DEFAULT_MAX_FRAME_BYTES) {
-            Ok(Some(frame)) => frame,
-            Ok(None) => return Ok(()),
-            Err(error) => {
-                eprintln!("bigbud remote agent protocol error: {error}");
-                return Err(io::Error::new(io::ErrorKind::InvalidData, error));
-            }
-        };
-
-        let responses = match frame.payload.clone() {
-            Some(bigbud_protocol::v1::frame::Payload::WorkspaceWatchStartRequest(request)) => {
-                session
-                    .prepare_workspace_watch_start(request)
-                    .map(|prepared| {
-                        let response = prepared.register(&watchers);
-                        if let Some(
-                            bigbud_protocol::v1::frame::Payload::WorkspaceWatchStartResponse(
-                                started,
-                            ),
-                        ) = &response.payload
-                            && started.accepted
-                        {
-                            watch_subscriptions.insert(started.subscription_id.clone());
-                        }
-                        vec![response]
-                    })
-            }
-            Some(bigbud_protocol::v1::frame::Payload::WorkspaceWatchStopRequest(request)) => {
-                let subscription_id = request.subscription_id.clone();
-                let stopped = watchers.unsubscribe(&subscription_id);
-                watch_subscriptions.remove(&subscription_id);
-                session
-                    .workspace_watch_stop_response(request, stopped)
-                    .map(|response| vec![response])
-            }
-            Some(bigbud_protocol::v1::frame::Payload::ProcessRequest(request)) => {
-                session.handle_process_request(request)
-            }
-            Some(bigbud_protocol::v1::frame::Payload::WorkspaceSearchRequest(request)) => {
-                match session.prepare_workspace_search(request) {
-                    Ok(prepared) => {
-                        let search_writer = Arc::clone(&writer);
-                        let operation_id = prepared.operation_id().to_owned();
-                        searches.spawn(operation_id, move || {
-                            prepared.execute(&mut |frame| {
-                                write_stdio_responses(&search_writer, vec![frame]).is_ok()
-                            });
-                        })?;
-                        Ok(Vec::new())
-                    }
-                    Err(refusal) => Ok(vec![*refusal]),
-                }
-            }
-            Some(bigbud_protocol::v1::frame::Payload::OsIndexSearchRequest(request)) => {
-                // Refused unless this session was started with `--ephemeral --os-index`.
-                match session.prepare_os_index_search(request) {
-                    Ok(prepared) => {
-                        let search_writer = Arc::clone(&writer);
-                        let operation_id = prepared.operation_id().to_owned();
-                        os_index_searches.spawn(operation_id, move || {
-                            prepared.execute(&mut |frame| {
-                                write_stdio_responses(&search_writer, vec![frame]).is_ok()
-                            });
-                        })?;
-                        Ok(Vec::new())
-                    }
-                    Err(refusal) => Ok(vec![*refusal]),
-                }
-            }
-            Some(bigbud_protocol::v1::frame::Payload::ProcessAttachRequest(request)) => {
-                session.handle_process_attach(request)
-            }
-            _ => session.handle(frame).map(|response| vec![response]),
-        };
-        match responses {
-            Ok(responses) => {
-                write_stdio_responses(&writer, responses)?;
-            }
-            Err(error) => {
-                let response = protocol_error_frame(&error);
-                write_stdio_responses(&writer, vec![response])?;
-            }
+        None => {
+            let session =
+                AgentSession::new().context("failed to create an ephemeral agent session")?;
+            sweep_terminal_transfer_stages();
+            Ok(session)
         }
     }
-}
-
-fn write_stdio_responses(
-    writer: &Arc<Mutex<BufWriter<io::Stdout>>>,
-    responses: Vec<bigbud_protocol::v1::Frame>,
-) -> io::Result<()> {
-    let mut writer = writer
-        .lock()
-        .map_err(|_| io::Error::other("agent writer lock was poisoned"))?;
-    for response in responses {
-        write_frame(&mut *writer, &response, DEFAULT_MAX_FRAME_BYTES)
-            .map_err(|error| io::Error::new(io::ErrorKind::BrokenPipe, error))?;
-    }
-    writer.flush()
 }
 
 fn run_check(capabilities: bool) {
     println!(
         "bigbud-remote-agent\t{}\t{}\t{}\t{}\t{}\t{}{}",
         identity::build_version(),
-        bigbud_protocol::PROTOCOL_MAJOR,
-        bigbud_protocol::PROTOCOL_MINOR,
+        PROTOCOL_MAJOR,
+        PROTOCOL_MINOR,
         identity::build_digest(),
         std::env::consts::OS,
         std::env::consts::ARCH,
@@ -243,6 +140,7 @@ fn run_supervisor_mode_with(
         )
         .context("failed to restore the supervisor session journal")?;
         enable_paste_staging(&mut session, &root);
+        sweep_terminal_transfer_stages();
         // Terminal lifecycle (protocol 1.9): screens, spools, policy; opt-in per PTY.
         session.enable_terminal_lifecycle(&root, flags.local_desktop_host);
         if let Some(context) = managed {
@@ -283,6 +181,7 @@ fn run_supervisor_mode_with(
 }
 
 fn main() -> Result<()> {
+    bigbud_remote_agent::transfer::initialize_receiver_umask();
     match std::env::args().nth(1).as_deref() {
         #[cfg(unix)]
         Some("--service-lease-monitor") => bigbud_remote_agent::service_lease::run_monitor()
@@ -356,11 +255,11 @@ fn main() -> Result<()> {
         Some("--ephemeral") => {
             let mut session =
                 AgentSession::new().context("failed to create the ephemeral agent session")?;
-            // Only the desktop-embedded local agent passes `--os-index` ("this computer" search).
+            sweep_terminal_transfer_stages();
             if std::env::args().nth(2).as_deref() == Some("--os-index") {
                 session.enable_os_index();
             }
-            run_stdio(session).context("remote agent stdio mode failed")
+            stdio::run_stdio(session).context("remote agent stdio mode failed")
         }
         Some("--resource-cleanup") => bigbud_remote_agent::resource_cleanup::run_stdio()
             .context("resource cleanup stdio mode failed"),
@@ -373,6 +272,6 @@ fn main() -> Result<()> {
         Some("--inspect-local") => {
             bigbud_remote_agent::inspect_local::run_stdio().context("local inspection mode failed")
         }
-        _ => run_stdio(create_session()?).context("remote agent stdio mode failed"),
+        _ => stdio::run_stdio(create_session()?).context("remote agent stdio mode failed"),
     }
 }

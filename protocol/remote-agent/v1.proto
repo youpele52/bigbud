@@ -12,6 +12,7 @@ import "remote-agent/resource_cleanup.proto";
 import "remote-agent/search.proto";
 import "remote-agent/workspace.proto";
 import "remote-agent/terminal_host.proto";
+import "remote-agent/transfer.proto";
 
 message Frame {
   // Retired experimental terminal-backend payloads must never be reused.
@@ -132,5 +133,19 @@ message Frame {
     // E4c patch saves (`workspace.write-patch` 1.0).
     WritePatchRequest write_patch_request = 140;
     WritePatchResponse write_patch_response = 141;
+    TransferOpenRequest transfer_open_request = 150;
+    TransferOpenResponse transfer_open_response = 151;
+    TransferManifest transfer_manifest = 152;
+    TransferFileRequest transfer_file_request = 153;
+    TransferSignature transfer_signature = 154;
+    TransferDelta transfer_delta = 155;
+    TransferFileResult transfer_file_result = 156;
+    TransferCredit transfer_credit = 157;
+    TransferStatusRequest transfer_status_request = 158;
+    TransferStatusResponse transfer_status_response = 159;
+    TransferControlRequest transfer_control_request = 160;
+    TransferControlResponse transfer_control_response = 161;
+    TransferSweepRequest transfer_sweep_request = 162;
+    TransferSweepResponse transfer_sweep_response = 163;
   }
 }

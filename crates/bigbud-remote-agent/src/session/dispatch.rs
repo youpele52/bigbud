@@ -98,6 +98,18 @@ impl AgentSession {
             Some(v1::frame::Payload::PasteStageDiscardRequest(request)) if self.ready => {
                 Ok(self.handle_paste_stage_discard(request))
             }
+            #[cfg(unix)]
+            Some(v1::frame::Payload::TransferStatusRequest(request)) if self.ready => {
+                Ok(self.handle_transfer_status(*request))
+            }
+            #[cfg(unix)]
+            Some(v1::frame::Payload::TransferControlRequest(request)) if self.ready => {
+                Ok(self.handle_transfer_control(*request))
+            }
+            #[cfg(unix)]
+            Some(v1::frame::Payload::TransferSweepRequest(request)) if self.ready => {
+                Ok(self.handle_transfer_sweep(*request))
+            }
             _ if !self.ready => Err(SessionError::HelloRequired),
             _ => Err(SessionError::UnexpectedMessage),
         }

@@ -38,7 +38,9 @@ pub(crate) fn reconcile_events(
         }
         let kind = event_kind(&event.kind);
         for path in event.paths {
-            if let Ok(path) = workspace.relative_path(&path) {
+            if let Ok(path) = workspace.relative_path(&path)
+                && !is_transfer_stage_path(&path)
+            {
                 hinted.insert(path, kind);
             }
         }
@@ -203,6 +205,12 @@ pub(crate) fn emit_rescan(
         rescan_reason: Some(reason),
         backend,
     });
+}
+
+fn is_transfer_stage_path(path: &str) -> bool {
+    path.split('/').any(|component| {
+        component.starts_with(".bigbud-xfer-") || component.starts_with(".bigbud-upload-")
+    })
 }
 
 fn direct_child_or_self(path: &str, directory: &str) -> bool {

@@ -85,7 +85,7 @@ pub(super) fn reopen_payload(parent: &File, name: &CString) -> Result<File, Work
 }
 
 /// Refuses before staging when the folder's filesystem can't hold `bytes` plus the margin.
-pub(super) fn ensure_space(parent: &File, bytes: u64) -> Result<(), WorkspaceError> {
+pub(crate) fn ensure_space(parent: &File, bytes: u64) -> Result<(), WorkspaceError> {
     let needed = bytes.saturating_add(PATCH_SPACE_MARGIN);
     if super::files_seams::injected(super::files_seams::Fault::NoSpace).is_some() {
         return Err(WorkspaceError::InsufficientSpace { needed });
