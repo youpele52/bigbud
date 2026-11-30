@@ -125,7 +125,7 @@ If nothing was published (no release, or only a draft with no assets), **reuse t
 - `keyId == release-2026`.
 
 **C2 (LOCAL) — Re-run the U25 Linux live tests without the local override.**
-Point the install source at the published release (default download path). Run `sshOwnerPickerProof.agentInstall.linux.test.ts`, `…agentReattach.linux.test.ts` and `remoteAgentControl.owner.agentStartup.linux.test.ts` with their documented env flags, 3/3. Replace "local build, not release-trusted (E7 open)" in the ledger with the release tag and digests.
+Point the install source at the published release (default download path). Run `sshOwnerClient.agentInstall.linux.test.ts`, `…agentReattach.linux.test.ts` and `remoteAgentControl.owner.agentStartup.linux.test.ts` with their documented env flags, 3/3. Replace "local build, not release-trusted (E7 open)" in the ledger with the release tag and digests.
 
 **C3 (LOCAL edit; OUTWARD commit) — Record artifact IDs.**
 Add the ledger entry (fields in §1) and mark E7 committed in finish-line §5. W6 takes these IDs as its "A" inputs.

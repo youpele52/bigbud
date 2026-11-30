@@ -194,21 +194,21 @@ No row is blocked on a user decision any more. "Δ" marks a change since revisio
 
 1. **X-WIRE.** Freeze production verb names. This is an engineering naming decision, not a product decision. List the mapping `proof_*` → production in the proto comments and goldens. Promotion itself lands in W7.
 2. **X-BUD.** Add an additive `ERROR_CODE_SESSION_QUOTA` and an owner `owner/budget.rs`\* wired into `owner_grants.rs`. Reserve interactive capacity. `MaxSessions` maps to quota, never to auth. The budget is a **grant-issuance bound**, not a live concurrent-session count.
-   - Tests: `cargo test … budget`_ and `sshOwnerPickerProof.sessionBudget.test.ts`_ (sshd `MaxSessions 2`).
+   - Tests: `cargo test … budget`_ and `sshOwnerClient.sessionBudget.test.ts`_ (sshd `MaxSessions 2`).
 3. **X-RET.** Add a pre-spawn intent row and PID/start-time/namespace binding. Startup refuses on an unresolved intent, and verification is read-only. Any table goes into the **Build A** migration: the mirror is migration **184** `SshOwnerRetirement` (the owner journal remains authoritative).
    - Files: `owner/retirement.rs`_ and `persistence/Layers/SshOwnerRetirement.ts`_ (a focused sibling of the transitions module).
    - Each persistent child has its own `owner.retirement.<kind>.<slot>` record, so multi-leg jump routes never share a slot.
-   - Test: `sshOwnerPickerProof.posixOwnerDeathRetirement.test.ts`\* on macOS and Linux.
+   - Test: `sshOwnerClient.posixOwnerDeathRetirement.test.ts`\* on macOS and Linux.
    - Automatic retirement stays disabled until this passes and the user approves enabling it; the switch additionally requires a validated disposable fixture root.
 4. **U3 Windows denial.** Add `ERROR_CODE_WINDOWS_PASSWORD_UNSUPPORTED` across the proto, Rust (`windows_dispatcher`, `windows_password_gate.rs`), the TS codec and goldens. The owner returns it before any credential UI. Web copy: "Use an SSH key for this host."
-   - Tests: Rust `windows_password_denial`\*, plus an extended `sshOwnerPickerProof.client.windows.test.ts` asserting no prompt is shown. The native run happens in W6.
+   - Tests: Rust `windows_password_denial`\*, plus an extended `sshOwnerClient.client.windows.test.ts` asserting no prompt is shown. The native run happens in W6.
 5. **U2 keyboard-interactive refusal.** Add `ERROR_CODE_KEYBOARD_INTERACTIVE_UNSUPPORTED`, triggered when the only eligible destination method is keyboard-interactive. Use OpenSSH method config, not prompt text. The password is never released or cached. Add a release-note entry, using the `bigbud-changelog` skill.
-   - Test: `sshOwnerPickerProof.keyboardInteractive.linux.test.ts`\* (sshd `AuthenticationMethods keyboard-interactive`), with an OTP negative case.
+   - Test: `sshOwnerClient.keyboardInteractive.linux.test.ts`\* (sshd `AuthenticationMethods keyboard-interactive`), with an OTP negative case.
 6. **U1 policy v3 (GSSAPI inert).** Under `crates/bigbud-ssh-owner/src/bin/ssh_owner/config/`, admit `GSSAPIAuthentication yes` only when the policy guarantees GSSAPI is never used (forced `GSSAPIAuthentication no` in the owner's private `-F`). Keep the redacted diagnostic for other GSSAPI directives (`GSSAPIDelegateCredentials`, `GSSAPIKeyExchange`, and so on).
    - Parity fixture: stock Debian 13 config admitted unedited.
    - Negative fixtures: delegate/kex/trust-DNS refused; no GSSAPI method offered (sshd log).
    - Test: `default_policy_v3_tests.rs`\*. Rerun the Debian stock-config case from the ledger.
-7. **C03 `subscribeStatus`.** Add a bounded per-subscriber queue with resync. Compose it through `sshMonitor.healthOwner.ts`. Extend `sshOwnerPickerProof.health.test.ts` with a stalled reader.
+7. **C03 `subscribeStatus`.** Add a bounded per-subscriber queue with resync. Compose it through `sshMonitor.healthOwner.ts`. Extend `sshOwnerClient.health.test.ts` with a stalled reader.
 
 **W1 status (2026-11-25, second slice; corrected after review).** W1.1, W1.2, W1.4, W1.5 and W1.6 are recorded in the ledger. W1.3 and W1.7 are implemented and validated at the unit plus dev-fixture level:
 

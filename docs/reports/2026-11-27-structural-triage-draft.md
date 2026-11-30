@@ -54,10 +54,10 @@ In every case below, `"ssh"` (or `"SSH"`) is a discriminant, label, path segment
 
 ## B. False positives: denial and diagnostic lists (rule 2)
 
-| ID  | File (SHA-256 prefix)                                           | Line(s)    | What it is                                                                                                                                     |
-| --- | --------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| B1  | `git/Layers/GitCore.initiatingTransport.ts` (`fe5a5bd60d40`)    | 55, 56     | `AMBIENT_TRANSPORT_ENV`, read only by `ambientTransportEnvironment()` to **refuse** a caller environment that sets `GIT_SSH`/`GIT_SSH_COMMAND` |
-| B2  | `ssh/sshOwnerPickerProof.startupDiagnostic.ts` (`79b58ee16f67`) | 49, 50, 65 | Remedy map keyed by OpenSSH directive name (`ControlMaster`, `ControlPersist`, `ControlPath`), used to explain a refused config directive      |
+| ID  | File (SHA-256 prefix)                                        | Line(s)    | What it is                                                                                                                                     |
+| --- | ------------------------------------------------------------ | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| B1  | `git/Layers/GitCore.initiatingTransport.ts` (`fe5a5bd60d40`) | 55, 56     | `AMBIENT_TRANSPORT_ENV`, read only by `ambientTransportEnvironment()` to **refuse** a caller environment that sets `GIT_SSH`/`GIT_SSH_COMMAND` |
+| B2  | `ssh/sshOwnerClient.startupDiagnostic.ts` (`79b58ee16f67`)   | 49, 50, 65 | Remedy map keyed by OpenSSH directive name (`ControlMaster`, `ControlPersist`, `ControlPath`), used to explain a refused config directive      |
 
 **Proposed entries.** For B1, `rule: 2` entries for `GIT_SSH` and `GIT_SSH_COMMAND` with the same reasoning as keep row 32 (`remoteAgentGit.ts`): an environment denial list, not a transport launch. For B2, three `rule: 2` entries (`ControlMaster`, `ControlPersist`, `ControlPath`): a diagnostic text table for refused directives that never reaches an argv or config writer.
 
@@ -78,7 +78,7 @@ These are non-`*.test.*` support files, so the checker's test filter does not sk
 | D1  | `codex/codexAppServerManager.pendingStart.fixtures.ts` (`b3653ed7ac62`)                 | 1 / 62, 72  | Writes a **fake** `ssh` shell script into a temp dir (filename, not a launch)                                            |
 | D2  | `git/Layers/GitCore.ssh.owner.testInputs.ts` (`74089eb0c170`)                           | 2 / 70      | Refusal test input `env: { GIT_SSH_COMMAND: "other" }`                                                                   |
 | D3  | `provider/Layers/OpencodeV2/SharedService.native.isolation.fixture.ts` (`3d117e68647d`) | 4 / 83      | Approved native-fixture OpenCode `--version`. Note: despite the name, product `ServerManager.child.ts` imports this file |
-| D4  | `ssh/sshOwnerPickerProof.backendRestart.preload.ts` (`9445619d12fc`)                    | 1 / 18      | Test preload that **refuses** SSH-family spawns (`throw "Refusing SSH outside the selected disposable native owner"`)    |
+| D4  | `ssh/sshOwnerClient.backendRestart.preload.ts` (`9445619d12fc`)                         | 1 / 18      | Test preload that **refuses** SSH-family spawns (`throw "Refusing SSH outside the selected disposable native owner"`)    |
 
 D3 is the exception to "only tests import it". `SharedService.native.isolation.fixture.ts` is imported by product `ServerManager.child.ts`, `NativeCompatibility.qualification.assemble.ts` and `SharedService.native.isolation.approvals.ts`. The finding itself is a local OpenCode launch, not SSH, but the reviewer should decide whether a product-imported module may keep the `.fixture.ts` name (see R3).
 

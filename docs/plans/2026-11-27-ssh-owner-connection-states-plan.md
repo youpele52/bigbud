@@ -64,7 +64,7 @@ Transitions are published as one event stream per target, so the UI shows **one*
   correlation id. The client pipe has no inbox and matches each frame to the one pending
   exchange. Multiplexing would need a concurrent owner dispatcher and a wire change for
   owner-initiated frames, which is a protocol major change and not cheap within the wire-number
-  rules. Implemented instead: `sshOwnerPickerProof.client.session.queue.ts`, a bounded FIFO with
+  rules. Implemented instead: `sshOwnerClient.client.session.queue.ts`, a bounded FIFO with
   per-request wait deadlines, abort and typed close. The per-target gate (section 1) keeps a
   target that cannot connect off the shared pipe. Follow-up: per-target owner lanes with request
   ids, so one slow `connect` no longer pauses other targets.
@@ -123,7 +123,7 @@ Transitions are published as one event stream per target, so the UI shows **one*
 
 ## Phases
 
-1. **Survey (read-only):** map the current owner client layers (`apps/server/src/ssh/sshOwnerPickerProof.client.session*.ts`, `sshOwnerPickerProof.pipe.ts`, `sshOwnerProductionClient.ts`, `sshOwnerProductionRespawn.ts`, `sshOwnerProductionComposition.ts`), the owner protocol (`protocol/ssh-owner/v1.proto`) and dispatcher (`crates/bigbud-ssh-owner/.../owner/dispatch*.rs`, per-target lanes). Decide between multiplexing and the FIFO fallback, with evidence.
+1. **Survey (read-only):** map the current owner client layers (`apps/server/src/ssh/sshOwnerPickerProof.client.session*.ts`, `sshOwnerClient.pipe.ts`, `sshOwnerProductionClient.ts`, `sshOwnerProductionRespawn.ts`, `sshOwnerProductionComposition.ts`), the owner protocol (`protocol/ssh-owner/v1.proto`) and dispatcher (`crates/bigbud-ssh-owner/.../owner/dispatch*.rs`, per-target lanes). Decide between multiplexing and the FIFO fallback, with evidence.
 2. **Connection state machine** (TS server): states, transitions, event stream, buffer, timeouts, cancellation, single-prompt dedupe, re-bind before release. Unit tests.
 3. **Scheduling:** multiplexing or fair FIFO. A stress test with about 50 mixed parallel requests on one target: all succeed, in order where required, zero `operationDenied`.
 4. **Reconnect, replay and heartbeat:** generation tags, replay-safe classification, ack/resend rules, heartbeat, bounded attempts. Tests for owner loss mid-request (safe vs unsafe), heartbeat miss, and exhausted attempts.
@@ -549,7 +549,7 @@ Each has a regression test. Checks: owner crate 72, 707 (10 ignored), 9 and 2 pa
 `-D warnings`; rustfmt; a release build of the owner; verify-rust 3 and 11; protocol goldens 12;
 server, web and contracts typecheck; focused server Vitest (SSH set, Git, workspace watch and
 terminal host); web 154; oxfmt and oxlint on explicit file lists.
-`wsSshOwnerDev.workspace.entries.test.ts` had failed since `ff2ad165b6` because it expected the
+`wsSshOwner.workspace.entries.test.ts` had failed since `ff2ad165b6` because it expected the
 code in the plain detail. It now asserts the typed code on the error's cause and the plain
 message.
 
