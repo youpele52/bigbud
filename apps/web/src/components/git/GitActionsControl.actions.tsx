@@ -1,7 +1,5 @@
 import type { GitStatusResult } from "@bigbud/contracts";
 import type { QueryClient } from "@tanstack/react-query";
-import { SidebarBottomIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import {
   CloudUploadIcon,
   DownloadIcon,
@@ -34,6 +32,8 @@ import {
 } from "~/components/ui/menu";
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { invalidateGitStatusQuery } from "~/lib/gitReactQuery";
+import { useRightPanelTabsStore } from "~/stores/rightPanel/rightPanelTabs.store";
+import { UsageIcon } from "../usage/UsageIcon";
 
 export interface GitActionsControlActionProps {
   gitCwd: string | null;
@@ -54,7 +54,7 @@ export interface GitActionsControlActionProps {
   planCardOpen?: boolean | undefined;
   onMenuItemSelect: (item: GitActionMenuItem) => void;
   onTogglePlanCard?: (() => void) | undefined;
-  onOpenTerminal?: (() => void) | undefined;
+  showUsage?: boolean | undefined;
 }
 
 function GitActionItemIcon({ icon }: { icon: GitActionIconName }) {
@@ -186,19 +186,13 @@ export function GitActionsControlActions(props: GitActionsControlActionProps) {
             </MenuItem>
           </>
         ) : null}
-        {props.onOpenTerminal || props.onTogglePlanCard ? (
+        {props.showUsage || props.onTogglePlanCard ? (
           <>
             <MenuSeparator />
-            {props.onOpenTerminal ? (
-              <MenuItem onClick={props.onOpenTerminal}>
-                <HugeiconsIcon
-                  aria-hidden="true"
-                  className="size-4"
-                  icon={SidebarBottomIcon}
-                  size={16}
-                  strokeWidth={1.5}
-                />
-                Open Terminal
+            {props.showUsage ? (
+              <MenuItem onClick={() => useRightPanelTabsStore.getState().openTab("usage")}>
+                <UsageIcon aria-hidden="true" className="size-4" />
+                Usage
               </MenuItem>
             ) : null}
             {props.onTogglePlanCard ? (

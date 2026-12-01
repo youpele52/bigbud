@@ -52,7 +52,6 @@ interface ChatHeaderProps {
   onUpdateProjectScript: (scriptId: string, input: NewProjectScriptInput) => Promise<void>;
   onDeleteProjectScript: (scriptId: string) => Promise<void>;
   onTogglePlanCard: () => void;
-  onOpenTerminal: () => void;
   onSelectTerminalLayout: (mode: TerminalLayoutMode) => void;
   onToggleRightPanel: () => void;
 }
@@ -83,7 +82,6 @@ export const ChatHeader = memo(function ChatHeader({
   onUpdateProjectScript,
   onDeleteProjectScript,
   onTogglePlanCard,
-  onOpenTerminal,
   onSelectTerminalLayout,
   onToggleRightPanel,
 }: ChatHeaderProps) {
@@ -150,7 +148,7 @@ export const ChatHeader = memo(function ChatHeader({
             planCardLabel={planCardLabel}
             planCardOpen={planCardOpen}
             onTogglePlanCard={onTogglePlanCard}
-            onOpenTerminal={onOpenTerminal}
+            showUsage
           />
           <ChatLayoutMenu mode={terminalLayoutMode} onSelectLayout={onSelectTerminalLayout} />
           {/* On desktop the sidebar toggle lives beside the traffic lights (WindowSidebarToggle). */}

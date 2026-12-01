@@ -81,7 +81,6 @@ describe("ChatHeader", () => {
     onAddProjectScript: async () => undefined,
     onDeleteProjectScript: async () => undefined,
     onOpenOrchestra: () => undefined,
-    onOpenTerminal: () => undefined,
     onSelectTerminalLayout: () => undefined,
     onTogglePlanCard: () => undefined,
     onRunProjectScript: () => undefined,

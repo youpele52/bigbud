@@ -22,7 +22,7 @@ export interface GitActionsControlProps {
   planCardLabel?: string | undefined;
   planCardOpen?: boolean | undefined;
   onTogglePlanCard?: (() => void) | undefined;
-  onOpenTerminal?: (() => void) | undefined;
+  showUsage?: boolean | undefined;
 }
 
 export function resolvePendingDefaultBranchActionCopy(pending: PendingDefaultBranchAction | null) {
