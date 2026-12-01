@@ -64,9 +64,6 @@ export function BranchToolbarPanelLayout({
             {project}
           </PanelField>
         ) : null}
-        <PanelField label="Current branch" className="w-1/4 max-w-60 flex-1">
-          {branch}
-        </PanelField>
         {worktree ? (
           <PanelField
             label="Current worktree"
@@ -75,6 +72,9 @@ export function BranchToolbarPanelLayout({
             {worktree}
           </PanelField>
         ) : null}
+        <PanelField label="Current branch" className="w-1/4 max-w-60 flex-1">
+          {branch}
+        </PanelField>
         <div className="flex min-w-36 flex-1 flex-col-reverse justify-center gap-0.5 overflow-x-auto px-3 py-2">
           {sync}
         </div>

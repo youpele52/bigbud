@@ -136,7 +136,7 @@ it("keeps the repository visible while moving the worktree into overflow at inte
   await expect.element(page.getByRole("button", { name: "Worktree: Main checkout" })).toBeVisible();
 });
 
-it("shows both secondary controls when wide", async () => {
+it("orders the wide toolbar as repository, worktree, branch, then sync", async () => {
   const screen = await render(layout(640));
   await expect
     .element(screen.getByRole("button", { name: "Repository", exact: true }))
@@ -147,6 +147,11 @@ it("shows both secondary controls when wide", async () => {
   await expect
     .element(screen.getByRole("button", { name: "More repository and worktree options" }))
     .not.toBeInTheDocument();
+
+  const left = (label: string) => screen.getByText(label).element().getBoundingClientRect().left;
+  expect(left("Current repository")).toBeLessThan(left("Current worktree"));
+  expect(left("Current worktree")).toBeLessThan(left("Current branch"));
+  expect(left("Current branch")).toBeLessThan(left("Fetch"));
 });
 
 it("reserves usable space for sync at wide and reference widths", async () => {
