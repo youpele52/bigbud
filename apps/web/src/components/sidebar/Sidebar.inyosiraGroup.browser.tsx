@@ -2,29 +2,28 @@ import "~/index.css";
 import { ProjectId, ThreadId } from "@bigbud/contracts";
 import type { ThreadOrganizationState } from "@bigbud/contracts/orchestration/orchestration.organization.ts";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import type { MouseEvent } from "react";
 
-import type { SidebarThreadSummary } from "../../models/types/app.types";
 import { useInyosiraStore } from "../../stores/inyosira/inyosira.store";
+import { useStore } from "../../stores/main";
+import { useTerminalLivenessStore } from "../../stores/terminal/terminalLiveness.store";
 import { SidebarInyosiraSection } from "./Sidebar.inyosiraSection";
 import type { SharedProjectItemProps } from "./Sidebar.types";
 
 const fixtures = vi.hoisted(() => ({
-  threads: {} as Record<string, SidebarThreadSummary>,
   total: {} as Partial<Record<ThreadOrganizationState, number>>,
   countUnavailable: false,
   requestCount: vi.fn(),
   refreshCounts: new Set<() => void>(),
   loadMore: vi.fn(),
+  closeTerminal: vi.fn(),
 }));
 
-vi.mock("../../stores/main", () => ({
-  useStore: (selector: (state: { sidebarThreadsById: object; projects: unknown[] }) => unknown) =>
-    selector({ sidebarThreadsById: fixtures.threads, projects: [] }),
-}));
 vi.mock("../../rpc/nativeApi", () => {
   const readNativeApi = () => ({
+    terminal: { close: fixtures.closeTerminal },
     orchestration: {
       getOrganizationThreadSummaries: fixtures.requestCount,
       onDomainEvent: (_callback: unknown, options: { onResubscribe: () => void }) => {
@@ -61,6 +60,7 @@ vi.mock("./SidebarThreadRow", () => ({
 }));
 
 const original = useInyosiraStore.getState();
+const originalSummaries = useStore.getState().sidebarThreadsById;
 const cursor = { updatedAt: "2026-11-03T12:00:00.000Z", threadId: ThreadId.makeUnsafe("cursor") };
 const shared = {
   routeThreadId: null,
@@ -74,8 +74,9 @@ function seed(state: ThreadOrganizationState, loaded: number, total = loaded) {
   const ids = Array.from({ length: loaded }, (_, index) =>
     ThreadId.makeUnsafe(`${state}-${index}`),
   );
+  const summaries = { ...useStore.getState().sidebarThreadsById };
   for (const [index, id] of ids.entries()) {
-    fixtures.threads[id] = {
+    summaries[id] = {
       id,
       projectId: ProjectId.makeUnsafe("project"),
       title: id,
@@ -94,8 +95,7 @@ function seed(state: ThreadOrganizationState, loaded: number, total = loaded) {
       organization: { state, revision: 0, changedAt: null, snooze: null },
     };
   }
-  // Mirror the main store's immutable summary replacement when a page is appended.
-  fixtures.threads = { ...fixtures.threads };
+  useStore.setState({ sidebarThreadsById: summaries });
   useInyosiraStore.getState().setPage(state, {
     status: "loaded",
     nextCursor: loaded < total ? cursor : null,
@@ -106,7 +106,7 @@ function seed(state: ThreadOrganizationState, loaded: number, total = loaded) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  fixtures.threads = {};
+  useStore.setState({ sidebarThreadsById: {} });
   fixtures.total = {};
   fixtures.countUnavailable = false;
   fixtures.refreshCounts.clear();
@@ -118,12 +118,44 @@ beforeEach(() => {
         : Promise.resolve({ totalCount: fixtures.total[state as ThreadOrganizationState] ?? 0 }),
     );
   fixtures.loadMore.mockReset();
+  fixtures.closeTerminal.mockResolvedValue(undefined);
   shared.routeThreadId = null;
   useInyosiraStore.setState({ ...original, collapsedStates: [], expandedThreadLists: [] });
 });
-afterEach(() => useInyosiraStore.setState(original));
+afterEach(() => {
+  useStore.setState({ sidebarThreadsById: originalSummaries });
+  useInyosiraStore.setState(original);
+  useTerminalLivenessStore.setState({ byThreadId: {} });
+});
 
 const PAGING_CONTROL = /^(Show \d+ more|Show more|Show less|Loading\.\.\.)$/;
+
+it.each(["present", "needs-you", "later", "done"] as const)(
+  "shows and closes a live terminal from the collapsed %s header",
+  async (state) => {
+    const [threadId] = seed(state, 1);
+    useInyosiraStore.getState().setStateCollapsed(state, true);
+    useTerminalLivenessStore.setState({
+      byThreadId: { [threadId!]: { shell: { busy: false, idleClosesAt: null } } },
+    });
+
+    const screen = await render(<SidebarInyosiraSection shared={shared} />);
+    const badge = screen.getByRole("button", { name: "1 running terminal", exact: true });
+    await expect.element(badge).toBeVisible();
+    expect(badge.element().closest("[data-inyosira-state]")).toHaveAttribute(
+      "data-inyosira-state",
+      state,
+    );
+    await expect.element(screen.getByTestId(`thread-row-${threadId}`)).not.toBeInTheDocument();
+
+    await badge.click();
+    await page.getByRole("button", { name: "Close terminal", exact: true }).click();
+    await expect.element(badge).not.toBeInTheDocument();
+    expect(fixtures.closeTerminal).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ threadId, terminalId: "shell", deleteHistory: true }),
+    );
+  },
+);
 
 it.each(["present", "needs-you", "later", "done"] as const)(
   "mounts only four %s rows, reveals loaded rows without fetching, then offers the next page",
