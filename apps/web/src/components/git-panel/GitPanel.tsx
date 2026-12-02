@@ -24,6 +24,7 @@ import {
 } from "~/lib/gitReactQuery";
 import { useGitPanelViewStore } from "~/stores/git/gitPanelView.store";
 import { GitPanelChanges } from "./GitPanelChanges";
+import { resolveChangedFilePath } from "./GitPanelChanges.selection.logic";
 import { GitPanelHistory } from "./GitPanelHistory";
 import { useCommitSelection } from "./GitPanelHistory.selection";
 import { GitPanelNotRepository } from "./GitPanelNotRepository";
@@ -147,16 +148,23 @@ function GitPanelRepositoryContent({
   const gitStatusError = gitStatusQuery.error
     ? queryErrorMessage(gitStatusQuery.error, "The Git status request failed.")
     : null;
+  // The Changes tab always previews one real file: the user's pick, else the first changed file,
+  // so an unscoped, whole-tree diff is never requested or shown.
+  const changedFilePath = resolveChangedFilePath({
+    files: gitStatus?.workingTree.files,
+    selectedPath: selectedFilePath,
+  });
 
   const workingTreeDiffQuery = useQuery(
     gitWorkingTreeDiffQueryOptions({
       cwd: cwd ?? "",
       ...(executionTargetId ? { executionTargetId } : {}),
-      ...(selectedFilePath ? { path: selectedFilePath } : {}),
+      ...(changedFilePath ? { path: changedFilePath } : {}),
       enabled:
         visible &&
         activeView === "changes" &&
         isGitRepo &&
+        changedFilePath !== null &&
         gitStatus?.hasWorkingTreeChanges === true,
     }),
   );
@@ -188,15 +196,11 @@ function GitPanelRepositoryContent({
   }, [cwd, executionTargetId, selectCommit]);
 
   useEffect(() => {
+    // Drop a stale pick; the derived selection falls back to the first changed file.
     const files = gitStatus?.workingTree.files ?? [];
-    if (files.length === 0) {
+    if (selectedFilePath && !files.some((file) => file.path === selectedFilePath)) {
       setSelectedFilePath(null);
-      return;
     }
-    if (selectedFilePath && files.some((file) => file.path === selectedFilePath)) {
-      return;
-    }
-    setSelectedFilePath(files[0]?.path ?? null);
   }, [gitStatus?.workingTree.files, selectedFilePath]);
 
   useEffect(() => {
@@ -341,7 +345,7 @@ function GitPanelRepositoryContent({
           gitStatus={gitStatus}
           isLoadingDiff={workingTreeDiffQuery.isLoading}
           onSelectFile={setSelectedFilePath}
-          selectedFilePath={selectedFilePath}
+          selectedFilePath={changedFilePath}
           workspaceRoot={cwd}
           executionTargetId={executionTargetId}
         />

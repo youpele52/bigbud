@@ -131,7 +131,16 @@ describe("GitPanelHistory", () => {
   it("lists every file of a large commit and loads one diff on demand", async () => {
     await mount();
     await page.getByText("Commit 1").click();
+    const header = page.getByText("Changed files", { exact: true });
+    await expect.element(header).toBeVisible();
+    expect(header.element().parentElement?.textContent).toBe("41 Changed files");
+    await expect.element(page.getByText("+90000", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("−0", { exact: true })).toBeVisible();
     await expect.element(page.getByText("src/file-39.ts")).toBeInTheDocument();
+    expect(
+      header.element().compareDocumentPosition(page.getByText("src/file-39.ts").element()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     await expect.element(page.getByText("huge.json")).toBeInTheDocument();
     await vi.waitFor(() =>
       expect(getCommitFileDiff.mock.calls.map(([input]) => input.path)).toEqual(["src/file-0.ts"]),

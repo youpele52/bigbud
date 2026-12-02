@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { GitPanelCommitFileDiff } from "./GitPanelCommitFileDiff";
 import { GitPanelCommitFiles } from "./GitPanelCommitFiles";
+import { GitPanelCommitFilesHeader } from "./GitPanelCommitFilesHeader";
 
 interface GitPanelCommitChangesProps {
   cwd: string;
@@ -23,6 +24,7 @@ export function GitPanelCommitChanges({
   const selected = commit.files.find((file) => file.path === selectedPath) ?? null;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {commit.files.length > 0 ? <GitPanelCommitFilesHeader files={commit.files} /> : null}
       <div className="max-h-[35%] shrink-0 overflow-auto border-b border-border/60">
         <GitPanelCommitFiles
           files={commit.files}

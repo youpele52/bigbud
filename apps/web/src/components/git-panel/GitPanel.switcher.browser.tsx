@@ -6,6 +6,7 @@ import { render } from "vitest-browser-react";
 const calls = vi.hoisted(() => ({
   status: [] as string[],
   diff: [] as string[],
+  diffPath: [] as Array<string | undefined>,
   history: [] as string[],
   waitCurrent: null as Promise<void> | null,
   waitOther: null as Promise<void> | null,
@@ -119,12 +120,14 @@ vi.mock("./GitPanelChanges", () => ({
     workspaceRoot,
     executionTargetId,
     allowFileDrag,
+    selectedFilePath,
   }: {
     workspaceRoot: string;
     executionTargetId: string;
     allowFileDrag: boolean;
+    selectedFilePath: string | null;
   }) => (
-    <div data-drag-allowed={String(allowFileDrag)}>
+    <div data-drag-allowed={String(allowFileDrag)} data-selected-file={selectedFilePath}>
       Changes {executionTargetId} {workspaceRoot}
     </div>
   ),
@@ -162,16 +165,19 @@ vi.mock("~/lib/gitReactQuery", () => ({
   gitWorkingTreeDiffQueryOptions: ({
     cwd,
     executionTargetId,
+    path,
     enabled,
   }: {
     cwd: string;
     executionTargetId: string;
+    path?: string;
     enabled: boolean;
   }) => ({
-    queryKey: ["diff", executionTargetId, cwd],
+    queryKey: ["diff", executionTargetId, cwd, path ?? null],
     enabled,
     queryFn: async () => {
       calls.diff.push(`${executionTargetId}:${cwd}`);
+      calls.diffPath.push(path);
       return { diff: "" };
     },
   }),
@@ -215,6 +221,10 @@ it("binds panel queries and controls to the selected repository without binding 
   expect(
     screen.getByText("Changes ssh:other /other").element().getAttribute("data-drag-allowed"),
   ).toBe("false");
+  // The Changes tab previews its first file instead of an unscoped, whole-tree diff.
+  expect(
+    screen.getByText("Changes ssh:other /other").element().getAttribute("data-selected-file"),
+  ).toBe("file");
   await expect.element(screen.getByText("Sync /other no thread")).toBeVisible();
   await expect.element(screen.getByText("Workspace branch controls")).not.toBeInTheDocument();
   await screen.getByRole("button", { name: "History" }).click();
@@ -222,6 +232,8 @@ it("binds panel queries and controls to the selected repository without binding 
   await vi.waitFor(() => expect(calls.history).toContain("ssh:other:/other"));
   expect(calls.status).toContain("ssh:other:/other");
   expect(calls.diff).toContain("ssh:other:/other");
+  expect(calls.diffPath.length).toBeGreaterThan(0);
+  expect(calls.diffPath.every((path) => typeof path === "string" && path.length > 0)).toBe(true);
 });
 
 it.each([550, 900])(
