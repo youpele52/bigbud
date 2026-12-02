@@ -8,11 +8,13 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Minus, Plus, SquareSplitHorizontal, XIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
+import { Menu, MenuItem, MenuPopup, MenuShortcut, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { TerminalActionButton } from "./TerminalActionButton";
 import type { ThreadId } from "@bigbud/contracts";
 import { TerminalTargetPicker } from "./TerminalTargetPicker";
 import { TerminalProfilePicker } from "./TerminalProfilePicker";
+import type { TerminalSplitDirection } from "../../lib/terminalSplitLayout";
 import type { TerminalProfileLaunch } from "../../lib/terminalProfileLaunch";
 
 export interface ThreadTerminalDrawerToolbarProps {
@@ -20,12 +22,13 @@ export interface ThreadTerminalDrawerToolbarProps {
   hasReachedSplitLimit: boolean;
   renameTerminalActionLabel: string;
   splitTerminalActionLabel: string;
+  splitShortcuts?: Record<TerminalSplitDirection, string | null> | undefined;
   newTerminalActionLabel: string;
   findShortcutLabel?: string | undefined;
   closeTerminalActionLabel: string;
   resolvedActiveTerminalId: string;
   onRenameTerminalAction: () => void;
-  onSplitTerminalAction: () => void;
+  onSplitTerminalAction: (direction: TerminalSplitDirection) => void;
   onNewTerminalAction: (profile?: TerminalProfileLaunch) => void;
   onCloseTerminal: (terminalId: string) => void;
   expanded?: boolean;
@@ -40,6 +43,7 @@ export function ThreadTerminalDrawerToolbar({
   threadId,
   hasReachedSplitLimit,
   splitTerminalActionLabel,
+  splitShortcuts,
   newTerminalActionLabel,
   findShortcutLabel,
   closeTerminalActionLabel,
@@ -88,16 +92,40 @@ export function ThreadTerminalDrawerToolbar({
           onRename={onRenameTerminalAction}
         />
       )}
-      <TerminalActionButton
-        className={cn(
-          buttonClassName,
-          hasReachedSplitLimit && "cursor-not-allowed opacity-45 hover:bg-transparent",
-        )}
-        onClick={() => onSplitTerminalAction()}
-        label={splitTerminalActionLabel}
-      >
-        <SquareSplitHorizontal className="size-3.25" />
-      </TerminalActionButton>
+      <Menu>
+        <MenuTrigger
+          aria-label={splitTerminalActionLabel}
+          title={splitTerminalActionLabel}
+          disabled={hasReachedSplitLimit}
+          className={cn(
+            buttonClassName,
+            hasReachedSplitLimit && "cursor-not-allowed opacity-45 hover:bg-transparent",
+          )}
+        >
+          <SquareSplitHorizontal aria-hidden="true" className="size-3.25" />
+        </MenuTrigger>
+        <MenuPopup align="end">
+          {(
+            [
+              ["down", "Split Bottom"],
+              ["right", "Split Right"],
+            ] as const
+          ).map(([direction, label]) => (
+            <MenuItem
+              key={direction}
+              className="text-sm"
+              aria-label={label}
+              disabled={hasReachedSplitLimit}
+              onClick={() => onSplitTerminalAction(direction)}
+            >
+              {label}
+              {splitShortcuts?.[direction] && (
+                <MenuShortcut>{splitShortcuts?.[direction]}</MenuShortcut>
+              )}
+            </MenuItem>
+          ))}
+        </MenuPopup>
+      </Menu>
       <div className={dividerClassName} />
       <TerminalActionButton
         className={buttonClassName}

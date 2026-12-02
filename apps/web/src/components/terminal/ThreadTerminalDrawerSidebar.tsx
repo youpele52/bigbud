@@ -6,12 +6,18 @@ import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 
 import { type ThreadTerminalGroup } from "../../models/types";
 import type { TerminalAgentKind } from "../../stores/terminal/terminal.store.agentKind";
-import { ThreadTerminalDrawerToolbar } from "./ThreadTerminalDrawerToolbar";
+import {
+  ThreadTerminalDrawerToolbar,
+  type ThreadTerminalDrawerToolbarProps,
+} from "./ThreadTerminalDrawerToolbar";
 import { ThreadTerminalDrawerRenameEditor } from "./ThreadTerminalDrawerRenameEditor";
 import { terminalAgentIcon } from "./terminalAgentIcons";
 import { TerminalLifecycleLabel } from "./TerminalLifecycleStatus";
 
-interface ThreadTerminalDrawerSidebarProps {
+interface ThreadTerminalDrawerSidebarProps extends Pick<
+  ThreadTerminalDrawerToolbarProps,
+  "splitTerminalActionLabel" | "splitShortcuts" | "onSplitTerminalAction"
+> {
   threadId?: ThreadId;
   resolvedTerminalGroups: ReadonlyArray<ThreadTerminalGroup>;
   resolvedActiveTerminalId: string;
@@ -27,7 +33,6 @@ interface ThreadTerminalDrawerSidebarProps {
   onToggleSidebar: () => void;
   hasReachedSplitLimit: boolean;
   renameTerminalActionLabel: string;
-  splitTerminalActionLabel: string;
   newTerminalActionLabel: string;
   findShortcutLabel?: string | undefined;
   closeTerminalActionLabel: string;
@@ -37,7 +42,6 @@ interface ThreadTerminalDrawerSidebarProps {
   onCommitTerminalRename: () => void;
   onCancelTerminalRename: () => void;
   onResetTerminalRename: (terminalId: string) => void;
-  onSplitTerminalAction: () => void;
   onNewTerminalAction: (
     profile?: import("../../lib/terminalProfileLaunch").TerminalProfileLaunch,
   ) => void;
@@ -65,6 +69,7 @@ export function ThreadTerminalDrawerSidebar({
   hasReachedSplitLimit,
   renameTerminalActionLabel,
   splitTerminalActionLabel,
+  splitShortcuts,
   newTerminalActionLabel,
   findShortcutLabel,
   closeTerminalActionLabel,
@@ -110,6 +115,7 @@ export function ThreadTerminalDrawerSidebar({
           hasReachedSplitLimit={hasReachedSplitLimit}
           renameTerminalActionLabel={renameTerminalActionLabel}
           splitTerminalActionLabel={splitTerminalActionLabel}
+          splitShortcuts={splitShortcuts}
           newTerminalActionLabel={newTerminalActionLabel}
           findShortcutLabel={findShortcutLabel}
           closeTerminalActionLabel={closeTerminalActionLabel}

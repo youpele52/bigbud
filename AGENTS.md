@@ -146,7 +146,8 @@ Default keybindings (defined in `apps/server/src/keybindings/keybindings.ts`):
 | `mod+,`                       | Toggle settings                                                        |
 | `mod+f`                       | Toggle search                                                          |
 | `mod+shift+g`                 | Toggle diff bar (when terminal is not focused)                         |
-| `mod+shift+g`                 | Split terminal (when terminal is focused)                              |
+| `mod+d`                       | Split terminal right (when terminal is focused)                        |
+| `mod+shift+d`                 | Split terminal bottom (when terminal is focused)                       |
 | `mod+shift+b`                 | Toggle browser panel (when terminal is not focused)                    |
 | `mod+shift+e`                 | Toggle files panel (when terminal is not focused)                      |
 | `mod+p`                       | Toggle command palette                                                 |

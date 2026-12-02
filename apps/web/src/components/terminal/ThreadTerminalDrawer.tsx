@@ -129,6 +129,7 @@ function ThreadTerminalDrawerBody({
   const renameTerminalActionLabel = "Rename Terminal";
   const {
     splitTerminalActionLabel,
+    splitShortcuts,
     newTerminalActionLabel,
     closeTerminalActionLabel,
     closeShortcutLabel: resolvedCloseShortcutLabel,
@@ -245,6 +246,7 @@ function ThreadTerminalDrawerBody({
           hasReachedSplitLimit={hasReachedSplitLimit}
           renameTerminalActionLabel={renameTerminalActionLabel}
           splitTerminalActionLabel={splitTerminalActionLabel}
+          splitShortcuts={splitShortcuts}
           newTerminalActionLabel={newTerminalActionLabel}
           findShortcutLabel={findShortcutLabel}
           closeTerminalActionLabel={closeTerminalActionLabel}
@@ -326,6 +328,7 @@ function ThreadTerminalDrawerBody({
               hasReachedSplitLimit={hasReachedSplitLimit}
               renameTerminalActionLabel={renameTerminalActionLabel}
               splitTerminalActionLabel={splitTerminalActionLabel}
+              splitShortcuts={splitShortcuts}
               newTerminalActionLabel={newTerminalActionLabel}
               findShortcutLabel={findShortcutLabel}
               closeTerminalActionLabel={closeTerminalActionLabel}

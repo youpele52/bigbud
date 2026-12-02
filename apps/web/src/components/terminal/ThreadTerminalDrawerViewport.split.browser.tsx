@@ -1,5 +1,7 @@
 import "../../index.css";
 import { expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import { modShortcut } from "../../models/keybindings/keybindings.models.test.helpers";
 import { render } from "vitest-browser-react";
 import type { ComponentProps } from "react";
 import { normalizeTerminalSplitLayout, splitTerminalLayout } from "../../lib/terminalSplitLayout";
@@ -63,51 +65,61 @@ it("renders a downward split within the right pane and preserves the left pane",
   }
 });
 
-it("does not pass a pointer event as the toolbar split direction", async () => {
-  const { default: Drawer } = await import("./ThreadTerminalDrawer");
-  const split = vi.fn();
-  const screen = await render(
-    <div style={{ width: 800, height: 400 }}>
-      <Drawer
-        threadId={"thread" as never}
-        cwd="/repo"
-        height={400}
-        terminalIds={["a", "b", "c"]}
-        activeTerminalId="c"
-        terminalGroups={[
-          {
-            id: "group",
-            terminalIds: ["a", "b", "c"],
-            layout: splitTerminalLayout(
-              normalizeTerminalSplitLayout(undefined, ["a", "b"]),
-              "b",
-              "c",
-              "down",
-            ),
-          },
-        ]}
-        activeTerminalGroupId="group"
-        focusRequestId={0}
-        keybindings={[]}
-        terminalBaseLabel="Terminal"
-        terminalLabelOverrides={{}}
-        terminalProviderById={{}}
-        onSplitTerminal={split}
-        onNewTerminal={vi.fn()}
-        onActiveTerminalChange={vi.fn()}
-        onCloseTerminal={vi.fn()}
-        onHeightChange={vi.fn()}
-        onAddTerminalContext={vi.fn()}
-        onSetTerminalLabelOverride={vi.fn()}
-        onClearTerminalLabelOverride={vi.fn()}
-        mode="panel"
-      />
-    </div>,
-  );
-  try {
-    await screen.getByRole("button", { name: "Split Terminal", exact: true }).click();
-    expect(split).toHaveBeenCalledExactlyOnceWith(undefined);
-  } finally {
-    await screen.unmount();
-  }
-});
+it.each([
+  { mode: "drawer", terminalIds: ["a"] },
+  { mode: "panel", terminalIds: ["a", "b"] },
+] as const)(
+  "shows exactly the two directional actions with configured shortcuts in the $mode",
+  async ({ mode, terminalIds }) => {
+    const { default: Drawer } = await import("./ThreadTerminalDrawer");
+    const split = vi.fn();
+    const screen = await render(
+      <div style={{ width: 800, height: 400 }}>
+        <Drawer
+          threadId={"thread" as never}
+          cwd="/repo"
+          height={400}
+          terminalIds={[...terminalIds]}
+          activeTerminalId="a"
+          terminalGroups={[]}
+          activeTerminalGroupId="group-a"
+          focusRequestId={0}
+          keybindings={[
+            { command: "terminal.split", shortcut: modShortcut("k") },
+            { command: "terminal.splitDown", shortcut: modShortcut("y", { shiftKey: true }) },
+          ]}
+          terminalBaseLabel="Terminal"
+          terminalLabelOverrides={{}}
+          terminalProviderById={{}}
+          onSplitTerminal={split}
+          onNewTerminal={vi.fn()}
+          onActiveTerminalChange={vi.fn()}
+          onCloseTerminal={vi.fn()}
+          onHeightChange={vi.fn()}
+          onAddTerminalContext={vi.fn()}
+          onSetTerminalLabelOverride={vi.fn()}
+          onClearTerminalLabelOverride={vi.fn()}
+          mode={mode}
+        />
+      </div>,
+    );
+    try {
+      const trigger = screen.getByRole("button", { name: "Split Terminal", exact: true });
+      await trigger.click();
+      const menu = page.getByRole("menu");
+      const bottom = menu.getByRole("menuitem", { name: "Split Bottom", exact: true });
+      const right = menu.getByRole("menuitem", { name: "Split Right", exact: true });
+      const mac = /mac/i.test(navigator.platform);
+      await expect.element(bottom).toHaveTextContent(mac ? "⇧⌘Y" : "Ctrl+Shift+Y");
+      await expect.element(right).toHaveTextContent(mac ? "⌘K" : "Ctrl+K");
+      expect(menu.getByRole("menuitem").elements()).toHaveLength(2);
+      expect(split).not.toHaveBeenCalled();
+      await bottom.click();
+      await trigger.click();
+      await right.click();
+      expect(split.mock.calls).toEqual([["down"], ["right"]]);
+    } finally {
+      await screen.unmount();
+    }
+  },
+);

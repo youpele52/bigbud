@@ -1,3 +1,4 @@
+import { MAX_TERMINALS_PER_GROUP } from "@bigbud/contracts/constants/terminal.constant.ts";
 import { CollapseIcon, ExpandIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { ComponentProps } from "react";
@@ -116,10 +117,27 @@ describe.each([
   });
 });
 
-it("shows both configured split shortcuts separated by a slash and restores the close shortcut", () => {
+it("exposes the split menu trigger and preserves the close shortcut", () => {
   const markup = renderToStaticMarkup(
     <ThreadTerminalDrawer {...baseProps} keybindings={DEFAULT_BINDINGS} />,
   );
-  expect(markup).toMatch(/aria-label="Split Terminal \([^"]*D \/ [^"]*D\)"/);
+  expect(markup).toContain('aria-label="Split Terminal"');
+  expect(markup).toContain('aria-haspopup="menu"');
   expect(markup).toMatch(/aria-label="Close Terminal \([^"]*W\)"/);
+});
+
+it("disables the split menu when the active group reaches its pane limit", () => {
+  const terminalIds = Array.from(
+    { length: MAX_TERMINALS_PER_GROUP },
+    (_, index) => `terminal-${index + 1}`,
+  );
+  const markup = renderToStaticMarkup(
+    <ThreadTerminalDrawer
+      {...baseProps}
+      terminalIds={terminalIds}
+      terminalGroups={[{ id: "group-terminal-1", terminalIds }]}
+    />,
+  );
+  const trigger = markup.match(/<button[^>]*aria-label="Split Terminal \(max [^"]*\)"[^>]*>/)?.[0];
+  expect(trigger).toContain("disabled");
 });

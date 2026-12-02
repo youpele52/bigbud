@@ -60,7 +60,8 @@ It acts on the chat area that has focus, otherwise the main chat composer. A sin
 ## Available commands
 
 - `terminal.toggle`, `terminalPanel.toggle`: toggle the terminal drawer or terminal panel.
-- `terminal.split`, `terminal.splitDown`: split the focused terminal right or down.
+- `terminal.split`, `terminal.splitDown`: split the focused terminal to the right or below, respectively.
+  Both terminal placements offer **Split Right** and **Split Bottom** in the toolbar split menu and show their configured shortcuts when bound.
 - `terminal.new`, `terminal.close`, `terminal.find`: create, close, or search a terminal.
 - `git.toggle`, `diff.toggle`, `browser.toggle`, `files.toggle`, `notes.toggle`: toggle the corresponding workspace panel.
 - `rightPanel.toggle`, `rightPanel.newTab`, `rightPanel.closeTab`: toggle the right panel, open its panel switcher, or close its active tab.
