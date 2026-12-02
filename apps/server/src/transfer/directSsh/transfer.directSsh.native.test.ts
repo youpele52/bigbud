@@ -83,16 +83,20 @@ describe("Direct SSH production-owner transfer qualification", () => {
         const relativePath = `m4-resume-${randomBytes(8).toString("hex")}.bin`;
         const bytes = Buffer.from(Array.from({ length: 130_000 }, (_, i) => i % 251));
         let checkpoint: DirectSshUploadCheckpoint | undefined;
+        const recoveryEvents: string[] = [];
         const input = { executionTargetId: targetId, workspaceRoot: root, relativePath };
         const recovery = {
           save: async (value: Omit<DirectSshUploadCheckpoint, "entryIndex">) => {
+            recoveryEvents.push(`save:${value.phase}`);
             checkpoint = { ...value, entryIndex: 0 };
           },
           clear: async () => {
+            recoveryEvents.push("clear");
             checkpoint = undefined;
           },
         };
         const controller = new AbortController();
+        let sourcePass = 0;
         await expect(
           uploadDirectSshFile(
             owner,
@@ -100,8 +104,9 @@ describe("Direct SSH production-owner transfer qualification", () => {
             {
               sizeBytes: bytes.length,
               openChunks: async function* () {
+                sourcePass++;
                 yield bytes.subarray(0, 48 * 1024);
-                controller.abort(new Error("pause"));
+                if (sourcePass > 1) controller.abort(new Error("pause"));
                 yield bytes.subarray(48 * 1024);
               },
             },
@@ -110,8 +115,9 @@ describe("Direct SSH production-owner transfer qualification", () => {
             recovery,
           ),
         ).rejects.toThrow();
-        expect(checkpoint).toBeDefined();
-        const savedCheckpoint = checkpoint!;
+        if (!checkpoint)
+          throw new Error(`Checkpoint missing after pause (${recoveryEvents.join(",")}).`);
+        const savedCheckpoint = checkpoint;
         expect(savedCheckpoint.uploadId).toMatch(/^[0-9a-f]{32}$/u);
         await uploadDirectSshFile(
           owner,

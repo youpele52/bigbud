@@ -84,12 +84,8 @@ function writeEntry(
   operation: WorkspaceEntry & { readonly transferStage?: boolean },
   allowTransferStage = false,
 ) {
-  if (
-    !validTransferStageOperand(
-      operation.relativePath,
-      allowTransferStage && operation.transferStage === true,
-    )
-  ) {
+  const stageOptIn = allowTransferStage && operation.transferStage === true;
+  if (!validTransferStageOperand(operation.relativePath, stageOptIn)) {
     throw new SshOwnerClientOwnerError("invalidOperands");
   }
   writeWorkspaceRoot(writer, operation);

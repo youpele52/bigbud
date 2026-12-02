@@ -16,6 +16,7 @@ export function makeUploadOwner(bytes: Uint8Array) {
     uploadId?: Uint8Array;
   }[] = [];
   let received = 0;
+  let generatedUploadIdByte = 0;
   const workspacePatch = vi.fn(
     async (input: {
       step: string;
@@ -27,7 +28,11 @@ export function makeUploadOwner(bytes: Uint8Array) {
     }) => {
       requests.push(input);
       steps.push(input.step);
-      const uploadId = input.uploadId ?? new Uint8Array(16);
+      const uploadId =
+        input.uploadId ??
+        (input.step === "begin"
+          ? Uint8Array.from({ length: 16 }, () => ++generatedUploadIdByte)
+          : new Uint8Array(16));
       if (input.step === "begin")
         return { uploadId, state: 1, received, composed: 0, refusal: "none" };
       if (input.step === "part") {

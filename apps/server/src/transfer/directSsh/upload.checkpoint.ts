@@ -32,10 +32,11 @@ export function isMatchingDirectSshUploadCheckpoint(
   sourceSize: number,
   sourceSha256: string,
 ): boolean {
+  const validUploadId = /^[0-9a-f]{32}$/u.test(checkpoint.uploadId);
   if (
     checkpoint.sourceSize !== sourceSize ||
     checkpoint.sourceSha256 !== sourceSha256 ||
-    !/^[0-9a-f]{32}$/u.test(checkpoint.uploadId)
+    (!validUploadId && !(checkpoint.phase === "claiming" && checkpoint.uploadId === ""))
   )
     return false;
   const parent = posix.dirname(input.relativePath);

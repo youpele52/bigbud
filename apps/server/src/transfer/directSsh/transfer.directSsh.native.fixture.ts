@@ -35,7 +35,7 @@ export async function runNativeTests(
     const { descriptor, cwd: root } = targets[0]!;
     const owner = handle.target(descriptor, { signal: undefined });
     const credential = await owner.inspectCredential();
-    if (!credential.unlocked) {
+    if (!credential.unlocked && credential.credential !== "none") {
       const kind = credential.credential;
       if (kind !== "password" && kind !== "keyPassphrase") {
         throw new Error("Direct SSH test target requires an unsupported SSH credential.");

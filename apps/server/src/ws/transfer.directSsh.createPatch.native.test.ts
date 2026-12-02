@@ -108,7 +108,7 @@ function assertExternalDescriptor(target: ExternalV2Target): void {
 
 async function unlockCredentialIfRequired(target: SshOwnerClientBoundTarget): Promise<void> {
   const state = await target.inspectCredential();
-  if (state.unlocked) {
+  if (state.unlocked || state.credential === "none") {
     a8TestPassphrase = undefined;
     a8TestPassword = undefined;
     return;

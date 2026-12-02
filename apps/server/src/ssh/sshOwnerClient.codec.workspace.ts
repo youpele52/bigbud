@@ -157,10 +157,12 @@ export const validRelativeOperand = (path: string) =>
 const editableComponent = (part: string) =>
   Buffer.byteLength(part) <= 255 && !part.includes("\\") && !/^\.bigbud-/i.test(part);
 
+export const isTransferStageComponent = (part: string) => /^\.bigbud-xfer-[0-9a-f]{32}$/.test(part);
+
 export const validTransferStageOperand = (path: string, transferStage = false) => {
   if (!validRelativeOperand(path)) return false;
   const parts = path.split("/");
-  const stages = parts.filter((part) => /^\.bigbud-xfer-[0-9a-f]{32}$/.test(part));
+  const stages = parts.filter(isTransferStageComponent);
   if (!transferStage) return parts.every(editableComponent);
   return (
     stages.length === 1 && parts.every((part) => part === stages[0] || editableComponent(part))

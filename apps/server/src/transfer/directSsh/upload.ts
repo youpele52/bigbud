@@ -5,13 +5,14 @@ import type { SshOwnerClientWorkspaceClient } from "../../ssh/sshOwnerClient.cli
 import { DirectSshTransferError, assertDirectSshFileSize } from "./errors.ts";
 import { commitWithReconciliation, ownerError } from "./upload.commit.ts";
 import type { DirectSshUploadCheckpoint } from "../transferJournal.directSshUpload.ts";
-import { isMatchingDirectSshUploadCheckpoint, makeDirectSshUploadId } from "./upload.checkpoint.ts";
+import { isMatchingDirectSshUploadCheckpoint } from "./upload.checkpoint.ts";
 import { asTransferStageOwner } from "./stageOwner.ts";
 import { digestSource, sendChunks, sourceChanged } from "./upload.stream.ts";
 import type { DirectSshUploadSource } from "./upload.stream.ts";
 export type { DirectSshUploadSource } from "./upload.stream.ts";
 
 const emptyDigest = createHash("sha256").update(new Uint8Array()).digest();
+const MAX_COMPOSE_ATTEMPTS = 1_024;
 const MAX_PUBLISH_ATTEMPTS = 10_000;
 
 export interface DirectSshUploadResult {
@@ -63,9 +64,8 @@ export async function uploadDirectSshFile(
     throw sourceChanged();
   }
   let stagePath = previous?.stagePath;
-  let uploadId: Uint8Array | undefined = previous
-    ? Buffer.from(previous.uploadId, "hex")
-    : undefined;
+  let uploadId: Uint8Array | undefined =
+    previous?.phase === "uploading" ? Buffer.from(previous.uploadId, "hex") : undefined;
   let checkpointPhase = previous?.phase;
   let stageClaimMayBeOwned = previous?.phase === "claiming";
   let stageClaimed = previous?.phase === "uploading";
@@ -74,26 +74,16 @@ export async function uploadDirectSshFile(
   try {
     if (previous?.phase === "claiming") {
       stagePath = previous.stagePath;
-      uploadId = Buffer.from(previous.uploadId, "hex");
       if (!(await claimStage(owner, input, stagePath, true, signal)))
         throw ownerError("Remote upload stage could not be reclaimed.", "invalid");
       stageClaimed = true;
-      await recovery?.save({ ...previous, phase: "uploading" });
-      checkpointPhase = "uploading";
     } else if (!previous) {
       for (let attempt = 0; attempt < 8; attempt++) {
         const candidateStagePath = makeStagePath(input.relativePath);
-        const candidateUploadId = makeDirectSshUploadId(
-          input.workspaceRoot,
-          candidateStagePath,
-          source.sizeBytes,
-          expectedDigest,
-        );
         stagePath = candidateStagePath;
-        uploadId = candidateUploadId;
         await recovery?.save({
           stagePath: candidateStagePath,
-          uploadId: Buffer.from(candidateUploadId).toString("hex"),
+          uploadId: "",
           sourceSize: source.sizeBytes,
           sourceSha256: expectedDigest,
           phase: "claiming",
@@ -108,26 +98,17 @@ export async function uploadDirectSshFile(
         stageClaimMayBeOwned = false;
       }
       if (!stageClaimed) throw ownerError("Could not claim a private remote stage.", "invalid");
-      await recovery?.save({
-        stagePath: stagePath!,
-        uploadId: Buffer.from(uploadId!).toString("hex"),
-        sourceSize: source.sizeBytes,
-        sourceSha256: expectedDigest,
-        phase: "uploading",
-      });
-      checkpointPhase = "uploading";
     }
-    if (!stagePath || !uploadId || !stageClaimed)
+    if (!stagePath || !stageClaimed)
       throw ownerError("Remote upload checkpoint is incomplete.", "invalid");
     const activeStagePath = stagePath;
-    const activeUploadId = uploadId;
     signal?.throwIfAborted();
     const begin = await asTransferStageOwner(owner).workspacePatch({
       ...input,
       relativePath: activeStagePath,
       transferStage: true,
       step: "begin",
-      uploadId: activeUploadId,
+      ...(uploadId ? { uploadId } : {}),
       binding: {
         baseSha256: emptyDigest,
         baseSize: 0,
@@ -138,11 +119,14 @@ export async function uploadDirectSshFile(
     });
     if (
       begin.refusal !== "none" ||
-      Buffer.from(begin.uploadId).compare(activeUploadId) !== 0 ||
+      begin.uploadId.byteLength !== 16 ||
+      (uploadId !== undefined && Buffer.from(begin.uploadId).compare(uploadId) !== 0) ||
       ![1, 2, 3, 4].includes(begin.state)
     ) {
       throw ownerError("Remote upload could not start or resume.", begin.refusal);
     }
+    const activeUploadId = begin.uploadId;
+    uploadId = activeUploadId;
     if (
       begin.received > source.sizeBytes ||
       (begin.state >= 3 && begin.state < 4 && begin.composed !== source.sizeBytes) ||
@@ -153,6 +137,14 @@ export async function uploadDirectSshFile(
         "Remote upload status does not match the saved source size and digest.",
       );
     }
+    await recovery?.save({
+      stagePath: activeStagePath,
+      uploadId: Buffer.from(activeUploadId).toString("hex"),
+      sourceSize: source.sizeBytes,
+      sourceSha256: expectedDigest,
+      phase: "uploading",
+    });
+    checkpointPhase = "uploading";
     if (begin.state !== 4) {
       if (begin.state === 1) {
         await sendChunks(
@@ -169,20 +161,25 @@ export async function uploadDirectSshFile(
         signal?.throwIfAborted();
       }
       if (begin.state < 3) {
-        const composed = await asTransferStageOwner(owner).workspacePatch({
-          ...input,
-          relativePath: activeStagePath,
-          transferStage: true,
-          step: "compose",
-          uploadId: activeUploadId,
-        });
-        if (
-          composed.refusal !== "none" ||
-          composed.state !== 3 ||
-          composed.composed !== source.sizeBytes
-        ) {
-          throw ownerError("Remote upload compose failed.", composed.refusal);
+        const compose = () =>
+          asTransferStageOwner(owner).workspacePatch({
+            ...input,
+            relativePath: activeStagePath,
+            transferStage: true,
+            step: "compose",
+            uploadId: activeUploadId,
+          });
+        let composed = await compose();
+        for (let attempt = 0; attempt < MAX_COMPOSE_ATTEMPTS; attempt++) {
+          if (composed.refusal !== "none")
+            throw ownerError("Remote upload compose failed.", composed.refusal);
+          if (composed.state === 3) break;
+          if (composed.state !== 2 || attempt === MAX_COMPOSE_ATTEMPTS - 1)
+            throw ownerError("Remote upload compose failed.", composed.refusal);
+          composed = await compose();
         }
+        if (composed.composed !== source.sizeBytes)
+          throw ownerError("Remote upload compose failed.", composed.refusal);
       }
       signal?.throwIfAborted();
       commitDispatched = true;
@@ -287,20 +284,27 @@ async function publishU1(
       destinationPath,
     });
     if (result === "done") {
-      const nestedStagePath = posix.join(destinationPath, posix.basename(activeStagePath));
-      const nested = await owner.workspaceEntryInfo({
+      const destination = await owner.workspaceEntryInfo({
         executionTargetId: input.executionTargetId,
         workspaceRoot: input.workspaceRoot,
-        relativePath: nestedStagePath,
+        relativePath: destinationPath,
       });
-      if (nested.kind !== "missing") {
-        activeStagePath = nestedStagePath;
-        warning = {
-          code: "DIRECT_SSH_NEST_RACE",
-          message: `A directory appeared during publish; the transfer stage was found at ${nestedStagePath} and will be republished.`,
-          entryPath: nestedStagePath,
-        };
-        continue;
+      if (destination.kind === "directory") {
+        const nestedStagePath = posix.join(destinationPath, posix.basename(activeStagePath));
+        const nested = await owner.workspaceEntryInfo({
+          executionTargetId: input.executionTargetId,
+          workspaceRoot: input.workspaceRoot,
+          relativePath: nestedStagePath,
+        });
+        if (nested.kind !== "missing") {
+          activeStagePath = nestedStagePath;
+          warning = {
+            code: "DIRECT_SSH_NEST_RACE",
+            message: `A directory appeared during publish; the transfer stage was found at ${nestedStagePath} and will be republished.`,
+            entryPath: nestedStagePath,
+          };
+          continue;
+        }
       }
       return {
         relativePath: destinationPath,

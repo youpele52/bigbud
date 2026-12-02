@@ -2,6 +2,10 @@ import { lstat, mkdir, link, rm } from "node:fs/promises";
 import { dirname, join, posix } from "node:path";
 
 import type { SshOwnerClientWorkspaceClient } from "../../ssh/sshOwnerClient.client.workspace.ts";
+import {
+  isTransferStageComponent,
+  validTransferStageOperand,
+} from "../../ssh/sshOwnerClient.codec.workspace.ts";
 import { DirectSshTransferError } from "./errors.ts";
 import { newDirectSshStageName } from "./execution.tree.ts";
 import { asTransferStageOwner } from "./stageOwner.ts";
@@ -153,9 +157,18 @@ export async function ensureRemoteDirectories(
   transferStage = false,
 ): Promise<void> {
   if (!relativeDirectory || relativeDirectory === ".") return;
+  const segments = relativeDirectory.split("/");
+  if (transferStage && !validTransferStageOperand(relativeDirectory, true)) {
+    throw new DirectSshTransferError("DIRECT_SSH_OWNER", "Invalid private transfer stage path.");
+  }
   let current = "";
-  for (const segment of relativeDirectory.split("/")) {
+  let stageStarted = !transferStage;
+  for (const segment of segments) {
     current = current ? `${current}/${segment}` : segment;
+    if (transferStage && !stageStarted) {
+      if (!isTransferStageComponent(segment)) continue;
+      stageStarted = true;
+    }
     const result = transferStage
       ? await asTransferStageOwner(owner).createSshOwnerWorkspaceDirectory({
           executionTargetId,

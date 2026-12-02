@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { describe, expect, it, vi } from "vitest";
 
 import type { SshOwnerClientWorkspaceClient } from "../../ssh/sshOwnerClient.client.workspace.ts";
+import { validTransferStageOperand } from "../../ssh/sshOwnerClient.codec.workspace.ts";
 import { collectDirectSshLocalTree } from "./execution.tree.ts";
 import { makeDirectSshFolderManifest } from "./execution.folderManifest.ts";
 import {
@@ -28,7 +29,8 @@ function ownerHarness() {
       : { kind: "missing" as const, size: 0, mtimeMs: 0, birthtimeMs: 0 };
   });
   const createSshOwnerWorkspaceDirectory = vi.fn(
-    async ({ relativePath }: { relativePath: string }) => {
+    async ({ relativePath, transferStage }: { relativePath: string; transferStage?: boolean }) => {
+      if (transferStage === true) expect(validTransferStageOperand(relativePath, true)).toBe(true);
       if (directories.has(relativePath)) return "alreadyExists" as const;
       directories.add(relativePath);
       return "created" as const;

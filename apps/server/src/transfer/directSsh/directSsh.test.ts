@@ -106,6 +106,8 @@ describe("Direct SSH transfer helpers", () => {
     mock.renameWorkspaceEntry.mockReset();
     mock.renameWorkspaceEntry.mockResolvedValueOnce("done").mockResolvedValueOnce("done");
     mock.workspaceEntryInfo
+      .mockResolvedValueOnce({ kind: "directory" } as never)
+      .mockResolvedValueOnce({ kind: "file", size: 0 } as never)
       .mockResolvedValueOnce({ kind: "file", size: bytes.byteLength } as never)
       .mockResolvedValue({ kind: "missing" } as never);
 

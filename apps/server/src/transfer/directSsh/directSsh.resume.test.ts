@@ -75,7 +75,7 @@ describe("Direct SSH upload recovery", () => {
     const checkpoint = {
       entryIndex: 0,
       stagePath: ".bigbud-xfer-0123456789abcdef0123456789abcdef",
-      uploadId: "0123456789abcdef0123456789abcdef",
+      uploadId: "",
       sourceSize: bytes.byteLength,
       sourceSha256: createHash("sha256").update(bytes).digest("hex"),
       phase: "claiming" as const,
@@ -104,8 +104,8 @@ describe("Direct SSH upload recovery", () => {
     expect(mock.requests[0]).toMatchObject({
       step: "begin",
       relativePath: checkpoint.stagePath,
-      uploadId: Buffer.from(checkpoint.uploadId, "hex"),
     });
+    expect(mock.requests[0]?.uploadId).toBeUndefined();
     expect(recovery.save).toHaveBeenCalledWith(expect.objectContaining({ phase: "uploading" }));
     expect(recovery.clear).toHaveBeenCalledOnce();
   });
