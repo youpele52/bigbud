@@ -96,6 +96,7 @@
     "./workspace/projectEntryMutation": "./src/workspace/projectEntryMutation.ts",
     "./workspace/projectReadPreview": "./src/workspace/projectReadPreview.ts",
     "./workspace/*": "./src/workspace/*",
+    "./transfer/*": "./src/transfer/*",
     "./server/*": "./src/server/*"
   },
   "scripts": {

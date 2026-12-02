@@ -25,6 +25,7 @@ class CreateRecipeTest(unittest.TestCase):
         *,
         size: int | None = None,
         root: Path | None = None,
+        transfer_stage: bool = False,
     ) -> bytes:
         result = subprocess.run(
             [
@@ -36,6 +37,7 @@ class CreateRecipeTest(unittest.TestCase):
                 str(self.root if root is None else root),
                 path,
                 str(len(data) if size is None else size),
+                "1" if transfer_stage else "0",
             ],
             input=data,
             capture_output=True,
@@ -138,6 +140,28 @@ class CreateRecipeTest(unittest.TestCase):
                     [os.fsencode(p.name) for p in folder.iterdir()], [os.fsencode(name)]
                 )
 
+    def test_transfer_stage_exception_requires_one_exact_stage_component(self) -> None:
+        stage = ".bigbud-xfer-0123456789abcdef0123456789abcdef"
+        (self.root / stage).mkdir()
+        self.assertEqual(
+            self.invoke(f"{stage}/payload", b"ok", transfer_stage=True),
+            PREFIX + b"created\n",
+        )
+        self.assertEqual((self.root / stage / "payload").read_bytes(), b"ok")
+        self.assertEqual(self.invoke(stage, b"x"), PREFIX + b"invalidRequest\n")
+        for path in [
+            ".bigbud-xfer-0123456789abcdef0123456789abcdeg/file",
+            ".bigbud-other-0123456789abcdef0123456789abcdef/file",
+            ".BIGBUD-xfer-0123456789abcdef0123456789abcdef/file",
+            f"{stage}/{stage}/file",
+            f"{stage}/.BIGBUD-private/file",
+        ]:
+            with self.subTest(path=path):
+                self.assertEqual(
+                    self.invoke(path, b"x", transfer_stage=True),
+                    PREFIX + b"invalidRequest\n",
+                )
+
     def test_reserved_and_overlong_names_are_refused(self) -> None:
         for path in [
             ".bigbud-lock-0",
@@ -162,6 +186,7 @@ class CreateRecipeTest(unittest.TestCase):
                 str(self.root),
                 "file",
                 "3",
+                "0",
             ],
             input=b"new",
             capture_output=True,

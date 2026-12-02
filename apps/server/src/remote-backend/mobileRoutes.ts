@@ -7,6 +7,8 @@ import {
   MOBILE_GATEWAY_CREDENTIAL_HEADER,
 } from "../mobile/mobileGatewayCredential.ts";
 import { mobilePairingRoutesLayer } from "../ws/http.mobile.ts";
+import { makeWorkspaceFileDownloadRouteLayer } from "../ws/http.workspaceDownload.ts";
+import { makeBrowserUploadHttpRoutesLayer } from "../ws/http.browserUpload.ts";
 import { makeMobileWebsocketRpcRouteLayer } from "../ws/ws.mobile.ts";
 import { BootstrapCommandLockService } from "../ws/wsBootstrap.lock.ts";
 import { ServerSettingsService } from "../ws/serverSettings.ts";
@@ -68,6 +70,8 @@ export function makeRemoteMobileRoutesLayer(backendVersion: string) {
       return Layer.mergeAll(
         makeRemoteMobileDescriptorRoute(backendVersion),
         mobilePairingRoutesLayer,
+        makeWorkspaceFileDownloadRouteLayer({ authorizeLocalRequest: false }),
+        makeBrowserUploadHttpRoutesLayer(),
         makeMobileWebsocketRpcRouteLayer(lock),
       ).pipe(Layer.provide(remoteMobileAuthorizationLive));
     }),

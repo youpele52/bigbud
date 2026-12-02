@@ -34,6 +34,8 @@ import { makeWsRpcSshOwnerAdmissionHandlers } from "./wsRpcHandlers.sshOwnerAdmi
 import { makeWsRpcSshConnectionStateHandlers } from "./wsRpcHandlers.sshConnectionState.ts";
 import { makeWsRpcMetadataWarningHandlers } from "./wsRpcHandlers.metadataWarnings.ts";
 import { makeWsRpcSearchHandlers } from "./wsRpcHandlers.search.ts";
+import { makeWsRpcTransferHandlers } from "./wsRpcHandlers.transfer.ts";
+import { makeWsRpcBrowserUploadHandlers } from "./wsRpcHandlers.transfer.browserUpload.ts";
 import { makeWsRpcRemoteBackendDeploymentHandlers } from "./wsRpcHandlers.remoteBackendDeployment.ts";
 import { makeWsRpcRemoteBackendManagementHandlers } from "./wsRpcHandlers.remoteBackendManagement.ts";
 import { makeWsRpcRemoteHostProvidersHandlers } from "./wsRemoteHostProviders.ts";
@@ -50,6 +52,10 @@ import { makeWsRpcHttpEffectWithSshMonitorCleanup } from "./wsSshMonitor.protoco
 import { forgetSshMonitorInstance } from "../ssh/sshMonitor.connections.ts";
 import { authorizeWebsocketRpcConnection } from "./wsConnectionAuthorization.ts";
 import { withWsSshOwnerProductionWorkspace } from "./wsSshOwnerProduction.workspace.ts";
+import {
+  makeBrowserUploadPeerAuthority,
+  makeTransferPeerAuthority,
+} from "./wsTransferPeerAuthority.ts";
 import { initializeProductionSshGuardedWriteJournal } from "../persistence/Layers/SshOwnerGuardedWriteJournal.ts";
 import { WorkspacePathsLive } from "../workspace/Layers/WorkspacePaths.ts";
 
@@ -90,6 +96,12 @@ const makeWsRpcLayer = (
       const databaseCompactionHandlers = yield* makeWsRpcDatabaseCompactionHandlers;
       const metadataWarningHandlers = yield* makeWsRpcMetadataWarningHandlers;
       const searchHandlers = yield* makeWsRpcSearchHandlers;
+      const transferResolverContext = {
+        ...context,
+        projectionProjectRepository: Option.getOrUndefined(context.projectionProjectRepository),
+      };
+      const transferHandlers = yield* makeWsRpcTransferHandlers(transferResolverContext);
+      const browserUploadHandlers = yield* makeWsRpcBrowserUploadHandlers(transferResolverContext);
       const deploymentHandlers = yield* makeWsRpcRemoteBackendDeploymentHandlers();
       const runtimeUpdateHandlers = yield* makeWsRpcRemoteBackendUpdateHandlers();
       const managementHandlers = yield* makeWsRpcRemoteBackendManagementHandlers(context);
@@ -124,6 +136,8 @@ const makeWsRpcLayer = (
         ...makeWsRpcRemoteHostProvidersHandlers(),
         ...metadataWarningHandlers,
         ...searchHandlers,
+        ...transferHandlers,
+        ...browserUploadHandlers,
       });
     }),
   );
@@ -137,6 +151,8 @@ export const makeWebsocketRpcRouteLayer = (
     Effect.gen(function* () {
       const setupAuthority = makeRuntimeUpdateSetupAuthority();
       const provisioningAuthority = makeProviderProvisioningAuthority();
+      const transferPeerAuthority = makeTransferPeerAuthority();
+      const browserUploadPeerAuthority = makeBrowserUploadPeerAuthority();
       // Own accepted mutations for the HTTP server's lifetime, not the temporary RPC layer build.
       const worktreeScope = yield* Effect.scope;
       const monitorInstanceId = randomUUID();
@@ -151,6 +167,8 @@ export const makeWebsocketRpcRouteLayer = (
         retentionMutationAuthorization.layer,
         setupAuthority.layer,
         provisioningAuthority.layer,
+        transferPeerAuthority.layer,
+        browserUploadPeerAuthority.layer,
       );
       const rpcWebSocketHttpEffect = yield* makeWsRpcHttpEffectWithSshMonitorCleanup(
         monitorInstanceId,
@@ -185,13 +203,23 @@ export const makeWebsocketRpcRouteLayer = (
             remoteClientRouter: options.remoteClientRouter === true,
             authorized: authorization === "authorized",
           };
+          const transferPeerFacts = {
+            mode: config.mode,
+            remoteAddress: request.remoteAddress,
+            headers: request.headers,
+            remoteClientRouter: options.remoteClientRouter === true,
+          };
+          const authorizedHeaders = provisioningAuthority.authorizeHeaders(
+            setupAuthority.authorizeHeaders(
+              retentionMutationAuthorization.authorizeHeaders(request.headers, trustedLocal),
+              connection,
+            ),
+            { ...connection, trustedLocal },
+          );
           const requestWithAuthorization = request.modify({
-            headers: provisioningAuthority.authorizeHeaders(
-              setupAuthority.authorizeHeaders(
-                retentionMutationAuthorization.authorizeHeaders(request.headers, trustedLocal),
-                connection,
-              ),
-              { ...connection, trustedLocal },
+            headers: browserUploadPeerAuthority.authorizeHeaders(
+              transferPeerAuthority.authorizeHeaders(authorizedHeaders, transferPeerFacts),
+              transferPeerFacts,
             ),
           });
           return yield* rpcWebSocketHttpEffect.pipe(

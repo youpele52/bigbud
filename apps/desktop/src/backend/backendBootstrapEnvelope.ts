@@ -17,6 +17,8 @@ export interface BackendBootstrapEnvelopeInput {
   readonly host: string;
   readonly t3Home: string;
   readonly authToken: string;
+  /** Fresh 32-byte backend-scoped HMAC key; fd-3 only, never environment or renderer. */
+  readonly transferGrantKey?: string;
   readonly systemMonitorAgentAccess?: { readonly endpoint: string; readonly token: string } | null;
   readonly computerUseOwner?: ComputerUseOwnerAccess | null;
   readonly otlpTracesUrl?: string | undefined;
@@ -37,6 +39,7 @@ export function buildBackendBootstrapEnvelope(input: BackendBootstrapEnvelopeInp
     host: input.host,
     t3Home: input.t3Home,
     authToken: input.authToken,
+    ...(input.transferGrantKey ? { transferGrantKey: input.transferGrantKey } : {}),
     ...(input.systemMonitorAgentAccess
       ? { systemMonitorAgentAccess: input.systemMonitorAgentAccess }
       : {}),

@@ -36,3 +36,5 @@ build-certs/
 .opencode/
 /.firecrawl/
 bigbud-remote-agent-signing-key.pem
+# Local A8-2 SSH descriptors contain host and filesystem details.
+/apps/server/.a8-2-targets.local.yaml

@@ -1,9 +1,10 @@
 import { expect, it } from "vitest";
 import { decodeMessage, WireWriter } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
+import { writeWorkspaceWrite } from "./sshOwnerClient.codec.workspace.ts";
 import { sshOwnerRequestPolicy } from "./sshOwnerClient.client.requestPolicy.ts";
 import { readReply } from "./sshOwnerClient.codec.outcome.ts";
 import { encodeRequest } from "./sshOwnerClient.codec.ts";
-import { bytesValue } from "./sshOwnerClient.codec.wire.ts";
+import { bytesValue, uintValue } from "./sshOwnerClient.codec.wire.ts";
 
 const operation = {
   kind: "proofWorkspaceCreate" as const,
@@ -12,6 +13,39 @@ const operation = {
   contents: new Uint8Array(48 * 1024),
 };
 const id = new Uint8Array(32);
+
+it("allows only one exact transfer stage when explicitly enabled", () => {
+  const stage = ".bigbud-xfer-0123456789abcdef0123456789abcdef";
+  const create = (relativePath: string, transferStage = false) => {
+    const writer = new WireWriter();
+    writeWorkspaceWrite(writer, {
+      kind: "proofWorkspaceCreate",
+      workspaceRoot: "/fixture/workspace",
+      relativePath,
+      contents: new Uint8Array(),
+      transferStage,
+    });
+    return writer.finish();
+  };
+  expect(() => create(`${stage}/file`)).toThrow();
+  const encoded = create(`${stage}/file`, true);
+  let transferField: number | undefined;
+  decodeMessage(encoded, (field, wire, reader) => {
+    if (field === 4) transferField = uintValue(wire, reader);
+    else reader.skip(wire);
+  });
+  expect(transferField).toBe(1);
+  expect(() => create("ordinary/file", true)).toThrow();
+  for (const path of [
+    ".bigbud-xfer-0123456789abcdef0123456789abcdeg/file",
+    ".bigbud-other-0123456789abcdef0123456789abcdef/file",
+    `${stage}/${stage}/file`,
+    `${stage}/.BIGBUD-private/file`,
+  ]) {
+    expect(() => create(path, true)).toThrow();
+  }
+  expect(create("ordinary/file").length).toBeGreaterThan(0);
+});
 
 it("uses a distinct bounded, mutation-classified request", () => {
   const request = {

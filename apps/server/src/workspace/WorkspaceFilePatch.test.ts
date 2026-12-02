@@ -69,6 +69,7 @@ function host(base: Uint8Array, result: Uint8Array) {
     commit: async (id) => {
       fault("commit");
       const upload = uploads.get(id)!;
+      if (upload.state !== "composed") throw new Error("commit before compose completed");
       disk = applyFilePatch(base, { ...patch, inserted: upload.received });
       upload.state = "committed";
       return view(id);
@@ -116,6 +117,12 @@ describe("runPatchSave (E4c)", () => {
     });
     expect(outcome).toEqual({ kind: "saved", resultSha256: sha(result) });
     expect(fixture.disk()).toEqual(result);
+    const composeCalls = fixture.calls
+      .map((step, index) => (step === "compose" ? index : -1))
+      .filter((index) => index >= 0);
+    const commitIndex = fixture.calls.indexOf("commit");
+    expect(composeCalls.length).toBeGreaterThan(1);
+    expect(composeCalls.at(-1)).toBeLessThan(commitIndex);
     expect(new Set(progress)).toEqual(new Set(["uploading", "writing", "committing"]));
   });
 

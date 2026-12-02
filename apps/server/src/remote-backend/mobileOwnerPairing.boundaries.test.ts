@@ -9,6 +9,7 @@ import { RemoteCallbackRoutesLive } from "../server.remote.callbacks.ts";
 import { makeRemoteMobileRoutesLayer } from "./mobileRoutes.ts";
 import { ServerConfig } from "../startup/config.ts";
 import { BootstrapCommandLockLive } from "../ws/wsBootstrap.lock.ts";
+import { TransferManagerTestLayer } from "../transfer/TransferManager.testLayer.ts";
 import { parseRemoteAgentControlRequest } from "../remote-agent/remoteAgentLocalControl.protocol.ts";
 import { MOBILE_OWNER_PAIRING_PATH } from "./mobileOwnerPairing.protocol.ts";
 import { ownerHeaders, ownerInput } from "./mobileOwnerPairing.test.helpers.ts";
@@ -44,6 +45,7 @@ it("keeps the owner-only issuance endpoint absent from actual gateway and callba
         HttpRouter.provideRequest(
           Layer.mergeAll(config, unrelatedGatewayServices, NodeServices.layer),
         ),
+        Layer.provide(TransferManagerTestLayer),
         Layer.provide(config),
       ),
       { disableLogger: true },

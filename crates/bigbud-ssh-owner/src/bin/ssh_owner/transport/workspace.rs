@@ -13,6 +13,7 @@ mod relative;
 pub(super) mod search;
 pub(super) mod snapshot;
 pub(super) mod staged_write;
+mod transfer_stage_path;
 pub(super) mod write;
 
 use super::{ErrorCode, Transport, process, ssh_failure, v1};

@@ -12,12 +12,13 @@ export function desktopLifecycleFields(
         readonly ownershipHandoff?: boolean | undefined;
         readonly lifecycleHintFd?: DesktopLifecycleHintFd | undefined;
         readonly startReason?: DesktopBackendStartReason | undefined;
+        readonly transferGrantKey?: string | undefined;
       }
     | undefined,
   mode: RuntimeMode,
 ): Pick<
   ServerConfigShape,
-  "desktopStartReason" | "desktopLifecycleHintFd" | "desktopOwnershipHandoff"
+  "desktopStartReason" | "desktopLifecycleHintFd" | "desktopOwnershipHandoff" | "transferGrantKey"
 > {
   return envelope === undefined || mode !== "desktop"
     ? {}
@@ -27,5 +28,8 @@ export function desktopLifecycleFields(
           ? { desktopLifecycleHintFd: envelope.lifecycleHintFd }
           : {}),
         ...(envelope.startReason ? { desktopStartReason: envelope.startReason } : {}),
+        ...(envelope.transferGrantKey && /^[0-9a-f]{64}$/.test(envelope.transferGrantKey)
+          ? { transferGrantKey: envelope.transferGrantKey }
+          : {}),
       };
 }

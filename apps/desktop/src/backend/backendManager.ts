@@ -58,6 +58,7 @@ import {
   markNextBackendStartReason,
   takeComputerUseOwnerAccess,
 } from "./backendBootstrapEnvelope";
+import { clearTransferGrantKey, rotateTransferGrantKey } from "../transfer/transferGrantKey";
 import {
   asLifecycleHintStream,
   attachBackendLifecycleHintPipe,
@@ -192,6 +193,7 @@ export async function startBackend(): Promise<void> {
   const backendLauncherPath = resolveBackendLauncherPath();
   const backendNodeExecutable = resolveBackendNodeExecutable(backendLauncherPath);
   const monitorAgentAccess = rotateSystemMonitorAgentToken();
+  const transferGrantKeyForStart = rotateTransferGrantKey();
   let child: ChildProcess.ChildProcess;
   try {
     child = ChildProcess.spawn(backendLauncherPath, [backendEntry, "--bootstrap-fd", "3"], {
@@ -225,6 +227,7 @@ export async function startBackend(): Promise<void> {
         : ["ignore", "inherit", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe"],
     });
   } catch (error) {
+    clearTransferGrantKey();
     revokeSystemMonitorAgentToken();
     logBackendLifecycle(
       "child_spawn_threw",
@@ -282,6 +285,7 @@ export async function startBackend(): Promise<void> {
         host: backendHost,
         t3Home: _deps.baseDir,
         authToken: backendAuthToken,
+        transferGrantKey: transferGrantKeyForStart,
         systemMonitorAgentAccess: monitorAgentAccess,
         computerUseOwner: takeComputerUseOwnerAccess(_deps.getComputerUseOwnerAccess),
         otlpTracesUrl: backendObservabilitySettings.otlpTracesUrl,
@@ -294,6 +298,7 @@ export async function startBackend(): Promise<void> {
     );
     bootstrapStream.end();
   } else {
+    clearTransferGrantKey();
     revokeSystemMonitorAgentToken();
     logBackendLifecycle("bootstrap_pipe_missing", `generation=${startupGeneration}`);
     recordBackendStartupFailure(
@@ -348,6 +353,7 @@ export async function startBackend(): Promise<void> {
     onDisconnected: () => {
       if (hintPipe) detachBackendLifecycleHintPipe(hintPipe);
       if (backendProcess === child) {
+        clearTransferGrantKey();
         revokeSystemMonitorAgentToken();
         backendProcess = null;
       }
@@ -368,6 +374,7 @@ export function restartUnresponsiveBackend(reason: string): void {
   else scheduleBackendRestart(reason);
 }
 export function stopBackend(): void {
+  clearTransferGrantKey();
   stopDesktopMobileGateway();
   revokeSystemMonitorAgentToken();
   if (restartTimer) {
@@ -383,6 +390,7 @@ export function stopBackend(): void {
 export async function stopBackendAndWaitForExit(
   timeoutMs = BACKEND_STOP_WAIT_TIMEOUT_MS,
 ): Promise<void> {
+  clearTransferGrantKey();
   revokeSystemMonitorAgentToken();
   if (restartTimer) {
     clearTimeout(restartTimer);

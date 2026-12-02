@@ -1,4 +1,5 @@
 import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails";
+import { LOCAL_EXECUTION_TARGET_ID } from "@bigbud/contracts/core/baseSchemas";
 import type { ProjectEntry } from "@bigbud/contracts/workspace/project";
 import type { ReactNode } from "react";
 
@@ -6,6 +7,12 @@ import { BigbudLoader } from "~/components/layout/BigbudLoader";
 import { WorkspaceRequestStatus } from "../common/WorkspaceRequestStatus";
 import { EMPTY_ENTRIES, type DirectoryState } from "./FilesPanel.shared";
 import { renderFilesPanelTree, type FilesPanelPendingEntrySlot } from "./FilesPanel.tree";
+import { uploadNativeDrop } from "../transfers/nativeUpload";
+import { BIGBUD_FILES_PANEL_DRAG_MIME, parseFilesPanelDragEntry } from "./filesPanel.dnd";
+import { REMOTE_TO_REMOTE_REFUSAL, workspaceRelativePath } from "../transfers/transferDrop.logic";
+import { routeTransferDrop } from "../transfers/transferDrop.logic";
+import { downloadRemoteEntryToWorkspace } from "../transfers/fileTransferActions";
+import { toastManager } from "../ui/toast";
 
 interface FilesPanelTreeBodyInput {
   readonly showLoading: boolean | undefined;
@@ -43,7 +50,72 @@ export function renderFilesPanelTreeBody(input: FilesPanelTreeBodyInput): ReactN
     return <div className="p-3 text-sm text-destructive/80">{input.error}</div>;
   }
   return (
-    <div className="space-y-0.5 p-2">
+    <div
+      className="space-y-0.5 p-2"
+      onDragOver={(event) => {
+        if (
+          input.workspaceRoot &&
+          ((input.remote &&
+            input.executionTargetId &&
+            event.dataTransfer.types.includes("Files")) ||
+            event.dataTransfer.types.includes(BIGBUD_FILES_PANEL_DRAG_MIME))
+        ) {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "copy";
+        }
+      }}
+      onDrop={(event) => {
+        if (!input.workspaceRoot) return;
+        if (
+          event.dataTransfer.types.includes("Files") &&
+          !event.dataTransfer.types.includes(BIGBUD_FILES_PANEL_DRAG_MIME)
+        ) {
+          if (!input.remote || !input.executionTargetId) return;
+          event.preventDefault();
+          void uploadNativeDrop({
+            executionTargetId: input.executionTargetId,
+            workspaceRoot: input.workspaceRoot,
+            relativePath: "",
+            files: Array.from(event.dataTransfer.files),
+          });
+          return;
+        }
+        const payload = parseFilesPanelDragEntry(
+          event.dataTransfer.getData(BIGBUD_FILES_PANEL_DRAG_MIME),
+        );
+        if (!payload?.executionTargetId) return;
+        const route = routeTransferDrop({
+          sourceExecutionTargetId: payload.executionTargetId,
+          ...(input.remote && input.executionTargetId
+            ? { destinationExecutionTargetId: input.executionTargetId }
+            : {}),
+          destinationIsLocal: !input.remote,
+        });
+        if (route === "same-host" || route === "upload") return;
+        event.preventDefault();
+        if (route === "refuse") {
+          toastManager.add({
+            type: "warning",
+            title: "Remote-to-remote transfer unavailable",
+            description: REMOTE_TO_REMOTE_REFUSAL,
+          });
+          return;
+        }
+        if (!payload.workspaceRoot) return;
+        const sourceRelativePath = workspaceRelativePath(payload.workspaceRoot, payload.path);
+        if (sourceRelativePath === null) return;
+        void downloadRemoteEntryToWorkspace({
+          sourceTargetId: payload.executionTargetId,
+          sourceRoot: payload.workspaceRoot,
+          sourceRelativePath,
+          destinationTargetId: input.remote
+            ? (input.executionTargetId ?? LOCAL_EXECUTION_TARGET_ID)
+            : LOCAL_EXECUTION_TARGET_ID,
+          destinationRoot: input.workspaceRoot,
+          destinationRelativePath: "",
+        });
+      }}
+    >
       {input.remote && (input.showLoading || input.recovering || input.error) ? (
         <WorkspaceRequestStatus
           error={input.error}

@@ -17,6 +17,7 @@ import { decodeProcessFrame } from "./remoteAgentProtocol.codec.process.decode.t
 import { decodePtyFrame } from "./remoteAgentProtocol.codec.pty.decode.ts";
 import { decodeResourceCleanupFrame } from "./remoteAgentProtocol.codec.resourceCleanup.ts";
 import { decodeRemoteAgentControlFrame } from "./remoteAgentProtocol.codec.control.ts";
+import { decodeTransferFrame } from "./remoteAgentProtocol.codec.transfer.ts";
 import { AGENT_HELLO_PROCESS_FIELDS } from "./remoteAgentProtocol.codec.pty.lifecycle.ts";
 import { decodeTableExtension } from "./remoteAgentProtocol.codec.table.ts";
 
@@ -338,7 +339,8 @@ export function decodeFramePayload(bytes: Uint8Array): RemoteAgentFrame {
           (field >= 128 && field <= 131) ||
           // E4c patch saves (workspace.proto).
           field === 140 ||
-          field === 141
+          field === 141 ||
+          (field >= 150 && field <= 163)
         )
       ) {
         reader.skip(wireType);
@@ -351,12 +353,14 @@ export function decodeFramePayload(bytes: Uint8Array): RemoteAgentFrame {
       const ptyFrame = decodePtyFrame(field, payload);
       const cleanupFrame = decodeResourceCleanupFrame(field, payload);
       const controlFrame = decodeRemoteAgentControlFrame(field, payload);
+      const transferFrame = decodeTransferFrame(field, payload);
       const decodedFrame =
         workspaceFrame ??
         processFrame ??
         ptyFrame ??
         cleanupFrame ??
         controlFrame ??
+        transferFrame ??
         decodeServiceLeaseFrame(field, payload);
       if (!decodedFrame) return;
       if (frame) {

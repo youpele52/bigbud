@@ -10,14 +10,16 @@ import {
   startSelectedV2OwnerProcess,
 } from "./ServerManager.ownerV2.selected.ts";
 import {
-  info,
   LIVE_ALIAS,
   readExternalV2Target,
-  recording,
-  refused,
   withProductionV2Owner,
   type LiveTarget,
 } from "./ServerManager.sshOwner.production.native.fixture.ts";
+import {
+  info,
+  recording,
+  refused,
+} from "./ServerManager.sshOwner.production.native.fixture.helpers.ts";
 
 // Disposable Linux host only, inside a fresh loopback-only namespace, with the
 // pinned OpenCode v2 CLI on the remote account's LOGIN PATH (not in a known

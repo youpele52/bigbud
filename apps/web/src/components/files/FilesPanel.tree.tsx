@@ -1,4 +1,5 @@
 import type { ProjectEntry } from "@bigbud/contracts";
+import { LOCAL_EXECUTION_TARGET_ID } from "@bigbud/contracts/core/baseSchemas";
 import { ChevronRightIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -7,7 +8,20 @@ import { VscodeEntryIcon } from "../chat/common/VscodeEntryIcon";
 import { WorkspaceRequestStatus } from "../common/WorkspaceRequestStatus";
 import { FILE_EDIT_READ_ONLY_COPY } from "./fileEditEligibility";
 import { EMPTY_ENTRIES, entryName, type DirectoryState } from "./FilesPanel.shared";
-import { joinWorkspaceEntryPath, writeFilesPanelDragEntry } from "./filesPanel.dnd";
+import {
+  BIGBUD_FILES_PANEL_DRAG_MIME,
+  joinWorkspaceEntryPath,
+  parseFilesPanelDragEntry,
+  writeFilesPanelDragEntry,
+} from "./filesPanel.dnd";
+import {
+  REMOTE_TO_REMOTE_REFUSAL,
+  routeTransferDrop,
+  workspaceRelativePath,
+} from "../transfers/transferDrop.logic";
+import { downloadRemoteEntryToWorkspace } from "../transfers/fileTransferActions";
+import { toastManager } from "../ui/toast";
+import { uploadNativeDrop } from "../transfers/nativeUpload";
 
 /** The inline new-entry input, rendered first inside `parentPath` ("" is the root). */
 export interface FilesPanelPendingEntrySlot {
@@ -70,9 +84,93 @@ export function renderFilesPanelTree(props: FilesPanelTreeProps): ReactNode {
                 name,
                 path: absolutePath,
                 entryKind: isDirectory ? "directory" : "file",
+                ...(props.remote && props.executionTargetId
+                  ? {
+                      executionTargetId: props.executionTargetId,
+                      workspaceRoot: props.workspaceRoot,
+                    }
+                  : {}),
               })
             )
               event.preventDefault();
+          }}
+          onDragOver={(event) => {
+            if (!props.workspaceRoot || (props.remote && !props.executionTargetId)) return;
+            if (
+              !event.dataTransfer.types.includes(BIGBUD_FILES_PANEL_DRAG_MIME) &&
+              !event.dataTransfer.types.includes("Files")
+            )
+              return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "copy";
+          }}
+          onDragEnter={(event) => {
+            if (
+              isDirectory &&
+              (event.dataTransfer.types.includes(BIGBUD_FILES_PANEL_DRAG_MIME) ||
+                event.dataTransfer.types.includes("Files"))
+            ) {
+              event.currentTarget.classList.add("bg-accent/60", "ring-1", "ring-primary/45");
+            }
+          }}
+          onDragLeave={(event) => {
+            event.currentTarget.classList.remove("bg-accent/60", "ring-1", "ring-primary/45");
+          }}
+          onDrop={(event) => {
+            event.currentTarget.classList.remove("bg-accent/60", "ring-1", "ring-primary/45");
+            if (!props.workspaceRoot || (props.remote && !props.executionTargetId)) return;
+            if (
+              event.dataTransfer.types.includes("Files") &&
+              !event.dataTransfer.types.includes(BIGBUD_FILES_PANEL_DRAG_MIME)
+            ) {
+              if (!props.remote || !props.executionTargetId) return;
+              event.preventDefault();
+              event.stopPropagation();
+              if (!isDirectory) return;
+              void uploadNativeDrop({
+                executionTargetId: props.executionTargetId,
+                workspaceRoot: props.workspaceRoot,
+                relativePath: entry.path,
+                files: Array.from(event.dataTransfer.files),
+              });
+              return;
+            }
+            const payload = parseFilesPanelDragEntry(
+              event.dataTransfer.getData(BIGBUD_FILES_PANEL_DRAG_MIME),
+            );
+            if (!payload?.executionTargetId) return;
+            const route = routeTransferDrop({
+              sourceExecutionTargetId: payload.executionTargetId,
+              ...(props.remote && props.executionTargetId
+                ? { destinationExecutionTargetId: props.executionTargetId }
+                : {}),
+              destinationIsLocal: !props.remote,
+            });
+            if (route === "same-host") return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (route === "refuse") {
+              toastManager.add({
+                type: "warning",
+                title: "Remote-to-remote transfer unavailable",
+                description: REMOTE_TO_REMOTE_REFUSAL,
+              });
+              return;
+            }
+            if (route === "download" && !props.remote && isDirectory && payload.workspaceRoot) {
+              const sourceRelativePath = workspaceRelativePath(payload.workspaceRoot, payload.path);
+              if (sourceRelativePath === null) return;
+              void downloadRemoteEntryToWorkspace({
+                sourceTargetId: payload.executionTargetId,
+                sourceRoot: payload.workspaceRoot,
+                sourceRelativePath,
+                destinationTargetId: props.remote
+                  ? (props.executionTargetId ?? LOCAL_EXECUTION_TARGET_ID)
+                  : LOCAL_EXECUTION_TARGET_ID,
+                destinationRoot: props.workspaceRoot,
+                destinationRelativePath: entry.path,
+              });
+            }
           }}
           onClick={() => {
             if (inert) return;

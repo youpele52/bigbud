@@ -102,6 +102,10 @@ import Migration0184 from "./Migrations/184_SshOwnerRetirement.ts";
 import Migration0185 from "./Migrations/185_SshLegacyRetirement.ts";
 import Migration0186 from "./Migrations/186_OrganizationAgeBackfillRepair.ts";
 import Migration0187 from "./Migrations/187_SshOwnerGuardedWriteJournal.ts";
+import Migration0188 from "./Migrations/188_TransferJobs.ts";
+import Migration0189 from "./Migrations/189_DirectSshUploadResume.ts";
+import Migration0190 from "./Migrations/190_DirectSshUploadClaimPhase.ts";
+import Migration0191 from "./Migrations/191_TransferJobActiveFiles.ts";
 
 export const migrationEntries = [
   ...baseMigrationEntries,
@@ -192,6 +196,10 @@ export const migrationEntries = [
   [185, "SshLegacyRetirement", Migration0185],
   [186, "OrganizationAgeBackfillRepair", Migration0186],
   [187, "SshOwnerGuardedWriteJournal", Migration0187],
+  [188, "TransferJobs", Migration0188],
+  [189, "DirectSshUploadResume", Migration0189],
+  [190, "DirectSshUploadClaimPhase", Migration0190],
+  [191, "TransferJobActiveFiles", Migration0191],
 ] as const;
 
 export const latestMigrationId = migrationEntries.at(-1)?.[0] ?? 0;

@@ -27,6 +27,7 @@ import { StateDirLockLive } from "./startup/backendInstance";
 import { withOwnershipShutdown } from "./startup/ownershipShutdown";
 import { prepareProviderServicePath } from "./provider-provisioning/servicePath.runtime.ts";
 import { makeRoutesLayer } from "./server.routes.ts";
+import { workspaceFileDownloadRouteLayer } from "./ws/http.workspaceDownload.ts";
 import {
   configureSshOwner,
   SshOwnerProductionBootLive,
@@ -77,6 +78,7 @@ import {
   OrchestrationProjectionPipelineLayerLive,
   PersistenceLayerLive,
   ProjectionPersistenceLayerLive,
+  TransferInfrastructureLayerLive,
   ReactorLayerLive,
 } from "./server.coreLayers.ts";
 import { AppQuitIntentLive } from "./lifecycle/AppQuitIntent.ts";
@@ -174,7 +176,11 @@ const DirectResourceCleanupLayerLive = DirectResourceCleanupRecoveryLive.pipe(
 const RuntimeDependenciesLive = ReactorLayerLive.pipe(
   Layer.provideMerge(Layer.mergeAll(BackgroundMaintenanceLayerLive, SystemSearchLive)),
   // Core Services
-  Layer.provideMerge(Layer.mergeAll(RemoteAgentLayerLive, CheckpointingLayerLive)),
+  Layer.provideMerge(
+    Layer.mergeAll(RemoteAgentLayerLive, CheckpointingLayerLive).pipe(
+      Layer.provideMerge(TransferInfrastructureLayerLive),
+    ),
+  ),
   Layer.provideMerge(GitLayerLive),
   Layer.provideMerge(OrchestrationLayerLive),
   Layer.provideMerge(Layer.mergeAll(ThreadRetentionLayerLive, ThreadBranchCopyLayerLive)),
@@ -262,7 +268,7 @@ function localServerLayer(config: ServerConfigShape) {
 
   const serverApplicationLayer = Layer.mergeAll(
     // Persisted relay profiles replace the unavailable directory on the local backend (WP-3A).
-    HttpRouter.serve(makeRoutesLayer, {
+    HttpRouter.serve(Layer.merge(makeRoutesLayer, workspaceFileDownloadRouteLayer), {
       disableLogger: !config.logWebSocketEvents,
     }).pipe(Layer.provide(RemoteBackendDeploymentLive)),
     httpListeningLayer,

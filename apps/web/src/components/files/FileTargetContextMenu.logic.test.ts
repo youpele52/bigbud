@@ -29,6 +29,31 @@ describe("file target context menu groups", () => {
     expect(destructive[0]!.disabledReason).toBeUndefined();
   });
 
+  it("offers remote downloads and explains the browser folder-download limit", () => {
+    const desktop = buildFileTargetMenuGroups({
+      ...all,
+      canDownload: true,
+      canSaveTo: true,
+    });
+    expect(labels(desktop).flat()).toContain("Download");
+    expect(labels(desktop).flat()).toContain("Save to…");
+
+    const browserFile = buildFileTargetMenuGroups({
+      ...all,
+      canDownload: true,
+      canSaveTo: false,
+    });
+    expect(labels(browserFile).flat()).toContain("Download");
+    expect(labels(browserFile).flat()).not.toContain("Save to…");
+
+    const browserFolder = buildFileTargetMenuGroups({
+      ...all,
+      downloadDisabledReason: "Folder downloads need the desktop app",
+    });
+    const download = browserFolder.flat().find((item) => item.id === "download");
+    expect(download?.disabledReason).toBe("Folder downloads need the desktop app");
+  });
+
   it("hides Delete where it is not offered and disables it with a reason when read only", () => {
     expect(labels(buildFileTargetMenuGroups(all)).flat()).not.toContain("Delete…");
     const readOnly = buildFileTargetMenuGroups({

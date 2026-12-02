@@ -1,5 +1,4 @@
 use super::{ErrorCode, Transport, process, quote, v1, validate_path};
-use bigbud_remote_agent::workspace::names::editable_relative_path;
 use std::time::{Duration, Instant};
 use v1::workspace_create_result::Outcome;
 
@@ -21,15 +20,18 @@ pub(in super::super::super) fn run(
     )?;
     let size = operand.contents.len();
     // D10, checked here and again byte-wise by the recipe.
-    if size > super::write::MAX_CONTENT_BYTES || !editable_relative_path(&operand.relative_path) {
+    if size > super::write::MAX_CONTENT_BYTES
+        || !super::transfer_stage_path::valid(&operand.relative_path, operand.transfer_stage)
+    {
         return Err(ErrorCode::InvalidOperands);
     }
     let remote = format!(
-        "/bin/sh -c {} {} {} {} {size}",
+        "/bin/sh -c {} {} {} {} {size} {}",
         quote(LAUNCH),
         quote(RECIPE),
         quote(root),
         quote(&operand.relative_path),
+        quote(if operand.transfer_stage { "1" } else { "0" }),
     );
     transport.revalidate_policy()?;
     let mut pinned = transport.pinned_ssh("-T")?;

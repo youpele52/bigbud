@@ -19,6 +19,7 @@ import { runGitStackedAction, withGitMutationOperationId } from "./wsRpcClient.g
 import { createTerminalRpcClient } from "./wsRpcClient.terminal";
 import { createComputerUseRpcClient } from "./wsRpcClient.computerUse";
 import { createProjectsRpcClient } from "./wsRpcClient.projects";
+import { createTransferRpcMethods } from "./wsRpcClient.transfers";
 import { createSearchRpcClient } from "./wsRpcClient.search";
 import { createBranchCopyRpcMethods } from "./wsRpcClient.branchCopy";
 import { createDetailPagingRpcMethods } from "./wsRpcClient.detailPaging";
@@ -78,6 +79,7 @@ export function createWsRpcClient(
     },
     reconnectNow: () => transport.reconnectNow(),
     terminal: createTerminalRpcClient(transport),
+    transfers: createTransferRpcMethods(transport),
     computerUse: createComputerUseRpcClient(transport),
     search: createSearchRpcClient(transport),
     browser: {

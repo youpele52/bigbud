@@ -3,14 +3,12 @@ import { Effect, Layer } from "effect";
 import * as SqlClient from "effect/unstable/sql/SqlClient";
 import { spawn, execFileSync, type ChildProcess } from "node:child_process";
 import { chmod, copyFile, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
-import { createConnection, createServer } from "node:net";
+import { createServer } from "node:net";
 import { networkInterfaces } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { makeSqlitePersistenceLive } from "../../../persistence/Layers/Sqlite.ts";
-import type { SshOwnerClientBoundTarget } from "../../../ssh/sshOwnerClient.client.session.types.ts";
-import type { SshOwnerOpencodeState } from "../../../ssh/sshOwnerClient.codec.opencode.ts";
 import {
   resolveSshOwnerLaunchFacts,
   type SshOwnerTargetDescriptor,
@@ -144,6 +142,7 @@ export interface ExternalV2Target {
   readonly host: string;
   readonly port: number;
   readonly user: string;
+  readonly authMode?: "key" | "password";
   readonly identityFile: string;
   readonly knownHostsFile: string;
   readonly cwd: string;
@@ -297,15 +296,22 @@ export async function withProductionV2Owner<A>(
         targets.push(await startSshd(fixture.root, index, children));
     } else {
       binaryPath = executable.remoteBinary;
+      const authMode = executable.authMode ?? "key";
       targets.push({
         descriptor: {
-          targetId: `ssh:${new URLSearchParams({ host: executable.host, port: String(executable.port), user: executable.user, transport: "direct-ssh" })}`,
+          targetId: `ssh:${new URLSearchParams({
+            host: executable.host,
+            port: String(executable.port),
+            user: executable.user,
+            transport: "direct-ssh",
+            ...(authMode === "password" ? { auth: "password" } : {}),
+          })}`,
           kind: "structured",
           host: executable.host,
           port: executable.port,
           user: executable.user,
-          authMode: "key",
-          identityFile: executable.identityFile,
+          authMode,
+          identityFile: authMode === "password" ? "" : executable.identityFile,
           knownHostsFile: executable.knownHostsFile,
         },
         cwd: executable.cwd,
@@ -356,41 +362,4 @@ export async function withProductionV2Owner<A>(
     for (const child of children) child.kill("SIGTERM");
     await fixture.dispose();
   }
-}
-
-export const refused = (port: number) =>
-  new Promise<void>((resolve, reject) => {
-    const socket = createConnection({ host: "127.0.0.1", port });
-    socket.setTimeout(1_000, () => socket.destroy(new Error("probe timed out")));
-    socket.once("error", reject);
-    socket.once("connect", () => {
-      socket.destroy();
-      resolve();
-    });
-  });
-
-export const info = (port: number, password?: string) =>
-  fetch(`http://127.0.0.1:${port}/api/info`, {
-    ...(password === undefined
-      ? {}
-      : {
-          headers: {
-            authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}`,
-          },
-        }),
-    signal: AbortSignal.timeout(2_000),
-  });
-
-/** Records each target's owner states without changing what the owner sees. */
-export function recording(bound: SshOwnerClientBoundTarget, states: SshOwnerOpencodeState[]) {
-  const record = (state: SshOwnerOpencodeState) => {
-    states.push(state);
-    return state;
-  };
-  return Object.assign(Object.create(bound) as SshOwnerClientBoundTarget, {
-    openOpencodeV2: async (...args: Parameters<SshOwnerClientBoundTarget["openOpencodeV2"]>) =>
-      record(await bound.openOpencodeV2(...args)),
-    opencodeV2Status: async (...args: Parameters<SshOwnerClientBoundTarget["opencodeV2Status"]>) =>
-      record(await bound.opencodeV2Status(...args)),
-  });
 }

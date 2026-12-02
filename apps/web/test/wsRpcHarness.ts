@@ -5,9 +5,13 @@ import type { ServerThreadRetentionError } from "@bigbud/contracts/server/thread
 import { RemoteRuntimeUpdateSetupAuthority } from "@bigbud/contracts/server/rpc.remoteBackendUpdate.ts";
 import type { RemoteRuntimeUpdateError } from "@bigbud/contracts/server/remoteBackendUpdate.ts";
 import { ProviderProvisioningSetupAuthority } from "@bigbud/contracts/server/rpc.providerProvisioning.ts";
+import { TransferPeerAuthority } from "@bigbud/contracts/transfer/rpc.transferAuthority.ts";
+import type { TransferAuthorizationError } from "@bigbud/contracts/transfer/rpc.transferAuthority.ts";
 import type { ProviderProvisioningError } from "@bigbud/contracts/server/providerProvisioning.ts";
 import { RpcSchema, RpcSerialization, RpcServer } from "effect/unstable/rpc";
 import type * as RpcMiddleware from "effect/unstable/rpc/RpcMiddleware";
+import { BrowserUploadPeerAuthority } from "@bigbud/contracts/transfer/rpc.browserUploadAuthority.ts";
+import type { BrowserUploadAuthorizationError } from "@bigbud/contracts/transfer/rpc.browserUploadAuthority.ts";
 
 const allowRetentionMutations: RpcMiddleware.RpcMiddleware<
   never,
@@ -22,6 +26,14 @@ const allowRuntimeUpdates: RpcMiddleware.RpcMiddleware<never, RemoteRuntimeUpdat
 const allowProviderProvisioning: RpcMiddleware.RpcMiddleware<
   never,
   ProviderProvisioningError,
+  never
+> = (effect) => effect;
+const allowTransferPeer: RpcMiddleware.RpcMiddleware<never, TransferAuthorizationError, never> = (
+  effect,
+) => effect;
+const allowBrowserUploadPeer: RpcMiddleware.RpcMiddleware<
+  never,
+  BrowserUploadAuthorizationError,
   never
 > = (effect) => effect;
 
@@ -134,6 +146,8 @@ export class BrowserWsRpcHarness {
             Layer.succeed(ThreadRetentionMutationAuthorization, allowRetentionMutations),
             Layer.succeed(RemoteRuntimeUpdateSetupAuthority, allowRuntimeUpdates),
             Layer.succeed(ProviderProvisioningSetupAuthority, allowProviderProvisioning),
+            Layer.succeed(TransferPeerAuthority, allowTransferPeer),
+            Layer.succeed(BrowserUploadPeerAuthority, allowBrowserUploadPeer),
             Layer.succeed(RpcServer.Protocol, protocol),
           ),
         ),

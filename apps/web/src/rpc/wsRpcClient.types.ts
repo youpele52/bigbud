@@ -101,6 +101,7 @@ import type { SubscriptionRetryDelay } from "./wsTransport.retry";
 import type { WsInitialApplicationDeadline } from "./wsTransport.initialValue";
 import type { WsRpcMonitorMethods } from "./wsRpcClient.monitor.types";
 import type { WsRpcRemoteAgentMethods } from "./wsRpcClient.remoteAgent.types";
+import type { WsTransferRpcMethods } from "./wsRpcClient.transfers.types";
 
 export type RpcTag = keyof WsRpcProtocolClient & string;
 type RpcMethod<TTag extends RpcTag> = WsRpcProtocolClient[TTag];
@@ -146,6 +147,7 @@ export interface WsRpcClient {
     readonly stop: RpcUnaryNoArgMethod<typeof WS_METHODS.computerUseStop>;
   };
   readonly terminal: TerminalRpcClient;
+  readonly transfers: WsTransferRpcMethods;
   readonly browser: {
     readonly completeCommand: (input: VisibleBrowserCommandResult) => Promise<void>;
     readonly revokeLease: (input: VisibleBrowserLeaseRevokeInput) => Promise<void>;

@@ -1,8 +1,12 @@
 import { expect, it } from "vitest";
 
-import { decodeMessage } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
+import { decodeMessage, WireWriter } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
 import { bytesValue, stringValue, uintValue } from "./sshOwnerClient.codec.wire.ts";
 import { encodeRequest, type SshOwnerClientRequest } from "./sshOwnerClient.codec.ts";
+import {
+  writeWorkspaceCreateDirectory,
+  writeWorkspaceDeleteEntry,
+} from "./sshOwnerClient.codec.workspace.mutation.ts";
 import {
   readWorkspaceEntryMutation,
   readWorkspaceWriteStage,
@@ -110,6 +114,62 @@ it("encodes the staged write binding without shadowing the operation id", () => 
   });
   expect(chunkOffset).toBeUndefined();
   expect(chunkData).toEqual(Uint8Array.of(0x61, 0x62, 0x63));
+});
+
+it("encodes directory transfer-stage opt-in only for an exact stage path", () => {
+  const stage = ".bigbud-xfer-0123456789abcdef0123456789abcdef";
+  const write = (relativePath: string, transferStage = false) => {
+    const writer = new WireWriter();
+    writeWorkspaceCreateDirectory(writer, {
+      kind: "proofWorkspaceCreateDirectory",
+      workspaceRoot: "/fixture/root",
+      relativePath,
+      transferStage,
+    });
+    return writer.finish();
+  };
+  expect(() => write(stage)).toThrow();
+  const encoded = write(`${stage}/nested`, true);
+  let transferField: number | undefined;
+  decodeMessage(encoded, (field, wire, reader) => {
+    if (field === 3) transferField = uintValue(wire, reader);
+    else reader.skip(wire);
+  });
+  expect(transferField).toBe(1);
+  for (const path of [
+    "ordinary/path",
+    ".bigbud-xfer-0123456789abcdef0123456789abcdeg/file",
+    ".bigbud-other-0123456789abcdef0123456789abcdef/file",
+    `${stage}/${stage}/file`,
+  ]) {
+    expect(() => write(path, true)).toThrow();
+  }
+  expect(write("ordinary/path").length).toBeGreaterThan(0);
+});
+
+it("permits transfer-stage deletion only with the exact opt-in path", () => {
+  const stage = ".bigbud-xfer-0123456789abcdef0123456789abcdef";
+  const write = (transferStage: boolean) => {
+    const writer = new WireWriter();
+    writeWorkspaceDeleteEntry(writer, {
+      kind: "proofWorkspaceDeleteEntry",
+      workspaceRoot: "/fixture/root",
+      relativePath: stage,
+      expectedDirectory: true,
+      transferStage,
+    });
+    return writer.finish();
+  };
+  expect(() => write(false)).toThrow();
+  let expectedDirectory: number | undefined;
+  let transferStage: number | undefined;
+  decodeMessage(write(true), (field, wire, reader) => {
+    if (field === 3) expectedDirectory = uintValue(wire, reader);
+    else if (field === 4) transferStage = uintValue(wire, reader);
+    else reader.skip(wire);
+  });
+  expect(expectedDirectory).toBe(1);
+  expect(transferStage).toBe(1);
 });
 
 it("decodes only canonical entry and stage outcomes", () => {

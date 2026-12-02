@@ -31,10 +31,15 @@ import {
 import { installedRemoteAgentStartupRefusal } from "./remoteAgentInstalledStartup.state.ts";
 import { remoteAgentOwnerSelection } from "./remoteAgentControl.selection.ts";
 import { makeProductionRemoteAgentProxyOwner } from "./remoteAgentConnection.owner.production.ts";
+import { RemoteAgentRetirementFence } from "./remoteAgentRetirement.ts";
+import { assertRemoteAgentRuntimeHello } from "./remoteAgentCompatibility.ts";
+import { assertRemoteAgentTargetUsable } from "./remoteAgentConnectionPool.removal.ts";
+import type { RemoteAgentTransferProxyShape } from "./remoteAgentTransferProxy.ts";
 
 export interface RemoteAgentComposition {
   readonly managed: boolean;
   readonly pool: RemoteAgentConnectionPool;
+  readonly openDedicatedTransferProxy: RemoteAgentTransferProxyShape["openDedicated"];
   readonly workspaceRuntime: ReturnType<typeof makeRemoteWorkspaceRuntime>;
   readonly gitExecutor: ReturnType<typeof makeRemoteAgentGitCoreExecutor>;
   readonly shellRunner: ReturnType<typeof makeRemoteAgentShellRunnerResolver>;
@@ -97,7 +102,55 @@ export function makeRemoteAgentComposition(
   // A refused endpoint never re-enters through the process-default composition:
   // the refusal is typed and this pool refuses before any SSH launch.
   const factory = guardRefusedTargets(raw);
-  const pool = new RemoteAgentConnectionPool(factory);
+  const retirementFence = factory.retirementFence ?? new RemoteAgentRetirementFence();
+  const poolFactory = { ...factory, retirementFence };
+  const pool = new RemoteAgentConnectionPool(poolFactory);
+  const openDedicatedTransferProxy: RemoteAgentTransferProxyShape["openDedicated"] = async (
+    executionTargetId,
+  ) => {
+    assertRemoteAgentTargetUsable(executionTargetId);
+    const binding = await poolFactory.resolveBinding?.(executionTargetId);
+    const release = binding ? retirementFence.acquire(binding.runtime.generation) : () => undefined;
+    let connection: RemoteAgentConnection | undefined;
+    try {
+      if (binding && (await poolFactory.isRetiring?.(executionTargetId, binding))) {
+        throw new RemoteAgentConnectionError("Remote runtime retirement is fenced.");
+      }
+      connection = await poolFactory.create(executionTargetId, binding);
+      const hello = await connection.handshake();
+      if (binding) {
+        assertRemoteAgentRuntimeHello(binding.runtime, hello);
+        if (
+          binding.expectedEpoch !== hello.agentEpoch ||
+          (binding.expectedInstanceId !== undefined &&
+            binding.expectedInstanceId !== hello.agentInstanceId)
+        ) {
+          throw new RemoteAgentConnectionError(
+            "Remote transfer proxy identity changed.",
+            "IDENTITY_MISMATCH",
+          );
+        }
+      }
+      let closed = false;
+      return {
+        connection,
+        hello,
+        close: async () => {
+          if (closed) return;
+          closed = true;
+          try {
+            await connection?.gracefulClose();
+          } finally {
+            release();
+          }
+        },
+      };
+    } catch (cause) {
+      connection?.close();
+      release();
+      throw cause;
+    }
+  };
   const workspaceResolver = makeRemoteWorkspaceClientResolver(pool);
   const processResolver = makeRemoteProcessClientResolver(pool);
   const ownedRunner = managed ? { runOwned: makeOwnedRemoteAgentProcess(pool) } : {};
@@ -144,6 +197,7 @@ export function makeRemoteAgentComposition(
   return {
     managed,
     pool,
+    openDedicatedTransferProxy,
     workspaceRuntime: makeRemoteWorkspaceRuntime(workspaceResolver),
     gitExecutor: makeRemoteAgentGitCoreExecutor({ ...processResolver, ...ownedRunner }),
     shellRunner: makeRemoteAgentShellRunnerResolver({

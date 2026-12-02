@@ -34,6 +34,7 @@ import {
 import { planTerminalDrop, terminalPasteHostKind } from "./TerminalViewport.paste.logic";
 import { terminalFileDelivery } from "./TerminalViewport.paste";
 import { desktopAttachmentPath } from "../chat/view/ChatView.attachments.logic";
+import { routeTerminalDropTransfer } from "./TerminalViewport.drop.transfer";
 
 /** One live xterm view; the view registry owns its lifetime, a borrower only shows it. */
 export function TerminalViewportSurface({
@@ -247,11 +248,24 @@ export function TerminalViewportSurface({
       if (terminalRef.current) writeSystemMessage(terminalRef.current, message);
     };
     if (rejectWslTerminalFileDrop(actualTarget, notice)) return;
+    const dropped = readDroppedTerminalPaths({
+      dataTransfer: event.dataTransfer,
+      readNativeFilePath: desktopAttachmentPath,
+    });
+    if (
+      routeTerminalDropTransfer({
+        dropped,
+        targetId: actualTarget,
+        workspaceRoot: launch.cwd ?? cwd,
+        dataTransferItems: event.dataTransfer.items,
+        hasDesktopBridge: Boolean(window.desktopBridge),
+        deliverPaths: (paths) => terminalFileDelivery(terminalRef.current)?.deliverPaths(paths),
+        notice,
+      })
+    )
+      return;
     const plan = planTerminalDrop({
-      dropped: readDroppedTerminalPaths({
-        dataTransfer: event.dataTransfer,
-        readNativeFilePath: desktopAttachmentPath,
-      }),
+      dropped,
       host: terminalPasteHostKind(actualTarget),
     });
     if (plan.kind === "reject") notice(plan.message);

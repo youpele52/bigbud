@@ -9,12 +9,14 @@ import {
   startSelectedV2OwnerProcess,
 } from "./ServerManager.ownerV2.selected.ts";
 import {
-  info,
   readExternalV2Target,
-  recording,
-  refused,
   withProductionV2Owner,
 } from "./ServerManager.sshOwner.production.native.fixture.ts";
+import {
+  info,
+  recording,
+  refused,
+} from "./ServerManager.sshOwner.production.native.fixture.helpers.ts";
 
 // Disposable Linux host only, non-root, inside a fresh loopback-only namespace,
 // with target/debug/bigbud-ssh-owner built and the pinned OpenCode v2 CLI:

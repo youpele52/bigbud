@@ -4,6 +4,12 @@ import type { RemoteAgentWorkspaceWatchFrame } from "./remoteAgentProtocol.works
 import type { RemoteAgentPasteStagingFrame } from "./remoteAgentProtocol.pasteStaging.ts";
 import type { RemoteAgentSearchFrame } from "./remoteAgentProtocol.search.ts";
 import type { RemoteAgentWritePatchFrame } from "./remoteAgentProtocol.writePatch.ts";
+import type { RemoteAgentTransferFrame } from "./remoteAgentProtocol.transfer.ts";
+export {
+  REMOTE_AGENT_TRANSFER_CAPABILITY,
+  REMOTE_AGENT_TRANSFER_FRAME,
+} from "./remoteAgentProtocol.transfer.ts";
+export type { RemoteAgentTransferFrame } from "./remoteAgentProtocol.transfer.ts";
 import type { RemoteAgentWriteReceiptFrame } from "./remoteAgentProtocol.writeReceipt.ts";
 import type { RemoteAgentEntryMutationFrame } from "./remoteAgentProtocol.entryMutation.ts";
 import type { RemoteAgentResourceCleanupFrame } from "./remoteAgentProtocol.resourceCleanup.ts";
@@ -305,6 +311,7 @@ export type RemoteAgentFrame =
   | RemoteAgentSearchFrame
   | RemoteAgentWriteReceiptFrame
   | RemoteAgentWritePatchFrame
+  | RemoteAgentTransferFrame
   | RemoteAgentEntryMutationFrame
   | { readonly type: "clientHello"; readonly value: RemoteAgentClientHello }
   | { readonly type: "agentHello"; readonly value: RemoteAgentHello }

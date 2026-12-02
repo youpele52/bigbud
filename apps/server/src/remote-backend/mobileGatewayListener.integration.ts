@@ -20,6 +20,7 @@ import { RemoteMobileGatewayStatus } from "./mobileGatewayStatus.ts";
 import { RemoteMobileControlFacadeLive } from "./mobileControlFacade.ts";
 import { ServerConfig } from "../startup/config.ts";
 import { BootstrapCommandLockLive } from "../ws/wsBootstrap.lock.ts";
+import { makeBrowserUploadSessionRegistryTestLayer } from "../transfer/TransferBrowserUploadRegistry.ts";
 import { withMobileOptionalPublisher } from "../remote-agent/mobileOptionalPublication.ts";
 import {
   runMobileGatewayListener,
@@ -82,6 +83,7 @@ export async function runListenerIntegration() {
     actual,
     facade,
     BootstrapCommandLockLive,
+    makeBrowserUploadSessionRegistryTestLayer(),
   ).pipe(Layer.provideMerge(NodeServices.layer));
   let held: ReturnType<typeof f.holdBindingReads> | undefined;
   try {

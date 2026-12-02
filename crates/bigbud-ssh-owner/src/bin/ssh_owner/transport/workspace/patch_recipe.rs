@@ -187,6 +187,7 @@ pub(crate) fn admit(
     transport: &Transport,
     root: &str,
     relative: &str,
+    transfer_stage: bool,
 ) -> Result<String, ErrorCode> {
     let admitted = super::validate_path(
         super::root_authority(transport, root),
@@ -194,7 +195,7 @@ pub(crate) fn admit(
         relative,
         false,
     )?;
-    if !bigbud_remote_agent::workspace::names::editable_relative_path(relative) {
+    if !super::transfer_stage_path::valid(relative, transfer_stage) {
         return Err(ErrorCode::WorkspacePathDenied);
     }
     Ok(admitted.to_owned())

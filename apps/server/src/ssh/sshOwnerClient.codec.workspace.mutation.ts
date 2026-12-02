@@ -5,7 +5,11 @@ import {
   SshOwnerClientOwnerError,
   uintValue,
 } from "./sshOwnerClient.codec.wire.ts";
-import { validRelativeOperand, writeWorkspaceRoot } from "./sshOwnerClient.codec.workspace.ts";
+import {
+  validRelativeOperand,
+  validTransferStageOperand,
+  writeWorkspaceRoot,
+} from "./sshOwnerClient.codec.workspace.ts";
 
 export const MAX_WORKSPACE_STAGED_WRITE_BYTES = 512 * 1024;
 export const MAX_WORKSPACE_WRITE_CHUNK_BYTES = 48 * 1024;
@@ -21,11 +25,13 @@ interface WorkspaceEntry extends WorkspaceRoot {
 
 export interface SshOwnerWorkspaceCreateDirectoryOperation extends WorkspaceEntry {
   readonly kind: "proofWorkspaceCreateDirectory";
+  readonly transferStage?: boolean;
 }
 
 export interface SshOwnerWorkspaceDeleteEntryOperation extends WorkspaceEntry {
   readonly kind: "proofWorkspaceDeleteEntry";
   readonly expectedDirectory: boolean;
+  readonly transferStage?: boolean;
 }
 
 export interface SshOwnerWorkspaceWriteBinding {
@@ -60,19 +66,30 @@ export function writeWorkspaceCreateDirectory(
   writer: WireWriter,
   operation: SshOwnerWorkspaceCreateDirectoryOperation,
 ) {
-  writeEntry(writer, operation);
+  writeEntry(writer, operation, true);
+  if (operation.transferStage === true) writer.fieldUint(3, 1);
 }
 
 export function writeWorkspaceDeleteEntry(
   writer: WireWriter,
   operation: SshOwnerWorkspaceDeleteEntryOperation,
 ) {
-  writeEntry(writer, operation);
+  writeEntry(writer, operation, true);
   writer.fieldUint(3, operation.expectedDirectory ? 1 : 0);
+  if (operation.transferStage === true) writer.fieldUint(4, 1);
 }
 
-function writeEntry(writer: WireWriter, operation: WorkspaceEntry) {
-  if (!validRelativeOperand(operation.relativePath)) {
+function writeEntry(
+  writer: WireWriter,
+  operation: WorkspaceEntry & { readonly transferStage?: boolean },
+  allowTransferStage = false,
+) {
+  if (
+    !validTransferStageOperand(
+      operation.relativePath,
+      allowTransferStage && operation.transferStage === true,
+    )
+  ) {
     throw new SshOwnerClientOwnerError("invalidOperands");
   }
   writeWorkspaceRoot(writer, operation);

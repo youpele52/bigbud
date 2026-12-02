@@ -174,7 +174,12 @@ pub(super) fn handle(
     transport: &Transport,
     request: WorkspacePatchRequest,
 ) -> Result<WorkspacePatchState, ErrorCode> {
-    let root = recipe::admit(transport, &request.workspace_root, &request.relative_path)?;
+    let root = recipe::admit(
+        transport,
+        &request.workspace_root,
+        &request.relative_path,
+        request.transfer_stage,
+    )?;
     let now = Instant::now();
     lane.sweep(transport, now);
     let id = hex(&request.upload_id);

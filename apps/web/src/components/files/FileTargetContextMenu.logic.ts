@@ -7,7 +7,9 @@ export type FileTargetMenuItemId =
   | "copy-path"
   | "capture-checkpoint"
   | "delete"
-  | "restore-checkpoint";
+  | "restore-checkpoint"
+  | "download"
+  | "save-to";
 
 export interface FileTargetMenuItem {
   readonly id: FileTargetMenuItemId;
@@ -27,6 +29,9 @@ export interface FileTargetMenuInput {
   readonly canUsePathCheckpoints: boolean;
   /** Undefined hides Delete (surfaces without delete support); null means enabled. */
   readonly deleteDisabledReason?: string | null | undefined;
+  readonly canDownload?: boolean;
+  readonly canSaveTo?: boolean;
+  readonly downloadDisabledReason?: string | undefined;
 }
 
 /**
@@ -45,6 +50,16 @@ export function buildFileTargetMenuGroups(
     open.push({ id: "open-internally", label: "Open internally" });
   }
   if (input.canOpenExternally) open.push({ id: "open-externally", label: "Open externally" });
+
+  const transfer: FileTargetMenuItem[] = [];
+  if (input.canDownload || input.downloadDisabledReason) {
+    transfer.push({
+      id: "download",
+      label: "Download",
+      ...(input.downloadDisabledReason ? { disabledReason: input.downloadDisabledReason } : {}),
+    });
+    if (input.canSaveTo ?? input.canDownload) transfer.push({ id: "save-to", label: "Save to…" });
+  }
 
   const copy: FileTargetMenuItem[] = [];
   if (input.canCopyRelativePath) {
@@ -72,5 +87,5 @@ export function buildFileTargetMenuGroups(
       destructive: true,
     });
   }
-  return [open, copy, capture, destructive].filter((group) => group.length > 0);
+  return [open, transfer, copy, capture, destructive].filter((group) => group.length > 0);
 }

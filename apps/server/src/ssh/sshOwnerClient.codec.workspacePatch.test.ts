@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { WireWriter } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
+import { decodeMessage, WireWriter } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
+import { bytesValue, uintValue } from "./sshOwnerClient.codec.wire.ts";
 import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";
 import {
   readWorkspacePatchOutcome,
@@ -83,6 +84,39 @@ describe("E4c patch-save owner codec", () => {
         currentSha256: "ef".repeat(32),
       },
     });
+  });
+
+  it("encodes the exact transfer-stage opt-in and rejects malformed paths", () => {
+    const stage = ".bigbud-xfer-0123456789abcdef0123456789abcdef";
+    const encoded = encode({
+      ...at,
+      relativePath: `${stage}/file`,
+      step: "status",
+      uploadId: id,
+      transferStage: true,
+    });
+    let transferField: number | undefined;
+    decodeMessage(Buffer.from(encoded, "hex"), (field, wire, reader) => {
+      if (field !== 220) return reader.skip(wire);
+      decodeMessage(bytesValue(wire, reader), (inner, innerWire, innerReader) => {
+        if (inner === 12) transferField = uintValue(innerWire, innerReader);
+        else innerReader.skip(innerWire);
+      });
+    });
+    expect(transferField).toBe(1);
+    expect(() =>
+      encode({ ...at, relativePath: `${stage}/file`, step: "status", uploadId: id }),
+    ).toThrow();
+    for (const relativePath of [
+      "ordinary/path",
+      ".bigbud-xfer-0123456789abcdef0123456789abcdeg/file",
+      ".bigbud-other-0123456789abcdef0123456789abcdef/file",
+      `${stage}/${stage}/file`,
+    ]) {
+      expect(() =>
+        encode({ ...at, relativePath, step: "status", uploadId: id, transferStage: true }),
+      ).toThrow();
+    }
   });
 
   it("refuses unsafe operands before the wire", () => {

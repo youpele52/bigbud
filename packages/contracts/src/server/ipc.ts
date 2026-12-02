@@ -18,6 +18,7 @@ import type { DesktopShellPathBridge } from "./ipc.desktopShellPath";
 import type { DesktopRemoteBackendBridge } from "./ipc.desktopRemoteBackend";
 import type { TerminalRenderingPolicy } from "./ipc.terminal";
 import type { DesktopWindowMaterialState } from "./ipc.windowMaterial";
+import type { TransferGrant, TransferPublishedGrant } from "../transfer/transfer.schema";
 
 export type {
   DesktopRuntimeArch,
@@ -142,6 +143,25 @@ export interface DesktopBridge
   disableTailscaleRemoteAccess: () => Promise<DesktopTailscaleRemoteAccessStatus>;
   /** Replaces only another bigbud's handler on this channel's port, after explicit consent. */
   takeOverTailscaleRemoteAccess: () => Promise<DesktopTailscaleRemoteAccessStatus>;
+  /** Consumes the latest trusted native drop captured privately by isolated preload. */
+  transferGrantDroppedSources: (targetId: string) => Promise<readonly TransferGrant[] | null>;
+  transferGrantSources: (targetId: string) => Promise<readonly TransferGrant[] | null>;
+  transferPickDestination: (targetId: string) => Promise<{
+    readonly path: string;
+    readonly grant: TransferGrant;
+    readonly grantId: string;
+  } | null>;
+  transferGrantDownloadsPath: (targetId: string) => Promise<{
+    readonly path: string;
+    readonly grant: TransferGrant;
+    readonly grantId: string;
+  } | null>;
+  transferGrantRemoveHostFiles: (targetId: string) => Promise<TransferGrant | null>;
+  transferRegisterPublishedFile: (
+    destinationGrantId: string,
+    assertion: TransferPublishedGrant,
+  ) => Promise<string | null>;
+  transferStartDrag: (dragId: string) => boolean;
   getFilePath: (file: File) => string;
   pickFolder: () => Promise<string | null>;
   confirm: (message: string) => Promise<boolean>;

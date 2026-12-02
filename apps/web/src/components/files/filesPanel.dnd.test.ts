@@ -32,6 +32,24 @@ describe("writeFilesPanelDragEntry", () => {
   });
 });
 
+describe("remote drag identity", () => {
+  it("round-trips remote identity while accepting legacy payloads", () => {
+    const remote = {
+      name: "file.md",
+      path: "/remote/project/file.md",
+      entryKind: "file" as const,
+      executionTargetId: "remote-a",
+      workspaceRoot: "/remote/project",
+    };
+    expect(parseFilesPanelDragEntry(JSON.stringify(remote))).toEqual(remote);
+    expect(
+      parseFilesPanelDragEntry(
+        JSON.stringify({ name: "legacy", path: "/local/legacy", entryKind: "file" }),
+      ),
+    ).toEqual({ name: "legacy", path: "/local/legacy", entryKind: "file" });
+  });
+});
+
 describe("drag path validation", () => {
   it.each(["src/file.ts", "", "C:relative", "/bad\0path"])(
     "rejects an unsafe path on write and parse: %s",

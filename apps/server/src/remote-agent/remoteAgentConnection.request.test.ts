@@ -1,5 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { requestRemoteFrame, type FrameWaiter } from "./remoteAgentConnection.request";
+import { RemoteAgentFrameInbox } from "./remoteAgentConnection.inbox.ts";
+import { nextRemoteAgentFrame } from "./remoteAgentConnection.nextFrame.ts";
 
 it("retires cancelled observation without touching sibling requests or re-sending", async () => {
   const waiters: FrameWaiter[] = [];
@@ -47,4 +49,20 @@ it("pre-cancelled observation never dispatches and late send failures remain han
   fail(new Error("late pipe failure"));
   await Promise.resolve();
   expect(waiters).toHaveLength(0);
+});
+
+it("cancels a pending nextFrame observation without retaining an inbox waiter", async () => {
+  const inbox = new RemoteAgentFrameInbox();
+  const controller = new AbortController();
+  const pending = nextRemoteAgentFrame({
+    inbox,
+    failure: null,
+    cancelledError: new Error("Frame observation cancelled."),
+    signal: controller.signal,
+  });
+  const rejected = expect(pending).rejects.toThrow("cancelled");
+  expect(inbox.waiters).toHaveLength(1);
+  controller.abort();
+  await rejected;
+  expect(inbox.waiters).toHaveLength(0);
 });

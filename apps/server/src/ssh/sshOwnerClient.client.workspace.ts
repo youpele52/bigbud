@@ -57,6 +57,7 @@ type SshOwnerClientWorkspaceEntryInput = {
   readonly executionTargetId: string;
   readonly workspaceRoot: string;
   readonly relativePath: string;
+  readonly transferStage?: boolean;
 };
 
 export interface SshOwnerClientWorkspaceClient extends SshOwnerClientWorkspaceEntryClient {
@@ -282,7 +283,7 @@ export function makeSshOwnerClientWorkspaceClient(
     },
     async createSshOwnerWorkspaceFile(input) {
       requireTarget(input);
-      const { workspaceRoot, relativePath, contents } = input;
+      const { workspaceRoot, relativePath, contents, transferStage } = input;
       if (!isWorkspaceWriteContents(contents))
         throw new SshOwnerClientOwnerError("invalidOperands");
       const outcome = await execute({
@@ -290,16 +291,18 @@ export function makeSshOwnerClientWorkspaceClient(
         workspaceRoot,
         relativePath,
         contents: new Uint8Array(contents),
+        ...(transferStage === true ? { transferStage } : {}),
       });
       return outcome.kind === "proofWorkspaceCreateResult" ? outcome.value : invalid();
     },
     async createSshOwnerWorkspaceDirectory(input) {
       requireTarget(input);
-      const { workspaceRoot, relativePath } = input;
+      const { workspaceRoot, relativePath, transferStage } = input;
       const outcome = await execute({
         kind: "proofWorkspaceCreateDirectory",
         workspaceRoot,
         relativePath,
+        ...(transferStage === true ? { transferStage } : {}),
       });
       if (outcome.kind !== "proofWorkspaceEntryMutation") return invalid();
       if (outcome.value === "created" || outcome.value === "alreadyExists") return outcome.value;
@@ -307,12 +310,13 @@ export function makeSshOwnerClientWorkspaceClient(
     },
     async deleteSshOwnerWorkspaceEntry(input) {
       requireTarget(input);
-      const { workspaceRoot, relativePath, expectedDirectory } = input;
+      const { workspaceRoot, relativePath, expectedDirectory, transferStage } = input;
       const outcome = await execute({
         kind: "proofWorkspaceDeleteEntry",
         workspaceRoot,
         relativePath,
         expectedDirectory,
+        ...(transferStage === true ? { transferStage } : {}),
       });
       if (outcome.kind !== "proofWorkspaceEntryMutation") return invalid();
       if (outcome.value === "deleted" || outcome.value === "notFound") return outcome.value;

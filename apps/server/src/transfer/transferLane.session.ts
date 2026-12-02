@@ -1,0 +1,197 @@
+import { randomUUID } from "node:crypto";
+import { dirname, relative, resolve, sep } from "node:path";
+
+import type { RemoteAgentTransferFrame } from "../remote-agent/remoteAgentProtocol.transfer.ts";
+import {
+  TRANSFER_CREDIT_WINDOW_BYTES,
+  TRANSFER_MAX_ENTRIES,
+  TRANSFER_MAX_TOTAL_BYTES,
+} from "@bigbud/contracts/transfer/transfer.limits.ts";
+import type { TransferAgentLane } from "./transferLane.ts";
+import type { ResolvedTransferEndpoint, ResolvedTransferSpec } from "./transferResolvedSpec.ts";
+
+const encoder = new TextEncoder();
+const TRANSFER_REQUEST_TIMEOUT_MS = 30_000;
+const TRANSFER_SOURCE_SCAN_TIMEOUT_MS = 5 * 60_000;
+const transferIdBytes = (id: string) => Buffer.from(id, "hex");
+const requestSignal = (signal?: AbortSignal, timeoutMs = TRANSFER_REQUEST_TIMEOUT_MS) => {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+};
+
+export interface LaneSession {
+  readonly lane: TransferAgentLane;
+  readonly workspaceHandle: string;
+  readonly root: string;
+  readonly relativePaths: ReadonlyArray<string>;
+}
+
+export async function openTransferWorkspace(
+  lane: TransferAgentLane,
+  endpoint: ResolvedTransferEndpoint,
+  transferId: string,
+  role: "sender" | "receiver",
+  signal?: AbortSignal,
+  terminalPlacement = false,
+): Promise<LaneSession> {
+  const resolved = resolveEndpoint(endpoint, role);
+  if (role === "receiver" && terminalPlacement) {
+    const destination =
+      endpoint.kind === "workspace"
+        ? resolve(resolved.root, resolved.relativePaths[0] ?? ".")
+        : resolved.root;
+    return {
+      lane,
+      workspaceHandle: "",
+      root: dirname(destination),
+      relativePaths: [destination],
+    };
+  }
+  const { root, relativePaths } = resolved;
+  const workspaceHandle = `xfer-${transferId}-${role}`;
+  const requestId = randomUUID();
+  const response = await lane.request(
+    {
+      type: "workspaceOpenRequest",
+      value: { requestId, workspaceHandle, root },
+    },
+    (frame) => frame.type === "workspaceOpenResponse" && frame.value.requestId === requestId,
+    requestSignal(signal),
+  );
+  if (response.type !== "workspaceOpenResponse")
+    throw new Error("Invalid workspace open response.");
+  if (response.value.workspaceHandle !== workspaceHandle) {
+    throw new Error("Workspace open response handle does not match the request.");
+  }
+  if (!response.value.accepted) {
+    throw Object.assign(
+      new Error(
+        response.value.errorMessage || response.value.errorCode || "Workspace open failed.",
+      ),
+      { code: response.value.errorCode },
+    );
+  }
+  return { lane, workspaceHandle, root, relativePaths };
+}
+
+export async function openTransferReceiver(
+  session: LaneSession,
+  spec: ResolvedTransferSpec,
+  resume: boolean,
+  signal?: AbortSignal,
+): Promise<RemoteAgentTransferFrame> {
+  const requestId = randomUUID();
+  const placement = spec.placement === "terminalStaging" ? 2 : 1;
+  const request: RemoteAgentTransferFrame = {
+    type: "transferOpenRequest",
+    value: {
+      requestId,
+      transferId: transferIdBytes(spec.transferId),
+      role: 2,
+      workspaceHandle: session.workspaceHandle,
+      destination: encoder.encode(session.relativePaths[0] ?? "."),
+      sources: [],
+      placement,
+      resume,
+      limits: {
+        maxEntries: TRANSFER_MAX_ENTRIES,
+        maxTotalBytes: TRANSFER_MAX_TOTAL_BYTES,
+        creditBytes: TRANSFER_CREDIT_WINDOW_BYTES,
+      },
+    },
+  };
+  const response = await session.lane.request(
+    request,
+    (frame) => frame.type === "transferOpenResponse" && frame.value.requestId === requestId,
+    requestSignal(signal),
+  );
+  if (response.type !== "transferOpenResponse")
+    throw new Error("Invalid transfer receiver response.");
+  assertOpenSucceeded(response, transferIdBytes(spec.transferId));
+  return response;
+}
+
+export async function openTransferSender(
+  session: LaneSession,
+  spec: ResolvedTransferSpec,
+  receiverResponse: RemoteAgentTransferFrame,
+  resume: boolean,
+  signal?: AbortSignal,
+): Promise<RemoteAgentTransferFrame> {
+  if (receiverResponse.type !== "transferOpenResponse") throw new Error("Receiver is not open.");
+  if (!Buffer.from(receiverResponse.value.transferId).equals(transferIdBytes(spec.transferId))) {
+    throw new Error("Receiver transfer ID does not match the source request.");
+  }
+  const requestId = randomUUID();
+  const request: RemoteAgentTransferFrame = {
+    type: "transferOpenRequest",
+    value: {
+      requestId,
+      transferId: transferIdBytes(spec.transferId),
+      role: 1,
+      workspaceHandle: session.workspaceHandle,
+      destination: new Uint8Array(),
+      sources: session.relativePaths.map((path) => encoder.encode(path)),
+      placement: 1,
+      resume,
+      limits: {
+        maxEntries: TRANSFER_MAX_ENTRIES,
+        maxTotalBytes: TRANSFER_MAX_TOTAL_BYTES,
+        creditBytes: TRANSFER_CREDIT_WINDOW_BYTES,
+      },
+    },
+  };
+  const response = await session.lane.request(
+    request,
+    (frame) => frame.type === "transferOpenResponse" && frame.value.requestId === requestId,
+    requestSignal(signal, TRANSFER_SOURCE_SCAN_TIMEOUT_MS),
+  );
+  if (response.type !== "transferOpenResponse")
+    throw new Error("Invalid transfer sender response.");
+  assertOpenSucceeded(response, transferIdBytes(spec.transferId));
+  return response;
+}
+
+export function resolveEndpoint(
+  endpoint: ResolvedTransferEndpoint,
+  role: "sender" | "receiver",
+): { readonly root: string; readonly relativePaths: ReadonlyArray<string> } {
+  if (endpoint.kind === "workspace") {
+    return { root: endpoint.workspaceRoot, relativePaths: endpoint.relativePaths };
+  }
+  if (role === "receiver") {
+    return { root: resolve(endpoint.paths[0]!), relativePaths: [""] };
+  }
+  const paths = endpoint.paths;
+  const root = commonParent(paths);
+  return {
+    root,
+    relativePaths: paths.map((path) => relative(root, path).split(sep).join("/")),
+  };
+}
+
+function commonParent(paths: ReadonlyArray<string>): string {
+  let root = dirname(paths[0]!);
+  for (const path of paths.slice(1)) {
+    while (path !== root && !path.startsWith(`${root}${sep}`)) {
+      const parent = dirname(root);
+      if (parent === root) return "/";
+      root = parent;
+    }
+  }
+  return root;
+}
+
+function assertOpenSucceeded(
+  response: Extract<RemoteAgentTransferFrame, { type: "transferOpenResponse" }>,
+  expectedTransferId: Uint8Array,
+) {
+  if (!Buffer.from(response.value.transferId).equals(Buffer.from(expectedTransferId))) {
+    throw new Error("Transfer open response ID does not match the request.");
+  }
+  if (response.value.errorCode) {
+    throw Object.assign(new Error(response.value.errorMessage || response.value.errorCode), {
+      code: response.value.errorCode,
+    });
+  }
+}

@@ -25,8 +25,8 @@ import {
   WsWorktreeDeleteRpc,
   WsWorktreeSelectRpc,
 } from "./rpc.worktrees";
-
 import { WS_METHODS } from "../constants/websocket.constant";
+import { WsTransferRpcs } from "../transfer/transfer.rpc.group";
 import { TerminalRpcs } from "./rpc.terminalGroup";
 import { WsOrchestrationGetOrganizationThreadSummariesRpc } from "./rpc.organization";
 import {
@@ -239,6 +239,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerPeerPairingRpc,
   WsServerGetProviderProvisioningStatusRpc,
   WsServerProvisionProviderRpc,
+  ...WsTransferRpcs,
   WsServerRetryTextGenerationRpc,
   WsServerGetBackendDrainConsentRpc,
   WsServerDecideBackendDrainConsentRpc,

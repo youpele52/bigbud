@@ -27,6 +27,7 @@ import { desktopIpcChannels } from "../main.channels";
 import { registerCertificateChallengeHandlers } from "./ipcHandlers.certificateChallenge";
 import { registerContextMenuIpcHandler } from "./ipcHandlers.contextMenu";
 import { probeFileAccess } from "./ipcHandlers.fileAccess";
+import { registerTransferIpc } from "../transfer/transferIpc";
 
 // ---------------------------------------------------------------------------
 // Internal helpers
@@ -97,6 +98,7 @@ export interface IpcHandlerDeps extends ComputerUseIpcHandlerDeps {
 }
 
 export function registerIpcHandlers(deps: IpcHandlerDeps): void {
+  registerTransferIpc();
   const {
     PICK_FOLDER_CHANNEL,
     CONFIRM_CHANNEL,

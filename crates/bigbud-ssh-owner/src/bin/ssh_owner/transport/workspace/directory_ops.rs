@@ -1,5 +1,4 @@
 use super::{ErrorCode, PATH_WALK, Transport, process, quote, v1, validate_path};
-use bigbud_remote_agent::workspace::names::editable_relative_path;
 use std::time::{Duration, Instant};
 
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -53,9 +52,8 @@ pub(in super::super) fn create_directory(
         &operand.relative_path,
         false,
     )?;
-    // D10: a new folder may have any POSIX name except the reserved `.bigbud-` prefix and
-    // overlong components, the same rule as file creates and saves.
-    if !editable_relative_path(&operand.relative_path) {
+    // D10 remains the default; transfer stages admit exactly one private stage component.
+    if !super::transfer_stage_path::valid(&operand.relative_path, operand.transfer_stage) {
         return Err(ErrorCode::InvalidOperands);
     }
     run(
@@ -77,6 +75,9 @@ pub(in super::super) fn delete_entry(
         &operand.relative_path,
         false,
     )?;
+    if operand.transfer_stage && !super::transfer_stage_path::valid(&operand.relative_path, true) {
+        return Err(ErrorCode::InvalidOperands);
+    }
     let kind = if operand.expected_directory {
         "directory"
     } else {

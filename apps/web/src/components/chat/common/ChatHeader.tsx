@@ -18,6 +18,8 @@ import { Toggle } from "../../ui/toggle";
 import { useSidebar } from "../../ui/sidebar";
 import { OpenInPicker } from "./OpenInPicker";
 import { RightPanelToggleButton } from "./RightPanelLauncherMenu";
+import { useTransferSnapshots } from "../../transfers/transferStore";
+import { TransferInstallOffer } from "../../transfers/TransferInstallOffer";
 import { useIsThreadCompacting, useIsThreadRunning } from "../../../stores/main";
 import { HeaderBreadcrumb } from "../../layout/HeaderBreadcrumb";
 import { ContentPanelHeaderBar } from "../../layout/ContentPanelHeaderBar";
@@ -85,6 +87,7 @@ export const ChatHeader = memo(function ChatHeader({
   onSelectTerminalLayout,
   onToggleRightPanel,
 }: ChatHeaderProps) {
+  const transfers = useTransferSnapshots();
   const isThreadRunning = useIsThreadRunning(activeThreadId);
   const isThreadCompacting = useIsThreadCompacting(activeThreadId);
   const { open: sidebarOpen, toggleSidebar } = useSidebar();
@@ -115,6 +118,7 @@ export const ChatHeader = memo(function ChatHeader({
       }
       actions={
         <>
+          <TransferInstallOffer snapshots={transfers} />
           {resolvedIsProjectThread &&
             activeProjectScripts &&
             activeProjectScripts.length > 0 &&

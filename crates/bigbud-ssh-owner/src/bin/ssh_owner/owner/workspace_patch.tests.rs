@@ -97,6 +97,19 @@ fn upload_ids_are_bound_to_the_root_and_the_binding() {
 }
 
 #[test]
+fn upload_id_binding_matches_the_typescript_transfer_client_vector() {
+    let patch = PatchBinding {
+        path: ".bigbud-xfer-00000000000000000000000000000000".into(),
+        base_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855".into(),
+        base_size: 0,
+        result_sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".into(),
+        result_size: 3,
+        edits: vec![edit(0, 0, 3)],
+    };
+    assert_eq!(digest8("/workspace", &patch), "19ffc1c9a0f47eb9");
+}
+
+#[test]
 fn refusals_map_to_the_wire_with_their_details() {
     let id = "00".repeat(16);
     let conflict = refused(&id, None, &Refused::Conflict(Some("ab".repeat(32))));

@@ -25,6 +25,8 @@ export const TERMINAL_PASTE_TIMEOUT_MS = 120_000;
 export interface TerminalFileDelivery {
   /** Lands every item as an absolute path, in order, ahead of anything typed afterwards. */
   readonly deliver: (plan: TerminalPastePlan) => void;
+  /** Delivers paths produced by a transfer while preserving the existing deferred-input guards. */
+  readonly deliverPaths: (paths: Promise<ReadonlyArray<string>>) => void;
 }
 
 export interface TerminalPasteGesture {
@@ -141,6 +143,20 @@ export function attachTerminalPaste(options: AttachTerminalPasteOptions): () => 
   };
 
   const delivery: TerminalFileDelivery = {
+    deliverPaths: (paths) => {
+      if (!options.admitInput()) return;
+      terminal.focus();
+      const formatted = paths.then((resolved) =>
+        resolved.length > 0
+          ? formatTerminalPathPastes(
+              resolved,
+              options.readDropPathMode(),
+              terminal.modes.bracketedPasteMode,
+            )
+          : null,
+      );
+      options.enqueueDeferred(formatted, TERMINAL_PASTE_TIMEOUT_MS + 5_000);
+    },
     deliver: (plan) => {
       if (plan.kind === "passthrough") return;
       if (plan.kind === "reject") {

@@ -16,6 +16,7 @@ message WorkspaceCreate {
   string workspace_root = 1;
   string relative_path = 2;
   bytes contents = 3; // At most 48 KiB, including empty.
+  bool transfer_stage = 4;
 }
 
 message WorkspaceCreateResult {
@@ -31,6 +32,7 @@ message WorkspaceCreateResult {
 message WorkspaceCreateDirectory {
   string workspace_root = 1;
   string relative_path = 2;
+  bool transfer_stage = 3;
 }
 
 message WorkspaceDeleteEntry {
@@ -38,6 +40,8 @@ message WorkspaceDeleteEntry {
   string relative_path = 2;
   // The kind the user confirmed. A different real entry is refused.
   bool expected_directory = 3;
+  // Set only by internal transfer cleanup for one validated `.bigbud-xfer-<32hex>` stage.
+  bool transfer_stage = 4;
 }
 
 message WorkspaceEntryMutation {
@@ -226,6 +230,7 @@ message WorkspacePatchRequest {
   // Part only: where `data` (1..48 KiB) starts in the inserted bytes; at most what is held.
   uint64 offset = 10;
   bytes data = 11;
+  bool transfer_stage = 12;
 }
 
 // Why a step refused. Nothing was published by any refusal except `OUTCOME_UNKNOWN`, which

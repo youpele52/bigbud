@@ -41,6 +41,7 @@ import { remoteAgentOwners } from "./remoteAgentOwners.ts";
 import { makeRemoteAgentInstaller } from "./remoteAgentServerLayer.installer.ts";
 import { remoteAgentInstallOperationsLayer } from "./remoteAgentInstall.operation.live.ts";
 import { makeRemoteAgentIdentityProbe } from "./remoteAgentServerLayer.identity.ts";
+import { RemoteAgentTransferProxy } from "./remoteAgentTransferProxy.ts";
 
 export { makeRemoteAgentInstaller };
 
@@ -361,6 +362,9 @@ export function makeConfiguredRemoteAgentLayers() {
     remoteAgentInstallOperationsLayer({ installer, updateCoordinator, pool: composition.pool }),
     Layer.succeed(RemoteAgentUpdateCoordinator, updateCoordinator),
     Layer.succeed(RemoteAgentRestartService, restart),
+    Layer.succeed(RemoteAgentTransferProxy, {
+      openDedicated: composition.openDedicatedTransferProxy,
+    }),
   );
   return {
     services,

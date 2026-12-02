@@ -6,6 +6,9 @@ export interface FilesPanelDragEntry {
   name: string;
   path: string;
   entryKind: "file" | "directory";
+  /** Remote identity is additive; absent values keep legacy same-host drags unchanged. */
+  executionTargetId?: string;
+  workspaceRoot?: string;
 }
 
 export function serializeFilesPanelDragEntry(entry: FilesPanelDragEntry): string {
@@ -36,10 +39,17 @@ export function parseFilesPanelDragEntry(value: string): FilesPanelDragEntry | n
     ) {
       return null;
     }
+    if (
+      (parsed.executionTargetId !== undefined && typeof parsed.executionTargetId !== "string") ||
+      (parsed.workspaceRoot !== undefined && typeof parsed.workspaceRoot !== "string")
+    )
+      return null;
     return {
       name: parsed.name,
       path: parsed.path,
       entryKind: parsed.entryKind,
+      ...(parsed.executionTargetId ? { executionTargetId: parsed.executionTargetId } : {}),
+      ...(parsed.workspaceRoot ? { workspaceRoot: parsed.workspaceRoot } : {}),
     };
   } catch {
     return null;

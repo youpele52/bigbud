@@ -1,5 +1,5 @@
 import { decodeMessage, WireWriter } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
-import { validRelativeOperand } from "./sshOwnerClient.codec.workspace.ts";
+import { validTransferStageOperand } from "./sshOwnerClient.codec.workspace.ts";
 import {
   bytesValue,
   invalid,
@@ -74,6 +74,7 @@ export interface WorkspacePatchOperation {
   /** `part` only. */
   readonly offset?: number;
   readonly data?: Uint8Array;
+  readonly transferStage?: boolean;
 }
 
 export interface WorkspacePatchState {
@@ -134,7 +135,7 @@ export function writeWorkspacePatchOperation(
   const id = operation.uploadId;
   if (
     !validRoot(operation.workspaceRoot) ||
-    !validRelativeOperand(operation.relativePath) ||
+    !validTransferStageOperand(operation.relativePath, operation.transferStage === true) ||
     step < 1 ||
     (id !== undefined && id.byteLength !== 16) ||
     (id === undefined && operation.step !== "begin")
@@ -145,6 +146,7 @@ export function writeWorkspacePatchOperation(
   operands.fieldString(2, operation.relativePath);
   operands.fieldUint(3, step);
   if (id) operands.fieldBytes(4, id);
+  if (operation.transferStage === true) operands.fieldUint(12, 1);
   if (operation.step === "begin") {
     if (!operation.binding) throw new SshOwnerClientOwnerError("invalidOperands");
     writeBinding(operands, operation.binding);

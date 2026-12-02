@@ -50,6 +50,7 @@ import {
   RemoteAgentInstallerService,
 } from "../remote-agent/remoteAgentServerLayer.ts";
 import { RemoteAgentRestartService } from "../remote-agent/remoteAgentRestart.ts";
+import { RemoteAgentTransferProxy } from "../remote-agent/remoteAgentTransferProxy.ts";
 import { RemoteAgentInstallOperationsService } from "../remote-agent/remoteAgentInstall.operation.live.ts";
 import { ProjectSetupScriptRunner } from "../project/Services/ProjectSetupScriptRunner";
 import { makeBootstrapWorktreeIdentityResolver } from "./wsBootstrap.identity.ts";
@@ -118,6 +119,7 @@ export const makeWsRpcContext = (
       RemoteAgentInstallOperationsService,
     );
     const remoteAgentRestart = yield* Effect.serviceOption(RemoteAgentRestartService);
+    const remoteAgentTransferProxy = yield* Effect.serviceOption(RemoteAgentTransferProxy);
     const remoteAgentUpdateCoordinator = yield* Effect.serviceOption(RemoteAgentUpdateCoordinator);
     const config = yield* ServerConfig;
     const lifecycleEvents = yield* ServerLifecycleEvents;
@@ -371,6 +373,7 @@ export const makeWsRpcContext = (
       remoteAgentInstaller: Option.getOrUndefined(remoteAgentInstaller),
       remoteAgentInstallOperations: Option.getOrUndefined(remoteAgentInstallOperations),
       remoteAgentRestart: Option.getOrUndefined(remoteAgentRestart),
+      remoteAgentTransferProxy: Option.getOrUndefined(remoteAgentTransferProxy),
       remoteAgentUpdateCoordinator: Option.getOrUndefined(remoteAgentUpdateCoordinator) as
         | RemoteAgentUpdateCoordinatorShape
         | undefined,

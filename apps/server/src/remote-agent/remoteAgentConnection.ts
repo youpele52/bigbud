@@ -4,6 +4,7 @@ import {
   finishRemoteAgentGracefulClose,
 } from "./remoteAgentConnection.process.ts";
 import { requestRemoteFrame, type FrameWaiter } from "./remoteAgentConnection.request";
+import { nextRemoteAgentFrame } from "./remoteAgentConnection.nextFrame.ts";
 import {
   openOwnedRemoteAgentProxy,
   REMOTE_AGENT_PROXY_CLOSE_TIMEOUT_MS,
@@ -234,13 +235,19 @@ export class RemoteAgentConnection {
     });
   }
 
-  async nextFrame(matches?: (frame: RemoteAgentFrame) => boolean): Promise<RemoteAgentFrame> {
-    const queued = matches ? this.inbox.takeUnclaimed(matches) : this.inbox.takeUnwaited();
-    if (queued) return queued;
-    if (this.failure) throw this.failure;
-    if (this.closed) throw new RemoteAgentConnectionError("Remote agent connection is closed.");
-    return new Promise<RemoteAgentFrame>((resolve, reject) => {
-      this.inbox.waiters.push(matches ? { resolve, reject, matches } : { resolve, reject });
+  nextFrame(
+    matches?: (frame: RemoteAgentFrame) => boolean,
+    signal?: AbortSignal,
+  ): Promise<RemoteAgentFrame> {
+    return nextRemoteAgentFrame({
+      inbox: this.inbox,
+      failure: this.failure,
+      ...(this.closed
+        ? { closedError: new RemoteAgentConnectionError("Remote agent connection is closed.") }
+        : {}),
+      cancelledError: new RemoteAgentConnectionError("Frame observation cancelled."),
+      ...(matches ? { matches } : {}),
+      ...(signal ? { signal } : {}),
     });
   }
 

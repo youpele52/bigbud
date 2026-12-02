@@ -39,6 +39,16 @@ export const WS_METHODS = {
   projectsEntryActions: "projects.entryActions",
   projectsCreateDirectory: "projects.createDirectory",
   projectsDeleteEntry: "projects.deleteEntry",
+  transfersStart: "transfers.start",
+  transfersBeginBrowserUpload: "transfers.beginBrowserUpload",
+  transfersPause: "transfers.pause",
+  transfersResume: "transfers.resume",
+  transfersCancel: "transfers.cancel",
+  transfersList: "transfers.list",
+  transfersSubscribe: "transfers.subscribe",
+  transfersUploadPart: "transfers.uploadPart",
+  transfersRemoveTransferFiles: "transfers.removeTransferFiles",
+  transfersGetPublishedGrant: "transfers.getPublishedGrant",
 
   // Notes methods
   notesList: "notes.list",

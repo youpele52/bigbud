@@ -91,11 +91,13 @@ export interface SshOwnerWorkspaceIndexOperation extends WorkspaceRoot {
 export interface SshOwnerClientWorkspaceWriteInput extends WorkspacePaths {
   readonly executionTargetId: string;
   readonly contents: Uint8Array;
+  readonly transferStage?: boolean;
 }
 
 export interface SshOwnerWorkspaceWriteOperation extends WorkspacePaths {
   readonly kind: "proofWorkspaceWrite" | "proofWorkspaceCreate";
   readonly contents: Uint8Array;
+  readonly transferStage?: boolean;
 }
 
 export interface SshOwnerClientWorkspaceIndex {
@@ -151,6 +153,19 @@ const normalRelativePath = (path: string) =>
   validPathOperand(path) && !hasUnpairedSurrogate(path) && path.split("/").every(normalComponent);
 export const validRelativeOperand = (path: string) =>
   normalRelativePath(path) && !path.startsWith("\\") && !hasDrivePrefix(path);
+
+const editableComponent = (part: string) =>
+  Buffer.byteLength(part) <= 255 && !part.includes("\\") && !/^\.bigbud-/i.test(part);
+
+export const validTransferStageOperand = (path: string, transferStage = false) => {
+  if (!validRelativeOperand(path)) return false;
+  const parts = path.split("/");
+  const stages = parts.filter((part) => /^\.bigbud-xfer-[0-9a-f]{32}$/.test(part));
+  if (!transferStage) return parts.every(editableComponent);
+  return (
+    stages.length === 1 && parts.every((part) => part === stages[0] || editableComponent(part))
+  );
+};
 
 export function writeWorkspaceRoot(
   writer: WireWriter,
@@ -215,7 +230,10 @@ export function writeWorkspaceWrite(
   const { relativePath, contents } = operation;
   if (
     typeof relativePath !== "string" ||
-    !validRelativeOperand(relativePath) ||
+    !validTransferStageOperand(
+      relativePath,
+      operation.kind === "proofWorkspaceCreate" && operation.transferStage === true,
+    ) ||
     !isWorkspaceWriteContents(contents)
   ) {
     throw new SshOwnerClientOwnerError("invalidOperands");
@@ -223,6 +241,8 @@ export function writeWorkspaceWrite(
   writeWorkspaceRoot(writer, operation);
   writer.fieldString(2, relativePath);
   writer.fieldBytes(3, contents);
+  if (operation.kind === "proofWorkspaceCreate" && operation.transferStage === true)
+    writer.fieldUint(4, 1);
 }
 
 export function readWorkspaceSnapshot(bytes: Uint8Array): string {
