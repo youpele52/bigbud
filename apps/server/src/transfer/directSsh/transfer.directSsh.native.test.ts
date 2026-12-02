@@ -166,6 +166,96 @@ describe("Direct SSH production-owner transfer qualification", () => {
     240_000,
   );
 
+  it.skipIf(!enabled)(
+    "recovers when a directory is inserted between publication rename and verification",
+    async () => {
+      await runNativeTests(async (owner, { root, targetId }) => {
+        const relativePath = `m4-publish-race-${randomBytes(8).toString("hex")}.txt`;
+        const input = { executionTargetId: targetId, workspaceRoot: root, relativePath };
+        const source = Buffer.from("staged upload survives a directory nesting race\n");
+        let raced = false;
+        let temporaryDirectory: string | undefined;
+        const raceOwner = Object.assign(Object.create(owner) as typeof owner, {
+          renameWorkspaceEntry: async (
+            request: Parameters<typeof owner.renameWorkspaceEntry>[0],
+          ) => {
+            const moved = await owner.renameWorkspaceEntry(request);
+            if (raced || moved !== "done") return moved;
+            raced = true;
+            const stagedName = request.relativePath.split("/").at(-1)!;
+            temporaryDirectory = `${relativePath}.race-${randomBytes(8).toString("hex")}`;
+            await owner.createSshOwnerWorkspaceDirectory({
+              ...input,
+              relativePath: temporaryDirectory,
+            });
+            expect(
+              await owner.renameWorkspaceEntry({
+                ...request,
+                relativePath: request.destinationPath,
+                destinationPath: `${temporaryDirectory}/${stagedName}`,
+              }),
+            ).toBe("done");
+            expect(
+              await owner.createSshOwnerWorkspaceDirectory({
+                ...input,
+                relativePath: request.destinationPath,
+              }),
+            ).toBe("created");
+            expect(
+              await owner.renameWorkspaceEntry({
+                ...request,
+                relativePath: `${temporaryDirectory}/${stagedName}`,
+                destinationPath: `${request.destinationPath}/${stagedName}`,
+              }),
+            ).toBe("done");
+            await owner.deleteSshOwnerWorkspaceEntry({
+              ...input,
+              relativePath: temporaryDirectory,
+              expectedDirectory: true,
+            });
+            return moved;
+          },
+        });
+        try {
+          const result = await uploadDirectSshFile(raceOwner, input, {
+            sizeBytes: source.length,
+            openChunks: async function* () {
+              yield source;
+            },
+          });
+          expect(raced).toBe(true);
+          expect(result.relativePath).toBe(relativePath.replace(/\.txt$/u, " (2).txt"));
+          expect(result.warning).toMatchObject({
+            code: "DIRECT_SSH_NEST_RACE",
+            entryPath: expect.stringMatching(/m4-publish-race-[^/]+\.txt\/.bigbud-xfer-/u),
+          });
+          expect(await owner.workspaceEntryInfo({ ...input, relativePath })).toMatchObject({
+            kind: "directory",
+          });
+          const published = await owner.readSshOwnerWorkspaceFile({
+            ...input,
+            relativePath: result.relativePath,
+            kind: "range",
+            offset: 0,
+            maxBytes: source.length,
+          });
+          expect(Buffer.from(published.data)).toEqual(source);
+        } finally {
+          for (const [path, expectedDirectory] of [
+            [relativePath, true],
+            [relativePath.replace(/\.txt$/u, " (2).txt"), false],
+            ...(temporaryDirectory ? [[temporaryDirectory, true] as const] : []),
+          ] as const) {
+            await owner
+              .deleteSshOwnerWorkspaceEntry({ ...input, relativePath: path, expectedDirectory })
+              .catch(() => undefined);
+          }
+        }
+      });
+    },
+    240_000,
+  );
+
   it("refuses files larger than 256 MiB with the agent-install remedy", () => {
     expect(() => assertDirectSshFileSize("large.bin", DIRECT_SSH_MAX_FILE_BYTES + 1)).toThrow(
       expect.objectContaining({ code: "DIRECT_SSH_TOO_LARGE" }),

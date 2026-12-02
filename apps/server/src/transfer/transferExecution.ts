@@ -9,12 +9,13 @@ import type { RemoteAgentTransferFrame } from "../remote-agent/remoteAgentProtoc
 import type { TransferJobEvent } from "./transferJob.state.ts";
 import { TransferExecutionActiveFiles } from "./transferExecution.activeFiles.ts";
 import { sample } from "./transferExecution.progress.ts";
-import { toPublished } from "./transferExecution.paths.ts";
+import { mergeSourceEndpoints, toPublished } from "./transferExecution.paths.ts";
 import { relayTransfer } from "./transferRelay.ts";
 import {
   openTransferReceiver,
   openTransferSender,
   openTransferWorkspace,
+  transferReceiverRoot,
 } from "./transferLane.session.ts";
 import {
   openLocalTransferLane,
@@ -101,13 +102,13 @@ export async function runTransferExecution(options: TransferExecutionOptions): P
       abort.signal,
       spec.placement === "terminalStaging",
     );
-    const destinationRoot = receiverSession.root;
     const receiverOpen = await openTransferReceiver(
       receiverSession,
       spec,
       options.resume,
       abort.signal,
     );
+    const destinationRoot = transferReceiverRoot(receiverSession, spec, receiverOpen);
     if (
       options.reconcileUnknown &&
       (await reconcileBeforeRelay(
@@ -209,37 +210,6 @@ export async function runTransferExecution(options: TransferExecutionOptions): P
   }
 }
 
-function mergeSourceEndpoints(sources: ResolvedTransferSpec["sources"]): ResolvedTransferEndpoint {
-  const first = sources[0];
-  if (!first || sources.some((source) => source.kind !== first.kind)) {
-    throw new Error("Transfer sources must share one resolved endpoint kind.");
-  }
-  if (first.kind === "local") {
-    return {
-      kind: "local",
-      paths: sources.flatMap((source) => (source.kind === "local" ? source.paths : [])),
-    };
-  }
-  if (
-    sources.some(
-      (source) =>
-        source.kind !== "workspace" ||
-        source.executionTargetId !== first.executionTargetId ||
-        source.workspaceRoot !== first.workspaceRoot,
-    )
-  ) {
-    throw new Error("Transfer sources must share one authorized workspace root.");
-  }
-  return {
-    kind: "workspace",
-    executionTargetId: first.executionTargetId,
-    workspaceRoot: first.workspaceRoot,
-    relativePaths: sources.flatMap((source) =>
-      source.kind === "workspace" ? source.relativePaths : [],
-    ),
-  };
-}
-
 async function openEndpointLane(
   endpoint: ResolvedTransferEndpoint,
   proxy: RemoteAgentTransferProxyShape,
@@ -261,39 +231,26 @@ async function reconcileBeforeRelay(
   callbacks: TransferExecutionCallbacks,
 ): Promise<boolean> {
   const status = await requestStatus(receiver, transferId);
-  if (status.value.state === 4) {
-    const response = await requestControl(receiver, transferId, 3);
-    if (response.value.errorCode)
-      throw new Error(response.value.errorMessage || response.value.errorCode);
-    await callbacks.publish(toPublished(response, destinationRoot, new Map()), hasWarnings);
-    await callbacks.transition({ type: "statusCommitted", hasWarnings });
-    return true;
-  }
-  if (status.value.errorCode === "TRANSFER_UNKNOWN") {
-    await callbacks.transition({ type: "statusUnknown" });
-    return true;
-  }
-  if (status.value.errorCode) {
+  if (status.value.errorCode && status.value.errorCode !== "TRANSFER_UNKNOWN") {
     throw new Error(status.value.errorMessage || status.value.errorCode);
   }
-  if (status.value.state === 1) {
+  if (!status.value.errorCode && status.value.state === 1 && status.value.resume) {
     await callbacks.transition({ type: "statusUncommitted" });
     return false;
   }
-  if (status.value.state === 3) {
-    await callbacks.transition({ type: "statusUncommitted" });
-    try {
-      const response = await requestControl(receiver, transferId, 3);
-      if (response.value.errorCode)
-        throw new Error(response.value.errorMessage || response.value.errorCode);
+  if (!status.value.errorCode && (status.value.state === 3 || status.value.state === 4)) {
+    const response = await requestControl(receiver, transferId, 3);
+    if (!response.value.errorCode) {
       await callbacks.publish(toPublished(response, destinationRoot, new Map()), hasWarnings);
-      await callbacks.transition({ type: "commitAcknowledged", hasWarnings });
-    } catch {
-      await callbacks.transition({ type: "commitOutcomeUnknown" });
+      await callbacks.transition({ type: "statusCommitted", hasWarnings });
+      return true;
     }
-    return true;
+    if (!["TRANSFER_UNKNOWN", "INVALID_ARGUMENT"].includes(response.value.errorCode)) {
+      throw new Error(response.value.errorMessage || response.value.errorCode);
+    }
   }
-  return false;
+  await callbacks.transition({ type: "statusUnknown" });
+  return true;
 }
 
 async function commitWithReconciliation(
@@ -321,7 +278,10 @@ async function commitWithReconciliation(
   } catch {
     return;
   }
-  if (status.value.errorCode === "TRANSFER_UNKNOWN") {
+  if (
+    status.value.errorCode === "TRANSFER_UNKNOWN" ||
+    (!status.value.errorCode && status.value.state === 1 && !status.value.resume)
+  ) {
     await callbacks.transition({ type: "statusUnknown" });
     return;
   }

@@ -269,10 +269,7 @@ export function TransferPanel({ onClose }: { onClose: () => void }) {
     }
   };
   return (
-    <section
-      aria-label="Transfers"
-      className="absolute right-3 top-12 z-40 w-80 rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg"
-    >
+    <section aria-label="Transfers" className="w-full rounded-lg p-3 text-popover-foreground">
       <header className="mb-2 flex items-center justify-between">
         <h2 className="text-sm font-medium">Transfers</h2>
         <div className="flex gap-1">

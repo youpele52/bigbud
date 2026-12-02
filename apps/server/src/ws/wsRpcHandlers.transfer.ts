@@ -242,7 +242,7 @@ export const makeWsRpcTransferHandlers = (
             return yield* Effect.die(
               new TransferGrantError(
                 input.placement !== "tree"
-                  ? "Terminal staging is not supported by this transfer route."
+                  ? "Install or update the bigbud agent on this host to stage terminal uploads outside the workspace."
                   : "No supported transfer route is available for this workspace.",
               ),
             );

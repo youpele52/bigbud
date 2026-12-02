@@ -44,7 +44,7 @@ it.effect("persists transfer job snapshots and cleanup work", () =>
       published: [{ sourcePath: "source.txt", destinationPath: "source (2).txt", renamed: true }],
     };
     yield* updateTransferSnapshot(sql, snapshot, "2026-11-30T00:00:01.000Z");
-    assert.deepEqual(yield* listTransferSnapshots(sql), [snapshot]);
+    assert.deepEqual(yield* listTransferSnapshots(sql), [{ ...snapshot, activeFiles: [] }]);
     yield* enqueueTransferCleanup(sql, "target-1", transferId, "2026-11-30T00:00:02.000Z");
     assert.deepEqual(yield* listTransferCleanup(sql, "target-1"), [transferId]);
   }).pipe(Effect.provide(NodeSqliteClient.layerMemory())),

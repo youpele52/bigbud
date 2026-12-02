@@ -102,6 +102,13 @@ impl Agent {
         ));
     }
 
+    fn replay_staged_manifest(&mut self, manifest: &v1::Frame, transfer_id: &[u8; 16]) {
+        self.send(manifest);
+        assert!(
+            matches!(self.receive().payload, Some(v1::frame::Payload::TransferFileResult(result)) if result.transfer_id == transfer_id && result.index == 0 && result.state == 1 && result.error_code.is_empty())
+        );
+    }
+
     fn stop(&mut self) {
         if self.child.try_wait().unwrap().is_none() {
             let _killed = self.child.kill();
@@ -146,6 +153,20 @@ fn open_request(
 
 #[test]
 fn two_ephemeral_agents_upload_resume_after_receiver_restart_and_cancel() {
+    exercise_restart(false, false);
+}
+
+#[test]
+fn legacy_receiver_replays_same_manifest_after_restart_but_refuses_cold_commit() {
+    exercise_restart(false, true);
+}
+
+#[test]
+fn cold_terminal_commit_returns_the_published_absolute_path() {
+    exercise_restart(true, false);
+}
+
+fn exercise_restart(terminal: bool, legacy: bool) {
     let root = TestRoot::new();
     let sender_home = root.0.join("sender-home");
     let receiver_home = root.0.join("receiver-home");
@@ -179,11 +200,21 @@ fn two_ephemeral_agents_upload_resume_after_receiver_restart_and_cancel() {
         Some(v1::frame::Payload::TransferOpenResponse(_))
     ));
     let manifest_frame = sender.receive();
-    let manifest = match manifest_frame.payload.as_ref() {
-        Some(v1::frame::Payload::TransferManifest(manifest)) => (**manifest).clone(),
-        _ => panic!("sender manifest frame"),
+    assert!(matches!(
+        manifest_frame.payload,
+        Some(v1::frame::Payload::TransferManifest(_))
+    ));
+    let receiver_open = |resume| {
+        let mut frame = open_request(&transfer_id, 2, b"dest", Vec::new(), resume);
+        if terminal
+            && let Some(v1::frame::Payload::TransferOpenRequest(request)) = &mut frame.payload
+        {
+            request.placement = 2;
+            request.workspace_handle.clear();
+        }
+        frame
     };
-    receiver.send(&open_request(&transfer_id, 2, b"dest", Vec::new(), false));
+    receiver.send(&receiver_open(false));
     assert!(matches!(
         receiver.receive().payload,
         Some(v1::frame::Payload::TransferOpenResponse(_))
@@ -216,14 +247,14 @@ fn two_ephemeral_agents_upload_resume_after_receiver_restart_and_cancel() {
 
     let mut resumed_receiver = Agent::spawn(&receiver_home);
     resumed_receiver.hello_and_open_workspace(&destination_root);
-    resumed_receiver.send(&open_request(&transfer_id, 2, b"dest", Vec::new(), true));
+    resumed_receiver.send(&receiver_open(true));
     assert!(matches!(
         resumed_receiver.receive().payload,
         Some(v1::frame::Payload::TransferOpenResponse(response)) if response.resume.is_some()
     ));
-    resumed_receiver.send(&v1::Frame {
-        payload: Some(v1::frame::Payload::TransferManifest(Box::new(manifest))),
-    });
+    sender.stop();
+    fs::remove_file(source_root.join("payload.txt")).unwrap();
+    fs::write(destination_root.join("dest/payload.txt"), b"prior").unwrap();
     let commit_id = [0x72; 16];
     resumed_receiver.send(&open_request(&commit_id, 2, b"dest", Vec::new(), false));
     assert!(matches!(
@@ -243,7 +274,7 @@ fn two_ephemeral_agents_upload_resume_after_receiver_restart_and_cancel() {
         resumed_receiver.receive().payload,
         Some(v1::frame::Payload::TransferControlResponse(response)) if response.state == 5
     ));
-    resumed_receiver.send(&v1::Frame {
+    let commit = v1::Frame {
         payload: Some(v1::frame::Payload::TransferControlRequest(Box::new(
             v1::TransferControlRequest {
                 request_id: "commit".to_owned(),
@@ -251,13 +282,72 @@ fn two_ephemeral_agents_upload_resume_after_receiver_restart_and_cancel() {
                 action: 3,
             },
         ))),
-    });
-    assert!(matches!(
-        resumed_receiver.receive().payload,
-        Some(v1::frame::Payload::TransferControlResponse(response)) if response.state == 4
-    ));
+    };
+    if !terminal {
+        let map = destination_root.join(format!("dest/.bigbud-xfer-{}/path-map", "71".repeat(16)));
+        let original = fs::read(&map).unwrap();
+        let mut modified = original.clone();
+        if legacy {
+            modified.get_mut(..8).unwrap().copy_from_slice(b"BBXPATH1");
+            modified.truncate(61);
+        } else {
+            let last_path_byte = modified.len() - 5;
+            *modified.get_mut(last_path_byte).unwrap() ^= 1;
+        }
+        fs::write(&map, modified).unwrap();
+        resumed_receiver.send(&commit);
+        assert!(
+            matches!(resumed_receiver.receive().payload, Some(v1::frame::Payload::TransferControlResponse(response)) if response.error_code == "TRANSFER_UNKNOWN")
+        );
+        assert!(!destination_root.join("dest/payload (2).txt").exists());
+        if legacy {
+            resumed_receiver.replay_staged_manifest(&manifest_frame, &transfer_id);
+        } else {
+            fs::write(map, original).unwrap();
+        }
+    }
+    resumed_receiver.send(&commit);
+    let receipt = resumed_receiver.receive();
+    assert!(
+        matches!(&receipt.payload, Some(v1::frame::Payload::TransferControlResponse(response)) if response.state == 4 && response.published.len() == 1 && response.published.first().unwrap().renamed != terminal),
+        "{receipt:?}"
+    );
+    resumed_receiver.stop();
+    let mut fresh = Agent::spawn(&receiver_home);
+    fresh.hello_and_open_workspace(&destination_root);
+    fresh.send(&receiver_open(true));
+    assert!(
+        matches!(fresh.receive().payload, Some(v1::frame::Payload::TransferOpenResponse(response)) if response.resume.is_some())
+    );
+    if legacy {
+        fresh.replay_staged_manifest(&manifest_frame, &transfer_id);
+    }
+    fresh.send(&commit);
+    assert_eq!(fresh.receive(), receipt);
+    if terminal {
+        let published = receiver_home
+            .join(format!(
+                ".bigbud/transfers/dest/{}/payload.txt",
+                "71".repeat(16)
+            ))
+            .canonicalize()
+            .unwrap();
+        assert!(
+            matches!(receipt.payload, Some(v1::frame::Payload::TransferControlResponse(response)) if response.published.first().unwrap().relative_path == published.as_os_str().as_encoded_bytes())
+        );
+        assert_eq!(
+            fs::read(published).unwrap(),
+            b"two-process transfer payload"
+        );
+        return;
+    }
     assert_eq!(
         fs::read(destination_root.join("dest/payload.txt")).unwrap(),
+        b"prior"
+    );
+    assert_eq!(
+        fs::read(destination_root.join("dest/payload (2).txt")).unwrap(),
         b"two-process transfer payload"
     );
+    assert!(!destination_root.join("dest/payload (3).txt").exists());
 }

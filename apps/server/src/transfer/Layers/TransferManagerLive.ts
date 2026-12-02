@@ -1,5 +1,7 @@
 import { Effect, Layer } from "effect";
+import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/unstable/sql/SqlClient";
+import { coldStartEvent } from "../transferManager.recovery.ts";
 
 import type { TransferSnapshot } from "@bigbud/contracts/transfer/transfer.schema.ts";
 import {
@@ -8,7 +10,6 @@ import {
   listTransferCleanup,
   getTransferPublicationRow,
   listTransferExecutionRows,
-  listTransferRecoveryRows,
   listTransferSnapshots,
   removeTransferCleanup,
   TransferJournalError,
@@ -159,48 +160,55 @@ const makeTransferManager = Effect.gen(function* () {
       return after;
     });
 
+  const recoveryLock = yield* Semaphore.make(1);
   ensureRecovered = () =>
-    Effect.gen(function* () {
-      if (recovered) return;
-      const executionRows = yield* listTransferExecutionRows(sql);
-      for (const row of executionRows) registerExecutionMetadata(row);
-      const recoveryRows = yield* listTransferRecoveryRows(sql);
-      for (const row of recoveryRows) {
-        if (["done", "doneWithWarnings", "failed", "cancelled", "expired"].includes(row.state)) {
-          transitions.set(row.transferId, { state: row.state });
-          continue;
-        }
-        yield* transition(row.transferId, { type: "pause", reason: "interrupted" });
-      }
-      recovered = true;
-      const activeTransferIds = new Set(
-        recoveryRows
-          .filter(
-            (row) =>
-              !["done", "doneWithWarnings", "failed", "cancelled", "expired"].includes(row.state),
-          )
-          .map((row) => row.transferId),
-      );
-      const directTargets = new Set(
-        executionRows.flatMap((row) =>
-          row.kind === "directSsh" && activeTransferIds.has(row.transferId)
-            ? [row.destinationTargetId ?? row.sourceTargetId].filter(
-                (target): target is string => target !== null,
+    recovered
+      ? Effect.void
+      : recoveryLock.withPermits(1)(
+          Effect.gen(function* () {
+            if (recovered) return;
+            const executionRows = yield* listTransferExecutionRows(sql);
+            const snapshots = new Map(
+              (yield* listSnapshots()).map((item) => [item.transferId, item]),
+            );
+            const directTargets = new Set<string>();
+            for (const row of executionRows) {
+              registerExecutionMetadata(row);
+              const snapshot = snapshots.get(row.transferId)!;
+              transitions.set(
+                row.transferId,
+                snapshot.reason
+                  ? { state: snapshot.state, reason: snapshot.reason }
+                  : { state: snapshot.state },
+              );
+              const event = coldStartEvent(row, snapshot, Date.now());
+              const state = event
+                ? (yield* transition(row.transferId, event)).state
+                : snapshot.state;
+              const target = row.destinationTargetId ?? row.sourceTargetId;
+              if (
+                row.kind === "directSsh" &&
+                target &&
+                (state === "paused" || state === "cancelling")
               )
-            : [],
-        ),
-      );
-      const proxy = yield* Effect.serviceOption(RemoteAgentTransferProxy);
-      yield* Effect.tryPromise({
-        try: () =>
-          Promise.all(
-            [...directTargets].map((targetId) =>
-              execution.targetConnected(targetId, proxy._tag === "Some" ? proxy.value : undefined),
-            ),
-          ).then(() => undefined),
-        catch: (cause) => executionFailure("Could not recover Direct SSH transfers.", cause),
-      });
-    });
+                directTargets.add(target);
+            }
+            recovered = true;
+            const proxy = yield* Effect.serviceOption(RemoteAgentTransferProxy);
+            yield* Effect.tryPromise({
+              try: () =>
+                Promise.all(
+                  [...directTargets].map((targetId) =>
+                    execution.targetConnected(
+                      targetId,
+                      proxy._tag === "Some" ? proxy.value : undefined,
+                    ),
+                  ),
+                ).then(() => undefined),
+              catch: (cause) => executionFailure("Could not recover Direct SSH transfers.", cause),
+            });
+          }),
+        );
 
   const runSqlEffect = Effect.runPromiseWith(yield* Effect.services());
   execution = new TransferManagerScheduler({

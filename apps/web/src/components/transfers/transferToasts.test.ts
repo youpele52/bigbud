@@ -7,7 +7,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../ui/toast", () => ({ toastManager: mocks.toast }));
 vi.mock("../remote/SshTargetLine.target", () => ({ nameSshTargetNow: mocks.nameSshTarget }));
 
-import { announceResumingTransfer, announceTransfer } from "./transferToasts";
+import type { TransferSnapshot } from "@bigbud/contracts/transfer/transfer.schema.ts";
+import {
+  announceRestartProgress,
+  announceTransfer,
+  resetResumingTransfers,
+} from "./transferToasts";
 
 const snapshot = {
   transferId: "0123456789abcdef0123456789abcdef",
@@ -22,7 +27,10 @@ const snapshot = {
 };
 
 describe("transfer toasts", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    resetResumingTransfers();
+    vi.clearAllMocks();
+  });
 
   it("uses blue progress, green success, amber warnings and red failures", () => {
     announceTransfer(snapshot);
@@ -94,10 +102,68 @@ describe("transfer toasts", () => {
     );
   });
 
-  it("announces automatic resume in blue", () => {
-    announceResumingTransfer(snapshot.transferId);
-    expect(mocks.toast.add).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "loading", title: "Resuming 1 transfers" }),
+  it("aggregates interrupted restart through queued, scanning, and running", () => {
+    const interrupted = (transferId: string): TransferSnapshot => ({
+      ...snapshot,
+      transferId,
+      state: "paused",
+      reason: "interrupted",
+    });
+    const firstId = snapshot.transferId;
+    const secondId = "1123456789abcdef0123456789abcdef";
+    const previous = new Map([
+      [firstId, interrupted(firstId)],
+      [secondId, interrupted(secondId)],
+    ]);
+    const announce = (next: TransferSnapshot) => {
+      const tracked = announceRestartProgress(previous.get(next.transferId), next);
+      announceTransfer(next, tracked);
+      previous.set(next.transferId, next);
+    };
+
+    announce({ ...snapshot, state: "queued" });
+    announce({ ...snapshot, transferId: secondId, state: "queued" });
+    announce({ ...snapshot, state: "scanning" });
+    announce({ ...snapshot, transferId: secondId, state: "scanning" });
+    announce(snapshot);
+    announce({ ...snapshot, state: "paused", reason: "interrupted" });
+    announce({ ...snapshot, state: "queued" });
+    announce({ ...snapshot, state: "scanning" });
+    announce(snapshot);
+    announce({ ...snapshot, transferId: secondId });
+
+    expect(mocks.toast.add).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        type: "loading",
+        title: "Resuming 1 transfer",
+        description: "1 queued",
+        timeout: 0,
+      }),
+    );
+    expect(mocks.toast.update).toHaveBeenCalledWith(
+      "toast-id",
+      expect.objectContaining({ type: "loading", title: "Resuming 2 transfers" }),
+    );
+    expect(mocks.toast.update).toHaveBeenCalledWith(
+      "toast-id",
+      expect.objectContaining({ type: "loading", description: "2 scanning" }),
+    );
+    expect(mocks.toast.update).toHaveBeenNthCalledWith(
+      5,
+      "toast-id",
+      expect.objectContaining({
+        type: "loading",
+        title: "Resuming 1 transfer",
+        description: "1 scanning",
+      }),
+    );
+    expect(mocks.toast.update).toHaveBeenLastCalledWith(
+      "toast-id",
+      expect.objectContaining({
+        type: "success",
+        title: "2 transfers resumed",
+        description: "Interrupted transfers are running again.",
+      }),
     );
   });
 });

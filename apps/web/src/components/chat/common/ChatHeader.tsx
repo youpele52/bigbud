@@ -20,6 +20,7 @@ import { OpenInPicker } from "./OpenInPicker";
 import { RightPanelToggleButton } from "./RightPanelLauncherMenu";
 import { useTransferSnapshots } from "../../transfers/transferStore";
 import { TransferInstallOffer } from "../../transfers/TransferInstallOffer";
+import { TransferTrayButton } from "../../transfers/TransferTrayButton";
 import { useIsThreadCompacting, useIsThreadRunning } from "../../../stores/main";
 import { HeaderBreadcrumb } from "../../layout/HeaderBreadcrumb";
 import { ContentPanelHeaderBar } from "../../layout/ContentPanelHeaderBar";
@@ -119,6 +120,7 @@ export const ChatHeader = memo(function ChatHeader({
       actions={
         <>
           <TransferInstallOffer snapshots={transfers} />
+          <TransferTrayButton />
           {resolvedIsProjectThread &&
             activeProjectScripts &&
             activeProjectScripts.length > 0 &&

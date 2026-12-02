@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
-import { dirname, relative, resolve, sep } from "node:path";
+import { createHash, randomUUID } from "node:crypto";
+import { dirname, posix, relative, resolve, sep } from "node:path";
 
 import type { RemoteAgentTransferFrame } from "../remote-agent/remoteAgentProtocol.transfer.ts";
 import {
@@ -36,16 +36,13 @@ export async function openTransferWorkspace(
 ): Promise<LaneSession> {
   const resolved = resolveEndpoint(endpoint, role);
   if (role === "receiver" && terminalPlacement) {
-    const destination =
-      endpoint.kind === "workspace"
-        ? resolve(resolved.root, resolved.relativePaths[0] ?? ".")
-        : resolved.root;
-    return {
-      lane,
-      workspaceHandle: "",
-      root: dirname(destination),
-      relativePaths: [destination],
-    };
+    if (endpoint.kind !== "workspace")
+      throw new Error("Terminal staging requires a remote workspace.");
+    const scope = createHash("sha256")
+      .update(JSON.stringify([endpoint.executionTargetId, endpoint.workspaceRoot]))
+      .digest("hex")
+      .slice(0, 32);
+    return { lane, workspaceHandle: "", root: resolved.root, relativePaths: [scope] };
   }
   const { root, relativePaths } = resolved;
   const workspaceHandle = `xfer-${transferId}-${role}`;
@@ -74,12 +71,31 @@ export async function openTransferWorkspace(
   return { lane, workspaceHandle, root, relativePaths };
 }
 
+export function transferReceiverRoot(
+  session: LaneSession,
+  spec: ResolvedTransferSpec,
+  response: Extract<RemoteAgentTransferFrame, { type: "transferOpenResponse" }>,
+): string {
+  if (spec.placement !== "terminalStaging") return session.root;
+  const root = new TextDecoder("utf-8", { fatal: true }).decode(response.value.stagingRoot);
+  const suffix = `/.bigbud/transfers/${session.relativePaths[0]}/${spec.transferId}`;
+  if (
+    !posix.isAbsolute(root) ||
+    posix.normalize(root) !== root ||
+    !root.endsWith(suffix) ||
+    Array.from(root).some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)
+  ) {
+    throw new Error("Agent returned an invalid private terminal staging directory.");
+  }
+  return root;
+}
+
 export async function openTransferReceiver(
   session: LaneSession,
   spec: ResolvedTransferSpec,
   resume: boolean,
   signal?: AbortSignal,
-): Promise<RemoteAgentTransferFrame> {
+): Promise<Extract<RemoteAgentTransferFrame, { type: "transferOpenResponse" }>> {
   const requestId = randomUUID();
   const placement = spec.placement === "terminalStaging" ? 2 : 1;
   const request: RemoteAgentTransferFrame = {

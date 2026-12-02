@@ -123,13 +123,24 @@ export async function removeOwnedTransferFiles(
 ): Promise<void> {
   const [jobs, snapshots] = await Promise.all([dependencies.listJobs(), dependencies.list()]);
   const states = new Map(snapshots.map((snapshot) => [snapshot.transferId, snapshot.state]));
+  const protectedTransferIds: ReadonlySet<string> = new Set(
+    jobs
+      .filter((job) => isTarget(job, targetId) && !isTerminal(states.get(job.transferId) ?? ""))
+      .map((job) => job.transferId),
+  );
+  const eligibleCleanup = {
+    ...dependencies,
+    listCleanup: async (cleanupTargetId: string) =>
+      (await dependencies.listCleanup(cleanupTargetId)).filter(
+        (transferId) => !protectedTransferIds.has(transferId),
+      ),
+  };
+  await processTransferCleanup(eligibleCleanup, targetId, proxy);
   if (
-    jobs.some((job) => isTarget(job, targetId) && !isTerminal(states.get(job.transferId) ?? ""))
+    (await dependencies.listCleanup(targetId)).some(
+      (transferId) => !protectedTransferIds.has(transferId),
+    )
   ) {
-    throw new Error("Transfer files cannot be removed while a transfer is active.");
-  }
-  await processTransferCleanup(dependencies, targetId, proxy);
-  if ((await dependencies.listCleanup(targetId)).length > 0) {
     throw new Error("Some owned transfer files could not be safely removed.");
   }
 }

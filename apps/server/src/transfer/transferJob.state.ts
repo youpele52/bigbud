@@ -84,6 +84,11 @@ export function reduceTransferJob(
     case "failed":
       return transition("failed", event.reason);
     case "expired":
+      if (state === "outcomeUnknown" || state === "finalizing")
+        return transition(
+          "failed",
+          "The transfer expired before publication could be confirmed. Check the destination before retrying.",
+        );
       return state === "queued" || state === "paused" ? transition("expired") : current;
   }
 }

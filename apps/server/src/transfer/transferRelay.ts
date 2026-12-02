@@ -138,6 +138,7 @@ export async function relayTransfer(input: TransferRelayInput): Promise<Transfer
         settledEntries.add(frame.value.index);
         await input.onFileSettled?.(frame.value.index, frame.value.state, frame.value.errorCode);
         if (manifestComplete && settledEntries.size >= manifestEntries) complete();
+        continue;
       }
       if (frame.type === "transferCredit" && direction === "receiver") {
         granted += frame.value.bytes;

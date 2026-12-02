@@ -30,6 +30,7 @@ export function memoryOwner() {
   const uploads = new Map<string, MemoryUpload>();
   const createDirectoryPaths: string[] = [];
   const begins: { uploadId: string; digest: string; path: string; received: number }[] = [];
+  let generatedUploadIdByte = 0;
   const childNames = (relativeDir: string) => {
     const prefix = relativeDir ? `${relativeDir}/` : "";
     const paths = [...directories, ...files.keys()];
@@ -173,7 +174,12 @@ export function memoryOwner() {
           readonly resultSha256: Uint8Array;
         };
       }) => {
-        const id = Buffer.from(input.uploadId ?? new Uint8Array()).toString("hex");
+        const uploadId =
+          input.uploadId ??
+          (input.step === "begin"
+            ? Uint8Array.from({ length: 16 }, () => ++generatedUploadIdByte)
+            : new Uint8Array());
+        const id = Buffer.from(uploadId).toString("hex");
         let upload = uploads.get(id);
         if (input.step === "begin") {
           if (!upload) {

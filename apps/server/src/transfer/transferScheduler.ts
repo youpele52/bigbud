@@ -23,6 +23,7 @@ export class TransferScheduler<T extends ScheduledTransfer> {
   private readonly suspended = new Set<string>();
   private readonly pendingResume = new Map<string, T>();
   private pumping = false;
+  private disposed = false;
   private wakeTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly capacity: number;
   private readonly now: () => number;
@@ -32,7 +33,17 @@ export class TransferScheduler<T extends ScheduledTransfer> {
     this.now = options.now ?? Date.now;
   }
 
+  dispose(): void {
+    this.disposed = true;
+    if (this.wakeTimer) clearTimeout(this.wakeTimer);
+    this.wakeTimer = undefined;
+    this.queued.clear();
+    this.pendingResume.clear();
+    this.suspended.clear();
+  }
+
   enqueue(job: T): void {
+    if (this.disposed) return;
     if (!this.suspended.has(job.transferId) && !this.active.has(job.transferId)) {
       this.queued.set(job.transferId, job);
     }
@@ -41,19 +52,19 @@ export class TransferScheduler<T extends ScheduledTransfer> {
 
   remove(transferId: string): T | undefined {
     const job = this.queued.get(transferId);
-    this.queued.delete(transferId);
-    this.suspended.add(transferId);
-    this.pendingResume.delete(transferId);
+    this.suspend(transferId);
     return job;
   }
 
   suspend(transferId: string): void {
+    if (this.disposed) return;
     this.suspended.add(transferId);
-    this.queued.delete(transferId);
     this.pendingResume.delete(transferId);
+    if (this.queued.delete(transferId)) this.scheduleWake();
   }
 
   resume(job: T): void {
+    if (this.disposed) return;
     this.suspended.delete(job.transferId);
     if (this.active.has(job.transferId)) this.pendingResume.set(job.transferId, job);
     else this.enqueue(job);
@@ -76,7 +87,7 @@ export class TransferScheduler<T extends ScheduledTransfer> {
   }
 
   private async pump(): Promise<void> {
-    if (this.pumping) return;
+    if (this.disposed || this.pumping) return;
     this.pumping = true;
     try {
       let started = true;
@@ -107,11 +118,12 @@ export class TransferScheduler<T extends ScheduledTransfer> {
   private scheduleWake(): void {
     if (this.wakeTimer) clearTimeout(this.wakeTimer);
     this.wakeTimer = undefined;
-    const next = [...this.queued.values()].reduce<number | undefined>(
-      (soonest, job) => Math.min(soonest ?? Infinity, job.retryAt, job.expiresAt),
-      undefined,
-    );
-    if (next === undefined) return;
+    let next = Infinity;
+    for (const job of this.queued.values()) {
+      next = Math.min(next, job.expiresAt);
+      if (this.hasCapacity(job)) next = Math.min(next, job.retryAt);
+    }
+    if (next === Infinity) return;
     this.wakeTimer = setTimeout(
       () => {
         this.wakeTimer = undefined;
@@ -122,16 +134,28 @@ export class TransferScheduler<T extends ScheduledTransfer> {
     this.wakeTimer.unref?.();
   }
 
+  private canRetry(job: T): boolean {
+    return (
+      !this.disposed &&
+      !this.suspended.has(job.transferId) &&
+      !this.pendingResume.has(job.transferId)
+    );
+  }
+
   private async execute(job: T): Promise<void> {
     try {
       await this.options.run(job);
     } catch (error) {
-      if (!this.suspended.has(job.transferId) && job.expiresAt > this.now()) {
-        const delay = Math.min(30_000, 1_000 * 2 ** Math.min(job.attempts, 5));
-        const retryAt = this.now() + delay;
-        const retry = { ...job, attempts: job.attempts + 1, retryAt } as T;
-        await this.options.onRetry(retry, retryAt, error);
-        if (!this.suspended.has(job.transferId)) this.queued.set(job.transferId, retry);
+      if (this.canRetry(job)) {
+        if (job.expiresAt <= this.now()) {
+          this.options.onExpired(job);
+        } else {
+          const delay = Math.min(30_000, 1_000 * 2 ** Math.min(job.attempts, 5));
+          const retryAt = this.now() + delay;
+          const retry = { ...job, attempts: job.attempts + 1, retryAt } as T;
+          await this.options.onRetry(retry, retryAt, error);
+          if (this.canRetry(job)) this.queued.set(job.transferId, retry);
+        }
       }
     } finally {
       this.active.delete(job.transferId);

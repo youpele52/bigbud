@@ -19,7 +19,7 @@ export async function transferTerminalDrop(input: {
       kind: "workspace",
       executionTargetId: input.executionTargetId,
       workspaceRoot: input.workspaceRoot,
-      relativePath: "",
+      relativePath: ".",
     },
     placement: "terminalStaging",
     sourceGrants: grants,

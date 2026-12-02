@@ -44,6 +44,38 @@ pub(super) struct ActiveFile {
 }
 
 impl TransferReceiver {
+    pub(super) fn restore_commit(&mut self, stage: &crate::transfer::TransferStage) -> bool {
+        if self.manifest_complete {
+            return true;
+        }
+        if self.next_manifest_sequence != 0 || !self.entries.is_empty() {
+            return false;
+        }
+        let Some(journal) = &self.journal else {
+            return false;
+        };
+        if journal.entries.iter().enumerate().any(|(i, e)| {
+            e.index as usize != i
+                || !matches!(
+                    e.state,
+                    bigbud_transfer::JournalState::Staged
+                        | bigbud_transfer::JournalState::Skipped
+                        | bigbud_transfer::JournalState::Failed
+                )
+        }) {
+            return false;
+        }
+        let Ok((entries, paths)) =
+            stage.load_commit_manifest(journal, self.max_entries, self.max_total_bytes)
+        else {
+            return false;
+        };
+        self.entries = entries;
+        self.effective_paths = paths.into_iter().map(|p| p.relative_path).collect();
+        self.manifest_complete = true;
+        true
+    }
+
     pub(super) fn new(
         journal: Option<TransferJournal>,
         max_entries: usize,

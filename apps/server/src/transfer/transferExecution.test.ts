@@ -39,7 +39,11 @@ function frameFileResult(index = 0): RemoteAgentTransferFrame {
 function makeLane(
   role: "sender" | "receiver",
   log: string[],
-  options: { readonly commitAckLost?: boolean; readonly statusState?: number } = {},
+  options: {
+    readonly commitAckLost?: boolean;
+    readonly statusState?: number;
+    readonly commitError?: string;
+  } = {},
 ): TransferAgentLane {
   const id = new Uint8Array(16).fill(role === "sender" ? 0x11 : 0x22);
   const manifest: RemoteAgentTransferFrame = {
@@ -142,7 +146,7 @@ function makeLane(
                   },
                 ]
               : [],
-          errorCode: "",
+          errorCode: options.commitError ?? "",
           errorMessage: "",
         },
       };
@@ -254,6 +258,33 @@ describe("runTransferExecution", () => {
     expect(log).toContain("state:statusCommitted");
     expect(published).toHaveLength(1);
   });
+
+  it.each([
+    [4, "", "statusCommitted"],
+    [3, "", "statusCommitted"],
+    [1, "", "statusUnknown"],
+    [3, "INVALID_ARGUMENT", "statusUnknown"],
+    [4, "TRANSFER_UNKNOWN", "statusUnknown"],
+  ] as const)(
+    "reconciles cold receiver status %i and receipt error '%s' without opening the sender",
+    async (statusState, commitError, event) => {
+      const log: string[] = [];
+      const sender = vi.fn(async () => makeLane("sender", log));
+      await runTransferExecution({
+        spec: resolvedSpec(),
+        resume: true,
+        reconcileUnknown: true,
+        proxy: { openDedicated: vi.fn() },
+        laneFactory: {
+          local: sender,
+          remote: async () => makeLane("receiver", log, { statusState, commitError }),
+        },
+        callbacks: callbacks(log, [], []),
+      });
+      expect(log).toContain(`state:${event}`);
+      expect(sender).not.toHaveBeenCalled();
+    },
+  );
 
   it("pauses both lane sessions and cancels the receiver stage before the sender", async () => {
     const pauseLog: string[] = [];

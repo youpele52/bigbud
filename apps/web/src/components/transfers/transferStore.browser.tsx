@@ -15,9 +15,8 @@ vi.mock("../../rpc/wsRpcClient", () => ({
   getWsRpcClient: () => ({ transfers: { subscribe: mocks.subscribe, list: mocks.list } }),
 }));
 vi.mock("./transferToasts", () => ({
-  announceResumingTransfer: vi.fn(),
+  announceRestartProgress: vi.fn(),
   announceTransfer: vi.fn(),
-  resetResumingTransfers: vi.fn(),
 }));
 
 import type { TransferSnapshot } from "@bigbud/contracts/transfer/transfer.schema.ts";

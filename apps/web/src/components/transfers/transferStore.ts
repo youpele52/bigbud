@@ -4,28 +4,19 @@ import { useSyncExternalStore } from "react";
 
 import { getWsRpcClient } from "../../rpc/wsRpcClient";
 import { abortBrowserUpload } from "./browserUpload.sessions";
-import {
-  announceResumingTransfer,
-  announceTransfer,
-  resetResumingTransfers,
-} from "./transferToasts";
+import { announceRestartProgress, announceTransfer } from "./transferToasts";
 
 let snapshots: ReadonlyArray<TransferSnapshot> = [];
 const listeners = new Set<() => void>();
 const streamUpdatedIds = new Set<string>();
 let stop: (() => void) | null = null;
 
-function publish(next: ReadonlyArray<TransferSnapshot>, detectResume = false) {
-  if (detectResume) {
+function publish(next: ReadonlyArray<TransferSnapshot>, detectRestarts = false) {
+  if (detectRestarts) {
     for (const item of next) {
       const previous = snapshots.find((snapshot) => snapshot.transferId === item.transferId);
-      if (
-        previous?.state === "paused" &&
-        previous.reason === "interrupted" &&
-        item.state === "running"
-      ) {
-        announceResumingTransfer(item.transferId);
-      }
+      const restartTracked = announceRestartProgress(previous, item);
+      if (restartTracked) announceTransfer(item, true);
     }
   }
   snapshots = next;
@@ -51,15 +42,16 @@ function ensureSubscription() {
         const oldest = streamUpdatedIds.values().next().value;
         if (oldest) streamUpdatedIds.delete(oldest);
       }
-      announceTransfer(snapshot);
+      const previous = snapshots.find((item) => item.transferId === snapshot.transferId);
+      const restartTracked = announceRestartProgress(previous, snapshot);
+      announceTransfer(snapshot, restartTracked);
       const next = new Map(snapshots.map((item) => [item.transferId, item]));
       next.set(snapshot.transferId, snapshot);
-      publish([...next.values()], true);
+      publish([...next.values()]);
     },
     {
       onResubscribe: () => {
         streamUpdatedIds.clear();
-        resetResumingTransfers();
         void client
           .list()
           .then((items) => refreshFromList(items, true))

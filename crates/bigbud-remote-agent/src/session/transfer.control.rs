@@ -27,11 +27,11 @@ impl AgentSession {
                 "receiver manifest is unavailable",
             );
         };
-        if !receiver.manifest_complete {
+        if !receiver.restore_commit(stage) {
             return control_error(
                 request,
-                "INVALID_ARGUMENT",
-                "receiver manifest is incomplete",
+                "TRANSFER_UNKNOWN",
+                "receiver commit manifest is unavailable",
             );
         }
         let Some(journal) = receiver.journal.as_mut() else {

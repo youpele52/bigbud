@@ -70,6 +70,10 @@ describe("transfer job lifecycle", () => {
     expect(apply("queued", { type: "expired" })).toEqual(state("expired"));
     expect(apply("paused", { type: "expired" })).toEqual(state("expired"));
     expect(apply("running", { type: "expired" })).toEqual(state("running"));
+    expect(apply("outcomeUnknown", { type: "expired" })).toMatchObject({
+      state: "failed",
+      reason: expect.stringContaining("Check the destination"),
+    });
   });
 
   it("keeps terminal states and ignores invalid transitions", () => {

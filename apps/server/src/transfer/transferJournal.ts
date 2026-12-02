@@ -153,23 +153,6 @@ export function listTransferSnapshots(
   );
 }
 
-export function listTransferRecoveryRows(
-  sql: SqlClient.SqlClient,
-): Effect.Effect<
-  ReadonlyArray<{ transferId: string; kind: TransferKind; state: TransferSnapshot["state"] }>,
-  TransferJournalError
-> {
-  return sql<{ transferId: string; kind: TransferKind; state: TransferSnapshot["state"] }>`
-    SELECT transfer_id AS transferId, kind, state FROM transfer_jobs
-    ORDER BY created_at, transfer_id
-  `.pipe(
-    Effect.mapError(
-      (cause) =>
-        new TransferJournalError({ message: "Could not read transfer recovery rows.", cause }),
-    ),
-  );
-}
-
 export function listTransferExecutionRows(
   sql: SqlClient.SqlClient,
 ): Effect.Effect<ReadonlyArray<TransferExecutionRow>, TransferJournalError> {

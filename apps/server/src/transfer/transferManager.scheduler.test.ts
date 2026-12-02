@@ -5,6 +5,7 @@ import { reduceTransferJob, type TransferJobTransition } from "./transferJob.sta
 import { TransferManagerScheduler } from "./transferManager.scheduler.ts";
 import { disposeTransferScheduler, isFatal } from "./transferManager.scheduler.helpers.ts";
 import { DirectSshTransferError } from "./directSsh/errors.ts";
+import { publishSshRuntimePhase } from "../ssh/sshConnectionStates.ts";
 import type { TransferExecutionRow } from "./transferJournal.ts";
 import type { TransferExecutionOptions } from "./transferExecution.ts";
 import { makeResolvedTransferSpec } from "./transferResolvedSpec.ts";
@@ -149,7 +150,7 @@ describe("TransferManagerScheduler", () => {
     ).toBe(false);
   });
 
-  it("removes only indexed owned stages for a terminal target and refuses active jobs", async () => {
+  it("removes terminal owned stages without touching active job stages", async () => {
     const cleanupStage = vi.fn(async () => true);
     const terminal = harness({
       initial: snapshot("done"),
@@ -167,10 +168,9 @@ describe("TransferManagerScheduler", () => {
     const activeCleanup = vi.fn(async () => true);
     const active = harness({ cleanup: [transferId], cleanupStage: activeCleanup });
     try {
-      await expect(active.manager.removeOwnedFiles("target-a", proxy as never)).rejects.toThrow(
-        "active",
-      );
+      await active.manager.removeOwnedFiles("target-a", proxy as never);
       expect(activeCleanup).not.toHaveBeenCalled();
+      expect(active.cleanupRows.has(transferId)).toBe(true);
     } finally {
       active.manager.dispose();
     }
@@ -238,6 +238,35 @@ describe("TransferManagerScheduler", () => {
     await vi.waitFor(() => expect(state.runs()).toBe(1));
     expect(state.executionOptions[0]?.spec.kind).toBe("directSsh");
     expect(state.executionOptions[0]?.proxy).toBeUndefined();
+  });
+
+  it("recovers an already-connected target from the initial subscription snapshot", async () => {
+    const id = "target-present-at-startup";
+    publishSshRuntimePhase(id, { phase: "connected" });
+    const state = harness({
+      initial: snapshot("paused", "interrupted"),
+      rows: [{ ...row, destinationTargetId: id }],
+    });
+    try {
+      state.manager.attachProxy(proxy);
+      await vi.waitFor(() => expect(state.runs()).toBe(1));
+    } finally {
+      state.manager.dispose();
+      publishSshRuntimePhase(id, { phase: "disconnected" });
+    }
+  });
+
+  it("reconciles an uncertain commit once on reconnect without replaying the upload", async () => {
+    const state = harness({ initial: snapshot("outcomeUnknown"), execute: abortable });
+    try {
+      await state.manager.targetConnected("target-a", proxy);
+      await state.manager.targetConnected("target-a", proxy);
+      await vi.waitFor(() => expect(state.runs()).toBe(1));
+      expect(state.executionOptions[0]).toMatchObject({ resume: true, reconcileUnknown: true });
+      expect(state.events).not.toContain("resume");
+    } finally {
+      state.manager.dispose();
+    }
   });
 
   it("recovers an interrupted job on target reconnect and drains its exact cleanup row", async () => {

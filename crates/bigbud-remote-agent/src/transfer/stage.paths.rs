@@ -33,6 +33,43 @@ impl TransferStage {
         if entries.len() > MAX_TRANSFER_ENTRIES {
             return Err(WorkspaceError::TransferLimitExceeded);
         }
+        let attempts = self.read_path_attempts(digest, entries.len())?;
+        self.resolve_paths(entries, digest, attempts)
+    }
+
+    pub(crate) fn load_commit_manifest(
+        &self,
+        journal: &bigbud_transfer::TransferJournal,
+        max_entries: usize,
+        max_total: u64,
+    ) -> Result<(Vec<Entry>, Vec<ResolvedManifestPath>), WorkspaceError> {
+        if journal.transfer_id != *self.transfer_id()
+            || journal.entries.len() > max_entries.min(MAX_TRANSFER_ENTRIES)
+        {
+            return Err(WorkspaceError::TransferLimitExceeded);
+        }
+        let (entries, attempts) =
+            self.read_commit_entries(&journal.manifest_digest, journal.entries.len())?;
+        let total = entries
+            .iter()
+            .try_fold(0u64, |sum, entry| sum.checked_add(entry.size))
+            .ok_or(WorkspaceError::TransferLimitExceeded)?;
+        if total > max_total {
+            return Err(WorkspaceError::TransferLimitExceeded);
+        }
+        let paths = self.resolve_paths(&entries, &journal.manifest_digest, Some(attempts))?;
+        Ok((entries, paths))
+    }
+
+    fn resolve_paths(
+        &self,
+        entries: &[Entry],
+        digest: &[u8; 32],
+        stored_attempts: Option<Vec<u8>>,
+    ) -> Result<Vec<ResolvedManifestPath>, WorkspaceError> {
+        if entries.len() > MAX_TRANSFER_ENTRIES {
+            return Err(WorkspaceError::TransferLimitExceeded);
+        }
         let computed = manifest_digest(entries)
             .map_err(|error| WorkspaceError::InvalidPath(error.to_string()))?;
         if &computed != digest {
@@ -60,7 +97,6 @@ impl TransferStage {
         let stage = self.workspace.open_directory_bytes(self.relative_root())?;
         verify_private_directory(&stage)?;
         read_marker(self.workspace(), self.relative_root(), self.transfer_id())?;
-        let stored_attempts = self.read_path_attempts(digest, entries.len())?;
         let replaying = stored_attempts.is_some();
         let mut attempts = stored_attempts.unwrap_or_else(|| vec![0; entries.len()]);
         let mut resolved = Vec::with_capacity(entries.len());
@@ -144,7 +180,7 @@ impl TransferStage {
             });
         }
         if !replaying {
-            match self.write_path_attempts(digest, &attempts) {
+            match self.write_path_attempts(digest, &attempts, entries) {
                 Ok(()) => {}
                 Err(WorkspaceError::Io(error))
                     if error.kind() == std::io::ErrorKind::AlreadyExists =>

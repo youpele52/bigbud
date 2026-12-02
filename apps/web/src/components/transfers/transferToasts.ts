@@ -6,26 +6,85 @@ import { nameSshTargetNow } from "../remote/SshTargetLine.target";
 import { toastManager } from "../ui/toast";
 
 const activeToastIds = new Map<string, string>();
-const resumingTransferIds = new Set<string>();
-let resumeToastId: string | null = null;
+const restartingTransfers = new Map<string, "queued" | "scanning" | "running">();
+const resumedTransferIds = new Set<string>();
+let restartToastId: string | null = null;
 
 export function resetResumingTransfers() {
-  resumingTransferIds.clear();
-  resumeToastId = null;
+  restartingTransfers.clear();
+  resumedTransferIds.clear();
+  if (restartToastId) toastManager.close(restartToastId);
+  restartToastId = null;
 }
 
-export function announceResumingTransfer(transferId: string) {
-  resumingTransferIds.add(transferId);
-  if (resumingTransferIds.size > 512) {
-    const oldest = resumingTransferIds.values().next().value;
-    if (oldest) resumingTransferIds.delete(oldest);
+function updateRestartToast() {
+  if (restartingTransfers.size === 0) {
+    if (restartToastId) toastManager.close(restartToastId);
+    restartToastId = null;
+    return;
   }
-  const title = `Resuming ${resumingTransferIds.size} transfers`;
-  if (resumeToastId) {
-    toastManager.update(resumeToastId, { type: "loading", title, timeout: 6_000 });
-  } else {
-    resumeToastId = toastManager.add({ type: "loading", title, timeout: 6_000 });
+  const counts = { queued: 0, scanning: 0, running: 0 };
+  for (const phase of restartingTransfers.values()) counts[phase] += 1;
+  const total = restartingTransfers.size;
+  const allRunning = counts.running === total;
+  const progress = [
+    counts.queued ? `${counts.queued} queued` : null,
+    counts.scanning ? `${counts.scanning} scanning` : null,
+    counts.running ? `${counts.running} running` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const toast = {
+    type: allRunning ? ("success" as const) : ("loading" as const),
+    title: allRunning
+      ? `${total} ${total === 1 ? "transfer" : "transfers"} resumed`
+      : `Resuming ${total} ${total === 1 ? "transfer" : "transfers"}`,
+    description: allRunning ? "Interrupted transfers are running again." : progress,
+    timeout: allRunning ? undefined : 0,
+  };
+  if (restartToastId) toastManager.update(restartToastId, toast);
+  else restartToastId = toastManager.add(toast);
+  if (allRunning) {
+    for (const transferId of restartingTransfers.keys()) resumedTransferIds.add(transferId);
+    while (resumedTransferIds.size > 512) {
+      const oldest = resumedTransferIds.values().next().value;
+      if (oldest) resumedTransferIds.delete(oldest);
+    }
+    restartingTransfers.clear();
+    restartToastId = null;
   }
+}
+
+const restartPhaseOrder = { queued: 0, scanning: 1, running: 2 } as const;
+const transferPhase = (state: TransferSnapshot["state"]) =>
+  state === "queued" || state === "scanning" || state === "running" ? state : null;
+
+/** Tracks resumed interrupted transfers across queued, scanning, and running updates. */
+export function announceRestartProgress(
+  previous: TransferSnapshot | undefined,
+  snapshot: TransferSnapshot,
+) {
+  const wasInterrupted = previous?.state === "paused" && previous.reason === "interrupted";
+  const phase = transferPhase(snapshot.state);
+  if (resumedTransferIds.has(snapshot.transferId)) {
+    if (!phase) resumedTransferIds.delete(snapshot.transferId);
+    else return true;
+  }
+  const isRestart = restartingTransfers.has(snapshot.transferId) || wasInterrupted;
+  if (!isRestart) return false;
+
+  const oldPhase = restartingTransfers.get(snapshot.transferId);
+  if (phase && (!oldPhase || restartPhaseOrder[phase] > restartPhaseOrder[oldPhase])) {
+    restartingTransfers.set(snapshot.transferId, phase);
+  } else if (!phase) {
+    restartingTransfers.delete(snapshot.transferId);
+  }
+  if (restartingTransfers.size > 512) {
+    const oldest = restartingTransfers.keys().next().value;
+    if (oldest) restartingTransfers.delete(oldest);
+  }
+  updateRestartToast();
+  return true;
 }
 const terminal = new Set(["done", "doneWithWarnings", "failed", "cancelled", "expired"]);
 const announcedTerminalIds = new Set<string>();
@@ -48,7 +107,7 @@ function directionalTransferTitle(snapshot: TransferSnapshot, completed: boolean
   return `${completed ? "Downloaded" : "Downloading"} ${items}${workspace ? ` from ${workspace}` : ""}${completed ? "" : "…"}`;
 }
 
-export function announceTransfer(snapshot: TransferSnapshot) {
+export function announceTransfer(snapshot: TransferSnapshot, restartTracked = false) {
   const oldId = activeToastIds.get(snapshot.transferId);
   const label = snapshot.reason ?? `${snapshot.filesDone} of ${snapshot.filesTotal} files`;
   if (terminal.has(snapshot.state)) {
@@ -87,6 +146,11 @@ export function announceTransfer(snapshot: TransferSnapshot) {
     return;
   }
   if (terminal.has(snapshot.state)) {
+    if (oldId) toastManager.close(oldId);
+    activeToastIds.delete(snapshot.transferId);
+    return;
+  }
+  if (restartTracked) {
     if (oldId) toastManager.close(oldId);
     activeToastIds.delete(snapshot.transferId);
     return;

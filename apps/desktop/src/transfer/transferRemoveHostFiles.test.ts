@@ -17,6 +17,9 @@ describe("remove host transfer files grant", () => {
 
   it("mints a signed, host-scoped removal grant only after confirmation", async () => {
     const confirm = vi.fn(async () => true);
+    expect(REMOVE_HOST_FILES_CONFIRMATION).toContain(
+      "all stages belonging to live transfers will be kept",
+    );
     const grant = await confirmAndMintRemoveHostFilesGrant("host-1", key, confirm);
     expect(grant).toMatchObject({
       operation: "removeHostFiles",

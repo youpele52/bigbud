@@ -2,7 +2,7 @@ import type { TransferGrant } from "@bigbud/contracts/transfer/transfer.schema.t
 import { mintTransferGrant } from "./transferGrants";
 
 export const REMOVE_HOST_FILES_CONFIRMATION =
-  "Remove only bigbud-owned transfer staging files from this host? Published files will never be removed. Active jobs remain protected by the server.";
+  "Remove eligible bigbud-owned transfer staging files from this host? Published files and all stages belonging to live transfers will be kept. Finished or abandoned stages may be removed.";
 
 function isTargetId(value: unknown): value is string {
   return (

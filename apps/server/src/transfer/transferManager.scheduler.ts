@@ -27,6 +27,12 @@ import type { DirectSshUploadCheckpoint } from "./transferJournal.directSshUploa
 import type { ResolvedTransferSpec } from "./transferResolvedSpec.ts";
 import { executionRowToResolvedSpec } from "./transferResolvedSpec.recovery.ts";
 import { runDirectSshExecution } from "./directSsh/execution.ts";
+import {
+  directSshCommitResult,
+  loadTransferRuntime,
+  reconnectAction,
+  restoredTransferRuntime,
+} from "./transferManager.recovery.ts";
 
 export class TransferManagerScheduler {
   private readonly runtimes = new Map<string, Runtime>();
@@ -45,7 +51,10 @@ export class TransferManagerScheduler {
     this.scheduler = new TransferScheduler({
       run: (job) => this.run(job),
       onRetry: (job, _retryAt, error) => this.onRetry(job, error),
-      onExpired: (job) => this.onExpired(job),
+      onExpired: (job) => {
+        const runtime = this.runtimes.get(job.transferId);
+        if (runtime) void this.change(job.transferId, runtime, { type: "expired" });
+      },
     });
     this.expiryTimer = setInterval(() => void this.expire(), 60_000);
     this.expiryTimer.unref?.();
@@ -54,11 +63,12 @@ export class TransferManagerScheduler {
   attachProxy(proxy?: RemoteAgentTransferProxyShape): void {
     if (proxy) this.currentProxy = proxy;
     this.stopConnectionSubscription ??= subscribeTransferConnections((targetId) => {
-      void this.targetConnected(targetId, this.currentProxy).catch(() => undefined);
+      void this.recoverTarget(targetId, this.currentProxy).catch(() => undefined);
     });
   }
 
   dispose(): void {
+    this.scheduler.dispose();
     disposeTransferScheduler(this as unknown as Parameters<typeof disposeTransferScheduler>[0]);
     this.stopConnectionSubscription = undefined;
     this.expiryTimer = undefined;
@@ -76,13 +86,13 @@ export class TransferManagerScheduler {
       for (const job of jobs) {
         if (
           Date.parse(job.expiresAt) > Date.now() ||
-          !["queued", "paused"].includes(states.get(job.transferId) ?? "")
+          !["queued", "paused", "outcomeUnknown"].includes(states.get(job.transferId) ?? "")
         )
           continue;
         this.scheduler.remove(job.transferId);
         const runtime = this.runtimes.get(job.transferId);
         const spec = runtime?.spec ?? executionRowToResolvedSpec(job);
-        if (spec?.kind === "directSsh") {
+        if (spec?.kind === "directSsh" && states.get(job.transferId) !== "outcomeUnknown") {
           await this.dependencies.cancelDirectSshUploads?.(spec).catch(() => undefined);
         }
         if (runtime) await this.change(job.transferId, runtime, { type: "expired" });
@@ -198,9 +208,16 @@ export class TransferManagerScheduler {
       this as unknown as Parameters<typeof removeOwnedTransferFilesSafely>[3],
     );
 
-  async targetConnected(targetId: string, proxy?: RemoteAgentTransferProxyShape): Promise<void> {
+  targetConnected(targetId: string, proxy?: RemoteAgentTransferProxyShape): Promise<void> {
+    const recovery = this.recoverTarget(targetId, proxy ?? this.currentProxy);
     this.attachProxy(proxy);
-    const availableProxy = proxy ?? this.currentProxy;
+    return recovery;
+  }
+
+  private async recoverTarget(
+    targetId: string,
+    availableProxy?: RemoteAgentTransferProxyShape,
+  ): Promise<void> {
     const lockKey = `remote:${targetId}`;
     if (this.cleaningTargets.has(lockKey) || this.connectingTargets.has(targetId)) return;
     this.connectingTargets.add(targetId);
@@ -211,18 +228,19 @@ export class TransferManagerScheduler {
       const snapshots = await this.dependencies.list();
       const snapshotById = new Map(snapshots.map((snapshot) => [snapshot.transferId, snapshot]));
       for (const row of jobs) {
-        if (!isTarget(row, targetId) || Date.parse(row.expiresAt) <= Date.now()) continue;
         const snapshot = snapshotById.get(row.transferId);
-        if (
-          snapshot?.state !== "paused" ||
-          !["interrupted", "reconnecting"].includes(snapshot.reason ?? "")
-        )
-          continue;
+        if (!snapshot || !isTarget(row, targetId)) continue;
+        const action = reconnectAction(snapshot, this.runtimes.has(row.transferId));
+        if (!action || (action !== "cancel" && Date.parse(row.expiresAt) <= Date.now())) continue;
         const spec = executionRowToResolvedSpec(row);
         if (!spec || (spec.kind !== "directSsh" && !availableProxy)) continue;
-        const runtime = this.restoreRuntime(spec, availableProxy, snapshot, row.expiresAt);
-        await this.change(row.transferId, runtime, { type: "resume" });
-        runtime.resume = true;
+        if (action === "cancel") {
+          await this.cancel(row.transferId, availableProxy);
+          continue;
+        }
+        const runtime = restoredTransferRuntime(spec, availableProxy, snapshot, row.expiresAt);
+        this.runtimes.set(row.transferId, runtime);
+        if (action === "resume") await this.change(row.transferId, runtime, { type: "resume" });
         this.scheduler.resume(makeTransferExecutionJob(row.transferId, runtime));
       }
     } finally {
@@ -233,6 +251,13 @@ export class TransferManagerScheduler {
   private async run(job: TransferExecutionJob): Promise<void> {
     const runtime = this.runtimes.get(job.transferId);
     if (!runtime) throw new Error(`Transfer ${job.transferId} has no resolved execution spec.`);
+    if (runtime.spec.kind === "directSsh" && runtime.state.state === "outcomeUnknown") {
+      const snapshot = (await this.dependencies.list()).find(
+        (item) => item.transferId === job.transferId,
+      )!;
+      await this.change(job.transferId, runtime, directSshCommitResult(snapshot));
+      return;
+    }
     const abort = new AbortController();
     this.aborts.set(job.transferId, abort);
     try {
@@ -343,45 +368,14 @@ export class TransferManagerScheduler {
     }
   }
 
-  private async onExpired(job: TransferExecutionJob): Promise<void> {
-    const runtime = this.runtimes.get(job.transferId);
-    if (runtime) await this.change(job.transferId, runtime, { type: "expired" });
-  }
-
   private async requireRuntime(
     transferId: string,
     proxy?: RemoteAgentTransferProxyShape,
   ): Promise<Runtime> {
     let runtime = this.runtimes.get(transferId);
     if (runtime) return runtime;
-    const row = (await this.dependencies.listJobs()).find((item) => item.transferId === transferId);
-    const snapshot = (await this.dependencies.list()).find(
-      (item) => item.transferId === transferId,
-    );
-    if (!row || !snapshot) throw new Error(`Transfer ${transferId} does not exist.`);
-    const spec = executionRowToResolvedSpec(row);
-    if (!spec) throw new Error(`Transfer ${transferId} cannot be resumed by the agent manager.`);
-    if (!proxy && spec.kind !== "directSsh")
-      throw new Error("Transfer execution services are unavailable.");
-    runtime = this.restoreRuntime(spec, proxy, snapshot, row.expiresAt);
-    return runtime;
-  }
-
-  private restoreRuntime(
-    spec: ResolvedTransferSpec,
-    proxy: RemoteAgentTransferProxyShape | undefined,
-    snapshot: TransferSnapshot,
-    expiresAt: string,
-  ): Runtime {
-    const runtime: Runtime = {
-      spec,
-      ...(proxy ? { proxy } : {}),
-      state: { state: snapshot.state, ...(snapshot.reason ? { reason: snapshot.reason } : {}) },
-      resume: true,
-      runs: 0,
-      expiresAt: Date.parse(expiresAt),
-    };
-    this.runtimes.set(spec.transferId, runtime);
+    runtime = await loadTransferRuntime(this.dependencies, transferId, proxy);
+    this.runtimes.set(transferId, runtime);
     return runtime;
   }
 

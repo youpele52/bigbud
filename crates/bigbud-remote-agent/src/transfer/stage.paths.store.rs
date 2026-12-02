@@ -1,17 +1,28 @@
 use std::ffi::CString;
 use std::fs::File;
-use std::io::{Read, Write};
+use std::io::{BufReader, BufWriter, Read, Write};
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::fs::MetadataExt;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use bigbud_transfer::Entry;
+use sha2::{Digest, Sha256};
+
 use crate::workspace::WorkspaceError;
+
+#[path = "stage.paths.manifest.rs"]
+mod manifest;
 
 use super::super::publish::rename_without_replace;
 use super::TransferStage;
 
 const MAP_NAME: &[u8] = b"path-map";
-const MAP_MAGIC: &[u8; 8] = b"BBXPATH1";
+const LEGACY_MAP_MAGIC: &[u8; 8] = b"BBXPATH1";
+const MAP_MAGIC: &[u8; 8] = b"BBXPATH2";
+struct StoredMap {
+    attempts: Vec<u8>,
+    manifest: Option<BufReader<File>>,
+}
 const HEADER_LEN: usize = 60;
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 
@@ -21,8 +32,30 @@ impl TransferStage {
         digest: &[u8; 32],
         entry_count: usize,
     ) -> Result<Option<Vec<u8>>, WorkspaceError> {
+        Ok(self.open_map(digest, entry_count)?.map(|map| map.attempts))
+    }
+
+    pub(super) fn read_commit_entries(
+        &self,
+        digest: &[u8; 32],
+        count: usize,
+    ) -> Result<(Vec<Entry>, Vec<u8>), WorkspaceError> {
+        let map = self.open_map(digest, count)?.ok_or_else(invalid_map)?;
+        let source = map.manifest.ok_or_else(invalid_map)?;
+        let entries = manifest::read_entries(source.take(manifest::MAX_BYTES + 1), count)
+            .map_err(WorkspaceError::Io)?;
+        Ok((entries, map.attempts))
+    }
+
+    fn open_map(
+        &self,
+        digest: &[u8; 32],
+        entry_count: usize,
+    ) -> Result<Option<StoredMap>, WorkspaceError> {
         let name = c_name(MAP_NAME)?;
         let directory = self.workspace.open_directory_bytes(&self.relative_root)?;
+        super::verify_private_directory(&directory)?;
+        super::read_marker(self.workspace(), self.relative_root(), self.transfer_id())?;
         let file = match open_readonly(&directory, &name) {
             Ok(file) => file,
             Err(WorkspaceError::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -38,17 +71,18 @@ impl TransferStage {
             || metadata.uid() != effective_uid()
             || metadata.mode() & 0o777 != 0o600
             || metadata.nlink() != 1
-            || metadata.len() != expected_len as u64
+            || metadata.len() < expected_len as u64
+            || metadata.len() > expected_len as u64 + 32 + manifest::MAX_BYTES
         {
             return Err(invalid_map());
         }
-        let mut bytes = Vec::with_capacity(expected_len);
-        file.take(expected_len as u64 + 1)
-            .read_to_end(&mut bytes)
-            .map_err(WorkspaceError::Io)?;
+        let mut reader = BufReader::new(file);
+        let mut bytes = vec![0; expected_len];
+        reader.read_exact(&mut bytes).map_err(WorkspaceError::Io)?;
+        let legacy = bytes.get(..8) == Some(LEGACY_MAP_MAGIC.as_slice());
         let transfer_id = self.transfer_id();
-        if bytes.len() != expected_len
-            || bytes.get(..8) != Some(MAP_MAGIC.as_slice())
+        if (legacy && metadata.len() != expected_len as u64)
+            || (!legacy && bytes.get(..8) != Some(MAP_MAGIC.as_slice()))
             || bytes.get(8..24) != Some(transfer_id.as_slice())
             || bytes.get(24..56) != Some(digest.as_slice())
         {
@@ -62,13 +96,26 @@ impl TransferStage {
         if attempts.iter().any(|attempt| *attempt > 99) {
             return Err(invalid_map());
         }
-        Ok(Some(attempts))
+        if !legacy {
+            let mut checksum = [0; 32];
+            reader
+                .read_exact(&mut checksum)
+                .map_err(WorkspaceError::Io)?;
+            if Sha256::digest(&bytes)[..] != checksum {
+                return Err(invalid_map());
+            }
+        }
+        Ok(Some(StoredMap {
+            attempts,
+            manifest: (!legacy).then_some(reader),
+        }))
     }
 
     pub(super) fn write_path_attempts(
         &self,
         digest: &[u8; 32],
         attempts: &[u8],
+        entries: &[Entry],
     ) -> Result<(), WorkspaceError> {
         let directory = self.workspace.open_directory_bytes(&self.relative_root)?;
         let destination = c_name(MAP_NAME)?;
@@ -97,7 +144,13 @@ impl TransferStage {
         }
         // SAFETY: openat returned an owned descriptor.
         let mut file = unsafe { File::from_raw_fd(descriptor) };
-        if let Err(error) = file.write_all(&bytes).and_then(|()| file.sync_all()) {
+        let checksum = Sha256::digest(&bytes);
+        let write = file
+            .write_all(&bytes)
+            .and_then(|()| file.write_all(&checksum))
+            .and_then(|()| manifest::write_entries(BufWriter::new(&file), entries))
+            .and_then(|()| file.sync_all());
+        if let Err(error) = write {
             let _cleanup = unlink(&directory, &temporary);
             return Err(WorkspaceError::Io(error));
         }

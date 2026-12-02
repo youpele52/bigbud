@@ -85,7 +85,12 @@ describe("transfer relay per-file events", () => {
     ];
     await relayTransfer({
       transferId,
-      sender: { incoming: frames(senderFrames), send: async () => undefined },
+      sender: {
+        incoming: frames(senderFrames),
+        send: async (frame) => {
+          expect(frame.type).not.toBe("transferFileResult");
+        },
+      },
       receiver: { incoming: frames(receiverFrames), send: async () => undefined },
       initialCreditBytes: 10,
       onFileStarted: (index, entry, resumeFrom) =>

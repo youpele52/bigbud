@@ -237,7 +237,10 @@ fn finalize_manifest(
             .get_mut(journal_index)
             .ok_or(SessionError::UnexpectedMessage)?;
         match journal_entry.state {
-            JournalState::Staged => continue,
+            JournalState::Staged => {
+                responses.push(transfer_file_result(&transfer_id, index, 1, ""));
+                continue;
+            }
             JournalState::Skipped => {
                 responses.push(transfer_file_result(
                     &transfer_id,
@@ -291,6 +294,9 @@ fn finalize_manifest(
                 }
             }
             EntryKind::File => {}
+        }
+        if journal_entry.state == JournalState::Staged {
+            responses.push(transfer_file_result(&transfer_id, index, 1, ""));
         }
     }
     let store = JournalStore::for_stage(stage);

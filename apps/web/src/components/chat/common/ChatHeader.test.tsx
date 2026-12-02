@@ -96,6 +96,10 @@ describe("ChatHeader", () => {
     terminalLayoutMode: "chat-only",
   } as const;
 
+  it("renders the transfer tray in the header", () => {
+    expect(renderHeader()).toContain('aria-label="Transfers"');
+  });
+
   it("renders the sidebar toggle and the right panel toggle", () => {
     const markup = renderHeader();
 
