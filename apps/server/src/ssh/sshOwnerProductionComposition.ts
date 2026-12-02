@@ -21,7 +21,7 @@ import {
 } from "./sshOwnerProductionStartup.ts";
 import { resolveProductionTargetDescriptor } from "./sshOwnerProductionTargets.ts";
 import { registerTrustedSshTargetLoader } from "./sshTrustedTargets.ts";
-import { setSshOwnerDiagnosticSink } from "./sshOwnerDiagnostics.ts";
+import { reportSshOwnerDiagnostic, setSshOwnerDiagnosticSink } from "./sshOwnerDiagnostics.ts";
 import { makeSshOwnerRespawn } from "./sshOwnerProductionRespawn.ts";
 import { tagDescriptorRuntimeId } from "./sshConnectionStates.ts";
 import {
@@ -208,6 +208,10 @@ function startProductionOwner(
   launch: LaunchProfile | undefined,
 ): Effect.Effect<SshOwnerProductionHandle, SshOwnerUnavailableError> {
   if (!launch?.endpoint) {
+    reportSshOwnerDiagnostic({
+      kind: "ownerStartupFailure",
+      failure: "trustedEndpointMissing",
+    });
     return Effect.fail(
       new SshOwnerUnavailableError({
         code: "sshOwnerUnavailable",
@@ -221,7 +225,12 @@ function startProductionOwner(
     profile: launch.endpoint,
     binding: launch.binding,
     sql,
-  }).pipe(Effect.mapError((error) => toSshOwnerUnavailable(error, artifact.profile)));
+  }).pipe(
+    Effect.mapError((error) => {
+      reportSshOwnerDiagnostic({ kind: "ownerStartupFailure", failure: error.failure });
+      return toSshOwnerUnavailable(error, artifact.profile);
+    }),
+  );
 }
 
 /** Test-only boot probe: starts the owner from the last trusted configuration. */

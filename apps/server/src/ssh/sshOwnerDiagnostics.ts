@@ -7,13 +7,83 @@
  *
  * @module sshOwnerDiagnostics
  */
+
+import type { SshOwnerClientFailure } from "./sshOwnerProductionClient.errors.ts";
+import type { SshOwnerProfileRefusal } from "./sshOwnerProductionProfile.ts";
+
+export type SshOwnerLaunchFactsValidator =
+  | "platform"
+  | "stateDirectoryPath"
+  | "workspaceRootPath"
+  | "aliasConfigPath"
+  | "systemConfigPath"
+  | "opencodeV2Executable"
+  | "targetDescriptor"
+  | "profileIdentity"
+  | "profileBindingPath"
+  | "socketPathLength";
+
 export type SshOwnerDiagnostic =
   | { readonly kind: "stderr"; readonly line: string }
   | { readonly kind: "sessionClosed"; readonly reason: string }
-  | { readonly kind: "exited"; readonly code: number | null; readonly signal: string | null };
+  | {
+      readonly kind: "ownerStartupFailure";
+      readonly failure: SshOwnerClientFailure | "trustedEndpointMissing";
+    }
+  | {
+      readonly kind: "launchFactsFailure";
+      readonly validator: SshOwnerLaunchFactsValidator;
+      readonly profileReason?: SshOwnerProfileRefusal | "unexpected";
+    }
+  | {
+      readonly kind: "attachmentState";
+      readonly connectionId: number;
+      readonly state:
+        | "socketValidated"
+        | "socketInvalid"
+        | "socketUnavailable"
+        | "socketValidationFailed"
+        | "socketConnected"
+        | "sessionOpened"
+        | "sessionFailed";
+    }
+  | {
+      readonly kind: "pipeLost";
+      readonly connectionId: number;
+      readonly reason:
+        | "inputError"
+        | "outputError"
+        | "outputClose"
+        | "outputEnd"
+        | "incompleteOutput"
+        | "exchangeTimeout"
+        | "writeError"
+        | "protocolError"
+        | "childError"
+        | "startupTimeout"
+        | "auxiliaryWriteError"
+        | "transportError";
+      readonly requestPending: boolean;
+      readonly requestWriteCallbackCompleted: boolean | null;
+    }
+  | {
+      readonly kind: "exited";
+      readonly connectionId: number;
+      readonly code: number | null;
+      readonly signal: string | null;
+    };
+
+export type SshOwnerPipeLossReason = Extract<
+  SshOwnerDiagnostic,
+  { readonly kind: "pipeLost" }
+>["reason"];
 
 type Sink = (diagnostic: SshOwnerDiagnostic) => void;
 let sink: Sink | undefined;
+let nextConnectionId = 0;
+
+/** A process-local correlation id; never derived from profile or target data. */
+export const allocateSshOwnerDiagnosticConnectionId = () => ++nextConnectionId;
 
 /** Installs the sink; the returned function removes it if it is still current. */
 export function setSshOwnerDiagnosticSink(next: Sink): () => void {

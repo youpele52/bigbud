@@ -5,7 +5,15 @@ import { basename, dirname, isAbsolute, join, normalize } from "node:path";
 import { assertPrivateDirectory } from "../terminal-host/localTerminalHost.fs.ts";
 import { SshOwnerClientOwnerError, PROOF_TOKEN_BYTES } from "./sshOwnerClient.codec.ts";
 import { encodeAttachHello, encodeAttachProbe } from "./sshOwnerClient.codec.attach.ts";
-import { connectSshOwnerClientPipe, type SshOwnerClientPipe } from "./sshOwnerClient.pipe.ts";
+import {
+  allocateSshOwnerDiagnosticConnectionId,
+  reportSshOwnerDiagnostic,
+} from "./sshOwnerDiagnostics.ts";
+import {
+  connectSshOwnerClientPipe,
+  type SshOwnerClientDiagnosticPipe,
+  type SshOwnerClientPipe,
+} from "./sshOwnerClient.pipe.ts";
 
 export interface SshOwnerClientAttachment {
   readonly socketPath: string;
@@ -61,17 +69,48 @@ export async function assertPrivateSshOwnerClientSocketDirectory(socketPath: str
 
 export async function connectSshOwnerClientAttachment(
   socketPath: string,
-): Promise<SshOwnerClientPipe> {
-  const canonicalPath = await assertPrivateSshOwnerClientSocketDirectory(socketPath);
+): Promise<SshOwnerClientDiagnosticPipe> {
+  const connectionId = allocateSshOwnerDiagnosticConnectionId();
+  let canonicalPath: string;
+  try {
+    canonicalPath = await assertPrivateSshOwnerClientSocketDirectory(socketPath);
+  } catch (error) {
+    reportSshOwnerDiagnostic({
+      kind: "attachmentState",
+      connectionId,
+      state: "socketValidationFailed",
+    });
+    throw error;
+  }
   const stat = await lstat(canonicalPath).catch(() => {
+    reportSshOwnerDiagnostic({
+      kind: "attachmentState",
+      connectionId,
+      state: "socketUnavailable",
+    });
     throw new SshOwnerClientOwnerError("ownerUnavailable");
   });
   if (!stat.isSocket() || stat.uid !== process.geteuid?.() || (stat.mode & 0o777) !== 0o600) {
+    reportSshOwnerDiagnostic({
+      kind: "attachmentState",
+      connectionId,
+      state: "socketInvalid",
+    });
     throw new SshOwnerClientOwnerError("invalidOperands");
   }
+  reportSshOwnerDiagnostic({
+    kind: "attachmentState",
+    connectionId,
+    state: "socketValidated",
+  });
   try {
-    return connectSshOwnerClientPipe(canonicalPath);
+    return connectSshOwnerClientPipe(canonicalPath, connectionId);
   } catch {
+    reportSshOwnerDiagnostic({
+      kind: "attachmentState",
+      connectionId,
+      state: "socketUnavailable",
+    });
     throw new SshOwnerClientOwnerError("ownerUnavailable");
   }
 }

@@ -5,6 +5,7 @@ import { makeSshOwnerCodexClient } from "./sshOwnerClient.client.codex.ts";
 import { validateProofProviderFixture } from "./sshOwnerClient.codec.provider.ts";
 
 import { makeSshOwnerClientRelay } from "./sshOwnerClient.client.relay.ts";
+import { reportSshOwnerDiagnostic } from "./sshOwnerDiagnostics.ts";
 import { isIPv4 } from "node:net";
 import { dirname, isAbsolute } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -351,19 +352,33 @@ export async function attachSshOwnerClientOwner(
   const session = copySshOwnerClientSessionOptions(options);
   const { socketPath, capability } = copySshOwnerClientAttachment(options);
   const pipe = await connectSshOwnerClientAttachment(socketPath);
-  const { owner } = await openSshOwnerClientSession(
-    pipe,
-    session,
-    () =>
-      exchangeSshOwnerClientAttachmentHello(
-        pipe,
-        capability,
-        session.profileBinding,
-        session.major,
-        options.expectedArtifactIdentity,
-      ),
-    undefined,
-    pipe.onLost,
-  );
-  return owner;
+  try {
+    const { owner } = await openSshOwnerClientSession(
+      pipe,
+      session,
+      () =>
+        exchangeSshOwnerClientAttachmentHello(
+          pipe,
+          capability,
+          session.profileBinding,
+          session.major,
+          options.expectedArtifactIdentity,
+        ),
+      undefined,
+      pipe.onLost,
+    );
+    reportSshOwnerDiagnostic({
+      kind: "attachmentState",
+      connectionId: pipe.diagnosticId,
+      state: "sessionOpened",
+    });
+    return owner;
+  } catch (error) {
+    reportSshOwnerDiagnostic({
+      kind: "attachmentState",
+      connectionId: pipe.diagnosticId,
+      state: "sessionFailed",
+    });
+    throw error;
+  }
 }

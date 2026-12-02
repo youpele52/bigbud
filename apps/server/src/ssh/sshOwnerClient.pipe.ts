@@ -1,4 +1,8 @@
-import { reportSshOwnerDiagnostic } from "./sshOwnerDiagnostics.ts";
+import {
+  allocateSshOwnerDiagnosticConnectionId,
+  reportSshOwnerDiagnostic,
+  type SshOwnerPipeLossReason,
+} from "./sshOwnerDiagnostics.ts";
 import { spawn } from "node:child_process";
 import { createConnection, Socket } from "node:net";
 import type { Readable, Writable } from "node:stream";
@@ -23,6 +27,7 @@ interface Exchange {
   readonly resolve: (frame: OwnerFrame) => void;
   readonly reject: (error: SshOwnerClientOwnerError) => void;
   readonly timer: NodeJS.Timeout;
+  writeCallbackCompleted: boolean;
 }
 
 export interface SshOwnerClientSpawnOptions {
@@ -42,6 +47,7 @@ export function makeSshOwnerClientPipe(
   input: Writable,
   output: Readable,
   stop: () => Promise<void>,
+  connectionId = allocateSshOwnerDiagnosticConnectionId(),
 ) {
   const header = Buffer.alloc(4);
   let headerOffset = 0;
@@ -62,20 +68,29 @@ export function makeSshOwnerClientPipe(
     takePending()?.reject(failure);
     body = undefined;
   };
-  const fail = (error: SshOwnerClientOwnerError) => {
+  const fail = (error: SshOwnerClientOwnerError, reason: SshOwnerPipeLossReason) => {
     if (failure) return;
+    reportSshOwnerDiagnostic({
+      kind: "pipeLost",
+      connectionId,
+      reason,
+      requestPending: pending !== undefined,
+      requestWriteCallbackCompleted: pending?.writeCallbackCompleted ?? null,
+    });
     retire(error);
     for (const listener of lostListeners) listener();
     void stop();
   };
-  const lost = () => fail(new SshOwnerClientOwnerError("ownerUnavailable"));
+  const lost = (reason: SshOwnerPipeLossReason = "transportError") =>
+    fail(new SshOwnerClientOwnerError("ownerUnavailable"), reason);
 
-  input.on("error", lost);
-  if (!Object.is(output, input)) output.on("error", lost);
-  output.on("close", lost);
+  input.on("error", () => lost("inputError"));
+  if (!Object.is(output, input)) output.on("error", () => lost("outputError"));
+  output.on("close", () => lost("outputClose"));
   output.on("end", () => {
-    if (headerOffset > 0 || body !== undefined) fail(new SshOwnerClientOwnerError("protocolError"));
-    else lost();
+    if (headerOffset > 0 || body !== undefined) {
+      fail(new SshOwnerClientOwnerError("protocolError"), "incompleteOutput");
+    } else lost("outputEnd");
   });
   output.on("data", (chunk: Buffer) => {
     if (failure) return;
@@ -103,11 +118,12 @@ export function makeSshOwnerClientPipe(
       bodyOffset = 0;
       takePending()?.resolve(frame);
     } catch {
-      fail(new SshOwnerClientOwnerError("protocolError"));
+      fail(new SshOwnerClientOwnerError("protocolError"), "protocolError");
     }
   });
 
   return {
+    diagnosticId: connectionId,
     exchange(payload: Uint8Array, purpose?: "workspace" | number): Promise<OwnerFrame> {
       if (failure) return Promise.reject(failure);
       // Busy, nothing written: a caller error, never a lost owner (see session.exchange).
@@ -123,9 +139,16 @@ export function makeSshOwnerClientPipe(
           purpose === "workspace"
             ? WORKSPACE_EXCHANGE_TIMEOUT_MS
             : (purpose ?? EXCHANGE_TIMEOUT_MS);
-        pending = { resolve, reject, timer: setTimeout(lost, timeout) };
+        const exchange: Exchange = {
+          resolve,
+          reject,
+          timer: setTimeout(() => lost("exchangeTimeout"), timeout),
+          writeCallbackCompleted: false,
+        };
+        pending = exchange;
         input.write(framed, (error) => {
-          if (error) lost();
+          if (error) lost("writeError");
+          else exchange.writeCallbackCompleted = true;
         });
       });
     },
@@ -153,14 +176,32 @@ export type SshOwnerClientPipe = Pick<
   ReturnType<typeof makeSshOwnerClientPipe>,
   "exchange" | "close" | "onLost"
 >;
+export type SshOwnerClientDiagnosticPipe = SshOwnerClientPipe &
+  Pick<ReturnType<typeof makeSshOwnerClientPipe>, "diagnosticId">;
 
-export function connectSshOwnerClientPipe(socketPath: string): SshOwnerClientPipe {
+export function connectSshOwnerClientPipe(
+  socketPath: string,
+  connectionId = allocateSshOwnerDiagnosticConnectionId(),
+): SshOwnerClientDiagnosticPipe {
   const socket = createConnection({ path: socketPath });
   const closed = new Promise<void>((resolve) => socket.once("close", () => resolve()));
-  return makeSshOwnerClientPipe(socket, socket, () => {
-    socket.destroy();
-    return closed;
-  });
+  const pipe = makeSshOwnerClientPipe(
+    socket,
+    socket,
+    () => {
+      socket.destroy();
+      return closed;
+    },
+    connectionId,
+  );
+  socket.once("connect", () =>
+    reportSshOwnerDiagnostic({
+      kind: "attachmentState",
+      connectionId: pipe.diagnosticId,
+      state: "socketConnected",
+    }),
+  );
+  return pipe;
 }
 
 export function spawnSshOwnerClientPipe(
@@ -189,6 +230,7 @@ export function spawnSshOwnerClientPipe(
         ...args,
       ]
     : args;
+  const connectionId = allocateSshOwnerDiagnosticConnectionId();
   const child = spawn(command, commandArgs, {
     cwd,
     env: clear ? {} : { ...environment },
@@ -224,7 +266,7 @@ export function spawnSshOwnerClientPipe(
   let finished = false;
   const exited = new Promise<void>((resolve) => {
     child.once("close", (code: number | null, signal: NodeJS.Signals | null) => {
-      reportSshOwnerDiagnostic({ kind: "exited", code, signal });
+      reportSshOwnerDiagnostic({ kind: "exited", connectionId, code, signal });
       finished = true;
       if (stopTimer) clearTimeout(stopTimer);
       resolve();
@@ -235,16 +277,21 @@ export function spawnSshOwnerClientPipe(
   const kill = () => {
     if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
   };
-  const pipe = makeSshOwnerClientPipe(controlInput, controlOutput, () => {
-    closeAgentPipes();
-    void endInput();
-    if (!finished && !stopTimer) {
-      stopTimer = setTimeout(kill, EXIT_TIMEOUT_MS);
-      stopTimer.unref();
-    }
-    return exited;
-  });
-  child.on("error", pipe.lost);
+  const pipe = makeSshOwnerClientPipe(
+    controlInput,
+    controlOutput,
+    () => {
+      closeAgentPipes();
+      void endInput();
+      if (!finished && !stopTimer) {
+        stopTimer = setTimeout(kill, EXIT_TIMEOUT_MS);
+        stopTimer.unref();
+      }
+      return exited;
+    },
+    connectionId,
+  );
+  child.on("error", () => pipe.lost("childError"));
   // Raw channel errors remain visible on the streams, including before a lease
   // is returned. Do not read or copy bytes here (including during acquisition).
   for (const stream of [stdin, stdout, stderr]) stream?.on("error", () => {});
@@ -260,7 +307,7 @@ export function spawnSshOwnerClientPipe(
       // A protocol failure already owns the shutdown path; do not mask its type.
       if (pipe.failed()) return;
       startupTimedOut = true;
-      pipe.lost();
+      pipe.lost("startupTimeout");
       kill();
     }, options.startupDeadlineMs);
     startupTimer.unref();
@@ -281,7 +328,7 @@ export function spawnSshOwnerClientPipe(
         !stdin.destroyed
       )
         stdin.write(Buffer.from(id), (error) => {
-          if (error) pipe.lost();
+          if (error) pipe.lost("auxiliaryWriteError");
         });
     },
     takeAgentProxyPipes() {

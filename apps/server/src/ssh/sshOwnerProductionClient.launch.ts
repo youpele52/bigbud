@@ -30,8 +30,14 @@ import { SshOwnerClientError } from "./sshOwnerProductionClient.errors.ts";
 import { isTrustedRemoteExecutablePath } from "./sshOwnerRemotePath.ts";
 import {
   deriveSshOwnerProfileBinding,
+  SshOwnerProfileError,
   type SshOwnerProfileBinding,
+  type SshOwnerProfileRefusal,
 } from "./sshOwnerProductionProfile.ts";
+import {
+  reportSshOwnerDiagnostic,
+  type SshOwnerLaunchFactsValidator,
+} from "./sshOwnerDiagnostics.ts";
 import { SSH_OWNER_WIRE_LIMITS } from "./sshOwnerProductionClient.negotiate.ts";
 
 /**
@@ -115,24 +121,45 @@ export interface SshOwnerLaunchFacts {
 const invalid = (message: string, cause?: unknown) =>
   new SshOwnerClientError("invalid-profile", message, cause);
 
+const reportLaunchFactsFailure = (
+  validator: SshOwnerLaunchFactsValidator,
+  profileReason?: SshOwnerProfileRefusal | "unexpected",
+) =>
+  reportSshOwnerDiagnostic({
+    kind: "launchFactsFailure",
+    validator,
+    ...(profileReason === undefined ? {} : { profileReason }),
+  });
+
 /** Validates the profile before a single child process or file is created. */
 export function resolveSshOwnerLaunchFacts(
   profile: SshOwnerProductionProfile,
   binding?: SshOwnerProfileBinding,
 ): SshOwnerLaunchFacts {
   if (process.platform !== "darwin" && process.platform !== "linux") {
+    reportLaunchFactsFailure("platform");
     throw new SshOwnerClientError(
       "unsupported-platform",
       "The native SSH owner has no production client on this platform yet.",
     );
   }
+  if (!absolutePath(profile.stateDirectory)) {
+    reportLaunchFactsFailure("stateDirectoryPath");
+    throw invalid("The SSH owner production profile is not a valid launch binding.");
+  }
+  if (profile.workspaceRoot !== undefined && !absolutePath(profile.workspaceRoot)) {
+    reportLaunchFactsFailure("workspaceRootPath");
+    throw invalid("The SSH owner production profile is not a valid launch binding.");
+  }
+  if (profile.aliasConfig !== undefined && !absolutePath(profile.aliasConfig)) {
+    reportLaunchFactsFailure("aliasConfigPath");
+    throw invalid("The SSH owner production profile is not a valid launch binding.");
+  }
   if (
-    !absolutePath(profile.stateDirectory) ||
-    (profile.workspaceRoot !== undefined && !absolutePath(profile.workspaceRoot)) ||
-    (profile.aliasConfig !== undefined && !absolutePath(profile.aliasConfig)) ||
-    (profile.systemConfig !== undefined &&
-      (profile.aliasConfig === undefined || !absolutePath(profile.systemConfig)))
+    profile.systemConfig !== undefined &&
+    (profile.aliasConfig === undefined || !absolutePath(profile.systemConfig))
   ) {
+    reportLaunchFactsFailure("systemConfigPath");
     throw invalid("The SSH owner production profile is not a valid launch binding.");
   }
   // A production owner serves many targets, so the v2 lane takes each
@@ -141,27 +168,40 @@ export function resolveSshOwnerLaunchFacts(
     profile.opencodeV2Service?.binaryPath !== undefined &&
     !isTrustedRemoteExecutablePath(profile.opencodeV2Service.binaryPath)
   ) {
+    reportLaunchFactsFailure("opencodeV2Executable");
     throw invalid("The OpenCode v2 service binding requires an absolute executable.");
   }
   if (profile.target !== undefined) {
     try {
       validateTargetDescriptor(profile.target);
     } catch (cause) {
+      reportLaunchFactsFailure("targetDescriptor");
       throw invalid("The SSH owner target descriptor is not valid.", cause);
     }
   }
-  const identity =
-    binding ??
-    deriveSshOwnerProfileBinding({
-      kind: profile.kind ?? "desktop-dev",
-      stateDirectory: profile.stateDirectory,
-    });
+  let identity: SshOwnerProfileBinding;
+  try {
+    identity =
+      binding ??
+      deriveSshOwnerProfileBinding({
+        kind: profile.kind ?? "desktop-dev",
+        stateDirectory: profile.stateDirectory,
+      });
+  } catch (cause) {
+    reportLaunchFactsFailure(
+      "profileIdentity",
+      cause instanceof SshOwnerProfileError ? cause.reason : "unexpected",
+    );
+    throw cause;
+  }
   if (identity.stateDirectory !== profile.stateDirectory) {
+    reportLaunchFactsFailure("profileBindingPath");
     throw invalid("The SSH owner profile binding names a different state directory.");
   }
   const directory = join(identity.stateDirectory, OWNER_DIRECTORY);
   const socketPath = join(directory, SOCKET_FILE);
   if (Buffer.byteLength(socketPath) > MAX_SOCKET_BYTES) {
+    reportLaunchFactsFailure("socketPathLength");
     throw invalid("The SSH owner attachment socket path exceeds the platform limit.");
   }
   return {
