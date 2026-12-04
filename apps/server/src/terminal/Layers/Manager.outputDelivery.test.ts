@@ -2,7 +2,19 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
 import type { TerminalEvent } from "@bigbud/contracts";
 import { Effect } from "effect";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
+
+// Delivery is not about the existing-runtime preflight; give it a hermetic ready runtime.
+vi.mock("../../remote-agent/remoteAgentDefault.ts", async (importOriginal) =>
+  (await import("./Manager.remoteAgentPreflight.test.helpers.ts")).readyRemoteAgentDefaultModule(
+    importOriginal,
+  ),
+);
+vi.mock("../../remote-agent/remoteAgentAdmission.existing.ts", async () =>
+  (
+    await import("./Manager.remoteAgentPreflight.test.helpers.ts")
+  ).readyRemoteAgentAdmissionExistingModule(),
+);
 
 import { createManager, openInput, restartInput, waitFor } from "./Manager.test.helpers";
 

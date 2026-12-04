@@ -20,6 +20,17 @@ import {
 import { makeTerminalTitleListener } from "../../orchestration/Layers/TerminalThreadTitleReactor.ts";
 
 vi.mock("./Manager.remote-inspection.ts", () => ({ inspectRemoteTerminalProcesses: vi.fn() }));
+// These lifecycles are not about the existing-runtime preflight; give it a hermetic ready runtime.
+vi.mock("../../remote-agent/remoteAgentDefault.ts", async (importOriginal) =>
+  (await import("./Manager.remoteAgentPreflight.test.helpers.ts")).readyRemoteAgentDefaultModule(
+    importOriginal,
+  ),
+);
+vi.mock("../../remote-agent/remoteAgentAdmission.existing.ts", async () =>
+  (
+    await import("./Manager.remoteAgentPreflight.test.helpers.ts")
+  ).readyRemoteAgentAdmissionExistingModule(),
+);
 const target = "ssh:host=devbox&user=deploy&auth=ssh-key";
 
 class RemoteFakeAdapter extends FakePtyAdapter {

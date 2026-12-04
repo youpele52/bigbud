@@ -27,6 +27,7 @@ import {
   readSshOwnerAdmission,
   resetSshOwnerProductionStateForTest,
 } from "./sshOwnerProductionComposition.ts";
+import { readSshOwnerProductionOwner } from "./sshOwnerProductionRegistry.ts";
 
 const flags = vi.hoisted(() => ({ starts: 0 }));
 vi.mock("./sshOwnerProductionClient.ts", async (importOriginal) => {
@@ -39,6 +40,9 @@ vi.mock("./sshOwnerProductionClient.ts", async (importOriginal) => {
         return {
           profile: "remote-backend",
           artifactPath: "/fake/owner",
+          ownerEpoch: new Uint8Array(32).fill(1),
+          state: () => "open",
+          target: () => ({}) as never,
           hydrate: () => E.void,
           onDeath: () => () => {},
           shutdown: () => E.void,
@@ -91,7 +95,7 @@ it.layer(NodeSqliteClient.layerMemory())("B-side drain through the X2 host and t
         const after = yield* rpc[SSH_OWNER_ADMISSION_WS_METHODS.drain]();
         assert.deepEqual(after, { state: "open" });
         assert.deepEqual(host.retired, [["ssh-1"]]);
-        assert.equal(flags.starts, 1);
+        assert.equal(flags.starts, 2); // fresh-login owner at boot, general owner after the drain
         const record = yield* readLegacyRetirement(sql, LEGACY_RETIREMENT_PROFILE_SCOPE);
         assert.deepEqual(record?.record.drainedLeases, ["host-1:ssh-1"]);
 
@@ -118,7 +122,8 @@ it.layer(NodeSqliteClient.layerMemory())("B-side drain through the X2 host and t
         assert.equal(refused.code, "host-exit-required");
         assert.equal(yield* readLegacyRetirement(sql, LEGACY_RETIREMENT_PROFILE_SCOPE), undefined);
         assert.equal(readSshOwnerAdmission().kind, "closed");
-        assert.equal(flags.starts, 0);
+        assert.equal(flags.starts, 1); // only the fresh-login owner; general admission stays fenced
+        assert.equal(readSshOwnerProductionOwner(), undefined);
         assert.equal(
           host.connection.request.mock.calls.length,
           0,

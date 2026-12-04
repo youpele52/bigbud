@@ -3,7 +3,7 @@ import type {
   TerminalAgentHookInstallStatus,
 } from "@bigbud/contracts/workspace/terminal.agentHooks.ts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ensureNativeApi } from "../../rpc/nativeApi";
+import { readNativeApi } from "../../rpc/nativeApi";
 import { Button } from "../ui/button";
 import { SettingsRow } from "./settingsLayout";
 
@@ -42,7 +42,7 @@ export function TerminalAgentHookInstallRow({
   provider: TerminalAgentHookInstallProvider;
 }) {
   const queryClient = useQueryClient();
-  const install = ensureNativeApi().terminal.agentHookInstall;
+  const install = readNativeApi()?.terminal.agentHookInstall;
   const queryKey = ["terminal-agent-hooks", provider] as const;
   const row = ROWS[provider];
   const status = useQuery({

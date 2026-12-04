@@ -155,6 +155,8 @@ describe("direct workspace Git owner", () => {
           insertions: 4,
           deletions: 2,
         },
+        // Only the full read reports the last explicit fetch; none was recorded here.
+        ...(method === "statusDetails" ? { lastFetchAt: null } : {}),
       });
       const actions = [
         "statusPorcelainV2",

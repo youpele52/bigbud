@@ -119,7 +119,9 @@ describe("server shutdown signal", () => {
       local.indexOf("return "),
     );
 
-    expect(application).toContain("HttpRouter.serve(makeRoutesLayer");
+    expect(application).toContain(
+      "HttpRouter.serve(Layer.merge(makeRoutesLayer, workspaceFileDownloadRouteLayer)",
+    );
     expect(local).toMatch(
       /return withServerShutdownSignal\(serverApplicationLayer\)\.pipe\(\s*(?:\/\/[^\n]*\n\s*)*(?:Layer\.provideMerge\(DevSshOwnerLayer\),\s*)?Layer\.provideMerge\(RuntimeServicesLive\)/,
     );

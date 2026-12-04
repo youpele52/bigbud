@@ -256,7 +256,7 @@ export function makeSshOwnerProductionTerminal(options: SshOwnerProductionTermin
       authorizeFreshLoginLease: async (route, signal) => {
         const live = read();
         if (!live || live.freshLoginOnly !== true)
-          throw new Error("Fresh-login SSH ownership is unavailable.");
+          throw new Error("New SSH terminals are unavailable right now. Try again.");
         await live.authorizeFreshLoginLease(route, signal);
       },
       hookRelay: relays.register,

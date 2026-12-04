@@ -97,12 +97,11 @@ describe("selected normal-dev SSH workspace", () => {
       { ...wireInput, kind: "preview" },
       expect.any(AbortSignal),
     );
-    expect(readFile).toHaveBeenNthCalledWith(2, {
-      ...wireInput,
-      kind: "range",
-      offset: 2,
-      maxBytes: 524_288,
-    });
+    expect(readFile).toHaveBeenNthCalledWith(
+      2,
+      { ...wireInput, kind: "range", offset: 2, maxBytes: 524_288 },
+      expect.any(AbortSignal),
+    );
     expect(fallback).not.toHaveBeenCalled();
   });
 

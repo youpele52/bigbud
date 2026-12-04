@@ -1,7 +1,35 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { expect } from "vitest";
+import { expect, vi } from "vitest";
+
+// Legacy-auto spawns on an agent target preflight the existing managed runtime; the test that
+// exercises it opts into a hermetic ready runtime instead of reading real remote-agent state.
+const preflight = vi.hoisted(() => ({ existingRuntimeReady: false }));
+vi.mock("../../remote-agent/remoteAgentDefault.ts", async (importOriginal) => {
+  const helpers = await import("./Manager.remoteAgentPreflight.test.helpers.ts");
+  const original =
+    await importOriginal<typeof import("../../remote-agent/remoteAgentDefault.ts")>();
+  return {
+    ...original,
+    getConfiguredRemoteAgentComposition: (executionTargetId?: string) =>
+      preflight.existingRuntimeReady
+        ? helpers.readyExistingRemoteAgentComposition
+        : original.getConfiguredRemoteAgentComposition(executionTargetId),
+  };
+});
+vi.mock("../../remote-agent/remoteAgentAdmission.existing.ts", async (importOriginal) => {
+  const helpers = await import("./Manager.remoteAgentPreflight.test.helpers.ts");
+  const original =
+    await importOriginal<typeof import("../../remote-agent/remoteAgentAdmission.existing.ts")>();
+  return {
+    ...original,
+    resolveExistingManagedRemoteAgentBinding: (executionTargetId: string) =>
+      preflight.existingRuntimeReady
+        ? Promise.resolve(helpers.readyExistingRemoteAgentBinding)
+        : original.resolveExistingManagedRemoteAgentBinding(executionTargetId),
+  };
+});
 
 import { wslTerminalTargetId } from "@bigbud/shared/terminalExecutionTarget";
 import { ShellProfileDiscoveryError } from "../Services/ShellProfiles";
@@ -276,6 +304,12 @@ it.layer(NodeServices.layer, { excludeTestServices: true })(
 
     it.effect("explicit legacy-auto allows a separately requested new process", () =>
       Effect.gen(function* () {
+        preflight.existingRuntimeReady = true;
+        yield* Effect.addFinalizer(() =>
+          Effect.sync(() => {
+            preflight.existingRuntimeReady = false;
+          }),
+        );
         const { manager, adapter, targets } = yield* remoteFixture();
         yield* manager.open(
           openInput({ executionTargetId: target, cwd: "/work", shellSelection: selection }),

@@ -375,7 +375,7 @@ export function makeNativeDirectSshTerminal(
         Effect.tapError((error) => {
           const failure = nativeSpawnLogFacts(error);
           return failure
-            ? Effect.logWarning("native SSH terminal start failed without a typed refusal", failure)
+            ? Effect.logWarning("SSH terminal start failed without a typed refusal", failure)
             : Effect.void;
         }),
       );

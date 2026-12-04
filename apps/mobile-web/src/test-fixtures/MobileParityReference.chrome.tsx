@@ -91,7 +91,6 @@ export function MobileParityChrome({
             onUpdateProjectScript={async () => {}}
             onDeleteProjectScript={async () => {}}
             onTogglePlanCard={noop}
-            onOpenTerminal={noop}
             onSelectTerminalLayout={noop}
             onToggleRightPanel={noop}
           />
