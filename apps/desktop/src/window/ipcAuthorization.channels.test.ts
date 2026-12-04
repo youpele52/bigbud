@@ -35,6 +35,7 @@ vi.mock("electron", () => {
 });
 
 import { desktopIpcChannels } from "../main.channels";
+import { DESKTOP_LAUNCH_ID } from "../main.launchId";
 import { registerFloatingAssistantIpc } from "../main.floatingAssistant";
 import { registerTerminalRenderingIpc } from "../main.terminalRendering";
 import { registerSystemMonitorIpc } from "../system-monitor/ipc";
@@ -112,7 +113,7 @@ describe("every-handler IPC authorization", () => {
   it("registers the audited production channel set", () => {
     // Includes the window-material snapshot and floating-assistant helper channels.
     expect(registered.handle.size).toBe(63);
-    expect(registered.on.size).toBe(5);
+    expect(registered.on.size).toBe(6);
     for (const credentialOrEffect of [
       "channel:GET_WS_URL_CHANNEL",
       "channel:GET_MOBILE_BACKEND_BASE_URL_CHANNEL",
@@ -168,6 +169,14 @@ describe("every-handler IPC authorization", () => {
     const listener = registered.handle.get(desktopIpcChannels.bindRemoteBackendAssets)!;
     const binding = { baseUrl: "http://127.0.0.1:4000", localCredential: "a".repeat(64) };
     expect(await listener({ sender: legit, senderFrame: legit.mainFrame }, binding)).toBeNull();
+    expect(sideEffect).not.toHaveBeenCalled();
+  });
+
+  it("returns the process launch id to a registered renderer's main frame", () => {
+    const listener = registered.on.get(desktopIpcChannels.getLaunchId)!;
+    const event = { sender: legit, senderFrame: legit.mainFrame, returnValue: undefined };
+    listener(event);
+    expect(event.returnValue).toBe(DESKTOP_LAUNCH_ID);
     expect(sideEffect).not.toHaveBeenCalled();
   });
 

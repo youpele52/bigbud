@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { resolveWorkspaceExecutionTargetId } from "../lib/providerExecutionTargets";
 import type { Project, Thread } from "../models/types";
 import { useUiStateStore } from "../stores/ui";
+import { shouldSkipCalmStartupContextReveal } from "../stores/ui/ui.store.calmStartup";
 
 export interface CanonicalThreadRouteActivation {
   openChats: boolean;
@@ -84,6 +85,24 @@ export function resolveCanonicalThreadRevealTransition(
   };
 }
 
+/** Expands the sidebar sections and project that contain the activated thread. */
+export function revealCanonicalThreadRoute(
+  activation: CanonicalThreadRouteActivation,
+  transition: { revealContext: boolean; revealFavourites: boolean },
+): void {
+  const ui = useUiStateStore.getState();
+  if (transition.revealFavourites) ui.setFavouritesExpanded(true);
+  if (!transition.revealContext) return;
+  if (shouldSkipCalmStartupContextReveal(activation.threadId, activation.openFavourites)) return;
+  if (activation.openChats) ui.setChatsExpanded(true);
+  if (activation.openProjects) ui.setProjectsExpanded(true);
+  if (activation.openRemoteWorkspaces) ui.setRemoteWorkspacesExpanded(true);
+  if (!activation.openChats) {
+    ui.setProjectExpanded(activation.projectId, true);
+    ui.setSelectedProject(activation.projectId);
+  }
+}
+
 export function useCanonicalThreadRouteActivation(input: {
   thread: Thread | undefined;
   project: Project | undefined;
@@ -127,16 +146,6 @@ export function useCanonicalThreadRouteActivation(input: {
       currentActivation,
     );
     revealStateRef.current = transition.next;
-    if (!currentActivation) return;
-    const ui = useUiStateStore.getState();
-    if (transition.revealFavourites) ui.setFavouritesExpanded(true);
-    if (!transition.revealContext) return;
-    if (currentActivation.openChats) ui.setChatsExpanded(true);
-    if (currentActivation.openProjects) ui.setProjectsExpanded(true);
-    if (currentActivation.openRemoteWorkspaces) ui.setRemoteWorkspacesExpanded(true);
-    if (!currentActivation.openChats) {
-      ui.setProjectExpanded(currentActivation.projectId, true);
-      ui.setSelectedProject(currentActivation.projectId);
-    }
+    if (currentActivation) revealCanonicalThreadRoute(currentActivation, transition);
   }, [pinned, projectId, projectResolved, scope, threadId]);
 }

@@ -48,6 +48,7 @@ export const desktopIpcChannels = {
   backendStartupGetState: "desktop:backend-startup-get-state",
   connectivitySignal: "desktop:connectivity-signal",
   getWindowRole: "desktop:get-window-role",
+  getLaunchId: "desktop:get-launch-id",
   getTerminalRenderingPolicy: "desktop:get-terminal-rendering-policy",
   openMainWindow: "desktop:open-main-window",
   openCompactChat: "desktop:open-compact-chat",

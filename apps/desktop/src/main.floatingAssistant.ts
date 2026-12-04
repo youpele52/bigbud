@@ -1,6 +1,7 @@
 import type { AppQuitActions } from "./main.appQuitActions";
 import { createCompactLinkHandoffCoordinator } from "./main.compactLinkHandoff";
 import { desktopIpcChannels } from "./main.channels";
+import { DESKTOP_LAUNCH_ID } from "./main.launchId";
 import { registerCompactScreenshotIpc } from "./window/ipcHandlers.compactScreenshot";
 import { authorizedHandle, authorizedOn, BROAD_RENDERER_ROLES } from "./window/ipcAuthorization";
 import type { DesktopWindowRegistry } from "./window/DesktopWindowRegistry";
@@ -34,6 +35,9 @@ export function registerFloatingAssistantIpc(options: RegisterFloatingAssistantI
   registerCompactScreenshotIpc(windowRegistry, floatingAssistantWindows.screenshots.handoff);
   authorizedOn(channels.getWindowRole, BROAD_RENDERER_ROLES, (event) => {
     event.returnValue = windowRegistry.getRole(event.sender);
+  });
+  authorizedOn(channels.getLaunchId, BROAD_RENDERER_ROLES, (event) => {
+    event.returnValue = DESKTOP_LAUNCH_ID;
   });
   const compactLinkHandoff = createCompactLinkHandoffCoordinator({
     getMainWindow: () => windowRegistry.get("main"),

@@ -13,13 +13,15 @@ import {
   PERSISTED_STATE_KEY,
   persistState,
   readPersistedState,
+  syncProjects,
+} from "./ui.store.projects";
+import {
   reorderProjects,
   setSelectedProject,
   setFavouritesExpanded,
   setProjectExpanded,
-  syncProjects,
   toggleProject,
-} from "./ui.store.projects";
+} from "./ui.store.projects.actions";
 import {
   sanitizePersistedLastActiveThreadId,
   sanitizePersistedThreadLastVisitedAt,
@@ -32,13 +34,15 @@ export {
   hydratePersistedProjectState,
   persistState,
   readPersistedState,
+  syncProjects,
+} from "./ui.store.projects";
+export {
   reorderProjects,
   setSelectedProject,
   setFavouritesExpanded,
   setProjectExpanded,
-  syncProjects,
   toggleProject,
-} from "./ui.store.projects";
+} from "./ui.store.projects.actions";
 export {
   sanitizePersistedLastActiveThreadId,
   sanitizePersistedThreadLastVisitedAt,

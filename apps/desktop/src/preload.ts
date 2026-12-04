@@ -46,6 +46,7 @@ const REQUEST_FILE_ACCESS_CHANNEL = "desktop:request-file-access";
 const BACKEND_STARTUP_STATE_CHANNEL = "desktop:backend-startup-state";
 const BACKEND_STARTUP_GET_STATE_CHANNEL = "desktop:backend-startup-get-state";
 const GET_WINDOW_ROLE_CHANNEL = "desktop:get-window-role";
+const GET_LAUNCH_ID_CHANNEL = "desktop:get-launch-id";
 const OPEN_MAIN_WINDOW_CHANNEL = "desktop:open-main-window";
 const OPEN_COMPACT_CHAT_CHANNEL = "desktop:open-compact-chat";
 const BEGIN_MASCOT_DRAG_CHANNEL = "desktop:begin-mascot-drag";
@@ -138,6 +139,10 @@ contextBridge.exposeInMainWorld("desktopBridge", {
       result === "remote-backend"
       ? result
       : null;
+  },
+  getLaunchId: () => {
+    const result = ipcRenderer.sendSync(GET_LAUNCH_ID_CHANNEL);
+    return typeof result === "string" && result.length > 0 ? result : null;
   },
   openMainWindow: (threadId) => ipcRenderer.invoke(OPEN_MAIN_WINDOW_CHANNEL, threadId),
   openCompactChat: () => ipcRenderer.invoke(OPEN_COMPACT_CHAT_CHANNEL),

@@ -105,6 +105,8 @@ export interface DesktopBridge
     DesktopShellPathBridge,
     DesktopSystemMonitorBridge {
   getWindowRole?: () => DesktopWindowRole | null;
+  /** One id per desktop app process: the same across reloads and windows, new on restart. */
+  getLaunchId?: () => string | null;
   /** This window's page zoom factor; 1 is actual size. */
   getWindowZoomFactor?: () => number;
   /** Calls `listener` with the new page zoom factor whenever this window is zoomed. */
