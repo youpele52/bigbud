@@ -29,7 +29,23 @@ const rejected = Object.assign(new Error(`The SSH login for ${SSH} was not accep
   reason: "rejected",
 });
 
-function setup() {
+const trustFirst = Object.assign(new Error("Confirm this SSH host's key to continue."), {
+  ssh: {
+    reason: "auth-required",
+    authMode: "host-trust",
+    details: {
+      target: SSH,
+      hostTrust: {
+        challengeId: "rust-owner:1",
+        host: "vm",
+        keyType: "ED25519",
+        fingerprint: "SHA256:abc123",
+      },
+    },
+  },
+});
+
+function setup(onHostTrustRequired?: (error: unknown) => boolean) {
   const onUnlocked = vi.fn(async () => undefined);
   const onClose = vi.fn();
   return {
@@ -42,6 +58,7 @@ function setup() {
         externalError={null}
         onClose={onClose}
         onUnlocked={onUnlocked}
+        {...(onHostTrustRequired ? { onHostTrustRequired } : {})}
       />,
     ),
   };
@@ -201,5 +218,29 @@ describe("SshKeyboardInteractiveDialog", () => {
     await expect.element(field).toBeVisible();
     await expect.element(field).toHaveFocus();
     await expect.element(page.getByRole("button", { name: /sign in/i })).toBeVisible();
+  });
+
+  it("shows the login failure when its host refuses the host-trust hand-off", async () => {
+    mocks.api.server.sshKeyboardInteractive.mockRejectedValueOnce(trustFirst);
+    const onHostTrustRequired = vi.fn(() => false);
+    setup(onHostTrustRequired);
+    // Never an empty dialog: the refusal shows as the login's own error.
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent("Confirm vm's key to continue.");
+    expect(onHostTrustRequired).toHaveBeenCalledWith(trustFirst);
+  });
+
+  it("clears the stale restart error once the host-trust hand-off is taken", async () => {
+    mocks.api.server.sshKeyboardInteractive
+      .mockResolvedValueOnce(prompt(1, "(bbcred@vm) Password:", false))
+      .mockRejectedValueOnce(rejected)
+      .mockRejectedValueOnce(trustFirst);
+    const onHostTrustRequired = vi.fn(() => true);
+    setup(onHostTrustRequired);
+    await page.getByLabelText("Password", { exact: true }).fill("bad");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await vi.waitFor(() => expect(onHostTrustRequired).toHaveBeenCalledWith(trustFirst));
+    await vi.waitFor(() => expect(page.getByRole("alert").query()).toBeNull());
   });
 });

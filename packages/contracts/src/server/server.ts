@@ -261,6 +261,8 @@ export class ServerUnlockSshKeyError extends Schema.TaggedErrorClass<ServerUnloc
   "ServerUnlockSshKeyError",
   {
     message: TrimmedNonEmptyString,
+    /** The SSH failure's typed reason and details (a host-key challenge to approve first). */
+    ssh: Schema.optional(SshErrorInfo),
     cause: Schema.optional(Schema.Defect),
   },
 ) {}
@@ -280,6 +282,8 @@ export class ServerUnlockSshPasswordError extends Schema.TaggedErrorClass<Server
   "ServerUnlockSshPasswordError",
   {
     message: TrimmedNonEmptyString,
+    /** The SSH failure's typed reason and details (a host-key challenge to approve first). */
+    ssh: Schema.optional(SshErrorInfo),
     cause: Schema.optional(Schema.Defect),
   },
 ) {}

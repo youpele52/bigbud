@@ -210,7 +210,7 @@ impl Transport {
                 .mux
                 .get_for(&pin.key)
                 .map(Some)
-                .ok_or(ErrorCode::CredentialRequired),
+                .ok_or_else(|| self.credential_refusal()),
         }
     }
 
@@ -219,7 +219,31 @@ impl Transport {
         match self.credential {
             CredentialMode::None => Ok(()),
             _ if self.mux.get().is_some() => Ok(()),
-            _ => Err(ErrorCode::CredentialRequired),
+            _ => Err(self.credential_refusal()),
+        }
+    }
+
+    /// Why a credential target without its unlocked master is refused:
+    /// `credential_required`, unless a leg of its route (each hop, then the
+    /// destination) has no pin yet. That is `trust_required`, so the user
+    /// confirms the host key before entering a password or passphrase (the
+    /// unlock itself needs the pin); the client's `inspectTrust` names the leg.
+    /// Only the local trust stores are read, never the network. An unreadable
+    /// trust source (or certificate trust) stays `credential_required`: the
+    /// master's own pin read decides.
+    fn credential_refusal(&self) -> ErrorCode {
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        let hops = self.jump_route().map_or(&[][..], |route| route.hops());
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        let hops: &[Transport] = &[];
+        let unpinned = hops
+            .iter()
+            .chain(std::iter::once(self))
+            .any(|leg| matches!(leg.pin(), Ok(None)));
+        if unpinned {
+            ErrorCode::TrustRequired
+        } else {
+            ErrorCode::CredentialRequired
         }
     }
 

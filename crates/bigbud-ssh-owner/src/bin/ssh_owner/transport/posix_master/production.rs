@@ -99,6 +99,7 @@ impl PosixMasterSlot {
     ) -> Result<(), ErrorCode> {
         // A credential target's master opens only through the in-app unlock
         // (v1.credential.proto); a key-mode master would fail authentication.
+        // An unknown host is answered first: its key is confirmed before any secret.
         transport.require_credential_master()?;
         let ready_by = deadline.min(Instant::now() + READY_LIMIT);
         let mut command = self.prepare_with(

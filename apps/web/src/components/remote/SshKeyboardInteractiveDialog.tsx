@@ -30,6 +30,8 @@ interface SshKeyboardInteractiveDialogProps {
   details?: SshErrorDetails | null;
   onClose: () => void;
   onUnlocked: () => Promise<void>;
+  /** The login needs the host key confirmed first: switch to the host-trust prompt. */
+  onHostTrustRequired?: (error: unknown) => boolean;
 }
 
 const answerInputClassName =
@@ -47,9 +49,15 @@ export function SshKeyboardInteractiveDialog({
   details = null,
   onClose,
   onUnlocked,
+  onHostTrustRequired,
 }: SshKeyboardInteractiveDialogProps) {
   const target = useSshTargetDescriptor(executionTargetId, open);
-  const login = useSshKeyboardInteractiveLogin({ open, executionTargetId, onUnlocked });
+  const login = useSshKeyboardInteractiveLogin({
+    open,
+    executionTargetId,
+    onUnlocked,
+    ...(onHostTrustRequired ? { onHostTrustRequired } : {}),
+  });
   const { prompt } = login;
   const answerRef = useRef<HTMLInputElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);

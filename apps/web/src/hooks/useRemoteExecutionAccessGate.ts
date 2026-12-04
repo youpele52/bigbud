@@ -6,7 +6,10 @@ import {
   type RemoteExecutionAuthMode,
   useRemoteAccessStore,
 } from "../stores/remoteAccess/remoteAccess.store";
-import { submitRemoteExecutionAuth as submitAuth } from "./useRemoteExecutionAccessGate.auth";
+import {
+  cancelRemoteExecutionHostTrust,
+  submitRemoteExecutionAuth as submitAuth,
+} from "./useRemoteExecutionAccessGate.auth";
 import {
   beginRemoteExecutionTargetAccessCheck,
   type EnsureRemoteExecutionTargetAccessInput,
@@ -88,6 +91,7 @@ export function useRemoteExecutionAccessGate(): RemoteExecutionAccessGate {
     if (isAuthenticatingRemoteExecution) {
       return;
     }
+    cancelRemoteExecutionHostTrust();
     closeAuthDialog();
   }, [closeAuthDialog, isAuthenticatingRemoteExecution]);
 

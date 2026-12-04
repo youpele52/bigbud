@@ -1,5 +1,5 @@
 import { sshAuthModeNeedsSecret } from "../lib/ssh";
-import { submitSshAuthentication } from "../lib/ssh.auth";
+import { cancelSshHostTrust, submitSshAuthentication } from "../lib/ssh.auth";
 import { readSshErrorInfo } from "../lib/ssh.errorInfo";
 import { useRemoteAccessStore } from "../stores/remoteAccess/remoteAccess.store";
 import {
@@ -75,4 +75,35 @@ export async function submitRemoteExecutionAuth(
   } finally {
     state.setIsAuthenticating(false);
   }
+}
+
+/**
+ * A sign-in step (the keyboard-interactive login) refused because the host key must be confirmed
+ * first: the same pending action switches to the host-trust prompt, whose approval continues
+ * through `submitRemoteExecutionAuth` (verify, then the password prompt). Returns whether it did.
+ */
+export function switchRemoteExecutionAuthToHostTrust(error: unknown): boolean {
+  const state = useRemoteAccessStore.getState();
+  const info = readSshErrorInfo(error);
+  if (!state.pendingAction || info?.authMode !== "host-trust") return false;
+  const message = error instanceof Error ? error.message : "";
+  const failure = resolveRemoteExecutionFailureStatus(message, info);
+  if (failure.authMode !== "host-trust" || !failure.promptLabel) return false;
+  state.setExecutionTargetCheck(state.pendingAction.executionTargetId, failure);
+  state.setAuthPrompt(failure.authMode, failure.promptLabel, failure.details);
+  return true;
+}
+
+/** The user dismissed the prompt: an open host-key challenge is given back to the owner. */
+export function cancelRemoteExecutionHostTrust(): void {
+  const { pendingAction, authMode, authPromptLabel, authPromptDetails } =
+    useRemoteAccessStore.getState();
+  const executionTargetId = pendingAction?.executionTargetId ?? authPromptDetails?.target;
+  if (!executionTargetId) return;
+  cancelSshHostTrust({
+    executionTargetId,
+    mode: authMode,
+    promptLabel: authPromptLabel,
+    promptDetails: authPromptDetails,
+  });
 }

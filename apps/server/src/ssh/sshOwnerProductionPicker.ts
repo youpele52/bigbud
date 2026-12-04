@@ -1,5 +1,3 @@
-import { randomBytes } from "node:crypto";
-
 import type {
   ServerListRemoteFoldersInput,
   ServerListRemoteFoldersResult,
@@ -24,7 +22,6 @@ import { publishSshRuntimePhase } from "./sshConnectionStates.ts";
 import { markPromptSignal } from "./sshOwnerBackground.ts";
 import { gateCodeOf } from "./sshOwnerClient.client.session.targetGate.codes.ts";
 import {
-  credentialRequiredError,
   type InAppCredential,
   unlockProductionCredential,
 } from "./sshOwnerProductionCredential.ts";
@@ -34,10 +31,13 @@ import {
   isProxyApprovalFailure,
   proxyApprovalRequired,
 } from "./sshOwnerProductionProxyApproval.ts";
+import { SshTargetAuthRequiredError } from "./sshTargetUnavailable.ts";
 import {
-  buildSshHostTrustRequiredMessage,
-  SshTargetAuthRequiredError,
-} from "./sshTargetUnavailable.ts";
+  hostTrustPromptFor,
+  resetHostTrustChallengesForTest,
+  takeHostTrustChallenge,
+} from "./sshOwnerHostTrustChallenge.ts";
+import { signInPromptFor } from "./sshOwnerClient.client.credentialPrompt.ts";
 
 /**
  * Production remote-project picker over the live Rust owner (cutover rows 9,
@@ -49,15 +49,6 @@ import {
  */
 
 type ProductionRead = () => SshOwnerProductionRegistration | undefined;
-
-interface PendingChallenge {
-  readonly targetId: string;
-  readonly ownerToken: Uint8Array;
-}
-
-/** Challenges the UI may approve; each is single-use and bound to one target. */
-const challenges = new Map<string, PendingChallenge>();
-const MAX_PENDING_CHALLENGES = 64;
 
 export async function withProductionTarget<A>(
   targetId: string,
@@ -96,9 +87,16 @@ async function onLiveTarget<A>(
   } catch (error) {
     // Never sent: the caller retries it once on the next owner (converted there if final).
     if (error instanceof SshTargetAuthRequiredError || isUnsentOwnerError(error)) throw error;
-    // A password or encrypted-key target without its unlocked master: prompt in the app.
-    if (error instanceof SshOwnerClientOwnerError && error.code === "credentialRequired")
-      throw (await credentialRequiredError(target, targetId)) ?? ownerFailure(error);
+    // An unknown host (trust first) or a password or encrypted-key target without its unlocked
+    // master: prompt in the app (a bound target normally converted it already).
+    if (error instanceof SshOwnerClientOwnerError) {
+      const prompt = await signInPromptFor(error.code, targetId, {
+        inspectTrust: () => target.inspectTrust(),
+        inspectCredential: () => target.inspectCredential(),
+      });
+      if (prompt) throw prompt;
+      if (error.code === "credentialRequired") throw ownerFailure(error);
+    }
     if (error instanceof SshOwnerClientOwnerError && error.code === "targetDisconnected")
       throw new RemoteTargetDisconnectedError(targetId);
     // U27 step 4 / U32: a config command awaiting approval, or a refused directive.
@@ -108,39 +106,17 @@ async function onLiveTarget<A>(
   }
 }
 
-/** A trust challenge the owner raised, exposed to the UI as an opaque id. */
+/**
+ * A trust challenge the owner raised, exposed to the UI as an opaque id (verified: rethrown).
+ * Bound to the caller's runtime id (what the UI sends back and `withProductionTarget` resolves),
+ * never the descriptor's own id (the bare alias for an alias target).
+ */
 async function hostTrustRequired(
   target: SshOwnerClientBoundTarget,
+  executionTargetId: string,
   error: SshOwnerClientOwnerError,
 ): Promise<never> {
-  const trust = await target.inspectTrust();
-  if (trust.state === "verified") throw error;
-  const challengeId = `rust-owner:${randomBytes(32).toString("base64url")}`;
-  if (challenges.size >= MAX_PENDING_CHALLENGES) challenges.clear();
-  challenges.set(challengeId, {
-    targetId: target.targetId,
-    ownerToken: Uint8Array.from(trust.challenge),
-  });
-  // The challenge (host, key type, fingerprint) is a structured detail, never message text.
-  throw new SshTargetAuthRequiredError(
-    target.targetId,
-    "host-trust",
-    buildSshHostTrustRequiredMessage(),
-    {
-      target: target.targetId,
-      hostTrust: {
-        challengeId,
-        host:
-          trust.jumpHost ||
-          (trust.jumpLeg ? `SSH jump route hop ${trust.jumpLeg}` : target.targetId),
-        keyType: trust.keyType,
-        fingerprint: trust.fingerprint,
-        ...(trust.jumpLegs === undefined
-          ? {}
-          : { jumpLeg: trust.jumpLeg, jumpLegs: trust.jumpLegs }),
-      },
-    },
-  );
+  throw (await hostTrustPromptFor(executionTargetId, () => target.inspectTrust())) ?? error;
 }
 
 async function listOnTarget(
@@ -156,7 +132,7 @@ async function listOnTarget(
     return listed;
   } catch (error) {
     if (error instanceof SshOwnerClientOwnerError && error.code === "trustRequired")
-      return hostTrustRequired(target, error);
+      return hostTrustRequired(target, input.executionTargetId, error);
     throw error;
   }
 }
@@ -204,8 +180,7 @@ export function verifyProductionTarget(input: {
 export async function trustProductionSshHost(
   input: ServerTrustSshHostInput,
 ): Promise<ServerTrustSshHostResult> {
-  const pending = challenges.get(input.challengeId);
-  challenges.delete(input.challengeId);
+  const pending = takeHostTrustChallenge(input.challengeId);
   if (!pending || pending.targetId !== input.executionTargetId) throw invalidChallenge();
   if (input.cancel) return { message: "SSH host trust request canceled." };
   return withProductionTarget(pending.targetId, async (target) => {
@@ -237,7 +212,7 @@ export function transitionProductionTarget(
 
 /** Test-only reset of the pending challenge map. */
 export function resetProductionPickerChallengesForTest(): void {
-  challenges.clear();
+  resetHostTrustChallengesForTest();
 }
 
 /**

@@ -58,7 +58,7 @@ const messages: Partial<Record<SshOwnerClientOwnerErrorCode, string>> = {
     "The SSH settings for this alias are unsupported or changed. Review the alias configuration before retrying.",
   routeUnavailable:
     "The SSH route to this host could not be used: a jump host refused to forward the connection (check AllowTcpForwarding and PermitOpen on it), or the route helper is missing, substituted or not qualified.",
-  trustRequired: "SSH host trust is not yet established. Retry to check the host key.",
+  trustRequired: "Confirm this SSH host's key to continue.",
   hostKeyChanged: "The SSH host key changed, so bigbud refused to connect.",
   trustStoreReadOnly:
     "The SSH known_hosts file or its folder is unusable: it must be owned by you and not writable by other users (for example `chmod go-w ~/.ssh`).",

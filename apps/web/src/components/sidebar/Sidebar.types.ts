@@ -200,6 +200,7 @@ export interface SidebarState {
   remoteWorkspaceUnlockError: string | null;
   isUnlockingRemoteWorkspaceKey: boolean;
   closeRemoteWorkspaceUnlockDialog: () => void;
+  requireRemoteWorkspaceHostTrust: (cause: unknown) => boolean;
   setRemoteWorkspaceUnlockPassphrase: (passphrase: string) => void;
   submitRemoteWorkspaceUnlock: (authenticated?: boolean) => Promise<void>;
   // Project rename

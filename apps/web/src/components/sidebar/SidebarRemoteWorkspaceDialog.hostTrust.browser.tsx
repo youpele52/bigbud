@@ -83,6 +83,30 @@ describe("remote workspace host trust", () => {
     expect(createProject).not.toHaveBeenCalled();
   });
 
+  it("gives an owner challenge back when host confirmation is canceled", async () => {
+    const hostTrust = { ...challenge, challengeId: "rust-owner:2" };
+    const ownerChallenge = Object.assign(new Error("Confirm this SSH host's key to continue."), {
+      ssh: { reason: "auth-required", authMode: "host-trust", details: { hostTrust } },
+    });
+    const trustSshHost = vi.fn().mockResolvedValue({ message: "Canceled" });
+    configure({ trustSshHost, verifyExecutionTarget: vi.fn().mockRejectedValue(ownerChallenge) });
+    await using _ = await mountHarness(vi.fn<CreateProject>());
+    await openAdd();
+    await page.getByRole("button", { name: "Add remote workspace" }).click();
+    const dialog = page
+      .getByRole("dialog")
+      .filter({ has: page.getByRole("heading", { name: "Trust box?" }) });
+    await expect.element(dialog.getByText(challenge.fingerprint)).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await vi.waitFor(() =>
+      expect(trustSshHost).toHaveBeenCalledExactlyOnceWith({
+        executionTargetId: "ssh:host=box&auth=ssh-key&transport=direct-ssh",
+        challengeId: "rust-owner:2",
+        cancel: true,
+      }),
+    );
+  });
+
   it("preserves the folder-browsing continuation through trust and the SSH login prompts", async () => {
     const listRemoteFolders = vi
       .fn()
@@ -141,5 +165,57 @@ describe("remote workspace host trust", () => {
     expect(sshKeyboardInteractive.mock.calls[2]?.[0]).toMatchObject({ round: 2, answer: "123456" });
     expect(unlockSshPassword).not.toHaveBeenCalled();
     expect(listRemoteFolders).toHaveBeenCalledTimes(3);
+  });
+
+  it("a login refused for an untrusted host key switches to the trust prompt, then signs in", async () => {
+    const hostTrust = { ...challenge, challengeId: "rust-owner:1" };
+    const trustFirst = Object.assign(
+      new Error(
+        "SSH host trust is required for this SSH host. Verify the server fingerprint to continue.",
+      ),
+      {
+        reason: "unavailable",
+        ssh: { reason: "auth-required", authMode: "host-trust", details: { hostTrust } },
+      },
+    );
+    const sshKeyboardInteractive = vi
+      .fn()
+      .mockRejectedValueOnce(trustFirst)
+      .mockResolvedValue({
+        status: "prompt",
+        prompt: {
+          round: 1,
+          name: "",
+          instruction: "",
+          prompt: "(dev@box) Password:",
+          echo: false,
+          attemptsRemaining: 3,
+          answerDeadlineMs: 120_000,
+        },
+      });
+    const trustSshHost = vi.fn().mockResolvedValue({ message: "Trusted" });
+    configure({
+      trustSshHost,
+      sshKeyboardInteractive,
+      verifyExecutionTarget: vi.fn().mockRejectedValue(passwordRequired),
+    });
+    await using _ = await mountHarness();
+    await openAdd();
+    await page.getByRole("button", { name: "Add remote workspace" }).click();
+    // The login cannot start before the host key is confirmed: the trust prompt replaces it.
+    await expect.element(page.getByText(challenge.fingerprint)).toBeVisible();
+    await page.getByRole("button", { name: "Trust and connect" }).click();
+    await vi.waitFor(() =>
+      expect(trustSshHost).toHaveBeenCalledWith({
+        executionTargetId: "ssh:host=box&auth=ssh-key&transport=direct-ssh",
+        challengeId: "rust-owner:1",
+      }),
+    );
+    // Verify then asks for the password: the login begins again and shows its prompt.
+    await expect.element(page.getByLabelText("Password", { exact: true })).toBeVisible();
+    expect(sshKeyboardInteractive.mock.calls.map(([input]) => input.action)).toEqual([
+      "begin",
+      "begin",
+    ]);
   });
 });

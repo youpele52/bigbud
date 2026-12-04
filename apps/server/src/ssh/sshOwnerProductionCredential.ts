@@ -29,7 +29,7 @@ const WRITE_TIMEOUT_MS = 5_000;
  * value-free; the target and key path travel as structured details.
  */
 export async function credentialRequiredError(
-  target: Pick<SshOwnerClientBoundTarget, "targetId" | "inspectCredential">,
+  target: Pick<SshOwnerClientBoundTarget, "inspectCredential">,
   executionTargetId: string,
 ): Promise<SshTargetAuthRequiredError | undefined> {
   const state = await target.inspectCredential().catch(() => undefined);

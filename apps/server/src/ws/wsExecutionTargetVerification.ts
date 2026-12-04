@@ -24,7 +24,8 @@ import {
   unlockProductionSshCredential,
   verifyProductionTarget,
 } from "../ssh/sshOwnerProductionPicker.ts";
-import { splitRawSshOutput, sshRpcFailure } from "../ssh/sshErrorDetails.ts";
+import type { SshErrorInfo } from "@bigbud/contracts/server/server.sshErrorDetails.ts";
+import { sshRpcFailure } from "../ssh/sshErrorDetails.ts";
 import { isRemoteAgentExecutionTarget } from "../remote-agent/remoteAgentDefault.ts";
 import { remoteAgentFailureMessage } from "../remote-agent/remoteAgentFailure.ts";
 import type {
@@ -213,19 +214,29 @@ export const installRemoteAgentEffect = Effect.fn("installRemoteAgentEffect")(fu
   };
 });
 
-/** The user-facing text for a refused in-app credential; the web re-prompts on it. */
-function credentialFailureMessage(
+/**
+ * The error fields for a refused in-app credential: the user-facing text the web re-prompts on,
+ * and the `ssh` payload (a host-key challenge to approve before the password) when there is one.
+ */
+function credentialFailure(
   cause: unknown,
   credential: "password" | "keyPassphrase",
-): string {
+  target: string,
+): { readonly message: string; readonly ssh?: SshErrorInfo } {
   const code = (cause as { readonly code?: unknown } | undefined)?.code;
   if (code === "credentialRejected")
-    return credential === "password"
-      ? `Incorrect password for ${SSH_HOST_PHRASE}.`
-      : "Incorrect passphrase for this SSH key.";
-  return cause instanceof Error && cause.message
-    ? splitRawSshOutput(cause.message).message
-    : "The SSH owner could not unlock this target.";
+    return {
+      message:
+        credential === "password"
+          ? `Incorrect password for ${SSH_HOST_PHRASE}.`
+          : "Incorrect passphrase for this SSH key.",
+    };
+  const { message, ssh } = sshRpcFailure(
+    cause,
+    "The SSH owner could not unlock this target.",
+    target,
+  );
+  return ssh === undefined ? { message } : { message, ssh };
 }
 
 /**
@@ -245,9 +256,9 @@ export const unlockSshKeyEffect = Effect.fn("unlockSshKeyEffect")(function* (
         secret: Buffer.from(input.passphrase, "utf8"),
       }),
     catch: (cause) =>
-      new ServerUnlockSshKeyError({
-        message: credentialFailureMessage(cause, "keyPassphrase"),
-      }),
+      new ServerUnlockSshKeyError(
+        credentialFailure(cause, "keyPassphrase", input.executionTargetId),
+      ),
   });
 });
 
@@ -262,9 +273,9 @@ export const unlockSshPasswordEffect = Effect.fn("unlockSshPasswordEffect")(func
         secret: Buffer.from(input.password, "utf8"),
       }),
     catch: (cause) =>
-      new ServerUnlockSshPasswordError({
-        message: credentialFailureMessage(cause, "password"),
-      }),
+      new ServerUnlockSshPasswordError(
+        credentialFailure(cause, "password", input.executionTargetId),
+      ),
   });
 });
 

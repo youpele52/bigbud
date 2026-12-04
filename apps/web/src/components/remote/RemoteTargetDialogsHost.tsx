@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 
 import { useRemoteExecutionAccessGate } from "../../hooks/useRemoteExecutionAccessGate";
+import { switchRemoteExecutionAuthToHostTrust } from "../../hooks/useRemoteExecutionAccessGate.auth";
 import { useStore } from "../../stores/main";
 import {
   confirmDisconnect,
@@ -46,6 +47,7 @@ function RemoteExecutionAuthDialog() {
         details={access.remoteExecutionAuthPromptDetails}
         onClose={access.closeRemoteExecutionAuthDialog}
         onUnlocked={access.completeRemoteExecutionAuth}
+        onHostTrustRequired={switchRemoteExecutionAuthToHostTrust}
       />
     );
   return (
