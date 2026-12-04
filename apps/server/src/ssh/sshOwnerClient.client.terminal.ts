@@ -5,7 +5,10 @@ import type {
   SshOwnerClientTerminalReplay,
   SshOwnerTerminalOperation,
 } from "./sshOwnerClient.codec.terminal.ts";
-import type { SystemStatusOperation } from "./sshOwnerClient.codec.systemStatus.ts";
+import type {
+  SshSystemStatusSample,
+  SystemStatusOperation,
+} from "./sshOwnerClient.codec.systemStatus.ts";
 import type { TerminalProcessSnapshot } from "./sshOwnerClient.codec.terminalOutcome.ts";
 import {
   invalid,
@@ -47,8 +50,8 @@ export interface SshOwnerClientTerminalClient {
   inspectTerminal(lease: Uint8Array): Promise<TerminalProcessSnapshot>;
   /** U16 (production): absolute shells from the target's `/etc/shells`. */
   listTerminalShells(): Promise<ReadonlyArray<string>>;
-  /** W7 (production): one fixed read-only stats sample over the target's master. */
-  sampleSystemStatus(): Promise<string>;
+  /** W7 (production): one fixed read-only stats sample over the target's master, owner-parsed. */
+  sampleSystemStatus(): Promise<SshSystemStatusSample>;
 }
 
 function copyLease(lease: Uint8Array) {

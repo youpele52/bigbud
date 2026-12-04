@@ -1,19 +1,32 @@
 import type { MonitorSnapshot } from "@bigbud/contracts/system-monitor/types";
 
-const CPU_SECTION = /^###CPU###\r?\n([\s\S]*?)(?=^###[A-Z0-9]+###\r?$)/m;
-
-/** The `/proc/stat` lines of one owner sample, or undefined when absent. */
-export function cpuSection(sample: string): string | undefined {
-  return CPU_SECTION.exec(sample)?.[1];
-}
+import type { SshSystemStatusSample } from "./sshOwnerClient.codec.systemStatus.ts";
+import type {
+  SshSystemStatusCore,
+  SshSystemStatusCpu,
+} from "./sshOwnerClient.codec.systemStatus.rows.ts";
 
 /**
- * The parser's two-sample CPU input from one owner sample: the previous
- * sample's counters as CPU1 and this sample's as CPU2. The owner recipe never
- * sleeps, so CPU usage is the delta between two successive samples.
+ * The CPU counters one owner sample contributes to the next window. The owner
+ * recipe never sleeps, so CPU usage is the delta between two successive samples.
  */
-export function withCpuWindow(sample: string, previousCpu: string): string {
-  return `###CPU1###\n${previousCpu}${sample.replace(/^###CPU###(\r?)$/m, "###CPU2###$1")}`;
+export interface SshMonitorCpuWindow {
+  readonly cpu: SshSystemStatusCpu | undefined;
+  readonly cores: ReadonlyArray<SshSystemStatusCore>;
+}
+
+export function cpuWindow(sample: SshSystemStatusSample): SshMonitorCpuWindow {
+  return { cpu: sample.cpu, cores: sample.cores };
+}
+
+/** Busy share of the counter delta, clamped to 0–100; undefined without progress. */
+export function busyPercent(
+  before: SshSystemStatusCpu | undefined,
+  after: SshSystemStatusCpu | undefined,
+): number | undefined {
+  const delta = before && after ? after.total - before.total : 0;
+  if (!before || !after || delta <= 0) return undefined;
+  return Math.max(0, Math.min(100, (100 * (delta - (after.idle - before.idle))) / delta));
 }
 
 /** Network rates from the previous snapshot of the same target; the first sample warms up. */

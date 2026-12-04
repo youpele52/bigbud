@@ -47,12 +47,13 @@ it.skipIf(!enabled)(
         } as unknown as SshOwnerProductionRegistration;
 
         // 1. Stats: one owner sample, then the bounded sampler with a CPU window.
-        const raw1 = await bound.sampleSystemStatus();
-        expect(raw1).toMatch(/^###OS###\nLinux\n/);
-        expect(raw1).toMatch(/^###END###$/m);
+        const typed = await bound.sampleSystemStatus();
+        expect(typed.osName).toBe("Linux");
+        expect(typed.cpu?.total).toBeGreaterThan(0);
+        expect(typed.memoryTotalBytes).toBeGreaterThan(0);
         // Back-to-back master sessions: the exit is matched by session channel id.
         for (let round = 0; round < 10; round += 1) {
-          expect(await bound.sampleSystemStatus()).toMatch(/^###END###$/m);
+          expect((await bound.sampleSystemStatus()).osName).toBe("Linux");
           expect(await bound.listTerminalShells()).toContain("/bin/sh");
         }
         const sample = makeSshMonitorSampler(productionSystemStatusSource(() => live));

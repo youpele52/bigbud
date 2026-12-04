@@ -1,43 +1,34 @@
 import { describe, expect, it } from "vitest";
 
 import { makeSshMonitorSampler, productionSystemStatusSource } from "./sshMonitor.ts";
-import { cpuSection, withCpuWindow } from "./sshMonitor.rates.ts";
+import { cpuWindow } from "./sshMonitor.rates.ts";
+import { linuxSystemStatusSample } from "./sshMonitor.sample.fixture.ts";
+import type { SshSystemStatusSample } from "./sshOwnerClient.codec.systemStatus.ts";
 import type { SshOwnerProductionRegistration } from "./sshOwnerProductionRegistry.ts";
 import { SshOwnerRequiredError } from "./sshOwnerRequired.ts";
 
 const TARGET = "ssh:host=vps.example&user=dev";
 
-function ownerSample(cpu: string, received: number) {
-  return `###OS###
-Linux
-###HOST###
-vps-1
-###ARCH###
-x86_64
-###KERNEL###
-6.1.0
-###CPU###
-${cpu}
-###MEM###
-MemTotal: 4096 kB
-MemAvailable: 1024 kB
-###UPTIME###
-1234.5 3.0
-###DF###
-Filesystem 1024-blocks Used Available Capacity Mounted on
-/dev/vda1 10000 2000 8000 20% /
-###NET###
-Inter-|   Receive | Transmit
- face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed
- eth0: ${received} 1 0 0 0 0 0 0 2048 1 0 0 0 0 0 0
-###PROCESS###
-1 0 init 1024 2048 S 1200 0.5
-###TEMP###
-###END###
-`;
+function ownerSample(total: number, idle: number, received: number) {
+  return linuxSystemStatusSample({
+    cpu: { total, idle },
+    interfaces: [{ name: "eth0", receivedBytes: received, transmittedBytes: 2048 }],
+    processes: [
+      {
+        pid: 1,
+        parentPid: 0,
+        name: "init",
+        residentBytes: 1024 * 1024,
+        virtualBytes: 2048 * 1024,
+        status: "S",
+        elapsedSeconds: 1200,
+        cpuPercent: 0.5,
+      },
+    ],
+  });
 }
 
-function fakeSource(samples: string[]) {
+function fakeSource(samples: SshSystemStatusSample[]) {
   const calls: string[] = [];
   return {
     calls,
@@ -52,21 +43,17 @@ function fakeSource(samples: string[]) {
 
 describe("owner-backed SSH monitor sampling", () => {
   it("windows CPU across two owner samples and never sleeps inside the recipe", () => {
-    const sample = ownerSample("cpu 125 0 125 850 0 0 0 0 0 0", 1);
-    expect(cpuSection(sample)).toBe("cpu 125 0 125 850 0 0 0 0 0 0\n");
-    const merged = withCpuWindow(sample, "cpu 100 0 100 800 0 0 0 0 0 0\n");
-    expect(merged.startsWith("###CPU1###\ncpu 100")).toBe(true);
-    expect(merged).toContain("###CPU2###\ncpu 125");
-    expect(merged).not.toMatch(/^###CPU###$/m);
+    const sample = ownerSample(1250, 850, 1);
+    expect(cpuWindow(sample)).toEqual({ cpu: { total: 1250, idle: 850 }, cores: sample.cores });
   });
 
   it("takes a second sample for the first window, then shares one fresh sample", async () => {
     let clock = 1_000;
     const pauses: number[] = [];
     const { calls, source } = fakeSource([
-      ownerSample("cpu 100 0 100 800 0 0 0 0 0 0", 1_000),
-      ownerSample("cpu 125 0 125 850 0 0 0 0 0 0", 1_000),
-      ownerSample("cpu 150 0 150 900 0 0 0 0 0 0", 6_000),
+      ownerSample(1000, 800, 1_000),
+      ownerSample(1100, 850, 1_000),
+      ownerSample(1200, 900, 6_000),
     ]);
     const sample = makeSshMonitorSampler(source, {
       now: () => clock,
@@ -96,7 +83,7 @@ describe("owner-backed SSH monitor sampling", () => {
     const sample = makeSshMonitorSampler(source, { pause: async () => {} });
     await expect(sample(TARGET)).rejects.toThrow("no sample");
     await expect(sample(TARGET)).rejects.toThrow("no sample");
-    const busy = makeSshMonitorSampler(() => new Promise<string>(() => {}));
+    const busy = makeSshMonitorSampler(() => new Promise<SshSystemStatusSample>(() => {}));
     for (let index = 0; index < 32; index++) void busy(`ssh:host=h${index}&user=dev`);
     await expect(busy("ssh:host=extra&user=dev")).rejects.toThrow(
       "Too many active remote monitors",
@@ -113,11 +100,11 @@ describe("owner-backed SSH monitor sampling", () => {
       handle: {
         target: (descriptor: { targetId: string }) => {
           bound.push(descriptor.targetId);
-          return { sampleSystemStatus: async () => "###END###\n" };
+          return { sampleSystemStatus: async () => ownerSample(1, 0, 1) };
         },
       },
     } as unknown as SshOwnerProductionRegistration;
-    expect(await productionSystemStatusSource(() => live)(TARGET)).toBe("###END###\n");
+    expect(await productionSystemStatusSource(() => live)(TARGET)).toEqual(ownerSample(1, 0, 1));
     expect(bound).toEqual([TARGET]);
   });
 });

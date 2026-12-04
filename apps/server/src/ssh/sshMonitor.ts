@@ -1,7 +1,8 @@
 import type { MonitorSnapshot } from "@bigbud/contracts/system-monitor/types";
 
-import { parseSshMonitor } from "./sshMonitor.parse.ts";
-import { applyNetworkRates, cpuSection, withCpuWindow } from "./sshMonitor.rates.ts";
+import { applyNetworkRates, cpuWindow, type SshMonitorCpuWindow } from "./sshMonitor.rates.ts";
+import { buildSshMonitorSnapshot } from "./sshMonitor.snapshot.ts";
+import type { SshSystemStatusSample } from "./sshOwnerClient.codec.systemStatus.ts";
 import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.wire.ts";
 import {
   readSshOwnerProductionOwner,
@@ -14,8 +15,8 @@ import { descriptorServesTarget } from "./sshOwnerProductionTargets.ts";
  * Remote system statistics for an SSH target (C03 / W7).
  *
  * One owner verb, `sample_system_status` (Request 180), runs a fixed read-only
- * recipe over the exact target's verified master; nothing in TypeScript
- * launches SSH. Sampling is bounded here: one shared in-flight sample per
+ * recipe over the exact target's verified master and returns its typed parse;
+ * nothing in TypeScript launches SSH or parses the recipe output. Sampling is bounded here: one shared in-flight sample per
  * target, a 5 s freshness window shared by every caller, at most 32 targets,
  * and idle entries evicted after 30 s. A failed sample is never cached. CPU
  * usage is the delta between two successive samples; a target without a
@@ -23,7 +24,7 @@ import { descriptorServesTarget } from "./sshOwnerProductionTargets.ts";
  *
  * @module sshMonitor
  */
-export type SshMonitorSampleSource = (target: string) => Promise<string>;
+export type SshMonitorSampleSource = (target: string) => Promise<SshSystemStatusSample>;
 
 const MAX_HOSTS = 32;
 const FRESH_MS = 5_000;
@@ -32,7 +33,7 @@ const CPU_WINDOW_MS = 250;
 
 interface Entry {
   snapshot: MonitorSnapshot | undefined;
-  cpu: string | undefined;
+  cpu: SshMonitorCpuWindow | undefined;
   at: number;
   inFlight: Promise<MonitorSnapshot> | undefined;
 }
@@ -67,17 +68,18 @@ export function makeSshMonitorSampler(
     let previousCpu = entry.cpu;
     let sample = await source(target);
     if (previousCpu === undefined) {
-      previousCpu = cpuSection(sample) ?? "";
+      previousCpu = cpuWindow(sample);
       await pause(CPU_WINDOW_MS);
       sample = await source(target);
     }
-    const snapshot = parseSshMonitor(
-      withCpuWindow(sample, previousCpu),
+    const snapshot = buildSshMonitorSnapshot(
+      sample,
+      previousCpu,
       now(),
       (entry.snapshot?.sequence ?? 0) + 1,
     );
     applyNetworkRates(snapshot, entry.snapshot);
-    entry.cpu = cpuSection(sample);
+    entry.cpu = cpuWindow(sample);
     entry.snapshot = snapshot;
     entry.at = now();
     return snapshot;

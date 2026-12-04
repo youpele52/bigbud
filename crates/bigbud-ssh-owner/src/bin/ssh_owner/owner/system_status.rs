@@ -5,14 +5,15 @@
 //! `terminal_inspect`): no second SSH connection, no PTY and no caller operand.
 //! Output is bounded to 512 KiB and the session to the shared 5 s deadline.
 //! The recipe reads kernel and user-visible metadata only; nothing on the
-//! target is created or modified. CPU usage is derived by the consumer from two
-//! successive samples, so the recipe never sleeps while holding the owner.
+//! target is created or modified. The owner parses the output into a typed,
+//! bounded sample (`system_status.parse.rs`); CPU usage and rates are derived by
+//! the consumer from two successive samples, so the recipe never sleeps while
+//! holding the owner.
 
 use super::super::{ErrorCode, Owner};
 use crate::v1::SystemStatusSample;
 
 const LIMIT: usize = 512 * 1024;
-const END: &str = "###END###";
 // Stderr is discarded on the target so a missing file never reaches the session.
 const RECIPE: &str = r####"/bin/sh -c 'exec 2>/dev/null; PATH=/usr/bin:/bin:/usr/sbin:/sbin; LC_ALL=C; export PATH LC_ALL; printf "###OS###\n"; uname -s; printf "###HOST###\n"; uname -n; printf "###ARCH###\n"; uname -m; printf "###KERNEL###\n"; uname -r; printf "###CPU###\n"; head -n 65 /proc/stat; printf "###MEM###\n"; cat /proc/meminfo; printf "###UPTIME###\n"; cat /proc/uptime; printf "###DF###\n"; df -Pk; printf "###NET###\n"; cat /proc/net/dev; printf "###PROCESS###\n"; ps -eo pid=,ppid=,comm=,rss=,vsz=,stat=,etimes=,pcpu= --sort=-%cpu | head -n 1001; printf "###TEMP###\n"; for file in /sys/class/thermal/thermal_zone*/temp; do if [ -r "$file" ]; then printf "%s " "$file"; cat "$file"; fi; done; printf "###END###\n"'"####;
 
@@ -28,14 +29,14 @@ impl Owner {
     }
 }
 
-/// A sample is complete only when the recipe reached its END marker.
+/// A sample is complete only when the recipe reached its END marker and printed
+/// its CPU and MEM sections; invalid UTF-8 is replaced, not refused.
 fn complete_sample(output: &[u8]) -> Option<SystemStatusSample> {
-    let sections = String::from_utf8_lossy(output).into_owned();
-    sections
-        .lines()
-        .any(|line| line == END)
-        .then_some(SystemStatusSample { sections })
+    parse::parse_sample(&String::from_utf8_lossy(output))
 }
+
+#[path = "system_status.parse.rs"]
+mod parse;
 
 #[cfg(test)]
 mod tests {
@@ -56,12 +57,15 @@ mod tests {
 
     #[test]
     fn requires_the_end_marker_and_keeps_lossy_text() {
-        assert!(complete_sample(b"###OS###\nLinux\n").is_none());
-        assert!(complete_sample(b"###OS###\nLinux\n###END###x\n").is_none());
-        let sample = complete_sample(b"###HOST###\nh\xffst\n###END###\n");
+        let body = "###OS###\nLinux\n###CPU###\n###MEM###\n";
+        assert!(complete_sample(body.as_bytes()).is_none());
+        assert!(complete_sample(format!("{body}###END###x\n").as_bytes()).is_none());
+        let sample = complete_sample(
+            b"###OS###\nLinux\n###HOST###\nh\xffst\n###CPU###\n###MEM###\n###END###\n",
+        );
         assert_eq!(
-            sample.map(|sample| sample.sections),
-            Some("###HOST###\nh\u{fffd}st\n###END###\n".to_owned())
+            sample.and_then(|sample| sample.hostname),
+            Some("h\u{fffd}st".to_owned())
         );
     }
 }
