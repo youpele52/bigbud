@@ -98,9 +98,13 @@ fn renameat2_noreplace(
     destination_directory: &File,
     destination_name: &CString,
 ) -> io::Result<()> {
-    // SAFETY: both directory descriptors and NUL-terminated names are valid.
+    // musl has no `renameat2` wrapper, so the static agent calls the syscall directly; kernels
+    // without it return ENOSYS, which takes the fallback.
+    // SAFETY: SYS_renameat2 takes (olddirfd, oldpath, newdirfd, newpath, flags); both directory
+    // descriptors and NUL-terminated names are valid.
     if unsafe {
-        libc::renameat2(
+        libc::syscall(
+            libc::SYS_renameat2,
             source_directory.as_raw_fd(),
             source_name.as_ptr(),
             destination_directory.as_raw_fd(),

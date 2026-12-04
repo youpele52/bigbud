@@ -179,6 +179,6 @@ impl HookOwner {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 #[path = "terminal_hook_owner.tests.rs"]
 mod tests;

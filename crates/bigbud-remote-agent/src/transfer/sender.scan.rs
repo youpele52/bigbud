@@ -223,6 +223,8 @@ fn metadata_fields(metadata: &libc::stat) -> Result<(EntryKind, u64, u32, i64), 
         .checked_mul(1_000_000_000)
         .and_then(|value| value.checked_add(nanos))
         .ok_or(WorkspaceError::TransferLimitExceeded)?;
+    // `mode_t` is `u16` on macOS and `u32` on Linux, so the widening is only redundant on Linux.
+    #[allow(clippy::useless_conversion)]
     let permissions = u32::from(mode & 0o777);
     Ok((kind, size, permissions, mtime_ns))
 }
@@ -235,6 +237,8 @@ fn mtime_ns_from_file(metadata: &std::fs::Metadata) -> Result<i64, WorkspaceErro
         .ok_or(WorkspaceError::TransferLimitExceeded)
 }
 
+// `mode_t` widths differ by platform; see `metadata_fields`.
+#[allow(clippy::useless_conversion)]
 fn same_identity(stat: &libc::stat, metadata: &std::fs::Metadata) -> bool {
     i128::from(stat.st_dev) == i128::from(metadata.dev())
         && i128::from(stat.st_ino) == i128::from(metadata.ino())

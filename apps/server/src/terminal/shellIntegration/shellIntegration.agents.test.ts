@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -116,36 +117,46 @@ describe("native Codex shell wrapper", () => {
   });
 });
 
+// The wrapper resolves the provider with `type -P` under bash and `whence -p` under zsh. bash is
+// always present; zsh is not installed on every CI runner, so it runs wherever it exists.
+const posixShells: ReadonlyArray<readonly [shell: string, flags: ReadonlyArray<string>]> = [
+  ["/bin/bash", ["-c"]],
+  ...(existsSync("/bin/zsh") ? [["/bin/zsh", ["-fc"]] as const] : []),
+];
+
 describe("native Copilot shell wrapper", () => {
-  it("launches interactive sessions natively and leaves prompt mode alone", async () => {
-    const directory = await mkdtemp(path.join(tmpdir(), "bigbud-copilot-wrapper-"));
-    dirs.push(directory);
-    const resultFile = path.join(directory, "child-argv");
-    await executable(directory, "copilot", '#!/bin/sh\nprintf "%s\\n" "$@" >> "$CHILD_ARGS"\n');
-    const nativeLauncher = await executable(
-      directory,
-      "native launcher",
-      '#!/bin/sh\n[ "$1" = "--terminal-launch-copilot" ] || exit 91\nshift\necho native >> "$CHILD_ARGS"\nexec "$@"\n',
-    );
-    const script = `${posixAgentWrappers(() => "false")}\ncopilot --resume\ncopilot -p 'one shot'\n`;
-    const child = spawn("/bin/zsh", ["-fc", script], {
-      env: {
-        ...process.env,
-        PATH: `${directory}:/usr/bin:/bin`,
-        CHILD_ARGS: resultFile,
-        BIGBUD_TERMINAL_AGENT_HOOKS: "1",
-        BIGBUD_TERMINAL_LAUNCH_SOCKET: "/private/launch.sock",
-        BIGBUD_TERMINAL_LAUNCH_TOKEN: "registration-token",
-        BIGBUD_TERMINAL_LAUNCHER_BINARY: nativeLauncher,
-      },
-      stdio: "ignore",
-    });
-    expect(
-      await new Promise<number>((resolve, reject) => {
-        child.once("error", reject);
-        child.once("exit", (code) => resolve(code ?? -1));
-      }),
-    ).toBe(0);
-    expect(await readFile(resultFile, "utf8")).toBe("native\n--resume\n-p\none shot\n");
-  });
+  it.each(posixShells)(
+    "launches interactive sessions natively and leaves prompt mode alone under %s",
+    async (shell, flags) => {
+      const directory = await mkdtemp(path.join(tmpdir(), "bigbud-copilot-wrapper-"));
+      dirs.push(directory);
+      const resultFile = path.join(directory, "child-argv");
+      await executable(directory, "copilot", '#!/bin/sh\nprintf "%s\\n" "$@" >> "$CHILD_ARGS"\n');
+      const nativeLauncher = await executable(
+        directory,
+        "native launcher",
+        '#!/bin/sh\n[ "$1" = "--terminal-launch-copilot" ] || exit 91\nshift\necho native >> "$CHILD_ARGS"\nexec "$@"\n',
+      );
+      const script = `${posixAgentWrappers(() => "false")}\ncopilot --resume\ncopilot -p 'one shot'\n`;
+      const child = spawn(shell, [...flags, script], {
+        env: {
+          ...process.env,
+          PATH: `${directory}:/usr/bin:/bin`,
+          CHILD_ARGS: resultFile,
+          BIGBUD_TERMINAL_AGENT_HOOKS: "1",
+          BIGBUD_TERMINAL_LAUNCH_SOCKET: "/private/launch.sock",
+          BIGBUD_TERMINAL_LAUNCH_TOKEN: "registration-token",
+          BIGBUD_TERMINAL_LAUNCHER_BINARY: nativeLauncher,
+        },
+        stdio: "ignore",
+      });
+      expect(
+        await new Promise<number>((resolve, reject) => {
+          child.once("error", reject);
+          child.once("exit", (code) => resolve(code ?? -1));
+        }),
+      ).toBe(0);
+      expect(await readFile(resultFile, "utf8")).toBe("native\n--resume\n-p\none shot\n");
+    },
+  );
 });
