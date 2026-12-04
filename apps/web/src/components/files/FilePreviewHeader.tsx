@@ -11,7 +11,11 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { writeFilesPanelDragEntry } from "./filesPanel.dnd";
 import { isRemoteExecutionTargetId } from "@bigbud/contracts/core/baseSchemas";
 import { workspaceRelativePath } from "../transfers/transferDrop.logic";
-import { dragRemoteItemToFinder } from "../transfers/finderPromise";
+import {
+  canStartFinderDrag,
+  dragRemoteItemToFinder,
+  finderDragRowRect,
+} from "../transfers/finderPromise";
 
 interface FilePreviewHeaderProps {
   readonly breadcrumb: ReadonlyArray<{ id: string; label: string }>;
@@ -125,10 +129,19 @@ export function FilePreviewHeader({
                     render={
                       <span
                         draggable
-                        className="cursor-grab truncate font-medium text-foreground active:cursor-grabbing"
+                        className={cn(
+                          "cursor-grab truncate font-medium text-foreground active:cursor-grabbing",
+                          finder && "select-none",
+                        )}
                         data-finder-promise-name={finder ? part.label : undefined}
                         onDragStart={(event) => {
-                          if (finder && remote && relativePath && workspaceRoot) {
+                          if (
+                            finder &&
+                            remote &&
+                            relativePath &&
+                            workspaceRoot &&
+                            canStartFinderDrag(part.label)
+                          ) {
                             event.preventDefault();
                             void dragRemoteItemToFinder(
                               remote,
@@ -136,6 +149,7 @@ export function FilePreviewHeader({
                               relativePath,
                               part.label,
                               "file",
+                              finderDragRowRect(event.currentTarget),
                             );
                             return;
                           }

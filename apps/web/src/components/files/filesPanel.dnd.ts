@@ -1,6 +1,7 @@
+import { FILES_PANEL_DRAG_MIME } from "@bigbud/contracts/constants/filesPanelDrag.constant.ts";
 import { isAbsolutePath } from "@bigbud/shared/path";
 
-export const BIGBUD_FILES_PANEL_DRAG_MIME = "application/x-bigbud-files-panel-entry";
+export const BIGBUD_FILES_PANEL_DRAG_MIME = FILES_PANEL_DRAG_MIME;
 
 export interface FilesPanelDragEntry {
   name: string;

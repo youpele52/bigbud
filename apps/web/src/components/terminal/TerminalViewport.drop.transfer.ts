@@ -1,7 +1,10 @@
 import type { DroppedTerminalPath } from "./TerminalViewport.drop";
 import { shouldUseTerminalTransfer, containsDroppedFolder } from "./TerminalViewport.drop";
 import { terminalPasteHostKind } from "./TerminalViewport.paste.logic";
-import { REMOTE_TO_REMOTE_REFUSAL } from "../transfers/transferDrop.logic";
+import {
+  REMOTE_TO_LOCAL_TERMINAL_REFUSAL,
+  REMOTE_TO_REMOTE_REFUSAL,
+} from "../transfers/transferDrop.logic";
 import { transferTerminalDrop } from "../transfers/terminalDrop";
 
 export function routeTerminalDropTransfer(input: {
@@ -17,7 +20,11 @@ export function routeTerminalDropTransfer(input: {
     (item) => item.origin === "internal" && item.executionTargetId,
   );
   if (remoteSource?.origin === "internal" && remoteSource.executionTargetId !== input.targetId) {
-    input.notice(REMOTE_TO_REMOTE_REFUSAL);
+    input.notice(
+      terminalPasteHostKind(input.targetId) === "remote"
+        ? REMOTE_TO_REMOTE_REFUSAL
+        : REMOTE_TO_LOCAL_TERMINAL_REFUSAL,
+    );
     return true;
   }
   if (
@@ -27,7 +34,11 @@ export function routeTerminalDropTransfer(input: {
     !input.workspaceRoot ||
     !shouldUseTerminalTransfer({
       paths: input.dropped,
-      containsFolder: containsDroppedFolder(input.dataTransferItems),
+      // A Files panel entry already names a path on the terminal's machine. Its drag may list
+      // file items too (the native drag promises Finder a file), and those are not an upload.
+      containsFolder:
+        input.dropped.some((item) => item.origin === "native") &&
+        containsDroppedFolder(input.dataTransferItems),
     })
   ) {
     return false;

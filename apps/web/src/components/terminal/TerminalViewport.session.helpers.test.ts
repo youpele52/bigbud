@@ -5,6 +5,7 @@ import {
   readDroppedTerminalPaths,
   shouldUseTerminalTransfer,
 } from "./TerminalViewport.drop";
+import { planTerminalDrop } from "./TerminalViewport.paste.logic";
 import { formatTerminalPath, formatTerminalPathPastes } from "./TerminalViewport.paths";
 
 describe("terminal drop helpers", () => {
@@ -72,6 +73,35 @@ describe("terminal drop helpers", () => {
         executionTargetId: "remote-a",
       },
     ]);
+  });
+
+  it("pastes a remote Files entry on its own host's terminal exactly as a local entry", () => {
+    const pasted = (entry: object, host: "local" | "remote") => {
+      // What every Files drag gives a drop target: the icon's HTML drag, the name's native
+      // drag and the file preview header all carry just this one entry.
+      const dataTransfer = {
+        types: ["application/x-bigbud-files-panel-entry"],
+        files: [] as unknown as FileList,
+        getData: () => JSON.stringify(entry),
+      };
+      expect(acceptsTerminalDrop(dataTransfer.types)).toBe(true);
+      const plan = planTerminalDrop({
+        dropped: readDroppedTerminalPaths({ dataTransfer, readNativeFilePath: () => "" }),
+        host,
+      });
+      if (plan.kind !== "deliver") throw new Error(`Expected a delivery, got ${plan.kind}.`);
+      return formatTerminalPathPastes(
+        plan.items.map((item) => (item.kind === "path" ? item.path : "")),
+        "posix",
+        false,
+      );
+    };
+    for (const entryKind of ["file", "directory"]) {
+      const entry = { name: "My notes", path: "/srv/app/My notes", entryKind };
+      const remote = { ...entry, executionTargetId: "ssh:host=box", workspaceRoot: "/srv/app" };
+      expect(pasted(remote, "remote")).toBe("/srv/app/My\\ notes");
+      expect(pasted(remote, "remote")).toBe(pasted(entry, "local"));
+    }
   });
 
   it("reads native file paths when available", () => {

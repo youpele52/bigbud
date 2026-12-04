@@ -200,7 +200,7 @@ describe("SshKeyboardInteractiveDialog", () => {
     expect(onUnlocked).not.toHaveBeenCalled();
   });
 
-  it("puts focus on the password field (not Details) with a Sign in button", async () => {
+  it("puts focus on the password field with a Sign in button and no target-only Details", async () => {
     mocks.api.server.sshKeyboardInteractive.mockResolvedValueOnce(
       prompt(1, "(bbcred@vm) Password:", false),
     );
@@ -218,6 +218,8 @@ describe("SshKeyboardInteractiveDialog", () => {
     await expect.element(field).toBeVisible();
     await expect.element(field).toHaveFocus();
     await expect.element(page.getByRole("button", { name: /sign in/i })).toBeVisible();
+    // The header already names the host: no Details that would only repeat it.
+    expect(page.getByTestId("ssh-error-details").query()).toBeNull();
   });
 
   it("shows the login failure when its host refuses the host-trust hand-off", async () => {

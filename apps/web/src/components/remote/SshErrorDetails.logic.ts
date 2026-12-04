@@ -22,10 +22,13 @@ export interface SshErrorDetailRow {
 /**
  * Rows to show, in a fixed order; empty when there is nothing beyond the headline. The target is
  * shown as `user@host[:port]` (never the internal id); an id that is not an SSH target is skipped.
+ * `hideTargetOnly` returns nothing when the target row is all there is, for a dialog whose header
+ * already names the host; with any other row, every row is kept.
  */
 export function sshErrorDetailRows(
   details: SshErrorDetails | null | undefined,
   executionTargetId?: string | null,
+  { hideTargetOnly = false }: { readonly hideTargetOnly?: boolean } = {},
 ): SshErrorDetailRow[] {
   if (!details) return [];
   const rows: SshErrorDetailRow[] = [];
@@ -34,9 +37,7 @@ export function sshErrorDetailRows(
     details.destination ?? (target ? formatSshDestination(target) : null),
   );
   if (destination) rows.push({ label: "Target", value: destination, block: false });
-  const alias = visibleText(target?.alias);
-  if (alias && alias !== destination)
-    rows.push({ label: "SSH config alias", value: alias, block: false });
+  const targetRows = rows.length;
   const cause = visibleText(details.cause);
   if (cause) rows.push({ label: "Cause", value: cause, block: false });
   const keyPath = visibleText(details.keyPath);
@@ -45,7 +46,7 @@ export function sshErrorDetailRows(
   // empty Details box with just a copy button): sanitize it the way the server does, or drop it.
   const raw = details.raw ? sanitizeSshRawOutput(details.raw) : undefined;
   if (raw) rows.push({ label: "SSH output", value: raw, block: true });
-  return rows;
+  return hideTargetOnly && rows.length === targetRows ? [] : rows;
 }
 
 /** The value with surrounding whitespace removed, or `null` when nothing visible is left. */

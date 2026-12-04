@@ -1,5 +1,5 @@
 import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import { Button } from "../ui/button";
 import {
@@ -61,6 +61,14 @@ export function SshKeyboardInteractiveDialog({
   const { prompt } = login;
   const answerRef = useRef<HTMLInputElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const hasPrompt = prompt !== null;
+  useEffect(() => {
+    if (!open || !hasPrompt) return;
+    // The dialog's initial focus resolves to Cancel while the prompt loads and lands a frame later;
+    // a prompt that arrives within that frame would lose its autoFocus to it, so refocus after it.
+    const frame = requestAnimationFrame(() => answerRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [open, hasPrompt]);
   const view = presentSshKeyboardInteractiveStep({
     target,
     executionTargetId,
@@ -142,7 +150,11 @@ export function SshKeyboardInteractiveDialog({
           ) : login.finished && !prompt ? (
             <p className="text-xs text-muted-foreground">The sign-in stopped.</p>
           ) : null}
-          <SshErrorDetailsDisclosure details={details} executionTargetId={executionTargetId} />
+          <SshErrorDetailsDisclosure
+            details={details}
+            executionTargetId={executionTargetId}
+            hideTargetOnly
+          />
         </DialogPanel>
 
         <DialogFooter>

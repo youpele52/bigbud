@@ -141,6 +141,7 @@ describe("FilePreview loading and identity integration", () => {
       expect(previewMocks.read).toHaveBeenLastCalledWith(
         {
           cwd: "/workspace",
+          delivery: "parts",
           relativePath: "docs/CHANGELOG.md",
         },
         expect.objectContaining({ signal: expect.any(AbortSignal) }),

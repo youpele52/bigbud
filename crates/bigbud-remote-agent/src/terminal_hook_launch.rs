@@ -72,6 +72,8 @@ fn launch(mut child: Command) -> io::Result<()> {
 #[cfg(not(unix))]
 fn launch(mut child: Command) -> io::Result<()> {
     let status = child.status()?;
+    // Mirror the provider's full exit code; an ExitCode return would truncate it to u8.
+    #[allow(clippy::exit)]
     std::process::exit(status.code().unwrap_or(1));
 }
 

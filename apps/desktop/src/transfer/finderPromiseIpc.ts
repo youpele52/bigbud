@@ -3,7 +3,10 @@ import { randomUUID } from "node:crypto";
 import { lstat, mkdtemp, realpath, rm, rmdir } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import type { DesktopBridge } from "@bigbud/contracts/server/ipc.ts";
+import { isFinderPromiseName } from "@bigbud/shared/finderPromiseName";
 import { authorizedHandle, isIpcSenderAuthorized } from "../window/ipcAuthorization";
+import { captureFinderDragImage } from "./finderPromiseDragImage";
+import { finderPromiseInAppDragData } from "./finderPromiseInAppDrag";
 import {
   closeMacFilePromiseWindow,
   publishMacPromisedItem,
@@ -21,33 +24,62 @@ const MAIN = ["main"] as const;
 const pending = new Map<string, Pending>();
 const readyWindows = new WeakSet<WebContents>();
 const busy = new WeakSet<WebContents>();
-const validLeaf = (v: unknown): v is string =>
-  typeof v === "string" &&
-  v !== "." &&
-  v !== ".." &&
-  v.length > 0 &&
-  Buffer.byteLength(v) <= 255 &&
-  !/[/:\\\p{Cc}]/u.test(v);
+const FINDER_DRAG_UNAVAILABLE = 'Finder drag is unavailable. Use "Save to" instead.';
+const FINDER_DRAG_BUSY =
+  'A Finder download from this window is still starting. Try again in a moment, or use "Save to".';
+const FINDER_DRAG_ITEM_REFUSED = 'This item cannot be dragged to Finder. Use "Save to" instead.';
 
 async function begin(
   sender: WebContents,
   target: unknown,
   name: unknown,
   kind: unknown,
+  inApp: unknown,
 ): Promise<Ready> {
   const key = getTransferGrantKeyHex();
+  // Only this refusal makes the renderer stop asking: its wording is matched there.
+  if (!readyWindows.has(sender) || !key) throw new Error(FINDER_DRAG_UNAVAILABLE);
+  if (busy.has(sender)) throw new Error(FINDER_DRAG_BUSY);
   if (
-    !readyWindows.has(sender) ||
-    !key ||
-    busy.has(sender) ||
-    !validLeaf(name) ||
+    !isFinderPromiseName(name) ||
     typeof target !== "string" ||
     !target.startsWith("ssh:") ||
     target.length > 512 ||
     (kind !== "file" && kind !== "directory")
   )
-    throw new Error("Finder drag is unavailable. Use Save to instead.");
+    throw new Error(FINDER_DRAG_ITEM_REFUSED);
+  const webDragData = finderPromiseInAppDragData({ target, name, kind, inApp });
+  if (webDragData === null) throw new Error(FINDER_DRAG_ITEM_REFUSED);
   busy.add(sender);
+  // The only wait before the native drag starts, and only when the renderer measured a row. The
+  // window stays busy across it, and a window that closed or navigated meanwhile gets no drag.
+  let left = false;
+  const leave = () => {
+    left = true;
+  };
+  let dragImage: Awaited<ReturnType<typeof captureFinderDragImage>>;
+  try {
+    sender.once("destroyed", leave);
+    sender.once("did-navigate", leave);
+    sender.once("render-process-gone", leave);
+    const capture = captureFinderDragImage(sender, inApp);
+    dragImage = capture && (await capture);
+  } catch (error) {
+    busy.delete(sender);
+    throw error;
+  } finally {
+    sender.off("destroyed", leave);
+    sender.off("did-navigate", leave);
+    sender.off("render-process-gone", leave);
+  }
+  if (!readyWindows.has(sender)) {
+    busy.delete(sender);
+    throw new Error(FINDER_DRAG_UNAVAILABLE);
+  }
+  if (left) {
+    busy.delete(sender);
+    return null;
+  }
   return new Promise<Ready>((resolve, reject) => {
     const id = randomUUID();
     let closed = false;
@@ -75,7 +107,12 @@ async function begin(
     sender.once("did-navigate", cancel);
     sender.once("render-process-gone", cancel);
     const write = async (destination: string) => {
-      if (closed || requested || !isAbsolute(destination) || !validLeaf(basename(destination)))
+      if (
+        closed ||
+        requested ||
+        !isAbsolute(destination) ||
+        !isFinderPromiseName(basename(destination))
+      )
         throw new Error("Invalid Finder destination.");
       requested = true;
       let root: string | undefined;
@@ -152,12 +189,21 @@ async function begin(
     };
     try {
       if (
-        !startMacFilePromise(sender, name, kind, write, (reason) => {
-          if (reason) reject(new Error("Finder could not accept this drag."));
-          cancel();
-        })
+        !startMacFilePromise(
+          sender,
+          name,
+          kind,
+          write,
+          (reason) => {
+            // No reason: the drag was cancelled or the mouse was released before it began.
+            if (reason) reject(new Error("Finder could not accept this drag."));
+            cancel();
+          },
+          webDragData,
+          dragImage,
+        )
       )
-        throw new Error("Could not start the Finder drag. Use Save to instead.");
+        throw new Error('Could not start the Finder drag. Use "Save to" instead.');
     } catch (error) {
       stop();
       reject(error);
@@ -182,8 +228,8 @@ export function registerFinderPromiseIpc() {
         }
       });
     });
-  authorizedHandle(transferIpcChannels.beginFinderDrop, MAIN, (event, target, name, kind) =>
-    begin(event.sender, target, name, kind),
+  authorizedHandle(transferIpcChannels.beginFinderDrop, MAIN, (event, target, name, kind, inApp) =>
+    begin(event.sender, target, name, kind, inApp),
   );
   authorizedHandle(transferIpcChannels.finishFinderDrop, MAIN, async (event, id, assertion) => {
     const drop = typeof id === "string" ? pending.get(id) : undefined;
