@@ -1,37 +1,29 @@
 import type { SshMonitorHealthOwner } from "./sshMonitor.healthOwner.ts";
-import {
-  readSshOwnerProductionOwner,
-  type SshOwnerProductionRegistration,
-} from "./sshOwnerProductionRegistry.ts";
-import { descriptorServesTarget } from "./sshOwnerProductionTargets.ts";
+import { sshRuntimePhase, type SshConnectionPhase } from "./sshConnectionStates.ts";
 
 /**
- * Production SSH monitor reachability (W7): the live owner's typed
- * `sample_health` for the exact target, per probe. A missing owner, a refused
- * target or any owner error is `unavailable`, never evidence that the transport
- * died; only an answered sample can report `unreachable`.
+ * Production SSH monitor reachability: the server's published phase for the exact target.
+ *
+ * The owner refuses a direct SampleHealth for master-backed production targets by design
+ * (it would bypass the master's lease and sign-in), so reachability follows the phase the
+ * owner gate publishes, kept fresh by the gate handshake and heartbeat while the host is in
+ * use. After the heartbeat's idle window a dead link can still read `connected`; the first
+ * monitor sample runs through the same gate, which detects the loss and publishes it.
+ * `connected` is `reachable`, and so is `heartbeatMissed`: the gate stays connected until
+ * missed heartbeats turn into `reconnecting`, and the web keeps the host verified meanwhile. Every other or missing phase is `unavailable`, never
+ * `unreachable`, which would forget the target until a sidebar re-verification and hide a
+ * host that is reconnecting on its own.
  *
  * @module sshMonitor.productionHealth
  */
-export function makeProductionSshMonitorHealth(
-  read: () => SshOwnerProductionRegistration | undefined = readSshOwnerProductionOwner,
-): SshMonitorHealthOwner {
+const REACHABLE_PHASES: ReadonlySet<SshConnectionPhase> = new Set(["connected", "heartbeatMissed"]);
+
+export function makeProductionSshMonitorHealth(): SshMonitorHealthOwner {
   return {
     async sampleHealth(targetId, signal) {
       if (signal.aborted) return "unavailable";
-      try {
-        const live = read();
-        if (!live) return "unavailable";
-        const descriptor = await live.descriptorFor(targetId);
-        if (!descriptorServesTarget(descriptor, targetId) || signal.aborted) return "unavailable";
-        // Background health: it never takes the host's sign-in prompt from a user action.
-        const bound = live.handle.target(descriptor, { signal, background: true });
-        const reachable = await bound.sampleCancellableSshOwnerHealth(bound.targetId, signal);
-        if (signal.aborted) return "unavailable";
-        return reachable ? "reachable" : "unreachable";
-      } catch {
-        return "unavailable";
-      }
+      const phase = sshRuntimePhase(targetId);
+      return phase !== undefined && REACHABLE_PHASES.has(phase) ? "reachable" : "unavailable";
     },
   };
 }

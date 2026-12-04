@@ -49,6 +49,11 @@ function emit(
     ...(change.promptDetails === undefined ? {} : { promptDetails: change.promptDetails }),
     updatedAt: new Date().toISOString(),
   };
+  publish(event);
+}
+
+function publish(event: SshConnectionStateEvent) {
+  const { executionTargetId } = event;
   const previous = latest.get(executionTargetId);
   if (
     previous?.phase === event.phase &&
@@ -73,7 +78,19 @@ export function recordSshRuntimeTarget(descriptorId: string, runtimeId: string):
       runtimeIdsByDescriptor.delete(runtimeIdsByDescriptor.keys().next().value!);
     runtimeIdsByDescriptor.set(descriptorId, (ids = new Set()));
   }
-  if (ids.size < 16) ids.add(runtimeId);
+  if (ids.has(runtimeId) || ids.size >= 16) return;
+  ids.add(runtimeId);
+  // A host already reached through another id (`ssh:vps` vs `ssh:host=vps&…`) publishes no
+  // new transition for this one while its gate stays put, so it inherits the host's newest
+  // state, unless its own (say, a failed manual reconnect) is newer still.
+  let current: SshConnectionStateEvent | undefined;
+  for (const id of ids) {
+    const event = id === runtimeId ? undefined : latest.get(id);
+    if (event && (!current || event.updatedAt >= current.updatedAt)) current = event;
+  }
+  const own = latest.get(runtimeId);
+  if (current && (!own || own.updatedAt < current.updatedAt))
+    publish({ ...current, executionTargetId: runtimeId, updatedAt: new Date().toISOString() });
 }
 
 const runtimeIdByDescriptor = new WeakMap<object, string>();

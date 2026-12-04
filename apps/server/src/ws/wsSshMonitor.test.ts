@@ -3,10 +3,16 @@ import { Effect, Option } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProjectionProjectRepositoryShape } from "../persistence/Services/ProjectionProjects.ts";
 import { sampleSshMonitor } from "../ssh/sshMonitor.ts";
+import {
+  publishSshRuntimePhase,
+  resetSshConnectionStatesForTest,
+} from "../ssh/sshConnectionStates.ts";
+import { makeProductionSshMonitorHealth } from "../ssh/sshMonitor.productionHealth.ts";
 import { runProcess } from "../utils/processRunner.ts";
 import {
   forgetSshMonitorTarget,
   recordVerifiedSshMonitorTarget,
+  sshMonitorLease,
 } from "../ssh/sshMonitor.connections.ts";
 import { listConnectedSshMonitorsEffect, sampleSshMonitorEffect } from "./wsSshMonitor.ts";
 import { makeSshMonitorHandlers } from "./wsSshMonitor.handlers.ts";
@@ -66,6 +72,7 @@ function repository(
 afterEach(() => {
   forgetSshMonitorTarget(target);
   forgetSshMonitorTarget(unverified);
+  resetSshConnectionStatesForTest();
   vi.mocked(sampleSshMonitor).mockReset();
   vi.mocked(runProcess).mockReset();
   health.sampleHealth.mockReset();
@@ -119,6 +126,27 @@ describe("SSH monitor server authorization", () => {
     expect(sampleHealth).toHaveBeenCalledTimes(2);
     expect(runProcess).not.toHaveBeenCalled();
     expect(sampleSshMonitor).not.toHaveBeenCalled();
+  });
+  it("lists a connected host from its published phase and keeps it through a reconnect", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000);
+    const saved = repository({ first: row(target) });
+    const production = makeProductionSshMonitorHealth();
+    const list = () =>
+      Effect.runPromise(listConnectedSshMonitorsEffect(saved, clientA, production));
+    const listed = [{ projectId: id("first"), name: "Production", target }];
+    recordVerifiedSshMonitorTarget(target, clientA);
+    const lease = sshMonitorLease(target, clientA);
+    publishSshRuntimePhase(target, { phase: "connected" });
+    await expect(list()).resolves.toEqual(listed);
+    // Past the cached freshness window, so the next list re-reads the phase.
+    vi.setSystemTime(10_000);
+    publishSshRuntimePhase(target, { phase: "reconnecting" });
+    await expect(list()).resolves.toEqual([]);
+    expect(sshMonitorLease(target, clientA)).toBe(lease);
+    publishSshRuntimePhase(target, { phase: "connected" });
+    await expect(list()).resolves.toEqual(listed);
+    expect(runProcess).not.toHaveBeenCalled();
   });
   it("fails closed when RPC metadata contains no server-assigned caller id", async () => {
     const projects = repository({ first: row(target) });

@@ -1,64 +1,49 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
+import {
+  publishSshRuntimePhase,
+  resetSshConnectionStatesForTest,
+  type SshConnectionPhase,
+} from "./sshConnectionStates.ts";
 import { makeProductionSshMonitorHealth } from "./sshMonitor.productionHealth.ts";
-import type { SshOwnerProductionRegistration } from "./sshOwnerProductionRegistry.ts";
 
 const TARGET = "ssh:host=vps.example&user=dev";
+const signal = () => new AbortController().signal;
+const sample = (targetId = TARGET, abort = signal()) =>
+  makeProductionSshMonitorHealth().sampleHealth(targetId, abort);
 
-function live(sample: () => Promise<boolean>) {
-  const calls: string[] = [];
-  const registration = {
-    descriptorFor: async (targetId: string) => ({ targetId, kind: "structured" }),
-    handle: {
-      target: (descriptor: { targetId: string }) => ({
-        targetId: descriptor.targetId,
-        sampleCancellableSshOwnerHealth: async (id: string) => {
-          calls.push(id);
-          return sample();
-        },
-      }),
-    },
-  } as unknown as SshOwnerProductionRegistration;
-  return { calls, registration };
-}
+afterEach(() => resetSshConnectionStatesForTest());
 
-describe("W7 production SSH monitor health", () => {
-  const signal = () => new AbortController().signal;
-
-  it("maps the owner's typed sample for the exact target", async () => {
-    const up = live(async () => true);
-    expect(
-      await makeProductionSshMonitorHealth(() => up.registration).sampleHealth(TARGET, signal()),
-    ).toBe("reachable");
-    expect(up.calls).toEqual([TARGET]);
-    const down = live(async () => false);
-    expect(
-      await makeProductionSshMonitorHealth(() => down.registration).sampleHealth(TARGET, signal()),
-    ).toBe("unreachable");
+describe("production SSH monitor health", () => {
+  it("reports the exact target's published connected phase as reachable", async () => {
+    publishSshRuntimePhase(TARGET, { phase: "connected" });
+    expect(await sample()).toBe("reachable");
+    expect(await sample("ssh:host=other.example&user=dev")).toBe("unavailable");
   });
 
-  it("never reports an absent, failing or cancelled owner as a dead transport", async () => {
-    expect(
-      await makeProductionSshMonitorHealth(() => undefined).sampleHealth(TARGET, signal()),
-    ).toBe("unavailable");
-    const failing = live(async () => {
-      throw new Error("ownerUnavailable");
-    });
-    expect(
-      await makeProductionSshMonitorHealth(() => failing.registration).sampleHealth(
-        TARGET,
-        signal(),
-      ),
-    ).toBe("unavailable");
+  it.each([
+    "connecting",
+    "reconnecting",
+    "needsCredential",
+    "disconnected",
+  ] satisfies SshConnectionPhase[])("never reports %s as a dead transport", async (phase) => {
+    publishSshRuntimePhase(TARGET, { phase });
+    expect(await sample()).toBe("unavailable");
+  });
+
+  it("keeps a host with missed heartbeats reachable until the gate reconnects", async () => {
+    publishSshRuntimePhase(TARGET, { phase: "heartbeatMissed", missedHeartbeats: 1 });
+    expect(await sample()).toBe("reachable");
+  });
+
+  it("reports an unpublished target as unavailable", async () => {
+    expect(await sample()).toBe("unavailable");
+  });
+
+  it("reports a cancelled probe as unavailable even when connected", async () => {
+    publishSshRuntimePhase(TARGET, { phase: "connected" });
     const aborted = new AbortController();
     aborted.abort();
-    const up = live(async () => true);
-    expect(
-      await makeProductionSshMonitorHealth(() => up.registration).sampleHealth(
-        TARGET,
-        aborted.signal,
-      ),
-    ).toBe("unavailable");
-    expect(up.calls).toEqual([]);
+    expect(await sample(TARGET, aborted.signal)).toBe("unavailable");
   });
 });
