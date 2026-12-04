@@ -1,3 +1,6 @@
+import { TerminalCloseConfirmation } from "../components/terminal/TerminalCloseConfirmation";
+import { SshLegacyDrainConsentHost } from "../components/terminal/SshLegacyDrainConsentHost";
+import { SshOwnerFenceNotice } from "../components/terminal/SshOwnerFenceNotice";
 import { QueryClient } from "@tanstack/react-query";
 import { ResourceAwarenessToastCoordinator } from "../components/resource-monitor/ResourceAwarenessToastCoordinator";
 import {
@@ -21,6 +24,7 @@ import { readNativeApi } from "../rpc/nativeApi";
 import { PendingApprovalCoordinator } from "../notifications/pendingApprovalCoordinator";
 import { TaskCompletionNotifications } from "../notifications/taskCompletion";
 import { TerminalFinishedNotifications } from "../notifications/terminalFinished";
+import { TerminalAgentStatusNotifications } from "../notifications/terminalAgentStatus";
 import { useStore } from "../stores/main";
 import { ServerStateBootstrap } from "./-__root.bootstrap";
 import { EventRouter } from "./-__root.logic";
@@ -46,6 +50,7 @@ import { DesktopRendererReadyCoordinator } from "../components/DesktopRendererRe
 import { DraftOwnershipCoordinator } from "../components/DraftOwnershipCoordinator";
 import { DRAFT_OWNERSHIP_REPAIR_BY_RENDERER } from "../components/DraftOwnershipCoordinator.logic";
 import { ChatFocusShortcutCoordinator } from "../components/chat/ChatFocusShortcutCoordinator";
+import { TerminalViewParkingHost } from "../components/terminal/view-registry/TerminalViewParkingHost";
 
 const STARTUP_SPLASH_EXIT_DURATION_MS = 220;
 
@@ -129,9 +134,15 @@ export function RootRouteView() {
         <PendingApprovalCoordinator />
         <TaskCompletionNotifications />
         <TerminalFinishedNotifications />
+        <TerminalAgentStatusNotifications />
+        <TerminalCloseConfirmation />
+        <SshLegacyDrainConsentHost />
+        <SshOwnerFenceNotice />
         <WebSocketConnectionSurface>
           <>
             <div className="relative h-screen overflow-hidden">
+              {/* Before the layout: terminal views live here, above every route and gate. */}
+              <TerminalViewParkingHost />
               <CommandPalette>
                 <AppSidebarLayout>
                   <Outlet />

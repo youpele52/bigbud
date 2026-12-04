@@ -253,6 +253,7 @@ export interface CreateManagerOptions {
   ptyAdapter?: FakePtyAdapter;
   releaseWorktreeLease?: (input: { threadId: string; terminalId: string }) => Effect.Effect<void>;
   workSink?: TerminalManagerOptions["workSink"];
+  terminalHookLifecycle?: TerminalManagerOptions["terminalHookLifecycle"];
   shellIntegrationEnv?: TerminalManagerOptions["shellIntegrationEnv"];
 }
 
@@ -283,6 +284,8 @@ export const createManager = (
         getLocalShellDefault: options.getLocalShellDefault,
         historyLineLimit,
         ptyAdapter,
+        // SSH folder resolution is the owner's cwd probe; this fake resolves the exact path.
+        directSshCwdOwner: { probeCwd: async ({ cwd }) => ({ kind: "resolved", cwd }) },
         ...(options.resolveShellProfile
           ? { resolveShellProfile: options.resolveShellProfile }
           : {}),
@@ -304,6 +307,9 @@ export const createManager = (
           ? { processKillGraceMs: options.processKillGraceMs }
           : {}),
         ...(options.workSink ? { workSink: options.workSink } : {}),
+        ...(options.terminalHookLifecycle
+          ? { terminalHookLifecycle: options.terminalHookLifecycle }
+          : {}),
         ...(options.shellIntegrationEnv
           ? { shellIntegrationEnv: options.shellIntegrationEnv }
           : {}),

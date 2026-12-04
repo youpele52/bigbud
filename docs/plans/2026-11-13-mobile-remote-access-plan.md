@@ -1,7 +1,8 @@
 # Reliable Mobile Access To Desktop And VPS
 
+> **Status: Partially implemented** (28 November 2026). Existing-host recovery, gateway transports, host pairing and switching, UI corrections and signed metadata pass bounded local and synthetic checks (see the [requirement ledger](../validation/2026-11-14-mobile-full-plan-ledger.md)), and the native gateway composition landed through the [production native mobile composition plan](2026-11-17-production-native-mobile-composition-plan.md). Production activation and rollback now appear implemented from the composition plan: `bigbud mobile enable --confirm-consent | activate | stop | status | repair` in `apps/server/src/cli/cli.mobile.owner.ts` (reviewed 28 November 2026; `activate` returns `unavailable` on macOS). Remaining: qualification on a real host and phone, meaning direct VPS turn and lifecycle acceptance, activation and rollback on that host, and physical phone qualification (cellular retest, Wi-Fi/cellular transitions, 30-minute suspension, keyboard, rotation and screen reader).
+
 **Date:** 13 November 2026
-**Status:** In progress — existing-host recovery and UI slices accepted; multi-host/VPS integration and physical qualification remain
 **Owner:** bigbud
 
 ## Current implementation checkpoint — 16 November 2026

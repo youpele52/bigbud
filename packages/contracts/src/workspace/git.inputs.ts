@@ -19,10 +19,25 @@ export const GitFetchInput = Schema.Struct({
 });
 export type GitFetchInput = typeof GitFetchInput.Type;
 
+/**
+ * Limits a discard to files the user saw. `paths` must be listed in the current status; `all`
+ * also requires the listed set to equal the current changed files exactly.
+ */
+export const GitDiscardSelection = Schema.Struct({
+  scope: Schema.Literals(["paths", "all"]),
+  paths: Schema.Array(Schema.String.check(Schema.isMinLength(1))).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(10_000),
+  ),
+});
+export type GitDiscardSelection = typeof GitDiscardSelection.Type;
+
 export const GitDiscardChangesInput = Schema.Struct({
   ...ExecutionTargetInputShape,
   ...GitMutationOperationInputShape,
   cwd: TrimmedNonEmptyStringSchema,
+  /** Omitted: legacy whole-tree `git checkout -- .` (tracked files only). */
+  selection: Schema.optional(GitDiscardSelection),
 });
 export type GitDiscardChangesInput = typeof GitDiscardChangesInput.Type;
 
@@ -80,6 +95,18 @@ export const GitGetCommitDetailsInput = Schema.Struct({
   commit: TrimmedNonEmptyStringSchema,
 });
 export type GitGetCommitDetailsInput = typeof GitGetCommitDetailsInput.Type;
+/** One file of one commit, loaded on demand (History panel). */
+export const GitGetCommitFileDiffInput = Schema.Struct({
+  ...ExecutionTargetInputShape,
+  cwd: TrimmedNonEmptyStringSchema,
+  commit: TrimmedNonEmptyStringSchema,
+  path: TrimmedNonEmptyStringSchema,
+  /** Rename/copy source, so the diff pairs both sides. */
+  oldPath: Schema.optional(TrimmedNonEmptyStringSchema),
+  /** "large" raises the per-file cap after the user asks to load a too-large diff. */
+  limit: Schema.optional(Schema.Literals(["default", "large"])),
+});
+export type GitGetCommitFileDiffInput = typeof GitGetCommitFileDiffInput.Type;
 
 export const GitReadWorkingTreeDiffInput = Schema.Struct({
   ...ExecutionTargetInputShape,

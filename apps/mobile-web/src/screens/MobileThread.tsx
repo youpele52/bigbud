@@ -381,6 +381,9 @@ export function MobileThread({ threadId }: { threadId: ThreadId }) {
           storageWarning: composerState.storageWarning,
           placeholder: "What are we working on?",
           projectTitle,
+          workspaceExecutionTargetId: composerProject
+            ? resolveWorkspaceExecutionTargetId(composerProject)
+            : null,
           isGitRepo: gitStatusQuery.data?.isRepo ?? false,
           activeThreadBranch: thread?.branch ?? draftThread?.branch ?? null,
           activeWorktreePath: thread?.worktreePath ?? draftThread?.worktreePath ?? null,

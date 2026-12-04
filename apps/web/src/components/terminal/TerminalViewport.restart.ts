@@ -23,6 +23,8 @@ import type { TerminalProfileReplacement } from "./TerminalProfilePicker.restart
 import { sameShellHost } from "../../lib/terminalProfileLaunch";
 import { wslTerminalTargetId } from "@bigbud/shared/terminalExecutionTarget";
 import { toastManager } from "../ui/toast.manager";
+import { sshErrorToastData } from "../remote/SshErrorDetailsDialog.store";
+import { namePaneSshHost } from "./terminalHostNaming";
 import {
   isTerminalRestartNotStarted,
   restoreTerminalRestartDelivery,
@@ -162,11 +164,17 @@ export function makeTerminalRestartAction(input: {
           await restoreTerminalRestartDelivery(input, previous, delivery);
           if (readTerminalLifecycle(threadId, terminalId)?.id !== operation.id) return;
           finishTerminalLifecycle(threadId, terminalId, operation);
+          const title = "Terminal replacement was not started";
+          const description = namePaneSshHost(
+            cause instanceof Error ? cause.message : "The server refused this shell profile.",
+            threadId,
+            terminalId,
+          );
           toastManager.add({
             type: "error",
-            title: "Terminal replacement was not started",
-            description:
-              cause instanceof Error ? cause.message : "The server refused this shell profile.",
+            title,
+            description,
+            data: sshErrorToastData(cause, { title, message: description }),
           });
           return;
         }
@@ -201,7 +209,7 @@ export function makeTerminalRestartAction(input: {
       if (operation.restartRequest)
         updateTerminalLifecycle(threadId, terminalId, operation, {
           phase: "error",
-          error: error.message,
+          error: namePaneSshHost(error.message, threadId, terminalId),
         });
       else finishTerminalLifecycle(threadId, terminalId, operation);
       if (input.disposed() || (delivery && !input.isCurrent(delivery))) return;

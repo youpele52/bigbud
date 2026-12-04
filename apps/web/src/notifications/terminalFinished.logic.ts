@@ -14,7 +14,25 @@ export interface TerminalFinishedCopy {
 export function buildTerminalFinishedCopy(
   item: TerminalFinishedItem,
   threadTitle: string | undefined,
+  paneLabel?: string,
+  providerName?: string,
 ): TerminalFinishedCopy {
+  const completion = item.source === "agent-hook" ? item.agentCompletion : undefined;
+  if (completion) {
+    const name =
+      completion.title ||
+      threadTitle?.trim() ||
+      paneLabel?.trim() ||
+      providerName ||
+      "Terminal agent";
+    const taskCompleted = completion.proof === "task";
+    return {
+      title: taskCompleted ? "Task completed" : "Turn finished",
+      body: taskCompleted ? `“${name}” has completed its task.` : `“${name}” finished its turn.`,
+      type: "success",
+    };
+  }
+
   const { failed, status } = terminalFinishedStatus(item);
   const title =
     item.source === "agent-hook"
@@ -29,5 +47,9 @@ export function buildTerminalFinishedCopy(
 }
 
 export function terminalFinishedNotificationKey(threadId: string, item: TerminalFinishedItem) {
+  if (item.source === "agent-hook" && item.agentCompletion) {
+    const { runtimeGeneration, completionId } = item.agentCompletion;
+    return `structured:${threadId}:${item.terminalId}:${runtimeGeneration}:${completionId}`;
+  }
   return `${threadId}:${item.terminalId}:${item.finishedAt}`;
 }

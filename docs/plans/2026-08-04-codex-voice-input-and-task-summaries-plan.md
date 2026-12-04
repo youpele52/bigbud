@@ -1,7 +1,9 @@
 # Codex Voice Input And Task Summary Speech Plan
 
+> **Status: Proposed — not started** (28 November 2026). Only the existing OpenAI Realtime API-key dictation exists (`useVoiceTranscribe.ts`, `ComposerMicButton.tsx`). There is no subscription transcription route, silence auto-send or task-summary speech in the code.
+
 **Date:** 4 August, 2026  
-**Status:** Revised proposal after codebase review  
+**Earlier status:** Revised proposal after codebase review  
 **Owner:** bigbud team
 
 ## Summary

@@ -9,6 +9,7 @@ import {
 } from "./Sidebar.remoteWorkspaces.logic";
 import { reconfigureRemoteWorkspace } from "./Sidebar.remoteWorkspaceAddActions.edit";
 import type { CreateProjectInput, CreateProjectResult } from "./Sidebar.projectAddActions.helpers";
+import { normalizeSshWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 
 interface UseRemoteWorkspaceSubmitInput {
   readonly createProject: (input: CreateProjectInput) => Promise<CreateProjectResult>;
@@ -53,7 +54,7 @@ export function useRemoteWorkspaceSubmit(input: UseRemoteWorkspaceSubmitInput) {
       }
 
       const result = await input.createProject({
-        rawCwd: candidate.workspaceRoot,
+        rawCwd: normalizeSshWorkspaceRoot(candidate.workspaceRoot),
         providerRuntimeLocation: candidate.providerRuntimeLocation,
         workspaceExecutionTargetId: createRemoteWorkspaceExecutionTargetId(candidate),
         title,

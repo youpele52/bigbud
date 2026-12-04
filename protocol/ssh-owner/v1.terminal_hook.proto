@@ -1,0 +1,38 @@
+syntax = "proto3";
+package bigbud.ssh_owner.v1;
+
+// Direct SSH terminal hook relay (terminal agent hooks plan, Phase 3).
+//
+// One lease per target and generation runs the target's managed agent as
+// `$HOME/.bigbud/agent/bin/current --terminal-hook-relay` on a no-PTY channel of
+// the pinned route. Like the Git upload lease, the owner publishes one private
+// socket that admits exactly one connection and becomes the relay's stdio; the
+// owner never interprets the relay's JSON lines. No request names a command,
+// argument, environment or socket path.
+message TerminalHookRelayOpen {
+  bytes lease = 1;
+}
+
+message TerminalHookRelayLease {
+  bytes lease = 1;
+}
+
+message TerminalHookRelayState {
+  bytes lease = 1;
+  TerminalHookRelayPhase phase = 2;
+  // Present only while LISTENING: the owner socket for this lease.
+  optional string socket_path = 3;
+  // Exit status of the remote script; 12 means the managed agent is not installed.
+  optional uint32 exit_code = 4;
+}
+
+enum TerminalHookRelayPhase {
+  TERMINAL_HOOK_RELAY_PHASE_UNSPECIFIED = 0;
+  TERMINAL_HOOK_RELAY_PHASE_LISTENING = 1;
+  TERMINAL_HOOK_RELAY_PHASE_STREAMING = 2;
+  TERMINAL_HOOK_RELAY_PHASE_EXITED = 3;
+  TERMINAL_HOOK_RELAY_PHASE_CLOSED = 4;
+  TERMINAL_HOOK_RELAY_PHASE_LOST = 5;
+  TERMINAL_HOOK_RELAY_PHASE_REJECTED = 6;
+  TERMINAL_HOOK_RELAY_PHASE_UNCONFIRMED = 7;
+}

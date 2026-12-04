@@ -24,6 +24,20 @@ message ReadFileRequest {
   string path = 5;
   uint64 offset = 6;
   uint64 max_bytes = 7;
+  // E4b full read (`workspace.read-full`): offset 0 opens a lease on one descriptor under
+  // this client-chosen id; each later request must ask for the lease's next offset. The
+  // agent hashes the bytes as it serves them, refuses with FILE_CHANGED when the file's
+  // size, mtime, ctime or identity moves, and returns the whole-file SHA-256 with the final
+  // part. Leases are bounded and expire when idle. Empty: a plain range read.
+  string read_lease = 8;
+  // With `read_lease`: drop that lease (the client stopped early: too large, binary or
+  // cancelled) and answer with an empty, successful response. Older agents ignore it and
+  // drop the lease when it idles.
+  bool release_lease = 9;
+  // E4d: the path as raw bytes, for a name that isn't valid UTF-8 (read only). Set only with
+  // an empty `path`; the agent opens it by a descriptor walk like any path (no symlinks, no
+  // `.`/`..`, no NUL or backslash). Older agents ignore it and refuse the empty `path`.
+  bytes path_bytes = 10;
 }
 
 message ReadFileResponse {
@@ -35,6 +49,16 @@ message ReadFileResponse {
   bool truncated = 6;
   string error_code = 7;
   string error_message = 8;
+  // Host-side write check for a whole-file read (offset 0), from the agent's effective
+  // identity: the file itself, and its folder (a guarded save stages and locks beside it).
+  // Absent from older agents and for partial reads; then nothing is claimed.
+  optional bool file_writable = 9;
+  optional bool folder_writable = 10;
+  // Full read only (`read_lease`): the file's mtime in milliseconds (like
+  // `DirectoryEntry.modified_unix_ms`; the agent itself compares nanoseconds), and, on the
+  // final part, the SHA-256 of every byte the lease served (empty otherwise).
+  optional uint64 modified_unix_ms = 11;
+  bytes sha256 = 12;
 }
 
 message ListDirectoryRequest {
@@ -51,6 +75,9 @@ message DirectoryEntry {
   bool is_file = 3;
   uint64 size_bytes = 4;
   uint64 modified_unix_ms = 5;
+  // The name is not valid UTF-8: `path` ends in a lossless escape (`\xHH`, `\\`) that no
+  // read or write accepts, so the entry is listed read only instead of failing the listing.
+  bool name_not_utf8 = 6;
 }
 
 message ListDirectoryResponse {
@@ -132,6 +159,69 @@ message WriteFileResponse {
   string current_sha256 = 7;
 }
 
+// Receipt query (`workspace.write` 1.2): whether this agent applied the guarded write identified by
+// operation_id and request_digest. It never performs or retries a write. "Not applied" is not
+// definitive: a write frame from a lost connection may still be processed.
+message WriteReceiptRequest {
+  string request_id = 1;
+  string operation_id = 2;
+  bytes request_digest = 3;
+}
+
+message WriteReceiptResponse {
+  string request_id = 1;
+  string operation_id = 2;
+  // True only when this agent recorded a successful write for the identity.
+  bool applied = 3;
+  // Lowercase hex SHA-256 of the bytes written; set when applied.
+  string result_sha256 = 4;
+  // OPERATION_ID_CONFLICT when the identity was accepted with a different request digest.
+  string error_code = 5;
+  string error_message = 6;
+}
+
+// Create one folder (capability `workspace.mkdir` 1.0). The parent must already exist; every
+// component is opened without following symlinks. An existing entry fails with ALREADY_EXISTS.
+message CreateDirectoryRequest {
+  string request_id = 1;
+  string operation_id = 2;
+  bytes request_digest = 3;
+  string workspace_handle = 4;
+  string path = 5;
+}
+
+message CreateDirectoryResponse {
+  string request_id = 1;
+  string operation_id = 2;
+  bool terminal = 3;
+  string error_code = 4;
+  string error_message = 5;
+}
+
+// Permanently delete one entry (capability `workspace.delete` 1.0). The workspace root is refused
+// (ROOT_ENTRY). A symlink is removed as a link and never followed. A real directory is removed
+// recursively without crossing symlinks, after a bounded count pass (DELETE_LIMIT_EXCEEDED, with
+// nothing removed). expected_kind is "file" or "directory"; a different real entry is refused
+// (KIND_MISMATCH). A failure after removal started reports UNKNOWN_OUTCOME.
+message DeleteEntryRequest {
+  string request_id = 1;
+  string operation_id = 2;
+  bytes request_digest = 3;
+  string workspace_handle = 4;
+  string path = 5;
+  string expected_kind = 6;
+}
+
+message DeleteEntryResponse {
+  string request_id = 1;
+  string operation_id = 2;
+  bool terminal = 3;
+  string error_code = 4;
+  string error_message = 5;
+  // "file", "directory" or "symlink" on success.
+  string deleted_kind = 6;
+}
+
 message WorkspaceWatchStartRequest {
   string request_id = 1;
   string subscription_id = 2;
@@ -173,4 +263,59 @@ message WorkspaceWatchStopResponse {
   string request_id = 1;
   string subscription_id = 2;
   bool stopped = 3;
+}
+
+// E4c patch saves (capability `workspace.write-patch` 1.0): one save path for every size. The
+// client declares ordered edits against the file it read (byte ranges of the base and how many
+// bytes each inserts), uploads the inserted bytes in parts, has the agent build the result in a
+// staged file beside the target in bounded steps, then commits it (remote file editing plan
+// D12, D13). Nothing touches the target before `commit`.
+message WritePatchEdit {
+  uint64 offset = 1;
+  uint64 delete_length = 2;
+  uint64 insert_length = 3;
+}
+
+message WritePatchRequest {
+  string request_id = 1;
+  string operation_id = 2;
+  string workspace_handle = 3;
+  string path = 4;
+  // 1 begin, 2 part, 3 compose, 4 commit, 5 status, 6 abort.
+  uint32 step = 5;
+  // Issued by `begin` and named by every later step. A `begin` that names one re-attaches to
+  // its staged inserted bytes (after a reconnect or an agent restart) when the binding matches.
+  string upload_id = 6;
+  // The binding (begin, compose and commit): lowercase hex SHA-256 of the base the edits apply
+  // to and of the result they must produce, with both sizes. Edits are ordered and never
+  // overlap; `offset` and `delete_length` address the base.
+  string base_sha256 = 7;
+  uint64 base_size = 8;
+  string result_sha256 = 9;
+  uint64 result_size = 10;
+  repeated WritePatchEdit edits = 11;
+  // Part: where `data` starts in the inserted bytes (every edit's insert, in order). A part may
+  // start anywhere up to what the agent holds; anything after that offset is replaced.
+  uint64 offset = 12;
+  bytes data = 13;
+}
+
+message WritePatchResponse {
+  string request_id = 1;
+  string operation_id = 2;
+  string upload_id = 3;
+  // 1 uploading, 2 composing, 3 composed, 4 committed, 5 aborted.
+  uint32 state = 4;
+  // Inserted bytes the agent holds, in order: the next part starts here.
+  uint64 received = 5;
+  // Result bytes built so far.
+  uint64 composed = 6;
+  string error_code = 7;
+  string error_message = 8;
+  // WRITE_CONFLICT: the target's current SHA-256, when it is known.
+  string current_sha256 = 9;
+  // Committed: the SHA-256 of the bytes now on disk (the declared result).
+  string result_sha256 = 10;
+  // Committed by rewriting the file in place (hard-linked or another owner's file).
+  bool in_place = 11;
 }

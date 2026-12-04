@@ -1,8 +1,13 @@
-import { Effect, Layer, Schema } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
 import { PositiveInt, TrimmedNonEmptyString } from "@bigbud/contracts";
 
-import { runProcess } from "../../utils/processRunner";
 import { GitHubCliError } from "@bigbud/contracts";
+import { makeSelectedGitHubCliOwnerTransport } from "./GitCore.selectedStream.ts";
+import {
+  githubCliOwnerDenied,
+  GitHubCliOwnerTransport,
+  isOwnerAdmittedGitHubCliCommand,
+} from "./GitHubCli.owner.ts";
 import {
   GitHubCli,
   type GitHubRepositoryCloneUrls,
@@ -163,13 +168,37 @@ function decodeGitHubJson<S extends Schema.Top>(
 
 const makeGitHubCli = Effect.sync(() => {
   const execute: GitHubCliShape["execute"] = (input) =>
-    Effect.tryPromise({
-      try: () =>
-        runProcess("gh", input.args, {
-          cwd: input.cwd,
-          timeoutMs: input.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-        }),
-      catch: (error) => normalizeGitHubCliError("execute", error),
+    Effect.gen(function* () {
+      const timeoutMs = input.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+      // Without a composed transport, `gh` uses the default owner transport: plain GitHub
+      // commands run locally, and SSH-delegating verbs (`pr checkout`) refuse typed.
+      const owner = Option.getOrElse(yield* Effect.serviceOption(GitHubCliOwnerTransport), () =>
+        makeSelectedGitHubCliOwnerTransport(),
+      );
+      if (!isOwnerAdmittedGitHubCliCommand(input.args)) {
+        return yield* githubCliOwnerDenied(input.args, input.cwd);
+      }
+      return yield* Effect.tryPromise({
+        try: async (signal) => {
+          const result = await owner.execute(
+            { cwd: input.cwd, args: input.args, timeoutMs },
+            signal,
+          );
+          if (result.code !== 0) {
+            throw new Error(
+              result.stderr.trim() || `GitHub CLI command failed with code ${result.code}.`,
+            );
+          }
+          return {
+            stdout: result.stdout,
+            stderr: result.stderr,
+            code: result.code,
+            signal: null,
+            timedOut: false,
+          };
+        },
+        catch: (error) => normalizeGitHubCliError("execute", error),
+      });
     });
 
   const service = {

@@ -16,6 +16,26 @@ export interface TerminalStateStoreState extends TerminalLayoutState {
     string,
     import("../../lib/terminalProfileLaunch").TerminalProfileLaunch
   >;
+  terminalTransportOutcomesByKey: Record<
+    string,
+    import("@bigbud/contracts/workspace/terminal.ts").TerminalTransportOutcome
+  >;
+  setTerminalTransportOutcome: (
+    threadId: ThreadId,
+    terminalId: string,
+    outcome: import("@bigbud/contracts/workspace/terminal.ts").TerminalTransportOutcome | null,
+  ) => void;
+  terminalRecoveryReplacementsByKey: Record<
+    string,
+    import("@bigbud/contracts/workspace/terminal.ts").TerminalRecoveryReplacement
+  >;
+  setTerminalRecoveryReplacement: (
+    threadId: ThreadId,
+    terminalId: string,
+    replacement:
+      | import("@bigbud/contracts/workspace/terminal.ts").TerminalRecoveryReplacement
+      | null,
+  ) => void;
   setTerminalLayout: (threadId: string, mode: TerminalLayoutMode) => void;
   terminalWslDistributionByThreadId: Record<string, string>;
   setTerminalWslDistribution: (threadId: ThreadId, distribution: string | null) => void;
@@ -28,7 +48,14 @@ export interface TerminalStateStoreState extends TerminalLayoutState {
   terminalAgentVersionByKey: Record<string, TerminalAgentVersion>;
   terminalEventLastIdsByKey: Record<string, number>;
   nextTerminalEventId: number;
+  /** Set by hydration: the next authoritative inventory drops restored panes it lacks. */
+  restoredPanesAwaitingInventory?: boolean;
   setTerminalOpen: (threadId: ThreadId, open: boolean) => void;
+  viewLiveTerminalGeneration: (
+    threadId: ThreadId,
+    terminalId: string,
+    generation: string,
+  ) => boolean;
   setTerminalHeight: (threadId: ThreadId, height: number) => void;
   splitTerminal: (
     threadId: ThreadId,
@@ -41,10 +68,11 @@ export interface TerminalStateStoreState extends TerminalLayoutState {
     terminalId: string,
     profile?: import("../../lib/terminalProfileLaunch").TerminalProfileLaunch,
   ) => void;
+  /** `restored`: a new pane for a terminal that already exists, which only ever reattaches. */
   ensureTerminal: (
     threadId: ThreadId,
     terminalId: string,
-    options?: { open?: boolean; active?: boolean },
+    options?: { open?: boolean; active?: boolean; restored?: boolean },
   ) => void;
   setActiveTerminal: (threadId: ThreadId, terminalId: string) => void;
   closeTerminal: (threadId: ThreadId, terminalId: string) => void;
@@ -70,6 +98,8 @@ export interface TerminalStateStoreState extends TerminalLayoutState {
   ) => void;
   setPanelActiveTerminal: (threadId: ThreadId, terminalId: string) => void;
   closePanelTerminal: (threadId: ThreadId, terminalId: string) => void;
+  /** The host closed this pane's terminal (idle, memory, limit, orphan, quit): drop the pane. */
+  removeEndedTerminal: (threadId: ThreadId, terminalId: string) => void;
   setTerminalLaunchContext: (threadId: ThreadId, context: ThreadTerminalLaunchContext) => void;
   clearTerminalLaunchContext: (threadId: ThreadId) => void;
   setTerminalActivity: (

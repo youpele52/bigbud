@@ -6,6 +6,8 @@ export interface TerminalActionButtonProps {
   className: string;
   onClick: () => void;
   children: ReactNode;
+  "aria-controls"?: string;
+  "aria-expanded"?: boolean;
 }
 
 export function TerminalActionButton({
@@ -13,11 +15,20 @@ export function TerminalActionButton({
   className,
   onClick,
   children,
+  ...disclosureProps
 }: TerminalActionButtonProps) {
   return (
     <Tooltip>
       <TooltipTrigger
-        render={<button type="button" className={className} onClick={onClick} aria-label={label} />}
+        render={
+          <button
+            type="button"
+            className={className}
+            onClick={onClick}
+            aria-label={label}
+            {...disclosureProps}
+          />
+        }
       >
         {children}
       </TooltipTrigger>

@@ -1,7 +1,8 @@
 # Cross-project thread control with user confirmation
 
+> **Status: Implemented** (28 November 2026). Committed in `abc39a1509` (10 November 2026), with two-way messaging between approved threads in `0ab90eb87f` (13 November 2026). Revision 5 routes confirmation through each provider's question tool and bigbud's docked question panel. Live-provider checks are not recorded.
+
 **Date:** 10 November, 2026
-**Status:** Implemented on `dev` (uncommitted), revision 5 (confirmation goes through each provider's question tool and bigbud's docked question panel, now including Codex Default mode, Pi and Devin; panel answers with typed context or typed text count); live-provider checks pending
 **Owner:** bigbud server (orchestration tools)
 **Created:** 2026-11-10 13:55 CET
 **Last modified:** 2026-11-13 CET

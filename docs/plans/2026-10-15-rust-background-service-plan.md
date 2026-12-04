@@ -1,7 +1,9 @@
 # Optional Rust-owned background service
 
+> **Status: Proposed — not started** (28 November 2026). There is no `bigbud-background-service` crate in `crates/`, and dependency approval D1 was never granted.
+
 **Date:** 15 October, 2026 (revalidated 16 October, 2026)
-**Status:** Proposed
+**Earlier status:** Proposed
 **Owner:** bigbud desktop, server and native maintainers
 
 ## 1. Metadata

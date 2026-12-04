@@ -17,6 +17,8 @@ on the SSH host, but it does not interpret provider protocols or own bigbud
 domain state. The initial TypeScript integration is a transport-neutral
 `WorkspaceRuntime` façade composed from focused capability contracts.
 
+Passive terminal lifecycle hooks are a narrow exception at the producer edge. A Rust hook adapter may translate allowlisted events emitted by an instrumented interactive CLI. The workspace transport consumes only normalized facts and keeps disposable pane observations, not provider sessions, credentials, approval decisions, transcripts, or canonical domain state.
+
 The existing direct-SSH implementation remains the bootstrap and fallback path
 until an agent operation has been accepted and the relevant parity and
 reliability gates have passed. A transport interruption is not cancellation.

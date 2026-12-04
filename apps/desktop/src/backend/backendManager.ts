@@ -24,6 +24,7 @@ import {
   resolvePackagedBundledSkillsDir,
   resolvePackagedOpencodeBinaryDir,
   resolvePackagedWorkspaceAgentBinary,
+  resolvePackagedSshOwnerBinary,
   resolvePackagedDesktopSupervisorBinary,
 } from "../env/pathResolver";
 import { readPersistedBackendObservabilitySettings } from "../logging/logging";
@@ -57,6 +58,7 @@ import {
   markNextBackendStartReason,
   takeComputerUseOwnerAccess,
 } from "./backendBootstrapEnvelope";
+import { clearTransferGrantKey, rotateTransferGrantKey } from "../transfer/transferGrantKey";
 import {
   asLifecycleHintStream,
   attachBackendLifecycleHintPipe,
@@ -73,7 +75,6 @@ export let restartTimer: ReturnType<typeof setTimeout> | null = null;
 let backendStartPending = false;
 const expectedBackendExitChildren = new WeakSet<ChildProcess.ChildProcess>();
 const swallowPipeError = () => {};
-
 let _deps: BackendManagerDeps | null = null;
 export function initBackendManager(deps: BackendManagerDeps): void {
   _deps = deps;
@@ -112,8 +113,6 @@ export function scheduleBackendRestart(reason: string): void {
     restartTimer
   )
     return;
-  // The replacement must treat the dead process's unsettled turns as outcome unknown. A
-  // resume-probe restart has already recorded the more specific reason for the same start.
   if (!hasPendingBackendStartReason()) markNextBackendStartReason("unexpected-exit-restart");
   const delayMs = Math.min(500 * 2 ** restartAttempt, 10_000);
   restartAttempt += 1;
@@ -191,6 +190,7 @@ export async function startBackend(): Promise<void> {
   const backendLauncherPath = resolveBackendLauncherPath();
   const backendNodeExecutable = resolveBackendNodeExecutable(backendLauncherPath);
   const monitorAgentAccess = rotateSystemMonitorAgentToken();
+  const transferGrantKeyForStart = rotateTransferGrantKey();
   let child: ChildProcess.ChildProcess;
   try {
     child = ChildProcess.spawn(backendLauncherPath, [backendEntry, "--bootstrap-fd", "3"], {
@@ -209,6 +209,7 @@ export async function startBackend(): Promise<void> {
           packagedBundledSkillsDir,
           packagedBundledAgentsDir,
           packagedWorkspaceAgentBinary,
+          packagedSshOwnerBinary: resolvePackagedSshOwnerBinary(),
           packagedDesktopSupervisorBinary,
           computerUseRuntimeEnv,
           backendNodeExecutable,
@@ -216,13 +217,12 @@ export async function startBackend(): Promise<void> {
           backendMaxOldSpaceMb: _deps.backendMaxOldSpaceMb,
         }),
       }),
-      // fd 3 bootstrap (main to server, once), fd 4 startup status (server to
-      // main), fd 5 lifecycle hints; fd 6 handoff requests and fd 7 quiescence acknowledgments.
       stdio: captureBackendLogs
         ? ["ignore", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe"]
         : ["ignore", "inherit", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe"],
     });
   } catch (error) {
+    clearTransferGrantKey();
     revokeSystemMonitorAgentToken();
     logBackendLifecycle(
       "child_spawn_threw",
@@ -280,18 +280,19 @@ export async function startBackend(): Promise<void> {
         host: backendHost,
         t3Home: _deps.baseDir,
         authToken: backendAuthToken,
+        transferGrantKey: transferGrantKeyForStart,
         systemMonitorAgentAccess: monitorAgentAccess,
         computerUseOwner: takeComputerUseOwnerAccess(_deps.getComputerUseOwnerAccess),
         otlpTracesUrl: backendObservabilitySettings.otlpTracesUrl,
         otlpMetricsUrl: backendObservabilitySettings.otlpMetricsUrl,
         startReason: consumeBackendStartReason(),
-        // The server reads fd 5 only when the envelope announces it.
         lifecycleHintFd: hintStream ? BACKEND_LIFECYCLE_HINT_STDIO_INDEX : null,
         ownershipHandoff: process.platform === "darwin" || process.platform === "linux",
       }),
     );
     bootstrapStream.end();
   } else {
+    clearTransferGrantKey();
     revokeSystemMonitorAgentToken();
     logBackendLifecycle("bootstrap_pipe_missing", `generation=${startupGeneration}`);
     recordBackendStartupFailure(
@@ -346,6 +347,7 @@ export async function startBackend(): Promise<void> {
     onDisconnected: () => {
       if (hintPipe) detachBackendLifecycleHintPipe(hintPipe);
       if (backendProcess === child) {
+        clearTransferGrantKey();
         revokeSystemMonitorAgentToken();
         backendProcess = null;
       }
@@ -355,17 +357,16 @@ export async function startBackend(): Promise<void> {
     scheduleRestart: scheduleBackendRestart,
   });
 }
-/** Restarts a backend that stopped serving; an unexpected exit reuses the restart path. */
 export function restartUnresponsiveBackend(reason: string): void {
   if (!_deps || _deps.getIsQuitting() || isOwnershipHandedOff()) return;
   const child = backendProcess;
   logBackendLifecycle("restart_unresponsive", `pid=${child?.pid ?? "none"} reason=${reason}`);
-  // The replacement backend must treat unsettled turns as outcome unknown.
   markNextBackendStartReason("resume-probe-restart");
   if (child) killBackendProcess(child);
   else scheduleBackendRestart(reason);
 }
 export function stopBackend(): void {
+  clearTransferGrantKey();
   stopDesktopMobileGateway();
   revokeSystemMonitorAgentToken();
   if (restartTimer) {
@@ -381,6 +382,7 @@ export function stopBackend(): void {
 export async function stopBackendAndWaitForExit(
   timeoutMs = BACKEND_STOP_WAIT_TIMEOUT_MS,
 ): Promise<void> {
+  clearTransferGrantKey();
   revokeSystemMonitorAgentToken();
   if (restartTimer) {
     clearTimeout(restartTimer);

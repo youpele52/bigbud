@@ -1,7 +1,6 @@
 # Marketplace removal
 
-Status: Implemented; independent scope review passed. The original server typecheck
-blocker was resolved in the separately authorized Muse error-handling follow-up.
+> **Status: Implemented** (28 November 2026). The Plugin marketplace was removed in `f8c6e9e37e0` (5 November 2026); `apps/server/src/server.marketplace.retired.test.ts` guards the retirement. The original server typecheck blocker was resolved in the Muse error-handling follow-up.
 
 ## Goal and exclusions
 

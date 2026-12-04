@@ -39,7 +39,7 @@ export default function GitActionsControl({
   planCardLabel,
   planCardOpen,
   onTogglePlanCard,
-  onOpenTerminal,
+  showUsage,
 }: GitActionsControlProps) {
   const threadToastData = useMemo(
     () => (activeThreadId ? { threadId: activeThreadId } : undefined),
@@ -353,7 +353,7 @@ export default function GitActionsControl({
         planCardOpen={planCardOpen}
         onMenuItemSelect={handleMenuItemSelect}
         onTogglePlanCard={onTogglePlanCard}
-        onOpenTerminal={onOpenTerminal}
+        showUsage={showUsage}
       />
 
       <GitActionsControlDialogs

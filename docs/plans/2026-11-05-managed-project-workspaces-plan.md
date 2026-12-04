@@ -1,7 +1,8 @@
 # Managed project workspaces and safe folder reassignment
 
+> **Status: Partially implemented** (28 November 2026). Name-only projects, managed backing folders, rename, folder reassignment and exact-request recovery were committed in `16e46357c0` (6 November 2026). Remaining: live OpenCode V2 context-preserving native relocation is unqualified and is not offered in production; native-bound reconfiguration still fails closed.
+
 **Date:** 5 November, 2026
-**Status:** Existing implementation scoped-green; native coordinator/restart/exact-request recovery integrated with focused evidence; migration147 registered after146 with focused upgrade validation; live V2 qualification remains blocked; desktop-only picker accepted
 **Owner:** Implementer
 **Created / Last modified:** 2026-11-05 (local timezone)
 **Repository:** /Users/youpele/DevWorld/bigbud

@@ -28,6 +28,36 @@ function connection(
 }
 
 describe("remote agent connection pool", () => {
+  it("retries only the supplied existing binding without resolving or replacing runtime state", async () => {
+    const binding = {
+      runtime: {
+        generation: "existing-generation",
+        version: "0.1.0",
+        sha256: "a".repeat(64),
+        buildDigest: "development",
+        targetTriple: "x86_64-unknown-linux-gnu" as const,
+        origin: "managed" as const,
+        binaryPath: "/remote/current/agent",
+        statePath: "/remote/state",
+        socketPath: "/remote/state/agent.sock",
+        logPath: "/remote/state/agent.log",
+      },
+      expectedEpoch: "existing-epoch",
+      connectionId: "existing-connection",
+    };
+    const resolveBinding = vi.fn(async () => undefined);
+    const create = vi.fn(async (_target: string, received?: { expectedEpoch: string }) =>
+      connection(received?.expectedEpoch ?? "wrong-epoch", ["terminal.pty"]),
+    );
+    const pool = new RemoteAgentConnectionPool({ create, resolveBinding });
+    await Promise.all([
+      pool.getBound("ssh:host=fixture&transport=agent", binding, ["terminal.pty"]),
+      pool.getBound("ssh:host=fixture&transport=agent", binding, ["terminal.pty"]),
+    ]);
+    expect(create).toHaveBeenCalledExactlyOnceWith("ssh:host=fixture&transport=agent", binding);
+    expect(resolveBinding).not.toHaveBeenCalled();
+  });
+
   it("invalidates every alias bound to the retired runtime", async () => {
     const hash = "a".repeat(64);
     const runtime = {

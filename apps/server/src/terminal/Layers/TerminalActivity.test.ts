@@ -100,6 +100,53 @@ layer("TerminalActivity", (it) => {
     ),
   );
 
+  it.effect("publishes structured completion metadata only on live attention", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const t = yield* setup("ta-agent");
+        const agentCompletion = {
+          runtimeGeneration: "generation-1",
+          completionId: "launch-1:turn-1",
+          proof: "turn" as const,
+          title: "Synthetic session",
+        };
+        yield* t.activity.finished("ta-agent", "default", {
+          source: "agent-hook",
+          atMs: t.at(),
+          durationMs: null,
+          exitCode: null,
+          agentCompletion,
+        });
+        assert.deepEqual(
+          t.items.find((item) => item.finished)?.finished?.agentCompletion,
+          agentCompletion,
+        );
+        const sql = yield* SqlClient.SqlClient;
+        const rows =
+          yield* sql`SELECT * FROM terminal_finished_attention WHERE thread_id = 'ta-agent'`;
+        assert.equal(rows.length, 1);
+        assert.isFalse(JSON.stringify(rows).includes(agentCompletion.title));
+        assert.isFalse(JSON.stringify(rows).includes(agentCompletion.completionId));
+        yield* t.activity.finished("ta-agent", "default", {
+          source: "agent-hook",
+          atMs: t.at(),
+          durationMs: null,
+          exitCode: null,
+          agentCompletion: {
+            ...agentCompletion,
+            completionId: "launch-1:turn-2",
+            title: "unsafe\u202e title",
+          },
+        });
+        assert.deepEqual(t.items.at(-1)?.finished?.agentCompletion, {
+          runtimeGeneration: "generation-1",
+          completionId: "launch-1:turn-2",
+          proof: "turn",
+        });
+      }),
+    ),
+  );
+
   it.effect("skips short commands, Ctrl-C stops and viewed panes", () =>
     Effect.scoped(
       Effect.gen(function* () {

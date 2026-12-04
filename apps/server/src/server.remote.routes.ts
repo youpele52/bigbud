@@ -6,6 +6,8 @@ import { peerGrantOwnerRouteLayer } from "./remote-backend/peerGrantOwnerRoute.t
 import { version } from "../package.json" with { type: "json" };
 import { BootstrapCommandLockService } from "./ws/wsBootstrap.lock.ts";
 import { makeWebsocketRpcRouteLayer } from "./ws/ws.ts";
+import { makeWorkspaceFileDownloadRouteLayer } from "./ws/http.workspaceDownload.ts";
+import { makeBrowserUploadHttpRoutesLayer } from "./ws/http.browserUpload.ts";
 import {
   attachmentsRouteLayer,
   projectFaviconRouteLayer,
@@ -34,6 +36,8 @@ export const makeRemoteClientRoutesLayer = Layer.unwrap(
       projectFaviconRouteLayer,
       workspacePdfViewerRouteLayer,
       workspaceFilePreviewRouteLayer,
+      makeWorkspaceFileDownloadRouteLayer({ authorizeLocalRequest: false }),
+      makeBrowserUploadHttpRoutesLayer(),
     ).pipe(Layer.provide(remoteClientAuthorizationLive));
   }),
 );

@@ -3,6 +3,7 @@
  *
  * Handles: project.create, project.meta.update, project.delete
  */
+import { isTransportOnlyTargetChange } from "../ssh/sshExecutionTarget.transport.ts";
 import {
   BUILT_IN_CHATS_PROJECT_ID,
   LOCAL_EXECUTION_TARGET_ID,
@@ -25,7 +26,10 @@ import {
   requireProjectWorktreesVerified,
 } from "./commandInvariants.ts";
 import { nowIso, withEventBase } from "./deciderHelpers.ts";
-import { requireProjectWorkspaceChangeSafe } from "./ProjectWorkspace.invariants.ts";
+import {
+  requireProjectWorkspaceChangeSafe,
+  requireSshWorkspaceRootAdmitted,
+} from "./ProjectWorkspace.invariants.ts";
 import { resolveProjectDeletionRequests } from "../deletion/Services/ThreadDeletion.ts";
 
 export const decideProjectCommand = Effect.fn("decideProjectCommand")(function* ({
@@ -64,6 +68,11 @@ export const decideProjectCommand = Effect.fn("decideProjectCommand")(function* 
         projectId: command.projectId,
         workspaceRoot: command.workspaceRoot,
         workspaceExecutionTargetId: executionTargets.workspaceExecutionTargetId,
+      });
+      yield* requireSshWorkspaceRootAdmitted({
+        commandType: command.type,
+        workspaceExecutionTargetId: executionTargets.workspaceExecutionTargetId,
+        workspaceRoot: command.workspaceRoot,
       });
 
       return {
@@ -105,6 +114,12 @@ export const decideProjectCommand = Effect.fn("decideProjectCommand")(function* 
         );
       }
       if (command.workspaceRoot !== undefined) {
+        yield* requireSshWorkspaceRootAdmitted({
+          commandType: command.type,
+          workspaceExecutionTargetId:
+            project?.workspaceExecutionTargetId ?? project?.executionTargetId,
+          workspaceRoot: command.workspaceRoot,
+        });
         yield* requireProjectWorkspaceChangeSafe({
           command,
           readModel,
@@ -156,11 +171,22 @@ export const decideProjectCommand = Effect.fn("decideProjectCommand")(function* 
         projectId: command.projectId,
         workspaceRoot: command.workspaceRoot,
       });
+      yield* requireSshWorkspaceRootAdmitted({
+        commandType: command.type,
+        workspaceExecutionTargetId: command.workspaceExecutionTargetId,
+        workspaceRoot: command.workspaceRoot,
+      });
       const previousProject = readModel.projects.find((entry) => entry.id === command.projectId);
+      const previousWorkspaceTarget =
+        previousProject?.workspaceExecutionTargetId ?? previousProject?.executionTargetId;
+      // Switching only the SSH transport keeps the same host and folder: not a folder change.
       const workspaceChanged =
         previousProject?.workspaceRoot !== command.workspaceRoot ||
-        command.workspaceExecutionTargetId !==
-          (previousProject?.workspaceExecutionTargetId ?? previousProject?.executionTargetId);
+        (command.workspaceExecutionTargetId !== previousWorkspaceTarget &&
+          !isTransportOnlyTargetChange(
+            previousWorkspaceTarget,
+            command.workspaceExecutionTargetId,
+          ));
       yield* requireProjectNotDeleting({
         readModel,
         command,

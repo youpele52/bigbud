@@ -19,7 +19,10 @@ export function worktreeInventoryOptions(
       });
     },
     staleTime: 5_000,
-    refetchInterval: 30_000,
+    // A failed inventory (not a repository, an unsupported host) is deterministic: retrying it
+    // or polling it only repeats the failure. Refresh, window focus and reconnect still re-ask.
+    retry: false,
+    refetchInterval: (query) => (query.state.status === "error" ? false : 30_000),
     refetchOnWindowFocus: "always",
     refetchOnReconnect: "always",
   });

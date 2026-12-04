@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect";
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import { TerminalPasteStageError } from "@bigbud/contracts/workspace/terminal.paste.ts";
 import { isAbsolutePath } from "@bigbud/shared/path";
 import { REMOTE_AGENT_PASTE_STAGING_CAPABILITY } from "../../remote-agent/remoteAgentProtocol.pasteStaging.ts";
@@ -8,7 +9,6 @@ import {
   RemoteAgentPasteStagingError,
 } from "../../remote-agent/remoteAgentPasteStaging.ts";
 import type { RemoteAgentConnection } from "../../remote-agent/remoteAgentConnection.ts";
-import { parseSshExecutionTarget } from "../../ssh/sshExecutionTarget.ts";
 import type { PtyAdapterShape } from "../Services/PTY.ts";
 import { resolveOwnedPtyRuntime } from "./OwnedPtyRuntime.resolve.ts";
 import type {
@@ -23,15 +23,17 @@ const AGENT_ERRORS: Record<string, TerminalPasteStageError["code"]> = {
   INCOMPLETE: "integrity",
 };
 
+const sentenceStart = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 function stageError(cause: unknown, host: string): TerminalPasteStageError {
   if (cause instanceof RemoteAgentPasteStagingError)
     return new TerminalPasteStageError({
       code: AGENT_ERRORS[cause.code] ?? "storageFailed",
-      detail: `${host} could not stage the file: ${cause.message}`,
+      detail: `${sentenceStart(host)} could not stage the file: ${cause.message}`,
     });
   return new TerminalPasteStageError({
     code: "storageFailed",
-    detail: `${host} could not stage the file: ${cause instanceof Error ? cause.message : String(cause)}`,
+    detail: `${sentenceStart(host)} could not stage the file: ${cause instanceof Error ? cause.message : String(cause)}`,
   });
 }
 
@@ -85,8 +87,11 @@ export function makeRemotePasteAgentResolver(
 ): RemotePasteAgentResolver {
   return (executionTargetId) =>
     Effect.gen(function* () {
-      const host = parseSshExecutionTarget(executionTargetId)?.host ?? executionTargetId;
-      const runtime = resolveOwnedPtyRuntime(adapter, executionTargetId);
+      // Value-free: error details reach traces; the web names the host (`SSH_HOST_PHRASE`).
+      const host = SSH_HOST_PHRASE;
+      const resolved = resolveOwnedPtyRuntime(adapter, executionTargetId);
+      // A local ssh client in the terminal host (M7) has no agent on the target.
+      const runtime = resolved?.localSshClient ? undefined : resolved;
       if (!runtime)
         return yield* new TerminalPasteStageError({
           code: "remoteAgentRequired",

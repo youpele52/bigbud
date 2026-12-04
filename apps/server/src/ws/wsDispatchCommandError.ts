@@ -8,6 +8,7 @@ import {
   OrchestrationCommandPreviouslyRejectedError,
 } from "../orchestration/Errors.ts";
 import { CommandAdmissionError } from "../command-admission/CommandAdmission.ts";
+import { sshErrorInfoOf } from "../ssh/sshErrorDetails.ts";
 
 export function toDispatchCommandError(
   cause: unknown,
@@ -52,5 +53,12 @@ export function toDispatchCommandError(
     });
   }
 
-  return new OrchestrationDispatchCommandError({ message });
+  // An SSH refusal keeps its typed reason and details for the client (never in the message).
+  const ssh = sshInfoOf(cause);
+  return new OrchestrationDispatchCommandError({ message, ...(ssh ? { ssh } : {}) });
+}
+
+function sshInfoOf(cause: unknown) {
+  if (Schema.is(OrchestrationCommandInvariantError)(cause) && cause.ssh) return cause.ssh;
+  return cause instanceof Error ? sshErrorInfoOf(cause) : undefined;
 }

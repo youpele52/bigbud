@@ -12,10 +12,14 @@ import {
   type RemoteAgentProtocolError,
 } from "./remoteAgentProtocol.ts";
 import { WireWriter } from "./remoteAgentProtocol.codec.wire.ts";
+import { AGENT_HELLO_PROCESS_FIELDS } from "./remoteAgentProtocol.codec.pty.lifecycle.ts";
+import { encodeTableExtension } from "./remoteAgentProtocol.codec.table.ts";
 import { encodeWorkspaceFrame } from "./remoteAgentProtocol.codec.workspace.encode.ts";
 import { encodeProcessFrame } from "./remoteAgentProtocol.codec.process.encode.ts";
 import { encodePtyFrame } from "./remoteAgentProtocol.codec.pty.encode.ts";
 import { encodeResourceCleanupFrame } from "./remoteAgentProtocol.codec.resourceCleanup.ts";
+import { encodeTransferFrame } from "./remoteAgentProtocol.codec.transfer.ts";
+import { encodeTerminalAgentFrame } from "./remoteAgentProtocol.codec.terminalAgent.ts";
 import {
   encodeSupervisorShutdownRequest,
   encodeSupervisorShutdownResponse,
@@ -56,6 +60,7 @@ function encodeAgentHello(value: RemoteAgentHello): Uint8Array {
   writer.fieldUint(10, value.maxFrameBytes);
   writer.fieldUint(11, value.maxOperationOutputBytes);
   writer.fieldUint(12, value.maxJournalBytes);
+  writer.bytes.push(...encodeTableExtension(AGENT_HELLO_PROCESS_FIELDS, value));
   return writer.finish();
 }
 
@@ -109,58 +114,70 @@ export function encodeFramePayload(frame: RemoteAgentFrame): Uint8Array {
   const writer = new WireWriter();
   if (frame.type.startsWith("serviceLease")) {
     const encoded = encodeServiceLeaseFrame(frame as RemoteAgentServiceLeaseFrame);
-    writer.fieldBytes(encoded.field, encoded.value);
+    writer.fieldMessage(encoded.field, encoded.value);
     return writer.finish();
   }
   if (frame.type.startsWith("resourceCleanup")) {
     const cleanupFrame = encodeResourceCleanupFrame(
       frame as import("./remoteAgentProtocol.resourceCleanup.ts").RemoteAgentResourceCleanupFrame,
     );
-    writer.fieldBytes(cleanupFrame.field, cleanupFrame.value);
+    writer.fieldMessage(cleanupFrame.field, cleanupFrame.value);
     return writer.finish();
+  }
+  const agentFrame = encodeTerminalAgentFrame(frame);
+  if (agentFrame) {
+    writer.fieldMessage(agentFrame.field, agentFrame.value);
+    return writer.finish();
+  }
+  if (frame.type.startsWith("transfer")) {
+    const transferFrame = encodeTransferFrame(frame);
+    if (transferFrame) {
+      writer.fieldMessage(transferFrame.field, transferFrame.value);
+      return writer.finish();
+    }
   }
   const workspaceFrame = encodeWorkspaceFrame(frame);
   if (workspaceFrame) {
-    writer.fieldBytes(workspaceFrame.field, workspaceFrame.value);
+    writer.fieldMessage(workspaceFrame.field, workspaceFrame.value);
     return writer.finish();
   }
   const processFrame = encodeProcessFrame(frame);
   if (processFrame) {
-    writer.fieldBytes(processFrame.field, processFrame.value);
+    writer.fieldMessage(processFrame.field, processFrame.value);
     return writer.finish();
   }
   const ptyFrame = encodePtyFrame(frame);
   if (ptyFrame) {
-    writer.fieldBytes(ptyFrame.field, ptyFrame.value);
+    writer.fieldMessage(ptyFrame.field, ptyFrame.value);
     return writer.finish();
   }
   switch (frame.type) {
     case "clientHello":
-      writer.fieldBytes(1, encodeClientHello(frame.value));
+      writer.fieldMessage(1, encodeClientHello(frame.value));
       break;
     case "agentHello":
-      writer.fieldBytes(2, encodeAgentHello(frame.value));
+      writer.fieldMessage(2, encodeAgentHello(frame.value));
       break;
     case "diagnosticRequest":
-      writer.fieldBytes(3, encodeDiagnosticRequest(frame.value));
+      writer.fieldMessage(3, encodeDiagnosticRequest(frame.value));
       break;
     case "diagnosticResponse":
-      writer.fieldBytes(4, encodeDiagnosticResponse(frame.value));
+      writer.fieldMessage(4, encodeDiagnosticResponse(frame.value));
       break;
     case "cancelRequest":
-      writer.fieldBytes(5, encodeCancelRequest(frame.value));
+      writer.fieldMessage(5, encodeCancelRequest(frame.value));
       break;
     case "cancelResponse":
-      writer.fieldBytes(6, encodeCancelResponse(frame.value));
+      writer.fieldMessage(6, encodeCancelResponse(frame.value));
       break;
     case "protocolError":
-      writer.fieldBytes(7, encodeProtocolError(frame.value));
+      writer.fieldMessage(7, encodeProtocolError(frame.value));
       break;
     case "supervisorShutdownRequest":
-      writer.fieldBytes(33, encodeSupervisorShutdownRequest(frame.value));
+      writer.fieldMessage(33, encodeSupervisorShutdownRequest(frame.value));
       break;
     case "supervisorShutdownResponse":
-      writer.fieldBytes(34, encodeSupervisorShutdownResponse(frame.value));
+      writer.fieldMessage(34, encodeSupervisorShutdownResponse(frame.value));
       break;
   }
   return writer.finish();

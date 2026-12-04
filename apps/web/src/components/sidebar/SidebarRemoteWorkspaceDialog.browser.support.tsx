@@ -11,7 +11,12 @@ vi.mock("../../rpc/nativeApi", () => ({
   ensureNativeApi: () => nativeApi.current,
 }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn(), useParams: () => null }));
-vi.mock("../../stores/main", () => ({ useStore: () => ({ threads: [] }) }));
+vi.mock("../../stores/main", () => ({
+  // Edit saves read projects/threads to close workspace terminals before a connection change.
+  useStore: Object.assign(() => ({ threads: [] }), {
+    getState: () => ({ projects: [], sidebarThreadsById: {} }),
+  }),
+}));
 vi.mock("../../stores/ui", () => ({
   useUiStateStore: (selector: (state: Record<string, () => void>) => unknown) =>
     selector({
@@ -55,7 +60,7 @@ import { useRef } from "react";
 import { useSidebarProjectActions } from "./Sidebar.projectActions";
 import { useSidebarRemoteWorkspaceAddActions } from "./Sidebar.remoteWorkspaceAddActions";
 import { SidebarRemoteWorkspaceDialog } from "./SidebarRemoteWorkspaceDialog";
-import { SidebarUnlockSshKeyDialog } from "./SidebarUnlockSshKeyDialog";
+import { SidebarRemoteWorkspaceUnlockDialog } from "./SidebarRemoteWorkspaceUnlockDialog";
 import type { CreateProjectInput, CreateProjectResult } from "./Sidebar.projectAddActions.helpers";
 
 export type CreateProject = (input: CreateProjectInput) => Promise<CreateProjectResult>;
@@ -127,28 +132,7 @@ function RemoteWorkspaceEditHarness({
         onRequestUnlock={remote.requestRemoteWorkspaceUnlock}
         onSubmit={() => void remote.submitRemoteWorkspaceDialog()}
       />
-      <SidebarUnlockSshKeyDialog
-        open={remote.isRemoteWorkspaceUnlockDialogOpen}
-        keyPath={remote.remoteWorkspaceUnlockKeyPath}
-        title={
-          remote.remoteWorkspaceUnlockMode === "password" ? "Enter SSH password" : "Unlock SSH key"
-        }
-        fieldLabel={
-          remote.remoteWorkspaceUnlockMode === "password" ? "SSH password" : "Key passphrase"
-        }
-        submitLabel={
-          remote.remoteWorkspaceUnlockMode === "password" ? "Continue" : "Unlock SSH key"
-        }
-        description={`Unlock ${remote.remoteWorkspaceUnlockKeyPath}`}
-        secret={remote.remoteWorkspaceUnlockPassphrase}
-        error={remote.remoteWorkspaceUnlockError}
-        isSubmitting={remote.isUnlockingRemoteWorkspaceKey}
-        onOpenChange={(open) => {
-          if (!open) remote.closeRemoteWorkspaceUnlockDialog();
-        }}
-        onSecretChange={remote.setRemoteWorkspaceUnlockPassphrase}
-        onSubmit={() => void remote.submitRemoteWorkspaceUnlock()}
-      />
+      <SidebarRemoteWorkspaceUnlockDialog state={remote} />
     </>
   );
 }
@@ -183,6 +167,7 @@ export function setApi(input: {
   readonly unlockSshKey?: ReturnType<typeof vi.fn>;
   readonly unlockSshPassword?: ReturnType<typeof vi.fn>;
   readonly trustSshHost?: ReturnType<typeof vi.fn>;
+  readonly sshKeyboardInteractive?: ReturnType<typeof vi.fn>;
   readonly getProjectWorktreePaths: ReturnType<typeof vi.fn>;
   readonly dispatchCommand: ReturnType<typeof vi.fn>;
   readonly show: ReturnType<typeof vi.fn>;
@@ -204,6 +189,9 @@ export function setApi(input: {
       ...(input.unlockSshKey ? { unlockSshKey: input.unlockSshKey } : {}),
       ...(input.unlockSshPassword ? { unlockSshPassword: input.unlockSshPassword } : {}),
       ...(input.trustSshHost ? { trustSshHost: input.trustSshHost } : {}),
+      ...(input.sshKeyboardInteractive
+        ? { sshKeyboardInteractive: input.sshKeyboardInteractive }
+        : {}),
     },
     orchestration: {
       getProjectWorktreePaths: input.getProjectWorktreePaths,

@@ -43,6 +43,7 @@ import { registerIpcHandlers } from "./ipcHandlers";
 import { registerOwnershipRecoveryIpc } from "./ipcHandlers.ownershipRecovery";
 import { registerRemoteBackendWindowIpc } from "./remoteBackendWindow";
 import { registerShellPathIpc } from "./shellPathHandlers";
+import { transferIpcChannels } from "../transfer/transferChannels";
 import { authorizeFakeSenders, fakeIpcSender } from "./ipcAuthorization.testSupport";
 
 const sideEffect = vi.fn(() => {
@@ -110,8 +111,8 @@ describe("every-handler IPC authorization", () => {
 
   it("registers the audited production channel set", () => {
     // Includes the window-material snapshot and floating-assistant helper channels.
-    expect(registered.handle.size).toBe(55);
-    expect(registered.on.size).toBe(4);
+    expect(registered.handle.size).toBe(63);
+    expect(registered.on.size).toBe(5);
     for (const credentialOrEffect of [
       "channel:GET_WS_URL_CHANNEL",
       "channel:GET_MOBILE_BACKEND_BASE_URL_CHANNEL",
@@ -126,6 +127,15 @@ describe("every-handler IPC authorization", () => {
       desktopIpcChannels.bindRemoteBackendAssets,
       desktopIpcChannels.openPath,
       desktopIpcChannels.showItemInFolder,
+      transferIpcChannels.grantSources,
+      transferIpcChannels.grantDroppedSources,
+      transferIpcChannels.startDrag,
+      transferIpcChannels.beginFinderDrop,
+      transferIpcChannels.finishFinderDrop,
+      transferIpcChannels.registerPublishedFile,
+      transferIpcChannels.grantRemoveHostFiles,
+      transferIpcChannels.pickDestination,
+      transferIpcChannels.grantDownloadsPath,
     ]) {
       expect(
         registered.handle.has(credentialOrEffect) || registered.on.has(credentialOrEffect),

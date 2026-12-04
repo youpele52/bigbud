@@ -71,6 +71,9 @@ function matchesShortcutModifiers(
   shortcut: KeybindingShortcut,
   platform = navigator.platform,
 ): boolean {
+  if (event.isComposing || event.keyCode === 229 || event.getModifierState?.("AltGraph")) {
+    return false;
+  }
   const useMetaForMod = isMacPlatform(platform);
   const expectedMeta = shortcut.metaKey || (shortcut.modKey && useMetaForMod);
   const expectedCtrl = shortcut.ctrlKey || (shortcut.modKey && !useMetaForMod);
@@ -100,6 +103,7 @@ function resolveContext(options: ShortcutMatchOptions | undefined): ShortcutMatc
     terminalFocus: false,
     terminalOpen: false,
     ...options?.context,
+    isMac: isMacPlatform(resolvePlatform(options)),
   };
 }
 

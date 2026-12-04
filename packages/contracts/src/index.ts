@@ -38,4 +38,5 @@ export * from "./orchestration/orchestration";
 export * from "./orchestration/automation";
 export * from "./workspace/editor";
 export * from "./workspace/project";
+export * from "./workspace/projectWritePatch";
 export * from "./server/rpc";

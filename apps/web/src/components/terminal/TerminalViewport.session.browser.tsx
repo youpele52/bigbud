@@ -51,7 +51,9 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
   useQueryClient: () => mocks.queryClient,
 }));
-vi.mock("../../rpc/serverState", () => ({
+// Partial: EventRouter's terminal events also subscribe through `onWelcome` and friends.
+vi.mock("../../rpc/serverState", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../rpc/serverState")>()),
   getServerConfig: () => null,
   useServerConfig: () => null,
   useServerSettings: () => mocks.settings,
@@ -66,6 +68,8 @@ vi.mock("../../hooks/useHandleNewThread", () => ({
 vi.mock("../../hooks/useSettings", () => ({
   migrateLocalSettingsToServer: () => undefined,
   persistServerSettings: () => undefined,
+  // Imported through EventRouter's file-access mirror.
+  updateServerSettings: () => undefined,
 }));
 vi.mock("../../routes/-__root.recovery", () => ({
   createEventRouterRecovery: () => ({ cancel: () => undefined }),

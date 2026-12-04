@@ -2,18 +2,21 @@ import { Effect, Queue, Stream } from "effect";
 
 import type { ProjectDirectoryWatchEvent } from "@bigbud/contracts/workspace/project.ts";
 
-import { runSshCommand } from "../../ssh/sshProcess.ts";
+import { markBackgroundSignal } from "../../ssh/sshOwnerBackground.ts";
+import { SshOwnerRequiredError } from "../../ssh/sshOwnerRequired.ts";
 import { WorkspaceFileSystemError } from "../Services/WorkspaceFileSystem.ts";
+import type {
+  WorkspaceMutationWatchOwnerInput,
+  WorkspaceMutationWatchOwnerShape,
+} from "../Services/WorkspaceMutationWatchOwner.ts";
 
 const DEFAULT_POLL_INTERVAL_MS = 1_000;
 const MAX_RETRY_DELAY_MS = 30_000;
-const REMOTE_DIRECTORY_SNAPSHOT_MAX_BYTES = 4 * 1024 * 1024;
-const REMOTE_DIRECTORY_SNAPSHOT_TIMEOUT_MS = 10_000;
 
 interface RemoteDirectoryPollingInput {
   readonly cwd: string;
   readonly relativePath: string;
-  readonly readSnapshot: () => Promise<string>;
+  readonly readSnapshot: (signal: AbortSignal) => Promise<string>;
   readonly pollIntervalMs?: number;
 }
 
@@ -65,16 +68,29 @@ export function createRemoteDirectoryPollingStream(
           let disconnected = false;
           let failureCount = 0;
           let generation = 0;
+          const offer = async (event: ProjectDirectoryWatchEvent) => {
+            try {
+              await Effect.runPromise(Queue.offer(queue, event), {
+                signal: abortController.signal,
+              });
+            } catch (cause) {
+              if (!abortController.signal.aborted) throw cause;
+            }
+          };
 
           while (!abortController.signal.aborted) {
             try {
-              const nextSnapshot = await input.readSnapshot();
+              // A 1 s poll nobody started: it never takes the target's sign-in prompt.
+              const nextSnapshot = await input.readSnapshot(
+                markBackgroundSignal(abortController.signal),
+              );
+              if (abortController.signal.aborted) break;
               failureCount = 0;
 
               // The preview may predate the first successful snapshot or a reconnect.
               if (disconnected || previousSnapshot === undefined) {
                 generation += 1;
-                Queue.offerUnsafe(queue, {
+                await offer({
                   version: 1,
                   type: "directoryChanged",
                   relativePath: input.relativePath,
@@ -84,7 +100,7 @@ export function createRemoteDirectoryPollingStream(
                 disconnected = false;
               } else if (previousSnapshot !== undefined && previousSnapshot !== nextSnapshot) {
                 generation += 1;
-                Queue.offerUnsafe(queue, {
+                await offer({
                   version: 1,
                   type: "directoryChanged",
                   relativePath: input.relativePath,
@@ -94,11 +110,12 @@ export function createRemoteDirectoryPollingStream(
               }
               previousSnapshot = nextSnapshot;
             } catch {
+              if (abortController.signal.aborted) break;
               failureCount += 1;
               previousSnapshot = undefined;
               if (!disconnected) {
                 generation += 1;
-                Queue.offerUnsafe(queue, {
+                await offer({
                   version: 1,
                   type: "rescanRequired",
                   relativePath: input.relativePath,
@@ -122,44 +139,23 @@ export function createRemoteDirectoryPollingStream(
   );
 }
 
-export function watchRemoteDirectoryViaSsh(input: {
-  readonly executionTargetId: string;
-  readonly cwd: string;
-  readonly relativePath: string;
-}): Stream.Stream<ProjectDirectoryWatchEvent, WorkspaceFileSystemError> {
-  return createRemoteDirectoryPollingStream({
-    cwd: input.cwd,
-    relativePath: input.relativePath,
-    readSnapshot: async () => {
-      const findRoot = input.relativePath ? `./${input.relativePath}` : ".";
-      const result = await runSshCommand({
-        executionTargetId: input.executionTargetId,
-        cwd: input.cwd,
-        command: "find",
-        args: [
-          findRoot,
-          "-mindepth",
-          "1",
-          "-maxdepth",
-          "1",
-          "(",
-          "-type",
-          "d",
-          "-o",
-          "-type",
-          "f",
-          ")",
-          "-printf",
-          "%y\\t%P\\t%s\\t%T@\\0",
-        ],
-        timeoutMs: REMOTE_DIRECTORY_SNAPSHOT_TIMEOUT_MS,
-        maxBufferBytes: REMOTE_DIRECTORY_SNAPSHOT_MAX_BYTES,
-        outputMode: "truncate",
-      });
-      if (result.stdoutTruncated) {
-        throw new Error("Remote directory snapshot exceeded the 4 MiB safety limit.");
-      }
-      return result.stdout.split("\0").filter(Boolean).toSorted().join("\0");
-    },
-  });
+export function watchRemoteDirectoryViaSsh(
+  input: WorkspaceMutationWatchOwnerInput,
+  owner?: Pick<WorkspaceMutationWatchOwnerShape, "snapshotDirectory">,
+): Stream.Stream<ProjectDirectoryWatchEvent, WorkspaceFileSystemError> {
+  if (owner) {
+    return createRemoteDirectoryPollingStream({
+      ...input,
+      readSnapshot: (signal) => owner.snapshotDirectory(input, signal),
+    });
+  }
+  // Without the owner's snapshot verb the watch fails typed; SSH runs only through the owner.
+  return Stream.fail(
+    new WorkspaceFileSystemError({
+      cwd: input.cwd,
+      relativePath: input.relativePath,
+      operation: "workspaceFileSystem.watchRemoteDirectory",
+      detail: new SshOwnerRequiredError().message,
+    }),
+  );
 }

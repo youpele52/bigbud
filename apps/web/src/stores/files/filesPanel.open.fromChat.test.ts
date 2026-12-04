@@ -1,4 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("../../rpc/nativeApi", async (original) => ({
+  ...(await original<typeof import("../../rpc/nativeApi")>()),
+  readNativeApi: () => ({ projects: { authorizeFilePreview: async () => "test-grant" } }),
+}));
 
 import { useBrowserPanelStore } from "../browser/browser.store";
 import { useRightPanelTabsStore } from "../rightPanel/rightPanelTabs.store";
@@ -43,21 +48,21 @@ describe("openPathFromChat", () => {
       );
 
       expect(useFilesPanelStore.getState()).toMatchObject({
-        workspaceRootOverride: null,
+        workspaceRootOverride: workspaceRoot,
         workspaceExecutionTargetIdOverride: executionTargetId,
         fileOpenRequest: {
           path: "src/main.ts",
           position: { line: 8, column: 3 },
-          workspaceRootOverride: null,
+          workspaceRootOverride: workspaceRoot,
         },
       });
 
       await openPathFromChat(`${workspaceRoot}/src`, workspaceRoot, "directory", executionTargetId);
 
       expect(useFilesPanelStore.getState()).toMatchObject({
-        workspaceRootOverride: null,
+        workspaceRootOverride: workspaceRoot,
         workspaceExecutionTargetIdOverride: executionTargetId,
-        directoryNavigationRequest: { path: "src", workspaceRootOverride: null },
+        directoryNavigationRequest: { path: "src", workspaceRootOverride: workspaceRoot },
       });
     },
   );
@@ -71,8 +76,15 @@ describe("openPathFromChat", () => {
         "file",
         executionTargetId,
       );
-      const tab = Object.values(useBrowserPanelStore.getState().tabsById)[0];
-      const params = new URL(tab!.url, "http://localhost").searchParams;
+      const tab = await vi.waitFor(() => {
+        const first = Object.values(useBrowserPanelStore.getState().tabsById)[0];
+        expect(first).toBeDefined();
+        return first!;
+      });
+      const params = new URL(tab.url, "http://localhost").searchParams;
+      expect(params.get("grant")).toBe(
+        executionTargetId.includes("transport=direct") ? "test-grant" : null,
+      );
       expect(params.get("cwd")).toBe("/srv/worktrees/feature");
       expect(params.get("relativePath")).toBe(relativePath);
       expect(params.get("executionTargetId")).toBe(
@@ -109,7 +121,7 @@ describe("openPathFromChat", () => {
       "local",
     );
     expect(useFilesPanelStore.getState()).toMatchObject({
-      workspaceRootOverride: null,
+      workspaceRootOverride: "/Users/alice/project",
       workspaceExecutionTargetIdOverride: "local",
       fileOpenRequest: { path: "local.md", requestId: 2 },
     });
@@ -139,11 +151,11 @@ describe("openPathFromChat", () => {
 
     expect(useFilesPanelStore.getState()).toMatchObject({
       open: true,
-      workspaceRootOverride: null,
+      workspaceRootOverride: "/Users/alice/project",
       fileOpenRequest: {
         path: "README.md",
         position: null,
-        workspaceRootOverride: null,
+        workspaceRootOverride: "/Users/alice/project",
         requestId: 1,
       },
     });
@@ -167,6 +179,29 @@ describe("openPathFromChat", () => {
     });
   });
 
+  it("opens another project's search row by absolute path, rooted at that project", async () => {
+    resetFilesPanelState();
+    const otherRoot = "/Users/alice/other-project";
+
+    // Search passes the row's own root; the current project is never consulted.
+    await openPathFromChat(`${otherRoot}/src/a.ts:4`, otherRoot);
+    expect(useFilesPanelStore.getState()).toMatchObject({
+      workspaceRootOverride: otherRoot,
+      fileOpenRequest: {
+        path: "src/a.ts",
+        position: { line: 4, column: null },
+        workspaceRootOverride: otherRoot,
+      },
+    });
+
+    await openPathFromChat(`${otherRoot}/src`, `${otherRoot}/`, "directory", "ssh:vps");
+    expect(useFilesPanelStore.getState()).toMatchObject({
+      workspaceRootOverride: otherRoot,
+      workspaceExecutionTargetIdOverride: "ssh:vps",
+      directoryNavigationRequest: { path: "src", workspaceRootOverride: otherRoot },
+    });
+  });
+
   it("opens workspace directories in the files panel tree", async () => {
     resetFilesPanelState();
 
@@ -178,11 +213,11 @@ describe("openPathFromChat", () => {
 
     expect(useFilesPanelStore.getState()).toMatchObject({
       open: true,
-      workspaceRootOverride: null,
+      workspaceRootOverride: "/Users/alice/project",
       previewPath: null,
       directoryNavigationRequest: {
         path: "src/components",
-        workspaceRootOverride: null,
+        workspaceRootOverride: "/Users/alice/project",
         requestId: 1,
       },
     });

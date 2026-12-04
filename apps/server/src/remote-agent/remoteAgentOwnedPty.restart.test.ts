@@ -2,13 +2,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { Effect } from "effect";
 import { makeRemoteRestartFixture } from "./remoteAgentOwnedPty.restart.fixture.ts";
 
-vi.mock("../ssh/sshVerification.ts", () => ({
-  assertSshExecutionTargetReady: () => undefined,
-  assertSshExecutionTargetReadyAsync: async () => undefined,
-}));
-vi.mock("../ssh/sshCommand.ts", () => ({
-  buildSshCommandInvocation: () => ({ command: "fixture", args: [] }),
-}));
+// Terminal routing builds its candidate with `buildSshTerminalCandidateInvocation` (split from
+// `buildSshCommandInvocation` in ab9e837e4b); both are fixture-only here.
 afterEach(() => vi.restoreAllMocks());
 
 it("unknown owned shell cannot implicitly donate its selection to a restart", async () => {

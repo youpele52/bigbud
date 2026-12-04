@@ -1,7 +1,9 @@
 # Dead thread recovery: OpenCode V2 dead-backend retirement, in-place recovery, fork fallback
 
+> **Status: Implemented** (28 November 2026). Committed in 07356fbac1 (25 October 2026), including `startup/stateDirLock.ts` and `ProviderTurnFailureClassification.ts`. The user-run AC1.8 upgrade check is not recorded.
+
 **Date:** 15 October, 2026
-**Status:** Implemented (pending user AC1.8 check)
+**Earlier status:** Implemented (pending user AC1.8 check)
 **Owner:** bigbud server/provider maintainers (implementation agent on branch `fix/dead-thread-recovery`)
 
 **Inspected tree:** worktree `.claude/worktrees/dead-thread-recovery`, branch `fix/dead-thread-recovery` at `228464334` (clean). The guide's status list has no "Ready for implementation"; the requester asked for it explicitly, so it is used here and replaced by "In progress"/"Implemented" as phases land.

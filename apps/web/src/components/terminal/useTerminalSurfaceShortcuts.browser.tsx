@@ -7,6 +7,7 @@ import {
   type UseChatKeybindingsInput,
 } from "../chat/view/ChatView.keybindings.logic";
 import { useTerminalSurfaceShortcuts } from "./useTerminalSurfaceShortcuts";
+import { ThreadTerminalDrawerToolbar } from "./ThreadTerminalDrawerToolbar";
 
 const press = (key: string, shiftKey = false) => {
   const mac = /mac/i.test(navigator.platform);
@@ -45,12 +46,16 @@ it("routes editing to the focused surface while preserving global toggles", asyn
       surface,
       keybindings: DEFAULT_BINDINGS,
       activeTerminalId: mode,
+      terminalIds: [mode],
+      openCloseMenu: vi.fn(),
       ...actions,
     });
     return (
       <aside ref={surface} data-terminal-surface={mode}>
-        <div className="xterm">
-          <textarea className="xterm-helper-textarea" aria-label={mode} />
+        <div data-terminal-pane-id={mode}>
+          <div className="xterm">
+            <textarea className="xterm-helper-textarea" aria-label={mode} />
+          </div>
         </div>
       </aside>
     );
@@ -95,5 +100,83 @@ it("routes editing to the focused surface while preserving global toggles", asyn
     expect(fallback.toggleTerminalPanel).toHaveBeenCalledOnce();
   } finally {
     await screen.unmount();
+  }
+});
+
+it("requires a pane choice from the toolbar X before requesting a close", async () => {
+  const onCloseTerminal = vi.fn();
+  const screen = await render(
+    <ThreadTerminalDrawerToolbar
+      hasReachedSplitLimit={false}
+      renameTerminalActionLabel="Rename Terminal"
+      splitTerminalActionLabel="Split Terminal"
+      newTerminalActionLabel="New Terminal"
+      closeTerminalActionLabel="Close Terminal"
+      resolvedActiveTerminalId="newest-created"
+      closeChoices={[
+        { id: "newest-created", label: "Terminal 2", show: vi.fn() },
+        { id: "older-pane", label: "Terminal 1", show: vi.fn() },
+      ]}
+      onRenameTerminalAction={vi.fn()}
+      onSplitTerminalAction={vi.fn()}
+      onNewTerminalAction={vi.fn()}
+      onCloseTerminal={onCloseTerminal}
+    />,
+  );
+  try {
+    await screen.getByRole("button", { name: "Close Terminal" }).click();
+    expect(onCloseTerminal).not.toHaveBeenCalled();
+    await expect.element(screen.getByRole("button", { name: "Close Terminal 1" })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: "Close Terminal 2" })).toBeVisible();
+    await screen.getByRole("button", { name: "Close Terminal 1" }).click();
+    expect(onCloseTerminal).toHaveBeenCalledExactlyOnceWith("older-pane");
+  } finally {
+    await screen.unmount();
+  }
+});
+
+it("closes the focused pane, or opens the chooser when pane focus is ambiguous", async () => {
+  const close = vi.fn();
+  const openCloseMenu = vi.fn();
+  function Harness({ identified }: { identified: boolean }) {
+    const surface = useRef<HTMLElement | null>(null);
+    useTerminalSurfaceShortcuts({
+      surface,
+      keybindings: DEFAULT_BINDINGS,
+      activeTerminalId: "newest-created",
+      terminalIds: ["newest-created", "focused-older"],
+      openCloseMenu,
+      split: vi.fn(),
+      create: vi.fn(),
+      close,
+    });
+    return (
+      <aside ref={surface} data-terminal-surface="drawer">
+        <div {...(identified ? { "data-terminal-pane-id": "focused-older" } : {})}>
+          <div className="xterm">
+            <textarea className="xterm-helper-textarea" aria-label="focused pane" />
+          </div>
+        </div>
+      </aside>
+    );
+  }
+  const screen = await render(<Harness identified />);
+  try {
+    screen.getByRole("textbox", { name: "focused pane" }).element().focus();
+    press("w");
+    expect(close).toHaveBeenCalledExactlyOnceWith("focused-older");
+    expect(openCloseMenu).not.toHaveBeenCalled();
+  } finally {
+    await screen.unmount();
+  }
+  close.mockClear();
+  const ambiguousScreen = await render(<Harness identified={false} />);
+  try {
+    ambiguousScreen.getByRole("textbox", { name: "focused pane" }).element().focus();
+    press("w");
+    expect(close).not.toHaveBeenCalled();
+    expect(openCloseMenu).toHaveBeenCalledOnce();
+  } finally {
+    await ambiguousScreen.unmount();
   }
 });

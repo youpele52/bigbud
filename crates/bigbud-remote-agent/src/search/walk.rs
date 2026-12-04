@@ -25,6 +25,8 @@ fn skip_overrides(root: &SearchRoot) -> Result<Override, ignore::Error> {
     for directory in ALWAYS_SKIPPED_DIRECTORIES {
         builder.add(&format!("!{directory}/"))?;
     }
+    builder.add("!**/.bigbud-xfer-*/")?;
+    builder.add("!**/.bigbud-upload-*")?;
     builder.build()
 }
 

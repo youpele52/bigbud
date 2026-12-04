@@ -22,7 +22,7 @@ export function CopilotRuntimeSettings({
     if (
       action === "uninstall" &&
       !window.confirm(
-        "Remove bigbud-managed Copilot runtime files? Chats, settings, authentication, and external installations will be preserved.",
+        "Remove bigbud-managed Copilot CLI files? Chats, settings, authentication, and external installations will be preserved.",
       )
     )
       return;
@@ -38,7 +38,7 @@ export function CopilotRuntimeSettings({
   }
   return (
     <div className="space-y-2 border-t border-border/60 px-4 py-3 text-sm sm:px-5">
-      <p className="font-medium">Copilot runtime</p>
+      <p className="font-medium">Copilot CLI</p>
       {state ? (
         <>
           <p className="break-all text-xs text-muted-foreground">
@@ -73,7 +73,7 @@ export function CopilotRuntimeSettings({
                 disabled={busy}
                 onClick={() => void run(state.job!.operation)}
               >
-                Retry runtime operation
+                Retry Copilot CLI operation
               </Button>
             ) : null}
             <Button
@@ -95,7 +95,7 @@ export function CopilotRuntimeSettings({
                 disabled={busy || state.activeLeases > 0}
                 onClick={() => void run("uninstall")}
               >
-                Uninstall managed runtime
+                Uninstall managed Copilot CLI
               </Button>
             ) : null}
             {customPath && customPath !== "copilot" ? (
@@ -106,7 +106,7 @@ export function CopilotRuntimeSettings({
           </div>
           <p className="text-xs text-muted-foreground">
             External and bundled installations are never deleted here. Custom paths can only be
-            cleared. Runtime downloads appear beside app downloads in the sidebar.
+            cleared. Copilot CLI downloads appear beside app downloads in the sidebar.
           </p>
           {state.diagnostic ? <p className="text-xs text-warning">{state.diagnostic}</p> : null}
           {state.activeLeases > 0 ? (
@@ -127,8 +127,8 @@ export function CopilotRuntimeSettings({
       ) : (
         <p className="text-xs text-muted-foreground">
           {queryError
-            ? "Could not load runtime status. Check the server connection."
-            : "Checking runtime status…"}
+            ? "Could not load Copilot CLI status. Check the server connection."
+            : "Checking Copilot CLI status…"}
         </p>
       )}
       {error || state?.error ? (

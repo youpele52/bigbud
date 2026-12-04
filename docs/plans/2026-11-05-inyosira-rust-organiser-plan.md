@@ -1,7 +1,8 @@
 # Rust Inyosira organiser migration and active-work UX
 
+> **Status: Implemented** (28 November 2026). Native Rust scheduling, the M4 to M6 UX and the R1 to R9 fixes were committed in `16e46357c0` (6 November 2026) and shipped from v0.3.3 (`crates/bigbud-desktop-supervisor/src/organization/`). Remaining: cross-platform runtime qualification (macOS x64, native Windows, full Linux desktop) and a measurement on the real large database.
+
 **Date:** 5 November, 2026
-**Status:** Code accepted by the final independent Fable review on 6 November. Native-only scheduling, M4–M6 UX and R1–R9 reliability fixes are implemented and focused checks pass. macOS ARM64 packaged-backend and emulated Linux server qualification passed; full cross-platform execution remains incomplete. No release or production-readiness claim. See the final acceptance checkpoint and linked reports; earlier phase notes are historical.
 **Owner:** Inyosira implementation agent, coordinated by parent session
 
 ## Summary

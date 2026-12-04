@@ -96,9 +96,9 @@ export function PeerPairingForm(props: {
           </select>
         </label>
         <label className="space-y-1">
-          <span className="text-xs text-muted-foreground">Runtime mode ceiling</span>
+          <span className="text-xs text-muted-foreground">Access mode ceiling</span>
           <select
-            aria-label="Runtime mode ceiling"
+            aria-label="Access mode ceiling"
             className={selectClass}
             value={draft.runtimeMode}
             onChange={(event) => update("runtimeMode", event.target.value)}

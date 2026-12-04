@@ -21,6 +21,7 @@ import type {
 } from "@bigbud/contracts";
 import { WorkspacePathOutsideRootError } from "./WorkspacePaths.ts";
 import { ProjectWriteFileDisposition } from "@bigbud/contracts/workspace/project.ts";
+import { ProjectWriteFileRefusal } from "@bigbud/contracts/workspace/projectWritePatch.ts";
 
 export class WorkspaceFileSystemError extends Schema.TaggedErrorClass<WorkspaceFileSystemError>()(
   "WorkspaceFileSystemError",
@@ -31,6 +32,12 @@ export class WorkspaceFileSystemError extends Schema.TaggedErrorClass<WorkspaceF
     detail: Schema.String,
     retryable: Schema.optional(Schema.Boolean),
     writeDisposition: Schema.optional(ProjectWriteFileDisposition),
+    /** A guarded write found different bytes on disk and wrote nothing. */
+    conflict: Schema.optional(Schema.Boolean),
+    /** SHA-256 on disk at conflict time; absent when the file is missing. */
+    currentSha256: Schema.optional(Schema.String),
+    /** E4c: the host refused the save before writing anything, and why. */
+    refusal: Schema.optional(ProjectWriteFileRefusal),
     cause: Schema.optional(Schema.Defect),
   },
 ) {}

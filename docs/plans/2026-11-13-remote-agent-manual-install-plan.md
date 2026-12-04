@@ -1,7 +1,8 @@
 # Remote agent installation, persistence and orchestration
 
+> **Status: Partially implemented** (28 November 2026). Phases 1–8 are implemented and committed, and `dev` and `main` were pushed on 19 November 2026; SSH control of the agent now runs through the Rust SSH owner (`a763e31ab3`, `dd28a7c876`). Remaining: the gates that need real infrastructure, credentials or hardware (x86_64 runs, physical laptops and phones), listed in the [completion status](../reports/2026-11-18-remote-mobile-completion-status.md). Windows client items are deferred because the remote backend was dropped on Windows clients on 27 November 2026.
+
 **Date:** 13 November, 2026 (decisions recorded the same day)
-**Status:** In progress — phases 1–8 implemented and committed on `dev` (18 November 2026); remaining gates need the user ([completion status](../reports/2026-11-18-remote-mobile-completion-status.md))
 **Owner:** Unassigned
 
 ## Current completion checkpoint — 15 November 2026
@@ -129,12 +130,20 @@ This checkpoint supersedes historical pending recovery entries below only for th
 artifacts and scenarios. The full plan is not complete. The Phase 7 and Phase 8 rows were updated
 on 18 November 2026; see the [completion status](../reports/2026-11-18-remote-mobile-completion-status.md).
 
-| Scope      | Current disposition                                                                                                                                               | Remaining work                                                                                                                   |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Phases 1–5 | Installation, diagnostics, trusted inbox adoption, CLI/capability and launcher engineering largely implemented                                                    | Shipping-artifact/release delivery, native Windows and actual-provider qualification remain separate                             |
-| Phase 6    | Warm attachment and input recovery accepted in the recorded live scenarios; same-boot and real prior-boot managed restart now pass with the epoch-mode correction | Bounded Linux ARM64 development-client lifecycle proof now passes; native Windows/x64 and packaged qualification remain separate |
-| Phase 7    | Implemented and committed on `dev` (18 November 2026); M1–M3 live on arm64 Lima ([completion plan](2026-11-17-remote-completion-plan.md))                         | Provider conformance with real credentials, real VPS and x86_64, packaged-app runs, live re-run of the test-only fixes           |
-| Phase 8    | Implemented and committed (`25f359aebc`, `e312c2fa1f`, `a216835c89`, `d220098854`, `f49e521f6e`); M6 live re-run passes on arm64 Lima                             | Peer hosts UI live, approval waits on the worker, grant expiry, two physical laptops, x86_64                                     |
+**Decision (27 November 2026):** the remote backend is dropped on Windows clients. A Windows
+desktop app does not set up, open or relay a remote backend on a Linux server; the server and
+desktop shell refuse with "The remote backend isn't available on Windows yet." Windows remote
+hosts remain a non-goal. Windows client rows (P4 launcher/CLI acceptance on Windows, P6 Windows
+clients) are deferred, not failed; x86_64 items stay open. The Windows SSH owner, native helpers,
+D1 local-control pipe and CLI launcher code stay in place for the local Windows app and SSH
+workspaces.
+
+| Scope      | Current disposition                                                                                                                                               | Remaining work                                                                                                                                                                                                                   |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Phases 1–5 | Installation, diagnostics, trusted inbox adoption, CLI/capability and launcher engineering largely implemented                                                    | Shipping-artifact/release delivery and actual-provider qualification remain separate. Native Windows: Deferred: Windows clients dropped for the remote backend (decision 2026-11-27)                                             |
+| Phase 6    | Warm attachment and input recovery accepted in the recorded live scenarios; same-boot and real prior-boot managed restart now pass with the epoch-mode correction | Bounded Linux ARM64 development-client lifecycle proof now passes; native x64 and packaged qualification remain separate. Native Windows clients: Deferred: Windows clients dropped for the remote backend (decision 2026-11-27) |
+| Phase 7    | Implemented and committed on `dev` (18 November 2026); M1–M3 live on arm64 Lima ([completion plan](2026-11-17-remote-completion-plan.md))                         | Provider conformance with real credentials, real VPS and x86_64, packaged-app runs, live re-run of the test-only fixes                                                                                                           |
+| Phase 8    | Implemented and committed (`25f359aebc`, `e312c2fa1f`, `a216835c89`, `d220098854`, `f49e521f6e`); M6 live re-run passes on arm64 Lima                             | Peer hosts UI live, approval waits on the worker, grant expiry, two physical laptops, x86_64                                                                                                                                     |
 
 Fresh bounded recovery evidence uses the isolated corr2 plus epoch-mode correction snapshot at
 `/tmp/bigbud-remote-resume-20261115/src`. Its server bundle SHA-256 is
@@ -533,7 +542,8 @@ Goal: one command for users and agents.
   non-interactive runs need `--yes`.
 
 Decision gate: the launcher must be proven to start the bundled server CLI from the packaged app
-on macOS, Linux and Windows before the Settings action ships.
+on macOS, Linux and Windows before the Settings action ships. Windows: Deferred: Windows clients
+dropped for the remote backend (decision 2026-11-27).
 
 ### Phase 5: Agent capability
 
@@ -564,6 +574,7 @@ Likely modules: `crates/bigbud-remote-agent/src/supervisor`, `src/pty`,
 Tests and exit: network loss, app closure and local backend restart leave supported terminals
 running and reattach correctly; Stop terminates the intended work; noisy output stays bounded.
 Test Linux remote hosts with macOS, Linux and Windows clients. Record unsupported cases.
+Windows clients: Deferred: Windows clients dropped for the remote backend (decision 2026-11-27).
 
 ### Phase 7: Remote-owned TypeScript backend
 
@@ -1016,7 +1027,7 @@ built `dist/bin.mjs` SHA-256
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | P2            | Reconcile current-source Linux artifact evidence with release workflow acceptance                                                               | Release CI execution/publication remains separately authorized; static test evidence is not a published release                                                        |
 | P3            | Retain fresh-host script → adoption → ready acceptance distinct from unit coverage                                                              | Script delivery on bigbud.app/release requires deployment/publication authorization                                                                                    |
-| P4            | Runtime review findings, applicable fresh snapshot validation, third-build capacity, Windows native shim/security implementation and acceptance | Real Windows host for platform proof; preserve disabled Windows offering until its gate passes; no implicit permission to release                                      |
+| P4            | Runtime review findings, applicable fresh snapshot validation, third-build capacity, Windows native shim/security implementation and acceptance | Deferred: Windows clients dropped for the remote backend (decision 2026-11-27); Windows offering stays disabled; no implicit permission to release                     |
 | P5            | Live supported-provider tool acceptance remains missing despite bridge/dispatcher tests                                                         | Authorized vendor runtimes/authentication and disposable approved target; do not label mocks as conformance                                                            |
 | P6            | PTY inventory, Detach/Stop, diagnostics, in-run bounds and disconnect/restart tests                                                             | Established decision: no implementation before applicable P4 gate is accepted; not merely a deployment dependency                                                      |
 | P7 baseline   | Package/measure existing full backend with private JS runtime, actual externals/native closure and SQLite worker                                | Explicitly allowed in parallel with P1–3 by this plan; **not blocked by P6 or publication**. Reconcile prior experiment ownership/artifacts before running a duplicate |
@@ -1483,17 +1494,17 @@ asked to take one frozen copy and run only R2/F4/L1/L2. Results are pending; no 
 
 Current phase disposition (recorded evidence, not a claim of a fresh whole-plan rerun):
 
-| Phase               | Local engineering / verified evidence                                                                                      | Remaining prerequisite or work                                                                                                            |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| P1                  | Previously recorded diagnostic/preflight implementation and focused evidence                                               | Preserve accepted evidence; no newly identified P1 defect                                                                                 |
-| P2                  | Static-target selection/build and historical Linux packaging evidence recorded                                             | Required release CI/target acceptance must match the shipping artifact; publication needs approval                                        |
-| P3                  | Trusted adoption/inbox transaction implemented with scoped evidence                                                        | Published version-pinned script/release delivery and corresponding fresh-host acceptance remain distinct                                  |
-| P4                  | CLI/shared operation, replacement/recovery, macOS/Linux launcher proof; D1/D2 Windows engineering now bounded-review green | R2/F4/legacy recovery run pending; real Windows ACL/process/packaged-launcher/NSIS/PATH proof; actual C1 policy decision                  |
-| P5                  | Capability and bridge wiring verified, including CLI Proxy                                                                 | Live supported-provider acceptance needs authorized runtimes/authentication/disposable targets; mocks do not close it                     |
-| P6                  | Prior partial reconnect/replay/log work recorded                                                                           | Applicable P4 gate remains required before inventory/Detach vs Stop/diagnostics/in-run bounds and cross-client live tests proceed         |
-| P7 isolated control | Private-runtime ARM64 full/minimal backend controls and synthetic-history baseline recorded above                          | Native x64/OS-floor and representative workload measurements remain unproven; no production readiness inference                           |
-| P7 production       | Descriptor schema only; production authority/serving not represented as implemented                                        | Depends on P6; composition/lifecycle, backend-scoped client, provisioning, all nine provider rows and recovery remain implementation work |
-| P8                  | No completion claim                                                                                                        | Depends on P7; peer authority, durable dispatch/follow/cancellation and cross-host fault acceptance remain implementation work            |
+| Phase               | Local engineering / verified evidence                                                                                      | Remaining prerequisite or work                                                                                                                                                                           |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P1                  | Previously recorded diagnostic/preflight implementation and focused evidence                                               | Preserve accepted evidence; no newly identified P1 defect                                                                                                                                                |
+| P2                  | Static-target selection/build and historical Linux packaging evidence recorded                                             | Required release CI/target acceptance must match the shipping artifact; publication needs approval                                                                                                       |
+| P3                  | Trusted adoption/inbox transaction implemented with scoped evidence                                                        | Published version-pinned script/release delivery and corresponding fresh-host acceptance remain distinct                                                                                                 |
+| P4                  | CLI/shared operation, replacement/recovery, macOS/Linux launcher proof; D1/D2 Windows engineering now bounded-review green | R2/F4/legacy recovery run pending; actual C1 policy decision. Real Windows ACL/process/packaged-launcher/NSIS/PATH proof: Deferred: Windows clients dropped for the remote backend (decision 2026-11-27) |
+| P5                  | Capability and bridge wiring verified, including CLI Proxy                                                                 | Live supported-provider acceptance needs authorized runtimes/authentication/disposable targets; mocks do not close it                                                                                    |
+| P6                  | Prior partial reconnect/replay/log work recorded                                                                           | Applicable P4 gate remains required before inventory/Detach vs Stop/diagnostics/in-run bounds and cross-client live tests proceed                                                                        |
+| P7 isolated control | Private-runtime ARM64 full/minimal backend controls and synthetic-history baseline recorded above                          | Native x64/OS-floor and representative workload measurements remain unproven; no production readiness inference                                                                                          |
+| P7 production       | Descriptor schema only; production authority/serving not represented as implemented                                        | Depends on P6; composition/lifecycle, backend-scoped client, provisioning, all nine provider rows and recovery remain implementation work                                                                |
+| P8                  | No completion claim                                                                                                        | Depends on P7; peer authority, durable dispatch/follow/cancellation and cross-host fault acceptance remain implementation work                                                                           |
 
 Mobile P3 still depends on actual P7 authority/lifecycle and served handshake projection. The
 coordinator retains both-plan sequencing; later phases are engineering work behind explicit

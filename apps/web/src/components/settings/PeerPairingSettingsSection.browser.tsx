@@ -123,4 +123,18 @@ describe("peer pairing settings", () => {
       .element(page.getByRole("button", { name: "Delete saved connection" }))
       .toBeVisible();
   });
+
+  it("shows a local backend's missing coordinator as muted information, not a failure", async () => {
+    const message = "Peer pairing is only available on a remote backend coordinator.";
+    fixture.reply = () => {
+      throw Object.assign(new Error(message), { code: "unavailable" });
+    };
+    await render(<PeerPairingSettingsSection />);
+    const info = page.getByText(
+      "Peer delegation is available when this app is connected to a remote backend.",
+    );
+    await expect.element(info).toBeVisible();
+    await expect.element(info).toHaveClass(/text-muted-foreground/);
+    await expect.element(page.getByText(message)).not.toBeInTheDocument();
+  });
 });

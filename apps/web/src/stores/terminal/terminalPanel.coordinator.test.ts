@@ -1,13 +1,18 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { closeTerminalPanel, toggleTerminalPanel } from "./terminalPanel.coordinator";
+import {
+  closeTerminalPanel,
+  openTerminalPanel,
+  showTerminalPanel,
+  toggleTerminalPanel,
+} from "./terminalPanel.coordinator";
 import { useTerminalPanelStore } from "./terminalPanel.store";
 import { getRequestedRightPanel, requestRightPanel } from "../rightPanel/rightPanel.coordinator";
 import { useRightPanelTabsStore } from "../rightPanel/rightPanelTabs.store";
 
 describe("terminalPanel.coordinator", () => {
   afterEach(() => {
-    useTerminalPanelStore.setState({ open: false });
+    useTerminalPanelStore.setState({ open: false, terminalRequested: false });
     useRightPanelTabsStore.setState({
       activeKind: null,
       activeTabId: null,
@@ -69,6 +74,30 @@ describe("terminalPanel.coordinator", () => {
       activeTabId: "browser",
       openTabs: ["browser", "files"],
       rightPanelOpen: true,
+    });
+  });
+
+  it("an explicit open requests a terminal; showing the panel does not", () => {
+    showTerminalPanel();
+    expect(useTerminalPanelStore.getState()).toMatchObject({
+      open: true,
+      terminalRequested: false,
+    });
+
+    openTerminalPanel();
+    expect(useTerminalPanelStore.getState()).toMatchObject({ open: true, terminalRequested: true });
+    expect(useTerminalPanelStore.getState().consumeTerminalRequest()).toBe(true);
+    expect(useTerminalPanelStore.getState().consumeTerminalRequest()).toBe(false);
+  });
+
+  it("toggling the panel open requests a terminal and closing drops an unused request", () => {
+    toggleTerminalPanel();
+    expect(useTerminalPanelStore.getState().terminalRequested).toBe(true);
+
+    closeTerminalPanel();
+    expect(useTerminalPanelStore.getState()).toMatchObject({
+      open: false,
+      terminalRequested: false,
     });
   });
 });

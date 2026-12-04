@@ -127,6 +127,72 @@ describe("file viewers follow the window material", () => {
     document.body.innerHTML = "";
   });
 
+  it.each(["markdown", "notebook"] as const)(
+    "adapts the %s toolbar to the pane width",
+    async (kind) => {
+      const contents = kind === "notebook" ? NOTEBOOK : "## Example";
+      mocks.read.mockResolvedValue({
+        contents,
+        sizeBytes: contents.length,
+        truncated: false,
+        sha256: hash,
+      });
+      const mounted = await render(
+        viewer(
+          kind === "notebook" ? (
+            <IpynbPreview cwd="/workspace" relativePath="test.ipynb" {...navigation} />
+          ) : (
+            <FilePreview cwd="/workspace" relativePath="test.md" {...navigation} />
+          ),
+        ),
+      );
+      try {
+        const raw = page.getByRole("button", { name: `View raw ${kind}` });
+        await expect.element(raw).toBeVisible();
+        const label = raw.element().querySelector("span")!;
+        expect(getComputedStyle(label).display).not.toBe("none");
+        const pane = document.querySelector<HTMLElement>('[data-testid="viewer"]')!;
+        pane.style.width = "360px";
+        const overflow = page.getByRole("button", { name: "More file actions" });
+        await expect.element(overflow).toBeVisible();
+        expect(
+          page.getByRole("button", { name: "Forward" }).element().getBoundingClientRect().right,
+        ).toBeLessThanOrEqual(overflow.element().getBoundingClientRect().left);
+        expect(getComputedStyle(label).display).toBe("none");
+        expect(getComputedStyle(raw.element().querySelector("svg")!).display).not.toBe("none");
+        await raw.click();
+        if (kind === "notebook")
+          expect((await waitForElement('[aria-label="Raw notebook JSON"]')).textContent).toBe(
+            NOTEBOOK,
+          );
+        await page.getByRole("button", { name: `View ${kind} preview` }).click();
+        await overflow.click();
+        await expect.element(page.getByRole("button", { name: "Recent files" })).toBeVisible();
+        pane.style.width = "600px";
+        await expect.element(overflow).not.toBeInTheDocument();
+        expect(getComputedStyle(label).display).not.toBe("none");
+      } finally {
+        await mounted.unmount();
+      }
+    },
+  );
+
+  it("keeps the truncation warning visible when inspecting incomplete notebook JSON", async () => {
+    const contents = '{"cells":[';
+    mocks.read.mockResolvedValue({ contents, sizeBytes: 10000, truncated: true, sha256: hash });
+    const mounted = await render(
+      viewer(<IpynbPreview cwd="/workspace" relativePath="partial.ipynb" {...navigation} />),
+    );
+    try {
+      await expect.element(page.getByText(/Notebook parse error:/)).toBeVisible();
+      await page.getByRole("button", { name: "View raw notebook" }).click();
+      await expect.element(page.getByText(contents, { exact: true })).toBeVisible();
+      await expect.element(page.getByRole("status")).toHaveTextContent("Notebook truncated");
+    } finally {
+      await mounted.unmount();
+    }
+  });
+
   for (const material of MATERIALS) {
     for (const theme of THEMES) {
       it(`paints notebook code cells like chat code blocks (${material}, ${theme})`, async () => {

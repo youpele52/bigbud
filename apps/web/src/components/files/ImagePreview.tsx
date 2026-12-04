@@ -1,6 +1,7 @@
 import { AlertCircleIcon } from "lucide-react";
 import { memo, useCallback, useMemo, useState } from "react";
 
+import { useMediaPreviewAccess } from "./useMediaPreviewAccess";
 import { buildWorkspaceFilePreviewUrl } from "../../lib/workspaceFilePreview";
 import { showFilePreviewContextMenu } from "./FilePreview.contextMenu";
 import { buildAbsolutePreviewPath, buildFilePreviewBreadcrumb } from "./FilePreview.logic";
@@ -43,7 +44,7 @@ export const ImagePreview = memo(function ImagePreview({
   const refreshPreview = useCallback(() => {
     setPreviewVersion((current) => current + 1);
   }, []);
-  const imageUrl = useMemo(() => {
+  const rawUrl = useMemo(() => {
     const url = buildWorkspaceFilePreviewUrl({
       cwd,
       relativePath,
@@ -60,8 +61,9 @@ export const ImagePreview = memo(function ImagePreview({
     refreshPreview,
   });
 
+  const { url: imageUrl, failed } = useMediaPreviewAccess(rawUrl, executionTargetId);
   const phase = getMediaPreviewPhase({ url: imageUrl, loadedUrl, errorUrl });
-  const loadError = phase === "error";
+  const loadError = failed || phase === "error";
   const loading = phase === "loading";
 
   const handleContextMenu = useCallback(
@@ -71,13 +73,14 @@ export const ImagePreview = memo(function ImagePreview({
 
       void showFilePreviewContextMenu({
         position: { x: event.clientX, y: event.clientY },
+        executionTargetId,
         absolutePath,
         relativePath,
         selectedText: "",
         canSelectAll: false,
       });
     },
-    [absolutePath, relativePath],
+    [absolutePath, executionTargetId, relativePath],
   );
 
   return (
@@ -110,7 +113,7 @@ export const ImagePreview = memo(function ImagePreview({
             ) : null}
             <img
               key={imageUrl}
-              src={imageUrl}
+              src={imageUrl || undefined}
               alt={breadcrumb.at(-1)?.label ?? relativePath}
               className={`max-h-full max-w-full object-contain ${loading ? "invisible" : ""}`}
               onLoad={() => {

@@ -13,11 +13,27 @@ export function createTerminalRpcClient(transport: WsTransport): WsRpcClient["te
       transport.request((client) => client[WS_METHODS.terminalRemoteDetach](input)),
     remoteStop: (input) =>
       transport.request((client) => client[WS_METHODS.terminalRemoteStop](input)),
+    retainedShellOwners: (input) =>
+      transport.request((client) => client[WS_METHODS.terminalRetainedShellOwners](input)),
+    forgetRetainedShellOwners: (input) =>
+      transport.request((client) => client[WS_METHODS.terminalForgetRetainedShellOwners](input)),
+    projectRetainedShellOwners: (input) =>
+      transport.request((client) => client[WS_METHODS.terminalProjectRetainedShellOwners](input)),
+    forgetProjectRetainedShellOwners: (input) =>
+      transport.request((client) =>
+        client[WS_METHODS.terminalForgetProjectRetainedShellOwners](input),
+      ),
 
     shellProfiles: (input) =>
       transport.request((client) => client[WS_METHODS.terminalShellProfiles](input)),
     wslDistributions: () =>
       transport.request((client) => client[WS_METHODS.terminalWslDistributions]({})),
+    agentHookInstall: (input) =>
+      transport.request((client) => client[WS_METHODS.terminalAgentHookInstall](input)),
+    agentHookRelays: () =>
+      transport.request((client) =>
+        client[WS_METHODS.terminalAgentHookRelays]({ includeConfigured: true }),
+      ),
     snapshot: (input) => transport.request((client) => client[WS_METHODS.terminalSnapshot](input)),
     recovery: (input) => transport.request((client) => client[WS_METHODS.terminalRecovery](input)),
     open: (input) => transport.request((client) => client[WS_METHODS.terminalOpen](input)),
@@ -35,18 +51,27 @@ export function createTerminalRpcClient(transport: WsTransport): WsRpcClient["te
             outputScope: "legacyDetection",
             ...(options?.onInventory ? { includeInventory: true } : {}),
             ...(options?.onWork ? { includeWork: true } : {}),
+            ...(options?.onLifecycle ? { includeLifecycle: true } : {}),
           }),
         (item) => {
           if (item.type === "inventory") options?.onInventory?.(item);
           else if (item.type === "workActivity") options?.onWork?.(item);
+          else if (item.type === "lifecycleNotice") options?.onLifecycle?.(item);
           else listener(item);
         },
         options,
       ),
-    subscribeSession: (input, listener, options) =>
+    subscribeSession: ({ acceptScreen: _ignored, ...input }, listener, options) =>
       transport.subscribe(
-        (client) => client[WS_METHODS.subscribeTerminalSession](input),
-        listener,
+        (client) =>
+          client[WS_METHODS.subscribeTerminalSession]({
+            ...input,
+            ...(options?.onScreen ? { acceptScreen: true } : {}),
+          }),
+        (item) => {
+          if (item.type === "screen") options?.onScreen?.(item);
+          else listener(item);
+        },
         options,
       ),
     ackOutput: (input) =>
@@ -55,5 +80,10 @@ export function createTerminalRpcClient(transport: WsTransport): WsRpcClient["te
     view: (input) => transport.request((client) => client[WS_METHODS.terminalView](input)),
     stagePasteFile: (input) =>
       transport.request((client) => client[WS_METHODS.terminalStagePasteFile](input)),
+    keepOpen: (input) => transport.request((client) => client[WS_METHODS.terminalKeepOpen](input)),
+    retrySetup: (input) =>
+      transport.request((client) => client[WS_METHODS.terminalRetrySetup](input)),
+    closeDrainingHosts: () =>
+      transport.request((client) => client[WS_METHODS.terminalCloseDrainingHosts]({})),
   };
 }

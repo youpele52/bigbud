@@ -165,6 +165,7 @@ export const buildDesktopArtifact = Effect.fn("buildDesktopArtifact")(function* 
   yield* fs.makeDirectory(stageServerDir, { recursive: true });
   yield* stageDesktopNativeSidecars({
     repoRoot,
+    stageDesktopDir: path.join(stageAppDir, "apps/desktop"),
     stageServerDir,
     platform: options.platform,
     arch: options.arch,
@@ -219,6 +220,7 @@ export const buildDesktopArtifact = Effect.fn("buildDesktopArtifact")(function* 
     main: "apps/desktop/dist-electron/main.js",
     build: yield* createBuildConfig(
       options.platform,
+      options.arch,
       options.target,
       releaseIdentity,
       options.signed,

@@ -1,5 +1,7 @@
 # Computer-use migration implementation status
 
+> **Status: Historical record** (28 November 2026). This tracker records the parked supervised computer-use design from the [Cua Driver update plan](2026-10-25-cua-driver-update-plan.md). The plain 0.38 upgrade was done separately by the [lean upgrade plan](2026-10-27-cua-driver-lean-upgrade-plan.md); the 0.38.0 pin landed in `f8c6e9e37e0` (5 November 2026). References below to legacy Driver 0.9.1 being selected are no longer current.
+
 ## Authority and current selection
 
 - **Newest authority (2026-10-26, run 4):** user approved (via the coordinator) exactly: one Rust JSON crate in `bigbud-computer-use` for inspecting MCP frames; static capture of 0.38 tool/output schema fixtures from the pinned upstream source or published release source/metadata, with provenance (NOT downloading/staging/executing a 0.38 binary); `windows-sys` as a cfg(windows) dependency replacing the hand-written bindings (no Windows machine: clippy/check only); a portable `sha2`; downloading these crates at their resolved versions. Settled D-run3-1, D-run3-2 and IPC-hardening timing (see the Run 4 section). Still NOT approved: OS launch APIs (AppKit/NSWorkspace, Windows shell, GIO/D-Bus), live session-check smoke test, M6.2 artifact download/hashes, packaging/signing, M7/M8, real-platform qualification, a Linux build environment.

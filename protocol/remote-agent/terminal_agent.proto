@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package bigbud.remote_agent.v1;
+
+// Capability "terminal.agent-status" 1.0 (terminal agent hooks plan, Phase 3).
+//
+// The client sends the generated shell integration files with a hook-enabled
+// PTY create. The agent writes them into its own owner-only runtime directory,
+// composes the pane environment from its own process environment, and runs the
+// provider hook owner beside the PTY. Only reduced, allowlisted status crosses
+// back: never provider payloads, prompts, paths or hook credentials.
+
+message TerminalAgentHookFile {
+  // Relative, normalized path inside the integration directory.
+  string relative_path = 1;
+  bytes content = 2;
+  bool executable = 3;
+}
+
+message TerminalAgentHooks {
+  repeated TerminalAgentHookFile files = 1;
+}
+
+// Agent to client, unsolicited, for a PTY created with agent hooks.
+message TerminalAgentStatus {
+  string pty_id = 1;
+  // Opaque per-PTY launch identity; a new launch restarts revisions.
+  uint64 launch = 2;
+  uint64 revision = 3;
+  // "unknown" | "idle" | "working" | "needs-approval" | "finished" | "error"
+  string state = 4;
+  // Non-zero only on the live edge that completed this turn.
+  uint64 completed_turn = 5;
+  // "claude" | "codex" | "copilot" | "opencode"
+  string provider = 6;
+}

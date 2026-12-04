@@ -1,5 +1,7 @@
 import { Undo2Icon } from "lucide-react";
 import { useRef, type ReactNode } from "react";
+import { cn } from "~/lib/utils";
+
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SettingsSearchProvider, useSettingsSearch } from "./SettingsSearch.context";
@@ -7,11 +9,14 @@ import { matchesSettingsSearchTerms, normalizeSettingsSearchQuery } from "./Sett
 import { useSettingsScrollMemory } from "./settingsLastLocation.scroll";
 
 export function SettingsSection({
+  id,
   title,
   icon,
   headerAction,
   children,
 }: {
+  /** Deep-link target id (`/settings/<page>#<id>`, see `settingsAnchor.tsx`). */
+  id?: string;
   title: string;
   icon?: ReactNode;
   headerAction?: ReactNode;
@@ -22,7 +27,11 @@ export function SettingsSection({
   const sectionMatches = matchesSettingsSearchTerms(query, sectionTerms);
 
   return (
-    <section className="space-y-3" data-settings-search-section="">
+    <section
+      id={id}
+      className="space-y-3 rounded-2xl transition-shadow duration-500 data-settings-highlighted:ring-2 data-settings-highlighted:ring-ring/40 data-settings-highlighted:ring-offset-4 data-settings-highlighted:ring-offset-background"
+      data-settings-search-section=""
+    >
       {sectionMatches ? <span hidden data-settings-search-match="" /> : null}
       <div className="flex items-center justify-between">
         <h2 className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
@@ -42,6 +51,8 @@ export function SettingsSection({
 
 export function SettingsRow({
   id,
+  dataTestId,
+  embedded = false,
   title,
   description,
   status,
@@ -55,7 +66,11 @@ export function SettingsRow({
 }: {
   /** Deep-link target id (`/settings/ai#<id>`, see `settingsAnchor.tsx`). */
   id?: string;
-  title: ReactNode;
+  dataTestId?: string;
+  /** Part of a larger block (a host card): no divider above it and tighter spacing. */
+  embedded?: boolean;
+  /** Omitted for action rows whose button names the action (`SettingsActionRow`). */
+  title?: ReactNode;
   description: string;
   status?: ReactNode;
   resetAction?: ReactNode;
@@ -77,7 +92,13 @@ export function SettingsRow({
   return (
     <div
       id={id}
-      className="border-t border-border px-4 py-4 transition-colors duration-500 first:border-t-0 data-settings-highlighted:bg-accent/60 sm:px-5"
+      data-testid={dataTestId}
+      className={cn(
+        embedded
+          ? "px-4 py-2 sm:px-5"
+          : "border-t border-border px-4 py-4 first:border-t-0 sm:px-5",
+        "transition-colors duration-500 data-settings-highlighted:bg-accent/60",
+      )}
       data-settings-search-match={matches ? "" : undefined}
       hidden={isSearching && !matches}
     >
@@ -95,12 +116,14 @@ export function SettingsRow({
               : "min-w-0 flex-1 space-y-1"
           }
         >
-          <div className="flex min-h-5 items-center gap-1.5">
-            <h3 className="text-sm font-medium text-foreground">{title}</h3>
-            <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
-              {resetAction}
-            </span>
-          </div>
+          {title !== undefined ? (
+            <div className="flex min-h-5 items-center gap-1.5">
+              <h3 className="text-sm font-medium text-foreground">{title}</h3>
+              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+                {resetAction}
+              </span>
+            </div>
+          ) : null}
           <p className="text-xs text-muted-foreground">{description}</p>
           {status && statusPlacement === "inline" ? (
             <div className="pt-1 text-[11px] text-muted-foreground">{status}</div>

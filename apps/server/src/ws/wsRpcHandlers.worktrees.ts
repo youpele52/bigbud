@@ -11,6 +11,7 @@ import { makeWorktreeInventory, worktreeFailure } from "../git/Layers/WorktreeIn
 import { makeWorktreeLifecycle } from "../git/Layers/WorktreeLifecycle.ts";
 import { runOwnedWorktreeOperation } from "./wsWorktreeOwnedOperation.ts";
 import { reconcileExternalWorktreeChanges } from "../git/Layers/WorktreeExternalChanges.ts";
+import { asSshOwnerBackground } from "../ssh/sshOwnerBackground.ts";
 
 /** Inventory stays available remotely; lifecycle mutations are explicitly local-first. */
 export function makeWsRpcWorktreeHandlers(context: WsRpcContext, worktreeScope: Scope.Scope) {
@@ -40,7 +41,9 @@ export function makeWsRpcWorktreeHandlers(context: WsRpcContext, worktreeScope: 
         .pipe(Effect.mapError((cause) => worktreeFailure(input.cwd, String(cause), cause))),
     "worktrees.list": (input: WorktreeContext) =>
       Effect.gen(function* () {
-        const listing = yield* makeWorktreeInventory(context.git)(input);
+        // The web's inventory query (interval, focus, reconnect) is automatic: a remote listing
+        // never takes an SSH target's sign-in prompt.
+        const listing = yield* makeWorktreeInventory(context.git)(input).pipe(asSshOwnerBackground);
         const issues = context.worktreeSql
           ? yield* reconcileExternalWorktreeChanges(
               context.worktreeSql,

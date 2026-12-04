@@ -3,7 +3,7 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { NetService } from "@bigbud/shared/Net";
-import { Config, Effect, Layer, Logger, Schema } from "effect";
+import { Effect, Layer, Logger, Schema } from "effect";
 import { Argument, Command, Flag } from "effect/unstable/cli";
 import { ChildProcess } from "effect/unstable/process";
 
@@ -26,6 +26,7 @@ import {
   COMPUTER_USE_GUARD_BUILD_ARGS,
   devModeRequiresComputerUseGuard,
 } from "./dev-runner.computerUse.ts";
+import { prepareDevSshOwnerEnv, withoutDevSshOwnerEnv } from "./dev-runner.sshOwner.ts";
 
 export {
   DEFAULT_BIGBUD_HOME,
@@ -54,8 +55,8 @@ interface DevRunnerCliInput {
   readonly turboArgs: ReadonlyArray<string>;
 }
 
-const readOptionalBooleanEnv = (primary: string, alias?: string): boolean | undefined => {
-  const value = process.env[primary] ?? (alias ? process.env[alias] : undefined);
+const readOptionalBooleanEnv = (primary: string): boolean | undefined => {
+  const value = process.env[primary];
   if (value === undefined) {
     return undefined;
   }
@@ -83,33 +84,6 @@ const resolveOptionalBooleanOverride = (
   return envValue;
 };
 
-const aliasedOptionalBooleanConfig = (
-  primary: string,
-  alias: string,
-): Config.Config<boolean | undefined> =>
-  Config.all({
-    primary: optionalBooleanConfig(primary),
-    alias: optionalBooleanConfig(alias),
-  }).pipe(Config.map(({ primary, alias }) => primary ?? alias));
-
-const aliasedOptionalPortConfig = (
-  primary: string,
-  alias: string,
-): Config.Config<number | undefined> =>
-  Config.all({
-    primary: optionalPortConfig(primary),
-    alias: optionalPortConfig(alias),
-  }).pipe(Config.map(({ primary, alias }) => primary ?? alias));
-
-const aliasedOptionalStringConfig = (
-  primary: string,
-  alias: string,
-): Config.Config<string | undefined> =>
-  Config.all({
-    primary: optionalStringConfig(primary),
-    alias: optionalStringConfig(alias),
-  }).pipe(Config.map(({ primary, alias }) => primary ?? alias));
-
 export function runDevRunnerWithInput(input: DevRunnerCliInput) {
   return Effect.gen(function* () {
     const { portOffset, devInstance } = yield* OffsetConfig.asEffect().pipe(
@@ -132,12 +106,9 @@ export function runDevRunnerWithInput(input: DevRunnerCliInput) {
     });
 
     const envOverrides = {
-      noBrowser: readOptionalBooleanEnv("BIGBUD_NO_BROWSER", "T3CODE_NO_BROWSER"),
-      autoBootstrapProjectFromCwd: readOptionalBooleanEnv(
-        "BIGBUD_AUTO_BOOTSTRAP_PROJECT_FROM_CWD",
-        "T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD",
-      ),
-      logWebSocketEvents: readOptionalBooleanEnv("BIGBUD_LOG_WS_EVENTS", "T3CODE_LOG_WS_EVENTS"),
+      noBrowser: readOptionalBooleanEnv("BIGBUD_NO_BROWSER"),
+      autoBootstrapProjectFromCwd: readOptionalBooleanEnv("BIGBUD_AUTO_BOOTSTRAP_PROJECT_FROM_CWD"),
+      logWebSocketEvents: readOptionalBooleanEnv("BIGBUD_LOG_WS_EVENTS"),
     };
 
     const cargoBuild = Effect.fn("cargoBuild")(function* (
@@ -182,9 +153,15 @@ export function runDevRunnerWithInput(input: DevRunnerCliInput) {
       dryRun: input.dryRun,
     });
 
+    // SSH runs only through the Rust owner: every mode that starts the server builds the
+    // owner with Cargo and passes its absolute path as BIGBUD_SSH_OWNER_BIN.
+    const baseEnv =
+      !input.dryRun && devModeRequiresWorkspaceAgent(input.mode)
+        ? yield* prepareDevSshOwnerEnv(process.env)
+        : withoutDevSshOwnerEnv(process.env);
     const env = yield* createDevRunnerEnv({
       mode: input.mode,
-      baseEnv: process.env,
+      baseEnv,
       serverOffset,
       webOffset,
       instanceOffset: offset,
@@ -216,9 +193,7 @@ export function runDevRunnerWithInput(input: DevRunnerCliInput) {
       `[dev-runner] mode=${input.mode} source=${source}${selectionSuffix} serverPort=${String(env.BIGBUD_PORT)} webPort=${String(env.PORT)} mobileStartPort=${String(env.MOBILE_WEB_PORT)} baseDir=${String(env.BIGBUD_HOME)}`,
     );
 
-    if (input.dryRun) {
-      return;
-    }
+    if (input.dryRun) return;
 
     const modeArgs = [...MODE_ARGS[input.mode]];
     const child = yield* ChildProcess.make("turbo", [...modeArgs, ...input.turboArgs], {
@@ -260,43 +235,36 @@ const devRunnerCli = Command.make("dev-runner", {
   ),
   t3Home: Flag.string("home-dir").pipe(
     Flag.withDescription("Base directory for all bigbud data (equivalent to BIGBUD_HOME)."),
-    Flag.withFallbackConfig(aliasedOptionalStringConfig("BIGBUD_HOME", "T3CODE_HOME")),
+    Flag.withFallbackConfig(optionalStringConfig("BIGBUD_HOME")),
   ),
   authToken: Flag.string("auth-token").pipe(
     Flag.withDescription("Auth token (forwards to BIGBUD_AUTH_TOKEN)."),
     Flag.withAlias("token"),
-    Flag.withFallbackConfig(aliasedOptionalStringConfig("BIGBUD_AUTH_TOKEN", "T3CODE_AUTH_TOKEN")),
+    Flag.withFallbackConfig(optionalStringConfig("BIGBUD_AUTH_TOKEN")),
   ),
   noBrowser: Flag.boolean("no-browser").pipe(
     Flag.withDescription("Browser auto-open toggle (equivalent to BIGBUD_NO_BROWSER)."),
-    Flag.withFallbackConfig(aliasedOptionalBooleanConfig("BIGBUD_NO_BROWSER", "T3CODE_NO_BROWSER")),
+    Flag.withFallbackConfig(optionalBooleanConfig("BIGBUD_NO_BROWSER")),
   ),
   autoBootstrapProjectFromCwd: Flag.boolean("auto-bootstrap-project-from-cwd").pipe(
     Flag.withDescription(
       "Auto-bootstrap toggle (equivalent to BIGBUD_AUTO_BOOTSTRAP_PROJECT_FROM_CWD).",
     ),
-    Flag.withFallbackConfig(
-      aliasedOptionalBooleanConfig(
-        "BIGBUD_AUTO_BOOTSTRAP_PROJECT_FROM_CWD",
-        "T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD",
-      ),
-    ),
+    Flag.withFallbackConfig(optionalBooleanConfig("BIGBUD_AUTO_BOOTSTRAP_PROJECT_FROM_CWD")),
   ),
   logWebSocketEvents: Flag.boolean("log-websocket-events").pipe(
     Flag.withDescription("WebSocket event logging toggle (equivalent to BIGBUD_LOG_WS_EVENTS)."),
     Flag.withAlias("log-ws-events"),
-    Flag.withFallbackConfig(
-      aliasedOptionalBooleanConfig("BIGBUD_LOG_WS_EVENTS", "T3CODE_LOG_WS_EVENTS"),
-    ),
+    Flag.withFallbackConfig(optionalBooleanConfig("BIGBUD_LOG_WS_EVENTS")),
   ),
   host: Flag.string("host").pipe(
     Flag.withDescription("Server host/interface override (forwards to BIGBUD_HOST)."),
-    Flag.withFallbackConfig(aliasedOptionalStringConfig("BIGBUD_HOST", "T3CODE_HOST")),
+    Flag.withFallbackConfig(optionalStringConfig("BIGBUD_HOST")),
   ),
   port: Flag.integer("port").pipe(
     Flag.withSchema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 }))),
     Flag.withDescription("Server port override (forwards to BIGBUD_PORT)."),
-    Flag.withFallbackConfig(aliasedOptionalPortConfig("BIGBUD_PORT", "T3CODE_PORT")),
+    Flag.withFallbackConfig(optionalPortConfig("BIGBUD_PORT")),
   ),
   devUrl: Flag.string("dev-url").pipe(
     Flag.withSchema(Schema.URLFromString),

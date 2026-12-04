@@ -138,10 +138,13 @@ describe("FilePreview loading and identity integration", () => {
       assertScrollable(previewViewport());
       expect(document.querySelector(".file-preview-code")).toBeNull();
       expect(previewViewport().scrollTop).toBe(0);
-      expect(previewMocks.read).toHaveBeenLastCalledWith({
-        cwd: "/workspace",
-        relativePath: "docs/CHANGELOG.md",
-      });
+      expect(previewMocks.read).toHaveBeenLastCalledWith(
+        {
+          cwd: "/workspace",
+          relativePath: "docs/CHANGELOG.md",
+        },
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      );
     } finally {
       await mounted.unmount();
     }

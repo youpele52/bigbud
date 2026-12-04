@@ -9,6 +9,7 @@ import {
   classifyHandoffExit,
   makeDeliveryEndReasonTracker,
 } from "./wsOrchestrationDelivery.endReason.ts";
+import { makeDeliveryCatchUpTracker } from "./wsOrchestrationDelivery.catchUp.ts";
 
 export const ORCHESTRATION_DELIVERY_LIVE_CAPACITY = 2_000;
 
@@ -31,14 +32,16 @@ export function makeOrchestrationDeliveryStream(input: {
       nonBlockingLiveCapacity: input.liveCapacity ?? ORCHESTRATION_DELIVERY_LIVE_CAPACITY,
     });
     const endReason = makeDeliveryEndReasonTracker(input.isServerShuttingDown);
+    const catchUp = makeDeliveryCatchUpTracker();
     const openedAt = Date.now();
     const subscription = yield* Effect.acquireRelease(
       Effect.tryPromise(() =>
         input.delivery.open({
           consumerId: input.consumerId,
           appliedSequence: input.appliedSequence,
-          readReplay: (sequence, limit) =>
+          readReplay: catchUp.observeReplay((sequence, limit) =>
             runPromise(input.orchestrationEngine.readReplay(sequence, limit)),
+          ),
         }),
       ).pipe(Effect.orDie),
       (owned) =>
@@ -86,7 +89,7 @@ export function makeOrchestrationDeliveryStream(input: {
       Effect.tryPromise(() => subscription.take()).pipe(Effect.orDie),
     ).pipe(
       Stream.takeWhile((item) => item !== null),
-      Stream.map((item) => item!),
+      Stream.map((item) => catchUp.stamp(item!)),
     );
     const handoffFailure = Stream.fromEffect(
       Deferred.await(handoffEnded).pipe(

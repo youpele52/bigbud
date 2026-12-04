@@ -12,6 +12,7 @@ import type {
 import type { ServerProviderUsageLimits } from "@bigbud/contracts/server/usageLimits.ts";
 import { compareCodexCliVersions, MINIMUM_CODEX_CLI_VERSION } from "./codexCliVersion.ts";
 import { PROVIDER_SUBAGENT_CAPABILITIES } from "./providerSubagents.capabilities.ts";
+import { PROVIDER_SESSION_MODEL_SWITCH } from "./providerSessionModelSwitch.ts";
 import { Effect, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/unstable/process";
 import { normalizeModelSlug } from "@bigbud/shared/model";
@@ -210,6 +211,7 @@ export function buildServerProvider(input: {
     supportsSteer: nativeSteer,
     supportsAttachments: providerAttachmentPolicy(input.provider).supported,
     ...(PROVIDER_SUBAGENT_CAPABILITIES[input.provider].stop === true ? { subagentStop: true } : {}),
+    sessionModelSwitch: PROVIDER_SESSION_MODEL_SWITCH[input.provider],
     turnControl: {
       nativeSteer,
       interruptTarget: input.provider === "codex" ? "exact-turn" : "current-session",

@@ -1,4 +1,4 @@
-import { isBuiltInChatsProject, isRemoteExecutionTargetId } from "@bigbud/contracts";
+import { isBuiltInChatsProject, isRemoteExecutionTargetId, type ThreadId } from "@bigbud/contracts";
 import { useEffect, useRef } from "react";
 
 import { resolveWorkspaceExecutionTargetId } from "../lib/providerExecutionTargets";
@@ -88,10 +88,12 @@ export function useCanonicalThreadRouteActivation(input: {
   thread: Thread | undefined;
   project: Project | undefined;
   isPinned: boolean;
+  confirmedDraftThreadId?: ThreadId | null;
 }): void {
   const { isPinned, project, thread } = input;
   const activation = resolveCanonicalThreadRouteActivation({ isPinned, project, thread });
   const threadId = activation?.threadId ?? null;
+  const activeThreadId = threadId ?? input.confirmedDraftThreadId ?? null;
   const projectId = activation?.projectId ?? null;
   const projectResolved = activation?.projectResolved ?? false;
   const scope = activation?.scope ?? null;
@@ -103,8 +105,8 @@ export function useCanonicalThreadRouteActivation(input: {
   });
 
   useEffect(() => {
-    if (threadId) useUiStateStore.getState().setLastActiveThreadId(threadId);
-  }, [threadId]);
+    if (activeThreadId) useUiStateStore.getState().setLastActiveThreadId(activeThreadId);
+  }, [activeThreadId]);
 
   useEffect(() => {
     const currentActivation: CanonicalThreadRouteActivation | null =

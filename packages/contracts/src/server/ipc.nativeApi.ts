@@ -1,6 +1,6 @@
 import type { RemoteBackendRelayNativeApi } from "./remoteBackendRelay";
 import type { ServerSettings, ServerSettingsPatch } from "../core/settings";
-import type { ServerTrustSshHostInput, ServerTrustSshHostResult } from "./server.sshHostTrust";
+import type { SshAuthNativeApi } from "./server.sshAuth.nativeApi";
 import type {
   ClientOrchestrationCommand,
   GetCommandOutcomeInput,
@@ -35,8 +35,12 @@ import type * as DetailPaging from "../orchestration/orchestration.detail.paging
 import type * as BranchCopy from "../orchestration/orchestration.branchCopy";
 import type { DatabaseCompactionNativeApi } from "./databaseCompaction";
 import type { MetadataWarningsNativeApi } from "./metadataWarnings";
+import type { BackendDrainNativeApi } from "./backendDrain";
+import type { SshOwnerAdmissionNativeApi } from "./sshOwnerAdmission";
 import type * as Worktrees from "../workspace/worktrees";
 import type * as Project from "../workspace/project";
+import type * as ProjectEntryMutation from "../workspace/projectEntryMutation";
+import type { ProjectWritePatchNativeApi } from "./ipc.nativeApi.projectWrite";
 import type * as SystemSearch from "../search/systemSearch";
 import type { TerminalNativeApi } from "./ipc.nativeApi.terminal";
 import type * as Automation from "./automation";
@@ -50,8 +54,7 @@ import type * as Server from "./server";
 import type * as RemoteRestart from "./server.remoteRestart";
 import type * as RemoteAgentInstall from "./server.remoteAgentInstall";
 import type * as RemoteConnection from "./server.remoteConnection";
-import type * as SshConfig from "./server.sshConfig";
-import type * as RemoteFolders from "./server.remoteFolders";
+import type { RemoteSetupNativeApi } from "./ipc.nativeApi.remoteSetup";
 import type * as Handoff from "./server.handoff";
 import type * as Retention from "./threadRetention";
 import type * as Teach from "./teach";
@@ -81,7 +84,7 @@ export interface NativeApi {
     ) => Promise<{ success: boolean; granted: string[]; denied: string[] }>;
   };
   terminal: TerminalNativeApi;
-  projects: {
+  projects: ProjectWritePatchNativeApi & {
     listDirectory: (
       input: Project.ProjectListDirectoryInput,
     ) => Promise<Project.ProjectListDirectoryResult>;
@@ -96,6 +99,8 @@ export interface NativeApi {
     ) => () => void;
     readFilePreview: (
       input: Project.ProjectReadFilePreviewInput,
+      /** Aborting interrupts the server read (a superseded preview stops early). */
+      options?: { readonly signal?: AbortSignal },
     ) => Promise<Project.ProjectReadFilePreviewResult>;
     searchFileContents: (
       input: Project.ProjectSearchFileContentsInput,
@@ -104,6 +109,15 @@ export interface NativeApi {
       input: Project.ProjectSearchEntriesInput,
     ) => Promise<Project.ProjectSearchEntriesResult>;
     writeFile: (input: Project.ProjectWriteFileInput) => Promise<Project.ProjectWriteFileResult>;
+    entryActions: (
+      input: ProjectEntryMutation.ProjectEntryActionsInput,
+    ) => Promise<ProjectEntryMutation.ProjectEntryActions>;
+    createDirectory: (
+      input: ProjectEntryMutation.ProjectCreateDirectoryInput,
+    ) => Promise<ProjectEntryMutation.ProjectCreateDirectoryResult>;
+    deleteEntry: (
+      input: ProjectEntryMutation.ProjectDeleteEntryInput,
+    ) => Promise<ProjectEntryMutation.ProjectDeleteEntryResult>;
   };
   search: {
     /** Streams `search.query` tier updates; aborting `signal` cancels the query end to end. */
@@ -139,11 +153,17 @@ export interface NativeApi {
     openExternal: (url: string) => Promise<void>;
   };
   git: {
-    listBranches: (input: Git.GitListBranchesInput) => Promise<Git.GitListBranchesResult>;
+    listBranches: (
+      input: Git.GitListBranchesInput,
+      options?: { readonly signal?: AbortSignal },
+    ) => Promise<Git.GitListBranchesResult>;
     listCommits: (input: Git.GitListCommitsInput) => Promise<Git.GitListCommitsResult>;
     getCommitDetails: (
       input: Git.GitGetCommitDetailsInput,
     ) => Promise<Git.GitGetCommitDetailsResult>;
+    getCommitFileDiff: (
+      input: Git.GitGetCommitFileDiffInput,
+    ) => Promise<Git.GitGetCommitFileDiffResult>;
     readWorkingTreeDiff: (
       input: Git.GitReadWorkingTreeDiffInput,
     ) => Promise<Git.GitReadWorkingTreeDiffResult>;
@@ -177,20 +197,15 @@ export interface NativeApi {
   };
   server: RemoteBackendRelayNativeApi &
     DatabaseCompactionNativeApi &
-    MetadataWarningsNativeApi & {
+    MetadataWarningsNativeApi &
+    BackendDrainNativeApi &
+    SshAuthNativeApi &
+    SshOwnerAdmissionNativeApi &
+    RemoteSetupNativeApi & {
       getConfig: () => Promise<Server.ServerConfig>;
       refreshProviders: () => Promise<Server.ServerProviderUpdatedPayload>;
       refreshUsageLimits: () => Promise<Server.ServerProviderUpdatedPayload>;
       activateCliProxy: () => Promise<Server.ServerProviderUpdatedPayload>;
-      verifyExecutionTarget: (
-        input: Server.ServerVerifyExecutionTargetInput,
-      ) => Promise<Server.ServerVerifyExecutionTargetResult>;
-      listSshConfigHosts: (
-        input: SshConfig.ServerListSshConfigHostsInput,
-      ) => Promise<SshConfig.ServerListSshConfigHostsResult>;
-      listRemoteFolders: (
-        input: RemoteFolders.ServerListRemoteFoldersInput,
-      ) => Promise<RemoteFolders.ServerListRemoteFoldersResult>;
       installRemoteAgent: (
         input: Server.ServerInstallRemoteAgentInput,
       ) => Promise<Server.ServerInstallRemoteAgentResult>;
@@ -225,7 +240,6 @@ export interface NativeApi {
       unlockSshPassword: (
         input: Server.ServerUnlockSshPasswordInput,
       ) => Promise<Server.ServerUnlockSshPasswordResult>;
-      trustSshHost: (input: ServerTrustSshHostInput) => Promise<ServerTrustSshHostResult>;
       upsertKeybinding: (
         input: Server.ServerUpsertKeybindingInput,
       ) => Promise<Server.ServerUpsertKeybindingResult>;
@@ -251,6 +265,7 @@ export interface NativeApi {
       ) => Promise<PinnedThreads.ServerSetThreadPinnedResult>;
       readDocumentUrl: (
         input: Server.ServerReadDocumentUrlInput,
+        options?: { readonly signal?: AbortSignal },
       ) => Promise<Server.ServerReadDocumentUrlResult>;
       writeHandoffDocument: (
         input: Server.ServerWriteHandoffDocumentInput,

@@ -154,10 +154,13 @@ describe("per-pane shell picker", () => {
     const p = props();
     const screen = await render(<TerminalProfilePicker {...p} />);
     await page.getByRole("button", { name: "Terminal actions" }).click();
-    await expect.element(page.getByRole("alert")).toHaveTextContent("Remote inventory denied");
+    await expect.element(page.getByRole("status")).toHaveTextContent("Remote inventory denied");
+    await expect.element(page.getByRole("menuitem", { name: "Change shell" })).toBeDisabled();
+    await page.getByRole("menuitem", { name: "New terminal", exact: true }).click();
+    await expect.element(page.getByRole("menuitem", { name: "Default login shell" })).toBeVisible();
     await expect
-      .element(page.getByRole("menuitem", { name: "New terminal", exact: true }))
-      .toBeDisabled();
+      .element(page.getByRole("menuitem", { name: "Remote Zsh", exact: true }))
+      .not.toBeInTheDocument();
     expect(p.onNewTerminal).not.toHaveBeenCalled();
     await screen.unmount();
   });
@@ -181,12 +184,14 @@ describe("per-pane shell picker", () => {
     });
     const screen = await render(<TerminalProfilePicker {...props()} />);
     await page.getByRole("button", { name: "Terminal actions" }).click();
-    await expect.element(page.getByRole("alert")).toHaveTextContent("The terminal host changed");
+    await expect.element(page.getByRole("status")).toHaveTextContent("host changed");
     await expect.element(page.getByText("zsh · ssh", { exact: true })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Terminal actions" })).toBeVisible();
+    await expect.element(page.getByRole("menuitem", { name: "Change shell" })).toBeDisabled();
+    await page.getByRole("menuitem", { name: "New terminal", exact: true }).click();
     await expect
-      .element(page.getByRole("menuitem", { name: "New terminal", exact: true }))
-      .toBeDisabled();
+      .element(page.getByRole("menuitem", { name: "Remote Zsh", exact: true }))
+      .not.toBeInTheDocument();
     await screen.unmount();
   });
   it("labels requested identity as unconfirmed, never as the actual profile", async () => {
@@ -220,9 +225,7 @@ describe("per-pane shell picker", () => {
     await page.getByRole("button", { name: "Terminal actions" }).click();
     await expect.element(page.getByText("Loading this host's profiles…")).toBeVisible();
     await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
-    await expect
-      .element(page.getByRole("menuitem", { name: "New terminal", exact: true }))
-      .toBeDisabled();
+    await expect.element(page.getByRole("menuitem", { name: "Change shell" })).toBeDisabled();
     recordTerminalLaunch({ ...snapshot, terminalId: "two", shellLaunchIdentity: undefined });
     await screen.rerender(<TerminalProfilePicker {...p} terminalId="two" />);
     resolve(inventory);
@@ -240,12 +243,15 @@ describe("per-pane shell picker", () => {
     const screen = await render(<TerminalProfilePicker {...p} />);
     try {
       const trigger = page.getByRole("button", { name: "Terminal actions" });
+      // A pointer left over a menu row by an earlier test would hover-highlight it; park it here.
+      await trigger.hover();
       (trigger.element() as HTMLElement).focus();
       await userEvent.keyboard("{Enter}");
       const submenu = page.getByRole("menuitem", { name: "New terminal", exact: true });
       await expect.element(submenu).toBeEnabled();
       (submenu.element() as HTMLElement).focus();
-      await userEvent.keyboard("{ArrowRight}{ArrowDown}{Enter}");
+      // Default login shell, then Remote Zsh, then Remote Bash.
+      await userEvent.keyboard("{ArrowRight}{ArrowDown}{ArrowDown}{Enter}");
       await expect.poll(() => p.onNewTerminal.mock.calls.length).toBe(1);
       expect(p.onNewTerminal).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -305,6 +311,8 @@ describe("per-pane shell picker", () => {
   it("supports keyboard opening, Escape dismissal and returns focus to its trigger", async () => {
     const screen = await render(<TerminalProfilePicker {...props()} />);
     const trigger = page.getByRole("button", { name: "Terminal actions" });
+    // A pointer left over a menu row by an earlier test would hover-highlight it; park it here.
+    await trigger.hover();
     (trigger.element() as HTMLElement).focus();
     await userEvent.keyboard("{Enter}");
     await expect

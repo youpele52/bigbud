@@ -1,10 +1,14 @@
 import { Effect, Layer, Schema } from "effect";
-import { RemoteBackendClientHandshake } from "@bigbud/contracts/server/remoteBackendClientHandshake.ts";
+import {
+  REMOTE_BACKEND_CLIENT_RPC_REVISION,
+  RemoteBackendClientHandshake,
+} from "@bigbud/contracts/server/remoteBackendClientHandshake.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { HttpRouter, HttpServerResponse } from "effect/unstable/http";
 import { describe, expect, it } from "vitest";
 
 import { ServerConfig } from "../startup/config.ts";
+import { makeWorkspaceFileDownloadRouteLayer } from "../ws/http.workspaceDownload.ts";
 import { makeRemoteClientHandshakeRoute, remoteClientAuthorizationLive } from "./clientRoutes.ts";
 import { RemoteBackendIdentityService } from "./identity.service.ts";
 import { generateKeyPairSync } from "node:crypto";
@@ -71,13 +75,16 @@ describe("remote client router authentication boundary", () => {
 
   it("guards current, future, and unknown HTTP routes before any handler executes", async () => {
     let invoked = 0;
-    const routes = HttpRouter.add(
-      "GET",
-      "/attachment",
-      Effect.sync(() => {
-        invoked++;
-        return HttpServerResponse.text("private attachment");
-      }),
+    const routes = Layer.merge(
+      HttpRouter.add(
+        "GET",
+        "/attachment",
+        Effect.sync(() => {
+          invoked++;
+          return HttpServerResponse.text("private attachment");
+        }),
+      ),
+      makeWorkspaceFileDownloadRouteLayer({ authorizeLocalRequest: false }),
     ).pipe(Layer.provide(remoteClientAuthorizationLive));
     const config = Layer.effect(
       ServerConfig,
@@ -96,7 +103,13 @@ describe("remote client router authentication boundary", () => {
       disableLogger: true,
     });
     try {
-      for (const path of ["/attachment", "/unknown", "/ws", "/api/mobile/pairing/new"]) {
+      for (const path of [
+        "/attachment",
+        "/unknown",
+        "/ws",
+        "/api/mobile/pairing/new",
+        "/api/workspace-file-download?executionTargetId=local&workspaceRoot=%2Ftmp&relativePath=file",
+      ]) {
         const response = await app.handler(new Request(`http://remote.invalid${path}`));
         expect(response.status).toBe(401);
       }
@@ -116,6 +129,18 @@ describe("remote client router authentication boundary", () => {
       expect(response.status).toBe(200);
       expect(await response.text()).toBe("private attachment");
       expect(invoked).toBe(1);
+      const download = await app.handler(
+        new Request(
+          "http://remote.invalid/api/workspace-file-download?executionTargetId=local&workspaceRoot=%2Ftmp&relativePath=file",
+          {
+            headers: {
+              authorization: "Bearer fixture-secret",
+              "x-bigbud-client-rpc-revision": String(REMOTE_BACKEND_CLIENT_RPC_REVISION),
+            },
+          },
+        ),
+      );
+      expect(download.status).toBe(404);
     } finally {
       await app.dispose();
     }

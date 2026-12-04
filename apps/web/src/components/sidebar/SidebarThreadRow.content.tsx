@@ -20,7 +20,7 @@ export function SidebarThreadRowContent({
         className={
           hasProviderIcon
             ? "min-w-0 pl-4.5 group-has-[[data-slot=thread-terminal-provider-icon]]/thread-row-content:pl-9"
-            : "min-w-0 group-has-[[data-slot=thread-terminal-provider-icon]]/thread-row-content:pl-4.5"
+            : "min-w-0 pl-4.5"
         }
       >
         <div className="group-has-[[data-slot=thread-snooze-icon]]/thread-row-content:pl-4.5">

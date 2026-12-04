@@ -15,6 +15,10 @@ import type {
   ServerSshConfigSource,
 } from "@bigbud/contracts/server/server.sshConfig";
 
+import type {
+  SshOwnerClientAliasEntry,
+  SshOwnerClientAliasList,
+} from "./sshOwnerClient.codec.aliases.ts";
 import { parseSshConfig } from "./sshConfigParse.ts";
 import {
   defaultSshConfigRoots,
@@ -105,6 +109,21 @@ function recordSource(
   });
 }
 
+/** Key paths from the user's own config only, home shortened to `~`; never logged. */
+function identityFilesForDisplay(
+  state: DiscoveryState,
+  root: SshConfigRoot,
+  files: ReadonlyArray<string> | undefined,
+): { readonly identityFiles?: ReadonlyArray<string> } {
+  if (root.kind !== "user" || !files || files.length === 0) return {};
+  return {
+    identityFiles: files.map((file) => {
+      const expanded = expandSshConfigHome(file, state.homeDir);
+      return path.isAbsolute(expanded) ? displaySshConfigPath(expanded, state.homeDir) : file;
+    }),
+  };
+}
+
 async function readConfigFile(
   state: DiscoveryState,
   root: SshConfigRoot,
@@ -157,6 +176,7 @@ async function readConfigFile(
         ...(item.hostName ? { hostName: item.hostName } : {}),
         ...(item.user ? { user: item.user } : {}),
         ...(item.port ? { port: item.port } : {}),
+        ...identityFilesForDisplay(state, root, item.identityFiles),
       });
       continue;
     }
@@ -212,5 +232,52 @@ export async function discoverSshConfigHosts(
     machineName: options.machineName ?? (os.hostname().trim() || "this computer"),
     hosts: [...state.hosts.values()],
     sources: state.sources,
+  };
+}
+
+function ownerRoute(entry: SshOwnerClientAliasEntry): string {
+  switch (entry.routeKind) {
+    case "jump":
+      return `via ${entry.jumpHops} ${entry.jumpHops === 1 ? "hop" : "hops"}`;
+    case "restrictedConnector":
+      return "restricted connector";
+    default:
+      return "direct";
+  }
+}
+
+/**
+ * Map owner-reported alias metadata onto the read-only discovery contract.
+ * The owner never returns a filesystem path, so `sourcePath` is the caller's
+ * display label for the profile it started the owner from.
+ */
+export function sshConfigHostFromOwnerAlias(
+  entry: SshOwnerClientAliasEntry,
+  displaySourcePath: string,
+): ServerSshConfigHost {
+  return {
+    alias: entry.alias,
+    sourcePath: displaySourcePath,
+    line: entry.line,
+    hostName: entry.hostName,
+    ...(entry.user ? { user: entry.user } : {}),
+    port: String(entry.port),
+    ...(entry.hostKeyAlias ? { hostKeyAlias: entry.hostKeyAlias } : {}),
+    route: ownerRoute(entry),
+    supported: entry.unsupported === undefined,
+    ...(entry.unsupported ? { unsupportedReason: entry.unsupported.remedy } : {}),
+  };
+}
+
+/** Build the connection-UI result from the owner list for the selected domain. */
+export function sshConfigHostsFromOwnerAliases(
+  aliases: SshOwnerClientAliasList,
+  displaySourcePath: string,
+  machineName: string,
+): ServerListSshConfigHostsResult {
+  return {
+    machineName,
+    hosts: aliases.entries.map((entry) => sshConfigHostFromOwnerAlias(entry, displaySourcePath)),
+    sources: [],
   };
 }

@@ -13,6 +13,11 @@ live arm64 re-run of the test-only fixes is in progress, and its report will fol
 after that needs real infrastructure, credentials, hardware or a decision that only the user can
 provide.
 
+**Decision (27 November 2026):** the remote backend is dropped on Windows clients. A Windows
+desktop app does not set up, open or relay a remote backend on a Linux server; the server and
+desktop shell refuse with "The remote backend isn't available on Windows yet." Windows remote
+hosts remain a non-goal. Windows client items are deferred, not failed; x86_64 items stay open.
+
 `dev` and `main` are pushed with identical trees (as of `c1fb549ede`, 19 November 2026). `main` was
 updated from `dev` (dev wins) without a tag; no release has been cut. CI on `main` is green, including
 the four desktop release builds and release asset assembly (runs 44411611021, 44424907501,
@@ -116,9 +121,10 @@ A live arm64 re-run of these is in progress; its report will follow.
    on machines without `/etc/machine-id`; implemented in `79a55b6136`
    ([report](2026-11-18-o1-installation-identity-fallback.md)). Reattach after a container
    restart is still refused by design.
-10. **Packaged desktop app runs:** the P4 launcher gate on macOS, Linux and Windows; the
+10. **Packaged desktop app runs:** the P4 launcher gate on macOS and Linux; the
     `?backend=` window; the update UI; the Settings > Peer hosts UI; the packaged
-    `bigbud://app` origin; and Windows and x86_64 P6 clients.
+    `bigbud://app` origin; and x86_64 P6 clients. The P4 launcher gate on Windows and Windows P6
+    clients: Deferred: Windows clients dropped for the remote backend (decision 2026-11-27).
 11. **Two physical laptops:** M2 30-minute recovery and two-laptop approval, and the P8
     two-client exit.
 
@@ -139,9 +145,12 @@ A live arm64 re-run of these is in progress; its report will follow.
 - **D-4: fixed** (`41b5a05063`). After the D-2 fix, a project delete could time out at 30 s with
   its threads already deleted: the read-model settle waiter subscribed after its first check
   and missed the commit in between. It now subscribes first and re-checks every 500 ms.
-- Risk, not changed: thread and project pruning never consult the oldest reactor cursor, so an
-  inline reactor slower than about 1 s on one event could hit a replay gap and stop consuming
-  (code reading only).
+- **Reactor-cursor pruning risk: fixed** (`5b2351dbbc`). The risk was real, and it was
+  reproduced: a reactor held on one event while its thread was deleted hit a replay gap and
+  stopped for the rest of the process. Every thread and project pruning path now checks the
+  oldest open domain-event cursor in its delete transaction (`EntityPurge.proof.ts`) and waits up
+  to 2 s for cursors to catch up first. A reader still behind after that defers the pruning to
+  its retry. Re-checked on 28 November.
 - **D-2: fixed** (`cfea37bc6c`). Baseline verification built its workspace repositories with the
   live runtime's memo map, so it hashed the live database instead of the replay: a live change
   during verification (a cascade) rejected a matching candidate and held cleanup for the
@@ -151,8 +160,11 @@ A live arm64 re-run of these is in progress; its report will follow.
   subtree fence, so the handler mistook its own fence for a cascade and returned; only a restart
   cleared it. Live re-run PASS on 19 November.
 - A legacy-subtree retention run can still upgrade a direct delete's fence (an existing test
-  asserts it); `skipped_active` deletion aborts log nothing.
-- `peer_dispatch_status` does not show the worker child's `waiting` state.
+  asserts it).
+- **`skipped_active` deletion aborts: fixed** (`5b2351dbbc`). They log a structured warning that
+  has only IDs and fixed reason values, and they add a `thread.delete.skipped` activity.
+- **`peer_dispatch_status` worker `waiting` state: fixed** (`b37eb230f9`). It shows the child
+  as `running` or `waiting`, with the wait reason and guidance.
 
 The unreachable legacy OpenCode synthetic-workspace path is removed (`9c142552ee`).
 

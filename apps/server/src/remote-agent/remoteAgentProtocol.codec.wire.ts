@@ -30,7 +30,16 @@ export class WireWriter {
   }
 
   fieldMessage(field: number, value: Uint8Array): void {
-    this.fieldBytes(field, value);
+    this.fieldRepeatedMessage(field, value);
+  }
+
+  /** Repeated bytes elements retain empty values rather than protobuf defaults. */
+  fieldRepeatedBytes(field: number, value: Uint8Array): void {
+    if (value.length > 0) this.fieldBytes(field, value);
+    else {
+      this.tag(field, 2);
+      this.varint(0);
+    }
   }
 
   /** Repeated message elements retain empty values rather than protobuf defaults. */
@@ -46,6 +55,61 @@ export class WireWriter {
     if (!value) return;
     this.tag(field, 0);
     this.varint(1);
+  }
+
+  fieldInt64(field: number, value: bigint): void {
+    if (value < -(1n << 63n) || value > (1n << 63n) - 1n) {
+      throw new RangeError("protobuf int64 is out of range");
+    }
+    this.tag(field, 0);
+    this.varintBigInt(BigInt.asUintN(64, value));
+  }
+
+  fieldFixed32(field: number, value: number): void {
+    if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) {
+      throw new RangeError(`protobuf fixed32 is out of range: ${value}`);
+    }
+    this.tag(field, 5);
+    this.bytes.push(
+      value & 0xff,
+      (value >>> 8) & 0xff,
+      (value >>> 16) & 0xff,
+      (value >>> 24) & 0xff,
+    );
+  }
+
+  fieldPackedFixed32(field: number, values: ReadonlyArray<number>): void {
+    if (values.length === 0) return;
+    this.tag(field, 2);
+    this.varint(values.length * 4);
+    for (const value of values) {
+      if (!Number.isInteger(value) || value < 0 || value > 0xffffffff) {
+        throw new RangeError(`protobuf fixed32 is out of range: ${value}`);
+      }
+      this.bytes.push(
+        value & 0xff,
+        (value >>> 8) & 0xff,
+        (value >>> 16) & 0xff,
+        (value >>> 24) & 0xff,
+      );
+    }
+  }
+
+  /** A proto3 `optional bool`: present `false` is written, absent (`undefined`) is not. */
+  fieldOptionalBool(field: number, value: boolean | undefined): void {
+    if (value === undefined) return;
+    this.tag(field, 0);
+    this.varint(value ? 1 : 0);
+  }
+
+  /** A proto3 `optional uint64`: present `0` is written, absent (`undefined`) is not. */
+  fieldOptionalUint(field: number, value: number | undefined): void {
+    if (value === undefined) return;
+    if (!Number.isSafeInteger(value) || value < 0) {
+      throw new RangeError(`protobuf uint must be a non-negative safe integer: ${value}`);
+    }
+    this.tag(field, 0);
+    this.varint(value);
   }
 
   fieldUint(field: number, value: number): void {
@@ -72,6 +136,15 @@ export class WireWriter {
       remaining = Math.floor(remaining / 128);
     }
     this.bytes.push(remaining);
+  }
+
+  private varintBigInt(value: bigint): void {
+    let remaining = value;
+    while (remaining >= 128n) {
+      this.bytes.push(Number(remaining & 0x7fn) | 0x80);
+      remaining >>= 7n;
+    }
+    this.bytes.push(Number(remaining));
   }
 }
 
@@ -108,6 +181,34 @@ export class WireReader {
     } catch {
       throw new RemoteAgentProtocolDecodeError("protobuf string is not valid UTF-8");
     }
+  }
+
+  int64(): bigint {
+    let value = 0n;
+    for (let index = 0; index < 10; index += 1) {
+      if (this.offset >= this.bytes.length) {
+        throw new RemoteAgentProtocolDecodeError("protobuf int64 varint is truncated");
+      }
+      const byte = this.bytes[this.offset++]!;
+      if (index === 9 && byte > 1) {
+        throw new RemoteAgentProtocolDecodeError("protobuf int64 varint overflows 64 bits");
+      }
+      value |= BigInt(byte & 0x7f) << BigInt(index * 7);
+      if ((byte & 0x80) === 0) return BigInt.asIntN(64, value);
+    }
+    throw new RemoteAgentProtocolDecodeError("protobuf int64 varint is too long");
+  }
+
+  fixed32(): number {
+    if (this.bytes.length - this.offset < 4) {
+      throw new RemoteAgentProtocolDecodeError("protobuf fixed32 field is truncated");
+    }
+    const value = new DataView(this.bytes.buffer, this.bytes.byteOffset + this.offset, 4).getUint32(
+      0,
+      true,
+    );
+    this.offset += 4;
+    return value;
   }
 
   uint(): number {

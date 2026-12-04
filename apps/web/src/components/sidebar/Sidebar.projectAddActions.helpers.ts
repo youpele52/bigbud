@@ -1,5 +1,9 @@
 import type { ProviderRuntimeLocation } from "../../lib/providerExecutionTargets";
 import type { RemoteWorkspaceDraft } from "./Sidebar.remoteWorkspaces.logic";
+import {
+  normalizeSshWorkspaceRoot,
+  sshWorkspaceRootRefusal,
+} from "@bigbud/shared/remoteWorkspaceRoot";
 
 export type RemoteWorkspaceField =
   | "displayName"
@@ -39,8 +43,13 @@ export function createRemoteWorkspaceFieldErrors(
       errors.port = "Port must be a whole number between 1 and 65535.";
     }
   }
+  // Judged as it will be saved: trailing slashes are trimmed on save.
+  const rootRefusal = sshWorkspaceRootRefusal(normalizeSshWorkspaceRoot(draft.workspaceRoot));
   if (draft.workspaceRoot.trim().length === 0) {
     errors.workspaceRoot = "Choose a folder or enter the remote workspace path.";
+  } else if (rootRefusal) {
+    // The SSH owner refuses this root for every request: never save a workspace there.
+    errors.workspaceRoot = rootRefusal;
   }
   return errors;
 }

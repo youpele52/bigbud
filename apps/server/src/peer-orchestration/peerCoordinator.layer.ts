@@ -35,6 +35,9 @@ import {
   peerCoordinatorKeyDirectory,
   scanPeerHostKeys,
 } from "./peerCoordinator.transport.ts";
+import { sshOwnerStateDirectory } from "../ssh/sshOwnerProductionClient.launch.ts";
+import { readSshOwnerProductionOwner } from "../ssh/sshOwnerProductionRegistry.ts";
+import { makeProductionPeerOwnerAdapters } from "./peerCoordinator.owner.production.ts";
 import type { PeerPairingDeps } from "./peerPairing.ts";
 
 export interface PeerCoordinatorRegistration {
@@ -52,13 +55,22 @@ export const PeerCoordinatorLive = Layer.effectDiscard(
     const config = yield* ServerConfig;
     const identity = yield* Effect.serviceOption(RemoteBackendIdentityService);
     const engine = yield* OrchestrationEngineService;
-    const keyDirectory = peerCoordinatorKeyDirectory(config.stateDir);
+    const pairings = yield* PeerPairingRepository;
+    // U24: the live production owner holds the coordinator key and the host-key
+    // pins; peer relay, key and host inspection go through it and refuse typed
+    // while it is unavailable. There is no TypeScript SSH fallback.
+    const production = makeProductionPeerOwnerAdapters({
+      owner: readSshOwnerProductionOwner,
+      getPairing: (pairingId) => Effect.runPromise(pairings.get(pairingId)),
+    });
+    const keyDirectory = peerCoordinatorKeyDirectory(sshOwnerStateDirectory(config.stateDir));
+    const adapters = production;
     const deps: PeerCoordinatorDeps = {
       coordinatorAuthorityId: Option.isSome(identity) ? identity.value.authority.authorityId : null,
       dispatches: yield* PeerDispatchRepository,
       requests: yield* PeerDispatchRequestRepository,
-      pairings: yield* PeerPairingRepository,
-      transport: makeSshPeerTransport({ keyDirectory }),
+      pairings,
+      transport: makeSshPeerTransport({ owner: adapters.relayOwner }),
       deliver: makeEnginePeerDeliver(engine),
       callerRuntimeMode: (threadId) =>
         loadPeerChildThread(engine, threadId).pipe(
@@ -80,7 +92,17 @@ export const PeerCoordinatorLive = Layer.effectDiscard(
         coordinator: deps,
         keyDirectory,
         kick: service.kick,
-        scanHostKeys: scanPeerHostKeys,
+        peerOwner: adapters.keyOwner,
+        hostKeyOwner: adapters.hostKeyOwner,
+        ensureKey: async (_directory: string) => ({
+          publicKey: {
+            fingerprint: (await adapters.keyOwner.ensurePeerCoordinatorKey()).fingerprint,
+          },
+        }),
+        scanHostKeys: (host: string, port: number) =>
+          scanPeerHostKeys(adapters.hostKeyOwner, host, port),
+        approvePin: production.approvePin,
+        revokePin: production.revokePin,
       },
     };
     setThreadPeerToolHandler(service);

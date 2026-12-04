@@ -81,7 +81,6 @@ describe("ChatHeader", () => {
     onAddProjectScript: async () => undefined,
     onDeleteProjectScript: async () => undefined,
     onOpenOrchestra: () => undefined,
-    onOpenTerminal: () => undefined,
     onSelectTerminalLayout: () => undefined,
     onTogglePlanCard: () => undefined,
     onRunProjectScript: () => undefined,
@@ -96,6 +95,10 @@ describe("ChatHeader", () => {
     sidebarToggleShortcutLabel: null,
     terminalLayoutMode: "chat-only",
   } as const;
+
+  it("omits the transfer shortcut when nothing is active", () => {
+    expect(renderHeader()).not.toContain('aria-label="Transfers"');
+  });
 
   it("renders the sidebar toggle and the right panel toggle", () => {
     const markup = renderHeader();
@@ -120,6 +123,17 @@ describe("ChatHeader", () => {
     expect(renderHeader({}, true)).not.toContain(columnGrid);
     mockIsElectron = false;
     expect(renderHeader({}, false)).not.toContain(columnGrid);
+  });
+
+  it("renders the full project and thread labels with the settings-style chevron", () => {
+    const activeThreadTitle = "A long thread title that should only truncate when space runs out";
+    const markup = renderHeader({ activeProjectName: "Project Alpha", activeThreadTitle });
+    const heading = markup.match(/<h2\b.*?<\/h2>/)?.[0];
+
+    expect(heading).toContain('title="Project Alpha">Project Alpha<');
+    expect(heading).toContain("lucide-chevron-right");
+    expect(heading).toContain(`title="${activeThreadTitle}">${activeThreadTitle}<`);
+    expect(renderHeader().match(/<h2\b.*?<\/h2>/)?.[0]).not.toContain("lucide-chevron-right");
   });
 
   it("keeps session management out of the chat header", () => {

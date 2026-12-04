@@ -1,16 +1,23 @@
+import { readNativeApi } from "../rpc/nativeApi";
 import { ThreadId } from "@bigbud/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
 import { toastManager } from "../components/ui/toast";
+import { terminalAgentName } from "../components/terminal/terminalAgentIcons";
 import { useSettings } from "../hooks/useSettings";
 import { useStore } from "../stores/main";
+import { terminalEventBufferKey, useTerminalStateStore } from "../stores/terminal";
 import { showSystemThreadNotification } from "./systemNotification";
 import {
   buildTerminalFinishedCopy,
   terminalFinishedNotificationKey,
 } from "./terminalFinished.logic";
 import { onTerminalWorkActivity } from "./terminalWorkEvents";
+import {
+  navigateToTerminalFinished,
+  terminalFinishedPaneTarget,
+} from "./terminalFinished.navigation";
 
 /**
  * Toast and desktop notification for finished terminal work, following task completions: the
@@ -35,8 +42,18 @@ export function TerminalFinishedNotifications() {
       if (notified.has(key)) return;
       notified.add(key);
       if (notified.size > 256) notified.delete(notified.values().next().value!);
+      const threadId = ThreadId.makeUnsafe(item.threadId);
       const threadTitle = useStore.getState().sidebarThreadsById[item.threadId]?.title;
-      const copy = buildTerminalFinishedCopy(finished, threadTitle);
+      const terminalState = useTerminalStateStore.getState();
+      const paneLabel =
+        terminalState.terminalLabelOverridesByThreadId[threadId]?.[finished.terminalId];
+      const provider =
+        terminalState.terminalAgentProviderByKey[
+          terminalEventBufferKey(threadId, finished.terminalId)
+        ];
+      const providerName = provider ? terminalAgentName(provider) : undefined;
+      const copy = buildTerminalFinishedCopy(finished, threadTitle, paneLabel, providerName);
+      const target = terminalFinishedPaneTarget(finished);
       const current = settingsRef.current;
       if (current.enableTaskCompletionToasts) {
         toastManager.add({
@@ -47,7 +64,23 @@ export function TerminalFinishedNotifications() {
           actionProps: {
             children: "View",
             onClick: () => {
-              void navigateRef.current({ to: "/$threadId", params: { threadId: item.threadId } });
+              const terminal = readNativeApi()?.terminal;
+              const snapshot = terminal?.snapshot;
+              void navigateToTerminalFinished({
+                threadId: item.threadId,
+                ...(target ? { target } : {}),
+                ...(snapshot
+                  ? {
+                      readSnapshot: (thread, pane) =>
+                        snapshot({ threadId: thread, terminalId: pane }),
+                    }
+                  : {}),
+                hydrateSnapshot: (value) =>
+                  useTerminalStateStore.getState().hydrateTerminalAgentFromSnapshot(value),
+                navigate: (threadId) =>
+                  navigateRef.current({ to: "/$threadId", params: { threadId } }),
+                readState: () => useTerminalStateStore.getState(),
+              }).catch(() => undefined);
             },
           },
         });

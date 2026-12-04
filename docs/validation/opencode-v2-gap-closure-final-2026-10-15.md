@@ -1,11 +1,15 @@
-# OpenCode V2 gap closure: final ledger (DRAFT)
+# OpenCode V2 gap closure: final ledger
 
 ## Status
 
-**DRAFT, written on 2026-10-15 before G1 and G3.**
+**Final, closed by user decision on 28 November 2026. Scope: macOS ARM64 shared-service mode only.**
 
-- **Code green (this tree):** see "Commands" below.
-- **Implementation/Plan green:** NO. The 2.0.29 qualification (G1) has not been executed, the live turn (G3) has not been executed, and the G4 independent reviews have not run.
+- **Decision of 24 October 2026:** release qualification no longer drives provider status ([2.1.4 retarget record](opencode-v2-native-qualification-2.1.4-2026-10-24.md#provider-status-no-longer-depends-on-qualification)). A shared service at or above the supported client version reports green "ready"; live turns were verified that day.
+- **Decision of 28 November 2026:** the gap closure is closed without the CI-provisioned native qualification run (G1) and without the three G4 reviews. `V2_NATIVE_RELEASE_QUALIFICATIONS` (`NativeCompatibility.qualification.registry.ts`) and the isolation approvals stay empty **by decision**, not because a run failed. Items 2 and 3 below are therefore closed as not pursued, not as passed.
+- **Since this ledger was drafted:** the CLI maintenance commands take the state-directory lock (`apps/server/src/cli/cli.backendLock.ts`, used by `canonical-thread-cleanup`, `canonical-event-compaction` and `legacy-orphan-recovery`; test `apps/server/src/startup/cli.stateLock.test.ts`), which settles open decision 8 below. The Phase 4.1 retirements below are in the committed tree.
+- **Out of scope:** Windows and Linux stay deferred in the [native qualification plan](../plans/2026-10-15-opencode-v2-windows-linux-native-qualification-plan.md).
+
+The tables below are the record written on 2026-10-15, before G1 and G3; their "Pending" cells are historical and are resolved by the decisions above.
 
 Plan: [gap-closure plan](../plans/2026-10-15-opencode-v2-gap-closure-plan.md), including its "Amendment 2026-10-15 (implementation findings)".
 
@@ -118,7 +122,9 @@ Leg 7 rerun after the independent review fixes (same commands, uncommitted tree 
 | LOW      | Settlement diagnostics used `Effect.runFork` on the default logger                                                                                                     | Adapter binds its services; the helper uses `Effect.runForkWith`                                                                                                                                                                                                          | `Runtime.settlement.log.test.ts`                                                                                                      |
 | LOW      | Stale "suite-v1" test title                                                                                                                                            | Renamed to "current suite revision"                                                                                                                                                                                                                                       | `NativeCompatibility.qualification.test.ts`                                                                                           |
 
-## Remaining user actions (exact)
+## Remaining user actions (historical, as of 2026-10-15)
+
+Superseded by the 28 November 2026 decision: these actions are no longer required for this plan.
 
 1. **A3:** accept GitHub-hosted `macos-15` runners for qualification, or provide a local VM.
 2. **G1 provision:** push the committed tree to `task/opencode-v2-qualify-<name>`. Download the `provision` artifact. Commit `approval.json` into `SharedService.native.isolation.approvals.ts` and the runner record as `docs/validation/opencode-v2-qualification-runner-<date>.json`.
@@ -148,4 +154,4 @@ Consolidated on 22 October, 2026 from the superseded automatic-setup v3 and Phas
 - Turbo-managed instruction formatting churn was handled in Phase 0 by the root `agentGuidance: false` setting, preserving the managed block; later invocation followed by format-check passed. The earlier 12 October root-check ledger was only a baseline repair/test checkpoint, not a present-tree certificate.
 - Fifty V2 skipped tests in that historical selection were explicit native/platform gates, not passes. G0 was accepted with the Cargo path caveat; overall implementation remained incomplete and independent G4 review outstanding. No retail binary, user daemon/configuration or billed native prompt was exercised by Phase 0. External logs were `/Users/youpele/.claude/jobs/332f2aea/tmp/{p05-*,root-test,root-test-2}.log`.
 
-Current release status remains the draft gate table and remaining user actions above. Old freezes and local green checks do not replace final-SHA validation, real qualification, live-turn evidence or independent review.
+Release status is set by the 28 November 2026 decision in the Status section. Old freezes and local green checks here are historical observations; they are not a substitute for a real qualification run, which was not pursued by decision.

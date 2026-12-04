@@ -1,6 +1,6 @@
 use super::{
-    AgentSession, admission, io_helpers::broadcast_response, job_lifecycle, serve_connection,
-    signals,
+    AgentSession, Shared, admission, host_runtime::HostRuntime, io_helpers::broadcast_response,
+    job_lifecycle, policy_loop, policy_loop::SupervisorOptions, serve_connection, signals,
 };
 use crate::workspace_watch_event_frame;
 use bigbud_workspace_watch::WorkspaceWatchRegistry;
@@ -11,14 +11,39 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 pub fn run_supervisor(session: AgentSession, socket_path: &Path) -> io::Result<()> {
+    run_supervisor_with(session, socket_path, SupervisorOptions::default())
+}
+
+/// Runs the supervisor. A session with terminal lifecycle enabled also gets the host runtime:
+/// connected owners, the snapshot worker and the policy loop (plan R5).
+pub fn run_supervisor_with(
+    session: AgentSession,
+    socket_path: &Path,
+    options: SupervisorOptions,
+) -> io::Result<()> {
     let _cleanup = crate::pty::CleanupOwner::start()?;
+    let runtime = session
+        .terminal_host()
+        .map(HostRuntime::start)
+        .transpose()?;
     let listener = UnixListener::bind(socket_path)?;
     std::fs::set_permissions(socket_path, std::fs::Permissions::from_mode(0o700))?;
     let bound = signals::BoundSocket::capture(socket_path)?;
     let sessions = Arc::new(Mutex::new(session));
     // Installed before any connection can spawn a PTY child.
     signals::spawn(signals::install()?, Arc::clone(&sessions), bound)?;
+    if let Some(runtime) = &runtime {
+        policy_loop::spawn(Arc::clone(&sessions), Arc::clone(runtime), options)?;
+    }
     let subscribers = Arc::new(Mutex::new(HashMap::new()));
+    // Agent-hook status frames go to the PTY's current subscribers, like its output.
+    #[cfg(unix)]
+    {
+        let status_subscribers: super::Subscribers = Arc::clone(&subscribers);
+        crate::terminal_hook_remote::set_status_sink(Box::new(move |pty_id, frame| {
+            let _ = broadcast_response(&status_subscribers, pty_id, frame);
+        }));
+    }
     let watch_subscribers = Arc::new(Mutex::new(HashMap::new()));
     let watch_sink = Arc::clone(&watch_subscribers);
     let watchers = Arc::new(WorkspaceWatchRegistry::new(move |event| {
@@ -41,20 +66,15 @@ pub fn run_supervisor(session: AgentSession, socket_path: &Path) -> io::Result<(
                 continue;
             }
         };
-        let sessions = Arc::clone(&sessions);
-        let subscribers = Arc::clone(&subscribers);
-        let watch_subscribers = Arc::clone(&watch_subscribers);
-        let watchers = Arc::clone(&watchers);
+        let shared = Shared {
+            sessions: Arc::clone(&sessions),
+            subscribers: Arc::clone(&subscribers),
+            watch_subscribers: Arc::clone(&watch_subscribers),
+            watchers: Arc::clone(&watchers),
+            runtime: runtime.clone(),
+        };
         std::thread::spawn(move || {
-            if let Err(error) = serve_connection(
-                stream,
-                sessions,
-                subscribers,
-                watch_subscribers,
-                watchers,
-                writer,
-                handshake,
-            ) {
+            if let Err(error) = serve_connection(stream, shared, writer, handshake) {
                 eprintln!("bigbud remote agent supervisor connection ended: {error}");
             }
         });

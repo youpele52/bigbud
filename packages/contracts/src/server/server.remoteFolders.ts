@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { ExecutionTargetId, TrimmedNonEmptyString } from "../core/baseSchemas";
+import { SshErrorInfo } from "./server.sshErrorDetails";
 
 /** Lists folders on an SSH target over plain SSH, so it works before a remote agent exists. */
 export const ServerListRemoteFoldersInput = Schema.Struct({
@@ -29,6 +30,24 @@ export class ServerListRemoteFoldersError extends Schema.TaggedErrorClass<Server
   "ServerListRemoteFoldersError",
   {
     message: TrimmedNonEmptyString,
+    code: Schema.optional(
+      Schema.Literals([
+        "sshOwnerUnavailable",
+        "sshConfigUnsupported",
+        "sshAliasChanged",
+        "sshRouteUnavailable",
+        "sshHostKeyChanged",
+        "sshTrustStoreReadOnly",
+        "sshAuthenticationRejected",
+        "sshTransportLost",
+        "sshSessionQuota",
+        "sshWindowsPasswordUnsupported",
+        "sshKeyboardInteractiveUnsupported",
+        "sshOwnerRetirementUnverified",
+      ]),
+    ),
+    /** SSH reason and specifics; `message` itself is value-free. */
+    ssh: Schema.optional(SshErrorInfo),
     cause: Schema.optional(Schema.Defect),
   },
 ) {}

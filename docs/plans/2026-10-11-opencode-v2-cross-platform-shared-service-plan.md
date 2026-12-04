@@ -1,7 +1,9 @@
 # OpenCode V2 cross-platform shared-service compatibility
 
+> **Status: Superseded by [API-first plan](2026-10-11-opencode-v2-api-client-integration-plan.md)** (28 November 2026). The Windows metadata prototype was blocked. Windows and Linux native work is now deferred in the [native qualification plan](2026-10-15-opencode-v2-windows-linux-native-qualification-plan.md).
+
 **Date:** 11 October, 2026
-**Status:** Windows metadata prototype measured and blocked — production containment retained; complete candidate discovery and independent security approval remain gates.
+**Earlier status:** Windows metadata prototype measured and blocked — production containment retained; complete candidate discovery and independent security approval remain gates.
 **Owner:** implementation specialist; parent session owns independent plan review
 
 **Superseded boundary:** the approved [API-first plan](2026-10-11-opencode-v2-api-client-integration-plan.md) replaces physical DB equivalence with consent-gated logical history and exact retained-ID verification. The failed Windows evidence below is preserved; it is not a pass for the new architecture. See its [separate ledger](../validation/opencode-v2-api-client-2026-10-11.md).

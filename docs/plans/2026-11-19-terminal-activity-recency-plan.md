@@ -1,7 +1,7 @@
 # Terminal activity: recency and finished work in Inyosira
 
-**Status:** Ready for implementation (all open questions decided by the user on 19 November 2026;
-ownership investigation and the phase 3 spike recorded below)
+> **Status: Implemented** (28 November 2026). Phases 1–3 are committed (`949dca4e84`, with the terminal icon follow-up `d56720b52e`). Remaining: the items under Pending live verification.
+
 **Date:** 19 November 2026
 **Related:** [Inyosira mode](2026-10-30-inyosira-mode-plan.md),
 [Inyosira Rust organiser](2026-11-05-inyosira-rust-organiser-plan.md),

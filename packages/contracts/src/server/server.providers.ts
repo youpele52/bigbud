@@ -47,6 +47,8 @@ export const ServerProviderModel = Schema.Struct({
   name: TrimmedNonEmptyString,
   isCustom: Schema.Boolean,
   capabilities: Schema.NullOr(ModelCapabilities),
+  /** Native catalog directory when effort evidence is workspace-specific. */
+  effortCatalogDirectory: Schema.optional(TrimmedNonEmptyString),
   /** Sub-provider group label for display grouping (e.g. "Anthropic", "OpenAI"). Optional — only set by aggregator providers like OpenCode. */
   group: Schema.optional(TrimmedNonEmptyString),
   /** Sub-provider ID for routing (e.g. "openrouter", "google"). Used by the adapter to send the correct providerID in API calls. */
@@ -184,6 +186,14 @@ export const CliProxyVersion = Schema.Struct({
 });
 export type CliProxyVersion = typeof CliProxyVersion.Type;
 
+/** How a provider adapter handles a model change on an existing session. */
+export const ServerProviderSessionModelSwitch = Schema.Literals([
+  "in-session",
+  "restart-session",
+  "unsupported",
+]);
+export type ServerProviderSessionModelSwitch = typeof ServerProviderSessionModelSwitch.Type;
+
 export const ServerProvider = Schema.Struct({
   provider: ProviderKind,
   /** Explicit isolated development composition, never a public-release availability flag. */
@@ -236,6 +246,11 @@ export const ServerProvider = Schema.Struct({
   supportsAttachments: Schema.optional(Schema.Boolean),
   /** Per-subagent Stop is available (Stop-all is separate and unchanged). */
   subagentStop: Schema.optional(Schema.Boolean),
+  /**
+   * The adapter's session model-switch capability. Absent (older servers) means no
+   * client-side restriction; `unsupported` pins a started session to its model.
+   */
+  sessionModelSwitch: Schema.optional(ServerProviderSessionModelSwitch),
   turnControl: Schema.optional(
     Schema.Struct({
       nativeSteer: Schema.Boolean,

@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 use std::io::Cursor;
 
-use bigbud_desktop_supervisor::{DEFAULT_MAX_FRAME_BYTES, canonical_batch_id, read_frame, v1};
+use bigbud_desktop_supervisor::{
+    DEFAULT_MAX_FRAME_BYTES, canonical_batch_id, read_frame, v1, write_frame,
+};
 
 fn fixtures() -> HashMap<&'static str, &'static str> {
     include_str!("../../../protocol/desktop-supervisor/fixtures/v1.frames")
@@ -76,6 +78,35 @@ fn heartbeat_suspended_millis_is_additive_and_backward_compatible() -> Result<()
         if heartbeat.monotonic_millis != 42 || heartbeat.suspended_millis != expected_suspended {
             return Err(format!("fixture {name} decoded as {heartbeat:?}"));
         }
+    }
+    Ok(())
+}
+
+#[test]
+fn metrics_link_state_is_additive_and_matches_the_shared_vector() -> Result<(), String> {
+    let fixtures = fixtures();
+    let expected = v1::Frame {
+        payload: Some(v1::frame::Payload::MetricsSnapshot(v1::MetricsSnapshot {
+            consumers: Vec::new(),
+            link_state: v1::LinkState::Suspect as i32,
+            link_silence_ms: 15_000,
+        })),
+    };
+    let encoded = decode_hex(fixtures["metrics_link_suspect"])?;
+    let decoded = read_frame(&mut Cursor::new(encoded.clone()), DEFAULT_MAX_FRAME_BYTES)
+        .map_err(|error| error.to_string())?;
+    if decoded.as_ref() != Some(&expected) {
+        return Err(format!("metrics_link_suspect decoded as {decoded:?}"));
+    }
+    let mut written = Vec::new();
+    write_frame(&mut written, &expected, DEFAULT_MAX_FRAME_BYTES)
+        .map_err(|error| error.to_string())?;
+    if written != encoded {
+        return Err("metrics_link_suspect does not match the Rust encoding".to_owned());
+    }
+    let legacy = v1::MetricsSnapshot::default();
+    if legacy.link_state() != v1::LinkState::Unspecified {
+        return Err("a pre-1.5 snapshot must decode as an unknown link state".to_owned());
     }
     Ok(())
 }

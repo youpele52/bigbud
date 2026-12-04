@@ -1,5 +1,7 @@
 # Terminal owner pure-contract implementation handoff
 
+> **Status: Implemented (pure contract models only)** (28 November 2026). The models in `packages/contracts/src/terminal-owner/` and `packages/shared/src/terminalOwner/` were committed in 89c8db2822 (17 October 2026). The runtime owner they prepared for was never built; the [terminal lifecycle plan](2026-11-21-terminal-lifecycle-plan.md) replaced the local-owner design.
+
 ## Scope and gates
 
 - Latest authoritative instruction: Windows and POSIX wrapper source P2s are independently closed (real Windows remains UNRUN). Correct the clean-checkout P1 by provisioning portable fresh verified fixtures offline from standard installed locked bundles, using the explicitly approved exact test-only `@xterm/headless@6.0.0` devDependency plus the existing browser6.0.0 workspace dependency. Scripts package/lock and known prototype generator/verifier/runtime-fingerprint/test-fixture edits are authorized; compiler policy must match the declared Bun1.3.9/^1.3.9 project without a root toolchain bump. Also correct descendant readiness under parent workspace load. Preserve native/auth/models/frontend/codec fidelity, planner-read schema/state/pages and the parent's two fixed-arena timeout-only edits. No main-plan/security-spec edits, publication, extra dependencies or root full-suite duplicate/poll.

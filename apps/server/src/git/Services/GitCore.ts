@@ -15,9 +15,12 @@ import type {
   GitCreateBranchResult,
   GitCreateWorktreeInput,
   GitCreateWorktreeResult,
+  GitDiscardSelection,
   GitFetchResult,
   GitGetCommitDetailsInput,
   GitGetCommitDetailsResult,
+  GitGetCommitFileDiffInput,
+  GitGetCommitFileDiffResult,
   GitInitInput,
   GitListBranchesInput,
   GitListBranchesResult,
@@ -36,6 +39,7 @@ import type { GitCommandError } from "@bigbud/contracts";
 
 import type { ExecuteGitInput, ExecuteGitResult } from "./GitCore.execution.ts";
 export type { ExecuteGitInput, ExecuteGitResult, ExecuteGitProgress } from "./GitCore.execution.ts";
+export type { GitDiscardSelection };
 
 export interface GitOperationOptions {
   readonly operationId?: string | undefined;
@@ -257,11 +261,16 @@ export interface GitCoreShape {
   ) => Effect.Effect<GitListCommitsResult, GitCommandError>;
 
   /**
-   * Read commit metadata and patch details for a specific commit.
+   * Read commit metadata and the changed-file list for a specific commit.
    */
   readonly getCommitDetails: (
     input: GitGetCommitDetailsInput,
   ) => Effect.Effect<GitGetCommitDetailsResult, GitCommandError>;
+
+  /** One file's patch of one commit, capped per file (typed `tooLarge`, not an error). */
+  readonly getCommitFileDiff: (
+    input: GitGetCommitFileDiffInput,
+  ) => Effect.Effect<GitGetCommitFileDiffResult, GitCommandError>;
 
   /**
    * Read the current working tree patch, optionally scoped to a single file.
@@ -288,13 +297,12 @@ export interface GitCoreShape {
     operationId?: string,
   ) => Effect.Effect<GitFetchResult, GitCommandError>;
 
-  /**
-   * Discard all working tree changes (reset to HEAD).
-   */
+  /** Discard working tree changes: everything tracked, or only a validated `selection`. */
   readonly discardChanges: (
     cwd: string,
     executionTargetId?: string,
     operationId?: string,
+    selection?: GitDiscardSelection,
   ) => Effect.Effect<void, GitCommandError>;
 
   /**

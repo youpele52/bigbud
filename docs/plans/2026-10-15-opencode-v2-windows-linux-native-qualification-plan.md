@@ -1,7 +1,9 @@
 # OpenCode V2 Windows and Linux native qualification (deferred follow-up)
 
+> **Status: Deferred** (28 November 2026). The triggers below have not been met. Windows clients were later dropped for the remote backend, which does not change this local native deferral.
+
 **Date:** 15 October, 2026
-**Status:** Deferred
+**Earlier status:** Deferred
 **Owner:** OpenCode V2 provider maintainers
 
 This is the named follow-up required by the [gap-closure plan](./2026-10-15-opencode-v2-gap-closure-plan.md) Phase 4.6. The first release scope is macOS ARM64 shared-service mode (assumption A1 there). Native execution on Windows (D1) and Linux (D2) is out of scope until the triggers below are met. The table is copied verbatim from the gap-closure plan, so the owners and triggers stay authoritative there.

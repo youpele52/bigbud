@@ -31,6 +31,46 @@ const empty: RemoteAgentHostConnectionState = {
   remoteConnections: {},
 };
 
+describe("buildRemoteAgentHosts with mixed target forms", () => {
+  const STRUCTURED = "ssh:host=46.225.127.53&user=root&auth=ssh-key&transport=agent";
+  const ALIAS_PASSWORD = "ssh:host=dev-1&auth=password&transport=agent";
+  const ALIAS_DIRECT = "ssh:host=dev-1&auth=ssh-key&transport=direct-ssh";
+  const BARE_ALIAS = "ssh:dev-2";
+  const PORT_2222 = "ssh:host=46.225.127.53&user=root&port=2222&auth=ssh-key&transport=agent";
+
+  it("lists every distinct host once, whatever form its workspaces were saved with", () => {
+    const hosts = buildRemoteAgentHosts(
+      [
+        project("clawded", STRUCTURED),
+        project("dev 1", ALIAS_PASSWORD, { cwd: "/root/DevWorld" }),
+        project("dev 1 api", ALIAS_DIRECT),
+        project("two", BARE_ALIAS),
+        project("other port", PORT_2222),
+      ],
+      { ...empty, verifiedExecutionTargetIds: { [STRUCTURED]: true } },
+    );
+    expect(hosts.map((host) => [host.hostLabel, host.connected, host.projects.length])).toEqual([
+      ["root@46.225.127.53", true, 1],
+      ["root@46.225.127.53:2222", false, 1],
+      ["dev-1", false, 2],
+      ["dev-2", false, 1],
+    ]);
+  });
+
+  it("acts through a connected target first, then the remote agent target", () => {
+    const [disconnected] = buildRemoteAgentHosts(
+      [project("a", ALIAS_DIRECT), project("b", ALIAS_PASSWORD)],
+      empty,
+    );
+    expect(disconnected!.target).toBe(ALIAS_PASSWORD);
+    const [connected] = buildRemoteAgentHosts(
+      [project("a", ALIAS_DIRECT), project("b", ALIAS_PASSWORD)],
+      { ...empty, verifiedExecutionTargetIds: { [ALIAS_DIRECT]: true } },
+    );
+    expect(connected).toMatchObject({ target: ALIAS_DIRECT, connected: true });
+  });
+});
+
 describe("buildRemoteAgentHosts", () => {
   it("lists every remote host of both transports once, skipping local and deleting projects", () => {
     const hosts = buildRemoteAgentHosts(

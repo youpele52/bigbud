@@ -1,7 +1,9 @@
 # OpenCode V2 shared service and compatible runtime plan
 
+> **Status: Implemented** (28 November 2026). Guarded borrowing of the installed OpenCode V2 service landed in 9edc92c5cf (10 October 2026) and the `SharedService.*` modules are in production. Automatic native service startup was deliberately not built, and Windows/Linux qualification is deferred to the [native qualification plan](2026-10-15-opencode-v2-windows-linux-native-qualification-plan.md).
+
 **Date:** 9 October, 2026
-**Status:** In progress — Ready for implementation
+**Earlier status:** In progress — Ready for implementation
 **Owner:** implementation specialist; parent owns final integration/review
 
 ## Summary

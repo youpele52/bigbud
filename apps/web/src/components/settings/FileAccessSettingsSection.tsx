@@ -14,7 +14,8 @@ import { fileAccessServerPatch } from "../../hooks/useSettings.fileAccessMirror"
 import { probeFileAccessLevel } from "../../hooks/useSettings.fileAccessProbe";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { SETTINGS_ANCHORS, SettingsAnchorLink, useSettingsAnchorTarget } from "./settingsAnchor";
+import { SettingsAnchorLink, useSettingsAnchorTarget } from "./settingsAnchor";
+import { SETTINGS_ANCHORS } from "./settingsAnchor.ids";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 import { readNativeApi } from "../../rpc/nativeApi";
 

@@ -1,0 +1,13 @@
+[package]
+name = "bigbud-terminal-hooks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+getrandom = "0.3.4"
+socket2 = "0.6.5"
+
+[lints]
+workspace = true

@@ -2,6 +2,7 @@ import type { SessionConfig, SessionFsConfig, Tool, ToolResultObject } from "@gi
 
 import { createRemoteWorkspaceSessionFsBridge } from "../../../remote-workspace-bridge/remoteWorkspaceSessionFsBridge.ts";
 import type { RemoteWorkspaceReadinessProbe } from "../../../remote-workspace-bridge/remoteWorkspaceReadiness.ts";
+import type { SessionFsOwnerCapability } from "../../../remote-workspace-bridge/remoteWorkspaceSessionFsBridge.ownerProvider.ts";
 import {
   runToolCommand,
   resolveToolTransportTarget,
@@ -46,6 +47,8 @@ function normalizeRemoteCommandResult(output: string, exitCode: number): ToolRes
 }
 
 function createRemoteBashTool(workspaceTarget: WorkspaceTarget): Tool<{ command: string }> {
+  // A direct SSH workspace runs this through the owner's provider workspace
+  // shell grant (no stdin, PTY or environment); see `toolTransport.ssh.ts`.
   const transportTarget = resolveToolTransportTarget(workspaceTarget);
   return {
     name: "bash",
@@ -90,6 +93,7 @@ export interface CopilotRemoteWorkspaceBridge {
 export async function createCopilotRemoteWorkspaceBridge(
   workspaceTarget: WorkspaceTarget,
   readinessProbe?: RemoteWorkspaceReadinessProbe,
+  sessionFsOwner?: SessionFsOwnerCapability,
 ): Promise<CopilotRemoteWorkspaceBridge> {
   const bridge = await createRemoteWorkspaceSessionFsBridge(
     workspaceTarget,
@@ -100,6 +104,7 @@ export async function createCopilotRemoteWorkspaceBridge(
       "",
     ],
     readinessProbe,
+    sessionFsOwner,
   );
 
   return {

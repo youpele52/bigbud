@@ -1,3 +1,8 @@
+import {
+  remoteAgentPtyCreateLifecycleFields,
+  type RemoteAgentPtyCreateDefaults,
+} from "./remoteAgentPtyClient.lifecycle.ts";
+import { relativeToRemoteWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 import { createHash } from "node:crypto";
 import posixPath from "node:path/posix";
 
@@ -61,10 +66,11 @@ function resolveRemotePtyCwd(root: string, cwd: string | undefined): string {
       ? posixPath.resolve(cwd)
       : posixPath.resolve(normalizedRoot, cwd)
     : normalizedRoot;
-  if (resolved !== normalizedRoot && !resolved.startsWith(`${normalizedRoot}/`)) {
+  const relative = relativeToRemoteWorkspaceRoot(normalizedRoot, resolved);
+  if (relative === null) {
     throw new Error(`Remote PTY cwd escapes workspace root: ${cwd}`);
   }
-  return resolved === normalizedRoot ? "" : posixPath.relative(normalizedRoot, resolved);
+  return relative;
 }
 
 export async function createRemoteAgentWorkspacePty(
@@ -77,11 +83,19 @@ export async function createRemoteAgentWorkspacePty(
     readonly cols: number;
     readonly rows: number;
     readonly environment?: ReadonlyArray<{ readonly name: string; readonly value: string }>;
+    readonly agentHookFiles?: RemoteAgentPtyCreateDefaults["agentHookFiles"];
   },
   resolver: RemoteAgentPtyResolver,
 ): Promise<RemoteAgentPtyProcess> {
   const prepared = await prepareRemoteAgentWorkspacePty(input, resolver);
   return prepared.client.create({
+    ...(input.agentHookFiles
+      ? {
+          lifecycle: remoteAgentPtyCreateLifecycleFields(prepared.client.connection, {
+            agentHookFiles: input.agentHookFiles,
+          }),
+        }
+      : {}),
     workspaceHandle: prepared.workspaceHandle,
     cwd: resolveRemotePtyCwd(input.workspaceRoot, input.cwd),
     shell: input.command,
@@ -122,6 +136,7 @@ async function spawnRemotePty(
       cols: input.cols,
       rows: input.rows,
       environment: launch.environment,
+      ...(input.agentHookFiles ? { agentHookFiles: input.agentHookFiles } : {}),
     },
     resolver,
   );

@@ -1,5 +1,7 @@
 # OpenCode upgrade recovery implementation
 
+> **Status: Implemented** (28 November 2026). Committed in `faf78341b8` (8 November 2026). Original-profile recovery passed and the user confirmed the rebuilt packaged app works; see Final outcome.
+
 ## Goal
 
 Resolve the v3-to-v4 managed-plugin upgrade blocked by retained dead-backend owners and unchanged installation device renumbering. Preserve native history, uncertain receipts, foreign registrations, current consent and physical-settlement guarantees.

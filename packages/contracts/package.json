@@ -86,10 +86,17 @@
     "./server/server.sshConfig": "./src/server/server.sshConfig.ts",
     "./server/server.remoteFolders": "./src/server/server.remoteFolders.ts",
     "./server/server.sshHostTrust": "./src/server/server.sshHostTrust.ts",
+    "./server/server.sshKeyboardInteractive": "./src/server/server.sshKeyboardInteractive.ts",
+    "./server/server.sshProxyApproval": "./src/server/server.sshProxyApproval.ts",
+    "./server/server.sshConnectionState": "./src/server/server.sshConnectionState.ts",
+    "./server/server.sshErrorDetails": "./src/server/server.sshErrorDetails.ts",
     "./server/threadRetention": "./src/server/threadRetention.ts",
     "./search/*": "./src/search/*",
     "./workspace/project": "./src/workspace/project.ts",
+    "./workspace/projectEntryMutation": "./src/workspace/projectEntryMutation.ts",
+    "./workspace/projectReadPreview": "./src/workspace/projectReadPreview.ts",
     "./workspace/*": "./src/workspace/*",
+    "./transfer/*": "./src/transfer/*",
     "./server/*": "./src/server/*"
   },
   "scripts": {

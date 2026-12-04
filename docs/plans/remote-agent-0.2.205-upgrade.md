@@ -1,5 +1,7 @@
 # Local investigation: remote agent 0.2.205 → 0.2.207
 
+> **Status: Historical record** (28 November 2026). Local investigation of the 0.2.205 → 0.2.207 upgrade with a partial fix only; it was not resumed. Later runtime-update safety work is tracked in the [remote completion plan](2026-11-17-remote-completion-plan.md) (M3 safe runtime updates).
+
 ## Status
 
 Latest investigation: see **Isolated coexistence and the access-contract decision**

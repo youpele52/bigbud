@@ -25,9 +25,11 @@ import { openLinkFromClick } from "../../lib/openLink";
 import { resolveMarkdownFileLinkTarget, rewriteMarkdownFileUriHref } from "../../utils/markdown";
 import { SyntaxHighlightedCode } from "../chat/common/SyntaxHighlightedCode";
 import { openChatFileTarget } from "../chat/common/chatFileTargets";
+import { useFileOpenTarget } from "../files/fileOpenTarget.context";
 import { VscodeEntryIcon } from "../chat/common/VscodeEntryIcon";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { createSourcePositionPlugin, sourcePositionProps } from "./BaseMarkdown.sourcePositions";
+import { scrollMarkdownFragment } from "./BaseMarkdown.fragments";
 import { MarkdownTable } from "./MarkdownTable";
 
 export interface MarkdownAnchorClick {
@@ -169,8 +171,10 @@ export const BaseMarkdown = memo(function BaseMarkdown({
   onFileContextMenu,
   onAnchorClick,
 }: BaseMarkdownProps) {
+  const markdownRoot = useRef<HTMLDivElement>(null);
   const { resolvedTheme } = useTheme();
   const diffThemeName = resolveDiffThemeName(resolvedTheme);
+  const fileOpenTarget = useFileOpenTarget();
 
   const markdownText = useMemo(
     () => (preserveLineBreaks ? addHardBreaks(text) : text),
@@ -194,6 +198,10 @@ export const BaseMarkdown = memo(function BaseMarkdown({
             if (event.type === "auxclick" && event.button !== 1) return;
             event.preventDefault();
             event.stopPropagation();
+            if (href.startsWith("#")) {
+              if (markdownRoot.current) scrollMarkdownFragment(markdownRoot.current, href);
+              return;
+            }
             if (onAnchorClick) {
               onAnchorClick({ href, workspaceRoot: cwd });
               return;
@@ -216,7 +224,7 @@ export const BaseMarkdown = memo(function BaseMarkdown({
                 onAnchorClick({ href, workspaceRoot: cwd });
                 return;
               }
-              openChatFileTarget(targetPath, cwd);
+              openChatFileTarget(targetPath, cwd, "file", fileOpenTarget);
             }}
             onContextMenu={
               onFileContextMenu
@@ -262,7 +270,7 @@ export const BaseMarkdown = memo(function BaseMarkdown({
             onDoubleClick={(event) => {
               event.preventDefault();
               event.stopPropagation();
-              openChatFileTarget(targetPath, cwd);
+              openChatFileTarget(targetPath, cwd, "file", fileOpenTarget);
             }}
             onContextMenu={
               onFileContextMenu
@@ -332,7 +340,15 @@ export const BaseMarkdown = memo(function BaseMarkdown({
         return <TableCell {...props}>{children}</TableCell>;
       },
     }),
-    [cwd, diffThemeName, isStreaming, onAnchorClick, onFileContextMenu, resolvedTheme],
+    [
+      cwd,
+      diffThemeName,
+      fileOpenTarget,
+      isStreaming,
+      onAnchorClick,
+      onFileContextMenu,
+      resolvedTheme,
+    ],
   );
 
   const rehypePlugins = useMemo(
@@ -342,6 +358,7 @@ export const BaseMarkdown = memo(function BaseMarkdown({
 
   return (
     <div
+      ref={markdownRoot}
       className={cn(
         "chat-markdown w-full min-w-0 text-sm leading-relaxed text-foreground/80",
         className,

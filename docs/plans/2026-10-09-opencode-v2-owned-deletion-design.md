@@ -1,6 +1,8 @@
 # OpenCode V2 owned deletion and tombstones
 
-**Status: Draft — non-destructive persistence design specified; native-removal safety dependency unresolved.**
+> **Status: Deferred** (28 November 2026). Deferred as D5 in the [gap-closure plan](2026-10-15-opencode-v2-gap-closure-plan.md). No owned deletion or tombstone gate was built; only the native removal contract test (`Runtime.deletion.contract.native.test.ts`) exists.
+
+**Earlier status: Draft — non-destructive persistence design specified; native-removal safety dependency unresolved.**
 
 This implements the design investigation required by Phase E of the [completion plan](./2026-10-08-opencode-v2-preview-completion-plan.md). D7 already authorizes safe explicit owned deletion; another product approval is not required for that goal. This document does **not** authorize blanket profile/database/directory deletion, automatic resends, retention expiry, or Rust changes. Preserve exact 2.0.26 and all original AC1–AC8/D1–D8.
 

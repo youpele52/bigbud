@@ -17,7 +17,6 @@ import type { ThreadPr } from "./SidebarThreadRow";
 import type { Project } from "../../models/types";
 import type { SidebarThreadCountState } from "./SidebarRenderedProjectItem.types";
 import type { SidebarRemoteWorkspaceAddActionsOutput } from "./Sidebar.remoteWorkspaceAddActions.types";
-import type { PendingDisconnectConfirmation } from "./Sidebar.projectActions.connection.logic";
 
 export type SidebarProjectSnapshot = Project & {
   expanded: boolean;
@@ -175,6 +174,7 @@ export interface SidebarState {
   cancelAddProject: () => void;
   isRemoteWorkspaceDialogOpen: boolean;
   remoteWorkspaceDialogMode: "add" | "edit";
+  remoteWorkspaceEditingProjectId: ProjectId | null;
   remoteWorkspaceDraft: RemoteWorkspaceDraft;
   remoteWorkspaceFieldErrors: Partial<
     Record<"displayName" | "host" | "username" | "port" | "workspaceRoot" | "sshKeyPath", string>
@@ -195,12 +195,13 @@ export interface SidebarState {
   isRemoteWorkspaceUnlockDialogOpen: boolean;
   remoteWorkspaceUnlockMode: import("../../lib/ssh").SshAuthMode | null;
   remoteWorkspaceUnlockKeyPath: string;
+  remoteWorkspaceUnlockDetails: SidebarRemoteWorkspaceAddActionsOutput["remoteWorkspaceUnlockDetails"];
   remoteWorkspaceUnlockPassphrase: string;
   remoteWorkspaceUnlockError: string | null;
   isUnlockingRemoteWorkspaceKey: boolean;
   closeRemoteWorkspaceUnlockDialog: () => void;
   setRemoteWorkspaceUnlockPassphrase: (passphrase: string) => void;
-  submitRemoteWorkspaceUnlock: () => Promise<void>;
+  submitRemoteWorkspaceUnlock: (authenticated?: boolean) => Promise<void>;
   // Project rename
   renamingProjectId: ProjectId | null;
   renamingProjectTitle: string;
@@ -250,12 +251,6 @@ export interface SidebarState {
   dismissPendingProjectDeleteConfirmation: () => void;
   confirmPendingProjectDelete: () => Promise<void>;
   requestProjectDelete: (projectId: ProjectId) => void;
-  pendingReconnect: { projectId: ProjectId; projectName: string } | null;
-  dismissReconnect: () => void;
-  confirmReconnect: () => Promise<void>;
-  pendingDisconnect: PendingDisconnectConfirmation | null;
-  dismissDisconnect: () => void;
-  confirmDisconnect: () => Promise<void>;
   // Thread selection
   selectedThreadIds: ReadonlySet<ThreadId>;
   clearSelection: () => void;

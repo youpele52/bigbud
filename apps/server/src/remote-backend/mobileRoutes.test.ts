@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { HttpRouter, HttpServerResponse } from "effect/unstable/http";
 import { expect, it } from "vitest";
 import { ServerConfig } from "../startup/config.ts";
+import { makeWorkspaceFileDownloadRouteLayer } from "../ws/http.workspaceDownload.ts";
 import { remoteMobileAuthorizationLive } from "./mobileRoutes.ts";
 
 it("requires the separate gateway credential before current, future and unknown upstream handlers", async () => {
@@ -26,17 +27,26 @@ it("requires the separate gateway credential before current, future and unknown 
       ),
     ),
   );
-  const routes = HttpRouter.add(
-    "GET",
-    "/future-route",
-    Effect.sync(() => {
-      invoked++;
-      return HttpServerResponse.text("private upstream");
-    }),
+  const routes = Layer.merge(
+    HttpRouter.add(
+      "GET",
+      "/future-route",
+      Effect.sync(() => {
+        invoked++;
+        return HttpServerResponse.text("private upstream");
+      }),
+    ),
+    makeWorkspaceFileDownloadRouteLayer({ authorizeLocalRequest: false }),
   ).pipe(Layer.provide(remoteMobileAuthorizationLive), Layer.provide(config));
   const app = HttpRouter.toWebHandler(routes, { disableLogger: true });
   try {
-    for (const path of ["/future-route", "/api/mobile/handshake", "/mobile-ws", "/unknown"]) {
+    for (const path of [
+      "/future-route",
+      "/api/mobile/handshake",
+      "/api/workspace-file-download?executionTargetId=local&workspaceRoot=%2Ftmp&relativePath=file",
+      "/mobile-ws",
+      "/unknown",
+    ]) {
       for (const headers of [
         {},
         { authorization: `Bearer ${"c".repeat(32)}` },
@@ -52,6 +62,16 @@ it("requires the separate gateway credential before current, future and unknown 
     expect(
       (await app.handler(new Request("http://upstream.invalid/future-route", { headers }))).status,
     ).toBe(200);
+    expect(
+      (
+        await app.handler(
+          new Request(
+            "http://upstream.invalid/api/workspace-file-download?executionTargetId=local&workspaceRoot=%2Ftmp&relativePath=file",
+            { headers },
+          ),
+        )
+      ).status,
+    ).toBe(404);
     expect(invoked).toBe(1);
     for (const path of ["/ws", "/api/internal/thread-tools", "/", "/mobile"]) {
       expect(

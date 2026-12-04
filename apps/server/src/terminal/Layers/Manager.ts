@@ -12,11 +12,16 @@ import * as SqlClient from "effect/unstable/sql/SqlClient";
 import { isLocalExecutionTarget } from "../../executionTargets.ts";
 import { ServerConfig } from "../../startup/config";
 import { TerminalManager } from "../Services/Manager";
+import { makeProductionSshTerminal } from "./Manager.sshOwnerProduction.ts";
+import { isProductionDirectSshTarget } from "../../ssh/sshOwnerProductionTerminal.ts";
 import { TerminalActivity } from "../Services/TerminalActivity.ts";
-import path from "node:path";
+import { AppQuitIntent } from "../../lifecycle/AppQuitIntent.ts";
 import {
   installShellIntegration,
+  remoteAgentHookFiles,
   shellIntegrationEnv,
+  shellIntegrationEnvWindows,
+  shellIntegrationRoot,
 } from "../shellIntegration/shellIntegration.ts";
 import { PtyAdapter } from "../Services/PTY";
 import { ShellLaunchPlanner } from "../Services/ShellLaunchPlanner";
@@ -24,7 +29,15 @@ import { ShellProfiles } from "../Services/ShellProfiles";
 import { preflightRemoteTerminalShellProfile } from "./Manager.shell.remote";
 import { makeDirectShellLaunchOwners } from "../../persistence/Layers/DirectShellLaunchOwners";
 import { makeTerminalManagerWithOptions } from "./Manager.process";
+import {
+  localTerminalHookLifecycle,
+  startTerminalHookOwner,
+} from "../agentHooks/terminalHookControl.runtime.ts";
 import { withTerminalPasteStaging } from "./Manager.pasteStaging.attach.ts";
+import {
+  projectionMissingThreadIds,
+  scheduleOrphanedHistorySweep,
+} from "./Manager.history.orphans.schedule.ts";
 import { makeRemotePasteAgentResolver } from "./Manager.pasteStaging.remote.ts";
 import { classifyTerminalRuntimeLeaseError } from "./Manager.leaseError.ts";
 import type { RuntimePathIdentity } from "./Manager.types";
@@ -47,7 +60,20 @@ const makeTerminalManager = Effect.fn("makeTerminalManager")(function* () {
   const shellProfiles = yield* ShellProfiles;
   const settings = Option.getOrUndefined(yield* Effect.serviceOption(ServerSettingsService));
   const sql = yield* SqlClient.SqlClient;
+  // W2 T-term: production direct-SSH terminals over the live owner.
+  const sshTerminal = yield* makeProductionSshTerminal(sql);
+  const ownerShells = sshTerminal.shellProfiles;
   const activity = Option.getOrUndefined(yield* Effect.serviceOption(TerminalActivity));
+  const hooksEnabled = () =>
+    settings?.currentSnapshot?.()?.settings.terminalAgentHooksEnabled ?? true;
+  const terminalHookLifecycle = activity
+    ? localTerminalHookLifecycle(hooksEnabled, () => startTerminalHookOwner(activity))
+    : undefined;
+  if (terminalHookLifecycle)
+    yield* Effect.addFinalizer(() =>
+      Effect.promise(() => terminalHookLifecycle.close()).pipe(Effect.ignoreCause({ log: true })),
+    );
+  const quitIntent = Option.getOrUndefined(yield* Effect.serviceOption(AppQuitIntent));
   yield* reconcileWorktreeRuntimeLeases(sql, "terminal");
   const acquireWorktreeLease = Effect.fn("terminal.acquireWorktreeLease")(function* (input: {
     runtimePathIdentity?: RuntimePathIdentity | undefined;
@@ -129,39 +155,48 @@ const makeTerminalManager = Effect.fn("makeTerminalManager")(function* () {
       ),
     );
   // Best effort: without the files, panes start exactly as before (process-poll fallback).
-  const integration =
-    process.platform === "win32"
-      ? undefined
-      : yield* Effect.tryPromise(() =>
-          installShellIntegration(path.join(stateDir, "shell-integration")),
-        ).pipe(
-          Effect.tapError((cause) =>
-            Effect.logWarning("terminal shell integration unavailable", { cause }),
-          ),
-          Effect.orElseSucceed(() => undefined),
-        );
+  // Windows panes use only the PowerShell file; POSIX panes use the rest.
+  const integration = yield* Effect.tryPromise(() =>
+    installShellIntegration(shellIntegrationRoot(stateDir)),
+  ).pipe(
+    Effect.tapError((cause) =>
+      Effect.logWarning("terminal shell integration unavailable", { cause }),
+    ),
+    Effect.orElseSucceed(() => undefined),
+  );
   const manager = yield* makeTerminalManagerWithOptions({
     logsDir: terminalLogsDir,
     workSink: activity,
+    terminalHookLifecycle,
     shellIntegrationEnv: integration
-      ? (base) =>
-          shellIntegrationEnv(
-            integration,
-            base,
-            settings?.currentSnapshot?.()?.settings.terminalAgentHooksEnabled ?? true,
-          )
+      ? (base) => {
+          const hooks = hooksEnabled();
+          return process.platform === "win32"
+            ? shellIntegrationEnvWindows(integration, hooks)
+            : shellIntegrationEnv(integration, base, hooks);
+        }
       : undefined,
+    remoteAgentHookFiles: () => (hooksEnabled() ? remoteAgentHookFiles() : undefined),
     getLocalShellDefault: () =>
       localShellDefaultsEnabled()
         ? settings?.currentSnapshot?.()?.settings.terminalShells.hostDefaults.local
         : undefined,
     listLocalShellProfiles: () => shellProfiles.revalidate({ executionTargetId: "local" }),
-    ptyAdapter,
+    ptyAdapter: sshTerminal.wrapPtyAdapter(ptyAdapter),
+    directSshCwdOwner: sshTerminal.cwdOwner,
     directShellOwners: yield* makeDirectShellLaunchOwners(),
-    listShellProfiles: shellProfiles.list,
-    preflightRemoteShellProfile: preflightRemoteTerminalShellProfile,
+    listShellProfiles: (target) =>
+      isProductionDirectSshTarget(target.executionTargetId)
+        ? ownerShells.list(target)
+        : shellProfiles.list(target),
+    preflightRemoteShellProfile: (executionTargetId) =>
+      isProductionDirectSshTarget(executionTargetId)
+        ? Effect.void
+        : preflightRemoteTerminalShellProfile(executionTargetId),
     resolveShellProfile: (selection, target) =>
-      shellLaunchPlanner.resolveProfile({ target, selection }),
+      isProductionDirectSshTarget(target.executionTargetId)
+        ? ownerShells.resolve(selection, target)
+        : shellLaunchPlanner.resolveProfile({ target, selection }),
     resolveRuntimePathIdentity: (cwd) =>
       Effect.tryPromise({
         try: () => captureLocalRuntimePathIdentity(cwd),
@@ -170,7 +205,14 @@ const makeTerminalManager = Effect.fn("makeTerminalManager")(function* () {
     acquireWorktreeLease,
     markWorktreeLeaseStarted,
     releaseWorktreeLease,
+    keepRunningAfterQuit: () =>
+      settings?.currentSnapshot?.()?.settings.terminalsKeepRunningAfterQuit === true,
+    ...(settings?.onSnapshotChange
+      ? { onSettingsChange: (listener: () => void) => settings.onSnapshotChange!(listener) }
+      : {}),
+    ...(quitIntent ? { resolveQuitIntent: quitIntent.resolve } : {}),
   });
+  yield* scheduleOrphanedHistorySweep(manager, projectionMissingThreadIds(sql));
   return yield* withTerminalPasteStaging(manager, {
     stateDir,
     maxFileMb: () => settings?.currentSnapshot?.()?.settings.terminalPasteMaxFileMb,

@@ -23,6 +23,10 @@
       "types": "./src/backendOwnership.paths.ts",
       "import": "./src/backendOwnership.paths.ts"
     },
+    "./backendDrain.client": {
+      "types": "./src/backendDrain.client.ts",
+      "import": "./src/backendDrain.client.ts"
+    },
     "./privateSocketPath": {
       "types": "./src/privateSocketPath.ts",
       "import": "./src/privateSocketPath.ts"
@@ -215,9 +219,29 @@
       "types": "./src/bytes.ts",
       "import": "./src/bytes.ts"
     },
+    "./textEncoding": {
+      "types": "./src/textEncoding.ts",
+      "import": "./src/textEncoding.ts"
+    },
+    "./textEncoding.legacy": {
+      "types": "./src/textEncoding.legacy.ts",
+      "import": "./src/textEncoding.legacy.ts"
+    },
+    "./filePatch": {
+      "types": "./src/filePatch.ts",
+      "import": "./src/filePatch.ts"
+    },
+    "./filePatch.diff": {
+      "types": "./src/filePatch.diff.ts",
+      "import": "./src/filePatch.diff.ts"
+    },
     "./path": {
       "types": "./src/path.ts",
       "import": "./src/path.ts"
+    },
+    "./remoteExecutablePath": {
+      "types": "./src/remoteExecutablePath.ts",
+      "import": "./src/remoteExecutablePath.ts"
     },
     "./search/nameRank": {
       "types": "./src/search/nameRank.ts",
@@ -262,6 +286,10 @@
     "./serverSettings": {
       "types": "./src/serverSettings.ts",
       "import": "./src/serverSettings.ts"
+    },
+    "./workspaceKind": {
+      "types": "./src/workspaceKind.ts",
+      "import": "./src/workspaceKind.ts"
     },
     "./String": {
       "types": "./src/String.ts",
@@ -322,6 +350,18 @@
     "./DevLauncher": {
       "types": "./src/DevLauncher.ts",
       "import": "./src/DevLauncher.ts"
+    },
+    "./sshRawOutput": {
+      "types": "./src/sshRawOutput.ts",
+      "import": "./src/sshRawOutput.ts"
+    },
+    "./remoteWorkspaceRoot": {
+      "types": "./src/remoteWorkspaceRoot.ts",
+      "import": "./src/remoteWorkspaceRoot.ts"
+    },
+    "./SshOwnerTargets": {
+      "types": "./src/SshOwnerTargets.ts",
+      "import": "./src/SshOwnerTargets.ts"
     },
     "./releaseChannel": {
       "types": "./src/releaseChannel.ts",

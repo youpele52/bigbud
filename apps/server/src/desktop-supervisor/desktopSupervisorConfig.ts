@@ -1,11 +1,34 @@
 import { existsSync } from "node:fs";
 
+import type { OrchestrationDeliveryRoute } from "@bigbud/contracts/orchestration/orchestration.delivery.ts";
+
 export const DESKTOP_SUPERVISOR_RESTART_ATTEMPTS = 3;
 export const DESKTOP_SUPERVISOR_RESTART_WINDOW_MS = 15_000;
 export const DESKTOP_SUPERVISOR_HEARTBEAT_MS = 5_000;
 export const DESKTOP_SUPERVISOR_INPUT_CAPACITY = 2_000;
 export const DESKTOP_SUPERVISOR_OUTPUT_CAPACITY = 32;
 export const DESKTOP_SUPERVISOR_REPLAY_BUFFER_CAPACITY = 4_000;
+
+export interface DesktopSupervisorReplayBudget {
+  /** Events read per replay page; each page is one bounded SQLite read. */
+  readonly pageLimit: number;
+  /** Most events a reconnect replays before a projection baseline is requested instead. */
+  readonly maxEvents: number;
+}
+
+/**
+ * Replay budget per delivery route. On the supervisor route every replayed batch takes a round
+ * trip through the supervisor process and the renderer, so it keeps the original 4 000-event
+ * budget. The direct and fallback routes deliver from the server process itself, so they catch up
+ * from a longer gap before falling back to a full baseline.
+ */
+export const DESKTOP_SUPERVISOR_REPLAY_BUDGETS: Readonly<
+  Record<OrchestrationDeliveryRoute, DesktopSupervisorReplayBudget>
+> = {
+  supervisor: { pageLimit: 1_000, maxEvents: DESKTOP_SUPERVISOR_REPLAY_BUFFER_CAPACITY },
+  "direct-unmanaged": { pageLimit: 2_000, maxEvents: 12_000 },
+  "fallback-fenced": { pageLimit: 2_000, maxEvents: 12_000 },
+};
 // Matches the Rust supervisor's negotiated in-flight event limit. A caught-up
 // consumer still receives a single event immediately; queued bursts are
 // drained into one acknowledgement round trip.
@@ -50,4 +73,8 @@ export function desktopSupervisorRestartDelayMs(attempt: number): number {
   const base = Math.min(100 * 2 ** Math.max(0, attempt - 1), 1_000);
   const jitter = (attempt * 37) % 53;
   return base + jitter;
+}
+
+export function waitForDesktopSupervisorRestart(attempt: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, desktopSupervisorRestartDelayMs(attempt)));
 }

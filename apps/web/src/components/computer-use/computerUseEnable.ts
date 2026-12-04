@@ -61,7 +61,7 @@ async function ensureComputerUseReady({ queryClient }: EnableComputerUseOptions)
           title: "Computer Use setup failed",
           description: installResult.status.message
             ? normalizeComputerUsePermissionMessage(installResult.status.message)
-            : "bigbud could not install the desktop runtime.",
+            : "bigbud could not install the desktop driver.",
         });
         return;
       }
@@ -70,7 +70,7 @@ async function ensureComputerUseReady({ queryClient }: EnableComputerUseOptions)
     if (!runtimeStatus.ready && runtimeStatus.state !== "degraded") {
       toastManager.add({
         type: "error",
-        title: "Computer Use runtime is not ready",
+        title: "Computer Use driver is not ready",
         description: runtimeStatus.lastError
           ? normalizeComputerUsePermissionMessage(runtimeStatus.lastError)
           : runtimeStatus.message

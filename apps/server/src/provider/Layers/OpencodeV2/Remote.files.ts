@@ -132,7 +132,8 @@ export class V2RemoteFiles implements V2CodingTarget {
         this.request("list", relative),
       );
       if (entries.length > 1000) throw new Error("V2 remote directory exceeds bound.");
-      return { entries: entries.map((entry) => entry.path) };
+      // An escaped non-UTF-8 name (E4a) is for the Files list only; it names no openable file.
+      return { entries: entries.flatMap((entry) => (entry.nameNotUtf8 ? [] : [entry.path])) };
     }
     if (mutation) {
       // The existing agent protocol has CAS for existing files but no absent-file precondition.

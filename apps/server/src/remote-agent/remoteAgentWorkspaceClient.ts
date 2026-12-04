@@ -14,6 +14,11 @@ import {
 } from "./remoteAgentWorkspaceWatchClient.ts";
 import type { RemoteAgentWorkspaceWatchEvent } from "./remoteAgentProtocol.ts";
 import type { RemoteAgentWorkspaceMutation } from "./remoteAgentWorkspaceMutation.ts";
+import {
+  requestRemoteAgentWriteReceipt,
+  supportsRemoteAgentWriteReceipt,
+  type RemoteAgentWriteReceipt,
+} from "./remoteAgentWorkspaceClient.writeReceipt.ts";
 import type { ProjectWriteFileDisposition } from "@bigbud/contracts/workspace/project.ts";
 
 /** Agents with this capability honour `createOnly` as an exclusive create; older ones drop it. */
@@ -28,6 +33,8 @@ export class RemoteAgentWorkspaceError extends Error {
     readonly code: string,
     message: string,
     readonly writeDisposition?: ProjectWriteFileDisposition,
+    /** Disk hash reported with a WRITE_CONFLICT; empty when the file is missing. */
+    readonly currentSha256?: string,
   ) {
     super(message);
     this.name = "RemoteAgentWorkspaceError";
@@ -86,6 +93,14 @@ export class RemoteAgentWorkspaceClient {
     readonly offset?: number;
     readonly maxBytes?: number;
     readonly requestId?: string;
+    /** E4b leased full read (`workspace.read-full`). */
+    readonly readLease?: string;
+    /** Drops `readLease` on the agent instead of reading (best effort). */
+    readonly releaseLease?: boolean;
+    /** E4d: the raw path of a non-UTF-8 name; `path` is then empty. */
+    readonly pathBytes?: Uint8Array;
+    /** Stops waiting for the reply (the agent still finishes its one bounded read). */
+    readonly signal?: AbortSignal;
   }): Promise<RemoteAgentReadFileResponse> {
     const requestId = input.requestId ?? randomUUID();
     const response = (await this.connection.request(
@@ -99,9 +114,13 @@ export class RemoteAgentWorkspaceClient {
           path: input.path,
           offset: input.offset ?? 0,
           maxBytes: input.maxBytes ?? 5 * 1024 * 1024,
+          ...(input.readLease === undefined ? {} : { readLease: input.readLease }),
+          ...(input.releaseLease ? { releaseLease: true } : {}),
+          ...(input.pathBytes ? { pathBytes: input.pathBytes } : {}),
         },
       },
       (frame) => frame.type === "readFileResponse" && frame.value.requestId === requestId,
+      input.signal,
     )) as { readonly type: "readFileResponse"; readonly value: RemoteAgentReadFileResponse };
     assertTerminalSuccess(response.value);
     return response.value;
@@ -229,9 +248,38 @@ export class RemoteAgentWorkspaceClient {
         response.value.errorCode,
         response.value.errorMessage,
         "terminal",
+        response.value.currentSha256 || undefined,
       );
     }
     return response.value;
+  }
+
+  /**
+   * Asks the agent whether this exact write identity was applied (`workspace.write` 1.2). Older
+   * agents are never queried. Only `applied: true` is definitive; it also settles the durable
+   * write journal. The write itself is never performed or retried here.
+   */
+  async queryWriteReceipt(input: {
+    readonly operationId: string;
+    readonly requestDigest: Uint8Array;
+    readonly requestId?: string;
+  }): Promise<RemoteAgentWriteReceipt> {
+    if (!supportsRemoteAgentWriteReceipt(this.connection)) return { applied: false };
+    const response = await requestRemoteAgentWriteReceipt(this.connection, {
+      requestId: input.requestId ?? randomUUID(),
+      operationId: input.operationId,
+      requestDigest: input.requestDigest,
+    });
+    assertAccepted(response);
+    if (
+      !response.applied ||
+      response.operationId !== input.operationId ||
+      !/^[a-f0-9]{64}$/.test(response.resultSha256)
+    ) {
+      return { applied: false };
+    }
+    await this.mutation?.terminal(input.operationId);
+    return { applied: true, resultSha256: response.resultSha256 };
   }
 
   async searchFilenames(input: {

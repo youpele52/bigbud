@@ -1,11 +1,17 @@
 import type { RemoteBackendRelayNativeApi } from "@bigbud/contracts/server/remoteBackendRelay.ts";
+import type { ProjectsRpcClient } from "./wsRpcClient.projects.types";
 import type { TerminalRpcClient } from "./wsRpcClient.terminal.types";
 import type { OrganizationRpcClient } from "./wsRpcClient.organization.ts";
 import type { BranchCopyRpcMethods } from "./wsRpcClient.branchCopy";
 import type { DetailPagingRpcMethods } from "./wsRpcClient.detailPaging";
 import type { DatabaseCompactionRpcMethods } from "./wsRpcClient.databaseCompaction";
 import type { RemoteRuntimeUpdateRpcMethods } from "./wsRpcClient.remoteBackendUpdate";
+import type { RemoteBackendDeploymentRpcMethods } from "./wsRpcClient.remoteBackendDeployment";
 import type { MetadataWarningRpcMethods } from "./wsRpcClient.metadataWarnings";
+import type { BackendDrainRpcMethods } from "./wsRpcClient.backendDrain";
+import type { SshOwnerAdmissionRpcMethods } from "./wsRpcClient.sshOwnerAdmission";
+import type { SshAuthRpcMethods } from "./wsRpcClient.types.sshAuth";
+import type { RemoteSetupRpcMethods } from "./wsRpcClient.types.remoteSetup";
 import {
   type GitActionProgressEvent,
   type GitGetCommitDetailsInput,
@@ -38,8 +44,6 @@ import {
   type NotesListResult,
   type NotesUpdateInput,
   ORCHESTRATION_WS_METHODS,
-  type ProjectDirectoryWatchEvent,
-  type ProjectDirectoryWatchInput,
   type ServerAutomationResult,
   type ServerCreateAutomationInput,
   type ServerCreateOwnedAutomationInput,
@@ -97,6 +101,7 @@ import type { SubscriptionRetryDelay } from "./wsTransport.retry";
 import type { WsInitialApplicationDeadline } from "./wsTransport.initialValue";
 import type { WsRpcMonitorMethods } from "./wsRpcClient.monitor.types";
 import type { WsRpcRemoteAgentMethods } from "./wsRpcClient.remoteAgent.types";
+import type { WsTransferRpcMethods } from "./wsRpcClient.transfers.types";
 
 export type RpcTag = keyof WsRpcProtocolClient & string;
 type RpcMethod<TTag extends RpcTag> = WsRpcProtocolClient[TTag];
@@ -110,9 +115,9 @@ export interface StreamSubscriptionOptions {
   readonly shouldRetry?: (error: unknown) => boolean;
 }
 
-export type RpcUnaryMethod<TTag extends RpcTag> =
+export type RpcUnaryMethod<TTag extends RpcTag, TOptions extends unknown[] = []> =
   RpcMethod<TTag> extends (input: any, options?: any) => Effect.Effect<infer TSuccess, any, any>
-    ? (input: RpcInput<TTag>) => Promise<TSuccess>
+    ? (input: RpcInput<TTag>, ...options: TOptions) => Promise<TSuccess>
     : never;
 
 export type RpcUnaryNoArgMethod<TTag extends RpcTag> =
@@ -142,6 +147,7 @@ export interface WsRpcClient {
     readonly stop: RpcUnaryNoArgMethod<typeof WS_METHODS.computerUseStop>;
   };
   readonly terminal: TerminalRpcClient;
+  readonly transfers: WsTransferRpcMethods;
   readonly browser: {
     readonly completeCommand: (input: VisibleBrowserCommandResult) => Promise<void>;
     readonly revokeLease: (input: VisibleBrowserLeaseRevokeInput) => Promise<void>;
@@ -154,18 +160,7 @@ export interface WsRpcClient {
       options?: StreamSubscriptionOptions,
     ) => () => void;
   };
-  readonly projects: {
-    readonly listDirectory: RpcUnaryMethod<typeof WS_METHODS.projectsListDirectory>;
-    readonly onDirectoryChange: (
-      input: ProjectDirectoryWatchInput,
-      listener: (event: ProjectDirectoryWatchEvent) => void,
-      options?: StreamSubscriptionOptions,
-    ) => () => void;
-    readonly readFilePreview: RpcUnaryMethod<typeof WS_METHODS.projectsReadFilePreview>;
-    readonly searchFileContents: RpcUnaryMethod<typeof WS_METHODS.projectsSearchFileContents>;
-    readonly searchEntries: RpcUnaryMethod<typeof WS_METHODS.projectsSearchEntries>;
-    readonly writeFile: RpcUnaryMethod<typeof WS_METHODS.projectsWriteFile>;
-  };
+  readonly projects: ProjectsRpcClient;
   readonly notes: {
     readonly list: (input: NotesListInput) => Promise<NotesListResult>;
     readonly get: (input: NotesGetInput) => Promise<Note>;
@@ -205,6 +200,7 @@ export interface WsRpcClient {
     readonly getCommitDetails: (
       input: GitGetCommitDetailsInput,
     ) => Promise<GitGetCommitDetailsResult>;
+    readonly getCommitFileDiff: RpcUnaryMethod<typeof WS_METHODS.gitGetCommitFileDiff>;
     readonly readWorkingTreeDiff: (
       input: GitReadWorkingTreeDiffInput,
     ) => Promise<GitReadWorkingTreeDiffResult>;
@@ -216,7 +212,10 @@ export interface WsRpcClient {
       input: GitRunStackedActionInput,
       options?: GitRunStackedActionOptions,
     ) => Promise<GitRunStackedActionResult>;
-    readonly listBranches: RpcUnaryMethod<typeof WS_METHODS.gitListBranches>;
+    readonly listBranches: RpcUnaryMethod<
+      typeof WS_METHODS.gitListBranches,
+      [options?: { readonly signal?: AbortSignal }]
+    >;
     readonly createWorktree: RpcUnaryMethod<typeof WS_METHODS.gitCreateWorktree>;
     readonly removeWorktree: RpcUnaryMethod<typeof WS_METHODS.gitRemoveWorktree>;
     readonly createBranch: RpcUnaryMethod<typeof WS_METHODS.gitCreateBranch>;
@@ -232,24 +231,21 @@ export interface WsRpcClient {
     >;
   };
   readonly server: RemoteBackendRelayNativeApi &
+    RemoteBackendDeploymentRpcMethods &
     RemoteRuntimeUpdateRpcMethods &
+    SshAuthRpcMethods &
+    RemoteSetupRpcMethods &
     DatabaseCompactionRpcMethods & {
       readonly ping: RpcUnaryNoArgMethod<typeof WS_METHODS.serverPing>;
       readonly getConfig: RpcUnaryNoArgMethod<typeof WS_METHODS.serverGetConfig>;
       readonly refreshProviders: RpcUnaryNoArgMethod<typeof WS_METHODS.serverRefreshProviders>;
       readonly refreshUsageLimits: RpcUnaryNoArgMethod<typeof WS_METHODS.serverRefreshUsageLimits>;
       readonly activateCliProxy: RpcUnaryNoArgMethod<typeof WS_METHODS.serverActivateCliProxy>;
-      readonly verifyExecutionTarget: RpcUnaryMethod<typeof WS_METHODS.serverVerifyExecutionTarget>;
-      readonly listSshConfigHosts: RpcUnaryMethod<typeof WS_METHODS.serverListSshConfigHosts>;
-      readonly listRemoteFolders: RpcUnaryMethod<typeof WS_METHODS.serverListRemoteFolders>;
       readonly installRemoteAgent: RpcUnaryMethod<typeof WS_METHODS.serverInstallRemoteAgent>;
       readonly connectRemoteAgent: RpcUnaryMethod<typeof WS_METHODS.serverConnectRemoteAgent>;
       readonly getRemoteAgentUpdateStatus: RpcUnaryMethod<
         typeof WS_METHODS.serverGetRemoteAgentUpdateStatus
       >;
-      readonly unlockSshKey: RpcUnaryMethod<typeof WS_METHODS.serverUnlockSshKey>;
-      readonly unlockSshPassword: RpcUnaryMethod<typeof WS_METHODS.serverUnlockSshPassword>;
-      readonly trustSshHost: RpcUnaryMethod<typeof WS_METHODS.serverTrustSshHost>;
       readonly upsertKeybinding: RpcUnaryMethod<typeof WS_METHODS.serverUpsertKeybinding>;
       readonly getSettings: RpcUnaryNoArgMethod<typeof WS_METHODS.serverGetSettings>;
       readonly updateSettings: (
@@ -271,7 +267,10 @@ export interface WsRpcClient {
         input: ServerSetThreadRetentionPolicyInput,
       ) => ReturnType<RpcUnaryMethod<typeof WS_METHODS.serverSetThreadRetentionPolicy>>;
       readonly setThreadPinned: RpcUnaryMethod<typeof WS_METHODS.serverSetThreadPinned>;
-      readonly readDocumentUrl: RpcUnaryMethod<typeof WS_METHODS.serverReadDocumentUrl>;
+      readonly readDocumentUrl: RpcUnaryMethod<
+        typeof WS_METHODS.serverReadDocumentUrl,
+        [options?: { readonly signal?: AbortSignal }]
+      >;
       readonly writeHandoffDocument: RpcUnaryMethod<typeof WS_METHODS.serverWriteHandoffDocument>;
       readonly retryTextGeneration: (
         input: import("@bigbud/contracts/server/rpc.textGeneration.ts").RetryThreadTextGenerationInput,
@@ -332,7 +331,9 @@ export interface WsRpcClient {
       readonly subscribeLifecycle: RpcStreamMethod<typeof WS_METHODS.subscribeServerLifecycle>;
     } & WsRpcMonitorMethods &
     WsRpcRemoteAgentMethods &
-    MetadataWarningRpcMethods;
+    MetadataWarningRpcMethods &
+    BackendDrainRpcMethods &
+    SshOwnerAdmissionRpcMethods;
   readonly orchestration: DetailPagingRpcMethods &
     BranchCopyRpcMethods & {
       readonly getSidebarThreadCatalog: RpcUnaryMethod<

@@ -1,8 +1,10 @@
 # OpenCode V2 canonical thread-tool integration
 
+> **Status: Implemented** (28 November 2026). Canonical thread tools, the plugin setup and the shared-only retirement are committed in 89c8db2822 and 07356fbac1 (17 and 25 October 2026). Native qualification and the live turn moved to the [gap-closure plan](2026-10-15-opencode-v2-gap-closure-plan.md).
+
 **Date:** 12 October, 2026
 **Updated:** 13 October, 2026 — engineering/security review corrections
-**Status:** In progress — production integration, shared-only retirement and setup implemented; final validation/reviews pending
+**Earlier status:** In progress — production integration, shared-only retirement and setup implemented; final validation/reviews pending
 **Owner:** systematic-debugging assistant; parent owns independent review and integration decision
 
 **Design acceptance (13 October, 2026):** plan reviewer `ses_ecdfd3459ffe51eYzP7aSPz6ZF` accepted all 16 requirements; security reviewer `ses_ecdeca5a3ffeiDflL131Pabhkh` accepted the corrected identity/renewal and private-storage contracts. This is design GREEN only, not source implementation acceptance. Implement and qualify the portable native artifact first; a concrete native contract mismatch requires renewed design review before broader refactoring.

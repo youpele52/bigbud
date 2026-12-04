@@ -1,0 +1,335 @@
+syntax = "proto3";
+package bigbud.ssh_owner.v1;
+import "v1.terminal.proto";
+import "v1.agent_proxy.proto";
+import "v1.workspace_git.proto";
+import "v1.deployment.proto";
+import "v1.provider.proto";
+import "v1.workspace_directory.proto";
+import "v1.workspace_write.proto";
+import "v1.shell.proto";
+import "v1.peer.proto";
+import "v1.transfer.proto";
+import "v1.provider_lease.proto";
+import "v1.remote_backend.proto";
+import "v1.agent_control.proto";
+import "v1.system_status.proto";
+import "v1.credential.proto";
+import "v1.owner_shutdown.proto";
+import "v1.keyboard_interactive.proto";
+import "v1.trusted_targets.proto";
+import "v1.proxy_approval.proto";
+import "v1.handshake.proto";
+import "v1.terminal_hook.proto";
+import "v1.proof_storage.proto";
+import "v1.reply.proto";
+import "v1.targets.proto";
+import "v1.workspace_read.proto";
+
+// Private local owner proof; no caller-supplied SSH argv, env, auth flags or forwarding.
+//
+// Frame is a protobuf payload with a four-byte unsigned big-endian length. Enforce a 64 KiB
+// client-to-owner and an 8 MiB owner-to-client payload ceiling. Choose the
+// ceiling from the local endpoint direction, not an untrusted variant. Reject
+// empty, oversized, truncated, and malformed frames; validate the declared
+// length before allocating or reading a payload, and bound pending work.
+// Validate payload, operation, outcome and enum values at the boundary;
+// protobuf decode success alone does not authorize absent or unknown variants.
+message Frame {
+  // Permanent unknown-variant sentinel used by the TS/Rust wire fixtures.
+  reserved 127;
+  oneof payload {
+    Hello hello = 1;
+    HelloAccepted hello_accepted = 2;
+    Request request = 3;
+    Reply reply = 4;
+    // Reserved for the inherited-pipe S1 proof, not a public dispatcher API.
+    Request proof_grant_request = 5;
+    GrantReply proof_grant_reply = 6;
+    StorageHydrate proof_storage_hydrate = 7;
+    StorageSnapshot proof_storage_snapshot = 8;
+    StorageTransition proof_storage_transition = 9;
+    StorageResult proof_storage_result = 10;
+    AttachProbe proof_attach_probe = 11;
+    AttachChallenge proof_attach_challenge = 12;
+    AttachHello proof_attach_hello = 13;
+    // Owner-initiated restart reconciliation. The owner asks before it accepts
+    // the session; the backend answers from durable storage only.
+    ReconcileHydrate proof_reconcile_hydrate = 18;
+    ReconcileSnapshot proof_reconcile_snapshot = 19;
+  }
+}
+
+// The owner validates the stable request ID, current epoch and target
+// generation, and checks the opaque grant before any transport work. Only an
+// authenticated backend authorization dispatcher may request grants; grant
+// issuance in this proof uses its private bootstrap lane. The owner binds a grant to profile, adapter
+// class, target, generation, resource, allowed verb, expiry and, for a one-shot
+// launch, a normalized operand digest. Derive activity origin and rights from
+// authenticated session/grant state (background by default), not caller labels.
+// Canonical operand bytes/digests require shared TS/Rust vectors; hashing raw
+// protobuf frames is not a substitute for a specified canonical encoding.
+message Request {
+  // Do not allocate: both wire verifiers use this to exercise unknown operations.
+  reserved 127;
+  // Retired fixture-only verbs, superseded by their production verbs
+  // (peer_relay_open 134, git_upload_open 77, run_thread_shell 90,
+  // run_provider_workspace_shell 91, run_acp_command 92,
+  // ensure_peer_coordinator_key 130, inspect_peer_host_key 131). Never reuse.
+  reserved 42, 45, 67, 68, 69, 71, 72;
+  reserved "proof_peer_relay_open", "proof_git_upload_open", "proof_run_thread_shell",
+    "proof_run_provider_workspace_shell", "proof_run_acp_command",
+    "proof_ensure_peer_coordinator_key", "proof_inspect_peer_host_key";
+  bytes request_id = 1;
+  bytes owner_epoch = 2;
+  bytes target_generation = 3;
+  string target_id = 4;
+  bytes grant = 5;
+  // W3.7 per-target admission. Target-scoped requests name their exact target
+  // here; the owner resolves policy, trust, identity, connector rules and the
+  // target generation from it and refuses an unsupported or changed target
+  // before any dial. Absent for the single pinned fixture target, and refused
+  // in production, where the owner starts without a target. `target_id` and
+  // `target_generation` must equal the descriptor's own fields when present.
+  TargetDescriptor target_descriptor = 6;
+
+  // Production verb names (W1.1 frozen, promoted in place at W7). Each former
+  // `proof_*` field kept its field number and now carries its production name;
+  // the wire bytes are unchanged. Seven `proof_*` fixture variants (peer relay,
+  // Git upload, the three shells and the two peer-key verbs) were superseded
+  // earlier by separately allocated production verbs and are retired: their
+  // field numbers are `reserved` above.
+  // This table is the single naming record, checked against `v1.golden.verbs`:
+  //
+  //   proof_open_terminal                  -> open_terminal
+  //   proof_terminal_status                -> terminal_status
+  //   proof_close_terminal                 -> close_terminal
+  //   proof_workspace_read                 -> workspace_read
+  //   proof_workspace_list                 -> workspace_list
+  //   proof_workspace_snapshot             -> workspace_snapshot
+  //   proof_workspace_index                -> workspace_index
+  //   proof_workspace_write                -> workspace_write
+  //   proof_workspace_content_search       -> workspace_content_search
+  //   proof_sample_health                  -> sample_health
+  //   proof_workspace_git                  -> workspace_git
+  //   proof_terminal_input                 -> terminal_input
+  //   proof_terminal_resize                -> terminal_resize
+  //   proof_prepare_terminal               -> prepare_terminal
+  //   proof_agent_proxy_open               -> agent_proxy_open
+  //   proof_agent_proxy_status             -> agent_proxy_status
+  //   proof_agent_proxy_close              -> agent_proxy_close
+  //   proof_cancel_terminal_reservation    -> cancel_terminal_reservation
+  //   proof_terminal_replay                -> terminal_replay
+  //   proof_terminal_cwd                   -> terminal_cwd
+  //   proof_deployment_host_probe          -> deployment_host_probe
+  //   proof_deployment_completion          -> deployment_completion
+  //   proof_client_relay_open              -> client_relay_open
+  //   proof_codex_probe                    -> codex_probe
+  //   proof_codex_open                     -> codex_open
+  //   proof_pi_probe                       -> pi_probe
+  //   proof_pi_open                        -> pi_open
+  //   proof_git_advertisement_open         -> git_advertisement_open
+  //   proof_deployment_stage_begin         -> deployment_stage_begin
+  //   proof_deployment_manifest_put        -> deployment_manifest_put
+  //   proof_workspace_mode_inspect         -> workspace_mode_inspect
+  //   proof_workspace_mode_publish         -> workspace_mode_publish
+  //   proof_git_tracked_push               -> git_tracked_push
+  //   proof_opencode_open                  -> opencode_open
+  //   proof_opencode_status                -> opencode_status
+  //   proof_opencode_close                 -> opencode_close
+  //   proof_unlock_synthetic_posix_password -> unlock_posix_password
+  //   proof_workspace_readiness            -> workspace_readiness
+  //   proof_workspace_guarded_write_begin  -> workspace_guarded_write_begin
+  //   proof_workspace_guarded_write_chunk  -> workspace_guarded_write_chunk
+  //   proof_workspace_guarded_write_commit -> workspace_guarded_write_commit
+  //   proof_workspace_guarded_write_abort  -> workspace_guarded_write_abort
+  //   proof_workspace_guarded_write_apply  -> workspace_guarded_write_apply
+  //   proof_workspace_create               -> workspace_create
+  //   proof_workspace_create_directory     -> workspace_create_directory
+  //   proof_workspace_delete_entry         -> workspace_delete_entry
+  //   proof_workspace_write_begin          -> workspace_write_begin
+  //   proof_workspace_write_chunk          -> workspace_write_chunk
+  //   proof_workspace_write_commit         -> workspace_write_commit
+  //   proof_workspace_write_abort          -> workspace_write_abort
+  //   proof_agent_action                   -> agent_action
+  //   proof_deployment_action              -> deployment_action
+  //   proof_transfer_stream                -> transfer_stream
+  //   proof_packaged_rsync                 -> packaged_rsync
+  //
+  // Reserved future production names (no field allocated yet; additive only):
+  //   subscribe_status, git_remote_transport. (`probe_provider` is allocated
+  //   as field 80, W2 T-prov; `terminal_inspect` as field 120, W2 T-term.)
+  //
+  // The two transfer names above remain reserved and are never reassigned.
+  // `packaged_rsync` is unused: the built-in agent transfer engine replaced
+  // its planned role. The owner dispatcher continues to deny both verbs.
+  oneof operation {
+    InspectTrust inspect_trust = 10;
+    ApproveTrust approve_trust = 11;
+    Empty connect = 12;
+    Empty disconnect = 13;
+    ListFolders list_folders = 14;
+    // These three fixture-only operations exercise one native PTY lease. The
+    // child command and dimensions are fixed; the client cannot supply input.
+    TerminalOpen open_terminal = 15;
+    TerminalLease terminal_status = 16;
+    TerminalLease close_terminal = 17;
+    WorkspaceRead workspace_read = 18;
+    WorkspaceList workspace_list = 19;
+    WorkspaceList workspace_snapshot = 20;
+    WorkspaceIndex workspace_index = 21;
+    WorkspaceWrite workspace_write = 22;
+    WorkspaceContentSearch workspace_content_search = 23;
+    Empty sample_health = 24;
+    WorkspaceGit workspace_git = 25;
+    TerminalInput terminal_input = 26;
+    TerminalResize terminal_resize = 27;
+    PrepareTerminal prepare_terminal = 28;
+    AgentProxyOpen agent_proxy_open = 29;
+    TerminalLease agent_proxy_status = 30;
+    AgentProxyClose agent_proxy_close = 31;
+    TerminalLease cancel_terminal_reservation = 32;
+    TerminalReplayRequest terminal_replay = 33;
+    TerminalCwd terminal_cwd = 34;
+    DeploymentHostProbe deployment_host_probe = 35;
+    DeploymentCompletion deployment_completion = 36;
+    ClientRelayOpen client_relay_open = 37;
+    ProviderScope codex_probe = 38;
+    ProviderScope codex_open = 39;
+    ProviderScope pi_probe = 40;
+    ProviderScope pi_open = 41;
+    GitAdvertisementOpen git_advertisement_open = 43;
+    DeploymentStageBegin deployment_stage_begin = 44;
+    DeploymentManifestPut deployment_manifest_put = 46;
+    WorkspaceModeInspect workspace_mode_inspect = 47;
+    WorkspaceModePublish workspace_mode_publish = 48;
+    GitTrackedPush git_tracked_push = 49;
+    OpencodeOpen opencode_open = 50;
+    OpencodeLease opencode_status = 51;
+    OpencodeLease opencode_close = 52;
+    Empty unlock_posix_password = 53;
+    WorkspaceReadiness workspace_readiness = 54;
+    WorkspaceGuardedWriteBegin workspace_guarded_write_begin = 55;
+    WorkspaceGuardedWriteChunk workspace_guarded_write_chunk = 56;
+    WorkspaceGuardedWriteCommit workspace_guarded_write_commit = 57;
+    WorkspaceGuardedWriteAbort workspace_guarded_write_abort = 58;
+    WorkspaceGuardedWriteApply workspace_guarded_write_apply = 59;
+    WorkspaceCreate workspace_create = 60;
+    WorkspaceCreateDirectory workspace_create_directory = 61;
+    WorkspaceDeleteEntry workspace_delete_entry = 62;
+    WorkspaceWriteBegin workspace_write_begin = 63;
+    WorkspaceWriteChunk workspace_write_chunk = 64;
+    WorkspaceWriteCommit workspace_write_commit = 65;
+    WorkspaceWriteAbort workspace_write_abort = 66;
+    // W2 T-shell production exec leases (see v1.shell.proto). Per target and
+    // generation; each open is its own grant and no role answers another.
+    RunThreadShell run_thread_shell = 90;
+    RunProviderWorkspaceShell run_provider_workspace_shell = 91;
+    RunAcpCommand run_acp_command = 92;
+    ShellStatus shell_status = 93;
+    ShellClose shell_close = 94;
+    // U21: approved ACP terminal/create command (its own grant; see v1.shell.proto).
+    RunAcpShell run_acp_shell = 95;
+    // Owner-compiled agent management. Enum-only verbs; the owner selects every
+    // program, argument, cwd and environment.
+    AgentAction agent_action = 70;
+    // Typed deployment steps: bounded archive upload, reset, fetch, publish,
+    // backend start, operation-only cancellation and reattach by request id.
+    DeploymentAction deployment_action = 73;
+    // Reservation only: C15 / W2 T-xfer. Not enabled for real transfers in
+    // S1-S4. The dispatcher denies both verbs typed; the disposable native
+    // fixture is the only consumer. No recursive transfer, rsync packaging or
+    // publication is implemented behind these fields.
+    TransferStream transfer_stream = 74;
+    PackagedRsync packaged_rsync = 75;
+    // Read-only discovery of the aliases declared in the owner's own config
+    // scope. Metadata only: no dial, DNS, credential path, raw config value or
+    // `Match exec` evaluation. Connection UI only; the monitor never lists.
+    ListAliases list_aliases = 76;
+    // U15 production Git upload lease (see v1.workspace_git.proto). Per target
+    // and generation; one live lease per target.
+    GitUploadOpen git_upload_open = 77;
+    GitUploadLease git_upload_status = 78;
+    GitUploadLease git_upload_close = 79;
+    // W2 T-prov production Pi/Codex provider leases (see
+    // v1.provider_lease.proto). Per target and generation; the owner discovers
+    // the executable and compiles the argv.
+    ProviderProbe probe_provider = 80;
+    ProviderLeaseOpen provider_lease_open = 81;
+    ProviderLeaseHandle provider_lease_status = 82;
+    ProviderLeaseHandle provider_lease_close = 83;
+    // W2 T-backend production verbs (see v1.remote_backend.proto). Per target
+    // and generation: one live deployment step lease per target and a bounded
+    // set of client relay channels per target.
+    DeploymentStepOpen deployment_step_open = 100;
+    DeploymentStepLease deployment_step_status = 101;
+    DeploymentStepLease deployment_step_cancel = 102;
+    ClientRelayLeaseOpen client_relay_lease_open = 103;
+    ClientRelayLease client_relay_lease_status = 104;
+    ClientRelayLease client_relay_lease_close = 105;
+    // U15 production Git receive lease (push; see v1.workspace_git.proto).
+    // Per target and generation; one live lease per target.
+    GitReceiveOpen git_receive_open = 110;
+    GitReceiveLease git_receive_status = 111;
+    GitReceiveLease git_receive_close = 112;
+    // W2 T-term production terminal verbs (see v1.terminal.proto): a bounded
+    // process snapshot of the exact lease's shell, and the U16 shell inventory.
+    TerminalInspect terminal_inspect = 120;
+    Empty list_terminal_shells = 121;
+    // W2 T-files session-FS verbs (see v1.workspace_write.proto).
+    WorkspaceEntryInfoRequest workspace_entry_info = 122;
+    WorkspaceRenameRequest workspace_rename = 123;
+    WorkspaceAppendRequest workspace_append = 124;
+    // U24 production peer enrollment and relay (see v1.peer.proto). Owner-wide:
+    // no target is bound. Pairing authority is the owner's own pin store.
+    Empty ensure_peer_coordinator_key = 130;
+    InspectPeerHostKey inspect_peer_host_key = 131;
+    ApprovePeerPin approve_peer_pin = 132;
+    RevokePeerPin revoke_peer_pin = 133;
+    PeerRelayOpen peer_relay_open = 134;
+    PeerRelayLease peer_relay_status = 135;
+    PeerRelayLease peer_relay_close = 136;
+    // U25 remote-agent control parity (see v1.agent_control.proto). Per target
+    // and generation; the owner compiles every remote script from its template.
+    AgentControlOpen agent_control_open = 140;
+    AgentControlLease agent_control_status = 141;
+    AgentControlLease agent_control_cancel = 142;
+    AgentProxyLeaseOpen agent_proxy_lease_open = 143;
+    ClientRelayLease agent_proxy_lease_status = 144;
+    ClientRelayLease agent_proxy_lease_close = 145;
+    // W7 remote system stats (see v1.system_status.proto). Per target; one fixed
+    // read-only owner recipe over the target's verified master, no operands.
+    SampleSystemStatus sample_system_status = 180;
+    // In-app password and key-passphrase entry (see v1.credential.proto). The
+    // secret travels only over the owner-made per-lease socket, never a frame.
+    InspectCredential inspect_credential = 190;
+    CredentialUnlockOpen credential_unlock_open = 191;
+    CredentialUnlockCommit credential_unlock_commit = 192;
+    CredentialLock credential_lock = 193;
+    // Drain-time owner shutdown (see v1.owner_shutdown.proto). Owner-wide.
+    OwnerShutdown owner_shutdown = 194;
+    // U27 step 4 / U32 approved proxy commands (see v1.proxy_approval.proto).
+    // Owner-wide.
+    InspectProxyCommand inspect_proxy_command = 200;
+    ApproveProxyCommand approve_proxy_command = 201;
+    RevokeProxyCommand revoke_proxy_command = 202;
+    ListProxyApprovals list_proxy_approvals = 203;
+    // U26 keyboard-interactive login (see v1.keyboard_interactive.proto). Each
+    // answer travels only over an owner-made per-prompt socket, never a frame.
+    KeyboardInteractiveBegin keyboard_interactive_begin = 204;
+    KeyboardInteractiveAnswer keyboard_interactive_answer = 205;
+    KeyboardInteractiveCancel keyboard_interactive_cancel = 206;
+    // Owner-private verified-target record (see v1.trusted_targets.proto).
+    // Owner-wide and read-only.
+    ListTrustedTargets list_trusted_targets = 210;
+    // E4c patch saves over Direct SSH (see v1.workspace_write.proto). Per target and
+    // generation; the owner compiles every host recipe and passes paths as quoted arguments.
+    WorkspacePatchRequest workspace_patch = 220;
+    // Direct SSH terminal hook relay (see v1.terminal_hook.proto). Per target
+    // and generation; one live lease per target. The owner compiles the remote
+    // script and never reads the relayed bytes.
+    TerminalHookRelayOpen terminal_hook_relay_open = 230;
+    TerminalHookRelayLease terminal_hook_relay_status = 231;
+    TerminalHookRelayLease terminal_hook_relay_close = 232;
+  }
+}

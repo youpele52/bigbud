@@ -1,0 +1,124 @@
+syntax = "proto3";
+package bigbud.ssh_owner.v1;
+import "v1.workspace_write.proto";
+
+// Picker folders and workspace reads, previews, full reads and content search (split from
+// v1.proto; same package, field numbers unchanged).
+
+// Resolved path and bounded entries. The S1 adapter must reject a reply with
+// missing picker metadata. Presence of `truncated = false` is meaningful.
+message Folders {
+  string path = 1;
+  repeated Folder entries = 2;
+  optional string home_path = 3;
+  optional bool truncated = 4;
+}
+
+message Folder {
+  string name = 1;
+  bool has_git = 2;
+}
+
+// Fixture-only, workspace-bound file operations. No script, executable,
+// transport flags, environment or remote shell text can cross this boundary.
+message WorkspaceRead {
+  string workspace_root = 1;
+  string relative_path = 2;
+  oneof read {
+    Empty preview = 3;
+    FileRange range = 4;
+    // E4b full read, part by part: raw bytes of any encoding, with the file's version.
+    FileChunk chunk = 5;
+    // E4b full read, final steps: the host's own SHA-256 of one bounded segment of the file,
+    // and its version after hashing. A client hashes every segment of the file in turn and
+    // compares each with the bytes it read, starting again on any difference, so a file that
+    // changed during the read is never presented as one version. Segments keep each owner
+    // step short, so the client can stop between them.
+    FileDigest digest = 6;
+    // E4d "changed on disk" hint: the file's version only (no data, no hash), one short step.
+    Empty stat = 7;
+    // workspace.previewStream: one private channel, bound to this target generation.
+    // Client-chosen 32-byte lease id; close reaps only the matching lease.
+    bytes preview_stream_open = 9;
+    bytes preview_stream_close = 10;
+  }
+  // E4d: the path as raw bytes, for a name that isn't valid UTF-8 (opened read only). Set
+  // only with an empty `relative_path`; the owner validates it byte-wise (no NUL, no `\`,
+  // no empty, `.` or `..` component, at most 4096 bytes) and passes it to the host only as an
+  // octal-escaped argument the fixed recipe decodes with `printf %b`.
+  bytes relative_path_bytes = 8;
+}
+
+message FileRange {
+  uint64 offset = 1;
+  uint32 max_bytes = 2;
+}
+
+// One 1 MiB part (offset a multiple of 1 MiB), any bytes. Offset 0 also carries the
+// host's write verdict, like a preview.
+message FileChunk {
+  uint64 offset = 1;
+}
+
+// One digest segment: `length` bytes from `offset`, both multiples of 1 MiB, length at most
+// 32 MiB. The hash covers the bytes the file has there (fewer at its end, none past it).
+message FileDigest {
+  uint64 offset = 1;
+  uint64 length = 2;
+}
+
+// What a full read compares between its parts and its digest. Seconds, as `stat` reports
+// them on every host; the digest's hash catches a change within the same second.
+message FileVersion {
+  uint64 size_bytes = 1;
+  uint64 modified_unix_seconds = 2;
+  uint64 changed_unix_seconds = 3;
+  uint64 inode = 4;
+}
+
+message WorkspaceFile {
+  bytes data = 1;
+  uint64 size_bytes = 2;
+  bool truncated = 3;
+  // SHA-256 of the complete raw preview payload, or (digest) of the requested segment as
+  // hashed on the host. Never set for a range or a chunk.
+  optional bytes sha256 = 4;
+  // Preview only: the host's `test -w` on the file and on its folder, from the SSH
+  // identity. Absent claims nothing (older owners, ranges).
+  optional bool file_writable = 5;
+  optional bool folder_writable = 6;
+  // Chunk, digest and stat only (E4b, E4d): the file's version. A digest carries `sha256`
+  // (host-side, the requested segment) and no data; a stat carries neither.
+  optional FileVersion version = 7;
+  // Stream-open only: the owner's private, one-accept local socket.
+  optional string preview_socket = 8;
+}
+
+// Exact bound workspace root; the private direct fixture runs its fixed read-only probe.
+message WorkspaceReadiness {
+  string workspace_root = 1;
+}
+
+// Known POSIX host facts, validated by the owner and returned in lowercase.
+message WorkspaceReadinessResult {
+  string os = 1;
+  string architecture = 2;
+}
+
+message WorkspaceContentSearch {
+  string workspace_root = 1;
+  string query = 2;
+  uint32 limit = 3;
+}
+
+message WorkspaceMatch {
+  string path = 1;
+  uint64 line = 2;
+  optional uint32 column = 3;
+  string line_text = 4;
+}
+
+message WorkspaceContentMatches {
+  repeated WorkspaceMatch matches = 1;
+  bool truncated = 2;
+}

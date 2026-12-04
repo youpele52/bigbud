@@ -1,5 +1,6 @@
 import { PROVIDER_DISPLAY_NAMES, type ServerProvider } from "@bigbud/contracts";
 import { memo } from "react";
+import { isBoundBackendWindow } from "../../../rpc/backendScope.state";
 import { ChatBanner } from "../common/ChatBanner";
 import { useThreadNoticeDismissal } from "../../../stores/ui/threadNoticeDismissal.store";
 import { withoutDismissedRetainedHistoryAdvisory } from "./ProviderStatusBanner.advisory";
@@ -33,7 +34,7 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
       ? `${providerLabel} provider is unavailable.`
       : `${providerLabel} provider has limited availability.`;
   const recovering = visibleStatus.recovery?.status === "retrying";
-  const title = `${providerLabel} provider ${recovering ? "reconnecting" : visibleStatus.status === "error" ? "unavailable" : "needs attention"}`;
+  const title = `${providerLabel} provider ${recovering ? "reconnecting" : visibleStatus.status === "error" ? "unavailable" : "needs attention"}${isBoundBackendWindow() ? " on this server" : ""}`;
   const variant = recovering ? "loading" : visibleStatus.status === "error" ? "error" : "warning";
   return (
     <ChatBanner

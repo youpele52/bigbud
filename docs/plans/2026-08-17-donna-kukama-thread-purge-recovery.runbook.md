@@ -1,7 +1,9 @@
 # Donna-kukama Thread Purge Recovery Runbook
 
+> **Status: Historical record; execution unverified** (28 November 2026). Nothing in the repository confirms whether this one-time database operation ever ran. New deletions now go through the in-app server-owned path ([server-owned deletion plan](2026-08-18-server-owned-immediate-thread-deletion-plan.md)). Do not run this runbook again without a fresh backup decision.
+
 **Date:** 17 August, 2026  
-**Status:** Approved pending backup decision and server shutdown
+**Earlier status:** Approved pending backup decision and server shutdown
 
 ## Purpose
 

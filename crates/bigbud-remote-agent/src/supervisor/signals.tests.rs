@@ -53,6 +53,7 @@ fn create_request(id: &str, workspace: &str, shell: &str, script: &str) -> v1::f
         rows: 24,
         environment: vec![],
         profile_launch: false,
+        ..Default::default()
     })
 }
 
@@ -71,6 +72,10 @@ fn running(pid: i32) -> bool {
 #[cfg(target_os = "linux")]
 #[test]
 fn sigterm_reaps_job_control_children() {
+    // The job runs under bash; a host without it (Alpine) can't run this check.
+    if !std::path::Path::new("/bin/bash").exists() {
+        return;
+    }
     let mut rig = Rig::new("signal-job-control", None);
     let (mut terminal, _) = rig.connect();
     rig.open(&mut terminal);
@@ -108,12 +113,12 @@ fn sigterm_removes_socket_and_refuses_new_admission() {
     let mut rig = Rig::new("signal-socket", None);
     let (mut terminal, _) = rig.connect();
     rig.open(&mut terminal);
-    // Ignoring TERM holds the drain in its bounded settle window until the
+    // Ignoring HUP and TERM holds the drain in its bounded settle window until the
     // forced fallback, so admission can be observed while draining.
     rig.pty(
         &mut terminal,
         "stubborn",
-        "trap '' TERM; printf READY; while :; do sleep 1; done",
+        "trap '' HUP TERM; printf READY; while :; do sleep 1; done",
     );
     read_output_until(&mut terminal, b"READY");
     send(&rig, libc::SIGTERM);

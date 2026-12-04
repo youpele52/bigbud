@@ -1,6 +1,8 @@
 # Model discovery recovery
 
-Status: Ready for implementation
+> **Status: Implemented** (28 November 2026). The shared recovery controller (`apps/server/src/provider/modelDiscoveryRecovery.ts`), managed-provider fallback catalogs and recovery toasts landed in 37ec290c6e (8 October 2026).
+
+Earlier status: Ready for implementation
 
 ## Goal and decisions
 

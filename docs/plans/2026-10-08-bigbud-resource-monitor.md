@@ -1,6 +1,8 @@
 # bigbud resource-monitor tab
 
-**Status:** Implemented and verified; repository-wide checks passed. Platform limitations remain below.
+> **Status: Implemented** (28 November 2026). The System / bigbud scope views landed in 258d99eb4e (8 October 2026). Platform limitations below still apply.
+
+**Earlier status:** Implemented and verified; repository-wide checks passed. Platform limitations remain below.
 **Approved scope:** Both monitor surfaces; core bigbud by default, with a separate “Including agents/tools” total. No commit or push authorized.
 
 ## Agreed experience

@@ -1,3 +1,4 @@
+import { SshErrorInfo } from "@bigbud/contracts/server/server.sshErrorDetails.ts";
 import { QueueDecisionReason } from "@bigbud/contracts/orchestration/orchestration.queueDecision.ts";
 import { SchemaIssue, Schema } from "effect";
 
@@ -39,6 +40,8 @@ export class OrchestrationCommandInvariantError extends Schema.TaggedErrorClass<
         QueueDecisionReason,
       ]),
     ),
+    /** SSH reason and specifics when an SSH failure refused the command; `detail` is value-free. */
+    ssh: Schema.optional(SshErrorInfo),
     cause: Schema.optional(Schema.Defect),
   },
 ) {

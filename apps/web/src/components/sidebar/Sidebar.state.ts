@@ -217,20 +217,21 @@ export function useSidebarState(): SidebarState {
     cancelThreadRenameRef.current?.();
   }, []);
 
-  const threadActions = useSidebarThreadActions({
-    sidebarThreadsById,
-    projectCwdById,
-    appSettings,
-    navigateToThreadRoute: remoteThreadActivation.navigateToThread,
-    cancelProjectRename: forwardCancelProjectRename,
-  });
-
   const projectAddActions = useSidebarProjectAddActions({
     projects,
     focusMostRecentThreadForProject,
     handleNewThread,
     defaultThreadEnvMode: appSettings.defaultThreadEnvMode,
     serverProviders,
+  });
+
+  const threadActions = useSidebarThreadActions({
+    sidebarThreadsById,
+    projectCwdById,
+    appSettings,
+    navigateToThreadRoute: remoteThreadActivation.navigateToThread,
+    cancelProjectRename: forwardCancelProjectRename,
+    openRemoteWorkspaceEditDialog: projectAddActions.openRemoteWorkspaceEditDialog,
   });
 
   const projectActions = useSidebarProjectActions({
@@ -253,8 +254,13 @@ export function useSidebarState(): SidebarState {
       registerSidebarAddProjectHandlers({
         handleStartAddProject: projectAddActions.handleStartAddProject,
         isFlowVisible: () => projectAddActions.shouldShowProjectPathEntry,
+        openWorkspacePath: projectAddActions.handleOpenWorkspacePath,
       }),
-    [projectAddActions.handleStartAddProject, projectAddActions.shouldShowProjectPathEntry],
+    [
+      projectAddActions.handleStartAddProject,
+      projectAddActions.handleOpenWorkspacePath,
+      projectAddActions.shouldShowProjectPathEntry,
+    ],
   );
 
   cancelProjectRenameRef.current = projectActions.cancelProjectRename;

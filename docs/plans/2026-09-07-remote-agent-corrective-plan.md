@@ -1,7 +1,9 @@
 # Remote agent independent-review corrections
 
+> **Status: Implemented** (28 November 2026). Committed in `71fbf53347` (8 September 2026), including migration `112_RemoteAgentReplayFence`. SSH transport has since moved to the Rust SSH owner (W7, `dd28a7c876`).
+
 **Date:** 7 September, 2026
-**Status:** Implemented within supported provider boundaries — final validation and parent independent review pending
+**Earlier status:** Implemented within supported provider boundaries — final validation and parent independent review pending
 **Owner:** implementing agent; parent owns independent review
 
 ## Summary

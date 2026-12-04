@@ -7,6 +7,7 @@ import {
 } from "@bigbud/contracts";
 import type { ServerProvider } from "@bigbud/contracts";
 import { ProviderModelPicker } from "../provider/ProviderModelPicker";
+import { SESSION_MODEL_LOCKED_REASON } from "../../../models/provider/sessionModelLock.models";
 import { CompactComposerControlsMenu } from "../common/CompactComposerControlsMenu";
 import { composerSurfaceStyles } from "./ComposerSurface.styles";
 
@@ -15,6 +16,8 @@ interface ComposerFooterLeadingProps {
   selectedProvider: ProviderKind;
   selectedModelForPickerWithCustomFallback: string;
   lockedProvider: ProviderKind | null;
+  /** A started session whose adapter cannot switch models in place. */
+  modelSelectionLocked?: boolean | undefined;
   providerStatuses: readonly ServerProvider[];
   workspaceExecutionTargetId?: ExecutionTargetId | null | undefined;
   modelOptionsByProvider: ModelOptionsByProvider;
@@ -44,6 +47,7 @@ export const ComposerFooterLeading = forwardRef<HTMLDivElement, ComposerFooterLe
       selectedProvider,
       selectedModelForPickerWithCustomFallback,
       lockedProvider,
+      modelSelectionLocked = false,
       providerStatuses,
       workspaceExecutionTargetId,
       modelOptionsByProvider,
@@ -73,6 +77,9 @@ export const ComposerFooterLeading = forwardRef<HTMLDivElement, ComposerFooterLe
           provider={selectedProvider}
           model={selectedModelForPickerWithCustomFallback}
           lockedProvider={lockedProvider}
+          {...(modelSelectionLocked
+            ? { modelSelectionLockedReason: SESSION_MODEL_LOCKED_REASON }
+            : {})}
           providers={providerStatuses}
           workspaceExecutionTargetId={workspaceExecutionTargetId}
           modelOptionsByProvider={modelOptionsByProvider}

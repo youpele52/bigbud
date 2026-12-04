@@ -1,6 +1,6 @@
 import "../../index.css";
 
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
@@ -24,6 +24,63 @@ describe("BaseMarkdown anchor delegation", () => {
         href: "README.md",
         workspaceRoot: "/workspace",
       });
+    } finally {
+      await mounted.unmount();
+    }
+  });
+
+  it("scrolls a section link inside its own preview without routing or changing the app URL", async () => {
+    const delegate = vi.fn();
+    const url = window.location.href;
+    const headings = "## Café `Setup`!\n\n" + "Paragraph.\n\n".repeat(30) + "## Café `Setup`!";
+    const mounted = await render(
+      <>
+        <div style={{ height: 100, overflow: "auto" }}>
+          <BaseMarkdown text={headings} cwd="/other" />
+        </div>
+        <div data-testid="preview-scroll" style={{ height: 100, overflow: "auto" }}>
+          <BaseMarkdown
+            text={
+              "[Missing](#not-here) [Malformed](#%zz) [Jump](#caf%C3%A9-setup-1)\n\n" + headings
+            }
+            cwd="/workspace"
+            onAnchorClick={delegate}
+          />
+        </div>
+      </>,
+    );
+    try {
+      const pane = page.getByTestId("preview-scroll").element();
+      await page.getByRole("link", { name: "Missing" }).click();
+      await page.getByRole("link", { name: "Malformed" }).click();
+      expect(pane.scrollTop).toBe(0);
+      await page.getByRole("link", { name: "Jump" }).click();
+      await expect.poll(() => pane.scrollTop).toBeGreaterThan(0);
+      const target = pane.querySelectorAll("h2")[1]!;
+      expect(target.getBoundingClientRect().top).toBeLessThan(pane.getBoundingClientRect().bottom);
+      expect(document.activeElement).toBe(target);
+      expect(delegate).not.toHaveBeenCalled();
+      expect(window.location.href).toBe(url);
+    } finally {
+      await mounted.unmount();
+    }
+  });
+
+  it("continues keyboard navigation at the destination without a custom link handler", async () => {
+    const mounted = await render(
+      <BaseMarkdown
+        cwd="/workspace"
+        text={
+          "[Jump](#details) [Before](https://example.com)\n\n## Details\n\n[After](https://example.org)"
+        }
+      />,
+    );
+    try {
+      (page.getByRole("link", { name: "Jump" }).element() as HTMLAnchorElement).focus();
+      await userEvent.keyboard("{Enter}");
+      expect(document.activeElement).toBe(page.getByRole("heading", { name: "Details" }).element());
+      await userEvent.keyboard("{Tab}");
+      expect(document.activeElement).toBe(page.getByRole("link", { name: "After" }).element());
     } finally {
       await mounted.unmount();
     }

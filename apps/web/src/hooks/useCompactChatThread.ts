@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { readNativeApi } from "~/rpc/nativeApi";
 import {
   hydrateSelectedThread,
-  loadMoreProjectCatalog,
   loadMoreProjectThreadSummaries,
   runBoundedBootstrap,
 } from "~/routes/-__root.bounded-bootstrap";
@@ -271,17 +270,12 @@ export function useCompactChatThread() {
     await loadMoreProjectThreadSummaries({ api, projectId: nextProjectId });
   }, []);
 
-  const loadMoreProjects = useCallback(async () => {
+  const refreshPickerCatalog = useCallback(async () => {
     const api = readNativeApi();
     if (!api) return;
-    await Promise.all([
-      ...(["local", "remote"] as const).map((scope) =>
-        loadMoreProjectCatalog({ api, scope }).catch(() => undefined),
-      ),
-      createSidebarCatalogRefresher(api)
-        .refresh(() => false)
-        .catch(() => undefined),
-    ]);
+    await createSidebarCatalogRefresher(api)
+      .refresh(() => false)
+      .catch(() => undefined);
   }, []);
 
   const synchronizeMaterializedThread = useCallback(
@@ -328,7 +322,7 @@ export function useCompactChatThread() {
 
   return {
     isMaterialized: serverThread != null && serverThread.deletingAt === null,
-    loadMoreProjects,
+    refreshPickerCatalog,
     loadProjectThreads,
     newChat,
     preparing: restoring || (!compactProject && projectLoadError === null),

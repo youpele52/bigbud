@@ -1,7 +1,9 @@
 # Mobile Conversation-First Floaty Chat Adaptation Plan
 
+> **Status: Implemented** (28 November 2026). The conversation-first mobile shell landed in `75f02a9372` (10 September 2026). Follow-up gaps were closed under the [mobile review gap closure plan](2026-09-11-mobile-review-gap-closure-plan.md) (`629e906213`). Its visual direction was replaced by the [visual parity plan](2026-09-10-mobile-floating-chat-visual-parity-plan.md).
+
 **Date:** 6 September, 2026  
-**Status:** Draft — execution specification complete; independent review remains outstanding  
+**Earlier status:** Draft — execution specification complete; independent review remains outstanding  
 **Document lifecycle:** Proposed  
 **Owner:** Planning agent; implementation owner unassigned
 

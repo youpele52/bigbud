@@ -8,10 +8,10 @@ import { ServerThreadRetentionError } from "@bigbud/contracts/server/threadReten
 import { CheckpointDiffQuery } from "../checkpointing/Services/CheckpointDiffQuery";
 import { ServerConfig } from "../startup/config";
 import { GitCore } from "../git/Services/GitCore";
-import { GitManager, type GitManagerShape } from "../git/Services/GitManager";
+import { GitManager } from "../git/Services/GitManager";
 import { GitStatusBroadcaster } from "../git/Services/GitStatusBroadcaster";
 import { makeRemoteGitStatusInvalidation } from "../git/Layers/RemoteGitStatusInvalidation.ts";
-import { makeGitStatusRefresh } from "../git/gitStatusRefresh.ts";
+import { makeGitStatusRead, makeGitStatusRefresh } from "../git/gitStatusRefresh.ts";
 import { Keybindings } from "../keybindings/keybindings";
 import { Open, resolveAvailableEditors, resolveAvailableTerminals } from "../utils/open";
 import { normalizeDispatchCommand } from "../orchestration/Normalizer";
@@ -37,6 +37,7 @@ import {
 } from "../command-admission/RuntimeMaintenanceGate.ts";
 import { ServerSettingsService } from "./serverSettings";
 import { TerminalManager } from "../terminal/Services/Manager";
+import { serverWorkspaceCapabilities } from "./wsServerCapabilities.ts";
 import { TerminalActivity } from "../terminal/Services/TerminalActivity.ts";
 import { toDispatchCommandError } from "./wsDispatchCommandError.ts";
 import { WorkspaceEntries } from "../workspace/Services/WorkspaceEntries";
@@ -49,6 +50,7 @@ import {
   RemoteAgentInstallerService,
 } from "../remote-agent/remoteAgentServerLayer.ts";
 import { RemoteAgentRestartService } from "../remote-agent/remoteAgentRestart.ts";
+import { RemoteAgentTransferProxy } from "../remote-agent/remoteAgentTransferProxy.ts";
 import { RemoteAgentInstallOperationsService } from "../remote-agent/remoteAgentInstall.operation.live.ts";
 import { ProjectSetupScriptRunner } from "../project/Services/ProjectSetupScriptRunner";
 import { makeBootstrapWorktreeIdentityResolver } from "./wsBootstrap.identity.ts";
@@ -117,6 +119,7 @@ export const makeWsRpcContext = (
       RemoteAgentInstallOperationsService,
     );
     const remoteAgentRestart = yield* Effect.serviceOption(RemoteAgentRestartService);
+    const remoteAgentTransferProxy = yield* Effect.serviceOption(RemoteAgentTransferProxy);
     const remoteAgentUpdateCoordinator = yield* Effect.serviceOption(RemoteAgentUpdateCoordinator);
     const config = yield* ServerConfig;
     const lifecycleEvents = yield* ServerLifecycleEvents;
@@ -182,10 +185,7 @@ export const makeWsRpcContext = (
       remoteGitStatusInvalidation,
     });
 
-    const gitStatus = (input: Parameters<GitManagerShape["status"]>[0]) =>
-      isLocalExecutionTarget(input.executionTargetId)
-        ? gitManager.status(input)
-        : git.status(input);
+    const gitStatus = makeGitStatusRead({ gitManager, git });
 
     const commandDispatch = makeWsRpcCommandDispatch({
       orchestrationEngine,
@@ -275,7 +275,6 @@ export const makeWsRpcContext = (
       const discovery = yield* observeConfigStage("discovery", discoveryRegistry.getCatalog);
       const rawSettings = yield* observeConfigStage("settings", serverSettings.getSettings);
       const settings = resolveTextGenByProbeStatus(rawSettings, providers);
-      const remoteAgentEnabled = isRemoteAgentConfigured();
       // Same source as workspace `~` expansion, so clients can address home-relative files.
       const homeDir = homedir();
 
@@ -301,13 +300,10 @@ export const makeWsRpcContext = (
           ...(config.otlpMetricsUrl !== undefined ? { otlpMetricsUrl: config.otlpMetricsUrl } : {}),
           otlpMetricsEnabled: config.otlpMetricsUrl !== undefined,
         },
-        workspaceCapabilities: {
-          remoteAgent: {
-            enabled: remoteAgentEnabled,
-            supportsDirectoryWatch: true,
-            supportsPtyReattach: remoteAgentEnabled,
-          },
-        },
+        workspaceCapabilities: serverWorkspaceCapabilities({
+          remoteAgentEnabled: isRemoteAgentConfigured(),
+          stateDir: config.stateDir,
+        }),
         settings,
       };
     }).pipe(Effect.flatMap(validateServerConfig));
@@ -368,10 +364,13 @@ export const makeWsRpcContext = (
       workspaceEntries,
       workspaceFileSystem,
       workspaceRuntime,
+      // Read before any router wraps workspaceRuntime, so mutations keep their own backend choice.
+      workspaceMutations: workspaceRuntime.mutations,
       remoteAgentHealth: Option.getOrUndefined(remoteAgentHealth),
       remoteAgentInstaller: Option.getOrUndefined(remoteAgentInstaller),
       remoteAgentInstallOperations: Option.getOrUndefined(remoteAgentInstallOperations),
       remoteAgentRestart: Option.getOrUndefined(remoteAgentRestart),
+      remoteAgentTransferProxy: Option.getOrUndefined(remoteAgentTransferProxy),
       remoteAgentUpdateCoordinator: Option.getOrUndefined(remoteAgentUpdateCoordinator) as
         | RemoteAgentUpdateCoordinatorShape
         | undefined,

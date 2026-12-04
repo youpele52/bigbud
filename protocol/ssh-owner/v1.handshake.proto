@@ -1,0 +1,83 @@
+syntax = "proto3";
+package bigbud.ssh_owner.v1;
+import "v1.errors.proto";
+
+// Hello, HelloAccepted and the private Unix socket attachment (split from v1.proto; same
+// package, field numbers unchanged).
+
+// Client Hello precedes requests; the owner sends HelloAccepted only after
+// authenticating the peer, checking the profile and negotiating compatibility.
+// Version/profile/peer failures must not reach SSH. The profile binding is not
+// peer authentication or an attachment credential. Bootstrap uses inherited
+// private handles; attachment uses a protected local endpoint, verified OS
+// peer identity and mutual proof of an inherited capability. An exclusive
+// ownership-domain lock remains outside the wire.
+message Hello {
+  uint32 major = 1;
+  uint32 minor = 2;
+  bytes profile_binding = 3;
+  // Exactly 32 bytes on inherited bootstrap handles only, if attach mode is enabled.
+  // Never send this reusable capability during Unix socket attachment.
+  bytes proof_attachment_capability = 4;
+}
+
+// Negotiated version and current owner epoch, not a storage writer epoch.
+message HelloAccepted {
+  uint32 major = 1;
+  uint32 minor = 2;
+  bytes owner_epoch = 3;
+  bytes proof_target_generation = 4;
+  // SHA-256 of the owner-resolved alias route/trust descriptor (destination,
+  // port, login, host-key name, trust sources, jump route), or empty when the
+  // owner was not started from an alias. Opaque to the backend: compared only
+  // against the profile-scoped binding recorded when the alias was saved.
+  bytes proof_alias_descriptor = 5;
+  // Echo of the client's startup profile binding (Hello.profile_binding). The
+  // production client refuses a session whose echo differs, and the owner
+  // refuses a Hello whose binding differs from its startup profile.
+  bytes profile_binding = 6;
+  // W3.7: the owner was started without a pinned target and resolves every
+  // target-scoped request from its `TargetDescriptor`. When set,
+  // `proof_target_generation` describes no target and must be empty; the
+  // generation of each target is reported per request. Absent or false keeps
+  // the single pinned fixture target and its handshake generation.
+  bool multi_target = 7;
+  // W3.7 restart reconciliation. A multi-target owner admits only after it
+  // validated the backend's unresolved retirement mirror and direct pane
+  // bindings. `reconciliation_id` echoes ReconcileHydrate.request_id and
+  // `reconciliation_digest` echoes ReconcileSnapshot.digest, so an
+  // acknowledgement is bound to one exact set. A refused set keeps admission
+  // closed with `reconciliation_error` (retirement or pane) and the session
+  // must not be used.
+  bool reconciled = 8;
+  bytes reconciliation_id = 9;
+  bytes reconciliation_digest = 10;
+  uint32 retirement_count = 11;
+  uint32 pane_count = 12;
+  ErrorCode reconciliation_error = 13;
+  // E4c review finding 16: optional verbs this owner build serves, so a client never
+  // advertises them against an older owner. "workspace.patch": Request 220 / Reply 120.
+  // Absent on owners that predate it.
+  repeated string capabilities = 14;
+}
+
+// The private Unix socket requires OS peer identification and mutual proof
+// of the inherited capability; neither nonce nor a profile ID grants access.
+message AttachProbe {
+  bytes client_nonce = 1;
+  // 32-byte artifact identity the backend would launch (v1.owner_shutdown.proto);
+  // empty in fixtures, which skip the check.
+  bytes expected_artifact_identity = 2;
+}
+
+message AttachChallenge {
+  bytes server_nonce = 1;
+  bytes proof = 2;
+  // The owner's own 32-byte artifact identity, measured at startup.
+  bytes owner_artifact_identity = 3;
+}
+
+message AttachHello {
+  Hello hello = 1;
+  bytes proof = 2;
+}

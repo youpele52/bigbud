@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const coordinator = vi.hoisted(() => ({ openTerminalPanel: vi.fn() }));
+const coordinator = vi.hoisted(() => ({ showTerminalPanel: vi.fn() }));
 vi.mock("../../stores/terminal/terminalPanel.coordinator", () => coordinator);
 
 import { useTerminalStateStore } from "../../stores/terminal";
@@ -9,6 +9,7 @@ import {
   createSingleThreadTerminalState,
   newThreadTerminal,
 } from "../../stores/terminal/helpers.store";
+import { terminalPaneOpenOptions } from "../../stores/terminal/terminal.store.paneOrigin";
 import { resetTerminalStore } from "../../stores/terminal/terminal.store.test.helpers";
 import { useSearchStore } from "../../stores/ui";
 import {
@@ -33,7 +34,7 @@ describe("terminal search results", () => {
   beforeEach(() => {
     resetTerminalStore();
     useSearchStore.setState({ terminalFindRequest: null });
-    coordinator.openTerminalPanel.mockClear();
+    coordinator.showTerminalPanel.mockClear();
     useTerminalStateStore.setState({
       terminalStateByThreadId: {
         [thread]: newThreadTerminal(createSingleThreadTerminalState("default"), "term-2"),
@@ -81,7 +82,7 @@ describe("terminal search results", () => {
     const drawer = useTerminalStateStore.getState().terminalStateByThreadId[thread]!;
     expect(drawer.terminalOpen).toBe(true);
     expect(drawer.activeTerminalId).toBe("term-2");
-    expect(coordinator.openTerminalPanel).not.toHaveBeenCalled();
+    expect(coordinator.showTerminalPanel).not.toHaveBeenCalled();
     expect(useSearchStore.getState().terminalFindRequest).toMatchObject({
       threadId: thread,
       terminalId: "term-2",
@@ -96,12 +97,27 @@ describe("terminal search results", () => {
       store: useTerminalStateStore.getState(),
     });
     revealTerminalSearchResult(result!, "failed");
-    expect(coordinator.openTerminalPanel).toHaveBeenCalledOnce();
+    expect(coordinator.showTerminalPanel).toHaveBeenCalledOnce();
     expect(
       useTerminalStateStore.getState().panelTerminalStateByThreadId[thread]!.activeTerminalId,
     ).toBe("panel-1");
     expect(
       useTerminalStateStore.getState().terminalStateByThreadId[thread]!.terminalIds,
     ).not.toContain("panel-1");
+  });
+
+  it("adds a missing pane as restored, so opening an ended terminal never spawns a shell", () => {
+    const [result] = toTerminalSearchResults([hit({ terminalId: "ended-1" })], {
+      threadTitle: () => "Fix the build",
+      store: useTerminalStateStore.getState(),
+    });
+    revealTerminalSearchResult(result!, "failed");
+    const drawer = useTerminalStateStore.getState().terminalStateByThreadId[thread]!;
+    expect(drawer.terminalIds).toContain("ended-1");
+    expect(drawer.activeTerminalId).toBe("ended-1");
+    // The view's open is attach-only: the server returns the retained session or refuses.
+    expect(terminalPaneOpenOptions(thread, "ended-1")).toEqual({ attachOnly: true });
+    // A pane the user already had keeps its origin.
+    expect(terminalPaneOpenOptions(thread, "term-2")).toEqual({});
   });
 });

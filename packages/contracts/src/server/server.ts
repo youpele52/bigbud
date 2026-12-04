@@ -5,6 +5,7 @@ import { EditorId } from "../workspace/editor";
 import { TerminalApplicationId } from "../workspace/terminalApplication";
 import { ServerSettings } from "../core/settings";
 import { ServerStoragePaths } from "./server.storage";
+import { SshErrorInfo } from "./server.sshErrorDetails";
 import {
   ServerLifecycleReadyPayload,
   ServerLifecycleStreamEvent,
@@ -38,6 +39,14 @@ export const ServerWorkspaceCapabilities = Schema.Struct({
     supportsDirectoryWatch: Schema.Boolean,
     supportsPtyReattach: Schema.Boolean,
   }),
+  /** Whether new local terminals run in the background terminal host (absent: older server). */
+  terminalHost: Schema.optional(
+    Schema.Struct({
+      enabled: Schema.Boolean,
+      /** `BIGBUD_TERMINAL_HOST` is set, so the Settings toggle does not decide. */
+      controlledByEnvironment: Schema.optional(Schema.Boolean),
+    }),
+  ),
 });
 export type ServerWorkspaceCapabilities = typeof ServerWorkspaceCapabilities.Type;
 
@@ -192,6 +201,8 @@ export class ServerVerifyExecutionTargetError extends Schema.TaggedErrorClass<Se
   "ServerVerifyExecutionTargetError",
   {
     message: TrimmedNonEmptyString,
+    /** SSH reason and specifics; `message` itself is value-free. */
+    ssh: Schema.optional(SshErrorInfo),
     cause: Schema.optional(Schema.Defect),
   },
 ) {}
@@ -227,6 +238,10 @@ export class ServerInstallRemoteAgentError extends Schema.TaggedErrorClass<Serve
   "ServerInstallRemoteAgentError",
   {
     message: TrimmedNonEmptyString,
+    /** Safe classification for UI retry guidance; contains no SSH output or credentials. */
+    failureCategory: Schema.optional(
+      Schema.Literals(["authentication", "host-key", "network", "agent-unavailable"]),
+    ),
     cause: Schema.optional(Schema.Defect),
   },
 ) {}

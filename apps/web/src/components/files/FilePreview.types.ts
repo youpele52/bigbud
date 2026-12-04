@@ -1,3 +1,13 @@
+import type { AnnotationIntent } from "../../stores/composer";
+
+export interface CodeAnnotationDraft {
+  intent: AnnotationIntent;
+  comment: string;
+  startLine: number;
+  endLine: number;
+  text: string;
+}
+
 export interface FilePreviewNavigationProps {
   readonly canNavigateBack: boolean;
   readonly canNavigateForward: boolean;

@@ -8,6 +8,13 @@ import {
   TerminalRemoteAttachInput,
   TerminalRemoteDetachInput,
 } from "../workspace/terminal.remote";
+import {
+  TerminalForgetRetainedShellOwnersResult,
+  TerminalProjectRetainedShellOwners,
+  TerminalProjectShellOwnersInput,
+  TerminalRetainedShellOwners,
+  TerminalRetainedShellOwnersInput,
+} from "../workspace/terminal.shellOwners";
 
 export const WsTerminalRemoteInventoryRpc = Rpc.make(WS_METHODS.terminalRemoteInventory, {
   payload: TerminalRemoteInventoryInput,
@@ -29,3 +36,46 @@ export const WsTerminalRemoteStopRpc = Rpc.make(WS_METHODS.terminalRemoteStop, {
   success: Schema.Void,
   error: TerminalError,
 });
+export const WsTerminalRetainedShellOwnersRpc = Rpc.make(WS_METHODS.terminalRetainedShellOwners, {
+  payload: TerminalRetainedShellOwnersInput,
+  success: TerminalRetainedShellOwners,
+  error: TerminalError,
+});
+/** Forgets only the given thread's unverifiable shell records; the remote shell is not stopped. */
+export const WsTerminalForgetRetainedShellOwnersRpc = Rpc.make(
+  WS_METHODS.terminalForgetRetainedShellOwners,
+  {
+    payload: TerminalRetainedShellOwnersInput,
+    success: TerminalForgetRetainedShellOwnersResult,
+    error: TerminalError,
+  },
+);
+
+export const WsTerminalProjectRetainedShellOwnersRpc = Rpc.make(
+  WS_METHODS.terminalProjectRetainedShellOwners,
+  {
+    payload: TerminalProjectShellOwnersInput,
+    success: TerminalProjectRetainedShellOwners,
+    error: TerminalError,
+  },
+);
+/** Forgets the records of every live thread in the project; live hosted shells are closed first. */
+export const WsTerminalForgetProjectRetainedShellOwnersRpc = Rpc.make(
+  WS_METHODS.terminalForgetProjectRetainedShellOwners,
+  {
+    payload: TerminalProjectShellOwnersInput,
+    success: TerminalForgetRetainedShellOwnersResult,
+    error: TerminalError,
+  },
+);
+
+export const TerminalRemoteRpcs = [
+  WsTerminalRemoteInventoryRpc,
+  WsTerminalRemoteAttachRpc,
+  WsTerminalRemoteDetachRpc,
+  WsTerminalRemoteStopRpc,
+  WsTerminalRetainedShellOwnersRpc,
+  WsTerminalForgetRetainedShellOwnersRpc,
+  WsTerminalProjectRetainedShellOwnersRpc,
+  WsTerminalForgetProjectRetainedShellOwnersRpc,
+] as const;

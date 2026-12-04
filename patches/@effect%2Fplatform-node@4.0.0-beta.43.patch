@@ -1,0 +1,50 @@
+diff --git a/dist/NodeHttpServer.d.ts b/dist/NodeHttpServer.d.ts
+index 14a6adc..f471d6a 100644
+--- a/dist/NodeHttpServer.d.ts
++++ b/dist/NodeHttpServer.d.ts
+@@ -26,6 +26,7 @@ import { NodeWS } from "./NodeSocket.ts";
+ export declare const make: (evaluate: LazyArg<Http.Server<typeof Http.IncomingMessage, typeof Http.ServerResponse>>, options: Net.ListenOptions & {
+     readonly disablePreemptiveShutdown?: boolean | undefined;
+     readonly gracefulShutdownTimeout?: Duration.Input | undefined;
++    readonly webSocketMaxPayload?: number | undefined;
+ }) => Effect.Effect<{
+     readonly serve: {
+         <E, R>(effect: Effect.Effect<HttpServerResponse, E, R>): Effect.Effect<void, never, Exclude<R, HttpServerRequest> | Scope.Scope>;
+@@ -56,6 +57,7 @@ export declare const makeUpgradeHandler: <R, E, App extends Effect.Effect<HttpSe
+ export declare const layerServer: (evaluate: LazyArg<Http.Server<typeof Http.IncomingMessage, typeof Http.ServerResponse>>, options: Net.ListenOptions & {
+     readonly disablePreemptiveShutdown?: boolean | undefined;
+     readonly gracefulShutdownTimeout?: Duration.Input | undefined;
++    readonly webSocketMaxPayload?: number | undefined;
+ }) => Layer.Layer<HttpServer.HttpServer, ServeError>;
+ /**
+  * @since 1.0.0
+@@ -69,6 +71,7 @@ export declare const layerHttpServices: Layer.Layer<NodeServices.NodeServices |
+ export declare const layer: (evaluate: LazyArg<Http.Server>, options: Net.ListenOptions & {
+     readonly disablePreemptiveShutdown?: boolean | undefined;
+     readonly gracefulShutdownTimeout?: Duration.Input | undefined;
++    readonly webSocketMaxPayload?: number | undefined;
+ }) => Layer.Layer<HttpServer.HttpServer | NodeServices.NodeServices | HttpPlatform.HttpPlatform | Etag.Generator, ServeError>;
+ /**
+  * @since 1.0.0
+@@ -77,6 +80,7 @@ export declare const layer: (evaluate: LazyArg<Http.Server>, options: Net.Listen
+ export declare const layerConfig: (evaluate: LazyArg<Http.Server>, options: Config.Wrap<Net.ListenOptions & {
+     readonly disablePreemptiveShutdown?: boolean | undefined;
+     readonly gracefulShutdownTimeout?: Duration.Input | undefined;
++    readonly webSocketMaxPayload?: number | undefined;
+ }>) => Layer.Layer<HttpServer.HttpServer | FileSystem.FileSystem | Path.Path | HttpPlatform.HttpPlatform | Etag.Generator, ServeError | Config.ConfigError>;
+ /**
+  * @since 1.0.0
+diff --git a/dist/NodeHttpServer.js b/dist/NodeHttpServer.js
+index 4f286aa..b2efca2 100644
+--- a/dist/NodeHttpServer.js
++++ b/dist/NodeHttpServer.js
+@@ -68,7 +68,8 @@ export const make = /*#__PURE__*/Effect.fnUntraced(function* (evaluate, options)
+   });
+   const address = server.address();
+   const wss = yield* Effect.acquireRelease(Effect.sync(() => new NodeWS.WebSocketServer({
+-    noServer: true
++    noServer: true,
++    ...(options.webSocketMaxPayload ? { maxPayload: options.webSocketMaxPayload } : {})
+   })), wss => Effect.callback(resume => {
+     wss.close(() => resume(Effect.void));
+   })).pipe(Scope.provide(scope), Effect.cached);

@@ -5,8 +5,7 @@
  * remain a separate WorkspaceWatch capability because their lossy
  * replay and rescan semantics differ from bounded file reads.
  */
-import { ServiceMap } from "effect";
-import type { Effect } from "effect";
+import { Effect, ServiceMap } from "effect";
 
 import type {
   ProjectListDirectoryInput,
@@ -17,6 +16,10 @@ import type {
   ProjectWriteFileResult,
 } from "@bigbud/contracts/workspace/project.ts";
 import type {
+  ProjectFileStatInput,
+  ProjectFileStatResult,
+} from "@bigbud/contracts/workspace/projectReadPreview.ts";
+import type {
   WorkspaceEntriesError,
   WorkspaceEntriesShape,
 } from "../../workspace/Services/WorkspaceEntries.ts";
@@ -26,6 +29,7 @@ import type {
   WorkspaceFileRangeResult,
   WorkspaceFileSystemShape,
 } from "../../workspace/Services/WorkspaceFileSystem.ts";
+import { localBackendFileEdit } from "../fileEditCapability.ts";
 import type { WorkspacePathOutsideRootError } from "../../workspace/Services/WorkspacePaths.ts";
 
 export interface WorkspaceFilesShape {
@@ -50,6 +54,13 @@ export interface WorkspaceFilesShape {
   readonly listDirectory: (
     input: ProjectListDirectoryInput,
   ) => Effect.Effect<ProjectListDirectoryResult, WorkspaceEntriesError>;
+  /** E4d: one file's size and modification time (Direct SSH early "changed on disk" hint). */
+  readonly statFile?: (
+    input: ProjectFileStatInput,
+  ) => Effect.Effect<
+    ProjectFileStatResult,
+    WorkspaceFileSystemError | WorkspacePathOutsideRootError
+  >;
 }
 
 export const workspaceFilesFromExistingServices = (input: {
@@ -57,7 +68,14 @@ export const workspaceFilesFromExistingServices = (input: {
   readonly entries: WorkspaceEntriesShape;
 }): WorkspaceFilesShape => ({
   writeFile: input.fileSystem.writeFile,
-  readFilePreview: input.fileSystem.readFilePreview,
+  readFilePreview: (value) =>
+    input.fileSystem
+      .readFilePreview(value)
+      .pipe(
+        Effect.map((result) =>
+          Object.assign({}, result, { edit: localBackendFileEdit(value.executionTargetId) }),
+        ),
+      ),
   readFileRange: input.fileSystem.readFileRange,
   listDirectory: input.entries.listDirectory,
 });

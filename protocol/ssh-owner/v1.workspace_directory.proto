@@ -1,0 +1,39 @@
+syntax = "proto3";
+package bigbud.ssh_owner.v1;
+
+message WorkspaceList {
+  string workspace_root = 1;
+  // Empty means the authorized workspace root, not a second path binding.
+  string relative_dir = 2;
+}
+
+message WorkspaceSnapshotResult {
+  string digest = 1;
+}
+
+message WorkspaceIndex {
+  string workspace_root = 1;
+}
+
+message WorkspaceIndexedEntry {
+  string path = 1;
+  bool directory = 2;
+}
+
+message WorkspaceIndexResult {
+  repeated WorkspaceIndexedEntry entries = 1;
+  bool truncated = 2;
+}
+
+message WorkspaceDirectory {
+  repeated WorkspaceEntry entries = 1;
+  bool truncated = 2;
+}
+
+message WorkspaceEntry {
+  string name = 1;
+  bool directory = 2;
+  // The host name is not valid UTF-8, so `name` is its lossless escape (`\xHH` per invalid
+  // byte, `\\` for a backslash). Listed read only; the escape never names a real entry.
+  bool name_not_utf8 = 3;
+}

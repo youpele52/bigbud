@@ -335,6 +335,7 @@ impl<'a> RootVisit<'a> {
                     is_file: metadata.is_file(),
                     size_bytes: metadata.len(),
                     modified_unix_ms: modified_unix_ms(&metadata),
+                    name_not_utf8: false,
                 };
                 if let Some(score) = rank::score_entry(&candidate, query)
                     && sender.send(Found::Name(candidate, score)).is_err()

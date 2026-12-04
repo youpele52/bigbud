@@ -16,6 +16,8 @@ import {
   type TerminalPastePlan,
 } from "./TerminalViewport.paste.logic";
 import { stageTerminalFile, terminalPasteErrorMessage } from "./TerminalViewport.paste.upload";
+import { sshErrorToastData } from "../remote/SshErrorDetailsDialog.store";
+import { namePaneSshHost } from "./terminalHostNaming";
 
 /** Keystrokes typed during an upload wait at most this long behind the pasted path. */
 export const TERMINAL_PASTE_TIMEOUT_MS = 120_000;
@@ -23,6 +25,8 @@ export const TERMINAL_PASTE_TIMEOUT_MS = 120_000;
 export interface TerminalFileDelivery {
   /** Lands every item as an absolute path, in order, ahead of anything typed afterwards. */
   readonly deliver: (plan: TerminalPastePlan) => void;
+  /** Delivers paths produced by a transfer while preserving the existing deferred-input guards. */
+  readonly deliverPaths: (paths: Promise<ReadonlyArray<string>>) => void;
 }
 
 export interface TerminalPasteGesture {
@@ -114,16 +118,21 @@ export function attachTerminalPaste(options: AttachTerminalPasteOptions): () => 
         });
       return staged.path;
     } catch (error) {
+      const aborted = controller.signal.aborted;
+      const title = aborted
+        ? `Paste of ${file.name || "the file"} cancelled`
+        : `Could not paste ${file.name || "the file"}`;
+      const description = aborted
+        ? "Nothing was pasted."
+        : namePaneSshHost(terminalPasteErrorMessage(error), threadId, terminalId);
+      const details = aborted ? {} : sshErrorToastData(error, { title, message: description });
       const options = {
         type: "error" as const,
-        title: controller.signal.aborted
-          ? `Paste of ${file.name || "the file"} cancelled`
-          : `Could not paste ${file.name || "the file"}`,
-        description: controller.signal.aborted
-          ? "Nothing was pasted."
-          : terminalPasteErrorMessage(error),
+        title,
+        description,
         timeout: 8_000,
         actionProps: undefined,
+        ...(details.secondaryAction ? { data: details } : {}),
       };
       if (toastId) toastManager.update(toastId, options);
       else toastManager.add(options);
@@ -134,6 +143,20 @@ export function attachTerminalPaste(options: AttachTerminalPasteOptions): () => 
   };
 
   const delivery: TerminalFileDelivery = {
+    deliverPaths: (paths) => {
+      if (!options.admitInput()) return;
+      terminal.focus();
+      const formatted = paths.then((resolved) =>
+        resolved.length > 0
+          ? formatTerminalPathPastes(
+              resolved,
+              options.readDropPathMode(),
+              terminal.modes.bracketedPasteMode,
+            )
+          : null,
+      );
+      options.enqueueDeferred(formatted, TERMINAL_PASTE_TIMEOUT_MS + 5_000);
+    },
     deliver: (plan) => {
       if (plan.kind === "passthrough") return;
       if (plan.kind === "reject") {

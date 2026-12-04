@@ -15,6 +15,8 @@ import {
   markSshTargetDisconnected,
   RemoteTargetDisconnectedError,
 } from "../ssh/sshTargetDisconnects.ts";
+import { resetProductionTargetConnection } from "../ssh/sshOwnerProductionPicker.ts";
+import { reopenProductionOwnerTarget } from "./wsRemoteConnection.owner.ts";
 
 export class RemoteDisconnectStepError extends Data.TaggedError("RemoteDisconnectStepError")<{
   readonly step: string;
@@ -108,13 +110,34 @@ export const disconnectExecutionTargetEffect = Effect.fn("disconnectExecutionTar
   },
 );
 
-/** Clears the flag (persisted first), then wakes reattach loops waiting on the target. */
+const ownerRefusedConnect = (cause: unknown) =>
+  new ServerRemoteConnectionError({
+    message:
+      cause instanceof Error && cause.message.trim()
+        ? `Could not reconnect the remote workspace. It is still disconnected. ${cause.message.trim()}`
+        : "Could not reconnect the remote workspace. It is still disconnected.",
+    cause,
+  });
+
+/**
+ * Reopens a user-disconnected target in the SSH owner, then clears the server's flag
+ * (persisted first), then wakes reattach loops waiting on the target. The owner goes first: a
+ * refusal leaves both sides disconnected and surfaces. A target that is not disconnected (a
+ * plain Reconnect) never sends the owner a Connect, which would retire its live master.
+ */
 export const connectExecutionTargetEffect = Effect.fn("connectExecutionTargetEffect")(function* (
   input: ServerRemoteConnectionInput,
   wake: () => void = notifyRemoteAgentReattachWake,
+  reopenOwnerTarget: (executionTargetId: string) => Promise<void> = reopenProductionOwnerTarget,
 ): Effect.fn.Return<ServerRemoteConnectionResult, ServerRemoteConnectionError> {
   const executionTargetId = input.executionTargetId;
   yield* requireSshTarget(executionTargetId);
+  if (isSshTargetDisconnected(executionTargetId)) {
+    yield* Effect.tryPromise({
+      try: () => reopenOwnerTarget(executionTargetId),
+      catch: ownerRefusedConnect,
+    });
+  }
   yield* Effect.tryPromise({
     try: () => clearSshTargetDisconnected(executionTargetId),
     catch: (cause) =>
@@ -122,6 +145,11 @@ export const connectExecutionTargetEffect = Effect.fn("connectExecutionTargetEff
         message: "Could not save the connection. The remote workspace is still disconnected.",
         cause,
       }),
+  });
+  // Manual Reconnect: the target publishes `connecting`, runs its ready handshake and
+  // publishes the outcome. Requests made meanwhile wait at its gate, so this need not block.
+  yield* Effect.sync(() => {
+    void resetProductionTargetConnection(executionTargetId).catch(() => undefined);
   });
   yield* Effect.sync(wake);
   return { executionTargetId, disconnected: false };

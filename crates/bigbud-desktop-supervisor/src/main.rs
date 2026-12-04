@@ -7,41 +7,76 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use bigbud_desktop_supervisor::{
-    DEFAULT_MAX_FRAME_BYTES, Limits, OwnerSession, Supervisor, error_frame, read_frame,
+    DEFAULT_MAX_FRAME_BYTES, Limits, LinkTiming, OwnerSession, Supervisor, error_frame, read_frame,
     recovery_frame, v1, write_frame,
 };
 
 const ACK_TIMEOUT_ENV: &str = "BIGBUD_SUPERVISOR_ACK_TIMEOUT_MS";
+const LINK_HEARTBEAT_ENV: &str = "BIGBUD_SUPERVISOR_LINK_HEARTBEAT_MS";
+const LINK_SUSPECT_ENV: &str = "BIGBUD_SUPERVISOR_LINK_SUSPECT_MS";
+const LINK_RECONNECT_ENV: &str = "BIGBUD_SUPERVISOR_LINK_RECONNECT_MS";
 const MAX_WATCHDOG_INTERVAL_MS: u64 = 100;
 
-type SharedSupervisor = Arc<Mutex<Supervisor>>;
+/// Delivery state and the owner session share one lock so the watchdog can
+/// advance link health and report it with consistent consumer metrics.
+struct Runtime {
+    supervisor: Supervisor,
+    session: OwnerSession,
+}
+
+type SharedRuntime = Arc<Mutex<Runtime>>;
 type SharedWriter = Arc<Mutex<BufWriter<io::Stdout>>>;
 
-fn configured_limits() -> Result<Limits, Box<dyn std::error::Error>> {
+fn invalid_input(message: String) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, message)
+}
+
+fn positive_env_millis(name: &str) -> Result<Option<u64>, io::Error> {
+    let Some(raw) = std::env::var_os(name) else {
+        return Ok(None);
+    };
+    let value = raw
+        .into_string()
+        .map_err(|_| invalid_input(format!("{name} must be valid UTF-8")))?;
+    let millis = value
+        .parse::<u64>()
+        .map_err(|error| invalid_input(format!("{name} must be an unsigned integer: {error}")))?;
+    if millis == 0 {
+        return Err(invalid_input(format!("{name} must be greater than zero")));
+    }
+    Ok(Some(millis))
+}
+
+fn configured_limits() -> Result<Limits, io::Error> {
     let mut limits = Limits::default();
-    if let Some(raw) = std::env::var_os(ACK_TIMEOUT_ENV) {
-        let value = raw.into_string().map_err(|_| {
-            io::Error::new(
-                io::ErrorKind::InvalidInput,
-                format!("{ACK_TIMEOUT_ENV} must be valid UTF-8"),
-            )
-        })?;
-        let timeout = value.parse::<u64>().map_err(|error| {
-            io::Error::new(
-                io::ErrorKind::InvalidInput,
-                format!("{ACK_TIMEOUT_ENV} must be an unsigned integer: {error}"),
-            )
-        })?;
-        if timeout == 0 {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                format!("{ACK_TIMEOUT_ENV} must be greater than zero"),
-            )
-            .into());
-        }
+    if let Some(timeout) = positive_env_millis(ACK_TIMEOUT_ENV)? {
         limits.acknowledgement_timeout_ms = timeout;
     }
     Ok(limits)
+}
+
+fn configured_link_timing() -> Result<LinkTiming, io::Error> {
+    let defaults = LinkTiming::default();
+    let timing = LinkTiming {
+        heartbeat_interval_ms: positive_env_millis(LINK_HEARTBEAT_ENV)?
+            .unwrap_or(defaults.heartbeat_interval_ms),
+        suspect_after_ms: positive_env_millis(LINK_SUSPECT_ENV)?
+            .unwrap_or(defaults.suspect_after_ms),
+        reconnect_after_ms: positive_env_millis(LINK_RECONNECT_ENV)?
+            .unwrap_or(defaults.reconnect_after_ms),
+    };
+    if timing.suspect_after_ms >= timing.reconnect_after_ms {
+        return Err(invalid_input(format!(
+            "{LINK_SUSPECT_ENV} must be less than {LINK_RECONNECT_ENV}"
+        )));
+    }
+    Ok(timing)
+}
+
+fn lock_runtime(runtime: &SharedRuntime) -> io::Result<std::sync::MutexGuard<'_, Runtime>> {
+    runtime
+        .lock()
+        .map_err(|_| io::Error::other("desktop supervisor state lock is poisoned"))
 }
 
 fn write_frames(writer: &SharedWriter, frames: Vec<v1::Frame>) -> io::Result<()> {
@@ -57,8 +92,8 @@ fn write_frames(writer: &SharedWriter, frames: Vec<v1::Frame>) -> io::Result<()>
     writer.flush()
 }
 
-fn run_ack_watchdog(
-    supervisor: SharedSupervisor,
+fn run_watchdog(
+    runtime: SharedRuntime,
     writer: SharedWriter,
     stop: Arc<AtomicBool>,
     started: Instant,
@@ -70,38 +105,50 @@ fn run_ack_watchdog(
             break;
         }
         let now_ms = started.elapsed().as_millis() as u64;
-        let actions = supervisor
-            .lock()
-            .map_err(|_| io::Error::other("desktop supervisor state lock is poisoned"))?
-            .check_timeouts(now_ms);
-        write_frames(&writer, actions.into_iter().map(recovery_frame).collect())?;
+        let frames = {
+            let mut runtime = lock_runtime(&runtime)?;
+            let Runtime {
+                supervisor,
+                session,
+            } = &mut *runtime;
+            let mut frames: Vec<_> = supervisor
+                .check_timeouts(now_ms)
+                .into_iter()
+                .map(recovery_frame)
+                .collect();
+            let _action = session.tick_link(now_ms);
+            frames.extend(session.link_report(supervisor, now_ms));
+            frames
+        };
+        write_frames(&writer, frames)?;
     }
     Ok(())
 }
 
 fn run_input_loop(
-    supervisor: &SharedSupervisor,
+    runtime: &SharedRuntime,
     writer: &SharedWriter,
-    limits: Limits,
     started: Instant,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let stdin = io::stdin();
     let mut reader = BufReader::new(stdin.lock());
-    let mut session = OwnerSession::new(limits, format!("supervisor-{}", std::process::id()));
     loop {
         let Some(frame) = read_frame(&mut reader, DEFAULT_MAX_FRAME_BYTES)? else {
             return Ok(());
         };
         let now_ms = started.elapsed().as_millis() as u64;
-        let result = {
-            let mut supervisor = supervisor
-                .lock()
-                .map_err(|_| io::Error::other("desktop supervisor state lock is poisoned"))?;
-            session.handle_frame(&mut supervisor, frame, now_ms)
-        };
-        let (responses, close) = match result {
-            Ok(result) => (result.responses, result.close),
-            Err(error) => (vec![error_frame(&error)], false),
+        let (responses, close) = {
+            let mut runtime = lock_runtime(runtime)?;
+            let Runtime {
+                supervisor,
+                session,
+            } = &mut *runtime;
+            let (mut responses, close) = match session.handle_frame(supervisor, frame, now_ms) {
+                Ok(result) => (result.responses, result.close),
+                Err(error) => (vec![error_frame(&error)], false),
+            };
+            responses.extend(session.link_report(supervisor, now_ms));
+            (responses, close)
         };
         write_frames(writer, responses)?;
         if close {
@@ -112,8 +159,13 @@ fn run_input_loop(
 
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let limits = configured_limits()?;
+    let link_timing = configured_link_timing()?;
     let started = Instant::now();
-    let supervisor = Arc::new(Mutex::new(Supervisor::new(limits)));
+    let runtime = Arc::new(Mutex::new(Runtime {
+        supervisor: Supervisor::new(limits),
+        session: OwnerSession::new(limits, format!("supervisor-{}", std::process::id()))
+            .with_link_timing(link_timing),
+    }));
     let writer = Arc::new(Mutex::new(BufWriter::new(io::stdout())));
     let stop = Arc::new(AtomicBool::new(false));
     let interval = Duration::from_millis(
@@ -122,17 +174,17 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             .min(MAX_WATCHDOG_INTERVAL_MS),
     );
     let watchdog = {
-        let supervisor = Arc::clone(&supervisor);
+        let runtime = Arc::clone(&runtime);
         let writer = Arc::clone(&writer);
         let stop = Arc::clone(&stop);
-        thread::spawn(move || run_ack_watchdog(supervisor, writer, stop, started, interval))
+        thread::spawn(move || run_watchdog(runtime, writer, stop, started, interval))
     };
 
-    let input_result = run_input_loop(&supervisor, &writer, limits, started);
+    let input_result = run_input_loop(&runtime, &writer, started);
     stop.store(true, Ordering::Release);
     let watchdog_result = watchdog
         .join()
-        .map_err(|_| io::Error::other("desktop supervisor ACK watchdog panicked"))?;
+        .map_err(|_| io::Error::other("desktop supervisor watchdog panicked"))?;
     input_result?;
     watchdog_result?;
     Ok(())

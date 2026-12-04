@@ -18,6 +18,11 @@ import {
   type RemoteWorkspaceFieldErrors,
 } from "./SidebarRemoteWorkspaceDialog.options";
 
+/** `/`, however many slashes; it is saved as `/`. */
+function isRemoteRootPath(path: string): boolean {
+  return /^\/+$/u.test(path);
+}
+
 /** Remote workspace path with a Browse button that lists folders on the host over SSH. */
 export function SidebarRemoteWorkspacePathField({
   draft,
@@ -36,7 +41,12 @@ export function SidebarRemoteWorkspacePathField({
   );
   const browser = useRemoteFolderBrowser({ executionTargetId, requestUnlock: onRequestUnlock });
   const path = draft.workspaceRoot.trim();
-  const showBroadWarning = path.length > 0 && isBroadRemoteWorkspaceRoot(path, browser.homePath);
+  // The amber note covers an allowed but broad root (`/` or the home folder) and never shows
+  // alongside a field error; host-side refusals for `/` come from the host itself.
+  const showBroadWarning =
+    path.length > 0 &&
+    !fieldErrors.workspaceRoot &&
+    isBroadRemoteWorkspaceRoot(path, browser.homePath);
 
   return (
     <div>
@@ -75,9 +85,9 @@ export function SidebarRemoteWorkspacePathField({
       />
       {showBroadWarning ? (
         <p className="mt-1.5 text-amber-700 text-xs leading-4 dark:text-amber-300">
-          This makes {path === "/" ? "the whole machine" : "your whole home folder"} the workspace.
-          bigbud will watch and search all of it over SSH, which can be slow, and agents can work
-          anywhere inside it. Pick a project folder instead if you can.
+          This makes {isRemoteRootPath(path) ? "the whole machine" : "your whole home folder"} the
+          workspace. bigbud will watch and search all of it over SSH, which can be slow, and agents
+          can work anywhere inside it. Pick a project folder instead if you can.
         </p>
       ) : null}
     </div>

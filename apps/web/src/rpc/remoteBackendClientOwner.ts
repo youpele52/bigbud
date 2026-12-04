@@ -1,6 +1,7 @@
 import type { OrchestrationDeliveryLifecycle } from "@bigbud/contracts";
 import type { RemoteBackendIdentityPin } from "@bigbud/shared/remoteBackendIdentity";
 import { createScopedDeliveryCursor } from "./orchestrationDeliveryCursor.scoped";
+import type { OrchestrationDeliveryCatchUp } from "./orchestrationDeliveryState";
 import { createWsConnectionControls } from "./protocol";
 import {
   RemoteBackendClientRefused,
@@ -22,6 +23,7 @@ export async function openRemoteBackendClientOwner(options: {
   readonly scope: Omit<WsTransportScope, "resolveUrl">;
   readonly cursorStorage: Parameters<typeof createScopedDeliveryCursor>[1];
   readonly onDeliveryLifecycle: (event: OrchestrationDeliveryLifecycle) => void;
+  readonly onDeliveryCatchUp?: (catchUp: OrchestrationDeliveryCatchUp | null) => void;
   readonly onAdmissionFailure: (reason: RemoteClientRefusal) => void;
 }) {
   const pin = Object.freeze({
@@ -92,6 +94,7 @@ export async function openRemoteBackendClientOwner(options: {
       rpcClient,
       deliveryCursor: createScopedDeliveryCursor(pin, options.cursorStorage),
       onDeliveryLifecycle: options.onDeliveryLifecycle,
+      ...(options.onDeliveryCatchUp ? { onDeliveryCatchUp: options.onDeliveryCatchUp } : {}),
     });
   } catch (error) {
     await transport.dispose();

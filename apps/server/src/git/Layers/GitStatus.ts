@@ -14,6 +14,18 @@ import { makeUpstreamOps } from "./GitStatus.upstream.ts";
 import { makeCommitOps } from "./GitStatus.commit.ts";
 import { makeReadStatusDetails } from "./GitStatus.details.ts";
 import { gitMutationOperationId } from "./GitCoreExecutor.ts";
+import { makeDiscardSelectedChanges } from "./GitStatus.discard.ts";
+import { makeSelectedPullThroughOwner } from "./GitStatus.pull.ts";
+import { makeSelectedPushThroughRoute } from "./GitStatus.push.ts";
+import { fetchThroughSelectedRoute } from "./GitCore.fetchRoute.hosts.ts";
+import {
+  makeSystemWorkspaceTrash,
+  type WorkspaceTrash,
+} from "../../workspace/Layers/WorkspaceTrash.ts";
+import {
+  isInitiatingGitTransportDisabled,
+  type GitExecutionLane,
+} from "./GitCore.initiatingFence.ts";
 
 export interface GitStatusOps {
   statusDetails: GitCoreShape["statusDetails"];
@@ -32,11 +44,26 @@ export interface GitStatusOps {
 export const makeGitStatusOps = Effect.fn("makeGitStatusOps")(function* (
   helpers: GitHelpers,
   path: Path.Path,
+  lane: GitExecutionLane,
+  trashOverride?: WorkspaceTrash,
+  /** Direct SSH targets use bounded reads and owner-supported recipes. */
+  options?: {
+    readonly boundedUntrackedCounts?: boolean;
+    readonly skipStatusRemoteRefresh?: boolean;
+    readonly directOwner?: boolean;
+  },
 ) {
   const { executeGit, runGit, runGitStdout } = helpers;
+  const initiatingTransportDisabled = () => isInitiatingGitTransportDisabled(lane);
 
   const remoteOps = makeRemoteOps(helpers, path);
-  const upstreamOps = yield* makeUpstreamOps(helpers, path, remoteOps);
+  const upstreamOps = yield* makeUpstreamOps(
+    helpers,
+    path,
+    remoteOps,
+    initiatingTransportDisabled,
+    options,
+  );
   const { prepareCommitContext, commit, readRangeContext, readConfigValue } =
     makeCommitOps(helpers);
 
@@ -49,6 +76,9 @@ export const makeGitStatusOps = Effect.fn("makeGitStatusOps")(function* (
   } = remoteOps;
   const {
     resolveCurrentUpstream,
+    defaultFetchRemote,
+    lastFetchForStatus,
+    rememberExplicitFetch,
     refreshStatusUpstreamIfStale,
     resolveBaseBranchForNoUpstream,
     computeAheadCountAgainstBase,
@@ -58,6 +88,8 @@ export const makeGitStatusOps = Effect.fn("makeGitStatusOps")(function* (
     runGitStdout,
     originRemoteExists,
     computeAheadCountAgainstBase,
+    allowPathNumstat: () => options?.boundedUntrackedCounts !== true,
+    allowUntrackedCount: () => options?.boundedUntrackedCounts === true,
   });
 
   const statusDetails: GitCoreShape["statusDetails"] = Effect.fn("statusDetails")(function* (cwd) {
@@ -65,7 +97,9 @@ export const makeGitStatusOps = Effect.fn("makeGitStatusOps")(function* (
       Effect.catchIf(isMissingGitCwdError, () => Effect.void),
       Effect.ignoreCause({ log: true }),
     );
-    return yield* readStatusDetails(cwd, "GitCore.statusDetails");
+    const details = yield* readStatusDetails(cwd, "GitCore.statusDetails");
+    const lastFetchAt = yield* lastFetchForStatus(cwd).pipe(Effect.orElseSucceed(() => null));
+    return { ...details, lastFetchAt };
   });
 
   /**
@@ -91,12 +125,25 @@ export const makeGitStatusOps = Effect.fn("makeGitStatusOps")(function* (
         hasUpstream: details.hasUpstream,
         aheadCount: details.aheadCount,
         behindCount: details.behindCount,
+        lastFetchAt: details.lastFetchAt ?? null,
         pr: null,
       })),
     );
 
+  // Lazily bound: statusDetailsLocal is defined later in this function.
+  const pushThroughSelectedRoute = (cwd: string, fallbackBranch: string | null) =>
+    makeSelectedPushThroughRoute({
+      statusDetailsLocal,
+      resolveCurrentUpstream,
+      resolvePushRemoteName,
+      helpers,
+    })(cwd, fallbackBranch);
+
   const pushCurrentBranch: GitCoreShape["pushCurrentBranch"] = Effect.fn("pushCurrentBranch")(
     function* (cwd, fallbackBranch, _executionTargetId, operationId) {
+      if (initiatingTransportDisabled()) {
+        return yield* pushThroughSelectedRoute(cwd, fallbackBranch);
+      }
       const details = yield* statusDetails(cwd);
       const branch = details.branch ?? fallbackBranch;
       if (!branch) {
@@ -200,8 +247,18 @@ export const makeGitStatusOps = Effect.fn("makeGitStatusOps")(function* (
     },
   );
 
+  const pullThroughSelectedOwner = makeSelectedPullThroughOwner({
+    statusDetailsLocal,
+    resolveCurrentUpstream,
+    executeGit,
+    runGitStdout,
+  });
+
   const pullCurrentBranch: GitCoreShape["pullCurrentBranch"] = Effect.fn("pullCurrentBranch")(
     function* (cwd, _executionTargetId, operationId) {
+      if (initiatingTransportDisabled()) {
+        return yield* pullThroughSelectedOwner(cwd, operationId);
+      }
       const details = yield* statusDetails(cwd);
       const branch = details.branch;
       if (!branch) {
@@ -267,18 +324,46 @@ export const makeGitStatusOps = Effect.fn("makeGitStatusOps")(function* (
         });
       }
 
+      if (initiatingTransportDisabled()) {
+        yield* fetchThroughSelectedRoute(
+          {
+            cwd,
+            remoteName: "origin",
+            refspecs: [],
+            timeoutMs: 30_000,
+          },
+          runGitStdout,
+        );
+        yield* rememberExplicitFetch(cwd, "origin").pipe(Effect.ignore);
+        return { status: "fetched" as const };
+      }
+
+      const fetchRemote = yield* defaultFetchRemote(cwd).pipe(Effect.orElseSucceed(() => null));
       yield* executeGit("GitCore.fetch", cwd, ["fetch", "--quiet"], {
         timeoutMs: 30_000,
         fallbackErrorMessage: "git fetch failed",
         operationId: gitMutationOperationId(operationId, "fetch"),
       });
 
+      yield* rememberExplicitFetch(cwd, fetchRemote).pipe(Effect.ignore);
       return { status: "fetched" as const };
     },
   );
 
+  const discardSelectedChanges = makeDiscardSelectedChanges({
+    executeGit,
+    path,
+    readListedPaths: (cwd) =>
+      readStatusDetails(cwd, "GitCore.statusDetailsLocal").pipe(
+        Effect.map((details) => details.workingTree.files.map((file) => file.path)),
+      ),
+    // Only the initiating lane runs on this machine; remote targets delete through git.
+    trash: lane === "initiating" ? (trashOverride ?? makeSystemWorkspaceTrash()) : undefined,
+  });
+
   const discardChanges: GitCoreShape["discardChanges"] = Effect.fn("discardChanges")(
-    function* (cwd, _executionTargetId, operationId) {
+    function* (cwd, _executionTargetId, operationId, selection) {
+      if (selection) return yield* discardSelectedChanges(cwd, selection, operationId);
       yield* executeGit("GitCore.discardChanges", cwd, ["checkout", "--", "."], {
         timeoutMs: 15_000,
         fallbackErrorMessage: "Failed to discard working tree changes",

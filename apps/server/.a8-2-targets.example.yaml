@@ -1,0 +1,32 @@
+# Copy this file to .a8-2-targets.local.yaml and replace each placeholder.
+# The local file is gitignored. Do not put SSH key contents or passphrases here.
+targets:
+  debian13:
+    # Use a literal DNS name or IP, never an SSH config alias.
+    host: "REPLACE_WITH_DEBIAN_HOST_OR_IP"
+    port: 22
+    user: "REPLACE_WITH_SSH_USERNAME"
+    # Key login: keep authMode: key and provide an absolute local identityFile path.
+    authMode: key
+    # Local Mac path, not a path on the remote host.
+    identityFile: "/absolute/local/path/to/debian-test-key"
+    # For password login instead, set authMode: password and identityFile: "".
+    # The runner prompts without echo if a password is required; never store it here.
+    knownHostsFile: "/absolute/local/path/to/known_hosts"
+    # Existing writable temporary workspace on Debian; A8-2 leaves one test file there.
+    cwd: "/absolute/remote/path/to/disposable-workspace"
+    # A8-2 does not invoke this optional service binary.
+    remoteBinary: "/unused"
+
+  alpineBusyBox:
+    # Use a literal DNS name or IP, never an SSH config alias.
+    host: "REPLACE_WITH_ALPINE_HOST_OR_IP"
+    port: 22
+    user: "REPLACE_WITH_SSH_USERNAME"
+    # Use key with an absolute identityFile, or password with identityFile: "".
+    authMode: key
+    identityFile: "/absolute/local/path/to/alpine-test-key"
+    # Passwords and key passphrases are prompted for securely, never stored in this file.
+    knownHostsFile: "/absolute/local/path/to/known_hosts"
+    cwd: "/absolute/remote/path/to/disposable-workspace"
+    remoteBinary: "/unused"

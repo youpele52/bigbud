@@ -16,6 +16,7 @@ describe("complete worktree inventory", () => {
     const targets: (string | undefined)[] = [];
     const listing = await Effect.runPromise(
       makeWorktreeInventory({
+        isInsideWorkTree: () => Effect.die("the exact recipe path never asks the owner check"),
         execute: (input) => {
           targets.push(input.executionTargetId);
           return Effect.succeed({

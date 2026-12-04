@@ -1,8 +1,22 @@
 import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
+import { presentSshErrorMessage } from "../remote/SshSignIn.logic";
+import { describeSshTargetNow } from "../remote/SshTargetLine.target";
 import { toastManager } from "../ui/toast";
+import { readNativeApi } from "../../rpc/nativeApi";
+import type {
+  SshErrorDetails,
+  SshErrorInfo,
+} from "@bigbud/contracts/server/server.sshErrorDetails";
 import { submitSshAuthentication } from "../../lib/ssh.auth";
-import { getSshAuthPrompt, getSshAuthFailureToastTitle, type SshAuthMode } from "../../lib/ssh";
+import { readSshErrorInfo } from "../../lib/ssh.errorInfo";
+import {
+  getSshAuthPrompt,
+  getSshAuthFailureToastTitle,
+  getSshHostTrustChallenge,
+  sshAuthModeNeedsSecret,
+  type SshAuthMode,
+} from "../../lib/ssh";
 import {
   createRemoteWorkspaceExecutionTargetId,
   type RemoteWorkspaceDraft,
@@ -24,6 +38,7 @@ export function useRemoteWorkspaceUnlock({
   const [isOpen, setIsOpen] = useState(false);
   const [mode, setMode] = useState<RemoteWorkspaceUnlockMode | null>(null);
   const [keyPath, setKeyPath] = useState("");
+  const [details, setDetails] = useState<SshErrorDetails | null>(null);
   const [passphrase, setPassphrase] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isUnlocking, setIsUnlocking] = useState(false);
@@ -35,6 +50,7 @@ export function useRemoteWorkspaceUnlock({
     setIsOpen(false);
     setMode(null);
     setKeyPath("");
+    setDetails(null);
     setPassphrase("");
     setError(null);
   }, []);
@@ -44,15 +60,19 @@ export function useRemoteWorkspaceUnlock({
     setIsUnlocking(false);
   }, [dismiss]);
 
-  /** Opens the prompt when `errorMessage` is an SSH lock error; returns whether it did. */
+  /**
+   * Opens the prompt when the failure (its structured `info` first, else `errorMessage`) is an
+   * SSH lock error; returns whether it did.
+   */
   const request = useCallback(
-    (errorMessage: string, continuation?: () => void) => {
-      const prompt = getSshAuthPrompt(errorMessage);
+    (errorMessage: string, continuation?: () => void, info?: SshErrorInfo | null) => {
+      const prompt = getSshAuthPrompt(errorMessage, info);
       if (!prompt) return false;
       continuationRef.current = continuation ?? null;
       setDialogError(null);
       setMode(prompt.mode);
       setKeyPath(prompt.label);
+      setDetails(prompt.details);
       setPassphrase("");
       setError(null);
       setIsOpen(true);
@@ -62,14 +82,28 @@ export function useRemoteWorkspaceUnlock({
   );
 
   const close = useCallback(() => {
-    if (!isUnlocking) dismiss();
-  }, [dismiss, isUnlocking]);
+    if (isUnlocking) return;
+    const challenge = mode === "host-trust" ? getSshHostTrustChallenge(keyPath, details) : null;
+    if (challenge?.challengeId.startsWith("rust-dev-jump:")) {
+      void readNativeApi()
+        ?.server.trustSshHost({
+          executionTargetId: createRemoteWorkspaceExecutionTargetId(draft),
+          challengeId: challenge.challengeId,
+          cancel: true,
+        })
+        .catch(() => undefined);
+    }
+    dismiss();
+  }, [details, dismiss, draft, isUnlocking, keyPath, mode]);
 
-  /** Unlocks, then runs the request's continuation or `afterUnlock` (verify and save). */
+  /**
+   * Unlocks, then runs the request's continuation or `afterUnlock` (verify and save).
+   * `authenticated`: a keyboard-interactive login (U26) already unlocked the target.
+   */
   const submit = useCallback(
-    async (afterUnlock: () => Promise<void>) => {
+    async (afterUnlock: () => Promise<void>, authenticated = false) => {
       const secret = passphrase.trim();
-      if (mode !== "host-trust" && secret.length === 0) {
+      if (!authenticated && sshAuthModeNeedsSecret(mode) && secret.length === 0) {
         setError(mode === "password" ? "Enter the SSH password." : "Enter the SSH key passphrase.");
         return;
       }
@@ -83,12 +117,20 @@ export function useRemoteWorkspaceUnlock({
       setError(null);
       try {
         const executionTargetId = createRemoteWorkspaceExecutionTargetId(draft);
-        await submitSshAuthentication({ executionTargetId, mode, promptLabel: keyPath, secret });
+        if (!authenticated)
+          await submitSshAuthentication({
+            executionTargetId,
+            mode,
+            promptLabel: keyPath,
+            promptDetails: details,
+            secret,
+          });
         const continuation = continuationRef.current;
         setIsOpen(false);
         setMode(null);
         setPassphrase("");
         setKeyPath("");
+        setDetails(null);
         continuationRef.current = null;
 
         if (continuation) {
@@ -103,32 +145,39 @@ export function useRemoteWorkspaceUnlock({
             : mode === "password"
               ? "Failed to unlock the SSH password session."
               : "Failed to unlock the SSH key.";
-        const nextPrompt = getSshAuthPrompt(errorMessage);
+        const info = readSshErrorInfo(unlockError);
+        const nextPrompt = getSshAuthPrompt(errorMessage, info);
         if (
           nextPrompt &&
           (nextPrompt.mode !== mode || nextPrompt.label !== keyPath) &&
-          request(errorMessage, continuationRef.current ?? undefined)
+          request(errorMessage, continuationRef.current ?? undefined, info)
         )
           return;
         setError(errorMessage);
         if (mode) {
+          const executionTargetId = createRemoteWorkspaceExecutionTargetId(draft);
           toastManager.add({
             type: "error",
             title: getSshAuthFailureToastTitle(mode),
-            description: errorMessage,
+            description: presentSshErrorMessage(
+              errorMessage,
+              describeSshTargetNow(executionTargetId),
+              executionTargetId,
+            ),
           });
         }
       } finally {
         setIsUnlocking(false);
       }
     },
-    [draft, keyPath, mode, passphrase, request],
+    [details, draft, keyPath, mode, passphrase, request],
   );
 
   return {
     isOpen,
     mode,
     keyPath,
+    details,
     passphrase,
     setPassphrase,
     error,

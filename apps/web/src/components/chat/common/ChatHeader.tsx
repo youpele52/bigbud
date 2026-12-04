@@ -18,8 +18,11 @@ import { Toggle } from "../../ui/toggle";
 import { useSidebar } from "../../ui/sidebar";
 import { OpenInPicker } from "./OpenInPicker";
 import { RightPanelToggleButton } from "./RightPanelLauncherMenu";
+import { useTransferSnapshots } from "../../transfers/transferStore";
+import { TransferInstallOffer } from "../../transfers/TransferInstallOffer";
+import { HeaderTransferTray } from "../../transfers/TransferTrayButton";
 import { useIsThreadCompacting, useIsThreadRunning } from "../../../stores/main";
-import { truncateThreadName } from "../../sidebar/Sidebar.logic";
+import { HeaderBreadcrumb } from "../../layout/HeaderBreadcrumb";
 import { ContentPanelHeaderBar } from "../../layout/ContentPanelHeaderBar";
 import { ThreadActivityIndicator, threadActivityLabel } from "./threadActivityIndicator";
 import { ChatLayoutMenu } from "./ChatHeader.layoutMenu";
@@ -52,7 +55,6 @@ interface ChatHeaderProps {
   onUpdateProjectScript: (scriptId: string, input: NewProjectScriptInput) => Promise<void>;
   onDeleteProjectScript: (scriptId: string) => Promise<void>;
   onTogglePlanCard: () => void;
-  onOpenTerminal: () => void;
   onSelectTerminalLayout: (mode: TerminalLayoutMode) => void;
   onToggleRightPanel: () => void;
 }
@@ -83,10 +85,10 @@ export const ChatHeader = memo(function ChatHeader({
   onUpdateProjectScript,
   onDeleteProjectScript,
   onTogglePlanCard,
-  onOpenTerminal,
   onSelectTerminalLayout,
   onToggleRightPanel,
 }: ChatHeaderProps) {
+  const transfers = useTransferSnapshots();
   const isThreadRunning = useIsThreadRunning(activeThreadId);
   const isThreadCompacting = useIsThreadCompacting(activeThreadId);
   const { open: sidebarOpen, toggleSidebar } = useSidebar();
@@ -97,64 +99,64 @@ export const ChatHeader = memo(function ChatHeader({
     <ContentPanelHeaderBar
       collapsedTitleGridClassName={CHAT_COLUMN_HEADER_TITLE_GRID_CLASS}
       title={
-        <h2
-          className="min-w-0 shrink truncate text-sm font-medium text-foreground"
-          title={activeThreadTitle}
-        >
-          {activeProjectName && `${activeProjectName} > `}
-          <span className="text-muted-foreground">
-            {truncateThreadName(activeThreadTitle)}
-            <span className="ml-3">
-              {activityTone && (
+        <h2 className="min-w-0">
+          <HeaderBreadcrumb
+            parent={activeProjectName}
+            current={activeThreadTitle}
+            trailing={
+              activityTone && (
                 <span
                   aria-hidden="true"
                   title={threadActivityLabel(activityTone)}
-                  className="inline-flex items-center gap-[3px] pr-1"
+                  className="ml-1.5 inline-flex shrink-0 items-center pr-1"
                 >
                   <ThreadActivityIndicator tone={activityTone} />
                 </span>
-              )}
-            </span>
-          </span>
+              )
+            }
+          />
         </h2>
       }
       actions={
         <>
-          {resolvedIsProjectThread &&
-            activeProjectScripts &&
-            activeProjectScripts.length > 0 &&
-            openInCwd && (
-              <ProjectScriptsControl
-                scripts={activeProjectScripts}
+          <TransferInstallOffer snapshots={transfers} />
+          <HeaderTransferTray snapshots={transfers}>
+            {resolvedIsProjectThread &&
+              activeProjectScripts &&
+              activeProjectScripts.length > 0 &&
+              openInCwd && (
+                <ProjectScriptsControl
+                  scripts={activeProjectScripts}
+                  keybindings={keybindings}
+                  preferredScriptId={preferredScriptId}
+                  onRunScript={onRunProjectScript}
+                  onAddScript={onAddProjectScript}
+                  onUpdateScript={onUpdateProjectScript}
+                  onDeleteScript={onDeleteProjectScript}
+                />
+              )}
+            {resolvedIsProjectThread && openInCwd && (
+              <OpenInPicker
                 keybindings={keybindings}
-                preferredScriptId={preferredScriptId}
-                onRunScript={onRunProjectScript}
-                onAddScript={onAddProjectScript}
-                onUpdateScript={onUpdateProjectScript}
-                onDeleteScript={onDeleteProjectScript}
+                availableEditors={availableEditors}
+                availableTerminals={availableTerminals ?? []}
+                openInCwd={openInCwd}
               />
             )}
-          {resolvedIsProjectThread && openInCwd && (
-            <OpenInPicker
-              keybindings={keybindings}
-              availableEditors={availableEditors}
-              availableTerminals={availableTerminals ?? []}
-              openInCwd={openInCwd}
+            <GitActionsControl
+              gitCwd={openInCwd}
+              isProjectThread={resolvedIsProjectThread}
+              executionTargetId={executionTargetId}
+              activeThreadId={activeThreadId}
+              onOpenOrchestra={onOpenOrchestra}
+              onOpenSideChat={onOpenSideChat}
+              sideChatDisabled={sideChatDisabled}
+              planCardLabel={planCardLabel}
+              planCardOpen={planCardOpen}
+              onTogglePlanCard={onTogglePlanCard}
+              showUsage
             />
-          )}
-          <GitActionsControl
-            gitCwd={openInCwd}
-            isProjectThread={resolvedIsProjectThread}
-            executionTargetId={executionTargetId}
-            activeThreadId={activeThreadId}
-            onOpenOrchestra={onOpenOrchestra}
-            onOpenSideChat={onOpenSideChat}
-            sideChatDisabled={sideChatDisabled}
-            planCardLabel={planCardLabel}
-            planCardOpen={planCardOpen}
-            onTogglePlanCard={onTogglePlanCard}
-            onOpenTerminal={onOpenTerminal}
-          />
+          </HeaderTransferTray>
           <ChatLayoutMenu mode={terminalLayoutMode} onSelectLayout={onSelectTerminalLayout} />
           {/* On desktop the sidebar toggle lives beside the traffic lights (WindowSidebarToggle). */}
           {!isElectron && (

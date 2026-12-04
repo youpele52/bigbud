@@ -1,10 +1,10 @@
 import { hasUnconfirmedDirectShell } from "./Manager.shell.direct.policy";
 import { makeInactiveSessionEviction } from "./Manager.process.eviction.ts";
 import { makeTerminalIdleWorkTracker } from "./Manager.idleWork.ts";
+import { remoteHookOwnsCompletion } from "./Manager.agentHooks.remote.ts";
 import { makeTerminalWorkSignals } from "./Manager.workSignals.ts";
 import { resolveOwnedPtyRuntime } from "./OwnedPtyRuntime.resolve.ts";
 import { type TerminalEvent } from "@bigbud/contracts";
-import { makeKeyedCoalescingWorker } from "@bigbud/shared/KeyedCoalescingWorker";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -17,7 +17,7 @@ import { type PtyProcess } from "../Services/PTY";
 import { scheduleRemoteTerminalInspection } from "./Manager.remote-inspection.schedule.ts";
 import { inspectRemoteTerminalProcesses } from "./Manager.remote-inspection.ts";
 import { defaultTerminalAgentDetector } from "./Manager.agentDetection";
-import { defaultShellResolver, defaultSubprocessChecker, toSessionKey } from "./Manager.shell";
+import { defaultShellResolver, defaultSubprocessChecker } from "./Manager.shell";
 import {
   drainProcessEventsWith,
   startProcessPollingWith,
@@ -26,15 +26,14 @@ import {
 } from "./Manager.process-drain";
 import {
   clearKillFiberWith,
-  enqueueProcessEvent,
-  registerKillFiberWith,
-  runKillEscalationWith,
   snapshot,
   type ProcessLifecycleContext,
 } from "./Manager.process-lifecycle";
+import { makeTerminalPtyOutputQueue, startKillEscalation } from "./Manager.process.output.ts";
 import { buildSessionApi } from "./Manager.session";
 import { makeTerminalPersistence } from "./Manager.process.persistence.ts";
 import { cleanupTerminalSessions } from "./Manager.process.shutdown.ts";
+import { makeTerminalManagerHost } from "./Manager.process.host.ts";
 import {
   DEFAULT_HISTORY_LINE_LIMIT,
   DEFAULT_MAX_RETAINED_INACTIVE_SESSIONS,
@@ -53,35 +52,6 @@ import {
 
 // Re-export for external consumers (tests import this directly)
 export type { TerminalManagerOptions };
-
-const startKillEscalation = Effect.fn("terminal.startKillEscalation")(function* (input: {
-  readonly lifecycleCtx: Pick<ProcessLifecycleContext, "modifyManagerState">;
-  readonly processKillGraceMs: number;
-  readonly workerScope: Scope.Closeable;
-  readonly proc: PtyProcess;
-  readonly threadId: string;
-  readonly terminalId: string;
-}) {
-  const fiber = yield* runKillEscalationWith(
-    input.processKillGraceMs,
-    input.proc,
-    input.threadId,
-    input.terminalId,
-  ).pipe(
-    Effect.ensuring(
-      input.lifecycleCtx.modifyManagerState((state) => {
-        if (!state.killFibers.has(input.proc)) {
-          return [undefined, state] as const;
-        }
-        const killFibers = new Map(state.killFibers);
-        killFibers.delete(input.proc);
-        return [undefined, { ...state, killFibers }] as const;
-      }),
-    ),
-    Effect.forkIn(input.workerScope),
-  );
-  yield* registerKillFiberWith(input.lifecycleCtx.modifyManagerState, input.proc, fiber);
-});
 
 export const makeTerminalManagerWithOptions = Effect.fn("makeTerminalManagerWithOptions")(
   function* (options: TerminalManagerOptions) {
@@ -114,10 +84,21 @@ export const makeTerminalManagerWithOptions = Effect.fn("makeTerminalManagerWith
       sessions: new Map(),
       killFibers: new Map(),
     });
+    const host = makeTerminalManagerHost({
+      options,
+      stateRef: managerStateRef,
+      runFork: (effect) => void runFork(effect),
+    });
     const threadLocksRef = yield* SynchronizedRef.make(new Map<string, Semaphore.Semaphore>());
     const terminalEventListeners = new Set<(event: TerminalEvent) => Effect.Effect<void>>();
     const workerScope = yield* Scope.make("sequential");
     yield* Effect.addFinalizer(() => Scope.close(workerScope, Exit.void));
+    if (options.terminalHookLifecycle)
+      yield* Effect.addFinalizer(() =>
+        Effect.promise(() => options.terminalHookLifecycle!.close()).pipe(
+          Effect.ignoreCause({ log: true }),
+        ),
+      );
 
     const acquireWorktreeLease = (input: {
       runtimePathIdentity?: import("./Manager.types").RuntimePathIdentity | undefined;
@@ -146,7 +127,17 @@ export const makeTerminalManagerWithOptions = Effect.fn("makeTerminalManagerWith
       sessionsForThread(threadId).pipe(
         Effect.map((sessions) => idleWork.refreshThread(threadId, sessions)),
       );
-    const workSignals = makeTerminalWorkSignals(options.workSink);
+    const workSignals = makeTerminalWorkSignals(
+      options.workSink,
+      Date.now,
+      (session) =>
+        remoteHookOwnsCompletion(session) ||
+        (options.terminalHookLifecycle?.hasStructuredLaunch?.(
+          session.threadId,
+          session.terminalId,
+        ) ??
+          false),
+    );
     const publishEvent = (event: TerminalEvent) =>
       Effect.gen(function* () {
         if (event.type !== "output") yield* refreshThreadIdleWork(event.threadId);
@@ -192,65 +183,22 @@ export const makeTerminalManagerWithOptions = Effect.fn("makeTerminalManagerWith
       logsDir,
     });
 
-    const ptyOutputWorker = yield* makeKeyedCoalescingWorker<
-      string,
-      {
-        readonly session: TerminalSessionState;
-        readonly expectedPid: number;
-        readonly data: string;
-      },
-      never,
-      never
-    >({
-      merge: (current, next) => ({
-        session: current.session,
-        expectedPid: current.expectedPid,
-        data: `${current.data}${next.data}`,
-      }),
-      process: (_sessionKey, request) =>
-        Effect.sync(() => {
-          if (
-            !enqueueProcessEvent(request.session, request.expectedPid, {
-              type: "output",
-              data: request.data,
-            })
-          ) {
-            return;
-          }
-          runFork(drainProcessEvents(request.session, request.expectedPid));
-        }),
+    const { queuePtyOutput, flushPtyOutput } = yield* makeTerminalPtyOutputQueue({
+      runFork,
+      drain: (session, expectedPid) => drainProcessEvents(session, expectedPid),
     });
 
-    const queuePtyOutput = Effect.fn("terminal.queuePtyOutput")(function* (
-      session: TerminalSessionState,
-      expectedPid: number,
-      data: string,
-    ) {
-      yield* ptyOutputWorker.enqueue(toSessionKey(session.threadId, session.terminalId), {
-        session,
-        expectedPid,
-        data,
-      });
+    const history = makeHistoryAccessors({
+      logsDir,
+      historyLineLimit,
+      fileSystem,
     });
-
-    const flushPtyOutput = Effect.fn("terminal.flushPtyOutput")(function* (
-      threadId: string,
-      terminalId: string,
-    ) {
-      yield* ptyOutputWorker.drainKey(toSessionKey(threadId, terminalId));
-    });
-
-    const { readHistory, historyExists, deleteHistory, deleteAllHistoryForThread } =
-      makeHistoryAccessors({
-        logsDir,
-        historyLineLimit,
-        fileSystem,
-      });
     const assertValidCwd = makeAssertValidCwd(fileSystem);
 
     const evictInactiveSessionsIfNeeded = makeInactiveSessionEviction(
       modifyManagerState,
       maxRetainedInactiveSessions,
+      (session) => host.hostClosed.record(session),
     );
 
     const lifecycleCtx: ProcessLifecycleContext = {
@@ -278,6 +226,10 @@ export const makeTerminalManagerWithOptions = Effect.fn("makeTerminalManagerWith
       directShellOwners: options.directShellOwners,
       workSignals,
       shellIntegrationEnv: options.shellIntegrationEnv,
+      remoteAgentHookFiles: options.remoteAgentHookFiles,
+      workSink: options.workSink,
+      terminalHookLifecycle: options.terminalHookLifecycle,
+      hostHub: host.hub,
     };
 
     const clearKillFiber = (proc: PtyProcess | null) =>
@@ -328,6 +280,7 @@ export const makeTerminalManagerWithOptions = Effect.fn("makeTerminalManagerWith
 
     yield* Effect.addFinalizer(() =>
       Effect.gen(function* () {
+        yield* host.shutdown;
         const sessions = yield* modifyManagerState(
           (state) =>
             [
@@ -363,13 +316,17 @@ export const makeTerminalManagerWithOptions = Effect.fn("makeTerminalManagerWith
       flushPtyOutput,
       persistHistory,
       flushPersist,
-      readHistory,
-      historyExists,
-      deleteHistory,
-      deleteAllHistoryForThread,
+      ...history,
+      historyTerminalIdsForThread: host.historyTerminalIdsForThread(
+        history.historyTerminalIdsForThread,
+      ),
+      hostInventory: host.hostInventory,
+      hostLimit: host.hostLimit,
+      hostClosed: host.hostClosed,
       evictInactiveSessionsIfNeeded,
       assertValidCwd,
       resolveRuntimePathIdentity: options.resolveRuntimePathIdentity,
+      directSshCwdOwner: options.directSshCwdOwner,
       directShellOwners: options.directShellOwners,
       resolveShellProfile: options.resolveShellProfile,
       preflightRemoteShellProfile: options.preflightRemoteShellProfile,
@@ -381,8 +338,10 @@ export const makeTerminalManagerWithOptions = Effect.fn("makeTerminalManagerWith
       terminalEventListeners,
       workSignals,
     });
+    host.start();
     return {
       ...api,
+      ...host.api({ getSession, subscribe: (listener) => api.subscribe(listener) }),
       getThreadIdleWork: (threadId: string) =>
         refreshThreadIdleWork(threadId).pipe(Effect.map(() => idleWork.get(threadId))),
       forgetThreadIdleWork: (threadId: string) => Effect.sync(() => idleWork.forget(threadId)),

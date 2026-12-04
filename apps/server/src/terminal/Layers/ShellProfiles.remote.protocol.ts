@@ -17,13 +17,16 @@ const MARKER = "bigbud-shell-inventory-v1";
 const END = "end-shell-inventory";
 const CANDIDATES = new Set(unixShellCandidates());
 
-/** Trusted static source only. No candidate is executed, sourced, or used to resolve PATH.
+/** Modes: `ssh <user>` verifies the explicit account; `ssh-config` is an SSH config alias whose
+ * account is resolved by that alias (no account to compare); `wsl <user> <uid>` pins both.
+ * Trusted static source only. No candidate is executed, sourced, or used to resolve PATH.
  * Roots/names come only from the frozen shared compile-time policy. Physical directories
  * use the shell builtin; file symlinks are retained (no realpath prerequisite).
  */
 export const REMOTE_SHELL_PROBE_SCRIPT = `
 case "$1" in
   ssh) [ "$#" -eq 2 ] || exit 79 ;;
+  ssh-config) [ "$#" -eq 1 ] || exit 79 ;;
   wsl) [ "$#" -eq 3 ] || exit 79 ;;
   *) exit 79 ;;
 esac
@@ -31,7 +34,7 @@ if [ -x /usr/bin/id ]; then id=/usr/bin/id
 elif [ -x /bin/id ]; then id=/bin/id
 else exit 79; fi
 account=$("$id" -un) || exit 79
-[ "$account" = "$2" ] || exit 79
+[ "$1" = ssh-config ] || [ "$account" = "$2" ] || exit 79
 if [ "$1" = wsl ]; then
   uid=$("$id" -u) || exit 79
   [ "$uid" = "$3" ] || exit 79

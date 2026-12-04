@@ -2,28 +2,10 @@ import { Effect } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
 
 import type { WorkspaceRuntimeBackendShape } from "../workspace-runtime/Services/WorkspaceRuntime.ts";
+import { acquireOwnerPreview } from "../ssh/sshOwnerPreviewStream.ts";
+import { isDirectSshExecutionTarget } from "../remote-agent/remoteAgentTransport.ts";
 import { parseByteRangeHeader } from "./http.fileResponse.ts";
-
-const MAX_REMOTE_RESPONSE_BYTES = 32 * 1024 * 1024;
-
-function remoteHeaders(input: {
-  readonly contentType: string;
-  readonly cacheControl: string;
-  readonly start?: number;
-  readonly end?: number;
-  readonly totalBytes: number;
-  readonly contentLength: number;
-}): Record<string, string> {
-  return {
-    "Cache-Control": input.cacheControl,
-    "Content-Type": input.contentType,
-    "Accept-Ranges": "bytes",
-    "Content-Length": String(input.contentLength),
-    ...(input.start !== undefined && input.end !== undefined
-      ? { "Content-Range": `bytes ${input.start}-${input.end}/${input.totalBytes}` }
-      : {}),
-  };
-}
+import { workspaceFileChunks } from "./http.workspaceChunks.ts";
 
 export const serveRemoteWorkspaceFile = Effect.fn("http.serveRemoteWorkspaceFile")(
   function* (input: {
@@ -35,64 +17,75 @@ export const serveRemoteWorkspaceFile = Effect.fn("http.serveRemoteWorkspaceFile
     readonly contentType: string;
     readonly cacheControl: string;
   }) {
-    const rangeHeader = input.request.headers["range"];
-    const initial = yield* input.files.readFileRange({
-      executionTargetId: input.executionTargetId,
-      cwd: input.cwd,
-      relativePath: input.relativePath,
-      offset: 0,
-      maxBytes: rangeHeader ? 0 : MAX_REMOTE_RESPONSE_BYTES,
-    });
-    const parsedRange = parseByteRangeHeader(rangeHeader, initial.sizeBytes);
-
-    if (parsedRange === "unsatisfiable") {
+    const read = (offset: number, maxBytes: number) =>
+      input.files.readFileRange({
+        executionTargetId: input.executionTargetId,
+        cwd: input.cwd,
+        relativePath: input.relativePath,
+        offset,
+        maxBytes,
+      });
+    const opened = yield* (
+      isDirectSshExecutionTarget(input.executionTargetId)
+        ? acquireOwnerPreview(input)
+        : Effect.succeed(undefined)
+    ).pipe(Effect.result);
+    if (opened._tag === "Failure")
+      return HttpServerResponse.text("Unable to open the remote preview stream.", {
+        status: 502,
+        headers: { "Cache-Control": input.cacheControl },
+      });
+    const lease = opened.success;
+    const probe = yield* (
+      lease
+        ? Effect.succeed({ sizeBytes: lease.sizeBytes })
+        : read(0, 0).pipe(Effect.map(({ sizeBytes }) => ({ sizeBytes })))
+    ).pipe(Effect.result);
+    if (probe._tag === "Failure") {
+      const outsideRoot = probe.failure._tag === "WorkspacePathOutsideRootError";
+      return HttpServerResponse.text(
+        outsideRoot
+          ? "Invalid workspace file path"
+          : "Unable to read this remote file. Check the connection and file access.",
+        {
+          status: outsideRoot ? 400 : 502,
+          headers: { "Cache-Control": input.cacheControl },
+        },
+      );
+    }
+    const { sizeBytes } = probe.success;
+    const range = parseByteRangeHeader(input.request.headers["range"], sizeBytes);
+    if (range === "unsatisfiable") {
       return HttpServerResponse.text("Range Not Satisfiable", {
         status: 416,
-        headers: {
-          "Content-Range": `bytes */${initial.sizeBytes}`,
-        },
+        headers: { "Content-Range": `bytes */${sizeBytes}` },
       });
     }
-
-    if (parsedRange === null) {
-      const end = initial.bytes.byteLength - 1;
-      const isPartial = initial.truncated || initial.bytes.byteLength < initial.sizeBytes;
-      return HttpServerResponse.uint8Array(initial.bytes, {
-        status: isPartial ? 206 : 200,
-        contentType: input.contentType,
-        headers: remoteHeaders({
-          contentType: input.contentType,
-          cacheControl: input.cacheControl,
-          ...(isPartial && end >= 0 ? { start: 0, end } : {}),
-          totalBytes: initial.sizeBytes,
-          contentLength: initial.bytes.byteLength,
-        }),
-      });
-    }
-
-    const requestedBytes = parsedRange.end - parsedRange.start + 1;
-    const result = yield* input.files.readFileRange({
-      executionTargetId: input.executionTargetId,
-      cwd: input.cwd,
-      relativePath: input.relativePath,
-      offset: parsedRange.start,
-      maxBytes: Math.min(requestedBytes, MAX_REMOTE_RESPONSE_BYTES),
-    });
-    const end =
-      result.bytes.byteLength > 0
-        ? parsedRange.start + result.bytes.byteLength - 1
-        : parsedRange.start;
-    return HttpServerResponse.uint8Array(result.bytes, {
-      status: 206,
+    const length = range ? range.end - range.start + 1 : sizeBytes;
+    const chunks = lease
+      ? lease.span(range?.start ?? 0, length)
+      : workspaceFileChunks({
+          start: range?.start ?? 0,
+          length,
+          readRange: (offset, maxBytes) =>
+            read(offset, maxBytes).pipe(
+              Effect.flatMap((result) =>
+                result.sizeBytes === sizeBytes
+                  ? Effect.succeed(result)
+                  : Effect.fail(new Error("Workspace file size changed during preview.")),
+              ),
+            ),
+        });
+    return HttpServerResponse.stream(chunks, {
+      status: range ? 206 : 200,
       contentType: input.contentType,
-      headers: remoteHeaders({
-        contentType: input.contentType,
-        cacheControl: input.cacheControl,
-        start: parsedRange.start,
-        end,
-        totalBytes: result.sizeBytes,
-        contentLength: result.bytes.byteLength,
-      }),
+      contentLength: length,
+      headers: {
+        "Referrer-Policy": "no-referrer",
+        "Accept-Ranges": "bytes",
+        "Cache-Control": input.cacheControl,
+        ...(range ? { "Content-Range": `bytes ${range.start}-${range.end}/${sizeBytes}` } : {}),
+      },
     });
   },
 );

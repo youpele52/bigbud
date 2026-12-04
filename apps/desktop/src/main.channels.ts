@@ -53,6 +53,8 @@ export const desktopIpcChannels = {
   openCompactChat: "desktop:open-compact-chat",
   openRemoteBackendWindow: "desktop:open-remote-backend-window",
   bindRemoteBackendAssets: "desktop:bind-remote-backend-assets",
+  /** Main to an already open bound window: open this folder (validated absolute path). */
+  remoteBackendWorkspaceRequest: "desktop:remote-backend-workspace-request",
   getPendingCompactScreenshot: "desktop:get-pending-compact-screenshot",
   acknowledgeCompactScreenshot: "desktop:acknowledge-compact-screenshot",
   compactScreenshotAvailable: "desktop:compact-screenshot-available",

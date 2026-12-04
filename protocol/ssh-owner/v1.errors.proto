@@ -1,0 +1,161 @@
+syntax = "proto3";
+package bigbud.ssh_owner.v1;
+import "v1.jump_failure.proto";
+
+// Owner errors (split from v1.proto; same package, field numbers unchanged).
+
+// Errors carry only typed, redacted details. Preserve assigned field numbers.
+message Error {
+  ErrorCode code = 1;
+  JumpFailure jump_failure = 2;
+}
+
+enum ErrorCode {
+  // Permanent unknown error value used by the TS/Rust wire fixtures.
+  reserved 127;
+  ERROR_CODE_UNSPECIFIED = 0;
+  ERROR_CODE_OWNER_UNAVAILABLE = 1;
+  ERROR_CODE_OPERATION_DENIED = 2;
+  ERROR_CODE_INVALID_OPERANDS = 3;
+  ERROR_CODE_TARGET_DISCONNECTED = 4;
+  ERROR_CODE_CONFIG_UNSUPPORTED = 5;
+  ERROR_CODE_TRUST_REQUIRED = 6;
+  ERROR_CODE_HOST_KEY_CHANGED = 7;
+  ERROR_CODE_TRUST_STORE_READ_ONLY = 8;
+  ERROR_CODE_AUTH_REQUIRED = 9;
+  ERROR_CODE_TRANSPORT_LOST = 10;
+  ERROR_CODE_LIST_FAILED = 11;
+  ERROR_CODE_STALE_GENERATION = 12;
+  ERROR_CODE_STORAGE_UNAVAILABLE = 13;
+  ERROR_CODE_OUTCOME_UNKNOWN = 14;
+  ERROR_CODE_LIST_TIMED_OUT = 15;
+  ERROR_CODE_LIST_PATH_UNAVAILABLE = 16;
+  ERROR_CODE_LIST_INVALID_OUTPUT = 17;
+  ERROR_CODE_WORKSPACE_PATH_DENIED = 18;
+  ERROR_CODE_WORKSPACE_READ_FAILED = 19;
+  ERROR_CODE_WORKSPACE_FILE_TOO_LARGE = 20;
+  ERROR_CODE_WORKSPACE_WRITE_FAILED = 21;
+  ERROR_CODE_PROOF_RIPGREP_UNAVAILABLE = 22;
+  ERROR_CODE_PROOF_DEPLOYMENT_TIMEOUT = 23;
+  ERROR_CODE_PROOF_DEPLOYMENT_OUTPUT_LIMIT = 24;
+  ERROR_CODE_LIST_CANCELLED = 25;
+  ERROR_CODE_HEALTH_CANCELLED = 26;
+  // The selected route helper is missing, substituted or not qualified.
+  // Returned before DNS, network, helper execution or master lookup.
+  ERROR_CODE_ROUTE_UNAVAILABLE = 27;
+  // The owner's session budget is full. Distinct from authentication and from
+  // OWNER_UNAVAILABLE: an sshd MaxSessions refusal maps here, never to auth.
+  ERROR_CODE_SESSION_QUOTA = 28;
+  // Windows ships key-only. Returned before any credential prompt or collection.
+  ERROR_CODE_WINDOWS_PASSWORD_UNSUPPORTED = 29;
+  // Keyboard-interactive is unqualified. Decided from OpenSSH method
+  // configuration only, never from prompt or diagnostic text.
+  ERROR_CODE_KEYBOARD_INTERACTIVE_UNSUPPORTED = 30;
+  // The previous owner's retirement record could not be verified. Distinct
+  // from an unavailable owner; an operator must inspect the record and use
+  // the explicit recovery path only for provably absent/reused instances.
+  ERROR_CODE_OWNER_RETIREMENT_UNVERIFIED = 31;
+  // The owner-executed shell exceeded its bound. Typed and never replayed.
+  ERROR_CODE_SHELL_TIMED_OUT = 32;
+  // Cancellation targeted this operation lease only. Never replay.
+  ERROR_CODE_SHELL_CANCELLED = 33;
+  // The request named no descriptor and no pinned target, or named a target the
+  // owner has not resolved in this epoch. Refused before any transport work.
+  ERROR_CODE_TARGET_UNKNOWN = 34;
+  // The descriptor, grant or request disagree about the exact target (or its
+  // resolved policy digest). A grant for one target never satisfies another.
+  ERROR_CODE_TARGET_MISMATCH = 35;
+  // A retained direct pane binding cannot be reconciled: its reservation
+  // identity is malformed or names an unknown state. Distinct from a retirement
+  // refusal; an uncertain but well-formed reservation is retained, not refused.
+  ERROR_CODE_PANE_UNRECOVERABLE = 36;
+  // A descriptor named its host by DNS name and the owner could not resolve it
+  // (no address, lookup failure or lookup deadline) at resolution time.
+  // Refused before any dial; distinct from a policy refusal.
+  ERROR_CODE_TARGET_HOST_UNRESOLVED = 37;
+  // The provider service's executable was not found on the target (configured
+  // path or owner discovery), or no candidate passed the owner's executable
+  // guard. Refused before any provider process starts; carries no path.
+  ERROR_CODE_PROVIDER_EXECUTABLE_UNAVAILABLE = 38;
+  // U16: the requested shell is not listed in the target's `/etc/shells` (or is
+  // not an executable) at launch. Refused before the PTY starts; carries no path.
+  ERROR_CODE_TERMINAL_SHELL_UNAVAILABLE = 55;
+  // W2 T-term: the target already holds its cap of live terminals and
+  // reservations (16), or, on a target whose sessions all share one
+  // authenticated master (password, key passphrase or a jump route), that
+  // master's session budget is full. Refused before any PTY starts; another
+  // target is unaffected. Closing a terminal or other session frees a slot.
+  ERROR_CODE_TERMINAL_LIMIT = 56;
+  // U24: the owner's coordinator key or a stored pairing pin is corrupt,
+  // foreign or has unsafe permissions. Refused; never regenerated silently.
+  ERROR_CODE_PEER_KEY_CORRUPT = 59;
+  // U24: no owner pin exists for the pairing (never approved, revoked) or the
+  // inspection challenge is unknown, used or expired.
+  ERROR_CODE_PEER_PIN_UNKNOWN = 60;
+  // U24: the worker presented a host key other than the owner's pin. No
+  // credential was offered.
+  ERROR_CODE_PEER_PIN_MISMATCH = 61;
+  // U24: the coordinator key no longer matches the one bound at approval, or
+  // the worker refused it.
+  ERROR_CODE_PEER_AUTH_REFUSED = 62;
+  // In-app credentials (v1.credential.proto): the target needs a password or
+  // key passphrase and has no unlocked credential master. No SSH process was
+  // started.
+  ERROR_CODE_CREDENTIAL_REQUIRED = 79;
+  // The server rejected the password or the passphrase did not decrypt the
+  // key. The secret was wiped; attempts remain.
+  ERROR_CODE_CREDENTIAL_REJECTED = 80;
+  // Three rejected attempts for this target generation. Connect or Disconnect
+  // rotates the generation before another attempt.
+  ERROR_CODE_CREDENTIAL_ATTEMPTS_EXHAUSTED = 81;
+  // An authenticated attach named another owner artifact identity (install path
+  // or executable bytes). The owner refused the session and shuts down.
+  ERROR_CODE_OWNER_ARTIFACT_MISMATCH = 82;
+  // U27 step 4: the alias's ProxyCommand or Match exec needs a first approval
+  // (`inspect_proxy_command`). Nothing was run.
+  ERROR_CODE_PROXY_COMMAND_APPROVAL_REQUIRED = 83;
+  // U27 step 4: an approved command's text, executable path or digest changed.
+  ERROR_CODE_PROXY_COMMAND_CHANGED = 84;
+  // U32: a routing or trust directive with no approval form refuses the alias.
+  // The directive name is in the `inspect_proxy_command` answer.
+  ERROR_CODE_DIRECTIVE_REFUSED = 85;
+  // U26: a keyboard-interactive prompt was not answered within its deadline.
+  // The login master was reaped; no attempt was counted.
+  ERROR_CODE_KEYBOARD_INTERACTIVE_PROMPT_EXPIRED = 86;
+  // U26: the server asked more than eight prompts in one login. The login
+  // master was reaped; no answer was released for the extra prompt.
+  ERROR_CODE_KEYBOARD_INTERACTIVE_PROMPT_LIMIT = 87;
+  // Connection states (91–94): the owner as a whole is at capacity (its grant budget,
+  // outstanding grants or dispatched-id ledger), not one host's SSH session limit.
+  // Refused before dispatch; the client waits for capacity within its deadline.
+  ERROR_CODE_OWNER_CAPACITY = 91;
+  // The target's connection (its master) is still being established. Answered at once
+  // instead of holding the owner for the whole dial; the client polls again shortly.
+  ERROR_CODE_TARGET_CONNECTING = 92;
+  // E4b full read: the file changed under one part (its length no longer matches the
+  // size the part reported). The client starts the read again.
+  ERROR_CODE_WORKSPACE_FILE_CHANGED = 95;
+  // E4b full read: the host has no SHA-256 tool (`sha256sum`, `shasum` or `openssl`), so
+  // the digest step can't verify the file.
+  ERROR_CODE_WORKSPACE_HASH_TOOL_UNAVAILABLE = 96;
+  // E4b full read: one part or digest step didn't finish within its own timeout (a stuck
+  // or very slow host). Reported as itself, never as a change to retry.
+  ERROR_CODE_WORKSPACE_READ_TIMED_OUT = 97;
+  // E4e: a workspace step needs a host program the host lacks (`/usr/bin/python3` for create,
+  // entry info and rename-replace). Answered before anything on the host changed; never a
+  // possible-partial outcome.
+  ERROR_CODE_WORKSPACE_HOST_TOOL_UNAVAILABLE = 98;
+  // Unreachable target (99–102): OpenSSH (or the owner's keyscan probe) could not open
+  // the TCP connection to the host, before any key exchange or authentication. Carries
+  // no host or address. A name that does not resolve stays TARGET_HOST_UNRESOLVED.
+  // The connect attempt ran out of time (`Operation timed out`, `Connection timed out`):
+  // typically a host that drops packets, such as one reachable only over a VPN.
+  ERROR_CODE_TARGET_UNREACHABLE_TIMED_OUT = 99;
+  // The host answered and refused the port (`Connection refused`).
+  ERROR_CODE_TARGET_UNREACHABLE_REFUSED = 100;
+  // No route to the host (`No route to host`, `Network is unreachable`, `Host is down`).
+  ERROR_CODE_TARGET_UNREACHABLE_NO_ROUTE = 101;
+  // A jump host on the way (a ProxyJump hop, or a ProxyCommand's own `ssh`) could not be
+  // reached, or could not reach the next hop. Never blamed on the target itself.
+  ERROR_CODE_JUMP_HOST_UNREACHABLE = 102;
+}

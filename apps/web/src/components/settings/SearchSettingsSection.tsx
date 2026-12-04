@@ -5,7 +5,8 @@ import { updateServerSettings, useSettings } from "../../hooks/useSettings";
 import { ensureFileAccessProbed } from "../../hooks/useSettings.fileAccessProbe";
 import { currentOsIndexSource, osIndexWording } from "../../lib/osIndexWording";
 import { Switch } from "../ui/switch";
-import { SETTINGS_ANCHORS, SettingsAnchorLink, useSettingsAnchorTarget } from "./settingsAnchor";
+import { SettingsAnchorLink, useSettingsAnchorTarget } from "./settingsAnchor";
+import { SETTINGS_ANCHORS } from "./settingsAnchor.ids";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
 
 /** "Search this computer" description for this platform's OS index and the File Access level. */

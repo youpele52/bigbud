@@ -85,7 +85,7 @@ export function SystemMonitorHostView({
       details: [
         ["Started", new Date(row.startTimeSeconds * 1000).toLocaleString()],
         ["Parent PID", row.parentPid === undefined ? "—" : String(row.parentPid)],
-        ["Runtime", `${formatDecimal(row.runTimeSeconds)} s`],
+        ["Run time", `${formatDecimal(row.runTimeSeconds)} s`],
         ["Virtual memory", formatBytes(row.virtualBytes)],
         ["Disk read", row.diskReadBytes === undefined ? "—" : formatBytes(row.diskReadBytes)],
         [

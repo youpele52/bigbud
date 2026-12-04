@@ -1,10 +1,7 @@
 import { AlertCircleIcon } from "lucide-react";
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
 
-import type { AnnotationIntent } from "../../stores/composer";
-import { selectElementContents, showFilePreviewContextMenu } from "./FilePreview.contextMenu";
 import { FilePreviewCode } from "./FilePreview.code";
-import { resolveMarkdownPreviewAnnotationSelection } from "./FilePreview.markdown.selection";
 import { FilePreviewHeader } from "./FilePreviewHeader";
 import { FilePreviewMarkdownToggle, FilePreviewMarkdownView } from "./FilePreview.markdown";
 import { useTheme } from "../../hooks/useTheme";
@@ -12,15 +9,21 @@ import { resolveDiffThemeName } from "../../lib/diffRendering";
 import {
   buildAbsolutePreviewPath,
   buildFilePreviewBreadcrumb,
+  countPreviewLines,
   FILE_PREVIEW_LINE_HEIGHT,
   inferPreviewLanguage,
   isMarkdownFilePath,
+  selectPreviewLines,
   shouldShowPreviewLoading,
   shouldSyntaxHighlightPreviewPath,
 } from "./FilePreview.logic";
 import { useFilePreviewRefresh } from "./useFilePreviewRefresh";
 import { usePreviewLoad } from "./usePreviewLoad";
-import type { FilePreviewNavigationProps, FilePreviewScrollProps } from "./FilePreview.types";
+import type {
+  CodeAnnotationDraft,
+  FilePreviewNavigationProps,
+  FilePreviewScrollProps,
+} from "./FilePreview.types";
 import { useFilePreviewPosition } from "./useFilePreviewPosition";
 import { useMarkdownPreviewScroll } from "./useMarkdownPreviewScroll";
 import { FilePreviewSearchFocus } from "./FilePreviewSearchFocus";
@@ -28,7 +31,24 @@ import { BigbudLoader } from "../layout/BigbudLoader";
 import { FilePreviewEditActions } from "./FilePreview.editActions";
 import { FilePreviewEditRecovery } from "./FilePreview.editRecovery";
 import { FilePreviewEditStatus } from "./FilePreview.editStatus";
+import { FilePreviewChangedOnDisk } from "./FilePreview.changedOnDisk";
+import { SshErrorDetailsDisclosure } from "../remote/SshErrorDetails";
+import { FilePreviewLargeText } from "./FilePreview.largeText";
+import {
+  isLargeFilePreview,
+  LARGE_VIEW_NOTICE,
+  previewLoadingLabel,
+} from "./FilePreview.largeText.logic";
+import { FilePreviewUnreadable } from "./FilePreview.textStatus";
+import { extendLineSelection } from "./FilePreview.selection";
+import { FilePreviewEncodingMenu } from "./FilePreview.encodingMenu";
+import { offersEncodingChoice } from "./FilePreview.encoding.logic";
+import { startsFor } from "./FilePreview.largeEdit.logic";
+import { FilePreviewLargeEditor, LARGE_EDIT_MIN_CHARS } from "./FilePreview.largeEditor";
+import { encodingMenusFor, useFilePreviewEncoding } from "./useFilePreviewEncoding";
 import { useFileEditDraft } from "./useFileEditDraft";
+import { useRestoreScrollAfterEdit, type EditScrollMark } from "./useFilePreviewEditScroll";
+import { useFilePreviewContextMenus } from "./useFilePreviewContextMenus";
 
 const FilePreviewEditor = lazy(() =>
   import("./FilePreview.editor").then((module) => ({ default: module.FilePreviewEditor })),
@@ -37,23 +57,21 @@ const FilePreviewEditor = lazy(() =>
 interface FilePreviewProps extends FilePreviewNavigationProps, FilePreviewScrollProps {
   cwd: string;
   relativePath: string;
+  /** E4d: `relativePath` is a non-UTF-8 entry's listing escape (opens read only). */
+  nameEscaped?: boolean | undefined;
   targetLine?: number | undefined;
   executionTargetId?: string | undefined;
   projectName?: string | undefined;
   onCreateAnnotation?: ((annotation: CodeAnnotationDraft) => void) | undefined;
 }
 
-export interface CodeAnnotationDraft {
-  intent: AnnotationIntent;
-  comment: string;
-  startLine: number;
-  endLine: number;
-  text: string;
-}
+export type { CodeAnnotationDraft } from "./FilePreview.types";
 
 export const FilePreview = memo(function FilePreview({
   cwd,
   relativePath,
+  // Every listing escape holds a backslash, which no real path the app opens can (E4a).
+  nameEscaped = relativePath.includes("\\"),
   targetLine,
   executionTargetId,
   projectName,
@@ -75,16 +93,21 @@ export const FilePreview = memo(function FilePreview({
   } | null>(null);
   const [editing, setEditing] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const editScrollRef = useRef<{ key: string; top: number } | null>(null);
+  const editScrollRef = useRef<EditScrollMark>(null);
   const linesContainerRef = useRef<HTMLDivElement>(null);
   const markdownContentRef = useRef<HTMLDivElement>(null);
   const codeContainerRef = useRef<HTMLDivElement>(null);
   const { resolvedTheme } = useTheme();
   const themeName = resolveDiffThemeName(resolvedTheme);
-  const { state, loadPreview, refreshPreview } = usePreviewLoad({
+  const encodingHook = useFilePreviewEncoding(
+    JSON.stringify([executionTargetId ?? null, cwd, relativePath]),
+  );
+  const { state, loadPreview, refreshPreview, refreshPreviewOnChange } = usePreviewLoad({
     cwd,
     relativePath,
     executionTargetId,
+    encoding: encodingHook.encoding,
+    nameEscaped,
     onLoadError: onPreviewLoadError,
   });
 
@@ -92,15 +115,18 @@ export const FilePreview = memo(function FilePreview({
     loadPreview();
   }, [loadPreview]);
 
-  useFilePreviewRefresh({
+  const { changedOnDisk, reload } = useFilePreviewRefresh({
     cwd,
     relativePath,
     executionTargetId,
-    refreshPreview,
+    refreshPreview: refreshPreviewOnChange,
+    sizeBytes: state.sizeBytes,
+    readVersion: state.readVersion,
+    nameEscaped,
   });
 
   const isMarkdownFile = useMemo(() => isMarkdownFilePath(relativePath), [relativePath]);
-  const { draftKey, draft, eligible } = useFileEditDraft({
+  const { draftKey, draft, eligible, readOnlyReason, readOnlyCopy } = useFileEditDraft({
     cwd,
     relativePath,
     executionTargetId,
@@ -112,6 +138,18 @@ export const FilePreview = memo(function FilePreview({
   useEffect(() => setEditing(false), [fileKey]);
   const contents = eligible && draft ? draft.contents : state.contents;
   const ready = (state.loaded && !state.error) || (eligible && draft !== null);
+  const large = isLargeFilePreview(contents); // E4b: millions of lines get the bounded view.
+  // E4d: drafts past the full editor's reach are edited a line at a time in that view.
+  const largeEdit = editing && eligible && draft !== null && contents.length > LARGE_EDIT_MIN_CHARS;
+  const totalLines = useMemo(
+    () => (large || largeEdit ? startsFor(contents, fileKey).length : countPreviewLines(contents)),
+    [contents, fileKey, large, largeEdit],
+  );
+  const unreadable =
+    state.loaded && !draft && state.contents === "" && state.truncated && readOnlyCopy !== null;
+  // Why only the start of the file is shown, when the read stopped early.
+  const partialNotice =
+    readOnlyReason === "tooLarge" || readOnlyReason === "fileChanging" ? readOnlyCopy : null;
   const {
     viewMode: markdownViewMode,
     handleModeChange,
@@ -126,21 +164,20 @@ export const FilePreview = memo(function FilePreview({
     linesContainerRef,
     markdownContentRef,
     lineHeight: FILE_PREVIEW_LINE_HEIGHT,
-    totalLines: contents.split("\n").length,
+    totalLines,
     onScrollPositionChange,
   });
 
-  useEffect(() => {
-    setSelectedRange(null);
-  }, [relativePath]);
+  useEffect(() => setSelectedRange(null), [relativePath]);
 
   const { claimInitialPosition, handleSearchMatch } = useFilePreviewPosition({
     fileKey,
     contents,
     ready: ready && !editing,
     isMarkdownFile,
+    large,
     mode: markdownViewMode,
-    totalLines: contents.split("\n").length,
+    totalLines,
     targetLine,
     initialScrollTop,
     scrollContainerRef,
@@ -150,125 +187,51 @@ export const FilePreview = memo(function FilePreview({
     onSearchMatch,
   });
 
-  useEffect(() => {
-    if (editing || editScrollRef.current?.key !== fileKey) return;
-    const frame = requestAnimationFrame(() => {
-      const prior = editScrollRef.current;
-      if (prior?.key === fileKey && scrollContainerRef.current) {
-        scrollContainerRef.current.scrollTop = prior.top;
-        editScrollRef.current = null;
-      }
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [editing, fileKey, markdownViewMode]);
+  useRestoreScrollAfterEdit({
+    editing,
+    fileKey,
+    mode: markdownViewMode,
+    mark: editScrollRef,
+    scrollContainerRef,
+  });
 
-  const lines = useMemo(
-    () =>
-      contents.split("\n").map((text, index) => ({
-        id: `${index + 1}:${text}`,
-        lineNumber: index + 1,
-        text,
-      })),
-    [contents],
-  );
   const language = useMemo(() => inferPreviewLanguage(relativePath), [relativePath]);
   const isPlainTextFile = useMemo(
     () => !isMarkdownFile && !shouldSyntaxHighlightPreviewPath(relativePath),
     [isMarkdownFile, relativePath],
   );
-  const breadcrumb = useMemo(
-    () => buildFilePreviewBreadcrumb(projectName, cwd, relativePath),
+  const { breadcrumb, absolutePath } = useMemo(
+    () => ({
+      breadcrumb: buildFilePreviewBreadcrumb(projectName, cwd, relativePath),
+      absolutePath: buildAbsolutePreviewPath(cwd, relativePath),
+    }),
     [cwd, projectName, relativePath],
   );
-  const absolutePath = useMemo(
-    () => buildAbsolutePreviewPath(cwd, relativePath),
-    [cwd, relativePath],
-  );
-  const selectedText = useMemo(() => {
-    if (!selectedRange) return "";
-    return lines
-      .slice(selectedRange.startLine - 1, selectedRange.endLine)
-      .map((line) => line.text)
-      .join("\n");
-  }, [lines, selectedRange]);
-
-  const selectLine = (lineNumber: number, extend: boolean) => {
-    setSelectedRange((current) => {
-      if (!extend || !current) {
-        return { startLine: lineNumber, endLine: lineNumber };
-      }
-      return {
-        startLine: Math.min(current.startLine, lineNumber),
-        endLine: Math.max(current.endLine, lineNumber),
-      };
-    });
-  };
-
-  const handlePreviewContextMenu = useCallback(
-    (event: React.MouseEvent<HTMLElement>) => {
-      const selectedText = window.getSelection()?.toString().trim() ?? "";
-      let annotationRange: {
-        startLine: number;
-        endLine: number;
-        renderedRange?: Range;
-      } | null = null;
-
-      if (onCreateAnnotation && selectedText.length >= 2 && contents) {
-        if (isMarkdownFile && markdownViewMode === "preview") {
-          annotationRange = resolveMarkdownPreviewAnnotationSelection(
-            window.getSelection(),
-            markdownContentRef.current,
-          );
-        } else {
-          const startIndex = contents.indexOf(selectedText);
-          if (startIndex !== -1) {
-            const endIndex = startIndex + selectedText.length;
-            annotationRange = {
-              startLine: contents.slice(0, startIndex).split("\n").length,
-              endLine: contents.slice(0, endIndex).split("\n").length,
-            };
-          }
-        }
-      }
-
-      event.preventDefault();
-      event.stopPropagation();
-
-      void showFilePreviewContextMenu({
-        position: { x: event.clientX, y: event.clientY },
-        absolutePath,
-        relativePath,
-        selectedText,
-        canSelectAll: true,
-        onSelectAll: () => {
-          selectElementContents(codeContainerRef.current ?? scrollContainerRef.current);
-        },
-        onAnnotateSelection:
-          annotationRange === null
-            ? undefined
-            : () => {
-                setSelectedRange(annotationRange);
-              },
-      });
-    },
-    [absolutePath, isMarkdownFile, markdownViewMode, onCreateAnnotation, relativePath, contents],
+  const selectedText = useMemo(
+    () =>
+      selectedRange
+        ? selectPreviewLines(contents, selectedRange.startLine, selectedRange.endLine)
+        : "",
+    [contents, selectedRange],
   );
 
-  const handleHeaderContextMenu = useCallback(
-    (event: React.MouseEvent<HTMLDivElement>) => {
-      event.preventDefault();
-      event.stopPropagation();
+  const selectLine = (lineNumber: number, extend: boolean) =>
+    setSelectedRange((current) => extendLineSelection(current, lineNumber, extend));
+  const menus = encodingMenusFor(encodingHook, state.textFormat, draft, editing, readOnlyReason);
 
-      void showFilePreviewContextMenu({
-        position: { x: event.clientX, y: event.clientY },
-        absolutePath,
-        relativePath,
-        selectedText: "",
-        canSelectAll: false,
-      });
-    },
-    [absolutePath, relativePath],
-  );
+  const { handlePreviewContextMenu, handleHeaderContextMenu } = useFilePreviewContextMenus({
+    contents,
+    executionTargetId,
+    absolutePath,
+    relativePath,
+    annotate: Boolean(onCreateAnnotation) && !large,
+    markdownPreview: isMarkdownFile && markdownViewMode === "preview",
+    markdownContentRef,
+    codeContainerRef,
+    scrollContainerRef,
+    setSelectedRange,
+    onReopenWithEncoding: menus.openMenu,
+  });
 
   return (
     <FilePreviewSearchFocus
@@ -281,6 +244,8 @@ export const FilePreview = memo(function FilePreview({
       <FilePreviewHeader
         breadcrumb={breadcrumb}
         absolutePath={absolutePath}
+        workspaceRoot={cwd}
+        executionTargetId={executionTargetId}
         canNavigateBack={canNavigateBack}
         canNavigateForward={canNavigateForward}
         onNavigateBack={onNavigateBack}
@@ -306,15 +271,18 @@ export const FilePreview = memo(function FilePreview({
         }
         actions={
           <>
+            {state.textFormat ? (
+              <FilePreviewEncodingMenu format={state.textFormat} {...menus.status} />
+            ) : null}
             <FilePreviewEditRecovery
               eligible={eligible}
               draft={draft}
               draftKey={draftKey}
               editing={editing}
-              executionTargetId={executionTargetId}
+              readOnlyCopy={readOnlyCopy}
               onRefresh={refreshPreview}
             />
-            {isMarkdownFile && !editing ? (
+            {isMarkdownFile && !editing && !large ? (
               <FilePreviewMarkdownToggle
                 viewMode={markdownViewMode}
                 onViewModeChange={(mode) => {
@@ -333,14 +301,42 @@ export const FilePreview = memo(function FilePreview({
         draft={draft}
         eligible={eligible}
         readError={state.error ?? state.refreshError}
+        readErrorSshDetails={state.errorSshDetails}
+        executionTargetId={executionTargetId}
       />
+      <FilePreviewChangedOnDisk visible={changedOnDisk} onReload={reload} />
       {shouldShowPreviewLoading(state) && !draft ? (
-        <BigbudLoader className="min-h-0 flex-1" label="Loading file preview..." />
+        <BigbudLoader className="min-h-0 flex-1" label={previewLoadingLabel(state.partsProgress)} />
       ) : state.error && !draft ? (
         <div className="flex gap-2 p-3 text-sm text-destructive/80">
           <AlertCircleIcon className="mt-0.5 size-4 shrink-0" />
-          <span>{state.error}</span>
+          <div className="min-w-0 flex-1">
+            <span>{state.error}</span>
+            <SshErrorDetailsDisclosure
+              details={state.errorSshDetails}
+              executionTargetId={executionTargetId}
+            />
+          </div>
         </div>
+      ) : unreadable ? (
+        <FilePreviewUnreadable
+          message={readOnlyCopy}
+          action={
+            offersEncodingChoice(readOnlyReason) ? (
+              <FilePreviewEncodingMenu variant="button" format={null} {...menus.menu} />
+            ) : null
+          }
+        />
+      ) : largeEdit ? (
+        <FilePreviewLargeEditor
+          key={draftKey}
+          fileKey={draftKey}
+          contents={contents}
+          scrollContainerRef={scrollContainerRef}
+          onScroll={handleScroll}
+          onContextMenu={handlePreviewContextMenu}
+          highlight={isPlainTextFile ? null : { language, themeName }}
+        />
       ) : editing && eligible && draft ? (
         <Suspense fallback={<BigbudLoader className="min-h-0 flex-1" label="Loading editor..." />}>
           <FilePreviewEditor
@@ -350,6 +346,17 @@ export const FilePreview = memo(function FilePreview({
             initialContents={draft.contents}
           />
         </Suspense>
+      ) : large ? (
+        <FilePreviewLargeText
+          contents={contents}
+          scrollContainerRef={scrollContainerRef}
+          onScroll={handleScroll}
+          onContextMenu={handlePreviewContextMenu}
+          notice={partialNotice ?? LARGE_VIEW_NOTICE}
+          dismissibleNotice={partialNotice === null}
+          cacheKey={fileKey}
+          highlight={isPlainTextFile ? null : { language, themeName }}
+        />
       ) : isMarkdownFile && markdownViewMode === "preview" ? (
         <FilePreviewMarkdownView
           contents={contents}
@@ -371,6 +378,7 @@ export const FilePreview = memo(function FilePreview({
           themeName={themeName}
           isPlainTextFile={isPlainTextFile}
           truncated={state.truncated}
+          truncatedNotice={partialNotice}
           targetLine={targetLine}
           selectedRange={selectedRange}
           selectedText={selectedText}

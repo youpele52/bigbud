@@ -13,6 +13,7 @@ import {
   moveFileHistory,
   normalizeFileHistory,
   openFileInHistory,
+  recentFilePaths,
   removeFileFromHistory,
   updateCurrentFileHistoryEntry,
   type FileHistory,
@@ -69,7 +70,7 @@ interface FilesPanelState {
   openPreview: (entry: FileHistoryEntry) => void;
   closePreview: () => void;
   showCurrentPreview: () => void;
-  moveHistory: (delta: -1 | 1) => void;
+  moveHistory: (delta: number) => void;
   removeHistoryPaths: (workspaceKey: string, paths: ReadonlyArray<string>) => number;
   updateHistoryEntry: (
     path: string,
@@ -216,12 +217,14 @@ export const useFilesPanelStore = create<FilesPanelState>()(
             paths.some((path) => candidate === path || candidate.startsWith(`${path}/`));
           const currentHistory = state.histories[workspaceKey] ?? emptyFileHistory();
           removedCount = currentHistory.entries.filter((entry) => removesPath(entry.path)).length;
-          if (removedCount === 0) return state;
-          const history = currentHistory.entries.reduce(
-            (next, entry) =>
-              removesPath(entry.path) ? removeFileFromHistory(next, entry.path) : next,
-            currentHistory,
-          );
+          const removedPaths = recentFilePaths(currentHistory).filter(removesPath);
+          if (!removedCount && !removedPaths.length) return state;
+          const history = [
+            ...new Set([
+              ...removedPaths,
+              ...currentHistory.entries.map((entry) => entry.path).filter(removesPath),
+            ]),
+          ].reduce(removeFileFromHistory, currentHistory);
           return {
             ...(state.workspaceKey === workspaceKey &&
             state.previewPath &&
@@ -238,13 +241,16 @@ export const useFilesPanelStore = create<FilesPanelState>()(
           const key = state.workspaceKey;
           if (!key) return state;
           const currentHistory = state.histories[key] ?? emptyFileHistory();
-          const entryIndex = currentHistory.entries.findIndex((entry) => entry.path === path);
+          const entryIndex =
+            currentHistory.entries[currentHistory.index]?.path === path
+              ? currentHistory.index
+              : currentHistory.entries.findLastIndex((entry) => entry.path === path);
           if (entryIndex < 0) return state;
           const updatedHistory = updateCurrentFileHistoryEntry(
             { entries: currentHistory.entries, index: entryIndex },
             update,
           );
-          const history = { entries: updatedHistory.entries, index: currentHistory.index };
+          const history = { ...currentHistory, entries: updatedHistory.entries };
           return {
             ...(update.position !== undefined && state.previewPath === path
               ? { previewPosition: update.position }

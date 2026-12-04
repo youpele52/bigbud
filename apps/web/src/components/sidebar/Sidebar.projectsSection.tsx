@@ -1,6 +1,7 @@
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CloudIcon } from "@hugeicons/core-free-icons";
-import { LaptopMinimalIcon, PlusIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
+import { WorkspaceKindIcon } from "../project/WorkspaceKindIcon";
 import { type RefObject } from "react";
 import type { SidebarTopLevelHeaderProps } from "./SidebarSectionLabel";
 import {
@@ -186,7 +187,10 @@ export function SidebarProjectsSection({
             }
           >
             <span className="inline-flex items-center gap-1.5">
-              <LaptopMinimalIcon aria-hidden="true" className={SIDEBAR_ICON_SIZE_CLASS} />
+              <WorkspaceKindIcon
+                className={SIDEBAR_ICON_SIZE_CLASS}
+                workspaceExecutionTargetId={null}
+              />
               Projects
             </span>
           </SidebarSectionLabel>

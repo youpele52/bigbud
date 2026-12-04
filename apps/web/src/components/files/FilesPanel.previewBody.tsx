@@ -7,6 +7,7 @@ import {
 } from "../../stores/files/filesPanel.history";
 import type { CodeAnnotationDraft } from "./FilePreview";
 import { FilesPanelPreview } from "./FilesPanel.preview";
+import { FilePreviewHistoryWorkspace } from "./FilePreviewHistoryButton";
 import { FilesPanelLayout } from "./FilesPanel.layout";
 
 interface FilesPanelPreviewBodyInput {
@@ -21,6 +22,8 @@ interface FilesPanelPreviewBodyInput {
   readonly workspaceKey: string;
   readonly contextMenuOpen: boolean;
   readonly visible?: boolean;
+  readonly headerActions?: ReactNode;
+  readonly revealTreeSignal?: number;
   readonly onNavigateBack: () => void;
   readonly onNavigateForward: () => void;
   readonly onClose: () => void;
@@ -36,6 +39,8 @@ export function renderFilesPanelPreviewBody(input: FilesPanelPreviewBodyInput): 
       workspaceKey={input.workspaceKey}
       contextMenuOpen={input.contextMenuOpen}
       visible={input.visible ?? true}
+      headerActions={input.headerActions}
+      revealTreeSignal={input.revealTreeSignal}
       hasPreview={Boolean(input.workspaceRoot && input.previewPath)}
       treeBody={
         input.workspaceRoot ? (
@@ -48,23 +53,25 @@ export function renderFilesPanelPreviewBody(input: FilesPanelPreviewBodyInput): 
       }
       preview={
         input.workspaceRoot && input.previewPath ? (
-          <FilesPanelPreview
-            cwd={input.workspaceRoot}
-            relativePath={input.previewPath}
-            targetLine={input.targetLine}
-            executionTargetId={input.executionTargetId}
-            projectName={input.projectName}
-            historyEntry={input.historyEntry}
-            canNavigateBack={canMoveFileHistory(input.history, -1)}
-            canNavigateForward={canMoveFileHistory(input.history, 1)}
-            onNavigateBack={input.onNavigateBack}
-            onNavigateForward={input.onNavigateForward}
-            onClose={input.onClose}
-            onPreviewLoadError={input.onPreviewLoadError}
-            onScrollPositionChange={input.onScrollPositionChange}
-            onCreateAnnotation={input.onCreateAnnotation}
-            onSearchMatch={input.onSearchMatch}
-          />
+          <FilePreviewHistoryWorkspace.Provider value={input.workspaceKey}>
+            <FilesPanelPreview
+              cwd={input.workspaceRoot}
+              relativePath={input.previewPath}
+              targetLine={input.targetLine}
+              executionTargetId={input.executionTargetId}
+              projectName={input.projectName}
+              historyEntry={input.historyEntry}
+              canNavigateBack={canMoveFileHistory(input.history, -1)}
+              canNavigateForward={canMoveFileHistory(input.history, 1)}
+              onNavigateBack={input.onNavigateBack}
+              onNavigateForward={input.onNavigateForward}
+              onClose={input.onClose}
+              onPreviewLoadError={input.onPreviewLoadError}
+              onScrollPositionChange={input.onScrollPositionChange}
+              onCreateAnnotation={input.onCreateAnnotation}
+              onSearchMatch={input.onSearchMatch}
+            />
+          </FilePreviewHistoryWorkspace.Provider>
         ) : null
       }
     />

@@ -1,15 +1,7 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 
-/**
- * Deep-link targets on Settings › AI, reached as `/settings/ai#<id>` like the existing
- * `#text-generation-model` link (`AiSettingsSection`, `MetadataWarningToastCoordinator`).
- */
-export const SETTINGS_ANCHORS = {
-  searchThisComputer: "search-this-computer",
-  fileAccessPermissionLevel: "file-access-permission-level",
-} as const;
-export type SettingsAnchorId = (typeof SETTINGS_ANCHORS)[keyof typeof SETTINGS_ANCHORS];
+import type { SettingsAnchorId } from "./settingsAnchor.ids";
 
 /** How long a linked-to row stays highlighted. */
 export const SETTINGS_ANCHOR_HIGHLIGHT_MS = 1_600;
@@ -22,7 +14,7 @@ const CONTROLS = [
 ];
 
 /**
- * Makes the settings row with `id={anchorId}` a deep-link target: when the URL hash names it,
+ * Makes the settings row or section with `id={anchorId}` a deep-link target: when the URL hash names it,
  * the row scrolls into view, its control takes focus (without a second scroll) and it is
  * highlighted briefly. Returns whether the row is the current target, so it can stay visible
  * during an unrelated settings search (`SettingsRow forceVisible`).

@@ -12,6 +12,7 @@ import {
   type ServerInstallRemoteAgentInput,
   type ServerInstallRemoteAgentResult,
 } from "@bigbud/contracts";
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import { Effect } from "effect";
 import type {
   RemoteAgentHealth,
@@ -20,10 +21,10 @@ import type {
 import type { RemoteAgentUpdateCoordinatorShape } from "../remote-agent/remoteAgentUpdate.coordinator.ts";
 
 import {
-  unlockSshExecutionTargetCredential,
-  unlockSshExecutionTargetKey,
-  verifySshExecutionTarget,
-} from "../ssh/sshVerification.ts";
+  unlockProductionSshCredential,
+  verifyProductionTarget,
+} from "../ssh/sshOwnerProductionPicker.ts";
+import { splitRawSshOutput, sshRpcFailure } from "../ssh/sshErrorDetails.ts";
 import { isRemoteAgentExecutionTarget } from "../remote-agent/remoteAgentDefault.ts";
 import { remoteAgentFailureMessage } from "../remote-agent/remoteAgentFailure.ts";
 import type {
@@ -42,14 +43,13 @@ export const verifyExecutionTargetEffect = Effect.fn("verifyExecutionTargetEffec
 ): Effect.fn.Return<ServerVerifyExecutionTargetResult, ServerVerifyExecutionTargetError> {
   const sshResult = yield* Effect.tryPromise({
     try: () =>
-      verifySshExecutionTarget({
+      verifyProductionTarget({
         executionTargetId: input.executionTargetId,
         ...(input.cwd ? { cwd: input.cwd } : {}),
       }),
     catch: (cause) =>
       new ServerVerifyExecutionTargetError({
-        message: cause instanceof Error ? cause.message : "Failed to verify SSH execution target.",
-        cause,
+        ...sshRpcFailure(cause, "Failed to verify SSH execution target.", input.executionTargetId),
       }),
   });
   const usesRemoteAgent = isRemoteAgentExecutionTarget(input.executionTargetId);
@@ -66,14 +66,17 @@ export const verifyExecutionTargetEffect = Effect.fn("verifyExecutionTargetEffec
 
   const agent = yield* Effect.tryPromise({
     try: (signal) => remoteAgentHealth.verify(input.executionTargetId, signal),
-    catch: (cause) =>
-      new ServerVerifyExecutionTargetError({
-        message:
-          cause instanceof Error
-            ? `SSH access is available, but the configured remote agent is unavailable: ${cause.message}`
-            : "SSH access is available, but the configured remote agent is unavailable.",
-        cause,
-      }),
+    catch: (cause) => {
+      // Any OpenSSH output in the agent failure moves to the structured details.
+      const failure = sshRpcFailure(cause, "", input.executionTargetId);
+      return new ServerVerifyExecutionTargetError({
+        message: failure.message
+          ? `SSH access is available, but the configured remote agent is unavailable: ${failure.message}`
+          : "SSH access is available, but the configured remote agent is unavailable.",
+        ...(failure.ssh === undefined ? {} : { ssh: failure.ssh }),
+        cause: failure.cause,
+      });
+    },
   });
   if (agent.status === "install-required") {
     return {
@@ -210,19 +213,40 @@ export const installRemoteAgentEffect = Effect.fn("installRemoteAgentEffect")(fu
   };
 });
 
+/** The user-facing text for a refused in-app credential; the web re-prompts on it. */
+function credentialFailureMessage(
+  cause: unknown,
+  credential: "password" | "keyPassphrase",
+): string {
+  const code = (cause as { readonly code?: unknown } | undefined)?.code;
+  if (code === "credentialRejected")
+    return credential === "password"
+      ? `Incorrect password for ${SSH_HOST_PHRASE}.`
+      : "Incorrect passphrase for this SSH key.";
+  return cause instanceof Error && cause.message
+    ? splitRawSshOutput(cause.message).message
+    : "The SSH owner could not unlock this target.";
+}
+
+/**
+ * Key passphrases and passwords are entered in the app and handed to the Rust owner over its
+ * private per-lease socket (v1.credential.proto); the owner feeds them once to its own `ssh`
+ * through its askpass helper and keeps only the authenticated master. Windows owners stay
+ * key-only (U3) and keyboard-interactive stays refused (U2).
+ */
 export const unlockSshKeyEffect = Effect.fn("unlockSshKeyEffect")(function* (
   input: ServerUnlockSshKeyInput,
 ): Effect.fn.Return<ServerUnlockSshKeyResult, ServerUnlockSshKeyError> {
   return yield* Effect.tryPromise({
     try: () =>
-      unlockSshExecutionTargetKey({
+      unlockProductionSshCredential({
         executionTargetId: input.executionTargetId,
-        passphrase: input.passphrase,
+        credential: "keyPassphrase",
+        secret: Buffer.from(input.passphrase, "utf8"),
       }),
     catch: (cause) =>
       new ServerUnlockSshKeyError({
-        message: cause instanceof Error ? cause.message : "Failed to unlock SSH key.",
-        cause,
+        message: credentialFailureMessage(cause, "keyPassphrase"),
       }),
   });
 });
@@ -232,14 +256,14 @@ export const unlockSshPasswordEffect = Effect.fn("unlockSshPasswordEffect")(func
 ): Effect.fn.Return<ServerUnlockSshPasswordResult, ServerUnlockSshPasswordError> {
   return yield* Effect.tryPromise({
     try: () =>
-      unlockSshExecutionTargetCredential({
+      unlockProductionSshCredential({
         executionTargetId: input.executionTargetId,
-        secret: input.password,
+        credential: "password",
+        secret: Buffer.from(input.password, "utf8"),
       }),
     catch: (cause) =>
       new ServerUnlockSshPasswordError({
-        message: cause instanceof Error ? cause.message : "Failed to unlock SSH password.",
-        cause,
+        message: credentialFailureMessage(cause, "password"),
       }),
   });
 });

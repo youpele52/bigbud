@@ -235,6 +235,8 @@ Sources: [providerAttachments.ts shared policy](../../packages/shared/src/provid
 
 ## 15. Workspace targets, worktrees, Git, and terminals
 
+- [ ] **IF terminal lifecycle hooks** Follow the [terminal hook plan](../plans/2026-11-30-rust-terminal-agent-hooks-plan.md) and record versioned provider documentation, foreground hook evidence, pane/launch fencing, permission and task semantics, completion-only fallback, no replayed notifications and local/remote capability gates. Managed-chat facts do not establish terminal CLI behavior. The passive native exception is limited to allowlisted hook facts; never forward raw hook payloads, credentials or permission decisions.
+
 Sources: [providerSessionExecutionTargets.ts](../../apps/server/src/provider/providerSessionExecutionTargets.ts), [providerExecutionTargets.ts](../../apps/server/src/provider/providerExecutionTargets.ts), [ProviderService.prepareSession.ts](../../apps/server/src/provider/Layers/ProviderService.prepareSession.ts), [providerRuntimeTarget.ts](../../apps/server/src/provider-runtime/providerRuntimeTarget.ts), [workspaceTarget.ts](../../apps/server/src/workspace-target/workspaceTarget.ts), [WorktreeProviderContexts.ts](../../apps/server/src/git/Layers/WorktreeProviderContexts.ts), [WorktreeProviderSafety.ts](../../apps/server/src/git/Layers/WorktreeProviderSafety.ts), [worktree relocation report](../reports/worktree-provider-relocation.md).
 
 - [ ] **ALL** Resolve provider runtime target and workspace target independently; preserve legacy `executionTargetId` compatibility. Explicitly qualify/reject local/local, remote runtime, and local runtime/remote workspace before runtime startup. A broad conformance table or UI flag cannot override stricter composed/runtime enforcement.

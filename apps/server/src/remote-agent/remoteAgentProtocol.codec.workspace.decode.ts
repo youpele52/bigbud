@@ -1,6 +1,7 @@
 import { decodePasteStagingFrame } from "./remoteAgentProtocol.codec.pasteStaging.ts";
 import { decodeSearchFrame } from "./remoteAgentProtocol.codec.search.ts";
 import {
+  RemoteAgentProtocolDecodeError,
   type RemoteAgentFilenameSearchRequest,
   type RemoteAgentFrame,
   type RemoteAgentListDirectoryRequest,
@@ -23,6 +24,9 @@ import {
   decodeWriteFileResponse,
 } from "./remoteAgentProtocol.codec.workspace.decode.write.ts";
 import { decodeWorkspaceWatchFrame } from "./remoteAgentProtocol.codec.workspace.watch.ts";
+import { decodeWritePatchFrame } from "./remoteAgentProtocol.codec.workspace.writePatch.ts";
+import { decodeWriteReceiptFrame } from "./remoteAgentProtocol.codec.workspace.writeReceipt.ts";
+import { decodeEntryMutationFrame } from "./remoteAgentProtocol.codec.workspace.entryMutation.ts";
 
 type MutableOperationRequest = {
   requestId: string;
@@ -131,7 +135,9 @@ function decodeWorkspaceOpenResponse(bytes: Uint8Array): RemoteAgentWorkspaceOpe
 }
 
 function decodeReadFileRequest(bytes: Uint8Array): RemoteAgentReadFileRequest {
-  const value = {
+  const value: {
+    -readonly [Key in keyof RemoteAgentReadFileRequest]: RemoteAgentReadFileRequest[Key];
+  } & { requestDigest: Uint8Array<ArrayBufferLike> } = {
     requestId: "",
     operationId: "",
     requestDigest: new Uint8Array() as Uint8Array<ArrayBufferLike>,
@@ -150,6 +156,18 @@ function decodeReadFileRequest(bytes: Uint8Array): RemoteAgentReadFileRequest {
         requireWireType(wireType, 0);
         value.maxBytes = reader.uint();
         break;
+      case 8:
+        requireWireType(wireType, 2);
+        value.readLease = reader.string();
+        break;
+      case 9:
+        requireWireType(wireType, 0);
+        if (reader.uint() !== 0) value.releaseLease = true;
+        break;
+      case 10:
+        requireWireType(wireType, 2);
+        value.pathBytes = reader.bytesValue();
+        break;
       default:
         reader.skip(wireType);
     }
@@ -158,7 +176,9 @@ function decodeReadFileRequest(bytes: Uint8Array): RemoteAgentReadFileRequest {
 }
 
 function decodeReadFileResponse(bytes: Uint8Array): RemoteAgentReadFileResponse {
-  const value = {
+  const value: {
+    -readonly [Key in keyof RemoteAgentReadFileResponse]: RemoteAgentReadFileResponse[Key];
+  } = {
     requestId: "",
     operationId: "",
     terminal: false,
@@ -202,6 +222,27 @@ function decodeReadFileResponse(bytes: Uint8Array): RemoteAgentReadFileResponse 
         requireWireType(wireType, 2);
         value.errorMessage = reader.string();
         break;
+      case 9:
+        requireWireType(wireType, 0);
+        value.fileWritable = reader.uint() !== 0;
+        break;
+      case 10:
+        requireWireType(wireType, 0);
+        value.folderWritable = reader.uint() !== 0;
+        break;
+      case 11:
+        requireWireType(wireType, 0);
+        value.modifiedUnixMs = reader.uint();
+        break;
+      case 12: {
+        requireWireType(wireType, 2);
+        const digest = reader.bytesValue();
+        if (digest.byteLength !== 32) {
+          throw new RemoteAgentProtocolDecodeError("read file sha256 must be 32 bytes");
+        }
+        value.sha256 = Buffer.from(digest).toString("hex");
+        break;
+      }
       default:
         reader.skip(wireType);
     }
@@ -255,7 +296,10 @@ export function decodeWorkspaceFrame(
   const watchFrame =
     decodeWorkspaceWatchFrame(field, bytes) ??
     decodePasteStagingFrame(field, bytes) ??
-    decodeSearchFrame(field, bytes);
+    decodeSearchFrame(field, bytes) ??
+    decodeWriteReceiptFrame(field, bytes) ??
+    decodeWritePatchFrame(field, bytes) ??
+    decodeEntryMutationFrame(field, bytes);
   if (watchFrame) return watchFrame;
   switch (field) {
     case 8:

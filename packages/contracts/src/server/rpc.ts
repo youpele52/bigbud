@@ -5,17 +5,16 @@ import {
 } from "./rpc.remoteBackendRelay";
 import { WsServerSetupRemoteBackendRpc } from "./rpc.remoteBackendDeployment";
 import {
+  WsServerConvertWorkspaceModeRpc,
+  WsServerGetRemoteBackendDetailsRpc,
+  WsServerStopRemoteBackendRpc,
+} from "./rpc.remoteBackendManagement";
+import {
   WsServerCancelRemoteRuntimeUpdateRpc,
   WsServerConsentRemoteRuntimeUpdateInterruptionRpc,
   WsServerGetRemoteRuntimeUpdateStatusRpc,
   WsServerRequestRemoteRuntimeUpdateRpc,
 } from "./rpc.remoteBackendUpdate";
-import {
-  WsTerminalRemoteInventoryRpc,
-  WsTerminalRemoteAttachRpc,
-  WsTerminalRemoteDetachRpc,
-  WsTerminalRemoteStopRpc,
-} from "./rpc.terminalRemote";
 import { WsOrganizationStatusRpc, WsOrganizationEngagementRpc } from "./rpc.organizationAutomation";
 import * as RpcGroup from "effect/unstable/rpc/RpcGroup";
 import {
@@ -26,11 +25,9 @@ import {
   WsWorktreeDeleteRpc,
   WsWorktreeSelectRpc,
 } from "./rpc.worktrees";
-
 import { WS_METHODS } from "../constants/websocket.constant";
-import { WsTerminalSnapshotRpc } from "./rpc.terminalSnapshot";
-import { WsTerminalShellProfilesRpc } from "./rpc.terminalShellProfiles";
-import { WsTerminalRecoveryRpc } from "./rpc.terminalRecovery";
+import { WsTransferRpcs } from "../transfer/transfer.rpc.group";
+import { TerminalRpcs } from "./rpc.terminalGroup";
 import { WsOrchestrationGetOrganizationThreadSummariesRpc } from "./rpc.organization";
 import {
   WsOrchestrationGetMessageTextChunkRpc,
@@ -41,14 +38,7 @@ import {
   WsOrchestrationGetThreadBranchCopyRpc,
   WsOrchestrationStartThreadBranchRpc,
 } from "./rpc.branchCopy";
-import {
-  WsSubscribeTerminalSessionRpc,
-  WsTerminalOutputAckRpc,
-  WsTerminalSearchRpc,
-  WsTerminalStagePasteFileRpc,
-  WsTerminalViewRpc,
-} from "./rpc.terminalStream";
-import { WsTerminalWslDistributionsRpc } from "./rpc.terminalTargets";
+import { WsGitGetCommitFileDiffRpc } from "./rpc.gitHistory";
 import {
   WsKanbanCreateRpc,
   WsKanbanDeleteRpc,
@@ -67,6 +57,10 @@ import {
   WsProjectsSearchEntriesRpc,
   WsProjectsSearchFileContentsRpc,
   WsProjectsWriteFileRpc,
+  WsProjectsWritePatchRpcs,
+  WsProjectsEntryActionsRpc,
+  WsProjectsCreateDirectoryRpc,
+  WsProjectsDeleteEntryRpc,
   WsSubscribeProjectDirectoryChangesRpc,
   WsTeachListProjectsRpc,
 } from "./rpc.workspace";
@@ -141,12 +135,6 @@ import {
   WsShellOpenInTerminalRpc,
   WsShellOpenPathRpc,
   WsSubscribeGitStatusRpc,
-  WsTerminalClearRpc,
-  WsTerminalCloseRpc,
-  WsTerminalOpenRpc,
-  WsTerminalResizeRpc,
-  WsTerminalRestartRpc,
-  WsTerminalWriteRpc,
 } from "./rpc.core";
 import {
   WsServerGetRemoteAgentManualInstallRpc,
@@ -161,8 +149,11 @@ import {
 import { WsServerListSshConfigHostsRpc } from "./rpc.sshConfig";
 import { WsServerSampleSshMonitorRpc, WsServerListConnectedSshMonitorsRpc } from "./rpc.sshMonitor";
 import { WsServerListRemoteFoldersRpc } from "./rpc.remoteFolders";
+import { WsServerProbeRemoteHostProvidersRpc } from "./rpc.remoteHostProviders";
 import { WsSearchQueryRpc } from "./rpc.search";
 import { WsServerTrustSshHostRpc } from "./rpc.sshHostTrust";
+import { WsServerSshKeyboardInteractiveRpc } from "./rpc.sshKeyboardInteractive";
+import { WsServerApproveSshProxyCommandRpc } from "./rpc.sshProxyApproval";
 import {
   WsOrchestrationAcknowledgeDeliveryRpc,
   WsOrchestrationAcknowledgeDeliveryBaselineRpc,
@@ -202,6 +193,7 @@ export * from "./rpc.browser";
 export * from "./rpc.core";
 export * from "./rpc.detailPaging";
 export * from "./rpc.branchCopy";
+export * from "./rpc.gitHistory";
 export * from "./rpc.retention";
 export * from "./rpc.stream";
 export * from "./rpc.usage";
@@ -210,7 +202,16 @@ export * from "./rpc.workspace";
 
 export { WsServerRetryTextGenerationRpc } from "./rpc.textGeneration";
 import { WsServerRetryTextGenerationRpc } from "./rpc.textGeneration";
+import {
+  WsServerDecideBackendDrainConsentRpc,
+  WsServerGetBackendDrainConsentRpc,
+} from "./rpc.backendDrain";
+import {
+  WsServerDrainSshOwnerIdentifiedPanesRpc,
+  WsServerGetSshOwnerAdmissionRpc,
+} from "./rpc.sshOwnerAdmission";
 import { WsComputerUseStopRpc, WsSubscribeComputerUseActivityRpc } from "./rpc.computerUse";
+import { WsSubscribeSshConnectionStatesRpc } from "./rpc.sshConnectionState";
 import { WsCopilotRuntimeRpc } from "./rpc.copilotRuntime";
 import { WsServerPeerPairingRpc } from "./rpc.remotePeer";
 import {
@@ -227,6 +228,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerOpenRemoteBackendRelayRpc,
   WsServerCloseRemoteBackendRelayRpc,
   WsServerSetupRemoteBackendRpc,
+  WsServerGetRemoteBackendDetailsRpc,
+  WsServerStopRemoteBackendRpc,
+  WsServerConvertWorkspaceModeRpc,
   WsServerRequestRemoteRuntimeUpdateRpc,
   WsServerGetRemoteRuntimeUpdateStatusRpc,
   WsServerConsentRemoteRuntimeUpdateInterruptionRpc,
@@ -235,7 +239,13 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerPeerPairingRpc,
   WsServerGetProviderProvisioningStatusRpc,
   WsServerProvisionProviderRpc,
+  ...WsTransferRpcs,
   WsServerRetryTextGenerationRpc,
+  WsServerGetBackendDrainConsentRpc,
+  WsServerDecideBackendDrainConsentRpc,
+  WsSubscribeSshConnectionStatesRpc,
+  WsServerGetSshOwnerAdmissionRpc,
+  WsServerDrainSshOwnerIdentifiedPanesRpc,
   WsServerClaimMetadataWarningsRpc,
   WsServerAcknowledgeMetadataWarningRpc,
   WsWorktreeOperationsRpc,
@@ -256,6 +266,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerSampleSshMonitorRpc,
   WsServerListConnectedSshMonitorsRpc,
   WsServerListRemoteFoldersRpc,
+  WsServerProbeRemoteHostProvidersRpc,
   WsServerInstallRemoteAgentRpc,
   WsServerGetRemoteAgentManualInstallRpc,
   WsServerRemoveRemoteAgentRpc,
@@ -269,6 +280,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerUnlockSshKeyRpc,
   WsServerUnlockSshPasswordRpc,
   WsServerTrustSshHostRpc,
+  WsServerSshKeyboardInteractiveRpc,
+  WsServerApproveSshProxyCommandRpc,
   WsServerUpsertKeybindingRpc,
   WsServerGetSettingsRpc,
   WsServerUpdateSettingsRpc,
@@ -309,6 +322,10 @@ export const WsRpcGroup = RpcGroup.make(
   WsSubscribeProjectDirectoryChangesRpc,
   WsProjectsReadFilePreviewRpc,
   WsProjectsWriteFileRpc,
+  ...WsProjectsWritePatchRpcs,
+  WsProjectsEntryActionsRpc,
+  WsProjectsCreateDirectoryRpc,
+  WsProjectsDeleteEntryRpc,
   WsKanbanListRpc,
   WsKanbanGetRpc,
   WsKanbanCreateRpc,
@@ -334,6 +351,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsGitListBranchesRpc,
   WsGitListCommitsRpc,
   WsGitGetCommitDetailsRpc,
+  WsGitGetCommitFileDiffRpc,
   WsGitReadWorkingTreeDiffRpc,
   WsGitCreateWorktreeRpc,
   WsGitRemoveWorktreeRpc,
@@ -344,25 +362,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsGitInitRpc,
   WsGitFetchRpc,
   WsGitDiscardChangesRpc,
-  WsTerminalOpenRpc,
-  WsTerminalWriteRpc,
-  WsTerminalSnapshotRpc,
-  WsTerminalRemoteInventoryRpc,
-  WsTerminalRemoteAttachRpc,
-  WsTerminalRemoteDetachRpc,
-  WsTerminalRemoteStopRpc,
-  WsTerminalRecoveryRpc,
-  WsTerminalOutputAckRpc,
-  WsTerminalSearchRpc,
-  WsTerminalStagePasteFileRpc,
-  WsTerminalViewRpc,
-  WsSubscribeTerminalSessionRpc,
-  WsTerminalWslDistributionsRpc,
-  WsTerminalShellProfilesRpc,
-  WsTerminalResizeRpc,
-  WsTerminalClearRpc,
-  WsTerminalRestartRpc,
-  WsTerminalCloseRpc,
+  ...TerminalRpcs,
   WsSubscribeOrchestrationDomainEventsRpc,
   WsSubscribeThinkingActivityDeltasRpc,
   WsSubscribeTerminalEventsRpc,

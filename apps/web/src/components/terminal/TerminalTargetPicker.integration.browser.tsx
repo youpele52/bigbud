@@ -36,7 +36,7 @@ it.each(["drawer", "panel"] as const)(
           return {
             ...(ctx.resolveDefaultRpc(body) as object),
             cwd: "/mapped/project",
-            runtimeEnv: { T3CODE_PROJECT_ROOT: "/mapped/project" },
+            runtimeEnv: { BIGBUD_PROJECT_ROOT: "/mapped/project" },
             wslIdentity: { distribution: "Ubuntu dev", username: "alice", uid: 1000 },
           };
         return undefined;
@@ -44,7 +44,8 @@ it.each(["drawer", "panel"] as const)(
     });
     try {
       await waitForComposerEditor();
-      useTerminalStateStore.getState().setTerminalOpen(THREAD_ID, true);
+      // Threads have no implicit terminal: open the drawer with an explicit pane.
+      useTerminalStateStore.getState().newTerminal(THREAD_ID, "default");
       useTerminalStateStore
         .getState()
         .ensurePanelTerminal(THREAD_ID, "independent-panel", { open: true });
@@ -81,7 +82,7 @@ it.each(["drawer", "panel"] as const)(
         threadId: THREAD_ID,
         executionTargetId: "wsl:Ubuntu%20dev",
         cwd: "/repo/project",
-        env: { T3CODE_PROJECT_ROOT: "/repo/project" },
+        env: { BIGBUD_PROJECT_ROOT: "/repo/project" },
       });
       expect(launched.terminalId).not.toBe(terminalId);
       await vi.waitFor(() =>
@@ -105,11 +106,35 @@ it.each(["drawer", "panel"] as const)(
       await page
         .elementLocator(root!.querySelector<HTMLButtonElement>('[aria-label^="Split Terminal"]')!)
         .click();
+      await page
+        .getByRole("menuitem", {
+          name: mode === "drawer" ? "Split Bottom" : "Split Right",
+          exact: true,
+        })
+        .click();
       // Moving a single viewport into the split grid reattaches its existing session too.
       await vi.waitFor(() => expect(new Set(opens().map((body) => body.terminalId)).size).toBe(4));
       expect(opens().at(-1)).toMatchObject({
         threadId: THREAD_ID,
         executionTargetId: "wsl:Ubuntu%20dev",
+      });
+      const terminalState = useTerminalStateStore.getState();
+      const surfaceState = (
+        mode === "drawer"
+          ? terminalState.terminalStateByThreadId
+          : terminalState.panelTerminalStateByThreadId
+      )[THREAD_ID]!;
+      const activeGroup = surfaceState.terminalGroups.find(
+        (group) => group.id === surfaceState.activeTerminalGroupId,
+      );
+      expect(activeGroup?.layout).toMatchObject({
+        direction: mode === "drawer" ? "down" : "right",
+        first: { terminalId: launched.terminalId },
+        second: { terminalId: surfaceState.activeTerminalId },
+      });
+      await vi.waitFor(() => {
+        expect(root!.contains(document.activeElement)).toBe(true);
+        expect(document.activeElement?.classList.contains("xterm-helper-textarea")).toBe(true);
       });
       const commands = ctx.wsRequests.filter(
         (body) => body._tag === ORCHESTRATION_WS_METHODS.dispatchCommand,

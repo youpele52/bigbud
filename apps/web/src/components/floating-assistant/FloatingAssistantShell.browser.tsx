@@ -309,7 +309,7 @@ describe("CompactChatShell", () => {
       threadIdsByProjectId: { [BUILT_IN_CHATS_PROJECT_ID]: [completedThreadId] },
     }));
     const compactChat = {
-      loadMoreProjects: vi.fn(),
+      refreshPickerCatalog: vi.fn(),
       loadProjectThreads: vi.fn(),
       newChat: vi.fn(async () => true),
       selectThread,

@@ -16,6 +16,12 @@ use crate::process::{self, ProcessOptions, run_bounded_process};
 use crate::pty;
 use crate::workspace::{WorkspaceError, WorkspaceRoot};
 
+#[path = "core.types.rs"]
+mod core_types;
+use core_types::AcceptedOperation;
+pub use core_types::{PreparedProcess, ProcessJob};
+#[path = "dispatch.rs"]
+mod dispatch;
 #[path = "hello.rs"]
 mod hello;
 #[path = "journal_restore.rs"]
@@ -30,6 +36,8 @@ mod paste_staging;
 mod process_attach;
 #[path = "process_handlers.rs"]
 mod process_handlers;
+#[path = "process_identity.rs"]
+mod process_identity;
 #[path = "protocol_helpers.rs"]
 mod protocol_helpers;
 #[path = "pty_controls.rs"]
@@ -42,19 +50,60 @@ mod pty_handlers;
 mod pty_input_reconcile;
 #[path = "pty_inventory.rs"]
 mod pty_inventory;
+#[path = "pty_lifecycle.rs"]
+mod pty_lifecycle;
+#[path = "pty_lifecycle.handlers.rs"]
+mod pty_lifecycle_handlers;
+#[path = "pty_lifecycle.host.rs"]
+mod pty_lifecycle_host;
+#[path = "pty_lifecycle.policy.rs"]
+mod pty_lifecycle_policy;
+#[path = "pty_lifecycle.responder.rs"]
+mod pty_lifecycle_responder;
 #[path = "pty_profile.rs"]
 mod pty_profile;
+#[path = "pty_retention.rs"]
+mod pty_retention;
+#[path = "pty_screen.rs"]
+mod pty_screen;
+#[path = "pty_screen.cache.rs"]
+mod pty_screen_cache;
 #[path = "search.rs"]
 mod search;
 #[cfg(unix)]
 #[path = "service_lease.rs"]
 mod service_lease;
+pub(crate) use pty_controls::is_blocking_pty_control;
 pub use pty_controls::{PreparedPtyControl, is_pty_control};
 use pty_handlers::PtySession;
+pub(crate) use pty_lifecycle::PtyLifecycle;
+pub(crate) use pty_lifecycle_host::{HostLifecycle, HostOptions};
+pub(crate) use pty_screen::{SnapshotSource, SnapshotTransfer, produce as produce_snapshot};
 #[path = "retirement.rs"]
 mod retirement;
+#[path = "terminal_host.rs"]
+mod terminal_host;
+#[cfg(unix)]
+#[path = "transfer.rs"]
+mod transfer;
+#[cfg(unix)]
+use transfer::TransferSession;
+#[cfg(unix)]
+pub use transfer::{
+    PreparedTransferFile, PreparedTransferOpen, TransferFilePreparation, TransferOpenCompletion,
+    TransferOpenPreparation,
+};
+#[path = "workspace_entries.rs"]
+mod workspace_entries;
+#[path = "workspace_full_read.rs"]
+mod workspace_full_read;
 #[path = "workspace_handlers.rs"]
 mod workspace_handlers;
+#[cfg(unix)]
+#[path = "workspace_patch.rs"]
+mod workspace_patch;
+#[path = "workspace_receipt.rs"]
+mod workspace_receipt;
 #[path = "workspace_watch_handlers.rs"]
 mod workspace_watch_handlers;
 
@@ -77,11 +126,34 @@ mod process_attach_tests;
 #[path = "pty_handlers.tests.rs"]
 mod pty_handler_tests;
 #[cfg(test)]
+#[cfg(unix)]
+#[path = "terminal_host.tests.rs"]
+mod terminal_host_tests;
+#[cfg(test)]
 #[path = "test_helpers.rs"]
 mod test_helpers;
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+#[cfg(test)]
+#[cfg(unix)]
+#[path = "transfer.tests.rs"]
+mod transfer_tests;
+#[cfg(test)]
+#[path = "workspace_entries.tests.rs"]
+mod workspace_entries_tests;
+#[cfg(test)]
+#[path = "workspace_full_read.tests.rs"]
+mod workspace_full_read_tests;
+#[cfg(test)]
+#[path = "workspace_name_bytes.tests.rs"]
+mod workspace_name_bytes_tests;
+#[cfg(all(test, unix))]
+#[path = "workspace_patch.tests.rs"]
+mod workspace_patch_tests;
+#[cfg(test)]
+#[path = "workspace_receipt.tests.rs"]
+mod workspace_receipt_tests;
 #[cfg(test)]
 #[path = "workspace_write.tests.rs"]
 mod workspace_write_tests;
@@ -93,7 +165,7 @@ use protocol_helpers::{
     operation_error, process_attach_response_frame, process_completed_frame, process_environment,
     process_environment_from_entries, process_output_frame, pty_attach_response_frame,
     pty_control_response_frame, pty_create_response_frame, pty_exited_frame, pty_output_frame,
-    workspace_error_code,
+    validate_local_launch_environment, workspace_error_code,
 };
 pub use search::PreparedSearch;
 
@@ -144,6 +216,10 @@ pub enum SessionError {
     UnexpectedMessage,
     #[error("supervisor is stopping and is not accepting new work")]
     Restarting,
+    #[error("transfer stream output was closed")]
+    TransferStreamClosed,
+    #[error("transfer operation failed: {0}")]
+    Transfer(String),
     #[error("managed service lease is unavailable")]
     ServiceLeaseUnavailable,
 }
@@ -158,6 +234,22 @@ pub struct AgentSession {
     pty_sessions: HashMap<String, PtySession>,
     pty_create_failures: HashMap<String, pty_create::PtyCreateFailure>,
     workspace_roots: HashMap<String, WorkspaceRoot>,
+    /// Explicit workspace-root reference counts (plan §8.10).
+    workspace_refs: HashMap<String, usize>,
+    /// Open E4b full reads (bounded, idle-expiring).
+    full_reads: crate::workspace::FullReadLeases,
+    #[cfg(unix)]
+    transfer_sessions: HashMap<[u8; 16], TransferSession>,
+    #[cfg(unix)]
+    pending_transfer_files:
+        HashMap<([u8; 16], u32), (PreparedTransferFile, transfer::SignatureAccumulator)>,
+    #[cfg(unix)]
+    pending_transfer_ids: std::collections::HashSet<[u8; 16]>,
+    /// E4c patch-save uploads (bounded, idle-expiring; staged files outlive the session).
+    #[cfg(unix)]
+    patch_uploads: crate::workspace::PatchUploads,
+    /// Terminal lifecycle state; only a supervisor (terminal host) enables it.
+    terminal_host: Option<Arc<HostLifecycle>>,
     agent_instance_id: String,
     agent_epoch: String,
     paste_staging: Option<crate::paste_staging::PasteStore>,
@@ -170,30 +262,6 @@ pub struct AgentSession {
         HashMap<(crate::os_index::OsIndexScopeLevel, std::path::PathBuf), Vec<std::path::PathBuf>>,
     #[cfg(unix)]
     managed_service_lease: Option<Arc<crate::service_lease::Bridge>>,
-}
-
-struct AcceptedOperation {
-    request_digest: Vec<u8>,
-    expires_at: Instant,
-}
-
-#[derive(Clone)]
-pub struct ProcessJob {
-    pub request_id: String,
-    pub operation_id: String,
-    pub workspace_root: std::path::PathBuf,
-    pub command: String,
-    pub args: Vec<String>,
-    pub environment: Vec<(String, String)>,
-    pub stdin: Vec<u8>,
-    pub timeout: Duration,
-    pub max_output_bytes: usize,
-    pub cancellation: Arc<AtomicBool>,
-}
-
-pub struct PreparedProcess {
-    pub responses: Vec<v1::Frame>,
-    pub job: Option<ProcessJob>,
 }
 
 pub use workspace_watch_handlers::{PreparedWorkspaceWatch, workspace_watch_event_frame};
@@ -245,6 +313,17 @@ impl AgentSession {
             pty_sessions: HashMap::new(),
             pty_create_failures: HashMap::new(),
             workspace_roots: HashMap::new(),
+            workspace_refs: HashMap::new(),
+            full_reads: crate::workspace::FullReadLeases::default(),
+            #[cfg(unix)]
+            transfer_sessions: HashMap::new(),
+            #[cfg(unix)]
+            pending_transfer_files: HashMap::new(),
+            #[cfg(unix)]
+            pending_transfer_ids: std::collections::HashSet::new(),
+            #[cfg(unix)]
+            patch_uploads: crate::workspace::PatchUploads::default(),
+            terminal_host: None,
             agent_instance_id: format!("agent-{}", std::process::id()),
             agent_epoch: epoch,
             paste_staging: None,
@@ -255,6 +334,34 @@ impl AgentSession {
             #[cfg(unix)]
             managed_service_lease: None,
         }
+    }
+
+    /// Turns this session into a terminal host (protocol 1.9 lifecycle, plan R5). The spool
+    /// lives under `state_root`; without one, `terminal.spool` is not advertised.
+    pub(crate) fn enable_terminal_host(
+        &mut self,
+        state_root: Option<&std::path::Path>,
+        options: HostOptions,
+    ) -> Arc<HostLifecycle> {
+        let host = HostLifecycle::new(&self.agent_epoch, state_root, options);
+        self.terminal_host = Some(Arc::clone(&host));
+        host
+    }
+
+    /// Enables terminal lifecycle for a supervisor (`--supervisor`): screens, spools under
+    /// `state_root`, policy and notices. `local_desktop_host` adds `terminal.local-launch`.
+    pub fn enable_terminal_lifecycle(
+        &mut self,
+        state_root: &std::path::Path,
+        local_desktop_host: bool,
+    ) {
+        let _host = self.enable_terminal_host(
+            Some(state_root),
+            HostOptions {
+                local_desktop_host,
+                ..HostOptions::default()
+            },
+        );
     }
 
     fn has_managed_service_account(&self) -> bool {
@@ -282,83 +389,6 @@ impl AgentSession {
     #[cfg(unix)]
     pub(crate) fn service_lease_for_retirement(&self) -> Option<Arc<crate::service_lease::Bridge>> {
         self.managed_service_lease.as_ref().map(Arc::clone)
-    }
-    pub fn handle(&mut self, frame: v1::Frame) -> Result<v1::Frame, SessionError> {
-        match frame.payload {
-            Some(v1::frame::Payload::ClientHello(hello)) => self.handle_client_hello(hello),
-            Some(v1::frame::Payload::DiagnosticRequest(request)) if self.ready => {
-                self.handle_diagnostic_request(request)
-            }
-            Some(v1::frame::Payload::CancelRequest(request)) if self.ready => {
-                self.handle_cancel_request(request)
-            }
-            Some(v1::frame::Payload::PtyListRequest(request)) if self.ready => {
-                Ok(self.handle_pty_list(request))
-            }
-            Some(v1::frame::Payload::PtyInputReconcileRequest(request)) if self.ready => {
-                Ok(self.handle_pty_input_reconcile(request))
-            }
-            _ if self.ready && !self.accepting_work => Err(SessionError::Restarting),
-            Some(v1::frame::Payload::WorkspaceOpenRequest(request)) if self.ready => {
-                Ok(self.handle_workspace_open(request))
-            }
-            Some(v1::frame::Payload::ReadFileRequest(request)) if self.ready => {
-                self.handle_read_file(request)
-            }
-            Some(v1::frame::Payload::ListDirectoryRequest(request)) if self.ready => {
-                self.handle_list_directory(request)
-            }
-            Some(v1::frame::Payload::FilenameSearchRequest(request)) if self.ready => {
-                self.handle_filename_search(request)
-            }
-            Some(v1::frame::Payload::ContentSearchRequest(request)) if self.ready => {
-                self.handle_content_search(request)
-            }
-            Some(v1::frame::Payload::OsIndexSearchRequest(request)) if self.ready => {
-                Ok(self.refuse_os_index_search(&request))
-            }
-            Some(v1::frame::Payload::WriteFileRequest(request)) if self.ready => {
-                self.handle_write_file(request)
-            }
-            Some(v1::frame::Payload::ProcessRequest(request)) if self.ready => self
-                .handle_process_request(request)
-                .and_then(|mut responses| responses.pop().ok_or(SessionError::UnexpectedMessage)),
-            Some(v1::frame::Payload::ProcessAttachRequest(request)) if self.ready => self
-                .handle_process_attach(request)
-                .and_then(|mut responses| responses.pop().ok_or(SessionError::UnexpectedMessage)),
-            Some(v1::frame::Payload::ProcessOutputAck(request)) if self.ready => {
-                Ok(self.handle_process_output_ack(request))
-            }
-            Some(v1::frame::Payload::PtyInput(request)) if self.ready => {
-                Ok(self.handle_pty_input(request))
-            }
-            Some(v1::frame::Payload::PtyOutputAck(request)) if self.ready => {
-                Ok(self.handle_pty_output_ack(request))
-            }
-            Some(v1::frame::Payload::PtyResizeRequest(request)) if self.ready => {
-                Ok(self.handle_pty_resize(request))
-            }
-            Some(v1::frame::Payload::PtySignalRequest(request)) if self.ready => {
-                Ok(self.handle_pty_signal(request))
-            }
-            Some(v1::frame::Payload::PtyCloseRequest(request)) if self.ready => {
-                Ok(self.handle_pty_close(request))
-            }
-            Some(v1::frame::Payload::PasteStageBeginRequest(request)) if self.ready => {
-                Ok(self.handle_paste_stage_begin(request))
-            }
-            Some(v1::frame::Payload::PasteStageChunkRequest(request)) if self.ready => {
-                Ok(self.handle_paste_stage_chunk(request))
-            }
-            Some(v1::frame::Payload::PasteStageCommitRequest(request)) if self.ready => {
-                Ok(self.handle_paste_stage_commit(request))
-            }
-            Some(v1::frame::Payload::PasteStageDiscardRequest(request)) if self.ready => {
-                Ok(self.handle_paste_stage_discard(request))
-            }
-            _ if !self.ready => Err(SessionError::HelloRequired),
-            _ => Err(SessionError::UnexpectedMessage),
-        }
     }
 }
 

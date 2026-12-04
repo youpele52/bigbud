@@ -178,3 +178,56 @@ describe("remote palette file results", () => {
     await expect.element(page.getByText("README.md", { exact: true })).toBeVisible();
   });
 });
+
+describe("whole-machine (/) palette search", () => {
+  const partial = { entries: [{ path: "etc/hosts", kind: "file" }], truncated: true };
+  beforeEach(() => {
+    mocks.searchEntries.mockReset();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    for (const client of clients.splice(0)) client.clear();
+  });
+
+  it("shows partial results with a note naming the walk's time limit", async () => {
+    mocks.searchEntries.mockResolvedValue(partial);
+    await render(<Harness client={createClient()} root="/" query="hosts" />);
+    await advance();
+    await expect.element(page.getByText("hosts", { exact: true })).toBeVisible();
+    await expect.element(page.getByRole("note")).toHaveTextContent(/stops after 20 seconds/);
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("explains a server-side timeout neutrally and retries", async () => {
+    mocks.searchEntries.mockRejectedValueOnce(
+      new Error(
+        "Failed to search workspace entries: Searching the whole machine (/) didn't finish in time. Choose a narrower folder to search.",
+      ),
+    );
+    await render(<Harness client={createClient()} root="/" query="hosts" />);
+    await advance();
+    await expect.element(page.getByRole("status")).toHaveTextContent(/within 30 seconds/);
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(document.body.textContent).not.toContain("Couldn’t load workspace files.");
+    mocks.searchEntries.mockResolvedValue(partial);
+    await page.getByRole("button", { name: "Retry" }).click();
+    await advance();
+    await expect.element(page.getByText("hosts", { exact: true })).toBeVisible();
+  });
+
+  it("never hangs silently: a stalled search says it ran out of time, then takes a late answer", async () => {
+    let resolve!: (value: typeof partial) => void;
+    mocks.searchEntries.mockReturnValue(new Promise((done) => (resolve = done)));
+    await render(<Harness client={createClient()} root="/" query="hosts" />);
+    await advance(30_000);
+    await expect.element(page.getByRole("status")).toHaveTextContent(/didn’t finish within/);
+    await expect
+      .element(page.getByRole("button", { name: "Waiting for connection…" }))
+      .toBeDisabled();
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    resolve(partial);
+    await advance();
+    await expect.element(page.getByText("hosts", { exact: true })).toBeVisible();
+  });
+});

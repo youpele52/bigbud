@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   BIGBUD_FILES_PANEL_DRAG_MIME,
   joinWorkspaceEntryPath,
+  parseFilesPanelDragEntry,
   writeFilesPanelDragEntry,
 } from "./filesPanel.dnd";
 
@@ -31,7 +32,76 @@ describe("writeFilesPanelDragEntry", () => {
   });
 });
 
+describe("remote drag identity", () => {
+  it("keeps remote paths out of external plain-text drag data", () => {
+    const setData = vi.fn();
+    const dataTransfer = { effectAllowed: "none", setData } as unknown as DataTransfer;
+
+    writeFilesPanelDragEntry(dataTransfer, {
+      name: "file.md",
+      path: "/remote/project/file.md",
+      entryKind: "file",
+      executionTargetId: "remote-a",
+      workspaceRoot: "/remote/project",
+    });
+
+    expect(dataTransfer.effectAllowed).toBe("copy");
+    expect(setData).toHaveBeenCalledExactlyOnceWith(
+      BIGBUD_FILES_PANEL_DRAG_MIME,
+      JSON.stringify({
+        name: "file.md",
+        path: "/remote/project/file.md",
+        entryKind: "file",
+        executionTargetId: "remote-a",
+        workspaceRoot: "/remote/project",
+      }),
+    );
+    expect(setData).not.toHaveBeenCalledWith("text/plain", expect.anything());
+  });
+  it("round-trips remote identity while accepting legacy payloads", () => {
+    const remote = {
+      name: "file.md",
+      path: "/remote/project/file.md",
+      entryKind: "file" as const,
+      executionTargetId: "remote-a",
+      workspaceRoot: "/remote/project",
+    };
+    expect(parseFilesPanelDragEntry(JSON.stringify(remote))).toEqual(remote);
+    expect(
+      parseFilesPanelDragEntry(
+        JSON.stringify({ name: "legacy", path: "/local/legacy", entryKind: "file" }),
+      ),
+    ).toEqual({ name: "legacy", path: "/local/legacy", entryKind: "file" });
+  });
+});
+
+describe("drag path validation", () => {
+  it.each(["src/file.ts", "", "C:relative", "/bad\0path"])(
+    "rejects an unsafe path on write and parse: %s",
+    (path) => {
+      const entry = { name: "file.ts", path, entryKind: "file" as const };
+      const setData = vi.fn();
+      expect(writeFilesPanelDragEntry({ setData } as unknown as DataTransfer, entry)).toBe(false);
+      expect(setData).not.toHaveBeenCalled();
+      expect(parseFilesPanelDragEntry(JSON.stringify(entry))).toBeNull();
+    },
+  );
+
+  it.each(["/other/project/file.ts", "C:\\project\\file.ts", "\\\\host\\share\\file.ts"])(
+    "accepts an absolute source path: %s",
+    (path) => {
+      const entry = { name: "file.ts", path, entryKind: "file" as const };
+      expect(parseFilesPanelDragEntry(JSON.stringify(entry))).toEqual(entry);
+    },
+  );
+});
+
 describe("joinWorkspaceEntryPath", () => {
+  it("joins below a workspace at the filesystem root", () => {
+    expect(joinWorkspaceEntryPath("/", "etc/hosts")).toBe("/etc/hosts");
+    expect(joinWorkspaceEntryPath("/", "")).toBe("/");
+  });
+
   it("joins a workspace root with a relative path", () => {
     expect(joinWorkspaceEntryPath("/Users/alice/project", "src/index.ts")).toBe(
       "/Users/alice/project/src/index.ts",

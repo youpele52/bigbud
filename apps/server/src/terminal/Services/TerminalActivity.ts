@@ -1,4 +1,5 @@
 import type {
+  TerminalAgentStatus,
   TerminalViewInput,
   TerminalWorkActivity,
 } from "@bigbud/contracts/workspace/terminal.activity.ts";
@@ -16,6 +17,15 @@ export interface TerminalActivityShape {
     threadId: string,
     terminalId: string,
     candidate: TerminalFinishedCandidate,
+  ) => Effect.Effect<void>;
+  /**
+   * Live-only, in-memory status; new subscribers receive the current set first. The caller's
+   * revision is replaced by a server-wide sequence, since provider revisions restart per launch.
+   */
+  readonly agentStatus: (
+    threadId: string,
+    terminalId: string,
+    status: TerminalAgentStatus | null,
   ) => Effect.Effect<void>;
   readonly view: (caller: string, input: TerminalViewInput) => Effect.Effect<void>;
   readonly subscribe: (

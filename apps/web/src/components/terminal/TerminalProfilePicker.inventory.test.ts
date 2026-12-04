@@ -82,3 +82,18 @@ describe("current-pane profile inventory", () => {
     expect(publish).not.toHaveBeenCalled();
   });
 });
+
+describe("shell inventory error text", () => {
+  it("prefers a typed terminal error's plain detail over its generic message", async () => {
+    const { shellInventoryErrorText } = await import("./TerminalProfilePicker.inventory");
+    const typed = Object.assign(new Error("The terminal could not run on this workspace's host."), {
+      _tag: "TerminalExecutionTargetError",
+      detail: "Couldn't list the shells on dev-1 (the host did not answer in time).",
+    });
+    expect(shellInventoryErrorText(typed)).toBe(
+      "Couldn't list the shells on dev-1 (the host did not answer in time).",
+    );
+    expect(shellInventoryErrorText(new Error("Remote denied"))).toBe("Remote denied");
+    expect(shellInventoryErrorText(undefined)).toMatch(/Open Automatic terminal/);
+  });
+});

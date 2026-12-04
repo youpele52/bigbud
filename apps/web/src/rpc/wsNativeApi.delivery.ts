@@ -1,6 +1,8 @@
 import type { NativeApi, OrchestrationDeliveryLifecycle } from "@bigbud/contracts";
 import type { WsRpcClient } from "./wsRpcClient.types";
 import type { NativeDeliveryCursor } from "./orchestrationDeliveryCursor.scoped";
+import type { OrchestrationDeliveryCatchUp } from "./orchestrationDeliveryState";
+import { createDeliveryCatchUp } from "./wsNativeApi.delivery.catchUp";
 import {
   isWsSubscriptionListenerFailure,
   isWsTransportDisconnectedError,
@@ -22,10 +24,12 @@ export function createNativeDelivery(
   rpcClient: WsRpcClient,
   cursor: NativeDeliveryCursor,
   onLifecycle: (event: OrchestrationDeliveryLifecycle) => void,
+  onCatchUp: (catchUp: OrchestrationDeliveryCatchUp | null) => void = () => {},
 ) {
   const deliveryConsumerId = cursor.consumerId;
   let deliveryAppliedSequence = cursor.read();
   let disposed = false;
+  const catchUp = createDeliveryCatchUp(onCatchUp);
   type DomainEventCallback = Parameters<NativeApi["orchestration"]["onDomainEvent"]>[0];
   const domainEventCallbacks = new Set<DomainEventCallback>();
   const domainResubscribeCallbacks = new Set<() => void>();
@@ -76,6 +80,7 @@ export function createNativeDelivery(
           acknowledgedSequence:
             item.type === "batch" ? deliveryAppliedSequence : item.acknowledgedSequence,
         };
+        catchUp.observe(item, deliveryAppliedSequence);
         if (item.type === "recovery") {
           activeBaselineRecovery = {
             recoveryId: item.recoveryId,
@@ -102,6 +107,7 @@ export function createNativeDelivery(
         onResubscribe: () => {
           if (disposed) return;
           activeBaselineRecovery = null;
+          catchUp.clear();
           for (const callback of domainResubscribeCallbacks) callback();
         },
         shouldRetry: (error) => {
@@ -141,7 +147,9 @@ export function createNativeDelivery(
         return { accepted: false, fenced: true, acknowledgedSequence: deliveryAppliedSequence };
       if (result.accepted && !result.fenced) {
         deliveryAppliedSequence = Math.max(deliveryAppliedSequence, result.acknowledgedSequence);
+        // Persisted per acknowledged batch, so a renderer crash replays at most one batch.
         cursor.write(deliveryAppliedSequence);
+        catchUp.progress(deliveryAppliedSequence);
         markDeliveryProgress();
       }
       return result;
@@ -157,6 +165,7 @@ export function createNativeDelivery(
       if (result.accepted && !result.fenced && isActiveBaselineRecovery(input)) {
         deliveryAppliedSequence = Math.max(deliveryAppliedSequence, result.acknowledgedSequence);
         cursor.write(deliveryAppliedSequence);
+        catchUp.progress(deliveryAppliedSequence);
         markDeliveryProgress();
       } else if (result.accepted && !result.fenced) {
         return { accepted: false, fenced: true, acknowledgedSequence: deliveryAppliedSequence };
@@ -173,6 +182,7 @@ export function createNativeDelivery(
         if (options?.onResubscribe) domainResubscribeCallbacks.delete(options.onResubscribe);
         if (domainEventCallbacks.size === 0) {
           activeBaselineRecovery = null;
+          catchUp.clear();
           unsubscribeDomainEvents?.();
           unsubscribeDomainEvents = null;
         }
@@ -184,6 +194,7 @@ export function createNativeDelivery(
     if (disposed) return;
     disposed = true;
     activeBaselineRecovery = null;
+    catchUp.clear();
     domainEventCallbacks.clear();
     domainResubscribeCallbacks.clear();
     unsubscribeDomainEvents?.();

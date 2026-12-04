@@ -10,8 +10,12 @@ import {
 import { isDesktopMenuAction } from "./window/menuAction.validation";
 import { desktopIpcChannels } from "./main.channels";
 import { isCommandLineToolOffered } from "./commandLine/commandLineTool.gate";
+import { isRemoteBackendWindowOffered } from "./window/remoteBackendWindow.gate";
 import { createWindowZoomObserver } from "./window/windowZoom.preload";
 import { windowMaterialBridge } from "./window/windowMaterial.preload";
+import { transferIpcChannels } from "./transfer/transferChannels";
+import { createNativeDropCapture } from "./transfer/dropCapture.preload";
+import { createFinderPromisePreload } from "./transfer/finderPromise.preload";
 
 const PICK_FOLDER_CHANNEL = "desktop:pick-folder";
 const CONFIRM_CHANNEL = "desktop:confirm";
@@ -61,9 +65,35 @@ const emptyBackendStartupState = { generation: 0, startedAt: 0, status: "idle" }
 const allowDevelopmentDiagnostics = process.defaultApp === true;
 
 const windowZoom = createWindowZoomObserver(desktopIpcChannels.windowZoomChanged);
+const nativeDropCapture = createNativeDropCapture((file) => webUtils.getPathForFile(file as File));
+document.addEventListener("drop", (event) => nativeDropCapture.capture(event), true);
+const transferBridge = {
+  ...createFinderPromisePreload(),
+  transferGrantDroppedSources: (targetId: string) => {
+    const paths = nativeDropCapture.consume();
+    return paths
+      ? ipcRenderer.invoke(transferIpcChannels.grantDroppedSources, paths, targetId)
+      : Promise.resolve(null);
+  },
+  transferRegisterPublishedFile: (destinationGrantId: string, assertion: unknown) =>
+    ipcRenderer.invoke(transferIpcChannels.registerPublishedFile, destinationGrantId, assertion),
+  transferStartDrag: (dragId: string) => {
+    const result = ipcRenderer.sendSync(transferIpcChannels.startDrag, dragId);
+    return result === true;
+  },
+  transferGrantSources: (targetId: string) =>
+    ipcRenderer.invoke(transferIpcChannels.grantSources, targetId),
+  transferPickDestination: (targetId: string) =>
+    ipcRenderer.invoke(transferIpcChannels.pickDestination, targetId),
+  transferGrantDownloadsPath: (targetId: string) =>
+    ipcRenderer.invoke(transferIpcChannels.grantDownloadsPath, targetId),
+  transferGrantRemoveHostFiles: (targetId: string) =>
+    ipcRenderer.invoke(transferIpcChannels.grantRemoveHostFiles, targetId),
+};
 
 contextBridge.exposeInMainWorld("desktopBridge", {
   ...windowMaterialBridge,
+  ...transferBridge,
   resourceAwarenessGet: () => ipcRenderer.invoke(desktopIpcChannels.resourceAwarenessGet),
   resourceAwarenessAcknowledge: (ids) =>
     ipcRenderer.invoke(desktopIpcChannels.resourceAwarenessAcknowledge, ids),
@@ -111,8 +141,30 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   },
   openMainWindow: (threadId) => ipcRenderer.invoke(OPEN_MAIN_WINDOW_CHANNEL, threadId),
   openCompactChat: () => ipcRenderer.invoke(OPEN_COMPACT_CHAT_CHANNEL),
-  openRemoteBackendWindow: (profileId) =>
-    ipcRenderer.invoke(desktopIpcChannels.openRemoteBackendWindow, profileId),
+  // Decision 2026-11-27: omitted on Windows so the renderer hides its "open" entries.
+  ...(isRemoteBackendWindowOffered(process.platform)
+    ? {
+        openRemoteBackendWindow: (
+          profileId: string,
+          options?: { readonly workspacePath?: string },
+        ) =>
+          ipcRenderer.invoke(
+            desktopIpcChannels.openRemoteBackendWindow,
+            profileId,
+            options?.workspacePath === undefined
+              ? undefined
+              : { workspacePath: options.workspacePath },
+          ),
+      }
+    : {}),
+  onRemoteBackendWorkspaceRequest: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, workspacePath: unknown) => {
+      if (typeof workspacePath === "string") listener(workspacePath);
+    };
+    ipcRenderer.on(desktopIpcChannels.remoteBackendWorkspaceRequest, handler);
+    return () =>
+      ipcRenderer.removeListener(desktopIpcChannels.remoteBackendWorkspaceRequest, handler);
+  },
   bindRemoteBackendAssets: (binding) =>
     ipcRenderer.invoke(desktopIpcChannels.bindRemoteBackendAssets, binding),
   compactChatScreenshot: {

@@ -18,6 +18,8 @@ import { waitForResources } from "./wait-for-resources.mjs";
 
 const port = Number(process.env.ELECTRON_RENDERER_PORT ?? 5733);
 const devServerUrl = `http://localhost:${port}`;
+// SSH always runs through the Rust owner; there is no separate SSH-owner dev profile (W7).
+const appMarker = `--t3code-dev-root=${desktopDir}`;
 const requiredFiles = [
   "dist-electron/main.js",
   "dist-electron/preload.js",
@@ -49,7 +51,7 @@ function cleanupStaleDevApps() {
     return;
   }
 
-  spawnSync("pkill", ["-f", "--", `--t3code-dev-root=${desktopDir}`], { stdio: "ignore" });
+  spawnSync("pkill", ["-f", "--", appMarker], { stdio: "ignore" });
 }
 
 const launcher = new DevElectronLauncher({
@@ -59,7 +61,7 @@ const launcher = new DevElectronLauncher({
   spawnApp() {
     const app = spawn(
       resolveElectronPath(true),
-      ["--no-deprecation", `--t3code-dev-root=${desktopDir}`, "dist-electron/main.js"],
+      ["--no-deprecation", appMarker, "dist-electron/main.js"],
       {
         cwd: desktopDir,
         env: {

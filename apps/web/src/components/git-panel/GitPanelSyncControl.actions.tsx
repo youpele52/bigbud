@@ -30,21 +30,33 @@ export function GitPanelSyncActionButtons({
 }) {
   return (
     <div className="flex items-center gap-1">
-      {actions.map((entry, index) => (
+      {actions.map((entry) => (
         <Button
           key={entry.action}
           size="xs"
-          variant={index === 0 && actions.length > 1 ? "default" : "outline"}
+          variant="ghost"
           disabled={disabled}
           onClick={() => onAction(entry.action)}
-          title={entry.issue ? "Review this Git issue" : undefined}
+          title={
+            entry.action === "push"
+              ? entry.label
+              : entry.issue
+                ? "Review this Git issue"
+                : undefined
+          }
+          aria-label={entry.label}
+          className="h-auto justify-start px-1 py-1 text-foreground active:bg-accent"
         >
           {entry.action === "push" ? (
             <CloudUploadIcon aria-hidden="true" className="size-3.5" />
           ) : (
             <DownloadIcon aria-hidden="true" className="size-3.5" />
           )}
-          {entry.label}
+          <span className="text-xs font-medium">
+            {entry.action === "push" || entry.action === "pull"
+              ? entry.label.replace(/ (\d+) commits?$/, " ($1)")
+              : entry.label}
+          </span>
         </Button>
       ))}
     </div>

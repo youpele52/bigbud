@@ -1,7 +1,13 @@
 import type { NativeApi } from "@bigbud/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_BINDINGS } from "../../models/keybindings/keybindings.models.test.helpers";
+import {
+  DEFAULT_BINDINGS,
+  compile,
+  modShortcut,
+  whenIdentifier,
+  whenNot,
+} from "../../models/keybindings/keybindings.models.test.helpers";
 import { createTerminalKeyEventHandler } from "./TerminalViewport.keybindings";
 
 function makeKeyboardEvent(
@@ -29,7 +35,7 @@ function makeKeyboardEvent(
   };
 }
 
-function makeHandler() {
+function makeHandler(keybindings = DEFAULT_BINDINGS) {
   const input = vi.fn();
   const write = vi.fn().mockResolvedValue(undefined);
   const terminal = { input } as never;
@@ -38,7 +44,7 @@ function makeHandler() {
     terminalRef: { current: terminal },
     threadId: "thread-1",
     terminalId: "terminal-1",
-    keybindingsRef: { current: DEFAULT_BINDINGS },
+    keybindingsRef: { current: keybindings },
     api: { terminal: { write } } as unknown as NativeApi,
   });
   return { handler, input, write };
@@ -114,6 +120,49 @@ describe("TerminalViewport keybindings", () => {
     expect(input).not.toHaveBeenCalled();
   });
 
+  it.each(["MacIntel", "Win32", "Linux"] as const)(
+    "preserves focused-terminal Ctrl-letter behavior on %s and permits safe Shift globals",
+    (platform) => {
+      setPlatform(platform);
+      const { handler } = makeHandler();
+      const modifier = platform === "MacIntel" ? { metaKey: true } : { ctrlKey: true };
+      const passthrough = platform === "MacIntel";
+
+      expect(
+        handler(makeKeyboardEvent("keydown", { key: "b", shiftKey: false, ...modifier })),
+      ).toBe(!passthrough);
+      expect(
+        handler(makeKeyboardEvent("keydown", { key: "p", shiftKey: false, ...modifier })),
+      ).toBe(!passthrough);
+      // Ctrl+L remains terminal clear on Windows/Linux; an unhandled Cmd+L is not swallowed.
+      expect(
+        handler(makeKeyboardEvent("keydown", { key: "l", shiftKey: false, ...modifier })),
+      ).toBe(platform === "MacIntel");
+      expect(handler(makeKeyboardEvent("keydown", { key: "e", shiftKey: true, ...modifier }))).toBe(
+        false,
+      );
+    },
+  );
+
+  it("does not widen custom terminal guards or swallow unhandled script commands", () => {
+    setPlatform("MacIntel");
+    const guarded = compile([
+      {
+        shortcut: modShortcut("e", { shiftKey: true }),
+        command: "files.toggle",
+        whenAst: whenNot(whenIdentifier("terminalFocus")),
+      },
+    ]);
+    const guardedHandler = makeHandler(guarded).handler;
+    expect(
+      guardedHandler(makeKeyboardEvent("keydown", { key: "e", metaKey: true, shiftKey: true })),
+    ).toBe(true);
+
+    const script = compile([{ shortcut: modShortcut("r"), command: "script.build.run" }]);
+    const scriptHandler = makeHandler(script).handler;
+    expect(scriptHandler(makeKeyboardEvent("keydown", { key: "r", ctrlKey: true }))).toBe(true);
+  });
+
   it("preserves existing terminal navigation, clear, and app shortcut handling", async () => {
     setPlatform("Linux");
     const { handler, write } = makeHandler();
@@ -126,7 +175,7 @@ describe("TerminalViewport keybindings", () => {
     ).toBe(false);
     expect(
       handler(makeKeyboardEvent("keydown", { key: "j", shiftKey: false, ctrlKey: true })),
-    ).toBe(false);
+    ).toBe(true);
 
     await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2));
     expect(write).toHaveBeenNthCalledWith(1, {

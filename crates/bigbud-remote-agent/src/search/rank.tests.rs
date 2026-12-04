@@ -28,6 +28,7 @@ fn rank(case: &Value) -> Vec<(String, u64)> {
             is_file: !is_directory,
             size_bytes: 0,
             modified_unix_ms: 0,
+            name_not_utf8: false,
         };
         if let Some(score) = score_entry(&candidate, &query) {
             ranked.insert(candidate, score);

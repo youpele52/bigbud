@@ -1,7 +1,9 @@
 # OpenCode V2 gap closure: declare the shared-service provider fixed
 
+> **Status: Implemented (closed by decision)** (28 November 2026). Phases 0 and 2 and the Phase 1 preparation were committed in 89c8db2822 and 07356fbac1 (17 and 25 October 2026). The CLI maintenance commands now take the state-directory lock (`apps/server/src/cli/cli.backendLock.ts`, used by `canonical-thread-cleanup`, `canonical-event-compaction` and `legacy-orphan-recovery`; test `apps/server/src/startup/cli.stateLock.test.ts`), and the Phase 4.1 module retirements are done. On 24 October 2026 the user decided that release qualification no longer drives provider status, and live turns were verified that day. On 28 November 2026 the user closed this plan without the CI-provisioned qualification run: the [final ledger](../validation/opencode-v2-gap-closure-final-2026-10-15.md) is finalized for macOS ARM64 shared-service scope, and `V2_NATIVE_RELEASE_QUALIFICATIONS` stays empty by decision. Windows and Linux stay deferred in the [native qualification plan](2026-10-15-opencode-v2-windows-linux-native-qualification-plan.md).
+
 **Date:** 15 October, 2026
-**Status:** Proposed
+**Earlier status:** Proposed
 **Owner:** OpenCode V2 provider maintainers (planning agent; autonomous draft, no user round-trip)
 
 **Inspected tree:** live checkout `/Users/youpele/DevWorld/bigbud`, branch `plan/terminal-rust-gpu-reliability`, HEAD `2c2627b83`, dirty (532 porcelain entries: 169 modified, 363 untracked, ~36k lines; counts from the 2026-10-15 assessment). This plan is committed on `plan/terminal-rust-gpu-reliability` alongside that dirty work; the dirty files themselves stay uncommitted until Phase 0. All paths below are relative to the repository root of the live checkout.
@@ -312,9 +314,9 @@ The 50 skips break down as:
 
 ### Open follow-ups
 
-- The CLI maintenance commands do not take the state-directory lock.
+- The CLI maintenance commands do not take the state-directory lock. **Done (28 November 2026 review):** `cli.backendLock.ts` holds the lock for `canonical-thread-cleanup`, `canonical-event-compaction` and `legacy-orphan-recovery` (`cli.ts`); covered by `startup/cli.stateLock.test.ts`.
 - `bun dev:server` crashes under Bun 1.3.14 on a static `node:sqlite` import in the Cursor `Provider.usageLimits.credentials.ts` (commit `bbb65462ca`). This is pre-existing and unrelated to this plan.
-- Phase 4.1: retire the four retired-path excluded files (`Runtime.tools`, `Runtime.model`, `Execution.application`, `Execution.lifecycle`). Keep `Catalog.native` as a smoke, or port it to the shared path if a public-network job is ever approved. Drop the `ssh` case in `ServerManager.retail.isolation.test.ts`.
+- Phase 4.1: retire the four retired-path excluded files (`Runtime.tools`, `Runtime.model`, `Execution.application`, `Execution.lifecycle`). Keep `Catalog.native` as a smoke, or port it to the shared path if a public-network job is ever approved. Drop the `ssh` case in `ServerManager.retail.isolation.test.ts`. **Done:** these files and the `ssh` case are gone; see the [final ledger](../validation/opencode-v2-gap-closure-final-2026-10-15.md#phase-41-retired-module-importer-check).
 
 ### Independent review findings (Leg 7, appended 2026-10-15)
 

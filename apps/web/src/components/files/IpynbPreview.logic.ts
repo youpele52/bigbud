@@ -28,6 +28,20 @@ export function parseNotebook(contents: string): NotebookJson {
   return JSON.parse(contents) as NotebookJson;
 }
 
+export function notebookPreviewResult(contents: string | null) {
+  if (contents === null) return { notebook: null, parseError: null };
+  try {
+    const notebook = parseNotebook(contents);
+    if (!Array.isArray(notebook?.cells)) throw new Error("Missing notebook cells.");
+    return { notebook, parseError: null };
+  } catch (e) {
+    return {
+      notebook: null,
+      parseError: e instanceof Error ? e.message : "Invalid notebook format.",
+    };
+  }
+}
+
 export function detectNotebookLanguage(notebook: NotebookJson): string {
   const lang = notebook?.metadata?.kernelspec?.language;
   if (typeof lang === "string" && lang.length > 0) return lang;
@@ -268,4 +282,19 @@ export function renderOutput(output: NotebookOutput): OutputRendering | null {
   }
 
   return null;
+}
+
+/** Source lines a notebook text selection spans in the flat source, or `null` if not found. */
+export function notebookSelectionLineRange(
+  flatSource: string,
+  selectedText: string,
+): { startLine: number; endLine: number } | null {
+  if (selectedText.length < 2) return null;
+  const startIndex = flatSource.indexOf(selectedText);
+  if (startIndex === -1) return null;
+  const endIndex = startIndex + selectedText.length;
+  return {
+    startLine: flatSource.slice(0, startIndex).split("\n").length,
+    endLine: flatSource.slice(0, endIndex).split("\n").length,
+  };
 }

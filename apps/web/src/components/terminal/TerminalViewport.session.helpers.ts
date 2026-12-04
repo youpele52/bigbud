@@ -6,7 +6,6 @@ import {
   type ThreadId,
 } from "@bigbud/contracts";
 import { type MutableRefObject, type RefObject } from "react";
-import { type TerminalContextSelection } from "~/lib/terminalContext";
 
 import { readNativeApi } from "../../rpc/nativeApi";
 import { useTerminalStateStore } from "../../stores/terminal";
@@ -17,17 +16,15 @@ import {
 } from "../../stores/remoteAccess/remoteAccess.store";
 import { isSshExecutionTargetId } from "../sidebar/Sidebar.remoteWorkspaces.logic";
 import { canTerminalAutoFocus } from "~/lib/terminalFocus";
-import {
-  getTerminalSelectionRect,
-  resolveTerminalSelectionActionPosition,
-  writeSystemMessage,
-} from "./ThreadTerminalDrawer.logic";
+import { writeSystemMessage } from "./ThreadTerminalDrawer.logic";
 import type { TerminalViewportIntake } from "./TerminalViewport.intake";
 import { ensureThreadMaterialized } from "../../lib/threadMaterialization";
 import { recordTerminalLaunch } from "../../lib/terminalLaunchBinding";
 import { releaseUnboundCloseFailure } from "./terminalLifecycle.recovery";
 import { preserveTerminalScroll } from "./terminalScrollState";
 import { terminalProfileOpenOptions } from "./TerminalViewport.profile";
+import { terminalPaneOpen } from "./TerminalViewport.session.restored";
+import { mountTerminalRecoveryReplacement } from "./TerminalViewport.session.replacement.ts";
 import { deferRecoveryFit, terminalResizeGeometry } from "./terminalRecoveryGeometry";
 import {
   hasCurrentTerminalBaseline,
@@ -52,33 +49,6 @@ export function releaseTerminalViewRefs(
   view.dispose();
 }
 
-interface TerminalSelectionActionStateRefs {
-  readonly selectionActionRequestIdRef: MutableRefObject<number>;
-  readonly selectionActionTimerRef: MutableRefObject<number | null>;
-}
-
-interface TerminalViewportSelectionRefs extends TerminalSelectionActionStateRefs {
-  readonly containerRef: RefObject<HTMLDivElement | null>;
-  readonly terminalRef: MutableRefObject<Terminal | null>;
-  readonly selectionPointerRef: MutableRefObject<{ x: number; y: number } | null>;
-  readonly selectionActionOpenRef: MutableRefObject<boolean>;
-  readonly terminalId: string;
-}
-
-interface ReadTerminalSelectionActionInput extends TerminalViewportSelectionRefs {
-  readonly readTerminalLabel: () => string;
-}
-
-interface ShowTerminalSelectionActionInput extends ReadTerminalSelectionActionInput {
-  readonly clearSelectionAction: () => void;
-  readonly onAddTerminalContext: (selection: TerminalContextSelection) => void;
-  readonly onRequestTerminalAnnotation: (input: {
-    selection: TerminalContextSelection;
-    position: { x: number; y: number };
-    selectionRect: { left: number; top: number; right: number; bottom: number } | null;
-  }) => void;
-}
-
 interface TerminalOpenSessionInput {
   readonly disposed: () => boolean;
   readonly terminalRef: MutableRefObject<Terminal | null>;
@@ -86,6 +56,10 @@ interface TerminalOpenSessionInput {
   readonly intake: TerminalViewportIntake;
   readonly threadId: ThreadId;
   readonly terminalId: string;
+  readonly surface?: "drawer" | "panel" | undefined;
+  readonly onReplacement?: (
+    snapshot: import("@bigbud/contracts/workspace/terminal.ts").TerminalSessionSnapshot,
+  ) => void;
   readonly executionTargetId?: ExecutionTargetId | undefined;
   readonly cwd: string;
   readonly runtimeEnv?: Record<string, string> | undefined;
@@ -95,114 +69,13 @@ interface TerminalOpenSessionInput {
   readonly autoFocusRef: MutableRefObject<boolean>;
   readonly containerRef: RefObject<HTMLDivElement | null>;
   readonly attachOnly?: boolean | (() => boolean);
+  /** Retry of a limit refusal: the host closes this pane first (plan §8.8). */
+  readonly evict?: import("@bigbud/contracts/workspace/terminal.limit.ts").TerminalEvictTarget;
   /** Subscribes the view; open waits for the server-side registration so no event is missed. */
   readonly beforeOpen?: () => void | Promise<void>;
   readonly onSnapshot?: (
     snapshot: import("@bigbud/contracts/workspace/terminal.ts").TerminalSessionSnapshot,
   ) => void;
-}
-
-export function clearSelectionAction(refs: TerminalSelectionActionStateRefs) {
-  refs.selectionActionRequestIdRef.current += 1;
-  if (refs.selectionActionTimerRef.current !== null) {
-    window.clearTimeout(refs.selectionActionTimerRef.current);
-    refs.selectionActionTimerRef.current = null;
-  }
-}
-
-export function readTerminalSelectionAction(input: ReadTerminalSelectionActionInput): {
-  position: { x: number; y: number };
-  selection: TerminalContextSelection;
-  selectionRect: { left: number; top: number; right: number; bottom: number } | null;
-} | null {
-  const activeTerminal = input.terminalRef.current;
-  const mountElement = input.containerRef.current;
-  if (!activeTerminal || !mountElement || !activeTerminal.hasSelection()) {
-    return null;
-  }
-  const selectionText = activeTerminal.getSelection();
-  const selectionPosition = activeTerminal.getSelectionPosition();
-  const normalizedText = selectionText.replace(/\r\n/g, "\n").replace(/^\n+|\n+$/g, "");
-  if (!selectionPosition || normalizedText.length === 0) {
-    return null;
-  }
-  const lineStart = selectionPosition.start.y + 1;
-  const lineCount = normalizedText.split("\n").length;
-  const lineEnd = Math.max(lineStart, lineStart + lineCount - 1);
-  const bounds = mountElement.getBoundingClientRect();
-  const selectionRect = getTerminalSelectionRect(mountElement);
-  const position = resolveTerminalSelectionActionPosition({
-    bounds,
-    selectionRect:
-      selectionRect === null ? null : { right: selectionRect.right, bottom: selectionRect.bottom },
-    pointer: input.selectionPointerRef.current,
-  });
-  return {
-    position,
-    selectionRect:
-      selectionRect === null
-        ? null
-        : {
-            left: selectionRect.left,
-            top: selectionRect.top,
-            right: selectionRect.right,
-            bottom: selectionRect.bottom,
-          },
-    selection: {
-      terminalId: input.terminalId,
-      terminalLabel: input.readTerminalLabel(),
-      lineStart,
-      lineEnd,
-      text: normalizedText,
-    },
-  };
-}
-
-export async function showTerminalSelectionAction(input: ShowTerminalSelectionActionInput) {
-  if (input.selectionActionOpenRef.current) {
-    return;
-  }
-  const api = readNativeApi();
-  if (!api) {
-    input.clearSelectionAction();
-    return;
-  }
-  const nextAction = readTerminalSelectionAction(input);
-  if (!nextAction) {
-    input.clearSelectionAction();
-    return;
-  }
-  const requestId = ++input.selectionActionRequestIdRef.current;
-  input.selectionActionOpenRef.current = true;
-  try {
-    const clicked = await api.contextMenu.show(
-      [
-        { id: "add-to-chat", label: "Add to chat" },
-        { id: "annotate-selection", label: "Annotate selection" },
-      ],
-      nextAction.position,
-    );
-    if (requestId !== input.selectionActionRequestIdRef.current) {
-      return;
-    }
-    if (clicked === "add-to-chat") {
-      input.onAddTerminalContext(nextAction.selection);
-      input.terminalRef.current?.clearSelection();
-      input.terminalRef.current?.focus();
-      return;
-    }
-    if (clicked === "annotate-selection") {
-      input.onRequestTerminalAnnotation({
-        selection: nextAction.selection,
-        position: nextAction.position,
-        selectionRect: nextAction.selectionRect,
-      });
-      input.terminalRef.current?.clearSelection();
-    }
-  } finally {
-    if (requestId === input.selectionActionRequestIdRef.current)
-      input.selectionActionOpenRef.current = false;
-  }
 }
 
 export function fitTerminalViewport(input: {
@@ -310,21 +183,42 @@ export async function openTerminalSession(input: TerminalOpenSessionInput): Prom
   // Never auto-open a terminal on a user-disconnected SSH target; Connect clears the flag.
   if (!viewed && isExecutionTargetDisconnected(input.executionTargetId))
     throw new Error(REMOTE_EXECUTION_TARGET_DISCONNECTED_MESSAGE);
+  // Restored panes only reattach (plan D1): the server never respawns them.
+  const pane = await terminalPaneOpen(input.threadId, input.terminalId);
+  if (input.disposed()) return true;
   const opened =
     viewed ??
-    (await api.terminal.open({
-      ...terminalProfileOpenOptions(input.threadId, input.terminalId),
-      threadId: input.threadId,
-      terminalId: input.terminalId,
-      ...(input.executionTargetId ? { executionTargetId: input.executionTargetId } : {}),
-      cwd: input.cwd,
-      ...(input.worktreePathRef.current !== undefined
-        ? { worktreePath: input.worktreePathRef.current }
-        : {}),
-      cols: activeTerminal.cols,
-      rows: activeTerminal.rows,
-      ...(input.runtimeEnv ? { env: input.runtimeEnv } : {}),
-    }));
+    (await pane.settle(
+      api.terminal.open({
+        ...terminalProfileOpenOptions(input.threadId, input.terminalId),
+        ...pane.options,
+        threadId: input.threadId,
+        terminalId: input.terminalId,
+        ...(input.executionTargetId ? { executionTargetId: input.executionTargetId } : {}),
+        cwd: input.cwd,
+        ...(input.worktreePathRef.current !== undefined
+          ? { worktreePath: input.worktreePathRef.current }
+          : {}),
+        cols: activeTerminal.cols,
+        rows: activeTerminal.rows,
+        ...(input.runtimeEnv ? { env: input.runtimeEnv } : {}),
+        ...(input.evict ? { evict: input.evict } : {}),
+      }),
+    ));
+  if (input.disposed()) return true;
+  if (opened === null) {
+    pane.drop();
+    return true;
+  }
+  if (
+    mountTerminalRecoveryReplacement({
+      requestedTerminalId: input.terminalId,
+      ...(input.surface ? { surface: input.surface } : {}),
+      snapshot: opened,
+      ...(input.onReplacement ? { onReplacement: input.onReplacement } : {}),
+    })
+  )
+    return true;
   const snapshot = await resolveTerminalViewportSnapshot(opened, {
     localUpdatedAt: () => input.intake.snapshotUpdatedAt,
     disposed: input.disposed,
@@ -343,6 +237,11 @@ export async function openTerminalSession(input: TerminalOpenSessionInput): Prom
     return true;
   }
   input.onSnapshot?.(snapshot);
+  // The host closed it, or a restored pane has nothing to show: the pane goes, never respawned.
+  if (pane.ended(snapshot)) {
+    pane.drop();
+    return true;
+  }
   if (snapshot.status === "error" || snapshot.pid === null) {
     throw new Error(
       "The terminal did not start. Check the target and shell configuration, then retry startup.",

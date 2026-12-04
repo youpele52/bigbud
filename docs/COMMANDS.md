@@ -55,6 +55,29 @@ Bun scripts remain the source of truth for workflow implementation. The just rec
 | `bun run start:marketing`          | `just start-marketing`          |
 | `bun run start:mock-update-server` | `just start-mock-update-server` |
 
+**SSH is Rust-only.** Every build runs SSH through the Rust SSH owner (`crates/bigbud-ssh-owner`); there is no TypeScript `ssh`/`ssh-keygen`/`ssh-keyscan`/`scp`/`rsync` launcher, no fallback and no environment switch that turns the owner off. The former `BIGBUD_SSH_OWNER_ACTIVATION` / `BIGBUD_SSH_OWNER_ACTIVATION_LOCAL_BUILD` overrides and the `BIGBUD_SSH_OWNER=1` disposable-fixture dev mode are gone. If the owner is missing or fails verification, local work keeps running and SSH refuses with a typed `sshOwnerUnavailable` reason.
+
+### Test the Rust-only SSH build locally
+
+Development (source run). Needs a Rust toolchain; Cargo builds the owner first.
+
+1. `bun install` (or `just install`).
+2. `bun run dev` (`just dev`) for server + web, or `bun run dev:desktop` (`just dev-desktop`) for Electron. The dev runner runs `cargo build --locked --package bigbud-ssh-owner --bin bigbud-ssh-owner` and passes the absolute artifact path to the backend as `BIGBUD_SSH_OWNER_BIN`. `bun run dev:server` does the same; `bun run dev:web` starts no backend and builds nothing.
+3. The backend runs the owner as the `desktop-dev` profile against your own `~/.ssh/config`, keys and SSH agent, with state under the dev state directory (`~/.bigbud/dev`). Load passphrase-protected keys into your agent (`ssh-add`) first: the app does not collect key passphrases or passwords.
+4. Add a remote project through the normal picker. The folder list, host-key trust prompt, Connect/Disconnect, Files, terminals, Git fetch/push to bigbud targets, providers and the remote agent all go through the owner.
+
+Local packaged build (unsigned, this machine). The artifact builder compiles and stages the owner at `server/ssh-owner/bin/bigbud-ssh-owner` inside the app; the packaged backend always uses that staged binary.
+
+- macOS Apple silicon: `bun run dist:desktop:dmg:arm64` (`just dist-desktop-dmg-arm64`); Intel: `bun run dist:desktop:dmg:x64`. Install the DMG from `release/` and launch it normally. Without `--signed` the app is unsigned, so open it with right-click → Open the first time.
+- Linux x64: `bun run dist:desktop:linux` (AppImage) or `bun run dist:desktop:linux:deb`.
+- Check the staged owner: `node scripts/verify-packaged-ssh-owner.ts release mac arm64` (platform `mac|linux|win`, arch `arm64|x64`).
+
+Upgrading from a Build A install (`v0.4.1-beta.1` or older) with live SSH terminals: the first Rust-only start fences SSH with `legacyEntryFenced` and shows an amber "SSH is paused" notice. **Drain identified panes** lists the managed SSH panes on the attached terminal host, retires exactly those, records the retirement marker and starts the owner. A terminal host too old to retire SSH panes must exit first; the drain refuses rather than writing the marker. Restarting with `BIGBUD_SSH_OWNER_DRAIN_IDENTIFIED=1` is the fallback for the same drain.
+
+Known Rust-only limits in this build (typed refusals, never a TypeScript fallback): remote system statistics (the owner `subscribeStatus` verb is not on the wire yet), direct workspace Git status and diff on SSH projects, `gh pr checkout` against a bigbud SSH target, generic remote tool commands on direct SSH targets, and password or key-passphrase entry in the app.
+
+**Strict terminal performance tests.** `crates/bigbud-remote-agent/tests/terminal_host_flow.rs` always checks correctness (complete, in-order output; honest screen-model state) and compares echo latency against an idle baseline taken in the same run. The absolute budgets (echo p99 < 5 ms, managed throughput >= 20 MB/s, model never invalidated) run only with `BIGBUD_TERMINAL_PERF_STRICT=1 cargo test --release -p bigbud-remote-agent --test terminal_host_flow` on a quiet machine; strict mode refuses debug builds.
+
 ## Root: builds
 
 | Bun                                  | just                              |
@@ -221,6 +244,8 @@ dev and optional dependencies are not followed), plus the project `LICENSE`. Run
 first. The closure is a superset of what Vite bundles. Outputs must not exist.
 
 ## Root: checks, tests, and cleanup
+
+**Typecheck exit code and Effect diagnostics.** Each workspace `prepare` script patches the installed TypeScript so `@effect/language-service` diagnostics run during `tsc --noEmit`. Suggestions print as `message TS…` and warning-category diagnostics print as `warning TS…`; only error-category diagnostics should fail the gate. `apps/server` sets `ignoreEffectSuggestionsInTscExitCode` and `ignoreEffectWarningsInTscExitCode`, so the exit code reflects only error-category diagnostics: native type errors and Effect rules configured as `error` (for example `importFromBarrel`) still fail the gate, while `message TS…` and `warning TS…` output is advisory. When error diagnostics are present the exit code is `1` or `2` depending on whether that run wrote `tsconfig.tsbuildinfo`; both mean failure. A non-zero exit with no `error TS…` line is a crash rather than a type failure; a full rebuild after deleting `tsconfig.tsbuildinfo` needs `NODE_OPTIONS=--max-old-space-size=8192`. TypeScript replays the plugin diagnostics recorded in `tsconfig.tsbuildinfo`, so a changed `diagnosticSeverity` does not take effect on a warm incremental run; delete `tsconfig.tsbuildinfo` and rebuild before trusting the result. The other plugin-configured packages (`apps/web`, `apps/mobile-web`, `packages/contracts`, `scripts`) still use the plugin default where warnings affect the exit code; set the same option there if they begin to emit warnings.
 
 | Bun                                 | just                             |
 | ----------------------------------- | -------------------------------- |
@@ -400,6 +425,8 @@ Source: [apps/server/package.json](../apps/server/package.json).
 | --------------------------------------------------------------------- | ------------------------------------------------------- |
 | `bun run --cwd apps/server dev`                                       | `just server-dev`                                       |
 | `bun run --cwd apps/server build`                                     | `just server-build`                                     |
+| `bun run --cwd apps/server agent-control:templates`                   | `just server-agent-control-templates`                   |
+| `bun run --cwd apps/server agent-control:templates:check`             | `just server-agent-control-templates-check`             |
 | `bun run --cwd apps/server thread-tools:manifest`                     | `just server-thread-tools-manifest`                     |
 | `bun run --cwd apps/server thread-tools:manifest:check`               | `just server-thread-tools-manifest-check`               |
 | `bun run --cwd apps/server thread-tools:native-qualification:check`   | `just server-thread-tools-native-qualification-check`   |
@@ -414,6 +441,71 @@ Source: [apps/server/package.json](../apps/server/package.json).
 | `bun run --cwd apps/server test:browser:install`                      | `just server-test-browser-install`                      |
 | `bun run --cwd apps/server benchmark:startup-catalog`                 | `just server-benchmark-startup-catalog`                 |
 | `bun run --cwd apps/server benchmark:mobile-recovery-memory`          | `just server-benchmark-mobile-recovery-memory`          |
+| `bun run --cwd apps/server benchmark:terminal-host`                   | `just server-benchmark-terminal-host`                   |
+| `bun run --cwd apps/server soak:terminal-host`                        | `just server-soak-terminal-host`                        |
+
+### Terminal host qualification (Q1)
+
+The local terminal host keeps terminals running across thread switches, backend restarts and
+(in keep mode) app quits. It is **opt-in** until its qualification passes: start the app or
+server with `BIGBUD_TERMINAL_HOST=1` (for example `BIGBUD_TERMINAL_HOST=1 bun run dev:desktop`).
+`BIGBUD_TERMINAL_HOST=0` is the kill switch. The host is the `bigbud-remote-agent` binary;
+build it first with `bun run build:workspace-agent` (debug) or
+`cargo build --release --locked -p bigbud-remote-agent` (release). Set
+`BIGBUD_LOCAL_WORKSPACE_AGENT_BINARY` to choose a specific binary.
+
+**Soak.** `bun run --cwd apps/server soak:terminal-host -- [options]` runs terminals against the
+real binary and writes a JSON report (default `/tmp/bigbud-terminal-soak-<time>.json`); it exits
+non-zero when a Q1 (b) criterion fails. Options: `--minutes` (default 5; the Q1 run is 1440),
+`--terminals` (12), `--tui` (4 agent-like floods), `--sample-seconds` (15),
+`--restore-seconds` (3), `--warmup-minutes` (60; short runs use a fifth of the duration),
+`--flood-sleep` (0.05 s between TUI redraws), `--seed`, `--out`, and `--release` (use
+`target/release/bigbud-remote-agent`). The report has host RSS, open file descriptors and
+workspace roots per sample (the host writes a `terminal host stats:` line to its
+`supervisor.log` when `BIGBUD_DEBUG_TERMINAL_HOST_STATS_MS` is set, which the soak does), restore
+latency (subscribe to first screen item) p50/p95, cell-identical fidelity of restored prompt
+screens against a reference xterm.js, unexpected closes and `modelInvalid` notices. Every soak
+terminal is reported visible, so any idle or pressure close counts as unexpected.
+
+```sh
+cargo build --release --locked -p bigbud-remote-agent
+bun run --cwd apps/server soak:terminal-host -- --minutes 1440 --release --out ~/soak-macos.json
+```
+
+**Release bench.** `bun run --cwd apps/server benchmark:terminal-host -- [--runs 3] [--out f]
+[--skip-rss]` builds and runs the crate's ignored release benches with a clean `TMPDIR`: the R1
+screen ingest rate (target ≥ 50 MiB/s) and snapshot serialisation, and the R5/R7 host RSS at 24
+PTYs with two snapshots in flight (target ≤ 256 MiB; macOS runs use `MallocMaxMagazines=1` like
+the shipped host). Close other apps first; the report records the load average.
+
+**End-to-end tests** (real binary, opt-in):
+
+```sh
+BIGBUD_TERMINAL_HOST_IT=1 bun run --cwd apps/server vitest run \
+  src/terminal-host/localTerminalHost.e2e.restore.it.test.ts \
+  src/terminal-host/localTerminalHost.e2e.lifecycle.it.test.ts \
+  src/terminal-host/localTerminalHost.e2e.quit.it.test.ts
+```
+
+They use the debug host's test clocks, which release builds ignore and which reach the host
+through the `BIGBUD_DEBUG_TERMINAL_*` environment: `BIGBUD_DEBUG_TERMINAL_IDLE_MS` (idle
+timeout; the warning comes at half of it), `BIGBUD_DEBUG_TERMINAL_HOST_SELF_EXIT_MS` (orphaned
+empty host exit) and `BIGBUD_DEBUG_TERMINAL_PRESSURE` (`normal`, `low` or `critical`).
+
+**Cross-engine fidelity.** `bun run --cwd apps/server vitest run
+src/terminal/Layers/TerminalScreenFidelity.goldens.test.ts` restores every R1 screen golden in
+`@xterm/headless`. To add randomized streams, export them from the crate and point the test at
+them:
+
+```sh
+BIGBUD_SCREEN_EXPORT_RANDOM=/tmp/screen-random BIGBUD_SCREEN_EXPORT_COUNT=1000 \
+  cargo test -p bigbud-remote-agent --locked terminal_screen::tests::goldens::export_random_stream_goldens
+BIGBUD_SCREEN_GOLDENS_RANDOM_DIR=/tmp/screen-random bun run --cwd apps/server vitest run \
+  src/terminal/Layers/TerminalScreenFidelity.goldens.test.ts
+```
+
+The manual checklist is
+[docs/reports/2026-11-22-terminal-host-qualification-checklist.md](reports/2026-11-22-terminal-host-qualification-checklist.md).
 
 ## Workspace: apps/web
 
@@ -569,7 +661,18 @@ bigbud backend enable --authority 00000000000000000000000000000000 --confirm-sta
 bigbud backend disable-boot --authority 00000000000000000000000000000000
 bigbud backend start --authority 00000000000000000000000000000000
 bigbud backend stop --authority 00000000000000000000000000000000
+bigbud backend stop --authority 00000000000000000000000000000000 --for-upgrade
+bigbud backend stop --authority 00000000000000000000000000000000 --for-upgrade --i-have-saved-my-work
 ```
+
+`--for-upgrade` runs the W3.2 drain before the unit stops. The CLI sends one bounded request to the
+running backend's owner-only drain socket. Without `--i-have-saved-my-work`, an attached UI must
+confirm the pane drain; the CLI otherwise exits with `consent-required` and nothing is drained.
+The explicit flag is the recorded non-interactive consent. A foreign token, unknown artifact,
+concurrent drain, cancel or failure exits non-zero with a typed reason and writes no marker. The
+deployed unit uses this path from `ExecStop` before graph replacement. The live backend drain
+handler and installer/updater hook are still pending, so the current command can return
+`unavailable` rather than faking success.
 
 Replace the example paths, request UUID and authority. Keep executable files separate from backend
 data and account service state. Setup stages the units and admits the signed Rust runtime; backend
@@ -584,6 +687,33 @@ continues. Start launches the staged backend for this session without enabling b
 changing lingering; the backend then starts its Rust unit. Stop ends both units, including Rust
 terminals, and keeps configuration, data and boot policy. A partial setup must be preserved for inspection; repeating its request does not repair or
 overwrite it. These are installed CLI subcommands, with no separate Bun script or just recipe.
+
+## Offline database commands
+
+`bigbud canonical-thread-cleanup`, `bigbud canonical-event-compaction` and
+`bigbud legacy-orphan-recovery` open `state.sqlite` directly. Both their dry-run and `--apply`
+forms hold `<stateDir>/backend.lock` before the database or migrations open, so a live backend
+is refused with exit 1 instead of racing it. Stop the desktop app/backend, or use a different
+`BIGBUD_HOME`. `--apply` on cleanup and orphan recovery still requires `--server-stopped`.
+Commands that delegate to a running backend (`backend`, `mobile`, `peer`, `remote-agent`,
+`command-line`, and the root server) take no CLI-side copy of the lock, except
+`backend stop --for-upgrade`, which acquires it because it performs the offline W3.2 drain.
+
+### Owner retirement recovery (operator only)
+
+If the SSH owner refuses with `ownerRetirementUnverified`, stop bigbud and re-verify the exact
+journal record before doing anything else:
+
+```sh
+bigbud-ssh-owner --retirement-recover \
+  --lock <stateDir>/backend.lock \
+  --record owner.retirement.master.<slot>
+```
+
+The command re-reads the record and clears it only when the recorded process is provably absent
+or provably belongs to a different process (PID reuse). A live exact instance, an unreadable
+record and an unknown name all refuse. It never signals or adopts a process. Use the full record
+name printed by the journal (one per master/connector instance); do not delete files by hand.
 
 ## Remote account mobile pairing
 

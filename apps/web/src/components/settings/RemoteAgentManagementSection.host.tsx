@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { cn } from "~/lib/utils";
 
 import { SidebarRemoteAgentManualInstall } from "../sidebar/SidebarRemoteAgentManualInstall";
-import { Button } from "../ui/button";
+import { RemoteHostHeading } from "./RemoteHostName";
+import { SettingsActionRow } from "./SettingsActionRow";
 import type {
   RemoteAgentHostNotice,
   RemoteAgentNoticeTone,
@@ -39,24 +40,6 @@ export function RemoteAgentNotice({ notice }: { readonly notice: RemoteAgentHost
   );
 }
 
-function HostAction(props: {
-  readonly label: string;
-  readonly busyLabel?: string;
-  readonly busy: boolean;
-  readonly disabled: boolean;
-  readonly helper: string | null;
-  readonly onClick: () => void;
-}) {
-  return (
-    <div className="space-y-1">
-      <Button disabled={props.disabled} variant="outline" onClick={props.onClick}>
-        {props.busy && props.busyLabel ? props.busyLabel : props.label}
-      </Button>
-      {props.helper ? <p className="text-xs text-muted-foreground">{props.helper}</p> : null}
-    </div>
-  );
-}
-
 export interface RemoteAgentHostRowProps {
   readonly host: RemoteAgentHost;
   readonly removed: boolean;
@@ -72,24 +55,24 @@ export interface RemoteAgentHostRowProps {
   readonly onSwitchToAgent: () => void;
 }
 
-/** One saved host. Disconnected hosts stay greyed with disabled actions; nothing opens SSH. */
+/** One connected saved host: its header, then one row per described action (text left, button
+ * right). Actions run one at a time; nothing here opens SSH by itself. */
 export function RemoteAgentHostRow(props: RemoteAgentHostRowProps) {
   const { host } = props;
   const disabled = !host.connected || props.anyBusy;
-  const helper = (text: string) => (host.connected ? text : null);
   const action = (
     key: string,
     label: string,
-    helperText: string,
+    description: string,
     onClick: () => void,
     busyLabel?: string,
   ): ReactNode => (
-    <HostAction
+    <SettingsActionRow
       key={key}
       label={label}
+      description={description}
       busy={props.busyAction === key}
       disabled={disabled}
-      helper={helper(helperText)}
       onClick={onClick}
       {...(busyLabel ? { busyLabel } : {})}
     />
@@ -137,7 +120,8 @@ export function RemoteAgentHostRow(props: RemoteAgentHostRowProps) {
       ),
     );
   }
-  if (agentPresent || canInstallOnDirect) {
+  // SSH reachability and the saved transport do not prove there is anything to remove.
+  if (!props.removed && (status.kind === "version" || (canInstallOnDirect && props.installed))) {
     actions.push(
       action(
         "remove",
@@ -150,43 +134,47 @@ export function RemoteAgentHostRow(props: RemoteAgentHostRowProps) {
   }
   return (
     <div
-      className={cn("space-y-3 border-t p-4 first:border-t-0", !host.connected && "opacity-60")}
+      className={cn("border-t pb-2 first:border-t-0", !host.connected && "opacity-60")}
       data-connected={host.connected}
       data-testid="remote-agent-host"
     >
-      <div className="space-y-0.5">
-        <p className="text-sm font-medium">{host.hostLabel}</p>
+      <div className="space-y-0.5 px-4 pt-4 pb-1 sm:px-5">
+        <RemoteHostHeading target={host.target} fallback={host.hostLabel} />
         <p className="text-xs text-muted-foreground">
           {host.transport === "agent" ? "Remote agent" : "Direct SSH"} ·{" "}
           {remoteAgentHostStatusLabel(status)} · {host.projects.length}{" "}
           {host.projects.length === 1 ? "workspace" : "workspaces"}
         </p>
+        {host.transport === "direct-ssh" && host.connected && !host.hasConnectedOverSsh ? (
+          <p className="text-xs text-muted-foreground">
+            Connect over SSH first to install the agent.
+          </p>
+        ) : null}
       </div>
-      {!host.connected ? <p className="text-xs text-muted-foreground">Connect to manage</p> : null}
-      {host.transport === "direct-ssh" && host.connected && !host.hasConnectedOverSsh ? (
-        <p className="text-xs text-muted-foreground">
-          Connect over SSH first to install the agent.
-        </p>
-      ) : null}
-      {actions.length > 0 ? (
-        <div className="flex flex-wrap items-start gap-3">{actions}</div>
-      ) : null}
+      {actions}
       {agentPresent && host.connected ? (
-        <div className="space-y-2">
-          <SidebarRemoteAgentManualInstall
-            executionTargetId={host.target}
-            autoOpen={false}
-            onOpenChange={() => {}}
-          />
+        <>
+          {/* No description of its own: stays a left-aligned button. */}
+          <div className="px-4 py-2 sm:px-5" data-testid="unlabelled-actions">
+            <SidebarRemoteAgentManualInstall
+              executionTargetId={host.target}
+              autoOpen={false}
+              onOpenChange={() => {}}
+            />
+          </div>
           {action(
             "finish",
             "Finish install",
             "After running the remote command on the host, choose Finish install.",
             props.onFinishInstall,
           )}
+        </>
+      ) : null}
+      {props.notice ? (
+        <div className="px-4 py-2 sm:px-5">
+          <RemoteAgentNotice notice={props.notice} />
         </div>
       ) : null}
-      {props.notice ? <RemoteAgentNotice notice={props.notice} /> : null}
     </div>
   );
 }

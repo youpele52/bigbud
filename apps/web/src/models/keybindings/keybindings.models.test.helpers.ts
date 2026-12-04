@@ -44,6 +44,15 @@ function whenAnd(left: KeybindingWhenNode, right: KeybindingWhenNode): Keybindin
   return { type: "and", left, right };
 }
 
+function whenOr(left: KeybindingWhenNode, right: KeybindingWhenNode): KeybindingWhenNode {
+  return { type: "or", left, right };
+}
+
+const outsideTerminalOrMac = whenOr(
+  whenNot(whenIdentifier("terminalFocus")),
+  whenIdentifier("isMac"),
+);
+
 interface TestBinding {
   shortcut: KeybindingShortcut;
   command: KeybindingCommand;
@@ -59,9 +68,17 @@ function compile(bindings: TestBinding[]): ResolvedKeybindingsConfig {
 }
 
 export const DEFAULT_BINDINGS = compile([
-  { shortcut: modShortcut("j"), command: "terminal.toggle" },
+  {
+    shortcut: modShortcut("j"),
+    command: "terminal.toggle",
+    whenAst: outsideTerminalOrMac,
+  },
   { shortcut: modShortcut("j", { shiftKey: true }), command: "terminalPanel.toggle" },
-  { shortcut: modShortcut("b"), command: "sidebar.toggle" },
+  {
+    shortcut: modShortcut("b"),
+    command: "sidebar.toggle",
+    whenAst: outsideTerminalOrMac,
+  },
   { shortcut: modShortcut(","), command: "settings.toggle" },
   {
     shortcut: modShortcut("f"),
@@ -101,42 +118,30 @@ export const DEFAULT_BINDINGS = compile([
   {
     shortcut: modShortcut("g"),
     command: "git.toggle",
-    whenAst: whenNot(whenIdentifier("terminalFocus")),
+    whenAst: outsideTerminalOrMac,
   },
-  {
-    shortcut: modShortcut("g", { shiftKey: true }),
-    command: "diff.toggle",
-    whenAst: whenNot(whenIdentifier("terminalFocus")),
-  },
-  {
-    shortcut: modShortcut("b", { shiftKey: true }),
-    command: "browser.toggle",
-    whenAst: whenNot(whenIdentifier("terminalFocus")),
-  },
-  {
-    shortcut: modShortcut("e", { shiftKey: true }),
-    command: "files.toggle",
-    whenAst: whenNot(whenIdentifier("terminalFocus")),
-  },
+  { shortcut: modShortcut("g", { shiftKey: true }), command: "diff.toggle" },
+  { shortcut: modShortcut("b", { shiftKey: true }), command: "browser.toggle" },
+  { shortcut: modShortcut("e", { shiftKey: true }), command: "files.toggle" },
   {
     shortcut: modShortcut("b", { altKey: true }),
     command: "rightPanel.toggle",
-    whenAst: whenNot(whenIdentifier("terminalFocus")),
+    whenAst: outsideTerminalOrMac,
   },
   {
     shortcut: modShortcut("t"),
     command: "rightPanel.newTab",
-    whenAst: whenNot(whenIdentifier("terminalFocus")),
+    whenAst: outsideTerminalOrMac,
   },
   {
     shortcut: modShortcut("p"),
     command: "commandPalette.toggle",
-    whenAst: whenNot(whenIdentifier("terminalFocus")),
+    whenAst: outsideTerminalOrMac,
   },
   {
     shortcut: modShortcut("l"),
     command: "chat.focus",
-    whenAst: whenNot(whenIdentifier("terminalFocus")),
+    whenAst: outsideTerminalOrMac,
   },
   {
     shortcut: modShortcut("n"),
@@ -144,31 +149,15 @@ export const DEFAULT_BINDINGS = compile([
     whenAst: whenNot(whenIdentifier("terminalFocus")),
   },
   { shortcut: modShortcut("n", { altKey: true }), command: "chat.newLocal" },
-  {
-    shortcut: modShortcut("n", { shiftKey: true }),
-    command: "notes.toggle",
-    whenAst: whenNot(whenIdentifier("terminalFocus")),
-  },
-  {
-    shortcut: modShortcut("s", { shiftKey: true }),
-    command: "sidecar.toggle",
-    whenAst: whenNot(whenIdentifier("terminalFocus")),
-  },
-  {
-    shortcut: modShortcut("t", { shiftKey: true }),
-    command: "planCard.toggle",
-    whenAst: whenNot(whenIdentifier("terminalFocus")),
-  },
+  { shortcut: modShortcut("n", { shiftKey: true }), command: "notes.toggle" },
+  { shortcut: modShortcut("s", { shiftKey: true }), command: "sidecar.toggle" },
+  { shortcut: modShortcut("t", { shiftKey: true }), command: "planCard.toggle" },
   {
     shortcut: modShortcut("o"),
     command: "project.open",
-    whenAst: whenNot(whenIdentifier("terminalFocus")),
+    whenAst: outsideTerminalOrMac,
   },
-  {
-    shortcut: modShortcut("o", { shiftKey: true }),
-    command: "editor.openFavorite",
-    whenAst: whenNot(whenIdentifier("terminalFocus")),
-  },
+  { shortcut: modShortcut("o", { shiftKey: true }), command: "editor.openFavorite" },
   { shortcut: modShortcut("[", { shiftKey: true }), command: "thread.previous" },
   { shortcut: modShortcut("]", { shiftKey: true }), command: "thread.next" },
   { shortcut: modShortcut("1"), command: "thread.jump.1" },

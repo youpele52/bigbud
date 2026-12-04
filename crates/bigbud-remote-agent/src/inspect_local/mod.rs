@@ -33,6 +33,16 @@ mod security_create;
 pub use protocol::run_stdio;
 
 #[cfg(windows)]
+pub fn pin_private_directory(path: &std::path::Path) -> std::io::Result<impl Drop + use<>> {
+    fs_handles::Directory::open(
+        path.to_str().ok_or(std::io::ErrorKind::InvalidInput)?,
+        "-",
+        true,
+    )
+    .map(Box::new)
+}
+
+#[cfg(windows)]
 #[path = "windows.control.rs"]
 pub(crate) mod control;
 

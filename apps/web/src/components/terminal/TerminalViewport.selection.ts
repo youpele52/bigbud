@@ -4,7 +4,7 @@ import {
   shouldHandleTerminalSelectionMouseUp,
   terminalSelectionActionDelayForClickCount,
 } from "./ThreadTerminalDrawer.logic";
-import { showTerminalSelectionAction } from "./TerminalViewport.session.helpers";
+import { showTerminalSelectionAction } from "./TerminalViewport.selection.action.ts";
 
 /** Keep selection gesture lifetime aligned with the viewport, not with its PTY process. */
 export function attachTerminalSelection(

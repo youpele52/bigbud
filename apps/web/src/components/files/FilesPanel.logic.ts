@@ -7,7 +7,7 @@ import {
   isImageFilePath,
   isPdfFilePath,
 } from "../../lib/workspaceFilePreview";
-import { openNewBrowserTab } from "../../stores/browser/browserPanel.actions";
+import { openWorkspacePreviewTab } from "../../lib/workspacePreviewAccess";
 import type { FileHistoryEntry } from "../../stores/files/filesPanel.history";
 
 interface ReconcilePreviewPathAfterDirectoryRefreshInput {
@@ -129,7 +129,7 @@ export function openFilesPanelEntry(
   executionTargetId?: string | undefined,
 ): void {
   if (isPdfFilePath(entry.path) || isImageFilePath(entry.path) || isHtmlFilePath(entry.path)) {
-    openNewBrowserTab({
+    openWorkspacePreviewTab({
       url: buildWorkspaceFilePreviewUrl({
         cwd: workspaceRoot,
         relativePath: entry.path,

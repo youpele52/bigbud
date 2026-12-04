@@ -100,6 +100,7 @@ describe("sidebar Open remote backend entry", () => {
       profiles: [{ profileId: "vps-1", label: "Build VPS", identity }],
     });
     await renderEntry();
+    await expect.element(page.getByText("bigbud on your server")).toBeVisible();
     relay.list.mockResolvedValueOnce({
       availability: "available",
       profiles: [{ profileId: "vps-1", label: "Build VPS", identity }],

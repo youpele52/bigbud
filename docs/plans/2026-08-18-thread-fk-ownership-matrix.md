@@ -1,5 +1,7 @@
 # Thread Foreign-Key Ownership Matrix
 
+> **Status: Historical record** (28 November 2026). This is the ownership analysis behind cascade migrations 081–093, which landed in `bc6f06c9bf`. It is not a live migration inventory.
+
 **Date:** 18 August, 2026  
 **Scope:** Incremental projection-only ownership migration.
 

@@ -23,7 +23,7 @@ export function resolveDesktopMainConfig(app: App, desktopDir: string) {
   const releaseIdentity = isDevelopment
     ? desktopReleaseIdentityForChannel("stable")
     : resolveDesktopReleaseIdentity(app.getVersion());
-  const configuredBaseDir = process.env.BIGBUD_HOME?.trim() || process.env.T3CODE_HOME?.trim();
+  const configuredBaseDir = process.env.BIGBUD_HOME?.trim() || undefined;
   const baseDir =
     configuredBaseDir ?? Path.join(OS.homedir(), ".bigbud", ...releaseIdentity.baseDirSuffix);
   // Same rule as the server (`deriveServerPaths`): development state lives in
@@ -73,6 +73,8 @@ export function resolveDesktopMainConfig(app: App, desktopDir: string) {
     linuxWmClass: isDevelopment ? "bigbud-dev" : releaseIdentity.linuxWmClass,
     releaseIdentity,
     rootDir,
+    /** The backend's state directory; the updater reaches its drain control socket here. */
+    backendStateDir: stateDir,
     serverSettingsPath: Path.join(stateDir, "settings.json"),
     /** This channel's own Tailscale Serve HTTPS listener (development has its own). */
     tailscaleServeHttpsPort: resolveTailscaleServeHttpsPort({
