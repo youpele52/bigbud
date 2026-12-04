@@ -99,6 +99,14 @@ impl Grants {
         self.pending.clear();
     }
 
+    /// Whether an unexpired grant is still outstanding for `target`.
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    pub(super) fn pending_for(&self, target: &str, now: Instant) -> bool {
+        self.pending
+            .values()
+            .any(|grant| grant.binding.target_id == target && grant.expires > now)
+    }
+
     pub(super) fn issue(
         &mut self,
         request: &Request,

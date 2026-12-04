@@ -222,7 +222,8 @@ fn stale_generation_is_refused_without_dropping_the_target() {
 }
 
 #[test]
-fn changed_descriptor_for_the_same_target_is_a_mismatch() {
+fn resolve_refuses_a_changed_descriptor_for_the_same_target() {
+    // Only an idle target is then rebuilt by the session (`targets.registry.rebuild.tests`).
     let fixture = Fixture::new();
     let authority = fixture.authority();
     let mut registry = super::Registry::default();

@@ -75,8 +75,9 @@ export function noteSshOwnerTargetId(executionTargetId: string, ownerTargetId: s
 /**
  * The owner id that may hold this runtime id's disconnect. A resolved id is exact. Before the
  * first resolve it is the alias the id names, unless it names an explicit key (an alias
- * override, as `overridesAlias` decides); a user or port override needs the ssh_config facts,
- * which only the resolver reads.
+ * override, as `overridesAlias` decides) or a password (on a direct alias its own structured
+ * target, `sshOwnerProductionTargets.alias`); a user or port override, and a jump-routed
+ * alias's password form, need the ssh_config facts, which only the resolver reads.
  */
 function ownerAliasIdOf(executionTargetId: string): string | undefined {
   const resolved = ownerTargetIds.get(executionTargetId);
@@ -86,7 +87,8 @@ function ownerAliasIdOf(executionTargetId: string): string | undefined {
   return host === undefined ||
     host === executionTargetId ||
     host.startsWith("ssh:") ||
-    target?.keyPath !== undefined
+    target?.keyPath !== undefined ||
+    target?.authMode === "password"
     ? undefined
     : host;
 }

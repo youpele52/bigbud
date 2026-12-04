@@ -24,8 +24,9 @@ import { noteSshOwnerTargetId } from "./sshTargetDisconnects.ts";
  * its master authenticates only with the password entered in the app. A structured target whose
  * host is a declared config alias (any auth mode or transport, as the workspace dialog saves an
  * SSH-config host) is an alias descriptor, as plain `ssh` applies the alias, its ProxyJump route
- * included; explicit fields that differ from the alias win (`sshOwnerProductionTargets.alias`).
- * A password alias names no identity.
+ * included; explicit fields that differ from the alias win (`sshOwnerProductionTargets.alias`),
+ * and a password sign-in on a direct alias gets its own structured target there. A password
+ * alias (a jump-routed one), and that password override, name no identity.
  *
  * @module sshOwnerProductionTargets
  */
@@ -160,7 +161,8 @@ export function descriptorServesTarget(
   targetId: string,
 ): boolean {
   if (descriptor.kind !== "alias") return descriptor.targetId === targetId;
-  if (`ssh:${descriptor.targetId}` === targetId) return true;
+  // The bare `ssh:<alias>` is the key or agent form; it never names a password.
+  if (descriptor.authMode !== "password" && `ssh:${descriptor.targetId}` === targetId) return true;
   // A structured id whose host is the alias names it too (any auth mode or transport), unless
   // it overrides the alias (that resolves to a structured descriptor instead).
   const target = parseSshExecutionTarget(targetId);
@@ -191,8 +193,8 @@ export async function resolveProductionTargetDescriptor(
   const parameterised = target.executionTargetId.includes("=");
   if (password && !parameterised) throw new SshOwnerTargetRefusal("password-auth");
   const { hint, auth, scope, declared } = await readHostConfig(home, target.host, !parameterised);
-  // A structured target naming a declared alias uses that alias, as plain `ssh` does, in every
-  // auth mode; explicit fields that differ win over it (`sshOwnerProductionTargets.alias`).
+  // A structured target naming a declared alias uses that alias, as plain `ssh` does; explicit
+  // fields that differ, or a password on a direct alias, win over it (`...alias`).
   const structuredAlias =
     parameterised && declared === true && hint !== undefined
       ? resolveStructuredAlias(target, hint)
@@ -200,7 +202,11 @@ export async function resolveProductionTargetDescriptor(
   if (structuredAlias === "override-refused") throw new SshOwnerTargetRefusal("alias-override");
   const kind = !parameterised || structuredAlias === "alias" ? "alias" : "structured";
   if (kind === "alias" && !hint) throw new SshOwnerTargetRefusal("config-refused");
-  const passwordAlias = password && kind === "alias";
+  // A password master never offers a key, so a password alias, or a password override of a
+  // direct alias without an explicit key, names none: an alias `IdentityFile` that is a `.pub`
+  // or loosely permissioned would otherwise make the owner refuse the password master.
+  const keyless =
+    password && (kind === "alias" || (structuredAlias !== undefined && !target.keyPath));
   // U17: no IdentityFile means OpenSSH's default keys, as the owner resolves them.
   const identity = target.keyPath ?? auth.identityFile ?? (await firstDefaultIdentity(home));
   // U33: an alias whose key lives only in an agent (an `IdentityAgent` such as 1Password, or
@@ -231,7 +237,7 @@ export async function resolveProductionTargetDescriptor(
     port: Number(target.port ?? hint?.port ?? "22"),
     user,
     authMode: password ? "password" : agentOnly ? "agent" : "key",
-    identityFile: identity && !passwordAlias ? ownerPath(expandHome(identity, home)) : "",
+    identityFile: identity && !keyless ? ownerPath(expandHome(identity, home)) : "",
     knownHostsFile: ownerPath(knownHostsFile),
     ...(hint?.hostKeyAlias ? { hostKeyAlias: hint.hostKeyAlias } : {}),
   };
