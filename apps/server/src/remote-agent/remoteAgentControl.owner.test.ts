@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type {
   AgentControlOperands,
   AgentControlState,
-} from "../ssh/sshOwnerPickerProof.codec.agentControl.ts";
+} from "../ssh/sshOwnerClient.codec.agentControl.ts";
 import type { SshOwnerProductionRegistration } from "../ssh/sshOwnerProductionRegistry.ts";
 import { openOwnerRemoteAgentControl } from "./remoteAgentControl.owner.install.ts";
 import { makeRemoteAgentOwnerExec, remoteAgentOwnerOperands } from "./remoteAgentControl.owner.ts";

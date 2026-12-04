@@ -13,7 +13,8 @@ unset CDPATH
 #   ~/.bigbud/backend-setup/<request>/<name>      setup inputs, outside the graph
 # Exit codes keep the legacy meaning: 64 usage, 65 hash or size mismatch,
 # 66 unusable archive, 70 unsupported account, 73 conflicting install,
-# 75 download unavailable (the caller may fall back to an upload).
+# 75 download unavailable (the caller may fall back to an upload),
+# 69 no backend service for the authority (backend-status, backend-stop).
 #
 # Usage: <op> <expected-home|-> <operands...>
 
@@ -26,8 +27,8 @@ case "$home" in /*) ;; *) exit 70 ;; esac
 # Probe and completion reads report or ignore the home. Setup and start name
 # the home their absolute paths came from; staging steps may name it.
 case "$op:$want_home" in
-  probe:-|read-completion:-) ;;
-  probe:*|read-completion:*|setup:-|start:-) exit 64 ;;
+  probe:-|read-completion:-|backend-status:-|backend-stop:-) ;;
+  probe:*|read-completion:*|backend-status:*|backend-stop:*|setup:-|start:-) exit 64 ;;
   *:-) ;;
   *) [ "$home" = "$want_home" ] || exit 70 ;;
 esac
@@ -177,6 +178,23 @@ read-completion)
   [ "$#" -eq 1 ] || exit 64
   authority "$1"
   exec head -c 16384 "$home/.bigbud/backend-services/$1/setup-complete-v1"
+  ;;
+backend-status|backend-stop)
+  # The authority's own service config pins the Node and backend entry (it follows runtime
+  # updates). 69: no such backend on this account.
+  [ "$#" -eq 1 ] || exit 64
+  authority "$1"
+  config="$home/.bigbud/backend-services/$1/config-v1"
+  [ -f "$config" ] && [ ! -L "$config" ] || exit 69
+  node=$(sed -n 's/^node_binary=//p' "$config")
+  entry=$(sed -n 's/^backend_entry=//p' "$config")
+  for path in "$node" "$entry"; do
+    case "$path" in /*) ;; *) exit 70 ;; esac
+    case "$path" in *..*|*[!a-zA-Z0-9._+/@-]*) exit 70 ;; esac
+    [ "$(printf '%s\n' "$path" | wc -l)" -eq 1 ] && [ -f "$path" ] && [ ! -L "$path" ] || exit 70
+  done
+  exec /usr/bin/env -i PATH=/usr/bin:/bin LC_ALL=C HOME="$home" LANG=C.UTF-8 \
+    "$node" "$entry" backend "${op#backend-}" --authority "$1"
   ;;
 reset)
   [ "$#" -eq 1 ] || exit 64

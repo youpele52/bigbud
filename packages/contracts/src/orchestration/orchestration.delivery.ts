@@ -54,6 +54,9 @@ export const OrchestrationDeliveryLifecycle = Schema.Struct({
   acknowledgedSequence: NonNegativeInt,
   restartAttempt: NonNegativeInt,
   reasonCode: Schema.optional(TrimmedNonEmptyString),
+  /** Highest replayed sequence queued for this subscription; the client is catching up until
+   * it has applied through it. Absent when nothing was replayed or the server predates it. */
+  replayThroughSequence: Schema.optional(NonNegativeInt),
 });
 export type OrchestrationDeliveryLifecycle = typeof OrchestrationDeliveryLifecycle.Type;
 

@@ -198,6 +198,10 @@ fn a_lost_spool_gives_a_cold_snapshot_from_its_checkpoint_and_chunks() {
 
 #[test]
 fn a_detached_host_answers_a_real_device_status_query_and_an_attached_one_does_not() {
+    // The probe needs bash's `read -t -d`; a host without bash (Alpine) has no such shell.
+    if !std::path::Path::new("/bin/bash").exists() {
+        return;
+    }
     let mut host = Host::new(false);
     let script = "stty -echo -icanon; printf 'Q\\033[5n'; IFS= read -r -t 3 -d n reply; \
                   printf '\\nGOT<%s>\\n' \"${reply#?}\"; sleep 30";

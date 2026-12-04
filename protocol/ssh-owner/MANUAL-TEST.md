@@ -1,6 +1,6 @@
 # SSH owner manual test runbook
 
-**Development handoff:** Run just one opted-in normal app at a time. Start with the macOS instructions below; the isolated proof commands are separate and do not count as normal-app verification. S0 is closed for contracts and local baselines; release evidence remains deferred to the hard Pre-cutover qualification gate. No production owner is active, no S1–S4 phase is accepted, and transfers stay gated. See the [ownership plan](/Users/youpele/DevWorld/bigbud/docs/plans/2026-11-22-rust-ssh-ownership-plan.md) and [qualification ledger](/Users/youpele/DevWorld/bigbud/docs/plans/2026-11-22-rust-ssh-ownership-s0-ledger.md).
+**Development handoff:** Run just one opted-in normal app at a time. Start with the macOS instructions below; the isolated proof commands are separate and do not count as normal-app verification. S0 is closed for contracts and local baselines; release evidence remains deferred to the hard Pre-cutover qualification gate. No production owner is active, no S1–S4 phase is accepted, and transfers stay gated. See the [ownership plan](../../docs/plans/2026-11-22-rust-ssh-ownership-plan.md) and [qualification ledger](../../docs/plans/2026-11-22-rust-ssh-ownership-s0-ledger.md).
 
 ## macOS: normal-app dev opt-in
 
@@ -33,15 +33,15 @@ TURBO_TELEMETRY_DISABLED=1 BIGBUD_SSH_OWNER=1 BIGBUD_NO_BROWSER=1 bun run dev
 
 **Observed on Debian 13 arm64:** The normal browser app discovered the Rust owner, refused first use until explicit Ed25519 approval, listed `alpha` and `Z repo` through system OpenSSH 10.0p2, rejected browsing after Disconnect and renderer reload, and listed again after explicit Connect. All four Linux fixture tests also passed. Bun reported a nonfatal keybindings watch error on the dev profile control socket; the picker continued to work. The normal Files panel also opened the saved fixture workspace and displayed its text preview through the same Rust owner. Linux Electron and direct SSH terminals were not verified.
 
-The separate [installed Linux agent test](/Users/youpele/DevWorld/bigbud/apps/server/src/ssh/sshOwnerPickerProof.agentProxyInstalledLinux.test.ts) passed twice in the same guest with a native development agent at protocol 1.9. Rust-owned SSH reached the same installed supervisor epoch and instance as the direct Unix-socket control; ending stdin drained both streams and exited 0 without stopping the supervisor. This is isolated evidence; normal app agent routing and the signed deployment graph remain unqualified.
+The separate [installed Linux agent test](../../apps/server/src/ssh/sshOwnerClient.agentProxyInstalledLinux.test.ts) passed twice in the same guest with a native development agent at protocol 1.9. Rust-owned SSH reached the same installed supervisor epoch and instance as the direct Unix-socket control; ending stdin drained both streams and exited 0 without stopping the supervisor. This is isolated evidence; normal app agent routing and the signed deployment graph remain unqualified.
 
-**Client relay component (not a final platform build):** In the same disposable Linux guest, the [approved-profile test](/Users/youpele/DevWorld/bigbud/apps/server/src/ssh/sshOwnerPickerProof.clientRelay.test.ts) uses the real bundled relay over one native, pinned SSH channel. It verifies the binary HTTP response and local child reap only. With the guest toolchain PATH above:
+**Client relay component (not a final platform build):** In the same disposable Linux guest, the [approved-profile test](../../apps/server/src/ssh/sshOwnerClient.clientRelay.test.ts) uses the real bundled relay over one native, pinned SSH channel. It verifies the binary HTTP response and local child reap only. With the guest toolchain PATH above:
 
 ```sh
 cd /home/bbdev/checkout
 cargo build --offline --locked -p bigbud-ssh-owner --bin bigbud-ssh-owner
 bun run --cwd /home/bbdev/checkout/apps/server tsdown --config /home/bbdev/checkout/apps/server/tsdown.clientRelay.config.ts
-BIGBUD_TEST_SSH_OWNER_PICKER_PROOF=1 bun run --cwd /home/bbdev/checkout/apps/server vitest run /home/bbdev/checkout/apps/server/src/ssh/sshOwnerPickerProof.clientRelay.test.ts
+BIGBUD_TEST_SSH_OWNER_PICKER_PROOF=1 bun run --cwd /home/bbdev/checkout/apps/server vitest run /home/bbdev/checkout/apps/server/src/ssh/sshOwnerClient.clientRelay.test.ts
 ```
 
 ## Linux: normal-app pre-pinned jump picker
@@ -65,7 +65,7 @@ Choose **From SSH config → workspace → Direct SSH**, click **Connect → Bro
 
 ## Windows: normal-app picker candidate (native run pending)
 
-Use only an explicitly approved disposable Windows runner with native repo toolchains and inbox OpenSSH Client. The [Windows picker](/Users/youpele/DevWorld/bigbud/crates/bigbud-ssh-owner/src/bin/ssh_owner/windows_picker.rs) uses the [native dispatcher bridge](/Users/youpele/DevWorld/bigbud/crates/bigbud-ssh-owner/src/bin/ssh_owner/windows_dispatcher.rs) to verify the owner process across the named pipe. Normal dev startup requires an explicit fixture manifest; missing or invalid inputs fail closed. No Windows app, inbox authentication, or real Windows pipe round trip has been verified yet. Password, keyboard-interactive, Files, and terminals are not enabled in this Windows dev slice.
+Use only an explicitly approved disposable Windows runner with native repo toolchains and inbox OpenSSH Client. The [Windows picker](../../crates/bigbud-ssh-owner/src/bin/ssh_owner/windows_picker.rs) uses the [native dispatcher bridge](../../crates/bigbud-ssh-owner/src/bin/ssh_owner/windows_dispatcher.rs) to verify the owner process across the named pipe. Normal dev startup requires an explicit fixture manifest; missing or invalid inputs fail closed. No Windows app, inbox authentication, or real Windows pipe round trip has been verified yet. Password, keyboard-interactive, Files, and terminals are not enabled in this Windows dev slice.
 
 **Runner inputs:** A disposable POSIX-shell `sshd`, listening at `127.0.0.1` as seen by Windows, on a dedicated port above 1023, with a non-root fixture account and fresh Ed25519 keys. The ordinary Windows OpenSSH server with its default shell is not a drop-in endpoint. The runner must already have the fixture provisioned; the app does not install WSL, configure forwarding, or modify an SSH service. In a dedicated current-user-only directory on local NTFS outside `.ssh`, supply `fixture.json`, a synthetic unencrypted Ed25519 `identity` with comment `bigbud-windows-picker-fixture`, and an empty `known_hosts`. Do not leave any sidecar key files there. The manifest has exactly five fields: `kind` (`bigbud-windows-posix-picker-v1`), `host` (`127.0.0.1`), `port`, `user`, and `hostPublicKey` (the fixture's `ssh-ed25519` public key type and base64, no comment). Keep the manifest, key, and pin out of evidence logs.
 
@@ -78,7 +78,7 @@ $env:BIGBUD_SSH_OWNER_WINDOWS_FIXTURE = 'C:\bigbud-dev\picker\fixture.json'
 bun run dev:desktop
 ```
 
-Use **Add remote workspace → From SSH config → rust-ssh-owner-dev → Direct SSH**. Click **Connect → Browse**; require the expected fingerprint before approval, then verify known fixture folders. Disconnect, reload, and retry Browse: it must refuse until explicit Connect. On a separate stopped-and-restarted run, test missing fixture input and a mismatched host fingerprint; neither may launch legacy SSH or approve a new key. Capture Windows edition/build, inbox OpenSSH version, Rust owner and `ssh.exe` ancestry, and redacted RPC outcomes. The [read-only Windows preflight](/Users/youpele/DevWorld/bigbud/protocol/ssh-owner/MANUAL-TEST.md#windows-read-only-inbox-preflight-now) records OS/client versions; it does not pass the app gate. To opt out, stop the dev app and remove both environment variables from the PowerShell session before restarting.
+Use **Add remote workspace → From SSH config → rust-ssh-owner-dev → Direct SSH**. Click **Connect → Browse**; require the expected fingerprint before approval, then verify known fixture folders. Disconnect, reload, and retry Browse: it must refuse until explicit Connect. On a separate stopped-and-restarted run, test missing fixture input and a mismatched host fingerprint; neither may launch legacy SSH or approve a new key. Capture Windows edition/build, inbox OpenSSH version, Rust owner and `ssh.exe` ancestry, and redacted RPC outcomes. The [read-only Windows preflight](MANUAL-TEST.md#windows-read-only-inbox-preflight-now) records OS/client versions; it does not pass the app gate. To opt out, stop the dev app and remove both environment variables from the PowerShell session before restarting.
 
 ## macOS: run the isolated proof
 
@@ -98,29 +98,27 @@ If only the dependency cache is missing, omit `--offline` when fetching is allow
 (
   unset BIGBUD_SSH_OWNER_PICKER_PROOF_BIN
   BIGBUD_TEST_SSH_OWNER_PICKER_PROOF=1 bun run --cwd "$PWD/apps/server" vitest run \
-    "$PWD/apps/server/src/ssh/sshOwnerPickerProof.test.ts" \
-    "$PWD/apps/server/src/ssh/sshOwnerPickerProof.attachment.test.ts" \
-    "$PWD/apps/server/src/ssh/sshOwnerPickerProof.rollback.test.ts" \
-    "$PWD/apps/server/src/ssh/sshOwnerPickerProof.workspace.test.ts" \
-    "$PWD/apps/server/src/ssh/sshOwnerPickerProof.workspaceLifecycle.test.ts" \
-    "$PWD/apps/server/src/ssh/sshOwnerPickerProof.health.test.ts" \
-    "$PWD/apps/server/src/ssh/sshOwnerPickerProof.websocket.test.ts" \
-    "$PWD/apps/server/src/ssh/sshOwnerPickerProof.git.test.ts" \
-    "$PWD/apps/server/src/ssh/sshOwnerPickerProof.terminalReservation.test.ts" \
-    "$PWD/apps/server/src/ssh/sshOwnerPickerProof.agentProxy.test.ts" \
-    "$PWD/apps/server/src/ssh/sshOwnerPickerProof.agentProxyLifecycle.test.ts" \
-    "$PWD/apps/server/src/ssh/sshOwnerPickerProof.terminalAdapter.test.ts" \
-    "$PWD/apps/server/src/ssh/sshOwnerPickerProof.admission.test.ts" \
-    "$PWD/apps/server/src/ssh/sshOwnerPickerProof.hashedTrust.test.ts" \
-    "$PWD/apps/server/src/ssh/sshOwnerPickerProof.locale.test.ts" \
-    "$PWD/apps/server/src/ssh/sshOwnerPickerProof.cwd.test.ts" \
-    "$PWD/apps/server/src/ssh/sshOwnerPickerProof.terminalRestart.test.ts"
+    "$PWD/apps/server/src/ssh/sshOwnerClient.test.ts" \
+    "$PWD/apps/server/src/ssh/sshOwnerClient.attachment.test.ts" \
+    "$PWD/apps/server/src/ssh/sshOwnerClient.rollback.test.ts" \
+    "$PWD/apps/server/src/ssh/sshOwnerClient.workspace.test.ts" \
+    "$PWD/apps/server/src/ssh/sshOwnerClient.workspaceLifecycle.test.ts" \
+    "$PWD/apps/server/src/ssh/sshOwnerClient.health.test.ts" \
+    "$PWD/apps/server/src/ssh/sshOwnerClient.terminalReservation.test.ts" \
+    "$PWD/apps/server/src/ssh/sshOwnerClient.agentProxy.test.ts" \
+    "$PWD/apps/server/src/ssh/sshOwnerClient.agentProxyLifecycle.test.ts" \
+    "$PWD/apps/server/src/ssh/sshOwnerClient.terminalAdapter.test.ts" \
+    "$PWD/apps/server/src/ssh/sshOwnerClient.admission.test.ts" \
+    "$PWD/apps/server/src/ssh/sshOwnerClient.hashedTrust.test.ts" \
+    "$PWD/apps/server/src/ssh/sshOwnerClient.locale.test.ts" \
+    "$PWD/apps/server/src/ssh/sshOwnerClient.cwd.test.ts" \
+    "$PWD/apps/server/src/ssh/sshOwnerClient.terminalRestart.test.ts"
 )
 ```
 
-The [S1 fixture](/Users/youpele/DevWorld/bigbud/apps/server/src/ssh/sshOwnerPickerProof.test.ts) creates and cleans up its own private temporary profile, SQLite DB, Ed25519 keys, known-hosts file, and disposable IPv4 loopback sshd. It runs the registered picker RPC in process, not the normal app or its WebSocket listener. Do not supply a live profile, target, key, or DB. A skipped test is not a pass.
+The [S1 fixture](../../apps/server/src/ssh/sshOwnerClient.test.ts) creates and cleans up its own private temporary profile, SQLite DB, Ed25519 keys, known-hosts file, and disposable IPv4 loopback sshd. It runs the registered picker RPC in process, not the normal app or its WebSocket listener. Do not supply a live profile, target, key, or DB. A skipped test is not a pass.
 
-Expected: 21 passing tests across 17 proof files. The live content-search case needs `rg` in the fixture's fixed search paths (`/usr/bin`, `/bin`, `/opt/homebrew/bin`, or `/usr/local/bin`). If it is missing, record the content-search case as blocked, not passed.
+The earlier expected count of 21 passing tests across 17 proof files applied to the former 17-file selection. The current tree has no `sshOwnerClient.websocket.test.ts` or `sshOwnerClient.git.test.ts`, and no direct replacement for either was established; those paths are omitted from the command above. Treat the former count as historical, not as an expected count for the current command. The live content-search case needs `rg` in the fixture's fixed search paths (`/usr/bin`, `/bin`, `/opt/homebrew/bin`, or `/usr/local/bin`). If it is missing, record the content-search case as blocked, not passed.
 
 - Unknown host is refused before key authentication. A key swap between inspection and approval is rejected, and the old challenge cannot be reused. Exact approval allows key auth and the expected folder list, including Git and `truncated: false` metadata.
 - A read fails with the listener down; a **new** read succeeds after sshd restarts. This is not an in-flight reconnect guarantee.
@@ -149,7 +147,7 @@ export BIGBUD_TEST_SSH_OWNER_STRACE_FILE="$audit/fixture.trace"
   -e trace=execve,execveat,connect,sendto,sendmsg,sendmmsg,rename,renameat,renameat2 \
   -o "$BIGBUD_TEST_SSH_OWNER_STRACE_FILE" \
   bun run --cwd "$PWD/apps/server" vitest run \
-  "$PWD/apps/server/src/ssh/sshOwnerPickerProof.beforeConnectAudit.linux.test.ts"
+  "$PWD/apps/server/src/ssh/sshOwnerClient.beforeConnectAudit.linux.test.ts"
 ```
 
 The test checks owner boot, disconnected requests, Connect, and the first allowed read as separate intervals. Only the fixture daemon's failed local NSS cache lookup is allowed during boot. A successful SSH exec and endpoint dial after Connect verify that the trace is observing the child process. The trace is unredacted disposable fixture data; keep it private and do not use this command on a live profile. The picker and Connect calls go through the selected development application routes over an authenticated WebSocket; the fixture supplies unrelated backend services. This is not a standalone backend-process restart or a packaged release test.
@@ -163,8 +161,8 @@ cd /Users/youpele/DevWorld/bigbud
 cargo build --offline --locked -p bigbud-ssh-owner --bin bigbud-ssh-owner
 BIGBUD_TEST_SSH_OWNER_PICKER_PROOF=1 BIGBUD_TEST_SSH_OWNER_POSIX_MASTER=1 \
   bun run --cwd /Users/youpele/DevWorld/bigbud/apps/server vitest run \
-  /Users/youpele/DevWorld/bigbud/apps/server/src/ssh/sshOwnerPickerProof.extendedTrust.test.ts \
-  /Users/youpele/DevWorld/bigbud/apps/server/src/ssh/sshOwnerPickerProof.posixMaster.test.ts
+  /Users/youpele/DevWorld/bigbud/apps/server/src/ssh/sshOwnerClient.extendedTrust.test.ts \
+  /Users/youpele/DevWorld/bigbud/apps/server/src/ssh/sshOwnerClient.posixMaster.test.ts
 ```
 
 Expect three trust cases and one master case. Trust checks a hashed secondary pin, multi-entry single-file matching, first-user-file-only approval, and refusal before a new SSH connection for a matching revocation or unsupported CA record. The key master test checks reuse of its own foreground client and verifies the separately started disposable master remains alive after the owned one is reaped. This test does not wire master reuse into the app, test password authentication, or qualify owner-crash recovery.
@@ -183,15 +181,7 @@ Run these from the same checkout root with the owner opt-in unset. The first com
 )
 ```
 
-```sh
-(
-  unset BIGBUD_TEST_SSH_OWNER_PICKER_PROOF
-  BIGBUD_TEST_PICKER_LOOPBACK=1 bun run --cwd "$PWD/apps/server" vitest run \
-    "$PWD/apps/server/src/ssh/sshPicker.loopback.test.ts"
-)
-```
-
-The [legacy loopback fixture](/Users/youpele/DevWorld/bigbud/apps/server/src/ssh/sshPicker.loopback.test.ts) should deny an unknown host, approve the exact key, list by public-key auth, reject a wrong pin, and allow a fresh read after sshd returns. A Disconnect must block with zero new SSH/key probes, including after SQLite is rebound, until explicit Connect. Storage rebind here is not a backend process restart. Normal bigbud still uses the legacy executor; that is not a fallback from the Rust proof. Do not launch or repoint the installed app for either section.
+The former `apps/server/src/ssh/sshPicker.loopback.test.ts` command path is stale; no single current test-file replacement has been verified, so this legacy loopback check is not runnable from this runbook. Its historical expected cases were: deny an unknown host, approve the exact key, list by public-key auth, reject a wrong pin, allow a fresh read after sshd returns, and block after Disconnect until explicit Connect including after SQLite rebind. Storage rebind is not a backend process restart. Normal bigbud still uses the legacy executor; that is not a fallback from the Rust proof. Do not launch or repoint the installed app for either section.
 
 ## Windows: read-only inbox preflight now
 
@@ -220,7 +210,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Inbox OpenSSH version probe failed.' }
 | Windows 10 22H2 x64                 | Build `19045` plus its revision and actual inbox `OpenSSH_for_Windows_8.1p1` version. A different version is not the required 8.1p1 row.       | 8.1p1 lacks `SSH_ASKPASS_REQUIRE`. Prove the legacy `DISPLAY` + `SSH_ASKPASS` trigger with no console and non-console stdin.                  |
 | Supported Windows 11 inbox guest(s) | Actual edition/release, build and revision, architecture, inbox path, and full version output. Do not assume one version for all Win11 builds. | Prove `SSH_ASKPASS_REQUIRE=force` where supported by the measured inbox version. Do not infer askpass support from the OS name or `-V` alone. |
 
-Do not replace an unavailable required inbox build with Git for Windows, Cygwin, WSL, a PATH-resolved client, or Windows Server. Save preflight results separately from product evidence: the path above is not proof of the app-resolved SSH image. The existing [offline artifact preflight](/Users/youpele/DevWorld/bigbud/protocol/ssh-owner/release-evidence/README.md) can record supplied Windows measurements and artifact identity; its result is always `preflight-only`.
+Do not replace an unavailable required inbox build with Git for Windows, Cygwin, WSL, a PATH-resolved client, or Windows Server. Save preflight results separately from product evidence: the path above is not proof of the app-resolved SSH image. The existing [offline artifact preflight](release-evidence/README.md) can record supplied Windows measurements and artifact identity; its result is always `preflight-only`.
 
 ## Windows: isolated named-pipe tests
 
@@ -355,7 +345,7 @@ Wait for an identified owner-enabled dev build and matching packaged x64 NSIS ar
 
 ## Record and share redacted evidence
 
-Record one row per case, profile and OS/client combination, using ledger IDs such as `F01` (picker/trust), `F02` (auth), `F04` (PTY), and `F05` (durability). Mark **pass**, **fail**, **blocked**, or **not run**; keep preflight separate. Use the [profile matrix](/Users/youpele/DevWorld/bigbud/docs/plans/2026-11-22-rust-ssh-ownership-s0-profiles.md) for artifact-specific obligations.
+Record one row per case, profile and OS/client combination, using ledger IDs such as `F01` (picker/trust), `F02` (auth), `F04` (PTY), and `F05` (durability). Mark **pass**, **fail**, **blocked**, or **not run**; keep preflight separate. Use the [profile matrix](../../docs/plans/2026-11-22-rust-ssh-ownership-s0-profiles.md) for artifact-specific obligations.
 
 - Case ID, approved origin and synthetic target label, auth mode, profile (`D`, `V-E`, `V-B`, `N`, or `R`, as applicable), commit/build and artifact ID/hash/signature or manifest verification. For Windows include signing mode, not an assumption of signing.
 - OS release/build, architecture/ABI, runtime/version, resolved OpenSSH image/version (both ends where relevant), default-config compatibility, dev/package lookup root, and owner/helper identity and verification. Mark fields not observed by a fixture as such.

@@ -160,3 +160,45 @@ fn supports_bounded_ascii_patterns_with_negation_and_literal_port_brackets() {
         Err(ErrorCode::ConfigUnsupported)
     );
 }
+
+fn keygen_public(fixture: &Fixture, name: &str, kind: &str, bits: &str) -> String {
+    let path = fixture.0.join(name);
+    let status = std::process::Command::new("ssh-keygen")
+        .args(["-q", "-t", kind, "-b", bits, "-N", "", "-C", "", "-f"])
+        .arg(&path)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let public = fs::read_to_string(path.with_extension("pub")).unwrap();
+    public
+        .split_whitespace()
+        .take(2)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+#[test]
+fn ecdsa_and_rsa_certificate_authorities_are_accepted_exactly() {
+    let fixture = Fixture::new();
+    let alias = "ca-alias";
+    for (kind, bits) in [
+        ("ecdsa", "256"),
+        ("ecdsa", "384"),
+        ("ecdsa", "521"),
+        ("rsa", "3072"),
+    ] {
+        let ca = keygen_public(&fixture, &format!("ca-{kind}-{bits}"), kind, bits);
+        let record = format!("@cert-authority {alias} {ca}\n");
+        let path = fixture.write("pins", &record);
+        let paths = [path.as_path()];
+        let pin = read_certificate_authority(&paths, alias, deadline()).unwrap();
+        assert_eq!(pin.unwrap().record, record);
+    }
+    // DSA (and anything else outside the accepted set) stays refused.
+    let dsa = "ssh-dss AAAAB3NzaC1kc3MAAACBAP8=";
+    let path = fixture.write("pins", &format!("@cert-authority {alias} {dsa}\n"));
+    assert!(matches!(
+        read_certificate_authority(&[path.as_path()], alias, deadline()),
+        Err(ErrorCode::ConfigUnsupported)
+    ));
+}

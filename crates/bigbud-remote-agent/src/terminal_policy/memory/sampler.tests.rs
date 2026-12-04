@@ -142,11 +142,16 @@ fn pressure_closes_are_spaced_and_capped() {
     assert!(governor.take_no_candidate_notice(600_000));
 }
 
+#[test]
+fn pressure_levels_parse_case_and_space_insensitively() {
+    assert_eq!(parse_level(" Critical "), Some(PressureLevel::Critical));
+    assert_eq!(parse_level("low"), Some(PressureLevel::Low));
+    assert_eq!(parse_level("nope"), None);
+}
+
 #[cfg(debug_assertions)]
 #[test]
 fn the_debug_override_forces_the_sample_level() {
-    assert_eq!(parse_level(" Critical "), Some(PressureLevel::Critical));
-    assert_eq!(parse_level("nope"), None);
     let mut sampler = MemorySampler::default();
     sampler.set_pressure_override(Some(PressureLevel::Critical));
     let sample = sampler.sample(Some(1));

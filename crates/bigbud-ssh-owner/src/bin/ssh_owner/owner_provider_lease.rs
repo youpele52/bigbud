@@ -110,8 +110,9 @@ pub(crate) fn admits(scope: &ProviderLeaseScope, probe: bool) -> Result<Kind, Er
         _ => return Err(ErrorCode::InvalidOperands),
     };
     let thread = scope.thread_id.as_bytes();
-    if !exact(&scope.cwd)
-        || scope.cwd == "/"
+    // The cwd may be the remote root `/`; the remote guard still requires a
+    // trusted directory there before anything runs.
+    if !(exact(&scope.cwd) || scope.cwd == "/")
         || thread.is_empty()
         || thread.len() > 128
         || !thread.iter().all(u8::is_ascii_graphic)
@@ -331,7 +332,7 @@ fn kill(child: &mut Child, outcome: Outcome) -> Outcome {
 }
 
 #[path = "owner_provider_lease/local_guard.rs"]
-mod local_guard;
+pub(crate) mod local_guard;
 #[cfg(test)]
 #[path = "owner_provider_lease/tests.rs"]
 mod tests;

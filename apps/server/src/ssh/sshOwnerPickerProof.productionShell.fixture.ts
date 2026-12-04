@@ -1,16 +1,16 @@
-import { makePickerProofProductionShellClient } from "./sshOwnerPickerProof.client.productionShell.ts";
-import type { Outcome } from "./sshOwnerPickerProof.codec.outcome.ts";
-import type { PickerProofOperation } from "./sshOwnerPickerProof.codec.ts";
-import type { ShellLeaseRole, ShellLeaseState } from "./sshOwnerPickerProof.codec.shellLease.ts";
+import { makeSshOwnerClientProductionShellClient } from "./sshOwnerClient.client.productionShell.ts";
+import type { Outcome } from "./sshOwnerClient.codec.outcome.ts";
+import type { SshOwnerClientOperation } from "./sshOwnerClient.codec.ts";
+import type { ShellLeaseRole, ShellLeaseState } from "./sshOwnerClient.codec.shellLease.ts";
 import {
-  PickerProofOwnerError,
-  type PickerProofOwnerErrorCode,
-} from "./sshOwnerPickerProof.codec.wire.ts";
+  SshOwnerClientOwnerError,
+  type SshOwnerClientOwnerErrorCode,
+} from "./sshOwnerClient.codec.wire.ts";
 
 /** How a fake owner lease settles after `pollsBeforeExit` running polls. */
 export type FakeShellOutcome =
   | { readonly exit: number; readonly output: Uint8Array; readonly truncated?: boolean }
-  | { readonly error: PickerProofOwnerErrorCode };
+  | { readonly error: SshOwnerClientOwnerErrorCode };
 
 interface FakeLease {
   readonly role: ShellLeaseRole;
@@ -32,16 +32,16 @@ export function makeFakeShellOwner(options: {
   readonly outcome: FakeShellOutcome;
 }) {
   const leases = new Map<string, FakeLease>();
-  const operations: PickerProofOperation[] = [];
+  const operations: SshOwnerClientOperation[] = [];
   const reply = (lease: Uint8Array, role: ShellLeaseRole, value: Partial<ShellLeaseState>) =>
     ({
       kind: "shell",
       value: { lease, role, phase: "running", ...value } as ShellLeaseState,
     }) satisfies Outcome;
-  const execute = async (operation: PickerProofOperation): Promise<Outcome> => {
+  const execute = async (operation: SshOwnerClientOperation): Promise<Outcome> => {
     operations.push(operation);
     if (!("lease" in operation) || !(operation.lease instanceof Uint8Array))
-      throw new PickerProofOwnerError("operationDenied");
+      throw new SshOwnerClientOwnerError("operationDenied");
     const id = key(operation.lease);
     if (
       operation.kind === "runThreadShell" ||
@@ -61,9 +61,10 @@ export function makeFakeShellOwner(options: {
       return reply(operation.lease, role, {});
     }
     if (operation.kind !== "shellStatus" && operation.kind !== "shellClose")
-      throw new PickerProofOwnerError("operationDenied");
+      throw new SshOwnerClientOwnerError("operationDenied");
     const lease = leases.get(id);
-    if (!lease || lease.role !== operation.role) throw new PickerProofOwnerError("operationDenied");
+    if (!lease || lease.role !== operation.role)
+      throw new SshOwnerClientOwnerError("operationDenied");
     if (operation.kind === "shellClose") {
       lease.killed = true;
       leases.delete(id);
@@ -75,7 +76,7 @@ export function makeFakeShellOwner(options: {
     }
     if ("error" in options.outcome) {
       leases.delete(id);
-      throw new PickerProofOwnerError(options.outcome.error);
+      throw new SshOwnerClientOwnerError(options.outcome.error);
     }
     const { output, exit, truncated } = options.outcome;
     const chunk = output.subarray(operation.offset, operation.offset + CHUNK);
@@ -91,6 +92,6 @@ export function makeFakeShellOwner(options: {
     execute,
     operations,
     leases,
-    client: makePickerProofProductionShellClient(execute),
+    client: makeSshOwnerClientProductionShellClient(execute),
   };
 }

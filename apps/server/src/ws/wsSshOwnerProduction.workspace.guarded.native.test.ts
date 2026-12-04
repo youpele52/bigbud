@@ -13,7 +13,7 @@ import {
   readExternalV2Target,
   withProductionV2Owner,
 } from "../provider/Layers/OpencodeV2/ServerManager.sshOwner.production.native.fixture.ts";
-import { storageScope } from "../ssh/sshOwnerPickerProof.integration.ts";
+import { storageScope } from "../ssh/sshOwnerPickerProof.integration.testUtils.ts";
 import type { SshOwnerProductionRegistration } from "../ssh/sshOwnerProductionRegistry.ts";
 import { unsupportedWorkspaceMutations } from "../workspace-runtime/Services/WorkspaceMutations.ts";
 import type { WorkspaceRuntimeShape } from "../workspace-runtime/Services/WorkspaceRuntime.ts";
@@ -36,14 +36,14 @@ it.skipIf(!enabled)(
     try {
       await storageScope(path.join(state, "state.sqlite"), (sql) =>
         Effect.gen(function* () {
-          const journal = yield* initializeProductionSshGuardedWriteJournal(sql, true);
+          const journal = yield* initializeProductionSshGuardedWriteJournal(sql);
           yield* Effect.promise(() =>
             withProductionV2Owner(
               external!,
               1,
               async ({ handle, targets }) => {
                 const { descriptor, cwd } = targets[0]!;
-                const bound = handle.target(descriptor);
+                const bound = handle.target(descriptor, { signal: undefined });
                 const trust = await bound.inspectTrust();
                 if (trust.state === "approvalRequired") await bound.approveTrust(trust.challenge);
                 const registration = {
@@ -64,7 +64,7 @@ it.skipIf(!enabled)(
                 const files = Effect.runSync(
                   withWsSshOwnerProductionWorkspace(
                     { workspaceRuntime: base, workspaceMutations: unsupportedWorkspaceMutations },
-                    { activation: true, read: () => registration, journal },
+                    { read: () => registration, journal },
                   )!.workspaceRuntime.pipe(Effect.provide(pathsLayer)),
                 ).files;
                 const input = {

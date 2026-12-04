@@ -3,7 +3,10 @@ import type { OrchestrationEvent } from "@bigbud/contracts/orchestration/orchest
 
 import type { DesktopSupervisorDeliverySession } from "./desktopSupervisorDelivery.session.ts";
 import { DESKTOP_SUPERVISOR_APPLICATION_ACK_TIMEOUT_MS } from "./desktopSupervisorConfig.ts";
-import type { DesktopSupervisorEventBatch } from "./desktopSupervisorProtocol.ts";
+import type {
+  DesktopSupervisorEventBatch,
+  DesktopSupervisorFrame,
+} from "./desktopSupervisorProtocol.ts";
 import { computeDesktopSupervisorBatchId } from "./desktopSupervisorProtocol.codec.ts";
 
 const textEncoder = new TextEncoder();
@@ -24,6 +27,29 @@ export function makeProtocolBatch(
     })),
   };
   return { ...value, batchId: computeDesktopSupervisorBatchId(value) };
+}
+
+/** Verifies the supervisor answered an enqueue with the same canonical batch. */
+export function assertSupervisorBatchEcho(
+  batch: DesktopSupervisorEventBatch,
+  response: DesktopSupervisorFrame,
+): void {
+  if (response.type === "recoveryRequired") {
+    throw new Error(`desktop supervisor requested recovery: ${response.value.reasonCode}`);
+  }
+  if (response.type !== "eventBatch") {
+    throw new Error(`desktop supervisor returned unexpected ${response.type}`);
+  }
+  const expectedId = computeDesktopSupervisorBatchId({
+    serverEpoch: response.value.serverEpoch,
+    subscriptionGeneration: response.value.subscriptionGeneration,
+    consumerId: response.value.consumerId,
+    consumerGeneration: response.value.consumerGeneration,
+    events: response.value.events,
+  });
+  if (response.value.batchId !== batch.batchId || expectedId !== batch.batchId) {
+    throw new Error("desktop supervisor returned a conflicting batch identity");
+  }
 }
 
 export function makeDeliveryBatch(

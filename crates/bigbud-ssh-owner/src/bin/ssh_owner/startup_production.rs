@@ -4,7 +4,8 @@
 //!
 //! `--production --profile <binding> --state-dir <dir> --ssh <path>
 //!  --keyscan <path> [--system-config <path>] [--alias-config <path>]
-//!  [--attach-socket <path>] [--workspace-root <path>] [--launcher-lifetime]`
+//!  [--attach-socket <path>] [--workspace-root <path>] [--launcher-lifetime]
+//!  [--forward-agent-socket <path>]`
 //!
 //! `--launcher-lifetime` is required for a non-surviving profile kind
 //! (`desktop-dev`) and refused for every surviving one: the launcher passes a
@@ -44,6 +45,8 @@ pub(super) struct ProductionBindings {
     pub(super) workspace_root: Option<PathBuf>,
     /// Bind the launcher-lifetime socket at FD 3 (non-surviving profiles only).
     pub(super) launcher_lifetime: bool,
+    /// U28: the launcher's agent socket, forwarded only for `ForwardAgent yes` hosts.
+    pub(super) forward_agent_socket: Option<PathBuf>,
     /// Owner-selected installed agent for the per-target production proxy.
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     pub(super) agent_service: Option<crate::owner_agent_proxy::ServiceRecipe>,
@@ -63,6 +66,7 @@ impl ProductionBindings {
             self.alias_config.clone(),
             self.workspace_root.clone(),
         )
+        .with_forward_agent_socket(self.forward_agent_socket.clone())
     }
 }
 
@@ -79,6 +83,7 @@ struct Parsed {
     agent_sha256: Option<String>,
     agent_state: Option<PathBuf>,
     launcher_lifetime: bool,
+    forward_agent_socket: Option<PathBuf>,
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     /// `Some(None)`: discover the remote executable on each target.
     opencode_v2_binary: Option<Option<PathBuf>>,
@@ -98,6 +103,7 @@ fn parse(mut args: impl Iterator<Item = OsString>) -> Result<ProductionBindings,
         agent_sha256: None,
         agent_state: None,
         launcher_lifetime: false,
+        forward_agent_socket: None,
         #[cfg(any(target_os = "macos", target_os = "linux"))]
         opencode_v2_binary: None,
     };
@@ -163,6 +169,13 @@ fn parse(mut args: impl Iterator<Item = OsString>) -> Result<ProductionBindings,
             }
             "--launcher-lifetime" if !parsed.launcher_lifetime => {
                 parsed.launcher_lifetime = true;
+            }
+            "--forward-agent-socket" if parsed.forward_agent_socket.is_none() => {
+                let socket = PathBuf::from(take()?);
+                if !socket.is_absolute() {
+                    return Err(ProfileRefusal::Conflict);
+                }
+                parsed.forward_agent_socket = Some(socket);
             }
             "--workspace-root" if parsed.workspace_root.is_none() => {
                 parsed.workspace_root = Some(
@@ -283,6 +296,7 @@ fn parse(mut args: impl Iterator<Item = OsString>) -> Result<ProductionBindings,
         attach_path: parsed.attach_path,
         workspace_root: parsed.workspace_root,
         launcher_lifetime: parsed.launcher_lifetime,
+        forward_agent_socket: parsed.forward_agent_socket,
         #[cfg(any(target_os = "macos", target_os = "linux"))]
         agent_service,
         #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -323,7 +337,9 @@ pub(super) fn run(mut args: impl Iterator<Item = OsString>) -> RunResult<()> {
     let startup = super::owner::OwnerStartup {
         profile: &bindings.profile.digest,
         route_facts,
-        startup: super::owner::TargetStartup::Unpinned(bindings.authority()),
+        startup: super::owner::TargetStartup::Unpinned(
+            bindings.authority().with_proxy_approvals(directory.clone()),
+        ),
         profile_lock_path: &lock_path,
         posix_picker: None,
         workspace_snapshot_cancel: None,
@@ -342,6 +358,12 @@ pub(super) fn run(mut args: impl Iterator<Item = OsString>) -> RunResult<()> {
     owner.supervised_terminal = false;
     let result = owner.serve_primary_session(&mut pipe);
     drop(pipe);
+    if owner.shutdown_requested {
+        // `owner_shutdown` on the launch pipe: dropping the attachment removes
+        // its socket; never wait for another backend.
+        drop(attachment);
+        return result;
+    }
     match attachment {
         Some(attachment) => {
             drop(result);

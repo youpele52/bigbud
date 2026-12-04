@@ -106,11 +106,35 @@ it.each(["drawer", "panel"] as const)(
       await page
         .elementLocator(root!.querySelector<HTMLButtonElement>('[aria-label^="Split Terminal"]')!)
         .click();
+      await page
+        .getByRole("menuitem", {
+          name: mode === "drawer" ? "Split Bottom" : "Split Right",
+          exact: true,
+        })
+        .click();
       // Moving a single viewport into the split grid reattaches its existing session too.
       await vi.waitFor(() => expect(new Set(opens().map((body) => body.terminalId)).size).toBe(4));
       expect(opens().at(-1)).toMatchObject({
         threadId: THREAD_ID,
         executionTargetId: "wsl:Ubuntu%20dev",
+      });
+      const terminalState = useTerminalStateStore.getState();
+      const surfaceState = (
+        mode === "drawer"
+          ? terminalState.terminalStateByThreadId
+          : terminalState.panelTerminalStateByThreadId
+      )[THREAD_ID]!;
+      const activeGroup = surfaceState.terminalGroups.find(
+        (group) => group.id === surfaceState.activeTerminalGroupId,
+      );
+      expect(activeGroup?.layout).toMatchObject({
+        direction: mode === "drawer" ? "down" : "right",
+        first: { terminalId: launched.terminalId },
+        second: { terminalId: surfaceState.activeTerminalId },
+      });
+      await vi.waitFor(() => {
+        expect(root!.contains(document.activeElement)).toBe(true);
+        expect(document.activeElement?.classList.contains("xterm-helper-textarea")).toBe(true);
       });
       const commands = ctx.wsRequests.filter(
         (body) => body._tag === ORCHESTRATION_WS_METHODS.dispatchCommand,

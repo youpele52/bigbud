@@ -3,7 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { describe, expect, it, vi } from "vitest";
 
-import type { PickerProofWorkspaceClient } from "../ssh/sshOwnerPickerProof.client.workspace.ts";
+import type { SshOwnerClientWorkspaceClient } from "../ssh/sshOwnerClient.client.workspace.ts";
 import type { SshOwnerTargetDescriptor } from "../ssh/sshOwnerProductionClient.launch.ts";
 import type { SshOwnerProductionRegistration } from "../ssh/sshOwnerProductionRegistry.ts";
 import { SshOwnerTargetRefusal } from "../ssh/sshOwnerProductionTargets.ts";
@@ -40,24 +40,24 @@ function setup(options: { live?: boolean; refuse?: boolean } = {}) {
     watch: { watchDirectory: fallback },
   };
   const bound = {
-    listProofWorkspaceDirectory: vi.fn<PickerProofWorkspaceClient["listProofWorkspaceDirectory"]>(
-      async () => ({ entries: [{ name: "src", directory: true }], truncated: false }),
-    ),
-    readProofWorkspaceFile: vi.fn<PickerProofWorkspaceClient["readProofWorkspaceFile"]>(
+    listSshOwnerWorkspaceDirectory: vi.fn<
+      SshOwnerClientWorkspaceClient["listSshOwnerWorkspaceDirectory"]
+    >(async () => ({ entries: [{ name: "src", directory: true }], truncated: false })),
+    readSshOwnerWorkspaceFile: vi.fn<SshOwnerClientWorkspaceClient["readSshOwnerWorkspaceFile"]>(
       async () => ({ data: new TextEncoder().encode("hi\n"), sizeBytes: 3, truncated: false }),
     ),
-    writeProofWorkspaceFile: vi.fn<PickerProofWorkspaceClient["writeProofWorkspaceFile"]>(
+    writeSshOwnerWorkspaceFile: vi.fn<SshOwnerClientWorkspaceClient["writeSshOwnerWorkspaceFile"]>(
       async () => undefined,
     ),
-    createProofWorkspaceFile: vi.fn<PickerProofWorkspaceClient["createProofWorkspaceFile"]>(
-      async () => "created",
-    ),
-    createProofWorkspaceDirectory: vi.fn<
-      PickerProofWorkspaceClient["createProofWorkspaceDirectory"]
+    createSshOwnerWorkspaceFile: vi.fn<
+      SshOwnerClientWorkspaceClient["createSshOwnerWorkspaceFile"]
     >(async () => "created"),
-    deleteProofWorkspaceEntry: vi.fn<PickerProofWorkspaceClient["deleteProofWorkspaceEntry"]>(
-      async () => "deleted",
-    ),
+    createSshOwnerWorkspaceDirectory: vi.fn<
+      SshOwnerClientWorkspaceClient["createSshOwnerWorkspaceDirectory"]
+    >(async () => "created"),
+    deleteSshOwnerWorkspaceEntry: vi.fn<
+      SshOwnerClientWorkspaceClient["deleteSshOwnerWorkspaceEntry"]
+    >(async () => "deleted"),
   };
   const target = vi.fn(() => bound as never);
   const descriptorFor = vi.fn(async (_id: string) => {
@@ -70,7 +70,7 @@ function setup(options: { live?: boolean; refuse?: boolean } = {}) {
   } as unknown as SshOwnerProductionRegistration;
   const composed = withWsSshOwnerProductionWorkspace(
     { workspaceRuntime: original, workspaceMutations: unsupportedWorkspaceMutations },
-    { activation: true, read: () => (options.live === false ? undefined : registration) },
+    { read: () => (options.live === false ? undefined : registration) },
   );
   if (!composed) throw new Error("Expected the production composition");
   const runtime = Effect.runSync(composed.workspaceRuntime.pipe(Effect.provide(pathsLayer)));
@@ -87,11 +87,6 @@ function setup(options: { live?: boolean; refuse?: boolean } = {}) {
 const flip = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(Effect.flip(effect));
 
 describe("production SSH Files over the live owner", () => {
-  it("stays unchanged when activation is off", () => {
-    const base = { workspaceRuntime: {} as WorkspaceRuntimeShape, workspaceMutations: undefined };
-    expect(withWsSshOwnerProductionWorkspace(base, { activation: false })).toBeUndefined();
-  });
-
   it("serves reads and lists through the exact target with the request's own root", async () => {
     const { runtime, bound, descriptorFor, target, fallback } = setup();
     const input = { executionTargetId: alias, cwd };
@@ -102,11 +97,17 @@ describe("production SSH Files over the live owner", () => {
       runtime.files.readFilePreview({ ...input, relativePath: "src/../README.md" }),
     );
     expect(preview).toMatchObject({ contents: "hi\n", relativePath: "README.md" });
-    expect(bound.readProofWorkspaceFile).toHaveBeenCalledWith(
+    expect(bound.readSshOwnerWorkspaceFile).toHaveBeenCalledWith(
       expect.objectContaining({ executionTargetId: alias, workspaceRoot: cwd, kind: "preview" }),
+      // The request's own signal reaches the owner read (E4b cancellation).
+      expect.any(AbortSignal),
     );
     expect(descriptorFor).toHaveBeenCalledWith(alias);
-    expect(target).toHaveBeenCalledWith(descriptor);
+    // Bound with the request's binding: its signal and the owner-loss dispatch record.
+    expect(target).toHaveBeenCalledWith(
+      descriptor,
+      expect.objectContaining({ dispatches: { unsafe: false } }),
+    );
     expect(fallback).not.toHaveBeenCalled();
   });
 
@@ -117,7 +118,7 @@ describe("production SSH Files over the live owner", () => {
         runtime.files.writeFile({ executionTargetId: alias, cwd, relativePath: "a", contents: "" }),
       );
       expect(failure).toMatchObject({ writeDisposition: "not-dispatched" });
-      expect(bound.writeProofWorkspaceFile).not.toHaveBeenCalled();
+      expect(bound.writeSshOwnerWorkspaceFile).not.toHaveBeenCalled();
       expect(fallback).not.toHaveBeenCalled();
     }
   });
@@ -128,21 +129,21 @@ describe("production SSH Files over the live owner", () => {
     expect(
       await flip(runtime.files.writeFile({ ...input, expectedSha256: "a".repeat(64) })),
     ).toMatchObject({ writeDisposition: "not-dispatched" });
-    expect(bound.writeProofWorkspaceFile).not.toHaveBeenCalled();
+    expect(bound.writeSshOwnerWorkspaceFile).not.toHaveBeenCalled();
     await Effect.runPromise(runtime.files.writeFile({ ...input, createOnly: true }));
-    expect(bound.createProofWorkspaceFile).toHaveBeenCalledWith(
+    expect(bound.createSshOwnerWorkspaceFile).toHaveBeenCalledWith(
       expect.objectContaining({
         executionTargetId: alias,
         workspaceRoot: cwd,
         relativePath: "a.txt",
       }),
     );
-    bound.createProofWorkspaceFile.mockResolvedValueOnce("alreadyExists");
+    bound.createSshOwnerWorkspaceFile.mockResolvedValueOnce("alreadyExists");
     expect(await flip(runtime.files.writeFile({ ...input, createOnly: true }))).toMatchObject({
       writeDisposition: "terminal",
     });
     await Effect.runPromise(runtime.files.writeFile(input));
-    expect(bound.writeProofWorkspaceFile).toHaveBeenCalledWith(
+    expect(bound.writeSshOwnerWorkspaceFile).toHaveBeenCalledWith(
       expect.objectContaining({ executionTargetId: alias, workspaceRoot: cwd }),
     );
   });
@@ -158,12 +159,12 @@ describe("production SSH Files over the live owner", () => {
     await Effect.runPromise(
       mutations.deleteEntry({ ...input, relativePath: "new", expectedKind: "directory" }),
     );
-    expect(bound.createProofWorkspaceDirectory).toHaveBeenCalledWith({
+    expect(bound.createSshOwnerWorkspaceDirectory).toHaveBeenCalledWith({
       executionTargetId: alias,
       workspaceRoot: cwd,
       relativePath: "new",
     });
-    expect(bound.deleteProofWorkspaceEntry).toHaveBeenCalledWith(
+    expect(bound.deleteSshOwnerWorkspaceEntry).toHaveBeenCalledWith(
       expect.objectContaining({ relativePath: "new", expectedDirectory: true }),
     );
   });
@@ -173,6 +174,6 @@ describe("production SSH Files over the live owner", () => {
     expect(
       await flip(runtime.files.listDirectory({ executionTargetId: alias, cwd: "relative" })),
     ).toMatchObject({ _tag: "WorkspaceEntriesError" });
-    expect(bound.listProofWorkspaceDirectory).not.toHaveBeenCalled();
+    expect(bound.listSshOwnerWorkspaceDirectory).not.toHaveBeenCalled();
   });
 });

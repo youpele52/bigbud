@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+package bigbud.ssh_owner.v1;
+
+// U26 keyboard-interactive login through the owner (supersedes U2)
+// (Request 204–206, Reply 113, ErrorCode 86–87; Request 207–209 and
+// Reply 114–115 stay unused).
+//
+// A password-mode target (POSIX owners only; U29 keeps Windows key-only) may
+// log in with every prompt the server asks, not just one password. The flow
+// reuses the in-app credential design (v1.credential.proto):
+//
+//   1. `keyboard_interactive_begin` (204) names a fresh lease token. The owner
+//      starts the target's credential master offering `keyboard-interactive`
+//      then `password`, with `SSH_ASKPASS` pointing at the owner's own image
+//      over a private per-handshake socket. It answers the first prompt
+//      (Reply 113) or, if the server asks nothing, a `CredentialState`.
+//   2. Each prompt carries the text OpenSSH passes its askpass helper, the
+//      round number, the remaining attempts and an owner-made private answer
+//      socket (a 0700 directory holding one 0600 socket). The caller writes
+//      the answer bytes (0..511, no NUL, CR or LF), closes its write side and
+//      sends `keyboard_interactive_answer` (205) for that round. The owner
+//      accepts exactly one same-uid connection, removes the socket, releases
+//      the answer once to the verified helper whose parent is that exact `ssh`
+//      and wipes it. The reply is the next prompt or the unlocked
+//      `CredentialState`.
+//   3. `keyboard_interactive_cancel` (206) ends the login and reaps its master.
+//
+// OpenSSH gives its askpass helper only the prompt text: the request name,
+// the instruction and the echo flag stay inside `ssh`. `name` and
+// `instruction` are therefore empty and `echo` is false (masked entry) unless
+// a later owner can observe them; the fields exist so the client never infers
+// them from text. No answer is cached, logged, put on argv or in an
+// environment. A rejected login counts as one credential attempt (three per
+// target generation, shared with `credential_unlock_commit`). A login asks at
+// most eight prompts, and each prompt must be answered within its deadline.
+
+message KeyboardInteractiveBegin {
+  bytes lease = 1;
+}
+
+message KeyboardInteractiveAnswer {
+  bytes lease = 1;
+  uint32 round = 2;
+}
+
+message KeyboardInteractiveCancel {
+  bytes lease = 1;
+}
+
+// Reply 113.
+message KeyboardInteractivePrompt {
+  bytes lease = 1;
+  // One-based prompt number within this login (at most eight).
+  uint32 round = 2;
+  string name = 3;
+  string instruction = 4;
+  // Valid UTF-8, at most 1,024 bytes, no control characters.
+  string prompt = 5;
+  bool echo = 6;
+  uint32 attempts_remaining = 7;
+  string socket_path = 8;
+  // Milliseconds the owner waits for `keyboard_interactive_answer`.
+  uint32 answer_deadline_ms = 9;
+}

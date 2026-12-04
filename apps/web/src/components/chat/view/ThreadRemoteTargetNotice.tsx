@@ -12,6 +12,7 @@ import { requestConnect } from "../../../stores/remoteAccess/remoteTargetActions
 import { useThreadNoticeDismissal } from "../../../stores/ui/threadNoticeDismissal.store";
 import { Button } from "../../ui/button";
 import { toastManager } from "../../ui/toast";
+import { SshErrorDetailsDisclosure } from "../../remote/SshErrorDetails";
 import { ChatBanner } from "../common/ChatBanner";
 import { deriveServerTurnFailure } from "./ThreadRecoveryNotice.failure";
 import {
@@ -107,7 +108,21 @@ export function ThreadRemoteTargetNotice({
       aria-live="polite"
       data-remote-target-notice={state.kind}
       title={copy.title}
-      description={copy.description}
+      description={
+        state.kind === "unavailable" && (check?.details ?? failure?.remoteTarget.details) ? (
+          <>
+            <span>{copy.description}</span>
+            {/* The live check's specifics, else the stored failure's, under the headline. */}
+            <SshErrorDetailsDisclosure
+              details={check?.details ?? failure?.remoteTarget.details}
+              executionTargetId={target.executionTargetId}
+              className="mt-0"
+            />
+          </>
+        ) : (
+          copy.description
+        )
+      }
       dismissLabel="Dismiss remote workspace notice"
       onDismiss={dismiss}
       action={

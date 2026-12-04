@@ -11,6 +11,15 @@ const targets = [
 type Target = (typeof targets)[number];
 type Profile = "D" | "V-E" | "V-B" | "N" | "R";
 type Inbox = "win10-22h2" | "win11" | null;
+type CodeSignature = "developer-id-notarized" | "none" | "unsigned";
+
+// Per-cell executable signing for standalone N (Build A plan §3, decision D2): the Windows x64
+// owner binary and npm native closure ship without Authenticode. Installer profiles record their
+// signing through `verificationModes` instead, so they carry `null` here.
+function codeSignature(profile: Profile, os: Target[0]): CodeSignature | null {
+  if (profile !== "N") return null;
+  return os === "darwin" ? "developer-id-notarized" : os === "linux" ? "none" : "unsigned";
+}
 
 function targetSlots(profile: Profile, target: Target, artifact: string) {
   const [os, arch] = target;
@@ -25,6 +34,7 @@ function targetSlots(profile: Profile, target: Target, artifact: string) {
         arch,
         artifact,
         inbox,
+        codeSignature: codeSignature(profile, os),
         disposition: profile === "V-E" || profile === "V-B" ? "review-scope" : "required",
       }) as const,
   );
@@ -38,6 +48,7 @@ function excluded(id: string, profile: Profile) {
     arch: null,
     artifact: null,
     inbox: null,
+    codeSignature: null,
     disposition: "excluded",
   } as const;
 }

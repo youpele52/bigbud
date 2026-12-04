@@ -16,7 +16,7 @@ import { createPiRpcProcess } from "./RpcProcess.ts";
  */
 
 export async function trusted(handle: SshOwnerProductionHandle, target: LiveTarget) {
-  const bound = handle.target(target.descriptor);
+  const bound = handle.target(target.descriptor, { signal: undefined });
   const state = await bound.inspectTrust();
   if (state.state === "approvalRequired") await bound.approveTrust(state.challenge);
   return bound;
@@ -33,8 +33,6 @@ export async function startPi(
 ) {
   const targetId = target.descriptor.targetId;
   const selected = await resolveProductionPiRpcOwner(targetId, {
-    activation: true,
-    devSelected: false,
     production: () => registration(handle, target),
   });
   if (!selected) throw new Error("no production Pi owner");

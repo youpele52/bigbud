@@ -25,13 +25,12 @@ import {
   getBranchStatusText,
   getBranchTriggerLabel,
   resolveBranchSelectionTarget,
-  toBranchActionErrorMessage,
+  showBranchActionErrorToast,
 } from "./BranchToolbarBranchSelector.helpers";
 import { BranchToolbarBranchActionDialogs } from "./BranchToolbarBranchActions.dialogs";
 import { BranchToolbarBranchSelectorPopup } from "./BranchToolbarBranchSelector.render";
 import { Button } from "../ui/button";
 import { Menu, MenuTrigger } from "../ui/menu";
-import { toastManager } from "../ui/toast";
 
 export function BranchToolbarBranchSelector({
   activeProjectCwd,
@@ -187,11 +186,7 @@ export function BranchToolbarBranchSelector({
           executionTargetId,
         });
       } catch (error) {
-        toastManager.add({
-          type: "error",
-          title: "Failed to checkout branch.",
-          description: toBranchActionErrorMessage(error),
-        });
+        showBranchActionErrorToast("Failed to checkout branch.", error);
         return;
       }
 
@@ -237,19 +232,11 @@ export function BranchToolbarBranchSelector({
             branch: name,
           });
         } catch (error) {
-          toastManager.add({
-            type: "error",
-            title: "Failed to checkout branch.",
-            description: toBranchActionErrorMessage(error),
-          });
+          showBranchActionErrorToast("Failed to checkout branch.", error);
           return;
         }
       } catch (error) {
-        toastManager.add({
-          type: "error",
-          title: "Failed to create branch.",
-          description: toBranchActionErrorMessage(error),
-        });
+        showBranchActionErrorToast("Failed to create branch.", error);
         return;
       }
 
@@ -355,17 +342,14 @@ export function BranchToolbarBranchSelector({
           prReference={prReference}
           trimmedBranchQuery={trimmedBranchQuery}
           branchByName={branchByName}
+          selectedBranchName={resolvedActiveBranch}
           activeProjectCwd={activeProjectCwd}
           isSelectingWorktreeBase={isSelectingWorktreeBase}
           actionPending={workspaceLocked || isBranchActionPending}
           onQueryChange={setBranchQuery}
           onSelect={(branch) =>
             void selectBranch(branch).catch((error) =>
-              toastManager.add({
-                type: "error",
-                title: "Could not switch workspace.",
-                description: toBranchActionErrorMessage(error),
-              }),
+              showBranchActionErrorToast("Could not switch workspace.", error),
             )
           }
           {...(onCreateWorktreeRequest ? { onCreateWorktreeRequest } : {})}

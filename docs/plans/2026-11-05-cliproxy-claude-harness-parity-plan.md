@@ -1,5 +1,7 @@
 # CLIProxy Claude harness parity plan
 
+> **Status: Implemented** (28 November 2026). Committed in `ba089ee2bf` (5 November 2026), "Align CLIProxy with the shared Claude Code harness". Live resume, nested attribution and alternate model families were not exercised live, as recorded below.
+
 Date: 2026-11-05
 Branch: existing `dev`; no worktrees, commits, or pushes.
 

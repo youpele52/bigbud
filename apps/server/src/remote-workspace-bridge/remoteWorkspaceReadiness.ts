@@ -1,4 +1,4 @@
-import { isSshOwnerDevFixtureSelected } from "../ssh/sshOwnerSelection.ts";
+import { isRemoteAgentExecutionTarget } from "../remote-agent/remoteAgentDefault.ts";
 import type { ProcessRunResult } from "../utils/processRunner.ts";
 import type { WorkspaceTarget } from "../workspace-target/workspaceTarget.ts";
 import { runToolCommand, resolveToolTransportTarget } from "../tool-transport/toolTransport.ts";
@@ -24,7 +24,7 @@ export interface SelectedWorkspaceOwnerCapability {
   readonly withOwner: <A>(
     targetId: string,
     use: (owner: {
-      probeProofWorkspaceReadiness(input: {
+      probeSshOwnerWorkspaceReadiness(input: {
         executionTargetId: string;
         workspaceRoot: string;
       }): Promise<RemoteWorkspaceReadiness>;
@@ -52,8 +52,8 @@ export class SelectedSshOwnerWorkspaceBridgeError extends Error {
   ) {
     super(
       detail
-        ? `Remote workspace ${operation} is unavailable with the source-dev SSH owner: ${detail}.`
-        : `Remote workspace ${operation} is unavailable with the source-dev SSH owner.`,
+        ? `Remote workspace ${operation} is unavailable through the SSH owner: ${detail}.`
+        : `Remote workspace ${operation} is unavailable through the SSH owner.`,
     );
     this.name = "SelectedSshOwnerWorkspaceBridgeError";
   }
@@ -64,11 +64,11 @@ export function assertRemoteWorkspaceBridgeOperationSupported(
   operation: UnsupportedBridgeOperation,
   hasBoundCapability = false,
 ): void {
-  // This entry point has no selected owner capability; it must not dispatch
-  // generic shell or managed-agent operations as a substitute.
+  // A direct SSH target without a bound owner capability must not dispatch a
+  // generic shell as a substitute; SSH runs only through the Rust owner.
   if (
-    isSshOwnerDevFixtureSelected() &&
     workspaceTarget.location === "remote" &&
+    !isRemoteAgentExecutionTarget(workspaceTarget.executionTargetId) &&
     !hasBoundCapability
   ) {
     throw new SelectedSshOwnerWorkspaceBridgeError(operation);
@@ -118,19 +118,39 @@ export function makeRemoteWorkspaceReadinessProbe(
   };
 }
 
-export const probeRemoteWorkspaceReadiness = makeRemoteWorkspaceReadinessProbe();
+const probeRemoteAgentWorkspaceReadiness = makeRemoteWorkspaceReadinessProbe();
+
+/**
+ * Default readiness. A direct SSH workspace asks the production owner's typed readiness
+ * verb (loaded lazily, so a local-only graph never loads the owner client); a remote-agent
+ * workspace keeps its agent tool runner. Neither launches a TypeScript SSH process.
+ */
+export const probeRemoteWorkspaceReadiness: RemoteWorkspaceReadinessProbe = async (
+  workspaceTarget,
+) => {
+  if (
+    workspaceTarget.location === "remote" &&
+    workspaceTarget.executionTargetId.startsWith("ssh:") &&
+    !isRemoteAgentExecutionTarget(workspaceTarget.executionTargetId)
+  ) {
+    const { probeProductionWorkspaceReadiness } =
+      await import("./remoteWorkspaceReadiness.production.ts");
+    return probeProductionWorkspaceReadiness(workspaceTarget);
+  }
+  return probeRemoteAgentWorkspaceReadiness(workspaceTarget);
+};
 
 /** A selected caller supplies its admitted owner capability, never a shell runner. */
 export async function probeSelectedSshOwnerWorkspaceReadiness(
   owner: {
-    probeProofWorkspaceReadiness(input: {
+    probeSshOwnerWorkspaceReadiness(input: {
       executionTargetId: string;
       workspaceRoot: string;
     }): Promise<RemoteWorkspaceReadiness>;
   },
   input: { executionTargetId: string; workspaceRoot: string },
 ): Promise<RemoteWorkspaceReadiness> {
-  const { os, architecture } = await owner.probeProofWorkspaceReadiness(input);
+  const { os, architecture } = await owner.probeSshOwnerWorkspaceReadiness(input);
   return { os: normalizeRemoteOs(os), architecture: normalizeRemoteArchitecture(architecture) };
 }
 
@@ -147,7 +167,7 @@ export function makeSelectedOwnerReadinessProbe(
       throw new SelectedSshOwnerWorkspaceBridgeError("readiness");
     }
     const readiness = await capability.withOwner(capability.targetId, (owner) =>
-      owner.probeProofWorkspaceReadiness({
+      owner.probeSshOwnerWorkspaceReadiness({
         executionTargetId: capability.targetId,
         workspaceRoot: capability.workspaceRoot,
       }),

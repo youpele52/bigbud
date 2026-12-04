@@ -1,6 +1,8 @@
 import { forgetOrganizationEngagementCaller } from "../thread-organization/organizationEngagement.ts";
 import { Effect, Queue } from "effect";
 import { terminalViews } from "../terminal/activity/terminalViewRegistry.ts";
+import { releasePreviewPartsForOwner } from "../workspace/WorkspaceFilePreview.parts.ts";
+import { patchConnection } from "./wsRpcHandlers.workspace.upload.ts";
 import { WsRpcGroup } from "@bigbud/contracts";
 import { RpcServer } from "effect/unstable/rpc";
 import { forgetSshMonitorCaller, sshMonitorCallerId } from "../ssh/sshMonitor.connections.ts";
@@ -28,6 +30,8 @@ export const bridgeSshMonitorDisconnects = Effect.fn("bridgeSshMonitorDisconnect
             forgetSshMonitorCaller(caller);
             if (caller) forgetOrganizationEngagementCaller(caller);
             if (caller) terminalViews.forget(caller);
+            // E4d: preview texts held for this connection's parts.
+            releasePreviewPartsForOwner(patchConnection(clientId));
           }),
         ),
       ),

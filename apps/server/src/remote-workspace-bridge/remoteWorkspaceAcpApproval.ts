@@ -1,3 +1,4 @@
+import { isWithinRemoteWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 import { posix } from "node:path";
 import { randomUUID } from "node:crypto";
 
@@ -61,7 +62,7 @@ export function makeAcpTerminalApprovalProducer(options: {
 }): AcpTerminalApprovalProducer {
   const now = options.now ?? Date.now;
   const ttlMs = options.ttlMs ?? ACP_APPROVAL_TTL_MS;
-  if (!canonicalAbsolute(options.workspaceRoot) || options.workspaceRoot === "/") {
+  if (!canonicalAbsolute(options.workspaceRoot)) {
     throw new AcpTerminalOwnerError("unsupported-cwd");
   }
   return {
@@ -73,8 +74,7 @@ export function makeAcpTerminalApprovalProducer(options: {
         !Number.isSafeInteger(request.sessionEpoch) ||
         request.sessionEpoch < 0 ||
         !canonicalAbsolute(request.cwd) ||
-        (request.cwd !== options.workspaceRoot &&
-          !request.cwd.startsWith(`${options.workspaceRoot}/`))
+        !isWithinRemoteWorkspaceRoot(options.workspaceRoot, request.cwd)
       ) {
         throw new AcpTerminalOwnerError("unsupported-cwd");
       }

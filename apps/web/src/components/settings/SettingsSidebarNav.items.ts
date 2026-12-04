@@ -10,6 +10,7 @@ import {
   TerminalIcon,
 } from "lucide-react";
 import { SettingsAiIcon } from "./SettingsAiIcon";
+import { SETTINGS_ANCHORS, type SettingsAnchorId } from "./settingsAnchor.ids";
 
 export type SettingsSectionPath =
   | "/settings/general"
@@ -42,6 +43,8 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
   label: string;
   section: string;
   to: SettingsSectionPath;
+  /** Optional deep-link anchor on that page (`settingsAnchor.tsx`). */
+  hash?: SettingsAnchorId;
 }> = [
   { label: "Theme", section: "General", to: "/settings/general" },
   { label: "Window material", section: "General", to: "/settings/general" },
@@ -119,6 +122,18 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
   { label: "Mobile app URL", section: "Remote", to: "/settings/remote" },
   { label: "Backend URL", section: "Remote", to: "/settings/remote" },
   { label: "Active sessions", section: "Remote", to: "/settings/remote" },
+  {
+    label: "Remote backend",
+    section: "Remote",
+    to: "/settings/remote",
+    hash: SETTINGS_ANCHORS.remoteBackend,
+  },
+  {
+    label: "Set up a remote backend",
+    section: "Remote",
+    to: "/settings/remote",
+    hash: SETTINGS_ANCHORS.remoteBackend,
+  },
   { label: "Archived threads", section: "Archive", to: "/settings/archived" },
   { label: "About", section: "About", to: "/settings/about" },
   { label: "Version", section: "About", to: "/settings/about" },

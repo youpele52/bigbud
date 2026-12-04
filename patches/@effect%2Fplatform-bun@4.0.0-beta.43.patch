@@ -1,0 +1,54 @@
+diff --git a/dist/BunHttpServer.d.ts b/dist/BunHttpServer.d.ts
+index 33565aa..cbefd8e 100644
+--- a/dist/BunHttpServer.d.ts
++++ b/dist/BunHttpServer.d.ts
+@@ -33,6 +33,7 @@ export type ServeOptions<R extends string> = (Bun.Serve.UnixServeOptions<WebSock
+ export declare const make: <R extends string>(options: ServeOptions<R> & {
+     readonly disablePreemptiveShutdown?: boolean | undefined;
+     readonly gracefulShutdownTimeout?: Duration.Input | undefined;
++    readonly webSocketMaxPayload?: number | undefined;
+ }) => Effect.Effect<{
+     readonly serve: {
+         <E, R_1>(effect: Effect.Effect<ServerResponse.HttpServerResponse, E, R_1>): Effect.Effect<void, never, Exclude<R_1, ServerRequest.HttpServerRequest> | Scope.Scope>;
+@@ -47,6 +48,7 @@ export declare const make: <R extends string>(options: ServeOptions<R> & {
+ export declare const layerServer: <R extends string>(options: ServeOptions<R> & {
+     readonly disablePreemptiveShutdown?: boolean | undefined;
+     readonly gracefulShutdownTimeout?: Duration.Input | undefined;
++    readonly webSocketMaxPayload?: number | undefined;
+ }) => Layer.Layer<Server.HttpServer>;
+ /**
+  * @since 1.0.0
+@@ -60,6 +62,7 @@ export declare const layerHttpServices: Layer.Layer<HttpPlatform | Etag.Generato
+ export declare const layer: <R extends string>(options: ServeOptions<R> & {
+     readonly disablePreemptiveShutdown?: boolean | undefined;
+     readonly gracefulShutdownTimeout?: Duration.Input | undefined;
++    readonly webSocketMaxPayload?: number | undefined;
+ }) => Layer.Layer<Server.HttpServer | HttpPlatform | Etag.Generator | BunServices.BunServices>;
+ /**
+  * @since 1.0.0
+@@ -73,6 +76,7 @@ export declare const layerTest: Layer.Layer<Server.HttpServer | HttpPlatform | F
+ export declare const layerConfig: <R extends string>(options: Config.Wrap<ServeOptions<R> & {
+     readonly disablePreemptiveShutdown?: boolean | undefined;
+     readonly gracefulShutdownTimeout?: Duration.Input | undefined;
++    readonly webSocketMaxPayload?: number | undefined;
+ }>) => Layer.Layer<Server.HttpServer | HttpPlatform | FileSystem.FileSystem | Etag.Generator | Path.Path, ConfigError>;
+ interface WebSocketContext {
+     readonly deferred: Deferred.Deferred<ServerWebSocket<WebSocketContext>>;
+diff --git a/dist/BunHttpServer.js b/dist/BunHttpServer.js
+index 61ef40f..ed6bcb5 100644
+--- a/dist/BunHttpServer.js
++++ b/dist/BunHttpServer.js
+@@ -39,10 +39,12 @@ export const make = /*#__PURE__*/Effect.fnUntraced(function* (options) {
+       status: 404
+     });
+   }];
++  const { webSocketMaxPayload, ...serveOptions } = options;
+   const server = Bun.serve({
+-    ...options,
++    ...serveOptions,
+     fetch: handlerStack[0],
+     websocket: {
++      ...(webSocketMaxPayload ? { maxPayloadLength: webSocketMaxPayload } : {}),
+       open(ws) {
+         Deferred.doneUnsafe(ws.data.deferred, Exit.succeed(ws));
+       },

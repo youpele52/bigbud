@@ -5,9 +5,9 @@ import { connect, type Socket } from "node:net";
 import { pipeline } from "node:stream/promises";
 
 import { parseSshExecutionTarget } from "../ssh/sshExecutionTarget.ts";
-import type { DeploymentStepState } from "../ssh/sshOwnerPickerProof.codec.backend.ts";
+import type { DeploymentStepState } from "../ssh/sshOwnerClient.codec.backend.ts";
 import type { SshOwnerProductionRegistration } from "../ssh/sshOwnerProductionRegistry.ts";
-import { PickerProofOwnerError } from "../ssh/sshOwnerPickerProof.codec.wire.ts";
+import { SshOwnerClientOwnerError } from "../ssh/sshOwnerClient.codec.wire.ts";
 import {
   matchProductionDeploymentStep,
   type ProductionStep,
@@ -65,7 +65,7 @@ const REFUSED_BEFORE_DISPATCH = new Set([
 
 function ownerFailure(error: unknown) {
   if ((error as { _tag?: unknown })?._tag === "RemoteBackendDeploymentError") return error;
-  return error instanceof PickerProofOwnerError && REFUSED_BEFORE_DISPATCH.has(error.code)
+  return error instanceof SshOwnerClientOwnerError && REFUSED_BEFORE_DISPATCH.has(error.code)
     ? unavailable(`The SSH owner refused this deployment step (${error.code}).`)
     : unavailable(UNCONFIRMED);
 }
@@ -73,6 +73,8 @@ function ownerFailure(error: unknown) {
 async function bindTarget(
   dependencies: ProductionDeploymentDependencies,
   executionTargetId: string,
+  /** The step's cancellation (trust checks have none). */
+  signal?: AbortSignal,
 ): Promise<Bound> {
   if (parseSshExecutionTarget(executionTargetId)?.executionTargetId !== executionTargetId)
     throw deploymentError("invalid-target", "Invalid SSH deployment target.");
@@ -81,7 +83,7 @@ async function bindTarget(
   const descriptor = await live.descriptorFor(executionTargetId).catch(() => undefined);
   if (!descriptor)
     throw unavailable("The SSH owner could not resolve this host. Nothing was sent to it.");
-  return live.handle.target(descriptor);
+  return live.handle.target(descriptor, { signal });
 }
 
 async function streamInput(socketPath: string, input: ProductionStepInput, signal: AbortSignal) {
@@ -155,7 +157,7 @@ export function makeProductionDeploymentRunner(
 ): DeploymentRemoteRunner {
   const poll = dependencies.pollMs ?? { first: 50, max: 1_000 };
   const execute = async (executionTargetId: string, step: ProductionStep, signal: AbortSignal) => {
-    const bound = await bindTarget(dependencies, executionTargetId);
+    const bound = await bindTarget(dependencies, executionTargetId, signal);
     let state: DeploymentStepState;
     try {
       state = await runStep(bound, step, signal, poll);
@@ -180,6 +182,26 @@ export function makeProductionDeploymentRunner(
       return execute(
         scope.executionTargetId,
         { operands: { kind: "readCompletion", authorityId: scope.authorityId }, timeoutMs: 30_000 },
+        signal,
+      );
+    },
+    backendControl: (
+      scope: { executionTargetId: string; authorityId: string; action: "status" | "stop" },
+      signal: AbortSignal,
+    ) => {
+      if (!/^[a-f0-9]{32}$/.test(scope.authorityId))
+        throw deploymentError("invalid-target", "Invalid backend authority.");
+      // The owner enforces the same deadlines (90 s status, 120 s stop).
+      const status = scope.action === "status";
+      return execute(
+        scope.executionTargetId,
+        {
+          operands: {
+            kind: status ? "backendStatus" : "backendStop",
+            authorityId: scope.authorityId,
+          },
+          timeoutMs: status ? 90_000 : 120_000,
+        },
         signal,
       );
     },

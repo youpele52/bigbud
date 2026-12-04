@@ -21,7 +21,7 @@ it.skipIf(external === undefined || expectation === undefined)(
   "inspects, approves and connects with one host-key type, or refuses a changed type",
   async () => {
     await withProductionV2Owner(external!, 1, async ({ handle, targets }) => {
-      const bound = handle.target(targets[0]!.descriptor);
+      const bound = handle.target(targets[0]!.descriptor, { signal: undefined });
       if (expectation === "changed") {
         await expect(bound.inspectTrust()).rejects.toMatchObject({ code: "hostKeyChanged" });
         return;

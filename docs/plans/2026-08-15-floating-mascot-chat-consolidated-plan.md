@@ -1,7 +1,9 @@
 # Floating Mascot And Compact Chat Consolidated Plan
 
+> **Status: Implemented** (28 November 2026). The floating assistant (mascot plus compact chat) shipped from 16 August 2026 (`42b7ef6247`), with later fixes such as `190d8d71a5` (kept topmost) and `a83f4a7ffa` (preserved drafts). It covers `main.floatingAssistant.ts`, `floatingAssistantWindows`, mascot bounds and `FloatingAssistantSettingsSection`. Not every manual matrix row was re-checked in this audit.
+
 **Date:** 15 August, 2026  
-**Status:** Proposed  
+**Earlier status:** Proposed  
 **Owner:** bigbud team
 
 ## Summary

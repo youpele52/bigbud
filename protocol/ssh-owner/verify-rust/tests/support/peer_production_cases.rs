@@ -37,9 +37,10 @@ fn production_peer_grants_never_substitute_for_ordinary_trust() {
         pairing_id: PAIRING.into(),
     });
     let close = Operation::PeerRelayClose(PeerRelayLease { lease: vec![2; 32] });
-    let trust = Operation::InspectTrust(Empty {});
+    let trust = Operation::InspectTrust(Default::default());
     let approve_trust = Operation::ApproveTrust(ApproveTrust {
         challenge: vec![1; 32],
+        jump_leg: None,
     });
     for (issued, attempted) in [
         (trust.clone(), inspect.clone()),
@@ -50,10 +51,6 @@ fn production_peer_grants_never_substitute_for_ordinary_trust() {
         (inspect.clone(), relay.clone()),
         (approve.clone(), revoke.clone()),
         (relay.clone(), close),
-        (
-            Operation::ProofInspectPeerHostKey(Default::default()),
-            inspect.clone(),
-        ),
     ] {
         refused(issued, attempted);
     }

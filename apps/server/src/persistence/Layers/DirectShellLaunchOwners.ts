@@ -9,6 +9,7 @@ import {
 import { verifyDirectShellTermination } from "../../terminal/Layers/DirectShellLaunch.lifecycle";
 import { isHostedDirectShellRecord } from "../../terminal/Layers/DirectShellLaunch.hosted";
 import { makeHostedDirectShellOwners } from "./DirectShellLaunchOwners.hosted";
+import { reconcileLegacyDirectShellOwners } from "./DirectShellLaunchOwners.legacy";
 
 const MAX_OWNERS = 4096;
 
@@ -20,6 +21,7 @@ const MAX_OWNERS = 4096;
 export const makeDirectShellLaunchOwners = Effect.fn("makeDirectShellLaunchOwners")(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`PRAGMA synchronous = FULL`;
+  yield* reconcileLegacyDirectShellOwners(sql);
   const run = Effect.runPromiseWith(yield* Effect.services<SqlClient.SqlClient>());
   type OwnerRow = {
     owner_key: string;

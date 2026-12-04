@@ -138,6 +138,9 @@ export function SidebarThreadRow(props: SidebarThreadRowProps) {
         <SidebarThreadSnoozeIcon snooze={thread.organization?.snooze} />
         {providerIcon}
         <SidebarThreadTerminalProviderIcon threadId={thread.id} />
+        {props.secondaryLine ? (
+          <span className="w-3 shrink-0 group-has-[[data-slot=thread-provider-icon]]/thread-row-content:hidden group-has-[[data-slot=thread-terminal-provider-icon]]/thread-row-content:hidden" />
+        ) : null}
         {props.renamingThreadId === thread.id ? (
           <input
             ref={props.onRenamingInputMount}

@@ -23,8 +23,12 @@ export function createNativeTerminalApi(terminal: TerminalRpcClient): NativeApi[
 
     retainedShellOwners: (input) => terminal.retainedShellOwners(input),
     forgetRetainedShellOwners: (input) => terminal.forgetRetainedShellOwners(input),
+    projectRetainedShellOwners: (input) => terminal.projectRetainedShellOwners(input),
+    forgetProjectRetainedShellOwners: (input) => terminal.forgetProjectRetainedShellOwners(input),
     shellProfiles: (input) => terminal.shellProfiles(input),
     wslDistributions: () => terminal.wslDistributions(),
+    agentHookInstall: (input) => terminal.agentHookInstall(input),
+    agentHookRelays: () => terminal.agentHookRelays(),
     snapshot: (input) => terminal.snapshot(input as never),
     recovery: (input) => terminal.recovery(input),
     open: (input) => terminal.open(input as never),

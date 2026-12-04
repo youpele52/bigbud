@@ -2,6 +2,7 @@ import { useSettings, useUpdateSettings } from "../../hooks/useSettings";
 import { Switch } from "../ui/switch";
 import { SettingsRow } from "./settingsLayout";
 import { TerminalAgentHookItem } from "./TerminalAgentHooksSettings.item";
+import { TerminalAgentHookInstallRow } from "./TerminalAgentHooksSettings.install";
 import { TERMINAL_AGENT_HOOK_SNIPPETS } from "./TerminalAgentHooksSettings.snippets";
 
 /** "Detect when terminal agents finish" and copyable hooks for tools bigbud cannot inject. */
@@ -12,7 +13,7 @@ export function TerminalAgentHooksSettings() {
     <>
       <SettingsRow
         title="Detect when terminal agents finish"
-        description="Inside bigbud panes, Claude Code and Codex get a completion hook at launch so a finished turn moves the thread to Needs you. Your own config files are never changed. Applies to new panes."
+        description="Inside bigbud panes, Claude Code and Codex get launch-scoped hooks, and Copilot and OpenCode use the optional files below, so a finished turn or an approval moves the thread to Needs you. Your own config files are never changed. Applies to new panes."
         searchTerms={["hooks", "claude", "codex", "needs you"]}
         control={
           <Switch
@@ -25,6 +26,8 @@ export function TerminalAgentHooksSettings() {
           />
         }
       />
+      <TerminalAgentHookInstallRow provider="copilot" />
+      <TerminalAgentHookInstallRow provider="opencode" />
       <SettingsRow
         title="Terminal agent hooks"
         description="For tools bigbud does not add hooks to, or terminals on other machines: each hook prints one marker to its own terminal and sends no content."

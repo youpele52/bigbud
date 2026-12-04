@@ -1,7 +1,7 @@
 use super::targets::Lanes;
 use super::{
-    Error, ErrorCode, Instant, Operation, Outcome, Owner, Payload, Pipe, ProofGrantReply, Read,
-    Reply, Request, RunResult, Write, protocol_error,
+    Error, ErrorCode, GrantReply, Instant, Operation, Outcome, Owner, Payload, Pipe, Read, Reply,
+    Request, RunResult, Write, protocol_error,
 };
 use crate::owner_grants::Binding;
 
@@ -26,10 +26,14 @@ impl Owner {
             };
             before_io(false)?;
             pipe.send(reply)?;
+            // A completed `owner_shutdown` ends this session and the owner.
+            if self.shutdown_requested {
+                return Ok(());
+            }
         }
     }
 
-    pub(super) fn issue(&mut self, request: Request) -> ProofGrantReply {
+    pub(super) fn issue(&mut self, request: Request) -> GrantReply {
         let grant = self.validate(&request).and_then(|operation| {
             // Resolution validates and caches the target; it dials nothing.
             let mut resolved = None;
@@ -46,10 +50,14 @@ impl Owner {
             }
             // An ambiguous write for one target refuses only that target; the
             // other targets' lanes are untouched.
-            if resolved.as_deref().is_some_and(|target| {
-                self.target_lanes(target)
-                    .is_some_and(Lanes::terminal_uncertain)
-            }) {
+            // Connect and Disconnect stay admitted: they are the target's recovery.
+            let recovery = matches!(operation, Operation::Connect(_) | Operation::Disconnect(_));
+            if !recovery
+                && resolved.as_deref().is_some_and(|target| {
+                    self.target_lanes(target)
+                        .is_some_and(Lanes::terminal_fence_holds)
+                })
+            {
                 return Err(ErrorCode::OutcomeUnknown);
             }
             // The grant binds the target and the generation the caller named;
@@ -65,7 +73,7 @@ impl Owner {
             Ok(token) => (token.to_vec(), ErrorCode::Unspecified),
             Err(error) => (Vec::new(), error),
         };
-        ProofGrantReply {
+        GrantReply {
             request_id: request.request_id,
             grant,
             error: error.into(),
@@ -177,7 +185,18 @@ impl Owner {
 /// the alias list comes from the owner's own config scope.
 fn requires_target(operation: &Operation, production: bool) -> bool {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
-    if production && super::peer_store::owner_wide_verb(operation) {
+    if production
+        && (super::peer_store::owner_wide_verb(operation)
+            || matches!(
+                operation,
+                Operation::OwnerShutdown(_)
+                    | Operation::ListTrustedTargets(_)
+                    | Operation::InspectProxyCommand(_)
+                    | Operation::ApproveProxyCommand(_)
+                    | Operation::RevokeProxyCommand(_)
+                    | Operation::ListProxyApprovals(_)
+            ))
+    {
         return false;
     }
     !production || !matches!(operation, Operation::ListAliases(_))

@@ -136,24 +136,51 @@ describe("production SSH owner target descriptors", () => {
     ).toBe("no-identity");
   });
 
-  it("refuses password authentication before reading any config", async () => {
+  it("resolves a structured password target for in-app entry (v1.credential.proto)", async () => {
+    const root = await home(undefined, ["known_hosts", "id_ed25519"]);
+    const descriptor = await resolveProductionTargetDescriptor(
+      "ssh:host=10.0.0.9&user=ops&auth=password",
+      { home: root },
+    );
+    expect(descriptor.authMode).toBe("password");
+    expect(descriptor.identityFile).toBe(path.join(root, ".ssh/id_ed25519"));
+  });
+
+  it("resolves a password target without any identity file", async () => {
+    const root = await home(undefined, ["known_hosts"]);
+    const descriptor = await resolveProductionTargetDescriptor(
+      "ssh:host=10.0.0.9&user=ops&auth=password",
+      { home: root },
+    );
+    expect(descriptor).toMatchObject({ authMode: "password", identityFile: "" });
+  });
+
+  it("still refuses a key target with no identity", async () => {
     const root = await home(undefined, ["known_hosts"]);
     expect(
       await refusal(
-        resolveProductionTargetDescriptor("ssh:host=10.0.0.9&user=ops&auth=password", {
-          home: root,
-        }),
+        resolveProductionTargetDescriptor("ssh:host=10.0.0.9&user=ops", { home: root }),
       ),
-    ).toBe("password-auth");
+    ).toBe("no-identity");
   });
 
-  it("refuses an agent-only alias", async () => {
+  it("resolves an agent-only alias as an agent descriptor (U33)", async () => {
     const root = await home(
-      "Host agent\n  HostName 10.0.0.7\n  User dev\n  IdentityAgent ~/.ssh/agent.sock\n",
+      "Host agent\n  HostName 10.0.0.7\n  User dev\n  IdentityAgent ~/.ssh/agent.sock\n" +
+        "Host pub\n  HostName 10.0.0.8\n  User dev\n  IdentityAgent ~/.ssh/agent.sock\n" +
+        "  IdentityFile ~/.ssh/op.pub\n" +
+        "Host off\n  HostName 10.0.0.9\n  User dev\n  IdentityAgent none\n",
       ["known_hosts"],
     );
-    expect(await refusal(resolveProductionTargetDescriptor("ssh:agent", { home: root }))).toBe(
-      "agent-auth",
+    await expect(
+      resolveProductionTargetDescriptor("ssh:agent", { home: root }),
+    ).resolves.toMatchObject({ kind: "alias", authMode: "agent", identityFile: "" });
+    const pub = await resolveProductionTargetDescriptor("ssh:pub", { home: root });
+    expect(pub).toMatchObject({ authMode: "agent" });
+    expect(pub.identityFile.endsWith("/.ssh/op.pub")).toBe(true);
+    // An agent turned off leaves nothing to authenticate with.
+    expect(await refusal(resolveProductionTargetDescriptor("ssh:off", { home: root }))).toBe(
+      "no-identity",
     );
   });
 
@@ -177,5 +204,49 @@ describe("production SSH owner target descriptors", () => {
     expect(await refusal(resolveProductionTargetDescriptor("ssh:m", { home: matched }))).toBe(
       "config-refused",
     );
+  });
+
+  it("resolves a password target naming a declared alias as an alias descriptor", async () => {
+    const root = await home(
+      "Host jump\n  HostName 10.0.0.2\n  User dev\n" +
+        "Host pw\n  HostName 10.0.0.9\n  User ops\n  Port 2201\n  ProxyJump jump\n" +
+        "  IdentityFile ~/.ssh/id_pw\n",
+      ["known_hosts"],
+    );
+    const targetId = "ssh:host=pw&auth=password&transport=direct-ssh";
+    const descriptor = await resolveProductionTargetDescriptor(targetId, { home: root });
+    expect(descriptor).toEqual({
+      targetId: "pw",
+      kind: "alias",
+      host: "10.0.0.9",
+      port: 2201,
+      user: "ops",
+      authMode: "password",
+      identityFile: "",
+      knownHostsFile: path.join(root, ".ssh/known_hosts"),
+    });
+    expect(descriptorServesTarget(descriptor, targetId)).toBe(true);
+    expect(descriptorServesTarget(descriptor, "ssh:pw")).toBe(true);
+    expect(descriptorServesTarget(descriptor, "ssh:host=other&auth=password")).toBe(false);
+    // Matching explicit fields are admitted; contradicting ones are refused on a jump route.
+    await expect(
+      resolveProductionTargetDescriptor("ssh:host=pw&user=ops&port=2201&auth=password", {
+        home: root,
+      }),
+    ).resolves.toMatchObject({ kind: "alias", targetId: "pw" });
+    for (const id of [
+      "ssh:host=pw&user=root&auth=password",
+      "ssh:host=pw&port=22&auth=password",
+      "ssh:host=pw&auth=password&keyPath=/k",
+    ])
+      expect(await refusal(resolveProductionTargetDescriptor(id, { home: root }))).toBe(
+        "alias-override",
+      );
+    // A bare alias still names no password, and a key target stays structured.
+    await expect(
+      resolveProductionTargetDescriptor("ssh:host=10.0.0.9&user=ops&auth=password", {
+        home: root,
+      }),
+    ).resolves.toMatchObject({ kind: "structured" });
   });
 });

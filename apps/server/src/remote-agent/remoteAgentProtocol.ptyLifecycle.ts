@@ -1,3 +1,4 @@
+import type { RemoteAgentTerminalAgentHooks } from "./remoteAgentProtocol.terminalAgent.ts";
 /**
  * Protocol 1.9 terminal lifecycle frames (`pty_lifecycle.proto`, frames 80-95). Each frame is
  * gated by a capability that agents advertise only once they implement it.
@@ -35,6 +36,8 @@ export interface RemoteAgentPtyCreateLifecycleFields {
   readonly localLaunch?: boolean;
   /** Opts this PTY into host lifecycle policy and the limit. */
   readonly lifecycleManaged?: boolean;
+  /** Requires terminal.agent-status v1: provider hooks run beside the PTY on its host. */
+  readonly agentHooks?: RemoteAgentTerminalAgentHooks;
 }
 
 /** Additive `PtyCreateResponse` fields 8-11, set with `PTY_LIMIT_REACHED` or an eviction. */

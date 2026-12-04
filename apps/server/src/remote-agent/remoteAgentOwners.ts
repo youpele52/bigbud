@@ -3,6 +3,7 @@ import { RemoteAgentRuntimeSchema, validateRemoteAgentRuntime } from "./remoteAg
 import type { RemoteAgentRuntimeBinding } from "./remoteAgentConnectionPool.ts";
 import { isRemoteAgentControllerAlive } from "./remoteAgentController.ts";
 import { RemoteAgentShellLaunch, remoteAgentPtyRequestDigest } from "./remoteAgentShellLaunch.ts";
+import { TerminalTransportOutcome } from "@bigbud/contracts/workspace/terminal.ts";
 
 const InputIdentitySchema = Schema.Struct({
   sequence: Schema.Number,
@@ -19,6 +20,17 @@ const InputResolutionSchema = Schema.Struct({
   ...InputIdentitySchema.fields,
   outcome: Schema.Literals(["written", "failed-before-write", "not-admitted"]),
   writerUsable: Schema.Boolean,
+});
+
+const TerminalReplacementSourceSchema = Schema.Struct({
+  originalThreadId: Schema.String,
+  originalTerminalId: Schema.String,
+  originalOwnerKey: Schema.String,
+  originalTarget: Schema.String,
+  originalResourceId: Schema.String,
+  originalReservationId: Schema.optional(Schema.String),
+  originalEpoch: Schema.String,
+  originalConnectionId: Schema.String,
 });
 
 const OwnerSchema = Schema.Struct({
@@ -38,6 +50,12 @@ const OwnerSchema = Schema.Struct({
   // Immutable requested launch only; never interpret this as confirmed running identity.
   shellLaunch: Schema.optional(RemoteAgentShellLaunch),
   terminalCwd: Schema.optional(Schema.String),
+  /** This route was minted by the separate fresh-login-only SSH capability. */
+  freshLoginOnly: Schema.optional(Schema.Boolean),
+  /** Transport observed only after the backend received a successful shell-open receipt. */
+  transportOutcome: Schema.optional(TerminalTransportOutcome),
+  /** Original exact owner binding for a deterministic fresh-pane replacement. */
+  replacementFor: Schema.optional(TerminalReplacementSourceSchema),
   state: Schema.Literals(["prepared", "may-have-been-sent", "terminal", "outcome-unknown"]),
   outputSequence: Schema.Number,
   nextInputSequence: Schema.Number,
@@ -149,6 +167,7 @@ export function parseRemoteAgentOwner(text: string): RemoteAgentOwner {
   ] as const)
     assertBoundedIdentity(value, label);
   if (!/^[a-f0-9]{64}$/.test(owner.digest)) throw new Error("Invalid durable owner identity.");
+  if (owner.replacementFor) validateTerminalReplacementSource(owner, owner.replacementFor);
   if (owner.terminalCwd !== undefined) {
     if (
       !owner.ownerKey.startsWith("terminal:") ||
@@ -195,6 +214,32 @@ export function parseRemoteAgentOwner(text: string): RemoteAgentOwner {
     throw new Error("Incomplete durable controller identity.");
   validateInputMetadata(owner);
   return owner;
+}
+
+function validateTerminalReplacementSource(
+  owner: RemoteAgentOwner,
+  source: NonNullable<RemoteAgentOwner["replacementFor"]>,
+): void {
+  for (const [label, value] of [
+    ["replacement source thread", source.originalThreadId],
+    ["replacement source pane", source.originalTerminalId],
+    ["replacement source owner", source.originalOwnerKey],
+    ["replacement source target", source.originalTarget],
+    ["replacement source resource", source.originalResourceId],
+    ["replacement source epoch", source.originalEpoch],
+    ["replacement source connection", source.originalConnectionId],
+    ...(source.originalReservationId
+      ? [["replacement source reservation", source.originalReservationId] as const]
+      : []),
+  ] as const)
+    assertBoundedIdentity(value, label);
+  if (
+    source.originalOwnerKey !==
+      `terminal:${JSON.stringify([source.originalThreadId, source.originalTerminalId])}` ||
+    source.originalOwnerKey === owner.ownerKey ||
+    source.originalTarget !== owner.target
+  )
+    throw new Error("Invalid durable terminal replacement link.");
 }
 
 function validateInputMetadata(owner: RemoteAgentOwner): void {

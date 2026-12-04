@@ -53,10 +53,10 @@ pub(super) struct ProofBindings {
     pub(super) agent_fixture: Option<PathBuf>,
     pub(super) agent_sha256: Option<String>,
     pub(super) installed_agent_state: Option<PathBuf>,
-    pub(super) client_relay: Option<v1::ProofClientRelayOpen>,
+    pub(super) client_relay: Option<v1::ClientRelayOpen>,
     pub(super) scoped_duplex: Option<ScopedDuplex>,
-    pub(super) stage: Option<(PathBuf, v1::ProofDeploymentStageBegin)>,
-    pub(super) provider: Option<(ProviderKind, v1::ProofProviderScope, String)>,
+    pub(super) stage: Option<(PathBuf, v1::DeploymentStageBegin)>,
+    pub(super) provider: Option<(ProviderKind, v1::ProviderScope, String)>,
     /// Configured remote provider executable for the product provider service.
     #[cfg(target_os = "linux")]
     pub(super) provider_service: Option<(ServiceProvider, PathBuf)>,
@@ -80,7 +80,7 @@ pub(super) fn trailing_args(mut args: impl Iterator<Item = OsString>) -> io::Res
                         .and_then(|value| value.into_string().ok())
                         .ok_or_else(invalid_input)
                 };
-                bindings.client_relay = Some(v1::ProofClientRelayOpen {
+                bindings.client_relay = Some(v1::ClientRelayOpen {
                     node_binary: text()?,
                     node_sha256: text()?,
                     helper_entry: text()?,
@@ -109,7 +109,7 @@ pub(super) fn trailing_args(mut args: impl Iterator<Item = OsString>) -> io::Res
                 };
                 bindings.provider = Some((
                     kind,
-                    v1::ProofProviderScope {
+                    v1::ProviderScope {
                         binary,
                         cwd,
                         thread_id,
@@ -120,39 +120,20 @@ pub(super) fn trailing_args(mut args: impl Iterator<Item = OsString>) -> io::Res
                 ));
                 continue;
             }
-            Some(
-                flag @ ("--paired-peer-fixture"
-                | "--git-advertisement-fixture"
-                | "--git-upload-fixture"),
-            ) if (cfg!(target_os = "linux")
-                || (cfg!(target_os = "macos") && flag == "--paired-peer-fixture"))
-                && bindings.scoped_duplex.is_none() =>
+            Some("--git-advertisement-fixture")
+                if cfg!(target_os = "linux") && bindings.scoped_duplex.is_none() =>
             {
                 let mut text = || {
                     args.next()
                         .and_then(|arg| arg.into_string().ok())
                         .ok_or_else(invalid_input)
                 };
-                bindings.scoped_duplex = Some(if flag == "--paired-peer-fixture" {
-                    ScopedDuplex::Peer(v1::ProofPeerRelayOpen {
-                        pairing_id: text()?,
-                        grant_id: text()?,
-                        worker_authority_id: text()?,
-                        host_key_fingerprint: text()?,
-                        coordinator_key_fingerprint: text()?,
-                    })
-                } else if flag == "--git-upload-fixture" {
-                    ScopedDuplex::GitUpload(v1::ProofGitUploadOpen {
-                        repository_path: text()?,
-                    })
-                } else {
-                    ScopedDuplex::Git(v1::ProofGitAdvertisementOpen {
-                        repository_path: text()?,
-                        source_ref: text()?,
-                        destination_ref: text()?,
-                        source_oid: text()?,
-                    })
-                });
+                bindings.scoped_duplex = Some(ScopedDuplex::Git(v1::GitAdvertisementOpen {
+                    repository_path: text()?,
+                    source_ref: text()?,
+                    destination_ref: text()?,
+                    source_oid: text()?,
+                }));
                 continue;
             }
             #[cfg(target_os = "linux")]
@@ -182,7 +163,7 @@ pub(super) fn trailing_args(mut args: impl Iterator<Item = OsString>) -> io::Res
                 };
                 bindings.stage = Some((
                     root,
-                    v1::ProofDeploymentStageBegin {
+                    v1::DeploymentStageBegin {
                         request_id: text()?,
                         install_name: text()?,
                         archive_sha256: text()?,

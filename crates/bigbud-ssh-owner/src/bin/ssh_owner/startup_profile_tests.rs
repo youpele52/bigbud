@@ -28,13 +28,8 @@ fn hex(value: &str) -> [u8; 32] {
 #[test]
 fn matches_the_cross_language_preimage_vector() {
     assert_eq!(
-        digest(
-            ProfileKind::DesktopPackaged,
-            "/var/lib/bigbud",
-            "16777220",
-            "123456789"
-        ),
-        hex("4352f14d69f3d45c82c62495095c9cf90a216ccabf6845ffb23e0ed6cadbda78")
+        digest(ProfileKind::DesktopPackaged, "/var/lib/bigbud", "123456789"),
+        hex("357ec6bd81d7d79ad1c2e59f46b3d1913187f6f2a80c6f9d0463790439805e2c")
     );
 }
 
@@ -70,12 +65,7 @@ fn verifies_the_state_directory_and_refuses_a_mismatch() {
     let path = root.to_str().unwrap();
     let good = ProductionProfile {
         kind: ProfileKind::Standalone,
-        digest: digest(
-            ProfileKind::Standalone,
-            path,
-            &metadata.dev().to_string(),
-            &metadata.ino().to_string(),
-        ),
+        digest: digest(ProfileKind::Standalone, path, &metadata.ino().to_string()),
     };
     assert_eq!(good.verify(&root).unwrap(), root);
     let mut bad = good.clone();

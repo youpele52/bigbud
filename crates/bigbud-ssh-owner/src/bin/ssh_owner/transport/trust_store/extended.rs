@@ -236,7 +236,9 @@ impl Selection<'_> {
             };
             let kind = fields.next().ok_or(CHANGED)?;
             let key = fields.next().ok_or(CHANGED)?;
-            if ca && kind != host_key::TYPE {
+            // U23: a CA may be ed25519, ECDSA or RSA; RSA CA signatures are
+            // limited to SHA-2 by the launch. DSA or unknown CAs are refused.
+            if ca && !host_key::accepted_type(kind) {
                 return Err(ErrorCode::ConfigUnsupported);
             }
             // U23: like OpenSSH, a key type the owner does not accept (DSA,

@@ -23,6 +23,37 @@ export const TerminalFinishedSource = Schema.Literals([
 ]);
 export type TerminalFinishedSource = typeof TerminalFinishedSource.Type;
 
+/** Live-only metadata emitted by a structured hook owner, not restored from attention storage. */
+export const TERMINAL_AGENT_TITLE_MAX_CHARS = 120;
+export const TerminalAgentCompletion = Schema.Struct({
+  runtimeGeneration: Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(128)),
+  completionId: Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(128)),
+  proof: Schema.Literals(["turn", "task"]),
+  title: Schema.optional(
+    Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(TERMINAL_AGENT_TITLE_MAX_CHARS)),
+  ),
+});
+export type TerminalAgentCompletion = typeof TerminalAgentCompletion.Type;
+
+/** The structured hook owner's reduced state. `unknown` means no verified authority. */
+export const TerminalAgentStatusState = Schema.Literals([
+  "unknown",
+  "idle",
+  "working",
+  "needs-approval",
+  "finished",
+  "error",
+]);
+export type TerminalAgentStatusState = typeof TerminalAgentStatusState.Type;
+
+/** Latest live status for one pane generation. A snapshot never raises attention or a toast. */
+export const TerminalAgentStatus = Schema.Struct({
+  runtimeGeneration: Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(128)),
+  revision: Schema.String.check(Schema.isPattern(/^(0|[1-9][0-9]{0,19})$/)),
+  state: TerminalAgentStatusState,
+});
+export type TerminalAgentStatus = typeof TerminalAgentStatus.Type;
+
 /** One pane's finished work that needs the user. No output, only the command prefix. */
 export const TerminalFinishedItem = Schema.Struct({
   terminalId: Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(128)),
@@ -33,6 +64,7 @@ export const TerminalFinishedItem = Schema.Struct({
   exitCode: Schema.NullOr(Schema.Int),
   durationMs: Schema.NullOr(NonNegativeInt),
   source: TerminalFinishedSource,
+  agentCompletion: Schema.optional(TerminalAgentCompletion),
 });
 export type TerminalFinishedItem = typeof TerminalFinishedItem.Type;
 
@@ -47,6 +79,9 @@ export const TerminalWorkActivity = Schema.Struct({
   createdAt: IsoDateTime,
   latestActivityAt: Schema.optional(IsoDateTime),
   finished: Schema.optional(Schema.NullOr(TerminalFinishedItem)),
+  /** Structured agent status; `null` when the pane's observation ended. */
+  agentStatus: Schema.optional(Schema.NullOr(TerminalAgentStatus)),
+  agentStatusSnapshot: Schema.optional(Schema.Literal(true)),
 });
 export type TerminalWorkActivity = typeof TerminalWorkActivity.Type;
 

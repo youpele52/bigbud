@@ -8,7 +8,7 @@ use windows_sys::Win32::{Foundation::WAIT_OBJECT_0, System::Threading::WaitForSi
 mod v1 {
     include!(concat!(env!("OUT_DIR"), "/bigbud.ssh_owner.v1.rs"));
 }
-use v1::{Frame, Hello, ProofAttachChallenge, ProofAttachHello, ProofAttachProbe, frame::Payload};
+use v1::{AttachChallenge, AttachHello, AttachProbe, Frame, Hello, frame::Payload};
 
 const FIRST_PIPE: &str = "BIGBUD_TEST_PROOF_FIRST_PIPE";
 const SECOND_PIPE: &str = "BIGBUD_TEST_PROOF_SECOND_PIPE";
@@ -91,8 +91,9 @@ fn challenge_client_fixture() {
         let mut pipe = connect(&address, &expected, WAIT).expect("verify launching test process");
         send(
             &mut pipe,
-            Payload::ProofAttachProbe(ProofAttachProbe {
+            Payload::ProofAttachProbe(AttachProbe {
                 client_nonce: client_nonce.to_vec(),
+                ..AttachProbe::default()
             }),
         );
         let Payload::ProofAttachChallenge(challenge) = receive(&mut pipe) else {
@@ -107,7 +108,7 @@ fn challenge_client_fixture() {
             *prior.get_or_insert_with(|| proof(Role::Client, &client_nonce, &server_nonce));
         send(
             &mut pipe,
-            Payload::ProofAttachHello(ProofAttachHello {
+            Payload::ProofAttachHello(AttachHello {
                 hello: Some(hello()),
                 proof: presented.to_vec(),
             }),
@@ -140,9 +141,10 @@ fn challenge(pipe: &mut VerifiedPipe) -> Exchange {
     let server_nonce = nonce();
     send(
         pipe,
-        Payload::ProofAttachChallenge(ProofAttachChallenge {
+        Payload::ProofAttachChallenge(AttachChallenge {
             server_nonce: server_nonce.to_vec(),
             proof: proof(Role::Server, &client_nonce, &server_nonce).to_vec(),
+            ..AttachChallenge::default()
         }),
     );
     let Payload::ProofAttachHello(response) = receive(pipe) else {

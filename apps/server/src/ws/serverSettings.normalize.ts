@@ -29,6 +29,9 @@ export const normalizeServerSettingsPatch = Effect.fn("normalizeServerSettingsPa
       patch.terminalShells,
     ),
   };
+  merged.terminalHookHostOverrides = Object.fromEntries(
+    Object.entries(merged.terminalHookHostOverrides).filter(([, enabled]) => !enabled),
+  );
   const currentSelection = current.textGenerationModelSelection as unknown;
   const preservePersistedSelection =
     patch.textGenerationModelSelection === undefined &&

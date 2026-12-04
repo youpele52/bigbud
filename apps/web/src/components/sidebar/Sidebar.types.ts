@@ -174,6 +174,7 @@ export interface SidebarState {
   cancelAddProject: () => void;
   isRemoteWorkspaceDialogOpen: boolean;
   remoteWorkspaceDialogMode: "add" | "edit";
+  remoteWorkspaceEditingProjectId: ProjectId | null;
   remoteWorkspaceDraft: RemoteWorkspaceDraft;
   remoteWorkspaceFieldErrors: Partial<
     Record<"displayName" | "host" | "username" | "port" | "workspaceRoot" | "sshKeyPath", string>
@@ -194,12 +195,13 @@ export interface SidebarState {
   isRemoteWorkspaceUnlockDialogOpen: boolean;
   remoteWorkspaceUnlockMode: import("../../lib/ssh").SshAuthMode | null;
   remoteWorkspaceUnlockKeyPath: string;
+  remoteWorkspaceUnlockDetails: SidebarRemoteWorkspaceAddActionsOutput["remoteWorkspaceUnlockDetails"];
   remoteWorkspaceUnlockPassphrase: string;
   remoteWorkspaceUnlockError: string | null;
   isUnlockingRemoteWorkspaceKey: boolean;
   closeRemoteWorkspaceUnlockDialog: () => void;
   setRemoteWorkspaceUnlockPassphrase: (passphrase: string) => void;
-  submitRemoteWorkspaceUnlock: () => Promise<void>;
+  submitRemoteWorkspaceUnlock: (authenticated?: boolean) => Promise<void>;
   // Project rename
   renamingProjectId: ProjectId | null;
   renamingProjectTitle: string;

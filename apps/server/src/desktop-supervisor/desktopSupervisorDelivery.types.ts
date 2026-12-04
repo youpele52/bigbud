@@ -23,6 +23,12 @@ export interface DesktopSupervisorOwner {
   readonly close: DesktopSupervisorOwnerClient["close"];
 }
 
+/** Structured server log line for delivery decisions (baseline choices, supervisor link health). */
+export type DesktopSupervisorDeliveryLog = (
+  message: string,
+  annotations: Readonly<Record<string, string | number>>,
+) => void;
+
 export interface DesktopSupervisorSubscription {
   readonly consumerId: string;
   readonly offer: (event: OrchestrationEvent) => Promise<boolean>;

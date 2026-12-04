@@ -5,21 +5,20 @@ import { RemoteBackendProfiles } from "../../persistence/Services/RemoteBackendP
 import { RemoteBackendProfilesLive } from "../../persistence/Layers/RemoteBackendProfiles.ts";
 import { readRemoteAgentApprovalEvidence } from "../../remote-agent/remoteAgentLocalControl.approval.ts";
 import { makeRemoteAgentInstallSourceLoader } from "../../remote-agent/remoteAgentInstallSource.ts";
-import { inspectSshHostTrust } from "../../ssh/sshHostTrust.ts";
 import { RemoteBackendRelayProfiles } from "../clientRelay.profiles.ts";
 import { makeDeploymentApproval } from "../deployment.approval.ts";
 import { makePersistedRemoteBackendRelayProfiles } from "../deployment.profiles.store.ts";
 import { makeDeploymentGraphSourceResolver } from "../deployment.source.ts";
-import { runDeploymentSsh } from "../deployment.ssh.ts";
 import {
   makeProductionDeploymentHostTrust,
   makeProductionDeploymentRunner,
 } from "../deployment.ssh.owner.production.ts";
-import { SSH_OWNER_PRODUCTION_ACTIVATION } from "@bigbud/shared/SshOwnerActivation";
 import { readSshOwnerProductionOwner } from "../../ssh/sshOwnerProductionRegistry.ts";
 import { makeRemoteBackendDeployment } from "../deployment.ts";
+import { makeRemoteBackendManagement } from "../management.ts";
 import type { DeploymentProfileStore } from "../deployment.types.ts";
 import { RemoteBackendDeployment } from "../Services/RemoteBackendDeployment.ts";
+import { RemoteBackendManagement } from "../Services/RemoteBackendManagement.ts";
 
 const makeServices = Effect.fn("makeRemoteBackendDeploymentServices")(function* () {
   const repository = yield* RemoteBackendProfiles;
@@ -34,11 +33,10 @@ const makeServices = Effect.fn("makeRemoteBackendDeploymentServices")(function* 
     insert: (record) => run(repository.insert(record)),
   };
   const sourceLoader = makeRemoteAgentInstallSourceLoader();
-  // W2 T-backend: production activation runs every step through the live owner's typed
-  // step leases and checks trust in the owner; no legacy SSH launch remains on that path.
-  const production = SSH_OWNER_PRODUCTION_ACTIVATION
-    ? { owner: readSshOwnerProductionOwner }
-    : undefined;
+  // W2 T-backend: every step runs through the live owner's typed step leases and trust
+  // is checked in the owner; there is no TypeScript SSH launch.
+  const production = { owner: readSshOwnerProductionOwner };
+  const runner = makeProductionDeploymentRunner(production);
   const deployment = makeRemoteBackendDeployment({
     approval: makeDeploymentApproval({
       listSavedTargets: () =>
@@ -50,10 +48,8 @@ const makeServices = Effect.fn("makeRemoteBackendDeploymentServices")(function* 
         ),
       evidence: (target) => readRemoteAgentApprovalEvidence(target),
     }),
-    assertHostTrusted: production
-      ? makeProductionDeploymentHostTrust(production)
-      : (target) => inspectSshHostTrust(target),
-    run: production ? makeProductionDeploymentRunner(production) : runDeploymentSsh,
+    assertHostTrusted: makeProductionDeploymentHostTrust(production),
+    run: runner,
     resolveSource: makeDeploymentGraphSourceResolver({
       environment: process.env,
       loadRustSource: (signal) => sourceLoader(signal),
@@ -61,15 +57,20 @@ const makeServices = Effect.fn("makeRemoteBackendDeploymentServices")(function* 
     store,
   });
   yield* Effect.addFinalizer(() => Effect.sync(() => deployment.dispose()));
-  return { deployment, profiles: makePersistedRemoteBackendRelayProfiles(store) };
+  return {
+    deployment,
+    management: makeRemoteBackendManagement({ store, run: runner }),
+    profiles: makePersistedRemoteBackendRelayProfiles(store),
+  };
 });
 
-/** Local-backend composition: deployment plus the persisted relay profile directory. */
+/** Local-backend composition: deployment, management and the persisted relay profile directory. */
 export const RemoteBackendDeploymentLive = Layer.unwrap(
   makeServices().pipe(
-    Effect.map(({ deployment, profiles }) =>
+    Effect.map(({ deployment, management, profiles }) =>
       Layer.mergeAll(
         Layer.succeed(RemoteBackendDeployment, deployment),
+        Layer.succeed(RemoteBackendManagement, management),
         Layer.succeed(RemoteBackendRelayProfiles, profiles),
       ),
     ),

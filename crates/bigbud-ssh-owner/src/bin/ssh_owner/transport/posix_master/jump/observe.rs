@@ -43,7 +43,9 @@ impl Route {
                         .admit(prior, self.generation)?
                         .connect(prior, deadline)?;
                     let endpoint = SocketAddr::new(pending.config.host, pending.config.port);
-                    Some(session::forward::open_forward(control, endpoint, deadline)?)
+                    Some(session::forward::open_forward(
+                        control, endpoint, deadline, false,
+                    )?)
                 }
                 (None, None) => None,
                 _ => return Err(UNAVAILABLE),

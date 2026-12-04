@@ -5,7 +5,11 @@ import { useEffect, useState } from "react";
 import "./FilePreview.editActions.css";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { isRecentFileSave, SAVED_CONFIRMATION_MS } from "./FilePreview.editActions.logic";
+import {
+  describeSaveProgress,
+  isRecentFileSave,
+  SAVED_CONFIRMATION_MS,
+} from "./FilePreview.editActions.logic";
 import type { FileEditDraft } from "./fileEditDrafts";
 
 interface FilePreviewEditActionsProps {
@@ -44,12 +48,14 @@ export function FilePreviewEditActions({
           // Remote saves are acknowledged by the host, not by local storage.
           saved: draft.remote ? "Saved to host" : "Saved",
           pending: "Unsaved",
-          saving: "Saving…",
+          saving: draft.progress ? describeSaveProgress(draft.progress) : "Saving…",
           error: "Save failed",
           conflict: "Conflict",
         }[draft.status];
+  // A large save shows its progress as text rather than behind the icon.
   const showSaveIcon =
     !readUnavailable &&
+    !draft.progress &&
     (draft.status === "saved" || draft.status === "saving" || draft.status === "pending");
   return (
     <>
@@ -67,7 +73,9 @@ export function FilePreviewEditActions({
                   : "text-xs text-muted-foreground"
         }
       >
-        {showSaveIcon ? (
+        {showSaveIcon && !editing ? (
+          <span className={draft.status === "saved" ? "sr-only" : undefined}>{status}</span>
+        ) : showSaveIcon ? (
           <Tooltip>
             <TooltipTrigger
               render={

@@ -1,8 +1,10 @@
 # Cross-Platform Thread Retention and Cleanup Plan
 
+> **Status: Implemented** (28 November 2026). Committed in `b1f3e1c828` (23 September 2026): `121_ThreadRetentionSelectionMode`, the `ThreadRetentionAgeCriterion` (`created` or last conversation activity) and progress UX. Hardening followed in `80faf6a947` (`153_ThreadRetentionRunExclusionCounts`).
+
 **Date:** 23 September, 2026
 
-**Status:** Proposed — implementation-ready; no application changes made
+**Earlier status:** Proposed — implementation-ready; no application changes made
 
 **Owner:** Implementation owner unassigned
 

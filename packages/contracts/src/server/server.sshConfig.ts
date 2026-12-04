@@ -13,6 +13,9 @@ export const ServerSshConfigHost = Schema.Struct({
   hostName: Schema.optional(TrimmedNonEmptyString),
   user: Schema.optional(TrimmedNonEmptyString),
   port: Schema.optional(TrimmedNonEmptyString),
+  /** `IdentityFile` paths from the alias's own block in the user's config, in order, with the home
+   * directory shown as `~`. Display only; absent for system config files. */
+  identityFiles: Schema.optional(Schema.Array(TrimmedNonEmptyString)),
   /** Effective host-key name from `HostKeyAlias`, for display only. */
   hostKeyAlias: Schema.optional(TrimmedNonEmptyString),
   /** Route kind such as `direct` or `via bastion`; never a credential path. */

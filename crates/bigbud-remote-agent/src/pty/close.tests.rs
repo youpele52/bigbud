@@ -45,9 +45,37 @@ fn spawn(name: &str, shell: &str, args: &[&str]) -> Spawned {
     }
 }
 
+/// `(comm, state, tty_nr)` from `/proc/<pid>/stat`. Linux reads `/proc` because BusyBox `ps`
+/// has neither `-p` nor `-t`; other hosts use `ps`. A Linux terminal is its `tty_nr`.
+fn proc_stat(pid: &str) -> Option<(String, String, String)> {
+    let raw = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let (head, tail) = raw.rsplit_once(')')?;
+    let fields = tail.split_whitespace().collect::<Vec<_>>();
+    let comm = head.split_once('(')?.1.to_owned();
+    Some((
+        comm,
+        (*fields.first()?).to_owned(),
+        (*fields.get(4)?).to_owned(),
+    ))
+}
+
+fn has_proc() -> bool {
+    Path::new("/proc/self/stat").exists()
+}
+
 fn tty_of(pid: u32) -> String {
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
+        if has_proc() {
+            let tty = proc_stat(&pid.to_string()).map(|(_, _, tty)| tty);
+            match tty {
+                Some(tty) if tty != "0" => return tty,
+                _ if Instant::now() >= deadline => return String::new(),
+                _ => {}
+            }
+            std::thread::sleep(Duration::from_millis(20));
+            continue;
+        }
         let output = Command::new("ps")
             .args(["-o", "tty=", "-p", &pid.to_string()])
             .output()
@@ -62,6 +90,21 @@ fn tty_of(pid: u32) -> String {
 
 /// Processes still attached to the terminal.
 fn left_on(tty: &str) -> String {
+    if has_proc() {
+        let mut left = Vec::new();
+        for entry in std::fs::read_dir("/proc").unwrap().flatten() {
+            let pid = entry.file_name().to_string_lossy().into_owned();
+            if !pid.bytes().all(|byte| byte.is_ascii_digit()) {
+                continue;
+            }
+            if let Some((comm, state, on)) = proc_stat(&pid)
+                && on == tty
+            {
+                left.push(format!("{pid} {state} {comm}"));
+            }
+        }
+        return left.join("\n");
+    }
     let output = Command::new("ps")
         .args(["-t", tty, "-o", "pid=,stat=,comm="])
         .output()
@@ -141,7 +184,8 @@ fn a_child_trapping_hup_and_term_is_killed_by_the_escalation() {
 
 #[test]
 fn closing_twice_and_closing_an_exited_pty_are_harmless() {
-    let spawned = spawn("twice", "/bin/sh", &["-c", "exit 0"]);
+    // A short sleep keeps the terminal alive long enough for `spawn` to read it.
+    let spawned = spawn("twice", "/bin/sh", &["-c", "sleep 0.5; exit 0"]);
     let _ = spawned
         .handle
         .wait_closed(Instant::now() + Duration::from_secs(5));

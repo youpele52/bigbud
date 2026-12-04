@@ -45,13 +45,8 @@ const reasonOf = (run: () => unknown) => {
 describe("production SSH owner profile derivation", () => {
   it("matches the cross-language preimage vector", () => {
     expect(
-      sshOwnerProfileDigest(
-        "desktop-packaged",
-        "/var/lib/bigbud",
-        "16777220",
-        "123456789",
-      ).toString("hex"),
-    ).toBe("4352f14d69f3d45c82c62495095c9cf90a216ccabf6845ffb23e0ed6cadbda78");
+      sshOwnerProfileDigest("desktop-packaged", "/var/lib/bigbud", "123456789").toString("hex"),
+    ).toBe("357ec6bd81d7d79ad1c2e59f46b3d1913187f6f2a80c6f9d0463790439805e2c");
   });
 
   it("derives a stable, kind-scoped binding from the canonical state directory", async () => {
@@ -145,41 +140,5 @@ describe("production SSH owner profile derivation", () => {
         }),
       ).toEqual(derived);
     }
-  });
-
-  it("accepts a fixture binding only for a gated dev build", async () => {
-    const directory = await stateDirectory();
-    const override = `bbso1:desktop-dev:${"b".repeat(64)}`;
-    const derived = deriveSshOwnerProfileBinding({
-      kind: "desktop-dev",
-      stateDirectory: directory,
-    });
-    expect(
-      deriveSshOwnerProfileBinding({
-        kind: "desktop-dev",
-        stateDirectory: directory,
-        environment: { [SSH_OWNER_PROFILE_BINDING_ENV]: override },
-        devFixtureGate: false,
-      }),
-    ).toEqual(derived);
-    const fixture = deriveSshOwnerProfileBinding({
-      kind: "desktop-dev",
-      stateDirectory: directory,
-      environment: { [SSH_OWNER_PROFILE_BINDING_ENV]: override },
-      devFixtureGate: true,
-    });
-    expect(fixture.digest).toEqual(Buffer.alloc(32, 0xbb));
-    expect(fixture.text).toBe(
-      encodeSshOwnerProfileBinding("desktop-dev", directory, fixture.digest),
-    );
-    // A gated packaged build still ignores the dev-only fixture value.
-    expect(
-      deriveSshOwnerProfileBinding({
-        kind: "desktop-packaged",
-        stateDirectory: directory,
-        environment: { [SSH_OWNER_PROFILE_BINDING_ENV]: override },
-        devFixtureGate: true,
-      }).digest,
-    ).not.toEqual(Buffer.alloc(32, 0xbb));
   });
 });

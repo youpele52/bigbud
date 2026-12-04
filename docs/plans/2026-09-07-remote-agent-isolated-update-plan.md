@@ -1,8 +1,10 @@
 # Remote-agent staged updates with isolated, generation-pinned runtimes
 
+> **Status: Implemented** (28 November 2026). Isolated staging and generation-pinned admission landed in `71fbf53347` (8 September 2026). Retirement reconciliation followed in `36b811db4a` (13 September), and automatic signed upgrades with readiness before admission in `9ceeb56e3e` (16 September). The "not implemented" note in section 12 is historical.
+
 ## 1. Metadata
 
-- **Status:** Ready for implementation — parent independent review completed (`ses_f872b2eb6ffexznIco6PpHfj4X`); mandatory corrections below are authoritative. No additional approval/delegation gate.
+- **Earlier status:** Ready for implementation — parent independent review completed (`ses_f872b2eb6ffexznIco6PpHfj4X`); mandatory corrections below are authoritative. No additional approval/delegation gate.
 - **Created:** 2026-09-07 00:26:09 +02:00
 - **Last modified:** 2026-09-07 03:38:00 +02:00
 - **Owner:** implementing agent; parent owns final independent implementation review.

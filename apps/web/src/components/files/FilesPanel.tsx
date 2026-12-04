@@ -19,6 +19,7 @@ import { useFilesPanelCodeAnnotation } from "./useFilesPanelCodeAnnotation";
 import { useFilesPanelEntryActionsUi } from "./FilesPanel.entryActions";
 import { renderFilesPanelTreeBody } from "./FilesPanel.body";
 import { FilesPanelRefreshCoordinator } from "./FilesPanelRefreshCoordinator";
+import { useFilesPanelNativeUploadRefresh } from "./FilesPanel.nativeUploadRefresh";
 import { useFilesPanelDirectoryLoader } from "./useFilesPanelDirectoryLoader";
 import { useFilesPanelSwipeNavigation } from "./useFilesPanelSwipeNavigation";
 import {
@@ -114,18 +115,21 @@ export const FilesPanelContent = memo(function FilesPanelContent({
       onEntriesRemoved: handleDirectoryEntriesRemoved,
       workspaceKey,
     });
+  const onNativeUploadStarted = useFilesPanelNativeUploadRefresh({
+    executionTargetId: activeWorkspaceExecutionTargetId,
+    workspaceRoot: activeWorkspaceRoot,
+    loadDirectory,
+  });
   const directoryStateByPathRef = useRef(directoryStateByPath);
   directoryStateByPathRef.current = directoryStateByPath;
   const { contextMenuState, openContextMenu, closeContextMenu } = useFilesPanelContextMenu();
-  const { navigateHistory, removePreviewIfMissing, restoreCurrentPreview } = useFilesPanelHistory({
+  const { navigation, removePreviewIfMissing, restoreCurrentPreview } = useFilesPanelHistory({
     workspaceKey,
     workspaceRoot: activeWorkspaceRoot,
     workspaceExecutionTargetId: activeWorkspaceExecutionTargetId,
   });
   const persistScrollPosition = useFilesPanelScrollPersistence(workspaceKey, previewPath);
 
-  const handleNavigateBack = useCallback(() => void navigateHistory(-1), [navigateHistory]);
-  const handleNavigateForward = useCallback(() => void navigateHistory(1), [navigateHistory]);
   const handlePreviewLoadError = useCallback(
     (error?: unknown) => {
       if (previewPath) void removePreviewIfMissing(previewPath, error);
@@ -189,12 +193,8 @@ export const FilesPanelContent = memo(function FilesPanelContent({
     (direction: -1 | 1) => canMoveFileHistory(activeHistory, direction),
     [activeHistory],
   );
-  const navigateFileHistory = useCallback(
-    (direction: -1 | 1) => void navigateHistory(direction),
-    [navigateHistory],
-  );
-  useFilesPanelAuxNavigation(panelContainerRef, canNavigateHistory, navigateFileHistory);
-  useFilesPanelSwipeNavigation(panelContainerRef, canNavigateHistory, navigateFileHistory);
+  useFilesPanelAuxNavigation(panelContainerRef, canNavigateHistory, navigation.byHistory);
+  useFilesPanelSwipeNavigation(panelContainerRef, canNavigateHistory, navigation.byHistory);
 
   useEffect(() => {
     if (!directoryNavigationRequest) return;
@@ -290,7 +290,10 @@ export const FilesPanelContent = memo(function FilesPanelContent({
       recovering: rootDirectoryState?.recovering,
       requestPending: rootDirectoryState?.requestPending,
       onRetryDirectory: handleRetryDirectory,
+      onNativeUploadStarted,
       error: rootDirectoryState?.error,
+      sshDetails: rootDirectoryState?.sshDetails,
+      executionTargetId: activeWorkspaceExecutionTargetId,
       entries: sortedRootEntries,
       pendingEntry: entryUi.pendingEntrySlot,
       workspaceRoot: activeWorkspaceRoot,
@@ -308,6 +311,7 @@ export const FilesPanelContent = memo(function FilesPanelContent({
     handleOpenFile,
     handleToggleDirectory,
     handleRetryDirectory,
+    onNativeUploadStarted,
     activeWorkspaceExecutionTargetId,
     openContextMenu,
     previewPath,
@@ -334,8 +338,8 @@ export const FilesPanelContent = memo(function FilesPanelContent({
       visible,
       headerActions: entryUi.headerActions,
       revealTreeSignal: entryUi.revealTreeSignal,
-      onNavigateBack: handleNavigateBack,
-      onNavigateForward: handleNavigateForward,
+      onNavigateBack: navigation.back,
+      onNavigateForward: navigation.forward,
       onClose: closePreview,
       onPreviewLoadError: handlePreviewLoadError,
       onScrollPositionChange: persistScrollPosition,
@@ -349,8 +353,7 @@ export const FilesPanelContent = memo(function FilesPanelContent({
     closePreview,
     contextMenuState,
     handleCreateCodeAnnotation,
-    handleNavigateBack,
-    handleNavigateForward,
+    navigation,
     handleSearchMatch,
     handlePreviewLoadError,
     previewPath,

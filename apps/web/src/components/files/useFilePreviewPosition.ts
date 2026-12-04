@@ -5,6 +5,7 @@ import {
   FILE_PREVIEW_LINE_HEIGHT,
   getPreviewScrollTop,
 } from "./FilePreview.logic";
+import { largeTextScrollTop } from "./FilePreview.largeText.logic";
 import { resolveFilePreviewScrollTop } from "./FilePreview.scroll.dom";
 import type { MarkdownFileViewMode } from "./FilePreview.scroll.logic";
 
@@ -13,6 +14,8 @@ interface FilePreviewPositionInput {
   readonly contents: string;
   readonly ready: boolean;
   readonly isMarkdownFile: boolean;
+  /** The bounded large-text view, whose scroll height is scaled past a browser limit. */
+  readonly large?: boolean;
   readonly mode: MarkdownFileViewMode;
   readonly totalLines: number;
   readonly targetLine?: number | undefined;
@@ -30,6 +33,7 @@ export function useFilePreviewPosition({
   contents,
   ready,
   isMarkdownFile,
+  large = false,
   mode,
   totalLines,
   targetLine,
@@ -65,24 +69,26 @@ export function useFilePreviewPosition({
       const line = clampPreviewTargetLine(requestedLine, totalLines);
       if (!container || line === null) return;
       cancelPendingRestore();
-      const top = isMarkdownFile
-        ? resolveFilePreviewScrollTop({
-            mode: mode,
-            anchor: {
-              sourceLine: line,
-              sourceStartLine: line,
-              sourceEndLine: line,
-              sourceProgress: 0,
-              viewportOffset: container.clientHeight / 2 - FILE_PREVIEW_LINE_HEIGHT,
-              scrollFraction: 0,
-              boundary: null,
-            },
-            container,
-            linesContainer: linesContainerRef.current,
-            markdownContent: markdownContentRef.current,
-            lineHeight: FILE_PREVIEW_LINE_HEIGHT,
-          })
-        : getPreviewScrollTop(line, totalLines, container.clientHeight);
+      const top = large
+        ? largeTextScrollTop(line, totalLines, container.clientHeight)
+        : isMarkdownFile
+          ? resolveFilePreviewScrollTop({
+              mode: mode,
+              anchor: {
+                sourceLine: line,
+                sourceStartLine: line,
+                sourceEndLine: line,
+                sourceProgress: 0,
+                viewportOffset: container.clientHeight / 2 - FILE_PREVIEW_LINE_HEIGHT,
+                scrollFraction: 0,
+                boundary: null,
+              },
+              container,
+              linesContainer: linesContainerRef.current,
+              markdownContent: markdownContentRef.current,
+              lineHeight: FILE_PREVIEW_LINE_HEIGHT,
+            })
+          : getPreviewScrollTop(line, totalLines, container.clientHeight);
       if (top !== null) container.scrollTo({ top, behavior: "smooth" });
     },
     [
@@ -90,6 +96,7 @@ export function useFilePreviewPosition({
       ready,
       cancelPendingRestore,
       isMarkdownFile,
+      large,
       linesContainerRef,
       markdownContentRef,
       mode,

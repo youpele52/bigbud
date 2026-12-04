@@ -5,9 +5,13 @@ import type { ServerThreadRetentionError } from "@bigbud/contracts/server/thread
 import { RemoteRuntimeUpdateSetupAuthority } from "@bigbud/contracts/server/rpc.remoteBackendUpdate.ts";
 import type { RemoteRuntimeUpdateError } from "@bigbud/contracts/server/remoteBackendUpdate.ts";
 import { ProviderProvisioningSetupAuthority } from "@bigbud/contracts/server/rpc.providerProvisioning.ts";
+import { TransferPeerAuthority } from "@bigbud/contracts/transfer/rpc.transferAuthority.ts";
+import type { TransferAuthorizationError } from "@bigbud/contracts/transfer/rpc.transferAuthority.ts";
 import type { ProviderProvisioningError } from "@bigbud/contracts/server/providerProvisioning.ts";
-import { RpcSerialization, RpcServer } from "effect/unstable/rpc";
+import { RpcSchema, RpcSerialization, RpcServer } from "effect/unstable/rpc";
 import type * as RpcMiddleware from "effect/unstable/rpc/RpcMiddleware";
+import { BrowserUploadPeerAuthority } from "@bigbud/contracts/transfer/rpc.browserUploadAuthority.ts";
+import type { BrowserUploadAuthorizationError } from "@bigbud/contracts/transfer/rpc.browserUploadAuthority.ts";
 
 const allowRetentionMutations: RpcMiddleware.RpcMiddleware<
   never,
@@ -22,6 +26,14 @@ const allowRuntimeUpdates: RpcMiddleware.RpcMiddleware<never, RemoteRuntimeUpdat
 const allowProviderProvisioning: RpcMiddleware.RpcMiddleware<
   never,
   ProviderProvisioningError,
+  never
+> = (effect) => effect;
+const allowTransferPeer: RpcMiddleware.RpcMiddleware<never, TransferAuthorizationError, never> = (
+  effect,
+) => effect;
+const allowBrowserUploadPeer: RpcMiddleware.RpcMiddleware<
+  never,
+  BrowserUploadAuthorizationError,
   never
 > = (effect) => effect;
 
@@ -45,17 +57,17 @@ interface BrowserWsRpcHarnessOptions {
   ) => ReadonlyArray<unknown> | undefined;
 }
 
-const STREAM_METHODS = new Set<string>([
-  WS_METHODS.gitRunStackedAction,
-  WS_METHODS.subscribeOrchestrationDomainEvents,
-  WS_METHODS.subscribeTerminalEvents,
-  WS_METHODS.subscribeTerminalSession,
-  WS_METHODS.subscribeServerConfig,
-  WS_METHODS.subscribeServerLifecycle,
-  WS_METHODS.subscribeThinkingActivityDeltas,
-]);
-
 const ALL_RPC_METHODS = Array.from(WsRpcGroup.requests.keys());
+
+/**
+ * Every `stream: true` RPC, read from the group: a stream answered as a unary `{}` crashes the
+ * RpcServer, whose connection-level Defect retires the client's socket as a protocol failure.
+ */
+const STREAM_METHODS = new Set<string>(
+  Array.from(WsRpcGroup.requests.values())
+    .filter((rpc) => RpcSchema.isStreamSchema(rpc.successSchema))
+    .map((rpc) => rpc._tag),
+);
 
 function normalizeRequest(tag: string, payload: unknown): NormalizedWsRpcRequestBody {
   if (payload && typeof payload === "object" && !Array.isArray(payload)) {
@@ -134,6 +146,8 @@ export class BrowserWsRpcHarness {
             Layer.succeed(ThreadRetentionMutationAuthorization, allowRetentionMutations),
             Layer.succeed(RemoteRuntimeUpdateSetupAuthority, allowRuntimeUpdates),
             Layer.succeed(ProviderProvisioningSetupAuthority, allowProviderProvisioning),
+            Layer.succeed(TransferPeerAuthority, allowTransferPeer),
+            Layer.succeed(BrowserUploadPeerAuthority, allowBrowserUploadPeer),
             Layer.succeed(RpcServer.Protocol, protocol),
           ),
         ),

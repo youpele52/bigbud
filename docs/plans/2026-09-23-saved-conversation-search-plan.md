@@ -1,8 +1,8 @@
 # Saved conversation search
 
-**Date:** 23 September, 2026
+> **Status: Implemented** (28 November 2026). Committed in `489bc25ed2` (23 September 2026) with migration `120_ProjectionMessageSearch`.
 
-**Status:** Implemented and validated
+**Date:** 23 September, 2026
 
 ## Repository evidence
 

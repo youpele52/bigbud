@@ -4,6 +4,7 @@ import {
   TERMINAL_FONT_SIZES,
   type UnifiedSettings,
 } from "@bigbud/contracts/settings";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -58,7 +59,11 @@ describe("GeneralSettingsPanel terminal group", () => {
 
   it("keeps General free of terminal settings, which live on their own page", () => {
     const markup = renderToStaticMarkup(<GeneralSettingsPanel />);
-    const terminalMarkup = renderToStaticMarkup(<TerminalSettingsPanel />);
+    const terminalMarkup = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}>
+        <TerminalSettingsPanel />
+      </QueryClientProvider>,
+    );
     const sections = sectionsOf(markup);
     const terminalSections = sectionsOf(terminalMarkup);
 
@@ -108,7 +113,12 @@ describe("GeneralSettingsPanel terminal group", () => {
       ["Run terminals in the background host (preview)", "Keep terminals running after quitting"],
       ["Terminal scroll speed", "Terminal fast scroll speed", "Full-screen app scroll speed"],
       ["Largest pasted file", "Clipboard requests from terminal programs"],
-      ["Detect when terminal agents finish", "Terminal agent hooks"],
+      [
+        "Detect when terminal agents finish",
+        "GitHub Copilot CLI hooks",
+        "OpenCode plugin",
+        "Terminal agent hooks",
+      ],
     ]);
     const sectionClasses = sections.map(
       ({ markup: section }) => section.match(/^<section class="([^"]+)"/)?.[1],

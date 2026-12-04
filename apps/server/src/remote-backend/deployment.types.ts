@@ -37,6 +37,15 @@ export type DeploymentRemoteRunner = ((
     },
     signal: AbortSignal,
   ) => Promise<DeploymentRemoteResult>;
+  /** Account-service control (`backend status|stop`) for one deployed authority. */
+  readonly backendControl?: (
+    scope: {
+      readonly executionTargetId: string;
+      readonly authorityId: string;
+      readonly action: "status" | "stop";
+    },
+    signal: AbortSignal,
+  ) => Promise<DeploymentRemoteResult>;
 };
 
 /** A signed graph selected for one target triple, pinned by its archive sha256. */

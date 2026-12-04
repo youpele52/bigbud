@@ -3,14 +3,12 @@ import { Effect, Layer } from "effect";
 import * as SqlClient from "effect/unstable/sql/SqlClient";
 import { spawn, execFileSync, type ChildProcess } from "node:child_process";
 import { chmod, copyFile, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
-import { createConnection, createServer } from "node:net";
+import { createServer } from "node:net";
 import { networkInterfaces } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { makeSqlitePersistenceLive } from "../../../persistence/Layers/Sqlite.ts";
-import type { PickerProofBoundTarget } from "../../../ssh/sshOwnerPickerProof.client.session.types.ts";
-import type { ProofOpencodeState } from "../../../ssh/sshOwnerPickerProof.codec.opencode.ts";
 import {
   resolveSshOwnerLaunchFacts,
   type SshOwnerTargetDescriptor,
@@ -144,6 +142,7 @@ export interface ExternalV2Target {
   readonly host: string;
   readonly port: number;
   readonly user: string;
+  readonly authMode?: "key" | "password";
   readonly identityFile: string;
   readonly knownHostsFile: string;
   readonly cwd: string;
@@ -165,6 +164,22 @@ export interface ProductionV2Options {
    * defaults after it, the key under `~/.ssh/keys/` and no `Port` when it is 22.
    */
   readonly userProfileLayout?: boolean;
+  /** Extra directives for the alias block (for example U28 `ForwardAgent yes`). */
+  readonly aliasExtraLines?: ReadonlyArray<string>;
+  /** U27: ProxyJump hop aliases (same key and pin file), in route order. */
+  readonly aliasHops?: ReadonlyArray<AliasHop>;
+  /** U27: name the single hop by `ProxyCommand ssh -q -W %h:%p <hop>` instead. */
+  readonly aliasHopViaProxyCommand?: boolean;
+  /** U33: write the alias home and config itself (target 0 as given; fixture root). */
+  readonly aliasWriter?: (root: string, target: LiveTarget) => Promise<AliasHome>;
+}
+
+type AliasHome = { readonly target: LiveTarget; readonly config: string };
+
+export interface AliasHop {
+  readonly alias: string;
+  readonly host: string;
+  readonly port: number;
 }
 
 export const LIVE_ALIAS = "bb-oc-alias";
@@ -179,6 +194,9 @@ async function asAlias(
   root: string,
   target: LiveTarget,
   userProfile = false,
+  extraLines: ReadonlyArray<string> = [],
+  hops: ReadonlyArray<AliasHop> = [],
+  viaProxyCommand = false,
 ): Promise<{ target: LiveTarget; config: string }> {
   const { descriptor } = target;
   const real = path.join(root, "alias-home-real");
@@ -234,6 +252,21 @@ async function asAlias(
       `  IdentityFile ${identityFile}`,
       "  IdentitiesOnly yes",
       `  UserKnownHostsFile ${knownHostsFile}`,
+      ...extraLines.map((line) => `  ${line}`),
+      ...(hops.length === 0
+        ? []
+        : viaProxyCommand
+          ? [`  ProxyCommand ssh -q -W %h:%p ${hops[0]!.alias}`]
+          : [`  ProxyJump ${hops.map((hop) => hop.alias).join(",")}`]),
+      ...hops.flatMap((hop) => [
+        `Host ${hop.alias}`,
+        `  HostName ${hop.host}`,
+        `  Port ${hop.port}`,
+        `  User ${descriptor.user}`,
+        `  IdentityFile ${identityFile}`,
+        "  IdentitiesOnly yes",
+        `  UserKnownHostsFile ${knownHostsFile}`,
+      ]),
       "",
     ].join("\n"),
     { mode: 0o600 },
@@ -263,15 +296,22 @@ export async function withProductionV2Owner<A>(
         targets.push(await startSshd(fixture.root, index, children));
     } else {
       binaryPath = executable.remoteBinary;
+      const authMode = executable.authMode ?? "key";
       targets.push({
         descriptor: {
-          targetId: `ssh:${new URLSearchParams({ host: executable.host, port: String(executable.port), user: executable.user, transport: "direct-ssh" })}`,
+          targetId: `ssh:${new URLSearchParams({
+            host: executable.host,
+            port: String(executable.port),
+            user: executable.user,
+            transport: "direct-ssh",
+            ...(authMode === "password" ? { auth: "password" } : {}),
+          })}`,
           kind: "structured",
           host: executable.host,
           port: executable.port,
           user: executable.user,
-          authMode: "key",
-          identityFile: executable.identityFile,
+          authMode,
+          identityFile: authMode === "password" ? "" : executable.identityFile,
           knownHostsFile: executable.knownHostsFile,
         },
         cwd: executable.cwd,
@@ -279,13 +319,23 @@ export async function withProductionV2Owner<A>(
       });
     }
     if (options.aliasFirstTarget) {
-      const alias = await asAlias(fixture.root, targets[0]!, options.userProfileLayout);
+      const alias = options.aliasWriter
+        ? await options.aliasWriter(fixture.root, targets[0]!)
+        : await asAlias(
+            fixture.root,
+            targets[0]!,
+            options.userProfileLayout,
+            options.aliasExtraLines,
+            options.aliasHops,
+            options.aliasHopViaProxyCommand,
+          );
       targets[0] = alias.target;
       aliasConfig = alias.config;
     }
-    const owner = fileURLToPath(
-      new URL("../../../../../../target/debug/bigbud-ssh-owner", import.meta.url),
-    );
+    // BIGBUD_TEST_SSH_OWNER_BIN: an owner built elsewhere (for example a clean snapshot tree).
+    const owner =
+      process.env.BIGBUD_TEST_SSH_OWNER_BIN ??
+      fileURLToPath(new URL("../../../../../../target/debug/bigbud-ssh-owner", import.meta.url));
     const facts = resolveSshOwnerLaunchFacts({
       stateDirectory: fixture.stateDirectory,
       opencodeV2Service: options.binding ?? { binaryPath },
@@ -312,41 +362,4 @@ export async function withProductionV2Owner<A>(
     for (const child of children) child.kill("SIGTERM");
     await fixture.dispose();
   }
-}
-
-export const refused = (port: number) =>
-  new Promise<void>((resolve, reject) => {
-    const socket = createConnection({ host: "127.0.0.1", port });
-    socket.setTimeout(1_000, () => socket.destroy(new Error("probe timed out")));
-    socket.once("error", reject);
-    socket.once("connect", () => {
-      socket.destroy();
-      resolve();
-    });
-  });
-
-export const info = (port: number, password?: string) =>
-  fetch(`http://127.0.0.1:${port}/api/info`, {
-    ...(password === undefined
-      ? {}
-      : {
-          headers: {
-            authorization: `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}`,
-          },
-        }),
-    signal: AbortSignal.timeout(2_000),
-  });
-
-/** Records each target's owner states without changing what the owner sees. */
-export function recording(bound: PickerProofBoundTarget, states: ProofOpencodeState[]) {
-  const record = (state: ProofOpencodeState) => {
-    states.push(state);
-    return state;
-  };
-  return Object.assign(Object.create(bound) as PickerProofBoundTarget, {
-    openOpencodeV2: async (...args: Parameters<PickerProofBoundTarget["openOpencodeV2"]>) =>
-      record(await bound.openOpencodeV2(...args)),
-    opencodeV2Status: async (...args: Parameters<PickerProofBoundTarget["opencodeV2Status"]>) =>
-      record(await bound.opencodeV2Status(...args)),
-  });
 }

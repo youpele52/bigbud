@@ -128,10 +128,14 @@ impl Stage {
         self.expire(now);
         let root_admitted = match &self.fixture_root {
             Some(root) => &binding.root == root,
-            None => binding
-                .root
-                .strip_prefix('/')
-                .is_some_and(|rest| !rest.is_empty() && normal_components(rest)),
+            // Production admits each save's own root, the remote root `/` included.
+            None => {
+                binding.root == "/"
+                    || binding
+                        .root
+                        .strip_prefix('/')
+                        .is_some_and(normal_components)
+            }
         };
         if binding.generation != self.generation || !root_admitted {
             return Err(StageError::BindingMismatch);

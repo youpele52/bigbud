@@ -82,7 +82,7 @@ export const dispatchRemoteWorkspaceTool = Effect.fn("dispatchRemoteWorkspaceToo
                 readSshOwnerProductionOwner,
                 input.targetId,
                 (owner) =>
-                  owner.indexProofWorkspace({
+                  owner.indexSshOwnerWorkspace({
                     executionTargetId: input.targetId,
                     workspaceRoot: input.workspaceRoot,
                   }),

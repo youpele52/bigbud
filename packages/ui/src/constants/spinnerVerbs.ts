@@ -10,6 +10,7 @@ export const SPINNER_VERBS = [
   "Actioning",
   "Actualizing",
   "Architecting",
+  "Aura farming",
   "Baking",
   "Beaming",
   "Beboppin'",

@@ -39,6 +39,8 @@ mod owner_storage;
 mod owner_terminal;
 #[cfg(any(unix, windows))]
 mod owner_trust;
+#[cfg(any(unix, windows))]
+mod ssh_unreachable;
 #[cfg(unix)]
 mod startup_bindings;
 #[cfg(unix)]
@@ -61,6 +63,8 @@ mod windows_dispatcher;
 mod windows_picker;
 #[cfg(windows)]
 mod windows_transport;
+#[cfg(unix)]
+mod workspace_root;
 
 #[cfg(any(unix, windows))]
 mod v1 {
@@ -129,7 +133,7 @@ fn run() -> RunResult<()> {
 
 #[cfg(unix)]
 fn main() -> ExitCode {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     if let Some(result) = transport::posix_master::maybe_run_password_helper() {
         return result;
     }

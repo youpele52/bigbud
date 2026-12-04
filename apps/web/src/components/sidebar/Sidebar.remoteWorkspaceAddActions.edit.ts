@@ -15,6 +15,7 @@ import {
   type RemoteWorkspaceDraft,
 } from "./Sidebar.remoteWorkspaces.logic";
 import { closeTerminalsForConnectionChange } from "./Sidebar.remoteWorkspaceAddActions.edit.terminals";
+import { normalizeSshWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 
 /** Unique, non-blank worktree paths from the bounded per-project read. */
 export function collectRemoteWorkspaceWorktreePaths(
@@ -108,7 +109,7 @@ export async function reconfigureRemoteWorkspaceWithApi(input: {
       projectId: input.projectId,
       title: input.title,
       ...executionTargets,
-      workspaceRoot: input.draft.workspaceRoot.trim(),
+      workspaceRoot: normalizeSshWorkspaceRoot(input.draft.workspaceRoot),
       expectedUpdatedAt: input.expectedUpdatedAt,
       verifiedWorktreePaths,
     });

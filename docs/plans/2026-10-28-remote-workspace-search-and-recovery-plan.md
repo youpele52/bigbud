@@ -1,6 +1,6 @@
 # Remote workspace file search and transient-error recovery
 
-Status: reopened after live failure. Local implementation and focused macOS checks passed, but the VPS is running an older Linux agent that does not contain the search fix. Deployment and live verification remain outstanding.
+> **Status: Implemented** (28 November 2026). The search and recovery changes were committed in `f8c6e9e37e0` (5 November 2026). The remote agent search was later rebuilt in Rust with symlink-safe traversal and case-insensitive matching (`97c6a959ff`, `0d6c359780`; `crates/bigbud-remote-agent/src/workspace/search.rs`), and that agent ships with current releases. The live VPS re-check that reopened this plan is not recorded.
 
 ## Goals
 

@@ -113,6 +113,11 @@ impl Fixture {
                         return Ok(());
                     };
                     session.dispatch(&mut channel, payload)?;
+                    // A completed `owner_shutdown` ends the session; returning
+                    // drops the profile lock and the owner process exits.
+                    if session.shutdown_requested {
+                        return Ok(());
+                    }
                 }
             }
         }

@@ -17,6 +17,7 @@ const CHANGED: &[u8] = b"BIGBUD_WORKSPACE_CHANGE_V1 ";
 // lstat without following the leaf; birth time falls back to ctime.
 const INFO_SCRIPT: &str = r#"
 [ ! -L "$target" ] || exit 3
+[ -x /usr/bin/python3 ] || exit 126
 exec /usr/bin/python3 -I -B -c 'import os, stat, sys
 try:
     s = os.lstat(sys.argv[1])
@@ -42,6 +43,7 @@ const RENAME_TAIL: &str = r#"
 if [ -e "$target" ]; then
   [ "$mode" = replace ] && [ -f "$source" ] && [ -f "$target" ] ||
     { printf 'BIGBUD_WORKSPACE_CHANGE_V1 3\n'; exit 0; }
+  [ -x /usr/bin/python3 ] || exit 126
   /usr/bin/python3 -I -B -c 'import os, sys; os.replace(sys.argv[1], sys.argv[2])' \
     "$source" "$target" || exit 1
   [ ! -e "$source" ] && [ -f "$target" ] || exit 1
@@ -182,9 +184,17 @@ fn denied(output: &process::Output) -> bool {
     output.status.code() == Some(3) && output.stdout.is_empty()
 }
 
+// 126 comes only from the python3 guard, before anything on the host changed.
+fn tool_missing(output: &process::Output) -> bool {
+    output.status.code() == Some(126) && output.stdout.is_empty()
+}
+
 fn decode_info(output: process::Output) -> Result<v1::WorkspaceEntryInfo, ErrorCode> {
     if denied(&output) {
         return Err(ErrorCode::WorkspacePathDenied);
+    }
+    if tool_missing(&output) {
+        return Err(ErrorCode::WorkspaceHostToolUnavailable);
     }
     match marker_fields(&output, INFO).as_deref() {
         Some(&[kind @ 1..=4, size, mtime_ms, birthtime_ms]) => Ok(v1::WorkspaceEntryInfo {
@@ -201,6 +211,9 @@ fn decode_info(output: process::Output) -> Result<v1::WorkspaceEntryInfo, ErrorC
 fn decode_change(output: process::Output) -> Result<v1::WorkspaceEntryChange, ErrorCode> {
     if denied(&output) {
         return Err(ErrorCode::WorkspacePathDenied);
+    }
+    if tool_missing(&output) {
+        return Err(ErrorCode::WorkspaceHostToolUnavailable);
     }
     match marker_fields(&output, CHANGED).as_deref() {
         Some(&[result @ 1..=4]) => Ok(v1::WorkspaceEntryChange {

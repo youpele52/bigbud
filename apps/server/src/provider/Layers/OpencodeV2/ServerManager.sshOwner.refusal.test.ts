@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 
-import { PickerProofOwnerError } from "../../../ssh/sshOwnerPickerProof.codec.wire.ts";
+import { SshOwnerClientOwnerError } from "../../../ssh/sshOwnerClient.codec.wire.ts";
 import { startOwnedV2Process } from "./ServerManager.child.ts";
 import { makeV2SshOwner, type V2SshOwnerClient } from "./ServerManager.sshOwner.ts";
 
@@ -19,7 +19,7 @@ it("surfaces a missing remote executable as its typed reason, not a cleanup fail
     },
     async opencodeV2Status() {
       // The owner settled the lease: no executable passed its guard.
-      throw new PickerProofOwnerError("providerExecutableUnavailable");
+      throw new SshOwnerClientOwnerError("providerExecutableUnavailable");
     },
     async closeOpencodeV2(lease) {
       return { lease, phase: "closed" };
@@ -45,7 +45,7 @@ it("surfaces a missing remote executable as its typed reason, not a cleanup fail
     (error: unknown) => error,
   );
   expect(opened).toBeDefined();
-  expect(failure).toBeInstanceOf(PickerProofOwnerError);
+  expect(failure).toBeInstanceOf(SshOwnerClientOwnerError);
   expect(failure).toMatchObject({ code: "providerExecutableUnavailable" });
   expect(spawnSpy).not.toHaveBeenCalled();
 });

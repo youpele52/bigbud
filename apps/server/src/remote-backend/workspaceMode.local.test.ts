@@ -128,6 +128,7 @@ describe.runIf(process.platform !== "win32")("workspace mode local store", () =>
     });
     expect(outcome).toEqual({
       kind: "refused",
+      code: "busy",
       reason: expect.stringContaining("idle: thread 't1' has an open terminal."),
     });
     expect(await f.localStore.inspect(f.workspace)).toMatchObject({
@@ -147,6 +148,7 @@ describe.runIf(process.platform !== "win32")("workspace mode local store", () =>
     });
     expect(outcome).toMatchObject({
       kind: "refused",
+      code: "not-holder",
       reason: expect.stringContaining("Only the backend"),
     });
   });

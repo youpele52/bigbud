@@ -140,17 +140,8 @@ export const controlCases = {
       ],
     ],
   ],
-  // Peer enrollment (T-peer / U9): public metadata only. Same request envelope
-  // shape as the golden codec's `request`/`reply` helpers.
-  proof_ensure_peer_coordinator_key: peerRequest(71, []),
-  proof_inspect_peer_host_key: peerRequest(72, [
-    [1, "w1.example.test"],
-    [2, 22],
-  ]),
-  proof_inspect_peer_host_key_other_port: peerRequest(72, [
-    [1, "w1.example.test"],
-    [2, 2222],
-  ]),
+  // Peer enrollment (T-peer / U9) replies: public metadata only. Same reply
+  // envelope shape as the golden codec's `reply` helper.
   proof_peer_coordinator_key: peerReply(45, [
     [1, `ssh-ed25519 ${PEER_PUBLIC_KEY}`],
     [2, `sha256:${"1".repeat(64)}`],

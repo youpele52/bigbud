@@ -152,7 +152,15 @@ impl Registry {
             if self.digests.get(&descriptor.target_id) != Some(&descriptor.digest()) {
                 return Err(ErrorCode::TargetMismatch);
             }
-            if request.target_generation != entry.generation {
+            // An empty generation is a first use by this writer (a reattached
+            // backend never saw this epoch's generation) and adopts the current
+            // one, which the reply reports. Refusing it here, in the grant phase
+            // whose reply carries no generation, left a reattached backend unable
+            // to learn it: every request failed `StaleGeneration` (W6 defect b).
+            // A named, different generation is still stale.
+            if !request.target_generation.is_empty()
+                && request.target_generation != entry.generation
+            {
                 return Err(ErrorCode::StaleGeneration);
             }
             // Re-validate the alias descriptor and the owner-side trust inputs on
@@ -164,11 +172,8 @@ impl Registry {
                     match verified {
                         Ok(config) => {
                             if entry.transport.is_none() {
-                                let transport = Transport::new_with_facts(
-                                    config,
-                                    &RouteFacts::default().with_production(),
-                                )
-                                .map_err(|_| ErrorCode::ConfigUnsupported)?;
+                                let transport =
+                                    production_transport(config, &descriptor, authority)?;
                                 entry.transport = Some(transport);
                                 entry.storage = None;
                             }
@@ -196,11 +201,7 @@ impl Registry {
             return Err(ErrorCode::OwnerUnavailable);
         }
         let authority = authority.ok_or(ErrorCode::ConfigUnsupported)?;
-        let transport = Transport::new_with_facts(
-            authority.bind(&descriptor)?,
-            &RouteFacts::default().with_production(),
-        )
-        .map_err(|_| ErrorCode::ConfigUnsupported)?;
+        let transport = production_transport(authority.bind(&descriptor)?, &descriptor, authority)?;
         let generation = random_token().map_err(|_| ErrorCode::OwnerUnavailable)?;
         let target_id = descriptor.target_id.clone();
         self.entries.insert(
@@ -263,11 +264,24 @@ impl Registry {
     /// Confirmed teardown of every cached target's live leases. The target
     /// identity, generation and snapshot stay, so a later request re-resolves
     /// the same target instead of being told its generation is stale.
+    /// Sum of [`super::Lanes::shutdown_counts`] over every cached target.
+    pub(crate) fn shutdown_counts(&self) -> (usize, usize) {
+        self.entries
+            .values()
+            .map(|entry| entry.lanes.shutdown_counts())
+            .fold((0, 0), |(m, l), (dm, dl)| (m + dm, l + dl))
+    }
+
     pub(crate) fn revoke_cached_lanes(&mut self) -> Result<(), ErrorCode> {
         let mut result = Ok(());
         for entry in self.entries.values_mut() {
-            if entry.transport.is_some() {
+            if let Some(transport) = &entry.transport {
+                entry.lanes.workspace_patch.clean_up(transport);
                 result = result.and(entry.lanes.revoke());
+                #[cfg(any(target_os = "macos", target_os = "linux"))]
+                {
+                    result = result.and(transport.retire_jump_route());
+                }
             }
         }
         result
@@ -278,14 +292,14 @@ impl Registry {
     pub(crate) fn has_uncertain_lanes(&self) -> bool {
         self.entries
             .values()
-            .any(|entry| entry.lanes.terminal_uncertain || entry.lanes.agent_close_uncertain)
+            .any(|entry| entry.lanes.terminals_unsettled() || entry.lanes.agent_close_uncertain)
     }
 
     /// A detached session cannot hand its 20-second reservation token to the
     /// next attached client.
     pub(crate) fn clear_preparations(&mut self) {
         for entry in self.entries.values_mut() {
-            entry.lanes.preparation = None;
+            entry.lanes.terminals.clear_reservations();
         }
     }
 
@@ -320,4 +334,53 @@ impl Registry {
             entry.storage = None;
         }
     }
+}
+
+/// A production target's transport, carrying the descriptor's credential need
+/// (password mode; an encrypted identity is detected by the transport itself).
+fn production_transport(
+    config: crate::transport::TransportConfig,
+    descriptor: &Descriptor,
+    authority: &TargetAuthority,
+) -> Result<Transport, ErrorCode> {
+    // U27: hops are bound first; a route destination admits its ProxyJump.
+    let hops = authority.bind_hops(descriptor, &config)?;
+    // U27 step 4: an alias destination carries its proxy approval gate.
+    let facts = match descriptor.kind {
+        super::descriptor::Kind::Alias => authority.alias_facts(&descriptor.target_id)?,
+        super::descriptor::Kind::Structured => RouteFacts::default().with_production(),
+    };
+    let facts = if hops.is_empty() {
+        facts
+    } else {
+        facts.with_jump()
+    };
+    #[cfg_attr(not(unix), allow(unused_mut))]
+    let mut transport =
+        Transport::new_with_facts(config, &facts).map_err(super::proxy::bind_code)?;
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    {
+        // Each hop keeps its own policy; agent forwarding stays off on hops.
+        let hops = hops
+            .into_iter()
+            .map(|(hop, facts)| Transport::new_with_facts(hop, &facts))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|_| ErrorCode::ConfigUnsupported)?;
+        transport.attach_jump_hops(hops);
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    if !hops.is_empty() {
+        return Err(ErrorCode::ConfigUnsupported);
+    }
+    #[cfg(unix)]
+    if descriptor.password {
+        transport.require_password_credential();
+    }
+    #[cfg(unix)]
+    if let Some(socket) = authority.forward_agent_socket() {
+        transport.bind_forward_agent(socket);
+    }
+    #[cfg(not(unix))]
+    let _ = (descriptor, authority);
+    Ok(transport)
 }

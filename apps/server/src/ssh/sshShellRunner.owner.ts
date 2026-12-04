@@ -1,30 +1,5 @@
-import type { PickerProofOwner } from "./sshOwnerPickerProof.client.ts";
-import type { ProofShellResult } from "./sshOwnerPickerProof.codec.shell.ts";
-
-/** Exact selected-owner capability for one authorized development workspace. */
-export interface SshShellOwnerAccess {
-  readonly targetId: string;
-  readonly workspaceRoot: string;
-  /** Only the already-authenticated owner session for this exact target. */
-  readonly withOwner: <A>(
-    targetId: string,
-    use: (owner: PickerProofOwner) => Promise<A>,
-    signal?: AbortSignal,
-  ) => Promise<A>;
-}
-
-export interface SshShellOwnerClient {
-  runProofThreadShell(
-    input: {
-      readonly workspaceRoot: string;
-      readonly cwd: string;
-      readonly threadId: string;
-      readonly command: string;
-      readonly timeoutMs: number;
-    },
-    signal?: AbortSignal,
-  ): Promise<ProofShellResult>;
-}
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
+import { isUnsentOwnerError } from "./sshOwnerClient.client.session.queue.ts";
 
 export const THREAD_SHELL_DEFAULT_TIMEOUT_MS = 30_000;
 export const THREAD_SHELL_MAX_TIMEOUT_MS = 120_000;
@@ -50,23 +25,27 @@ export function boundedTimeout(timeoutMs: number | null | undefined): number {
   return Math.max(1, Math.min(Math.floor(timeoutMs), THREAD_SHELL_MAX_TIMEOUT_MS));
 }
 
-/** Typed owner refusals as user-facing text; nothing is replayed. */
+/** Typed owner refusals as value-free user text (the web names the host); nothing is replayed. */
 export function ownerShellError(cause: unknown): string {
+  const host = SSH_HOST_PHRASE;
   if (cause instanceof Error && "code" in cause) {
     switch ((cause as { code?: unknown }).code) {
       case "shellTimedOut":
-        return "The remote shell command timed out. The owner lease was terminated and the command was not replayed.";
+        return `The command on ${host} timed out and was stopped. It was not run again.`;
       case "shellCancelled":
-        return "The remote shell command was cancelled for this thread. It was not replayed.";
+        return `The command on ${host} was cancelled. It was not run again.`;
       case "outcomeUnknown":
-        return "The remote shell outcome is unknown. The command was not replayed.";
+        return `bigbud could not confirm whether the command on ${host} finished. It was not run again; check its result.`;
       case "workspacePathDenied":
-        return "The remote shell workspace or cwd was refused by the owner.";
+        return `This SSH host refused the command's folder: it is missing, the SSH user cannot open it, or it is reached through a symlink.`;
       case "ownerUnavailable":
-        return "The SSH owner is unavailable. No legacy shell was started.";
+        // Sent before the owner was lost: the command may have run on the host.
+        return isUnsentOwnerError(cause)
+          ? `bigbud's SSH connection service is not running, so the command was not started on ${host}.`
+          : `bigbud's SSH connection service stopped while the command was running on ${host}. It was not run again; check its result before retrying.`;
       case "sessionQuota":
-        return "Too many remote shell commands are running on this SSH target. No command was started.";
+        return `Too many commands are running on ${host}. This one was not started.`;
     }
   }
-  return cause instanceof Error ? cause.message : "Failed to run shell command over the SSH owner.";
+  return cause instanceof Error ? cause.message : `The command could not be run on ${host}.`;
 }

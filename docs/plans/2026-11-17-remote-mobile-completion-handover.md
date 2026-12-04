@@ -1,7 +1,9 @@
 # Remote and mobile completion handover
 
+> **Status: Historical record** (28 November 2026). Handover snapshot from 17 November 2026. It is superseded by the [completion status report](../reports/2026-11-18-remote-mobile-completion-status.md) and the plans it tracks; do not start work from here.
+
 **Updated:** 17 November 2026
-**Status:** In progress. The native lease and managed proxy have strong isolated Linux evidence; end-to-end managed activation, recovery, and deployment qualification remain open.
+**Earlier status (17 November 2026):** In progress. The native lease and managed proxy have strong isolated Linux evidence; end-to-end managed activation, recovery, and deployment qualification remain open.
 **Purpose:** Give the next agent a single current entry point for continuing both plans.
 
 ## Source plans and evidence
@@ -13,6 +15,8 @@
 - [Mobile phone retest procedure](../validation/2026-11-13-mobile-phone-retest.md) records the physical-device qualification procedure.
 
 This document summarizes the current shared state. If this summary conflicts with a phase requirement or later dated evidence in a source plan, follow the source plan and latest evidence.
+
+**Decision (27 November 2026):** the remote backend is dropped on Windows clients. A Windows desktop app does not set up, open or relay a remote backend on a Linux server; the server and desktop shell refuse with "The remote backend isn't available on Windows yet." Windows remote hosts remain a non-goal. Windows client items are deferred, not failed; x86_64 items stay open.
 
 ## What is complete with bounded evidence
 
@@ -51,7 +55,7 @@ There is no production VPS deployment, release signing/publication, live provide
 3. **P6 terminal lifecycle:** finish the plan’s inventory, detach-versus-stop, diagnostics, bounded logging, disconnect/restart, and cross-client acceptance. Distinguish the completed controlled VM PTY proof from the remaining real-host cases.
 4. **P7 packaging and production backend:** complete the positive managed-service acquisition on a fresh immutable graph and fresh account using the actual owner/SQL context and managed channel. Finish full backend dependency/native closure, representative workload and resource measurements, update/drain/rollback, and fault recovery. Keep the custom Rust build-std result separate from official release toolchain certification.
 5. **P8 orchestration:** implement and validate durable scoped peer dispatch, follow, cancellation, and cross-host recovery on the P7 ownership and recovery model.
-6. **Delivery/platform gates:** complete pinned installer/script delivery and applicable Windows/native x64/OS-floor checks. Any release, public deployment, or provider credential use remains subject to the plan’s authorization boundaries.
+6. **Delivery/platform gates:** complete pinned installer/script delivery and applicable native x64/OS-floor checks. Windows client checks: Deferred: Windows clients dropped for the remote backend (decision 2026-11-27). Any release, public deployment, or provider credential use remains subject to the plan’s authorization boundaries.
 
 ### Mobile plan: P1–P6
 

@@ -1,16 +1,16 @@
 import * as Effect from "effect/Effect";
 import type { OpencodeV2ServiceBinding } from "./sshOwnerRemotePath.ts";
-import type { DevOpencodeV2ServiceRefusal } from "./sshOwnerDevRuntime.providerServices.ts";
+import type { SshOwnerOpencodeV2ServiceRefusal } from "./sshOwnerProviderServices.ts";
 import * as SqlClient from "effect/unstable/sql/SqlClient";
 
-import type { PickerProofOwner } from "./sshOwnerPickerProof.client.session.types.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.ts";
+import type { SshOwnerClientOwner } from "./sshOwnerClient.client.session.types.ts";
 import type { SshOwnerArtifact } from "./sshOwnerProductionArtifact.ts";
 import { sshOwnerProfileSurvivesLauncher } from "./sshOwnerProfileLifetime.ts";
 import type { SshOwnerProductionOwner } from "./sshOwnerProductionBoot.ts";
-import type { PickerProofBoundTarget } from "./sshOwnerPickerProof.client.session.types.ts";
+import type { SshOwnerClientBoundTarget } from "./sshOwnerClient.client.session.types.ts";
+import type { TargetBinding } from "./sshOwnerClient.client.session.bind.ts";
 import type { SshOwnerTargetDescriptor } from "./sshOwnerProductionClient.launch.ts";
-import { SshOwnerClientError, fromPickerProofError } from "./sshOwnerProductionClient.errors.ts";
+import { SshOwnerClientError, fromSshOwnerClientError } from "./sshOwnerProductionClient.errors.ts";
 import { assertSshOwnerHydrationAcknowledged } from "./sshOwnerProductionClient.hydration.ts";
 import {
   acquireSshOwnerLaunchGate,
@@ -18,16 +18,24 @@ import {
   newSshOwnerAttachCapability,
   readSshOwnerAttachmentDescriptor,
   writeSshOwnerAttachmentDescriptor,
-  type SshOwnerAttachmentDescriptor,
 } from "./sshOwnerProductionClient.attachment.ts";
 import {
-  attachSshOwnerProduction,
   classifyStartupError,
   resolveSshOwnerLaunchFacts,
   spawnSshOwnerProduction,
   type SshOwnerLaunchFacts,
 } from "./sshOwnerProductionClient.launch.ts";
 import { negotiateSshOwnerV1, SSH_OWNER_PROTOCOL } from "./sshOwnerProductionClient.negotiate.ts";
+import {
+  tryAttachForeignBindingOwner,
+  tryAttachSshOwnerProduction as tryAttach,
+} from "./sshOwnerProductionClient.reattach.ts";
+import {
+  measureSshOwnerArtifactIdentity,
+  waitForSshOwnerSocketGone,
+} from "./sshOwnerProductionClient.identity.ts";
+import { shutdownSshOwnerForDrain } from "./sshOwnerProductionClient.shutdown.ts";
+import type { OwnerShutdownReport } from "./sshOwnerClient.codec.ownerShutdown.ts";
 import type { SshOwnerHydrationSnapshot } from "./sshOwnerProductionHydration.ts";
 
 /**
@@ -50,17 +58,29 @@ export interface SshOwnerProductionHandle extends SshOwnerProductionOwner {
   /** Trusted OpenCode v2 executable this owner was launched with, if any. */
   readonly opencodeV2Service?: OpencodeV2ServiceBinding;
   /** Typed settings refusal when the configured v2 binding is unusable. */
-  readonly opencodeV2Refusal?: DevOpencodeV2ServiceRefusal;
+  readonly opencodeV2Refusal?: SshOwnerOpencodeV2ServiceRefusal;
   readonly state: () => SshOwnerOwnerState;
+  /** Optional verbs the owner announced in HelloAccepted (E4c review finding 16). */
+  readonly capabilities?: ReadonlySet<string>;
   /**
    * Binds one target on the shared owner (W3.7). Every request carries the
    * descriptor; grants are bound to that exact target and generation.
    */
-  target(descriptor: SshOwnerTargetDescriptor): PickerProofBoundTarget;
+  /**
+   * `binding` is required so no caller forgets its cancellation: pass the Effect/request
+   * signal (`{ signal }`), or `{ signal: undefined }` where none exists.
+   */
+  target(descriptor: SshOwnerTargetDescriptor, binding: TargetBinding): SshOwnerClientBoundTarget;
   /** U24 owner-wide peer enrollment and relay; no target is bound. */
-  readonly peer: PickerProofOwner["peerProduction"];
+  readonly peer: SshOwnerClientOwner["peerProduction"];
   /** Detach, or reap a non-surviving profile. Idempotent. */
   shutdown(): Effect.Effect<void>;
+  /** Upgrade drain: the owner closes every master and lease, then exits (never re-attached). */
+  shutdownForDrain(): Promise<OwnerShutdownReport>;
+  /** The owner's private verified-target record (owner-wide, read-only). */
+  listTrustedTargets(): Promise<ReadonlyArray<string>>;
+  /** U27 step 4 / U32 proxy command approvals (owner-wide). */
+  readonly proxyApprovals?: SshOwnerClientOwner["proxyApprovals"];
   onDeath(listener: () => void): () => void;
 }
 
@@ -71,6 +91,10 @@ export interface StartSshOwnerProductionInput {
   readonly deadlineMs?: number;
   readonly advertisedCapabilities?: ReadonlyArray<string>;
   readonly requiredCapabilities?: ReadonlyArray<string>;
+  /** Bound on waiting for a refused owner from another artifact to exit. */
+  readonly ownerExitWaitMs?: number;
+  /** Owner session reconciles only fresh-login data; never admits legacy pane ids. */
+  readonly freshLoginOnly?: boolean;
 }
 
 const clientError = (failure: SshOwnerClientError["failure"], message: string, cause?: unknown) =>
@@ -79,7 +103,7 @@ const clientError = (failure: SshOwnerClientError["failure"], message: string, c
 const surviving = sshOwnerProfileSurvivesLauncher;
 
 /** Production is per-target only: a single-target owner cannot serve this client. */
-const requireMultiTarget = (owner: PickerProofOwner) => {
+const requireMultiTarget = (owner: SshOwnerClientOwner) => {
   if (owner.multiTarget) return owner;
   throw clientError(
     "version-incompatible",
@@ -90,7 +114,7 @@ const requireMultiTarget = (owner: PickerProofOwner) => {
 function makeHandle(input: {
   artifact: SshOwnerArtifact;
   facts: SshOwnerLaunchFacts;
-  owner: PickerProofOwner;
+  owner: SshOwnerClientOwner;
   mode: "spawned" | "attached";
   releaseGate: () => Promise<void>;
   detachOwner: () => Promise<void>;
@@ -101,6 +125,8 @@ function makeHandle(input: {
   const unsubscribe = input.owner.onLost(() => {
     if (state === "dead") return;
     state = "dead";
+    // The gate names this backend's live PID: free it so a respawn can launch again.
+    void input.releaseGate().catch(() => undefined);
     for (const listener of listeners) listener();
   });
   const detach = async () => {
@@ -136,6 +162,9 @@ function makeHandle(input: {
     get targetGeneration() {
       return input.owner.targetGeneration;
     },
+    get capabilities() {
+      return input.owner.capabilities ?? new Set<string>();
+    },
     ...(input.facts.opencodeV2Service === undefined
       ? {}
       : { opencodeV2Service: input.facts.opencodeV2Service }),
@@ -143,8 +172,10 @@ function makeHandle(input: {
       ? {}
       : { opencodeV2Refusal: input.facts.opencodeV2Refusal }),
     state: () => state,
-    target: (descriptor) => input.owner.bindTarget(descriptor),
+    target: (descriptor, binding) => input.owner.bindTarget(descriptor, binding),
     peer: input.owner.peerProduction,
+    listTrustedTargets: () => input.owner.listTrustedTargets?.() ?? Promise.resolve([]),
+    ...(input.owner.proxyApprovals ? { proxyApprovals: input.owner.proxyApprovals } : {}),
     onDeath(listener) {
       if (state === "dead") {
         listener();
@@ -154,6 +185,19 @@ function makeHandle(input: {
       return () => listeners.delete(listener);
     },
     shutdown: () => shutdown,
+    async shutdownForDrain() {
+      state = "detached";
+      unsubscribe();
+      try {
+        return await shutdownSshOwnerForDrain({
+          owner: input.owner,
+          socketPath: input.facts.socketPath,
+          attachFile: input.facts.attachFile,
+        });
+      } finally {
+        await input.releaseGate();
+      }
+    },
     abortHydration: () => abortHydration,
     hydrate: (snapshot: SshOwnerHydrationSnapshot) =>
       Effect.try({
@@ -179,7 +223,7 @@ function makeHandle(input: {
 }
 
 function negotiate(
-  owner: PickerProofOwner,
+  owner: SshOwnerClientOwner,
   input: Pick<StartSshOwnerProductionInput, "advertisedCapabilities" | "requiredCapabilities">,
 ) {
   return negotiateSshOwnerV1({
@@ -195,47 +239,6 @@ function negotiate(
   });
 }
 
-async function tryAttach(
-  input: StartSshOwnerProductionInput,
-  descriptor: SshOwnerAttachmentDescriptor,
-): Promise<PickerProofOwner | undefined> {
-  try {
-    return await attachSshOwnerProduction({
-      profileBinding: input.facts.profileBinding,
-      profileScope: input.facts.stateDirectory,
-      ...(input.facts.target === undefined ? {} : { targetId: input.facts.target.targetId }),
-      sql: input.sql,
-      descriptor,
-    });
-  } catch (cause) {
-    const code = cause instanceof PickerProofOwnerError ? cause.code : "";
-    // No listener: the descriptor is stale. Only then may this backend spawn.
-    if (code === "ownerUnavailable") return undefined;
-    if (code === "profileMismatch") {
-      throw clientError(
-        "profile-mismatch",
-        "The live SSH owner reported a different profile binding; refusing the attachment.",
-        cause,
-      );
-    }
-    if (code === "operationDenied") {
-      throw clientError(
-        "attachment-refused",
-        "A live SSH owner refused this profile's attachment capability; refusing to spawn a second owner.",
-        cause,
-      );
-    }
-    if (code === "invalidOperands") {
-      throw clientError(
-        "attachment-invalid",
-        "The SSH owner attachment endpoint failed its private-path checks.",
-        cause,
-      );
-    }
-    throw classifyStartupError(cause);
-  }
-}
-
 /**
  * Attaches to the live, verified owner for this profile, or spawns exactly one.
  */
@@ -244,20 +247,34 @@ export const startOrAttachSshOwnerProduction = Effect.fn("startOrAttachSshOwnerP
     const { facts } = input;
     const descriptor = yield* Effect.tryPromise({
       try: () => readSshOwnerAttachmentDescriptor(facts.attachFile),
-      catch: (cause) => fromPickerProofError(cause),
+      catch: (cause) => fromSshOwnerClientError(cause),
     });
     if (descriptor?.socketPath === facts.socketPath) {
-      if (descriptor.profileBinding !== facts.profileBindingText) {
+      // A descriptor under another binding is probed, never refused unseen: after a
+      // reboot or a binding-format change it is usually stale and must not lock SSH out.
+      const attach =
+        descriptor.profileBinding === facts.profileBindingText
+          ? tryAttach
+          : tryAttachForeignBindingOwner;
+      const attached = yield* Effect.tryPromise({
+        try: async () =>
+          attach(input, descriptor, await measureSshOwnerArtifactIdentity(input.artifact.path)),
+        catch: (cause) => fromSshOwnerClientError(cause),
+      });
+      // A refused owner from another artifact must be gone before this backend spawns
+      // its own; one that does not exit is a typed refusal, never a second owner.
+      if (
+        attached === "artifact-mismatch" &&
+        !(yield* Effect.promise(() =>
+          waitForSshOwnerSocketGone(facts.socketPath, input.ownerExitWaitMs),
+        ))
+      ) {
         return yield* clientError(
-          "profile-mismatch",
-          "The SSH owner attach descriptor belongs to a different profile; refusing to adopt it.",
+          "artifact-mismatch",
+          "A live SSH owner from another bigbud installation refused this backend and did not exit. Quit the other bigbud and retry.",
         );
       }
-      const attached = yield* Effect.tryPromise({
-        try: () => tryAttach(input, descriptor),
-        catch: (cause) => fromPickerProofError(cause),
-      });
-      if (attached) {
+      if (attached && attached !== "artifact-mismatch") {
         negotiate(attached, input);
         requireMultiTarget(attached);
         return makeHandle({
@@ -279,7 +296,7 @@ export const startOrAttachSshOwnerProduction = Effect.fn("startOrAttachSshOwnerP
 
     const releaseGate = yield* Effect.tryPromise({
       try: () => acquireSshOwnerLaunchGate(facts.directory, facts.lockFile),
-      catch: (cause) => fromPickerProofError(cause),
+      catch: (cause) => fromSshOwnerClientError(cause),
     });
     const capability = newSshOwnerAttachCapability();
     const spawned = yield* Effect.tryPromise({
@@ -292,11 +309,12 @@ export const startOrAttachSshOwnerProduction = Effect.fn("startOrAttachSshOwnerP
           ...(facts.target === undefined ? {} : { targetId: facts.target.targetId }),
           sql: input.sql,
           ...(input.deadlineMs === undefined ? {} : { deadlineMs: input.deadlineMs }),
+          ...(input.freshLoginOnly ? { freshLoginOnly: true } : {}),
         }),
       catch: (cause) => classifyStartupError(cause),
     }).pipe(
       Effect.tapError(() => Effect.promise(() => releaseGate())),
-      Effect.mapError((cause) => fromPickerProofError(cause)),
+      Effect.mapError((cause) => fromSshOwnerClientError(cause)),
     );
     // Every failure after the spawn reaps the exact child (bounded) before the
     // typed error surfaces, so a failed start never leaves an owner running.
@@ -323,10 +341,10 @@ export const startOrAttachSshOwnerProduction = Effect.fn("startOrAttachSshOwnerP
         } catch (cause) {
           await reapBounded(() => spawned.retireSpawned());
           await releaseGate();
-          throw fromPickerProofError(cause);
+          throw fromSshOwnerClientError(cause);
         }
       },
-      catch: (cause) => fromPickerProofError(cause),
+      catch: (cause) => fromSshOwnerClientError(cause),
     });
   },
 );
@@ -351,6 +369,7 @@ export const startProductionOwnerForBoot = (input: {
   readonly profile: Parameters<typeof resolveSshOwnerLaunchFacts>[0];
   readonly binding?: Parameters<typeof resolveSshOwnerLaunchFacts>[1];
   readonly sql: SqlClient.SqlClient;
+  readonly freshLoginOnly?: boolean;
 }): Effect.Effect<SshOwnerProductionHandle, SshOwnerClientError> =>
   Effect.gen(function* () {
     const facts = yield* Effect.try({
@@ -358,11 +377,12 @@ export const startProductionOwnerForBoot = (input: {
         input.binding === undefined
           ? resolveSshOwnerLaunchFacts(input.profile)
           : resolveSshOwnerLaunchFacts(input.profile, input.binding),
-      catch: (cause) => fromPickerProofError(cause),
+      catch: (cause) => fromSshOwnerClientError(cause),
     });
     return yield* startOrAttachSshOwnerProduction({
       artifact: input.artifact,
       facts,
       sql: input.sql,
+      ...(input.freshLoginOnly ? { freshLoginOnly: true } : {}),
     });
   });

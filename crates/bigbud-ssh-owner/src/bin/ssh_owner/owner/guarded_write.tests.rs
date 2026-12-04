@@ -4,13 +4,16 @@
 mod apply;
 #[path = "guarded_write.test_support.rs"]
 mod support;
+// The terminal fence's recovery runs through the same owner test support.
+#[path = "terminal.fence.tests.rs"]
+mod terminal_fence;
 
 use super::*;
 use crate::{
     owner::{Pipe, Request},
     v1::{
-        ProofStorageResult, ProofWorkspaceGuardedWriteAbort, ProofWorkspaceGuardedWriteBegin,
-        ProofWorkspaceGuardedWriteChunk, ProofWorkspaceGuardedWriteCommit, Reply, frame::Payload,
+        Reply, StorageResult, WorkspaceGuardedWriteAbort, WorkspaceGuardedWriteBegin,
+        WorkspaceGuardedWriteChunk, WorkspaceGuardedWriteCommit, frame::Payload,
     },
 };
 use prost::Message;
@@ -42,7 +45,7 @@ fn grants_bind_packets_and_lost_commit_ack_does_not_allow_another_commit() -> Te
 
     let valid = grant(&mut owner, 3, chunk(&binding, &lease));
     let mut altered = valid.clone();
-    if let Some(Operation::ProofWorkspaceGuardedWriteChunk(packet)) = &mut altered.operation {
+    if let Some(Operation::WorkspaceGuardedWriteChunk(packet)) = &mut altered.operation {
         packet.data.push(b'!');
     }
     assert_error(
@@ -109,7 +112,7 @@ fn disconnect_and_rebind_clear_drafts_without_evicting_finalized_ids() -> TestRe
     let pending = fixture.binding("pending");
     let pending_lease = begin_lease(&mut owner, 4, &pending)?;
     let disconnect = grant(&mut owner, 5, Operation::Disconnect(Empty {}));
-    let ack = frames([Payload::ProofStorageResult(ProofStorageResult {
+    let ack = frames([Payload::ProofStorageResult(StorageResult {
         request_id: disconnect.request_id.clone(),
         seq: 2,
         committed: true,
@@ -136,7 +139,7 @@ fn disconnect_and_rebind_clear_drafts_without_evicting_finalized_ids() -> TestRe
     );
 
     let connect = grant(&mut owner, 7, Operation::Connect(Empty {}));
-    let ack = frames([Payload::ProofStorageResult(ProofStorageResult {
+    let ack = frames([Payload::ProofStorageResult(StorageResult {
         request_id: connect.request_id.clone(),
         seq: 3,
         committed: true,
@@ -167,7 +170,7 @@ fn disconnect_and_rebind_clear_drafts_without_evicting_finalized_ids() -> TestRe
         ErrorCode::OperationDenied,
     );
     let lease = begin_lease(&mut owner, 14, &pending)?;
-    let abort = Operation::ProofWorkspaceGuardedWriteAbort(ProofWorkspaceGuardedWriteAbort {
+    let abort = Operation::WorkspaceGuardedWriteAbort(WorkspaceGuardedWriteAbort {
         binding: Some(pending.clone()),
         lease: lease.clone(),
     });
@@ -202,7 +205,7 @@ fn disconnect_and_rebind_clear_drafts_without_evicting_finalized_ids() -> TestRe
 
 #[test]
 fn maximum_chunk_and_binding_fit_the_client_frame() -> TestResult {
-    let binding = ProofWorkspaceGuardedWriteBinding {
+    let binding = WorkspaceGuardedWriteBinding {
         operation_id: "a".repeat(128),
         workspace_root: format!("/{}", "b".repeat(4096)),
         relative_path: "c".repeat(4096),
@@ -210,7 +213,7 @@ fn maximum_chunk_and_binding_fit_the_client_frame() -> TestResult {
         attempted_sha256: vec![2; 32],
         body_bytes: Some(512 * 1024),
     };
-    let operation = Operation::ProofWorkspaceGuardedWriteChunk(ProofWorkspaceGuardedWriteChunk {
+    let operation = Operation::WorkspaceGuardedWriteChunk(WorkspaceGuardedWriteChunk {
         binding: Some(binding),
         lease: vec![3; 40],
         offset: 512 * 1024 - 48 * 1024,
@@ -234,19 +237,19 @@ fn maximum_chunk_and_binding_fit_the_client_frame() -> TestResult {
 fn wire_tags_and_optional_empty_body_match_contract() {
     for (operation, tag) in [
         (
-            Operation::ProofWorkspaceGuardedWriteBegin(ProofWorkspaceGuardedWriteBegin::default()),
+            Operation::WorkspaceGuardedWriteBegin(WorkspaceGuardedWriteBegin::default()),
             0xba,
         ),
         (
-            Operation::ProofWorkspaceGuardedWriteChunk(ProofWorkspaceGuardedWriteChunk::default()),
+            Operation::WorkspaceGuardedWriteChunk(WorkspaceGuardedWriteChunk::default()),
             0xc2,
         ),
         (
-            Operation::ProofWorkspaceGuardedWriteCommit(ProofWorkspaceGuardedWriteCommit::default()),
+            Operation::WorkspaceGuardedWriteCommit(WorkspaceGuardedWriteCommit::default()),
             0xca,
         ),
         (
-            Operation::ProofWorkspaceGuardedWriteAbort(ProofWorkspaceGuardedWriteAbort::default()),
+            Operation::WorkspaceGuardedWriteAbort(WorkspaceGuardedWriteAbort::default()),
             0xd2,
         ),
     ] {
@@ -261,7 +264,7 @@ fn wire_tags_and_optional_empty_body_match_contract() {
     }
     let reply = Reply {
         outcome: Some(Outcome::ProofWorkspaceGuardedWriteStage(
-            ProofWorkspaceGuardedWriteStage {
+            WorkspaceGuardedWriteStage {
                 outcome: Some(result::Outcome::ValidatedNotDispatched(Empty {})),
             },
         )),
@@ -269,9 +272,9 @@ fn wire_tags_and_optional_empty_body_match_contract() {
     };
     assert_eq!(reply.encode_to_vec(), [0xa2, 2, 2, 0x1a, 0]);
     assert_eq!(
-        ProofWorkspaceGuardedWriteBinding {
+        WorkspaceGuardedWriteBinding {
             body_bytes: Some(0),
-            ..ProofWorkspaceGuardedWriteBinding::default()
+            ..WorkspaceGuardedWriteBinding::default()
         }
         .encode_to_vec(),
         [0x30, 0]

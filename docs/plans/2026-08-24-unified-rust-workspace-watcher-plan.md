@@ -1,7 +1,9 @@
 # Unified Rust Workspace Watcher Implementation Plan
 
+> **Status: Implemented** (28 November 2026). `bigbud-workspace-watch` landed on 25 August 2026 (`5fa33decd2`). The Phase 6 packaged-watcher smoke gate now runs in `ci.yml` and `release-desktop-build.yml`, and releases up to v0.4.1-beta.2 have shipped through it. Windows clients are no longer a target for the remote backend.
+
 **Date:** 24 August, 2026
-**Status:** Source implementation complete; Phase 6 external release gate blocked
+**Earlier status:** Source implementation complete; Phase 6 external release gate blocked
 **Owner:** bigbud team
 
 ## Summary

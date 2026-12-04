@@ -2,7 +2,7 @@ use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
 
 use super::*;
-use crate::v1::{ProofDeploymentAction, ProofDeploymentActionKind, ProofDeploymentPinnedFile};
+use crate::v1::{DeploymentAction, DeploymentPinnedFile, ProofDeploymentActionKind};
 
 const ROOT: &str = "/tmp/bigbud-picker-linux-step/deployment-graphs";
 const REQUEST: &str = "2e789a0b-6e7b-411b-8d34-4107f1c18902";
@@ -12,8 +12,8 @@ fn digest(byte: char) -> String {
     std::iter::repeat_n(byte, 64).collect()
 }
 
-fn action(kind: ProofDeploymentActionKind) -> ProofDeploymentAction {
-    ProofDeploymentAction {
+fn action(kind: ProofDeploymentActionKind) -> DeploymentAction {
+    DeploymentAction {
         request_id: REQUEST.into(),
         kind: kind as i32,
         install_name: INSTALL.into(),
@@ -26,7 +26,7 @@ fn action(kind: ProofDeploymentActionKind) -> ProofDeploymentAction {
         enable_boot: false,
         node_path: "bin/node".into(),
         entry_path: "app/entry.mjs".into(),
-        pins: vec![ProofDeploymentPinnedFile {
+        pins: vec![DeploymentPinnedFile {
             path: "bin/node".into(),
             sha256: digest('d'),
         }],

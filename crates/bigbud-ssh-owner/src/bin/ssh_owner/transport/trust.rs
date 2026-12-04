@@ -199,7 +199,16 @@ impl Transport {
     }
 
     fn configured_trust(&self) -> Option<ConfiguredTrust<'_>> {
-        let policy = self.policy.as_ref()?;
+        let Some(policy) = self.policy.as_ref() else {
+            // A production structured target names the user's real
+            // `known_hosts`: like OpenSSH, match its host lines among every
+            // other record. Only the disposable fixture store is single-record.
+            return self.facts.production().then(|| ConfiguredTrust {
+                first_user: Some(self.config.known_hosts.as_path()),
+                other_user: &[],
+                global: &[],
+            });
+        };
         Some(ConfiguredTrust {
             first_user: policy.known_hosts.as_deref(),
             other_user: &policy.additional_user_known_hosts,

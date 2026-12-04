@@ -1,16 +1,13 @@
 import { createOrganizationNotifications } from "../lib/organizationNotifications.delivery";
 import {
-  BUILT_IN_CHATS_PROJECT_ID,
   type ThreadId,
   type ServerLifecycleWelcomePayload,
   type ThinkingActivityDeltaEvent,
 } from "@bigbud/contracts";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNavigate, useLocation } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { toastManager } from "../components/ui/toast";
-import { resolveAndPersistPreferredEditor } from "../models/editor";
 import { readNativeApi } from "../rpc/nativeApi";
 import { setOrchestrationDeliveryLifecycle } from "../rpc/orchestrationDeliveryState";
 import { handleDeliveryApplicationFailure } from "./-__root.delivery-failure";
@@ -20,15 +17,12 @@ import {
 } from "./-__root.delivery-routing";
 import {
   getServerConfig,
-  getServerConfigUpdatedNotification,
-  ServerConfigUpdatedNotification,
   useServerConfig,
-  useServerConfigUpdatedSubscription,
   useServerSettings,
   useServerWelcomeSubscription,
 } from "../rpc/serverState";
-import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useDisconnectedExecutionTargetsSync } from "../hooks/useDisconnectedExecutionTargetsSync";
+import { useSshConnectionStatesSync } from "../hooks/useSshConnectionStatesSync";
 import { useStore } from "../stores/main";
 import { useThreadSelectionStore } from "../stores/thread";
 import { useThinkingStreamStore } from "../stores/thinkingStream/thinkingStream.store";
@@ -38,7 +32,6 @@ import { migrateLocalSettingsToServer, persistServerSettings } from "../hooks/us
 import { mirrorFileAccessLevelToServer } from "../hooks/useSettings.fileAccessMirror";
 import { probeFileAccessOnStartup } from "../hooks/useSettings.fileAccessProbe";
 import { migrateHiddenComposerProvidersToServer } from "../hooks/useSettings.storage";
-import { resolveNewChatOptions } from "../hooks/useHandleNewThread";
 import { createEventRouterRecovery } from "./-__root.recovery";
 import { resolveSelectedThreadIdFromPath } from "./-__root.bounded-bootstrap";
 import { createAsyncOperationQueue } from "./-__root.recovery.serial";
@@ -47,11 +40,21 @@ import { TerminalLimitDialog } from "../components/terminal/TerminalLimitDialog"
 import { emitTerminalWorkActivity } from "../notifications/terminalWorkEvents";
 import {
   resolveStartupRouteIntent,
+  requireStartupBootstrap,
   restoreStartupContext,
   runCoalescedStartupFreshChat,
   validateStartupRestorationCandidate,
 } from "./-__root.startup-restoration";
 import { markRestoredThreadRoute } from "../stores/remoteAccess/threadNavigationIntent";
+import { useNavigationRevision } from "./-__root.navigation-revision";
+import { startIndependentStartupDraft } from "./-__root.startup-fresh-draft";
+import { useServerConfigNotifications } from "./-__root.config-notifications";
+import {
+  runStartupRestoration,
+  isStartupRetryCurrent,
+  StartupRetryNotice,
+  type StartupRetry,
+} from "./-__root.startup-retry";
 
 /** Subscribes to orchestration/terminal events and applies them to the client store; renders only the terminal limit dialog. */
 export function EventRouter({ ownedThreadId }: { ownedThreadId?: ThreadId } = {}) {
@@ -75,12 +78,12 @@ export function EventRouter({ ownedThreadId }: { ownedThreadId?: ThreadId } = {}
   );
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { handleNewThread } = useHandleNewThread();
   const pathname = useLocation({ select: (loc) => loc.pathname });
   const readPathname = useEffectEvent(() => pathname);
   const restorationRunIdRef = useRef(0);
+  const [startupFailure, setStartupFailure] = useState<StartupRetry | null>(null);
+  const navigationRevision = useNavigationRevision();
   const freshChatInFlightRef = useRef<{ promise: Promise<void>; runId: number } | null>(null);
-  const seenServerConfigUpdateIdRef = useRef(getServerConfigUpdatedNotification()?.id ?? 0);
   const disposedRef = useRef(false);
   const bootstrapBoundedRef = useRef<(threadId: ThreadId | null) => Promise<void>>(
     async () => undefined,
@@ -93,8 +96,7 @@ export function EventRouter({ ownedThreadId }: { ownedThreadId?: ThreadId } = {}
 
   const handleWelcome = useEffectEvent((payload: ServerLifecycleWelcomePayload | null) => {
     if (!payload) return;
-
-    void (async () => {
+    const runRestoration = async () => {
       if (ownsThread) {
         await bootstrapBoundedRef.current(readOwnedThreadId());
         return;
@@ -102,105 +104,67 @@ export function EventRouter({ ownedThreadId }: { ownedThreadId?: ThreadId } = {}
 
       const runId = ++restorationRunIdRef.current;
       const launchPathname = readPathname();
+      const launchRevision = navigationRevision.current;
       const isCurrent = () =>
         !disposedRef.current &&
+        navigationRevision.current === launchRevision &&
         restorationRunIdRef.current === runId &&
         readPathname() === launchPathname;
       migrateLocalSettingsToServer();
       mirrorFileAccessLevelToServer();
       probeFileAccessOnStartup();
       const api = readNativeApi();
-      if (!api) {
-        return;
-      }
+      if (!api) return;
       // Startup opens threads without a user action: the remote gate never auto-reconnects them.
       const launchIntent = resolveStartupRouteIntent(launchPathname);
       if (launchIntent.kind === "explicit-thread") markRestoredThreadRoute(launchIntent.threadId);
-      await restoreStartupContext({
-        pathname: launchPathname,
-        bootstrapProjectId: payload.bootstrapProjectId ?? null,
-        bootstrapThreadId: payload.bootstrapThreadId ?? null,
-        persistedThreadId: useUiStateStore.getState().lastActiveThreadId,
-        bootstrap: (threadId) => bootstrapBoundedRef.current(threadId),
-        validate: (candidate) => validateStartupRestorationCandidate({ api, candidate }),
-        clearPersistedThread: () => useUiStateStore.getState().setLastActiveThreadId(null),
+      await runStartupRestoration({
         isCurrent,
-        navigateToThread: async (threadId) => {
-          if (!isCurrent()) return;
-          markRestoredThreadRoute(threadId);
-          await navigate({ to: "/$threadId", params: { threadId }, replace: true });
-        },
-        startFreshChat: async () => {
-          await runCoalescedStartupFreshChat({
-            inFlight: freshChatInFlightRef,
-            isCurrent,
+        onFailure: () =>
+          setStartupFailure({
+            pathname: launchPathname,
+            revision: launchRevision,
             runId,
-            start: () =>
-              handleNewThread(BUILT_IN_CHATS_PROJECT_ID, resolveNewChatOptions(), {
-                shouldActivate: isCurrent,
+            retry: () => {
+              if (isCurrent()) void run();
+            },
+          }),
+        start: () =>
+          restoreStartupContext({
+            pathname: launchPathname,
+            bootstrapProjectId: payload.bootstrapProjectId ?? null,
+            bootstrapThreadId: payload.bootstrapThreadId ?? null,
+            persistedThreadId: useUiStateStore.getState().lastActiveThreadId,
+            bootstrap: (threadId) => bootstrapBoundedRef.current(threadId),
+            validate: (candidate) => validateStartupRestorationCandidate({ api, candidate }),
+            clearPersistedThread: () => useUiStateStore.getState().setLastActiveThreadId(null),
+            isCurrent,
+            navigateToThread: async (threadId) => {
+              if (!isCurrent()) return;
+              markRestoredThreadRoute(threadId);
+              await navigate({ to: "/$threadId", params: { threadId }, replace: true });
+            },
+            startFreshChat: () =>
+              runCoalescedStartupFreshChat({
+                inFlight: freshChatInFlightRef,
+                isCurrent,
+                runId,
+                start: () =>
+                  startIndependentStartupDraft({
+                    isCurrent,
+                    navigate: (threadId) =>
+                      navigate({ to: "/$threadId", params: { threadId }, replace: true }),
+                  }),
               }),
-          });
-        },
+          }),
       });
-    })().catch(() => undefined);
+    };
+    const run = () => {
+      setStartupFailure(null);
+      return runRestoration().catch(() => undefined);
+    };
+    void run();
   });
-
-  const handleServerConfigUpdated = useEffectEvent(
-    (notification: ServerConfigUpdatedNotification | null) => {
-      if (!notification) return;
-
-      const { id, payload, source } = notification;
-      if (id <= seenServerConfigUpdateIdRef.current) {
-        return;
-      }
-      seenServerConfigUpdateIdRef.current = id;
-      if (source !== "keybindingsUpdated") {
-        return;
-      }
-
-      const issue = payload.issues.find((entry) => entry.kind.startsWith("keybindings."));
-      if (!issue) {
-        toastManager.add({
-          type: "success",
-          title: "Keybindings updated",
-          description: "Keybindings configuration reloaded successfully.",
-        });
-        return;
-      }
-
-      toastManager.add({
-        type: "warning",
-        title: "Invalid keybindings configuration",
-        description: issue.message,
-        actionProps: {
-          children: "Open keybindings.json",
-          onClick: () => {
-            const api = readNativeApi();
-            if (!api) {
-              return;
-            }
-
-            void Promise.resolve(serverConfig ?? api.server.getConfig())
-              .then((config) => {
-                const editor = resolveAndPersistPreferredEditor(config.availableEditors);
-                if (!editor) {
-                  throw new Error("No available editors found.");
-                }
-                return api.shell.openInEditor(config.keybindingsConfigPath, editor);
-              })
-              .catch((error) => {
-                toastManager.add({
-                  type: "error",
-                  title: "Unable to open keybindings file",
-                  description:
-                    error instanceof Error ? error.message : "Unknown error opening file.",
-                });
-              });
-          },
-        },
-      });
-    },
-  );
 
   const handleThinkingDelta = useEffectEvent((event: ThinkingActivityDeltaEvent) => {
     if (!readThinkingStreamingEnabled()) {
@@ -266,7 +230,9 @@ export function EventRouter({ ownedThreadId }: { ownedThreadId?: ThreadId } = {}
     const deliveryBaselineAbort = new AbortController();
     const bootstrapBounded = async (nextSelectedThreadId: ThreadId | null): Promise<void> => {
       selectedThreadId = nextSelectedThreadId;
-      await eventRecovery.runBoundedRecovery("bootstrap", selectedThreadId, () => disposed);
+      await requireStartupBootstrap(
+        eventRecovery.runBoundedRecovery("bootstrap", selectedThreadId, () => disposed),
+      );
     };
     bootstrapBoundedRef.current = bootstrapBounded;
 
@@ -382,11 +348,28 @@ export function EventRouter({ ownedThreadId }: { ownedThreadId?: ThreadId } = {}
   ]);
 
   useDisconnectedExecutionTargetsSync();
+  useSshConnectionStatesSync();
   useServerWelcomeSubscription(handleWelcome);
   // A backend restart without a reload: panes reattach only, never respawn (§14).
   useEffect(trackTerminalServerRun, []);
-  useServerConfigUpdatedSubscription(handleServerConfigUpdated);
+  useServerConfigNotifications(serverConfig);
 
   // Hosts `promptTerminalLimit` for this renderer.
-  return <TerminalLimitDialog />;
+  return (
+    <>
+      <TerminalLimitDialog />
+      <StartupRetryNotice
+        failure={
+          isStartupRetryCurrent(
+            startupFailure,
+            pathname,
+            navigationRevision.current,
+            restorationRunIdRef.current,
+          )
+            ? startupFailure
+            : null
+        }
+      />
+    </>
+  );
 }

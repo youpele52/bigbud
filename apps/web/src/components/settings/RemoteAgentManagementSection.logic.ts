@@ -3,6 +3,7 @@ import type { ServerRemoteAgentRuntimeSummary } from "@bigbud/contracts/server/s
 import type { AppCheckStatus } from "../../lib/checkStatus";
 import { resolveWorkspaceExecutionTargetId } from "../../lib/providerExecutionTargets";
 import type { Project } from "../../models/types";
+import { sshHostKey } from "../remote/SshHostDisplayName.logic";
 import { parseRemoteExecutionTarget } from "../sidebar/Sidebar.remoteWorkspaces.logic";
 
 /** Connection evidence the Settings card reads from the remote access store; never opens SSH. */
@@ -33,38 +34,63 @@ function hostLabel(target: string): string {
   return parsed.port ? `${destination}:${parsed.port}` : destination;
 }
 
+function isTargetConnected(target: string, state: RemoteAgentHostConnectionState): boolean {
+  return (
+    state.disconnectedExecutionTargetIds[target] !== true &&
+    (state.verifiedExecutionTargetIds[target] === true || target in state.remoteConnections)
+  );
+}
+
 /**
- * Every saved remote host (agent and Direct SSH), deduplicated by workspace target. Connected
- * hosts come first, then by host name; disconnected hosts sort last.
+ * The target a host's actions use when its workspaces were saved with several (agent and Direct
+ * SSH, or different auth): a connected one first, then the remote agent, then the stable order.
+ */
+function representativeTarget(
+  targets: ReadonlyArray<string>,
+  state: RemoteAgentHostConnectionState,
+): string {
+  const rank = (target: string) =>
+    (isTargetConnected(target, state) ? 0 : 2) +
+    (parseRemoteExecutionTarget(target)?.remoteTransport === "agent" ? 0 : 1);
+  return targets.toSorted(
+    (left, right) => rank(left) - rank(right) || left.localeCompare(right),
+  )[0]!;
+}
+
+/**
+ * Every saved remote host exactly once, keyed by `user@host:port` (the SSH config alias for alias
+ * targets) across every target form its workspaces use. Connected hosts come first, then by host
+ * name; disconnected hosts sort last.
  */
 export function buildRemoteAgentHosts(
   projects: ReadonlyArray<Project>,
   state: RemoteAgentHostConnectionState,
 ): RemoteAgentHost[] {
-  const byTarget = new Map<string, Project[]>();
+  const byHost = new Map<string, { targets: Set<string>; projects: Project[] }>();
   for (const project of projects) {
     if (project.deletingAt) continue;
     const target = resolveWorkspaceExecutionTargetId(project);
-    if (!target || !parseRemoteExecutionTarget(target)) continue;
-    const existing = byTarget.get(target);
-    if (existing) existing.push(project);
-    else byTarget.set(target, [project]);
+    const key = target ? sshHostKey(target) : null;
+    if (!target || key === null) continue;
+    const entry = byHost.get(key) ?? { targets: new Set<string>(), projects: [] };
+    entry.targets.add(target);
+    entry.projects.push(project);
+    byHost.set(key, entry);
   }
-  const hosts = [...byTarget].map(([target, hostProjects]): RemoteAgentHost => {
+  const hosts = [...byHost.values()].map((entry): RemoteAgentHost => {
+    const targets = [...entry.targets];
+    const target = representativeTarget(targets, state);
     const parsed = parseRemoteExecutionTarget(target)!;
     const verified =
       state.verifiedExecutionTargetIds[target] === true ||
       state.executionTargetChecks[target]?.status === "verified";
-    const connected =
-      state.disconnectedExecutionTargetIds[target] !== true &&
-      (state.verifiedExecutionTargetIds[target] === true || target in state.remoteConnections);
     return {
       target,
       hostName: parsed.host,
       hostLabel: hostLabel(target),
       transport: parsed.remoteTransport,
-      projects: hostProjects,
-      connected,
+      projects: entry.projects,
+      connected: targets.some((candidate) => isTargetConnected(candidate, state)),
       hasConnectedOverSsh: verified,
       agentVersion: state.remoteConnections[target]?.currentVersion ?? null,
     };

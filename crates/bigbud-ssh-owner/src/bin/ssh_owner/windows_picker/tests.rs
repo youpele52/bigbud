@@ -2,12 +2,13 @@
 
 use std::{cell::Cell, collections::VecDeque};
 
+mod shutdown;
 mod storage;
 
 use super::*;
 use crate::{
     owner_trust::Observation,
-    v1::{ApproveTrust, Empty, Hello, ListFolders, ProofStorageSnapshot, TrustState},
+    v1::{ApproveTrust, Empty, Hello, ListFolders, StorageSnapshot, TrustState},
 };
 
 const TARGET: &str = "picker-target";
@@ -16,11 +17,11 @@ const PROFILE: &[u8] = b"windows-fixture-profile";
 #[test]
 fn windows_password_denial_precedes_dispatch_and_is_never_auth() {
     assert_eq!(
-        password_denial(&Operation::ProofUnlockSyntheticPosixPassword(Empty {})),
+        password_denial(&Operation::UnlockPosixPassword(Empty {})),
         Some(ErrorCode::WindowsPasswordUnsupported)
     );
     for operation in [
-        Operation::InspectTrust(Empty {}),
+        Operation::InspectTrust(crate::v1::InspectTrust::default()),
         Operation::Connect(Empty {}),
         Operation::ListFolders(ListFolders { path: None }),
     ] {
@@ -64,6 +65,8 @@ impl TrustTransport for FakeTransport {
             key_type: "test-key".into(),
             fingerprint: "test-fingerprint".into(),
             jump_leg: 0,
+            jump_legs: 0,
+            jump_host: String::new(),
         })
     }
 
@@ -99,7 +102,7 @@ fn start(disconnected: bool) -> (Session<FakeTransport>, Wire, HelloAccepted) {
     let mut wire = Wire {
         input: VecDeque::from([
             Payload::Hello(hello()),
-            Payload::ProofStorageSnapshot(ProofStorageSnapshot {
+            Payload::ProofStorageSnapshot(StorageSnapshot {
                 writer_epoch: "writer".into(),
                 target_id: TARGET.into(),
                 seq: 6,
@@ -135,7 +138,7 @@ fn request(accepted: &HelloAccepted, id: u8, operation: Operation) -> Request {
     }
 }
 
-fn issue(session: &mut Session<FakeTransport>, wire: &mut Wire, req: &Request) -> ProofGrantReply {
+fn issue(session: &mut Session<FakeTransport>, wire: &mut Wire, req: &Request) -> GrantReply {
     session
         .dispatch(wire, Payload::ProofGrantRequest(req.clone()))
         .expect("dispatch grant request");
@@ -209,7 +212,11 @@ fn rejects_unsupported_hello_before_transport_or_storage() {
 #[test]
 fn grants_and_execution_refuse_unsupported_operations_and_wrong_bindings() {
     let (mut session, mut wire, accepted) = start(false);
-    let mut req = request(&accepted, 1, Operation::InspectTrust(Empty {}));
+    let mut req = request(
+        &accepted,
+        1,
+        Operation::InspectTrust(crate::v1::InspectTrust::default()),
+    );
     req.target_id.push('X');
     let wrong_target = req.clone();
     req.target_id = TARGET.into();
@@ -218,22 +225,10 @@ fn grants_and_execution_refuse_unsupported_operations_and_wrong_bindings() {
     for denied in [
         wrong_target,
         wrong_epoch,
-        request(
-            &accepted,
-            2,
-            Operation::ProofOpenTerminal(Default::default()),
-        ),
-        request(
-            &accepted,
-            3,
-            Operation::ProofAgentProxyOpen(Default::default()),
-        ),
-        request(
-            &accepted,
-            4,
-            Operation::ProofWorkspaceRead(Default::default()),
-        ),
-        request(&accepted, 5, Operation::ProofSampleHealth(Empty {})),
+        request(&accepted, 2, Operation::OpenTerminal(Default::default())),
+        request(&accepted, 3, Operation::AgentProxyOpen(Default::default())),
+        request(&accepted, 4, Operation::WorkspaceRead(Default::default())),
+        request(&accepted, 5, Operation::SampleHealth(Empty {})),
     ] {
         let refusal = issue(&mut session, &mut wire, &denied);
         assert_eq!(refusal.error, ErrorCode::OperationDenied as i32);
@@ -282,7 +277,11 @@ fn approval_revalidates_the_exact_observation_and_consumes_challenge_on_failure(
         let inspect = grant(
             session,
             wire,
-            request(&accepted, id, Operation::InspectTrust(Empty {})),
+            request(
+                &accepted,
+                id,
+                Operation::InspectTrust(crate::v1::InspectTrust::default()),
+            ),
         );
         let Outcome::Trust(observation) = invoke(session, wire, inspect) else {
             panic!("expected a trust challenge");
@@ -290,6 +289,7 @@ fn approval_revalidates_the_exact_observation_and_consumes_challenge_on_failure(
         assert_eq!(observation.fingerprint, "test-fingerprint");
         Operation::ApproveTrust(ApproveTrust {
             challenge: observation.challenge,
+            jump_leg: None,
         })
     };
     let approval = prepare(&mut session, &mut wire, 1);
@@ -301,6 +301,7 @@ fn approval_revalidates_the_exact_observation_and_consumes_challenge_on_failure(
             2,
             Operation::ApproveTrust(ApproveTrust {
                 challenge: vec![99],
+                jump_leg: None,
             }),
         ),
     );

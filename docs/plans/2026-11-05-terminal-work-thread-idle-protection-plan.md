@@ -1,7 +1,8 @@
 # Keep threads with terminal work out of automatic idle moves
 
+> **Status: Implemented** (28 November 2026). Committed in `221a81f1e8` (5 November 2026), "Keep threads active while terminal programs are running". Live harness, UI and cross-platform checks are not recorded.
+
 **Date:** 5 November, 2026
-**Status:** Implemented — focused automated validation complete; live harness/UI and cross-platform qualification not performed
 **Owner:** Terminal idle-protection implementer, coordinated with the older-thread wall-clock aging owner
 
 ## Summary

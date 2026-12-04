@@ -14,7 +14,7 @@ import {
 } from "@bigbud/contracts";
 import { Duration, Effect, FileSystem, Path, Scope, Stream } from "effect";
 
-import { hasSameShortcutContext, isSameKeybindingRule } from "./keybindings.compiler";
+import { hasOverlappingShortcutContext, isSameKeybindingRule } from "./keybindings.compiler";
 
 const LEGACY_COMMAND_PALETTE_RULE: KeybindingRule = {
   key: "mod+k",
@@ -25,7 +25,7 @@ const LEGACY_COMMAND_PALETTE_RULE: KeybindingRule = {
 const DEFAULT_COMMAND_PALETTE_RULE: KeybindingRule = {
   key: "mod+p",
   command: "commandPalette.toggle",
-  when: "!terminalFocus",
+  when: "!terminalFocus || isMac",
 };
 
 const LEGACY_CHAT_NEW_LOCAL_RULE: KeybindingRule = {
@@ -49,7 +49,6 @@ const LEGACY_OPEN_FAVORITE_EDITOR_RULE: KeybindingRule = {
 const DEFAULT_OPEN_FAVORITE_EDITOR_RULE: KeybindingRule = {
   key: "mod+shift+o",
   command: "editor.openFavorite",
-  when: "!terminalFocus",
 };
 
 const LEGACY_DUPLICATE_CHAT_NEW_RULE: KeybindingRule = {
@@ -61,8 +60,70 @@ const LEGACY_DUPLICATE_CHAT_NEW_RULE: KeybindingRule = {
 const DEFAULT_PROJECT_OPEN_RULE: KeybindingRule = {
   key: "mod+o",
   command: "project.open",
-  when: "!terminalFocus",
+  when: "!terminalFocus || isMac",
 };
+
+const FOCUSED_TERMINAL_DEFAULT_MIGRATIONS: ReadonlyArray<
+  readonly [KeybindingRule, KeybindingRule]
+> = [
+  [
+    { key: "mod+j", command: "terminal.toggle" },
+    { key: "mod+j", command: "terminal.toggle", when: "!terminalFocus || isMac" },
+  ],
+  [
+    { key: "mod+b", command: "sidebar.toggle" },
+    { key: "mod+b", command: "sidebar.toggle", when: "!terminalFocus || isMac" },
+  ],
+  [
+    { key: "mod+g", command: "git.toggle", when: "!terminalFocus" },
+    { key: "mod+g", command: "git.toggle", when: "!terminalFocus || isMac" },
+  ],
+  [
+    { key: "mod+shift+g", command: "diff.toggle", when: "!terminalFocus" },
+    { key: "mod+shift+g", command: "diff.toggle" },
+  ],
+  [
+    { key: "mod+shift+b", command: "browser.toggle", when: "!terminalFocus" },
+    { key: "mod+shift+b", command: "browser.toggle" },
+  ],
+  [
+    { key: "mod+shift+e", command: "files.toggle", when: "!terminalFocus" },
+    { key: "mod+shift+e", command: "files.toggle" },
+  ],
+  [
+    { key: "alt+mod+b", command: "rightPanel.toggle", when: "!terminalFocus" },
+    { key: "alt+mod+b", command: "rightPanel.toggle", when: "!terminalFocus || isMac" },
+  ],
+  [
+    { key: "mod+t", command: "rightPanel.newTab", when: "!terminalFocus" },
+    { key: "mod+t", command: "rightPanel.newTab", when: "!terminalFocus || isMac" },
+  ],
+  [
+    { key: "mod+p", command: "commandPalette.toggle", when: "!terminalFocus" },
+    { key: "mod+p", command: "commandPalette.toggle", when: "!terminalFocus || isMac" },
+  ],
+  [
+    { key: "mod+l", command: "chat.focus", when: "!terminalFocus" },
+    { key: "mod+l", command: "chat.focus", when: "!terminalFocus || isMac" },
+  ],
+  [
+    { key: "mod+shift+n", command: "notes.toggle", when: "!terminalFocus" },
+    { key: "mod+shift+n", command: "notes.toggle" },
+  ],
+  [
+    { key: "mod+shift+s", command: "sidecar.toggle", when: "!terminalFocus" },
+    { key: "mod+shift+s", command: "sidecar.toggle" },
+  ],
+  [
+    { key: "mod+shift+t", command: "planCard.toggle", when: "!terminalFocus" },
+    { key: "mod+shift+t", command: "planCard.toggle" },
+  ],
+  [{ key: "mod+o", command: "project.open", when: "!terminalFocus" }, DEFAULT_PROJECT_OPEN_RULE],
+  [
+    { key: "mod+shift+o", command: "editor.openFavorite", when: "!terminalFocus" },
+    { key: "mod+shift+o", command: "editor.openFavorite" },
+  ],
+];
 
 const LEGACY_TERMINAL_SPLIT_RULE: KeybindingRule = {
   key: "mod+shift+g",
@@ -92,7 +153,11 @@ function migrateLegacyDefaultShortcut(rule: KeybindingRule): KeybindingRule {
   if (isSameKeybindingRule(rule, LEGACY_DUPLICATE_CHAT_NEW_RULE)) {
     return DEFAULT_PROJECT_OPEN_RULE;
   }
-  return rule;
+  return (
+    FOCUSED_TERMINAL_DEFAULT_MIGRATIONS.find(([legacy]) =>
+      isSameKeybindingRule(rule, legacy),
+    )?.[1] ?? rule
+  );
 }
 
 type SerializeWrite = <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
@@ -139,7 +204,7 @@ export function makeSyncDefaultKeybindingsOnStartup(input: {
       }
 
       const customConfig = runtimeConfig.keybindings.map(migrateLegacyDefaultShortcut);
-      const didMigrateLegacyCommandPaletteShortcut = runtimeConfig.keybindings.some(
+      const didMigrateDefaultShortcut = runtimeConfig.keybindings.some(
         (entry, index) => !isSameKeybindingRule(entry, customConfig[index] ?? entry),
       );
       const existingCommands = new Set(customConfig.map((entry) => entry.command));
@@ -156,7 +221,7 @@ export function makeSyncDefaultKeybindingsOnStartup(input: {
           continue;
         }
         const conflictingEntry = customConfig.find((entry) =>
-          hasSameShortcutContext(entry, defaultRule),
+          hasOverlappingShortcutContext(entry, defaultRule),
         );
         if (conflictingEntry) {
           shortcutConflictWarnings.push({
@@ -181,7 +246,7 @@ export function makeSyncDefaultKeybindingsOnStartup(input: {
         });
       }
 
-      if (missingDefaults.length === 0 && !didMigrateLegacyCommandPaletteShortcut) {
+      if (missingDefaults.length === 0 && !didMigrateDefaultShortcut) {
         yield* input.invalidateResolvedConfigCache;
         return;
       }

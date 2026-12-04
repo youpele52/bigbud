@@ -8,6 +8,9 @@ rust-version.workspace = true
 [dependencies]
 anyhow.workspace = true
 bigbud-protocol = { path = "../bigbud-protocol" }
+bigbud-terminal-hooks = { path = "../bigbud-terminal-hooks" }
+
+bigbud-transfer = { path = "../bigbud-transfer" }
 bigbud-workspace-watch = { path = "../bigbud-workspace-watch" }
 # ripgrep's library crates back workspace search (approved; see the system-wide search plan).
 grep-matcher = "0.1.9"
@@ -15,6 +18,7 @@ grep-regex = "0.1.14"
 grep-searcher = { version = "0.1.17", default-features = false }
 ignore = "0.4.34"
 sha2.workspace = true
+socket2 = "0.6.5"
 serde_json.workspace = true
 serde_core.workspace = true
 thiserror.workspace = true

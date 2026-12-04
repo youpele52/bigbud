@@ -1,6 +1,6 @@
-import type { PickerProofReconciliation } from "./sshOwnerPickerProof.client.session.types.ts";
-import type { PickerProofHydratedStorage } from "./sshOwnerPickerProof.client.session.types.ts";
-import { digestSshOwnerReconciliation } from "./sshOwnerPickerProof.codec.reconciliation.ts";
+import type { SshOwnerClientReconciliation } from "./sshOwnerClient.client.session.types.ts";
+import type { SshOwnerClientHydratedStorage } from "./sshOwnerClient.client.session.types.ts";
+import { digestSshOwnerReconciliation } from "./sshOwnerClient.codec.reconciliation.ts";
 import { SshOwnerClientError } from "./sshOwnerProductionClient.errors.ts";
 import type { SshOwnerHydrationSnapshot } from "./sshOwnerProductionHydration.ts";
 
@@ -27,10 +27,10 @@ export interface SshOwnerHydrationAck {
    */
   readonly targetId?: string;
   readonly snapshot: SshOwnerHydrationSnapshot;
-  readonly storage: PickerProofHydratedStorage | undefined;
+  readonly storage: SshOwnerClientHydratedStorage | undefined;
   readonly aliasDescriptor: Uint8Array | undefined;
   /** Present when the owner completed the production reconciliation round. */
-  readonly reconciliation?: PickerProofReconciliation | undefined;
+  readonly reconciliation?: SshOwnerClientReconciliation | undefined;
   /** The exact set the owner acknowledged, for the freshness comparison. */
   readonly acknowledgedSnapshot?: SshOwnerHydrationSnapshot | undefined;
 }
@@ -91,7 +91,7 @@ export function assertSshOwnerHydrationAcknowledged(input: SshOwnerHydrationAck)
 }
 
 function assertReconciled(
-  reconciliation: PickerProofReconciliation,
+  reconciliation: SshOwnerClientReconciliation,
   snapshot: SshOwnerHydrationSnapshot,
   acknowledgedSnapshot: SshOwnerHydrationSnapshot | undefined,
 ): void {

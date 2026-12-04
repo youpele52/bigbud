@@ -1,0 +1,91 @@
+syntax = "proto3";
+
+package bigbud.ssh_owner.v1;
+
+// U27 step 4 / U32: approved proxy commands and config-changing `Match exec`
+// (Request 200–203, Reply 111–112, ErrorCode 83–85). All four verbs are
+// owner-wide: an alias whose config needs an approval does not bind as a
+// target until it is approved, so inspection names the alias itself.
+//
+// An "other" `ProxyCommand` (anything but `nc %h %p` or the `ssh -W` jump
+// form) or an applicable `Match exec` is never run until approved once per
+// (target alias, kind, exact command text after `%` expansion, absolute
+// executable path, SHA-256 of that executable). The owner resolves the first
+// word itself on its fixed search list, and admits only a regular file that is
+// not group- or world-writable and at most 64 MiB. Records live owner-side in
+// `<state>/ssh-owner/proxy-approvals` (0700 directory, 0600 file). Any change
+// of text, path or digest needs a new approval.
+//
+// An approved `ProxyCommand` is the route's connector: OpenSSH runs it with
+// its own `sh -c`, the resolved absolute executable in place of the first
+// word, the owner's fixed environment and the request deadline. An approved
+// `Match exec` runs with stdin and stdout closed for at most 5 s, and only its
+// exit status is used.
+//
+// Other directives that change routing or trust and have no approval form are
+// refused with `ERROR_CODE_DIRECTIVE_REFUSED`; the directive name travels in
+// the inspection (`ProxyCommandApproval.refused_directive`), never on `Error`.
+
+enum ProxyCommandKind {
+  PROXY_COMMAND_KIND_UNSPECIFIED = 0;
+  PROXY_COMMAND_KIND_PROXY_COMMAND = 1;
+  PROXY_COMMAND_KIND_MATCH_EXEC = 2;
+}
+
+enum ProxyApprovalState {
+  PROXY_APPROVAL_STATE_UNSPECIFIED = 0;
+  // Nothing in this alias's config needs an approval (or all are approved).
+  PROXY_APPROVAL_STATE_CLEAR = 1;
+  // A command needs a first approval; the challenge is valid for 300 s.
+  PROXY_APPROVAL_STATE_REQUIRED = 2;
+  // A command was approved before with another executable path or digest.
+  PROXY_APPROVAL_STATE_CHANGED = 3;
+  // A directive with no approval form refuses this alias (U32).
+  PROXY_APPROVAL_STATE_DIRECTIVE_REFUSED = 4;
+}
+
+// Request 200. `target_id` is the bare config alias.
+message InspectProxyCommand {
+  string target_id = 1;
+}
+
+// Request 201. Re-resolves the alias and re-hashes the executable; a changed
+// text, path or digest answers `ERROR_CODE_PROXY_COMMAND_CHANGED`.
+message ApproveProxyCommand {
+  bytes challenge = 1;
+}
+
+// Request 202. Removes every approval recorded for the alias.
+message RevokeProxyCommand {
+  string target_id = 1;
+}
+
+// Request 203. Read-only.
+message ListProxyApprovals {}
+
+// Reply 111.
+message ProxyCommandApproval {
+  string target_id = 1;
+  ProxyApprovalState state = 2;
+  ProxyCommandKind kind = 3;
+  string command_text = 4;
+  string executable_path = 5;
+  bytes executable_sha256 = 6;
+  bytes challenge = 7;
+  uint32 expires_in_ms = 8;
+  // Set only for `PROXY_APPROVAL_STATE_DIRECTIVE_REFUSED`.
+  string refused_directive = 9;
+}
+
+message ProxyApprovalRecord {
+  string target_id = 1;
+  ProxyCommandKind kind = 2;
+  string command_text = 3;
+  string executable_path = 4;
+  bytes executable_sha256 = 5;
+}
+
+// Reply 112 (list and revoke).
+message ProxyApprovals {
+  repeated ProxyApprovalRecord approvals = 1;
+}

@@ -1,0 +1,163 @@
+syntax = "proto3";
+
+package bigbud.remote_agent.v1;
+
+message TransferLimits {
+  uint32 max_entries = 1;
+  uint64 max_total_bytes = 2;
+  uint64 credit_bytes = 3;
+}
+
+message TransferResumeSummary {
+  bytes manifest_digest = 1;
+  uint32 files_published = 2;
+  uint32 files_staged = 3;
+  uint64 verified_bytes = 4;
+}
+
+message TransferOpenRequest {
+  string request_id = 1;
+  bytes transfer_id = 2;
+  // Roles 3 and 4 require transfer.exact-tree-cleanup; both require TREE placement.
+  enum Role {
+    TRANSFER_ROLE_UNSPECIFIED = 0;
+    TRANSFER_SENDER = 1;
+    TRANSFER_RECEIVER = 2;
+    TRANSFER_LOCKED_TREE_RECEIVER = 3;
+    TRANSFER_REMOVE_EXISTING_TREE_STAGE = 4;
+  }
+  Role role = 3;
+  string workspace_handle = 4;
+  bytes destination = 5;
+  repeated bytes sources = 6;
+  enum Placement { PLACEMENT_UNSPECIFIED = 0; TRANSFER_TREE = 1; TRANSFER_TERMINAL_STAGING = 2; }
+  Placement placement = 7;
+  bool resume = 8;
+  TransferLimits limits = 9;
+}
+
+message TransferOpenResponse {
+  string request_id = 1;
+  bytes transfer_id = 2;
+  string error_code = 3;
+  string error_message = 4;
+  TransferResumeSummary resume = 5;
+  bytes staging_root = 6;
+}
+
+message TransferEntry {
+  uint32 index = 1;
+  bytes relative_path = 2;
+  enum Kind { KIND_UNSPECIFIED = 0; TRANSFER_FILE = 1; TRANSFER_DIR = 2; TRANSFER_SYMLINK = 3; }
+  Kind kind = 3;
+  uint64 size = 4;
+  uint32 mode = 5;
+  int64 mtime_ns = 6;
+  bytes link_target = 7;
+  enum Skip { SKIP_UNSPECIFIED = 0; TRANSFER_SKIP_NONE = 1; TRANSFER_SKIP_SPECIAL_FILE = 2; TRANSFER_SKIP_UNSAFE_SYMLINK = 3; TRANSFER_SKIP_UNREADABLE = 4; }
+  Skip skip = 8;
+}
+
+message TransferManifest {
+  bytes transfer_id = 1;
+  uint32 seq = 2;
+  repeated TransferEntry entries = 3;
+  bool last = 4;
+  bytes manifest_digest = 5;
+}
+
+message TransferFileRequest {
+  bytes transfer_id = 1;
+  uint32 index = 2;
+  enum Basis { BASIS_UNSPECIFIED = 0; TRANSFER_BASIS_NONE = 1; TRANSFER_BASIS_PARTIAL = 2; TRANSFER_BASIS_EXISTING = 3; }
+  Basis basis = 3;
+  uint32 signature_blocks = 4;
+  uint32 block_size = 5;
+  uint64 resume_from = 6;
+}
+
+message TransferSignature {
+  bytes transfer_id = 1;
+  uint32 index = 2;
+  uint32 seq = 3;
+  repeated fixed32 weak = 4 [packed = true];
+  bytes strong = 5;
+  bool last = 6;
+}
+
+message TransferOp {
+  oneof op {
+    Copy copy = 1;
+    bytes literal = 3;
+  }
+  message Copy { uint32 block = 1; uint32 count = 2; }
+}
+
+message TransferDelta {
+  bytes transfer_id = 1;
+  uint32 index = 2;
+  uint32 seq = 3;
+  repeated TransferOp ops = 4;
+  bool last = 5;
+  bytes file_sha256 = 6;
+  bool source_changed = 7;
+}
+
+message TransferFileResult {
+  bytes transfer_id = 1;
+  uint32 index = 2;
+  enum State { STATE_UNSPECIFIED = 0; TRANSFER_RESULT_STAGED = 1; TRANSFER_RESULT_SKIPPED = 2; TRANSFER_RESULT_FAILED = 3; }
+  State state = 3;
+  string error_code = 4;
+  uint64 literal_bytes = 5;
+  uint64 matched_bytes = 6;
+}
+
+message TransferCredit { bytes transfer_id = 1; uint64 bytes = 2; }
+message TransferStatusRequest { string request_id = 1; bytes transfer_id = 2; }
+
+enum TransferAgentState {
+  TRANSFER_AGENT_STATE_UNSPECIFIED = 0;
+  TRANSFER_AGENT_OPEN = 1;
+  TRANSFER_AGENT_PAUSED = 2;
+  TRANSFER_AGENT_STAGED = 3;
+  TRANSFER_AGENT_COMMITTED = 4;
+  TRANSFER_AGENT_CANCELLED = 5;
+  TRANSFER_AGENT_FAILED = 6;
+}
+
+message TransferStatusResponse {
+  string request_id = 1;
+  bytes transfer_id = 2;
+  TransferAgentState state = 3;
+  TransferResumeSummary resume = 4;
+  string error_code = 5;
+  string error_message = 6;
+}
+
+message TransferControlRequest {
+  string request_id = 1;
+  bytes transfer_id = 2;
+  enum Action { ACTION_UNSPECIFIED = 0; PAUSE = 1; RESUME = 2; COMMIT = 3; CANCEL = 4; }
+  Action action = 3;
+}
+
+message TransferPublished { uint32 index = 1; bytes relative_path = 2; bool renamed = 3; }
+message TransferControlResponse {
+  string request_id = 1;
+  bytes transfer_id = 2;
+  TransferAgentState state = 3;
+  repeated TransferPublished published = 4;
+  string error_code = 5;
+  string error_message = 6;
+}
+
+message TransferSweepRequest {
+  uint64 older_than_seconds = 1;
+  repeated bytes keep = 2;
+}
+message TransferSweepResponse {
+  uint32 removed_stages = 1;
+  uint64 removed_bytes = 2;
+  string error_code = 3;
+}

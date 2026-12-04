@@ -1,5 +1,11 @@
 import { Schema } from "effect";
 
+import {
+  SshAuthMode,
+  SshErrorDetails,
+  SshTargetUnavailableReason,
+} from "../server/server.sshErrorDetails";
+
 /**
  * Typed reason a provider turn could not start. Adapters set it where they know the class;
  * the server falls back to message patterns. Optional on the wire: older events decode as
@@ -28,19 +34,11 @@ export const TurnStartFailureClass = Schema.Literals([
 export type TurnStartFailureClass = typeof TurnStartFailureClass.Type;
 
 /** Why a remote workspace target could not be used when a turn started. */
-export const TurnStartRemoteTargetFailureReason = Schema.Literals([
-  "auth-required",
-  "disconnected",
-  "unreachable",
-]);
+export const TurnStartRemoteTargetFailureReason = SshTargetUnavailableReason;
 export type TurnStartRemoteTargetFailureReason = typeof TurnStartRemoteTargetFailureReason.Type;
 
 /** The credential an `auth-required` remote target is waiting for. */
-export const TurnStartRemoteTargetAuthMode = Schema.Literals([
-  "password",
-  "ssh-key-passphrase",
-  "host-trust",
-]);
+export const TurnStartRemoteTargetAuthMode = SshAuthMode;
 export type TurnStartRemoteTargetAuthMode = typeof TurnStartRemoteTargetAuthMode.Type;
 
 /**
@@ -53,5 +51,10 @@ export const TurnStartRemoteTargetFailure = Schema.Struct({
   executionTargetId: Schema.optional(Schema.String),
   reason: TurnStartRemoteTargetFailureReason,
   authMode: Schema.optional(TurnStartRemoteTargetAuthMode),
+  /**
+   * The failure's SSH specifics (target, destination, key path, raw SSH output) so the web can
+   * show them without re-verifying. Never a host-key or command challenge (those expire).
+   */
+  details: Schema.optional(SshErrorDetails),
 });
 export type TurnStartRemoteTargetFailure = typeof TurnStartRemoteTargetFailure.Type;

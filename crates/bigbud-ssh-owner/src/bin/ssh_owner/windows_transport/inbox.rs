@@ -75,7 +75,9 @@ impl Inbox {
             "ClearAllForwardings=yes",
             "ForwardAgent=no",
             "ForwardX11=no",
-            "ConnectTimeout=10",
+            // Below the 10 s request deadline, so an unreachable host fails with OpenSSH's
+            // own connect diagnostic (typed unreachable) instead of the deadline's loss.
+            "ConnectTimeout=8",
             "ConnectionAttempts=1",
         ] {
             ssh.args(["-o", option]);

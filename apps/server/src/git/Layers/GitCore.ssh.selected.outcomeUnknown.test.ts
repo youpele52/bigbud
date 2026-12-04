@@ -2,8 +2,8 @@ import { Deferred, Effect, Fiber } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
 import { WireWriter } from "../../remote-agent/remoteAgentProtocol.codec.wire.ts";
-import { readWorkspaceGitResult } from "../../ssh/sshOwnerPickerProof.codec.git.ts";
-import { workspaceGitForPickerProof } from "../../ssh/sshOwnerPickerProof.git.ts";
+import { readWorkspaceGitResult } from "../../ssh/sshOwnerClient.codec.git.ts";
+import { workspaceGitForSshOwnerClient } from "../../ssh/sshOwnerClient.git.ts";
 import type { ExecuteGitInput } from "../Services/GitCore.ts";
 import { executeOwnedWorkspaceGit, type DirectWorkspaceGitOwner } from "./GitCore.ssh.owner.ts";
 
@@ -32,34 +32,34 @@ describe("selected mutation outcome and cancellation", () => {
   });
 
   it("reports an explicit unknown outcome once and never replays", async () => {
-    const executeProofWorkspaceGit = vi.fn(async () => ({
+    const executeSshOwnerWorkspaceGit = vi.fn(async () => ({
       code: -1,
       stdout: "",
       stderr: "",
       outcome: "outcomeUnknown" as const,
     }));
-    const port = workspaceGitForPickerProof({ executeProofWorkspaceGit });
+    const port = workspaceGitForSshOwnerClient({ executeSshOwnerWorkspaceGit });
     const error = await Effect.runPromise(
       Effect.flip(executeOwnedWorkspaceGit(port, mutation, executionTargetId)),
     );
     expect(error).toMatchObject({ _tag: "GitCommandError" });
     expect(error.detail).toContain("outcome is unknown");
-    expect(executeProofWorkspaceGit).toHaveBeenCalledTimes(1);
+    expect(executeSshOwnerWorkspaceGit).toHaveBeenCalledTimes(1);
   });
 
   it("treats a cancelled owner result as a typed cancellation, not success", async () => {
-    const executeProofWorkspaceGit = vi.fn(async () => ({
+    const executeSshOwnerWorkspaceGit = vi.fn(async () => ({
       code: -1,
       stdout: "",
       stderr: "",
       outcome: "cancelled" as const,
     }));
-    const port = workspaceGitForPickerProof({ executeProofWorkspaceGit });
+    const port = workspaceGitForSshOwnerClient({ executeSshOwnerWorkspaceGit });
     const error = await Effect.runPromise(
       Effect.flip(executeOwnedWorkspaceGit(port, mutation, executionTargetId)),
     );
     expect(error.detail).toContain("cancelled by its owner lease");
-    expect(executeProofWorkspaceGit).toHaveBeenCalledTimes(1);
+    expect(executeSshOwnerWorkspaceGit).toHaveBeenCalledTimes(1);
   });
 
   it("cancels the single in-flight mutation and does not dispatch a second one", async () => {

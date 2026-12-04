@@ -16,6 +16,7 @@ import { AsyncBoundedChannel } from "./desktopSupervisorChannel.ts";
 import {
   DESKTOP_SUPERVISOR_INPUT_CAPACITY,
   DESKTOP_SUPERVISOR_OUTPUT_CAPACITY,
+  DESKTOP_SUPERVISOR_REPLAY_BUDGETS,
   DESKTOP_SUPERVISOR_RESTART_ATTEMPTS,
 } from "./desktopSupervisorConfig.ts";
 import type { DesktopSupervisorDeliveryCoordinator } from "./desktopSupervisorDelivery.ts";
@@ -27,6 +28,7 @@ import { acknowledgeProjectionBaseline } from "./desktopSupervisorDelivery.sessi
 import { requestProjectionBaseline } from "./desktopSupervisorDelivery.session.recovery.ts";
 import { inspectCompleteReplay } from "./desktopSupervisorDelivery.session.replay.ts";
 import { collectDeliveryBatch } from "./desktopSupervisorDelivery.session.queue.ts";
+import { acknowledgeDeliveryBatch } from "./desktopSupervisorDelivery.session.ack.ts";
 
 export type AckGate = {
   readonly batchId: string;
@@ -44,8 +46,6 @@ export type BaselineGate = {
   readonly resolve: () => void;
   readonly reject: (error: Error) => void;
 };
-
-const ACKNOWLEDGED_BATCH_HISTORY_LIMIT = 256;
 
 export class DesktopSupervisorDeliverySession {
   readonly input = new AsyncBoundedChannel<OrchestrationEvent>(DESKTOP_SUPERVISOR_INPUT_CAPACITY);
@@ -69,12 +69,15 @@ export class DesktopSupervisorDeliverySession {
     readonly sequence: number;
     readonly promise: Promise<OrchestrationBaselineAckResult>;
   } | null = null;
-  private readonly acknowledgedBatches = new Map<string, { received: number; applied: number }>();
+  readonly acknowledgedBatches = new Map<string, { received: number; applied: number }>();
   readonly pending = new Map<number, OrchestrationEvent>();
   readonly shadow: DesktopSupervisorShadowComparator;
   private attachedGeneration: number | null = null;
   private attachedOwner: DesktopSupervisorOwner | null = null;
-  private consecutiveDeliveryFailures = 0;
+  consecutiveDeliveryFailures = 0;
+  /** True while the run loop waits for the next live event. */
+  private idle = false;
+  private externalRecovery: Promise<void> | null = null;
 
   constructor(
     readonly coordinator: DesktopSupervisorDeliveryCoordinator,
@@ -95,84 +98,33 @@ export class DesktopSupervisorDeliverySession {
   }
 
   start(): void {
-    void this.run().catch((cause: unknown) => {
-      if (!this.closed) {
-        const error = cause instanceof Error ? cause : new Error(String(cause));
-        this.markEnded("session-failed");
-        void this.emitLifecycle("degraded", error.name).finally(() => this.close());
-      }
-    });
+    void this.run().catch((cause: unknown) => this.fail(cause));
   }
 
-  async acknowledge(
-    input: OrchestrationApplicationAckInput,
-  ): Promise<OrchestrationApplicationAckResult> {
-    if (
-      this.closed ||
-      input.consumerId !== this.consumerId ||
-      input.consumerGeneration !== this.generation ||
-      input.appliedThroughSequence < this.acknowledgedSequence
-    ) {
-      return { accepted: false, fenced: true, acknowledgedSequence: this.acknowledgedSequence };
-    }
-    const gate = this.ackGate;
-    if (!gate || gate.batchId !== input.batchId) {
-      if (
-        this.acknowledgedBatches.get(input.batchId)?.received === input.receivedThroughSequence &&
-        this.acknowledgedBatches.get(input.batchId)?.applied === input.appliedThroughSequence
-      ) {
-        return { accepted: true, fenced: false, acknowledgedSequence: this.acknowledgedSequence };
-      }
-      return { accepted: false, fenced: true, acknowledgedSequence: this.acknowledgedSequence };
-    }
-    if (
-      gate.consumerId !== input.consumerId ||
-      gate.consumerGeneration !== input.consumerGeneration ||
-      input.receivedThroughSequence !== gate.finalSequence ||
-      input.appliedThroughSequence !== gate.finalSequence ||
-      input.receivedThroughSequence < this.acknowledgedSequence
-    ) {
-      return { accepted: false, fenced: true, acknowledgedSequence: this.acknowledgedSequence };
-    }
-    try {
-      const sequence =
-        this.route === "supervisor"
-          ? await this.coordinator.acknowledgeSupervisor(input)
-          : input.appliedThroughSequence;
-      if (
-        this.closed ||
-        this.ackGate !== gate ||
-        input.consumerGeneration !== this.generation ||
-        !this.coordinator.isAuthoritative(this)
-      ) {
-        return { accepted: false, fenced: true, acknowledgedSequence: this.acknowledgedSequence };
-      }
-      if (sequence !== input.appliedThroughSequence) {
-        throw new Error("desktop supervisor acknowledged an unexpected sequence");
-      }
-      this.acknowledgedSequence = sequence;
-      this.deliverySequence = sequence;
-      this.acknowledgedBatches.set(input.batchId, {
-        received: input.receivedThroughSequence,
-        applied: input.appliedThroughSequence,
+  private fail(cause: unknown): void {
+    if (this.closed) return;
+    const error = cause instanceof Error ? cause : new Error(String(cause));
+    this.markEnded("session-failed");
+    void this.emitLifecycle("degraded", error.name).finally(() => this.close());
+  }
+
+  /**
+   * Restarts the supervisor attachment of an idle session now rather than on its next batch
+   * (owner-link ForceReconnect). A session with a batch in flight already recovers when the
+   * invalidated client fails that batch, so it is left to its run loop.
+   */
+  requestRecovery(reasonCode: string): void {
+    if (this.closed || this.route !== "supervisor" || !this.idle || this.ackGate) return;
+    if (this.externalRecovery) return;
+    this.externalRecovery = this.recoverSupervisor(reasonCode)
+      .catch((cause: unknown) => this.fail(cause))
+      .finally(() => {
+        this.externalRecovery = null;
       });
-      if (this.acknowledgedBatches.size > ACKNOWLEDGED_BATCH_HISTORY_LIMIT) {
-        this.acknowledgedBatches.delete(this.acknowledgedBatches.keys().next().value!);
-      }
-      this.shadow.observeAcknowledgement(input.batchId, sequence);
-      if (this.route === "supervisor") {
-        this.consecutiveDeliveryFailures = 0;
-        this.restartAttempt = 0;
-      }
-      this.ackGate = null;
-      gate.resolve();
-      return { accepted: true, fenced: false, acknowledgedSequence: sequence };
-    } catch (cause) {
-      const error = cause instanceof Error ? cause : new Error(String(cause));
-      this.ackGate = null;
-      gate.reject(error);
-      throw error;
-    }
+  }
+
+  acknowledge(input: OrchestrationApplicationAckInput): Promise<OrchestrationApplicationAckResult> {
+    return acknowledgeDeliveryBatch(this, input);
   }
 
   acknowledgeBaseline(
@@ -280,8 +232,12 @@ export class DesktopSupervisorDeliverySession {
       await this.emitLifecycle("live");
     }
     while (!this.closed) {
+      this.idle = true;
       const events = await this.nextBatch();
+      this.idle = false;
       if (!events) return;
+      if (this.externalRecovery) await this.externalRecovery;
+      if (this.closed) return;
       try {
         await deliverBatch(this, events);
       } catch (cause) {
@@ -360,6 +316,7 @@ export class DesktopSupervisorDeliverySession {
       const inspection = await inspectCompleteReplay({
         acknowledgedSequence: this.acknowledgedSequence,
         readReplay: this.readReplay,
+        budget: DESKTOP_SUPERVISOR_REPLAY_BUDGETS[this.route],
       });
       if (!inspection.recoveryReason) {
         this.installReplay(inspection.replay);
@@ -369,6 +326,7 @@ export class DesktopSupervisorDeliverySession {
         this,
         inspection.recoveryReason,
         inspection.replay.latestSequence,
+        inspection,
       );
     }
   }

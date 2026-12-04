@@ -7,12 +7,17 @@ fn production_scope_takes_the_request_root_and_a_contained_cwd() {
         scope(None, "/srv/work", "/srv/work/a b/c"),
         Ok(("/srv/work", "a b/c"))
     );
+    // The remote root `/` is a workspace root; every exact cwd lies inside it.
+    assert_eq!(scope(None, "/", "/"), Ok(("/", "")));
+    assert_eq!(scope(None, "/", "/etc/ssh"), Ok(("/", "etc/ssh")));
 }
 
 #[test]
 fn scope_refuses_root_relative_dot_control_and_escaping_paths() {
     for (root, cwd) in [
-        ("/", "/"),
+        ("//", "//"),
+        ("/", "/.."),
+        ("/", "/etc/../root"),
         ("srv/work", "srv/work"),
         ("/srv/work/", "/srv/work/"),
         ("/srv/./work", "/srv/./work"),

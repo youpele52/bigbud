@@ -53,6 +53,13 @@ impl ProxyLease {
         Ok(Outcome::AgentProxyLease(state))
     }
 
+    pub(super) fn holds_session(&mut self) -> bool {
+        matches!(
+            self.worker.settled(),
+            None | Some(RelayOutcome::Unconfirmed)
+        )
+    }
+
     pub(crate) fn retire(&mut self) -> Option<RelayOutcome> {
         self.worker.retire()
     }
@@ -76,17 +83,7 @@ impl Owner {
         .map_err(|_| ErrorCode::InvalidOperands)?;
         let proxies = &mut self.lanes.agent_control.proxies;
         // Settled, confirmed sessions free their slot; an unconfirmed one keeps it.
-        proxies.retain_mut(|proxy| {
-            !matches!(
-                proxy.worker.settled(),
-                Some(
-                    RelayOutcome::Exited(_)
-                        | RelayOutcome::Closed
-                        | RelayOutcome::Lost
-                        | RelayOutcome::Refused
-                )
-            )
-        });
+        proxies.retain_mut(ProxyLease::holds_session);
         if proxies.iter().any(|proxy| proxy.token == token) {
             return Err(ErrorCode::OperationDenied);
         }

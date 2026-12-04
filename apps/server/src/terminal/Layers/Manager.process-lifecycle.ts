@@ -58,7 +58,11 @@ export interface ProcessLifecycleContext {
   ptyAdapter: PtyAdapterShape;
   directShellOwners?: DirectShellLaunchOwnerStore | undefined;
   workSignals?: TerminalWorkSignals | undefined;
+  /** Remote agent-hook status and completions are delivered here, like local hooks. */
+  workSink?: TerminalManagerOptions["workSink"];
   shellIntegrationEnv?: TerminalManagerOptions["shellIntegrationEnv"];
+  remoteAgentHookFiles?: TerminalManagerOptions["remoteAgentHookFiles"];
+  terminalHookLifecycle?: TerminalManagerOptions["terminalHookLifecycle"];
   /** Host-backed session hooks (plan S3); absent in tests that build a bare context. */
   hostHub?: TerminalHostHub | undefined;
 }
@@ -106,6 +110,11 @@ export function snapshot(session: TerminalSessionState): TerminalSessionSnapshot
     ...(session.shellUnconfirmedLaunch
       ? { shellUnconfirmedLaunch: session.shellUnconfirmedLaunch }
       : {}),
+    ...(session.status === "running" &&
+    (session.transportOutcome ?? session.process?.transportOutcome)
+      ? { transportOutcome: session.transportOutcome ?? session.process?.transportOutcome }
+      : {}),
+    ...(session.recoveryReplacement ? { recoveryReplacement: session.recoveryReplacement } : {}),
     threadId: session.threadId,
     terminalId: session.terminalId,
     executionTargetId: session.executionTargetId,

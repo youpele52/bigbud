@@ -48,13 +48,14 @@ export function useFilesPanelEntryActionsUi(input: FilesPanelEntryActionsUiInput
                 pending={pendingEntry}
                 depth={depth}
                 resolvedTheme={resolvedTheme}
+                executionTargetId={input.executionTargetId}
                 onSubmit={(name) => void submitCreate(name)}
                 onCancel={cancelCreate}
               />
             ),
           }
         : null,
-    [cancelCreate, pendingEntry, resolvedTheme, submitCreate],
+    [cancelCreate, input.executionTargetId, pendingEntry, resolvedTheme, submitCreate],
   );
 
   const deleteDialog = (

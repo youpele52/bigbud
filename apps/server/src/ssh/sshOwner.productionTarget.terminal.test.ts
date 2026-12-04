@@ -66,32 +66,32 @@ describe("production owner terminal provider", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const target = handle.target(fixture.profile.target!);
+        const target = handle.target(fixture.profile.target!, { signal: undefined });
         yield* Effect.promise(() => target.inspectTrust());
 
-        const reservation = yield* Effect.promise(() => target.prepareProofTerminal(terminal));
+        const reservation = yield* Effect.promise(() => target.prepareSshOwnerTerminal(terminal));
         expect(reservation.lease).toHaveLength(32);
         const opened = yield* Effect.promise(() =>
-          target.openReservedProofTerminal(reservation.lease),
+          target.openReservedSshOwnerTerminal(reservation.lease),
         );
         expect(opened.live).toBe(true);
 
         const written = yield* Effect.promise(() =>
-          target.writeProofTerminalInput(
+          target.writeSshOwnerTerminalInput(
             reservation.lease,
             1,
             new TextEncoder().encode("printf ready\n"),
           ),
         );
         expect(written.live).toBe(true);
-        yield* Effect.promise(() => target.resizeProofTerminal(reservation.lease, 120, 40));
+        yield* Effect.promise(() => target.resizeSshOwnerTerminal(reservation.lease, 120, 40));
         const replay = yield* Effect.promise(() =>
-          target.replayProofTerminal(reservation.lease, 0),
+          target.replaySshOwnerTerminal(reservation.lease, 0),
         );
         expect(replay.lease).toEqual(reservation.lease);
         expect(replay.chunks.length).toBeGreaterThan(0);
 
-        const closed = yield* Effect.promise(() => target.closeProofTerminal(reservation.lease));
+        const closed = yield* Effect.promise(() => target.closeSshOwnerTerminal(reservation.lease));
         expect(closed.live).toBe(false);
 
         const observation = yield* Effect.promise(() => fixture.observation());
@@ -108,12 +108,12 @@ describe("production owner terminal provider", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const target = handle.target(fixture.profile.target!);
+        const target = handle.target(fixture.profile.target!, { signal: undefined });
         yield* Effect.promise(() => target.inspectTrust());
         // Production requires reservation-before-dispatch; the fixed proof
         // command has no empty-lease path on a real target.
         yield* Effect.promise(() =>
-          expect(target.openProofTerminal()).rejects.toMatchObject({ code: "operationDenied" }),
+          expect(target.openSshOwnerTerminal()).rejects.toMatchObject({ code: "operationDenied" }),
         );
         const observation = yield* Effect.promise(() => fixture.observation());
         yield* handle.shutdown();
@@ -129,25 +129,28 @@ describe("production owner terminal provider", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const first = handle.target(fixture.profile.target!);
-        const second = handle.target({
-          ...fixture.profile.target!,
-          targetId: "ssh:host=second&auth=ssh-key&transport=direct-ssh",
-        });
+        const first = handle.target(fixture.profile.target!, { signal: undefined });
+        const second = handle.target(
+          {
+            ...fixture.profile.target!,
+            targetId: "ssh:host=second&auth=ssh-key&transport=direct-ssh",
+          },
+          { signal: undefined },
+        );
         yield* Effect.promise(() => first.inspectTrust());
         yield* Effect.promise(() => second.inspectTrust());
 
-        const reservation = yield* Effect.promise(() => first.prepareProofTerminal(terminal));
-        yield* Effect.promise(() => first.openReservedProofTerminal(reservation.lease));
+        const reservation = yield* Effect.promise(() => first.prepareSshOwnerTerminal(terminal));
+        yield* Effect.promise(() => first.openReservedSshOwnerTerminal(reservation.lease));
         // The second target has no such lease; its own lanes do not inherit it.
         yield* Effect.promise(() =>
-          expect(second.closeProofTerminal(reservation.lease)).rejects.toMatchObject({
+          expect(second.closeSshOwnerTerminal(reservation.lease)).rejects.toMatchObject({
             code: "operationDenied",
           }),
         );
         const status = yield* Effect.promise(() => first.proofTerminalStatus(reservation.lease));
         expect(status.live).toBe(true);
-        yield* Effect.promise(() => first.closeProofTerminal(reservation.lease));
+        yield* Effect.promise(() => first.closeSshOwnerTerminal(reservation.lease));
 
         const observation = yield* Effect.promise(() => fixture.observation());
         yield* handle.shutdown();
@@ -164,9 +167,12 @@ describe("production owner terminal provider", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const target = handle.target({ ...fixture.profile.target!, targetId: rejected });
+        const target = handle.target(
+          { ...fixture.profile.target!, targetId: rejected },
+          { signal: undefined },
+        );
         yield* Effect.promise(() =>
-          expect(target.prepareProofTerminal(terminal)).rejects.toMatchObject({
+          expect(target.prepareSshOwnerTerminal(terminal)).rejects.toMatchObject({
             code: "configUnsupported",
           }),
         );
@@ -188,15 +194,18 @@ describe("production owner terminal provider", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const fresh = handle.target(fixture.profile.target!);
+        const fresh = handle.target(fixture.profile.target!, { signal: undefined });
         yield* Effect.promise(() => fresh.inspectTrust());
-        const stale = handle.target({
-          ...fixture.profile.target!,
-          targetId: "ssh:stale-terminal&auth=ssh-key&transport=direct-ssh",
-          generation: bytes(0x99),
-        });
+        const stale = handle.target(
+          {
+            ...fixture.profile.target!,
+            targetId: "ssh:stale-terminal&auth=ssh-key&transport=direct-ssh",
+            generation: bytes(0x99),
+          },
+          { signal: undefined },
+        );
         yield* Effect.promise(() =>
-          expect(stale.prepareProofTerminal(terminal)).rejects.toMatchObject({
+          expect(stale.prepareSshOwnerTerminal(terminal)).rejects.toMatchObject({
             code: "staleGeneration",
           }),
         );

@@ -7,6 +7,10 @@ export const SshHostTrustChallenge = Schema.Struct({
   host: TrimmedNonEmptyString,
   keyType: TrimmedNonEmptyString,
   fingerprint: TrimmedNonEmptyString,
+  /** U27: the route leg this key belongs to (1-based; the destination is last). */
+  jumpLeg: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 5 }))),
+  /** U27: legs in the route (jump hosts plus the destination). */
+  jumpLegs: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 2, maximum: 5 }))),
 });
 export type SshHostTrustChallenge = typeof SshHostTrustChallenge.Type;
 

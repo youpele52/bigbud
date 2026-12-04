@@ -58,7 +58,18 @@ describe("SidebarRemoteWorkspaceDialog — SSH config source", () => {
     const methods = page.getByRole("group", { name: "Connection method" }).getByRole("button");
     await expect.element(methods.first()).toHaveTextContent(/Direct SSH/u);
     await expect.element(methods.first()).toHaveAttribute("aria-pressed", "true");
-    await expect.element(page.getByText("Provider runtime", { exact: true })).toBeInTheDocument();
+    const advanced = page.getByRole("button", {
+      name: "Advanced",
+      exact: true,
+    });
+    await expect.element(advanced).toHaveAttribute("aria-expanded", "false");
+    await advanced.click();
+    await expect
+      .element(page.getByRole("group", { name: "Where bigbud runs" }).getByRole("button").first())
+      .toHaveAttribute("aria-pressed", "true");
+    await expect
+      .element(page.getByRole("group", { name: "Where the AI provider runs" }))
+      .toBeVisible();
   });
 
   it("creates a project from a picked alias with the shared options still shown", async () => {
@@ -82,7 +93,9 @@ describe("SidebarRemoteWorkspaceDialog — SSH config source", () => {
     await page.getByLabelText("Remote workspace path").fill("/srv/app");
 
     await expect.element(page.getByText("Connection method", { exact: true })).toBeInTheDocument();
-    await expect.element(page.getByText("Provider runtime", { exact: true })).toBeInTheDocument();
+    await expect
+      .element(page.getByRole("button", { name: "Advanced", exact: true }))
+      .toBeInTheDocument();
     await expect.element(page.getByText(/Read from the SSH config on macbook/u)).toBeVisible();
     await page.getByRole("button", { name: "Add remote workspace" }).click();
 

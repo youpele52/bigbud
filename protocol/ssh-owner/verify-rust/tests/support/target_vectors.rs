@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use super::{assert_frame, reply, v1};
 use v1::{
-    Empty, Error, ErrorCode, HelloAccepted, Request, TargetAuthMode, TargetDescriptor, TargetKind,
+    Error, ErrorCode, HelloAccepted, Request, TargetAuthMode, TargetDescriptor, TargetKind,
     frame::Payload, reply::Outcome, request::Operation,
 };
 
@@ -58,7 +58,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
                 trust_reference: "/home/fixture/.ssh/known_hosts".into(),
                 generation: Vec::new(),
             }),
-            operation: Some(Operation::InspectTrust(Empty {})),
+            operation: Some(Operation::InspectTrust(Default::default())),
         }),
     );
     for (name, code) in [

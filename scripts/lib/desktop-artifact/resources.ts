@@ -21,6 +21,7 @@ const DESKTOP_PACKAGED_APP_FILES = [
   "apps/desktop/dist-electron/**",
   "apps/desktop/resources/**",
   "apps/desktop/prod-resources/**",
+  "apps/desktop/native/**",
 ] as const;
 
 export const DESKTOP_NSIS_INCLUDE = "apps/desktop/installer/installer.nsh";
@@ -231,6 +232,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(
           "**/node_modules/@github/copilot/prebuilds/**",
           "**/node_modules/@github/copilot/clipboard/**",
           "**/node_modules/@msgpackr-extract/**",
+          "apps/desktop/native/**",
         ],
         // child_process.spawn cannot execute scripts from inside an asar archive.
         // Place the full packaged server runtime outside the asar so the backend child

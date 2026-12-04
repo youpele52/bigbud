@@ -78,7 +78,8 @@ export function fixtures() {
             status: "verified",
             ref: `${binding.cell}-${lane}`,
             decision:
-              result === "reviewed-unsupported-development"
+              result === "reviewed-unsupported-development" ||
+              (lane === "provenance" && slot.codeSignature === "unsigned")
                 ? "synthetic-decision"
                 : (null as string | null),
           })),

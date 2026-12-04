@@ -31,11 +31,16 @@ candidates() {
 # A JS entry of an npm package: a regular single-link file in a trusted
 # directory chain inside `node_modules`, owner- or root-owned, not writable by
 # group or others, at most `limit` bytes, whose first line is a node shebang.
+# Hosts without a merged /usr (Alpine) ship stat only as /bin/stat.
+stat_tool() {
+    if [[ -x /usr/bin/stat ]]; then /usr/bin/stat "$@"; else /bin/stat "$@"; fi
+}
+
 npm_entry() {
     local file=$1 meta owner mode links size line
     [[ $file == */node_modules/* && -f $file && ! -L $file ]] || return 1
     trusted_path "${file%/*}" || return 1
-    meta=$(/usr/bin/stat -c '%u:%f:%h:%s' -- "$file") || return 1
+    meta=$(stat_tool -c '%u:%f:%h:%s' -- "$file") || return 1
     IFS=: read -r owner mode links size <<< "$meta" || return 1
     mode=$((16#$mode))
     [[ ($owner == 0 || $owner == "$EUID") && $links == 1 && $size -le $limit ]] || return 1

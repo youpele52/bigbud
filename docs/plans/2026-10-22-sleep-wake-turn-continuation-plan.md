@@ -1,7 +1,8 @@
 # Continue running turns after sleep and wake: implementation plan
 
+> **Status: Implemented** (28 November 2026). Phases 1 to 6 and the review fixes were committed in `07356fbac1a` (25 October 2026), including migrations 137 (`ThreadRecoveryIntents`) and 138 (`ProjectionThreadRecovery`) and `packages/contracts/src/orchestration/orchestration.recovery.ts`. Remaining: the Phase 7 manual probe runs, which gate keeping automatic continuation on by default, are not recorded. The "local and uncommitted" wording in the notes below is historical.
+
 **Date:** 22 October, 2026
-**Status:** Implemented locally, not committed, 22 October 2026. Second review fixes on 23 October 2026. Phases 1 to 6 are implemented with their tests. Phase 7's automated checks were run by both threads. The manual probe runs are still to do, and they gate keeping automatic continuation on by default. Deviations are in [Implementation notes](#implementation-notes).
 **Owner:** bigbud server, desktop, web and Rust maintainers (two implementer threads, see [Execution](#execution))
 
 ## Summary

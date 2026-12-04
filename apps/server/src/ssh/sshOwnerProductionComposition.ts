@@ -1,12 +1,9 @@
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/unstable/sql/SqlClient";
 
-import {
-  resolveSshOwnerDrainIdentifiedRequest,
-  SSH_OWNER_PRODUCTION_ACTIVATION,
-} from "@bigbud/shared/SshOwnerActivation";
-
+import { LEGACY_RETIREMENT_PROFILE_SCOPE } from "../persistence/Layers/LegacyRetirement.ts";
 import { BackendInstance } from "../startup/backendInstance.ts";
 import { ServerConfig, type ServerConfigShape } from "../startup/config.ts";
 import {
@@ -14,20 +11,18 @@ import {
   type SshOwnerArtifact,
   type SshOwnerProfile,
 } from "./sshOwnerProductionArtifact.ts";
-import type {
-  SshOwnerBootOutcome,
-  SshOwnerBootStep,
-  SshOwnerProductionOwner,
-} from "./sshOwnerProductionBoot.ts";
+import type { SshOwnerBootOutcome, SshOwnerBootStep } from "./sshOwnerProductionBoot.ts";
 import {
   resetSshOwnerStartupGateForTest,
   runSshOwnerProductionStartup,
 } from "./sshOwnerProductionStartup.ts";
-import { resolveProductionTargetDescriptor } from "./sshOwnerProductionTargets.ts";
+import { reportSshOwnerDiagnostic, setSshOwnerDiagnosticSink } from "./sshOwnerDiagnostics.ts";
+import { makeSshOwnerRespawn } from "./sshOwnerProductionRespawn.ts";
 import {
-  registerSshOwnerProductionOwner,
+  registerSshOwnerRespawnSuspender,
   resetSshOwnerProductionOwnerForTest,
 } from "./sshOwnerProductionRegistry.ts";
+import { registerOpenOwner } from "./sshOwnerProductionComposition.registration.ts";
 import {
   startProductionOwnerForBoot,
   type SshOwnerProductionHandle,
@@ -39,31 +34,19 @@ import {
   SshOwnerProfileError,
   type SshOwnerProfileBinding,
 } from "./sshOwnerProductionProfile.ts";
-import { isSshOwnerDevFixtureSelected } from "./sshOwnerSelection.ts";
 import { SshOwnerUnavailableError, type LegacyEntryFencedError } from "./sshOwnerStartupRefusal.ts";
 import type { TrustedStandaloneSshOwnerManifestEntry } from "./sshOwnerExecutable.ts";
+import { startFreshLoginTerminalOwner } from "./sshOwnerProductionFreshLogin.ts";
 
 /**
- * Production SSH-owner composition (W3.7). Inert unless the single activation
- * resolver in `@bigbud/shared/SshOwnerActivation` is on: release builds always
- * resolve off; a local build may opt in with `BIGBUD_SSH_OWNER_ACTIVATION=1`.
+ * Production SSH-owner composition (W3.7, activated unconditionally at W7). SSH
+ * runs only through the Rust owner in every build and profile; there is no
+ * selector, no environment override and no TypeScript SSH fallback.
  *
- * ## What W7 changes
- *
- * 1. Make `resolveSshOwnerActivation` in
- *    `packages/shared/src/SshOwnerActivation.ts` return `true` and remove the
- *    temporary local override.
- * 2. Supply the trusted endpoint facts (`ownerProfile`) for the active profile
- *    when calling `configureSshOwner`; the profile **binding** itself is always
- *    derived from `config.stateDir` and the resolved artifact profile and can
- *    never be overridden by the caller or the environment.
- * 3. Delete cutover inventory rows 1–51, the D1–D5 type dependents, the dev
- *    fixture selector (`sshOwnerDevMode.fixture.ts`) and every remaining
- *    `sshOwnerSelection.ts` fence call site that guards deleted legacy code.
- * 4. Run the structural checker on the changed files and the `cutover/` B
- *    traces, expecting zero outside-owner launches.
- * 5. Record the S4 acceptance (protocol version, capabilities, typed errors,
- *    grants/limits and artifact IDs).
+ * The caller supplies the trusted endpoint facts (`ownerProfile`) for the
+ * active profile; the profile **binding** itself is always derived from
+ * `config.stateDir` and the resolved artifact profile and can never be
+ * overridden by the caller or the environment.
  *
  * The boot order is already the designed one: lock → retirement marker →
  * owner attach → hydration → admission. Any failure keeps SSH admission
@@ -71,6 +54,12 @@ import type { TrustedStandaloneSshOwnerManifestEntry } from "./sshOwnerExecutabl
  *
  * @module sshOwnerProductionComposition
  */
+
+/**
+ * Explicit restart request to drain the identified legacy panes of a fenced
+ * startup (W3.6); the "Drain identified panes" UI action is the primary path.
+ */
+export const SSH_OWNER_DRAIN_IDENTIFIED_ENV = "BIGBUD_SSH_OWNER_DRAIN_IDENTIFIED";
 
 export type SshOwnerProductionConfiguration =
   | { readonly kind: "inactive" }
@@ -91,7 +80,6 @@ export type SshOwnerAdmission =
     };
 
 export interface ConfigureSshOwnerOptions {
-  readonly activation?: boolean;
   readonly environment?: NodeJS.ProcessEnv;
   readonly platform?: NodeJS.Platform;
   readonly arch?: string;
@@ -138,13 +126,6 @@ export const configureSshOwner = Effect.fn("configureSshOwner")(function* (
   entryUrl: string = import.meta.url,
   options: ConfigureSshOwnerOptions = {},
 ) {
-  const activated = options.activation ?? SSH_OWNER_PRODUCTION_ACTIVATION;
-  if (!activated) {
-    configuration = { kind: "inactive" };
-    admission = { kind: "inactive" };
-    launchProfile = undefined;
-    return configuration;
-  }
   const resolution = yield* resolveArtifact(config, entryUrl, options);
   if (resolution.kind === "unavailable") {
     configuration = { kind: "unavailable", error: resolution.error };
@@ -159,7 +140,6 @@ export const configureSshOwner = Effect.fn("configureSshOwner")(function* (
         kind: resolution.artifact.profile,
         stateDirectory: config.stateDir,
         environment,
-        devFixtureGate: isSshOwnerDevFixtureSelected(),
       }),
     catch: (cause) =>
       cause instanceof SshOwnerProfileError
@@ -217,8 +197,13 @@ function startProductionOwner(
   artifact: SshOwnerArtifact,
   sql: SqlClient.SqlClient,
   launch: LaunchProfile | undefined,
+  freshLoginOnly = false,
 ): Effect.Effect<SshOwnerProductionHandle, SshOwnerUnavailableError> {
   if (!launch?.endpoint) {
+    reportSshOwnerDiagnostic({
+      kind: "ownerStartupFailure",
+      failure: "trustedEndpointMissing",
+    });
     return Effect.fail(
       new SshOwnerUnavailableError({
         code: "sshOwnerUnavailable",
@@ -232,7 +217,13 @@ function startProductionOwner(
     profile: launch.endpoint,
     binding: launch.binding,
     sql,
-  }).pipe(Effect.mapError((error) => toSshOwnerUnavailable(error, artifact.profile)));
+    ...(freshLoginOnly ? { freshLoginOnly: true } : {}),
+  }).pipe(
+    Effect.mapError((error) => {
+      reportSshOwnerDiagnostic({ kind: "ownerStartupFailure", failure: error.failure });
+      return toSshOwnerUnavailable(error, artifact.profile);
+    }),
+  );
 }
 
 /** Test-only boot probe: starts the owner from the last trusted configuration. */
@@ -279,11 +270,10 @@ function recordOutcome(outcome: SshOwnerBootOutcome): void {
 
 /**
  * Runs the designed boot order after the state lock and persistence exist, through
- * the W3.6 startup gate. Inert unless `resolveSshOwnerActivation` is on.
+ * the W3.6 startup gate.
  */
 export const SshOwnerProductionBootLive = Layer.effectDiscard(
   Effect.gen(function* () {
-    if (!SSH_OWNER_PRODUCTION_ACTIVATION) return;
     const config = yield* ServerConfig;
     const sql = yield* SqlClient.SqlClient;
     const instance = yield* BackendInstance;
@@ -297,51 +287,113 @@ export const SshOwnerProductionBootLive = Layer.effectDiscard(
       return;
     }
     let release: (() => Effect.Effect<void>) | undefined;
-    yield* Effect.addFinalizer(() => release?.() ?? Effect.void);
-    yield* runSshOwnerProductionStartup({
+    let freshLoginRelease: (() => void) | undefined;
+    let freshLoginHandle: SshOwnerProductionHandle | undefined;
+    const runFork = Effect.runForkWith(yield* Effect.services<never>());
+    const assertLockHeld = Effect.tryPromise({
+      try: () => instance.assertHeld(),
+      catch: () =>
+        new SshOwnerUnavailableError({
+          code: "sshOwnerUnavailable",
+          reason: "state-lock-failed",
+          message: "The backend state lock is no longer held; SSH admission stayed closed.",
+        }),
+    });
+    const startFreshLoginOwner = Effect.gen(function* () {
+      if (freshLoginHandle?.state() === "open") return;
+      const started = yield* startFreshLoginTerminalOwner({
+        sql,
+        profileScope: config.stateDir,
+        assertLockHeld,
+        startOwner: startProductionOwner(configured.artifact, sql, launchProfile, true),
+      });
+      freshLoginHandle = started.handle;
+      freshLoginRelease = started.unregister;
+      started.handle.onDeath?.(() => {
+        freshLoginRelease?.();
+        freshLoginRelease = undefined;
+        freshLoginHandle = undefined;
+        runFork(Effect.logWarning("Fresh-login SSH owner lost; existing panes remain fenced"));
+      });
+    });
+    const boot = runSshOwnerProductionStartup({
       sql,
       profileScope: config.stateDir,
+      legacyProfileScope: LEGACY_RETIREMENT_PROFILE_SCOPE,
       artifactPath: configured.artifact.path,
-      drainRequested: resolveSshOwnerDrainIdentifiedRequest(),
-      assertLockHeld: Effect.tryPromise({
-        try: () => instance.assertHeld(),
-        catch: () =>
-          new SshOwnerUnavailableError({
-            code: "sshOwnerUnavailable",
-            reason: "state-lock-failed",
-            message: "The backend state lock is no longer held; SSH admission stayed closed.",
-          }),
-      }),
+      drainRequested: process.env[SSH_OWNER_DRAIN_IDENTIFIED_ENV] === "1",
+      assertLockHeld,
       startOwner: startProductionOwner(configured.artifact, sql, launchProfile),
       onOutcome: (outcome) =>
         Effect.gen(function* () {
           recordOutcome(outcome);
-          if (outcome.kind === "open") release = registerOpenOwner(outcome.owner);
-          else if (outcome.kind === "unavailable")
-            yield* Effect.logWarning("SSH admission stayed closed", {
-              step: outcome.step,
-              reason: outcome.error.reason,
-            });
-          else
+          if (outcome.kind === "open") {
+            freshLoginRelease?.();
+            freshLoginRelease = undefined;
+            const freshHandle = freshLoginHandle;
+            freshLoginHandle = undefined;
+            if (freshHandle) yield* freshHandle.shutdown();
+            respawn.opened();
+            release = registerOpenOwner(
+              outcome.owner,
+              () => {
+                runFork(Effect.logWarning("SSH owner lost; starting or re-attaching an owner"));
+                respawn.lost();
+              },
+              closeSshOwnerAdmissionOnOwnerDeath,
+            );
+          } else if (outcome.kind === "unavailable") {
+            // Every closed boot retries; log once per reason, not on every attempt.
+            if (respawn.failed(outcome.error.reason))
+              yield* Effect.logWarning("SSH admission stayed closed", {
+                step: outcome.step,
+                reason: outcome.error.reason,
+              });
+          } else
             yield* Effect.logWarning("SSH admission fenced until the legacy drain is recorded", {
               reason: outcome.error.reason,
             });
         }),
+    }).pipe(
+      Effect.tap((outcome) =>
+        outcome.kind === "refused"
+          ? startFreshLoginOwner.pipe(
+              Effect.catch((error) =>
+                Effect.logWarning("Fresh-login SSH capability stayed unavailable", {
+                  reason: error instanceof Error ? error.message : "owner-start-failed",
+                }),
+              ),
+            )
+          : Effect.void,
+      ),
+    );
+    let running: Fiber.Fiber<unknown, unknown> | undefined;
+    const respawn = makeSshOwnerRespawn({ boot: () => void (running = runFork(boot)) });
+    // Drain and shutdown stop new attempts, then let a running one finish: an owner it
+    // opens is registered, so the drain or `release` below closes it; none is orphaned.
+    const settleRespawn = Effect.suspend(() => {
+      respawn.dispose();
+      return running ? Effect.asVoid(Fiber.await(running)) : Effect.void;
     });
+    const unsuspend = registerSshOwnerRespawnSuspender(() => runFork(settleRespawn));
+    // Value-free owner diagnostics (codes, exit status, classified stderr) into the log.
+    const unsink = setSshOwnerDiagnosticSink((diagnostic) => {
+      runFork(Effect.logWarning("SSH owner diagnostic", diagnostic));
+    });
+    yield* Effect.addFinalizer(() =>
+      settleRespawn.pipe(
+        Effect.andThen(
+          Effect.sync(() => {
+            unsuspend();
+            unsink();
+            freshLoginRelease?.();
+            freshLoginRelease = undefined;
+          }),
+        ),
+        Effect.andThen(Effect.suspend(() => release?.() ?? Effect.void)),
+        Effect.andThen(Effect.suspend(() => freshLoginHandle?.shutdown?.() ?? Effect.void)),
+      ),
+    );
+    yield* boot;
   }),
 );
-
-function registerOpenOwner(owner: SshOwnerProductionOwner): () => Effect.Effect<void> {
-  const handle = owner as SshOwnerProductionHandle;
-  // Every target resolves from the user's SSH config on each acquisition;
-  // host names stay names for the owner to resolve.
-  const unregister = registerSshOwnerProductionOwner({
-    handle,
-    descriptorFor: (targetId) => resolveProductionTargetDescriptor(targetId),
-  });
-  handle.onDeath?.(() => {
-    unregister();
-    closeSshOwnerAdmissionOnOwnerDeath();
-  });
-  return () => Effect.sync(unregister).pipe(Effect.andThen(handle.shutdown?.() ?? Effect.void));
-}

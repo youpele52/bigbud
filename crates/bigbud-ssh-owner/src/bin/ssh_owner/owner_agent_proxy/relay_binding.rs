@@ -7,9 +7,7 @@ use std::{
 impl AgentProxyFixture {
     /// # Safety
     /// Same descriptor-transfer contract as `new` (one exact channel).
-    pub(in super::super) unsafe fn new_relay(
-        binding: v1::ProofClientRelayOpen,
-    ) -> io::Result<Self> {
+    pub(in super::super) unsafe fn new_relay(binding: v1::ClientRelayOpen) -> io::Result<Self> {
         let binary = PathBuf::from(binding.node_binary);
         let sha256 = binding.node_sha256;
         let recipe = relay::Recipe::new(
@@ -35,7 +33,7 @@ impl AgentProxyFixture {
     pub(in super::super) fn open_relay(
         &mut self,
         transport: &Transport,
-        input: &v1::ProofClientRelayOpen,
+        input: &v1::ClientRelayOpen,
     ) -> Result<AgentProxyLease, ErrorCode> {
         let recipe = self.relay.as_ref().ok_or(ErrorCode::OperationDenied)?;
         if self.pipes.is_none()

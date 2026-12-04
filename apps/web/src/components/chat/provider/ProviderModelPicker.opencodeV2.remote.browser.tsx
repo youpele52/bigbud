@@ -52,10 +52,12 @@ it.each([null, "opencodeV2"] as const)(
       if (lockedProvider === "opencodeV2") {
         await expect
           .element(page.getByRole("status"))
-          .toHaveTextContent("Provider does not support a remote workspace with a local runtime");
+          .toHaveTextContent("Provider cannot run on this computer for a remote workspace");
       } else {
         await expect
-          .element(page.getByRole("menuitem", { name: /OpenCode Provider does not support/ }))
+          .element(
+            page.getByRole("menuitem", { name: /OpenCode Provider cannot run on this computer/ }),
+          )
           .toBeDisabled();
       }
       await expect

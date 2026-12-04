@@ -244,7 +244,18 @@ const handleOperation = (requestId, target, operation) => {
   if (config.mode === "malformed-reply") return fs.writeSync(1, frame(Buffer.from([0x22, 0x05, 0xff])));
   if (!operation) return reply(requestId, target, 10, uintField(1, 2));
   if (operation.field === 10) return reply(requestId, target, 11, trustVerified());
-  if (operation.field === 14) return reply(requestId, target, 13, bytesField(1, "/home/fixture"));
+  // A folder listing (the client's ready handshake): path, home path, not truncated.
+  if (operation.field === 14)
+    return reply(
+      requestId,
+      target,
+      13,
+      Buffer.concat([
+        bytesField(1, Buffer.from("/home/fixture")),
+        bytesField(3, Buffer.from("/home/fixture")),
+        uintField(4, 0),
+      ]),
+    );
   if (operation.field === 29 || operation.field === 30 || operation.field === 31)
     return handleAgentProxy(requestId, target, operation);
   if (operation.field === 50 || operation.field === 51 || operation.field === 52)

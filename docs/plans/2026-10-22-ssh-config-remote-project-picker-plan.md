@@ -1,7 +1,8 @@
 # SSH Config Host Picker For Remote Projects
 
+> **Status: Implemented** (28 November 2026). The SSH config host picker was committed in `07356fbac1a` (25 October 2026) (`apps/server/src/ssh/sshConfigDiscovery.ts`, `packages/contracts/src/server/server.sshConfig.ts`). It still serves the Rust SSH owner, and `858615d0cc` later added SSH config prefill to the remote workspace dialog. The "uncommitted" wording in the Implementation Record is historical.
+
 **Date:** 22 October, 2026
-**Status:** Implemented (uncommitted; see Implementation Record)
 **Owner:** Claude Code (main thread)
 
 ## Summary

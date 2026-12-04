@@ -23,9 +23,9 @@ import type {
   PeerRelaySshOwner,
 } from "../remote-backend/peerRelay.ssh.owner.ts";
 import { PeerRelayAdmissionError } from "../remote-backend/peerRelay.ssh.owner.ts";
-import type { PickerProofPeerProductionClient } from "../ssh/sshOwnerPickerProof.client.peerProduction.ts";
-import type { PeerRelayState } from "../ssh/sshOwnerPickerProof.codec.peerProduction.ts";
-import { PickerProofOwnerError } from "../ssh/sshOwnerPickerProof.codec.wire.ts";
+import type { SshOwnerClientPeerProductionClient } from "../ssh/sshOwnerClient.client.peerProduction.ts";
+import type { PeerRelayState } from "../ssh/sshOwnerClient.codec.peerProduction.ts";
+import { SshOwnerClientOwnerError } from "../ssh/sshOwnerClient.codec.wire.ts";
 import type { SshOwnerProductionRegistration } from "../ssh/sshOwnerProductionRegistry.ts";
 import {
   sshHostKeyFingerprint,
@@ -110,7 +110,7 @@ export function makeProductionPeerOwnerAdapters(
     string,
     { readonly challenge: Uint8Array; readonly publicKey: string; readonly at: number }
   >();
-  const peer = (): PickerProofPeerProductionClient => {
+  const peer = (): SshOwnerClientPeerProductionClient => {
     const client = dependencies.owner()?.handle.peer;
     if (!client)
       throw new PeerEnrollmentOwnerUnavailableError("The SSH owner is not running for peer work.");
@@ -133,7 +133,7 @@ export function makeProductionPeerOwnerAdapters(
       return { keyType: key.keyType, fingerprint: key.fingerprint, publicKey: key.publicKey };
     },
   };
-  const settle = async (client: PickerProofPeerProductionClient, lease: Uint8Array) => {
+  const settle = async (client: SshOwnerClientPeerProductionClient, lease: Uint8Array) => {
     let wait = poll.first;
     for (let attempt = 0; attempt < poll.limit; attempt++) {
       const exit = exitOf(await client.relayStatus(lease));
@@ -162,7 +162,7 @@ export function makeProductionPeerOwnerAdapters(
       try {
         state = await client.openRelay(lease, request.pairing.pairingId);
       } catch (error) {
-        if (error instanceof PickerProofOwnerError) {
+        if (error instanceof SshOwnerClientOwnerError) {
           if (error.code === "peerPinMismatch") return refusedLease("host-identity-mismatch");
           if (error.code === "peerAuthRefused") return refusedLease("authentication-refused");
           if (error.code === "peerPinUnknown")
@@ -221,7 +221,7 @@ export function makeProductionPeerOwnerAdapters(
       try {
         await peer().revokePin(pairingId);
       } catch (error) {
-        if (error instanceof PickerProofOwnerError && error.code === "peerPinUnknown") return;
+        if (error instanceof SshOwnerClientOwnerError && error.code === "peerPinUnknown") return;
         throw error;
       }
     },

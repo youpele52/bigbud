@@ -13,7 +13,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use sha2::{Digest, Sha256};
 
 #[cfg(not(unix))]
-use super::path::validate_relative_path;
+use super::path::validate_editable_path;
 use super::{MAX_TEXT_PREVIEW_BYTES, MAX_WRITE_BYTES};
 use super::{WorkspaceError, WorkspaceRoot, map_io};
 
@@ -31,7 +31,17 @@ impl WorkspaceRoot {
         offset: u64,
         requested_bytes: usize,
     ) -> Result<ReadFileResult, WorkspaceError> {
-        let mut file = self.open_file(relative_path)?;
+        self.read_file_os(std::ffi::OsStr::new(relative_path), offset, requested_bytes)
+    }
+
+    /// [`read_file`](Self::read_file) for any path bytes (E4d: names that aren't UTF-8).
+    pub fn read_file_os(
+        &self,
+        relative_path: &std::ffi::OsStr,
+        offset: u64,
+        requested_bytes: usize,
+    ) -> Result<ReadFileResult, WorkspaceError> {
+        let mut file = self.open_file_os(relative_path)?;
         let metadata = file.metadata().map_err(map_io)?;
         if !metadata.is_file() {
             return Err(WorkspaceError::NotRegularFile);
@@ -86,7 +96,7 @@ impl WorkspaceRoot {
         bytes: &[u8],
         expected_sha256: Option<&str>,
     ) -> Result<u64, WorkspaceError> {
-        let relative = validate_relative_path(relative_path)?;
+        let relative = validate_editable_path(relative_path)?;
         let Some(file_name) = relative.file_name() else {
             return Err(WorkspaceError::InvalidPath(relative_path.to_owned()));
         };

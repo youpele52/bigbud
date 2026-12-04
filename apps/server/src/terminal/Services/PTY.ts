@@ -10,6 +10,7 @@ import { Effect, Schema, ServiceMap } from "effect";
 import type { RemoteAgentShellLaunch } from "../../remote-agent/remoteAgentShellLaunch.ts";
 import type { ShellUnconfirmedLaunch } from "@bigbud/contracts/workspace/terminalShell.ts";
 import type { ShellLaunchIdentity } from "@bigbud/contracts/workspace/terminalShell.ts";
+import type { TerminalTransportOutcome } from "@bigbud/contracts/workspace/terminal.ts";
 import type { OwnedPtyHostControls, OwnedPtyRuntime } from "./OwnedPtyRuntime.ts";
 
 /**
@@ -23,8 +24,28 @@ export class PtySpawnError extends Schema.TaggedErrorClass<PtySpawnError>()("Pty
 
 /** Loss of the exact native SSH owner channel; never evidence of child exit. */
 export class NativeSshPtyHostLostError extends Error {
-  constructor() {
-    super("sshOwnerUnavailable: The native SSH terminal host was lost; its pane stays reserved.");
+  readonly code = "sshOwnerUnavailable";
+  /** `host`: `SSH_HOST_PHRASE` (the web names it); never a host value or internal id. */
+  constructor(host = "the remote host") {
+    super(
+      `The SSH connection to ${host} was lost. The terminal is kept and comes back when bigbud reconnects.`,
+    );
+  }
+}
+
+/** A typed attach-only refusal that may justify a distinct, fresh SSH pane. */
+export class UnsafeSshTerminalReattachError extends Error {
+  readonly _tag = "UnsafeSshTerminalReattachError";
+
+  constructor(
+    readonly reason:
+      | "lease-not-owned"
+      | "stale-generation"
+      | "legacy-pane-unverified"
+      | "lease-exited",
+    cause?: unknown,
+  ) {
+    super("This SSH terminal lease cannot be safely reattached.", { cause });
   }
 }
 
@@ -33,7 +54,26 @@ export interface PtyExitEvent {
   signal: number | null;
 }
 
+/** Generated shell integration for a hook-enabled pane on a remote agent host. */
+export interface PtyAgentHookFile {
+  readonly relativePath: string;
+  readonly content: Uint8Array;
+  readonly executable: boolean;
+}
+
+/** Reduced provider status from hooks running beside a remote PTY; never provider payloads. */
+export interface PtyAgentStatus {
+  readonly launch: number;
+  readonly revision: number;
+  readonly state: string;
+  /** Non-zero only on the live edge that completed this turn. */
+  readonly completedTurn: number;
+  readonly provider: string;
+}
+
 export interface PtyProcess {
+  /** Transport selected for this live process; attached only after a successful shell open. */
+  readonly transportOutcome?: TerminalTransportOutcome;
   /** PID belongs to the Rust execution host, never its proxy; ownedRuntime declares its namespace. */
   readonly pidDomain?: "remote";
   /** Attached to an existing process; earlier output is unknown unless explicitly replayed. */
@@ -53,6 +93,8 @@ export interface PtyProcess {
   readonly reconnectRemote?: ((signal?: AbortSignal) => Promise<void>) | undefined;
   /** Acknowledged per-resource unsubscribe; leaves the remote process alive. */
   readonly detachRemote?: () => Promise<void>;
+  /** Live agent-hook status for this PTY; only remote hosts with terminal.agent-status emit. */
+  readonly onAgentStatus?: (listener: (status: PtyAgentStatus) => void) => () => void;
   readonly pid: number;
   write(data: string): void;
   /**
@@ -187,6 +229,17 @@ export interface PtySpawnHostLifecycle {
   readonly evictPtyId?: string;
 }
 
+export interface PtyTerminalReplacement {
+  readonly originalThreadId: string;
+  readonly originalTerminalId: string;
+  readonly originalOwnerKey: string;
+  readonly originalTarget: string;
+  readonly originalResourceId: string;
+  readonly originalReservationId?: string | undefined;
+  readonly originalEpoch: string;
+  readonly originalConnectionId: string;
+}
+
 export interface PtySpawnInput {
   readonly ownerKey?: string;
   readonly recoverOnly?: boolean;
@@ -195,6 +248,13 @@ export interface PtySpawnInput {
   /** Caller cancellation for attach-only recovery; never authority to stop the child. */
   readonly recoverySignal?: AbortSignal;
   readonly expectedRemoteResourceId?: string | undefined;
+  /** Server-owned retry evidence; actualTransport is assigned only after a shell opens. */
+  readonly terminalTransportAttempt?: Pick<
+    TerminalTransportOutcome,
+    "attemptedAgent" | "failureCategory"
+  >;
+  /** Durable provenance for a server-minted pane that replaces an unsafe attach-only pane. */
+  readonly terminalReplacement?: PtyTerminalReplacement;
   /** Internal execution-host-validated intent; client input must never supply executable/argv. */
   readonly shellLaunch?: RemoteAgentShellLaunch;
   /** Server-owned profile selection, never client-supplied executable/argv. */
@@ -208,6 +268,8 @@ export interface PtySpawnInput {
   readonly executionTargetId?: string;
   readonly remoteCwd?: string;
   readonly hostLifecycle?: PtySpawnHostLifecycle;
+  /** Remote panes only: shell integration for hooks beside the PTY, if the host supports it. */
+  readonly agentHookFiles?: ReadonlyArray<PtyAgentHookFile>;
 }
 
 /**

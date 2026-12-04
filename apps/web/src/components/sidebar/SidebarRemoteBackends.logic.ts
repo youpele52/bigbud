@@ -48,6 +48,8 @@ export function remoteBackendUnavailableLabel(
       return "Remote backends unavailable: relay failed";
     case "invalid-profile":
       return "Remote backend unavailable: invalid profile";
+    case "invalid-workspace-path":
+      return "Remote backend unavailable: invalid folder";
     case "not-supported":
       return "Remote backend windows need the desktop app";
   }

@@ -8,6 +8,8 @@ mod agent_proxy_lease;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod backend;
 mod bootstrap;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub(crate) mod credential;
 mod deployment_operation;
 mod dispatch;
 mod git_receive;
@@ -20,15 +22,20 @@ mod jump_picker_tests;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod lease_worker;
 mod lifecycle;
+mod master_budget;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod opencode;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod picker_cancel;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
+mod preview_stream;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(crate) mod provider_lease;
 mod session;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod shell_lease;
+pub(crate) mod shutdown;
+mod terminal_hook_relay;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(super) use picker_cancel::CancelInbox as SnapshotCancelInbox;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -48,15 +55,23 @@ mod reconnect;
 pub(crate) mod retirement;
 mod state;
 pub(crate) use state::Owner;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod proxy_approvals;
 mod stage;
 mod targets;
 mod terminal;
 mod tracked_push;
 #[cfg(test)]
 mod transfer_fixture;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod trust_route;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod trusted_targets;
 #[cfg(target_os = "linux")]
 pub(super) use tracked_push::Startup as TrackedPushStartup;
-mod workspace_mode;
+pub(crate) mod workspace_mode;
+pub(crate) mod workspace_patch;
+mod workspace_patch_plan;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod workspace_readiness;
 pub(crate) use bootstrap::bootstrap;
@@ -79,13 +94,19 @@ use crate::{
     random_token,
     transport::TransportConfig,
     v1::{
-        Error, ErrorCode, Hello, HelloAccepted, ProofGrantReply, Reply, Request, frame::Payload,
+        Error, ErrorCode, GrantReply, Hello, HelloAccepted, Reply, Request, frame::Payload,
         reply::Outcome, request::Operation,
     },
 };
 
 const MAJOR: u32 = 1;
 const MINOR: u32 = 0;
+/// Optional verbs this build serves, announced in HelloAccepted (E4c review finding 16).
+pub(crate) const CAPABILITIES: &[&str] = &[
+    "workspace.patch",
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    "workspace.previewStream",
+];
 
 pub(super) struct OwnerStartup<'a> {
     pub(super) profile: &'a [u8],
@@ -141,9 +162,9 @@ impl Owner {
         self.reset_guarded_write();
         self.grants = Grants::default();
         self.trust.revoke();
-        self.lanes.preparation = None;
+        self.lanes.terminals.clear_reservations();
         self.targets.clear_preparations();
-        self.workspace_mode_observation = None;
+        self.lanes.workspace_mode = None;
     }
 
     pub(super) fn rebind<R: Read, W: Write>(&mut self, pipe: &mut Pipe<R, W>) -> RunResult<()> {
@@ -162,7 +183,7 @@ impl Owner {
         } else {
             Storage::unhydrated()
         };
-        if self.lanes.terminal_uncertain
+        if self.lanes.terminals_unsettled()
             || self.lanes.agent_close_uncertain
             || self.targets.has_uncertain_lanes()
             || storage.allow_network() == Err(ErrorCode::TargetDisconnected)
@@ -218,6 +239,7 @@ impl Owner {
             retirement_count: reconciliation.map_or(0, |ack| ack.retirements),
             pane_count: reconciliation.map_or(0, |ack| ack.panes),
             reconciliation_error: self.admission_error as i32,
+            capabilities: CAPABILITIES.iter().map(|name| (*name).to_owned()).collect(),
         }))
     }
 

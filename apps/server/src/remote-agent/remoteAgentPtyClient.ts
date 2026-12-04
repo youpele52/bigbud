@@ -1,3 +1,4 @@
+import { RemoteAgentPtyAgentStatus } from "./remoteAgentPtyClient.agentStatus.ts";
 import {
   reconnectRemotePty,
   remotePtyReconnectFailure,
@@ -50,6 +51,8 @@ export class RemoteAgentPtyProcess implements RemoteAgentPtyProcessLike {
   private readonly output: RemoteAgentPtyOutput;
   private readonly resizeControl: ReturnType<typeof createRemotePtyResizeControl>;
   private readonly input: RemoteAgentPtyInput;
+  private readonly agentStatus = new RemoteAgentPtyAgentStatus();
+  readonly onAgentStatus = this.agentStatus.on;
   /** Protocol 1.9 view state, keep-open, activity and notices; refuses on older hosts. */
   readonly lifecycle: RemoteAgentPtyLifecycle;
 
@@ -283,6 +286,9 @@ export class RemoteAgentPtyProcess implements RemoteAgentPtyProcessLike {
         const gap = this.output.apply(frame.value.sequence, frame.value.bytes);
         if (gap) this.report(gap);
         return true;
+      } else if (frame.type === "terminalAgentStatus" && frame.value.ptyId === this.ptyId) {
+        this.agentStatus.emit(frame.value);
+        return true;
       } else if (frame.type === "ptyExited" && frame.value.ptyId === this.ptyId) {
         const exit = remotePtyExitEvent(frame.value);
         if (exit instanceof RemoteAgentPtyError) this.report(exit);
@@ -308,6 +314,7 @@ export class RemoteAgentPtyProcess implements RemoteAgentPtyProcessLike {
 
   private async recover(cause: unknown): Promise<boolean> {
     const reconnect = this.reconnect;
+    this.agentStatus.lost();
     this.recoveryNeeded = true;
     if (!reconnect || this.didExit || this.closing) {
       this.report(cause instanceof Error ? cause : new RemoteAgentConnectionError(String(cause)));

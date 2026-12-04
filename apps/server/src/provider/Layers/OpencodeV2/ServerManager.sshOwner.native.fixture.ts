@@ -6,10 +6,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
-  startPickerProofOwner,
-  type LaunchedPickerProofOwner,
-} from "../../../ssh/sshOwnerPickerProof.client.ts";
-import { storageScope } from "../../../ssh/sshOwnerPickerProof.integration.ts";
+  startSshOwnerClientOwner,
+  type LaunchedSshOwnerClientOwner,
+} from "../../../ssh/sshOwnerClient.client.ts";
+import { storageScope } from "../../../ssh/sshOwnerPickerProof.integration.testUtils.ts";
 import {
   linuxPickerSandboxArgs,
   renderLinuxPickerDaemonEntrypoint,
@@ -31,7 +31,7 @@ import type { V2IsolatedProcessConfig } from "./ServerManager.types.ts";
 type LinuxFixture = Awaited<ReturnType<typeof makeLinuxLoopbackPickerFixture>>;
 
 export interface NativeV2Owner {
-  readonly owner: LaunchedPickerProofOwner;
+  readonly owner: LaunchedSshOwnerClientOwner;
   readonly config: V2IsolatedProcessConfig;
   readonly source: V2OwnerSessionSource;
   readonly readCommandStarts: () => Promise<number>;
@@ -115,7 +115,7 @@ export async function withNativeOpencodeV2Owner<A>(
       [...(await readFile(sshdLog, "utf8")).matchAll(/Starting session: command\b/g)].length;
     return await storageScope(path.join(root, "opencode-v2-proof.sqlite"), (sql) =>
       Effect.promise(async () => {
-        const owner = await startPickerProofOwner({
+        const owner = await startSshOwnerClientOwner({
           binary: launcher,
           sql,
           profileBinding: randomBytes(32),

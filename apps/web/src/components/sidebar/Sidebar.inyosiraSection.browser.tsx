@@ -9,7 +9,10 @@ import { SidebarFixedActions } from "./Sidebar.actionsSection";
 import { SidebarInyosiraSection } from "./Sidebar.inyosiraSection";
 import { SidebarThreadRow } from "./SidebarThreadRow";
 
-vi.mock("../../rpc/serverState", () => ({ useServerKeybindings: () => [] }));
+vi.mock("../../rpc/serverState", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../rpc/serverState")>()),
+  useServerKeybindings: () => [],
+}));
 vi.mock("../../rpc/nativeApi", () => ({ readNativeApi: () => undefined }));
 vi.mock("../../stores/ui/search.store", () => ({
   useSearchStore: (selector: (state: { toggleSearchOpen: () => void }) => unknown) =>
@@ -20,13 +23,16 @@ const fixtures = vi.hoisted(() => ({
   terminalProvider: false,
 }));
 
-vi.mock("../../stores/main", () => ({
+vi.mock("../../stores/main", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../stores/main")>()),
   useStore: (selector: (state: { sidebarThreadsById: object; projects: unknown[] }) => unknown) =>
     selector({ sidebarThreadsById: fixtures.threads, projects: [] }),
   useSidebarThreadSummaryById: (id: string) => fixtures.threads[id],
 }));
 vi.mock("../../stores/ui", () => ({ useUiStateStore: () => undefined }));
-vi.mock("../../stores/terminal", () => ({
+vi.mock("../../stores/terminal", async (importOriginal) => ({
+  // Keep real helpers for transitive importers; stub only what the section reads.
+  ...(await importOriginal<typeof import("../../stores/terminal")>()),
   useTerminalStateStore: () => [],
   selectThreadTerminalState: vi.fn(),
   selectThreadSurfacePanes: () => [],
@@ -44,6 +50,7 @@ vi.mock("./Sidebar.inyosira.catalog", () => ({
 }));
 vi.mock("./Sidebar.inyosira.actions", () => ({ moveThreadsToState: vi.fn() }));
 
+vi.mock("./SidebarProjectTerminals", () => ({ SidebarProjectTerminals: () => null }));
 vi.mock("./Sidebar.inyosiraStatus", () => ({ InyosiraStatus: () => null }));
 
 const states = ["present", "needs-you", "later", "done"] as const;
@@ -102,7 +109,6 @@ afterEach(() => {
   });
   document.documentElement.classList.toggle("dark", originalDark);
 });
-
 it.each(["light", "dark"])(
   "keeps headings aligned and insets Inyosira thread lists in %s mode",
   async (theme) => {
@@ -138,12 +144,13 @@ it.each(["light", "dark"])(
       const row = screen.getByTestId(`thread-row-${state}`);
       await expect.element(row).toBeVisible();
       const provider = row.element().querySelector('[data-slot="thread-provider-icon"]')!;
-      const location = row.element().querySelector(".text-muted-foreground\\/70 > svg")!;
+      const location = row.element().querySelector(".text-muted-foreground\\/70 > :first-child")!;
       const title = screen.getByText(`Thread in ${state}`, { exact: true });
       expect(provider.getBoundingClientRect().left).toBeCloseTo(textLeft + 8, 1);
       const titleBox = title.element().getBoundingClientRect();
       const providerBox = provider.getBoundingClientRect();
       expect(location.getBoundingClientRect().left).toBe(titleBox.left);
+      expect(titleBox.left - providerBox.left).toBe(18);
       expect(titleBox.left).toBeGreaterThan(textLeft);
       expect(providerBox.top + providerBox.height / 2).toBeCloseTo(
         titleBox.top + titleBox.height / 2,
@@ -199,7 +206,6 @@ it("keeps preview and paging controls outside the thread-only horizontal inset",
   checkControl(screen.getByRole("button", { name: "Show less", exact: true }).element());
   checkControl(screen.getByRole("button", { name: "Show 4 more", exact: true }).element());
 });
-
 it.each(["light", "dark"])(
   "keeps Projects provider icons aligned with the title in %s mode",
   async (theme) => {
@@ -241,7 +247,7 @@ it.each([true, false])(
     );
     const row = screen.getByTestId("thread-row-present");
     const title = screen.getByText("Thread in present", { exact: true });
-    const location = row.element().querySelector(".text-muted-foreground\\/70 > svg")!;
+    const location = row.element().querySelector(".text-muted-foreground\\/70 > :first-child")!;
     expect(location.getBoundingClientRect().left).toBe(
       title.element().getBoundingClientRect().left,
     );
@@ -287,7 +293,7 @@ it.each([
     .getBoundingClientRect();
   const clockBox = clock.element().getBoundingClientRect();
   expect(clockBox.top + clockBox.height / 2).toBeCloseTo(titleBox.top + titleBox.height / 2, 1);
-  const location = row.element().querySelector(".text-muted-foreground\\/70 > svg")!;
+  const location = row.element().querySelector(".text-muted-foreground\\/70 > :first-child")!;
   expect(location.getBoundingClientRect().left).toBe(titleBox.left);
   expect(
     screen
@@ -305,6 +311,38 @@ it.each([
   await expect.element(clock).not.toBeInTheDocument();
 });
 
+it.each(["needs-you", "later", "done"] as const)(
+  "aligns providerless default-title rows in %s with one-provider rows",
+  async (state) => {
+    const screen = await render(
+      <div style={{ width: 280 }}>
+        <SidebarInyosiraSection shared={shared} />
+      </div>,
+    );
+    const row = screen.getByTestId(`thread-row-${state}`);
+    const provider = row.element().querySelector('[data-slot="thread-provider-icon"]')!;
+    const expectedTitleLeft =
+      provider.getBoundingClientRect().left + 18 - row.element().getBoundingClientRect().left;
+    fixtures.threads[state] = {
+      ...fixtures.threads[state]!,
+      title: "New thread",
+      session: null,
+    };
+    await screen.rerender(
+      <div style={{ width: 280 }}>
+        <SidebarInyosiraSection shared={shared} />
+      </div>,
+    );
+    const title = screen.getByText("New thread", { exact: true });
+    const location = row.element().querySelector(".text-muted-foreground\\/70 > :first-child")!;
+    expect(
+      title.element().getBoundingClientRect().left - row.element().getBoundingClientRect().left,
+    ).toBe(expectedTitleLeft);
+    expect(location.getBoundingClientRect().left).toBe(
+      title.element().getBoundingClientRect().left,
+    );
+  },
+);
 it.each(["unknown", null] as const)(
   "does not leave a provider gap when the provider is %s",
   async (provider) => {
@@ -321,13 +359,12 @@ it.each(["unknown", null] as const)(
     const row = screen.getByTestId("thread-row-present");
     expect(row.element().querySelector('[data-slot="thread-provider-icon"]')).toBeNull();
     const title = screen.getByText("Thread in present", { exact: true });
-    const location = row.element().querySelector(".text-muted-foreground\\/70 > svg")!;
+    const location = row.element().querySelector(".text-muted-foreground\\/70 > :first-child")!;
     expect(location.getBoundingClientRect().left).toBe(
       title.element().getBoundingClientRect().left,
     );
   },
 );
-
 it.each(["light", "dark"])(
   "keeps Inyosira row heights stable while thread jump hints show in %s mode",
   async (theme) => {

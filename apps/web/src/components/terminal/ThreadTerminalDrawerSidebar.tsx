@@ -1,16 +1,29 @@
 import { type ThreadId } from "@bigbud/contracts";
 import { TerminalSquare, XIcon } from "lucide-react";
+import { useId } from "react";
 
 import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 
 import { type ThreadTerminalGroup } from "../../models/types";
 import type { TerminalAgentKind } from "../../stores/terminal/terminal.store.agentKind";
-import { ThreadTerminalDrawerToolbar } from "./ThreadTerminalDrawerToolbar";
+import {
+  ThreadTerminalDrawerToolbar,
+  type ThreadTerminalDrawerToolbarProps,
+} from "./ThreadTerminalDrawerToolbar";
 import { ThreadTerminalDrawerRenameEditor } from "./ThreadTerminalDrawerRenameEditor";
 import { terminalAgentIcon } from "./terminalAgentIcons";
 import { TerminalLifecycleLabel } from "./TerminalLifecycleStatus";
+import { TerminalAgentStatusLabel } from "./TerminalAgentStatusLabel";
 
-interface ThreadTerminalDrawerSidebarProps {
+interface ThreadTerminalDrawerSidebarProps extends Pick<
+  ThreadTerminalDrawerToolbarProps,
+  | "splitTerminalActionLabel"
+  | "splitShortcuts"
+  | "onSplitTerminalAction"
+  | "closeChoices"
+  | "closeMenuOpen"
+  | "onCloseMenuOpenChange"
+> {
   threadId?: ThreadId;
   resolvedTerminalGroups: ReadonlyArray<ThreadTerminalGroup>;
   resolvedActiveTerminalId: string;
@@ -21,9 +34,11 @@ interface ThreadTerminalDrawerSidebarProps {
   renameInputRef: (element: HTMLInputElement | null) => void;
   terminalProviderById: Readonly<Record<string, TerminalAgentKind>>;
   showGroupHeaders: boolean;
+  sidebarPinned: boolean;
+  sidebarPreview: boolean;
+  onToggleSidebar: () => void;
   hasReachedSplitLimit: boolean;
   renameTerminalActionLabel: string;
-  splitTerminalActionLabel: string;
   newTerminalActionLabel: string;
   findShortcutLabel?: string | undefined;
   closeTerminalActionLabel: string;
@@ -33,7 +48,6 @@ interface ThreadTerminalDrawerSidebarProps {
   onCommitTerminalRename: () => void;
   onCancelTerminalRename: () => void;
   onResetTerminalRename: (terminalId: string) => void;
-  onSplitTerminalAction: () => void;
   onNewTerminalAction: (
     profile?: import("../../lib/terminalProfileLaunch").TerminalProfileLaunch,
   ) => void;
@@ -55,9 +69,16 @@ export function ThreadTerminalDrawerSidebar({
   renameInputRef,
   terminalProviderById,
   showGroupHeaders,
+  sidebarPinned,
+  sidebarPreview,
+  onToggleSidebar,
   hasReachedSplitLimit,
   renameTerminalActionLabel,
   splitTerminalActionLabel,
+  splitShortcuts,
+  closeChoices,
+  closeMenuOpen,
+  onCloseMenuOpenChange,
   newTerminalActionLabel,
   findShortcutLabel,
   closeTerminalActionLabel,
@@ -75,17 +96,38 @@ export function ThreadTerminalDrawerSidebar({
   onToggleExpanded,
   onMinimize,
 }: ThreadTerminalDrawerSidebarProps) {
+  const listId = useId();
+  const sidebarVisible = sidebarPinned || sidebarPreview;
+  const sidebarWidth = onMinimize ? "w-40" : "w-36";
   return (
     <aside
-      className={`flex flex-col border border-border/70 bg-muted/10 ${onMinimize ? "w-40 min-w-40" : "w-36 min-w-36"}`}
+      className={`flex shrink-0 flex-col border border-border/70 bg-muted/10 ${
+        sidebarPinned ? sidebarWidth : "order-first border-x-0 border-t-0"
+      }`}
     >
-      <div className="flex h-[22px] items-stretch justify-end border-b border-border/70">
+      <div
+        className={`flex h-[22px] items-stretch justify-end ${sidebarPinned ? "border-b border-border/70" : ""}`}
+      >
         <ThreadTerminalDrawerToolbar
           threadId={threadId}
           variant="sidebar"
+          terminalList={{
+            id: listId,
+            visible: sidebarVisible,
+            label: sidebarPinned
+              ? "Hide terminal list"
+              : sidebarPreview
+                ? "Pin terminal list open"
+                : "Show terminal list",
+            onToggle: onToggleSidebar,
+          }}
           hasReachedSplitLimit={hasReachedSplitLimit}
           renameTerminalActionLabel={renameTerminalActionLabel}
           splitTerminalActionLabel={splitTerminalActionLabel}
+          splitShortcuts={splitShortcuts}
+          closeChoices={closeChoices}
+          closeMenuOpen={closeMenuOpen}
+          onCloseMenuOpenChange={onCloseMenuOpenChange}
           newTerminalActionLabel={newTerminalActionLabel}
           findShortcutLabel={findShortcutLabel}
           closeTerminalActionLabel={closeTerminalActionLabel}
@@ -100,7 +142,16 @@ export function ThreadTerminalDrawerSidebar({
         />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-1 py-1">
+      <div
+        id={listId}
+        data-terminal-list
+        hidden={!sidebarVisible}
+        className={`min-h-0 flex-1 overflow-y-auto px-1 py-1 ${
+          sidebarPreview
+            ? `absolute bottom-0 right-0 top-[22px] z-10 border border-border/70 bg-[var(--app-shell-pane-fill)] ${sidebarWidth}`
+            : ""
+        }`}
+      >
         {resolvedTerminalGroups.map((terminalGroup, groupIndex) => {
           const isGroupActive = terminalGroup.terminalIds.includes(resolvedActiveTerminalId);
           const groupActiveTerminalId = isGroupActive
@@ -176,6 +227,12 @@ export function ThreadTerminalDrawerSidebar({
                             {terminalLabelById.get(terminalId) ?? "Terminal"}
                             {threadId && (
                               <TerminalLifecycleLabel threadId={threadId} terminalId={terminalId} />
+                            )}
+                            {threadId && (
+                              <TerminalAgentStatusLabel
+                                threadId={threadId}
+                                terminalId={terminalId}
+                              />
                             )}
                           </span>
                         </button>

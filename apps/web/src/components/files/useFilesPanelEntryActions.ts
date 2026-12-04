@@ -1,8 +1,11 @@
 import type { ProjectEntry } from "@bigbud/contracts";
+import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails";
 import type { ProjectEntryActions } from "@bigbud/contracts/workspace/projectEntryMutation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { readSshErrorDetails } from "../../lib/ssh.errorInfo";
 import { readNativeApi } from "../../rpc/nativeApi";
+import { sshErrorToastData } from "../remote/SshErrorDetailsDialog.store";
 import { toastManager } from "../ui/toast";
 import {
   createEntryErrorMessage,
@@ -13,11 +16,14 @@ import {
   type DeleteEntryTarget,
   type NewEntryKind,
 } from "./FilesPanel.entryActions.logic";
+import { presentFilesErrorMessage } from "./FilesPanel.errors";
 
 export interface PendingNewEntry {
   readonly kind: NewEntryKind;
   readonly parentPath: string;
   readonly error: string | null;
+  /** The server's structured SSH specifics for `error`. */
+  readonly sshDetails?: SshErrorDetails | null;
   readonly busy: boolean;
 }
 
@@ -93,7 +99,7 @@ export function useFilesPanelEntryActions(input: UseFilesPanelEntryActionsInput)
       }
       const relativePath = joinRelativeEntryPath(pending.parentPath, name);
       const target = { cwd: workspaceRoot, ...(executionTargetId ? { executionTargetId } : {}) };
-      setPendingEntry({ ...pending, busy: true, error: null });
+      setPendingEntry({ ...pending, busy: true, error: null, sshDetails: null });
       try {
         if (pending.kind === "folder") {
           await api.projects.createDirectory({ ...target, relativePath });
@@ -102,7 +108,12 @@ export function useFilesPanelEntryActions(input: UseFilesPanelEntryActionsInput)
           await api.projects.writeFile({ ...target, relativePath, contents: "", createOnly: true });
         }
       } catch (error) {
-        setPendingEntry({ ...pending, busy: false, error: createEntryErrorMessage(error, name) });
+        setPendingEntry({
+          ...pending,
+          busy: false,
+          error: presentFilesErrorMessage(createEntryErrorMessage(error, name), executionTargetId),
+          sshDetails: readSshErrorDetails(error),
+        });
         return;
       }
       setPendingEntry(null);
@@ -140,10 +151,21 @@ export function useFilesPanelEntryActions(input: UseFilesPanelEntryActionsInput)
         expectedKind: target.kind,
       });
     } catch (error) {
+      const title = "Couldn't delete";
+      const description = presentFilesErrorMessage(
+        error instanceof Error ? error.message : "The request could not be sent.",
+        executionTargetId,
+      );
       toastManager.add({
         type: "error",
-        title: "Couldn't delete",
-        description: error instanceof Error ? error.message : "The request could not be sent.",
+        title,
+        description,
+        // The server's SSH specifics (target, raw output) go behind "Show details".
+        data: sshErrorToastData(error, {
+          title,
+          message: description,
+          executionTargetId: executionTargetId ?? null,
+        }),
       });
     } finally {
       setDeleteBusy(false);

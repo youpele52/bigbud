@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   classifyStartupCandidate,
+  requireStartupBootstrap,
   resolveRootRestorationCandidates,
   resolveStartupRouteIntent,
   restoreStartupContext,
@@ -70,22 +71,21 @@ describe("startup context restoration", () => {
     expect(resolveStartupRouteIntent("/plugins/installed")).toEqual({ kind: "non-thread" });
   });
 
-  it("orders valid server intent before the persisted candidate", () => {
+  it("prefers the last active thread over the server bootstrap suggestion", () => {
     expect(
       resolveRootRestorationCandidates({
         bootstrapProjectId: serverProject,
         bootstrapThreadId: serverThread,
         persistedThreadId: persistedThread,
       }),
-    ).toEqual([
-      expect.objectContaining({ source: "server", threadId: serverThread }),
-      expect.objectContaining({ source: "persisted", threadId: persistedThread }),
-    ]);
+    ).toEqual([expect.objectContaining({ source: "persisted", threadId: persistedThread })]);
   });
 
   it("restores a valid persisted candidate after bounded bootstrap", async () => {
     const calls: string[] = [];
     const input = makeInput({
+      bootstrapProjectId: serverProject,
+      bootstrapThreadId: serverThread,
       persistedThreadId: persistedThread,
       bootstrap: vi.fn(async () => calls.push("bootstrap")),
       validate: vi.fn(async (): Promise<StartupCandidateValidation> => {
@@ -115,17 +115,69 @@ describe("startup context restoration", () => {
     expect(input.navigateToThread).not.toHaveBeenCalled();
   });
 
-  it("retains a transient candidate without creating a competing draft", async () => {
+  it("retains a transient candidate and opens a separate fallback draft", async () => {
     const input = makeInput({
       persistedThreadId: persistedThread,
       validate: vi.fn(async (): Promise<StartupCandidateValidation> => "unavailable"),
     });
 
-    await expect(restoreStartupContext(input)).resolves.toBe("unavailable");
+    await expect(restoreStartupContext(input)).resolves.toBe("fresh");
 
     expect(input.clearPersistedThread).not.toHaveBeenCalled();
-    expect(input.startFreshChat).not.toHaveBeenCalled();
+    expect(input.startFreshChat).toHaveBeenCalledOnce();
     expect(input.navigateToThread).not.toHaveBeenCalled();
+  });
+
+  it("recovers a baseline before opening a fresh draft when candidate bootstrap fails", async () => {
+    const calls: string[] = [];
+    const input = makeInput({
+      persistedThreadId: persistedThread,
+      bootstrap: vi.fn(async (threadId) => {
+        calls.push(threadId ?? "baseline");
+        await requireStartupBootstrap(Promise.resolve(threadId ? null : 0));
+      }),
+      startFreshChat: vi.fn(async () => {
+        calls.push("fresh");
+      }),
+    });
+    await expect(restoreStartupContext(input)).resolves.toBe("fresh");
+    expect(calls).toEqual([persistedThread, "baseline", "fresh"]);
+    expect(input.clearPersistedThread).not.toHaveBeenCalled();
+  });
+
+  it("does not open a permanently loading draft when baseline recovery also fails", async () => {
+    const input = makeInput({
+      persistedThreadId: persistedThread,
+      bootstrap: vi.fn(async () => {
+        throw new Error("offline");
+      }),
+    });
+    await expect(restoreStartupContext(input)).resolves.toBe("unavailable");
+    expect(input.bootstrap).toHaveBeenNthCalledWith(2, null);
+    expect(input.startFreshChat).not.toHaveBeenCalled();
+    expect(input.clearPersistedThread).not.toHaveBeenCalled();
+  });
+
+  it("does not open a fallback if navigation changes during baseline recovery", async () => {
+    let current = true;
+    let finish!: () => void;
+    const input = makeInput({
+      persistedThreadId: persistedThread,
+      isCurrent: () => current,
+      bootstrap: vi.fn((threadId) =>
+        threadId
+          ? Promise.reject(new Error("detail unavailable"))
+          : new Promise<void>((resolve) => {
+              finish = resolve;
+            }),
+      ),
+    });
+    const restoration = restoreStartupContext(input);
+    await vi.waitFor(() => expect(input.bootstrap).toHaveBeenCalledTimes(2));
+    current = false;
+    finish();
+    await expect(restoration).resolves.toBe("cancelled");
+    expect(input.startFreshChat).not.toHaveBeenCalled();
   });
 
   it("cancels navigation when the launch pathname changes during validation", async () => {
@@ -203,19 +255,26 @@ describe("startup context restoration", () => {
     expect(second.navigateToThread).toHaveBeenCalledTimes(1);
   });
 
-  it("falls through stale server intent to a valid persisted candidate", async () => {
+  it("starts a fresh chat instead of a server suggestion when the last active chat is stale", async () => {
     const input = makeInput({
       bootstrapProjectId: serverProject,
       bootstrapThreadId: serverThread,
       persistedThreadId: persistedThread,
-      validate: vi.fn(async (candidate) => (candidate.source === "server" ? "stale" : "valid")),
+      validate: vi.fn(async () => "stale" as const),
     });
 
-    await expect(restoreStartupContext(input)).resolves.toBe("restored");
+    await expect(restoreStartupContext(input)).resolves.toBe("fresh");
+    expect(input.bootstrap).toHaveBeenCalledOnce();
+    expect(input.bootstrap).toHaveBeenCalledWith(persistedThread);
+    expect(input.clearPersistedThread).toHaveBeenCalledOnce();
+    expect(input.startFreshChat).toHaveBeenCalledOnce();
+  });
 
-    expect(input.bootstrap).toHaveBeenNthCalledWith(1, serverThread);
-    expect(input.bootstrap).toHaveBeenNthCalledWith(2, persistedThread);
-    expect(input.navigateToThread).toHaveBeenCalledWith(persistedThread);
+  it("starts a fresh chat when only a server suggestion exists", async () => {
+    const input = makeInput({ bootstrapProjectId: serverProject, bootstrapThreadId: serverThread });
+    await expect(restoreStartupContext(input)).resolves.toBe("fresh");
+    expect(input.bootstrap).toHaveBeenCalledWith(null);
+    expect(input.startFreshChat).toHaveBeenCalledOnce();
   });
 
   it("treats malformed encoded paths as non-thread routes", () => {

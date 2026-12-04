@@ -2,7 +2,7 @@
 
 use super::super::retirement::{self, Hydrated};
 use super::RETIREMENT;
-use crate::v1::{ErrorCode, ProofRetirementEntry};
+use crate::v1::{ErrorCode, RetirementEntry};
 
 const MAX_TARGET: usize = 1_024;
 const MAX_EPOCH: usize = 128;
@@ -11,7 +11,7 @@ const MAX_DETAIL: usize = 4_096;
 /// Classifies one row with the journal's own identity rules. Only a bound row
 /// whose exact recorded instance is verifiably gone may be admitted; an intent,
 /// a live instance, PID reuse and a namespace mismatch all refuse.
-pub(super) fn check(entry: &ProofRetirementEntry) -> Result<Hydrated, ErrorCode> {
+pub(super) fn check(entry: &RetirementEntry) -> Result<Hydrated, ErrorCode> {
     if entry.target_id.is_empty()
         || entry.target_id.len() > MAX_TARGET
         || entry.owner_epoch.len() > MAX_EPOCH

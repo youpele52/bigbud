@@ -7,10 +7,7 @@ use windows_sys::Win32::System::{Pipes::CreatePipe, Threading::GetCurrentProcess
 
 use crate::{
     owner_pipe::encode_payload,
-    v1::{
-        ProofStorageHydrate, ProofStorageResult, ProofStorageSnapshot, ProofStorageTransition,
-        frame::Payload,
-    },
+    v1::{StorageHydrate, StorageResult, StorageSnapshot, StorageTransition, frame::Payload},
 };
 
 #[test]
@@ -56,18 +53,14 @@ fn relays_storage_round_trips_and_maximum_length_bytes_without_decoding() {
     let exchanges = [
         (
             vec![0xff; Endpoint::Owner.inbound_max()],
-            encode_payload(Payload::ProofStorageHydrate(ProofStorageHydrate::default())),
+            encode_payload(Payload::ProofStorageHydrate(StorageHydrate::default())),
         ),
         (
-            encode_payload(Payload::ProofStorageSnapshot(
-                ProofStorageSnapshot::default(),
-            )),
-            encode_payload(Payload::ProofStorageTransition(
-                ProofStorageTransition::default(),
-            )),
+            encode_payload(Payload::ProofStorageSnapshot(StorageSnapshot::default())),
+            encode_payload(Payload::ProofStorageTransition(StorageTransition::default())),
         ),
         (
-            encode_payload(Payload::ProofStorageResult(ProofStorageResult::default())),
+            encode_payload(Payload::ProofStorageResult(StorageResult::default())),
             vec![0xfe; Endpoint::Owner.outbound_max()],
         ),
     ];

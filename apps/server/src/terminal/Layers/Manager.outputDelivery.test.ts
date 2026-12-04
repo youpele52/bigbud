@@ -4,17 +4,19 @@ import type { TerminalEvent } from "@bigbud/contracts";
 import { Effect } from "effect";
 import { expect, vi } from "vitest";
 
-import { createManager, openInput, restartInput, waitFor } from "./Manager.test.helpers";
+// Delivery is not about the existing-runtime preflight; give it a hermetic ready runtime.
+vi.mock("../../remote-agent/remoteAgentDefault.ts", async (importOriginal) =>
+  (await import("./Manager.remoteAgentPreflight.test.helpers.ts")).readyRemoteAgentDefaultModule(
+    importOriginal,
+  ),
+);
+vi.mock("../../remote-agent/remoteAgentAdmission.existing.ts", async () =>
+  (
+    await import("./Manager.remoteAgentPreflight.test.helpers.ts")
+  ).readyRemoteAgentAdmissionExistingModule(),
+);
 
-vi.mock("../../ssh/sshProcess", () => ({
-  runSshCommand: vi.fn(async (input: { args: string[] }) => ({
-    stdout: `\x1e${input.args[3]}\x1f`,
-    stderr: "",
-    code: 0,
-    signal: null,
-    timedOut: false,
-  })),
-}));
+import { createManager, openInput, restartInput, waitFor } from "./Manager.test.helpers";
 
 const REMOTE_TARGET = "ssh:host=devbox&user=root&port=22&auth=ssh-key";
 

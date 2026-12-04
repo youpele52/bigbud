@@ -17,7 +17,7 @@
 import { readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 
-import { canonicalSshConfigDirective } from "./sshOwnerPickerProof.startupDiagnostic.ts";
+import { canonicalSshConfigDirective } from "./sshOwnerClient.startupDiagnostic.ts";
 import {
   evaluateHost,
   parseMatch,

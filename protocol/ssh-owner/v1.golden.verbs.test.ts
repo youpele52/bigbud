@@ -33,10 +33,49 @@ const mapping = (() => {
 // `terminal_inspect` was allocated as field 120 (W2 T-term).
 const reservedFutures = ["subscribe_status", "git_remote_transport"] as const;
 
-test("frozen production verbs cover every proof_* operation exactly once", () => {
+// W7: these proof_* fixture variants were superseded by separately allocated
+// production verbs before W7, so their production name already exists at a
+// different field. They are retired: undeclared, with their field numbers and
+// names `reserved` in `Request`. All other proof_* variants were promoted in
+// place (same field number, production name).
+const retired = new Map([
+  ["proof_peer_relay_open", 42],
+  ["proof_git_upload_open", 45],
+  ["proof_run_thread_shell", 67],
+  ["proof_run_provider_workspace_shell", 68],
+  ["proof_run_acp_command", 69],
+  ["proof_ensure_peer_coordinator_key", 71],
+  ["proof_inspect_peer_host_key", 72],
+]);
+
+const requestReserved = (() => {
+  const body = /\bmessage Request\s*\{([\s\S]*?)\boneof operation\b/.exec(source)?.[1];
+  assert.ok(body, "missing Request message");
+  const statements = [...body.matchAll(/^\s*reserved\s+([^;]+);/gm)].map((match) => match[1]!);
+  const numbers = new Set(
+    statements.flatMap((list) => [...list.matchAll(/\b(\d+)\b/g)].map((match) => Number(match[1]))),
+  );
+  const names = new Set(
+    statements.flatMap((list) => [...list.matchAll(/"([a-z0-9_]+)"/g)].map((match) => match[1]!)),
+  );
+  return { numbers, names };
+})();
+
+test("W7 promoted every frozen proof_* operation to its production name", () => {
+  const declared = new Set(declaredOperations.map(({ name }) => name));
+  const promoted = new Set<string>();
+  for (const [proof, production] of mapping) {
+    assert.ok(declared.has(production), production);
+    if (retired.has(proof)) {
+      assert.ok(!declared.has(proof), `${proof} must stay retired`);
+      continue;
+    }
+    assert.ok(!declared.has(proof), `${proof} must be promoted`);
+    promoted.add(production);
+  }
   // The product verbs keep their existing names and field numbers.
   assert.deepEqual(
-    declaredOperations.filter(({ name }) => !name.startsWith("proof_")),
+    declaredOperations.filter(({ name }) => !name.startsWith("proof_") && !promoted.has(name)),
     [
       { name: "inspect_trust", field: 10 },
       { name: "approve_trust", field: 11 },
@@ -94,21 +133,55 @@ test("frozen production verbs cover every proof_* operation exactly once", () =>
       { name: "agent_proxy_lease_open", field: 143 },
       { name: "agent_proxy_lease_status", field: 144 },
       { name: "agent_proxy_lease_close", field: 145 },
+      // W7 remote system stats (one fixed owner recipe over the target master).
+      { name: "sample_system_status", field: 180 },
+      // In-app password and key passphrase (v1.credential.proto).
+      { name: "inspect_credential", field: 190 },
+      { name: "credential_unlock_open", field: 191 },
+      { name: "credential_unlock_commit", field: 192 },
+      { name: "credential_lock", field: 193 },
+      // Drain-time owner shutdown (v1.owner_shutdown.proto).
+      { name: "owner_shutdown", field: 194 },
+      // U27 step 4 / U32 approved proxy commands (v1.proxy_approval.proto).
+      { name: "inspect_proxy_command", field: 200 },
+      { name: "approve_proxy_command", field: 201 },
+      { name: "revoke_proxy_command", field: 202 },
+      { name: "list_proxy_approvals", field: 203 },
+      // U26 keyboard-interactive login (v1.keyboard_interactive.proto).
+      { name: "keyboard_interactive_begin", field: 204 },
+      { name: "keyboard_interactive_answer", field: 205 },
+      { name: "keyboard_interactive_cancel", field: 206 },
+      // Owner-private verified-target record (v1.trusted_targets.proto).
+      { name: "list_trusted_targets", field: 210 },
+      // E4c patch saves over Direct SSH (v1.workspace_write.proto).
+      { name: "workspace_patch", field: 220 },
+      // Direct SSH terminal hook relay lease (v1.terminal_hook.proto).
+      { name: "terminal_hook_relay_open", field: 230 },
+      { name: "terminal_hook_relay_status", field: 231 },
+      { name: "terminal_hook_relay_close", field: 232 },
     ],
   );
 
-  const proofNames = declaredOperations
-    .filter(({ name }) => name.startsWith("proof_"))
-    .map(({ name }) => name)
-    .toSorted();
-  assert.deepEqual([...mapping.keys()].toSorted(), proofNames);
+  assert.deepEqual(
+    declaredOperations.filter(({ name }) => name.startsWith("proof_")),
+    [],
+  );
 
   const productionNames = [...mapping.values()];
   assert.equal(new Set(productionNames).size, productionNames.length);
   for (const [proof, production] of mapping) {
     assert.match(production, /^[a-z][a-z0-9_]*$/, proof);
     assert.ok(!production.startsWith("proof_"), proof);
-    assert.ok(!proofNames.includes(production), proof);
+  }
+});
+
+test("the seven retired proof_* verbs keep their field numbers and names reserved", () => {
+  const declaredFields = new Set(declaredOperations.map(({ field }) => field));
+  for (const [name, field] of retired) {
+    assert.ok(mapping.has(name), name);
+    assert.ok(requestReserved.numbers.has(field), `${name} field ${field} must be reserved`);
+    assert.ok(requestReserved.names.has(name), `${name} must be a reserved name`);
+    assert.ok(!declaredFields.has(field), `${field} must not be reallocated`);
   }
 });
 

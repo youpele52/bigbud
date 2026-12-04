@@ -20,43 +20,46 @@ import {
 import { readSshOwnerProductionOwner } from "./sshOwnerProductionRegistry.ts";
 import type { SshOwnerTargetDescriptor } from "./sshOwnerProductionClient.launch.ts";
 
-// The activation switch is a build-time constant; the module mock is the only
-// way to observe the activated boot without changing production code.
-vi.mock("@bigbud/shared/SshOwnerActivation", () => ({
-  SSH_OWNER_PRODUCTION_ACTIVATION: true,
-  resolveSshOwnerDrainIdentifiedRequest: () => false,
-}));
-
 const fake = vi.hoisted(() => ({
   deaths: new Set<() => void>(),
   shutdowns: 0,
+  failuresBeforeOpen: 0,
+  starts: 0,
   state: "open" as "open" | "dead" | "detached",
 }));
 
 vi.mock("./sshOwnerProductionClient.ts", async (importOriginal) => {
   const { Effect: E } = await import("effect");
+  const { SshOwnerClientError } = await import("./sshOwnerProductionClient.errors.ts");
   return {
     ...(await importOriginal<typeof import("./sshOwnerProductionClient.ts")>()),
     startProductionOwnerForBoot: () =>
-      E.succeed({
-        profile: "remote-backend",
-        artifactPath: "/fake/owner",
-        mode: "spawned",
-        ownerEpoch: new Uint8Array(32),
-        targetGeneration: new Uint8Array(32),
-        state: () => fake.state,
-        target: () => {
-          throw new Error("not used");
-        },
-        hydrate: () => E.void,
-        onDeath: (listener: () => void) => {
-          fake.deaths.add(listener);
-          return () => fake.deaths.delete(listener);
-        },
-        shutdown: () =>
-          E.sync(() => {
-            fake.shutdowns += 1;
-          }),
+      E.suspend(() => {
+        fake.starts += 1;
+        if (fake.failuresBeforeOpen > 0) {
+          fake.failuresBeforeOpen -= 1;
+          return E.fail(new SshOwnerClientError("owner-start-failed", "fake start failure"));
+        }
+        return E.succeed({
+          profile: "remote-backend",
+          artifactPath: "/fake/owner",
+          mode: "spawned",
+          ownerEpoch: new Uint8Array(32),
+          targetGeneration: new Uint8Array(32),
+          state: () => fake.state,
+          target: () => {
+            throw new Error("not used");
+          },
+          hydrate: () => E.void,
+          onDeath: (listener: () => void) => {
+            fake.deaths.add(listener);
+            return () => fake.deaths.delete(listener);
+          },
+          shutdown: () =>
+            E.sync(() => {
+              fake.shutdowns += 1;
+            }),
+        });
       }),
   };
 });
@@ -89,6 +92,14 @@ vi.mock("./sshOwnerProductionHydration.ts", async (importOriginal) => {
   };
 });
 
+vi.mock("./sshOwnerWriterEpoch.ts", async (importOriginal) => {
+  const { Effect: E } = await import("effect");
+  return {
+    ...(await importOriginal<typeof import("./sshOwnerWriterEpoch.ts")>()),
+    installSshOwnerWriterEpoch: () => E.succeed({ kind: "hydrated" }),
+  };
+});
+
 const resolvedPrimary = vi.hoisted(() => ({
   targetId: "ssh:primary",
   kind: "structured" as const,
@@ -115,6 +126,8 @@ beforeEach(async () => {
   resetSshOwnerProductionStateForTest();
   fake.deaths.clear();
   fake.shutdowns = 0;
+  fake.failuresBeforeOpen = 0;
+  fake.starts = 0;
   fake.state = "open";
 });
 afterEach(async () => {
@@ -126,7 +139,6 @@ async function boot() {
   const config = { mode: "remote", devUrl: undefined, stateDir: root } as const;
   await Effect.runPromise(
     configureSshOwner(config, "file:///unused", {
-      activation: true,
       artifactOverride: {
         profile: "remote-backend",
         path: "/fake/owner",
@@ -163,6 +175,20 @@ describe("production SSH owner registry publication", () => {
     await Effect.runPromise(Scope.close(scope, Exit.void));
     expect(readSshOwnerProductionOwner()).toBeUndefined();
     expect(fake.shutdowns).toBe(1);
+  });
+
+  it("retries a first boot that failed and opens admission without a restart", async () => {
+    // Found live after a reboot: a refused first boot used to stay closed for good.
+    fake.failuresBeforeOpen = 1;
+    const scope = await boot();
+    expect(readSshOwnerAdmission().kind).toBe("closed");
+    await vi.waitFor(() => expect(readSshOwnerAdmission().kind).toBe("open"), {
+      timeout: 5_000,
+    });
+    expect(fake.starts).toBe(2);
+    expect(readSshOwnerProductionOwner()).toBeDefined();
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    expect(readSshOwnerProductionOwner()).toBeUndefined();
   });
 
   it("unregisters and closes admission on owner death", async () => {

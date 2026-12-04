@@ -1,7 +1,8 @@
 # Connection Resilience Under Multi-Thread Load
 
+> **Status: Partially implemented** (28 November 2026). Phases 0 to 3 landed (`58113ce35e`, 6 November 2026, and follow-ups). Phase 5 (database growth) was decided and implemented by the [bounded database growth plan](2026-11-06-bounded-database-growth-and-loading-plan.md) (`80faf6a947`). Remaining: Phase 4, the stall re-measurement on a packaged build.
+
 **Date:** 5 November, 2026
-**Status:** Implemented (phases 0–3, including row-format baselines); phase 4 awaits live re-measurement; phase 5 awaits a decision
 **Owner:** bigbud desktop/server
 
 ## Summary

@@ -4,6 +4,8 @@ import { Button } from "../ui/button";
 import {
   AlertDialog,
   AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
   AlertDialogPopup,
   AlertDialogTitle,
 } from "../ui/alert-dialog";
@@ -26,45 +28,47 @@ export function SshLegacyDrainDialog({ flow }: { readonly flow: SshLegacyDrainFl
       }}
     >
       <AlertDialogPopup className="max-w-lg" bottomStickOnMobile={false}>
-        <div className="space-y-1.5">
-          <AlertDialogTitle className="text-sm font-medium text-foreground/90">
+        <AlertDialogHeader>
+          <AlertDialogTitle>
             {refusal
-              ? "SSH is unavailable until the previous terminals drain"
+              ? "Review previous SSH terminals"
               : "SSH terminals must close for this upgrade"}
           </AlertDialogTitle>
-          <AlertDialogDescription className="text-xs leading-5 text-muted-foreground">
+          <AlertDialogDescription>
             {refusal
-              ? "The previous version did not record a completed drain. Local work continues; these SSH terminals close and do not reopen."
+              ? "Drain only if you want to close the terminals listed below. They will not reopen. Cancel leaves them untouched."
               : "These terminals connect through this backend. They close for the upgrade and do not reopen."}
           </AlertDialogDescription>
+        </AlertDialogHeader>
+        <div className="space-y-3 px-6 pb-4">
+          <ul
+            aria-label="Affected panes"
+            className="max-h-64 space-y-1 overflow-y-auto rounded-md border border-border/60 p-1"
+          >
+            {flow.panes.map((pane) => (
+              <li
+                key={pane.paneId}
+                data-testid={`ssh-drain-pane-${pane.paneId}`}
+                className="min-w-0 rounded px-2 py-1 text-xs wrap-break-word"
+              >
+                <span className="font-medium text-foreground">{pane.threadTitle}</span>
+                <span className="text-muted-foreground"> / {pane.paneTitle}</span>
+                <span className="block text-muted-foreground">{pane.route}</span>
+              </li>
+            ))}
+          </ul>
+          {flow.phase === "error" ? (
+            <div className="space-y-2" role="alert">
+              <p className="text-xs leading-4 wrap-break-word text-destructive">
+                {flow.error ?? "The panes could not be listed. Nothing was drained."}
+              </p>
+              <Button size="sm" variant="outline" onClick={flow.retry}>
+                Retry
+              </Button>
+            </div>
+          ) : null}
         </div>
-        <ul
-          aria-label="Affected panes"
-          className="max-h-64 space-y-1 overflow-y-auto rounded-md border border-border/60 p-2"
-        >
-          {flow.panes.map((pane) => (
-            <li
-              key={pane.paneId}
-              data-testid={`ssh-drain-pane-${pane.paneId}`}
-              className="rounded px-2 py-1 text-xs"
-            >
-              <span className="font-medium text-foreground">{pane.threadTitle}</span>
-              <span className="text-muted-foreground"> / {pane.paneTitle}</span>
-              <span className="block text-muted-foreground">{pane.route}</span>
-            </li>
-          ))}
-        </ul>
-        {flow.phase === "error" ? (
-          <div className="space-y-2" role="alert">
-            <p className="text-xs font-medium text-destructive">
-              {flow.error ?? "The panes could not be listed. Nothing was drained."}
-            </p>
-            <Button size="sm" variant="outline" onClick={flow.retry}>
-              Retry
-            </Button>
-          </div>
-        ) : null}
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+        <AlertDialogFooter>
           <Button
             ref={cancelButtonRef}
             size="sm"
@@ -82,7 +86,7 @@ export function SshLegacyDrainDialog({ flow }: { readonly flow: SshLegacyDrainFl
           <Button size="sm" variant="destructive" disabled={busy} onClick={flow.drainNow}>
             {refusal ? "Drain identified panes" : "Drain now"}
           </Button>
-        </div>
+        </AlertDialogFooter>
       </AlertDialogPopup>
     </AlertDialog>
   );

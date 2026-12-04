@@ -1,7 +1,11 @@
+import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails";
+
 import {
   workspaceErrorDetails,
   workspaceErrorSummary,
 } from "../../lib/workspaceRequestRecovery.errors";
+import { SshErrorDetailsDisclosure } from "../remote/SshErrorDetails";
+import { sshErrorDetailRows } from "../remote/SshErrorDetails.logic";
 import { BigbudLogo } from "../sidebar/SidebarProjectItem";
 import { Button } from "../ui/button";
 
@@ -10,6 +14,9 @@ interface WorkspaceRequestStatusProps {
   readonly recovering?: boolean | undefined;
   readonly pending?: boolean | undefined;
   readonly onRetry?: (() => void) | undefined;
+  /** The server's structured SSH specifics for `error`, shown instead of the text details. */
+  readonly sshDetails?: SshErrorDetails | null | undefined;
+  readonly executionTargetId?: string | null | undefined;
 }
 
 export function WorkspaceRequestStatus({
@@ -17,6 +24,8 @@ export function WorkspaceRequestStatus({
   recovering,
   pending,
   onRetry,
+  sshDetails,
+  executionTargetId,
 }: WorkspaceRequestStatusProps) {
   if (!error) {
     return (
@@ -35,13 +44,17 @@ export function WorkspaceRequestStatus({
       </div>
     );
   }
-  const details = workspaceErrorDetails(error);
+  const ssh = sshErrorDetailRows(sshDetails, executionTargetId).length > 0;
+  const details = ssh ? null : workspaceErrorDetails(error);
   return (
     <div className="space-y-2 px-2 py-3 text-xs" role="alert">
       <div className="text-destructive">{workspaceErrorSummary(error)}</div>
       <Button variant="outline" size="sm" disabled={pending} onClick={onRetry}>
         {pending ? "Waiting for connection…" : "Retry"}
       </Button>
+      {ssh ? (
+        <SshErrorDetailsDisclosure details={sshDetails} executionTargetId={executionTargetId} />
+      ) : null}
       {details ? (
         <details className="text-muted-foreground">
           <summary className="cursor-pointer">Technical details</summary>

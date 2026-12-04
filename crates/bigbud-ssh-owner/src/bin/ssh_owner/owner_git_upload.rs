@@ -12,6 +12,7 @@
 use crate::owner_opencode::ForwardSocket;
 use crate::transport::PinnedSsh;
 use crate::v1::ErrorCode;
+use crate::workspace_root::{is_normal_absolute, relative_within};
 use std::{
     fs,
     io::{self, ErrorKind},
@@ -48,25 +49,18 @@ pub(crate) enum Outcome {
     Unconfirmed,
 }
 
-/// An absolute, normalized, control-free path of bounded length.
+/// An absolute, normalized (`/` included), control-free path of bounded length.
 fn exact(path: &str) -> bool {
-    path.len() <= MAX_PATH_BYTES
-        && path
-            .strip_prefix('/')
-            .is_some_and(|rest| !rest.split('/').any(|p| matches!(p, "" | "." | "..")))
-        && !path.chars().any(char::is_control)
+    path.len() <= MAX_PATH_BYTES && is_normal_absolute(path) && !path.chars().any(char::is_control)
 }
 
-/// Owner-side containment: both paths exact, the root is not `/`, and the
+/// Owner-side containment: both paths exact (the root may be `/`), and the
 /// repository is the root or lies beneath it. The target re-checks this after
 /// resolving symlinks.
 pub(crate) fn admits(workspace_root: &str, repository_path: &str) -> bool {
     exact(workspace_root)
         && exact(repository_path)
-        && (repository_path == workspace_root
-            || repository_path
-                .strip_prefix(workspace_root)
-                .is_some_and(|rest| rest.starts_with('/')))
+        && relative_within(workspace_root, repository_path).is_some()
 }
 
 pub(crate) fn quote(value: &str) -> String {
@@ -136,6 +130,29 @@ pub(crate) fn accept_once(
 
 /// Accept one connection, run the pinned child on it, and settle.
 pub(crate) fn run(
+    pinned: PinnedSsh,
+    host: &str,
+    command: &str,
+    socket: ForwardSocket,
+    listener: UnixListener,
+    cancelled: impl Fn() -> bool,
+    streaming: impl FnOnce(),
+) -> Outcome {
+    run_until(
+        pinned,
+        host,
+        command,
+        socket,
+        listener,
+        cancelled,
+        streaming,
+        Some(STREAM_DEADLINE),
+    )
+}
+
+/// `run` with an explicit stream cap; `None` runs until close or channel loss.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn run_until(
     mut pinned: PinnedSsh,
     host: &str,
     command: &str,
@@ -143,6 +160,7 @@ pub(crate) fn run(
     listener: UnixListener,
     cancelled: impl Fn() -> bool,
     streaming: impl FnOnce(),
+    stream_deadline: Option<Duration>,
 ) -> Outcome {
     let (stream, socket_outcome) = match accept_once(socket, listener, &cancelled) {
         Ok(accepted) => accepted,
@@ -169,7 +187,7 @@ pub(crate) fn run(
         return Outcome::Rejected(ErrorCode::OwnerUnavailable);
     };
     streaming();
-    let outcome = supervise(&mut child, cancelled);
+    let outcome = supervise(&mut child, cancelled, stream_deadline);
     drop(pinned);
     match socket_outcome {
         Ok(()) => outcome,
@@ -177,8 +195,12 @@ pub(crate) fn run(
     }
 }
 
-fn supervise(child: &mut Child, cancelled: impl Fn() -> bool) -> Outcome {
-    let deadline = Instant::now() + STREAM_DEADLINE;
+pub(crate) fn supervise(
+    child: &mut Child,
+    cancelled: impl Fn() -> bool,
+    stream_deadline: Option<Duration>,
+) -> Outcome {
+    let deadline = stream_deadline.map(|limit| Instant::now() + limit);
     loop {
         match child.try_wait() {
             Ok(Some(status)) => {
@@ -191,7 +213,9 @@ fn supervise(child: &mut Child, cancelled: impl Fn() -> bool) -> Outcome {
                 };
             }
             Ok(None) if cancelled() => return kill(child, Outcome::Cancelled),
-            Ok(None) if Instant::now() >= deadline => return kill(child, Outcome::Lost),
+            Ok(None) if deadline.is_some_and(|deadline| Instant::now() >= deadline) => {
+                return kill(child, Outcome::Lost);
+            }
             Ok(None) => thread::sleep(POLL),
             Err(e) if e.kind() == ErrorKind::Interrupted => {}
             Err(_) => return kill(child, Outcome::Unconfirmed),

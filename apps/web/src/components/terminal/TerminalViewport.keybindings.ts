@@ -1,18 +1,37 @@
 import { type Terminal } from "@xterm/xterm";
 import { useRef, type MutableRefObject } from "react";
-import type { NativeApi, ResolvedKeybindingsConfig } from "@bigbud/contracts";
+import type { KeybindingCommand, NativeApi, ResolvedKeybindingsConfig } from "@bigbud/contracts";
 import {
-  isDiffToggleShortcut,
   isTerminalClearShortcut,
-  isTerminalCloseShortcut,
-  isTerminalFindShortcut,
-  isTerminalNewShortcut,
-  isTerminalSplitShortcut,
-  isTerminalToggleShortcut,
+  resolveShortcutCommand,
   terminalDeleteShortcutData,
   terminalNavigationShortcutData,
 } from "../../models/keybindings";
 import { writeSystemMessage } from "./ThreadTerminalDrawer.logic";
+
+const TERMINAL_PASSTHROUGH_COMMANDS = new Set<KeybindingCommand>([
+  "terminal.toggle",
+  "terminalPanel.toggle",
+  "terminal.split",
+  "terminal.splitDown",
+  "terminal.new",
+  "terminal.close",
+  "git.toggle",
+  "diff.toggle",
+  "browser.toggle",
+  "files.toggle",
+  "rightPanel.toggle",
+  "rightPanel.newTab",
+  "rightPanel.closeTab",
+  "commandPalette.toggle",
+  "sidebar.toggle",
+  "settings.toggle",
+  "search.toggle",
+  "chat.new",
+  "chat.newLocal",
+  "notes.toggle",
+  "project.open",
+]);
 
 export interface UseTerminalKeybindingsProps {
   keybindings: ResolvedKeybindingsConfig;
@@ -98,20 +117,11 @@ export function createTerminalKeyEventHandler({
       return false;
     }
 
-    // Let global app shortcuts pass through xterm so the app layer handles them.
     const currentKeybindings = keybindingsRef.current;
-    const options = { context: { terminalFocus: true, terminalOpen: true } };
-    if (
-      isTerminalToggleShortcut(event, currentKeybindings, options) ||
-      isTerminalSplitShortcut(event, currentKeybindings, options) ||
-      isTerminalNewShortcut(event, currentKeybindings, options) ||
-      isTerminalCloseShortcut(event, currentKeybindings, options) ||
-      isDiffToggleShortcut(event, currentKeybindings, options)
-    ) {
-      return false;
-    }
-
-    if (onFind && isTerminalFindShortcut(event, currentKeybindings, options)) {
+    const command = resolveShortcutCommand(event, currentKeybindings, {
+      context: { terminalFocus: true, terminalOpen: true },
+    });
+    if (command === "terminal.find" && onFind) {
       if (event.type === "keydown") {
         event.preventDefault();
         event.stopPropagation();
@@ -119,6 +129,10 @@ export function createTerminalKeyEventHandler({
       }
       return false;
     }
+    // Let only app commands with a focused-terminal handler pass through xterm. Script commands
+    // and commands that cannot be handled remain ordinary terminal input unless an app handler
+    // actually prevents the event during capture.
+    if (command && TERMINAL_PASSTHROUGH_COMMANDS.has(command)) return false;
 
     if (!acceptsInput()) return false;
 

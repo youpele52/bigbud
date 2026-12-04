@@ -265,7 +265,7 @@ describe("chat/editor shortcuts", () => {
         context: { terminalFocus: false },
       }),
     );
-    assert.isFalse(
+    assert.isTrue(
       isNotesToggleShortcut(event({ key: "n", metaKey: true, shiftKey: true }), DEFAULT_BINDINGS, {
         platform: "MacIntel",
         context: { terminalFocus: true },
@@ -280,7 +280,7 @@ describe("chat/editor shortcuts", () => {
         context: { terminalFocus: false },
       }),
     );
-    assert.isFalse(
+    assert.isTrue(
       isProjectOpenShortcut(event({ key: "o", metaKey: true }), DEFAULT_BINDINGS, {
         platform: "MacIntel",
         context: { terminalFocus: true },
@@ -318,7 +318,7 @@ describe("chat/editor shortcuts", () => {
         context: { terminalFocus: false },
       }),
     );
-    assert.isFalse(
+    assert.isTrue(
       isDiffToggleShortcut(event({ key: "g", metaKey: true, shiftKey: true }), DEFAULT_BINDINGS, {
         platform: "MacIntel",
         context: { terminalFocus: true },
@@ -339,7 +339,7 @@ describe("chat/editor shortcuts", () => {
         platform: "MacIntel",
         context: { terminalFocus: true },
       }),
-      null,
+      "git.toggle",
     );
     assert.isTrue(
       isGitToggleShortcut(event({ key: "g", metaKey: true }), DEFAULT_BINDINGS, {

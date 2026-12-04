@@ -102,13 +102,11 @@ export function SidebarInyosiraGroup({
         isExpanded={expanded}
         onExpandedChange={(next) => setStateCollapsed(state, !next)}
         actions={
-          state === "present" ? (
-            <SidebarProjectTerminals
-              scope={{ kind: "threads", threadIds }}
-              otherScope={{ kind: "excluding", threadIds }}
-              navigateToThread={shared.navigateToThread}
-            />
-          ) : null
+          <SidebarProjectTerminals
+            scope={{ kind: "threads", threadIds }}
+            otherScope={state === "present" ? { kind: "excluding", threadIds } : undefined}
+            navigateToThread={shared.navigateToThread}
+          />
         }
       />
       {expanded ? (

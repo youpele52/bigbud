@@ -4,13 +4,19 @@ import type { ProjectEntry } from "@bigbud/contracts/workspace/project.ts";
 import { FileIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { readSshErrorDetails } from "../../lib/ssh.errorInfo";
 import { workspaceErrorMessage } from "../../lib/workspaceRequestRecovery.errors";
 import { WorkspaceRequestStatus } from "../common/WorkspaceRequestStatus";
+import { Button } from "../ui/button";
 import { useWorkspaceFileSearch } from "./useWorkspaceFileSearch";
 import { CommandGroup, CommandGroupLabel, CommandItem } from "../ui/command";
 import { openSearchResult, renderSearchResultActions } from "./SearchPalette.open";
 import type { FileSearchResult } from "./SearchPalette.results";
 import { SearchPaletteSeeMore } from "./SearchPalette.section";
+import {
+  wholeMachineSearchNotice,
+  wholeMachineSearchTimeout,
+} from "./CommandPalette.workspaceFiles.logic";
 
 const INITIAL_VISIBLE_FILE_COUNT = 10;
 /** Server pages of the in-memory list: the first answer, then larger ones when scrolled to. */
@@ -98,6 +104,12 @@ export function CommandPaletteWorkspaceFiles({
     !workspaceEntriesQuery.isFetching && workspaceEntriesQuery.isError
       ? workspaceErrorMessage(workspaceEntriesQuery.error)
       : null;
+  // A whole-machine (`/`) search may stop at its time limit: say so plainly, keep partial rows.
+  const timeout = wholeMachineSearchTimeout(workspaceRoot, error);
+  const notice = current
+    ? wholeMachineSearchNotice({ root: workspaceRoot, truncated: current.truncated })
+    : null;
+  const retry = () => void workspaceEntriesQuery.refetch();
   const remote = isRemoteExecutionTargetId(workspaceExecutionTargetId);
   const target = workspaceExecutionTargetId ?? "local";
   const openFile = (entry: ProjectEntry) => {
@@ -116,12 +128,26 @@ export function CommandPaletteWorkspaceFiles({
       <CommandGroupLabel className="px-2 pb-1 text-muted-foreground/80 uppercase tracking-[0.08em]">
         Files
       </CommandGroupLabel>
-      {loading || error ? (
+      {timeout ? (
+        <div className="space-y-2 px-2 py-3 text-xs text-muted-foreground" role="status">
+          <p>{timeout}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={workspaceEntriesQuery.requestPending}
+            onClick={retry}
+          >
+            {workspaceEntriesQuery.requestPending ? "Waiting for connection…" : "Retry"}
+          </Button>
+        </div>
+      ) : loading || error ? (
         <WorkspaceRequestStatus
           error={error}
           recovering={remote && workspaceEntriesQuery.recovering}
           pending={workspaceEntriesQuery.requestPending}
-          onRetry={() => void workspaceEntriesQuery.refetch()}
+          onRetry={retry}
+          sshDetails={error ? readSshErrorDetails(workspaceEntriesQuery.error) : null}
+          executionTargetId={workspaceExecutionTargetId}
         />
       ) : current && fileEntries.length === 0 ? (
         <div className="px-2 py-3 text-xs text-muted-foreground" role="status">
@@ -158,6 +184,11 @@ export function CommandPaletteWorkspaceFiles({
             setVisibleCount((count) => count + INITIAL_VISIBLE_FILE_COUNT);
           }}
         />
+      ) : null}
+      {notice && !timeout ? (
+        <p className="px-2 py-2 text-xs text-muted-foreground" role="note">
+          {notice}
+        </p>
       ) : null}
     </CommandGroup>
   );

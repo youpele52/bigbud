@@ -1,89 +1,110 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { runProcess } from "../utils/processRunner.ts";
-import { sampleSshMonitor } from "./sshMonitor.ts";
+import { describe, expect, it } from "vitest";
 
-vi.mock("../utils/processRunner.ts", () => ({ runProcess: vi.fn() }));
-afterEach(() => {
-  vi.useRealTimers();
-  vi.mocked(runProcess).mockReset();
-});
+import { makeSshMonitorSampler, productionSystemStatusSource } from "./sshMonitor.ts";
+import { cpuWindow } from "./sshMonitor.rates.ts";
+import { linuxSystemStatusSample } from "./sshMonitor.sample.fixture.ts";
+import type { SshSystemStatusSample } from "./sshOwnerClient.codec.systemStatus.ts";
+import type { SshOwnerProductionRegistration } from "./sshOwnerProductionRegistry.ts";
+import { SshOwnerRequiredError } from "./sshOwnerRequired.ts";
 
-const output = `###OS###
-Linux
-###HOST###
-demo
-###ARCH###
-x86_64
-###KERNEL###
-6.1
-###CPU1###
-cpu 100 0 0 900 0
-###CPU2###
-cpu 150 0 0 950 0
-###MEM###
-MemTotal: 4096 kB
-MemAvailable: 2048 kB
-###UPTIME###
-10 0
-###DF###
-Filesystem 1024-blocks Used Available Capacity Mounted on
-/dev/vda1 100 40 60 40% /
-###NET###
-header
-header
-###TEMP###
-###END###
-`;
+const TARGET = "ssh:host=vps.example&user=dev";
 
-describe("shared read-only SSH sampling", () => {
-  it("coalesces concurrent requests per target with a bounded noninteractive transport", async () => {
-    const run = vi.mocked(runProcess);
-    run.mockResolvedValue({ stdout: output, stderr: "", code: 0, signal: null, timedOut: false });
-    const target = "ssh:host=monitor-test&user=deploy&auth=ssh-key";
-    const [first, second] = await Promise.all([sampleSshMonitor(target), sampleSshMonitor(target)]);
-    expect(first).toEqual(second);
-    expect(await sampleSshMonitor(target)).toEqual(first);
-    expect(run).toHaveBeenCalledTimes(1);
-    expect(run.mock.calls[0]?.[0]).toBe("ssh");
-    expect(run.mock.calls[0]?.[1]).toContain("StrictHostKeyChecking=yes");
-    expect(run.mock.calls[0]?.[1].join(" ")).toContain("--sort=-%cpu");
-    expect(run.mock.calls[0]?.[1].join(" ")).toContain("head -n 1001");
-    expect(run.mock.calls[0]?.[2]).toMatchObject({
-      timeoutMs: 4_000,
-      maxBufferBytes: 512 * 1024,
-      shell: false,
-    });
+function ownerSample(total: number, idle: number, received: number) {
+  return linuxSystemStatusSample({
+    cpu: { total, idle },
+    interfaces: [{ name: "eth0", receivedBytes: received, transmittedBytes: 2048 }],
+    processes: [
+      {
+        pid: 1,
+        parentPid: 0,
+        name: "init",
+        residentBytes: 1024 * 1024,
+        virtualBytes: 2048 * 1024,
+        status: "S",
+        elapsedSeconds: 1200,
+        cpuPercent: 0.5,
+      },
+    ],
   });
-  it("derives interface and host network rates from consecutive fresh reads", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(1_000);
-    const run = vi.mocked(runProcess);
-    const withNetwork = (received: number, transmitted: number) =>
-      output.replace(
-        "header\nheader\n",
-        `header\nheader\n eth0: ${received} 0 0 0 0 0 0 0 ${transmitted} 0 0 0 0 0 0 0\n`,
-      );
-    run.mockResolvedValueOnce({
-      stdout: withNetwork(100, 200),
-      stderr: "",
-      code: 0,
-      signal: null,
-      timedOut: false,
+}
+
+function fakeSource(samples: SshSystemStatusSample[]) {
+  const calls: string[] = [];
+  return {
+    calls,
+    source: async (target: string) => {
+      calls.push(target);
+      const next = samples.shift();
+      if (next === undefined) throw new Error("no sample");
+      return next;
+    },
+  };
+}
+
+describe("owner-backed SSH monitor sampling", () => {
+  it("windows CPU across two owner samples and never sleeps inside the recipe", () => {
+    const sample = ownerSample(1250, 850, 1);
+    expect(cpuWindow(sample)).toEqual({ cpu: { total: 1250, idle: 850 }, cores: sample.cores });
+  });
+
+  it("takes a second sample for the first window, then shares one fresh sample", async () => {
+    let clock = 1_000;
+    const pauses: number[] = [];
+    const { calls, source } = fakeSource([
+      ownerSample(1000, 800, 1_000),
+      ownerSample(1100, 850, 1_000),
+      ownerSample(1200, 900, 6_000),
+    ]);
+    const sample = makeSshMonitorSampler(source, {
+      now: () => clock,
+      pause: async (ms) => {
+        pauses.push(ms);
+      },
     });
-    run.mockResolvedValueOnce({
-      stdout: withNetwork(700, 800),
-      stderr: "",
-      code: 0,
-      signal: null,
-      timedOut: false,
-    });
-    const target = "ssh:host=monitor-rates&auth=ssh-key";
-    const first = await sampleSshMonitor(target);
+    const [first, concurrent] = await Promise.all([sample(TARGET), sample(TARGET)]);
+    expect(concurrent).toBe(first);
+    expect(calls).toHaveLength(2);
+    expect(pauses).toEqual([250]);
+    expect(first.cpuPercent?.value).toBeCloseTo(50);
     expect(first.networkReceivedBytesPerSecond?.status).toBe("warming");
-    vi.setSystemTime(7_000);
-    const second = await sampleSshMonitor(target);
-    expect(second.networkReceivedBytesPerSecond?.value).toBe(100);
-    expect(second.networkTransmittedBytesPerSecond?.value).toBe(100);
-    expect(second.interfaces[0]?.receivedBytesPerSecond?.value).toBe(100);
+    clock += 1_000;
+    expect(await sample(TARGET)).toBe(first);
+    expect(calls).toHaveLength(2);
+    clock += 4_000;
+    const next = await sample(TARGET);
+    expect(calls).toHaveLength(3);
+    expect(next.sequence).toBe(2);
+    expect(next.cpuPercent?.value).toBeCloseTo(50);
+    expect(next.networkReceivedBytesPerSecond).toMatchObject({ status: "ready", value: 1_000 });
+  });
+
+  it("never caches a failed sample and bounds the number of targets", async () => {
+    const { source } = fakeSource([]);
+    const sample = makeSshMonitorSampler(source, { pause: async () => {} });
+    await expect(sample(TARGET)).rejects.toThrow("no sample");
+    await expect(sample(TARGET)).rejects.toThrow("no sample");
+    const busy = makeSshMonitorSampler(() => new Promise<SshSystemStatusSample>(() => {}));
+    for (let index = 0; index < 32; index++) void busy(`ssh:host=h${index}&user=dev`);
+    await expect(busy("ssh:host=extra&user=dev")).rejects.toThrow(
+      "Too many active remote monitors",
+    );
+  });
+
+  it("refuses typed without a live owner and samples the exact target otherwise", async () => {
+    await expect(productionSystemStatusSource(() => undefined)(TARGET)).rejects.toBeInstanceOf(
+      SshOwnerRequiredError,
+    );
+    const bound: string[] = [];
+    const live = {
+      descriptorFor: async (targetId: string) => ({ targetId, kind: "structured" }),
+      handle: {
+        target: (descriptor: { targetId: string }) => {
+          bound.push(descriptor.targetId);
+          return { sampleSystemStatus: async () => ownerSample(1, 0, 1) };
+        },
+      },
+    } as unknown as SshOwnerProductionRegistration;
+    expect(await productionSystemStatusSource(() => live)(TARGET)).toEqual(ownerSample(1, 0, 1));
+    expect(bound).toEqual([TARGET]);
   });
 });

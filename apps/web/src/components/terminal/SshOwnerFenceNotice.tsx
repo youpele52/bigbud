@@ -1,8 +1,12 @@
+import { AlertTriangleIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import type { SshOwnerAdmissionSnapshot } from "@bigbud/contracts/server/sshOwnerAdmission.ts";
+import { cn } from "../../lib/utils";
 import { readNativeApi } from "../../rpc/nativeApi";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
+import { SOLID_FLOATING_SURFACE_CLASS_NAME } from "../ui/solidSurface";
 import { SshLegacyDrainDialog } from "./SshLegacyDrainDialog";
 import type { SshLegacyDrainFlow } from "./SshLegacyDrainDialog.types";
 
@@ -78,15 +82,24 @@ export function SshOwnerFenceNotice() {
 
   return (
     <>
-      <div
-        role="status"
-        className="fixed right-3 bottom-3 z-40 max-w-sm space-y-2 rounded-md border border-amber-500/40 bg-background p-3 shadow-md"
-      >
-        <p className="text-sm font-medium text-amber-700 dark:text-amber-300">SSH is paused</p>
-        <p className="text-xs leading-4 text-muted-foreground">{fenced.message}</p>
-        <Button size="sm" variant="outline" onClick={() => setPhase("review")}>
-          Review drain
-        </Button>
+      <div className="fixed right-3 bottom-3 z-40 w-[min(24rem,calc(100vw-1.5rem))]">
+        <Alert
+          variant="warning"
+          role="status"
+          data-testid="ssh-owner-fence-notice"
+          className={cn("shadow-lg/5", SOLID_FLOATING_SURFACE_CLASS_NAME)}
+        >
+          <AlertTriangleIcon className="text-warning!" aria-hidden />
+          <AlertTitle>Previous SSH terminals need review</AlertTitle>
+          <AlertDescription className="text-xs">
+            Opening a fresh SSH shell does not require closing previous terminals.
+          </AlertDescription>
+          <AlertAction className="col-span-full col-start-1! row-auto! row-span-1! mt-2 justify-end">
+            <Button size="sm" variant="outline" onClick={() => setPhase("review")}>
+              Review drain
+            </Button>
+          </AlertAction>
+        </Alert>
       </div>
       <SshLegacyDrainDialog flow={flow} />
     </>

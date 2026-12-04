@@ -1,8 +1,10 @@
 # OpenCode V2 contract compatibility and qualification amendment
 
+> **Status: Implemented** (28 November 2026). The amendment was committed in 07356fbac1 (25 October 2026). On 24 October 2026 the user decided that release qualification no longer drives provider status (`docs/validation/opencode-v2-native-qualification-2.1.4-2026-10-24.md`), so the pending G1 ledger no longer blocks use. Live turns were verified on 24 October 2026.
+
 ## 1. Metadata
 
-- **Status:** Ready for implementation — independent reviewer `ses_ec96f72ebffecOy7x1Rj2RhUXR` accepted the amendment with no findings. Native qualification and final source acceptance are not complete. Retail 2.0.28 execution is blocked until the hermetic-environment gate in §7.1 is satisfied.
+- **Earlier status:** Ready for implementation — independent reviewer `ses_ec96f72ebffecOy7x1Rj2RhUXR` accepted the amendment with no findings. Native qualification and final source acceptance are not complete. Retail 2.0.28 execution is blocked until the hermetic-environment gate in §7.1 is satisfied.
 - **Created:** 2026-10-14T01:22:50+02:00
 - **Last modified:** 2026-10-14T01:28:14+02:00
 - **Project root:** `/Users/youpele/.local/share/opencode/worktree/3cd1dc/opencode-stable-bootstrap`.

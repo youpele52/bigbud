@@ -104,14 +104,14 @@ describe("production descriptors from a real-user-style ~/.ssh/config", () => {
     );
   });
 
-  it("refuses an alias that only authenticates through an agent", async () => {
+  it("admits an alias that only authenticates through an agent (U33)", async () => {
     const root = await home({
       known_hosts: "",
       config:
         "Host agent-only\n  HostName 10.0.0.3\n  User dev\n  IdentityAgent ~/.1password/agent.sock\n",
     });
-    expect(await refusal(resolveProductionTargetDescriptor("ssh:agent-only", { home: root }))).toBe(
-      "agent-auth",
-    );
+    await expect(
+      resolveProductionTargetDescriptor("ssh:agent-only", { home: root }),
+    ).resolves.toMatchObject({ authMode: "agent", identityFile: "" });
   });
 });

@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import type { ProjectFileEditCapability } from "@bigbud/contracts/workspace/project";
+import type {
+  ProjectFileEditCapability,
+  ProjectFileTextFormat,
+} from "@bigbud/contracts/workspace/project";
 import {
   canEditFilePreview,
   canReconcileFilePreview,
+  fileEditReadOnlyCopy,
   fileEditReadOnlyReason,
 } from "./fileEditEligibility";
 import {
@@ -25,6 +29,7 @@ interface UseFileEditDraftInput {
     readonly contents: string;
     readonly sha256: string | null;
     readonly edit: ProjectFileEditCapability | null;
+    readonly textFormat?: ProjectFileTextFormat | null | undefined;
     readonly sizeBytes: number | null;
     readonly truncated: boolean;
     readonly readVersion: number;
@@ -62,7 +67,7 @@ export function useFileEditDraft({
       canEditFilePreview({
         executionTargetId,
         sha256: draft.baseHash,
-        sizeBytes: new TextEncoder().encode(draft.baseContents).byteLength,
+        sizeBytes: draft.baseBytes ?? new TextEncoder().encode(draft.baseContents).byteLength,
         truncated: false,
         edit: preview.edit,
       }),
@@ -94,6 +99,9 @@ export function useFileEditDraft({
       contents: preview.contents,
       sha256: preview.sha256,
       readEpoch: preview.readEpoch,
+      ...(preview.sizeBytes === null ? {} : { sizeBytes: preview.sizeBytes }),
+      ...(preview.textFormat ? { textFormat: preview.textFormat } : {}),
+      edit: preview.edit,
     });
   }, [
     cwd,
@@ -105,6 +113,7 @@ export function useFileEditDraft({
     preview.sizeBytes,
     preview.truncated,
     preview.edit,
+    preview.textFormat,
     preview.readVersion,
     preview.readEpoch,
     preview.error,
@@ -116,6 +125,11 @@ export function useFileEditDraft({
   }, [draft?.verificationEpoch, draft?.needsVerification, refreshPreview]);
   const readOnlyReason = eligible
     ? null
-    : fileEditReadOnlyReason({ executionTargetId, edit: preview.edit });
-  return { draftKey, draft, eligible, readOnlyReason };
+    : fileEditReadOnlyReason({
+        executionTargetId,
+        edit: preview.edit,
+        sizeBytes: preview.loaded ? preview.sizeBytes : null,
+      });
+  const readOnlyCopy = readOnlyReason ? fileEditReadOnlyCopy(readOnlyReason, preview.edit) : null;
+  return { draftKey, draft, eligible, readOnlyReason, readOnlyCopy };
 }

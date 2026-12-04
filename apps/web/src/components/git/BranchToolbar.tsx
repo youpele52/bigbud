@@ -1,5 +1,5 @@
 import type { ThreadId } from "@bigbud/contracts";
-import { useCallback } from "react";
+import { useCallback, type ReactNode } from "react";
 
 import { StatusBanner } from "../common/StatusBanner";
 import BranchToolbarProjectMenu from "./BranchToolbarProjectMenu";
@@ -23,19 +23,30 @@ import { isThreadWorkspaceLocked } from "./BranchToolbar.workspace.logic";
 import type { WorktreeBinding } from "@bigbud/contracts/workspace/worktreeBinding.ts";
 import { persistWorktreeDraftSelection } from "./WorktreeDraftSelection";
 import { WorktreeOperationsDialog } from "./WorktreeOperationsDialog";
+import { BranchToolbarPanelLayout, GitPanelRepositoryLabel } from "./BranchToolbar.panel";
 
 interface BranchToolbarProps {
   threadId: ThreadId;
-  envLocked: boolean;
+  envLocked?: boolean;
   isGitRepo: boolean;
+  panelSync?: ReactNode;
+  panelBranchFallback?: ReactNode;
+  panelRepository?: ReactNode;
   onCheckoutPullRequestRequest?: (reference: string) => void;
   onComposerFocusRequest?: () => void;
+}
+
+function BranchToolbarFrame({ panel, children }: { panel: boolean; children: ReactNode }) {
+  return panel ? <>{children}</> : <BranchToolbarLayout>{children}</BranchToolbarLayout>;
 }
 
 export default function BranchToolbar({
   threadId,
   envLocked,
   isGitRepo,
+  panelSync,
+  panelBranchFallback,
+  panelRepository,
   onCheckoutPullRequestRequest,
   onComposerFocusRequest,
 }: BranchToolbarProps) {
@@ -64,7 +75,15 @@ export default function BranchToolbar({
     hasServerThread: hasServerThread && (serverThread?.messages.length ?? 0) > 0,
     draftThreadEnvMode: draftThread?.envMode ?? pendingEnvMode,
   });
-  const envModeLocked = envLocked || (serverThread !== undefined && activeWorktreePath !== null);
+  const resolvedEnvLocked =
+    envLocked ??
+    Boolean(
+      serverThread &&
+      (serverThread.messages.length > 0 ||
+        (serverThread.session !== null && serverThread.session.status !== "closed")),
+    );
+  const envModeLocked =
+    resolvedEnvLocked || (serverThread !== undefined && activeWorktreePath !== null);
   const workspaceLocked = isThreadWorkspaceLocked(serverThread);
 
   const setThreadBranch = useCallback(
@@ -188,60 +207,88 @@ export default function BranchToolbar({
     onSelect: setThreadBranch,
   });
 
-  if (!activeThreadId) return null;
+  if (!activeThreadId) {
+    return panelSync !== undefined ? (
+      <BranchToolbarPanelLayout
+        project={panelRepository ?? null}
+        worktree={null}
+        branch={panelBranchFallback}
+        sync={panelSync}
+      />
+    ) : null;
+  }
+
+  const projectControl = activeProject ? (
+    <BranchToolbarProjectMenu activeProject={activeProject} activeThreadId={activeThreadId} />
+  ) : null;
+  const worktreeControl = worktrees.inventory.data ? (
+    <WorktreeToolbarPicker
+      inventory={worktrees.inventory.data}
+      {...(worktrees.inventory.error ? { error: String(worktrees.inventory.error) } : {})}
+      selectedPath={
+        worktrees.inventory.data.selectedPath ??
+        activeWorktreePath ??
+        worktrees.inventory.data.checkoutPath ??
+        branchCwd
+      }
+      disabled={workspaceLocked || worktrees.pending}
+      createDisabled={worktrees.pending}
+      onRefresh={() => void worktrees.refresh()}
+      onCreate={() => worktrees.setTarget({ kind: "create" })}
+      onOperations={() => worktrees.setShowOperations(true)}
+      onSelect={worktrees.selectFromMenu}
+      onDelete={(entry) => worktrees.setTarget({ kind: "delete", entry })}
+    />
+  ) : null;
+  const branchControl =
+    activeProject && isGitRepo ? (
+      <BranchToolbarBranchSelector
+        activeProjectCwd={activeProject.cwd}
+        executionTargetId={workspaceTargetId}
+        activeThreadBranch={activeThreadBranch}
+        activeWorktreePath={activeWorktreePath}
+        branchCwd={branchCwd}
+        effectiveEnvMode={effectiveEnvMode}
+        envLocked={envModeLocked}
+        workspaceLocked={workspaceLocked}
+        onCreateWorktreeRequest={() => worktrees.setTarget({ kind: "create" })}
+        {...(!workspaceTargetId || workspaceTargetId === "local"
+          ? { onWorktreeOperationsRequest: () => worktrees.setShowOperations(true) }
+          : {})}
+        onSetThreadBranch={setThreadBranch}
+        onSelectExistingWorktree={worktrees.selectExistingWorktree}
+        {...(onCheckoutPullRequestRequest ? { onCheckoutPullRequestRequest } : {})}
+        {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
+      />
+    ) : null;
 
   return (
-    <BranchToolbarLayout>
-      <div className="min-w-0 justify-self-start max-w-full">
-        {activeProject && (
-          <BranchToolbarProjectMenu activeProject={activeProject} activeThreadId={activeThreadId} />
-        )}
-      </div>
-      <div className="flex min-w-0 justify-center">
-        {worktrees.inventory.data && (
-          <WorktreeToolbarPicker
-            inventory={worktrees.inventory.data}
-            {...(worktrees.inventory.error ? { error: String(worktrees.inventory.error) } : {})}
-            selectedPath={
-              worktrees.inventory.data?.selectedPath ??
-              activeWorktreePath ??
-              worktrees.inventory.data?.checkoutPath ??
-              branchCwd
-            }
-            disabled={workspaceLocked || worktrees.pending}
-            createDisabled={worktrees.pending}
-            onRefresh={() => void worktrees.refresh()}
-            onCreate={() => worktrees.setTarget({ kind: "create" })}
-            onOperations={() => worktrees.setShowOperations(true)}
-            onSelect={worktrees.selectFromMenu}
-            onDelete={(entry) => worktrees.setTarget({ kind: "delete", entry })}
-          />
-        )}
-      </div>
-      <div className="min-w-0 justify-self-end max-w-full">
-        {activeProject && isGitRepo ? (
-          <BranchToolbarBranchSelector
-            activeProjectCwd={activeProject.cwd}
-            executionTargetId={workspaceTargetId}
-            activeThreadBranch={activeThreadBranch}
-            activeWorktreePath={activeWorktreePath}
-            branchCwd={branchCwd}
-            effectiveEnvMode={effectiveEnvMode}
-            envLocked={envModeLocked}
-            workspaceLocked={workspaceLocked}
-            onCreateWorktreeRequest={() => worktrees.setTarget({ kind: "create" })}
-            {...(!workspaceTargetId || workspaceTargetId === "local"
-              ? { onWorktreeOperationsRequest: () => worktrees.setShowOperations(true) }
-              : {})}
-            onSetThreadBranch={setThreadBranch}
-            onSelectExistingWorktree={worktrees.selectExistingWorktree}
-            {...(onCheckoutPullRequestRequest ? { onCheckoutPullRequestRequest } : {})}
-            {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
-          />
-        ) : (
-          <div />
-        )}
-      </div>
+    <BranchToolbarFrame panel={panelSync !== undefined}>
+      {panelSync !== undefined ? (
+        <BranchToolbarPanelLayout
+          project={
+            panelRepository ??
+            (activeProject ? <GitPanelRepositoryLabel name={activeProject.name} /> : null)
+          }
+          worktree={
+            worktrees.inventory.data?.linkedCount ? (
+              isGitRepo ? (
+                worktreeControl
+              ) : (
+                <div className="h-6" />
+              )
+            ) : null
+          }
+          branch={branchControl ?? panelBranchFallback}
+          sync={panelSync}
+        />
+      ) : (
+        <>
+          <div className="min-w-0 justify-self-start max-w-full">{projectControl}</div>
+          <div className="flex min-w-0 justify-center">{worktreeControl}</div>
+          <div className="min-w-0 justify-self-end max-w-full">{branchControl}</div>
+        </>
+      )}
       {worktrees.target && (
         <WorktreeToolbarDialog
           key={`${worktrees.target.kind}:${worktrees.target.entry?.path ?? "new"}`}
@@ -266,6 +313,24 @@ export default function BranchToolbar({
           }
         />
       ) : null}
+      {panelSync !== undefined &&
+        isGitRepo &&
+        !activeWorktreePath &&
+        !worktrees.inventory.data &&
+        worktrees.inventory.error && (
+          <StatusBanner
+            dismissalKey={[
+              "worktree",
+              threadId,
+              workspaceTargetId,
+              branchCwd,
+              "inventory-unavailable",
+            ]}
+            variant="warning"
+            dismissLabel="Dismiss worktree inventory warning"
+            description="Worktree inventory is unavailable. Git changes and history remain accessible."
+          />
+        )}
       {activeWorktreePath && worktrees.inventory.error && (
         <StatusBanner
           dismissalKey={[
@@ -294,6 +359,6 @@ export default function BranchToolbar({
           onRecheck={worktrees.recheckOperation}
         />
       )}
-    </BranchToolbarLayout>
+    </BranchToolbarFrame>
   );
 }

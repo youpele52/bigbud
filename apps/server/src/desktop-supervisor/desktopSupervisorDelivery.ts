@@ -14,7 +14,7 @@ import {
   DESKTOP_SUPERVISOR_ACTIVE_SESSION_LIMIT,
   DESKTOP_SUPERVISOR_RESTART_ATTEMPTS,
   DESKTOP_SUPERVISOR_RESTART_WINDOW_MS,
-  desktopSupervisorRestartDelayMs,
+  waitForDesktopSupervisorRestart,
   type DesktopSupervisorRuntimeConfig,
 } from "./desktopSupervisorConfig.ts";
 import { DesktopSupervisorDeliverySession } from "./desktopSupervisorDelivery.session.ts";
@@ -22,6 +22,7 @@ import { installSessionSupervisorBaseline } from "./desktopSupervisorDelivery.ba
 import { hasLiveDesktopSupervisorSession } from "./desktopSupervisorDelivery.identity.ts";
 import { hasOpenDeliveryConsumer } from "./desktopSupervisorDelivery.presence.ts";
 import type {
+  DesktopSupervisorDeliveryLog,
   DesktopSupervisorDeliveryShape,
   DesktopSupervisorOwner,
   DesktopSupervisorSubscription,
@@ -33,15 +34,12 @@ import type {
   DesktopSupervisorFrame,
 } from "./desktopSupervisorProtocol.ts";
 import { isDesktopSupervisorIncompatibleProtocolError } from "./desktopSupervisorProtocol.ts";
-import { computeDesktopSupervisorBatchId } from "./desktopSupervisorProtocol.codec.ts";
+import { assertSupervisorBatchEcho } from "./desktopSupervisorDelivery.session.batch.ts";
+import { DesktopSupervisorLinkMonitor } from "./desktopSupervisorDelivery.link.ts";
 import {
   startDesktopSupervisorHeartbeat,
   type DesktopSupervisorHeartbeatEcho,
 } from "./desktopSupervisorDelivery.heartbeat.ts";
-
-function delay(durationMs: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, durationMs));
-}
 
 export class DesktopSupervisorDeliveryCoordinator implements DesktopSupervisorDeliveryShape {
   readonly serverEpoch = randomUUID();
@@ -56,6 +54,14 @@ export class DesktopSupervisorDeliveryCoordinator implements DesktopSupervisorDe
   /** Receives each heartbeat echo; the layer forwards suspended time to sleep epochs. */
   heartbeatEchoObserver: ((echo: DesktopSupervisorHeartbeatEcho) => void) | null = null;
   private closed = false;
+  /** Structured log for delivery decisions; the layer forwards it to the server log. */
+  deliveryLog: DesktopSupervisorDeliveryLog | null = null;
+  /** Supervisor-reported owner-link health (protocol 1.5 pushed snapshots). */
+  readonly link = new DesktopSupervisorLinkMonitor({
+    sessions: () => this.authoritativeSessions.values(),
+    log: (message, annotations) => this.deliveryLog?.(message, annotations),
+    forceReconnect: (client, cause) => this.invalidateClient(cause, client),
+  });
   private readonly ownerFactory: () => Promise<DesktopSupervisorOwner>;
 
   constructor(
@@ -198,7 +204,7 @@ export class DesktopSupervisorDeliveryCoordinator implements DesktopSupervisorDe
         ) {
           return false;
         }
-        await delay(desktopSupervisorRestartDelayMs(attempt));
+        await waitForDesktopSupervisorRestart(attempt);
       }
     }
     return false;
@@ -206,24 +212,7 @@ export class DesktopSupervisorDeliveryCoordinator implements DesktopSupervisorDe
 
   async deliverSupervisor(batch: DesktopSupervisorEventBatch): Promise<void> {
     const client = await this.startClient();
-    const response = await client.enqueue(batch);
-    if (response.type === "recoveryRequired") {
-      throw new Error(`desktop supervisor requested recovery: ${response.value.reasonCode}`);
-    }
-    if (response.type !== "eventBatch") {
-      throw new Error(`desktop supervisor returned unexpected ${response.type}`);
-    }
-    const responseIdentity = {
-      serverEpoch: response.value.serverEpoch,
-      subscriptionGeneration: response.value.subscriptionGeneration,
-      consumerId: response.value.consumerId,
-      consumerGeneration: response.value.consumerGeneration,
-      events: response.value.events,
-    };
-    const expectedId = computeDesktopSupervisorBatchId(responseIdentity);
-    if (response.value.batchId !== batch.batchId || expectedId !== batch.batchId) {
-      throw new Error("desktop supervisor returned a conflicting batch identity");
-    }
+    assertSupervisorBatchEcho(batch, await client.enqueue(batch));
   }
 
   async acknowledgeSupervisor(input: OrchestrationApplicationAckInput): Promise<number> {
@@ -315,8 +304,9 @@ export class DesktopSupervisorDeliveryCoordinator implements DesktopSupervisorDe
       }
       this.client = client;
       this.clientPromise = null;
+      this.link.reset();
       client.onFailure((error) => this.invalidateClient(error, client));
-      client.onFrame((frame) => this.handleUnsolicitedFrame(frame));
+      client.onFrame((frame) => this.handleUnsolicitedFrame(frame, client));
       this.ensureHeartbeat();
       return client;
     });
@@ -339,7 +329,14 @@ export class DesktopSupervisorDeliveryCoordinator implements DesktopSupervisorDe
     });
   }
 
-  private handleUnsolicitedFrame(frame: DesktopSupervisorFrame): boolean {
+  private handleUnsolicitedFrame(
+    frame: DesktopSupervisorFrame,
+    client: DesktopSupervisorOwner,
+  ): boolean {
+    if (frame.type === "metricsSnapshot") {
+      if (this.client === client) this.link.observe(frame, client);
+      return true;
+    }
     if (frame.type !== "recoveryRequired") return false;
     const session = this.sessions.get(
       this.sessionKey(frame.value.consumerId, frame.value.consumerGeneration),
@@ -360,6 +357,7 @@ export class DesktopSupervisorDeliveryCoordinator implements DesktopSupervisorDe
       if (client && session.isAttachedTo(client)) session.clearAttachment();
       session.failInFlight(error);
     }
+    this.link.reset();
     if (client) void client.close("connection_invalidated");
   }
 

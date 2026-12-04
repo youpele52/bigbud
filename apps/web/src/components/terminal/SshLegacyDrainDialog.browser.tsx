@@ -106,9 +106,7 @@ describe("SSH drain consent dialog", () => {
   it("offers the explicit drain action and no upgrade wording on a startup refusal", async () => {
     const view = harness({ reason: "startup-refusal" });
     const screen = await view.show();
-    await expect
-      .element(screen.getByText("SSH is unavailable until the previous terminals drain"))
-      .toBeVisible();
+    await expect.element(screen.getByText("Review previous SSH terminals")).toBeVisible();
     await screen.getByRole("button", { name: "Drain identified panes" }).click();
     expect(view.calls).toEqual(["drain-now"]);
   });

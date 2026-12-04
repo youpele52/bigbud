@@ -110,12 +110,44 @@ fn refuses_descriptor_bounds_and_unsupported_auth_modes() {
         &fixture.trust,
         &[],
     );
+    // In-app password (v1.credential.proto): a structured POSIX target is
+    // admitted and marked, and so is an alias password target.
     let mut password = base.clone();
     password.auth_mode = TargetAuthMode::Password as i32;
+    #[cfg(unix)]
+    assert!(Descriptor::parse(&password).unwrap().password);
+    // A password target may name no identity at all; a key target may not.
+    let mut keyless = password.clone();
+    keyless.identity_reference = String::new();
+    #[cfg(unix)]
+    assert!(
+        Descriptor::parse(&keyless)
+            .unwrap()
+            .identity
+            .as_os_str()
+            .is_empty()
+    );
+    let mut keyless_key = base.clone();
+    keyless_key.identity_reference = String::new();
+    assert_eq!(
+        Descriptor::parse(&keyless_key).err(),
+        Some(ErrorCode::InvalidOperands)
+    );
+    #[cfg(windows)]
     assert_eq!(
         Descriptor::parse(&password).err(),
-        Some(ErrorCode::ConfigUnsupported)
+        Some(ErrorCode::WindowsPasswordUnsupported)
     );
+    let mut alias_password = password.clone();
+    alias_password.kind = TargetKind::Alias as i32;
+    #[cfg(unix)]
+    assert!(Descriptor::parse(&alias_password).unwrap().password);
+    #[cfg(windows)]
+    assert_eq!(
+        Descriptor::parse(&alias_password).err(),
+        Some(ErrorCode::WindowsPasswordUnsupported)
+    );
+    assert!(!Descriptor::parse(&base).unwrap().password);
     for malformed in [
         "-bad.example",
         "bad-.example",
@@ -195,20 +227,27 @@ fn unsupported_target_policy_is_refused_before_any_dial_and_other_targets_surviv
     let slot = registry.take("ssh:host=good").unwrap();
     assert_eq!(slot.transport.as_ref().unwrap().host(), "127.0.0.1");
     registry.restore(slot);
-    // A password mode is unsupported policy, not a credential prompt.
-    let mut password = descriptor(
-        "ssh:host=pw",
+    // Agent mode on a structured target stays unsupported policy (U33 admits
+    // it for an alias only), not a credential prompt.
+    let mut agent = descriptor(
+        "ssh:host=agent",
         "127.0.0.1",
         2222,
         &fixture.identity,
         &fixture.trust,
         &[],
     );
-    password.auth_mode = TargetAuthMode::Password as i32;
+    agent.auth_mode = TargetAuthMode::Agent as i32;
     assert_eq!(
-        Descriptor::parse(&password).err(),
+        Descriptor::parse(&agent).err(),
         Some(ErrorCode::ConfigUnsupported)
     );
+    // U33: an agent-only alias may name no key file.
+    agent.kind = v1::TargetKind::Alias as i32;
+    agent.target_id = "agent-alias".into();
+    agent.identity_reference.clear();
+    let parsed = Descriptor::parse(&agent).expect("agent-only alias descriptor");
+    assert!(parsed.identity.as_os_str().is_empty() && !parsed.password);
 }
 
 #[test]
@@ -220,7 +259,7 @@ fn grants_bind_the_target_and_generation_of_the_resolved_target() {
         target_id: "ssh:host=a".into(),
         ..v1::Request::default()
     };
-    let operation = v1::request::Operation::InspectTrust(v1::Empty {});
+    let operation = v1::request::Operation::InspectTrust(v1::InspectTrust::default());
     let mut granted_a = issued.clone();
     granted_a.grant = grants
         .issue(

@@ -1,7 +1,9 @@
 # Durable thread recovery and automatic resume
 
+> **Status: Partially implemented** (28 November 2026). The Phase 6-slice interfaces landed in `07356fbac1` (25 October 2026) through the [connection resilience plan](2026-10-21-connection-resilience-plan.md): `137_ThreadRecoveryIntents`, `138_ProjectionThreadRecovery` and `ThreadRecoveryIntents.ts`. Only the Phase 6 slice exists. Remaining: Phase 1 items 5–7 (preserving unresolved work as recovering when adapter memory is missing in `ProviderRuntimeIngestion.reconcile.ts`, which still maps it to `stopped`; the durable pending-start/recovery dispatch fence in `ThreadDispatchSafety.logic.ts`; and the conservative legacy backfill), plus the non-slice parts of Phases 2–6 (backend recovery coordination, long-offline transport recovery, durable tool evidence, provider restoration, recovery UX).
+
 **Date:** 10 September, 2026  
-**Status:** Proposed — ownership aligned; implementation and provider/platform validation pending  
+**Earlier status:** Proposed — ownership aligned; implementation and provider/platform validation pending  
 **Owner:** implementing agent  
 **Created:** 2026-09-10 16:42:06 SAST (UTC+02:00)  
 **Last modified:** 2026-10-22 (revalidated against `c6fe62d743`; see [Revalidated against c6fe62d743 on 22 October 2026](#revalidated-against-c6fe62d743-on-22-october-2026))  

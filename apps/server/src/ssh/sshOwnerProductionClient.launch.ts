@@ -1,24 +1,24 @@
 import { join } from "node:path";
 import type { OpencodeV2ServiceBinding } from "./sshOwnerRemotePath.ts";
-import type { DevOpencodeV2ServiceRefusal } from "./sshOwnerDevRuntime.providerServices.ts";
+import type { SshOwnerOpencodeV2ServiceRefusal } from "./sshOwnerProviderServices.ts";
 
 import {
-  attachPickerProofOwner,
-  startPickerProofOwner,
-  type LaunchedPickerProofOwner,
-  type PickerProofOwner,
-} from "./sshOwnerPickerProof.client.ts";
-import type { PickerProofSessionOptions } from "./sshOwnerPickerProof.client.session.ts";
-import { PickerProofOwnerError } from "./sshOwnerPickerProof.codec.ts";
+  attachSshOwnerClientOwner,
+  startSshOwnerClientOwner,
+  type LaunchedSshOwnerClientOwner,
+  type SshOwnerClientOwner,
+} from "./sshOwnerClient.client.ts";
+import type { SshOwnerClientSessionOptions } from "./sshOwnerClient.client.session.ts";
+import { SshOwnerClientOwnerError } from "./sshOwnerClient.codec.ts";
 import {
   validateTargetDescriptor,
-  type ProofTargetDescriptorInput,
-} from "./sshOwnerPickerProof.codec.target.ts";
+  type SshOwnerTargetDescriptorInput,
+} from "./sshOwnerClient.codec.target.ts";
 import {
-  PickerProofStartupTimeoutError,
-  PickerProofStartupConfigError,
-  PickerProofStartupRetirementError,
-} from "./sshOwnerPickerProof.startupDiagnostic.ts";
+  SshOwnerClientStartupTimeoutError,
+  SshOwnerClientStartupConfigError,
+  SshOwnerClientStartupRetirementError,
+} from "./sshOwnerClient.startupDiagnostic.ts";
 import type { SshOwnerArtifact, SshOwnerProfile } from "./sshOwnerProductionArtifact.ts";
 import {
   absolutePath,
@@ -30,8 +30,14 @@ import { SshOwnerClientError } from "./sshOwnerProductionClient.errors.ts";
 import { isTrustedRemoteExecutablePath } from "./sshOwnerRemotePath.ts";
 import {
   deriveSshOwnerProfileBinding,
+  SshOwnerProfileError,
   type SshOwnerProfileBinding,
+  type SshOwnerProfileRefusal,
 } from "./sshOwnerProductionProfile.ts";
+import {
+  reportSshOwnerDiagnostic,
+  type SshOwnerLaunchFactsValidator,
+} from "./sshOwnerDiagnostics.ts";
 import { SSH_OWNER_WIRE_LIMITS } from "./sshOwnerProductionClient.negotiate.ts";
 
 /**
@@ -58,7 +64,7 @@ const LOCK_FILE = "owner.lock";
 const SOCKET_FILE = "owner.sock";
 
 /** One target a production owner may serve, named per request. */
-export type SshOwnerTargetDescriptor = ProofTargetDescriptorInput;
+export type SshOwnerTargetDescriptor = SshOwnerTargetDescriptorInput;
 
 export interface SshOwnerProductionProfile {
   /** Private state directory whose `ssh-owner/` child holds the profile's owner facts. */
@@ -84,7 +90,7 @@ export interface SshOwnerProductionProfile {
    */
   readonly opencodeV2Service?: OpencodeV2ServiceBinding;
   /** Typed settings refusal when the configured v2 binding is unusable. */
-  readonly opencodeV2Refusal?: DevOpencodeV2ServiceRefusal;
+  readonly opencodeV2Refusal?: SshOwnerOpencodeV2ServiceRefusal;
   /** The user's `~/.ssh/config`, so alias targets resolve in the owner. */
   readonly aliasConfig?: string;
   /** The system SSH config read beside it; only with `aliasConfig`. */
@@ -107,7 +113,7 @@ export interface SshOwnerLaunchFacts {
     readonly stateDir: string;
   };
   readonly opencodeV2Service?: OpencodeV2ServiceBinding;
-  readonly opencodeV2Refusal?: DevOpencodeV2ServiceRefusal;
+  readonly opencodeV2Refusal?: SshOwnerOpencodeV2ServiceRefusal;
   readonly aliasConfig?: string;
   readonly systemConfig?: string;
 }
@@ -115,24 +121,45 @@ export interface SshOwnerLaunchFacts {
 const invalid = (message: string, cause?: unknown) =>
   new SshOwnerClientError("invalid-profile", message, cause);
 
+const reportLaunchFactsFailure = (
+  validator: SshOwnerLaunchFactsValidator,
+  profileReason?: SshOwnerProfileRefusal | "unexpected",
+) =>
+  reportSshOwnerDiagnostic({
+    kind: "launchFactsFailure",
+    validator,
+    ...(profileReason === undefined ? {} : { profileReason }),
+  });
+
 /** Validates the profile before a single child process or file is created. */
 export function resolveSshOwnerLaunchFacts(
   profile: SshOwnerProductionProfile,
   binding?: SshOwnerProfileBinding,
 ): SshOwnerLaunchFacts {
   if (process.platform !== "darwin" && process.platform !== "linux") {
+    reportLaunchFactsFailure("platform");
     throw new SshOwnerClientError(
       "unsupported-platform",
       "The native SSH owner has no production client on this platform yet.",
     );
   }
+  if (!absolutePath(profile.stateDirectory)) {
+    reportLaunchFactsFailure("stateDirectoryPath");
+    throw invalid("The SSH owner production profile is not a valid launch binding.");
+  }
+  if (profile.workspaceRoot !== undefined && !absolutePath(profile.workspaceRoot)) {
+    reportLaunchFactsFailure("workspaceRootPath");
+    throw invalid("The SSH owner production profile is not a valid launch binding.");
+  }
+  if (profile.aliasConfig !== undefined && !absolutePath(profile.aliasConfig)) {
+    reportLaunchFactsFailure("aliasConfigPath");
+    throw invalid("The SSH owner production profile is not a valid launch binding.");
+  }
   if (
-    !absolutePath(profile.stateDirectory) ||
-    (profile.workspaceRoot !== undefined && !absolutePath(profile.workspaceRoot)) ||
-    (profile.aliasConfig !== undefined && !absolutePath(profile.aliasConfig)) ||
-    (profile.systemConfig !== undefined &&
-      (profile.aliasConfig === undefined || !absolutePath(profile.systemConfig)))
+    profile.systemConfig !== undefined &&
+    (profile.aliasConfig === undefined || !absolutePath(profile.systemConfig))
   ) {
+    reportLaunchFactsFailure("systemConfigPath");
     throw invalid("The SSH owner production profile is not a valid launch binding.");
   }
   // A production owner serves many targets, so the v2 lane takes each
@@ -141,27 +168,40 @@ export function resolveSshOwnerLaunchFacts(
     profile.opencodeV2Service?.binaryPath !== undefined &&
     !isTrustedRemoteExecutablePath(profile.opencodeV2Service.binaryPath)
   ) {
+    reportLaunchFactsFailure("opencodeV2Executable");
     throw invalid("The OpenCode v2 service binding requires an absolute executable.");
   }
   if (profile.target !== undefined) {
     try {
       validateTargetDescriptor(profile.target);
     } catch (cause) {
+      reportLaunchFactsFailure("targetDescriptor");
       throw invalid("The SSH owner target descriptor is not valid.", cause);
     }
   }
-  const identity =
-    binding ??
-    deriveSshOwnerProfileBinding({
-      kind: profile.kind ?? "desktop-dev",
-      stateDirectory: profile.stateDirectory,
-    });
+  let identity: SshOwnerProfileBinding;
+  try {
+    identity =
+      binding ??
+      deriveSshOwnerProfileBinding({
+        kind: profile.kind ?? "desktop-dev",
+        stateDirectory: profile.stateDirectory,
+      });
+  } catch (cause) {
+    reportLaunchFactsFailure(
+      "profileIdentity",
+      cause instanceof SshOwnerProfileError ? cause.reason : "unexpected",
+    );
+    throw cause;
+  }
   if (identity.stateDirectory !== profile.stateDirectory) {
+    reportLaunchFactsFailure("profileBindingPath");
     throw invalid("The SSH owner profile binding names a different state directory.");
   }
   const directory = join(identity.stateDirectory, OWNER_DIRECTORY);
   const socketPath = join(directory, SOCKET_FILE);
   if (Buffer.byteLength(socketPath) > MAX_SOCKET_BYTES) {
+    reportLaunchFactsFailure("socketPathLength");
     throw invalid("The SSH owner attachment socket path exceeds the platform limit.");
   }
   return {
@@ -186,12 +226,26 @@ export function resolveSshOwnerLaunchFacts(
   };
 }
 
-export interface SshOwnerLaunchInput extends Omit<PickerProofSessionOptions, "major"> {
+export interface SshOwnerLaunchInput extends Omit<SshOwnerClientSessionOptions, "major"> {
   readonly artifact: SshOwnerArtifact;
   readonly facts: SshOwnerLaunchFacts;
   readonly capability: Buffer;
   readonly deadlineMs?: number;
 }
+
+/**
+ * U28: the agent socket a `ForwardAgent yes` host may forward, like OpenSSH's
+ * `SSH_AUTH_SOCK`. Only an absolute POSIX path crosses; Windows owners never forward.
+ */
+export const sshOwnerForwardAgentSocket = (
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): string | undefined => {
+  const socket = env.SSH_AUTH_SOCK;
+  return platform !== "win32" && socket?.startsWith("/") && !socket.includes("\0")
+    ? socket
+    : undefined;
+};
 
 const productionLaunchOptions = (input: SshOwnerLaunchInput) => ({
   productionLaunch: {
@@ -200,16 +254,22 @@ const productionLaunchOptions = (input: SshOwnerLaunchInput) => ({
     stateDirectory: input.facts.stateDirectory,
     ...(input.facts.aliasConfig === undefined ? {} : { aliasConfig: input.facts.aliasConfig }),
     ...(input.facts.systemConfig === undefined ? {} : { systemConfig: input.facts.systemConfig }),
+    ...forwardAgentSocketOption(),
   },
 });
+
+const forwardAgentSocketOption = () => {
+  const socket = sshOwnerForwardAgentSocket();
+  return socket === undefined ? {} : { forwardAgentSocket: socket };
+};
 
 /** Spawns the resolved artifact with private inherited handles and no shell. */
 export async function spawnSshOwnerProduction(
   input: SshOwnerLaunchInput,
-): Promise<LaunchedPickerProofOwner> {
+): Promise<LaunchedSshOwnerClientOwner> {
   const { facts } = input;
   await ensurePrivateSshOwnerDirectory(facts.directory);
-  return startPickerProofOwner({
+  return startSshOwnerClientOwner({
     binary: input.artifact.path,
     profileBinding: input.profileBinding,
     sql: input.sql,
@@ -217,6 +277,7 @@ export async function spawnSshOwnerProduction(
     sshBinary: SSH_OWNER_SYSTEM_SSH,
     keyscanBinary: SSH_OWNER_SYSTEM_KEYSCAN,
     profileScope: facts.stateDirectory,
+    ...(input.freshLoginOnly ? { freshLoginOnly: true } : {}),
     ...(facts.target === undefined ? {} : { targetId: facts.target.targetId }),
     ...(facts.workspaceRoot === undefined ? {} : { workspaceRoot: facts.workspaceRoot }),
     attachment: { socketPath: facts.socketPath, capability: input.capability },
@@ -230,33 +291,40 @@ export async function spawnSshOwnerProduction(
 
 /** Attaches to the live owner named by the profile descriptor; never spawns. */
 export async function attachSshOwnerProduction(
-  input: Omit<PickerProofSessionOptions, "major"> & {
+  input: Omit<SshOwnerClientSessionOptions, "major"> & {
     readonly descriptor: SshOwnerAttachmentDescriptor;
+    readonly expectedArtifactIdentity?: Uint8Array;
+    readonly refuseMatchingArtifact?: boolean;
   },
-): Promise<PickerProofOwner> {
-  return attachPickerProofOwner({
+): Promise<SshOwnerClientOwner> {
+  return attachSshOwnerClientOwner({
     profileBinding: input.profileBinding,
     ...(input.targetId === undefined ? {} : { targetId: input.targetId }),
     sql: input.sql,
     ...(input.profileScope === undefined ? {} : { profileScope: input.profileScope }),
+    ...(input.freshLoginOnly ? { freshLoginOnly: true } : {}),
     socketPath: input.descriptor.socketPath,
     capability: input.descriptor.capability,
+    ...(input.expectedArtifactIdentity === undefined
+      ? {}
+      : { expectedArtifactIdentity: input.expectedArtifactIdentity }),
+    ...(input.refuseMatchingArtifact ? { refuseMatchingArtifact: true } : {}),
   });
 }
 
 /** Maps a shared proof-client startup failure into a typed production failure. */
 export function classifyStartupError(error: unknown): SshOwnerClientError {
   if (error instanceof SshOwnerClientError) return error;
-  if (error instanceof PickerProofStartupTimeoutError) {
+  if (error instanceof SshOwnerClientStartupTimeoutError) {
     return new SshOwnerClientError("startup-timeout", error.message, error);
   }
   if (
-    error instanceof PickerProofStartupConfigError ||
-    error instanceof PickerProofStartupRetirementError
+    error instanceof SshOwnerClientStartupConfigError ||
+    error instanceof SshOwnerClientStartupRetirementError
   ) {
     return new SshOwnerClientError("owner-start-failed", error.message, error);
   }
-  if (error instanceof PickerProofOwnerError) {
+  if (error instanceof SshOwnerClientOwnerError) {
     if (error.code === "versionIncompatible") {
       return new SshOwnerClientError("version-incompatible", error.message, error);
     }

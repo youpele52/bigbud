@@ -1,7 +1,9 @@
 # Mobile Review Gap Closure Plan
 
+> **Status: Implemented** (28 November 2026). The fixes landed in `629e906213` (13 September 2026): delivery notice, draft ownership, IME guard, drawer, geometry and visual-parity browser checks. Later mobile work continued in [production native mobile composition](2026-11-17-production-native-mobile-composition-plan.md). This audit did not re-run each finding's acceptance check.
+
 **Date:** 11 September 2026  
-**Status:** Proposed — consolidated implementation specification; no implementation authorized by this request  
+**Earlier status:** Proposed — consolidated implementation specification; no implementation authorized by this request  
 **Owner:** Main review thread for planning; implementation owners to be assigned
 
 | Field             | Value                                                                                                                                           |

@@ -1,8 +1,10 @@
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import type { RemoteAgentOwner } from "../remote-agent/remoteAgentOwners.ts";
 import type { OwnedPtyLocalSshClient } from "../terminal/Services/OwnedPtyRuntime.ts";
 import { NativeSshPtyHostLostError, type PtyProcess } from "../terminal/Services/PTY.ts";
 import type { NativeDirectSshTerminalOptions } from "./localTerminalHost.directSsh.owner.ts";
 import type {
+  NativeDirectSshHookPane,
   NativeDirectSshTerminalAttachment,
   NativeDirectSshTerminalBinding,
 } from "./localTerminalHost.directSsh.owner.port.ts";
@@ -12,7 +14,7 @@ const CLOSE_TIMEOUT_MS = 15_000;
 
 export function nativeDirectSshBinding(route: RemoteAgentOwner): NativeDirectSshTerminalBinding {
   if (!route.connectionId.startsWith(NATIVE_SSH_CONNECTION_PREFIX) || route.shellLaunch)
-    throw new Error("The retained pane does not belong to the native SSH owner.");
+    throw new Error("This pane's terminal belongs to another SSH connection. Open a new terminal.");
   return {
     targetId: route.target,
     ownerEpoch: route.epoch,
@@ -71,7 +73,7 @@ export async function observeNativeHostFailure(
   if (!(cause instanceof NativeSshPtyHostLostError)) return cause;
   if (await recordNativeHostLoss(options, route).catch(() => false)) return cause;
   return new Error(
-    "sshOwnerUnavailable: The native SSH terminal could not be confirmed; no replacement was started.",
+    `The terminal on ${SSH_HOST_PHRASE} could not be confirmed, so no second terminal was started. Try again.`,
   );
 }
 
@@ -116,9 +118,7 @@ export function makeNativeDirectSshLifecycle(
     status: (route, signal) => inspect(route, "status", signal).catch(() => "unknown"),
     close: async (route, signal) => {
       if ((await inspect(route, "close", signal).catch(() => "unknown")) !== "gone")
-        throw new Error(
-          "The native SSH owner could not confirm termination; the pane stays reserved.",
-        );
+        throw new Error("bigbud could not confirm the SSH terminal stopped; the pane is kept.");
     },
   };
 }
@@ -130,19 +130,23 @@ export function bindNativeDirectSshProcess(
   attachment: NativeDirectSshTerminalAttachment,
   recovered: boolean,
   assertAvailable: () => void,
+  /** Direct SSH hooks for this new pane: status routes to it and exit releases it. */
+  hooks?: NativeDirectSshHookPane,
 ): PtyProcess {
   const { process } = attachment;
   try {
     assertAvailable();
     if (!sameBinding(nativeDirectSshBinding(route), attachment.binding))
-      throw new Error("The native SSH terminal attachment does not match the reserved lease.");
+      throw new Error("The SSH terminal did not match its reservation. Open it again.");
   } catch (cause) {
     process.detach();
     throw cause;
   }
   let exit: Promise<void> | undefined;
   let unverifiedExit = false;
+  if (hooks) process.onExit(() => hooks.release());
   return {
+    ...(route.transportOutcome ? { transportOutcome: route.transportOutcome } : {}),
     pidDomain: "remote",
     recovered,
     ...(recovered && attachment.recoveredHistoryFromStart
@@ -200,6 +204,7 @@ export function bindNativeDirectSshProcess(
     ...(process.onSequencedData ? { onSequencedData: process.onSequencedData.bind(process) } : {}),
     ...(process.reconnectRemote ? { reconnectRemote: process.reconnectRemote.bind(process) } : {}),
     ...(process.detachRemote ? { detachRemote: process.detachRemote.bind(process) } : {}),
+    ...(hooks ? { onAgentStatus: hooks.onStatus } : {}),
     ...(process.screen ? { screen: process.screen } : {}),
     ...(process.lifecycle ? { lifecycle: process.lifecycle } : {}),
   };

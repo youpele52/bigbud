@@ -12,6 +12,9 @@ export const WS_METHODS = {
   serverOpenRemoteBackendRelay: "server.openRemoteBackendRelay",
   serverCloseRemoteBackendRelay: "server.closeRemoteBackendRelay",
   serverSetupRemoteBackend: "server.setupRemoteBackend",
+  serverGetRemoteBackendDetails: "server.getRemoteBackendDetails",
+  serverStopRemoteBackend: "server.stopRemoteBackend",
+  serverConvertWorkspaceMode: "server.convertWorkspaceMode",
   serverRequestRemoteRuntimeUpdate: "server.requestRemoteRuntimeUpdate",
   serverGetRemoteRuntimeUpdateStatus: "server.getRemoteRuntimeUpdateStatus",
   serverConsentRemoteRuntimeUpdateInterruption: "server.consentRemoteRuntimeUpdateInterruption",
@@ -29,9 +32,24 @@ export const WS_METHODS = {
   subscribeProjectDirectoryChanges: "subscribeProjectDirectoryChanges",
   projectsReadFilePreview: "projects.readFilePreview",
   projectsWriteFile: "projects.writeFile",
+  projectsWriteFileProgress: "projects.writeFileProgress",
+  projectsWriteFileUpload: "projects.writeFileUpload",
+  projectsReadFilePreviewPart: "projects.readFilePreviewPart",
+  projectsAuthorizeFilePreview: "projects.authorizeFilePreview",
+  projectsStatFile: "projects.statFile",
   projectsEntryActions: "projects.entryActions",
   projectsCreateDirectory: "projects.createDirectory",
   projectsDeleteEntry: "projects.deleteEntry",
+  transfersStart: "transfers.start",
+  transfersBeginBrowserUpload: "transfers.beginBrowserUpload",
+  transfersPause: "transfers.pause",
+  transfersResume: "transfers.resume",
+  transfersCancel: "transfers.cancel",
+  transfersList: "transfers.list",
+  transfersSubscribe: "transfers.subscribe",
+  transfersUploadPart: "transfers.uploadPart",
+  transfersRemoveTransferFiles: "transfers.removeTransferFiles",
+  transfersGetPublishedGrant: "transfers.getPublishedGrant",
 
   // Notes methods
   notesList: "notes.list",
@@ -64,6 +82,7 @@ export const WS_METHODS = {
   gitListBranches: "git.listBranches",
   gitListCommits: "git.listCommits",
   gitGetCommitDetails: "git.getCommitDetails",
+  gitGetCommitFileDiff: "git.getCommitFileDiff",
   gitReadWorkingTreeDiff: "git.readWorkingTreeDiff",
   gitCreateWorktree: "git.createWorktree",
   gitRemoveWorktree: "git.removeWorktree",
@@ -80,6 +99,8 @@ export const WS_METHODS = {
   // Terminal methods
   terminalOpen: "terminal.open",
   terminalWslDistributions: "terminal.wslDistributions",
+  terminalAgentHookInstall: "terminal.agentHookInstall",
+  terminalAgentHookRelays: "terminal.agentHookRelays",
   terminalShellProfiles: "terminal.shellProfiles",
   terminalSnapshot: "terminal.snapshot",
   terminalRemoteInventory: "terminal.remoteInventory",
@@ -88,6 +109,8 @@ export const WS_METHODS = {
   terminalRemoteStop: "terminal.remoteStop",
   terminalRetainedShellOwners: "terminal.retainedShellOwners",
   terminalForgetRetainedShellOwners: "terminal.forgetRetainedShellOwners",
+  terminalProjectRetainedShellOwners: "terminal.projectRetainedShellOwners",
+  terminalForgetProjectRetainedShellOwners: "terminal.forgetProjectRetainedShellOwners",
   terminalRecovery: "terminal.recovery",
   terminalWrite: "terminal.write",
   terminalResize: "terminal.resize",
@@ -115,6 +138,7 @@ export const WS_METHODS = {
   serverSampleSshMonitor: "server.sampleSshMonitor",
   serverListConnectedSshMonitors: "server.listConnectedSshMonitors",
   serverListRemoteFolders: "server.listRemoteFolders",
+  serverProbeRemoteHostProviders: "server.probeRemoteHostProviders",
   serverInstallRemoteAgent: "server.installRemoteAgent",
   serverGetRemoteAgentManualInstall: "server.getRemoteAgentManualInstall",
   serverRemoveRemoteAgent: "server.removeRemoteAgent",
@@ -128,6 +152,8 @@ export const WS_METHODS = {
   serverUnlockSshKey: "server.unlockSshKey",
   serverUnlockSshPassword: "server.unlockSshPassword",
   serverTrustSshHost: "server.trustSshHost",
+  serverSshKeyboardInteractive: "server.sshKeyboardInteractive",
+  serverApproveSshProxyCommand: "server.approveSshProxyCommand",
   serverUpsertKeybinding: "server.upsertKeybinding",
   serverGetSettings: "server.getSettings",
   serverUpdateSettings: "server.updateSettings",
@@ -210,3 +236,13 @@ export const ORCHESTRATION_WS_METHODS = {
   acknowledgeDelivery: "orchestration.acknowledgeDelivery",
   acknowledgeDeliveryBaseline: "orchestration.acknowledgeDeliveryBaseline",
 } as const;
+
+/**
+ * Largest WebSocket message the server accepts, set explicitly on both runtimes (Node `ws`
+ * `maxPayload`, Bun `maxPayloadLength`; E4c review finding 1). The largest legitimate inbound
+ * message is a turn carrying `PROVIDER_SEND_TURN_MAX_ATTACHMENTS` (8) attachments of up to
+ * 14,000,000 data-URL characters each (about 107 MiB); every patch-save message is far smaller
+ * (inline inserts up to 1 MiB, upload parts of 4 MiB, about 5.6 MB as base64). A larger message
+ * closes the socket (1009), so nothing may depend on sending more than this in one message.
+ */
+export const WS_MAX_INBOUND_MESSAGE_BYTES = 128 * 1024 * 1024;

@@ -10,6 +10,10 @@
  * @module remoteAgentPtyClient.lifecycle
  */
 import { createHash, randomUUID } from "node:crypto";
+import {
+  REMOTE_AGENT_STATUS_CAPABILITY,
+  type RemoteAgentTerminalAgentHookFile,
+} from "./remoteAgentProtocol.terminalAgent.ts";
 import { posix } from "node:path";
 import type {
   OwnedPtyHostControls,
@@ -85,6 +89,8 @@ export interface RemoteAgentPtyCreateDefaults extends PtySpawnHostLifecycle {
   readonly localLaunch?: boolean;
   readonly spool?: boolean;
   readonly screenScrollbackRows?: number;
+  /** Generated hook integration; sent only to hosts with terminal.agent-status v1. */
+  readonly agentHookFiles?: ReadonlyArray<RemoteAgentTerminalAgentHookFile> | undefined;
 }
 
 /** Additive create fields, each sent only when the host advertises its capability. */
@@ -101,6 +107,10 @@ export function remoteAgentPtyCreateLifecycleFields(
     ...(capabilities.localLaunch && requested.localLaunch ? { localLaunch: true } : {}),
     ...(capabilities.spool && requested.spool ? { spool: true } : {}),
     ...(capabilities.screen && screenScrollbackRows !== undefined ? { screenScrollbackRows } : {}),
+    ...(requested.agentHookFiles?.length &&
+    connection.supportsCapability(REMOTE_AGENT_STATUS_CAPABILITY)
+      ? { agentHooks: { files: requested.agentHookFiles } }
+      : {}),
   };
 }
 

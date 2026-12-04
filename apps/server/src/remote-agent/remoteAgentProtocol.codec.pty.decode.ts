@@ -1,4 +1,5 @@
 import { decodeTerminalHostFrame } from "./remoteAgentProtocol.codec.terminalHost.ts";
+import { decodeTerminalAgentFrame } from "./remoteAgentProtocol.codec.terminalAgent.ts";
 import { decodePtyInventoryFrame } from "./remoteAgentProtocol.codec.pty.inventory.ts";
 import { decodePtyInputReconcileFrame } from "./remoteAgentProtocol.codec.pty.input.ts";
 import {
@@ -31,6 +32,7 @@ export function decodePtyFrame(field: number, bytes: Uint8Array): RemoteAgentFra
     ) ??
     decodePtyInputReconcileFrame(field, bytes) ??
     decodePtyLifecycleFrame(field, bytes) ??
-    decodeTerminalHostFrame(field, bytes)
+    decodeTerminalHostFrame(field, bytes) ??
+    decodeTerminalAgentFrame(field, bytes)
   );
 }

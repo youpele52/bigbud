@@ -203,6 +203,8 @@ fn inbox_command_contains_only_fixed_policy_and_one_remote_operand() {
         "ChallengeResponseAuthentication=no",
         "ProxyCommand=none",
         "ClearAllForwardings=yes",
+        "ConnectTimeout=8",
+        "ConnectionAttempts=1",
     ] {
         assert!(args.contains(&OsStr::new(fixed)), "missing {fixed}");
     }

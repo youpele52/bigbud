@@ -19,7 +19,7 @@ const IDENTITY: &str = "/home/tester/work";
 
 #[test]
 fn production_admits_terminal_verbs_and_keeps_fixture_only_verbs_refused() {
-    use crate::v1::{ProofTerminalLease, request::Operation};
+    use crate::v1::{TerminalLease, request::Operation};
 
     let fixture = Fixture::new();
     let owner = fixture.owner(None);
@@ -34,15 +34,13 @@ fn production_admits_terminal_verbs_and_keeps_fixture_only_verbs_refused() {
 
     assert!(
         owner
-            .validate(&envelope(Operation::ProofPrepareTerminal(request(
-                IDENTITY
-            ))))
+            .validate(&envelope(Operation::PrepareTerminal(request(IDENTITY))))
             .is_ok()
     );
     assert!(
         owner
-            .validate(&envelope(Operation::ProofOpenTerminal(
-                crate::v1::ProofTerminalOpen::default()
+            .validate(&envelope(Operation::OpenTerminal(
+                crate::v1::TerminalOpen::default()
             )))
             .is_ok()
     );
@@ -50,30 +48,30 @@ fn production_admits_terminal_verbs_and_keeps_fixture_only_verbs_refused() {
     // and a missing master/owner-selected agent refuses in dispatch.
     assert!(
         owner
-            .validate(&envelope(Operation::ProofAgentProxyOpen(
-                crate::v1::ProofAgentProxyOpen::default()
+            .validate(&envelope(Operation::AgentProxyOpen(
+                crate::v1::AgentProxyOpen::default()
             )))
             .is_ok()
     );
     assert!(
         owner
-            .validate(&envelope(Operation::ProofAgentProxyStatus(
-                ProofTerminalLease::default()
+            .validate(&envelope(Operation::AgentProxyStatus(
+                TerminalLease::default()
             )))
             .is_ok()
     );
     assert!(
         owner
-            .validate(&envelope(Operation::ProofAgentProxyClose(
-                crate::v1::ProofAgentProxyClose::default()
+            .validate(&envelope(Operation::AgentProxyClose(
+                crate::v1::AgentProxyClose::default()
             )))
             .is_ok()
     );
     // OpenCode is Linux-only in v1; every other POSIX host keeps the refusal.
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     for refused in [
-        Operation::ProofOpencodeOpen(crate::v1::ProofOpencodeOpen::default()),
-        Operation::ProofOpencodeClose(crate::v1::ProofOpencodeLease::default()),
+        Operation::OpencodeOpen(crate::v1::OpencodeOpen::default()),
+        Operation::OpencodeClose(crate::v1::OpencodeLease::default()),
     ] {
         assert_eq!(
             owner.validate(&envelope(refused)).err(),
@@ -82,10 +80,8 @@ fn production_admits_terminal_verbs_and_keeps_fixture_only_verbs_refused() {
     }
     // Verbs without a production provider stay refused at admission.
     for refused in [
-        Operation::ProofPeerRelayOpen(crate::v1::ProofPeerRelayOpen::default()),
-        Operation::ProofGitAdvertisementOpen(crate::v1::ProofGitAdvertisementOpen::default()),
-        Operation::ProofGitUploadOpen(crate::v1::ProofGitUploadOpen::default()),
-        Operation::ProofCodexOpen(crate::v1::ProofProviderScope::default()),
+        Operation::GitAdvertisementOpen(crate::v1::GitAdvertisementOpen::default()),
+        Operation::CodexOpen(crate::v1::ProviderScope::default()),
     ] {
         assert_eq!(
             owner.validate(&envelope(refused)).err(),
@@ -152,9 +148,9 @@ fn production_terminal_opens_the_target_login_shell_not_the_fixture_command() {
         owner.open_terminal(&reservation.lease).err(),
         Some(ErrorCode::ConfigUnsupported)
     );
-    assert!(owner.lanes.terminal.is_none());
+    assert!(!owner.lanes.terminals.has_live());
     assert!(!owner.lanes.terminal_uncertain);
-    assert!(owner.lanes.preparation.is_none());
+    assert_eq!(owner.lanes.terminals.reservation_count(), 0);
 }
 
 #[test]
@@ -220,11 +216,11 @@ fn production_terminal_reservations_stay_with_their_own_target() {
     assert_ne!(first.lease, second.lease);
     assert!(matches!(
         owner.target_lanes("ssh:production-a"),
-        Some(lanes) if lanes.preparation.is_some()
+        Some(lanes) if lanes.terminals.reservation_count() == 1
     ));
     assert!(matches!(
         owner.target_lanes("ssh:production-b"),
-        Some(lanes) if lanes.preparation.is_some()
+        Some(lanes) if lanes.terminals.reservation_count() == 1
     ));
 }
 
@@ -278,4 +274,45 @@ fn fixture_and_production_terminals_share_the_same_admission_contract() {
     production
         .cancel_terminal_reservation(&production_lease.lease)
         .unwrap();
+}
+
+#[test]
+fn production_terminals_are_bounded_per_target_and_typed_when_full() {
+    use super::super::master_budget::LONG_LIVED_SESSIONS;
+    use super::set::MAX_TERMINALS;
+    use crate::v1::TargetAuthMode;
+
+    let fixture = Fixture::new();
+    let mut owner = fixture.owner(None);
+    // A key target holds up to MAX_TERMINALS reservations and live terminals.
+    fixture.bind(&mut owner, "ssh:production-a", 22222);
+    let leases: Vec<_> = (0..MAX_TERMINALS)
+        .map(|_| owner.prepare_terminal(request(IDENTITY)).unwrap().lease)
+        .collect();
+    assert_eq!(
+        owner.prepare_terminal(request(IDENTITY)).err(),
+        Some(ErrorCode::TerminalLimit)
+    );
+    // Cancelling one frees exactly one slot, under the same target only.
+    owner.cancel_terminal_reservation(&leases[0]).unwrap();
+    assert!(owner.prepare_terminal(request(IDENTITY)).is_ok());
+    owner.leave_target();
+
+    // Another target is unaffected by a full one.
+    fixture.bind(&mut owner, "ssh:production-b", 22223);
+    assert!(owner.prepare_terminal(request(IDENTITY)).is_ok());
+    owner.leave_target();
+
+    // A password target shares one master: its session budget applies.
+    let mut password = fixture.descriptor("ssh:production-c", 22224);
+    password.auth_mode = TargetAuthMode::Password as i32;
+    password.identity_reference = String::new();
+    fixture.bind_descriptor(&mut owner, password);
+    for _ in 0..LONG_LIVED_SESSIONS {
+        owner.prepare_terminal(request(IDENTITY)).unwrap();
+    }
+    assert_eq!(
+        owner.prepare_terminal(request(IDENTITY)).err(),
+        Some(ErrorCode::TerminalLimit)
+    );
 }

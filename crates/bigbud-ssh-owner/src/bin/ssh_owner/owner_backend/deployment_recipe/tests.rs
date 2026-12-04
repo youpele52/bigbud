@@ -77,7 +77,7 @@ fn valid(kind: Kind) -> DeploymentStepOpen {
             open.authority_id = AUTHORITY.into();
             open.enable_boot = true;
         }
-        Kind::ReadCompletion => {
+        Kind::ReadCompletion | Kind::BackendStatus | Kind::BackendStop => {
             open.request_id.clear();
             open.home.clear();
             open.authority_id = AUTHORITY.into();
@@ -87,7 +87,7 @@ fn valid(kind: Kind) -> DeploymentStepOpen {
     open
 }
 
-const KINDS: [Kind; 11] = [
+const KINDS: [Kind; 13] = [
     Kind::ProbeHost,
     Kind::StageBegin,
     Kind::ManifestPut,
@@ -99,6 +99,8 @@ const KINDS: [Kind; 11] = [
     Kind::Start,
     Kind::ReadCompletion,
     Kind::Reset,
+    Kind::BackendStatus,
+    Kind::BackendStop,
 ];
 
 #[test]
@@ -144,6 +146,40 @@ fn legacy_deadlines_are_kept() {
     assert_eq!(deadline(Kind::Setup), Ok(1200));
     assert_eq!(deadline(Kind::Start), Ok(300));
     assert_eq!(deadline(Kind::ReadCompletion), Ok(30));
+    assert_eq!(deadline(Kind::BackendStatus), Ok(90));
+    assert_eq!(deadline(Kind::BackendStop), Ok(120));
+}
+
+#[test]
+fn backend_control_names_only_the_authority() {
+    for (kind, op) in [
+        (Kind::BackendStatus, "backend-status"),
+        (Kind::BackendStop, "backend-stop"),
+    ] {
+        let command = recipe(&valid(kind)).map(|r| r.command);
+        assert!(
+            command.is_ok_and(|command| command.ends_with(&format!("'{op}' '-' '{AUTHORITY}'"))),
+            "{kind:?}"
+        );
+        let mut homed = valid(kind);
+        homed.home = HOME.into();
+        assert_eq!(recipe(&homed).map(|_| ()), Err(ErrorCode::InvalidOperands));
+        let mut requested = valid(kind);
+        requested.request_id = REQUEST.into();
+        assert_eq!(
+            recipe(&requested).map(|_| ()),
+            Err(ErrorCode::InvalidOperands)
+        );
+        let mut graphed = valid(kind);
+        graphed.node_path = "node/bin/node".into();
+        assert_eq!(
+            recipe(&graphed).map(|_| ()),
+            Err(ErrorCode::InvalidOperands)
+        );
+        let mut bad = valid(kind);
+        bad.authority_id = "0123".into();
+        assert_eq!(recipe(&bad).map(|_| ()), Err(ErrorCode::InvalidOperands));
+    }
 }
 
 #[test]

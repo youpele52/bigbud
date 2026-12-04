@@ -1,7 +1,9 @@
 # Server-Owned Immediate Thread Deletion Plan
 
+> **Status: Implemented** (28 November 2026). Direct server-owned deletion and ownership cascade migrations 081–093 were committed in `bc6f06c9bf` (19 August 2026). Later hardening includes `099_ParentDeletionUpdateGuard` and `b1f3e1c828`.
+
 **Date:** 18 August, 2026
-**Status:** Implemented through migrations 081-093; validation pending
+**Earlier status:** Implemented through migrations 081-093; validation pending
 **Owner:** bigbud team
 
 ## Summary

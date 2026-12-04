@@ -243,9 +243,9 @@ impl ProductionProxy {
         close_stdin(&mut self.io)
     }
 
-    pub(crate) fn status(&mut self) -> Result<v1::ProofAgentProxyStatus, ErrorCode> {
+    pub(crate) fn status(&mut self) -> Result<v1::AgentProxyStatus, ErrorCode> {
         self.observe_exit();
-        Ok(v1::ProofAgentProxyStatus {
+        Ok(v1::AgentProxyStatus {
             lease: self.token.to_vec(),
             pid: self.pid,
             closed: self.exit.is_some(),
@@ -261,7 +261,7 @@ impl ProductionProxy {
         &mut self,
         terminate: bool,
         timeout_ms: u32,
-    ) -> Result<v1::ProofAgentProxyStatus, ErrorCode> {
+    ) -> Result<v1::AgentProxyStatus, ErrorCode> {
         let timeout = Duration::from_millis(u64::from(timeout_ms.min(MAX_CLOSE_MS)));
         let _ = self.flush_input();
         // EOF on the remote stdin is the graceful request either way.
@@ -330,7 +330,12 @@ impl ProductionProxy {
             self.uncertain = true;
             return;
         };
-        match read_exit(&mut control, &mut self.packet, &mut self.packet_used) {
+        match read_exit(
+            &mut control,
+            &mut self.packet,
+            &mut self.packet_used,
+            self.io.session,
+        ) {
             Ok(exit) => {
                 if exit.is_some() {
                     self.exit = exit;

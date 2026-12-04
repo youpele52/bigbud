@@ -30,29 +30,33 @@ describe("ThreadRecoveryNotice", () => {
     useThreadNoticeDismissalStore.setState({ dismissed: new Set() });
   });
 
-  it("appears as a polite blue status only after 5 s without a started turn", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-    vi.setSystemTime(new Date("2026-10-15T10:00:00.000Z"));
-    await render(
+  it("renders no banner while reconnecting or after the turn starts in place", async () => {
+    const thread = {
+      id: "thread-wait" as ThreadId,
+      turnStartRequest: {
+        ...pending("2026-10-15T10:00:00.000Z"),
+        recoverySteps: [{ step: "revive", outcome: "started" }],
+      },
+      messages: [],
+      activities: [],
+    };
+    const screen = await render(<ThreadRecoveryNotice thread={thread} />);
+    await expect.element(page.getByRole("status")).not.toBeInTheDocument();
+
+    await screen.rerender(
       <ThreadRecoveryNotice
         thread={{
-          id: "thread-wait" as ThreadId,
-          // The request's command clock is an hour behind; the wait uses the browser clock only.
-          turnStartRequest: pending("2026-10-15T09:00:00.000Z"),
-          messages: [],
-          activities: [],
+          ...thread,
+          turnStartRequest: {
+            ...thread.turnStartRequest,
+            outcome: "started",
+            settledAt: "2026-10-15T10:00:02.000Z",
+            recoverySteps: [{ step: "revive", outcome: "succeeded" }],
+          },
         }}
       />,
     );
-    await expect.element(page.getByText("Reconnecting…")).not.toBeInTheDocument();
-
-    await vi.advanceTimersByTimeAsync(5_000);
-
-    const status = page.getByRole("status");
-    await expect.element(status).toBeVisible();
-    await expect.element(status).toHaveAttribute("aria-live", "polite");
-    await expect.element(status).toHaveAttribute("data-recovery-notice", "reconnecting");
-    await expect.element(page.getByText("Reconnecting…")).toBeVisible();
+    await expect.element(page.getByRole("status")).not.toBeInTheDocument();
   });
 
   it("offers continuing in a new thread from server state alone (after a reload)", async () => {

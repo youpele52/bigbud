@@ -106,13 +106,6 @@ export function providerCases(
       ],
     ]),
     proof_workspace_mode_refused: reply(30, [[2, 4]]),
-    proof_peer_relay_open: request(42, [
-      [1, "2e789a0b-6e7b-411b-8d34-4107f1c18902"],
-      [2, "8c401406-d510-44a8-8111-123456789aaa"],
-      [3, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
-      [4, "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"],
-      [5, "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],
-    ]),
     proof_git_advertisement_open: request(43, [
       [1, "/tmp/bigbud-picker-linux-Fixture/receive.git"],
       [2, "refs/heads/source"],
@@ -125,7 +118,6 @@ export function providerCases(
       [3, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
       [4, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],
     ]),
-    proof_git_upload_open: request(45, [[1, "/tmp/bigbud-picker-linux-Fixture/upload.git"]]),
     proof_deployment_manifest_put: request(46, [
       [1, "2e789a0b-6e7b-411b-8d34-4107f1c18902"],
       [2, "8f36ab2b3fd94e8d14eae1e5904e6b9be0d43de0dad112009a6ca8b91080f85b"],

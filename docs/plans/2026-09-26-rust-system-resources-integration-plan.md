@@ -1,8 +1,10 @@
 # Rust-owned desktop resource monitor plan
 
+> **Status: Implemented** (28 November 2026). The Rust-owned monitor, the desktop panel and full page, and the read-only agent tool landed in 6809a703a6, 55412fdbc9 and ab0c4ca9f6 (27–28 September 2026), with the bigbud scope view in 258d99eb4e. Packaged platform and performance qualification was recorded as partial and was not redone.
+
 **Created:** 2026-09-26, Africa/Johannesburg
 **Last modified:** 2026-09-27, 00:46 SAST
-**Status:** Rust core, desktop integration and read-only agent tool implemented; packaged platform/performance qualification remains partial. See the review update below.
+**Earlier status:** Rust core, desktop integration and read-only agent tool implemented; packaged platform/performance qualification remains partial. See the review update below.
 **Project root:** /Users/youpele/DevWorld/bigbud
 **Inspected branch and commit:** dev at 6de834d9da1cdeffca1c297797f56915aea7ef60
 **Initial worktree:** this plan was already modified from prior planning; unrelated untracked docs/plans/2026-09-26-project-main-and-child-threads-plan.md must be preserved.

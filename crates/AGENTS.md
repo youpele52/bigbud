@@ -28,6 +28,7 @@ This Rust workspace is mainly for core, close-to-the-metal services, consistent 
   explicitly authorized filesystem, search, Git, process, PTY, watch, IPC, and
   platform operations, but must not interpret provider protocols or become an
   independent source of bigbud domain truth.
+- Exception: terminal hook adapters may normalize allowlisted, read-only lifecycle facts from explicitly instrumented interactive provider CLIs. Rust may bind these facts to a pane and maintain disposable observation state. The workspace agent transports normalized facts and does not interpret provider payloads or own canonical product state. No provider credentials, managed sessions, approvals, orchestration, or transcripts may cross this boundary.
 - A native supervisor may own bounded child-process lifecycle, IPC transport,
   native resource monitoring, and crash containment when those responsibilities
   require native reliability or performance. It must expose a narrow,

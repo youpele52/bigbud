@@ -26,7 +26,7 @@ import { matchesSshOwnerExecutableTarget } from "./sshOwnerExecutable.header.ts"
 /**
  * Production owner-artifact discovery for the four supported initiating
  * profiles. This is the production sibling of the dev-only selection in
- * `server.sshOwnerDev.ts`; it never reads `BIGBUD_SSH_OWNER`, never requires a
+ * `server.sshOwner.ts`; it never reads `BIGBUD_SSH_OWNER`, never requires a
  * dev profile and never requires a loopback host.
  *
  * @module sshOwnerProductionArtifact

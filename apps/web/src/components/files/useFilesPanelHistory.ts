@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, type RefObject } from "react";
 
 import { readNativeApi } from "../../rpc/nativeApi";
 import { canMoveFileHistory } from "../../stores/files/filesPanel.history";
@@ -175,6 +175,13 @@ export function useFilesPanelHistory({
     [workspaceExecutionTargetId, workspaceKey, workspaceRoot],
   );
 
+  const navigateBack = useCallback(() => void navigateHistory(-1), [navigateHistory]);
+  const navigateForward = useCallback(() => void navigateHistory(1), [navigateHistory]);
+  const navigateByHistory = useCallback(
+    (direction: -1 | 1) => void navigateHistory(direction),
+    [navigateHistory],
+  );
+
   const removePreviewIfMissing = useCallback(
     async (path: string, error?: unknown) => {
       if (!workspaceRoot) return;
@@ -188,5 +195,9 @@ export function useFilesPanelHistory({
     [workspaceExecutionTargetId, workspaceKey, workspaceRoot],
   );
 
-  return { navigateHistory, removePreviewIfMissing, restoreCurrentPreview };
+  const navigation = useMemo(
+    () => ({ back: navigateBack, forward: navigateForward, byHistory: navigateByHistory }),
+    [navigateBack, navigateByHistory, navigateForward],
+  );
+  return { navigation, removePreviewIfMissing, restoreCurrentPreview };
 }

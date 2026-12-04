@@ -1,7 +1,8 @@
 # Connection resilience: never-give-up reconnect and resume from the last applied event
 
+> **Status: Partially implemented** (28 November 2026). Landed: Phase 0 (`c9a9ca9d05`), Phases 1 and 2 (`13b90621ba`), Phase 1b items 1 to 3 (SQLite worker, chunked migrations, async SSH) and Phase 6 items 3 to 7 (via the [sleep and wake plan](2026-10-22-sleep-wake-turn-continuation-plan.md)), committed in `07356fbac1a` (25 October 2026). Discovery rescans were later calmed by the [connection resilience under load plan](2026-11-05-connection-resilience-under-load-plan.md). Implemented on 28 November 2026, uncommitted: Phase 3 item 2 (per-route replay budget) and Phase 4 items 1, 2 and 4 (`TransportHealth` wired into the supervisor and consumed by the server). Remaining: Phase 1b item 4 measurement (the query now reads materialized tables behind a shared cache) and item 5's lazy Cursor probes (unverified), Phase 3's manual `kill -STOP`, Wi-Fi and `kill -9` checks, Phase 4 item 3 (supervisor route on by default in dev, awaiting a decision) and Phase 4's dev-log exit check, Phase 5 (gated on the Rust background-service plan) and the Phase 6 item 1 probe runs.
+
 **Date:** 21 October, 2026
-**Status:** In progress. Steps 1 and 2 of the recommended order landed in `c9a9ca9d05` and `13b90621ba`. Step 3 (Phase 1b items 1 to 3) is implemented locally and awaiting review, 22 October 2026. Decisions D3 to D6 were taken on 21 October 2026. Phase 6 items 3 to 7 are implemented locally too; see [Phase 6](#phase-6-continue-running-turns-after-sleep-and-wake) and the [sleep and wake turn continuation plan](2026-10-22-sleep-wake-turn-continuation-plan.md).
 **Owner:** bigbud web, server, desktop and native maintainers
 
 ## Summary
@@ -146,7 +147,7 @@ A larger option was considered on 21 October 2026: a Rust-owned socket gateway, 
 
 **Exit criteria.** The lag monitor shows no main-thread stall over 50 ms during an hour of normal dev use with a 3 GB database. Startup on that database shows progress and never exceeds the desktop deadline. SSH unlock against an unreachable host fails within its deadline while the UI stays responsive.
 
-**Status, 22 October 2026: items 1 to 3 implemented, not yet committed.**
+**Status, 22 October 2026: items 1 to 3 implemented.** Committed in `07356fbac1a` (25 October 2026).
 
 - **Item 1, SQLite worker.** The server's writable state database runs on a `worker_threads` connection under Node: `apps/server/src/persistence/NodeSqliteClient.worker*.ts` and `NodeSqliteWorker.ts`, enabled by `makeSqlitePersistenceLive` in `Layers/Sqlite.ts`. This covers migrations, baseline verification, read-model, snapshot and all runtime queries. Three cases stay on the main thread:
   - **The Bun runtime.** `bun dev:server` runs `src/bin.ts` under Bun, which loads `@effect/sql-sqlite-bun` instead of `NodeSqliteClient`, so it has no worker.
@@ -188,7 +189,10 @@ A larger option was considered on 21 October 2026: a Rust-owned socket gateway, 
     - **Wiring it opens a stop-during-start race.** The `await` runs before `ops.sessions.set` (`:168` today). A stop that arrives during the check, which can take up to 20 s, finds no session to stop, and the remote app server then starts anyway. The wiring needs a stop check after the `await`, or a placeholder session registered before it.
   - The synchronous `-O check` in `buildSshPasswordSessionTransportArgs` is skipped for 10 s after any successful check.
   - `machineIdentity` (5 s, once per process) and `codexVersionCheck` (4 s, cached per binary) stay synchronous.
-- **Still open from Phase 1b:** items 4 and 5, and the `getSnapshot` main-thread assembly cost.
+- **Still open from Phase 1b (reviewed 28 November 2026):**
+  - **Item 4, usage query:** implemented but not measured. The usage summary now reads the materialized `projection_usage*` tables (`orchestration/Layers/ProjectionSnapshotQuery.usage.ts`, `ProjectionSnapshotQuery.usage.effective.ts`) instead of aggregating `historical_requests` per request, and summaries are shared across connections with a cache of at most 5 s (`ws/wsRpcHandlers.usage.cache.ts`). Remaining: measure it against the 100 ms target on a 3 GB database.
+  - **Item 5, discovery and Cursor probes:** discovery rescans were calmed by the [connection resilience under load plan](2026-11-05-connection-resilience-under-load-plan.md); lazy Cursor capability probes are unverified.
+  - The `getSnapshot` main-thread assembly cost.
 
 ### Phase 2: Operating-system signals from Electron main (desktop)
 
@@ -207,6 +211,15 @@ A larger option was considered on 21 October 2026: a Rust-owned socket gateway, 
 
 **Goal.** Every reconnect continues from the last applied event or a bounded baseline, and tests prove it.
 
+**Status, 28 November 2026: items 1 to 5 implemented (uncommitted).**
+
+- Item 1: `apps/server/integration/deliveryResume*.integration.test.ts` drive the real `makeOrchestrationDeliveryStream` and delivery coordinator against real SQLite. They cover a drop mid-stream (partial assistant text replays, then the live tail), a gap past the direct route's replay budget (baseline requested, accepted, then live), a compacted gap (`replay_unavailable` baseline, never bridged by live events), a backend restart mid-turn, and two consumers resuming from different cursors. The restart case uses the engine's own orphaned turn-start settlement. Provider dead-thread recovery runs on the next turn start and keeps its own suites; it is not re-run here.
+- Item 2: `DESKTOP_SUPERVISOR_REPLAY_BUDGETS` in `desktopSupervisorConfig.ts` sets the page size and event budget per route. The supervisor route keeps 1 000-event pages and 4 000 events, because every replayed batch goes through the supervisor and the renderer. The direct and fallback routes deliver from the server process, so they use 2 000-event pages and 12 000 events. `inspectCompleteReplay` takes the route's budget, and every baseline choice logs `desktop delivery chose a projection baseline` with the consumer, route, reason, cursor, target, events inspected and budget (`desktopSupervisorDelivery.session.recovery.ts`, through the coordinator's `deliveryLog`). Covered by `desktopSupervisorDelivery.replayBudget.test.ts`.
+- Item 3 was already true: `wsNativeApi.delivery.ts` writes the cursor on every accepted acknowledgement, with no timer. `wsNativeApi.deliveryResume.test.ts` now proves it.
+- Item 4 was already true. Neither the server session nor the client resets the cursor on a new `serverEpoch`, and baselines come only from gaps or the budget. The restart integration test and the web resume test prove it.
+- Item 5: thinking deltas still clear on resubscribe. The server stamps `replayThroughSequence` (an additive, optional contract field) on the `live` lifecycle (`wsOrchestrationDelivery.catchUp.ts`). The client tracks it against its applied cursor (`wsNativeApi.delivery.catchUp.ts`). `WebSocketConnectionSurface.catchUp.ts` shows a blue "Catching up" toast after 400 ms, which closes once replay is applied. Replays that finish sooner show nothing. The fenced fallback route already shows its amber toast and gets no stamp.
+- Still open: the manual `kill -STOP`, Wi-Fi and `kill -9` checks in the exit criteria.
+
 1. Add integration tests for: drop mid-stream, where replay restores partial assistant text and the live tail; drop with more than 4 000 pending events, where a baseline is requested, acknowledged and followed by live delivery; a compacted gap; a backend restart mid-turn, where dead-thread recovery and UI reconciliation both run; and two consumers, main window and floating assistant, reconnecting at different cursors.
 2. Make the replay budget and page size configurable per route, and raise the budget on the direct route where the whole replay stays in the server process. Record when a baseline was chosen and why.
 3. Persist the applied cursor on every acknowledged batch, not only on a timer, so a renderer crash loses at most one batch.
@@ -219,6 +232,13 @@ A larger option was considered on 21 October 2026: a Rust-owned socket gateway, 
 
 **Goal.** The Rust supervisor owns the health of its link, and dev exercises it.
 
+**Status, 28 November 2026: items 1, 2 and 4 implemented (uncommitted). Item 3 awaits a decision.**
+
+- Item 1: `owner_link.rs` wraps `TransportHealth` for the server-to-supervisor stdio link, and `OwnerSession` drives it. The handshake connects (the owner's client instance id is its server epoch). Attach, heartbeat echoes and baseline installs bring the link live. An overload recovery means the supervisor's queue was dropped, so it marks the link `BootstrapRequired` until the consumer is reattached or a baseline is installed. Any owner frame clears `Suspect`, and a frame after a reconnect request returns the link to live. The watchdog thread in `main.rs` ticks the link (one lock now covers the supervisor state and the session). It pushes an unsolicited `MetricsSnapshot` when the link enters or leaves `Suspect` or `Reconnecting`, and as the supervisor's heartbeat while the owner is silent. A watchdog tick more than 2 s late is the supervisor's own stall (sleep, descheduling) and is excused, not counted as owner silence. Defaults: heartbeat after 10 s of silence, `Suspect` at 15 s, `ForceReconnect` at 20 s, overridable through `BIGBUD_SUPERVISOR_LINK_{HEARTBEAT,SUSPECT,RECONNECT}_MS`. Metrics requests also carry the link state.
+- Item 2: `desktopSupervisorDelivery.link.ts` consumes the pushed snapshots from the current client. On `suspect`, every attached supervisor-route session emits `reconnecting` with `supervisor_link_suspect`, and a later `live` emits `live` with `supervisor_link_recovered`. On `reconnecting`, the client is invalidated. Sessions with a batch in flight recover through their run loop, and idle sessions start the bounded restart at once (`session.requestRecovery`) instead of waiting for their next batch. A warned session whose client fails another way, such as a heartbeat timeout, restarts the same way, so no idle renderer is left showing `reconnecting`. Link changes are logged. Covered by `desktopSupervisorDelivery.link.test.ts`.
+- Item 4: protocol 1.5 is additive. `MetricsSnapshot` gains `link_state` and `link_silence_ms`, with a shared `metrics_link_suspect` fixture. The server advertises minor 5 but still accepts 1.3 supervisors. The supervisor pushes only to owners that advertise 1.5, because older owners would queue unsolicited frames, and unknown states decode as `unspecified`.
+- Not done: item 3 (on by default in dev) and the "dev logs show the `supervisor` route" exit check, both waiting on that decision. The Rust checks ran scoped to `bigbud-desktop-supervisor`, not workspace-wide.
+
 1. Wire `TransportHealth` into `owner_session.rs` and the main loop. The supervisor sends heartbeats, enters `Suspect` after silence, requests reconnect after the reconnect threshold, and requests bootstrap when replay is unavailable. Expose its state in the `MetricsSnapshot` frame so the server's lifecycle messages can show "supervisor suspect" before a restart.
 2. Have the server's delivery coordinator consume the new state: a `Suspect` link emits a `reconnecting` lifecycle to the renderer early, and a `ForceReconnect` starts the existing bounded restart instead of waiting for an acknowledgement timeout.
 3. Enable the supervisor route in dev by default. The dev launcher already builds the crate for the system monitor (`apps/desktop/scripts/dev-system-monitor.mjs`). Pass the debug binary as `BIGBUD_DESKTOP_SUPERVISOR_BINARY` and set `BIGBUD_DESKTOP_SUPERVISOR_ENABLED=1` in dev, with `0` as the opt-out. Dev then runs the same delivery path as packaged builds, which is the only way the Rust reconnect work gets daily use.
@@ -230,7 +250,7 @@ A larger option was considered on 21 October 2026: a Rust-owned socket gateway, 
 
 **Goal.** Closing the laptop during a running turn and reopening it resumes the work automatically when safe. Added on 21 October 2026 at the user's request.
 
-**Status, 22 October 2026: items 3 to 7 implemented locally, not committed,** by the [sleep and wake turn continuation plan](2026-10-22-sleep-wake-turn-continuation-plan.md). See its [Implementation notes](2026-10-22-sleep-wake-turn-continuation-plan.md#implementation-notes). Item 1's probe runs are still to do. They gate the exit criteria and keeping automatic continuation on by default. Item 2 was done on 22 October 2026.
+**Status, 22 October 2026: items 3 to 7 implemented (committed in `07356fbac1a` on 25 October 2026),** by the [sleep and wake turn continuation plan](2026-10-22-sleep-wake-turn-continuation-plan.md). See its [Implementation notes](2026-10-22-sleep-wake-turn-continuation-plan.md#implementation-notes). Item 1's probe runs are still to do. They gate the exit criteria and keeping automatic continuation on by default. Item 2 was done on 22 October 2026.
 
 **What happens today.** Sleep freezes the server and every provider process. Nothing is lost locally, but an in-flight request to the provider's cloud model is usually cut during a longer sleep. Some providers retry and continue; others end the turn with an error, which bigbud shows as failed or interrupted until the next user message. Remote SSH work keeps running on the remote host during sleep and needs reattachment, not a restart.
 

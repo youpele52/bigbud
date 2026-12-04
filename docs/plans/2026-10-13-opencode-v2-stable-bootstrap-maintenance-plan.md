@@ -1,8 +1,10 @@
 # OpenCode V2 plug-and-play activation and stable bootstrap
 
+> **Status: Implemented** (28 November 2026). Automatic plugin activation and the stable bootstrap are committed in 89c8db2822 and 07356fbac1 (17 and 25 October 2026). The native conformance gates moved to the [gap-closure plan](2026-10-15-opencode-v2-gap-closure-plan.md).
+
 ## 1. Metadata
 
-- **Status:** Ready for implementation — independent reviewer `ses_ec96f72ebffecOy7x1Rj2RhUXR` accepted the revised plan with all five findings closed. Native conformance gates below have not been executed; plan readiness is not source acceptance or permission for live native operations.
+- **Earlier status:** Ready for implementation — independent reviewer `ses_ec96f72ebffecOy7x1Rj2RhUXR` accepted the revised plan with all five findings closed. Native conformance gates below have not been executed; plan readiness is not source acceptance or permission for live native operations.
 - **Created:** 2026-10-13T19:36:00+02:00
 - **Last modified:** 2026-10-13T21:02:01+02:00
 - **Project root:** `/Users/youpele/DevWorld/bigbud`

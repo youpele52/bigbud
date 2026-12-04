@@ -32,7 +32,7 @@ it.skipIf(external === undefined || !cursorBinary || !token)(
   async () => {
     await withProductionV2Owner(external!, 1, async ({ handle, targets }) => {
       const { descriptor, cwd: root } = targets[0]!;
-      const bound = handle.target(descriptor);
+      const bound = handle.target(descriptor, { signal: undefined });
       const trust = await bound.inspectTrust();
       if (trust.state === "approvalRequired") await bound.approveTrust(trust.challenge);
       const live = {

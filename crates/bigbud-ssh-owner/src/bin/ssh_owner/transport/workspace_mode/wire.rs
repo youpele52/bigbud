@@ -1,10 +1,10 @@
 use super::Inspection;
 use crate::v1::{
-    ProofWorkspaceModeInspection, ProofWorkspaceModeReady, ProofWorkspaceModeRefusal as Refusal,
-    proof_workspace_mode_inspection::Result,
+    ProofWorkspaceModeRefusal as Refusal, WorkspaceModeInspection, WorkspaceModeReady,
+    workspace_mode_inspection::Result,
 };
 
-impl From<Inspection> for ProofWorkspaceModeInspection {
+impl From<Inspection> for WorkspaceModeInspection {
     fn from(value: Inspection) -> Self {
         let result = match value {
             Inspection::Ready {
@@ -14,7 +14,7 @@ impl From<Inspection> for ProofWorkspaceModeInspection {
                 realpath_sha256,
                 generation,
                 current_record,
-            } => Result::Ready(ProofWorkspaceModeReady {
+            } => Result::Ready(WorkspaceModeReady {
                 physical_root,
                 host_identity,
                 account_uid,

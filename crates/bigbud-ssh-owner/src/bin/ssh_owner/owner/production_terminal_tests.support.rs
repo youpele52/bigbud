@@ -4,9 +4,7 @@ use super::*;
 use crate::{
     owner::{self, OwnerStartup, Pipe, TargetAuthority, TargetStartup},
     owner_pipe::encode_payload,
-    v1::{
-        Hello, ProofPrepareTerminal, TargetAuthMode, TargetDescriptor, TargetKind, frame::Payload,
-    },
+    v1::{Hello, PrepareTerminal, TargetAuthMode, TargetDescriptor, TargetKind, frame::Payload},
 };
 use bigbud_ssh_owner::framing::Endpoint;
 use std::{
@@ -24,7 +22,7 @@ const PIN: &str =
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n";
 
 pub(in crate::owner) struct Fixture {
-    pub(super) root: PathBuf,
+    pub(in crate::owner) root: PathBuf,
     identity: PathBuf,
     known_hosts: PathBuf,
     state: PathBuf,
@@ -74,11 +72,11 @@ impl Fixture {
         // test pins it and answers with an empty, acknowledged set.
         crate::owner::reconciliation::pin_test_request_id([9; 32]);
         let reconcile = encode_payload(Payload::ProofReconcileSnapshot(
-            crate::v1::ProofReconcileSnapshot {
+            crate::v1::ReconcileSnapshot {
                 request_id: vec![9; 32],
                 digest: vec![0; 32],
                 error: 0,
-                ..crate::v1::ProofReconcileSnapshot::default()
+                ..crate::v1::ReconcileSnapshot::default()
             },
         ));
         Endpoint::Client
@@ -110,7 +108,7 @@ impl Fixture {
         .0
     }
 
-    pub(super) fn descriptor(&self, target: &str, port: u16) -> TargetDescriptor {
+    pub(in crate::owner) fn descriptor(&self, target: &str, port: u16) -> TargetDescriptor {
         TargetDescriptor {
             target_id: target.into(),
             kind: TargetKind::Structured as i32,
@@ -127,10 +125,19 @@ impl Fixture {
 
     /// Resolves one target and binds it for the current request.
     pub(in crate::owner) fn bind(&self, owner: &mut Owner, target: &str, port: u16) {
+        self.bind_descriptor(owner, self.descriptor(target, port));
+    }
+
+    pub(in crate::owner) fn bind_descriptor(
+        &self,
+        owner: &mut Owner,
+        descriptor: TargetDescriptor,
+    ) {
+        let target = descriptor.target_id.clone();
         let request = crate::v1::Request {
             request_id: vec![1],
-            target_id: target.into(),
-            target_descriptor: Some(self.descriptor(target, port)),
+            target_id: target,
+            target_descriptor: Some(descriptor),
             ..crate::v1::Request::default()
         };
         let preview = owner
@@ -151,15 +158,13 @@ impl Fixture {
             profile_binding: vec![1],
             ..Hello::default()
         }));
-        let snapshot = encode_payload(Payload::ProofStorageSnapshot(
-            crate::v1::ProofStorageSnapshot {
-                target_id: "fixture-target".into(),
-                writer_epoch: "writer".into(),
-                seq: 1,
-                disconnected: false,
-                error: 0,
-            },
-        ));
+        let snapshot = encode_payload(Payload::ProofStorageSnapshot(crate::v1::StorageSnapshot {
+            target_id: "fixture-target".into(),
+            writer_epoch: "writer".into(),
+            seq: 1,
+            disconnected: false,
+            error: 0,
+        }));
         let mut input = Vec::new();
         Endpoint::Client.write_frame(&mut input, &hello).unwrap();
         Endpoint::Client.write_frame(&mut input, &snapshot).unwrap();
@@ -229,13 +234,14 @@ fn private_file(root: &Path, name: &str, mode: u32) -> PathBuf {
     path
 }
 
-pub(super) fn request(cwd: &str) -> ProofPrepareTerminal {
-    ProofPrepareTerminal {
+pub(in crate::owner) fn request(cwd: &str) -> PrepareTerminal {
+    PrepareTerminal {
         cwd: cwd.into(),
         thread_id: "thread".into(),
         terminal_id: "terminal".into(),
         cols: 80,
         rows: 24,
         shell: None,
+        hook_env_file: None,
     }
 }

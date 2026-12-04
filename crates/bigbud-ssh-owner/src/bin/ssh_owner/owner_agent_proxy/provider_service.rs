@@ -11,7 +11,7 @@
 //! proof instructions already trust).
 
 use super::MAX_BINARY_BYTES;
-use super::v1::ProofProviderScope;
+use super::v1::ProviderScope;
 use std::{io, path::Path};
 
 const MAX_PATH_BYTES: usize = 4095;
@@ -53,7 +53,7 @@ impl Recipe {
 
     /// The configured executable and fixed workspace must match exactly. A Pi
     /// resume path is validated as a bounded path inside that workspace.
-    pub(in crate::owner_agent_proxy) fn matches(&self, scope: &ProofProviderScope) -> bool {
+    pub(in crate::owner_agent_proxy) fn matches(&self, scope: &ProviderScope) -> bool {
         scope.binary == self.binary
             && scope.cwd == self.root
             && !scope.thread_id.is_empty()
@@ -71,7 +71,7 @@ impl Recipe {
         self.compile("probe", None)
     }
 
-    pub(in crate::owner_agent_proxy) fn command(&self, scope: &ProofProviderScope) -> String {
+    pub(in crate::owner_agent_proxy) fn command(&self, scope: &ProviderScope) -> String {
         let resume = match self.kind {
             Kind::Pi => scope.session_file.as_deref(),
             Kind::Codex => None,

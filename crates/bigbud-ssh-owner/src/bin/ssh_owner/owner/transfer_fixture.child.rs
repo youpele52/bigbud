@@ -202,11 +202,11 @@ impl SupervisedChild {
 
     /// The bounded progress samples the worker consumes, as the reserved wire
     /// shape. Counters only; the owner selects the phase label.
-    pub(super) fn progress(&self) -> Vec<v1::ProofTransferChildProgress> {
+    pub(super) fn progress(&self) -> Vec<v1::TransferChildProgress> {
         let mut samples = Vec::new();
         loop {
             match self.progress.try_recv() {
-                Ok(sample) => samples.push(v1::ProofTransferChildProgress {
+                Ok(sample) => samples.push(v1::TransferChildProgress {
                     lease: self.lease.to_vec(),
                     phase: sample.phase,
                     bytes: sample.bytes,
@@ -282,8 +282,8 @@ impl SupervisedChild {
         self.exit.clone().ok_or(ErrorCode::OperationDenied)
     }
 
-    pub(super) fn state(&self) -> v1::ProofTransferChildState {
-        v1::ProofTransferChildState {
+    pub(super) fn state(&self) -> v1::TransferChildState {
+        v1::TransferChildState {
             lease: self.lease.to_vec(),
             exited: self.exit.is_some(),
             exit_code: self.exit.as_ref().and_then(|exit| exit.code),

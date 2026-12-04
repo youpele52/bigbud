@@ -1,6 +1,8 @@
 import {
   BACKEND_DRAIN_MAX_WAIT_MS,
+  BACKEND_DRAIN_WINDOWS_ENV,
   requestBackendDrainControl,
+  windowsBackendDrainEnabled,
 } from "@bigbud/shared/backendDrain.client";
 
 import { beginInstalledProcessQuiescence } from "../backend/installedProcessQuiescence";
@@ -12,6 +14,8 @@ export interface UpgradeDrainInput {
   /** Must equal the running backend's `bigbud-server@<version>`. */
   readonly artifactId: string;
   readonly platform: NodeJS.Platform;
+  /** Test seam for the Windows gate (`BIGBUD_WINDOWS_BACKEND_DRAIN=1`). */
+  readonly env?: NodeJS.ProcessEnv;
   readonly request?: typeof requestBackendDrainControl;
   /** Fences backend restarts once the drained backend begins its own shutdown. */
   readonly onDrained?: () => void;
@@ -22,7 +26,8 @@ const KEPT_RUNNING = "The upgrade was not started; bigbud and your terminals kee
 /**
  * U5/U8 updater entry: asks the running backend to drain with UI consent before
  * any install preparation. Cancel, timeout or any refusal aborts the upgrade.
- * Windows has no drain control yet, so the updater keeps its existing path there.
+ * Windows drain control is not natively verified, so it runs only behind the
+ * `BIGBUD_WINDOWS_BACKEND_DRAIN=1` gate; without it the updater keeps its existing path there.
  */
 export function createUpgradeDrain(
   input: UpgradeDrainInput,
@@ -30,8 +35,11 @@ export function createUpgradeDrain(
   const request = input.request ?? requestBackendDrainControl;
   const onDrained = input.onDrained ?? beginInstalledProcessQuiescence;
   return async () => {
-    if (input.platform === "win32")
-      return { kind: "skipped", reason: "the backend drain control is not supported on Windows" };
+    if (input.platform === "win32" && !windowsBackendDrainEnabled(input.env))
+      return {
+        kind: "skipped",
+        reason: `the backend drain control is off on Windows (${BACKEND_DRAIN_WINDOWS_ENV} is not set)`,
+      };
     let response: Awaited<ReturnType<typeof request>>;
     try {
       response = await request({
@@ -39,6 +47,8 @@ export function createUpgradeDrain(
         artifactId: input.artifactId,
         consent: "ui",
         waitMs: BACKEND_DRAIN_MAX_WAIT_MS,
+        trigger: "desktop-updater",
+        platform: input.platform,
       });
     } catch {
       return {

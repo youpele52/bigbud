@@ -5,6 +5,7 @@ import type { ChatViewBaseState } from "./chat-view-base-state.hooks";
 import type { ChatViewComposerDerivedState } from "./chat-view-composer-derived.hooks";
 import type { ChatViewRuntimeState } from "./chat-view-runtime.hooks";
 import { resolveAppModelSelection, resolveSelectableProvider } from "~/models/provider";
+import { isLockedSessionModelChange } from "~/models/provider/sessionModelLock.models";
 import { providerSupportsSubProviderID } from "../ChatView.modelSelection.logic";
 import { useThreadActions } from "~/hooks/useThreadActions";
 import { HandoffError } from "~/lib/handoff";
@@ -146,6 +147,17 @@ export function useChatViewProviderSwitch({
     async (provider: ProviderKind, model: string, subProviderID?: string) => {
       if (!base.activeThread) return;
       const resolvedProvider = resolveSelectableProvider(composer.providerStatuses, provider);
+      // Keyboard, slash-menu and programmatic paths must not record a model the pinned
+      // session cannot run, so reject before any draft or sticky preference mutation.
+      if (
+        isLockedSessionModelChange({
+          modelSelectionLocked: composer.modelSelectionLocked,
+          lockedProvider: composer.lockedProvider,
+          provider: resolvedProvider,
+        })
+      ) {
+        return;
+      }
       const resolvedModel = resolveAppModelSelection(
         resolvedProvider,
         base.settings,

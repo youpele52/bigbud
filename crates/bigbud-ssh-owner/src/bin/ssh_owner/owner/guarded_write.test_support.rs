@@ -1,7 +1,7 @@
 use super::*;
 use crate::owner::{OwnerStartup, bootstrap};
 use crate::owner_pipe::encode_payload;
-use crate::v1::{Hello, ProofStorageSnapshot};
+use crate::v1::{Hello, StorageSnapshot};
 use bigbud_ssh_owner::framing::Endpoint;
 use std::{
     fs,
@@ -112,8 +112,8 @@ impl Fixture {
         assert!(owner.guarded_write.is_some());
     }
 
-    pub(super) fn binding(&self, id: &str) -> ProofWorkspaceGuardedWriteBinding {
-        ProofWorkspaceGuardedWriteBinding {
+    pub(super) fn binding(&self, id: &str) -> WorkspaceGuardedWriteBinding {
+        WorkspaceGuardedWriteBinding {
             operation_id: id.into(),
             workspace_root: self.workspace().to_string_lossy().into_owned(),
             relative_path: "edit.txt".into(),
@@ -131,7 +131,7 @@ impl Drop for Fixture {
 }
 
 pub(super) fn snapshot(seq: u64, disconnected: bool) -> Payload {
-    Payload::ProofStorageSnapshot(ProofStorageSnapshot {
+    Payload::ProofStorageSnapshot(StorageSnapshot {
         target_id: TARGET.into(),
         writer_epoch: "writer".into(),
         seq,
@@ -187,14 +187,14 @@ pub(super) fn stage_outcome(reply: Reply) -> Option<result::Outcome> {
     }
 }
 
-pub(super) fn begin(binding: &ProofWorkspaceGuardedWriteBinding) -> Operation {
-    Operation::ProofWorkspaceGuardedWriteBegin(ProofWorkspaceGuardedWriteBegin {
+pub(super) fn begin(binding: &WorkspaceGuardedWriteBinding) -> Operation {
+    Operation::WorkspaceGuardedWriteBegin(WorkspaceGuardedWriteBegin {
         binding: Some(binding.clone()),
     })
 }
 
-pub(super) fn chunk(binding: &ProofWorkspaceGuardedWriteBinding, lease: &[u8]) -> Operation {
-    Operation::ProofWorkspaceGuardedWriteChunk(ProofWorkspaceGuardedWriteChunk {
+pub(super) fn chunk(binding: &WorkspaceGuardedWriteBinding, lease: &[u8]) -> Operation {
+    Operation::WorkspaceGuardedWriteChunk(WorkspaceGuardedWriteChunk {
         binding: Some(binding.clone()),
         lease: lease.to_vec(),
         offset: 0,
@@ -202,8 +202,8 @@ pub(super) fn chunk(binding: &ProofWorkspaceGuardedWriteBinding, lease: &[u8]) -
     })
 }
 
-pub(super) fn commit(binding: &ProofWorkspaceGuardedWriteBinding, lease: &[u8]) -> Operation {
-    Operation::ProofWorkspaceGuardedWriteCommit(ProofWorkspaceGuardedWriteCommit {
+pub(super) fn commit(binding: &WorkspaceGuardedWriteBinding, lease: &[u8]) -> Operation {
+    Operation::WorkspaceGuardedWriteCommit(WorkspaceGuardedWriteCommit {
         binding: Some(binding.clone()),
         lease: lease.to_vec(),
     })
@@ -212,7 +212,7 @@ pub(super) fn commit(binding: &ProofWorkspaceGuardedWriteBinding, lease: &[u8]) 
 pub(super) fn begin_lease(
     owner: &mut Owner,
     id: u8,
-    binding: &ProofWorkspaceGuardedWriteBinding,
+    binding: &WorkspaceGuardedWriteBinding,
 ) -> TestResult<Vec<u8>> {
     match stage_outcome(send(owner, id, begin(binding))?) {
         Some(result::Outcome::Begun(lease)) if lease.len() == 40 => Ok(lease),

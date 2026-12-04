@@ -8,7 +8,7 @@
  */
 import * as Effect from "effect/Effect";
 import { TerminalExecutionTargetError } from "@bigbud/contracts/workspace/terminal.ts";
-import { parseSshExecutionTarget } from "../../ssh/sshExecutionTarget";
+import { sshHostLabel } from "../../ssh/sshHostLabel";
 import { directShellOwnerKey, type DirectShellLaunchOwner } from "./DirectShellLaunch.owner";
 import type { SessionApiContext, TerminalManagerShape } from "./Manager.session.types";
 import { hostedDirectShellHost } from "./DirectShellLaunch.hosted";
@@ -37,11 +37,21 @@ export function threadPaneKeyMatcher(
   return (ownerKey) => keys.has(ownerKey);
 }
 
-/** The host a person recognises for an owner's shell, e.g. the SSH host name. */
+/**
+ * A version 1 owner came from the retired exact SSH/WSL shell launcher (gated off, then removed
+ * with the TypeScript SSH paths in W7). Releasing one needs `confirmTerminated` with a lifecycle
+ * control, and no production code provides one, so nothing can ever verify or stop its shell:
+ * an explicit Forget is the only way past it. Derived from the record, so it cannot drift.
+ */
+export function isUnverifiableLegacyOwner(owner: DirectShellLaunchOwner): boolean {
+  return owner.version === 1;
+}
+
+/** The host a person recognises for an owner's shell (`user@host` or alias), never an id. */
 export function directShellOwnerHost(owner: DirectShellLaunchOwner): string {
   const { executionTargetId, wslIdentity } = owner.intent;
   if (wslIdentity) return `WSL ${wslIdentity.distribution}`;
-  return parseSshExecutionTarget(executionTargetId)?.host ?? executionTargetId;
+  return sshHostLabel(executionTargetId);
 }
 
 export function makeRetainedShellOwnerApi(
@@ -70,7 +80,7 @@ export function makeRetainedShellOwnerApi(
   return {
     retainedShellOwners: (input) =>
       Effect.gen(function* () {
-        if (!store?.listForThread) return { hosts: [], count: 0 };
+        if (!store?.listForThread) return { hosts: [], count: 0, legacyCount: 0 };
         const matcher = yield* resolveMatcher(input.threadId);
         const owners = yield* Effect.tryPromise({
           try: () => store.listForThread!(input.threadId, matcher),
@@ -79,7 +89,12 @@ export function makeRetainedShellOwnerApi(
         // Direct SSH panes in the local host (M7) that the host cannot prove gone.
         const hosted = yield* retainedHostedDirectShells(ctx, input.threadId);
         const hosts = [...owners.map(directShellOwnerHost), ...hosted.map(hostedDirectShellHost)];
-        return { hosts: [...new Set(hosts)], count: owners.length + hosted.length };
+        // Every version 1 owner is unverifiable legacy (see `isUnverifiableLegacyOwner`).
+        return {
+          hosts: [...new Set(hosts)],
+          count: owners.length + hosted.length,
+          legacyCount: owners.filter(isUnverifiableLegacyOwner).length,
+        };
       }),
     forgetRetainedShellOwners: (input) =>
       ctx.withThreadLock(

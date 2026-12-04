@@ -136,6 +136,17 @@ it("V2 attachment controls accept paste/drop/files without a default warning and
     );
     const toast = (await import("../../../ui/toast")).toastManager.add;
     expect(toast).not.toHaveBeenCalled();
+    add.mockClear();
+    handlers.onComposerDrop({
+      dataTransfer: {
+        types: [BIGBUD_FILES_PANEL_DRAG_MIME, "Files"],
+        files: [file],
+        getData: () => JSON.stringify({ name: "note.txt", path: "note.txt", entryKind: "file" }),
+      },
+      preventDefault: vi.fn(),
+    } as never);
+    expect(add).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ type: "warning" }));
     const oversizedMetadata = new File(["x"], "too-large.txt", { type: "text/plain" });
     Object.defineProperty(oversizedMetadata, "size", {
       value: PROVIDER_SEND_TURN_MAX_FILE_BYTES + 1,

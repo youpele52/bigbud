@@ -1,7 +1,7 @@
-import type { ProofShellResult } from "../ssh/sshOwnerPickerProof.codec.shell.ts";
+import type { SshOwnerShellResult } from "../ssh/sshOwnerClient.codec.shell.ts";
 import { readSshOwnerProductionOwner } from "../ssh/sshOwnerProductionRegistry.ts";
 import {
-  productionShellTarget,
+  withProductionShellTarget,
   type ProductionOwnerSource,
 } from "../ssh/sshShellRunner.production.ts";
 
@@ -18,7 +18,10 @@ export interface SelectedProviderWorkspaceShellInput {
 export interface SelectedProviderWorkspaceShell {
   readonly targetId: string;
   readonly workspaceRoot: string;
-  run(input: SelectedProviderWorkspaceShellInput, signal?: AbortSignal): Promise<ProofShellResult>;
+  run(
+    input: SelectedProviderWorkspaceShellInput,
+    signal?: AbortSignal,
+  ): Promise<SshOwnerShellResult>;
 }
 
 /**
@@ -65,7 +68,13 @@ export function makeProductionProviderWorkspaceShell(
   return {
     targetId,
     workspaceRoot,
-    run: async (input, signal) =>
-      (await productionShellTarget(owner, targetId)).runProviderWorkspaceShell(input, signal),
+    // Across an owner loss a never-sent command runs once on the respawned owner.
+    run: (input, signal) =>
+      withProductionShellTarget(
+        owner,
+        targetId,
+        (bound) => bound.runProviderWorkspaceShell(input, signal),
+        signal,
+      ),
   };
 }

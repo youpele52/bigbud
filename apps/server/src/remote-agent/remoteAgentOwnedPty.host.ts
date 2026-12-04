@@ -28,7 +28,9 @@ const NO_FEATURES: RemoteAgentPtyHostFeatures = { screen: false, lifecycle: fals
 export function remoteAgentPtyHostFeatures(
   sent: RemoteAgentPtyCreateLifecycleFields,
 ): RemoteAgentPtyHostFeatures {
-  const any = Object.values(sent).some((value) => value !== undefined && value !== false);
+  // Agent hooks run beside any PTY and never imply host lifecycle state.
+  const { agentHooks: _agentHooks, ...lifecycle } = sent;
+  const any = Object.values(lifecycle).some((value) => value !== undefined && value !== false);
   return any ? { screen: true, lifecycle: true } : NO_FEATURES;
 }
 

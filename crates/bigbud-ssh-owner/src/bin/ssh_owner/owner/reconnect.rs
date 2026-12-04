@@ -3,7 +3,7 @@
 use std::time::{Duration, Instant};
 
 use super::Owner;
-use crate::v1::{ErrorCode, ProofHealth};
+use crate::v1::{ErrorCode, Health};
 
 const BASE_MS: u64 = 250;
 const MAX_MS: u64 = 30_000;
@@ -48,16 +48,20 @@ impl ReconnectAdmission {
         &mut self,
         now: impl Fn() -> Instant,
         jitter: u64,
-        probe: impl FnOnce() -> Result<ProofHealth, ErrorCode>,
-    ) -> Result<ProofHealth, ErrorCode> {
+        probe: impl FnOnce() -> Result<Health, ErrorCode>,
+    ) -> Result<Health, ErrorCode> {
         if let Some(code) = self.paused {
             return Err(code);
         }
         self.retry.admit(now())?;
         let result = probe();
         match &result {
-            Ok(ProofHealth { reachable: true }) => self.reset(),
-            Ok(ProofHealth { reachable: false }) | Err(ErrorCode::TransportLost) => {
+            Ok(Health { reachable: true }) => self.reset(),
+            Ok(Health { reachable: false }) | Err(ErrorCode::TransportLost) => {
+                self.retry.record_failure(now(), jitter);
+            }
+            // An unreachable host is a transport observation too: back off, never pause.
+            Err(code) if crate::ssh_unreachable::is_unreachable(*code) => {
                 self.retry.record_failure(now(), jitter);
             }
             Err(
@@ -78,10 +82,7 @@ impl ReconnectAdmission {
 }
 
 impl Owner {
-    pub(super) fn sample_picker_health(
-        &mut self,
-        request_id: &[u8],
-    ) -> Result<ProofHealth, ErrorCode> {
+    pub(super) fn sample_picker_health(&mut self, request_id: &[u8]) -> Result<Health, ErrorCode> {
         // Direct health opens a new SSH child. A master-selected target must
         // not bypass its lease, trust pause, or explicit password unlock.
         if self.lanes.master.is_some() {
@@ -118,8 +119,8 @@ mod tests {
         let mut instant = Instant::now();
         for attempt in 0_u32..20 {
             assert_eq!(
-                admission.sample(|| instant, 0, || Ok(ProofHealth { reachable: false })),
-                Ok(ProofHealth { reachable: false })
+                admission.sample(|| instant, 0, || Ok(Health { reachable: false })),
+                Ok(Health { reachable: false })
             );
             let deadline = admission.retry.next.expect("retry is bounded");
             let wait = deadline.duration_since(instant);
@@ -140,8 +141,8 @@ mod tests {
             instant = deadline;
         }
         assert_eq!(
-            admission.sample(|| instant, u64::MAX, || Ok(ProofHealth { reachable: true })),
-            Ok(ProofHealth { reachable: true })
+            admission.sample(|| instant, u64::MAX, || Ok(Health { reachable: true })),
+            Ok(Health { reachable: true })
         );
         assert!(admission.retry.next.is_none());
         assert_eq!(admission.retry.failures, 0);
@@ -171,8 +172,8 @@ mod tests {
                 }
                 assert_eq!(admission.retry.failures, u32::from(previous_loss));
                 assert_eq!(
-                    admission.sample(|| now, 0, || Ok(ProofHealth { reachable: true })),
-                    Ok(ProofHealth { reachable: true })
+                    admission.sample(|| now, 0, || Ok(Health { reachable: true })),
+                    Ok(Health { reachable: true })
                 );
             }
         }
@@ -194,10 +195,33 @@ mod tests {
             admission.sample(
                 || now + Duration::from_millis(BASE_MS / 2),
                 0,
-                || Ok(ProofHealth { reachable: true })
+                || Ok(Health { reachable: true })
             ),
-            Ok(ProofHealth { reachable: true })
+            Ok(Health { reachable: true })
         );
+    }
+
+    #[test]
+    fn an_unreachable_host_backs_off_like_a_loss_and_never_pauses() {
+        for code in [
+            ErrorCode::TargetUnreachableTimedOut,
+            ErrorCode::TargetUnreachableRefused,
+            ErrorCode::TargetUnreachableNoRoute,
+        ] {
+            let mut admission = ReconnectAdmission::default();
+            let now = Instant::now();
+            assert_eq!(admission.sample(|| now, 0, || Err(code)), Err(code));
+            assert_eq!(admission.retry.failures, 1);
+            assert!(admission.paused.is_none());
+            assert_eq!(
+                admission.sample(
+                    || now + Duration::from_millis(BASE_MS / 2),
+                    0,
+                    || Ok(Health { reachable: true })
+                ),
+                Ok(Health { reachable: true })
+            );
+        }
     }
 
     #[test]
@@ -212,8 +236,8 @@ mod tests {
         assert!(admission.retry.next.is_none());
         assert!(admission.paused.is_none());
         assert_eq!(
-            admission.sample(|| now, 0, || Ok(ProofHealth { reachable: true })),
-            Ok(ProofHealth { reachable: true })
+            admission.sample(|| now, 0, || Ok(Health { reachable: true })),
+            Ok(Health { reachable: true })
         );
     }
 
@@ -235,8 +259,8 @@ mod tests {
         );
         admission.reset();
         assert_eq!(
-            admission.sample(|| instant, 0, || Ok(ProofHealth { reachable: true })),
-            Ok(ProofHealth { reachable: true })
+            admission.sample(|| instant, 0, || Ok(Health { reachable: true })),
+            Ok(Health { reachable: true })
         );
     }
 }

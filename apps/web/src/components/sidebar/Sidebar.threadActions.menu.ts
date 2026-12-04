@@ -33,7 +33,7 @@ export function buildThreadContextMenuItems(input: {
   const { thread } = input;
   return [
     { id: "rename", label: "Rename thread" },
-    { id: "generate-title", label: "Generate title…" },
+    { id: "generate-title", label: "Generate title" },
     { id: "branch", label: "Branch thread" },
     buildInyosiraMoveMenuItem(thread.organization),
     buildInyosiraSnoozeMenuItem(thread.organization),

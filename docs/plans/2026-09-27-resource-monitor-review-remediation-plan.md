@@ -1,6 +1,8 @@
 # Resource monitor review remediation
 
-**Status:** Code complete; release validation partial
+> **Status: Implemented** (28 November 2026). The remediation code landed in 55412fdbc9 and 08c0014409 (27–28 September 2026), and the design and validation record in 10df712c7a. Release validation against the original budgets stayed partial.
+
+**Earlier status:** Code complete; release validation partial
 **Scope:** Complete the remaining Phase 1 issues in the [Rust-owned desktop resource monitor plan](2026-09-26-rust-system-resources-integration-plan.md). Preserve unrelated work. Do not push without fresh authorization.
 
 ## Goal

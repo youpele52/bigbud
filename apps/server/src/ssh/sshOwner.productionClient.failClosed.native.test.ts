@@ -16,8 +16,8 @@ import { makeProductionFixture } from "./sshOwnerProductionClient.fixture.ts";
 // The first owner frame after the handshake is rejected as malformed, exactly as a
 // decoder protocol error would be, so the session fails closed on the REAL owner.
 const injected = vi.hoisted(() => ({ armed: false }));
-vi.mock("./sshOwnerPickerProof.codec.decode.ts", async (original) => {
-  const actual = await original<typeof import("./sshOwnerPickerProof.codec.decode.ts")>();
+vi.mock("./sshOwnerClient.codec.decode.ts", async (original) => {
+  const actual = await original<typeof import("./sshOwnerClient.codec.decode.ts")>();
   return {
     ...actual,
     decodeOwnerFrame: (bytes: Uint8Array) => {
@@ -30,7 +30,10 @@ vi.mock("./sshOwnerPickerProof.codec.decode.ts", async (original) => {
   };
 });
 
-const owner = fileURLToPath(new URL("../../../../target/debug/bigbud-ssh-owner", import.meta.url));
+// BIGBUD_TEST_SSH_OWNER_BIN: run against a packaged owner (for example the B candidate's).
+const owner =
+  process.env.BIGBUD_TEST_SSH_OWNER_BIN ??
+  fileURLToPath(new URL("../../../../target/debug/bigbud-ssh-owner", import.meta.url));
 const ownersUnder = (root: string) => {
   try {
     return execFileSync("pgrep", ["-f", root], { encoding: "utf8" }).trim();
@@ -65,7 +68,7 @@ it.skipIf(!existsSync(owner) || process.platform === "win32")(
           injected.armed = true;
           const error = yield* Effect.promise(() =>
             handle
-              .target(fixture.profile.target!)
+              .target(fixture.profile.target!, { signal: undefined })
               .inspectTrust()
               .then(
                 () => undefined,
@@ -115,7 +118,7 @@ it.skipIf(!existsSync(owner) || process.platform === "win32")(
           injected.armed = true;
           yield* Effect.promise(() =>
             handle
-              .target(fixture.profile.target!)
+              .target(fixture.profile.target!, { signal: undefined })
               .inspectTrust()
               .catch(() => undefined),
           );

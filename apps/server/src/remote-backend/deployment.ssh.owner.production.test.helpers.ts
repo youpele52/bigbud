@@ -8,7 +8,7 @@ import { join } from "node:path";
 import type {
   DeploymentStepOperands,
   DeploymentStepState,
-} from "../ssh/sshOwnerPickerProof.codec.backend.ts";
+} from "../ssh/sshOwnerClient.codec.backend.ts";
 import type { SshOwnerProductionRegistration } from "../ssh/sshOwnerProductionRegistry.ts";
 import type { DeploymentFixture } from "./deployment.test.helpers.ts";
 
@@ -75,6 +75,10 @@ function argv(step: DeploymentStepOperands): string[] {
       return ["read-completion", "-", step.authorityId!];
     case "reset":
       return ["reset", home, req];
+    case "backendStatus":
+      return ["backend-status", "-", step.authorityId!];
+    case "backendStop":
+      return ["backend-stop", "-", step.authorityId!];
   }
 }
 

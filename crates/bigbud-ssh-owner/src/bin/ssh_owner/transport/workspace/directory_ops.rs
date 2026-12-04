@@ -44,14 +44,18 @@ printf 'BIGBUD_WORKSPACE_ENTRY_V1 deleted\n'
 
 pub(in super::super) fn create_directory(
     transport: &Transport,
-    operand: &v1::ProofWorkspaceCreateDirectory,
-) -> Result<v1::ProofWorkspaceEntryMutation, ErrorCode> {
+    operand: &v1::WorkspaceCreateDirectory,
+) -> Result<v1::WorkspaceEntryMutation, ErrorCode> {
     let root = validate_path(
         super::root_authority(transport, &operand.workspace_root),
         &operand.workspace_root,
         &operand.relative_path,
         false,
     )?;
+    // D10 remains the default; transfer stages admit exactly one private stage component.
+    if !super::transfer_stage_path::valid(&operand.relative_path, operand.transfer_stage) {
+        return Err(ErrorCode::InvalidOperands);
+    }
     run(
         transport,
         CREATE_SCRIPT,
@@ -63,14 +67,17 @@ pub(in super::super) fn create_directory(
 
 pub(in super::super) fn delete_entry(
     transport: &Transport,
-    operand: &v1::ProofWorkspaceDeleteEntry,
-) -> Result<v1::ProofWorkspaceEntryMutation, ErrorCode> {
+    operand: &v1::WorkspaceDeleteEntry,
+) -> Result<v1::WorkspaceEntryMutation, ErrorCode> {
     let root = validate_path(
         super::root_authority(transport, &operand.workspace_root),
         &operand.workspace_root,
         &operand.relative_path,
         false,
     )?;
+    if operand.transfer_stage && !super::transfer_stage_path::valid(&operand.relative_path, true) {
+        return Err(ErrorCode::InvalidOperands);
+    }
     let kind = if operand.expected_directory {
         "directory"
     } else {
@@ -85,7 +92,7 @@ fn run(
     root: &str,
     relative: &str,
     kind: &str,
-) -> Result<v1::ProofWorkspaceEntryMutation, ErrorCode> {
+) -> Result<v1::WorkspaceEntryMutation, ErrorCode> {
     let (parent, leaf) = relative
         .rsplit_once('/')
         .map_or(("", relative), |(parent, leaf)| (parent, leaf));
@@ -110,8 +117,8 @@ fn run(
     decode(output)
 }
 
-fn decode(output: process::Output) -> Result<v1::ProofWorkspaceEntryMutation, ErrorCode> {
-    use v1::proof_workspace_entry_mutation::Outcome;
+fn decode(output: process::Output) -> Result<v1::WorkspaceEntryMutation, ErrorCode> {
+    use v1::workspace_entry_mutation::Outcome;
     if output.truncated {
         return Err(ErrorCode::OutcomeUnknown);
     }
@@ -125,7 +132,7 @@ fn decode(output: process::Output) -> Result<v1::ProofWorkspaceEntryMutation, Er
         // missing marker cannot prove the tree is unchanged. Never replay.
         _ => return Err(ErrorCode::OutcomeUnknown),
     };
-    Ok(v1::ProofWorkspaceEntryMutation {
+    Ok(v1::WorkspaceEntryMutation {
         outcome: Some(outcome),
     })
 }
@@ -146,17 +153,15 @@ fn entry_ack_requires_exact_marker_and_successful_exit() {
     };
     assert!(matches!(
         reply(0, CREATED, false).expect("confirmed").outcome,
-        Some(v1::proof_workspace_entry_mutation::Outcome::Created(_))
+        Some(v1::workspace_entry_mutation::Outcome::Created(_))
     ));
     assert!(matches!(
         reply(0, ALREADY_EXISTS, false).expect("confirmed").outcome,
-        Some(v1::proof_workspace_entry_mutation::Outcome::AlreadyExists(
-            _
-        ))
+        Some(v1::workspace_entry_mutation::Outcome::AlreadyExists(_))
     ));
     assert!(matches!(
         reply(0, DELETED, false).expect("confirmed").outcome,
-        Some(v1::proof_workspace_entry_mutation::Outcome::Deleted(_))
+        Some(v1::workspace_entry_mutation::Outcome::Deleted(_))
     ));
     for result in [
         reply(0, b"", false),
@@ -196,7 +201,7 @@ mod local_tests {
         leaf: &str,
         script: &str,
         kind: &str,
-    ) -> Result<v1::ProofWorkspaceEntryMutation, ErrorCode> {
+    ) -> Result<v1::WorkspaceEntryMutation, ErrorCode> {
         let remote = format!(
             "/bin/sh -c {} sh {} {} {} {}",
             quote(&format!("{PATH_WALK}{script}")),
@@ -219,22 +224,20 @@ mod local_tests {
         let created = run(root, "", "folder", CREATE_SCRIPT, "file").unwrap();
         assert!(matches!(
             created.outcome,
-            Some(v1::proof_workspace_entry_mutation::Outcome::Created(_))
+            Some(v1::workspace_entry_mutation::Outcome::Created(_))
         ));
         assert!(matches!(
             run(root, "", "folder", CREATE_SCRIPT, "file")
                 .unwrap()
                 .outcome,
-            Some(v1::proof_workspace_entry_mutation::Outcome::AlreadyExists(
-                _
-            ))
+            Some(v1::workspace_entry_mutation::Outcome::AlreadyExists(_))
         ));
         fs::write(format!("{root}/folder/file.txt"), b"x").unwrap();
         assert!(matches!(
             run(root, "folder", "file.txt", DELETE_SCRIPT, "file")
                 .unwrap()
                 .outcome,
-            Some(v1::proof_workspace_entry_mutation::Outcome::Deleted(_))
+            Some(v1::workspace_entry_mutation::Outcome::Deleted(_))
         ));
         assert!(!std::path::Path::new(&format!("{root}/folder/file.txt")).exists());
         let outside = format!("{root}/outside");

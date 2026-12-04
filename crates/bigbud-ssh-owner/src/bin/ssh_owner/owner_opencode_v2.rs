@@ -98,9 +98,9 @@ impl ProductRecipe {
         let cwd = scope.cwd.as_str();
         let cwd_allowed = match &self.root {
             Some(root) => cwd == root,
+            // Any exact remote cwd, the remote root `/` included.
             None => {
-                exact_path(Path::new(cwd)).is_ok()
-                    && cwd != "/"
+                (cwd == "/" || exact_path(Path::new(cwd)).is_ok())
                     && self.binary.as_deref() != Some(cwd)
             }
         };

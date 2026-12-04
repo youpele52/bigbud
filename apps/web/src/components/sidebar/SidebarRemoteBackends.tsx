@@ -5,6 +5,7 @@ import { isBoundBackendWindow } from "../../rpc/backendScope.state";
 import { readNativeApi } from "../../rpc/nativeApi";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SidebarMenu, SidebarMenuItem } from "../ui/sidebar";
+import { RemoteBackendWhereBigbudRuns } from "../remote-backend/RemoteBackendWhereBigbudRuns";
 import { SIDEBAR_COMPACT_ICON_SIZE_CLASS } from "./Sidebar.iconSizes";
 import {
   loadRemoteBackendEntry,
@@ -40,6 +41,9 @@ export function SidebarRemoteBackends() {
   }, []);
   useEffect(refresh, [refresh]);
 
+  // A bound window runs against the remote backend, so its sidebar says where bigbud runs.
+  if (entry.status === "hidden" && entry.reason === "bound-window")
+    return <RemoteBackendWhereBigbudRuns className="px-2 py-1.5" />;
   if (!shown) return null;
   const unavailable =
     entry.status === "unavailable" ? remoteBackendUnavailableLabel(entry.reason) : null;
@@ -55,7 +59,10 @@ export function SidebarRemoteBackends() {
         >
           <MenuTrigger className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-muted-foreground/70 transition-colors hover:bg-accent hover:text-foreground">
             <ServerIcon className={SIDEBAR_COMPACT_ICON_SIZE_CLASS} />
-            <span className="text-xs">Open remote backend</span>
+            <span className="flex min-w-0 flex-col items-start text-left">
+              <span className="text-xs">Open remote backend</span>
+              <span className="text-xs text-muted-foreground/60">bigbud on your server</span>
+            </span>
           </MenuTrigger>
           <MenuPopup align="start" side="top" className="min-w-52">
             {(entry.status === "available" ? entry.profiles : []).map((profile) => (

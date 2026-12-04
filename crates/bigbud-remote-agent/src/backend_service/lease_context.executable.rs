@@ -85,6 +85,11 @@ mod tests {
     #[test]
     #[allow(clippy::unwrap_used)]
     fn cached_digest_never_accepts_changed_mode_or_same_path_replacement() {
+        // A copied BusyBox multi-call binary (Alpine's `/bin/sleep` symlink) picks its applet
+        // from the copy's own name and exits at once, so it can't stand in for a backend.
+        if std::fs::symlink_metadata("/bin/sleep").is_ok_and(|meta| meta.file_type().is_symlink()) {
+            return;
+        }
         let root = std::env::temp_dir().join(format!("lease-node-pin-{}", std::process::id()));
         std::fs::create_dir(&root).unwrap();
         let root = std::fs::canonicalize(root).unwrap();

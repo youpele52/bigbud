@@ -9,7 +9,7 @@ fn snapshot_local(
     root: &str,
     relative: &str,
     limit: usize,
-) -> Result<v1::ProofWorkspaceSnapshotResult, ErrorCode> {
+) -> Result<v1::WorkspaceSnapshotResult, ErrorCode> {
     let mut command = Command::new("/bin/sh");
     command.args(["-c", &workspace_command(SCRIPT, root, relative)]);
     let output = process::run(command, Instant::now() + DEADLINE, limit)

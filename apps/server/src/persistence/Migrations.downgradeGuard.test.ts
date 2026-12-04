@@ -55,6 +55,41 @@ it.effect("newer_schema_refuses_startup", () =>
   }).pipe(Effect.provide(NodeSqliteClient.layerMemory())),
 );
 
+it.effect(
+  "upgrades the beta.2 schema without losing its journal and refuses an unsafe rollback",
+  () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 187 });
+      yield* sql`INSERT INTO ssh_owner_guarded_write_journal
+      (operation_id, profile_id, target_id, cwd, relative_path, base_sha256, attempted_sha256, byte_size)
+      VALUES ('before-upgrade', 'fixture', 'target', '/workspace', 'note', 'base', 'next', 0)`;
+      const upgraded = yield* runMigrations({ toMigrationInclusive: 192 });
+      assert.deepEqual(
+        upgraded.map(([id]) => id),
+        [188, 189, 190, 191, 192],
+      );
+      const seen = yield* sql<{ name: string }>`SELECT name FROM sqlite_master WHERE type='table'
+      AND name IN ('transfer_jobs','transfer_cleanup','direct_ssh_upload_resume','terminal_agent_approval_attention') ORDER BY name`;
+      assert.deepEqual(
+        seen.map(({ name }) => name),
+        [
+          "direct_ssh_upload_resume",
+          "terminal_agent_approval_attention",
+          "transfer_cleanup",
+          "transfer_jobs",
+        ],
+      );
+      assert.deepEqual(yield* runMigrations({ toMigrationInclusive: 192 }), []);
+      const refused = yield* Effect.flip(assertDatabaseSchemaNotNewer(187));
+      assert.instanceOf(refused, DatabaseSchemaNewerThanRuntimeError);
+      assert.strictEqual(refused.appliedMigrationId, 192);
+      assert.deepEqual(yield* sql`SELECT operation_id FROM ssh_owner_guarded_write_journal`, [
+        { operation_id: "before-upgrade" },
+      ]);
+    }).pipe(Effect.provide(NodeSqliteClient.layerMemory())),
+);
+
 it.effect("a fresh database and a database at this build's schema pass the guard", () =>
   Effect.gen(function* () {
     assert.strictEqual(yield* assertDatabaseSchemaNotNewer(latestMigrationId), 0);

@@ -40,6 +40,23 @@ pub(crate) struct AgentControlLanes {
 }
 
 impl AgentControlLanes {
+    pub(crate) fn len(&self) -> usize {
+        self.leases.len() + self.proxies.len()
+    }
+
+    /// Leases still holding an SSH session (settled outcomes hold none).
+    pub(crate) fn running(&mut self) -> usize {
+        self.leases
+            .iter_mut()
+            .filter_map(|lease| lease.worker.settled().is_none().then_some(()))
+            .count()
+            + self
+                .proxies
+                .iter_mut()
+                .map(|proxy| usize::from(proxy.holds_session()))
+                .sum::<usize>()
+    }
+
     /// Confirmed teardown of every running control lease of this target.
     pub(crate) fn revoke(&mut self) -> Result<(), ErrorCode> {
         let mut result = Ok(());

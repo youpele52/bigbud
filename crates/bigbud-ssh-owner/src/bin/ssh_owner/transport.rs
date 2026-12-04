@@ -5,6 +5,7 @@ mod auth_methods;
 mod command;
 #[cfg(unix)]
 mod connector;
+pub(crate) mod credential;
 #[cfg(unix)]
 pub(super) use connector::ConnectorApproval;
 mod deployment;
@@ -17,6 +18,7 @@ mod host_identity;
 pub(crate) use host_identity::HostIdentity;
 mod host_key;
 mod identity;
+mod tcp_probe;
 pub(crate) use identity::literal_path as identity_is_literal;
 #[cfg(target_os = "linux")]
 pub(super) mod jump_binding;
@@ -41,12 +43,19 @@ mod provider_probe;
 #[cfg(test)]
 pub(super) use identity::write_identity_fixture;
 mod process;
-pub(super) use process::ssh_failure;
+pub(super) use process::{provider_exit, ssh_failure};
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod proxy_command;
 mod recipe;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod route;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod route_trust;
 pub(crate) use recipe::RecipeOutput;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[path = "transport/workspace/guarded_recipe.rs"]
 pub(super) mod guarded_recipe;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 mod shell;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(super) use shell::{ShellLaunch, ShellRun};
@@ -55,6 +64,7 @@ mod trust;
 mod trust_store;
 pub(super) mod workspace;
 pub(super) mod workspace_mode;
+mod workspace_ops;
 
 use super::config::{self, HostVerification, ResolvedConfig, SshTimers};
 use super::openssh_image::Images;
@@ -128,12 +138,35 @@ pub(super) struct Transport {
     connector: Option<Result<connector::PinnedConnector, ErrorCode>>,
     /// One bounded staged overwrite draft, held without remote work.
     pub(super) workspace_write_stage: workspace::staged_write::Stage,
+    /// In-app credential need and the unlocked master's control path.
+    credential: credential::CredentialMode,
+    mux: credential::MuxPath,
+    /// U27: the hop legs before this destination, or `None` when direct.
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    route: Option<route::JumpRoute>,
+    /// U27 step 4: the owner-private root for an approved ProxyCommand's
+    /// host-key observation, set with the route root.
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    proxy_root: std::sync::OnceLock<PathBuf>,
 }
 
 // Keep the exact pin alive while the SSH client can still be authenticating.
 pub(super) struct PinnedSsh {
     pub command: Command,
     _snapshot: trust_store::Snapshot,
+}
+
+impl PinnedSsh {
+    /// Whether this command multiplexes over a master: the builder writes
+    /// exactly one `ControlPath=` option, `none` for a connection of its own.
+    pub(super) fn rides_master(&self) -> bool {
+        self.command.get_args().any(|arg| {
+            arg.to_str().is_some_and(|arg| {
+                arg.strip_prefix("ControlPath=")
+                    .is_some_and(|path| path != "none")
+            })
+        })
+    }
 }
 
 impl Transport {
@@ -171,7 +204,7 @@ impl Transport {
     /// Read-only alias discovery over this owner's bound config scope. The
     /// caller has already authenticated and consumed a control grant; discovery
     /// itself opens no socket and starts no process.
-    pub(super) fn list_aliases(&self) -> Result<v1::ProofAliases, ErrorCode> {
+    pub(super) fn list_aliases(&self) -> Result<v1::Aliases, ErrorCode> {
         let Some((path, _alias)) = &self.config.alias_config else {
             return Err(ErrorCode::ConfigUnsupported);
         };
@@ -193,7 +226,7 @@ impl Transport {
                 .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
             || !config.ssh.is_absolute()
             || !config.keyscan.is_absolute()
-            || !identity::literal_path(&config.identity)
+            || !(config.identity.as_os_str().is_empty() || identity::literal_path(&config.identity))
             || !(if config.alias_config.is_some() {
                 config::valid_configured_trust_path(&config.known_hosts)
             } else {
@@ -203,7 +236,8 @@ impl Transport {
             || config
                 .workspace_root
                 .as_deref()
-                .is_some_and(|root| workspace::configured_root(root).is_none())
+                // A fixture never grants a whole remote filesystem; production admits `/`.
+                .is_some_and(|root| workspace::configured_root(root).is_none_or(|root| root == "/"))
         {
             return Err(ErrorCode::ConfigUnsupported);
         }
@@ -228,14 +262,17 @@ impl Transport {
         } else if config.system_config.is_some() {
             return Err(ErrorCode::ConfigUnsupported);
         }
-        let identities = identity::IdentityFiles::bind(
-            std::iter::once(config.identity.as_path()).chain(
-                policy
-                    .iter()
-                    .flat_map(|policy| policy.additional_identities.iter().map(PathBuf::as_path)),
-            ),
-        )?;
-        let proof_agent = agent_identity::ProofAgent::from_policy(policy.as_ref())?;
+        let identities =
+            identity::IdentityFiles::bind(
+                std::iter::once(config.identity.as_path())
+                    .filter(|p| !p.as_os_str().is_empty())
+                    .chain(policy.iter().flat_map(|policy| {
+                        policy.additional_identities.iter().map(PathBuf::as_path)
+                    })),
+            )?;
+        let proof_agent =
+            agent_identity::ProofAgent::from_policy(policy.as_ref(), allow_non_loopback)?;
+        let credential = credential::CredentialMode::of_identity(&config.identity);
         let host = config.host.to_string();
         let scan_label = if config.port == 22 {
             host.clone()
@@ -264,87 +301,31 @@ impl Transport {
             #[cfg(unix)]
             connector: None,
             workspace_write_stage: workspace::staged_write::Stage::new(),
+            credential,
+            mux: credential::MuxPath::default(),
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            route: None,
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            proxy_root: std::sync::OnceLock::new(),
         })
     }
 
-    pub(super) fn read_workspace(
-        &self,
-        operand: &v1::ProofWorkspaceRead,
-    ) -> Result<v1::ProofWorkspaceFile, ErrorCode> {
-        workspace::read(self, operand)
-    }
-
-    pub(super) fn list_workspace_directory(
-        &self,
-        operand: &v1::ProofWorkspaceList,
-    ) -> Result<v1::ProofWorkspaceDirectory, ErrorCode> {
-        workspace::directory::list(self, operand)
-    }
-
-    pub(super) fn snapshot_workspace_directory(
-        &self,
-        operand: &v1::ProofWorkspaceList,
-    ) -> Result<v1::ProofWorkspaceSnapshotResult, ErrorCode> {
-        workspace::snapshot::snapshot(self, operand)
-    }
-
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
-    pub(super) fn snapshot_workspace_directory_cancellable(
-        &self,
-        operand: &v1::ProofWorkspaceList,
-        cancelled: impl Fn() -> bool,
-    ) -> Result<v1::ProofWorkspaceSnapshotResult, ErrorCode> {
-        workspace::snapshot::snapshot_cancellable(self, operand, cancelled)
-    }
-
-    pub(super) fn index_workspace(
-        &self,
-        operand: &v1::ProofWorkspaceIndex,
-    ) -> Result<v1::ProofWorkspaceIndexResult, ErrorCode> {
-        workspace::index::index(self, operand)
-    }
-
-    pub(super) fn write_workspace(
-        &self,
-        operand: &v1::ProofWorkspaceWrite,
-    ) -> Result<(), ErrorCode> {
-        workspace::write::write(self, operand)
-    }
-
-    pub(super) fn create_workspace_directory(
-        &self,
-        operand: &v1::ProofWorkspaceCreateDirectory,
-    ) -> Result<v1::ProofWorkspaceEntryMutation, ErrorCode> {
-        workspace::directory_ops::create_directory(self, operand)
-    }
-
-    pub(super) fn delete_workspace_entry(
-        &self,
-        operand: &v1::ProofWorkspaceDeleteEntry,
-    ) -> Result<v1::ProofWorkspaceEntryMutation, ErrorCode> {
-        workspace::directory_ops::delete_entry(self, operand)
-    }
-
-    pub(super) fn search_workspace_contents(
-        &self,
-        operand: &v1::ProofWorkspaceContentSearch,
-    ) -> Result<v1::ProofWorkspaceContentMatches, ErrorCode> {
-        workspace::search::search(self, operand)
-    }
-
-    pub(super) fn execute_workspace_git(
-        &self,
-        operand: &v1::ProofWorkspaceGit,
-    ) -> Result<v1::ProofWorkspaceGitResult, ErrorCode> {
-        workspace::git::execute(self, operand)
-    }
-
-    pub(super) fn sample_health(&self) -> Result<v1::ProofHealth, ErrorCode> {
+    pub(super) fn sample_health(&self) -> Result<v1::Health, ErrorCode> {
         health::sample(self)
     }
 
     pub(super) fn host(&self) -> &str {
         &self.host
+    }
+
+    /// The host OpenSSH names in its password prompt: the `HostKeyAlias` the
+    /// pinned command passes (a DNS-named target's label), else the address.
+    pub(super) fn password_prompt_host(&self) -> &str {
+        if self.host_label != self.scan_label {
+            &self.host_label
+        } else {
+            &self.host
+        }
     }
 
     pub(super) fn pinned_ssh(&self, tty: &str) -> Result<PinnedSsh, ErrorCode> {

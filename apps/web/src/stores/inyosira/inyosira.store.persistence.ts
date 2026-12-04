@@ -3,6 +3,8 @@ import {
   type ThreadOrganizationState,
 } from "@bigbud/contracts/orchestration/orchestration.organization.ts";
 
+import { claimCalmStartup } from "../../lib/calmStartup";
+
 export type SidebarArrangement = "projects" | "inyosira";
 
 export interface PersistedInyosiraState {
@@ -17,12 +19,13 @@ export const DEFAULT_PERSISTED_INYOSIRA_STATE: PersistedInyosiraState = {
   collapsedStates: [],
 };
 
+/** A calm launch shows what needs attention now and folds away what can wait. */
+export const CALM_INYOSIRA_COLLAPSED_STATES: readonly ThreadOrganizationState[] = ["later", "done"];
+
 const isState = (value: unknown): value is ThreadOrganizationState =>
   (THREAD_ORGANIZATION_STATES as readonly unknown[]).includes(value);
 
-/** Reads the arrangement and collapsed groups, ignoring anything malformed. */
-export function readPersistedInyosiraState(): PersistedInyosiraState {
-  if (typeof window === "undefined") return DEFAULT_PERSISTED_INYOSIRA_STATE;
+function readStoredInyosiraState(): PersistedInyosiraState {
   try {
     const raw = window.localStorage.getItem(PERSISTED_INYOSIRA_STATE_KEY);
     if (!raw) return DEFAULT_PERSISTED_INYOSIRA_STATE;
@@ -36,6 +39,17 @@ export function readPersistedInyosiraState(): PersistedInyosiraState {
   } catch {
     return DEFAULT_PERSISTED_INYOSIRA_STATE;
   }
+}
+
+/** Reads the arrangement and collapsed groups, ignoring anything malformed. A calm launch keeps
+ * the arrangement, resets the groups, and writes that back for the rest of the launch. */
+export function readPersistedInyosiraState(): PersistedInyosiraState {
+  if (typeof window === "undefined") return DEFAULT_PERSISTED_INYOSIRA_STATE;
+  const stored = readStoredInyosiraState();
+  if (!claimCalmStartup(PERSISTED_INYOSIRA_STATE_KEY)) return stored;
+  const calm = { arrangement: stored.arrangement, collapsedStates: CALM_INYOSIRA_COLLAPSED_STATES };
+  persistInyosiraState(calm);
+  return calm;
 }
 
 export function persistInyosiraState(state: PersistedInyosiraState): void {

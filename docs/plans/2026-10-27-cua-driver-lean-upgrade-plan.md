@@ -1,7 +1,8 @@
 # Cua Driver lean upgrade: 0.9.1 to 0.38.0 on the existing TypeScript-managed path
 
+> **Status: Implemented** (28 November 2026). Driver 0.38.0 is pinned (`packages/shared/src/cua-driver/release.ts`, committed in `f8c6e9e37e0`, 5 November 2026) with 0.9.1 kept for rollback, and it ships in packaged builds. The M6 socket-path finding was fixed in `43d75ee0cc` (20 November 2026) and release downloads were hardened in `7c751f1a96`. Unverified: no Cua-only entitlement hook (R7) was found in `scripts/lib/desktop-artifact/resources.ts`, so signed-build entitlements for the Cua binary are not confirmed from source.
+
 **Date:** 27 October, 2026
-**Status:** Ready for implementation for the dev path (M0 to M5). M6 (packaged build) is gated on the approvals and decisions in §12 and §15.
 **Owner:** bigbud maintainers
 
 ## 1. Metadata

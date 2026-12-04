@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, it } from "vitest";
 
-import type { ProofOpencodeState } from "../../../ssh/sshOwnerPickerProof.codec.opencode.ts";
+import type { SshOwnerOpencodeState } from "../../../ssh/sshOwnerClient.codec.opencode.ts";
 import type { SshOwnerProductionHandle } from "../../../ssh/sshOwnerProductionClient.ts";
 import type { SshOwnerTargetDescriptor } from "../../../ssh/sshOwnerProductionClient.launch.ts";
 import { OPENCODE_V2_CLIENT_VERSION } from "./Compatibility.ts";
@@ -10,14 +10,16 @@ import {
   startSelectedV2OwnerProcess,
 } from "./ServerManager.ownerV2.selected.ts";
 import {
-  info,
   LIVE_ALIAS,
   readExternalV2Target,
-  recording,
-  refused,
   withProductionV2Owner,
   type LiveTarget,
 } from "./ServerManager.sshOwner.production.native.fixture.ts";
+import {
+  info,
+  recording,
+  refused,
+} from "./ServerManager.sshOwner.production.native.fixture.helpers.ts";
 
 // Disposable Linux host only, inside a fresh loopback-only namespace, with the
 // pinned OpenCode v2 CLI on the remote account's LOGIN PATH (not in a known
@@ -39,7 +41,7 @@ const externalEnabled =
   external !== undefined && (process.platform === "darwin" || process.platform === "linux");
 
 async function trust(handle: SshOwnerProductionHandle, target: LiveTarget) {
-  const bound = handle.target(target.descriptor);
+  const bound = handle.target(target.descriptor, { signal: undefined });
   const state = await bound.inspectTrust();
   if (state.state === "approvalRequired") await bound.approveTrust(state.challenge);
 }
@@ -47,10 +49,11 @@ async function trust(handle: SshOwnerProductionHandle, target: LiveTarget) {
 function sourceFor(
   handle: SshOwnerProductionHandle,
   target: LiveTarget,
-  states: ProofOpencodeState[],
+  states: SshOwnerOpencodeState[],
 ) {
   const recordingHandle = Object.assign(Object.create(handle) as typeof handle, {
-    target: (descriptor: SshOwnerTargetDescriptor) => recording(handle.target(descriptor), states),
+    target: (descriptor: SshOwnerTargetDescriptor) =>
+      recording(handle.target(descriptor, { signal: undefined }), states),
   });
   return makeProductionV2OwnerSource(recordingHandle, async () => target.descriptor);
 }
@@ -75,7 +78,7 @@ async function discoversTwice(executableOrTarget: Parameters<typeof withProducti
       expect(target!.descriptor).toMatchObject({ kind: "alias", targetId: LIVE_ALIAS });
       await trust(handle, target!);
       for (const round of [1, 2]) {
-        const states: ProofOpencodeState[] = [];
+        const states: SshOwnerOpencodeState[] = [];
         const process = await startSelectedV2OwnerProcess(
           configFor(target!),
           sourceFor(handle, target!, states),
@@ -118,7 +121,7 @@ it.skipIf(!externalEnabled || expectation !== "unavailable")(
       async ({ handle, targets }) => {
         const [target] = targets;
         await trust(handle, target!);
-        const states: ProofOpencodeState[] = [];
+        const states: SshOwnerOpencodeState[] = [];
         const failure = await startSelectedV2OwnerProcess(
           configFor(target!),
           sourceFor(handle, target!, states),
@@ -144,7 +147,7 @@ it.skipIf(!enabled)(
       async ({ handle, targets }) => {
         const [target] = targets;
         await trust(handle, target!);
-        const states: ProofOpencodeState[] = [];
+        const states: SshOwnerOpencodeState[] = [];
         const failure = await startSelectedV2OwnerProcess(
           configFor(target!),
           sourceFor(handle, target!, states),

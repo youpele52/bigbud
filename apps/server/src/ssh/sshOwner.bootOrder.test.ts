@@ -23,7 +23,7 @@ import {
   type SshOwnerHydrationSnapshot,
 } from "./sshOwnerProductionHydration.ts";
 import { assertSshOwnerHydrationAcknowledged } from "./sshOwnerProductionClient.hydration.ts";
-import type { PickerProofReconciliation } from "./sshOwnerPickerProof.client.session.types.ts";
+import type { SshOwnerClientReconciliation } from "./sshOwnerClient.client.session.types.ts";
 import { resolveSshOwnerLaunchFacts } from "./sshOwnerProductionClient.launch.ts";
 import { startOrAttachSshOwnerProduction } from "./sshOwnerProductionClient.ts";
 import { makeProductionFixture } from "./sshOwnerProductionClient.fixture.ts";
@@ -56,7 +56,7 @@ function bootInput(
     readonly admitted?: boolean;
     readonly owner?: SshOwnerProductionOwner;
     readonly snapshot?: SshOwnerHydrationSnapshot;
-    readonly reconciliation?: PickerProofReconciliation;
+    readonly reconciliation?: SshOwnerClientReconciliation;
     readonly acknowledgedSnapshot?: SshOwnerHydrationSnapshot;
   } = {},
 ) {
@@ -350,7 +350,6 @@ it.effect(
         { mode: "desktop", devUrl: undefined, stateDir: fixture.stateDirectory },
         "file:///unused-entry.mjs",
         {
-          activation: true,
           artifactOverride: fixture.artifact(path, "desktop-packaged"),
           ownerProfile: { ...fixture.profile, kind: "desktop-packaged" },
         },

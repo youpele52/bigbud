@@ -127,3 +127,39 @@ fn replay_keeps_bounds_and_chunks_on_one_cut_during_native_ring_eviction() {
         }
     }
 }
+
+/// A flood (Phase 7): one full native read batch past the client's cursor overruns the 64 KiB
+/// ring. The reply is an explicit gap whose retention boundary is the client's resume cursor,
+/// and replaying from that boundary returns the contiguous retained tail.
+#[test]
+fn ring_overflow_reports_a_gap_with_the_resume_boundary() {
+    let directory = Directory::new();
+    let lease = directory
+        .transport(RESIZE_SSH, true)
+        .open_proof_terminal()
+        .expect("native PTY launch");
+    let after = lease
+        .replay_proof_terminal(0)
+        .expect("initial cut")
+        .next_sequence
+        - 1;
+    let mut newest = 0;
+    for tag in 0..3u8 {
+        newest = lease
+            .handle
+            .append_output(vec![tag; SAMPLE_CAPACITY])
+            .expect("native ring append")
+            .sequence;
+    }
+    let overrun = lease.replay_proof_terminal(after).expect("overrun cut");
+    assert!(overrun.gap);
+    assert!(overrun.chunks.is_empty());
+    assert_eq!(overrun.first_retained_sequence, newest);
+    assert_eq!(overrun.next_sequence, newest + 1);
+
+    let resumed = lease
+        .replay_proof_terminal(overrun.first_retained_sequence - 1)
+        .expect("resume at the retention boundary");
+    assert!(!resumed.gap);
+    assert_eq!(resumed.chunks, vec![(newest, vec![2; SAMPLE_CAPACITY])]);
+}

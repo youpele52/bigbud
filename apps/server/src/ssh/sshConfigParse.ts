@@ -13,6 +13,8 @@ export interface SshConfigHostEntry {
   hostName?: string;
   user?: string;
   port?: string;
+  /** Every `IdentityFile` in the block, in order (OpenSSH tries them all); `none` is skipped. */
+  identityFiles?: string[];
 }
 
 export interface SshConfigIncludeEntry {
@@ -24,6 +26,9 @@ export interface SshConfigIncludeEntry {
 export type SshConfigItem =
   | ({ readonly kind: "host" } & SshConfigHostEntry)
   | ({ readonly kind: "include" } & SshConfigIncludeEntry);
+
+/** Bounds the per-host list; OpenSSH itself allows at most 100 identities. */
+const MAX_IDENTITY_FILES = 16;
 
 const HINT_KEYWORDS = {
   hostname: "hostName",
@@ -106,6 +111,16 @@ export function parseSshConfig(content: string): ReadonlyArray<SshConfigItem> {
     if (token.keyword === "include") {
       if (token.args.length > 0) {
         items.push({ kind: "include", patterns: token.args, line: lineNumber });
+      }
+      return;
+    }
+
+    if (token.keyword === "identityfile") {
+      const file = token.args[0];
+      if (!file || file.toLowerCase() === "none" || !block) return;
+      for (const entry of block as Array<SshConfigHostEntry>) {
+        const files = (entry.identityFiles ??= []);
+        if (files.length < MAX_IDENTITY_FILES && !files.includes(file)) files.push(file);
       }
       return;
     }

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { OrchestrationEvent } from "@bigbud/contracts/orchestration/orchestration.events.ts";
 
 import { DesktopSupervisorDeliveryCoordinator } from "./desktopSupervisorDelivery.ts";
+import { DESKTOP_SUPERVISOR_REPLAY_BUDGETS } from "./desktopSupervisorConfig.ts";
 
 function event(sequence: number): OrchestrationEvent {
   return {
@@ -35,18 +36,20 @@ describe("DesktopSupervisorDelivery replay", () => {
       mode: "direct-unmanaged",
       reasonCode: "standalone",
     });
+    const { pageLimit } = DESKTOP_SUPERVISOR_REPLAY_BUDGETS["direct-unmanaged"];
+    const latestSequence = pageLimit + 1;
     const readReplay = vi.fn(async (fromSequenceExclusive: number, limit = 1_000) => {
-      const remaining = Array.from({ length: 1_001 }, (_, index) => event(index + 1)).filter(
-        (candidate) => candidate.sequence > fromSequenceExclusive,
-      );
+      const remaining = Array.from({ length: latestSequence }, (_, index) =>
+        event(index + 1),
+      ).filter((candidate) => candidate.sequence > fromSequenceExclusive);
       const events = remaining.slice(0, limit);
       return {
         requestedFromSequenceExclusive: fromSequenceExclusive,
         retainedFromSequenceExclusive: 0,
         earliestAvailableSequence: 1,
-        latestSequence: 1_001,
+        latestSequence,
         availability: "available" as const,
-        complete: events.at(-1)?.sequence === 1_001,
+        complete: events.at(-1)?.sequence === latestSequence,
         events,
       };
     });
@@ -60,8 +63,8 @@ describe("DesktopSupervisorDelivery replay", () => {
 
     expect(batch.events[0]?.sequence).toBe(1);
     expect(readReplay).toHaveBeenCalledTimes(2);
-    expect(readReplay).toHaveBeenCalledWith(0, 1_000);
-    expect(readReplay).toHaveBeenCalledWith(1_000, 1_000);
+    expect(readReplay).toHaveBeenCalledWith(0, pageLimit);
+    expect(readReplay).toHaveBeenCalledWith(pageLimit, pageLimit);
     await coordinator.close();
   });
 

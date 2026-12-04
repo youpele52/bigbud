@@ -54,8 +54,8 @@ describe("production owner per-target policy", () => {
           facts: resolveSshOwnerLaunchFacts(fixture.profile),
           sql,
         });
-        const usable = handle.target(fixture.profile.target!);
-        const unsupported = handle.target(unsupportedTarget(fixture));
+        const usable = handle.target(fixture.profile.target!, { signal: undefined });
+        const unsupported = handle.target(unsupportedTarget(fixture), { signal: undefined });
         yield* Effect.promise(() => usable.inspectTrust());
         yield* Effect.promise(() =>
           expect(unsupported.inspectTrust()).rejects.toMatchObject({ code: "configUnsupported" }),

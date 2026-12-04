@@ -69,7 +69,7 @@ export function ComputerUseStartupRepairCoordinator() {
           description:
             error instanceof Error
               ? normalizeComputerUsePermissionMessage(error.message)
-              : "bigbud could not check the Computer Use runtime.",
+              : "bigbud could not check the Computer Use driver.",
         });
       }
     })();

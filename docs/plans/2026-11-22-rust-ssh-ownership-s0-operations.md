@@ -1,6 +1,8 @@
 # Rust SSH ownership: S0 operation inventory
 
-**Static evidence only; S0 remains open.** Read with the [implementation plan](2026-11-22-rust-ssh-ownership-plan.md) and [qualification ledger](2026-11-22-rust-ssh-ownership-s0-ledger.md). Baseline `dev` at `9102a636119b933bd318e7961de3f503254ba9fb`. This document covers C01–C11/G1/G2; profile ownership and C12–C15/G3 stay in the ledger. Operation names below refer to the plan's catalog, not a frozen wire schema. No recorder, live SSH, timing, fixture, or release qualification was run for this document.
+> **Status: Historical record** (28 November 2026). S0 evidence written on 22–23 November 2026 while S0 was open. S0 was later closed for contracts and local baselines by explicit approval (see the [plan](2026-11-22-rust-ssh-ownership-plan.md)), and W7 (`dd28a7c876`) deleted the legacy TypeScript SSH paths, so some links into `apps/server/src/ssh/` no longer resolve. The [S0 ledger](2026-11-22-rust-ssh-ownership-s0-ledger.md) remains the evidence authority.
+
+**Static evidence only (S0 was open when this was written).** Read with the [implementation plan](2026-11-22-rust-ssh-ownership-plan.md) and [qualification ledger](2026-11-22-rust-ssh-ownership-s0-ledger.md). Baseline `dev` at `9102a636119b933bd318e7961de3f503254ba9fb`. This document covers C01–C11/G1/G2; profile ownership and C12–C15/G3 stay in the ledger. Operation names below refer to the plan's catalog, not a frozen wire schema. No recorder, live SSH, timing, fixture, or release qualification was run for this document.
 
 ## How to read the limits and errors
 

@@ -40,3 +40,16 @@ export function resolveFilePreviewTextSelection(
     selectedText,
   };
 }
+
+/** A click on line `lineNumber` selects it, or with Shift extends the current selection. */
+export function extendLineSelection<T extends { startLine: number; endLine: number }>(
+  current: T | null,
+  lineNumber: number,
+  extend: boolean,
+): { startLine: number; endLine: number } {
+  if (!extend || !current) return { startLine: lineNumber, endLine: lineNumber };
+  return {
+    startLine: Math.min(current.startLine, lineNumber),
+    endLine: Math.max(current.endLine, lineNumber),
+  };
+}

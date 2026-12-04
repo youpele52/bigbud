@@ -282,6 +282,16 @@ impl MasterPicker {
     }
 
     fn record_observation(&mut self, generation: Token, error: Option<ErrorCode>) {
+        // A production master still held after a failure lost only that session
+        // (a slow list, a refused session): the master answered its own probe
+        // (`finish_session`), so it opens no retry window for the other sessions.
+        let session_only = matches!(self.mode, MasterMode::Production)
+            && self.slot.has_live_master()
+            && matches!(
+                error,
+                Some(ErrorCode::TransportLost | ErrorCode::ListTimedOut)
+            );
+        let error = if session_only { None } else { error };
         match error {
             None | Some(ErrorCode::ListPathUnavailable | ErrorCode::ListFailed) => {
                 self.verified = true;
@@ -347,6 +357,11 @@ impl MasterPicker {
         Ok(())
     }
 
+    /// True while this picker holds a live control master.
+    pub(super) fn has_live_master(&self) -> bool {
+        self.slot.has_live_master()
+    }
+
     pub(super) fn rebind_generation(&mut self) -> Result<(), ErrorCode> {
         // A storage handoff rotates the request fence. Never adopt the old
         // transport into the new generation, or lift a pause without Connect.
@@ -368,6 +383,8 @@ impl MasterPicker {
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[path = "posix_picker.production.rs"]
 mod production;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub(crate) use production::KeyboardAction;
 
 #[cfg(test)]
 #[path = "posix_picker.production.live.tests.rs"]

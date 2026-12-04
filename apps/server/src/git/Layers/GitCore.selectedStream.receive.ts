@@ -4,7 +4,7 @@ import type { SshOwnerProductionRegistration } from "../../ssh/sshOwnerProductio
 import {
   gitReceiveApprovalAdmits,
   type GitReceiveState,
-} from "../../ssh/sshOwnerPickerProof.codec.gitReceive.ts";
+} from "../../ssh/sshOwnerClient.codec.gitReceive.ts";
 import { runProcess } from "../../utils/processRunner";
 import type {
   BoundedInitiatingGitTransport,
@@ -130,7 +130,7 @@ export function makeProductionReceiveTransport(
       ) {
         return denied;
       }
-      const bound = live.handle.target(selected.descriptor);
+      const bound = live.handle.target(selected.descriptor, { signal });
       const lease = randomBytes(32);
       const verbs = {
         open: () => bound.openGitReceive(lease, approval),

@@ -1,14 +1,22 @@
-import { RemoteTerminalControls } from "./RemoteTerminalControls";
-import { CollapseIcon, ExpandIcon } from "@hugeicons/core-free-icons";
+import {
+  CollapseIcon,
+  ExpandIcon,
+  SidebarRight01Icon,
+  SidebarRightIcon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Minus, Plus, SquareSplitHorizontal, XIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
+import { Menu, MenuItem, MenuPopup, MenuShortcut, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { TerminalCloseChoices, type TerminalCloseChoice } from "./TerminalCloseChoices";
 import { TerminalActionButton } from "./TerminalActionButton";
 import type { ThreadId } from "@bigbud/contracts";
 import { TerminalTargetPicker } from "./TerminalTargetPicker";
 import { TerminalProfilePicker } from "./TerminalProfilePicker";
+import type { TerminalSplitDirection } from "../../lib/terminalSplitLayout";
 import type { TerminalProfileLaunch } from "../../lib/terminalProfileLaunch";
 
 export interface ThreadTerminalDrawerToolbarProps {
@@ -16,18 +24,23 @@ export interface ThreadTerminalDrawerToolbarProps {
   hasReachedSplitLimit: boolean;
   renameTerminalActionLabel: string;
   splitTerminalActionLabel: string;
+  splitShortcuts?: Record<TerminalSplitDirection, string | null> | undefined;
   newTerminalActionLabel: string;
   findShortcutLabel?: string | undefined;
   closeTerminalActionLabel: string;
   resolvedActiveTerminalId: string;
   onRenameTerminalAction: () => void;
-  onSplitTerminalAction: () => void;
+  onSplitTerminalAction: (direction: TerminalSplitDirection) => void;
   onNewTerminalAction: (profile?: TerminalProfileLaunch) => void;
   onCloseTerminal: (terminalId: string) => void;
+  closeChoices?: ReadonlyArray<TerminalCloseChoice> | undefined;
+  closeMenuOpen?: boolean | undefined;
+  onCloseMenuOpenChange?: ((open: boolean) => void) | undefined;
   expanded?: boolean;
   onToggleExpanded?: (() => void) | undefined;
   onMinimize?: (() => void) | undefined;
   variant?: "floating" | "sidebar";
+  terminalList?: { id: string; visible: boolean; label: string; onToggle: () => void };
 }
 
 /** Shared action strip for the single-terminal and multi-terminal drawer layouts. */
@@ -35,6 +48,7 @@ export function ThreadTerminalDrawerToolbar({
   threadId,
   hasReachedSplitLimit,
   splitTerminalActionLabel,
+  splitShortcuts,
   newTerminalActionLabel,
   findShortcutLabel,
   closeTerminalActionLabel,
@@ -43,10 +57,14 @@ export function ThreadTerminalDrawerToolbar({
   onSplitTerminalAction,
   onNewTerminalAction,
   onCloseTerminal,
+  closeChoices,
+  closeMenuOpen,
+  onCloseMenuOpenChange,
   expanded = false,
   onToggleExpanded,
   onMinimize,
   variant = "floating",
+  terminalList,
 }: ThreadTerminalDrawerToolbarProps) {
   const sidebar = variant === "sidebar";
   const buttonClassName = cn(
@@ -66,9 +84,6 @@ export function ThreadTerminalDrawerToolbar({
           compact={sidebar}
         />
       )}
-      {threadId && (
-        <RemoteTerminalControls threadId={threadId} terminalId={resolvedActiveTerminalId} />
-      )}
       <TerminalActionButton
         className={buttonClassName}
         onClick={() => onNewTerminalAction()}
@@ -85,26 +100,71 @@ export function ThreadTerminalDrawerToolbar({
           onRename={onRenameTerminalAction}
         />
       )}
+      <Menu>
+        <MenuTrigger
+          aria-label={splitTerminalActionLabel}
+          title={splitTerminalActionLabel}
+          disabled={hasReachedSplitLimit}
+          className={cn(
+            buttonClassName,
+            hasReachedSplitLimit && "cursor-not-allowed opacity-45 hover:bg-transparent",
+          )}
+        >
+          <SquareSplitHorizontal aria-hidden="true" className="size-3.25" />
+        </MenuTrigger>
+        <MenuPopup align="end">
+          {(
+            [
+              ["down", "Split Bottom"],
+              ["right", "Split Right"],
+            ] as const
+          ).map(([direction, label]) => (
+            <MenuItem
+              key={direction}
+              className="text-sm"
+              aria-label={label}
+              disabled={hasReachedSplitLimit}
+              onClick={() => onSplitTerminalAction(direction)}
+            >
+              {label}
+              {splitShortcuts?.[direction] && (
+                <MenuShortcut>{splitShortcuts?.[direction]}</MenuShortcut>
+              )}
+            </MenuItem>
+          ))}
+        </MenuPopup>
+      </Menu>
       <div className={dividerClassName} />
-      <TerminalActionButton
-        className={cn(
-          buttonClassName,
-          hasReachedSplitLimit && "cursor-not-allowed opacity-45 hover:bg-transparent",
-        )}
-        onClick={() => onSplitTerminalAction()}
-        label={splitTerminalActionLabel}
-      >
-        <SquareSplitHorizontal className="size-3.25" />
-      </TerminalActionButton>
-      <div className={dividerClassName} />
-      <TerminalActionButton
-        className={buttonClassName}
-        onClick={() => onCloseTerminal(resolvedActiveTerminalId)}
-        label={closeTerminalActionLabel}
-      >
-        <XIcon className="size-3.25" />
-      </TerminalActionButton>
-      {(onMinimize || onToggleExpanded) && <div className={dividerClassName} />}
+      {closeChoices && closeChoices.length > 1 ? (
+        <Popover open={closeMenuOpen} onOpenChange={onCloseMenuOpenChange}>
+          <PopoverTrigger
+            className={buttonClassName}
+            aria-label={closeTerminalActionLabel}
+            title={closeTerminalActionLabel}
+          >
+            <XIcon className="size-3.25" />
+          </PopoverTrigger>
+          <PopoverPopup
+            align="end"
+            className="w-max min-w-64 max-w-[min(28rem,var(--available-width))]"
+          >
+            <TerminalCloseChoices
+              choices={closeChoices}
+              threadId={threadId}
+              onClose={onCloseTerminal}
+              dismiss={() => onCloseMenuOpenChange?.(false)}
+            />
+          </PopoverPopup>
+        </Popover>
+      ) : (
+        <TerminalActionButton
+          className={buttonClassName}
+          onClick={() => onCloseTerminal(resolvedActiveTerminalId)}
+          label={closeTerminalActionLabel}
+        >
+          <XIcon className="size-3.25" />
+        </TerminalActionButton>
+      )}
       {onMinimize && (
         <TerminalActionButton
           className={buttonClassName}
@@ -140,6 +200,23 @@ export function ThreadTerminalDrawerToolbar({
             {expansionLabel}
           </TooltipPopup>
         </Tooltip>
+      )}
+      {terminalList && (
+        <TerminalActionButton
+          className={buttonClassName}
+          onClick={terminalList.onToggle}
+          label={terminalList.label}
+          aria-controls={terminalList.id}
+          aria-expanded={terminalList.visible}
+        >
+          <HugeiconsIcon
+            aria-hidden="true"
+            className="size-3.5"
+            icon={terminalList.visible ? SidebarRight01Icon : SidebarRightIcon}
+            size={14}
+            strokeWidth={1.5}
+          />
+        </TerminalActionButton>
       )}
     </div>
   );

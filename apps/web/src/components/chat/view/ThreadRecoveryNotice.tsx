@@ -9,9 +9,8 @@ import { deriveServerTurnFailure } from "./ThreadRecoveryNotice.failure";
 import { deriveThreadRecoveryNotice } from "./ThreadRecoveryNotice.logic";
 
 /**
- * Blue "Reconnecting…" after 5 s without a started turn; green, amber or red outcome after.
- * While waiting or after a failure it offers "Continue in a new thread" (server-side fork); a
- * fork-only failure is read from server state, so the offer survives a reload.
+ * Shows failed turn starts and warns when recovery moved the conversation to a fresh session.
+ * A fork-only failure is read from server state, so the new-thread action survives a reload.
  */
 export function ThreadRecoveryNotice({
   thread,
@@ -52,7 +51,7 @@ export function ThreadRecoveryNotice({
   if (!notice || dismissed) return null;
   return (
     <ChatBanner
-      variant={notice.tone === "info" ? "loading" : notice.tone}
+      variant={notice.tone}
       role="status"
       aria-live="polite"
       data-recovery-notice={notice.kind}

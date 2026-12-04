@@ -1,6 +1,6 @@
 # Queue decisions and recovery
 
-Status: Implemented and reviewed. Code green and Implementation/Plan green verified.
+> **Status: Implemented** (28 November 2026). Implemented and reviewed, committed in `f8c6e9e37e0` (5 November 2026) (for example `apps/server/src/orchestration/QueuedPromptPolicy.logic.ts` and `QueuedPromptPolicy.decisions.test.ts`). See the [validation record](2026-10-28-queue-decision-recovery-validation.md).
 
 ## Requirements
 

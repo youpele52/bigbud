@@ -3,6 +3,11 @@ import type { OrchestrationEvent } from "@bigbud/contracts/orchestration/orchest
 
 import { DesktopSupervisorDeliveryCoordinator } from "./desktopSupervisorDelivery.ts";
 import type { DesktopSupervisorOwner } from "./desktopSupervisorDelivery.types.ts";
+import { DESKTOP_SUPERVISOR_REPLAY_BUDGETS } from "./desktopSupervisorConfig.ts";
+
+/** Longer than the direct route's replay budget, so a reconnect from zero needs a baseline. */
+const DIRECT_BASELINE_HISTORY =
+  DESKTOP_SUPERVISOR_REPLAY_BUDGETS["direct-unmanaged"].maxEvents + 4_000;
 
 function owner(): DesktopSupervisorOwner {
   return {
@@ -104,7 +109,7 @@ describe("DesktopSupervisorDelivery projection baseline", () => {
     });
     const readReplay = async (fromSequenceExclusive: number, limit = 1_000) => {
       if (limit === 0) await verificationGate;
-      const latestSequence = 10_000;
+      const latestSequence = DIRECT_BASELINE_HISTORY;
       const events = Array.from(
         { length: Math.min(limit, latestSequence - fromSequenceExclusive) },
         (_, index) => ({ sequence: fromSequenceExclusive + index + 1 }),
@@ -138,7 +143,7 @@ describe("DesktopSupervisorDelivery projection baseline", () => {
       consumerId: recovery!.consumerId,
       consumerGeneration: recovery!.consumerGeneration,
       serverEpoch: recovery!.serverEpoch,
-      appliedProjectionSequence: 10_000,
+      appliedProjectionSequence: DIRECT_BASELINE_HISTORY,
       applicationDurationMs: 5,
     });
     await coordinator.open({
@@ -165,7 +170,7 @@ describe("DesktopSupervisorDelivery projection baseline", () => {
       mode: "direct-unmanaged",
       reasonCode: "standalone",
     });
-    const latestSequence = 10_000;
+    const latestSequence = DIRECT_BASELINE_HISTORY;
     const subscription = await coordinator.open({
       consumerId: "consumer-concurrent-baseline",
       appliedSequence: 0,

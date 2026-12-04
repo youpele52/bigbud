@@ -16,6 +16,7 @@ import {
   event,
   modShortcut,
   whenIdentifier,
+  whenNot,
 } from "./keybindings.models.test.helpers";
 
 describe("cross-command precedence", () => {
@@ -81,7 +82,7 @@ describe("cross-command precedence", () => {
 });
 
 describe("resolveShortcutCommand", () => {
-  it("resolves chat focus by platform only outside a focused terminal", () => {
+  it("resolves chat focus on macOS and guards shell Ctrl+L on other platforms", () => {
     assert.strictEqual(
       resolveShortcutCommand(event({ key: "l", metaKey: true }), DEFAULT_BINDINGS, {
         platform: "MacIntel",
@@ -108,6 +109,13 @@ describe("resolveShortcutCommand", () => {
         platform: "Linux",
         context: { terminalFocus: true },
       }),
+    );
+    assert.strictEqual(
+      resolveShortcutCommand(event({ key: "l", metaKey: true }), DEFAULT_BINDINGS, {
+        platform: "MacIntel",
+        context: { terminalFocus: true },
+      }),
+      "chat.focus",
     );
   });
 
@@ -175,11 +183,64 @@ describe("resolveShortcutCommand", () => {
       }),
       "planCard.toggle",
     );
-    assert.isNull(
+    assert.strictEqual(
       resolveShortcutCommand(event({ key: "t", ctrlKey: true, shiftKey: true }), DEFAULT_BINDINGS, {
         platform: "Linux",
         context: { terminalFocus: true },
       }),
+      "planCard.toggle",
+    );
+  });
+});
+
+describe("platform and composition context", () => {
+  it("resolves isMac per client platform without widening explicit terminal guards", () => {
+    const guarded = compile([
+      {
+        shortcut: modShortcut("n", { shiftKey: true }),
+        command: "notes.toggle",
+        whenAst: whenNot(whenIdentifier("terminalFocus")),
+      },
+    ]);
+    assert.strictEqual(
+      resolveShortcutCommand(event({ key: "n", metaKey: true, shiftKey: true }), guarded, {
+        platform: "MacIntel",
+        context: { terminalFocus: true },
+      }),
+      null,
+    );
+    assert.strictEqual(
+      resolveShortcutCommand(event({ key: "n", metaKey: true, shiftKey: true }), DEFAULT_BINDINGS, {
+        platform: "MacIntel",
+        context: { terminalFocus: true },
+      }),
+      "notes.toggle",
+    );
+  });
+
+  it("does not resolve shortcuts during composition or AltGraph text input", () => {
+    const eventLike = (overrides: Parameters<typeof event>[0]) => event(overrides);
+    const bindings = compile([
+      { shortcut: modShortcut("e", { altKey: true }), command: "files.toggle" },
+    ]);
+    assert.isNull(
+      resolveShortcutCommand(
+        eventLike({ key: "e", ctrlKey: true, altKey: true, isComposing: true }),
+        bindings,
+        { platform: "Linux" },
+      ),
+    );
+    assert.isNull(
+      resolveShortcutCommand(
+        eventLike({
+          key: "e",
+          ctrlKey: true,
+          altKey: true,
+          getModifierState: (key) => key === "AltGraph",
+        }),
+        bindings,
+        { platform: "Linux" },
+      ),
     );
   });
 });

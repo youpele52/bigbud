@@ -105,7 +105,10 @@ fn check(valid: bool) -> Result<(), ErrorCode> {
 pub(crate) fn recipe(open: &DeploymentStepOpen) -> Result<Recipe, ErrorCode> {
     let kind = Kind::try_from(open.kind).map_err(|_| ErrorCode::InvalidOperands)?;
     let request = open.request_id.as_str();
-    let needs_request = !matches!(kind, Kind::Start | Kind::ReadCompletion);
+    let needs_request = !matches!(
+        kind,
+        Kind::Start | Kind::ReadCompletion | Kind::BackendStatus | Kind::BackendStop
+    );
     check(if needs_request {
         valid_request_id(request)
     } else {
@@ -278,6 +281,19 @@ pub(crate) fn recipe(open: &DeploymentStepOpen) -> Result<Recipe, ErrorCode> {
                 check(valid_authority(&open.authority_id))?;
                 let args = vec!["read-completion".into(), open.authority_id.clone()];
                 ("-".into(), args, false, 30, 16 * 1024)
+            }
+            // Account-service control resolves the Node and entry from this authority's own
+            // service config on the host, so it follows runtime updates of the graph.
+            Kind::BackendStatus | Kind::BackendStop => {
+                only(open, &[F::Authority])?;
+                check(valid_authority(&open.authority_id))?;
+                let (op, deadline) = if kind == Kind::BackendStatus {
+                    ("backend-status", 90)
+                } else {
+                    ("backend-stop", 2 * 60)
+                };
+                let args = vec![op.into(), open.authority_id.clone()];
+                ("-".into(), args, false, deadline, 64 * 1024)
             }
             Kind::Reset => {
                 only(open, &[F::Home])?;

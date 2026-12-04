@@ -12,10 +12,18 @@ mod attachment_vectors;
 mod consumer_vectors;
 #[path = "support/control_vectors.rs"]
 mod control_vectors;
+#[path = "support/credential_vectors.rs"]
+mod credential_vectors;
+#[path = "support/error_vectors.rs"]
+mod error_vectors;
 #[path = "support/git_upload_vectors.rs"]
 mod git_upload_vectors;
 #[path = "support/grant_vectors.rs"]
 mod grant_vectors;
+#[path = "support/jump_trust_vectors.rs"]
+mod jump_trust_vectors;
+#[path = "support/keyboard_interactive_vectors.rs"]
+mod keyboard_interactive_vectors;
 #[path = "support/native_lease_vectors.rs"]
 mod native_lease_vectors;
 #[path = "support/opencode_vectors.rs"]
@@ -24,6 +32,8 @@ mod opencode_vectors;
 mod operand_goldens;
 #[path = "support/operands.rs"]
 mod operands;
+#[path = "support/owner_shutdown_vectors.rs"]
+mod owner_shutdown_vectors;
 #[path = "support/peer_enrollment_vectors.rs"]
 mod peer_enrollment_vectors;
 #[path = "support/remote_backend_vectors.rs"]
@@ -32,12 +42,20 @@ mod remote_backend_vectors;
 mod shell_vectors;
 #[path = "support/target_vectors.rs"]
 mod target_vectors;
+#[path = "support/terminal_hook_relay_vectors.rs"]
+mod terminal_hook_relay_vectors;
 #[path = "support/terminal_vectors.rs"]
 mod terminal_vectors;
 #[path = "support/transfer_vectors.rs"]
 mod transfer_vectors;
+#[path = "support/trusted_targets_vectors.rs"]
+mod trusted_targets_vectors;
 #[path = "support/wire_helpers.rs"]
 mod wire_helpers;
+#[path = "support/workspace_git_production_vectors.rs"]
+mod workspace_git_production_vectors;
+#[path = "support/workspace_patch_vectors.rs"]
+mod workspace_patch_vectors;
 #[path = "support/workspace_vectors.rs"]
 mod workspace_vectors;
 use operands::operand_preimage;
@@ -47,8 +65,8 @@ mod v1 {
 }
 
 use v1::{
-    ApproveTrust, ConnectionState, Empty, Error, ErrorCode, Folder, Folders, Frame, ListFolders,
-    Reply, Request, Trust, TrustState, frame::Payload, reply::Outcome, request::Operation,
+    ConnectionState, Empty, Error, ErrorCode, Folder, Folders, Frame, ListFolders, Reply, Request,
+    Trust, TrustState, frame::Payload, reply::Outcome, request::Operation,
 };
 use wire_helpers::{connection, hello};
 
@@ -122,11 +140,7 @@ fn reply(outcome: Outcome) -> Payload {
     })
 }
 
-fn approve(challenge: [u8; 3]) -> Operation {
-    Operation::ApproveTrust(ApproveTrust {
-        challenge: challenge.into(),
-    })
-}
+use jump_trust_vectors::approve;
 
 fn list(path: Option<&str>) -> Operation {
     Operation::ListFolders(ListFolders {
@@ -172,6 +186,11 @@ fn s1_wire_goldens() {
     attachment_vectors::verify(&mut values);
     consumer_vectors::verify(&mut values);
     control_vectors::verify(&mut values);
+    credential_vectors::verify(&mut values);
+    keyboard_interactive_vectors::verify(&mut values);
+    owner_shutdown_vectors::verify(&mut values);
+    trusted_targets_vectors::verify(&mut values);
+    jump_trust_vectors::verify(&mut values);
     native_lease_vectors::verify(&mut values);
     peer_enrollment_vectors::verify(&mut values);
     shell_vectors::verify(&mut values);
@@ -179,10 +198,15 @@ fn s1_wire_goldens() {
     terminal_vectors::verify(&mut values);
     transfer_vectors::verify(&mut values);
     workspace_vectors::verify(&mut values);
+    workspace_patch_vectors::verify(&mut values);
+    workspace_git_production_vectors::verify(&mut values);
     for (name, payload) in [
         ("hello", hello(1)),
         ("incompatible_major", hello(2)),
-        ("inspect_trust", request(Operation::InspectTrust(Empty {}))),
+        (
+            "inspect_trust",
+            request(Operation::InspectTrust(Default::default())),
+        ),
         ("approve_trust", request(approve([0, 0xfe, 0xff]))),
         ("connect", request(Operation::Connect(Empty {}))),
         ("disconnect", request(Operation::Disconnect(Empty {}))),
@@ -200,7 +224,7 @@ fn s1_wire_goldens() {
                 challenge: vec![0, 0xfe, 0xff],
                 key_type: "ssh-ed25519".into(),
                 fingerprint: "SHA256:fixture".into(),
-                jump_leg: 0,
+                ..Trust::default()
             })),
         ),
         (
@@ -249,55 +273,12 @@ fn s1_wire_goldens() {
     ] {
         assert_frame(&mut values, name, payload);
     }
-    for (name, code) in [
-        ("owner_unavailable", ErrorCode::OwnerUnavailable),
-        ("operation_denied", ErrorCode::OperationDenied),
-        ("invalid_operands", ErrorCode::InvalidOperands),
-        ("target_disconnected", ErrorCode::TargetDisconnected),
-        ("config_unsupported", ErrorCode::ConfigUnsupported),
-        ("trust_required", ErrorCode::TrustRequired),
-        ("host_key_changed", ErrorCode::HostKeyChanged),
-        ("trust_store_read_only", ErrorCode::TrustStoreReadOnly),
-        ("auth_required", ErrorCode::AuthRequired),
-        ("transport_lost", ErrorCode::TransportLost),
-        ("list_failed", ErrorCode::ListFailed),
-        ("stale_generation", ErrorCode::StaleGeneration),
-        ("storage_unavailable", ErrorCode::StorageUnavailable),
-        ("outcome_unknown", ErrorCode::OutcomeUnknown),
-        ("list_timed_out", ErrorCode::ListTimedOut),
-        ("list_cancelled", ErrorCode::ListCancelled),
-        ("health_cancelled", ErrorCode::HealthCancelled),
-        ("list_path_unavailable", ErrorCode::ListPathUnavailable),
-        ("list_invalid_output", ErrorCode::ListInvalidOutput),
-        ("session_quota", ErrorCode::SessionQuota),
-        (
-            "windows_password_unsupported",
-            ErrorCode::WindowsPasswordUnsupported,
-        ),
-        (
-            "keyboard_interactive_unsupported",
-            ErrorCode::KeyboardInteractiveUnsupported,
-        ),
-        (
-            "owner_retirement_unverified",
-            ErrorCode::OwnerRetirementUnverified,
-        ),
-        ("pane_unrecoverable", ErrorCode::PaneUnrecoverable),
-        ("target_host_unresolved", ErrorCode::TargetHostUnresolved),
-        (
-            "provider_executable_unavailable",
-            ErrorCode::ProviderExecutableUnavailable,
-        ),
-        (
-            "terminal_shell_unavailable",
-            ErrorCode::TerminalShellUnavailable,
-        ),
-    ] {
+    for (name, code) in error_vectors::ERROR_CODES {
         assert_frame(
             &mut values,
             &format!("error_{name}"),
             reply(Outcome::Error(Error {
-                code: code.into(),
+                code: (*code).into(),
                 jump_failure: None,
             })),
         );

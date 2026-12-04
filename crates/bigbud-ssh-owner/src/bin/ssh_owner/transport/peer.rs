@@ -42,7 +42,8 @@ impl Transport {
         // The shared builder only checks identity metadata. Verify the exact
         // snapshot handed to OpenSSH, not a second read of the mutable store.
         let mut pinned = self.pinned_ssh("-T")?;
-        let pin = trust_store::read(pinned._snapshot.path(), &self.scan_label)?.ok_or(CHANGED)?;
+        let pin = trust_store::read_snapshot(pinned._snapshot.path(), &self.scan_label)?
+            .ok_or(CHANGED)?;
         if pin.key.fingerprint() != expected_host_fingerprint || self.scan(deadline)? != pin.key {
             return Err(CHANGED);
         }
@@ -64,18 +65,6 @@ impl Transport {
             .env_clear()
             .env("LC_ALL", "C")
             .args(["-o", "EscapeChar=none"]);
-        Ok(pinned)
-    }
-
-    /// The dev paired-relay proof: the checked base plus the fixed trigger.
-    pub(in super::super) fn pinned_peer_ssh(
-        &self,
-        expected_host_fingerprint: &str,
-        expected_coordinator_fingerprint: &str,
-    ) -> Result<PinnedSsh, ErrorCode> {
-        let mut pinned =
-            self.peer_ssh_base(expected_host_fingerprint, expected_coordinator_fingerprint)?;
-        pinned.command.args(["--", &self.host, PEER_TRIGGER]);
         Ok(pinned)
     }
 }

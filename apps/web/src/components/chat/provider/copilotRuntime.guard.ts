@@ -15,7 +15,7 @@ export async function ensureCopilotRuntimeForChat(
   } catch (error) {
     toastManager.add({
       type: "error",
-      title: "Could not check Copilot runtime",
+      title: "Could not check Copilot CLI",
       description: error instanceof Error ? error.message : String(error),
     });
   }

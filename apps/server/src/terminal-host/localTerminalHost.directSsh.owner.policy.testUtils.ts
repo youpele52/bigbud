@@ -16,7 +16,7 @@ import {
   type HostedDirectShellOwner,
 } from "../terminal/Layers/DirectShellLaunch.hosted.ts";
 import type { settleHostedDirectShellPane } from "../terminal/Layers/Manager.shell.direct.settle.ts";
-import type { PtySpawnInput } from "../terminal/Services/PTY.ts";
+import type { PtyProcess, PtySpawnInput } from "../terminal/Services/PTY.ts";
 import type {
   NativeDirectSshTerminalBinding,
   NativeDirectSshTerminalOwner,
@@ -61,7 +61,12 @@ afterEach(async () => {
   for (const dispose of cleanup.splice(0).toReversed()) await dispose();
 });
 
-export async function setup() {
+export async function setup(
+  options: Pick<
+    Parameters<typeof makeNativeDirectSshTerminal>[0],
+    "hookRelay" | "freshLoginOnly" | "authorizeFreshLoginLease"
+  > = {},
+) {
   const directory = mkdtempSync(join(tmpdir(), "bigbud-native-policy-"));
   const database = ManagedRuntime.make(
     NodeSqlite.layer({ filename: join(directory, "owners.sqlite") }),
@@ -70,13 +75,20 @@ export async function setup() {
   cleanup.push(() => database.dispose());
   await database.runPromise(Effect.andThen(OwnersMigration, ReplayMigration));
   const store = await database.runPromise(makeRemoteAgentRuntimeBindings);
+  type ExitListener = Parameters<PtyProcess["onExit"]>[0];
+  const exits = new Set<ExitListener>();
   const process = {
     pid: 7,
     detach: vi.fn(),
     kill: vi.fn(),
     write: vi.fn(),
     resize: vi.fn(),
-    onExit: () => () => {},
+    onExit: (listener: ExitListener) => {
+      exits.add(listener);
+      return () => {
+        exits.delete(listener);
+      };
+    },
     onData: () => () => {},
   };
   const port = {
@@ -100,7 +112,7 @@ export async function setup() {
   } satisfies NativeDirectSshTerminalOwner;
   let closed = false;
   const native = makeNativeDirectSshTerminal(
-    { port, owners: () => store, runtime },
+    { port, owners: () => store, runtime, ...options },
     (id) => id === targetId,
     () => closed,
   );
@@ -131,6 +143,10 @@ export async function setup() {
     route: () => store.get(routeKey),
     closeOwner: () => {
       closed = true;
+    },
+    /** The attached process exits, as the owner would report it. */
+    exit: () => {
+      for (const listener of exits) listener({ exitCode: 0, signal: null });
     },
   };
 }

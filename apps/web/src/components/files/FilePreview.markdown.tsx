@@ -2,45 +2,13 @@ import { useMemo } from "react";
 
 import { BaseMarkdown } from "~/components/common/BaseMarkdown";
 import { prepareYamlFrontmatterForPreview } from "~/utils/markdown/frontmatter.utils";
-import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import { FilePreviewModeToggle } from "./FilePreview.modeToggle";
 import { FilePreviewAnnotationComposer } from "./FilePreview.annotations";
 import type { CodeAnnotationDraft } from "./FilePreview";
-import type { MarkdownFileViewMode } from "./FilePreview.scroll.logic";
 
 export type { MarkdownFileViewMode } from "./FilePreview.scroll.logic";
 
-interface FilePreviewMarkdownToggleProps {
-  viewMode: MarkdownFileViewMode;
-  onViewModeChange: (mode: MarkdownFileViewMode) => void;
-}
-
-export function FilePreviewMarkdownToggle({
-  viewMode,
-  onViewModeChange,
-}: FilePreviewMarkdownToggleProps) {
-  return (
-    <ToggleGroup
-      aria-label="Switch markdown file view"
-      variant="toolbar"
-      size="xs"
-      className="shrink-0"
-      value={[viewMode]}
-      onValueChange={(value) => {
-        const next = value[0];
-        if (next === "raw" || next === "preview") {
-          onViewModeChange(next);
-        }
-      }}
-    >
-      <Toggle aria-label="View raw markdown" value="raw">
-        Raw
-      </Toggle>
-      <Toggle aria-label="View markdown preview" value="preview">
-        Preview
-      </Toggle>
-    </ToggleGroup>
-  );
-}
+export const FilePreviewMarkdownToggle = FilePreviewModeToggle;
 
 interface FilePreviewMarkdownContentProps {
   contents: string;

@@ -5,10 +5,12 @@ import { stagePackagedDesktopSupervisor } from "./desktopSupervisor.ts";
 import { type BuildArch, type BuildPlatform } from "./shared.ts";
 import { stagePackagedSshOwner } from "./sshOwner.ts";
 import { stagePackagedWorkspaceAgent } from "./workspaceAgent.ts";
+import { stageMacFilePromiseNative } from "./macFilePromise.ts";
 
 export const stageDesktopNativeSidecars = Effect.fn("stageDesktopNativeSidecars")(
   function* (input: {
     readonly repoRoot: string;
+    readonly stageDesktopDir: string;
     readonly stageServerDir: string;
     readonly platform: typeof BuildPlatform.Type;
     readonly arch: typeof BuildArch.Type;
@@ -19,5 +21,13 @@ export const stageDesktopNativeSidecars = Effect.fn("stageDesktopNativeSidecars"
     yield* stagePackagedDesktopSupervisor(input);
     yield* stagePackagedCommandLineLauncher(input);
     yield* stagePackagedSshOwner(input);
+    if (input.platform === "mac") {
+      yield* stageMacFilePromiseNative({
+        repoRoot: input.repoRoot,
+        stageDesktopDir: input.stageDesktopDir,
+        arch: input.arch,
+        verbose: input.verbose,
+      });
+    }
   },
 );

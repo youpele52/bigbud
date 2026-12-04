@@ -1,3 +1,5 @@
+import { sshErrorToastData } from "../../remote/SshErrorDetailsDialog.store";
+import { recordThreadErrorSshDetails } from "../common/ThreadErrorBanner.sshDetails.store";
 import type { MessageId, NativeApi, ThreadId } from "@bigbud/contracts";
 
 import type { MaterializationAttempt } from "../../../stores/materialization/materializationLedger";
@@ -90,8 +92,16 @@ export async function handleChatSendFailure(input: {
       type: "error",
       title: "Could not send attachments",
       description: failureMessage,
+      data: sshErrorToastData(input.error, {
+        title: "Could not send attachments",
+        message: failureMessage,
+      }),
     });
-  } else sendInput.setThreadError(input.threadId, failureMessage);
+  } else {
+    // A refused send's SSH specifics show under the thread error's "Details".
+    recordThreadErrorSshDetails(input.threadId, failureMessage, input.error);
+    sendInput.setThreadError(input.threadId, failureMessage);
+  }
   if (sendInput.bootstrapSourceThreadId) {
     sendInput.clearBootstrapSourceThreadId(input.threadId);
   }

@@ -14,12 +14,9 @@ fn output(exit: i32, stderr: &str) -> process::Output {
 #[test]
 fn reports_success_and_explicit_connection_failure_for_the_probed_endpoint() {
     let decode = |exit, stderr: &str| super::decode(output(exit, stderr), "127.0.0.1", 2222);
-    assert_eq!(decode(0, ""), Ok(v1::ProofHealth { reachable: true }));
+    assert_eq!(decode(0, ""), Ok(v1::Health { reachable: true }));
     let refused = "ssh: connect to host 127.0.0.1 port 2222: Connection refused\n";
-    assert_eq!(
-        decode(255, refused),
-        Ok(v1::ProofHealth { reachable: false })
-    );
+    assert_eq!(decode(255, refused), Ok(v1::Health { reachable: false }));
     assert_eq!(
         decode(255, &refused.replace("2222", "2223")),
         Err(ErrorCode::TransportLost)

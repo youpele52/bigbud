@@ -50,7 +50,11 @@ describe("ssh error parsing", () => {
     };
     const message = `SSH host trust is required: ${JSON.stringify(challenge)}`;
     expect(getSshHostTrustChallenge(message)).toEqual(challenge);
-    expect(getSshAuthPrompt(message)).toEqual({ mode: "host-trust", label: message });
+    expect(getSshAuthPrompt(message)).toEqual({
+      mode: "host-trust",
+      label: message,
+      details: null,
+    });
     expect(getPasswordProtectedSshTargetLabel(message)).toBeNull();
     expect(getSshHostTrustChallenge("SSH host trust is required: invalid")).toBeNull();
     expect(getSshHostTrustChallenge('SSH host trust is required: {"challengeId":"a"}')).toBeNull();

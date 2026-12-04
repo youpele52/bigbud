@@ -63,10 +63,7 @@ impl Stage {
         }
     }
 
-    pub(super) fn begin(
-        &self,
-        binding: &v1::ProofWorkspaceWriteBinding,
-    ) -> Result<Vec<u8>, ErrorCode> {
+    pub(super) fn begin(&self, binding: &v1::WorkspaceWriteBinding) -> Result<Vec<u8>, ErrorCode> {
         let (root, path, body_bytes) = binding_operands(binding)?;
         let mut slot = self.slot.lock().map_err(|_| ErrorCode::OwnerUnavailable)?;
         expire(&mut slot, Instant::now());
@@ -94,7 +91,7 @@ impl Stage {
 
     pub(super) fn chunk(
         &self,
-        binding: &v1::ProofWorkspaceWriteBinding,
+        binding: &v1::WorkspaceWriteBinding,
         lease: &[u8],
         offset: usize,
         data: &[u8],
@@ -126,7 +123,7 @@ impl Stage {
 
     pub(super) fn commit(
         &self,
-        binding: &v1::ProofWorkspaceWriteBinding,
+        binding: &v1::WorkspaceWriteBinding,
         lease: &[u8],
     ) -> Result<(String, String, Vec<u8>), ErrorCode> {
         let lease = Lease::from_wire(lease).ok_or(ErrorCode::InvalidOperands)?;
@@ -150,7 +147,7 @@ impl Stage {
 
     pub(super) fn abort(
         &self,
-        binding: &v1::ProofWorkspaceWriteBinding,
+        binding: &v1::WorkspaceWriteBinding,
         lease: &[u8],
     ) -> Result<(), ErrorCode> {
         let lease = Lease::from_wire(lease).ok_or(ErrorCode::InvalidOperands)?;
@@ -171,7 +168,7 @@ impl Stage {
 }
 
 fn binding_operands(
-    binding: &v1::ProofWorkspaceWriteBinding,
+    binding: &v1::WorkspaceWriteBinding,
 ) -> Result<(String, String, usize), ErrorCode> {
     let body_bytes = binding.body_bytes.ok_or(ErrorCode::InvalidOperands)?;
     let body_bytes = usize::try_from(body_bytes).map_err(|_| ErrorCode::InvalidOperands)?;
@@ -202,9 +199,9 @@ fn expire(slot: &mut Slot, now: Instant) {
 impl Transport {
     pub(crate) fn begin_workspace_write(
         &self,
-        operand: &v1::ProofWorkspaceWriteBegin,
-    ) -> Result<v1::ProofWorkspaceWriteStage, ErrorCode> {
-        use v1::proof_workspace_write_stage::Outcome;
+        operand: &v1::WorkspaceWriteBegin,
+    ) -> Result<v1::WorkspaceWriteStage, ErrorCode> {
+        use v1::workspace_write_stage::Outcome;
         let binding = operand.binding.as_ref().ok_or(ErrorCode::InvalidOperands)?;
         super::validate_path(
             super::root_authority(self, &binding.workspace_root),
@@ -218,9 +215,9 @@ impl Transport {
 
     pub(crate) fn chunk_workspace_write(
         &self,
-        operand: &v1::ProofWorkspaceWriteChunk,
-    ) -> Result<v1::ProofWorkspaceWriteStage, ErrorCode> {
-        use v1::proof_workspace_write_stage::Outcome;
+        operand: &v1::WorkspaceWriteChunk,
+    ) -> Result<v1::WorkspaceWriteStage, ErrorCode> {
+        use v1::workspace_write_stage::Outcome;
         let binding = operand.binding.as_ref().ok_or(ErrorCode::InvalidOperands)?;
         super::validate_path(
             super::root_authority(self, &binding.workspace_root),
@@ -237,9 +234,9 @@ impl Transport {
 
     pub(crate) fn commit_workspace_write(
         &self,
-        operand: &v1::ProofWorkspaceWriteCommit,
-    ) -> Result<v1::ProofWorkspaceWriteStage, ErrorCode> {
-        use v1::proof_workspace_write_stage::Outcome;
+        operand: &v1::WorkspaceWriteCommit,
+    ) -> Result<v1::WorkspaceWriteStage, ErrorCode> {
+        use v1::workspace_write_stage::Outcome;
         let binding = operand.binding.as_ref().ok_or(ErrorCode::InvalidOperands)?;
         let root = super::validate_path(
             super::root_authority(self, &binding.workspace_root),
@@ -254,9 +251,9 @@ impl Transport {
 
     pub(crate) fn abort_workspace_write(
         &self,
-        operand: &v1::ProofWorkspaceWriteAbort,
-    ) -> Result<v1::ProofWorkspaceWriteStage, ErrorCode> {
-        use v1::proof_workspace_write_stage::Outcome;
+        operand: &v1::WorkspaceWriteAbort,
+    ) -> Result<v1::WorkspaceWriteStage, ErrorCode> {
+        use v1::workspace_write_stage::Outcome;
         let binding = operand.binding.as_ref().ok_or(ErrorCode::InvalidOperands)?;
         super::validate_path(
             super::root_authority(self, &binding.workspace_root),
@@ -269,8 +266,8 @@ impl Transport {
     }
 }
 
-fn stage(outcome: v1::proof_workspace_write_stage::Outcome) -> v1::ProofWorkspaceWriteStage {
-    v1::ProofWorkspaceWriteStage {
+fn stage(outcome: v1::workspace_write_stage::Outcome) -> v1::WorkspaceWriteStage {
+    v1::WorkspaceWriteStage {
         outcome: Some(outcome),
     }
 }
@@ -279,8 +276,8 @@ fn stage(outcome: v1::proof_workspace_write_stage::Outcome) -> v1::ProofWorkspac
 mod tests {
     use super::*;
 
-    fn binding(body_bytes: u32) -> v1::ProofWorkspaceWriteBinding {
-        v1::ProofWorkspaceWriteBinding {
+    fn binding(body_bytes: u32) -> v1::WorkspaceWriteBinding {
+        v1::WorkspaceWriteBinding {
             operation_id: "op-1".into(),
             workspace_root: "/fixture/root".into(),
             relative_path: "a.txt".into(),

@@ -361,13 +361,26 @@ fn hashed_pin_does_not_relax_private_file_checks() {
             Err(READ_ONLY)
         );
     };
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).expect("public file");
-    assert_read_only();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).expect("readable file");
+    assert!(
+        read(&path, LABEL)
+            .expect("0644 store is readable")
+            .is_some()
+    );
+    for mode in [0o664, 0o646] {
+        fs::set_permissions(&path, fs::Permissions::from_mode(mode)).expect("writable file");
+        assert_read_only();
+    }
     fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).expect("private file");
     let link = directory.0.join("hardlink");
     fs::hard_link(&path, &link).expect("hardlink");
     assert_read_only();
     fs::remove_file(link).expect("remove hardlink");
+    // U17: a readable `0755` directory is OpenSSH's common `~/.ssh` and stays usable.
     fs::set_permissions(&directory.0, fs::Permissions::from_mode(0o755)).expect("public directory");
-    assert_read_only();
+    assert!(read(&path, LABEL).expect("0755 directory").is_some());
+    for mode in [0o775, 0o757] {
+        fs::set_permissions(&directory.0, fs::Permissions::from_mode(mode)).expect("writable dir");
+        assert_read_only();
+    }
 }

@@ -4,7 +4,8 @@ import { createTerminalSubmitDetector } from "../activity/terminalSubmitDetector
 import { TerminalWorkSignalReader } from "../activity/terminalWorkSignalReader.ts";
 import type { TerminalSessionState } from "./Manager.types.ts";
 
-export type TerminalWorkSink = Pick<TerminalActivityShape, "submit" | "finished">;
+export type TerminalWorkSink = Pick<TerminalActivityShape, "submit" | "finished"> &
+  Partial<Pick<TerminalActivityShape, "agentStatus">>;
 
 interface SessionSignals {
   readonly epoch: number;
@@ -19,7 +20,12 @@ interface SessionSignals {
  * OSC 133 / agent markers in output, and the process-poll fallback while no shell integration
  * marker has been seen. State is per runtime epoch, so a restart starts clean.
  */
-export function makeTerminalWorkSignals(sink: TerminalWorkSink | undefined, now = Date.now) {
+export function makeTerminalWorkSignals(
+  sink: TerminalWorkSink | undefined,
+  now = Date.now,
+  /** True while a structured launch owns completion for the pane; legacy markers then drop. */
+  structuredOwnsCompletion: (session: TerminalSessionState) => boolean = () => false,
+) {
   const states = new WeakMap<TerminalSessionState, SessionSignals>();
   const stateFor = (session: TerminalSessionState) => {
     const existing = states.get(session);
@@ -44,7 +50,12 @@ export function makeTerminalWorkSignals(sink: TerminalWorkSink | undefined, now 
     /** Observes output (never modifies it); returns work to report, or nothing on the hot path. */
     output: (session: TerminalSessionState, data: string): Effect.Effect<void> | undefined => {
       if (!sink) return undefined;
-      const signals = stateFor(session).reader.receive(data);
+      const received = stateFor(session).reader.receive(data);
+      const signals =
+        received.some((signal) => signal.source === "agent-hook") &&
+        structuredOwnsCompletion(session)
+          ? received.filter((signal) => signal.source !== "agent-hook")
+          : received;
       return signals.length === 0
         ? undefined
         : Effect.forEach(

@@ -24,6 +24,7 @@ import { readNativeApi } from "../rpc/nativeApi";
 import { PendingApprovalCoordinator } from "../notifications/pendingApprovalCoordinator";
 import { TaskCompletionNotifications } from "../notifications/taskCompletion";
 import { TerminalFinishedNotifications } from "../notifications/terminalFinished";
+import { TerminalAgentStatusNotifications } from "../notifications/terminalAgentStatus";
 import { useStore } from "../stores/main";
 import { ServerStateBootstrap } from "./-__root.bootstrap";
 import { EventRouter } from "./-__root.logic";
@@ -133,6 +134,7 @@ export function RootRouteView() {
         <PendingApprovalCoordinator />
         <TaskCompletionNotifications />
         <TerminalFinishedNotifications />
+        <TerminalAgentStatusNotifications />
         <TerminalCloseConfirmation />
         <SshLegacyDrainConsentHost />
         <SshOwnerFenceNotice />

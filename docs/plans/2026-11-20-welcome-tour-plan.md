@@ -1,8 +1,10 @@
 # First-launch welcome tour plan
 
+> **Status: Implemented** (28 November 2026). The first-launch welcome tour landed in `bb9c04516a` and shipped with the v0.4.0 release work (`f53db44b3c`).
+
 | Field                | Value                                                                                                                  |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Status               | Ready for implementation. Steps, audience and rules were decided by the user.                                          |
+| Status               | Implemented (see the status note above).                                                                               |
 | Created              | 2026-11-20                                                                                                             |
 | Project root         | `/Users/youpele/DevWorld/bigbud`                                                                                       |
 | Inspected branch/SHA | `dev` @ `b801019eb0`                                                                                                   |

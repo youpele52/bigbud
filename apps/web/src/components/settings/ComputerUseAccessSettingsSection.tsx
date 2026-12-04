@@ -59,7 +59,7 @@ export function ComputerUseAccessSettingsSection() {
     mutationFn: async () => {
       const bridge = window.desktopBridge;
       if (!bridge?.installComputerUseRuntime) {
-        throw new Error("Computer Use runtime installation is only available in the desktop app.");
+        throw new Error("Computer Use driver installation is only available in the desktop app.");
       }
       return bridge.installComputerUseRuntime();
     },
@@ -68,7 +68,7 @@ export function ComputerUseAccessSettingsSection() {
       void queryClient.invalidateQueries(desktopComputerUsePermissionsQueryOptions());
       toastManager.add({
         type: result.ok ? "success" : "error",
-        title: result.ok ? "Computer Use runtime ready" : "Computer Use install failed",
+        title: result.ok ? "Computer Use driver ready" : "Computer Use install failed",
         description: result.status.message
           ? normalizeComputerUsePermissionMessage(result.status.message)
           : undefined,
@@ -277,8 +277,8 @@ export function ComputerUseAccessSettingsSection() {
       </SettingsRow>
 
       <SettingsRow
-        title="Runtime"
-        description="Desktop computer-use actions rely on the Cua driver runtime."
+        title="Driver"
+        description="Desktop computer-use actions rely on the Cua driver."
         status={
           status ? (
             <div className="space-y-1">
@@ -311,7 +311,7 @@ export function ComputerUseAccessSettingsSection() {
               ) : null}
             </div>
           ) : statusQuery.isLoading ? (
-            "Checking runtime status."
+            "Checking driver status."
           ) : (
             "Unavailable."
           )

@@ -17,6 +17,11 @@ import {
   observeTerminalServerRun,
 } from "../stores/terminal/terminal.store.serverRun";
 import { useTerminalStateStore } from "../stores/terminal/terminal.store";
+import {
+  applyTerminalAgentStatus,
+  resetTerminalAgentStatuses,
+} from "../stores/terminal/terminalAgentStatus.store";
+import { emitTerminalWorkResubscribe } from "../notifications/terminalWorkEvents";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { getServerConfig, onWelcome } from "../rpc/serverState";
 import { wsConnectionStatusAtom } from "../rpc/wsConnectionState";
@@ -54,11 +59,19 @@ export function subscribeGlobalTerminalState(input: {
         // Older queued activity must not be applied after authoritative absence reconciliation.
         flush();
         input.reconcileInventory(inventory);
+        if (input.applyWork) emitTerminalWorkResubscribe("complete");
       },
       ...(input.applyWork
         ? {
             onWork: (item: TerminalWorkActivity) => {
-              if (!disposed) input.applyWork?.(item);
+              if (disposed) return;
+              applyTerminalAgentStatus(item);
+              input.applyWork?.(item);
+            },
+            // The server replays current agent status on every subscription start.
+            onResubscribe: () => {
+              emitTerminalWorkResubscribe("start");
+              resetTerminalAgentStatuses();
             },
           }
         : {}),

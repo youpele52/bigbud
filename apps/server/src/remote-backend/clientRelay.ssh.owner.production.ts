@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { connect, type Socket } from "node:net";
 
-import type { ClientRelayLeaseState } from "../ssh/sshOwnerPickerProof.codec.backend.ts";
+import type { ClientRelayLeaseState } from "../ssh/sshOwnerClient.codec.backend.ts";
 import type { SshOwnerProductionRegistration } from "../ssh/sshOwnerProductionRegistry.ts";
 import type {
   ClientRelayOwnerExit,
@@ -89,7 +89,7 @@ export function makeProductionClientRelayOwner(
       if (!live) throw new Error("The SSH owner is not running.");
       const descriptor = await live.descriptorFor(request.executionTargetId);
       signal.throwIfAborted();
-      const bound = live.handle.target(descriptor);
+      const bound = live.handle.target(descriptor, { signal });
       const lease = randomBytes(32);
       const close = () =>
         Promise.race([

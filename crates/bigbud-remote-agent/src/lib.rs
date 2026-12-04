@@ -7,9 +7,21 @@ pub mod resource_cleanup;
 pub mod search;
 pub mod state;
 pub mod supervisor;
+pub mod terminal_hook_install;
+pub mod terminal_hook_install_opencode;
+pub mod terminal_hook_owner;
+#[cfg(unix)]
+pub mod terminal_hook_relay;
+#[cfg(unix)]
+pub mod terminal_hook_remote;
+/// Agent hooks for this host's PTYs; also named on non-Unix hosts, where it is never advertised.
+pub const AGENT_STATUS_CAPABILITY: &str = "terminal.agent-status";
 pub mod terminal_policy;
+
 pub mod terminal_screen;
 pub mod terminal_spool;
+#[cfg(unix)]
+pub mod transfer;
 pub mod workspace;
 
 mod session;
@@ -18,6 +30,11 @@ pub use session::{
     AgentSession, PreparedOsIndexSearch, PreparedProcess, PreparedPtyControl, PreparedSearch,
     PreparedWorkspaceWatch, ProcessJob, SessionError, is_pty_control, protocol_error_frame,
     workspace_watch_event_frame,
+};
+#[cfg(unix)]
+pub use session::{
+    PreparedTransferFile, PreparedTransferOpen, TransferFilePreparation, TransferOpenCompletion,
+    TransferOpenPreparation,
 };
 pub mod identity;
 pub mod inspect_local;

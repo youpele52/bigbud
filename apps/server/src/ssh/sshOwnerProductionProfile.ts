@@ -21,7 +21,12 @@ import type { SshOwnerProfile } from "./sshOwnerProductionArtifact.ts";
  * @module sshOwnerProductionProfile
  */
 
-export const SSH_OWNER_PROFILE_BINDING_SCHEMA = "bigbud.ssh-owner.production-profile.v1";
+/**
+ * v2 leaves the device number out of the preimage: macOS APFS renumbers
+ * `st_dev` across reboots, which made every saved binding foreign after a
+ * restart. The mount-boundary check stays as a live comparison.
+ */
+export const SSH_OWNER_PROFILE_BINDING_SCHEMA = "bigbud.ssh-owner.production-profile.v2";
 export const SSH_OWNER_PROFILE_BINDING_PREFIX = "bbso1";
 export const SSH_OWNER_PROFILE_BINDING_ENV = "BIGBUD_SSH_OWNER_PROFILE_BINDING";
 
@@ -56,6 +61,7 @@ export interface SshOwnerProfileBinding {
   readonly kind: SshOwnerProfile;
   /** Canonical, absolute state directory the binding names. */
   readonly stateDirectory: string;
+  /** Diagnostic only: compared live for the mount boundary, never hashed (v2). */
   readonly device: string;
   readonly inode: string;
   readonly digest: Buffer;
@@ -67,11 +73,6 @@ export interface DeriveSshOwnerProfileBindingInput {
   readonly kind: SshOwnerProfile;
   readonly stateDirectory: string;
   readonly environment?: NodeJS.ProcessEnv;
-  /**
-   * The existing dev-fixture gate (`isSshOwnerDevFixtureSelected`). Production
-   * callers pass its live answer; only a gated dev build may use the env value.
-   */
-  readonly devFixtureGate?: boolean;
 }
 
 const isKind = (value: string): value is SshOwnerProfile =>
@@ -98,21 +99,19 @@ export function parseSshOwnerProfileBinding(
   return isKind(kind) && digest ? { kind, digest } : undefined;
 }
 
-const digestFor = (kind: SshOwnerProfile, stateDirectory: string, device: string, inode: string) =>
+const digestFor = (kind: SshOwnerProfile, stateDirectory: string, inode: string) =>
   createHash("sha256")
-    .update(
-      [SSH_OWNER_PROFILE_BINDING_SCHEMA, kind, stateDirectory, device, inode].join("\0"),
-      "utf8",
-    )
+    .update([SSH_OWNER_PROFILE_BINDING_SCHEMA, kind, stateDirectory, inode].join("\0"), "utf8")
     .digest();
 
 /** Pure preimage used by both tests and derivation; the native owner recomputes it. */
 export const sshOwnerProfileDigest = digestFor;
 
 /**
- * Canonical state-directory identity. The device/inode pair makes the binding
- * name one filesystem object, and the device comparison refuses a state
- * directory that crosses an unexpected mount boundary from its parent.
+ * Canonical state-directory identity. The canonical path plus inode name one
+ * filesystem object; the device number is compared live (parent vs directory)
+ * to refuse an unexpected mount boundary, but never hashed, because it is not
+ * stable across reboots.
  */
 function readStateIdentity(stateDirectory: string) {
   if (!isAbsolute(stateDirectory) || normalize(stateDirectory) !== stateDirectory) {
@@ -199,30 +198,8 @@ function readStateIdentity(stateDirectory: string) {
 export function deriveSshOwnerProfileBinding(
   input: DeriveSshOwnerProfileBindingInput,
 ): SshOwnerProfileBinding {
-  const environment = input.environment ?? process.env;
   const identity = readStateIdentity(input.stateDirectory);
-  const fixture = input.devFixtureGate === true && input.kind === "desktop-dev";
-  if (fixture) {
-    const override = environment[SSH_OWNER_PROFILE_BINDING_ENV];
-    if (override !== undefined && override.length > 0) {
-      const parsed = parseSshOwnerProfileBinding(override);
-      if (!parsed || parsed.kind !== input.kind) {
-        throw new SshOwnerProfileError(
-          "owner-profile-unavailable",
-          "The development SSH owner fixture profile binding is malformed.",
-        );
-      }
-      return {
-        kind: parsed.kind,
-        stateDirectory: identity.canonical,
-        device: identity.device,
-        inode: identity.inode,
-        digest: parsed.digest,
-        text: encodeSshOwnerProfileBinding(parsed.kind, identity.canonical, parsed.digest),
-      };
-    }
-  }
-  const digest = digestFor(input.kind, identity.canonical, identity.device, identity.inode);
+  const digest = digestFor(input.kind, identity.canonical, identity.inode);
   return {
     kind: input.kind,
     stateDirectory: identity.canonical,

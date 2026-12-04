@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeSqlitePersistenceLive } from "../persistence/Layers/Sqlite.ts";
 import type { SshOwnerProductionProfile } from "./sshOwnerProductionClient.launch.ts";
 import { resolveSshOwnerLaunchFacts } from "./sshOwnerProductionClient.launch.ts";
-import { pickerProofLaunchArgs } from "./sshOwnerPickerProof.client.args.ts";
+import { sshOwnerClientLaunchArgs } from "./sshOwnerClient.client.args.ts";
 import { startOrAttachSshOwnerProduction } from "./sshOwnerProductionClient.ts";
 import {
   killIfAlive,
@@ -97,6 +97,7 @@ describe("production SSH owner launch mode", () => {
     const fixture = await makeProductionFixture();
     cleanup.push(fixture.dispose);
     vi.stubEnv("BIGBUD_SSH_OWNER_PICKER_PROOF", "1");
+    vi.stubEnv("SSH_AUTH_SOCK", "");
     const path = await fixture.fakeOwner("success");
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
@@ -163,7 +164,7 @@ describe("production SSH owner launch mode", () => {
     };
     const facts = resolveSshOwnerLaunchFacts(profile);
     expect(facts.opencodeV2Service).toEqual({ binaryPath: "/opt/opencode-v2" });
-    const argv = pickerProofLaunchArgs(
+    const argv = sshOwnerClientLaunchArgs(
       {
         binary: "/opt/bigbud-ssh-owner",
         lockFile: facts.lockFile,

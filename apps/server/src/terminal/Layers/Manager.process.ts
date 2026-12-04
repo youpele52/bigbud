@@ -1,6 +1,7 @@
 import { hasUnconfirmedDirectShell } from "./Manager.shell.direct.policy";
 import { makeInactiveSessionEviction } from "./Manager.process.eviction.ts";
 import { makeTerminalIdleWorkTracker } from "./Manager.idleWork.ts";
+import { remoteHookOwnsCompletion } from "./Manager.agentHooks.remote.ts";
 import { makeTerminalWorkSignals } from "./Manager.workSignals.ts";
 import { resolveOwnedPtyRuntime } from "./OwnedPtyRuntime.resolve.ts";
 import { type TerminalEvent } from "@bigbud/contracts";
@@ -92,6 +93,12 @@ export const makeTerminalManagerWithOptions = Effect.fn("makeTerminalManagerWith
     const terminalEventListeners = new Set<(event: TerminalEvent) => Effect.Effect<void>>();
     const workerScope = yield* Scope.make("sequential");
     yield* Effect.addFinalizer(() => Scope.close(workerScope, Exit.void));
+    if (options.terminalHookLifecycle)
+      yield* Effect.addFinalizer(() =>
+        Effect.promise(() => options.terminalHookLifecycle!.close()).pipe(
+          Effect.ignoreCause({ log: true }),
+        ),
+      );
 
     const acquireWorktreeLease = (input: {
       runtimePathIdentity?: import("./Manager.types").RuntimePathIdentity | undefined;
@@ -120,7 +127,17 @@ export const makeTerminalManagerWithOptions = Effect.fn("makeTerminalManagerWith
       sessionsForThread(threadId).pipe(
         Effect.map((sessions) => idleWork.refreshThread(threadId, sessions)),
       );
-    const workSignals = makeTerminalWorkSignals(options.workSink);
+    const workSignals = makeTerminalWorkSignals(
+      options.workSink,
+      Date.now,
+      (session) =>
+        remoteHookOwnsCompletion(session) ||
+        (options.terminalHookLifecycle?.hasStructuredLaunch?.(
+          session.threadId,
+          session.terminalId,
+        ) ??
+          false),
+    );
     const publishEvent = (event: TerminalEvent) =>
       Effect.gen(function* () {
         if (event.type !== "output") yield* refreshThreadIdleWork(event.threadId);
@@ -209,6 +226,9 @@ export const makeTerminalManagerWithOptions = Effect.fn("makeTerminalManagerWith
       directShellOwners: options.directShellOwners,
       workSignals,
       shellIntegrationEnv: options.shellIntegrationEnv,
+      remoteAgentHookFiles: options.remoteAgentHookFiles,
+      workSink: options.workSink,
+      terminalHookLifecycle: options.terminalHookLifecycle,
       hostHub: host.hub,
     };
 

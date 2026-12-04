@@ -184,4 +184,41 @@ describe("terminal status toasts", () => {
     expect(toastManager.close).toHaveBeenCalledWith("toast-1");
     toasts.dispose();
   });
+
+  it("names an SSH workspace's host in a terminal startup failure", () => {
+    const toasts = new TerminalViewportToasts(threadId);
+    toasts.update(
+      state({
+        inputEnabled: false,
+        startupFailed: true,
+        hostName: "CAESAR",
+        deliveryError: "The SSH connection did not become ready in time.",
+      }),
+    );
+    expect(toastManager.add).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Terminal 1 on CAESAR: terminal startup failed" }),
+    );
+    toasts.dispose();
+  });
+
+  it("offers Show details for an SSH delivery error with specifics, keeping the thread scope", () => {
+    const toasts = new TerminalViewportToasts(threadId);
+    toasts.update(
+      state({
+        inputEnabled: false,
+        deliveryError: "The SSH connection failed. Open Details for the SSH output.",
+        deliveryErrorDetails: { raw: "Permission denied (publickey)." },
+        executionTargetId: "ssh:host=box",
+      }),
+    );
+    const options = vi.mocked(toastManager.add).mock.calls.at(-1)![0];
+    expect(options.data).toMatchObject({
+      threadId,
+      secondaryAction: { label: "Show details" },
+    });
+    toasts.update(state({ inputEnabled: false, deliveryError: "Typing was paused." }));
+    const plain = vi.mocked(toastManager.update).mock.calls.at(-1)![1];
+    expect(plain.data?.secondaryAction).toBeUndefined();
+    toasts.dispose();
+  });
 });

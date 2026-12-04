@@ -8,8 +8,7 @@ import type {
 import {
   deriveThreadRecoveryNotice,
   observeTurnStartRequest,
-  RECONNECTING_NOTICE_DELAY_MS,
-  RECOVERED_NOTICE_VISIBLE_MS,
+  FRESH_SESSION_NOTICE_VISIBLE_MS,
 } from "./ThreadRecoveryNotice.logic";
 import type { ServerTurnFailure } from "./ThreadRecoveryNotice.failure";
 
@@ -56,29 +55,19 @@ describe("deriveThreadRecoveryNotice", () => {
     expect(derive(null, 60_000)).toEqual({ notice: null, nextChangeInMs: null });
   });
 
-  it("shows blue Reconnecting after 5 s measured on the browser clock only", () => {
-    expect(RECONNECTING_NOTICE_DELAY_MS).toBe(5_000);
-    expect(derive(request(), 4_999)).toEqual({ notice: null, nextChangeInMs: 1 });
-    const shown = derive(request(), 5_000).notice;
-    expect(shown).toMatchObject({ kind: "reconnecting", tone: "info", title: "Reconnecting…" });
-  });
-
-  it("shows Reconnecting immediately once the server reports a recovery step", () => {
-    const steps = [{ step: "revive", outcome: "started" }];
-    const shown = derive(request("pending", steps), 1_000).notice;
-    expect(shown).toMatchObject({ kind: "reconnecting", tone: "info" });
-    expect(shown?.description).toContain("Reconnecting to the provider session");
-  });
-
-  it("turns green when the turn starts after a visible wait, then hides", () => {
-    expect(derive(request("started"), 8_000, { settledAfterMs: 7_000 })).toMatchObject({
-      notice: { kind: "recovered", tone: "success", title: "Reconnected" },
-      nextChangeInMs: RECOVERED_NOTICE_VISIBLE_MS - 1_000,
-    });
-    const hidden = derive(request("started"), 7_000 + RECOVERED_NOTICE_VISIBLE_MS, {
-      settledAfterMs: 7_000,
-    });
-    expect(hidden.notice).toBeNull();
+  it("does not schedule or show a banner for slow starts or in-place recovery", () => {
+    const hidden = { notice: null, nextChangeInMs: null };
+    expect(derive(request(), 1_000)).toEqual(hidden);
+    expect(derive(request(), 6_000)).toEqual(hidden);
+    expect(derive(request("pending", [{ step: "revive", outcome: "started" }]), 1_000)).toEqual(
+      hidden,
+    );
+    expect(derive(request("started"), 8_000, { settledAfterMs: 7_000 })).toEqual(hidden);
+    expect(
+      derive(request("started", [{ step: "revive", outcome: "succeeded" }]), 1_500, {
+        settledAfterMs: 1_000,
+      }),
+    ).toEqual(hidden);
   });
 
   it("turns amber when recovery fell back to a fresh session with transcript replay", () => {
@@ -86,22 +75,30 @@ describe("deriveThreadRecoveryNotice", () => {
       { step: "revive", outcome: "failed" },
       { step: "fresh-replay", outcome: "succeeded" },
     ];
+    const started = request("started", steps);
+    expect(derive(started, 1_500, { settledAfterMs: 1_000 })).toEqual({
+      notice: expect.objectContaining({
+        kind: "degraded",
+        tone: "warning",
+        canContinueInNewThread: false,
+      }),
+      nextChangeInMs: FRESH_SESSION_NOTICE_VISIBLE_MS - 500,
+    });
     expect(
-      derive(request("started", steps), 1_500, { settledAfterMs: 1_000 }).notice,
-    ).toMatchObject({ kind: "degraded", tone: "warning" });
+      derive(started, 1_000 + FRESH_SESSION_NOTICE_VISIBLE_MS, { settledAfterMs: 1_000 }),
+    ).toEqual({ notice: null, nextChangeInMs: null });
   });
 
-  it("turns red when the start fails after a visible wait and stays until the next request", () => {
-    const failed = derive(request("failed"), 600_000, { settledAfterMs: 6_000 });
-    expect(failed.notice).toMatchObject({ kind: "failed", tone: "error" });
-  });
-
-  it("offers continuing in a new thread while reconnecting or after a failure", () => {
-    expect(derive(request(), 5_000).notice?.canContinueInNewThread).toBe(true);
-    const failed = derive(request("failed"), 7_000, { settledAfterMs: 6_000 });
-    expect(failed.notice?.canContinueInNewThread).toBe(true);
-    const started = derive(request("started"), 8_000, { settledAfterMs: 7_000 });
-    expect(started.notice?.canContinueInNewThread).toBe(false);
+  it("keeps the failure banner and new-thread action after a slow start fails", () => {
+    const failed = derive(request("failed"), 600_000, { settledAfterMs: 5_000 });
+    expect(failed).toEqual({
+      notice: expect.objectContaining({
+        kind: "failed",
+        tone: "error",
+        canContinueInNewThread: true,
+      }),
+      nextChangeInMs: null,
+    });
   });
 
   it("shows a fork-only failure from server state alone, so it survives a reload", () => {

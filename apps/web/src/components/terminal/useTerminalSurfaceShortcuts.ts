@@ -9,11 +9,22 @@ export function useTerminalSurfaceShortcuts(input: {
   surface: RefObject<HTMLElement | null>;
   keybindings: ResolvedKeybindingsConfig;
   activeTerminalId: string;
+  terminalIds: ReadonlyArray<string>;
+  openCloseMenu: () => void;
   split: (direction?: TerminalSplitDirection) => void;
   create: () => void;
   close: (terminalId: string) => void;
 }) {
-  const { surface, keybindings, activeTerminalId, split, create, close } = input;
+  const {
+    surface,
+    keybindings,
+    activeTerminalId,
+    terminalIds,
+    openCloseMenu,
+    split,
+    create,
+    close,
+  } = input;
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
       if (
@@ -37,9 +48,16 @@ export function useTerminalSurfaceShortcuts(input: {
       if (command === "terminal.split" || command === "terminal.splitDown") {
         split(command === "terminal.splitDown" ? "down" : "right");
       } else if (command === "terminal.new") create();
-      else close(activeTerminalId);
+      else {
+        const focusedPaneId =
+          document.activeElement?.closest<HTMLElement>("[data-terminal-pane-id]")?.dataset
+            .terminalPaneId;
+        if (focusedPaneId && terminalIds.includes(focusedPaneId)) close(focusedPaneId);
+        else if (terminalIds.length === 1) close(activeTerminalId);
+        else openCloseMenu();
+      }
     };
     window.addEventListener("keydown", handle, { capture: true });
     return () => window.removeEventListener("keydown", handle, { capture: true });
-  }, [surface, keybindings, activeTerminalId, split, create, close]);
+  }, [surface, keybindings, activeTerminalId, terminalIds, openCloseMenu, split, create, close]);
 }

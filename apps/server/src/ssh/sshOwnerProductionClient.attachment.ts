@@ -3,8 +3,9 @@ import { constants } from "node:fs";
 import { lstat, mkdir, open, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
 import { isAbsolute, join, normalize } from "node:path";
 
-import { PROOF_TOKEN_BYTES } from "./sshOwnerPickerProof.codec.ts";
+import { PROOF_TOKEN_BYTES } from "./sshOwnerClient.codec.ts";
 import { SshOwnerClientError } from "./sshOwnerProductionClient.errors.ts";
+import { currentSshOwnerBootId, gateFromEarlierBoot } from "./sshOwnerProductionClient.gateBoot.ts";
 
 /**
  * Private profile files that make attach-or-spawn single-owner: the attach
@@ -162,6 +163,23 @@ export async function clearSshOwnerAttachmentDescriptor(
 /** A fresh 32-byte attachment capability for one owner profile. */
 export const newSshOwnerAttachCapability = () => randomBytes(PROOF_TOKEN_BYTES);
 
+function parseGate(text: string | undefined): {
+  readonly pid?: number;
+  readonly startedAt?: number;
+  readonly bootId?: string;
+} {
+  try {
+    const parsed = JSON.parse(text ?? "{}") as Record<string, unknown>;
+    return {
+      ...(typeof parsed.pid === "number" ? { pid: parsed.pid } : {}),
+      ...(typeof parsed.startedAt === "number" ? { startedAt: parsed.startedAt } : {}),
+      ...(typeof parsed.bootId === "string" ? { bootId: parsed.bootId } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
 const pidAlive = (pid: number) => {
   try {
     process.kill(pid, 0);
@@ -173,8 +191,8 @@ const pidAlive = (pid: number) => {
 
 /**
  * Serializes spawn decisions across backend restarts. Attach happens before this
- * gate, so a live owner is never blocked; a stale gate from a crashed backend is
- * reclaimed only when its recorded PID is gone.
+ * gate, so a live owner is never blocked. A stale gate is reclaimed when its recorded
+ * PID is gone or when it was written during an earlier boot (its PID may be reused).
  */
 export async function acquireSshOwnerLaunchGate(
   directory: string,
@@ -189,7 +207,15 @@ export async function acquireSshOwnerLaunchGate(
         constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY,
         0o600,
       );
-      await file.writeFile(JSON.stringify({ pid: process.pid, lockFile, startedAt: Date.now() }));
+      const bootId = currentSshOwnerBootId();
+      await file.writeFile(
+        JSON.stringify({
+          pid: process.pid,
+          lockFile,
+          startedAt: Date.now(),
+          ...(bootId === undefined ? {} : { bootId }),
+        }),
+      );
       await file.close();
       return async () => {
         await rm(gateFile, { force: true });
@@ -203,20 +229,17 @@ export async function acquireSshOwnerLaunchGate(
         );
       }
       const current = await readFile(gateFile, "utf8").catch(() => undefined);
-      let pid: number | undefined;
-      try {
-        const parsed = JSON.parse(current ?? "{}") as { pid?: unknown };
-        pid = typeof parsed.pid === "number" ? parsed.pid : undefined;
-      } catch {
-        pid = undefined;
-      }
-      if (pid !== undefined && pidAlive(pid)) {
+      const gate = parseGate(current);
+      if (gate.pid !== undefined && !gateFromEarlierBoot(gate) && pidAlive(gate.pid)) {
         throw new SshOwnerClientError(
           "second-owner-refused",
           "Another backend already owns this profile's SSH owner launch gate.",
         );
       }
-      await rm(gateFile, { force: true });
+      // Remove only the gate judged stale: another backend may have replaced it since.
+      if ((await readFile(gateFile, "utf8").catch(() => undefined)) === current) {
+        await rm(gateFile, { force: true });
+      }
     }
   }
   throw new SshOwnerClientError(

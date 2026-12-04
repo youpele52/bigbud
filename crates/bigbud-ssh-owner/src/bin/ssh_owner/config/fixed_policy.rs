@@ -49,7 +49,6 @@ pub(super) fn is_fixed_policy(directive: Directive, value: &str) -> bool {
         | CheckHostIP
         | ControlMaster
         | ControlPersist
-        | ForwardAgent
         | ForwardX11
         | ForwardX11Trusted
         | HostbasedAuthentication
@@ -131,4 +130,16 @@ pub(super) fn is_inert(directive: Directive) -> bool {
             | RemoteForward
             | DynamicForward
     )
+}
+
+/// A boolean directive: only `yes` or `no`. Any other value (for example a
+/// `ForwardAgent` socket path or environment variable) is refused.
+pub(super) fn yes_no(value: &str) -> Result<bool, ErrorCode> {
+    if value.eq_ignore_ascii_case("yes") {
+        Ok(true)
+    } else if value.eq_ignore_ascii_case("no") {
+        Ok(false)
+    } else {
+        Err(UNSUPPORTED)
+    }
 }

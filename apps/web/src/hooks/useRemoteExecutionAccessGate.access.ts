@@ -1,3 +1,4 @@
+import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails";
 import { isRemoteExecutionTargetId } from "../components/sidebar/Sidebar.remoteWorkspaces.logic";
 import { toastManager } from "../components/ui/toast";
 import {
@@ -47,6 +48,7 @@ export function openRemoteExecutionAuthDialog(input: {
   readonly unavailableTitle?: string;
   readonly authMode: RemoteExecutionAuthMode;
   readonly promptLabel: string;
+  readonly promptDetails?: SshErrorDetails | null;
 }): boolean {
   if (!input.onVerified) {
     return false;
@@ -61,6 +63,7 @@ export function openRemoteExecutionAuthDialog(input: {
     },
     authMode: input.authMode,
     promptLabel: input.promptLabel,
+    promptDetails: input.promptDetails ?? null,
   });
 }
 
@@ -69,6 +72,7 @@ function promptRemoteExecutionAuth(
   input: EnsureRemoteExecutionTargetAccessInput & { readonly executionTargetId: string },
   authMode: RemoteExecutionAuthMode,
   promptLabel: string,
+  promptDetails?: SshErrorDetails | null,
 ) {
   const opened = openRemoteExecutionAuthDialog({
     executionTargetId: input.executionTargetId,
@@ -77,6 +81,7 @@ function promptRemoteExecutionAuth(
     ...(input.unavailableTitle ? { unavailableTitle: input.unavailableTitle } : {}),
     authMode,
     promptLabel,
+    promptDetails: promptDetails ?? null,
   });
   if (!opened && !isRemoteExecutionAuthPendingFor(input.executionTargetId)) {
     toastManager.add({
@@ -137,7 +142,23 @@ export async function beginRemoteExecutionTargetAccessCheck(
   }
 
   if (check?.status === "auth_required" && check.authMode !== null && check.promptLabel !== null) {
-    promptRemoteExecutionAuth({ ...input, executionTargetId }, check.authMode, check.promptLabel);
+    promptRemoteExecutionAuth(
+      { ...input, executionTargetId },
+      check.authMode,
+      check.promptLabel,
+      check.details,
+    );
+    return false;
+  }
+
+  // The check found the target user-disconnected (on the server or in its SSH owner): offer Connect.
+  if (
+    blockDisconnectedRemoteExecutionTarget({
+      executionTargetId,
+      onConnected: () =>
+        beginRemoteExecutionTargetAccessCheck({ ...input, resumeOnUnlockOnly: false }),
+    })
+  ) {
     return false;
   }
 
@@ -177,7 +198,12 @@ export async function ensureRemoteExecutionTargetAccess(
 
   const check = readRemoteExecutionCheck(executionTargetId);
   if (check?.status === "auth_required" && check.authMode !== null && check.promptLabel !== null) {
-    promptRemoteExecutionAuth({ ...input, executionTargetId }, check.authMode, check.promptLabel);
+    promptRemoteExecutionAuth(
+      { ...input, executionTargetId },
+      check.authMode,
+      check.promptLabel,
+      check.details,
+    );
     return false;
   }
   if (check?.status === "error") {

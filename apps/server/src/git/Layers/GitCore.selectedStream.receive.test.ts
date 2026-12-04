@@ -11,11 +11,10 @@ import {
   ProjectionProjectRepository,
   type ProjectionProjectRepositoryShape,
 } from "../../persistence/Services/ProjectionProjects.ts";
-import { activateDevSshOwner } from "../../ssh/sshOwnerDevMode.fixture.ts";
 import type {
   GitReceiveApproval,
   GitReceiveState,
-} from "../../ssh/sshOwnerPickerProof.codec.gitReceive.ts";
+} from "../../ssh/sshOwnerClient.codec.gitReceive.ts";
 import type { SshOwnerProductionRegistration } from "../../ssh/sshOwnerProductionRegistry.ts";
 import type { ExecuteGitInput } from "../Services/GitCore.ts";
 import { makeGitHelpers } from "./GitCoreExecutor.ts";
@@ -136,7 +135,6 @@ function fakeOwner(root: string) {
 describe("U15 production push through the owner receive lease", () => {
   let root: string;
   beforeEach(() => {
-    activateDevSshOwner();
     root = mkdtempSync(join(tmpdir(), "bbrecv-"));
   });
   afterEach(() => rmSync(root, { recursive: true, force: true }));

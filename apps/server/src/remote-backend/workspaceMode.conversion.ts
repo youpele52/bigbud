@@ -28,7 +28,19 @@ export type WorkspaceBusyProbe = () => Promise<
 export type WorkspaceModeConversionOutcome =
   | { readonly kind: "converted"; readonly record: WorkspaceModeRecord }
   | { readonly kind: "already"; readonly record: WorkspaceModeRecord }
-  | { readonly kind: "refused"; readonly reason: string };
+  | {
+      readonly kind: "refused";
+      readonly code: WorkspaceModeConversionRefusal;
+      readonly reason: string;
+    };
+
+/** Why a conversion was refused; the RPC carries it as its typed error code. */
+export type WorkspaceModeConversionRefusal =
+  | "unsupported"
+  | "not-holder"
+  | "busy"
+  | "changed"
+  | "unavailable";
 
 const modeLabel = (mode: WorkspaceRuntimeMode) =>
   mode === "laptop-runtime"
@@ -47,6 +59,7 @@ export async function convertWorkspaceMode(input: {
   if (inspection.kind === "unsupported")
     return {
       kind: "refused",
+      code: "unsupported",
       reason: `This host cannot hold workspace mode reservations (${inspection.reason}).`,
     };
   const current = inspection.current;
@@ -54,12 +67,14 @@ export async function convertWorkspaceMode(input: {
   if (current !== null && current.mode !== input.requesterMode)
     return {
       kind: "refused",
+      code: "not-holder",
       reason: `Only the backend that uses this folder in ${modeLabel(current.mode)} mode can convert it.`,
     };
   const busy = await input.isBusy();
   if (busy.busy)
     return {
       kind: "refused",
+      code: "busy",
       reason: `Conversion needs this folder to be idle: ${busy.reason} Stop running turns and close terminals for it, then retry.`,
     };
   const next: WorkspaceModeRecord = {
@@ -73,6 +88,7 @@ export async function convertWorkspaceMode(input: {
     ? { kind: "converted", record: next }
     : {
         kind: "refused",
+        code: "changed",
         reason:
           "The folder's workspace mode changed while converting. Review its current mode and retry.",
       };
@@ -96,6 +112,7 @@ export const convertBackendWorkspaceMode = Effect.fn("convertBackendWorkspaceMod
     if (!resolved)
       return {
         kind: "refused",
+        code: "unsupported",
         reason: "This backend does not reserve workspace modes for that folder.",
       } as const;
     const { store } = resolved;
@@ -141,7 +158,11 @@ export const convertBackendWorkspaceMode = Effect.fn("convertBackendWorkspaceMod
         });
       },
       catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
-    }).pipe(Effect.catch((reason) => Effect.succeed({ kind: "refused", reason } as const)));
+    }).pipe(
+      Effect.catch((reason) =>
+        Effect.succeed({ kind: "refused", code: "unavailable", reason } as const),
+      ),
+    );
     input.gate.forget(input.executionTargetId);
     return outcome;
   },

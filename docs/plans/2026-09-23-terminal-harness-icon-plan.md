@@ -1,7 +1,8 @@
 # Terminal harness icon reliability plan
 
+> **Status: Implemented** (28 November 2026). Committed in `8389575de3` (23 September 2026). The "uncommitted" notes below are historical.
+
 **Date:** 23 September, 2026
-**Status:** Implemented and validated after independent review corrections
 **Owner:** Codex implementer
 **Project root:** `/Users/youpele/DevWorld/bigbud`
 **Inspected branch/commit:** `dev` at `b1f3e1c828`

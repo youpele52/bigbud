@@ -163,7 +163,9 @@ describe("terminal paste staging (remote agent)", () => {
       ),
     );
     expect(error.code).toBe("agentUpdateRequired");
-    expect(error.message).toContain("old.example");
+    // Value-free: the web names the host.
+    expect(error.message).toContain("this SSH host");
+    expect(error.message).not.toContain("old.example");
     expect(agent.sent).toEqual([]);
   });
 

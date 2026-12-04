@@ -128,6 +128,11 @@ vi.mock("./GitPatchViewer", () => ({
   GitPatchViewer: () => <div data-testid="git-patch-viewer" />,
 }));
 
+vi.mock("./GitPanelRepositoryPicker", () => ({
+  GitPanelRepositoryPicker: () => <span>Repository picker</span>,
+  repositoryKey: ({ cwd }: { cwd: string }) => cwd,
+}));
+
 vi.mock("./GitPanelSyncControl", () => ({
   GitPanelSyncControl: () => <span>Up to date</span>,
 }));
@@ -153,12 +158,12 @@ describe("GitPanelContent", () => {
     const markup = renderToStaticMarkup(<GitPanelContent activeThreadId={null} />);
 
     expect(markup).toContain("Up to date");
-    expect(markup).toContain("text-[11px] text-muted-foreground/80");
-    expect(markup).toContain("29 changed files");
+    expect(markup).toContain("Changes (29)");
+    expect(markup).not.toContain("29 changed files");
     expect(markup).toContain("Scroll for more changed files");
     expect(markup).toContain('aria-label="Changes"');
     expect(markup).toContain('aria-label="History"');
-    expect(markup).toContain('draggable="true"');
+    expect(markup).toContain('draggable="false"');
   });
 
   it("shows the quiet empty state for a folder that is not a git repository", () => {
@@ -192,7 +197,8 @@ describe("GitPanelContent", () => {
     const markup = renderToStaticMarkup(<GitPanelContent activeThreadId={null} />);
 
     expect(markup).toContain("dev");
-    expect(markup).toContain("29 changed files");
+    expect(markup).toContain("Changes (29)");
+    expect(markup).not.toContain("29 changed files");
     expect(markup).toContain("Git status refresh failed: Remote Git refresh disconnected.");
     expect(markup).not.toContain("Failed to load Git state:");
   });
@@ -275,7 +281,6 @@ describe("GitPanelContent", () => {
           body: "",
           parents: [],
           files: [],
-          diff: "",
         }}
         detailError={null}
         hasMoreHistory={false}

@@ -5,6 +5,7 @@ import {
   DEFAULT_DESKTOP_SUPERVISOR_LIMITS,
   DESKTOP_SUPERVISOR_PROTOCOL_MAJOR,
   DESKTOP_SUPERVISOR_PROTOCOL_MINOR,
+  DESKTOP_SUPERVISOR_REQUIRED_PROTOCOL_MINOR,
   DesktopSupervisorProtocolError,
   type DesktopSupervisorApplicationAck,
   type DesktopSupervisorBaselineInstall,
@@ -86,7 +87,7 @@ export class DesktopSupervisorOwnerClient {
           "incompatible_protocol",
         );
       }
-      if (response.value.protocolMinor < DESKTOP_SUPERVISOR_PROTOCOL_MINOR) {
+      if (response.value.protocolMinor < DESKTOP_SUPERVISOR_REQUIRED_PROTOCOL_MINOR) {
         throw new DesktopSupervisorProtocolError(
           `Desktop supervisor protocol minor ${response.value.protocolMinor} lacks required application ACK confirmation`,
           "incompatible_protocol",

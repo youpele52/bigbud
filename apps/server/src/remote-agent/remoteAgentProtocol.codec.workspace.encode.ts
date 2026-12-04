@@ -19,6 +19,7 @@ import {
 } from "./remoteAgentProtocol.ts";
 import { WireWriter } from "./remoteAgentProtocol.codec.wire.ts";
 import { encodeWorkspaceWatchFrame } from "./remoteAgentProtocol.codec.workspace.watch.ts";
+import { encodeWritePatchFrame } from "./remoteAgentProtocol.codec.workspace.writePatch.ts";
 import { encodeWriteReceiptFrame } from "./remoteAgentProtocol.codec.workspace.writeReceipt.ts";
 import { encodeEntryMutationFrame } from "./remoteAgentProtocol.codec.workspace.entryMutation.ts";
 
@@ -60,6 +61,10 @@ function encodeReadFileRequest(value: RemoteAgentReadFileRequest): Uint8Array {
   const writer = encodeOperationRequest(value);
   writer.fieldUint(6, value.offset);
   writer.fieldUint(7, value.maxBytes);
+  if (value.readLease !== undefined) writer.fieldString(8, value.readLease);
+  if (value.releaseLease) writer.fieldBool(9, true);
+  if (value.pathBytes !== undefined && value.pathBytes.byteLength > 0)
+    writer.fieldBytes(10, value.pathBytes);
   return writer.finish();
 }
 
@@ -73,6 +78,10 @@ function encodeReadFileResponse(value: RemoteAgentReadFileResponse): Uint8Array 
   writer.fieldBool(6, value.truncated);
   writer.fieldString(7, value.errorCode);
   writer.fieldString(8, value.errorMessage);
+  writer.fieldOptionalBool(9, value.fileWritable);
+  writer.fieldOptionalBool(10, value.folderWritable);
+  writer.fieldOptionalUint(11, value.modifiedUnixMs);
+  if (value.sha256 !== undefined) writer.fieldBytes(12, Buffer.from(value.sha256, "hex"));
   return writer.finish();
 }
 
@@ -87,6 +96,7 @@ function encodeDirectoryEntry(value: RemoteAgentDirectoryEntry): Uint8Array {
   writer.fieldBool(3, value.isFile);
   writer.fieldUint(4, value.sizeBytes);
   writer.fieldUint(5, value.modifiedUnixMs ?? 0);
+  writer.fieldBool(6, value.nameNotUtf8 ?? false);
   return writer.finish();
 }
 
@@ -181,6 +191,7 @@ export function encodeWorkspaceFrame(
     encodePasteStagingFrame(frame) ??
     encodeSearchFrame(frame) ??
     encodeWriteReceiptFrame(frame) ??
+    encodeWritePatchFrame(frame) ??
     encodeEntryMutationFrame(frame);
   if (watchFrame) return watchFrame;
   switch (frame.type) {

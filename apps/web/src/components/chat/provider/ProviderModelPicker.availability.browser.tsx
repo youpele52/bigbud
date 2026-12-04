@@ -88,7 +88,7 @@ describe("ProviderModelPicker unavailable provider accessibility", () => {
     try {
       await page.getByRole("button").click();
       const option = page.getByRole("menuitem", {
-        name: /Cursor Provider does not support a remote workspace with a local runtime/,
+        name: /Cursor Provider cannot run on this computer for a remote workspace/,
       });
       await expect.element(option).toBeVisible();
       await expect.element(option).toBeDisabled();

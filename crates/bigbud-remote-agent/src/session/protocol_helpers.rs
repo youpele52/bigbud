@@ -24,6 +24,8 @@ pub fn protocol_error_frame(error: &SessionError) -> v1::Frame {
         SessionError::ClockBeforeUnixEpoch(_) => "CLOCK_BEFORE_UNIX_EPOCH",
         SessionError::UnexpectedMessage => "UNEXPECTED_MESSAGE",
         SessionError::Restarting => "SUPERVISOR_RESTARTING",
+        SessionError::TransferStreamClosed => "IO_ERROR",
+        SessionError::Transfer(_) => "TRANSFER_ERROR",
         SessionError::ServiceLeaseUnavailable => "SERVICE_LEASE_UNAVAILABLE",
     };
     v1::Frame {
@@ -266,6 +268,7 @@ pub(super) fn workspace_error_code(error: &WorkspaceError) -> &'static str {
         WorkspaceError::WriteLimitExceeded => "WRITE_LIMIT_EXCEEDED",
         WorkspaceError::WriteConflict { .. } => "WRITE_CONFLICT",
         WorkspaceError::WriteLockTimeout => "WRITE_LOCK_TIMEOUT",
+        WorkspaceError::FileNotWritable => "FILE_NOT_WRITABLE",
         WorkspaceError::WriteVerificationFailed => "WRITE_VERIFICATION_FAILED",
         WorkspaceError::UnknownOutcome(_) => "UNKNOWN_OUTCOME",
         WorkspaceError::AlreadyExists => "ALREADY_EXISTS",
@@ -276,6 +279,15 @@ pub(super) fn workspace_error_code(error: &WorkspaceError) -> &'static str {
         WorkspaceError::KindMismatch => "KIND_MISMATCH",
         WorkspaceError::DeleteLimitExceeded => "DELETE_LIMIT_EXCEEDED",
         WorkspaceError::DeleteCrossesMount => "DELETE_CROSSES_MOUNT",
+        WorkspaceError::FileChanged => "FILE_CHANGED",
+        WorkspaceError::ReadLeaseUnknown => "READ_LEASE_UNKNOWN",
+        WorkspaceError::ReadLeaseEvicted => "READ_LEASE_EVICTED",
+        WorkspaceError::InsufficientSpace { .. } => "INSUFFICIENT_SPACE",
+        WorkspaceError::UploadUnknown => "UPLOAD_UNKNOWN",
+        WorkspaceError::UploadOutOfOrder { .. } => "UPLOAD_OUT_OF_ORDER",
+        WorkspaceError::PatchInvalid(_) => "PATCH_INVALID",
+        WorkspaceError::PatchMismatch => "PATCH_MISMATCH",
+        WorkspaceError::TransferLimitExceeded => "TRANSFER_LIMIT",
         WorkspaceError::Io(_) => "IO_ERROR",
     }
 }

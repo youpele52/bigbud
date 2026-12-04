@@ -56,6 +56,7 @@ export interface SshOwnerHydrationSnapshot {
 export const readSshOwnerHydrationSnapshot = Effect.fn("readSshOwnerHydrationSnapshot")(function* (
   sql: SqlClient.SqlClient,
   profileScope: string,
+  options: { readonly excludeLegacyPaneState?: boolean } = {},
 ) {
   const durableDisconnects = yield* sql<{
     readonly targetId: string;
@@ -73,13 +74,17 @@ export const readSshOwnerHydrationSnapshot = Effect.fn("readSshOwnerHydrationSna
       WHERE profile_scope = ${profileScope}
       ORDER BY target_id
     `;
-  const retirementMirror = yield* listUnresolvedSshOwnerRetirements(sql, profileScope);
-  const paneRows = yield* sql<SshOwnerPaneRow>`
-      SELECT owner_key AS ownerKey, reservation_id AS reservationId,
-        controller_id AS controllerId, state, owner_json AS ownerJson
-      FROM direct_shell_launch_owners
-      ORDER BY owner_key
-    `;
+  const retirementMirror = options.excludeLegacyPaneState
+    ? []
+    : yield* listUnresolvedSshOwnerRetirements(sql, profileScope);
+  const paneRows = options.excludeLegacyPaneState
+    ? []
+    : yield* sql<SshOwnerPaneRow>`
+        SELECT owner_key AS ownerKey, reservation_id AS reservationId,
+          controller_id AS controllerId, state, owner_json AS ownerJson
+        FROM direct_shell_launch_owners
+        ORDER BY owner_key
+      `;
   return {
     durableDisconnects,
     aliasDescriptorBindings,
@@ -87,3 +92,9 @@ export const readSshOwnerHydrationSnapshot = Effect.fn("readSshOwnerHydrationSna
     paneBindings: paneRows.map(decodeSshOwnerPaneRow),
   } satisfies SshOwnerHydrationSnapshot;
 });
+
+/** A fresh-login-only owner session never reads or reconciles legacy pane identifiers. */
+export const readSshOwnerFreshLoginHydrationSnapshot = (
+  sql: SqlClient.SqlClient,
+  profileScope: string,
+) => readSshOwnerHydrationSnapshot(sql, profileScope, { excludeLegacyPaneState: true });

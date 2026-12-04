@@ -6,6 +6,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import {
   appendTerminalEventEntry,
+  terminalEventBufferKey,
   newThreadTerminal,
   normalizeThreadTerminalState,
   selectThreadTerminalState,
@@ -106,6 +107,47 @@ export const useTerminalStateStore = create<TerminalStateStoreState>()(
 
     return {
       terminalProfileLaunches: {},
+      terminalTransportOutcomesByKey: {},
+      terminalRecoveryReplacementsByKey: {},
+      setTerminalTransportOutcome: (threadId, terminalId, outcome) =>
+        set((state) => {
+          const key = terminalEventBufferKey(threadId, terminalId);
+          if (outcome === null) {
+            if (!(key in state.terminalTransportOutcomesByKey)) return state;
+            const next = { ...state.terminalTransportOutcomesByKey };
+            delete next[key];
+            return { terminalTransportOutcomesByKey: next };
+          }
+          if (JSON.stringify(state.terminalTransportOutcomesByKey[key]) === JSON.stringify(outcome))
+            return state;
+          return {
+            terminalTransportOutcomesByKey: {
+              ...state.terminalTransportOutcomesByKey,
+              [key]: outcome,
+            },
+          };
+        }),
+      setTerminalRecoveryReplacement: (threadId, terminalId, replacement) =>
+        set((state) => {
+          const key = terminalEventBufferKey(threadId, terminalId);
+          if (replacement === null) {
+            if (!(key in state.terminalRecoveryReplacementsByKey)) return state;
+            const next = { ...state.terminalRecoveryReplacementsByKey };
+            delete next[key];
+            return { terminalRecoveryReplacementsByKey: next };
+          }
+          if (
+            JSON.stringify(state.terminalRecoveryReplacementsByKey[key]) ===
+            JSON.stringify(replacement)
+          )
+            return state;
+          return {
+            terminalRecoveryReplacementsByKey: {
+              ...state.terminalRecoveryReplacementsByKey,
+              [key]: replacement,
+            },
+          };
+        }),
       terminalLayoutByThreadId: {},
       setTerminalLayout: (threadId, mode) => {
         // persist writes even when set returns unchanged state: skip set entirely on warm selection.
@@ -136,6 +178,37 @@ export const useTerminalStateStore = create<TerminalStateStoreState>()(
           return;
         }
         updateTerminal(threadId, (state) => setThreadTerminalOpen(state, open));
+      },
+      // Visibility is not liveness: validate pane membership and birth, then open/select atomically.
+      viewLiveTerminalGeneration: (threadId, terminalId, generation) => {
+        let viewed = false;
+        set((state) => {
+          const pane = state.terminalStateByThreadId[threadId];
+          const identity =
+            state.terminalAgentVersionByKey[terminalEventBufferKey(threadId, terminalId)];
+          if (
+            !pane?.terminalIds.includes(terminalId) ||
+            identity?.status !== "running" ||
+            identity.runtimeGeneration !== generation
+          ) {
+            return state;
+          }
+
+          const selected = setThreadActiveTerminal(pane, terminalId);
+          const opened = setThreadTerminalOpen(selected, true);
+          const visible = excludeDismissedPanes(state, threadId, opened);
+          if (!visible.terminalIds.includes(terminalId)) return state;
+
+          viewed = true;
+          return {
+            terminalLayoutByThreadId:
+              state.terminalLayoutByThreadId[threadId] === "chat-only"
+                ? { ...state.terminalLayoutByThreadId, [threadId]: "split" }
+                : state.terminalLayoutByThreadId,
+            terminalStateByThreadId: { ...state.terminalStateByThreadId, [threadId]: visible },
+          };
+        });
+        return viewed;
       },
       setTerminalHeight: (threadId, height) =>
         updateTerminal(threadId, (state) => setThreadTerminalHeight(state, height)),

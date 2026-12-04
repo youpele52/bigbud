@@ -16,6 +16,10 @@ use crate::process::{self, ProcessOptions, run_bounded_process};
 use crate::pty;
 use crate::workspace::{WorkspaceError, WorkspaceRoot};
 
+#[path = "core.types.rs"]
+mod core_types;
+use core_types::AcceptedOperation;
+pub use core_types::{PreparedProcess, ProcessJob};
 #[path = "dispatch.rs"]
 mod dispatch;
 #[path = "hello.rs"]
@@ -79,10 +83,25 @@ pub(crate) use pty_screen::{SnapshotSource, SnapshotTransfer, produce as produce
 mod retirement;
 #[path = "terminal_host.rs"]
 mod terminal_host;
+#[cfg(unix)]
+#[path = "transfer.rs"]
+mod transfer;
+#[cfg(unix)]
+use transfer::TransferSession;
+#[cfg(unix)]
+pub use transfer::{
+    PreparedTransferFile, PreparedTransferOpen, TransferFilePreparation, TransferOpenCompletion,
+    TransferOpenPreparation,
+};
 #[path = "workspace_entries.rs"]
 mod workspace_entries;
+#[path = "workspace_full_read.rs"]
+mod workspace_full_read;
 #[path = "workspace_handlers.rs"]
 mod workspace_handlers;
+#[cfg(unix)]
+#[path = "workspace_patch.rs"]
+mod workspace_patch;
 #[path = "workspace_receipt.rs"]
 mod workspace_receipt;
 #[path = "workspace_watch_handlers.rs"]
@@ -117,8 +136,21 @@ mod test_helpers;
 #[path = "tests.rs"]
 mod tests;
 #[cfg(test)]
+#[cfg(unix)]
+#[path = "transfer.tests.rs"]
+mod transfer_tests;
+#[cfg(test)]
 #[path = "workspace_entries.tests.rs"]
 mod workspace_entries_tests;
+#[cfg(test)]
+#[path = "workspace_full_read.tests.rs"]
+mod workspace_full_read_tests;
+#[cfg(test)]
+#[path = "workspace_name_bytes.tests.rs"]
+mod workspace_name_bytes_tests;
+#[cfg(all(test, unix))]
+#[path = "workspace_patch.tests.rs"]
+mod workspace_patch_tests;
 #[cfg(test)]
 #[path = "workspace_receipt.tests.rs"]
 mod workspace_receipt_tests;
@@ -184,6 +216,10 @@ pub enum SessionError {
     UnexpectedMessage,
     #[error("supervisor is stopping and is not accepting new work")]
     Restarting,
+    #[error("transfer stream output was closed")]
+    TransferStreamClosed,
+    #[error("transfer operation failed: {0}")]
+    Transfer(String),
     #[error("managed service lease is unavailable")]
     ServiceLeaseUnavailable,
 }
@@ -200,6 +236,18 @@ pub struct AgentSession {
     workspace_roots: HashMap<String, WorkspaceRoot>,
     /// Explicit workspace-root reference counts (plan §8.10).
     workspace_refs: HashMap<String, usize>,
+    /// Open E4b full reads (bounded, idle-expiring).
+    full_reads: crate::workspace::FullReadLeases,
+    #[cfg(unix)]
+    transfer_sessions: HashMap<[u8; 16], TransferSession>,
+    #[cfg(unix)]
+    pending_transfer_files:
+        HashMap<([u8; 16], u32), (PreparedTransferFile, transfer::SignatureAccumulator)>,
+    #[cfg(unix)]
+    pending_transfer_ids: std::collections::HashSet<[u8; 16]>,
+    /// E4c patch-save uploads (bounded, idle-expiring; staged files outlive the session).
+    #[cfg(unix)]
+    patch_uploads: crate::workspace::PatchUploads,
     /// Terminal lifecycle state; only a supervisor (terminal host) enables it.
     terminal_host: Option<Arc<HostLifecycle>>,
     agent_instance_id: String,
@@ -214,33 +262,6 @@ pub struct AgentSession {
         HashMap<(crate::os_index::OsIndexScopeLevel, std::path::PathBuf), Vec<std::path::PathBuf>>,
     #[cfg(unix)]
     managed_service_lease: Option<Arc<crate::service_lease::Bridge>>,
-}
-
-struct AcceptedOperation {
-    request_digest: Vec<u8>,
-    expires_at: Instant,
-    /// SHA-256 of the bytes a write operation put on disk, recorded only after it succeeded;
-    /// answers `workspace.write` 1.2 receipt queries.
-    result_sha256: Option<String>,
-}
-
-#[derive(Clone)]
-pub struct ProcessJob {
-    pub request_id: String,
-    pub operation_id: String,
-    pub workspace_root: std::path::PathBuf,
-    pub command: String,
-    pub args: Vec<String>,
-    pub environment: Vec<(String, String)>,
-    pub stdin: Vec<u8>,
-    pub timeout: Duration,
-    pub max_output_bytes: usize,
-    pub cancellation: Arc<AtomicBool>,
-}
-
-pub struct PreparedProcess {
-    pub responses: Vec<v1::Frame>,
-    pub job: Option<ProcessJob>,
 }
 
 pub use workspace_watch_handlers::{PreparedWorkspaceWatch, workspace_watch_event_frame};
@@ -293,6 +314,15 @@ impl AgentSession {
             pty_create_failures: HashMap::new(),
             workspace_roots: HashMap::new(),
             workspace_refs: HashMap::new(),
+            full_reads: crate::workspace::FullReadLeases::default(),
+            #[cfg(unix)]
+            transfer_sessions: HashMap::new(),
+            #[cfg(unix)]
+            pending_transfer_files: HashMap::new(),
+            #[cfg(unix)]
+            pending_transfer_ids: std::collections::HashSet::new(),
+            #[cfg(unix)]
+            patch_uploads: crate::workspace::PatchUploads::default(),
             terminal_host: None,
             agent_instance_id: format!("agent-{}", std::process::id()),
             agent_epoch: epoch,

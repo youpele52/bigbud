@@ -16,12 +16,14 @@ const MAX_PIN_BYTES: u64 = 4096;
 const MAX_STORE_BYTES: u64 = 64 * 1024;
 static NEXT_SNAPSHOT: AtomicU64 = AtomicU64::new(0);
 
+/// U17: like OpenSSH, a readable trust directory (the common `0755` `~/.ssh`)
+/// is accepted; only another user's write authority over it is refused.
 pub(super) fn check_directory(path: &Path) -> Result<&Path, ErrorCode> {
     let parent = path.parent().ok_or(READ_ONLY)?;
     let metadata = fs::symlink_metadata(parent).map_err(|_| READ_ONLY)?;
     // SAFETY: geteuid takes no arguments and observes the current process only.
     let euid = unsafe { libc::geteuid() };
-    if !metadata.is_dir() || metadata.mode() & 0o077 != 0 || metadata.uid() != euid {
+    if !metadata.is_dir() || metadata.mode() & 0o022 != 0 || metadata.uid() != euid {
         return Err(READ_ONLY);
     }
     Ok(parent)
@@ -38,6 +40,14 @@ pub(super) struct Pin {
 
 pub(super) fn read(path: &Path, label: &str) -> Result<Option<Pin>, ErrorCode> {
     read_with_hashing(path, label, true)
+}
+
+/// Re-reads this owner's own `Snapshot`. U23: a pin holds one record per
+/// accepted key type, so the snapshot may carry several records for the same
+/// host; the single-record store reader would call that a changed key.
+pub(super) fn read_snapshot(path: &Path, label: &str) -> Result<Option<Pin>, ErrorCode> {
+    extended::read(&[path], label, Instant::now() + hashed::LOOKUP_LIMIT)
+        .map(|inspection| inspection.pin)
 }
 
 // The cancellable direct picker admits only plain pins: taking a trust
@@ -151,7 +161,9 @@ fn read_private_bytes(mut file: &File, limit: u64) -> Result<Vec<u8>, ErrorCode>
     let euid = unsafe { libc::geteuid() };
     if !metadata.is_file()
         || metadata.nlink() != 1
-        || metadata.mode() & 0o077 != 0
+        // Like OpenSSH, a group/world-readable store (0644) is accepted; a
+        // group/world-writable one is refused.
+        || metadata.mode() & 0o022 != 0
         || metadata.uid() != euid
     {
         return Err(READ_ONLY);

@@ -19,6 +19,20 @@ pub(in super::super) enum Kind {
     /// A private key: owned by the account and readable by no one else, as
     /// OpenSSH requires, under either policy.
     Key,
+    /// U33: an `IdentityFile` naming a public key whose private half lives in
+    /// an agent: owned by the account and writable by no one else.
+    PublicKey,
+}
+
+impl Kind {
+    /// U33: an identity operand ending in `.pub` names a public key.
+    pub(super) fn of_identity(path: &Path) -> Self {
+        if path.extension().is_some_and(|extension| extension == "pub") {
+            Self::PublicKey
+        } else {
+            Self::Key
+        }
+    }
 }
 
 impl Kind {
@@ -26,6 +40,7 @@ impl Kind {
     pub(super) fn rule(self, openssh: bool) -> (bool, bool) {
         match (self, openssh) {
             (Kind::Key, _) => (true, false),
+            (Kind::PublicKey, _) => (false, false),
             (Kind::Config { private }, false) => (private, false),
             (Kind::Trust, false) => (true, false),
             // OpenSSH: owned by the account or root, writable by neither group nor others.

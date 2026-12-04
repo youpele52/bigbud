@@ -16,6 +16,7 @@ import {
   type WsAutoReconnectTrigger,
 } from "./WebSocketConnectionSurface.logic";
 import { useWebSocketHeartbeat } from "./WebSocketConnectionSurface.heartbeat";
+import { useDeliveryCatchUpToast } from "./WebSocketConnectionSurface.catchUp";
 import { useWebSocketReconnectTriggers } from "./WebSocketConnectionSurface.triggers";
 import {
   buildServerStallExplanationToast,
@@ -39,6 +40,7 @@ export function WebSocketConnectionCoordinator() {
   const status = useWsConnectionStatus();
   useServerConfigRecoveryNotice(status);
   const delivery = useOrchestrationDeliveryLifecycle();
+  useDeliveryCatchUpToast();
   const [nowMs, setNowMs] = useState(() => Date.now());
   const lastForcedReconnectAtRef = useRef(0);
   const toastIdRef = useRef<ReturnType<typeof toastManager.add> | null>(null);

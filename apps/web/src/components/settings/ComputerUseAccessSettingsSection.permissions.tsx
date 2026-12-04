@@ -22,7 +22,7 @@ export function PermissionStatusGrid({
   if (permissions.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
-        Permission status is unavailable until the Computer Use runtime is installed.
+        Permission status is unavailable until the Computer Use driver is installed.
       </p>
     );
   }

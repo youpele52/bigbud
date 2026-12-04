@@ -102,12 +102,14 @@ const AUTH_COPY: Record<RemoteExecutionAuthMode, { title: string; action: string
   password: { title: "needs your SSH password", action: "Enter password" },
   "ssh-key-passphrase": { title: "needs your SSH key passphrase", action: "Unlock key" },
   "host-trust": { title: "", action: "Review identity" },
+  "proxy-command": { title: "needs a command approved", action: "Review command" },
 };
 
 const WAITING_COPY: Record<RemoteExecutionAuthMode, string> = {
   password: "Waiting for password…",
   "ssh-key-passphrase": "Waiting for key passphrase…",
   "host-trust": "Waiting for server identity confirmation…",
+  "proxy-command": "Waiting for SSH command approval…",
 };
 
 /** Gate screen copy: blue while working, amber when input is needed, red on failure. */

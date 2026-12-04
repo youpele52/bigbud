@@ -1,8 +1,8 @@
 import type { ProjectId } from "@bigbud/contracts";
-import { LaptopMinimalIcon } from "lucide-react";
 
 import { MobileListSection } from "../components/shell/MobileAppHeader";
-import { SIDEBAR_ICON_SIZE_CLASS } from "../components/threads/threads.iconSizes";
+import { MobileWorkspaceKindIcon } from "../components/threads/MobileWorkspaceKindIcon";
+import { resolveWorkspaceExecutionTargetId } from "~/lib/providerExecutionTargets";
 import { MobileSessionGate } from "../components/shell/MobileSessionGate";
 import { MobileThreadList } from "../components/threads/MobileThreadList";
 import { useMobileSnapshot } from "../hooks/useMobileSnapshot";
@@ -35,8 +35,8 @@ export function MobileProjectThreads({ projectId }: { projectId: ProjectId }) {
               ) : (
                 <MobileListSection
                   icon={
-                    <LaptopMinimalIcon
-                      className={`${SIDEBAR_ICON_SIZE_CLASS} shrink-0 text-muted-foreground/70`}
+                    <MobileWorkspaceKindIcon
+                      workspaceExecutionTargetId={resolveWorkspaceExecutionTargetId(project)}
                     />
                   }
                   title={project.title}

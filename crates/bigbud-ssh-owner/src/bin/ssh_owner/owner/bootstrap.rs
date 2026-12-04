@@ -297,12 +297,15 @@ pub(crate) fn bootstrap<R: Read, W: Write>(
         grants: Grants::new(Budget::for_startup(route_facts.production())),
         #[cfg(any(target_os = "macos", target_os = "linux"))]
         peer: Default::default(),
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        proxy_challenge: None,
         trust,
         reconnect,
         lanes,
         #[cfg(target_os = "linux")]
         jump_picker,
         supervised_terminal: false,
+        shutdown_requested: false,
         agent_fixture,
         #[cfg(any(target_os = "macos", target_os = "linux"))]
         agent_service: agent_service.map(std::sync::Arc::new),
@@ -310,7 +313,6 @@ pub(crate) fn bootstrap<R: Read, W: Write>(
         stage,
         deployment_operation: None,
         guarded_write,
-        workspace_mode_observation: None,
         #[cfg(any(target_os = "macos", target_os = "linux"))]
         workspace_readiness_fixture,
         #[cfg(any(target_os = "macos", target_os = "linux"))]

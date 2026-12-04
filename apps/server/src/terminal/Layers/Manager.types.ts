@@ -12,6 +12,7 @@ import type { TerminalHistoryRetention } from "./Manager.history.retention";
 import type { TerminalSessionHostState } from "./Manager.host.types.ts";
 import type { TerminalEndedReason } from "@bigbud/contracts/workspace/terminal.limit.ts";
 import type { RemoteAgentPtyLimitError } from "../../remote-agent/remoteAgentPtyClient.types.ts";
+import type { TerminalHookLifecycle } from "../agentHooks/terminalHookControl.protocol.ts";
 
 import type {
   TerminalCwdError,
@@ -22,16 +23,22 @@ import type {
 import type { ProviderKind } from "@bigbud/contracts/orchestration/orchestration.provider";
 import type {
   PtyAdapterShape,
+  PtyAgentHookFile,
   PtyExitEvent,
   PtyHostWideControl,
   PtyProcess,
   PtySpawnHostLifecycle,
+  PtyTerminalReplacement,
 } from "../Services/PTY";
 import type { TerminalSubprocessChecker } from "./Manager.shell";
 import type { RemoteTerminalProcessInspector } from "./Manager.remote-inspection.ts";
 import type { TerminalAgentDetector } from "./Manager.agentDetection";
 import type { TerminalWslIdentity } from "@bigbud/contracts/workspace/terminal.wsl.ts";
 import type { TerminalAgentIdentity } from "@bigbud/contracts/workspace/terminal.agentIdentity.ts";
+import type {
+  TerminalRecoveryReplacement,
+  TerminalTransportOutcome,
+} from "@bigbud/contracts/workspace/terminal.ts";
 import type {
   ShellLaunchIdentity,
   ShellUnconfirmedLaunch,
@@ -75,8 +82,19 @@ export interface TerminalSessionState {
   shellLaunchIdentity?: ShellLaunchIdentity | undefined;
   shellUnconfirmedLaunch?: ShellUnconfirmedLaunch | undefined;
   remoteShellPid?: number | undefined;
+  /** Server-classified prior agent attempt, forwarded only to the actual Direct SSH spawn. */
+  terminalTransportAttempt?: Pick<TerminalTransportOutcome, "attemptedAgent" | "failureCategory">;
+  transportOutcome?: TerminalTransportOutcome | undefined;
+  terminalReplacement?: PtyTerminalReplacement | undefined;
+  recoveryReplacement?: TerminalRecoveryReplacement | undefined;
   remoteOwnerRecoveryRequired?: boolean;
   expectedRemoteResourceId?: string | undefined;
+  unsafeSshTerminalReattach?:
+    | "lease-not-owned"
+    | "stale-generation"
+    | "legacy-pane-unverified"
+    | "lease-exited"
+    | undefined;
   restartPending?: boolean;
   stopPending?: boolean;
   reconcileOutputHold?: (() => void) | undefined;
@@ -132,6 +150,8 @@ export interface TerminalSessionState {
   endedReason?: TerminalEndedReason | undefined;
   /** The host refused the last spawn at its live limit; the open fails with it. */
   hostLimitRefusal?: RemoteAgentPtyLimitError | undefined;
+  /** Lease for the opt-in local native terminal-hook owner. */
+  terminalHookClose?: (() => Promise<void>) | undefined;
 }
 
 export interface PersistHistoryRequest {
@@ -181,12 +201,16 @@ export interface TerminalStartInput {
 }
 
 export interface TerminalManagerOptions {
+  /** Optional, opt-in local native hook companion lifecycle. */
+  terminalHookLifecycle?: TerminalHookLifecycle | undefined;
   /** Terminal recency and finished-work reporting (Enter, OSC 133, poll, agent markers). */
   workSink?: TerminalWorkSink | undefined;
   /** Extra environment for local POSIX pane shells (bigbud shell integration); never remote. */
   shellIntegrationEnv?:
     | ((base: NodeJS.ProcessEnv) => Record<string, string> | undefined)
     | undefined;
+  /** Hook-enabled remote panes: the generated integration files, or undefined when off. */
+  remoteAgentHookFiles?: (() => ReadonlyArray<PtyAgentHookFile> | undefined) | undefined;
   getLocalShellDefault?: (() => ShellSelection | undefined) | undefined;
   listLocalShellProfiles?:
     | (() => Effect.Effect<ShellProfileInventory, ShellProfileDiscoveryError>)

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::{assert_frame, goldens, take, v1};
-use v1::{Hello, ProofAttachChallenge, ProofAttachHello, ProofAttachProbe, frame::Payload};
+use v1::{AttachChallenge, AttachHello, AttachProbe, Hello, frame::Payload};
 
 pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     let mut proofs = goldens(concat!(
@@ -23,20 +23,22 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         ),
         (
             "attach_probe",
-            Payload::ProofAttachProbe(ProofAttachProbe {
+            Payload::ProofAttachProbe(AttachProbe {
                 client_nonce: (32..64).collect(),
+                ..AttachProbe::default()
             }),
         ),
         (
             "attach_challenge",
-            Payload::ProofAttachChallenge(ProofAttachChallenge {
+            Payload::ProofAttachChallenge(AttachChallenge {
                 server_nonce: (64..96).collect(),
                 proof: take(&mut proofs, "server"),
+                ..AttachChallenge::default()
             }),
         ),
         (
             "attach_hello",
-            Payload::ProofAttachHello(ProofAttachHello {
+            Payload::ProofAttachHello(AttachHello {
                 hello: Some(hello),
                 proof: take(&mut proofs, "client"),
             }),

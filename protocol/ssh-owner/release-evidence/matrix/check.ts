@@ -70,7 +70,9 @@ function checkClaims(expected: Binding, input: unknown, usedRefs: Set<string>) {
     }
     const needsDecision =
       (lane === "scope-exclusion" && slot.disposition === "review-scope") ||
-      (lane === "provenance" && identity?.artifactVerification === "approved-unsigned-release");
+      (lane === "provenance" &&
+        (identity?.artifactVerification === "approved-unsigned-release" ||
+          slot.codeSignature === "unsigned"));
     if (entry.result !== result || (entry.decision !== null) !== needsDecision) {
       throw new Error(`${cell}/${lane}: mismatched result or missing explicit scope/auth decision`);
     }

@@ -2,6 +2,7 @@ use super::super::DEADLINE;
 use super::{
     ErrorCode, Transport, process, run, ssh_failure, v1, validate_path, workspace_command,
 };
+use bigbud_remote_agent::workspace::names::display_name;
 
 const CAPTURE_LIMIT: usize = 4 * 1024 * 1024;
 const MARKER: &[u8] = b"BIGBUD_WORKSPACE_DIRECTORY_V1\0";
@@ -25,8 +26,8 @@ done
 
 pub(in super::super) fn list(
     transport: &Transport,
-    operand: &v1::ProofWorkspaceList,
-) -> Result<v1::ProofWorkspaceDirectory, ErrorCode> {
+    operand: &v1::WorkspaceList,
+) -> Result<v1::WorkspaceDirectory, ErrorCode> {
     let root = validate_path(
         super::root_authority(transport, &operand.workspace_root),
         &operand.workspace_root,
@@ -37,7 +38,7 @@ pub(in super::super) fn list(
     decode(run(transport, &remote, DEADLINE, CAPTURE_LIMIT)?)
 }
 
-fn decode(output: process::Output) -> Result<v1::ProofWorkspaceDirectory, ErrorCode> {
+fn decode(output: process::Output) -> Result<v1::WorkspaceDirectory, ErrorCode> {
     match output.status.code() {
         Some(0) => parse(&output.stdout, output.truncated),
         Some(3) => Err(ErrorCode::WorkspacePathDenied),
@@ -47,7 +48,7 @@ fn decode(output: process::Output) -> Result<v1::ProofWorkspaceDirectory, ErrorC
     }
 }
 
-fn parse(bytes: &[u8], truncated: bool) -> Result<v1::ProofWorkspaceDirectory, ErrorCode> {
+fn parse(bytes: &[u8], truncated: bool) -> Result<v1::WorkspaceDirectory, ErrorCode> {
     let failed = ErrorCode::WorkspaceReadFailed;
     let payload = bytes.strip_prefix(MARKER).ok_or(failed)?;
     let mut entries = Vec::new();
@@ -63,16 +64,19 @@ fn parse(bytes: &[u8], truncated: bool) -> Result<v1::ProofWorkspaceDirectory, E
             [b'f', b'\t', name @ ..] => (false, name),
             _ => return Err(failed),
         };
-        let name = std::str::from_utf8(name).map_err(|_| failed)?;
-        if matches!(name, "" | "." | "..") || name.contains('/') {
+        if matches!(name, b"" | b"." | b"..") || name.contains(&b'/') {
             return Err(failed);
         }
-        entries.push(v1::ProofWorkspaceEntry {
-            name: name.to_owned(),
+        // A non-UTF-8 name is listed by its lossless escape, read only, instead of failing
+        // the whole listing (E4a).
+        let (name, name_not_utf8) = display_name(name);
+        entries.push(v1::WorkspaceEntry {
+            name,
             directory,
+            name_not_utf8,
         });
     }
-    Ok(v1::ProofWorkspaceDirectory { entries, truncated })
+    Ok(v1::WorkspaceDirectory { entries, truncated })
 }
 
 #[cfg(test)]
@@ -85,7 +89,7 @@ mod tests {
     use std::process::Command;
     use std::time::Instant;
 
-    fn list_local(root: &str, relative: &str) -> Result<v1::ProofWorkspaceDirectory, ErrorCode> {
+    fn list_local(root: &str, relative: &str) -> Result<v1::WorkspaceDirectory, ErrorCode> {
         list_local_with_limit(root, relative, CAPTURE_LIMIT)
     }
 
@@ -93,7 +97,7 @@ mod tests {
         root: &str,
         relative: &str,
         limit: usize,
-    ) -> Result<v1::ProofWorkspaceDirectory, ErrorCode> {
+    ) -> Result<v1::WorkspaceDirectory, ErrorCode> {
         let mut command = Command::new("/bin/sh");
         command.args(["-c", &workspace_command(SCRIPT, root, relative)]);
         let output = process::run(command, Instant::now() + DEADLINE, limit)
@@ -174,9 +178,10 @@ mod tests {
         let listing = list_local(root, nested).expect("list quoted nested directory");
         assert_eq!(
             listing.entries,
-            [v1::ProofWorkspaceEntry {
+            [v1::WorkspaceEntry {
                 name: "child".into(),
-                directory: false
+                directory: false,
+                name_not_utf8: false,
             }]
         );
         let listing = list_local(root, ".hidden-dir").expect("list empty directory");
@@ -225,9 +230,10 @@ mod tests {
             assert!(listing.truncated);
             assert_eq!(
                 listing.entries,
-                [v1::ProofWorkspaceEntry {
+                [v1::WorkspaceEntry {
                     name: "first".into(),
                     directory: false,
+                    name_not_utf8: false,
                 }]
             );
         }
@@ -243,13 +249,15 @@ mod tests {
         assert_eq!(
             listing.entries,
             [
-                v1::ProofWorkspaceEntry {
+                v1::WorkspaceEntry {
                     name: ".hidden".into(),
-                    directory: true
+                    directory: true,
+                    name_not_utf8: false,
                 },
-                v1::ProofWorkspaceEntry {
+                v1::WorkspaceEntry {
                     name: "name\twith\nwhitespace".into(),
-                    directory: false
+                    directory: false,
+                    name_not_utf8: false,
                 },
             ]
         );
@@ -258,6 +266,50 @@ mod tests {
         let listing = parse(&bytes, true).expect("truncate on a record boundary");
         assert!(listing.truncated);
         assert_eq!(listing.entries.len(), 1);
+    }
+
+    #[test]
+    fn workspace_directory_decoder_lists_undecodable_names_escaped_and_flagged() {
+        let mut bytes = MARKER.to_vec();
+        bytes.extend_from_slice(b"f\tcaf\xe9.txt\0d\tbad\\dir\xff\0f\tok \xc3\xbc\0");
+        let listing = parse(&bytes, false).expect("listing with undecodable names");
+        let entries = listing
+            .entries
+            .iter()
+            .map(|entry| (entry.name.as_str(), entry.directory, entry.name_not_utf8))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            entries,
+            [
+                ("caf\\xE9.txt", false, true),
+                ("bad\\\\dir\\xFF", true, true),
+                ("ok \u{fc}", false, false),
+            ]
+        );
+    }
+
+    /// Linux filesystems store arbitrary bytes; macOS APFS refuses non-UTF-8 names.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn workspace_directory_recipe_lists_a_real_undecodable_name() {
+        use std::os::unix::ffi::OsStrExt;
+        let fixture = Fixture::new();
+        fs::write(
+            fixture
+                .0
+                .join(std::ffi::OsStr::from_bytes(b"caf\xe9 $(x).txt")),
+            [],
+        )
+        .expect("create undecodable name");
+        let listing = list_local(fixture.root(), "").expect("list undecodable name");
+        assert_eq!(
+            listing.entries,
+            [v1::WorkspaceEntry {
+                name: "caf\\xE9 $(x).txt".into(),
+                directory: false,
+                name_not_utf8: true,
+            }]
+        );
     }
 
     #[test]
@@ -274,7 +326,6 @@ mod tests {
             b"d\t..\0",
             b"f\t\0",
             b"l\tlink\0",
-            b"f\t\xff\0",
             b"\0",
         ] {
             let mut bytes = MARKER.to_vec();

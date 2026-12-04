@@ -24,7 +24,6 @@ fn binding(root: &Path) -> String {
     let digest = crate::startup_profile::digest(
         crate::startup_profile::ProfileKind::DesktopPackaged,
         root.to_str().unwrap(),
-        &metadata.dev().to_string(),
         &metadata.ino().to_string(),
     );
     format!(
@@ -319,7 +318,6 @@ fn dev_binding(root: &Path) -> String {
     let digest = crate::startup_profile::digest(
         crate::startup_profile::ProfileKind::DesktopDev,
         root.to_str().unwrap(),
-        &metadata.dev().to_string(),
         &metadata.ino().to_string(),
     );
     let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();

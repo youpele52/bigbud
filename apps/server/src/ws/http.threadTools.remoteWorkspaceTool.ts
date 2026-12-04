@@ -1,6 +1,7 @@
+import { relativeToRemoteWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 import { posix } from "node:path";
 
-import type { PickerProofWorkspaceIndex } from "../ssh/sshOwnerPickerProof.codec.workspace.ts";
+import type { SshOwnerClientWorkspaceIndex } from "../ssh/sshOwnerClient.codec.workspace.ts";
 import { matchGlob } from "./http.threadTools.remoteWorkspaceGlob.ts";
 import { applyFilePatch, parseUnifiedPatch } from "./http.threadTools.remoteWorkspacePatch.ts";
 import {
@@ -57,7 +58,7 @@ export type RemoteWorkspaceToolResult =
   | { readonly tool: "glob"; readonly paths: ReadonlyArray<string>; readonly truncated: boolean };
 
 /** The owner's bounded workspace index, for the typed `glob`. */
-export type WorkspaceIndexRead = (signal?: AbortSignal) => Promise<PickerProofWorkspaceIndex>;
+export type WorkspaceIndexRead = (signal?: AbortSignal) => Promise<SshOwnerClientWorkspaceIndex>;
 
 /** The legacy fixed-script runner (unchanged remote process transport). */
 export type LegacyToolRun = (
@@ -129,9 +130,10 @@ export function decodeRemoteWorkspaceTool(value: unknown): RemoteWorkspaceTool {
 export function rootRelative(root: string, path: string): string {
   if (Buffer.byteLength(path) > MAX_PATH_BYTES) fail("The path is too long.");
   const absolute = posix.normalize(path.startsWith("/") ? path : posix.join(root, path));
-  if (absolute === root) return "";
-  if (!absolute.startsWith(`${root}/`)) fail(`The path is outside the workspace: ${path}`);
-  return absolute.slice(root.length + 1);
+  return (
+    relativeToRemoteWorkspaceRoot(root, absolute) ??
+    fail(`The path is outside the workspace: ${path}`)
+  );
 }
 
 async function parentsFor(capability: TypedSshToolCapability, relativePath: string) {

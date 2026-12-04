@@ -4,11 +4,11 @@ package bigbud.ssh_owner.v1;
 
 // Fixture-only lease records. The caller can send bounded terminal data and
 // dimensions to its own lease, but cannot select the command or executable.
-message ProofTerminalLease {
+message TerminalLease {
   bytes lease = 1;
 }
 
-message ProofTerminal {
+message Terminal {
   bytes lease = 1;
   uint32 pid = 2;
   bool live = 3;
@@ -20,11 +20,11 @@ message ProofTerminal {
 }
 
 // An empty lease is reserved for older fixed fixture cases with no workspace binding.
-message ProofTerminalOpen {
+message TerminalOpen {
   bytes lease = 1;
 }
 
-message ProofPrepareTerminal {
+message PrepareTerminal {
   string cwd = 1;
   string thread_id = 2;
   string terminal_id = 3;
@@ -34,44 +34,48 @@ message ProofPrepareTerminal {
   // target's own `/etc/shells` (see `TerminalShells`); the owner re-checks it
   // against `/etc/shells` at launch. Absent: the account's login `$SHELL`.
   optional string shell = 6;
+  // Direct SSH terminal hooks: the relay's private env file for this pane,
+  // sourced by the fixed login script only if it is a regular file owned by
+  // the account. A path, never a credential.
+  optional string hook_env_file = 7;
 }
 
-message ProofTerminalReservation {
+message TerminalReservation {
   bytes lease = 1;
   bool cancelled = 2;
 }
 
 // Proof-only physical working-directory probe within the authorized workspace.
-message ProofTerminalCwd {
+message TerminalCwd {
   string cwd = 1;
 }
 
-message ProofTerminalReplayRequest {
+message TerminalReplayRequest {
   bytes lease = 1;
   uint64 after_sequence = 2;
 }
 
-message ProofTerminalReplayChunk {
+message TerminalReplayChunk {
   uint64 sequence = 1;
   bytes data = 2;
 }
 
 // An exact bounded cut. A gap never carries partial data disguised as replay.
-message ProofTerminalReplay {
+message TerminalReplay {
   bytes lease = 1;
   uint64 first_retained_sequence = 2;
   uint64 next_sequence = 3;
-  repeated ProofTerminalReplayChunk chunks = 4;
+  repeated TerminalReplayChunk chunks = 4;
   bool gap = 5;
 }
 
-message ProofTerminalInput {
+message TerminalInput {
   bytes lease = 1;
   uint64 sequence = 2;
   bytes data = 3;
 }
 
-message ProofTerminalResize {
+message TerminalResize {
   bytes lease = 1;
   uint32 cols = 2;
   uint32 rows = 3;

@@ -77,6 +77,8 @@ impl AgentSession {
         signal: Option<i32>,
     ) -> Result<v1::Frame, SessionError> {
         let handle = self.pty(pty_id)?;
+        #[cfg(unix)]
+        crate::terminal_hook_remote::release_pane(pty_id);
         handle
             .mark_exited(exit_code, signal)
             .map_err(|error| SessionError::Pty(error.to_string()))?;

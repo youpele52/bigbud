@@ -84,6 +84,8 @@ export interface ServerConfigShape extends ServerDerivedPaths {
   /** Child fd of Electron main's lifecycle hint pipe, when a desktop bootstrap envelope came. */
   readonly desktopLifecycleHintFd?: number;
   readonly desktopOwnershipHandoff?: boolean;
+  /** Fresh desktop-main HMAC key delivered only through the fd-3 bootstrap envelope. */
+  readonly transferGrantKey?: string;
   /** Evidence captured before startup creates any directories; absence is uncertainty. */
   readonly terminalShellInstallEvidence?: TerminalShellInstallEvidence;
 }

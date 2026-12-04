@@ -1,7 +1,9 @@
 # CLIProxyAPI Integration Tightening
 
+> **Status: Partially implemented** (28 November 2026). Structured CLIProxy lifecycle diagnostics and the `CliProxyDiagnostic` contract landed in `5385d6d508` (4 September 2026), with `CliProxy/Diagnostic.ts`. Remaining: the web diagnostic UX (Phase 3, not evident in `apps/web`), Phase 4 (blocked on the unstarted [model-locking plan](2026-08-04-cliproxy-model-locking-and-safe-switching.md)), and re-checking Phase 5.
+
 **Date:** 2026-09-04  
-**Status:** Draft — material compatibility and activation-delivery decisions remain
+**Earlier status:** Draft — material compatibility and activation-delivery decisions remain
 **Owner:** Server, contracts, and web provider UX
 
 ## Summary

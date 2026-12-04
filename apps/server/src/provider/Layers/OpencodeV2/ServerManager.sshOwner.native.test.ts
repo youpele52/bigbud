@@ -1,7 +1,7 @@
 import { createConnection } from "node:net";
 import { expect, it, vi } from "vitest";
 
-import type { ProofOpencodeState } from "../../../ssh/sshOwnerPickerProof.codec.opencode.ts";
+import type { SshOwnerOpencodeState } from "../../../ssh/sshOwnerClient.codec.opencode.ts";
 import { OPENCODE_V2_CLIENT_VERSION } from "./Compatibility.ts";
 import { startSelectedV2OwnerProcess } from "./ServerManager.ownerV2.selected.ts";
 import { withNativeOpencodeV2Owner } from "./ServerManager.sshOwner.native.fixture.ts";
@@ -31,7 +31,7 @@ it.skipIf(process.platform !== "linux" || !executable).each(["close", "disconnec
     await withNativeOpencodeV2Owner(executable!, async (native) => {
       const { owner, readCommandStarts } = native;
       const baseline = await readCommandStarts();
-      const states: ProofOpencodeState[] = [];
+      const states: SshOwnerOpencodeState[] = [];
       const session = await native.source.target(native.config.runtimeTargetId);
       const lane = session!.lane!;
       const recorded = {

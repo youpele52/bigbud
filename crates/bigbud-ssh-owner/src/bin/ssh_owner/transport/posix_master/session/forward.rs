@@ -21,8 +21,11 @@ pub(in crate::transport::posix_master) fn open_forward(
     control: UnixStream,
     endpoint: SocketAddr,
     deadline: Instant,
+    production: bool,
 ) -> Result<(ForwardIo, UnixStream), ErrorCode> {
-    if !endpoint.ip().is_loopback() || endpoint.port() == 0 {
+    // The fixture route forwards only to loopback; a production route forwards
+    // to the address the owner itself resolved for the next leg.
+    if !production && !endpoint.ip().is_loopback() || endpoint.port() == 0 {
         return Err(ErrorCode::InvalidOperands);
     }
     let host = endpoint.ip().to_string();
@@ -103,7 +106,7 @@ mod tests {
             assert_eq!((&master).read(&mut end).expect("control EOF"), 0);
         });
         let (mut io, control) =
-            open_forward(owner, "127.0.0.1:2222".parse().unwrap(), deadline()).unwrap();
+            open_forward(owner, "127.0.0.1:2222".parse().unwrap(), deadline(), false).unwrap();
         io.output.write_all(b"ping").expect("child input");
         let mut data = [0; 4];
         io.input.read_exact(&mut data).expect("child output");
@@ -120,7 +123,7 @@ mod tests {
                 .set_read_timeout(Some(Duration::from_secs(2)))
                 .unwrap();
             assert!(matches!(
-                open_forward(owner, endpoint.parse().unwrap(), deadline()),
+                open_forward(owner, endpoint.parse().unwrap(), deadline(), false),
                 Err(ErrorCode::InvalidOperands)
             ));
             assert_eq!(master.read(&mut [0]).unwrap(), 0);

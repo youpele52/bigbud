@@ -24,6 +24,9 @@ impl Supervisor {
                 state: format!("{:?}", consumer.state),
             })
             .collect();
-        v1::MetricsSnapshot { consumers }
+        v1::MetricsSnapshot {
+            consumers,
+            ..v1::MetricsSnapshot::default()
+        }
     }
 }

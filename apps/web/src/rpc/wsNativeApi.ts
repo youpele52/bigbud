@@ -11,7 +11,9 @@ import { resetServerStateForTests } from "./serverState";
 import { resetWsConnectionStateForTests } from "./wsConnectionState";
 import {
   resetOrchestrationDeliveryLifecycleForTests,
+  setOrchestrationDeliveryCatchUp,
   setOrchestrationDeliveryLifecycle,
+  type OrchestrationDeliveryCatchUp,
 } from "./orchestrationDeliveryState";
 import {
   persistDeliveryCursor,
@@ -49,6 +51,7 @@ export function createWsNativeApi(): NativeApi {
       write: (sequence) => persistDeliveryCursor(consumerId, sequence),
     },
     onDeliveryLifecycle: setOrchestrationDeliveryLifecycle,
+    onDeliveryCatchUp: setOrchestrationDeliveryCatchUp,
   });
   return instance.api;
 }
@@ -59,12 +62,19 @@ export function createWsNativeApiContext({
   rpcClient,
   deliveryCursor,
   onDeliveryLifecycle = () => {},
+  onDeliveryCatchUp = () => {},
 }: {
   readonly rpcClient: WsRpcClient;
   readonly deliveryCursor: NativeDeliveryCursor;
   readonly onDeliveryLifecycle?: (event: OrchestrationDeliveryLifecycle) => void;
+  readonly onDeliveryCatchUp?: (catchUp: OrchestrationDeliveryCatchUp | null) => void;
 }) {
-  const delivery = createNativeDelivery(rpcClient, deliveryCursor, onDeliveryLifecycle);
+  const delivery = createNativeDelivery(
+    rpcClient,
+    deliveryCursor,
+    onDeliveryLifecycle,
+    onDeliveryCatchUp,
+  );
   const api: NativeApi = {
     dialogs: {
       pickFolder: async () => {
@@ -95,6 +105,11 @@ export function createWsNativeApiContext({
       searchFileContents: rpcClient.projects.searchFileContents,
       searchEntries: rpcClient.projects.searchEntries,
       writeFile: rpcClient.projects.writeFile,
+      writeFileProgress: rpcClient.projects.writeFileProgress,
+      writeFileUpload: rpcClient.projects.writeFileUpload,
+      readFilePreviewPart: rpcClient.projects.readFilePreviewPart,
+      authorizeFilePreview: rpcClient.projects.authorizeFilePreview,
+      statFile: rpcClient.projects.statFile,
       entryActions: rpcClient.projects.entryActions,
       createDirectory: rpcClient.projects.createDirectory,
       deleteEntry: rpcClient.projects.deleteEntry,
@@ -135,6 +150,7 @@ export function createWsNativeApiContext({
       refreshStatus: rpcClient.git.refreshStatus,
       listCommits: rpcClient.git.listCommits,
       getCommitDetails: rpcClient.git.getCommitDetails,
+      getCommitFileDiff: rpcClient.git.getCommitFileDiff,
       readWorkingTreeDiff: rpcClient.git.readWorkingTreeDiff,
       onStatus: (input, callback) => rpcClient.git.onStatus(input, callback),
       listBranches: rpcClient.git.listBranches,
@@ -170,6 +186,7 @@ export function createWsNativeApiContext({
       verifyExecutionTarget: rpcClient.server.verifyExecutionTarget,
       listSshConfigHosts: rpcClient.server.listSshConfigHosts,
       listRemoteFolders: rpcClient.server.listRemoteFolders,
+      probeRemoteHostProviders: rpcClient.server.probeRemoteHostProviders,
       installRemoteAgent: rpcClient.server.installRemoteAgent,
       getRemoteAgentManualInstall: rpcClient.server.getRemoteAgentManualInstall,
       removeRemoteAgent: rpcClient.server.removeRemoteAgent,
@@ -183,6 +200,8 @@ export function createWsNativeApiContext({
       unlockSshKey: rpcClient.server.unlockSshKey,
       unlockSshPassword: rpcClient.server.unlockSshPassword,
       trustSshHost: rpcClient.server.trustSshHost,
+      sshKeyboardInteractive: rpcClient.server.sshKeyboardInteractive,
+      approveSshProxyCommand: rpcClient.server.approveSshProxyCommand,
       upsertKeybinding: rpcClient.server.upsertKeybinding,
       getSettings: rpcClient.server.getSettings,
       updateSettings: rpcClient.server.updateSettings,

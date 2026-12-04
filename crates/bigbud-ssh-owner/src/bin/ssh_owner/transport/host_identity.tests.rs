@@ -34,6 +34,15 @@ impl Fixture {
 
     /// A transport dialling 127.0.0.1:2200 whose `known_hosts` holds `records`.
     fn transport(&self, identity: HostIdentity, records: &[(&str, &str)]) -> Transport {
+        self.transport_with(identity, records, &crate::config::RouteFacts::default())
+    }
+
+    fn transport_with(
+        &self,
+        identity: HostIdentity,
+        records: &[(&str, &str)],
+        facts: &crate::config::RouteFacts,
+    ) -> Transport {
         let ssh = self.0.join("record-ssh");
         fs::write(&ssh, "#!/bin/sh\nexit 0\n").unwrap();
         fs::set_permissions(&ssh, fs::Permissions::from_mode(0o700)).unwrap();
@@ -44,20 +53,23 @@ impl Fixture {
             .collect();
         fs::write(&known_hosts, lines).unwrap();
         fs::set_permissions(&known_hosts, fs::Permissions::from_mode(0o600)).unwrap();
-        Transport::new(TransportConfig {
-            ssh,
-            keyscan: self.0.join("unused-keyscan"),
-            host: Ipv4Addr::LOCALHOST.into(),
-            port: 2200,
-            user: "fixture".into(),
-            identity: write_identity_fixture(&self.0),
-            known_hosts,
-            alias_config: None,
-            system_config: None,
-            workspace_root: None,
-            dev_interactive_terminal: false,
-            host_identity: identity,
-        })
+        Transport::new_with_facts(
+            TransportConfig {
+                ssh,
+                keyscan: self.0.join("unused-keyscan"),
+                host: Ipv4Addr::LOCALHOST.into(),
+                port: 2200,
+                user: "fixture".into(),
+                identity: write_identity_fixture(&self.0),
+                known_hosts,
+                alias_config: None,
+                system_config: None,
+                workspace_root: None,
+                dev_interactive_terminal: false,
+                host_identity: identity,
+            },
+            facts,
+        )
         .unwrap()
     }
 }
@@ -222,4 +234,26 @@ fn multi_type_host_keys_follow_openssh_pinning() {
         .unwrap();
     assert!(!challenge.verified && challenge.key_type == "ecdsa-sha2-nistp256");
     assert_eq!(challenge.fingerprint, ECDSAB256.1);
+}
+
+/// A production structured target names the user's real `known_hosts`, where
+/// other hosts' records are normal: like OpenSSH, its own line is matched. Only
+/// the disposable fixture store still refuses any competing record.
+#[test]
+fn a_production_structured_target_finds_its_key_among_other_hosts() {
+    let fixture = Fixture::new();
+    let records = [
+        ("other.example", OTHER),
+        ("[127.0.0.1]:2200", KEY),
+        ("third.example", OTHER),
+    ];
+    let fixture_lane = fixture.transport(HostIdentity::default(), &records);
+    assert!(matches!(fixture_lane.pin(), Err(ErrorCode::HostKeyChanged)));
+    let production = fixture.transport_with(
+        HostIdentity::default(),
+        &records,
+        &crate::config::RouteFacts::default().with_production(),
+    );
+    let pin = production.pin().unwrap().expect("pinned");
+    assert!(pin.contains(&key(KEY)) && !pin.contains(&key(OTHER)));
 }

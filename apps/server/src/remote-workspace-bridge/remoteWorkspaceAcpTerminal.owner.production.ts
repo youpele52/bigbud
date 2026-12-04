@@ -1,7 +1,7 @@
 import { PassThrough } from "node:stream";
 
-import type { ProductionShellLease } from "../ssh/sshOwnerPickerProof.client.productionShell.ts";
-import { PickerProofOwnerError } from "../ssh/sshOwnerPickerProof.codec.wire.ts";
+import type { ProductionShellLease } from "../ssh/sshOwnerClient.client.productionShell.ts";
+import { SshOwnerClientOwnerError } from "../ssh/sshOwnerClient.codec.wire.ts";
 import { readSshOwnerProductionOwner } from "../ssh/sshOwnerProductionRegistry.ts";
 import {
   productionShellTarget,
@@ -51,7 +51,7 @@ export function makeProductionAcpTerminalOwner({
         return { kind: "exited", code: result.exitCode } as const;
       },
       (cause: unknown) => {
-        if (cause instanceof PickerProofOwnerError && cause.code === "shellCancelled") {
+        if (cause instanceof SshOwnerClientOwnerError && cause.code === "shellCancelled") {
           output.end();
           return { kind: "signaled", signal: "SIGKILL" } as const;
         }

@@ -83,16 +83,17 @@ fn shell_paths_are_absolute_normalized_unique_and_bounded() {
 
 mod production {
     use super::super::super::production_tests::support::Fixture;
-    use crate::v1::{ErrorCode, ProofPrepareTerminal, TerminalInspect};
+    use crate::v1::{ErrorCode, PrepareTerminal, TerminalInspect};
 
-    fn request(cwd: &str) -> ProofPrepareTerminal {
-        ProofPrepareTerminal {
+    fn request(cwd: &str) -> PrepareTerminal {
+        PrepareTerminal {
             cwd: cwd.into(),
             thread_id: "thread".into(),
             terminal_id: "terminal".into(),
             cols: 80,
             rows: 24,
             shell: None,
+            hook_env_file: None,
         }
     }
 
@@ -103,7 +104,7 @@ mod production {
         fixture.bind(&mut owner, "ssh:production-a", 22222);
         // A U16 shell must be an absolute, normalized plain path.
         for shell in ["bash", "/bin/../sh", "/bin/sh;id", "/"] {
-            let prepare = ProofPrepareTerminal {
+            let prepare = PrepareTerminal {
                 shell: Some(shell.into()),
                 ..request("/home/tester/work")
             };
@@ -113,8 +114,28 @@ mod production {
                 "{shell}"
             );
         }
-        let prepare = ProofPrepareTerminal {
+        // A relay env file is an absolute, normalized plain path.
+        for file in [
+            "env",
+            "/tmp/../x",
+            "/tmp/a b",
+            "/tmp/a'b",
+            "/tmp/$x",
+            "/tmp/a\nb",
+        ] {
+            let prepare = PrepareTerminal {
+                hook_env_file: Some(file.into()),
+                ..request("/home/tester/work")
+            };
+            assert_eq!(
+                owner.prepare_terminal(prepare).err(),
+                Some(ErrorCode::InvalidOperands),
+                "{file}"
+            );
+        }
+        let prepare = PrepareTerminal {
             shell: Some("/usr/bin/zsh".into()),
+            hook_env_file: Some("/home/tester/.bigbud/agent/run/hooks/p-1.env".into()),
             ..request("/home/tester/work")
         };
         assert!(owner.prepare_terminal(prepare).is_ok());

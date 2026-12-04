@@ -38,14 +38,14 @@ exit "$code"
 
 /// A guarded command. Drop `reader` right after spawning; hold `owner_alive`
 /// until the child has been reaped.
-pub(super) struct Guarded {
-    pub(super) command: Command,
-    pub(super) reader: OwnedFd,
-    pub(super) owner_alive: OwnedFd,
+pub(crate) struct Guarded {
+    pub(crate) command: Command,
+    pub(crate) reader: OwnedFd,
+    pub(crate) owner_alive: OwnedFd,
 }
 
 /// Wraps an already-built command under the owner-death watcher.
-pub(super) fn wrap(inner: &Command) -> io::Result<Guarded> {
+pub(crate) fn wrap(inner: &Command) -> io::Result<Guarded> {
     // A client that cannot start must stay a spawn refusal, not a shell exit
     // 127 that would read as a provider exit.
     let program = std::path::Path::new(inner.get_program());

@@ -43,7 +43,8 @@ function hydrateProfileLaunches(value: unknown) {
 }
 
 import { resolveStorage } from "../../lib/storage";
-import { createBackendScopedStorage } from "../../lib/backendScopedStorage";
+import { backendScopedKey, createBackendScopedStorage } from "../../lib/backendScopedStorage";
+import { withCalmStartupStorage } from "../../lib/calmStartup";
 import { skipUnchangedPersistWrites } from "../../lib/storage.persistGate";
 import type { TerminalLayoutMode } from "./terminal.store.layout";
 import type { TerminalStateStoreState } from "./terminal.store.types";
@@ -137,6 +138,23 @@ type PersistedTerminalState = Pick<
   | "terminalLabelOverridesByThreadId"
 >;
 
+/** Calm launch: each thread's terminal drawer starts closed; its sessions and panes are kept. */
+export function closePersistedTerminalDrawers(
+  state: PersistedTerminalState,
+): PersistedTerminalState {
+  const drawers: unknown = state?.terminalStateByThreadId;
+  if (!drawers || typeof drawers !== "object") return state;
+  return {
+    ...state,
+    terminalStateByThreadId: Object.fromEntries(
+      Object.entries(drawers).map(([threadId, drawer]) => [
+        threadId,
+        drawer && typeof drawer === "object" ? { ...drawer, terminalOpen: false } : drawer,
+      ]),
+    ) as PersistedTerminalState["terminalStateByThreadId"],
+  };
+}
+
 export const terminalPersistenceOptions = {
   name: STORAGE_KEY,
   // v2 (plan W1): no implicit "default" pane; hydrated panes are restored, never respawned.
@@ -145,7 +163,11 @@ export const terminalPersistenceOptions = {
   migrate: (persisted: unknown) => persisted as PersistedTerminalState,
   // Output events update only non-persisted slices; do not re-serialize per terminal batch.
   storage: skipUnchangedPersistWrites(
-    createJSONStorage<PersistedTerminalState>(createTerminalStateStorage),
+    withCalmStartupStorage(
+      createJSONStorage<PersistedTerminalState>(createTerminalStateStorage),
+      backendScopedKey,
+      closePersistedTerminalDrawers,
+    ),
   ),
   partialize: (state: TerminalStateStoreState) => ({
     dismissedTerminalPanes: state.dismissedTerminalPanes,

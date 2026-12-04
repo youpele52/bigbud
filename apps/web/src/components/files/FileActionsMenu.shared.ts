@@ -13,6 +13,17 @@ interface CreateSharedFileActionItemsInput {
   readonly canCopyPath: boolean;
 }
 
+export function createPathCopyItems(
+  input: Pick<CreateSharedFileActionItemsInput, "canCopyPath" | "canCopyRelativePath">,
+) {
+  return [
+    ...(input.canCopyPath ? [{ id: "copy-path" as const, label: "Copy path" }] : []),
+    ...(input.canCopyRelativePath
+      ? [{ id: "copy-relative-path" as const, label: "Copy relative path" }]
+      : []),
+  ];
+}
+
 export function createSharedFileActionItems(
   input: CreateSharedFileActionItemsInput,
 ): ReadonlyArray<ContextMenuItem<SharedFileActionId>> {
@@ -21,9 +32,6 @@ export function createSharedFileActionItems(
     ...(input.canOpenExternally
       ? [{ id: "open-externally" as const, label: "Open externally" }]
       : []),
-    ...(input.canCopyRelativePath
-      ? [{ id: "copy-relative-path" as const, label: "Copy relative path" }]
-      : []),
-    ...(input.canCopyPath ? [{ id: "copy-path" as const, label: "Copy path" }] : []),
+    ...createPathCopyItems(input),
   ];
 }

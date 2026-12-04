@@ -13,7 +13,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub(super) const BINDING_SCHEMA: &str = "bigbud.ssh-owner.production-profile.v1";
+/// v2 leaves `st_dev` out of the preimage: macOS APFS renumbers devices across
+/// reboots. Must match `SSH_OWNER_PROFILE_BINDING_SCHEMA` on the server.
+pub(super) const BINDING_SCHEMA: &str = "bigbud.ssh-owner.production-profile.v2";
 const BINDING_PREFIX: &str = "bbso1";
 const MAX_RECORD_BYTES: usize = 512;
 
@@ -135,15 +137,21 @@ impl ProductionProfile {
         if metadata.uid() != uid || metadata.mode() & 0o022 != 0 {
             return Err(ProfileRefusal::StateDirectoryUnsafe);
         }
+        // The device is compared live, never hashed: a state directory on another mount
+        // than its parent is refused here as on the server, though reboots renumber it.
+        let parent = canonical
+            .parent()
+            .ok_or(ProfileRefusal::StateDirectoryNotCanonical)?;
+        let parent_device = fs::symlink_metadata(parent)
+            .map_err(|_| ProfileRefusal::StateDirectoryMissing)?
+            .dev();
+        if parent_device != metadata.dev() {
+            return Err(ProfileRefusal::StateDirectoryUnsafe);
+        }
         let path = canonical
             .to_str()
             .ok_or(ProfileRefusal::StateDirectoryNotCanonical)?;
-        let expected = digest(
-            self.kind,
-            path,
-            &metadata.dev().to_string(),
-            &metadata.ino().to_string(),
-        );
+        let expected = digest(self.kind, path, &metadata.ino().to_string());
         if expected != self.digest {
             return Err(ProfileRefusal::ProfileMismatch);
         }
@@ -151,10 +159,10 @@ impl ProductionProfile {
     }
 }
 
-pub(super) fn digest(kind: ProfileKind, path: &str, device: &str, inode: &str) -> [u8; 32] {
+pub(super) fn digest(kind: ProfileKind, path: &str, inode: &str) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(BINDING_SCHEMA.as_bytes());
-    for part in [kind.as_str(), path, device, inode] {
+    for part in [kind.as_str(), path, inode] {
         hasher.update([0]);
         hasher.update(part.as_bytes());
     }

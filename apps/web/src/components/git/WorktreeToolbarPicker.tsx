@@ -83,13 +83,15 @@ export function WorktreeToolbarPicker(props: {
             .map((entry) => (
               <MenuSub key={entry.path}>
                 <MenuSubTrigger title={entry.path}>
+                  <span className="w-4 shrink-0">
+                    {entry.path === props.selectedPath ? <CheckIcon className="size-3" /> : null}
+                  </span>
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate">{entry.main ? "Main checkout" : entry.name}</span>
                     <span className="truncate text-xs text-muted-foreground">
                       {entry.branch ?? (entry.bare ? "Bare repository" : "Detached HEAD")}
                     </span>
                   </span>
-                  {entry.path === props.selectedPath && <CheckIcon className="size-3" />}
                 </MenuSubTrigger>
                 <MenuSubPopup className="w-64">
                   <div className="break-all px-3 py-2 text-xs text-muted-foreground">

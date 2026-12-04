@@ -7,6 +7,7 @@ import {
   sameIdentity,
   sha256Hex,
   type WorkspaceModeIdentity,
+  type WorkspaceModeRecord,
   type WorkspaceModeStore,
 } from "./workspaceMode.record.ts";
 
@@ -162,17 +163,15 @@ export function makeOwnedSshWorkspaceModeStore(
     },
     async publish(next) {
       const nextRecord = encodeWorkspaceModeRecord(next);
-      if (!inspected || next.owner === null) {
+      if (!inspected) {
         throw new Error("SSH workspace mode publication requires an inspected reservation claim.");
       }
       const { observation, current } = inspected;
-      const decision = decideReservation(
-        observation.identity,
-        current,
-        "laptop-runtime",
-        next.owner,
-      );
-      if (decision.kind !== "publish" || encodeWorkspaceModeRecord(decision.next) !== nextRecord) {
+      const expected =
+        next.owner === null
+          ? conversionRecord(observation, current)
+          : claimRecord(observation, current, next.owner);
+      if (expected === undefined || encodeWorkspaceModeRecord(expected) !== nextRecord) {
         throw new Error(
           "SSH workspace mode publication does not match the inspected reservation claim.",
         );
@@ -191,6 +190,60 @@ export function makeOwnedSshWorkspaceModeStore(
       if (result?.kind === "committed" || result?.kind === "conflict") return result.kind;
       if (result?.kind === "failed") throw new Error(failureMessages[result.reason]);
       throw new Error(uncertain);
+    },
+  };
+}
+
+type CurrentRecord = ReturnType<typeof decodeCurrent>;
+
+function claimRecord(
+  observation: WorkspaceModeSshObservation,
+  current: CurrentRecord,
+  owner: string,
+) {
+  const decision = decideReservation(observation.identity, current, "laptop-runtime", owner);
+  return decision.kind === "publish" ? decision.next : undefined;
+}
+
+/** U30: the only unclaimed record published over SSH converts a laptop-runtime folder. */
+function conversionRecord(
+  observation: WorkspaceModeSshObservation,
+  current: CurrentRecord,
+): WorkspaceModeRecord | undefined {
+  if (current !== null && current.mode !== "laptop-runtime") return undefined;
+  return {
+    ...observation.identity,
+    generation: observation.generation + 1,
+    mode: "remote-runtime",
+    owner: null,
+  };
+}
+
+/**
+ * A store for one SSH target whose root is chosen per inspection: each inspection opens a fresh
+ * owned store bound to that root, and a publication uses the store of the latest inspection only.
+ */
+export function makeRootSelectingSshWorkspaceModeStore(
+  executionTargetId: string,
+  owner: WorkspaceModeSshOwner,
+  timeoutMs: number,
+): WorkspaceModeStore {
+  let latest: WorkspaceModeStore | undefined;
+  return {
+    async inspect(workspaceRoot) {
+      latest = undefined;
+      const store = makeOwnedSshWorkspaceModeStore(executionTargetId, timeoutMs, {
+        owner,
+        workspaceRoot,
+      });
+      const result = await store.inspect(workspaceRoot);
+      latest = store;
+      return result;
+    },
+    async publish(next) {
+      if (!latest)
+        throw new Error("SSH workspace mode publication requires an inspected reservation claim.");
+      return latest.publish(next);
     },
   };
 }

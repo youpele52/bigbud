@@ -1,4 +1,4 @@
-import { OWNER_MAJOR, OWNER_MINOR } from "./sshOwnerPickerProof.codec.ts";
+import { OWNER_MAJOR, OWNER_MINOR } from "./sshOwnerClient.codec.ts";
 import { SshOwnerClientError } from "./sshOwnerProductionClient.errors.ts";
 
 /**
@@ -33,7 +33,7 @@ export const SSH_OWNER_REQUIRED_CAPABILITIES: readonly SshOwnerClientCapability[
 ];
 
 export const SSH_OWNER_WIRE_LIMITS = {
-  /** `sshOwnerPickerProof.pipe.ts` refuses a larger client frame at the boundary. */
+  /** `sshOwnerClient.pipe.ts` refuses a larger client frame at the boundary. */
   clientToOwnerFrameBytes: 64 * 1024,
   ownerToClientFrameBytes: 8 * 1024 * 1024,
   /** The handshake must finish inside this bound or the child is killed. */

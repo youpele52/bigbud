@@ -15,8 +15,13 @@ use std::time::{Duration, Instant};
 
 #[path = "owner_terminal/expiry.rs"]
 mod expiry;
+#[path = "owner_terminal/uncertain.rs"]
+mod uncertain;
 #[path = "owner_terminal/witness.rs"]
 mod witness;
+#[cfg(feature = "test-faults")]
+pub(crate) use uncertain::fault_unknown_start;
+pub(crate) use uncertain::{UncertainLaunch, take_uncertain_launch};
 pub(super) use witness::login_command_witness;
 
 const READY: &[u8] = b"BIGBUD_SSH_OWNER_PROOF_PTY_READY";
@@ -90,6 +95,8 @@ impl TerminalLease {
         size: (u16, u16),
         mode: TerminalMode,
     ) -> Result<Self, ErrorCode> {
+        // A record left by an earlier start never describes this one.
+        drop(take_uncertain_launch());
         if Instant::now() >= ready_deadline {
             return Err(ErrorCode::TransportLost);
         }
@@ -97,7 +104,11 @@ impl TerminalLease {
         // The PTY API does not attest successful exec. Require a live child
         // and the authenticated remote TTY marker rather than a launch receipt.
         if let Err(error) = lease.wait_ready(ready_deadline) {
-            lease.revoke()?;
+            let revoked = lease.revoke();
+            let error = revoked.err().unwrap_or(error);
+            if error == ErrorCode::OutcomeUnknown {
+                uncertain::record(UncertainLaunch::Child(Arc::clone(&lease.handle)));
+            }
             return Err(error);
         }
         Ok(lease)
@@ -148,7 +159,7 @@ impl TerminalLease {
             Ok(job) => job,
             // The shared PTY owner retains failed post-fork setup in its
             // cleanup registry. Do not report a retryable failure until settled.
-            Err(_) => return Err(settle_failed_launch()),
+            Err(_) => return Err(uncertain::settle_failed_launch()),
         };
         let lease = Self {
             handle: Arc::clone(&job.handle),
@@ -156,11 +167,15 @@ impl TerminalLease {
             mode,
         };
         // Keep the private pin in the reader's ownership until the child exits.
-        launch
-            .send((job, pinned))
-            .map_err(|_| ErrorCode::OutcomeUnknown)?;
+        if launch.send((job, pinned)).is_err() {
+            uncertain::record(UncertainLaunch::Child(Arc::clone(&lease.handle)));
+            return Err(ErrorCode::OutcomeUnknown);
+        }
         if expiry::start(Arc::clone(&lease.handle), reader_done, expires_at).is_err() {
-            lease.revoke()?;
+            if let Err(error) = lease.revoke() {
+                uncertain::record(UncertainLaunch::Child(Arc::clone(&lease.handle)));
+                return Err(error);
+            }
             return Err(ErrorCode::OwnerUnavailable);
         }
         Ok(lease)
@@ -339,20 +354,6 @@ fn read_job(PtyJob { handle, reader }: PtyJob, _pin: PinnedSsh) {
             let _recorded = handle.mark_exited(exit_code, signal);
         }
     });
-}
-
-fn settle_failed_launch() -> ErrorCode {
-    let deadline = PtyHandle::close_deadline();
-    loop {
-        if pending_cleanup_settled() {
-            return ErrorCode::OwnerUnavailable;
-        }
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
-            return ErrorCode::OutcomeUnknown;
-        }
-        thread::sleep(remaining.min(POLL));
-    }
 }
 
 fn close(handle: &PtyHandle) -> Result<(), ErrorCode> {

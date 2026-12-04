@@ -2,9 +2,9 @@ import { randomBytes } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { runWithAbortableDeadline } from "../../RequestDeadline.ts";
-import type { PickerProofProductionProxyClient } from "../../../ssh/sshOwnerPickerProof.client.productionProxy.ts";
-import type { ProofOpencodeState } from "../../../ssh/sshOwnerPickerProof.codec.opencode.ts";
-import { PickerProofOwnerError } from "../../../ssh/sshOwnerPickerProof.codec.wire.ts";
+import type { SshOwnerClientProductionProxyClient } from "../../../ssh/sshOwnerClient.client.productionProxy.ts";
+import type { SshOwnerOpencodeState } from "../../../ssh/sshOwnerClient.codec.opencode.ts";
+import { SshOwnerClientOwnerError } from "../../../ssh/sshOwnerClient.codec.wire.ts";
 import { verifyV2OwnedContract } from "./Compatibility.owned.ts";
 import { makeOwnedClient, v2Request } from "./Client.ts";
 import type { OwnedV2Process, V2IsolatedProcessConfig } from "./ServerManager.types.ts";
@@ -65,7 +65,7 @@ export interface V2SshOwnerStart {
 
 /** The exact owner operations this transport needs; a bound production target. */
 export type V2SshOwnerClient = Pick<
-  PickerProofProductionProxyClient,
+  SshOwnerClientProductionProxyClient,
   "openOpencodeV2" | "opencodeV2Status" | "closeOpencodeV2"
 >;
 
@@ -107,7 +107,7 @@ export function makeV2SshOwner(
         request.executionTargetId !== targetId ||
         request.binaryPath !== serviceBinary
       )
-        throw new PickerProofOwnerError("operationDenied");
+        throw new SshOwnerClientOwnerError("operationDenied");
       const { ownerEpoch, targetGeneration } = binding();
       const lease = {
         ownerEpoch: Buffer.from(ownerEpoch).toString("hex"),
@@ -121,11 +121,11 @@ export function makeV2SshOwner(
         void promise.catch(() => undefined);
       let cancelled = false;
       let closeSent = false;
-      let refusal: PickerProofOwnerError | undefined;
+      let refusal: SshOwnerClientOwnerError | undefined;
       const ticket = Buffer.from(lease.leaseId, "hex");
-      const correlate = (state: ProofOpencodeState) => {
+      const correlate = (state: SshOwnerOpencodeState) => {
         if (!Buffer.from(state.lease).equals(ticket))
-          throw new PickerProofOwnerError("protocolError");
+          throw new SshOwnerClientOwnerError("protocolError");
         return state;
       };
       const run = async () => {
@@ -145,7 +145,7 @@ export function makeV2SshOwner(
                 if (state.password === undefined) {
                   // Retire this lease before reporting the violation, so the
                   // caller never receives a listener it cannot authenticate.
-                  refusal = new PickerProofOwnerError("protocolError");
+                  refusal = new SshOwnerClientOwnerError("protocolError");
                   cancelled = true;
                   break;
                 }
@@ -158,7 +158,7 @@ export function makeV2SshOwner(
             case "exited":
               closed.resolve("confirmed");
               exit.resolve({ kind: "exited", code: state.exitCode });
-              ready.reject(new PickerProofOwnerError("transportLost"));
+              ready.reject(new SshOwnerClientOwnerError("transportLost"));
               return;
             case "closed":
             case "lost":
@@ -166,12 +166,12 @@ export function makeV2SshOwner(
               closed.resolve(state.phase === "closed" ? "confirmed" : "unconfirmed");
               throw (
                 refusal ??
-                new PickerProofOwnerError(
+                new SshOwnerClientOwnerError(
                   state.phase === "rejected" ? "operationDenied" : "transportLost",
                 )
               );
             case "unconfirmed":
-              throw new PickerProofOwnerError("outcomeUnknown");
+              throw new SshOwnerClientOwnerError("outcomeUnknown");
           }
           if (cancelled && !closeSent) {
             closeSent = true;
@@ -189,7 +189,7 @@ export function makeV2SshOwner(
         // the owner before any server starts: teardown is confirmed, so the
         // caller sees the typed reason rather than a cleanup failure.
         if (
-          cause instanceof PickerProofOwnerError &&
+          cause instanceof SshOwnerClientOwnerError &&
           cause.code === "providerExecutableUnavailable"
         )
           closed.resolve("confirmed");
@@ -268,7 +268,7 @@ export async function startOwnedV2SshProcess(
   );
   const ended = start.exit.then(
     () => {
-      throw new PickerProofOwnerError("transportLost");
+      throw new SshOwnerClientOwnerError("transportLost");
     },
     (error: unknown) => {
       throw error;
@@ -282,10 +282,10 @@ export async function startOwnedV2SshProcess(
       timeoutMs: READY_TIMEOUT_MS,
       run: () => readiness,
     });
-    if (lost) throw new PickerProofOwnerError("transportLost");
+    if (lost) throw new SshOwnerClientOwnerError("transportLost");
     if (!Number.isInteger(localPort) || localPort < 1 || localPort > 65_535)
-      throw new PickerProofOwnerError("protocolError");
-    if (!password) throw new PickerProofOwnerError("protocolError");
+      throw new SshOwnerClientOwnerError("protocolError");
+    if (!password) throw new SshOwnerClientOwnerError("protocolError");
     const endpoint = `http://127.0.0.1:${localPort}`;
     const client = makeOwnedClient({ endpoint, password });
     const info = await v2Request("server.info", (signal) => client.server.info({ signal }));
@@ -295,7 +295,7 @@ export async function startOwnedV2SshProcess(
       version: info.version,
       signal: lifetime.signal,
     });
-    if (lost) throw new PickerProofOwnerError("transportLost");
+    if (lost) throw new SshOwnerClientOwnerError("transportLost");
     return {
       client,
       isRunning: () => !lifetime.signal.aborted && !exited,

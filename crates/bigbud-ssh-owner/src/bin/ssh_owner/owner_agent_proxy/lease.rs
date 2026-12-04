@@ -111,9 +111,9 @@ impl AgentProxyLease {
         Ok(true)
     }
 
-    pub(super) fn status(&mut self) -> Result<v1::ProofAgentProxyStatus, ErrorCode> {
+    pub(super) fn status(&mut self) -> Result<v1::AgentProxyStatus, ErrorCode> {
         let closed = self.refresh_exit()?;
-        Ok(v1::ProofAgentProxyStatus {
+        Ok(v1::AgentProxyStatus {
             lease: self.token.to_vec(),
             pid: self.pid,
             closed,
@@ -126,7 +126,7 @@ impl AgentProxyLease {
         &mut self,
         terminate: bool,
         timeout_ms: u32,
-    ) -> Result<v1::ProofAgentProxyStatus, ErrorCode> {
+    ) -> Result<v1::AgentProxyStatus, ErrorCode> {
         let timeout = Duration::from_millis(u64::from(timeout_ms.min(MAX_CLOSE_MS)));
         let start = Instant::now();
         if terminate && !self.refresh_exit()? {
@@ -184,7 +184,7 @@ pub(crate) enum AgentProxy {
 }
 
 impl AgentProxy {
-    pub(crate) fn status(&mut self) -> Result<v1::ProofAgentProxyStatus, ErrorCode> {
+    pub(crate) fn status(&mut self) -> Result<v1::AgentProxyStatus, ErrorCode> {
         match self {
             Self::Fixture(lease) => lease.status(),
             #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -196,7 +196,7 @@ impl AgentProxy {
         &mut self,
         terminate: bool,
         timeout_ms: u32,
-    ) -> Result<v1::ProofAgentProxyStatus, ErrorCode> {
+    ) -> Result<v1::AgentProxyStatus, ErrorCode> {
         match self {
             Self::Fixture(lease) => lease.close(terminate, timeout_ms),
             #[cfg(any(target_os = "macos", target_os = "linux"))]

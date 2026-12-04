@@ -28,6 +28,20 @@ export function parseNotebook(contents: string): NotebookJson {
   return JSON.parse(contents) as NotebookJson;
 }
 
+export function notebookPreviewResult(contents: string | null) {
+  if (contents === null) return { notebook: null, parseError: null };
+  try {
+    const notebook = parseNotebook(contents);
+    if (!Array.isArray(notebook?.cells)) throw new Error("Missing notebook cells.");
+    return { notebook, parseError: null };
+  } catch (e) {
+    return {
+      notebook: null,
+      parseError: e instanceof Error ? e.message : "Invalid notebook format.",
+    };
+  }
+}
+
 export function detectNotebookLanguage(notebook: NotebookJson): string {
   const lang = notebook?.metadata?.kernelspec?.language;
   if (typeof lang === "string" && lang.length > 0) return lang;

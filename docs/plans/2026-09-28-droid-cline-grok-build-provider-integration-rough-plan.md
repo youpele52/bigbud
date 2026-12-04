@@ -1,8 +1,10 @@
 # Plan: Factory Droid, Cline, and Grok Build Provider Integration
 
+> **Status: Proposed — not started** (28 November 2026). There is no Droid, Cline or Grok Build adapter under `apps/server/src/provider/Layers/` and no provider kind for them in contracts. The only trace is terminal-agent detection of the `droid` executable in `apps/server/src/terminal/terminalAgents.ts`.
+
 **Date:** 28 September, 2026  
 **Last updated:** 29 September, 2026  
-**Status:** Draft — Droid-first execution plan; transport and live-runtime gates remain open  
+**Earlier status:** Draft — Droid-first execution plan; transport and live-runtime gates remain open  
 **Owner:** bigbud server, contracts, and provider UX
 
 ## Summary

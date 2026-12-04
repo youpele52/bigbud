@@ -20,6 +20,7 @@ import {
   getComposerProviderFallback,
   isComposerProviderVisible,
 } from "../../../../models/provider/composerVisibility.models";
+import { isSessionModelSelectionLocked } from "../../../../models/provider/sessionModelLock.models";
 import { getComposerProviderState } from "../../provider/composerProviderRegistry";
 import { getProviderDescriptor, PROVIDER_DESCRIPTORS } from "../../provider/providerDescriptors";
 import { getModelSelectionSubProviderID, modelPickerValue } from "../ChatView.modelSelection.logic";
@@ -48,6 +49,11 @@ export function useComposerProviderState(
         ? (sessionProvider ?? threadProvider ?? selectedProviderByThreadId ?? null)
         : null
       : null;
+  const modelSelectionLocked = isSessionModelSelectionLocked({
+    hasThreadStarted,
+    lockedProvider,
+    providers: providerStatuses,
+  });
 
   const requestedProvider = selectedProviderByThreadId ?? threadProvider ?? "codex";
   const hiddenRequestedProvider = !isComposerProviderVisible(
@@ -201,6 +207,8 @@ export function useComposerProviderState(
     () =>
       AVAILABLE_PROVIDER_OPTIONS.filter(
         (option) =>
+          // A pinned session offers no model choices; the picker explains why.
+          !modelSelectionLocked &&
           (lockedProvider === null || option.value === lockedProvider) &&
           isComposerProviderVisible(option.value, base.settings.hiddenComposerProviders),
       ).flatMap((option) =>
@@ -216,7 +224,12 @@ export function useComposerProviderState(
           searchGroup: group?.toLowerCase() ?? "",
         })),
       ),
-    [base.settings.hiddenComposerProviders, lockedProvider, modelOptionsByProvider],
+    [
+      base.settings.hiddenComposerProviders,
+      lockedProvider,
+      modelOptionsByProvider,
+      modelSelectionLocked,
+    ],
   );
 
   return {
@@ -225,6 +238,7 @@ export function useComposerProviderState(
     threadProvider,
     hasThreadStarted,
     lockedProvider,
+    modelSelectionLocked,
     selectedProvider,
     composerModelOptions,
     selectedModel,

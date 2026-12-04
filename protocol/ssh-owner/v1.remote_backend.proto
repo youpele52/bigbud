@@ -35,6 +35,11 @@ enum DeploymentStepKind {
   DEPLOYMENT_STEP_KIND_READ_COMPLETION = 10;
   // Remove exactly this request's staging directory; never a published install.
   DEPLOYMENT_STEP_KIND_RESET = 11;
+  // `backend status` for this authority through the Node and entry its service config pins.
+  // Read-only: reports the account units' states.
+  DEPLOYMENT_STEP_KIND_BACKEND_STATUS = 12;
+  // `backend stop` for this authority: ends its running work; boot setting and data are kept.
+  DEPLOYMENT_STEP_KIND_BACKEND_STOP = 13;
 }
 
 enum DeploymentSetupInput {

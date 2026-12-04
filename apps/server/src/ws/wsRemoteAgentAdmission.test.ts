@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { connectRemoteAgentEffect } from "./wsRemoteAgentAdmission.ts";
 import { remoteAgentAdmission } from "../remote-agent/remoteAgentAdmission.ts";
 import type { RemoteAgentUpdateCoordinatorShape } from "../remote-agent/remoteAgentUpdate.coordinator.ts";
+import * as compositionModule from "../remote-agent/remoteAgentDefault.ts";
+import * as existingBindingModule from "../remote-agent/remoteAgentAdmission.existing.ts";
+import * as activationModule from "../remote-agent/remoteAgentActivation.ts";
 
 vi.mock("../remote-agent/remoteAgentServerLayer.ts", () => ({
   isRemoteAgentConfigured: () => true,
@@ -107,5 +110,63 @@ describe("remote agent explicit connection RPC", () => {
       ),
     ).rejects.toThrow("This project uses Direct SSH");
     expect(prepareForAdmission).not.toHaveBeenCalled();
+  });
+
+  it("retries the configured runtime without install, update preparation, retirement, or restart", async () => {
+    const binding = {
+      runtime: {
+        generation: "existing-generation",
+        version: "1.2.3",
+      },
+      expectedEpoch: "existing-epoch",
+      connectionId: "existing-connection",
+    };
+    const getBound = vi.fn().mockResolvedValue({});
+    const prepareForAdmission = vi.fn();
+    const retireAfterActivation = vi.fn();
+    const fresh = vi.spyOn(remoteAgentAdmission, "fresh");
+    const activate = vi.spyOn(activationModule, "activateRemoteAgentFresh");
+    vi.spyOn(existingBindingModule, "resolveExistingManagedRemoteAgentBinding").mockResolvedValue(
+      binding as never,
+    );
+    vi.spyOn(compositionModule, "getConfiguredRemoteAgentComposition").mockReturnValue({
+      managed: true,
+      pool: { getBound },
+    } as never);
+
+    const connected = await Effect.runPromise(
+      connectRemoteAgentEffect(
+        { ...input, intent: "retry-existing", replace: false },
+        { prepareForAdmission } as unknown as RemoteAgentUpdateCoordinatorShape,
+        { retireAfterActivation },
+      ),
+    );
+
+    expect(connected).toMatchObject({
+      currentVersion: "1.2.3",
+      connectionId: "existing-connection",
+      outcome: "selected",
+    });
+    expect(getBound).toHaveBeenCalledExactlyOnceWith(input.executionTargetId, binding, [
+      "terminal.pty",
+    ]);
+    expect(prepareForAdmission).not.toHaveBeenCalled();
+    expect(retireAfterActivation).not.toHaveBeenCalled();
+    expect(fresh).not.toHaveBeenCalled();
+    expect(activate).not.toHaveBeenCalled();
+  });
+
+  it("rejects retry requests that ask to replace an active runtime", async () => {
+    const getBound = vi.fn();
+    vi.spyOn(compositionModule, "getConfiguredRemoteAgentComposition").mockReturnValue({
+      managed: true,
+      pool: { getBound },
+    } as never);
+    await expect(
+      Effect.runPromise(
+        connectRemoteAgentEffect({ ...input, intent: "retry-existing", replace: true }),
+      ),
+    ).rejects.toThrow("Retry cannot replace or retire an agent runtime.");
+    expect(getBound).not.toHaveBeenCalled();
   });
 });

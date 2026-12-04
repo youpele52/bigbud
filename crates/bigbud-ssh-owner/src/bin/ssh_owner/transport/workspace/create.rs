@@ -1,14 +1,17 @@
 use super::{ErrorCode, Transport, process, quote, v1, validate_path};
 use std::time::{Duration, Instant};
-use v1::proof_workspace_create_result::Outcome;
+use v1::workspace_create_result::Outcome;
 
 const RECIPE: &str = include_str!("create_recipe.py");
 const ACK_LIMIT: usize = b"BIGBUD_WORKSPACE_CREATE_V1 invalidRequest\n".len();
+// A host without python3 answers 126 before the recipe starts, so nothing changed.
+const LAUNCH: &str =
+    r#"[ -x /usr/bin/python3 ] || exit 126; exec /usr/bin/python3 -I -B -c "$0" "$@""#;
 
 pub(in super::super::super) fn run(
     transport: &Transport,
-    operand: &v1::ProofWorkspaceCreate,
-) -> Result<v1::ProofWorkspaceCreateResult, ErrorCode> {
+    operand: &v1::WorkspaceCreate,
+) -> Result<v1::WorkspaceCreateResult, ErrorCode> {
     let root = validate_path(
         super::root_authority(transport, &operand.workspace_root),
         &operand.workspace_root,
@@ -16,14 +19,19 @@ pub(in super::super::super) fn run(
         false,
     )?;
     let size = operand.contents.len();
-    if size > super::write::MAX_CONTENT_BYTES {
+    // D10, checked here and again byte-wise by the recipe.
+    if size > super::write::MAX_CONTENT_BYTES
+        || !super::transfer_stage_path::valid(&operand.relative_path, operand.transfer_stage)
+    {
         return Err(ErrorCode::InvalidOperands);
     }
     let remote = format!(
-        "/usr/bin/python3 -I -B -c {} {} {} {size}",
+        "/bin/sh -c {} {} {} {} {size} {}",
+        quote(LAUNCH),
         quote(RECIPE),
         quote(root),
         quote(&operand.relative_path),
+        quote(if operand.transfer_stage { "1" } else { "0" }),
     );
     transport.revalidate_policy()?;
     let mut pinned = transport.pinned_ssh("-T")?;
@@ -41,7 +49,10 @@ pub(in super::super::super) fn run(
     decode(output)
 }
 
-fn decode(output: process::Output) -> Result<v1::ProofWorkspaceCreateResult, ErrorCode> {
+fn decode(output: process::Output) -> Result<v1::WorkspaceCreateResult, ErrorCode> {
+    if output.status.code() == Some(126) && output.stdout.is_empty() {
+        return Err(ErrorCode::WorkspaceHostToolUnavailable);
+    }
     if output.truncated || !output.status.success() {
         return Err(ErrorCode::OutcomeUnknown);
     }
@@ -52,7 +63,7 @@ fn decode(output: process::Output) -> Result<v1::ProofWorkspaceCreateResult, Err
         b"BIGBUD_WORKSPACE_CREATE_V1 invalidRequest\n" => return Err(ErrorCode::InvalidOperands),
         _ => return Err(ErrorCode::OutcomeUnknown),
     };
-    Ok(v1::ProofWorkspaceCreateResult {
+    Ok(v1::WorkspaceCreateResult {
         outcome: Some(outcome),
     })
 }
@@ -87,7 +98,12 @@ fn create_ack_requires_exact_marker_and_successful_exit() {
         reply(255, created, false),
         reply(0, created, true),
         reply(0, &created[..created.len() - 1], false),
+        reply(126, created, false),
     ] {
         assert_eq!(result.unwrap_err(), ErrorCode::OutcomeUnknown);
     }
+    assert_eq!(
+        reply(126, b"", false).unwrap_err(),
+        ErrorCode::WorkspaceHostToolUnavailable
+    );
 }

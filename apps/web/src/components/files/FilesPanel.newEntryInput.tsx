@@ -2,12 +2,15 @@ import { ChevronRightIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { VscodeEntryIcon } from "../chat/common/VscodeEntryIcon";
+import { SshErrorDetailsDisclosure } from "../remote/SshErrorDetails";
 import type { PendingNewEntry } from "./useFilesPanelEntryActions";
 
 interface FilesPanelNewEntryInputProps {
   readonly pending: PendingNewEntry;
   readonly depth: number;
   readonly resolvedTheme: "light" | "dark";
+  /** Names the SSH host in the error's "Details". */
+  readonly executionTargetId?: string | undefined;
   readonly onSubmit: (name: string) => void;
   readonly onCancel: () => void;
 }
@@ -17,6 +20,7 @@ export function FilesPanelNewEntryInput({
   pending,
   depth,
   resolvedTheme,
+  executionTargetId,
   onSubmit,
   onCancel,
 }: FilesPanelNewEntryInputProps) {
@@ -78,6 +82,13 @@ export function FilesPanelNewEntryInput({
         <p id={errorId} role="alert" className="px-2 pb-1 pl-8 text-xs text-destructive">
           {pending.error}
         </p>
+      ) : null}
+      {pending.error ? (
+        <SshErrorDetailsDisclosure
+          details={pending.sshDetails}
+          executionTargetId={executionTargetId}
+          className="mx-2 mb-1 ml-8"
+        />
       ) : null}
     </div>
   );

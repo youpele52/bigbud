@@ -8,11 +8,11 @@ const target = "ssh:prod-box";
 
 function live() {
   const bound = {
-    listProofWorkspaceDirectory: vi.fn(async () => ({
+    listSshOwnerWorkspaceDirectory: vi.fn(async () => ({
       entries: [{ name: "a.txt", directory: false }],
       truncated: false,
     })),
-    createProofWorkspaceDirectory: vi.fn(async () => "created" as const),
+    createSshOwnerWorkspaceDirectory: vi.fn(async () => "created" as const),
   };
   const value = {
     handle: { target: vi.fn(() => bound), state: () => "open" },
@@ -31,7 +31,7 @@ describe("production typed SSH tool transport", () => {
       executionTargetId: target,
     });
     expect(listing).toMatchObject({ kind: "directory", truncated: false });
-    expect(bound.listProofWorkspaceDirectory).toHaveBeenCalledWith(
+    expect(bound.listSshOwnerWorkspaceDirectory).toHaveBeenCalledWith(
       expect.objectContaining({ executionTargetId: target, workspaceRoot: "/srv/work" }),
       undefined,
     );
@@ -39,10 +39,10 @@ describe("production typed SSH tool transport", () => {
       capability,
       command: { kind: "directory.create", relativePath: "made" },
     });
-    expect(bound.createProofWorkspaceDirectory).toHaveBeenCalledOnce();
+    expect(bound.createSshOwnerWorkspaceDirectory).toHaveBeenCalledOnce();
   });
 
-  it("refuses without a live owner, a foreign target or a root of /", async () => {
+  it("refuses without a live owner, a foreign target or a relative root", async () => {
     const capability = makeProductionTypedSshToolCapability(target, "/srv/work", () => undefined);
     await expect(
       runTypedSshToolCommand({ capability, command: { kind: "directory.list", relativeDir: "" } }),
@@ -54,7 +54,9 @@ describe("production typed SSH tool transport", () => {
         executionTargetId: "ssh:other",
       }),
     ).rejects.toThrow();
-    expect(() => makeProductionTypedSshToolCapability(target, "/")).toThrow();
+    // The remote root `/` is a workspace root like any other.
+    expect(makeProductionTypedSshToolCapability(target, "/").workspaceRoot).toBe("/");
+    expect(() => makeProductionTypedSshToolCapability(target, "srv")).toThrow();
     expect(() => makeProductionTypedSshToolCapability("local", "/srv")).toThrow();
   });
 });

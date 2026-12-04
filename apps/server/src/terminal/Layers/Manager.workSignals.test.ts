@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { Effect } from "effect";
+import { Effect, Fiber } from "effect";
 
 import type { TerminalFinishedCandidate } from "../activity/terminalWorkSignalReader.ts";
 import { createManager, openInput, waitFor } from "./Manager.test.helpers";
@@ -102,6 +102,107 @@ it.layer(NodeServices.layer, { excludeTestServices: true })(
         assert.equal(
           env.BIGBUD_SHELL_INTEGRATION_DIR,
           process.platform === "win32" ? undefined : "/x",
+        );
+      }),
+    );
+
+    it.effect("attaches and revokes the native owner with the live local PTY generation", () =>
+      Effect.gen(function* () {
+        let closeOwner = false;
+        const bindings: Array<{ runtimeGeneration: string; isCurrent: () => boolean }> = [];
+        const retired: string[] = [];
+        const launchOrder: string[] = [];
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const { manager, ptyAdapter } = yield* createManager(5, {
+              shellIntegrationEnv: () => ({ BIGBUD_TERMINAL_AGENT_HOOKS: "1" }),
+              terminalHookLifecycle: {
+                registerShell: async () => {
+                  launchOrder.push("register");
+                  return {
+                    socketPath: "/private/launch.sock",
+                    token: "shell-token",
+                    launcherBinary: "/opt/bigbud-remote-agent",
+                    close: async () => undefined,
+                  };
+                },
+                attach: async (binding) => {
+                  launchOrder.push("attach");
+                  bindings.push(binding);
+                  return async () => void retired.push(binding.runtimeGeneration);
+                },
+                close: async () => void (closeOwner = true),
+              },
+            });
+            yield* manager.open(openInput());
+            assert.equal(bindings.length, 1);
+            assert.deepEqual(launchOrder, ["register", "attach"]);
+            assert.equal(
+              ptyAdapter.spawnInputs[0]!.env.BIGBUD_TERMINAL_LAUNCH_SOCKET,
+              "/private/launch.sock",
+            );
+            assert.equal(
+              ptyAdapter.spawnInputs[0]!.env.BIGBUD_TERMINAL_LAUNCH_TOKEN,
+              "shell-token",
+            );
+            assert.equal(
+              ptyAdapter.spawnInputs[0]!.env.BIGBUD_TERMINAL_LAUNCHER_BINARY,
+              "/opt/bigbud-remote-agent",
+            );
+            assert.isTrue(bindings[0]!.isCurrent());
+            ptyAdapter.processes[0]!.emitExit({ exitCode: 0, signal: null });
+            yield* waitFor(
+              Effect.sync(() => retired.length === 1),
+              "1000 millis",
+            );
+            assert.equal(retired[0], bindings[0]!.runtimeGeneration);
+            assert.isFalse(bindings[0]!.isCurrent());
+          }),
+        );
+        assert.isTrue(closeOwner);
+      }),
+    );
+
+    it.effect("retires a binding that finishes attaching after its PTY exits", () =>
+      Effect.gen(function* () {
+        let finishAttach: ((close: () => Promise<void>) => void) | undefined;
+        let binding: { isCurrent: () => boolean } | undefined;
+        let retired = 0;
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const { manager, ptyAdapter } = yield* createManager(5, {
+              terminalHookLifecycle: {
+                registerShell: async () => ({
+                  socketPath: "/private/launch.sock",
+                  token: "shell-token",
+                  launcherBinary: "/opt/bigbud-remote-agent",
+                  close: async () => undefined,
+                }),
+                attach: (nextBinding) =>
+                  new Promise((resolve) => {
+                    binding = nextBinding;
+                    finishAttach = resolve;
+                  }),
+                close: async () => undefined,
+              },
+            });
+            const opening = yield* manager.open(openInput()).pipe(Effect.forkChild);
+            yield* waitFor(
+              Effect.sync(() => binding !== undefined),
+              "1000 millis",
+            );
+            ptyAdapter.processes[0]!.emitExit({ exitCode: 0, signal: null });
+            yield* waitFor(
+              Effect.sync(() => binding?.isCurrent() === false),
+              "1000 millis",
+            );
+            finishAttach!(() => {
+              retired += 1;
+              return Promise.resolve();
+            });
+            yield* Fiber.join(opening);
+            assert.equal(retired, 1);
+          }),
         );
       }),
     );

@@ -73,7 +73,7 @@ impl Owner {
         if self.tracked_push.is_some()
             && !matches!(
                 operation,
-                Operation::ProofGitTrackedPush(_)
+                Operation::GitTrackedPush(_)
                     | Operation::InspectTrust(_)
                     | Operation::ApproveTrust(_)
                     | Operation::Connect(_)
@@ -87,9 +87,9 @@ impl Owner {
             && self.opencode_v2.is_some()
             && !matches!(
                 operation,
-                Operation::ProofOpencodeOpen(_)
-                    | Operation::ProofOpencodeStatus(_)
-                    | Operation::ProofOpencodeClose(_)
+                Operation::OpencodeOpen(_)
+                    | Operation::OpencodeStatus(_)
+                    | Operation::OpencodeClose(_)
                     | Operation::InspectTrust(_)
                     | Operation::ApproveTrust(_)
                     | Operation::Connect(_)
@@ -107,7 +107,7 @@ impl Owner {
             && !matches!(
                 operation,
                 Operation::ListFolders(_)
-                    | Operation::ProofUnlockSyntheticPosixPassword(_)
+                    | Operation::UnlockPosixPassword(_)
                     | Operation::InspectTrust(_)
                     | Operation::ApproveTrust(_)
                     | Operation::Connect(_)
@@ -121,7 +121,7 @@ impl Owner {
             && !matches!(
                 operation,
                 Operation::ListFolders(_)
-                    | Operation::ProofSampleHealth(_)
+                    | Operation::SampleHealth(_)
                     | Operation::InspectTrust(_)
                     | Operation::ApproveTrust(_)
                     | Operation::Connect(_)
@@ -135,7 +135,7 @@ impl Owner {
             if inbox.cleanup_uncertain() {
                 return Err(ErrorCode::OwnerUnavailable);
             }
-            if matches!(operation, Operation::ProofWorkspaceSnapshot(_)) {
+            if matches!(operation, Operation::WorkspaceSnapshot(_)) {
                 if request.request_id.len() != super::picker_cancel::ID_BYTES {
                     return Err(ErrorCode::InvalidOperands);
                 }
@@ -146,7 +146,7 @@ impl Owner {
             }
         }
         #[cfg(any(target_os = "macos", target_os = "linux"))]
-        if matches!(operation, Operation::ProofWorkspaceReadiness(_))
+        if matches!(operation, Operation::WorkspaceReadiness(_))
             && !self.workspace_readiness_fixture
             && !self.production
         {
@@ -185,27 +185,29 @@ fn production_verb(operation: &Operation) -> bool {
     // set; they are admitted on every POSIX production host.
     let agent = matches!(
         operation,
-        Operation::ProofAgentProxyOpen(_)
-            | Operation::ProofAgentProxyStatus(_)
-            | Operation::ProofAgentProxyClose(_)
+        Operation::AgentProxyOpen(_)
+            | Operation::AgentProxyStatus(_)
+            | Operation::AgentProxyClose(_)
     );
     // OpenCode remains platform-gated: only Linux has the product recipe.
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     let opencode = matches!(
         operation,
-        Operation::ProofOpencodeOpen(_)
-            | Operation::ProofOpencodeStatus(_)
-            | Operation::ProofOpencodeClose(_)
+        Operation::OpencodeOpen(_) | Operation::OpencodeStatus(_) | Operation::OpencodeClose(_)
     );
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     let opencode = false;
-    // U15: the read-only Git upload lease and the gated receive (push) lease.
+    // U15: the read-only Git upload lease and the gated receive (push) lease, plus
+    // the Direct SSH terminal hook relay, which shares the upload worker.
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     let git_upload = matches!(
         operation,
         Operation::GitUploadOpen(_)
             | Operation::GitUploadStatus(_)
             | Operation::GitUploadClose(_)
+            | Operation::TerminalHookRelayOpen(_)
+            | Operation::TerminalHookRelayStatus(_)
+            | Operation::TerminalHookRelayClose(_)
             | Operation::GitReceiveOpen(_)
             | Operation::GitReceiveStatus(_)
             | Operation::GitReceiveClose(_)
@@ -236,12 +238,27 @@ fn production_verb(operation: &Operation) -> bool {
     let providers = super::provider_lease::production_verb(operation);
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     let providers = false;
+    // In-app password and key passphrase (v1.credential.proto), per target.
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    let credential = super::credential::production_verb(operation);
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    let credential = false;
     // U24: owner-wide peer enrollment and relay.
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     let peer = super::peer_store::owner_wide_verb(operation);
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     let peer = false;
     peer || agent
+        || matches!(
+            operation,
+            Operation::OwnerShutdown(_)
+                | Operation::ListTrustedTargets(_)
+                | Operation::InspectProxyCommand(_)
+                | Operation::ApproveProxyCommand(_)
+                | Operation::RevokeProxyCommand(_)
+                | Operation::ListProxyApprovals(_)
+        )
+        || credential
         || opencode
         || git_upload
         || shell
@@ -257,16 +274,16 @@ fn production_verb(operation: &Operation) -> bool {
                 | Operation::Disconnect(_)
                 | Operation::ListFolders(_)
                 | Operation::ListAliases(_)
-                | Operation::ProofSampleHealth(_)
-                | Operation::ProofPrepareTerminal(_)
-                | Operation::ProofCancelTerminalReservation(_)
-                | Operation::ProofOpenTerminal(_)
-                | Operation::ProofTerminalStatus(_)
-                | Operation::ProofTerminalReplay(_)
-                | Operation::ProofTerminalInput(_)
-                | Operation::ProofTerminalResize(_)
-                | Operation::ProofTerminalCwd(_)
-                | Operation::ProofCloseTerminal(_)
+                | Operation::SampleHealth(_)
+                | Operation::PrepareTerminal(_)
+                | Operation::CancelTerminalReservation(_)
+                | Operation::OpenTerminal(_)
+                | Operation::TerminalStatus(_)
+                | Operation::TerminalReplay(_)
+                | Operation::TerminalInput(_)
+                | Operation::TerminalResize(_)
+                | Operation::TerminalCwd(_)
+                | Operation::CloseTerminal(_)
         )
 }
 

@@ -10,6 +10,21 @@ export interface FileHistoryEntry {
 export interface FileHistory {
   readonly entries: ReadonlyArray<FileHistoryEntry>;
   readonly index: number;
+  readonly recentPaths?: ReadonlyArray<string>;
+}
+
+const RECENT_FILE_LIMIT = 25;
+export function recentFilePaths(history: FileHistory): readonly string[] {
+  return (
+    history.recentPaths ?? [...new Set(history.entries.map((entry) => entry.path).toReversed())]
+  );
+}
+
+function recordVisit(history: FileHistory, path: string) {
+  return [path, ...recentFilePaths(history).filter((item) => item !== path)].slice(
+    0,
+    RECENT_FILE_LIMIT,
+  );
 }
 
 export const EMPTY_FILE_HISTORY: FileHistory = { entries: [], index: -1 };
@@ -20,25 +35,25 @@ export function openFileInHistory(history: FileHistory, entry: FileHistoryEntry)
   if (current?.path === entry.path) {
     const entries = history.entries.slice();
     entries[history.index] = entry;
-    return { entries, index: history.index };
+    return { entries, index: history.index, recentPaths: recordVisit(history, entry.path) };
   }
 
   const nextEntries = [...history.entries.slice(0, history.index + 1), entry];
   const entries = nextEntries.slice(-FILE_HISTORY_LIMIT);
-  return { entries, index: entries.length - 1 };
+  return { entries, index: entries.length - 1, recentPaths: recordVisit(history, entry.path) };
 }
 
 export function removeFileFromHistory(history: FileHistory, path: string): FileHistory {
-  const removedIndex = history.entries.findIndex((entry) => entry.path === path);
-  if (removedIndex < 0) return history;
-
+  const recentPaths = recentFilePaths(history).filter((item) => item !== path);
   const entries = history.entries.filter((entry) => entry.path !== path);
-  if (entries.length === 0) return emptyFileHistory();
-
-  const removedBeforeCurrent = removedIndex < history.index;
+  if (!recentPaths.length && !entries.length) return emptyFileHistory();
+  const removedBefore = history.entries
+    .slice(0, history.index)
+    .filter((entry) => entry.path === path).length;
   return {
     entries,
-    index: Math.min(history.index - (removedBeforeCurrent ? 1 : 0), entries.length - 1),
+    index: Math.min(history.index - removedBefore, entries.length - 1),
+    recentPaths,
   };
 }
 
@@ -50,13 +65,14 @@ export function updateCurrentFileHistoryEntry(
   if (!current) return history;
   const entries = history.entries.slice();
   entries[history.index] = { ...current, ...update };
-  return { entries, index: history.index };
+  return { ...history, entries };
 }
 
-export function moveFileHistory(history: FileHistory, delta: -1 | 1): FileHistory {
+export function moveFileHistory(history: FileHistory, delta: number): FileHistory {
   const index = history.index + delta;
-  if (index < 0 || index >= history.entries.length) return history;
-  return { ...history, index };
+  const entry = history.entries[index];
+  if (!entry) return history;
+  return { ...history, index, recentPaths: recordVisit(history, entry.path) };
 }
 
 export function canMoveFileHistory(history: FileHistory, delta: -1 | 1): boolean {
@@ -81,7 +97,7 @@ function normalizePosition(value: unknown): FileHistoryEntry["position"] {
 
 export function normalizeFileHistory(value: unknown): FileHistory {
   if (typeof value !== "object" || value === null) return emptyFileHistory();
-  const candidate = value as { entries?: unknown; index?: unknown };
+  const candidate = value as { entries?: unknown; index?: unknown; recentPaths?: unknown };
   if (!Array.isArray(candidate.entries)) return emptyFileHistory();
 
   const entries = candidate.entries
@@ -101,10 +117,18 @@ export function normalizeFileHistory(value: unknown): FileHistory {
       ];
     })
     .slice(-FILE_HISTORY_LIMIT);
-  if (entries.length === 0) return emptyFileHistory();
+  const recentPaths = Array.isArray(candidate.recentPaths)
+    ? [
+        ...new Set(
+          candidate.recentPaths.filter((p): p is string => typeof p === "string" && p.length > 0),
+        ),
+      ].slice(0, RECENT_FILE_LIMIT)
+    : [];
+  if (!entries.length)
+    return recentPaths.length ? { entries, index: -1, recentPaths } : emptyFileHistory();
 
   const index = Number.isInteger(candidate.index)
     ? Math.max(0, Math.min(Number(candidate.index), entries.length - 1))
     : entries.length - 1;
-  return { entries, index };
+  return { entries, index, ...(recentPaths.length ? { recentPaths } : {}) };
 }

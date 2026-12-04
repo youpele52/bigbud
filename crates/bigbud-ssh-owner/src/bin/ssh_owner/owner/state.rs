@@ -3,10 +3,7 @@ use super::retirement::Retirement;
 use super::targets::{Lanes, Registry as TargetRegistry, TargetAuthority};
 #[cfg(target_os = "linux")]
 use super::tracked_push;
-use super::{
-    DeploymentOperation, SnapshotCancelInbox, StageBinding, guarded_write, picker_cancel,
-    workspace_mode,
-};
+use super::{DeploymentOperation, SnapshotCancelInbox, StageBinding, guarded_write, picker_cancel};
 use crate::{
     Token, owner_agent_proxy::AgentProxyFixture, owner_grants::Grants, owner_storage::Storage,
     owner_trust::TrustApproval, transport::Transport,
@@ -42,6 +39,9 @@ pub(crate) struct Owner {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     pub(super) peer: super::peer_store::PeerState,
     pub(super) trust: TrustApproval,
+    /// U27 step 4: the one outstanding proxy approval challenge (300 s).
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    pub(super) proxy_challenge: Option<super::dispatch::proxy::ProxyChallenge>,
     pub(super) reconnect: ReconnectAdmission,
     /// Masters, PTY, agent proxy and OpenCode leases of the bound target. They
     /// swap with `target` and `generation`; each target keeps its own.
@@ -49,6 +49,9 @@ pub(crate) struct Owner {
     #[cfg(target_os = "linux")]
     pub(super) jump_picker: Option<crate::transport::jump_binding::JumpPicker>,
     pub(crate) supervised_terminal: bool,
+    /// Set once `owner_shutdown` tore everything down: the serving loops end and
+    /// the process exits instead of waiting for another attachment.
+    pub(crate) shutdown_requested: bool,
     pub(super) agent_fixture: Option<AgentProxyFixture>,
     /// Owner-selected installed agent for a production per-target proxy.
     #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -57,7 +60,6 @@ pub(crate) struct Owner {
     pub(super) stage: Option<StageBinding>,
     pub(super) deployment_operation: Option<DeploymentOperation>,
     pub(super) guarded_write: Option<guarded_write::GuardedWrite>,
-    pub(super) workspace_mode_observation: Option<workspace_mode::Observation>,
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     pub(super) workspace_readiness_fixture: bool,
     #[cfg(any(target_os = "macos", target_os = "linux"))]

@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
+import { REMOTE_BACKEND_WINDOWS_CLIENT_UNAVAILABLE_MESSAGE } from "@bigbud/contracts/constants/remoteBackend.constant.ts";
 import { WS_METHODS } from "@bigbud/contracts/constants/websocket.constant.ts";
 import {
   RemoteBackendRelayError,
@@ -8,11 +9,14 @@ import {
 } from "@bigbud/contracts/server/remoteBackendRelay.ts";
 import { sshMonitorCallerId } from "../ssh/sshMonitor.connections.ts";
 import type { RemoteBackendRelayLeases } from "../remote-backend/clientRelay.leases.ts";
+import { isRemoteBackendClientPlatformSupported } from "../remote-backend/clientPlatform.ts";
 
 export function makeWsRpcRemoteBackendRelayHandlers(input: {
   readonly leases: RemoteBackendRelayLeases;
   readonly instanceId: string;
   readonly local: boolean;
+  /** Defaults to this process; a Windows local backend never relays (decision 2026-11-27). */
+  readonly platform?: NodeJS.Platform;
 }) {
   const run = <A>(
     clientId: number | undefined,
@@ -20,6 +24,11 @@ export function makeWsRpcRemoteBackendRelayHandlers(input: {
   ) =>
     Effect.tryPromise({
       try: (signal) => {
+        if (!isRemoteBackendClientPlatformSupported(input.platform))
+          throw new RemoteBackendRelayError({
+            code: "unavailable",
+            message: REMOTE_BACKEND_WINDOWS_CLIENT_UNAVAILABLE_MESSAGE,
+          });
         if (!input.local)
           throw new RemoteBackendRelayError({
             code: "unavailable",

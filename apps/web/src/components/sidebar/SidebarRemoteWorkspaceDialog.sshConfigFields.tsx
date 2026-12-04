@@ -1,23 +1,16 @@
-import { ChevronRightIcon } from "lucide-react";
-import { useState } from "react";
-
-import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
-import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
-import { Input } from "../ui/input";
 import { RefreshIconButton } from "../ui/RefreshIconButton";
-import {
-  hasRemoteWorkspaceConnectionOverrides,
-  type RemoteWorkspaceDraft,
-  type UpdateRemoteWorkspaceDraft,
+import type {
+  RemoteWorkspaceDraft,
+  UpdateRemoteWorkspaceDraft,
 } from "./Sidebar.remoteWorkspaces.logic";
+import { SshConfigInheritedField } from "./SidebarRemoteWorkspaceDialog.inheritedInput";
 import {
   FieldError,
-  RemoteWorkspaceAuthenticationFields,
-  remoteWorkspaceInputClassName,
   type RemoteWorkspaceFieldErrors,
 } from "./SidebarRemoteWorkspaceDialog.options";
+import type { SshConfigInheritedValues } from "./SidebarRemoteWorkspaceDialog.sshConfigInherited";
 import type { SshConfigHostsState } from "./SidebarRemoteWorkspaceDialog.sshConfigHosts";
 import { SshConfigHostPicker } from "./SidebarRemoteWorkspaceDialog.sshConfigPicker";
 
@@ -26,6 +19,8 @@ interface SshConfigFieldsProps {
   fieldErrors: RemoteWorkspaceFieldErrors;
   hosts: SshConfigHostsState & { readonly refresh: () => void };
   onFieldChange: UpdateRemoteWorkspaceDraft;
+  /** Chooses an alias; also prefills Display name (`useSshConfigHostSelection`). */
+  onSelectHost: (alias: string) => void;
   onUseManual: () => void;
 }
 
@@ -33,9 +28,9 @@ export function SidebarRemoteWorkspaceSshConfigHostField({
   draft,
   fieldErrors,
   hosts,
-  onFieldChange,
+  onSelectHost,
   onUseManual,
-}: SshConfigFieldsProps) {
+}: Omit<SshConfigFieldsProps, "onFieldChange">) {
   const result = hosts.status === "ready" ? hosts.result : null;
   const selected = draft.host.trim();
   const selectedIsKnown = result?.hosts.some((host) => host.alias === selected) ?? false;
@@ -87,7 +82,7 @@ export function SidebarRemoteWorkspaceSshConfigHostField({
           hosts={result.hosts}
           selected={selected}
           invalid={Boolean(fieldErrors.host)}
-          onSelect={(alias) => onFieldChange("host", alias)}
+          onSelect={onSelectHost}
         />
       ) : null}
       {result ? (
@@ -115,60 +110,39 @@ export function SidebarRemoteWorkspaceSshConfigHostField({
   );
 }
 
-/** Overrides for an SSH config host; shown after the shared connection options. */
-export function SidebarRemoteWorkspaceSshConfigAdvanced({
+/** Username and port for an SSH config host, showing the config's values until overridden. */
+export function SidebarRemoteWorkspaceSshConfigConnectionFields({
   draft,
   fieldErrors,
+  inherited,
   onFieldChange,
-}: Pick<SshConfigFieldsProps, "draft" | "fieldErrors" | "onFieldChange">) {
-  const [advancedOpen, setAdvancedOpen] = useState(false);
-  // Overrides are never hidden: Advanced stays open while any is set.
-  const showAdvanced = advancedOpen || hasRemoteWorkspaceConnectionOverrides(draft);
-
+}: Pick<SshConfigFieldsProps, "draft" | "fieldErrors" | "onFieldChange"> & {
+  inherited: SshConfigInheritedValues;
+}) {
+  const host = draft.host.trim();
   return (
-    <Collapsible open={showAdvanced} onOpenChange={setAdvancedOpen}>
-      <CollapsibleTrigger className="flex items-center gap-1 text-muted-foreground text-xs hover:text-foreground">
-        <ChevronRightIcon
-          aria-hidden
-          className={cn("size-3.5 transition-transform", showAdvanced && "rotate-90")}
-        />
-        Advanced: override username, port, or authentication
-      </CollapsibleTrigger>
-      <CollapsiblePanel>
-        <div className="space-y-4 pt-3">
-          <p className="text-muted-foreground text-xs leading-4">
-            Leave these blank to use what your SSH config sets for this host.
-          </p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label htmlFor="remote-workspace-config-username" className="block">
-              <span className="text-xs font-medium text-foreground">Username</span>
-              <Input
-                id="remote-workspace-config-username"
-                className={remoteWorkspaceInputClassName}
-                placeholder="From SSH config"
-                spellCheck={false}
-                value={draft.username}
-                onChange={(event) => onFieldChange("username", event.target.value)}
-              />
-            </label>
-            <label htmlFor="remote-workspace-config-port" className="block">
-              <span className="text-xs font-medium text-foreground">Port</span>
-              <Input
-                id="remote-workspace-config-port"
-                aria-invalid={fieldErrors.port ? true : undefined}
-                className={`${remoteWorkspaceInputClassName} max-w-48`}
-                inputMode="numeric"
-                placeholder="From SSH config"
-                spellCheck={false}
-                value={draft.port}
-                onChange={(event) => onFieldChange("port", event.target.value)}
-              />
-              <FieldError message={fieldErrors.port} />
-            </label>
-          </div>
-          <RemoteWorkspaceAuthenticationFields draft={draft} onFieldChange={onFieldChange} />
-        </div>
-      </CollapsiblePanel>
-    </Collapsible>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <SshConfigInheritedField
+        key={`username:${host}`}
+        id="remote-workspace-config-username"
+        label="Username"
+        inheritedLabel="Username (from User)"
+        value={draft.username}
+        inherited={inherited.username}
+        onChange={(value) => onFieldChange("username", value)}
+      />
+      <SshConfigInheritedField
+        key={`port:${host}`}
+        id="remote-workspace-config-port"
+        label="Port"
+        inheritedLabel="Port (from Port)"
+        className="max-w-48"
+        inputMode="numeric"
+        value={draft.port}
+        inherited={inherited.port}
+        error={fieldErrors.port}
+        onChange={(value) => onFieldChange("port", value)}
+      />
+    </div>
   );
 }

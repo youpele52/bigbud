@@ -12,7 +12,6 @@ pub(super) use provider_binding::recognized_version;
 pub(super) use provider_service::Kind as ProviderServiceKind;
 pub(crate) mod agent_action;
 pub(super) mod git_receive;
-mod git_upload;
 mod installed;
 mod lease;
 pub(crate) use lease::AgentProxy;
@@ -101,7 +100,7 @@ impl AgentProxyFixture {
     pub(super) fn open(
         &mut self,
         transport: &Transport,
-        input: &v1::ProofAgentProxyOpen,
+        input: &v1::AgentProxyOpen,
     ) -> Result<AgentProxyLease, ErrorCode> {
         let binary = self.binary.to_str().ok_or(ErrorCode::OperationDenied)?;
         if self.relay.is_some()

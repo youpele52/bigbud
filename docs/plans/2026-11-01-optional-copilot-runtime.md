@@ -1,5 +1,7 @@
 # Optional GitHub Copilot runtime
 
+> **Status: Implemented** (28 November 2026). Committed in `f8c6e9e37e0` (5 November 2026) (`apps/server/src/provider/Layers/Copilot/Runtime.install.ts`, `Runtime.download.test.ts` and related files). Bridge remains the default artifact mode.
+
 ## Status and authoritative scope
 
 **Implemented — Code green and Implementation/Plan green verified by focused checks and authorized self-review. Bridge remains the default artifact mode.**

@@ -1,7 +1,9 @@
 # Rust Remote Workspace Agent Plan
 
+> **Status: Implemented; the cutover is superseded by [Rust SSH ownership](2026-11-22-rust-ssh-ownership-plan.md)** (28 November 2026). `bigbud-remote-agent` ships files, search, Git, process, PTY, watch and cleanup operations and is the default remote backend. The Phase 9 transport cutover was replaced by the Rust SSH owner: W7 (`dd28a7c876`, 26 November 2026) retired the legacy TypeScript SSH paths. The remaining S4 items are tracked in the [finish-line plan](2026-11-25-rust-ssh-ownership-finish-line-plan.md).
+
 **Date:** 22 August, 2026
-**Status:** In progress
+**Earlier status:** In progress
 **Owner:** bigbud team
 
 ## Summary

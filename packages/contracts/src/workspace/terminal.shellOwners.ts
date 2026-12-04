@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { NonNegativeInt, TrimmedNonEmptyString } from "../core/baseSchemas";
+import { NonNegativeInt, ProjectId, TrimmedNonEmptyString } from "../core/baseSchemas";
 import { TerminalThreadInput } from "./terminal";
 
 /**
@@ -13,6 +13,11 @@ export const TerminalRetainedShellOwners = Schema.Struct({
   /** Hosts whose shells may still be running, for the user's confirmation. */
   hosts: Schema.Array(TrimmedNonEmptyString),
   count: NonNegativeInt,
+  /**
+   * Records left by the retired exact SSH/WSL shell launcher. No bigbud code can verify or stop
+   * their shells, so Forget is the only way past them. Absent from older servers.
+   */
+  legacyCount: Schema.optional(NonNegativeInt),
 });
 export type TerminalRetainedShellOwners = typeof TerminalRetainedShellOwners.Type;
 
@@ -21,3 +26,14 @@ export const TerminalForgetRetainedShellOwnersResult = Schema.Struct({
 });
 export type TerminalForgetRetainedShellOwnersResult =
   typeof TerminalForgetRetainedShellOwnersResult.Type;
+
+/** The same records across every live thread of a project, for removing the whole project. */
+export const TerminalProjectShellOwnersInput = Schema.Struct({ projectId: ProjectId });
+export type TerminalProjectShellOwnersInput = typeof TerminalProjectShellOwnersInput.Type;
+
+export const TerminalProjectRetainedShellOwners = Schema.Struct({
+  ...TerminalRetainedShellOwners.fields,
+  /** Threads holding at least one record. */
+  threadCount: NonNegativeInt,
+});
+export type TerminalProjectRetainedShellOwners = typeof TerminalProjectRetainedShellOwners.Type;

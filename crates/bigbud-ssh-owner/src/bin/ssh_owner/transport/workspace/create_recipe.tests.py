@@ -25,6 +25,7 @@ class CreateRecipeTest(unittest.TestCase):
         *,
         size: int | None = None,
         root: Path | None = None,
+        transfer_stage: bool = False,
     ) -> bytes:
         result = subprocess.run(
             [
@@ -36,6 +37,7 @@ class CreateRecipeTest(unittest.TestCase):
                 str(self.root if root is None else root),
                 path,
                 str(len(data) if size is None else size),
+                "1" if transfer_stage else "0",
             ],
             input=data,
             capture_output=True,
@@ -53,6 +55,14 @@ class CreateRecipeTest(unittest.TestCase):
             self.assertEqual(target.read_bytes(), data)
             self.assertEqual(target.stat().st_mode & 0o777, 0o600)
         self.assertEqual(len(list((self.root / "nested").iterdir())), 2)
+
+    def test_the_remote_root_is_a_workspace_root(self) -> None:
+        # The workspace root `/` has no components; the relative path names the rest.
+        relative = f"{str(self.root).lstrip('/')}/from-root"
+        self.assertEqual(
+            self.invoke(relative, b"x", root=Path("/")), PREFIX + b"created\n"
+        )
+        self.assertEqual((self.root / "from-root").read_bytes(), b"x")
 
     def test_existing_entries_are_never_replaced_or_followed(self) -> None:
         original = self.root / "original"
@@ -108,6 +118,62 @@ class CreateRecipeTest(unittest.TestCase):
         self.assertEqual(list(self.root.iterdir()), [self.root / "escape"])
         self.assertFalse((self.root.parent / "new").exists())
 
+    def test_any_posix_name_is_created_byte_for_byte(self) -> None:
+        names = [
+            "My Notes \u00fc \u2014 $(x).txt",
+            "it's \"quoted\" `id`; rm -rf x && y",
+            "line\nbreak",
+            "-leading-dash",
+            "\U0001f600 emoji",
+            "caf\u00e9",
+            "cafe\u0301",
+            "\u96ea" * 85,  # exactly 255 bytes
+        ]
+        for index, name in enumerate(names):
+            # One folder each: APFS treats NFC and NFD spellings as one name.
+            folder = self.root / f"case {index}"
+            folder.mkdir()
+            with self.subTest(name=name):
+                path = f"case {index}/{name}"
+                self.assertEqual(self.invoke(path, b"x"), PREFIX + b"created\n")
+                self.assertEqual(
+                    [os.fsencode(p.name) for p in folder.iterdir()], [os.fsencode(name)]
+                )
+
+    def test_transfer_stage_exception_requires_one_exact_stage_component(self) -> None:
+        stage = ".bigbud-xfer-0123456789abcdef0123456789abcdef"
+        (self.root / stage).mkdir()
+        self.assertEqual(
+            self.invoke(f"{stage}/payload", b"ok", transfer_stage=True),
+            PREFIX + b"created\n",
+        )
+        self.assertEqual((self.root / stage / "payload").read_bytes(), b"ok")
+        self.assertEqual(self.invoke(stage, b"x"), PREFIX + b"invalidRequest\n")
+        for path in [
+            ".bigbud-xfer-0123456789abcdef0123456789abcdeg/file",
+            ".bigbud-other-0123456789abcdef0123456789abcdef/file",
+            ".BIGBUD-xfer-0123456789abcdef0123456789abcdef/file",
+            f"{stage}/{stage}/file",
+            f"{stage}/.BIGBUD-private/file",
+        ]:
+            with self.subTest(path=path):
+                self.assertEqual(
+                    self.invoke(path, b"x", transfer_stage=True),
+                    PREFIX + b"invalidRequest\n",
+                )
+
+    def test_reserved_and_overlong_names_are_refused(self) -> None:
+        for path in [
+            ".bigbud-lock-0",
+            "dir/.BigBud-x",
+            "a" * 256,
+            "\u96ea" * 85 + "a",
+            "back\\slash",
+        ]:
+            with self.subTest(path=path):
+                self.assertEqual(self.invoke(path, b"x"), PREFIX + b"invalidRequest\n")
+        self.assertEqual(list(self.root.iterdir()), [])
+
     def test_cleanup_failure_after_publication_has_no_acknowledgement(self) -> None:
         fault = "import os\ndef fail(*args, **kwargs): raise OSError('injected')\nos.unlink = fail\n"
         result = subprocess.run(
@@ -120,6 +186,7 @@ class CreateRecipeTest(unittest.TestCase):
                 str(self.root),
                 "file",
                 "3",
+                "0",
             ],
             input=b"new",
             capture_output=True,

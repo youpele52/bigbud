@@ -78,11 +78,12 @@ impl Fixture {
 #[test]
 fn admits_only_the_five_s1_verbs_for_their_adapter_classes() {
     for (class, operation) in [
-        (Class::Control, Operation::InspectTrust(Empty {})),
+        (Class::Control, Operation::InspectTrust(Default::default())),
         (
             Class::Control,
             Operation::ApproveTrust(ApproveTrust {
                 challenge: vec![0, 0xfe, 0xff],
+                jump_leg: None,
             }),
         ),
         (Class::Control, Operation::Connect(Empty {})),
@@ -318,10 +319,13 @@ fn invalid_authority_is_denied_before_transport_or_disconnect_status() {
 fn valid_grants_for_network_work_on_a_disconnected_target_are_blocked() {
     for (class, operation) in [
         (Class::Picker, list(Some(PATH))),
-        (Class::Control, Operation::InspectTrust(Empty {})),
+        (Class::Control, Operation::InspectTrust(Default::default())),
         (
             Class::Control,
-            Operation::ApproveTrust(ApproveTrust { challenge: vec![1] }),
+            Operation::ApproveTrust(ApproveTrust {
+                challenge: vec![1],
+                jump_leg: None,
+            }),
         ),
     ] {
         let mut f = Fixture::new(class, operation);

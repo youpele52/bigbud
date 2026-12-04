@@ -66,10 +66,13 @@ impl PosixMasterSlot {
             forwarded,
             production,
         } = mode;
-        if self.master.is_some() || forwarded && !auth_options.is_empty() {
+        // A production credential master may ride a route's forward (U27).
+        if self.master.is_some() || forwarded && !auth_options.is_empty() && !production {
             return Err(UNAVAILABLE);
         }
-        let password = !auth_options.is_empty();
+        // A production credential master serves the production list lane;
+        // only the disposable fixture keeps its password-only listing fence.
+        let password = !auth_options.is_empty() && !production;
         let executable = if production {
             launch::validate_production(transport)?
         } else {
@@ -83,7 +86,7 @@ impl PosixMasterSlot {
         // Bind the actual snapshot used by this child, not an independent read
         // of the live store that could race snapshot construction.
         let read_snapshot = match trust {
-            TrustRead::Default => trust_store::read,
+            TrustRead::Default => trust_store::read_snapshot,
             #[cfg(target_os = "macos")]
             TrustRead::PlainFixture => trust_store::read_plain,
         };
@@ -100,20 +103,33 @@ impl PosixMasterSlot {
         };
         binding.revalidate_with(transport, trust)?;
         let path = allocate()?;
-        let command = launch::master_command_for_link(
+        // A key target's master reconnects on its own: it may be declared dead sooner.
+        let keepalive: &[&str] =
+            if transport.credential_mode() == crate::transport::credential::CredentialMode::None {
+                &launch::KEY_MASTER_KEEPALIVE
+            } else {
+                &launch::MASTER_KEEPALIVE
+            };
+        let mut command = launch::master_command_for_link(
             &pinned,
             &path.socket,
             transport.host(),
             auth_options,
             forwarded,
+            keepalive,
         );
+        // Bounded, non-blocking capture: a failed dial reports why the host was unreachable.
+        let (diagnostics, stderr) = super::jump::Diagnostics::new()?;
+        command.stderr(stderr);
         // The slot keeps the exact pin through checked reap, including when a
         // failed launch cannot yet be reaped and must remain unavailable.
         self.master = Some(Master {
             binding,
             paths: path,
             child: None,
+            death_watch: None,
             connector: None,
+            connector_watch: None,
             recovery: None,
             socket: None,
             closing: false,
@@ -121,6 +137,10 @@ impl PosixMasterSlot {
             retirement: self.retirement.clone(),
             master_record: None,
             connector_record: None,
+            published: None,
+            starting_until: None,
+            starting_mux: None,
+            diagnostics: Some(diagnostics),
         });
         Ok(command)
     }
@@ -163,7 +183,7 @@ impl TrustRead {
 
     pub(super) fn pinned(self, transport: &Transport) -> Result<PinnedSsh, ErrorCode> {
         match self {
-            Self::Default => transport.pinned_ssh("-T"),
+            Self::Default => transport.pinned_master_ssh("-T"),
             #[cfg(target_os = "macos")]
             Self::PlainFixture => {
                 let pin = self.pin(transport)?.ok_or(ErrorCode::TrustRequired)?;

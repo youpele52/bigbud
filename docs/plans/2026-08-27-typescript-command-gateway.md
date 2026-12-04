@@ -1,7 +1,9 @@
 # TypeScript Command Gateway
 
+> **Status: Implemented** (28 November 2026). The gateway work described as uncommitted below was committed in `aa3dc4d370` (28 August 2026): command admission (`command-admission/CommandAdmission.ts`), durable receipts and outcome lookup (`OrchestrationEngine.commandOutcome.ts`).
+
 **Date:** 27 August, 2026  
-**Status:** completion-gate implementation in the shared worktree; clean aggregate
+**Earlier status:** completion-gate implementation in the shared worktree; clean aggregate
 validation rerun pending
 
 ## Decision and invariant

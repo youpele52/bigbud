@@ -1,14 +1,14 @@
 use super::*;
 use crate::v1::{
-    ProofGuardedWriteConflict, ProofWorkspaceGuardedWriteResult,
-    proof_workspace_guarded_write_result::Outcome as ApplyOutcome,
+    GuardedWriteConflict, WorkspaceGuardedWriteResult,
+    workspace_guarded_write_result::Outcome as ApplyOutcome,
 };
 use std::{fs, os::unix::fs::PermissionsExt};
 
 const OP: &str = "0123456789abcdef0123456789abcdef";
 
-fn apply(binding: &ProofWorkspaceGuardedWriteBinding, lease: &[u8]) -> Operation {
-    Operation::ProofWorkspaceGuardedWriteApply(ProofWorkspaceGuardedWriteApply {
+fn apply(binding: &WorkspaceGuardedWriteBinding, lease: &[u8]) -> Operation {
+    Operation::WorkspaceGuardedWriteApply(WorkspaceGuardedWriteApply {
         binding: Some(binding.clone()),
         lease: lease.to_vec(),
     })
@@ -21,11 +21,7 @@ fn apply_outcome(reply: Reply) -> Option<ApplyOutcome> {
     }
 }
 
-fn stage(
-    owner: &mut Owner,
-    id: u8,
-    binding: &ProofWorkspaceGuardedWriteBinding,
-) -> TestResult<Vec<u8>> {
+fn stage(owner: &mut Owner, id: u8, binding: &WorkspaceGuardedWriteBinding) -> TestResult<Vec<u8>> {
     let lease = begin_lease(owner, id, binding)?;
     assert_eq!(
         stage_outcome(send(owner, id + 1, chunk(binding, &lease))?),
@@ -201,8 +197,9 @@ fn guarded_apply_rejects_unverified_data_and_never_launches_for_invalid_recipe_s
     assert!(!fixture.0.join("recorder.called").exists());
 
     binding.attempted_sha256 = attempted;
-    // Accepted by the generic staging grammar, never by the fixed recipe.
-    binding.relative_path = "not a recipe path.txt".into();
+    // Accepted by the generic staging grammar, never by the fixed recipe: D10 admits any
+    // POSIX name, spaces included, but reserves the `.bigbud-` prefix.
+    binding.relative_path = ".BIGBUD-reserved.txt".into();
     let lease = stage(&mut owner, 4, &binding)?;
     let reply = send(&mut owner, 6, apply(&binding, &lease))?;
     assert_eq!(apply_outcome(reply), Some(ApplyOutcome::Terminal(Empty {})));
@@ -221,7 +218,7 @@ fn transition(owner: &mut Owner, id: u8, disconnect: bool, seq: u64) -> TestResu
         Operation::Connect(Empty {})
     };
     let request = grant(owner, id, operation);
-    let ack = frames([Payload::ProofStorageResult(ProofStorageResult {
+    let ack = frames([Payload::ProofStorageResult(StorageResult {
         request_id: request.request_id.clone(),
         seq,
         committed: true,
@@ -236,7 +233,7 @@ fn transition(owner: &mut Owner, id: u8, disconnect: bool, seq: u64) -> TestResu
 fn guarded_apply_wire_tags_and_conflict_presence_match_contract() {
     assert_eq!(
         Request {
-            operation: Some(apply(&ProofWorkspaceGuardedWriteBinding::default(), &[42])),
+            operation: Some(apply(&WorkspaceGuardedWriteBinding::default(), &[42])),
             ..Request::default()
         }
         .encode_to_vec(),
@@ -248,13 +245,13 @@ fn guarded_apply_wire_tags_and_conflict_presence_match_contract() {
             [&[0x0a, 32], [0xab; 32].as_slice()].concat(),
         ),
         (
-            ApplyOutcome::Conflict(ProofGuardedWriteConflict {
+            ApplyOutcome::Conflict(GuardedWriteConflict {
                 current_sha256: None,
             }),
             vec![0x12, 0],
         ),
         (
-            ApplyOutcome::Conflict(ProofGuardedWriteConflict {
+            ApplyOutcome::Conflict(GuardedWriteConflict {
                 current_sha256: Some(vec![0xcd; 32]),
             }),
             [&[0x12, 34, 0x0a, 32], [0xcd; 32].as_slice()].concat(),
@@ -264,7 +261,7 @@ fn guarded_apply_wire_tags_and_conflict_presence_match_contract() {
     ] {
         let reply = Reply {
             outcome: Some(Outcome::ProofWorkspaceGuardedWriteResult(
-                ProofWorkspaceGuardedWriteResult {
+                WorkspaceGuardedWriteResult {
                     outcome: Some(outcome),
                 },
             )),
@@ -309,7 +306,7 @@ fn live_private_openssh_guarded_apply() -> TestResult {
     let reply = send(&mut owner, 3, apply(&binding, &lease))?;
     assert_eq!(
         apply_outcome(reply),
-        Some(ApplyOutcome::Conflict(ProofGuardedWriteConflict {
+        Some(ApplyOutcome::Conflict(GuardedWriteConflict {
             current_sha256: None
         }))
     );
@@ -346,7 +343,7 @@ fn live_private_openssh_guarded_apply() -> TestResult {
     let reply = send(&mut owner, 14, apply(&binding, &lease))?;
     assert_eq!(
         apply_outcome(reply),
-        Some(ApplyOutcome::Conflict(ProofGuardedWriteConflict {
+        Some(ApplyOutcome::Conflict(GuardedWriteConflict {
             current_sha256: Some(binding.attempted_sha256)
         }))
     );

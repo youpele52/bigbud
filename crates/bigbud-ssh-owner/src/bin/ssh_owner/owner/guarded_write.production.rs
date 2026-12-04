@@ -69,7 +69,10 @@ mod tests {
                 .is_ok()
         );
         stage.reset_attachment([7; 32]);
-        for root in ["/", "relative", "/a/../b", "/a//b"] {
+        // The remote root `/` is a save root like any other workspace root.
+        assert!(stage.begin(&binding([7; 32], "/"), [0; 32], now).is_ok());
+        stage.reset_attachment([7; 32]);
+        for root in ["//", "/..", "relative", "/a/../b", "/a//b"] {
             assert!(
                 stage.begin(&binding([7; 32], root), [0; 32], now).is_err(),
                 "{root}"

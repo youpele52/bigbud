@@ -12,7 +12,11 @@ fn admits_only_exact_paths_inside_the_root() {
     assert!(!admits("/srv/work", "/srv/work/repo/"));
     assert!(!admits("srv/work", "srv/work/repo"));
     assert!(!admits("/srv/work", "/srv/work/re\npo"));
-    assert!(!admits("/", "/etc"));
+    // A workspace at the remote root `/` contains every exact repository path.
+    assert!(admits("/", "/"));
+    assert!(admits("/", "/srv/repo.git"));
+    assert!(!admits("/", "/srv/../repo.git"));
+    assert!(!admits("//", "/srv/repo.git"));
     assert!(!admits(
         "/srv/work",
         &format!("/srv/work/{}", "a".repeat(1100))

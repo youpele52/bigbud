@@ -25,6 +25,7 @@ import { DesktopSupervisorDeliveryTestLive } from "./desktop-supervisor/desktopS
 import { ConnectionDiagnosticsLive } from "./connection-diagnostics/Layers/ConnectionDiagnostics.ts";
 import { makeRoutesLayer } from "./server.ts";
 import { ThreadShellRunner } from "./shell/Services/ThreadShellRunner.ts";
+import { TransferManagerTestLayer } from "./transfer/TransferManager.testLayer.ts";
 import { ServerConfig } from "./startup/config.ts";
 import { ServerLifecycleEvents } from "./startup/serverLifecycleEvents.ts";
 import { ServerRuntimeStartup } from "./startup/serverRuntimeStartup.ts";
@@ -324,6 +325,7 @@ export const buildAppUnderTest = (options?: BuildAppUnderTestOptions) =>
         layer.pipe(
           Layer.provide(workspaceAndProjectServicesLayer),
           Layer.provide(remoteWorkspaceRuntimeLayer),
+          Layer.provide(TransferManagerTestLayer),
           Layer.provide(layerConfig),
         ),
     );

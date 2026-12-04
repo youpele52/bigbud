@@ -197,6 +197,8 @@ fn ssh_failure(stderr: &[u8]) -> ErrorCode {
         }
     } else if stderr.contains("Permission denied (") {
         ErrorCode::AuthRequired
+    } else if let Some(unreachable) = crate::ssh_unreachable::unreachable_failure(&stderr) {
+        unreachable
     } else if stderr.contains("Bad configuration option") || stderr.contains("Unsupported option") {
         ErrorCode::ConfigUnsupported
     } else {

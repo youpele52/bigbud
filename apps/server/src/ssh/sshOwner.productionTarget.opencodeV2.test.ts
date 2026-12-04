@@ -66,8 +66,10 @@ describe("production owner per-target OpenCode v2", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const first = handle.target(fixture.profile.target!);
-        const second = handle.target(otherTarget(fixture, "ssh:opencode-v2=other"));
+        const first = handle.target(fixture.profile.target!, { signal: undefined });
+        const second = handle.target(otherTarget(fixture, "ssh:opencode-v2=other"), {
+          signal: undefined,
+        });
         yield* Effect.promise(() => first.inspectTrust());
         yield* Effect.promise(() => second.inspectTrust());
 
@@ -107,15 +109,20 @@ describe("production owner per-target OpenCode v2", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const stale = handle.target({
-          ...fixture.profile.target!,
-          targetId: "ssh:opencode-v2=stale",
-          generation: Buffer.alloc(32, 0x99),
-        });
+        const stale = handle.target(
+          {
+            ...fixture.profile.target!,
+            targetId: "ssh:opencode-v2=stale",
+            generation: Buffer.alloc(32, 0x99),
+          },
+          { signal: undefined },
+        );
         yield* Effect.promise(() =>
           expectCode(() => stale.openOpencodeV2(token(), scope), "staleGeneration"),
         );
-        const fresh = handle.target(otherTarget(fixture, "ssh:opencode-v2=fresh"));
+        const fresh = handle.target(otherTarget(fixture, "ssh:opencode-v2=fresh"), {
+          signal: undefined,
+        });
         yield* Effect.promise(() => fresh.inspectTrust());
         const state = yield* Effect.promise(() => fresh.openOpencodeV2(token(), scope));
         expect(state.phase).toBe("ready");

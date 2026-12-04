@@ -1,7 +1,8 @@
 # Remote thread reconnect: gate, auto-reconnect, and shared Reconnect/Disconnect actions
 
+> **Status: Implemented** (28 November 2026). M1–M5 landed in `25f3f33953` (21 November 2026); since W7 the SSH readiness checks run through the Rust SSH owner. Remaining: the follow-ups in section 11 (password-session idle timeout, image resend, in-gate Edit workspace, on-device mobile check).
+
 Date: 2026-11-21
-Status: Ready for implementation (decisions recorded in section 10)
 Scope: `apps/web`, `apps/server`, optional additive schema in `packages/contracts`
 
 ## 1. Problem statement

@@ -1,5 +1,5 @@
 //! W2 T-term production terminal vectors (Request 120–121, Reply 71–72), the
-//! additive U16 `ProofPrepareTerminal.shell` (field 6), and the W2 T-files
+//! additive U16 `PrepareTerminal.shell` (field 6), and the W2 T-files
 //! session-FS entry verbs (Request 122–124, Reply 73–74).
 
 use std::collections::BTreeMap;
@@ -30,13 +30,14 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         ),
         (
             "proof_terminal_prepare_shell",
-            request(Operation::ProofPrepareTerminal(v1::ProofPrepareTerminal {
+            request(Operation::PrepareTerminal(v1::PrepareTerminal {
                 cwd: "/srv/work".into(),
                 thread_id: "thread".into(),
                 terminal_id: "pane".into(),
                 cols: 96,
                 rows: 34,
                 shell: Some("/usr/bin/zsh".into()),
+                hook_env_file: None,
             })),
         ),
         (

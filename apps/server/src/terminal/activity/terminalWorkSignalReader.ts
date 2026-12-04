@@ -1,6 +1,7 @@
 import {
   TERMINAL_FINISHED_COMMAND_MAX_CHARS,
   type TerminalFinishedSource,
+  type TerminalAgentCompletion,
 } from "@bigbud/contracts/workspace/terminal.activity.ts";
 
 /** A finished piece of terminal work, before the attention policy decides anything. */
@@ -10,6 +11,7 @@ export interface TerminalFinishedCandidate {
   readonly exitCode: number | null;
   readonly durationMs: number | null;
   readonly source: TerminalFinishedSource;
+  readonly agentCompletion?: TerminalAgentCompletion;
 }
 
 /** OSC bodies longer than this are ignored without buffering more (a `cmdline_url` is cut). */

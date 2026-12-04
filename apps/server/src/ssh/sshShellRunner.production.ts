@@ -1,15 +1,19 @@
+import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import { Effect } from "effect";
 
 import {
   ThreadShellRunnerError,
   type ThreadShellRunnerShape,
 } from "../shell/Services/ThreadShellRunner.ts";
-import type { PickerProofBoundTarget } from "./sshOwnerPickerProof.client.session.types.ts";
-import { shellLeaseAdmits } from "./sshOwnerPickerProof.codec.shellLease.ts";
+import type { SshOwnerClientBoundTarget } from "./sshOwnerClient.client.session.types.ts";
+import { shellLeaseAdmits } from "./sshOwnerClient.codec.shellLease.ts";
+import type { TargetBinding } from "./sshOwnerClient.client.session.bind.ts";
 import {
   readSshOwnerProductionOwner,
+  sshOwnerProductionRecentlyLost,
   type SshOwnerProductionRegistration,
 } from "./sshOwnerProductionRegistry.ts";
+import { OWNER_REATTACH_WAIT_MS, withOwnerReattach } from "./sshOwnerProductionRetry.ts";
 import { boundedTimeout, ownerShellError, truncateShellOutput } from "./sshShellRunner.owner.ts";
 
 /**
@@ -25,26 +29,57 @@ export type ProductionOwnerSource = () => SshOwnerProductionRegistration | undef
 
 export class ProductionShellUnavailableError extends Error {
   constructor(detail: string) {
-    super(
-      `The production SSH owner cannot run this shell command: ${detail}. No legacy shell was started.`,
-    );
+    super(`The command could not be run: ${detail}. Nothing was started.`);
     this.name = "ProductionShellUnavailableError";
   }
+}
+
+async function boundOn(
+  live: SshOwnerProductionRegistration,
+  executionTargetId: string,
+  binding: TargetBinding,
+): Promise<SshOwnerClientBoundTarget> {
+  const descriptor = await live.descriptorFor(executionTargetId).catch((cause: unknown) => {
+    const reason =
+      cause instanceof Error && "reason" in cause ? String(cause.reason) : "unresolved target";
+    throw new ProductionShellUnavailableError(
+      `the SSH settings for ${SSH_HOST_PHRASE} could not be used (${reason})`,
+    );
+  });
+  return live.handle.target(descriptor, binding);
 }
 
 /** The live owner's bound target for one runtime target id, read per call. */
 export async function productionShellTarget(
   owner: ProductionOwnerSource,
   executionTargetId: string,
-): Promise<PickerProofBoundTarget> {
+  /** The caller's cancellation: it reaches the target's connection waits and the queue. */
+  signal?: AbortSignal,
+): Promise<SshOwnerClientBoundTarget> {
   const live = owner();
-  if (!live) throw new ProductionShellUnavailableError("no production owner is open");
-  const descriptor = await live.descriptorFor(executionTargetId).catch((cause: unknown) => {
-    const reason =
-      cause instanceof Error && "reason" in cause ? String(cause.reason) : "unresolved target";
-    throw new ProductionShellUnavailableError(`target refused (${reason})`);
-  });
-  return live.handle.target(descriptor);
+  if (!live)
+    throw new ProductionShellUnavailableError("bigbud's SSH connection service is not running");
+  return boundOn(live, executionTargetId, { signal });
+}
+
+/**
+ * Runs `use` on the live owner's bound target, across an owner loss: a request that never
+ * reached the owner waits for the respawned owner and runs once there; an unsafe request that
+ * reached the owner is never repeated (`withOwnerReattach`).
+ */
+export async function withProductionShellTarget<A>(
+  owner: ProductionOwnerSource,
+  executionTargetId: string,
+  use: (bound: SshOwnerClientBoundTarget) => Promise<A>,
+  signal?: AbortSignal,
+): Promise<A> {
+  if (!owner() && !sshOwnerProductionRecentlyLost(OWNER_REATTACH_WAIT_MS))
+    throw new ProductionShellUnavailableError("bigbud's SSH connection service is not running");
+  return withOwnerReattach(
+    owner,
+    async (live, dispatches) => use(await boundOn(live, executionTargetId, { signal, dispatches })),
+    signal === undefined ? {} : { signal },
+  );
 }
 
 /**
@@ -70,15 +105,20 @@ export function makeProductionShellRunner(
           }
           activeThreads.add(input.threadId);
           try {
-            const bound = await productionShellTarget(owner, executionTargetId);
-            const result = await bound.runThreadShell(
-              {
-                workspaceRoot: input.cwd,
-                cwd: input.cwd,
-                threadId: input.threadId,
-                command: input.command,
-                timeoutMs: boundedTimeout(input.timeoutMs),
-              },
+            const result = await withProductionShellTarget(
+              owner,
+              executionTargetId,
+              (bound) =>
+                bound.runThreadShell(
+                  {
+                    workspaceRoot: input.cwd,
+                    cwd: input.cwd,
+                    threadId: input.threadId,
+                    command: input.command,
+                    timeoutMs: boundedTimeout(input.timeoutMs),
+                  },
+                  signal,
+                ),
               signal,
             );
             const { output } = truncateShellOutput(result.output);

@@ -1,12 +1,11 @@
-import { SSH_OWNER_PRODUCTION_ACTIVATION } from "@bigbud/shared/SshOwnerActivation";
-
-import { PickerProofOwnerError } from "../ssh/sshOwnerPickerProof.client.ts";
-import type { PickerProofWorkspaceClient } from "../ssh/sshOwnerPickerProof.client.workspace.ts";
+import { SshOwnerClientOwnerError } from "../ssh/sshOwnerClient.client.ts";
+import type { SshOwnerClientWorkspaceClient } from "../ssh/sshOwnerClient.client.workspace.ts";
 import {
   readSshOwnerProductionOwner,
   type SshOwnerProductionRegistration,
 } from "../ssh/sshOwnerProductionRegistry.ts";
 import { descriptorServesTarget } from "../ssh/sshOwnerProductionTargets.ts";
+import { withOwnerReattach } from "../ssh/sshOwnerProductionRetry.ts";
 import {
   productionGuardedWrite,
   type ProductionGuardedWriteJournal,
@@ -16,11 +15,8 @@ import type { WorkspaceRuntimeShape } from "../workspace-runtime/Services/Worksp
 import {
   isWsSshOwnerWorkspaceTarget,
   withWsSshOwnerEntryActions,
-} from "./wsSshOwnerDev.workspace.create.ts";
-import {
-  withWsSshOwnerWorkspace,
-  type SshOwnerWorkspaceBinding,
-} from "./wsSshOwnerDev.workspace.ts";
+} from "./wsSshOwner.workspace.create.ts";
+import { withWsSshOwnerWorkspace, type SshOwnerWorkspaceBinding } from "./wsSshOwner.workspace.ts";
 
 /**
  * W2 T-files production Files composition.
@@ -46,18 +42,23 @@ export type ProductionOwnerRead = () => SshOwnerProductionRegistration | undefin
 export async function withProductionWorkspaceOwner<A>(
   read: ProductionOwnerRead,
   targetId: string,
-  use: (owner: PickerProofWorkspaceClient) => Promise<A>,
+  use: (owner: SshOwnerClientWorkspaceClient) => Promise<A>,
   signal?: AbortSignal,
 ): Promise<A> {
   signal?.throwIfAborted();
-  const live = read();
-  if (!live) throw new PickerProofOwnerError("ownerUnavailable");
-  // A resolver refusal is a typed `SshOwnerTargetRefusal`; it never dispatches.
-  const descriptor = await live.descriptorFor(targetId);
-  if (!descriptorServesTarget(descriptor, targetId))
-    throw new PickerProofOwnerError("targetMismatch");
-  signal?.throwIfAborted();
-  return use(live.handle.target(descriptor));
+  // Across an owner loss a never-sent request waits for the respawned owner and runs once there.
+  return withOwnerReattach(
+    read,
+    async (live, dispatches) => {
+      // A resolver refusal is a typed `SshOwnerTargetRefusal`; it never dispatches.
+      const descriptor = await live.descriptorFor(targetId);
+      if (!descriptorServesTarget(descriptor, targetId))
+        throw new SshOwnerClientOwnerError("targetMismatch");
+      signal?.throwIfAborted();
+      return use(live.handle.target(descriptor, { signal, dispatches }));
+    },
+    signal === undefined ? {} : { signal },
+  );
 }
 
 /** One binding per request: the exact runtime target and the request's own root. */
@@ -79,14 +80,40 @@ export function productionWorkspaceBindingFor(
       targetId,
       workspaceRoot,
       withOwner: (id, use, signal) => withProductionWorkspaceOwner(read, id, use, signal),
-      // Guarded saves need the durable journal; without it they stay refused.
+      // Guarded saves need the durable journal; without it they stay refused. E4c patch saves
+      // run on the same lane; a second commit can never apply, because each commit re-checks
+      // the base hash on the host.
       ...(journal
-        ? { guardedWrite: productionGuardedWrite(read, journal, targetId, workspaceRoot) }
+        ? {
+            guardedWrite: {
+              ...productionGuardedWrite(read, journal, targetId, workspaceRoot),
+              patch: (relativePath, step, signal) =>
+                withProductionWorkspaceOwner(
+                  read,
+                  targetId,
+                  (owner) =>
+                    owner.workspacePatch({
+                      executionTargetId: targetId,
+                      workspaceRoot,
+                      relativePath,
+                      ...step,
+                    }),
+                  signal,
+                ),
+              // Review finding 16: offered only when the owner announced the verb.
+              patchSupported: (signal) =>
+                withOwnerReattach(
+                  read,
+                  async (live) => live.handle.capabilities?.has("workspace.patch") === true,
+                  signal === undefined ? {} : { signal },
+                ),
+            },
+          }
         : {}),
       exclusiveCreate: {
         apply: ({ relativePath, contents }) =>
           withProductionWorkspaceOwner(read, targetId, (owner) =>
-            owner.createProofWorkspaceFile({
+            owner.createSshOwnerWorkspaceFile({
               executionTargetId: targetId,
               workspaceRoot,
               relativePath,
@@ -103,19 +130,14 @@ export interface ProductionWorkspaceContext {
   readonly workspaceMutations: WorkspaceMutationsShape | undefined;
 }
 
-/**
- * Wraps the context's Files runtime and folder mutations with the production
- * owner when activation is on; otherwise returns `undefined` (no change).
- */
+/** Wraps the context's Files runtime and folder mutations with the production owner. */
 export const withWsSshOwnerProductionWorkspace = (
   context: ProductionWorkspaceContext,
   options: {
-    readonly activation?: boolean;
     readonly read?: ProductionOwnerRead;
     readonly journal?: ProductionGuardedWriteJournal;
   } = {},
 ) => {
-  if (!(options.activation ?? SSH_OWNER_PRODUCTION_ACTIVATION)) return undefined;
   const bindingFor = productionWorkspaceBindingFor(
     options.read ?? readSshOwnerProductionOwner,
     options.journal,

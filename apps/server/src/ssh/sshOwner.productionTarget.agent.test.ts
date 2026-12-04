@@ -62,8 +62,10 @@ describe("production owner per-target agent proxy", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const first = handle.target(fixture.profile.target!);
-        const second = handle.target(otherTarget(fixture, "ssh:agent=other"));
+        const first = handle.target(fixture.profile.target!, { signal: undefined });
+        const second = handle.target(otherTarget(fixture, "ssh:agent=other"), {
+          signal: undefined,
+        });
         yield* Effect.promise(() => first.inspectTrust());
         yield* Effect.promise(() => second.inspectTrust());
 
@@ -107,14 +109,17 @@ describe("production owner per-target agent proxy", () => {
     await withPersistence(fixture, (sql) =>
       Effect.gen(function* () {
         const handle = yield* start(fixture, sql, path);
-        const stale = handle.target({
-          ...fixture.profile.target!,
-          targetId: "ssh:agent=stale",
-          generation: Buffer.alloc(32, 0x99),
-        });
+        const stale = handle.target(
+          {
+            ...fixture.profile.target!,
+            targetId: "ssh:agent=stale",
+            generation: Buffer.alloc(32, 0x99),
+          },
+          { signal: undefined },
+        );
         yield* Effect.promise(() => expectCode(() => stale.openAgentProxy(), "staleGeneration"));
         // A fresh descriptor for the same id still opens independently.
-        const fresh = handle.target(otherTarget(fixture, "ssh:agent=fresh"));
+        const fresh = handle.target(otherTarget(fixture, "ssh:agent=fresh"), { signal: undefined });
         yield* Effect.promise(() => fresh.inspectTrust());
         const lease = yield* Effect.promise(() => fresh.openAgentProxy());
         expect(lease.closed).toBe(false);

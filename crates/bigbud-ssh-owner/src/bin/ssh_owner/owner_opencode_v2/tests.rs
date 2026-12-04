@@ -49,12 +49,14 @@ fn a_production_recipe_admits_each_requests_own_absolute_cwd() {
         None,
     )
     .expect("production v2 recipe");
-    for cwd in ["/srv/a/project", "/home/u/work"] {
+    // The remote root `/` is a workspace root like any other (decision 2026-11-28).
+    for cwd in ["/srv/a/project", "/home/u/work", "/"] {
         assert!(recipe.matches(&scope(cwd)), "{cwd}");
     }
     for rejected in [
         "",
-        "/",
+        "//",
+        "/..",
         "relative/work",
         "/srv/a/../b",
         "/srv/a/",

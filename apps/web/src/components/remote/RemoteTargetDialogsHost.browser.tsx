@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
       restartRemoteAgent: vi.fn(),
       getRemoteAgentRestartStatus: vi.fn(),
       disconnectExecutionTarget: vi.fn(),
+      sshKeyboardInteractive: vi.fn(),
     },
   },
 }));
@@ -27,6 +28,8 @@ vi.mock("../sidebar/Sidebar.projectActions.connection.logic", async (importActua
   shouldConfirmDisconnect: () => true,
 }));
 
+import { openBackgroundSignIn } from "../../hooks/useRemoteExecutionAccessGate.checks";
+import { resolveRemoteExecutionFailureStatus } from "../../hooks/useRemoteExecutionAccessGate.shared";
 import { RemoteTargetDialogsHost } from "./RemoteTargetDialogsHost";
 
 const SSH = "ssh:host=ice-2-kg&user=root&auth=password";
@@ -75,13 +78,61 @@ describe("RemoteTargetDialogsHost (sidebar not mounted, e.g. mobile)", () => {
     expect(mocks.api.server.disconnectExecutionTarget).not.toHaveBeenCalled();
   });
 
-  it("renders the SSH password prompt for any entry point", async () => {
+  it("renders the SSH login prompts for any entry point", async () => {
+    mocks.api.server.sshKeyboardInteractive.mockResolvedValue({
+      status: "prompt",
+      prompt: {
+        round: 1,
+        name: "",
+        instruction: "",
+        prompt: "(root@ice-2-kg) Password:",
+        echo: false,
+        attemptsRemaining: 3,
+        answerDeadlineMs: 120_000,
+      },
+    });
     await render(<RemoteTargetDialogsHost />);
     useRemoteAccessStore.getState().openAuthDialog({
       pendingAction: { executionTargetId: SSH, onVerified: () => undefined },
       authMode: "password",
       promptLabel: "root@ice-2-kg",
     });
-    await expect.element(page.getByText("Enter SSH password")).toBeVisible();
+    await expect
+      .element(page.getByRole("heading", { name: "Sign in to Remote box" }))
+      .toBeVisible();
+    await expect.element(page.getByTestId("ssh-target-line")).toHaveTextContent("root@ice-2-kg");
+    await expect.element(page.getByText("The server is asking for your password.")).toBeVisible();
+    await expect.element(page.getByLabelText("Password", { exact: true })).toBeVisible();
+    await expect
+      .element(page.getByText("(used for this connection only, never saved)"))
+      .toBeVisible();
+    expect(document.body.textContent).not.toContain("ssh:");
+    expect(mocks.api.server.sshKeyboardInteractive).toHaveBeenCalledWith({
+      executionTargetId: SSH,
+      action: "begin",
+    });
+  });
+
+  it("a background check asking for a password opens the password sign-in, not a notice", async () => {
+    mocks.api.server.sshKeyboardInteractive.mockResolvedValueOnce({
+      status: "prompt",
+      prompt: {
+        round: 1,
+        name: "",
+        instruction: "",
+        prompt: "Password:",
+        echo: false,
+        attemptsRemaining: 3,
+        answerDeadlineMs: 120_000,
+      },
+    });
+    render(<RemoteTargetDialogsHost />);
+    const check = resolveRemoteExecutionFailureStatus(
+      "SSH password is required for dev 1. Re-enter it before using this target.",
+    );
+    expect(openBackgroundSignIn(SSH, check)).toBe(true);
+    const field = page.getByLabelText(/password/i);
+    await expect.element(field).toHaveFocus();
+    await expect.element(page.getByRole("button", { name: /sign in/i })).toBeVisible();
   });
 });

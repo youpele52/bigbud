@@ -73,6 +73,21 @@ describe("worktree picker", () => {
       .element(screen.getByRole("button", { name: "Worktree: Main checkout" }))
       .toBeVisible();
   });
+  it("marks the current worktree with a leading check like the repository picker", async () => {
+    const screen = await render(<WorktreeToolbarPicker {...props()} />);
+    await screen.getByRole("button", { name: "Worktree: Main checkout" }).click();
+    const current = page.getByRole("menuitem", { name: /Main checkout/ }).element();
+    const other = page.getByRole("menuitem", { name: /physical-folder/ }).element();
+    const [currentMark, currentText] = Array.from(current.children);
+    const [otherMark, otherText] = Array.from(other.children);
+    expect(currentMark?.querySelector("svg")).not.toBeNull();
+    expect(otherMark?.querySelector("svg")).toBeNull();
+    // The empty slot keeps every name aligned whether or not it is current.
+    expect(currentText!.getBoundingClientRect().left).toBeCloseTo(
+      otherText!.getBoundingClientRect().left,
+      0,
+    );
+  });
   it("shows the physical basename and exposes its full path", async () => {
     const screen = await render(
       <WorktreeToolbarPicker {...props()} selectedPath="/trees/physical-folder" />,

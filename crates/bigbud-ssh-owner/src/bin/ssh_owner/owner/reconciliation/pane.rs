@@ -6,17 +6,14 @@
 //! closes a pane. A malformed binding is unrecoverable and refuses admission.
 
 use super::{Disposition, PANE};
-use crate::v1::{ErrorCode, ProofPaneBinding};
+use crate::v1::{ErrorCode, PaneBinding};
 
 const MAX_OWNER_KEY: usize = 4_096;
 const MAX_PANE_ID: usize = 4_096;
 const MAX_TARGET: usize = 1_024;
 const MAX_TOKEN: usize = 128;
 
-pub(super) fn check(
-    binding: &ProofPaneBinding,
-    owner_epoch: &str,
-) -> Result<Disposition, ErrorCode> {
+pub(super) fn check(binding: &PaneBinding, owner_epoch: &str) -> Result<Disposition, ErrorCode> {
     if binding.owner_key.is_empty()
         || binding.owner_key.len() > MAX_OWNER_KEY
         || binding.lease_id.is_empty()

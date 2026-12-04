@@ -1,4 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("../../rpc/nativeApi", async (original) => ({
+  ...(await original<typeof import("../../rpc/nativeApi")>()),
+  readNativeApi: () => ({ projects: { authorizeFilePreview: async () => "test-grant" } }),
+}));
 
 import { useBrowserPanelStore } from "../browser/browser.store";
 import { useRightPanelTabsStore } from "../rightPanel/rightPanelTabs.store";
@@ -71,8 +76,15 @@ describe("openPathFromChat", () => {
         "file",
         executionTargetId,
       );
-      const tab = Object.values(useBrowserPanelStore.getState().tabsById)[0];
-      const params = new URL(tab!.url, "http://localhost").searchParams;
+      const tab = await vi.waitFor(() => {
+        const first = Object.values(useBrowserPanelStore.getState().tabsById)[0];
+        expect(first).toBeDefined();
+        return first!;
+      });
+      const params = new URL(tab.url, "http://localhost").searchParams;
+      expect(params.get("grant")).toBe(
+        executionTargetId.includes("transport=direct") ? "test-grant" : null,
+      );
       expect(params.get("cwd")).toBe("/srv/worktrees/feature");
       expect(params.get("relativePath")).toBe(relativePath);
       expect(params.get("executionTargetId")).toBe(

@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 
 use super::{ErrorCode, Transport, deployment_stage::FixtureRoot, process, ssh_failure};
 use crate::v1::{
-    ProofDeploymentAction, ProofDeploymentActionKind, ProofDeploymentHostResult,
-    ProofDeploymentOperationState, ProofDeploymentPinnedFile,
+    DeploymentAction, DeploymentHostResult, DeploymentPinnedFile, ProofDeploymentActionKind,
+    ProofDeploymentOperationState,
 };
 
 const SCRIPT: &str = include_str!("deployment_action/step.sh");
@@ -31,8 +31,8 @@ impl Transport {
     pub(in super::super) fn deployment_step(
         &self,
         trusted_root: &Path,
-        action: &ProofDeploymentAction,
-    ) -> Result<ProofDeploymentHostResult, ErrorCode> {
+        action: &DeploymentAction,
+    ) -> Result<DeploymentHostResult, ErrorCode> {
         let request = command(trusted_root, action)?;
         self.revalidate_policy()?;
         let deadline = Instant::now() + deadline(action.kind());
@@ -87,7 +87,7 @@ fn marker(kind: ProofDeploymentActionKind) -> &'static [u8] {
     }
 }
 
-fn command(trusted_root: &Path, action: &ProofDeploymentAction) -> Result<Request, ErrorCode> {
+fn command(trusted_root: &Path, action: &DeploymentAction) -> Result<Request, ErrorCode> {
     FixtureRoot::new(trusted_root)?;
     let root = trusted_root.to_str().ok_or(ErrorCode::ConfigUnsupported)?;
     let request_id = action.request_id.as_str();
@@ -156,7 +156,7 @@ fn command(trusted_root: &Path, action: &ProofDeploymentAction) -> Result<Reques
             operands.push(action.manifest_sha256.clone());
             operands.push(action.node_path.clone());
             operands.push(action.entry_path.clone());
-            for ProofDeploymentPinnedFile { path, sha256 } in &action.pins {
+            for DeploymentPinnedFile { path, sha256 } in &action.pins {
                 if !valid_graph_path(path) || !valid_digest(sha256) {
                     return Err(ErrorCode::InvalidOperands);
                 }
@@ -206,7 +206,7 @@ fn decode(
     kind: ProofDeploymentActionKind,
     marker: &'static [u8],
     stdout_max: usize,
-) -> Result<ProofDeploymentHostResult, ErrorCode> {
+) -> Result<DeploymentHostResult, ErrorCode> {
     if output.truncated || output.stdout.len() > stdout_max || output.stderr.len() > STDERR_MAX {
         return Err(ErrorCode::OutcomeUnknown);
     }
@@ -232,7 +232,7 @@ fn decode(
     } else {
         ProofDeploymentOperationState::Refused
     };
-    Ok(ProofDeploymentHostResult {
+    Ok(DeploymentHostResult {
         code: Some(code),
         stdout,
         stderr,

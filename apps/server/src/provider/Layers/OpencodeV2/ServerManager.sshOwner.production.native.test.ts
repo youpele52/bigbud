@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, it } from "vitest";
 
-import type { ProofOpencodeState } from "../../../ssh/sshOwnerPickerProof.codec.opencode.ts";
+import type { SshOwnerOpencodeState } from "../../../ssh/sshOwnerClient.codec.opencode.ts";
 import type { SshOwnerTargetDescriptor } from "../../../ssh/sshOwnerProductionClient.launch.ts";
 import { OPENCODE_V2_CLIENT_VERSION } from "./Compatibility.ts";
 import {
@@ -9,12 +9,14 @@ import {
   startSelectedV2OwnerProcess,
 } from "./ServerManager.ownerV2.selected.ts";
 import {
-  info,
   readExternalV2Target,
-  recording,
-  refused,
   withProductionV2Owner,
 } from "./ServerManager.sshOwner.production.native.fixture.ts";
+import {
+  info,
+  recording,
+  refused,
+} from "./ServerManager.sshOwner.production.native.fixture.helpers.ts";
 
 // Disposable Linux host only, non-root, inside a fresh loopback-only namespace,
 // with target/debug/bigbud-ssh-owner built and the pinned OpenCode v2 CLI:
@@ -36,18 +38,21 @@ it.skipIf(!enabled)(
   async () => {
     await withProductionV2Owner(executable!, 2, async ({ handle, targets }) => {
       expect(handle.opencodeV2Service).toBeDefined();
-      const states = new Map<string, ProofOpencodeState[]>();
+      const states = new Map<string, SshOwnerOpencodeState[]>();
       const byId = new Map<string, SshOwnerTargetDescriptor>();
       for (const target of targets) {
         byId.set(target.descriptor.targetId, target.descriptor);
         states.set(target.descriptor.targetId, []);
-        const bound = handle.target(target.descriptor);
+        const bound = handle.target(target.descriptor, { signal: undefined });
         const trust = await bound.inspectTrust();
         if (trust.state === "approvalRequired") await bound.approveTrust(trust.challenge);
       }
       const recordingHandle = Object.assign(Object.create(handle) as typeof handle, {
         target: (descriptor: SshOwnerTargetDescriptor) =>
-          recording(handle.target(descriptor), states.get(descriptor.targetId)!),
+          recording(
+            handle.target(descriptor, { signal: undefined }),
+            states.get(descriptor.targetId)!,
+          ),
       });
       const source = makeProductionV2OwnerSource(recordingHandle, async (id) => byId.get(id)!);
 
@@ -101,13 +106,13 @@ it.skipIf(
   async () => {
     await withProductionV2Owner(external!, 1, async ({ handle, targets }) => {
       const [target] = targets;
-      const bound = handle.target(target!.descriptor);
+      const bound = handle.target(target!.descriptor, { signal: undefined });
       const trust = await bound.inspectTrust();
       if (trust.state === "approvalRequired") await bound.approveTrust(trust.challenge);
-      const states: ProofOpencodeState[] = [];
+      const states: SshOwnerOpencodeState[] = [];
       const recordingHandle = Object.assign(Object.create(handle) as typeof handle, {
         target: (descriptor: SshOwnerTargetDescriptor) =>
-          recording(handle.target(descriptor), states),
+          recording(handle.target(descriptor, { signal: undefined }), states),
       });
       const source = makeProductionV2OwnerSource(recordingHandle, async () => target!.descriptor);
       const process = await startSelectedV2OwnerProcess(

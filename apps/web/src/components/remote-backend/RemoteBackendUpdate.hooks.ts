@@ -62,7 +62,7 @@ export function useRemoteBackendUpdate(
     } catch (error) {
       const typed = readRemoteRuntimeUpdateFailure(error);
       if (typed?.code === "unavailable" || typed?.code === "unauthorized")
-        setRefused(typed.message || "Runtime updates are not available on this backend.");
+        setRefused(typed.message || "Backend updates are not available on this backend.");
       else setStatusError(describeActionError(error));
       return null;
     }

@@ -1,8 +1,10 @@
 # Remote workspace bridge: Transport closed investigation and repair plan
 
+> **Status: Implemented** (28 November 2026). The notification-safe Codex remote MCP bridge, with readiness and failure tracking, landed in `5b5ba34752` (15 September 2026). The historical trigger for the transport closure was never confirmed.
+
 ## Metadata
 
-- Status: Draft — the notification-handling defect is reproduced in the incident artifact and runtime, but the historical trigger for the transport closure is unconfirmed.
+- **Earlier status:** Draft — the notification-handling defect is reproduced in the incident artifact and runtime, but the historical trigger for the transport closure is unconfirmed.
 - Created: 2026-09-14T22:34:58+02:00 (Africa/Johannesburg).
 - Last modified: 2026-09-14T22:47:55+02:00 (Africa/Johannesburg).
 - Project root: `/Users/youpele/DevWorld/bigbud`.

@@ -2,8 +2,8 @@ import { ThreadId } from "@bigbud/contracts/core/baseSchemas";
 import { describe, expect, it, vi } from "vitest";
 
 import { makeProductionCodexSshOwner } from "../../../codex/codexAppServerManager.process.remote.production.ts";
-import type { PickerProofProductionProviderClient } from "../../../ssh/sshOwnerPickerProof.client.productionProvider.ts";
-import { PickerProofOwnerError } from "../../../ssh/sshOwnerPickerProof.codec.wire.ts";
+import type { SshOwnerClientProductionProviderClient } from "../../../ssh/sshOwnerClient.client.productionProvider.ts";
+import { SshOwnerClientOwnerError } from "../../../ssh/sshOwnerClient.codec.wire.ts";
 import type { SshOwnerProductionRegistration } from "../../../ssh/sshOwnerProductionRegistry.ts";
 import {
   makeProductionPiRpcOwner,
@@ -23,7 +23,7 @@ const runtime = {
   cwd: "/srv/work",
 };
 
-function fakeClient(code = 0): PickerProofProductionProviderClient {
+function fakeClient(code = 0): SshOwnerClientProductionProviderClient {
   return {
     probeProvider: vi.fn(async () => ({ code, stdout: "0.70.2\n", stderr: "" })),
     openProviderLease: vi.fn(async () => {
@@ -66,7 +66,7 @@ describe("production Pi owner port", () => {
   it("probes the exact resume scope before opening and types a refused resume file", async () => {
     const client = fakeClient();
     vi.mocked(client.probeProvider).mockRejectedValueOnce(
-      new PickerProofOwnerError("operationDenied"),
+      new SshOwnerClientOwnerError("operationDenied"),
     );
     const owner = makeProductionPiRpcOwner(client, TARGET);
     const sessionFile = "/home/dev/.pi/agent/sessions/w/s.jsonl";
@@ -93,16 +93,13 @@ describe("production Pi owner port", () => {
       handle: { target },
       descriptorFor: async (targetId: string) => ({ targetId, kind: "structured" }),
     } as unknown as SshOwnerProductionRegistration;
-    const selected = { activation: true, devSelected: false, production: () => registration };
+    const selected = { production: () => registration };
     const resolved = await resolveProductionPiRpcOwner(TARGET, selected);
     expect(resolved?.targetId).toBe(TARGET);
     expect(target).toHaveBeenCalledTimes(1);
     expect(
       await resolveProductionPiRpcOwner(TARGET, { ...selected, production: () => undefined }),
     ).toBeUndefined();
-    expect(await resolveProductionPiRpcOwner(TARGET, { ...selected, activation: false })).toBe(
-      undefined,
-    );
     const mismatched = {
       ...registration,
       descriptorFor: async () => ({ targetId: "ssh:elsewhere", kind: "structured" }),
@@ -117,11 +114,10 @@ describe("production Pi owner port", () => {
       providerRuntimeTarget: { location: "remote", executionTargetId: TARGET },
       workspaceTarget: { location: "remote", executionTargetId: TARGET, cwd: "/srv/work" },
     } as unknown as Parameters<typeof getPiRpcCapabilityDenial>[0];
-    expect(getPiRpcCapabilityDenial(targets, "rpc-start", false, true)?.message).toBe(
+    expect(getPiRpcCapabilityDenial(targets, "rpc-start", false)?.message).toBe(
       "Pi remote RPC start is unavailable with the production SSH owner.",
     );
-    expect(getPiRpcCapabilityDenial(targets, "rpc-start", true, true)).toBeUndefined();
-    expect(getPiRpcCapabilityDenial(targets, "rpc-start", false, false)).toBeUndefined();
+    expect(getPiRpcCapabilityDenial(targets, "rpc-start", true)).toBeUndefined();
   });
 });
 
@@ -144,7 +140,7 @@ describe("production Codex owner port", () => {
       expect.objectContaining({ provider: "codex", codexHome: "/home/dev/.codex" }),
     );
     vi.mocked(client.probeProvider).mockRejectedValueOnce(
-      new PickerProofOwnerError("operationDenied"),
+      new SshOwnerClientOwnerError("operationDenied"),
     );
     await expect(
       owner.probeProvider({ ...codexRuntime, homePath: "/etc" }, new AbortController().signal),

@@ -12,6 +12,19 @@ import type { TerminalSessionState } from "./Manager.types";
  * Open on a session that still has a process: reattach, never reinterpret mutable chat launch
  * settings as a restart. A remote process is confirmed first, then the view's size is applied.
  */
+export const unconfirmedTerminalRecovery = (input: {
+  readonly threadId: string;
+  readonly terminalId: string;
+  readonly executionTargetId: string;
+}) =>
+  new TerminalExecutionTargetError({
+    threadId: input.threadId,
+    terminalId: input.terminalId,
+    executionTargetId: input.executionTargetId,
+    detail:
+      "Remote terminal recovery is unconfirmed. Its process was not restarted. Check SSH access; the project menu’s Reconnect action can request a managed service restart.",
+  });
+
 export const reattachRunningTerminalSession = Effect.fn("terminal.reattachRunningSession")(
   function* (input: {
     readonly ctx: SessionApiContext;

@@ -139,6 +139,31 @@ describe("discoverSshConfigHosts", () => {
     );
   });
 
+  it("returns IdentityFile paths from the user's config only, home shown as ~", async () => {
+    await write(
+      path.join(userDir, "config"),
+      [
+        "Host caesar",
+        `  IdentityFile ${path.join(homeDir, ".ssh", "id_caesar")}`,
+        "  IdentityFile ~/.ssh/id_backup",
+        "  IdentityFile %d/.ssh/id_token",
+      ].join("\n"),
+    );
+    await write(
+      path.join(systemDir, "ssh_config"),
+      "Host corp\n  IdentityFile /etc/ssh/corp_key\n",
+    );
+
+    const result = await discover();
+
+    expect(result.hosts.find((host) => host.alias === "caesar")?.identityFiles).toEqual([
+      "~/.ssh/id_caesar",
+      "~/.ssh/id_backup",
+      "%d/.ssh/id_token",
+    ]);
+    expect(result.hosts.find((host) => host.alias === "corp")).not.toHaveProperty("identityFiles");
+  });
+
   it("returns no hosts when no config exists", async () => {
     const result = await discover();
 

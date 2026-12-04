@@ -94,6 +94,13 @@ export function ChatThreadRouteView() {
     thread: bootstrapComplete ? routeThread : undefined,
     project: routeProject,
     isPinned: isRouteThreadPinned,
+    confirmedDraftThreadId:
+      bootstrapComplete &&
+      !routeThread &&
+      draftOwnership?.threadId === threadId &&
+      routeThreadExists
+        ? threadId
+        : null,
   });
 
   const closeDiff = useCallback(() => {

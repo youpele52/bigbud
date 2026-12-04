@@ -23,8 +23,16 @@ vi.mock("../../hooks/useSettings", () => ({
 }));
 
 import BranchToolbarProjectMenu from "./BranchToolbarProjectMenu";
+import { BranchToolbarPanelLayout } from "./BranchToolbar.panel";
 import { RemoteTargetDialogsHost } from "../remote/RemoteTargetDialogsHost";
 import { useRemoteTargetActionsStore } from "../../stores/remoteAccess/remoteTargetActions.store";
+import { useRemoteAccessStore } from "../../stores/remoteAccess/remoteAccess.store";
+import { AppAtomRegistryProvider } from "../../rpc/atomRegistry";
+import { setBackendScope } from "../../rpc/backendScope.state";
+import {
+  recordWsConnectionOpened,
+  resetWsConnectionStateForTests,
+} from "../../rpc/wsConnectionState";
 
 const activeProject = {
   id: ProjectId.makeUnsafe("project-side-chat-selector"),
@@ -37,6 +45,25 @@ describe("BranchToolbarProjectMenu", () => {
     document.body.innerHTML = "";
     useStore.setState({ projects: [], threads: [] });
     useRemoteTargetActionsStore.setState({ pendingReconnect: null, pendingDisconnect: null });
+  });
+
+  it("opens the existing project menu from the narrow panel overflow", async () => {
+    useStore.setState({ projects: [activeProject], threads: [] });
+    await render(
+      <div style={{ width: 400 }}>
+        <BranchToolbarPanelLayout
+          project={
+            <BranchToolbarProjectMenu activeProject={activeProject} activeThreadId={undefined} />
+          }
+          worktree={null}
+          branch={<button>Branch</button>}
+          sync={<button>Fetch</button>}
+        />
+      </div>,
+    );
+    await page.getByRole("button", { name: "More repository and worktree options" }).click();
+    await page.getByRole("button", { name: "Selector project" }).click();
+    await expect.element(page.getByRole("menuitem", { name: "Add new project" })).toBeVisible();
   });
 
   it("mounts with a stable standard-thread store snapshot", async () => {
@@ -98,5 +125,73 @@ describe("BranchToolbarProjectMenu", () => {
     await page.getByRole("menuitem", { name: "Local repo" }).hover();
     await expect.element(page.getByText("No recent threads").first()).toBeVisible();
     expect(page.getByRole("menuitem", { name: "Reconnect" }).query()).toBeNull();
+  });
+
+  it("shows each project's workspace kind icon in the picker and its trigger", async () => {
+    const reachable = {
+      id: ProjectId.makeUnsafe("p-up"),
+      name: "Up box",
+      cwd: "/a",
+      workspaceExecutionTargetId: "ssh:up",
+    } as Project;
+    const unreachable = {
+      id: ProjectId.makeUnsafe("p-down"),
+      name: "Down box",
+      cwd: "/b",
+      workspaceExecutionTargetId: "ssh:down",
+    } as Project;
+    useStore.setState({ projects: [activeProject, reachable, unreachable], threads: [] });
+    useRemoteAccessStore.setState({
+      disconnectedTargetsLoaded: true,
+      verifiedExecutionTargetIds: { "ssh:up": true },
+    });
+    await render(
+      <AppAtomRegistryProvider>
+        <BranchToolbarProjectMenu activeProject={activeProject} activeThreadId={undefined} />
+      </AppAtomRegistryProvider>,
+    );
+    await page.getByRole("button", { name: "Selector project" }).click();
+    const iconOf = (name: string) =>
+      page.getByRole("menuitem", { name }).element().querySelector("[data-workspace-kind]");
+    await expect.poll(() => iconOf("Up box")?.getAttribute("data-status")).toBe("ok");
+    expect(iconOf("Up box")?.getAttribute("data-workspace-kind")).toBe("remote");
+    expect(iconOf("Down box")?.getAttribute("data-status")).toBe("failed");
+    expect(iconOf("Selector project")?.getAttribute("data-workspace-kind")).toBe("local");
+  });
+
+  it.each([
+    [true, "ok"],
+    [false, "failed"],
+  ])("shows the server icon in a bound window (connected %s)", async (connected, status) => {
+    setBackendScope({
+      kind: "bound",
+      profileId: "vps",
+      label: "VPS",
+      http: { origin: "http://127.0.0.1:41234", headers: {} },
+    });
+    if (connected) recordWsConnectionOpened();
+    useStore.setState({ projects: [activeProject], threads: [] });
+    try {
+      await render(
+        <AppAtomRegistryProvider>
+          <BranchToolbarProjectMenu activeProject={activeProject} activeThreadId={undefined} />
+        </AppAtomRegistryProvider>,
+      );
+      const trigger = page.getByRole("button", { name: "Selector project" });
+      await expect
+        .poll(() =>
+          trigger.element().querySelector("[data-workspace-kind]")?.getAttribute("data-status"),
+        )
+        .toBe(status);
+      expect(
+        trigger
+          .element()
+          .querySelector("[data-workspace-kind]")
+          ?.getAttribute("data-workspace-kind"),
+      ).toBe("remote-backend");
+    } finally {
+      setBackendScope({ kind: "local" });
+      resetWsConnectionStateForTests();
+    }
   });
 });

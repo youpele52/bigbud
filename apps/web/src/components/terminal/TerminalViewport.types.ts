@@ -5,6 +5,7 @@ export interface TerminalViewportProps {
   threadId: ThreadId;
   visible: boolean;
   terminalId: string;
+  surface?: "drawer" | "panel";
   terminalLabel: string;
   executionTargetId?: ExecutionTargetId | undefined;
   cwd: string;

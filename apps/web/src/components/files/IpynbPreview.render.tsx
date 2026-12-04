@@ -9,6 +9,17 @@ import { ansiToHtml, type OutputRendering } from "./IpynbPreview.logic";
  */
 export const NOTEBOOK_CODE_CELL_SURFACE = "bg-[var(--code-block-background)]";
 
+export function RawNotebook({ contents }: { contents: string }) {
+  return (
+    <pre
+      aria-label="Raw notebook JSON"
+      className="min-h-0 flex-1 overflow-auto p-3 font-mono text-xs"
+    >
+      {contents}
+    </pre>
+  );
+}
+
 export function OutputArea({ output }: { output: OutputRendering }) {
   if (output.kind === "stream") {
     return (

@@ -325,13 +325,9 @@ describe("ProviderModelPicker", () => {
       await page.getByRole("button").click();
       const codex = page.getByRole("menuitem", { name: /Codex/ });
       await vi.waitFor(() => {
-        expect(codex).toHaveAttribute(
-          "title",
-          "Provider does not support a remote workspace with a local runtime",
-        );
-        expect(codex).toHaveTextContent(
-          "Provider does not support a remote workspace with a local runtime",
-        );
+        const message = "Provider cannot run on this computer for a remote workspace";
+        expect(codex).toHaveAttribute("title", message);
+        expect(codex).toHaveTextContent(message);
       });
     } finally {
       await mounted.cleanup();

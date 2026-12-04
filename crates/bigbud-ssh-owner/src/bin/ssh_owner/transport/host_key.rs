@@ -62,7 +62,7 @@ impl KeyType {
     }
 }
 
-#[cfg(any(unix, test))]
+#[cfg(unix)]
 /// A `known_hosts` key type the owner accepts (U23).
 pub(super) fn accepted_type(name: &str) -> bool {
     KeyType::parse(name).is_some()
@@ -125,7 +125,7 @@ impl HostKey {
         self.kind
     }
 
-    #[cfg(any(unix, test))]
+    #[cfg(unix)]
     /// The key type as shown in trust approval (`ssh-ed25519`, `ssh-rsa`, ...).
     pub(super) fn key_type(&self) -> &'static str {
         self.kind.name()
@@ -141,7 +141,7 @@ impl HostKey {
         format!("{} {}", self.kind.name(), self.encoded)
     }
 
-    #[cfg(any(unix, test))]
+    #[cfg(unix)]
     /// Lowercase `sha256:<hex>` over the decoded key blob, matching the peer
     /// grant's `coordinatorKeyFingerprint` form.
     pub(super) fn fingerprint_hex(&self) -> String {
@@ -213,6 +213,12 @@ fn letter(bits: u8) -> char {
     BASE64[usize::from(bits & 63)] as char
 }
 
+/// ssh-keyscan's per-host connect and read bound (`-T`), in seconds.
+#[cfg(unix)]
+const SCAN_TIMEOUT_SECONDS: u64 = 10;
+#[cfg(unix)]
+const SCAN_TIMEOUT: &str = "10";
+
 #[cfg(unix)]
 impl super::Transport {
     /// Every accepted host key the server offers, in preference order.
@@ -220,19 +226,42 @@ impl super::Transport {
         use super::{ErrorCode, process};
         // No user, identity, SSH options, or inherited environment reach keyscan.
         self.require_direct_route()?;
+        // A destination behind a jump route is never scanned directly.
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        if self.has_jump_route() {
+            return Err(ErrorCode::RouteUnavailable);
+        }
+        // U27 step 4: never scanned directly; observed through the command.
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        if self.approved_proxy().is_some() {
+            return self.observe_via_proxy(deadline);
+        }
         let mut scanner = self.images.keyscan()?;
+        let started = Instant::now();
+        // ssh-keyscan says nothing about a failed connect: a probe names the cause.
+        let unreachable = || {
+            super::tcp_probe::scan_failure(
+                std::net::SocketAddr::new(self.config.host, self.config.port),
+                started,
+                std::time::Duration::from_secs(SCAN_TIMEOUT_SECONDS),
+                deadline,
+            )
+        };
         scanner
-            .args([self.family, "-T", "10", "-t", SCAN_TYPES, "-p"])
+            .args([self.family, "-T", SCAN_TIMEOUT, "-t", SCAN_TYPES, "-p"])
             .arg(self.config.port.to_string())
             .arg(&self.host);
         let output = process::run(scanner, deadline, 16 * 1024).map_err(|error| match error {
             process::Failure::Spawn => ErrorCode::OwnerUnavailable,
-            _ => ErrorCode::TransportLost,
+            _ => unreachable(),
         })?;
-        if !output.status.success() || output.truncated {
+        if output.truncated {
             return Err(ErrorCode::TransportLost);
         }
-        HostKey::from_keyscan_all(&output.stdout, &self.scan_label).ok_or(ErrorCode::TransportLost)
+        if !output.status.success() {
+            return Err(unreachable());
+        }
+        HostKey::from_keyscan_all(&output.stdout, &self.scan_label).ok_or_else(unreachable)
     }
 
     /// The most preferred host key the server offers.

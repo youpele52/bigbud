@@ -1,51 +1,35 @@
 import { isLocalExecutionTargetId, type ProviderKind } from "@bigbud/contracts";
 import { resolveSelectableModel } from "@bigbud/shared/model";
-import { memo, useMemo, useState } from "react";
-import { ChevronDownIcon, LoaderIcon } from "lucide-react";
+import { memo, useCallback, useId, useMemo, useState } from "react";
+import { ChevronDownIcon, LockIcon } from "lucide-react";
 import { Button } from "../../ui/button";
-import {
-  Menu,
-  MenuItem,
-  MenuPopup,
-  MenuSeparator as MenuDivider,
-  MenuSub,
-  MenuSubPopup,
-  MenuSubTrigger,
-  MenuTrigger,
-} from "../../ui/menu";
+import { Menu, MenuPopup, MenuTrigger } from "../../ui/menu";
 import { cn } from "~/lib/utils";
 import { getProviderSnapshot } from "../../../models/provider";
-import { useRecentlyUsedModels } from "../../../hooks/useRecentlyUsedModels";
-import { MAX_RECENT_MODELS_PER_PROVIDER } from "../../../models/recentlyUsedModels";
 import { ModelList } from "./ProviderModelPicker.modelList";
-import { OpenCodeSetupMenuItem } from "./ProviderModelPicker.setup";
 import {
-  AVAILABLE_PROVIDER_OPTIONS,
   formatSlugAsDisplayName,
   modelOptionValue,
   providerIconClassName,
   providerModelListPopupClassName,
-  providerSupportsSubProviderID,
   PROVIDER_ICON_BY_PROVIDER,
   getProviderModelAvailability,
-  type ModelOption,
-  UNAVAILABLE_PROVIDER_OPTIONS,
 } from "./ProviderModelPicker.models";
 import { useCliProxyActivation } from "../../../hooks/useCliProxyActivation";
 import { useSettings } from "../../../hooks/useSettings";
 import { getVisibleComposerProviders } from "../../../models/provider/composerVisibility.models";
 import type { ProviderModelPickerProps } from "./ProviderModelPicker.types";
 import { visibleProviderOptionsForPicker } from "./ProviderModelPicker.models";
-import { UnavailableProviderMenuItem } from "./ProviderModelPicker.unavailable";
-import { CopilotSetupMenuItem } from "./ProviderModelPicker.copilotSetup";
+import { ProviderMenuEntries } from "./ProviderModelPicker.providerMenu";
+import { useRecentOptionsByProvider } from "./ProviderModelPicker.recent";
 import { ensureCopilotRuntimeForChat } from "./copilotRuntime.guard";
+import { isBoundBackendWindow } from "../../../rpc/backendScope.state";
 
 export { visibleModelOptionsForPicker } from "./ProviderModelPicker.models";
 export { AVAILABLE_PROVIDER_OPTIONS } from "./ProviderModelPicker.models";
 export const ProviderModelPicker = memo(function ProviderModelPicker(
   props: ProviderModelPickerProps,
 ) {
-  const allRecentUsages = useRecentlyUsedModels();
   const hiddenComposerProviders = useSettings((settings) => settings.hiddenComposerProviders);
   const visibleProviderOptions = useMemo(
     () =>
@@ -57,51 +41,32 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(
     [hiddenComposerProviders, props.providers, props.allowedProviders],
   );
   const noComposerProviders = getVisibleComposerProviders(hiddenComposerProviders).length === 0;
-  const recentOptionsByProvider = useMemo(() => {
-    if (!props.enableRecentlyUsed || allRecentUsages.length === 0) return {};
-    const result: Partial<Record<ProviderKind, ModelOption[]>> = {};
-    for (const opt of visibleProviderOptions) {
-      const providerOptions = props.modelOptionsByProvider[opt.value];
-      if (!providerOptions || providerOptions.length === 0) continue;
-      const recent = allRecentUsages
-        .filter((u) => u.provider === opt.value)
-        .toSorted((a, b) => b.lastUsedAt.localeCompare(a.lastUsedAt))
-        .slice(0, MAX_RECENT_MODELS_PER_PROVIDER);
-      const supportsSubProvider = providerSupportsSubProviderID(opt.value);
-      const matched = recent
-        .map((u) =>
-          providerOptions.find((o) => {
-            if (o.slug !== u.model) return false;
-            // For providers without sub-providers, match by slug only.
-            // This prevents duplicates when the server sends models with
-            // a subProviderID that the user-facing selection ignores.
-            if (!supportsSubProvider) return true;
-            return (o.subProviderID ?? undefined) === (u.subProviderID ?? undefined);
-          }),
-        )
-        .filter((o): o is ModelOption => o !== undefined);
-      const uniqueMatched = matched.filter(
-        (o, i, arr) =>
-          arr.findIndex((other) => modelOptionValue(other) === modelOptionValue(o)) === i,
-      );
-      if (uniqueMatched.length > 0) result[opt.value] = uniqueMatched;
-    }
-    return result;
-  }, [
-    allRecentUsages,
+  const recentOptionsByProvider = useRecentOptionsByProvider(
     props.enableRecentlyUsed,
     props.modelOptionsByProvider,
     visibleProviderOptions,
-  ]);
+  );
   const { activateCliProxy, isActivatingCliProxy } = useCliProxyActivation();
+  const lockedReasonId = useId();
+  const lockedReason = props.modelSelectionLockedReason;
+  const interactionDisabled = props.disabled === true || lockedReason !== undefined;
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [openedModelProviders, setOpenedModelProviders] = useState<ReadonlySet<ProviderKind>>(
     () => new Set(),
   );
+  const markModelProviderOpened = useCallback((provider: ProviderKind) => {
+    setOpenedModelProviders((current) => {
+      if (current.has(provider)) return current;
+      const next = new Set(current);
+      next.add(provider);
+      return next;
+    });
+  }, []);
   const [view, setView] = useState<"provider" | "model">(
     props.lockedProvider !== null ? "model" : "provider",
   );
   const activeProvider = props.lockedProvider ?? props.provider;
+  const onRemoteBackend = isBoundBackendWindow();
   const isLocalWorkspace = isLocalExecutionTargetId(props.workspaceExecutionTargetId);
   const activeProviderSnapshot = props.providers
     ? getProviderSnapshot(props.providers, activeProvider)
@@ -112,6 +77,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(
     provider: activeProviderSnapshot,
     modelCount: selectedProviderOptions.length,
     workspaceExecutionTargetId: props.workspaceExecutionTargetId,
+    onRemoteBackend,
   });
   const selectedProviderPopupClassName = providerModelListPopupClassName(selectedProviderOptions);
   const selectedProviderValue = props.provider === activeProvider ? props.model : "";
@@ -128,7 +94,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(
   const ProviderIcon = PROVIDER_ICON_BY_PROVIDER[activeProvider];
 
   const handleModelChange = async (provider: ProviderKind, value: string) => {
-    if (props.disabled) return;
+    if (interactionDisabled) return;
     if (!value) return;
     if (provider === "copilot" && !(await ensureCopilotRuntimeForChat())) return;
     const matchedOption = props.modelOptionsByProvider[provider].find(
@@ -150,11 +116,11 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(
   };
 
   const triggerLabel = props.triggerLabel ?? selectedModelLabel;
-  return (
+  const picker = (
     <Menu
       open={isMenuOpen}
       onOpenChange={(open) => {
-        if (props.disabled) {
+        if (interactionDisabled) {
           setIsMenuOpen(false);
           return;
         }
@@ -175,8 +141,11 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(
               props.compact ? "max-w-42 shrink-0" : "max-w-48 shrink sm:max-w-56 sm:px-3",
               props.triggerClassName,
             )}
-            disabled={props.disabled || noComposerProviders}
-            title={noComposerProviders ? "No composer providers are visible" : undefined}
+            disabled={interactionDisabled || noComposerProviders}
+            title={noComposerProviders ? "No composer providers are visible" : lockedReason}
+            {...(lockedReason !== undefined
+              ? { "aria-describedby": lockedReasonId, "data-model-selection-locked": "true" }
+              : {})}
           />
         }
       >
@@ -198,7 +167,11 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(
           <span className="min-w-0 flex-1 truncate">
             {noComposerProviders ? "No composer providers" : triggerLabel}
           </span>
-          <ChevronDownIcon aria-hidden="true" className="size-3 shrink-0 opacity-60" />
+          {lockedReason !== undefined ? (
+            <LockIcon aria-hidden="true" className="size-3 shrink-0 opacity-60" />
+          ) : (
+            <ChevronDownIcon aria-hidden="true" className="size-3 shrink-0 opacity-60" />
+          )}
         </span>
       </MenuTrigger>
       <MenuPopup align="start" className={cn(selectedProviderPopupClassName, props.popupClassName)}>
@@ -237,160 +210,33 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(
               : {})}
           />
         ) : (
-          <>
-            {visibleProviderOptions.map((option) => {
-              const OptionIcon = PROVIDER_ICON_BY_PROVIDER[option.value];
-              const liveProvider = props.providers
-                ? getProviderSnapshot(props.providers, option.value)
-                : undefined;
-              const providerPopupClassName = providerModelListPopupClassName(
-                props.modelOptionsByProvider[option.value],
-              );
-              const availability = getProviderModelAvailability({
-                providers: props.providers,
-                provider: liveProvider,
-                modelCount: props.modelOptionsByProvider[option.value].length,
-                workspaceExecutionTargetId: props.workspaceExecutionTargetId,
-              });
-              const {
-                loading: isLoadingModels,
-                unavailable: isUnavailable,
-                unavailableMessage,
-              } = availability;
-              if (isUnavailable && liveProvider) {
-                if (option.value === "copilot" && !liveProvider.installed)
-                  return (
-                    <CopilotSetupMenuItem key={option.value} className={props.menuItemClassName} />
-                  );
-                const unavailableLabel = !liveProvider.enabled
-                  ? "Disabled"
-                  : !liveProvider.installed
-                    ? "Not installed"
-                    : liveProvider.auth.status === "unauthenticated"
-                      ? "Login required"
-                      : "Unavailable";
-                const canActivateCliProxy =
-                  option.value === "cliProxy" &&
-                  liveProvider.enabled &&
-                  liveProvider.installed &&
-                  props.modelOptionsByProvider[option.value].length === 0;
-                if (canActivateCliProxy) {
-                  return (
-                    <MenuItem
-                      key={option.value}
-                      className={props.menuItemClassName}
-                      disabled={isActivatingCliProxy}
-                      title={liveProvider.message ?? "Start CLIProxyAPI"}
-                      onClick={() => void activateCliProxy()}
-                    >
-                      <OptionIcon
-                        aria-hidden="true"
-                        className={cn(
-                          "size-4 shrink-0 opacity-80",
-                          providerIconClassName(option.value, "text-muted-foreground/70"),
-                        )}
-                      />
-                      <span>{option.label}</span>
-                      <span className="ms-auto inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground/80 uppercase tracking-[0.08em]">
-                        {isActivatingCliProxy ? (
-                          <LoaderIcon className="size-3 animate-spin" />
-                        ) : null}
-                        {isActivatingCliProxy ? "Starting" : "Start / retry"}
-                      </span>
-                    </MenuItem>
-                  );
-                }
-                if (option.value === "opencodeV2" && isLocalWorkspace) {
-                  return (
-                    <OpenCodeSetupMenuItem
-                      key={option.value}
-                      className={props.menuItemClassName}
-                      message={unavailableMessage}
-                    />
-                  );
-                }
-                return (
-                  <UnavailableProviderMenuItem
-                    key={option.value}
-                    className={props.menuItemClassName}
-                    provider={option.value}
-                    label={option.label}
-                    message={unavailableMessage ?? liveProvider.message ?? unavailableLabel}
-                  />
-                );
-              }
-              return (
-                <MenuSub
-                  key={option.value}
-                  onOpenChange={(open) => {
-                    if (!open) return;
-                    setOpenedModelProviders((current) => {
-                      if (current.has(option.value)) return current;
-                      const next = new Set(current);
-                      next.add(option.value);
-                      return next;
-                    });
-                  }}
-                >
-                  <MenuSubTrigger className={props.menuItemClassName}>
-                    <OptionIcon
-                      aria-hidden="true"
-                      className={cn(
-                        "size-4 shrink-0",
-                        providerIconClassName(option.value, "text-muted-foreground/70"),
-                      )}
-                    />
-                    {option.label}
-                  </MenuSubTrigger>
-                  <MenuSubPopup
-                    className={cn(
-                      "!p-0 overflow-hidden",
-                      providerPopupClassName,
-                      props.subPopupClassName,
-                    )}
-                    sideOffset={4}
-                  >
-                    {openedModelProviders.has(option.value) ? (
-                      <ModelList
-                        allowOpenCodeSetup={isLocalWorkspace}
-                        groupLabelClassName={props.modelListGroupLabelClassName}
-                        itemClassName={props.modelListItemClassName}
-                        itemLabelClassName={props.modelListItemLabelClassName}
-                        provider={option.value}
-                        searchbarClassName={props.modelListSearchbarClassName}
-                        selectedValue={props.provider === option.value ? props.model : ""}
-                        options={props.modelOptionsByProvider[option.value]}
-                        recentOptions={recentOptionsByProvider[option.value]}
-                        loading={isLoadingModels}
-                        unavailableMessage={unavailableMessage}
-                        onSelect={(value) => {
-                          handleModelChange(option.value, value);
-                        }}
-                      />
-                    ) : null}
-                  </MenuSubPopup>
-                </MenuSub>
-              );
-            })}
-            {UNAVAILABLE_PROVIDER_OPTIONS.length > 0 && <MenuDivider />}
-            {UNAVAILABLE_PROVIDER_OPTIONS.map((option) => {
-              const OptionIcon = PROVIDER_ICON_BY_PROVIDER[option.value];
-              return (
-                <MenuItem key={option.value} className={props.menuItemClassName} disabled>
-                  <OptionIcon
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-muted-foreground/85 opacity-80"
-                  />
-                  <span>{option.label}</span>
-                  <span className="ms-auto text-[11px] text-muted-foreground/80 uppercase tracking-[0.08em]">
-                    Coming soon
-                  </span>
-                </MenuItem>
-              );
-            })}
-          </>
+          <ProviderMenuEntries
+            picker={props}
+            visibleProviderOptions={visibleProviderOptions}
+            recentOptionsByProvider={recentOptionsByProvider}
+            openedModelProviders={openedModelProviders}
+            onModelProviderOpened={markModelProviderOpened}
+            onRemoteBackend={onRemoteBackend}
+            isLocalWorkspace={isLocalWorkspace}
+            isActivatingCliProxy={isActivatingCliProxy}
+            activateCliProxy={() => void activateCliProxy()}
+            onModelChange={(provider, value) => {
+              handleModelChange(provider, value);
+            }}
+          />
         )}
       </MenuPopup>
     </Menu>
+  );
+  // A disabled trigger ignores pointer events, so hover help lives on a wrapper.
+  return lockedReason !== undefined ? (
+    <span title={lockedReason} className="inline-flex min-w-0 shrink-0">
+      {picker}
+      <span id={lockedReasonId} className="sr-only">
+        {lockedReason}
+      </span>
+    </span>
+  ) : (
+    picker
   );
 });

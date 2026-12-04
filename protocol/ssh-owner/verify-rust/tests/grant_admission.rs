@@ -84,88 +84,82 @@ fn normalized_operand(operation: &Operation) -> (Verb, [u8; 32]) {
         Operation::Disconnect(_) => Verb::Disconnect,
         Operation::ListFolders(_) => Verb::ListFolders,
         Operation::ListAliases(_) => Verb::ListAliases,
-        Operation::ProofRunThreadShell(_) => Verb::RunThreadShell,
-        Operation::ProofRunProviderWorkspaceShell(_) => Verb::RunProviderWorkspaceShell,
-        Operation::ProofRunAcpCommand(_) => Verb::RunAcpCommand,
-        // W2 T-shell production leases keep the exec verbs; the digest of the
-        // exact operation still separates them from their proof counterparts.
+        // W2 T-shell production exec leases.
         Operation::RunThreadShell(_) => Verb::RunThreadShell,
         Operation::RunProviderWorkspaceShell(_) => Verb::RunProviderWorkspaceShell,
         Operation::RunAcpCommand(_) => Verb::RunAcpCommand,
         // U21: an approved ACP terminal command is its own exec verb.
         Operation::RunAcpShell(_) => Verb::RunAcpShell,
         Operation::ShellStatus(_) | Operation::ShellClose(_) => Verb::ShellLeaseControl,
-        Operation::ProofEnsurePeerCoordinatorKey(_) => Verb::EnsurePeerCoordinatorKey,
-        Operation::ProofInspectPeerHostKey(_) | Operation::InspectPeerHostKey(_) => {
-            Verb::InspectPeerHostKey
-        }
+        Operation::InspectPeerHostKey(_) => Verb::InspectPeerHostKey,
         Operation::EnsurePeerCoordinatorKey(_) => Verb::EnsurePeerCoordinatorKey,
         Operation::ApprovePeerPin(_) | Operation::RevokePeerPin(_) => Verb::PeerPin,
         Operation::PeerRelayOpen(_)
         | Operation::PeerRelayStatus(_)
         | Operation::PeerRelayClose(_) => Verb::PeerRelay,
-        Operation::ProofTransferStream(_) => Verb::TransferStream,
-        Operation::ProofPackagedRsync(_) => Verb::PackagedRsync,
-        Operation::ProofPrepareTerminal(_)
-        | Operation::ProofCancelTerminalReservation(_)
-        | Operation::ProofOpenTerminal(_)
-        | Operation::ProofTerminalStatus(_)
-        | Operation::ProofCloseTerminal(_)
-        | Operation::ProofTerminalInput(_)
-        | Operation::ProofTerminalResize(_)
-        | Operation::ProofTerminalReplay(_)
-        | Operation::ProofTerminalCwd(_)
-        | Operation::ProofPiProbe(_)
-        | Operation::ProofPiOpen(_)
-        | Operation::ProofCodexProbe(_)
-        | Operation::ProofCodexOpen(_)
-        | Operation::ProofWorkspaceModeInspect(_)
-        | Operation::ProofWorkspaceModePublish(_)
-        | Operation::ProofGitTrackedPush(_)
-        | Operation::ProofUnlockSyntheticPosixPassword(_)
-        | Operation::ProofOpencodeOpen(_)
-        | Operation::ProofOpencodeStatus(_)
-        | Operation::ProofOpencodeClose(_)
-        | Operation::ProofDeploymentManifestPut(_)
-        | Operation::ProofGitUploadOpen(_)
-        | Operation::ProofDeploymentStageBegin(_)
-        | Operation::ProofPeerRelayOpen(_)
-        | Operation::ProofGitAdvertisementOpen(_)
-        | Operation::ProofClientRelayOpen(_)
-        | Operation::ProofAgentProxyOpen(_)
-        | Operation::ProofAgentProxyStatus(_)
-        | Operation::ProofAgentProxyClose(_)
-        | Operation::ProofWorkspaceRead(_)
-        | Operation::ProofWorkspaceReadiness(_)
-        | Operation::ProofWorkspaceList(_)
-        | Operation::ProofWorkspaceSnapshot(_)
-        | Operation::ProofWorkspaceIndex(_)
-        | Operation::ProofWorkspaceWrite(_)
-        | Operation::ProofWorkspaceContentSearch(_)
-        | Operation::ProofSampleHealth(_)
-        | Operation::ProofDeploymentCompletion(_)
-        | Operation::ProofDeploymentHostProbe(_)
-        | Operation::ProofWorkspaceGit(_)
-        | Operation::ProofWorkspaceGuardedWriteBegin(_)
-        | Operation::ProofWorkspaceGuardedWriteChunk(_)
-        | Operation::ProofWorkspaceGuardedWriteCommit(_)
-        | Operation::ProofWorkspaceGuardedWriteAbort(_)
-        | Operation::ProofWorkspaceGuardedWriteApply(_)
-        | Operation::ProofWorkspaceCreate(_)
-        | Operation::ProofWorkspaceCreateDirectory(_)
-        | Operation::ProofWorkspaceDeleteEntry(_)
-        | Operation::ProofWorkspaceWriteBegin(_)
-        | Operation::ProofWorkspaceWriteChunk(_)
-        | Operation::ProofWorkspaceWriteCommit(_)
-        | Operation::ProofWorkspaceWriteAbort(_)
-        | Operation::ProofAgentAction(_)
-        | Operation::ProofDeploymentAction(_)
+        Operation::TransferStream(_) => Verb::TransferStream,
+        Operation::PackagedRsync(_) => Verb::PackagedRsync,
+        Operation::PrepareTerminal(_)
+        | Operation::CancelTerminalReservation(_)
+        | Operation::OpenTerminal(_)
+        | Operation::TerminalStatus(_)
+        | Operation::CloseTerminal(_)
+        | Operation::TerminalInput(_)
+        | Operation::TerminalResize(_)
+        | Operation::TerminalReplay(_)
+        | Operation::TerminalCwd(_)
+        | Operation::PiProbe(_)
+        | Operation::PiOpen(_)
+        | Operation::CodexProbe(_)
+        | Operation::CodexOpen(_)
+        | Operation::WorkspaceModeInspect(_)
+        | Operation::WorkspaceModePublish(_)
+        | Operation::GitTrackedPush(_)
+        | Operation::UnlockPosixPassword(_)
+        | Operation::OpencodeOpen(_)
+        | Operation::OpencodeStatus(_)
+        | Operation::OpencodeClose(_)
+        | Operation::DeploymentManifestPut(_)
+        | Operation::DeploymentStageBegin(_)
+        | Operation::GitAdvertisementOpen(_)
+        | Operation::ClientRelayOpen(_)
+        | Operation::AgentProxyOpen(_)
+        | Operation::AgentProxyStatus(_)
+        | Operation::AgentProxyClose(_)
+        | Operation::WorkspaceRead(_)
+        | Operation::WorkspaceReadiness(_)
+        | Operation::WorkspaceList(_)
+        | Operation::WorkspaceSnapshot(_)
+        | Operation::WorkspaceIndex(_)
+        | Operation::WorkspaceWrite(_)
+        | Operation::WorkspaceContentSearch(_)
+        | Operation::SampleHealth(_)
+        | Operation::DeploymentCompletion(_)
+        | Operation::DeploymentHostProbe(_)
+        | Operation::WorkspaceGit(_)
+        | Operation::WorkspaceGuardedWriteBegin(_)
+        | Operation::WorkspaceGuardedWriteChunk(_)
+        | Operation::WorkspaceGuardedWriteCommit(_)
+        | Operation::WorkspaceGuardedWriteAbort(_)
+        | Operation::WorkspaceGuardedWriteApply(_)
+        | Operation::WorkspaceCreate(_)
+        | Operation::WorkspaceCreateDirectory(_)
+        | Operation::WorkspaceDeleteEntry(_)
+        | Operation::WorkspaceWriteBegin(_)
+        | Operation::WorkspaceWriteChunk(_)
+        | Operation::WorkspaceWriteCommit(_)
+        | Operation::WorkspaceWriteAbort(_)
+        | Operation::AgentAction(_)
+        | Operation::DeploymentAction(_)
         | Operation::GitUploadOpen(_)
         | Operation::GitUploadStatus(_)
         | Operation::GitReceiveOpen(_)
         | Operation::GitReceiveStatus(_)
         | Operation::GitReceiveClose(_)
         | Operation::GitUploadClose(_)
+        | Operation::TerminalHookRelayOpen(_)
+        | Operation::TerminalHookRelayStatus(_)
+        | Operation::TerminalHookRelayClose(_)
         | Operation::DeploymentStepOpen(_)
         | Operation::DeploymentStepStatus(_)
         | Operation::DeploymentStepCancel(_)
@@ -176,11 +170,26 @@ fn normalized_operand(operation: &Operation) -> (Verb, [u8; 32]) {
         | Operation::ProviderLeaseOpen(_)
         | Operation::ProviderLeaseStatus(_)
         | Operation::ProviderLeaseClose(_)
+        | Operation::InspectCredential(_)
+        | Operation::CredentialUnlockOpen(_)
+        | Operation::CredentialUnlockCommit(_)
+        | Operation::CredentialLock(_)
+        | Operation::KeyboardInteractiveBegin(_)
+        | Operation::KeyboardInteractiveAnswer(_)
+        | Operation::KeyboardInteractiveCancel(_)
+        | Operation::OwnerShutdown(_)
+        | Operation::ListTrustedTargets(_)
+        | Operation::InspectProxyCommand(_)
+        | Operation::ApproveProxyCommand(_)
+        | Operation::RevokeProxyCommand(_)
+        | Operation::ListProxyApprovals(_)
         | Operation::TerminalInspect(_)
         | Operation::ListTerminalShells(_)
+        | Operation::SampleSystemStatus(_)
         | Operation::WorkspaceEntryInfo(_)
         | Operation::WorkspaceRename(_)
         | Operation::WorkspaceAppend(_)
+        | Operation::WorkspacePatch(_)
         | Operation::AgentControlOpen(_)
         | Operation::AgentControlStatus(_)
         | Operation::AgentControlCancel(_)
@@ -313,72 +322,9 @@ enum Admission {
     DuplicateReceipt,
 }
 
-#[derive(Default)]
-struct DummyTransport {
-    // Local to one test. A receipt models consumption before the counter changes.
-    receipts: Vec<(Vec<u8>, Grant)>,
-    calls: usize,
-}
-
-impl DummyTransport {
-    fn submit(
-        &mut self,
-        owner: Owner,
-        session: Option<Session>,
-        grant: Option<Grant>,
-        request: &Request,
-        now: u64,
-    ) -> Result<Admission, ErrorCode> {
-        let denied = ErrorCode::OperationDenied;
-        let session = session.ok_or(denied)?;
-        let grant = grant.ok_or(denied)?;
-        let (verb, digest) = normalized_operand(request.operation.as_ref().ok_or(denied)?);
-        if request.request_id.is_empty()
-            || request.grant != [grant.token]
-            || session.peer.profile != owner.profile
-            || session.epoch != owner.epoch
-            || request.owner_epoch != [owner.epoch]
-            || session.peer.lease != owner.active_lease
-            || !session.peer.class.permits(verb)
-            || grant.session != session
-            || request.target_id != owner.target
-            || grant.target != owner.target
-            || request.target_generation != [owner.generation]
-            || grant.generation != owner.generation
-            || grant.verb != verb
-            || grant.digest != digest
-            || now >= grant.expires_at
-        {
-            return Err(denied);
-        }
-
-        for (id, used) in &self.receipts {
-            if used.session == session && *id == request.request_id {
-                return if *used == grant {
-                    Ok(Admission::DuplicateReceipt)
-                } else {
-                    Err(denied)
-                };
-            }
-            if used.token == grant.token {
-                return Err(denied);
-            }
-        }
-
-        // Narrow fixture only: no durable transitions or reconnect logic.
-        if owner.disconnected
-            && matches!(
-                verb,
-                Verb::InspectTrust | Verb::ApproveTrust | Verb::ListFolders
-            )
-        {
-            return Err(ErrorCode::TargetDisconnected);
-        }
-        self.receipts.push((request.request_id.clone(), grant));
-        self.calls += 1;
-        Ok(Admission::Executed)
-    }
-}
+#[path = "support/grant_admission_transport.rs"]
+mod transport;
+use transport::DummyTransport;
 
 #[path = "support/grant_admission_cases.rs"]
 mod cases;

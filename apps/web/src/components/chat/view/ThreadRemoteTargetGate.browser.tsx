@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
     server: {
       verifyExecutionTarget: vi.fn(),
       unlockSshPassword: vi.fn(),
+      sshKeyboardInteractive: vi.fn(),
       getRemoteAgentRestartStatus: vi.fn(),
     },
     terminal: { open: vi.fn() },
@@ -32,6 +33,15 @@ vi.mock("../../../rpc/nativeApi", () => ({ readNativeApi: () => mocks.api }));
 import { ThreadRemoteTargetGate } from "./ThreadRemoteTargetGate";
 
 const SSH = "ssh:host=ice-2-kg&user=root&auth=password";
+const PASSWORD_PROMPT = {
+  round: 1,
+  name: "",
+  instruction: "",
+  prompt: "(root@ice-2-kg) Password:",
+  echo: false,
+  attemptsRemaining: 3,
+  answerDeadlineMs: 120_000,
+};
 const PASSWORD_ERROR =
   "SSH password is required for root@ice-2-kg. Re-enter it before using this target.";
 const PROJECT_ID = ProjectId.makeUnsafe("project-remote-gate");
@@ -117,7 +127,11 @@ describe("ThreadRemoteTargetGate", () => {
     mocks.api.server.verifyExecutionTarget
       .mockRejectedValueOnce(new Error(PASSWORD_ERROR))
       .mockResolvedValue({ remoteAgent: null });
-    mocks.api.server.unlockSshPassword.mockResolvedValue({ message: "ok" });
+    mocks.api.server.sshKeyboardInteractive.mockImplementation(async (input) =>
+      input.action === "begin"
+        ? { status: "prompt", prompt: PASSWORD_PROMPT }
+        : { status: "unlocked", message: "SSH login accepted." },
+    );
     await render(
       <>
         <RemoteTargetDialogsHost />
@@ -125,27 +139,35 @@ describe("ThreadRemoteTargetGate", () => {
       </>,
     );
 
-    await expect.element(page.getByText("Enter SSH password")).toBeVisible();
+    await expect.element(page.getByRole("heading", { name: "Sign in to ice-2-kg" })).toBeVisible();
     await expect.element(page.getByText("Waiting for password…")).toBeVisible();
-    await page.getByPlaceholder("Enter the SSH password").fill("secret");
-    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByLabelText("Password", { exact: true }).fill("secret");
+    await page.getByRole("button", { name: "Sign in" }).click();
     await expect.element(page.getByText(`Thread body ${THREAD_A}`)).toBeVisible();
-    expect(mocks.api.server.unlockSshPassword).toHaveBeenCalledWith({
+    expect(mocks.api.server.sshKeyboardInteractive).toHaveBeenCalledWith({
       executionTargetId: SSH,
-      password: "secret",
+      action: "answer",
+      round: 1,
+      answer: "secret",
     });
+    expect(mocks.api.server.unlockSshPassword).not.toHaveBeenCalled();
   });
 
   it("cancelling the prompt keeps the gate with Enter password", async () => {
     knownDead();
     mocks.api.server.verifyExecutionTarget.mockRejectedValue(new Error(PASSWORD_ERROR));
+    mocks.api.server.sshKeyboardInteractive.mockImplementation(async (input) =>
+      input.action === "begin"
+        ? { status: "prompt", prompt: PASSWORD_PROMPT }
+        : { status: "cancelled" },
+    );
     await render(
       <>
         <RemoteTargetDialogsHost />
         <Gate threadId={THREAD_A} />
       </>,
     );
-    await expect.element(page.getByText("Enter SSH password")).toBeVisible();
+    await expect.element(page.getByRole("heading", { name: "Sign in to ice-2-kg" })).toBeVisible();
     await page.getByRole("button", { name: "Cancel" }).click();
 
     await expect.element(page.getByText("ice-2-kg needs your SSH password")).toBeVisible();

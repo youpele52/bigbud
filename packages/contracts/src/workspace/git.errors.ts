@@ -1,11 +1,14 @@
 import { Schema } from "effect";
 import { ExecutionTargetId } from "../core/baseSchemas";
+import { SshErrorInfo } from "../server/server.sshErrorDetails";
 
 export class GitCommandError extends Schema.TaggedErrorClass<GitCommandError>()("GitCommandError", {
   operation: Schema.String,
   command: Schema.String,
   cwd: Schema.String,
   detail: Schema.String,
+  /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
+  ssh: Schema.optional(SshErrorInfo),
   cause: Schema.optional(Schema.Defect),
 }) {
   override get message(): string {
@@ -19,11 +22,14 @@ export class GitExecutionTargetError extends Schema.TaggedErrorClass<GitExecutio
     operation: Schema.String,
     executionTargetId: ExecutionTargetId,
     detail: Schema.String,
+    /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
+    ssh: Schema.optional(SshErrorInfo),
     cause: Schema.optional(Schema.Defect),
   },
 ) {
   override get message(): string {
-    return `Git execution target failed in ${this.operation}: ${this.executionTargetId} - ${this.detail}`;
+    // Value-free (it reaches traces): the target id stays on the error's field.
+    return `Git execution target failed in ${this.operation}: ${this.detail}`;
   }
 }
 
@@ -59,6 +65,8 @@ export class TextGenerationError extends Schema.TaggedErrorClass<TextGenerationE
 export class GitManagerError extends Schema.TaggedErrorClass<GitManagerError>()("GitManagerError", {
   operation: Schema.String,
   detail: Schema.String,
+  /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
+  ssh: Schema.optional(SshErrorInfo),
   cause: Schema.optional(Schema.Defect),
 }) {
   override get message(): string {

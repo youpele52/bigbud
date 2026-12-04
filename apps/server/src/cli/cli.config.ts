@@ -61,6 +61,7 @@ const BootstrapEnvelopeSchema = Schema.Struct({
   startReason: Schema.optional(DesktopBackendStartReason),
   lifecycleHintFd: Schema.optional(DesktopLifecycleHintFd),
   ownershipHandoff: Schema.optional(Schema.Boolean),
+  transferGrantKey: Schema.optional(Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))),
 });
 
 export interface CliServerFlags {

@@ -35,6 +35,13 @@ describe("backend bootstrap envelope", () => {
     expect(envelope).not.toHaveProperty("otlpMetricsUrl");
   });
 
+  it("delivers the transfer grant key only as an optional bootstrap field", () => {
+    const key = "ab".repeat(32);
+    const envelope = JSON.parse(buildBackendBootstrapEnvelope({ ...base, transferGrantKey: key }));
+    expect(envelope.transferGrantKey).toBe(key);
+    expect(JSON.parse(buildBackendBootstrapEnvelope(base))).not.toHaveProperty("transferGrantKey");
+  });
+
   it("announces the lifecycle hint fd only when spawn opened the pipe", () => {
     const announced = JSON.parse(
       buildBackendBootstrapEnvelope({

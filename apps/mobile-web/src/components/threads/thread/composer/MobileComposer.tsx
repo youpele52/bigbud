@@ -42,6 +42,7 @@ interface MobileComposerProps {
   stateDependentActionsDisabled?: boolean | undefined;
   placeholder?: string | undefined;
   projectTitle?: string | undefined;
+  workspaceExecutionTargetId?: string | null | undefined;
   isGitRepo?: boolean | undefined;
   activeThreadBranch?: string | null | undefined;
   activeWorktreePath?: string | null | undefined;
@@ -83,6 +84,7 @@ export function MobileComposer({
   stateDependentActionsDisabled = false,
   placeholder = "What are we working on?",
   projectTitle,
+  workspaceExecutionTargetId,
   isGitRepo = false,
   activeThreadBranch = null,
   activeWorktreePath = null,
@@ -360,6 +362,7 @@ export function MobileComposer({
             currentGitBranch={currentGitBranch}
             isGitRepo={isGitRepo}
             projectTitle={projectTitle}
+            workspaceExecutionTargetId={workspaceExecutionTargetId}
           />
         ) : null}
         {deliveryMessage && !deliveryNoticeIsInline ? (

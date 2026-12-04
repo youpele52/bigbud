@@ -228,7 +228,9 @@ fn launch_outside(transport: &Transport) -> PosixMasterSlot {
                     .spawn()
                     .expect("independent stock client"),
             ),
+            death_watch: None,
             connector: None,
+            connector_watch: None,
             recovery: None,
             socket: None,
             paths,
@@ -236,9 +238,15 @@ fn launch_outside(transport: &Transport) -> PosixMasterSlot {
             retirement: None,
             master_record: None,
             connector_record: None,
+            published: None,
+            starting_until: None,
+            starting_mux: None,
+            diagnostics: None,
             _pin: pinned._snapshot,
         }),
         retirement: None,
+        keyboard: None,
+        leg_diagnostics: None,
     };
     outside
         .master

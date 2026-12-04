@@ -5,6 +5,7 @@ import { resolveDiffThemeName } from "../../lib/diffRendering";
 import { BaseMarkdown } from "~/components/common/BaseMarkdown";
 import { SyntaxHighlightedCode } from "../chat/common/SyntaxHighlightedCode";
 import { selectElementContents, showFilePreviewContextMenu } from "./FilePreview.contextMenu";
+import { FilePreviewModeToggle } from "./FilePreview.modeToggle";
 import { FilePreviewHeader } from "./FilePreviewHeader";
 import {
   buildAbsolutePreviewPath,
@@ -18,11 +19,11 @@ import {
   getNotebookFlatSource,
   notebookSelectionLineRange,
   notebookSizerCellKey,
-  parseNotebook,
+  notebookPreviewResult,
   renderOutput,
   type OutputRendering,
 } from "./IpynbPreview.logic";
-import { NOTEBOOK_CODE_CELL_SURFACE, OutputArea } from "./IpynbPreview.render";
+import { NOTEBOOK_CODE_CELL_SURFACE, OutputArea, RawNotebook } from "./IpynbPreview.render";
 import { NotebookAnnotationComposer } from "./IpynbPreview.annotations";
 import { useFilePreviewRefresh } from "./useFilePreviewRefresh";
 import { usePreviewLoad } from "./usePreviewLoad";
@@ -65,6 +66,7 @@ export const IpynbPreview = memo(function IpynbPreview({
     executionTargetId,
     onLoadError: onPreviewLoadError,
   });
+  const [viewMode, setViewMode] = useState<"raw" | "preview">("preview");
   const [selectedRange, setSelectedRange] = useState<LineRange | null>(null);
   const [containerWidth, setContainerWidth] = useState<number | null>(null);
   const [codeCellWidth, setCodeCellWidth] = useState<number | null>(null);
@@ -98,7 +100,7 @@ export const IpynbPreview = memo(function IpynbPreview({
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [state.loaded, viewMode]);
 
   useEffect(() => {
     setSelectedRange(null);
@@ -117,14 +119,8 @@ export const IpynbPreview = memo(function IpynbPreview({
     [onScrollPositionChange],
   );
 
-  const notebook = useMemo(() => {
-    if (!state.loaded || state.error) return null;
-    try {
-      return parseNotebook(state.contents);
-    } catch {
-      return null;
-    }
-  }, [state.contents, state.error, state.loaded]);
+  const source = state.loaded && !state.error && viewMode === "preview" ? state.contents : null;
+  const { notebook, parseError } = useMemo(() => notebookPreviewResult(source), [source]);
 
   const language = useMemo(
     () => (notebook ? detectNotebookLanguage(notebook) : "python"),
@@ -135,16 +131,6 @@ export const IpynbPreview = memo(function IpynbPreview({
     () => buildFilePreviewBreadcrumb(projectName, cwd, relativePath),
     [cwd, projectName, relativePath],
   );
-
-  const parseError = useMemo(() => {
-    if (!state.loaded || state.error) return null;
-    try {
-      parseNotebook(state.contents);
-      return null;
-    } catch (e) {
-      return e instanceof Error ? e.message : "Invalid notebook format.";
-    }
-  }, [state.contents, state.error, state.loaded]);
 
   const flatSource = useMemo(() => {
     if (!notebook) return "";
@@ -277,8 +263,26 @@ export const IpynbPreview = memo(function IpynbPreview({
         onNavigateForward={onNavigateForward}
         onClose={onClose}
         onContextMenu={handleHeaderContextMenu}
+        actions={
+          state.loaded &&
+          !state.error && (
+            <FilePreviewModeToggle
+              kind="notebook"
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
+            />
+          )
+        }
       />
 
+      {state.loaded && !state.error && state.truncated ? (
+        <div
+          role="status"
+          className="border-b border-border bg-muted/35 px-3 py-2 text-xs text-muted-foreground"
+        >
+          Notebook truncated. Content may be incomplete.
+        </div>
+      ) : null}
       {shouldShowPreviewLoading(state) ? (
         <BigbudLoader className="min-h-0 flex-1" label="Loading notebook preview..." />
       ) : state.error ? (
@@ -286,6 +290,8 @@ export const IpynbPreview = memo(function IpynbPreview({
           <AlertCircleIcon className="mt-0.5 size-4 shrink-0" />
           <span>{state.error}</span>
         </div>
+      ) : viewMode === "raw" ? (
+        <RawNotebook contents={state.contents} />
       ) : parseError ? (
         <div className="flex gap-2 p-3 text-sm text-destructive/80">
           <AlertCircleIcon className="mt-0.5 size-4 shrink-0" />
@@ -297,11 +303,6 @@ export const IpynbPreview = memo(function IpynbPreview({
           className="min-h-0 flex-1 overflow-auto"
           onScroll={handleScroll}
         >
-          {state.truncated ? (
-            <div className="border-b border-border bg-muted/35 px-3 py-2 text-xs text-muted-foreground">
-              Notebook truncated. Content may be incomplete.
-            </div>
-          ) : null}
           <div className="notebook-cells min-w-full space-y-4 p-4">
             {notebook.cells.map((cell, cellIndex) => {
               const cellKey = `cell-${cellIndex}`;

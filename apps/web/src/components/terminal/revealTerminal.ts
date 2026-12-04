@@ -1,7 +1,7 @@
 import type { ThreadId } from "@bigbud/contracts";
 
 import { useTerminalStateStore } from "../../stores/terminal";
-import { openTerminalPanel } from "../../stores/terminal/terminalPanel.coordinator";
+import { showTerminalPanel } from "../../stores/terminal/terminalPanel.coordinator";
 
 /**
  * Show an existing terminal wherever it lives (side panel or thread drawer) and make it active.
@@ -17,7 +17,7 @@ export function revealExistingTerminal(
   const store = useTerminalStateStore.getState();
   if (store.panelTerminalStateByThreadId[threadId]?.terminalIds.includes(terminalId)) {
     store.setPanelActiveTerminal(threadId, terminalId);
-    openTerminalPanel();
+    showTerminalPanel();
     return;
   }
   store.ensureTerminal(threadId, terminalId, { open: true, active: true, restored: true });

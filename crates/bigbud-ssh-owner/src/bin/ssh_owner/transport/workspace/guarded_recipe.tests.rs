@@ -34,7 +34,7 @@ fn decode(status: i32, bytes: impl Into<Vec<u8>>, truncated: bool) -> Outcome {
 fn command_uses_exact_scope_operands_and_only_the_fixed_interpreter() {
     let write = request();
     let command = write.command(Some(Path::new(write.root))).unwrap();
-    assert!(command.starts_with("exec /usr/bin/python3 -I -B -c '"));
+    assert!(command.starts_with(&format!("/bin/sh -c {} '", quote(LAUNCH))));
     assert!(command.ends_with(&format!(
         "' '{}' '{}' '{OP}' {} {} 9",
         write.root,
@@ -55,14 +55,27 @@ fn command_uses_exact_scope_operands_and_only_the_fixed_interpreter() {
             .unwrap()
             .contains(&quote(root))
     );
-    let wrong = StagedWrite {
+    // D10: any POSIX name, the root's included, travels as one quoted argument.
+    let longest = "\u{96ea}".repeat(85);
+    for path in [
+        "x; echo bad",
+        "a/\u{e9}",
+        "My Notes \u{fc} \u{2014} $(x).txt",
+        "it's \"quoted\" `id`",
+        "line\nbreak",
+        "-leading-dash",
+        "cafe\u{301}/\u{1f600}.txt",
+        longest.as_str(),
+    ] {
+        let write = StagedWrite { path, ..request() };
+        let command = write.command(Some(Path::new(write.root))).unwrap();
+        assert!(command.contains(&format!(" {} ", quote(path))), "{path:?}");
+    }
+    let other = StagedWrite {
         root: "/private/tmp/disposable/home/another's folder; literal",
         ..request()
     };
-    assert_eq!(
-        wrong.command(Some(Path::new(wrong.root))),
-        Err(ErrorCode::WorkspacePathDenied)
-    );
+    assert!(other.command(Some(Path::new(other.root))).is_ok());
 
     let long_component = "a".repeat(256);
     for path in [
@@ -70,11 +83,11 @@ fn command_uses_exact_scope_operands_and_only_the_fixed_interpreter() {
         "/outside",
         "nested//report",
         "nested/../report",
-        "x; echo bad",
-        "a/é",
         "a/.",
-        "C:drive",
+        "a/",
         ".BIGBUD-edit-x",
+        "dir/.bigbud-lock-0/x",
+        "back\\slash",
         &long_component,
     ] {
         let write = StagedWrite { path, ..request() };

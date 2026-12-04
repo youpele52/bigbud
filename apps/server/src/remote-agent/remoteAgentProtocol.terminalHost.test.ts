@@ -4,6 +4,7 @@ import {
   decodeTerminalHostFrame,
   encodeTerminalHostFrame,
 } from "./remoteAgentProtocol.codec.terminalHost.ts";
+import { decodeFramePayload, encodeFramePayload } from "./remoteAgentProtocol.codec.ts";
 import type { RemoteAgentFrame } from "./remoteAgentProtocol.ts";
 
 const frames: ReadonlyArray<RemoteAgentFrame> = [
@@ -74,6 +75,14 @@ describe("terminal-host retirement protocol 1.10", () => {
         ].indexOf(type) + 128,
       ).toBe(encoded!.field);
       expect(decodeTerminalHostFrame(encoded!.field, encoded!.value)).toEqual(frame);
+    },
+  );
+
+  // The real-host .it runs failed here: the top-level decoder skipped fields 128-131.
+  it.each(frames.map((frame) => [frame.type, frame] as const))(
+    "round-trips %s through the top-level frame codec",
+    (_type, frame) => {
+      expect(decodeFramePayload(encodeFramePayload(frame))).toEqual(frame);
     },
   );
 

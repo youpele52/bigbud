@@ -2,10 +2,14 @@ import type { Terminal } from "@xterm/xterm";
 import type { TerminalSessionSnapshot } from "@bigbud/contracts/workspace/terminal.ts";
 import { useEffect, useRef, useState } from "react";
 import { readNativeApi } from "../../rpc/nativeApi";
+import {
+  terminalDeliveryFailure,
+  type TerminalDeliveryFailure,
+} from "./TerminalViewport.deliveryFailure";
 import { useTerminalTheme } from "./TerminalViewport.theme";
 import { refreshTerminalViewportDelivery } from "./TerminalViewport.delivery";
 import { makeTerminalViewportDeliveryFactory } from "./TerminalViewport.session.delivery";
-import { isRestorableTerminalSnapshot } from "./TerminalViewport.snapshot";
+import { applyTerminalViewportSnapshot } from "./TerminalViewport.session.snapshot.ts";
 import { createTerminalViewportOutput } from "./TerminalViewport.output";
 import { useTerminalTypography } from "./TerminalViewport.typography";
 import type { TerminalFontController } from "./TerminalFontController";
@@ -14,8 +18,8 @@ import { attachTerminalViewportInput } from "./TerminalViewport.input";
 import { createTerminalView, type TerminalView } from "./TerminalViewport.view";
 import { useTerminalViewFind, useTerminalViewSettings } from "./TerminalViewport.viewState";
 import { makeTerminalLinkRegistrar } from "./TerminalViewport.links";
+import { clearSelectionAction } from "./TerminalViewport.selection.action.ts";
 import {
-  clearSelectionAction,
   fitAndResizeServerTerminal,
   openTerminalSession,
   releaseTerminalViewRefs,
@@ -37,7 +41,8 @@ import {
 export function useTerminalViewportSession(input: UseTerminalViewportSessionInput) {
   const lifecycle = useTerminalLifecycle(input.threadId, input.terminalId);
   const [inputEnabled, setInputEnabled] = useState(false);
-  const [deliveryError, setDeliveryError] = useState<string | null>(null);
+  // The failure's text plus any structured SSH details, for the status toast's "Show details".
+  const [deliveryFailure, setDeliveryError] = useState<TerminalDeliveryFailure | null>(null);
   const [historyUnavailable, setHistoryUnavailable] = useState(false);
   const [liveAttachCount, setLiveAttachCount] = useState(0);
   const [startupPending, setStartupPending] = useState(true);
@@ -195,31 +200,30 @@ export function useTerminalViewportSession(input: UseTerminalViewportSessionInpu
         onRequestTerminalAnnotation,
         readTerminalLabel,
       });
-
       partialCleanups.add(disposeSelection);
       const subscribe = () => output.subscribe();
 
       let hasRunningSnapshot = false;
       let lastSnapshot: TerminalSessionSnapshot | null = null;
       const onSnapshot = (snapshot: TerminalSessionSnapshot) => {
-        if (!recordTerminalProfileSnapshot(snapshot)) return false;
+        const running = applyTerminalViewportSnapshot({
+          snapshot,
+          recordProfileSnapshot: recordTerminalProfileSnapshot,
+          onRestorableChange: latestInputRef.current.onRestorableChange,
+          dropPathModeRef: input.dropPathModeRef,
+          replaceLinks: (next) => {
+            terminalLinksDisposable.dispose();
+            terminalLinksDisposable = registerLinks(next);
+          },
+          setStartupPending,
+          setStartupFailed,
+          setHistoryUnavailable,
+          setDirectoryNotice,
+          acceptsInput: delivery.intake.acceptsInput,
+        });
+        if (running === null) return false;
         lastSnapshot = snapshot;
-        latestInputRef.current.onRestorableChange?.(isRestorableTerminalSnapshot(snapshot));
-        input.dropPathModeRef.current = snapshot.dropPathMode;
-        terminalLinksDisposable.dispose();
-        terminalLinksDisposable = registerLinks(snapshot);
-        hasRunningSnapshot = snapshot.status === "running" && snapshot.pid !== null;
-        setStartupPending(false);
-        setStartupFailed(!hasRunningSnapshot);
-        setHistoryUnavailable(
-          !delivery.intake.acceptsInput &&
-            Boolean(snapshot.historyTruncated || snapshot.historyUnavailable),
-        );
-        setDirectoryNotice(
-          snapshot.directoryFallback
-            ? `${snapshot.directoryFallback.reason}: ${snapshot.directoryFallback.requestedCwd}. Started in ${snapshot.cwd}.`
-            : null,
-        );
+        hasRunningSnapshot = running;
       };
       const unsubscribeRefresh = subscribeTerminalLifecycleRefresh(
         input.threadId,
@@ -254,6 +258,11 @@ export function useTerminalViewportSession(input: UseTerminalViewportSessionInpu
             beforeOpen: subscribe,
             threadId: input.threadId,
             terminalId: input.terminalId,
+            surface: latestInputRef.current.surface,
+            onReplacement: () => {
+              setStartupPending(false);
+              setStartupFailed(true);
+            },
             executionTargetId: input.executionTargetId,
             cwd: input.cwd,
             runtimeEnv: input.runtimeEnv,
@@ -306,7 +315,7 @@ export function useTerminalViewportSession(input: UseTerminalViewportSessionInpu
         onSnapshot,
         onFailure: (error) => {
           setHistoryUnavailable(true);
-          setDeliveryError(error.message);
+          setDeliveryError(terminalDeliveryFailure(error));
         },
       });
 
@@ -375,7 +384,8 @@ export function useTerminalViewportSession(input: UseTerminalViewportSessionInpu
   useTerminalViewSettings(viewRef, input);
   return {
     inputEnabled: inputEnabled && !lifecycle,
-    deliveryError,
+    deliveryError: deliveryFailure?.message ?? null,
+    deliveryErrorDetails: deliveryFailure?.details ?? null,
     historyUnavailable,
     liveAttachCount,
     startupPending,

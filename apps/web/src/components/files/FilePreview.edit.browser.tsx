@@ -18,7 +18,9 @@ describe("Files panel text editing", () => {
     const mounted = await render(preview("local.txt"));
     try {
       await vi.waitFor(() => expect(page.getByRole("button", { name: "Edit file" })).toBeVisible());
+      expect(document.querySelector('[role="status"] svg')).toBeNull();
       await page.getByRole("button", { name: "Edit file" }).click();
+      expect(document.querySelector('[role="status"] svg')).not.toBeNull();
       await page.getByRole("textbox", { name: "local.txt" }).click();
       await userEvent.keyboard("{End}!");
       await vi.waitFor(() => expect(document.body.textContent).toContain("Unsaved"));

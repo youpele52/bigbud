@@ -1,8 +1,6 @@
 import { ORGANIZATION_AUTOMATION_METHODS } from "@bigbud/contracts/server/organizationAutomation.ts";
 import { ORCHESTRATION_WS_METHODS, WS_METHODS } from "@bigbud/contracts";
 
-import { withOperationId } from "./wsRpcClient.operationId";
-
 import { resetWsReconnectBackoff } from "./wsConnectionState";
 import { WsTransport } from "./wsTransport";
 import {
@@ -20,6 +18,8 @@ import { createRemoteRuntimeUpdateRpcMethods } from "./wsRpcClient.remoteBackend
 import { runGitStackedAction, withGitMutationOperationId } from "./wsRpcClient.git";
 import { createTerminalRpcClient } from "./wsRpcClient.terminal";
 import { createComputerUseRpcClient } from "./wsRpcClient.computerUse";
+import { createProjectsRpcClient } from "./wsRpcClient.projects";
+import { createTransferRpcMethods } from "./wsRpcClient.transfers";
 import { createSearchRpcClient } from "./wsRpcClient.search";
 import { createBranchCopyRpcMethods } from "./wsRpcClient.branchCopy";
 import { createDetailPagingRpcMethods } from "./wsRpcClient.detailPaging";
@@ -79,6 +79,7 @@ export function createWsRpcClient(
     },
     reconnectNow: () => transport.reconnectNow(),
     terminal: createTerminalRpcClient(transport),
+    transfers: createTransferRpcMethods(transport),
     computerUse: createComputerUseRpcClient(transport),
     search: createSearchRpcClient(transport),
     browser: {
@@ -95,36 +96,7 @@ export function createWsRpcClient(
           options,
         ),
     },
-    projects: {
-      listDirectory: (input) =>
-        transport.request((client) => client[WS_METHODS.projectsListDirectory](input)),
-      onDirectoryChange: (input, listener, options) =>
-        transport.subscribe(
-          (client) => client[WS_METHODS.subscribeProjectDirectoryChanges](input),
-          listener,
-          options,
-        ),
-      readFilePreview: (input) =>
-        transport.request((client) => client[WS_METHODS.projectsReadFilePreview](input)),
-      searchFileContents: (input) =>
-        transport.request((client) => client[WS_METHODS.projectsSearchFileContents](input)),
-      searchEntries: (input) =>
-        transport.request((client) => client[WS_METHODS.projectsSearchEntries](input)),
-      writeFile: (input) =>
-        transport.request((client) =>
-          client[WS_METHODS.projectsWriteFile](withOperationId(input, "workspace-write")),
-        ),
-      entryActions: (input) =>
-        transport.request((client) => client[WS_METHODS.projectsEntryActions](input)),
-      createDirectory: (input) =>
-        transport.request((client) =>
-          client[WS_METHODS.projectsCreateDirectory](withOperationId(input, "workspace-mkdir")),
-        ),
-      deleteEntry: (input) =>
-        transport.request((client) =>
-          client[WS_METHODS.projectsDeleteEntry](withOperationId(input, "workspace-delete")),
-        ),
-    },
+    projects: createProjectsRpcClient(transport),
     notes: {
       list: (input) => transport.request((client) => client[WS_METHODS.notesList](input)),
       get: (input) => transport.request((client) => client[WS_METHODS.notesGet](input)),
@@ -171,13 +143,15 @@ export function createWsRpcClient(
         transport.request((client) => client[WS_METHODS.gitListCommits](input)),
       getCommitDetails: (input) =>
         transport.request((client) => client[WS_METHODS.gitGetCommitDetails](input)),
+      getCommitFileDiff: (input) =>
+        transport.request((client) => client[WS_METHODS.gitGetCommitFileDiff](input)),
       readWorkingTreeDiff: (input) =>
         transport.request((client) => client[WS_METHODS.gitReadWorkingTreeDiff](input)),
       onStatus: (input, listener) =>
         transport.subscribe((client) => client[WS_METHODS.subscribeGitStatus](input), listener),
       runStackedAction: (input, options) => runGitStackedAction(transport, input, options),
-      listBranches: (input) =>
-        transport.request((client) => client[WS_METHODS.gitListBranches](input)),
+      listBranches: (input, options) =>
+        transport.request((client) => client[WS_METHODS.gitListBranches](input), options),
       createWorktree: (input) => {
         const operationInput = withGitMutationOperationId(input);
         return transport.request((client) => client[WS_METHODS.gitCreateWorktree](operationInput));

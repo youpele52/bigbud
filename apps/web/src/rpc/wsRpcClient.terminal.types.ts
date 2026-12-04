@@ -21,9 +21,17 @@ export interface TerminalRpcClient {
   readonly forgetRetainedShellOwners: RpcUnaryMethod<
     typeof WS_METHODS.terminalForgetRetainedShellOwners
   >;
+  readonly projectRetainedShellOwners: RpcUnaryMethod<
+    typeof WS_METHODS.terminalProjectRetainedShellOwners
+  >;
+  readonly forgetProjectRetainedShellOwners: RpcUnaryMethod<
+    typeof WS_METHODS.terminalForgetProjectRetainedShellOwners
+  >;
 
   readonly shellProfiles: RpcUnaryMethod<typeof WS_METHODS.terminalShellProfiles>;
   readonly wslDistributions: RpcUnaryNoArgMethod<typeof WS_METHODS.terminalWslDistributions>;
+  readonly agentHookInstall: RpcUnaryMethod<typeof WS_METHODS.terminalAgentHookInstall>;
+  readonly agentHookRelays: RpcUnaryNoArgMethod<typeof WS_METHODS.terminalAgentHookRelays>;
   readonly snapshot: RpcUnaryMethod<typeof WS_METHODS.terminalSnapshot>;
   readonly recovery: RpcUnaryMethod<typeof WS_METHODS.terminalRecovery>;
   readonly open: RpcUnaryMethod<typeof WS_METHODS.terminalOpen>;

@@ -6,7 +6,7 @@ type Kind = "missing" | "file" | "directory" | "other";
 
 function owner(tree: Record<string, Kind>, children: Record<string, string[]> = {}) {
   const methods = {
-    listProofWorkspaceDirectory: vi.fn(async ({ relativeDir }: { relativeDir: string }) => ({
+    listSshOwnerWorkspaceDirectory: vi.fn(async ({ relativeDir }: { relativeDir: string }) => ({
       entries: (children[relativeDir] ?? []).map((name) => ({
         name,
         directory: tree[relativeDir ? `${relativeDir}/${name}` : name] === "directory",
@@ -19,7 +19,7 @@ function owner(tree: Record<string, Kind>, children: Record<string, string[]> = 
       mtimeMs: 1_000,
       birthtimeMs: 500,
     })),
-    deleteProofWorkspaceEntry: vi.fn(async ({ relativePath }: { relativePath: string }) => {
+    deleteSshOwnerWorkspaceEntry: vi.fn(async ({ relativePath }: { relativePath: string }) => {
       if (!tree[relativePath] || tree[relativePath] === "missing") return "notFound" as const;
       tree[relativePath] = "missing";
       return "deleted" as const;
@@ -70,13 +70,25 @@ describe("session-FS entry operations over typed owner verbs", () => {
     await expect(entries.stat("zz", "/srv/zz")).rejects.toMatchObject({ code: "ENOENT" });
   });
 
+  it("never offers an escaped non-UTF-8 name to a provider (E4a)", async () => {
+    const { entries, methods } = owner({ "": "directory", a: "file" }, { "": ["a"] });
+    methods.listSshOwnerWorkspaceDirectory.mockResolvedValueOnce({
+      entries: [
+        { name: "a", directory: false },
+        { name: "caf\\xE9", directory: false, nameNotUtf8: true } as never,
+      ],
+      truncated: false,
+    });
+    expect(await entries.readdir("")).toEqual(["a"]);
+  });
+
   it("removes by the owner-reported kind and honours recursive and force", async () => {
     const { entries, methods } = owner({ a: "file", d: "directory", "d/x": "file" }, { d: ["x"] });
     await expect(entries.rm("d", false, false, "/srv/d")).rejects.toMatchObject({
       code: "ENOTEMPTY",
     });
     await entries.rm("d", true, false, "/srv/d");
-    expect(methods.deleteProofWorkspaceEntry).toHaveBeenLastCalledWith(
+    expect(methods.deleteSshOwnerWorkspaceEntry).toHaveBeenLastCalledWith(
       expect.objectContaining({ relativePath: "d", expectedDirectory: true }),
     );
     await entries.rm("a", false, false, "/srv/a");
@@ -97,7 +109,7 @@ describe("session-FS entry operations over typed owner verbs", () => {
     expect(tree).toMatchObject({ a: "missing", b: "file" });
     // One atomic owner rename; no delete step.
     expect(methods.renameWorkspaceEntry).toHaveBeenCalledOnce();
-    expect(methods.deleteProofWorkspaceEntry).not.toHaveBeenCalled();
+    expect(methods.deleteSshOwnerWorkspaceEntry).not.toHaveBeenCalled();
     await expect(entries.rename("d", "e", "/srv/d")).rejects.toMatchObject({ code: "EEXIST" });
     await expect(entries.rename("nope", "z", "/srv/nope")).rejects.toMatchObject({
       code: "ENOENT",

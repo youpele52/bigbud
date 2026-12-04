@@ -44,11 +44,17 @@ impl AgentSession {
         [
             ("diagnostic", 1),
             ("workspace.files", 1),
+            // E4b: leased full reads (`ReadFileRequest.read_lease`), hashed host-side.
+            ("workspace.read-full", 1),
             ("workspace.search", 1),
             ("workspace.search-stream", 1),
             ("os-index.search", 1),
             ("workspace.write", 1),
             ("workspace.write-create-only", 1),
+            // E4c: patch saves (`WritePatchRequest`), resumable and staged beside the target.
+            ("workspace.write-patch", 1),
+            ("transfer.delta", 1),
+            ("transfer.exact-tree-cleanup", 1),
             ("workspace.mkdir", 1),
             ("workspace.delete", 1),
             ("workspace.watch", 1),
@@ -62,10 +68,20 @@ impl AgentSession {
             ("supervisor.shutdown", 1),
             ("supervisor.restart", 1),
             ("service.lease", 1),
+            // Agent hooks for this host's PTYs (terminal agent hooks plan, Phase 3).
+            (crate::AGENT_STATUS_CAPABILITY, 1),
         ]
         .into_iter()
         .filter(|(name, _)| {
-            (*name != "terminal.pty-input-reconcile" || cfg!(unix))
+            (cfg!(unix)
+                || !matches!(
+                    *name,
+                    "terminal.pty-input-reconcile"
+                        | "workspace.write-patch"
+                        | "transfer.delta"
+                        | "transfer.exact-tree-cleanup"
+                        | crate::AGENT_STATUS_CAPABILITY
+                ))
                 && (*name != "terminal.paste-staging" || self.has_paste_staging())
                 && (*name != "os-index.search" || self.has_os_index())
                 && (*name != "service.lease" || self.has_managed_service_account())

@@ -3,8 +3,8 @@ use crate::{
     owner::{self, Operation, Outcome, Owner, OwnerStartup, Pipe},
     owner_pipe::encode_payload,
     v1::{
-        Empty, ErrorCode, Hello, ProofStorageResult, ProofStorageSnapshot, ProofWorkspaceReadiness,
-        ProofWorkspaceReadinessResult, Reply, Request, frame::Payload,
+        Empty, ErrorCode, Hello, Reply, Request, StorageResult, StorageSnapshot,
+        WorkspaceReadiness, WorkspaceReadinessResult, frame::Payload,
     },
 };
 use bigbud_ssh_owner::framing::Endpoint;
@@ -66,7 +66,7 @@ impl Fixture {
                 profile_binding: vec![1],
                 ..Hello::default()
             }),
-            Payload::ProofStorageSnapshot(ProofStorageSnapshot {
+            Payload::ProofStorageSnapshot(StorageSnapshot {
                 target_id: TARGET.into(),
                 writer_epoch: "writer".into(),
                 seq: 1,
@@ -121,7 +121,7 @@ fn frames(payloads: impl IntoIterator<Item = Payload>) -> Vec<u8> {
 }
 
 fn readiness(root: &str) -> Operation {
-    Operation::ProofWorkspaceReadiness(ProofWorkspaceReadiness {
+    Operation::WorkspaceReadiness(WorkspaceReadiness {
         workspace_root: root.into(),
     })
 }
@@ -187,7 +187,7 @@ fn owner_requires_fixture_grant_exact_scope_and_durable_connection() {
     grant(&mut owner, &mut pending);
     let mut disconnect = request(&owner, 5, Operation::Disconnect(Empty {}));
     grant(&mut owner, &mut disconnect);
-    let ack = frames([Payload::ProofStorageResult(ProofStorageResult {
+    let ack = frames([Payload::ProofStorageResult(StorageResult {
         request_id: disconnect.request_id.clone(),
         seq: 2,
         committed: true,
@@ -217,12 +217,10 @@ fn wire_tags_and_nested_fields_match_v1_contract() {
     };
     assert_eq!(request.encode_to_vec(), b"\xb2\x03\x08\x0a\x06/scope");
     let reply = Reply {
-        outcome: Some(Outcome::ProofWorkspaceReadiness(
-            ProofWorkspaceReadinessResult {
-                os: "linux".into(),
-                architecture: "x86_64".into(),
-            },
-        )),
+        outcome: Some(Outcome::ProofWorkspaceReadiness(WorkspaceReadinessResult {
+            os: "linux".into(),
+            architecture: "x86_64".into(),
+        })),
         ..Reply::default()
     };
     assert_eq!(

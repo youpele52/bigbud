@@ -9,6 +9,11 @@ license.workspace = true
 name = "bigbud-ssh-owner"
 path = "src/bin/ssh_owner/main.rs"
 
+[features]
+# VM harness only: lets a one-shot marker force an ambiguous terminal start.
+# Never enabled in dev or release builds.
+test-faults = []
+
 [dependencies]
 sha2.workspace = true
 

@@ -1,8 +1,10 @@
 # Cua Driver update and supervised computer use
 
+> **Status: Partially implemented, parked** (28 November 2026). Its upgrade part was taken over and finished by the [lean upgrade plan](2026-10-27-cua-driver-lean-upgrade-plan.md) (0.38.0 pinned in `f8c6e9e37e0`). Supervised-system source landed in `f8c6e9e37e0` (the `bigbud-computer-use` crate and the desktop guard in `apps/desktop/src/computer-use/guardProcess*.ts`), but the guard only starts when its selection gate is open and is not released. Remaining: the supervised design's gates (trusted issuer, packaged-platform qualification, M6.2 onwards, M7, M8). Progress is tracked in the [implementation status](2026-10-25-cua-driver-update-implementation-status.md).
+
 ## 1. Metadata and readiness
 
-- **Status:** Reviewed, gated implementation plan. The design and staged implementation sequence are specified; release remains conditional on the explicit capture-compatibility and packaged-platform gates. Stage 2 integration is blocked until downstream native SDK final linking and dependency approval pass. This is not a claim that those prerequisites or runtime qualification have passed.
+- **Earlier status (26 October 2026):** Reviewed, gated implementation plan. The design and staged implementation sequence are specified; release remains conditional on the explicit capture-compatibility and packaged-platform gates. Stage 2 integration is blocked until downstream native SDK final linking and dependency approval pass. This is not a claim that those prerequisites or runtime qualification have passed.
 - **Created:** 2026-10-25T15:13:58+01:00.
 - **Last modified:** 2026-10-26, after a documentation-only adversarial review of replay protection, resource bounds, policy concurrency, target acquisition and interactive-session recovery.
 - **Project root:** `/Users/youpele/DevWorld/bigbud`.
