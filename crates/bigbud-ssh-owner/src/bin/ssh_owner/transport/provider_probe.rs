@@ -1,7 +1,13 @@
 use std::time::{Duration, Instant};
 
-use super::{ErrorCode, Transport, process, ssh_failure};
-use crate::v1::ProofProviderVersion;
+use super::{ErrorCode, Transport, process, provider_exit};
+use crate::v1::OwnerProviderVersion;
+
+// W2 T-prov production probe and lease constructor (kept beside the proof
+// probe so `transport.rs` does not grow).
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[path = "provider_lease.rs"]
+mod provider_lease;
 
 impl Transport {
     /// Caller must supply only the command from the startup-bound provider recipe.
@@ -10,7 +16,7 @@ impl Transport {
         recipe: &str,
         timeout: Duration,
         stream_limit: usize,
-    ) -> Result<ProofProviderVersion, ErrorCode> {
+    ) -> Result<OwnerProviderVersion, ErrorCode> {
         self.revalidate_policy()?;
         let deadline = Instant::now() + timeout;
         let mut pinned = self.pinned_ssh("-T")?;
@@ -27,12 +33,8 @@ impl Transport {
         {
             return Err(ErrorCode::InvalidOperands);
         }
-        let code = match output.status.code() {
-            Some(255) => return Err(ssh_failure(&output.stderr)),
-            Some(code @ 0..=254) => code,
-            _ => return Err(ErrorCode::TransportLost),
-        };
-        Ok(ProofProviderVersion {
+        let code = provider_exit(output.status.code(), &output.stderr)?;
+        Ok(OwnerProviderVersion {
             code: Some(code),
             stdout: String::from_utf8(output.stdout).map_err(|_| ErrorCode::ListInvalidOutput)?,
             stderr: String::from_utf8(output.stderr).map_err(|_| ErrorCode::ListInvalidOutput)?,

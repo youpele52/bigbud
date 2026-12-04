@@ -141,4 +141,27 @@ describe("remote draft persistence", () => {
     expect(stored().map((record) => record.key)).toEqual([second.key]);
     expect(getFileEditDraft(first.key)?.message).toBe(NOT_KEPT_MESSAGE);
   });
+
+  it("never stores a record whose base is over the budget, without encoding it (E4c)", () => {
+    write.mockReturnValue(new Promise(() => {}));
+    const cwd = `/workspace/${crypto.randomUUID()}`;
+    const huge = "y".repeat(3 * 1024 * 1024);
+    observeFileEditRead({
+      cwd,
+      relativePath: "big.txt",
+      executionTargetId: remoteTarget,
+      contents: huge,
+      sha256: baseHash,
+      sizeBytes: huge.length,
+      edit: { mode: "guarded", maxBytes: 256 * 1024 * 1024, patch: true },
+    });
+    const key = fileEditKey(cwd, "big.txt", remoteTarget);
+    const encode = vi.spyOn(TextEncoder.prototype, "encode");
+    changeFileEditDraft(key, "small draft");
+    flushRemoteFileEditDrafts();
+    expect(store.has(REMOTE_DRAFT_STORAGE_KEY)).toBe(false);
+    expect(encode.mock.calls.some(([text]) => (text?.length ?? 0) > 1024 * 1024)).toBe(false);
+    expect(getFileEditDraft(key)?.message).toBe(NOT_KEPT_MESSAGE);
+    encode.mockRestore();
+  });
 });

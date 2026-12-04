@@ -1,4 +1,5 @@
 import type { Message } from "./v1.golden.codec.ts";
+import { providerLeaseWireCases } from "./v1.golden.providerLease.ts";
 
 export function relayOpenCase(request: (tag: number, body: Message) => Message) {
   return request(37, [
@@ -28,6 +29,7 @@ export function providerCases(
   ];
   const opencodeLease = new Uint8Array(32).fill(92);
   return {
+    ...providerLeaseWireCases(request, reply),
     proof_unlock_synthetic_posix_password: request(53, []),
     proof_synthetic_posix_password_unlocked: reply(34, []),
     proof_opencode_open: request(50, [
@@ -53,12 +55,32 @@ export function providerCases(
         ],
       ],
     ]),
+    // ProviderServiceScope.transport = PROVIDER_SERVICE_TRANSPORT_V2 (additive).
+    proof_opencode_service_open_v2: request(50, [
+      [2, opencodeLease],
+      [
+        3,
+        [
+          [1, "thread-opencode"],
+          [2, 7],
+          [3, "/fixture/work"],
+          [4, 2],
+        ],
+      ],
+    ]),
     proof_opencode_status: request(51, [[1, opencodeLease]]),
     proof_opencode_close: request(52, [[1, opencodeLease]]),
     proof_opencode_ready: reply(33, [
       [1, opencodeLease],
       [2, 2],
       [3, 49152],
+    ]),
+    // OpenCode v2 readiness carries the owner-generated server credential.
+    proof_opencode_ready_v2: reply(33, [
+      [1, opencodeLease],
+      [2, 2],
+      [3, 49152],
+      [5, "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"],
     ]),
     proof_opencode_closed: reply(33, [
       [1, opencodeLease],
@@ -84,13 +106,6 @@ export function providerCases(
       ],
     ]),
     proof_workspace_mode_refused: reply(30, [[2, 4]]),
-    proof_peer_relay_open: request(42, [
-      [1, "2e789a0b-6e7b-411b-8d34-4107f1c18902"],
-      [2, "8c401406-d510-44a8-8111-123456789aaa"],
-      [3, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
-      [4, "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"],
-      [5, "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],
-    ]),
     proof_git_advertisement_open: request(43, [
       [1, "/tmp/bigbud-picker-linux-Fixture/receive.git"],
       [2, "refs/heads/source"],
@@ -103,7 +118,6 @@ export function providerCases(
       [3, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
       [4, "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],
     ]),
-    proof_git_upload_open: request(45, [[1, "/tmp/bigbud-picker-linux-Fixture/upload.git"]]),
     proof_deployment_manifest_put: request(46, [
       [1, "2e789a0b-6e7b-411b-8d34-4107f1c18902"],
       [2, "8f36ab2b3fd94e8d14eae1e5904e6b9be0d43de0dad112009a6ca8b91080f85b"],

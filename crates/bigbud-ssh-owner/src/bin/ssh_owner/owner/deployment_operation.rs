@@ -7,7 +7,7 @@
 
 use super::{ErrorCode, Owner};
 use crate::v1::{
-    ProofDeploymentAction, ProofDeploymentActionKind, ProofDeploymentHostResult,
+    DeploymentAction, DeploymentHostResult, ProofDeploymentActionKind,
     ProofDeploymentOperationState,
 };
 
@@ -35,7 +35,7 @@ impl State {
 pub(in super::super) struct DeploymentOperation {
     request_id: String,
     state: State,
-    result: Option<ProofDeploymentHostResult>,
+    result: Option<DeploymentHostResult>,
 }
 
 impl DeploymentOperation {
@@ -47,8 +47,8 @@ impl DeploymentOperation {
         }
     }
 
-    fn snapshot(&self) -> ProofDeploymentHostResult {
-        let mut result = self.result.clone().unwrap_or(ProofDeploymentHostResult {
+    fn snapshot(&self) -> DeploymentHostResult {
+        let mut result = self.result.clone().unwrap_or(DeploymentHostResult {
             code: None,
             stdout: String::new(),
             stderr: String::new(),
@@ -65,8 +65,8 @@ impl Owner {
     /// than re-dispatched, so a lost acknowledgement is never replayed.
     pub(super) fn deployment_action(
         &mut self,
-        action: &ProofDeploymentAction,
-    ) -> Result<ProofDeploymentHostResult, ErrorCode> {
+        action: &DeploymentAction,
+    ) -> Result<DeploymentHostResult, ErrorCode> {
         let kind = ProofDeploymentActionKind::try_from(action.kind)
             .map_err(|_| ErrorCode::InvalidOperands)?;
         match kind {
@@ -79,8 +79,8 @@ impl Owner {
 
     fn cancel_deployment(
         &mut self,
-        action: &ProofDeploymentAction,
-    ) -> Result<ProofDeploymentHostResult, ErrorCode> {
+        action: &DeploymentAction,
+    ) -> Result<DeploymentHostResult, ErrorCode> {
         let operation = self
             .deployment_operation
             .as_mut()
@@ -96,8 +96,8 @@ impl Owner {
 
     fn reattach_deployment(
         &self,
-        action: &ProofDeploymentAction,
-    ) -> Result<ProofDeploymentHostResult, ErrorCode> {
+        action: &DeploymentAction,
+    ) -> Result<DeploymentHostResult, ErrorCode> {
         self.deployment_operation
             .as_ref()
             .filter(|operation| operation.request_id == action.request_id)
@@ -107,8 +107,8 @@ impl Owner {
 
     fn dispatch_deployment(
         &mut self,
-        action: &ProofDeploymentAction,
-    ) -> Result<ProofDeploymentHostResult, ErrorCode> {
+        action: &DeploymentAction,
+    ) -> Result<DeploymentHostResult, ErrorCode> {
         let (root, request_id) = {
             let binding = self.stage.as_ref().ok_or(ErrorCode::OperationDenied)?;
             if binding.acknowledged_generation != Some(self.generation)
@@ -139,7 +139,7 @@ impl Owner {
             };
         }
         self.deployment_operation = Some(DeploymentOperation::new(&request_id));
-        match self.transport.deployment_step(&root, action) {
+        match super::present(&self.transport)?.deployment_step(&root, action) {
             Ok(result) => {
                 let state = if result.code == Some(0) {
                     State::Completed
@@ -174,8 +174,8 @@ impl Owner {
 mod tests {
     use super::*;
 
-    fn result(code: Option<i32>, stdout: &str) -> ProofDeploymentHostResult {
-        ProofDeploymentHostResult {
+    fn result(code: Option<i32>, stdout: &str) -> DeploymentHostResult {
+        DeploymentHostResult {
             code,
             stdout: stdout.into(),
             stderr: String::new(),

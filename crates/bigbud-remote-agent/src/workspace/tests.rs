@@ -16,7 +16,15 @@ impl TestRoot {
             let path = std::env::temp_dir()
                 .join(format!("bigbud-agent-test-{}-{suffix}", std::process::id()));
             match fs::create_dir(&path) {
-                Ok(()) => return Self(path),
+                Ok(()) => {
+                    // BSD filesystems give new files their directory's group (often `wheel` under
+                    // the temp root), and the kernel silently drops set-group-ID when the owner
+                    // is not in that group. Own the root by our group so mode fixtures stick.
+                    #[cfg(unix)]
+                    std::os::unix::fs::chown(&path, None, Some(unsafe { libc::getegid() }))
+                        .unwrap();
+                    return Self(path);
+                }
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
                 Err(error) => panic!("failed to create test root: {error}"),
             }
@@ -65,7 +73,8 @@ fn writes_preserve_existing_unix_permission_bits() {
     let root = TestRoot::new();
     let workspace = WorkspaceRoot::open(&root.0).unwrap();
     let expected_sha256 = format!("{:x}", Sha256::digest(b"replacement"));
-    for mode in [0o755, 0o751, 0o640, 0o444, 0o2750, 0o4750, 0o1700] {
+    // A mode without owner write is refused instead (E4a, `access.tests.rs`).
+    for mode in [0o755, 0o751, 0o640, 0o644, 0o2750, 0o4750, 0o1700] {
         let name = format!("file-{mode:o}");
         let path = root.0.join(&name);
         fs::write(&path, b"original").unwrap();

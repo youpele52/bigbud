@@ -1,4 +1,4 @@
-import type { PickerProofHealthClient } from "./sshOwnerPickerProof.client.health.ts";
+import type { SshOwnerClientHealthClient } from "./sshOwnerClient.client.health.ts";
 import {
   SshOwnerStatusBroker,
   type SshOwnerStatusSubscriber,
@@ -34,7 +34,7 @@ export function makeSelectedSshMonitorHealth(
   withOwner: (
     targetId: string,
     sample: (
-      owner: Pick<PickerProofHealthClient, "sampleCancellableProofHealth">,
+      owner: Pick<SshOwnerClientHealthClient, "sampleCancellableSshOwnerHealth">,
     ) => Promise<boolean>,
     signal: AbortSignal,
   ) => Promise<boolean>,
@@ -55,7 +55,7 @@ export function makeSelectedSshMonitorHealth(
       try {
         sample = (await withOwner(
           id,
-          (owner) => owner.sampleCancellableProofHealth(id, signal),
+          (owner) => owner.sampleCancellableSshOwnerHealth(id, signal),
           signal,
         ))
           ? "reachable"

@@ -9,6 +9,7 @@ import type { TerminalSessionState } from "./Manager.types";
 import { nextTerminalTimestamp } from "./Manager.session.timestamp";
 import { tagTerminalHostOutput } from "./Manager.hostScreen.ledger.ts";
 import { terminalHostLostNotice } from "./Manager.hostLifecycle.ts";
+import { closeTerminalHookBinding } from "./Manager.agentHooks.ts";
 
 export function drainProcessEventsWith(
   ctx: ProcessLifecycleContext,
@@ -136,6 +137,7 @@ export function drainProcessEventsWith(
         continue;
       }
 
+      yield* closeTerminalHookBinding(session);
       yield* clearKillFiber(action.process);
       yield* ctx.publishEvent({
         type: "exited",

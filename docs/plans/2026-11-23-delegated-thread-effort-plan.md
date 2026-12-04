@@ -1,5 +1,7 @@
 # Delegated thread reasoning effort across providers
 
+> **Status: Implemented** (28 November 2026). Delegated threads take a model-specific reasoning effort on their first turn, with the requested and configured effort shown in tool results and the thread notice (`65ef17f9df`, 23 November 2026).
+
 ## Goal
 
 A user can say “Start a new thread with Opus at high effort,” and bigbud sets the child runtime's effort on its first turn. The parent and user can see what was requested and what was configured. Every selectable provider follows the same tool contract: use a supported native level, or explicitly report why the requested level was not applied. Support is per provider, sub-provider, model, and execution target—not a promise that every model has an effort dial.

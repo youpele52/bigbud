@@ -4,7 +4,7 @@ use std::{
     os::{
         fd::AsRawFd,
         unix::{
-            fs::{FileTypeExt, MetadataExt},
+            fs::{FileTypeExt, MetadataExt, PermissionsExt},
             net::{UnixListener, UnixStream},
         },
     },
@@ -125,6 +125,13 @@ impl OwnedSocket {
         match fs::symlink_metadata(&path) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => return Err(error),
+            // An owner ended by a signal (for example SIGTERM at logout) never runs
+            // `Drop`, so its socket stays behind and would refuse every later owner.
+            // Only this uid's socket inside the verified private directory, with no
+            // listener behind it, is stale; anything else still refuses.
+            Ok(metadata) if owned_socket(&metadata, uid) && stale_socket(&path) => {
+                fs::remove_file(&path)?;
+            }
             Ok(_) => {
                 return Err(io::Error::new(
                     io::ErrorKind::AlreadyExists,
@@ -132,13 +139,12 @@ impl OwnedSocket {
                 ));
             }
         }
-        // SAFETY: this fixture is single-threaded and has not started any SSH child.
-        // The process-wide mask is restored before returning or spawning anything.
-        let previous = unsafe { libc::umask(0o177) };
-        let listener = UnixListener::bind(&path);
-        // SAFETY: previous is the mask returned by the immediately preceding call.
-        unsafe { libc::umask(previous) };
-        let listener = listener?;
+        // The parent directory is already verified 0700 and owned by this uid, so it
+        // is the access boundary; other users cannot traverse to the socket. Bind
+        // normally and tighten the socket's own mode afterwards rather than
+        // mutating the process-wide umask, which would race other threads.
+        let listener = UnixListener::bind(&path)?;
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600))?;
         let metadata = fs::symlink_metadata(&path)?;
         if !owned_socket(&metadata, uid) {
             return Err(invalid_input());
@@ -164,6 +170,14 @@ fn owned_socket(metadata: &Metadata, uid: libc::uid_t) -> bool {
     metadata.file_type().is_socket() && metadata.uid() == uid
 }
 
+/// A socket path is stale only when connecting is refused: no process listens on it.
+fn stale_socket(path: &Path) -> bool {
+    matches!(
+        UnixStream::connect(path),
+        Err(error) if error.kind() == io::ErrorKind::ConnectionRefused
+    )
+}
+
 impl Drop for OwnedSocket {
     fn drop(&mut self) {
         let Some(parent) = self.path.parent() else {
@@ -181,3 +195,7 @@ impl Drop for OwnedSocket {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "socket_tests.rs"]
+mod tests;

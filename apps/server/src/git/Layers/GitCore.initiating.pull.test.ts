@@ -8,7 +8,6 @@ import { it } from "@effect/vitest";
 import { Effect, Path } from "effect";
 import { expect, vi } from "vitest";
 
-import { activateDevSshOwner } from "../../ssh/sshOwnerDevMode.ts";
 import { GitCommandError } from "@bigbud/contracts/workspace/git.errors.ts";
 import type { ExecuteGitInput, ExecuteGitResult } from "../Services/GitCore.ts";
 import { makeGitHelpers } from "./GitCoreExecutor.ts";
@@ -64,6 +63,16 @@ function harness() {
     Effect.tryPromise({
       try: async () => {
         launches.push([...input.args]);
+        // Model an SSH remote on a bigbud target: the fetch must go through the owner.
+        if (input.args[0] === "remote" && input.args[1] === "get-url") {
+          return {
+            code: 0,
+            stdout: "ssh://u@target.example/srv/origin.git\n",
+            stderr: "",
+            stdoutTruncated: false,
+            stderrTruncated: false,
+          };
+        }
         try {
           const result = await exec(GIT, input.args, {
             cwd: input.cwd,
@@ -119,7 +128,6 @@ function runPull(harnessed: ReturnType<typeof harness>, cwd: string) {
 
 it.effect("fast-forwards through an owner fetch and an admitted local merge", () =>
   Effect.gen(function* () {
-    activateDevSshOwner();
     const repo = yield* Effect.promise(() => setupRepo());
     yield* Effect.promise(() => advanceRemote(repo));
     const harnessed = harness();
@@ -139,7 +147,6 @@ it.effect("fast-forwards through an owner fetch and an admitted local merge", ()
 
 it.effect("refuses a diverged branch after the owner fetch, without merging", () =>
   Effect.gen(function* () {
-    activateDevSshOwner();
     const repo = yield* Effect.promise(() => setupRepo());
     yield* Effect.promise(() => advanceRemote(repo));
     yield* Effect.promise(async () => {
@@ -159,7 +166,6 @@ it.effect("refuses a diverged branch after the owner fetch, without merging", ()
 
 it.effect("refuses a dirty worktree before any owner fetch", () =>
   Effect.gen(function* () {
-    activateDevSshOwner();
     const repo = yield* Effect.promise(() => setupRepo());
     yield* Effect.promise(() => writeFile(join(repo.work, "tracked.txt"), "dirty\n"));
     const harnessed = harness();

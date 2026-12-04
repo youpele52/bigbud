@@ -4,6 +4,7 @@ import path from "node:path";
 import { TERMINAL_AGENT_DONE_MARKER } from "@bigbud/contracts/workspace/terminal.activity.ts";
 import { fishScript } from "./shellIntegration.fish.ts";
 import { bashScript, shellQuote, zshEnvScript } from "./shellIntegration.posix.ts";
+import { POWERSHELL_INTEGRATION_FILE, powershellScript } from "./shellIntegration.powershell.ts";
 
 /** Claude Code hooks run without a controlling terminal; `terminalSequence` is emitted for them. */
 export const CLAUDE_HOOKS_SETTINGS = {
@@ -79,7 +80,30 @@ function integrationFiles(dir: string): Record<string, string> {
     [path.join("fish", "fish", "vendor_conf.d", "bigbud.fish")]: fishScript(),
     ["claude-hooks.json"]: `${JSON.stringify(CLAUDE_HOOKS_SETTINGS, null, 2)}\n`,
     ["codex-notify.sh"]: CODEX_NOTIFY_SCRIPT,
+    [POWERSHELL_INTEGRATION_FILE]: powershellScript(),
   };
+}
+
+/** Replaced by the remote agent with its private integration directory (`terminal_agent.proto`). */
+export const REMOTE_AGENT_HOOK_DIR_PLACEHOLDER = "@BIGBUD_HOOK_DIR@";
+
+/**
+ * The same integration for a remote agent host: generated here so the scripts have one source,
+ * written and wired into the pane environment by the agent on its own host.
+ */
+export function remoteAgentHookFiles(): ReadonlyArray<{
+  readonly relativePath: string;
+  readonly content: Uint8Array;
+  readonly executable: boolean;
+}> {
+  const encoder = new TextEncoder();
+  return Object.entries(integrationFiles(REMOTE_AGENT_HOOK_DIR_PLACEHOLDER)).map(
+    ([relativePath, content]) => ({
+      relativePath: relativePath.split(path.sep).join("/"),
+      content: encoder.encode(content),
+      executable: relativePath.endsWith(".sh"),
+    }),
+  );
 }
 
 /** Writes the integration under `<root>/<content hash>/`, atomically and only when missing. */
@@ -98,6 +122,21 @@ export async function installShellIntegration(root: string): Promise<ShellIntegr
     await rename(temporary, target);
   }
   return { dir, bootstrap: `. ${shellQuote(path.join(dir, "bash", "bigbud.bash"))}` };
+}
+
+/**
+ * Windows panes: only the hook switch and the PowerShell script path. POSIX variables such
+ * as ZDOTDIR or PROMPT_COMMAND are never set there.
+ */
+export function shellIntegrationEnvWindows(
+  files: ShellIntegrationFiles,
+  agentHooks: boolean,
+): Record<string, string> | undefined {
+  if (!agentHooks) return undefined;
+  return {
+    BIGBUD_TERMINAL_AGENT_HOOKS: "1",
+    BIGBUD_POWERSHELL_INTEGRATION: path.join(files.dir, POWERSHELL_INTEGRATION_FILE),
+  };
 }
 
 /**

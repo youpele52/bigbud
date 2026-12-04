@@ -16,10 +16,8 @@ vi.mock("../../stores/remoteAccess/remoteAccess.store", () => ({
     selector(remoteAccessState),
 }));
 
-import {
-  resolveRemoteWorkspaceConnectionState,
-  SidebarRemoteWorkspaceStatusIcon,
-} from "./SidebarRemoteWorkspaceStatusIcon";
+import { resolveRemoteWorkspaceConnectionState } from "../project/WorkspaceKindIcon.logic";
+import { SidebarRemoteWorkspaceStatusIcon } from "./SidebarRemoteWorkspaceStatusIcon";
 
 describe("resolveRemoteWorkspaceConnectionState", () => {
   it("reports connected for a verified remote target", () => {
@@ -124,10 +122,11 @@ describe("SidebarRemoteWorkspaceStatusIcon", () => {
 
     expect(html).toContain('aria-label="ssh:example.com: Connected"');
     expect(html).toContain('title="ssh:example.com: Connected"');
-    expect(html.match(/text-emerald-500/g)).toHaveLength(2);
+    expect(html).toContain('data-workspace-kind="remote"');
+    expect(html).not.toContain("bg-emerald-500");
   });
 
-  it("labels a failed connection Unavailable in red", () => {
+  it("labels a failed connection Unavailable without a status dot", () => {
     const html = renderToStaticMarkup(
       createElement(SidebarRemoteWorkspaceStatusIcon, {
         executionTargetId: "ssh:failed.example.com",
@@ -137,10 +136,10 @@ describe("SidebarRemoteWorkspaceStatusIcon", () => {
 
     expect(html).toContain('aria-label="failed.example.com: Unavailable"');
     expect(html).toContain('data-connection-state="disconnected"');
-    expect(html.match(/text-red-500/g)).toHaveLength(2);
+    expect(html).not.toContain("bg-red-500");
   });
 
-  it("labels a user-disconnected target Disconnected with red dots", () => {
+  it("labels a user-disconnected target Disconnected without a status dot", () => {
     remoteAccessState.verifiedExecutionTargetIds["ssh:paused.example.com"] = true;
     remoteAccessState.disconnectedExecutionTargetIds["ssh:paused.example.com"] = true;
 
@@ -153,7 +152,6 @@ describe("SidebarRemoteWorkspaceStatusIcon", () => {
 
     expect(html).toContain('aria-label="paused.example.com: Disconnected"');
     expect(html).toContain('data-connection-state="paused"');
-    expect(html.match(/text-red-500/g)).toHaveLength(2);
-    expect(html).not.toContain("text-emerald-500");
+    expect(html).not.toContain("bg-red-500");
   });
 });

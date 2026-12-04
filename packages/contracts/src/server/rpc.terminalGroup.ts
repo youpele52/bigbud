@@ -10,7 +10,11 @@ import {
   WsTerminalStagePasteFileRpc,
   WsTerminalViewRpc,
 } from "./rpc.terminalStream";
-import { WsTerminalWslDistributionsRpc } from "./rpc.terminalTargets";
+import {
+  WsTerminalAgentHookInstallRpc,
+  WsTerminalAgentHookRelaysRpc,
+  WsTerminalWslDistributionsRpc,
+} from "./rpc.terminalTargets";
 import {
   WsTerminalClearRpc,
   WsTerminalCloseRpc,
@@ -33,6 +37,8 @@ export const TerminalRpcs = [
   WsTerminalViewRpc,
   WsSubscribeTerminalSessionRpc,
   WsTerminalWslDistributionsRpc,
+  WsTerminalAgentHookInstallRpc,
+  WsTerminalAgentHookRelaysRpc,
   WsTerminalShellProfilesRpc,
   WsTerminalResizeRpc,
   WsTerminalClearRpc,

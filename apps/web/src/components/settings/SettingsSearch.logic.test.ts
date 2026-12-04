@@ -58,4 +58,16 @@ describe("Settings search", () => {
       { label: "Terminal GPU rendering", section: "Terminal", to: "/settings/terminal" },
     ]);
   });
+
+  it("finds the Remote backend section and deep-links to it on Settings › Remote", () => {
+    expect(getSettingsSearchResults("remote backend")).toContainEqual({
+      label: "Remote backend",
+      section: "Remote",
+      to: "/settings/remote",
+      hash: "remote-backend",
+    });
+    expect(getSettingsSearchResults("set up remote backend")).toContainEqual(
+      expect.objectContaining({ to: "/settings/remote", hash: "remote-backend" }),
+    );
+  });
 });

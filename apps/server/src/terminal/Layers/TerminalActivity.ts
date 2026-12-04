@@ -1,4 +1,6 @@
+import { sanitizeTerminalAgentTitle } from "../activity/terminalAgentTitle.ts";
 import type {
+  TerminalAgentStatus,
   TerminalFinishedItem,
   TerminalWorkActivity,
 } from "@bigbud/contracts/workspace/terminal.activity.ts";
@@ -8,6 +10,11 @@ import * as SqlClient from "effect/unstable/sql/SqlClient";
 
 import { organizationOwner } from "../../thread-organization/organizationOwner.ts";
 import { TerminalActivity, type TerminalActivityShape } from "../Services/TerminalActivity.ts";
+import {
+  clearAllTerminalAgentApprovals,
+  clearTerminalAgentApproval,
+  raiseTerminalAgentApproval,
+} from "../activity/terminalAgentApproval.sql.ts";
 import { decideTerminalFinished } from "../activity/terminalFinishedPolicy.ts";
 import {
   TerminalRecencyCoalescer,
@@ -46,6 +53,10 @@ export const makeTerminalActivity = Effect.fn("makeTerminalActivity")(function* 
   const now = options.now ?? Date.now;
   const coalescer = options.coalescer ?? new TerminalRecencyCoalescer();
   const listeners = new Set<(item: TerminalWorkActivity) => Effect.Effect<void>>();
+  const agentStatuses = new Map<
+    string,
+    { threadId: string; terminalId: string; status: TerminalAgentStatus }
+  >();
   // Threads with raised items, so Enter/view reports skip SQLite when nothing needs clearing.
   const raised = new Set(
     yield* listRaisedTerminalThreads(sql).pipe(Effect.orElseSucceed(() => [])),
@@ -106,6 +117,8 @@ export const makeTerminalActivity = Effect.fn("makeTerminalActivity")(function* 
         views.isViewed(threadId, terminalId, now()),
       );
       if (decision !== "raise") return Effect.void;
+      const completion = candidate.source === "agent-hook" ? candidate.agentCompletion : undefined;
+      const title = sanitizeTerminalAgentTitle(completion?.title);
       const item: TerminalFinishedItem = {
         terminalId,
         finishedAt: new Date(candidate.atMs).toISOString(),
@@ -113,6 +126,16 @@ export const makeTerminalActivity = Effect.fn("makeTerminalActivity")(function* 
         exitCode: candidate.exitCode,
         durationMs: candidate.durationMs,
         source: candidate.source,
+        ...(completion
+          ? {
+              agentCompletion: {
+                runtimeGeneration: completion.runtimeGeneration,
+                completionId: completion.completionId,
+                proof: completion.proof,
+                ...(title ? { title } : {}),
+              },
+            }
+          : {}),
       };
       return quietly(
         "raise finished",
@@ -123,6 +146,51 @@ export const makeTerminalActivity = Effect.fn("makeTerminalActivity")(function* 
           yield* publish({ threadId, terminalId, finished: item });
           yield* recordRecency(threadId, terminalId, candidate.atMs);
         }),
+      );
+    });
+
+  // Only entering or leaving approval touches SQLite; other status changes stay in memory.
+  const syncApproval = (
+    threadId: string,
+    terminalId: string,
+    previous: TerminalAgentStatus | undefined,
+    next: TerminalAgentStatus | null,
+  ) => {
+    const was = previous?.state === "needs-approval";
+    const is = next?.state === "needs-approval";
+    if (is && next && (!was || previous?.runtimeGeneration !== next.runtimeGeneration))
+      return quietly(
+        "raise agent approval",
+        Effect.gen(function* () {
+          const raisedAt = new Date(now()).toISOString();
+          const runtimeGeneration = next.runtimeGeneration;
+          const input = { threadId, terminalId, runtimeGeneration, raisedAt };
+          if (yield* raiseTerminalAgentApproval(sql, input)) yield* observe(threadId);
+        }),
+      );
+    if (was && !is)
+      return quietly(
+        "clear agent approval",
+        Effect.gen(function* () {
+          if (yield* clearTerminalAgentApproval(sql, threadId, terminalId))
+            yield* observe(threadId);
+        }),
+      );
+    return Effect.void;
+  };
+
+  // Provider revisions restart with every launch; clients fence on this server-wide sequence.
+  let statusSequence = 0n;
+  const agentStatus: TerminalActivityShape["agentStatus"] = (threadId, terminalId, input) =>
+    Effect.suspend(() => {
+      const key = JSON.stringify([threadId, terminalId]);
+      const previous = agentStatuses.get(key)?.status;
+      const status = input && { ...input, revision: String((statusSequence += 1n)) };
+      if (status) agentStatuses.set(key, { threadId, terminalId, status });
+      else if (!agentStatuses.delete(key)) return Effect.void;
+      return Effect.andThen(
+        syncApproval(threadId, terminalId, previous, status),
+        publish({ threadId, terminalId, agentStatus: status }),
       );
     });
 
@@ -138,8 +206,20 @@ export const makeTerminalActivity = Effect.fn("makeTerminalActivity")(function* 
     });
 
   const subscribe: TerminalActivityShape["subscribe"] = (listener) =>
-    Effect.sync(() => {
+    Effect.gen(function* () {
       listeners.add(listener);
+      // Snapshot after registration; clients fence by generation and revision, so a racing
+      // live item is never regressed.
+      const createdAt = new Date(now()).toISOString();
+      for (const { threadId, terminalId, status } of Array.from(agentStatuses.values()))
+        yield* listener({
+          type: "workActivity",
+          createdAt,
+          threadId,
+          terminalId,
+          agentStatusSnapshot: true,
+          agentStatus: status,
+        }).pipe(Effect.ignoreCause({ log: true }));
       return () => {
         listeners.delete(listener);
       };
@@ -155,13 +235,26 @@ export const makeTerminalActivity = Effect.fn("makeTerminalActivity")(function* 
     ),
   );
   yield* quietly("startup prune", pruneTerminalFinished(sql));
+  yield* quietly(
+    "startup approval reset",
+    clearAllTerminalAgentApprovals(sql).pipe(
+      Effect.flatMap((threads) => Effect.forEach(new Set(threads), observe, { discard: true })),
+    ),
+  );
   yield* Effect.forkScoped(Effect.forever(flushDue.pipe(Effect.andThen(Effect.sleep(TICK_MS)))));
   yield* Effect.addFinalizer(() =>
     Effect.forEach(coalescer.drain(), (write) => quietly("recency flush", persistRecency(write)), {
       discard: true,
     }),
   );
-  return { submit, finished, view, subscribe, flushDue } satisfies TerminalActivityShape & {
+  return {
+    submit,
+    finished,
+    agentStatus,
+    view,
+    subscribe,
+    flushDue,
+  } satisfies TerminalActivityShape & {
     flushDue: Effect.Effect<void>;
   };
 });

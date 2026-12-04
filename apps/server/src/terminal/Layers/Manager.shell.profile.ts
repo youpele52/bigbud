@@ -4,7 +4,7 @@ import type { TerminalWslIdentity } from "@bigbud/contracts/workspace/terminal.w
 import * as Effect from "effect/Effect";
 import { isLocalExecutionTarget } from "../../executionTargets.ts";
 import { isRemoteAgentExecutionTarget } from "../../remote-agent/remoteAgentDefault.ts";
-import { remoteShellHost } from "./ShellProfiles.remote.identity";
+import { terminalShellHost } from "./ShellProfiles.host";
 import { sameShellHost } from "./ShellProfiles.launch";
 import type { SessionApiContext } from "./Manager.session.types";
 import { ownedTerminalOwnerRouteKey } from "./OwnedPtyRuntime.owner.ts";
@@ -87,7 +87,7 @@ export const assertTerminalShellReattach = Effect.fn("terminal.assertShellReatta
     requested?.profileId === selection.profileId &&
     sameShellHost(
       requested.host,
-      remoteShellHost({
+      terminalShellHost({
         executionTargetId,
         ...(session.wslIdentity ? { wslIdentity: session.wslIdentity } : {}),
       }),
@@ -193,9 +193,13 @@ export function makeResolveTerminalShellProfile(
       return yield* fail(
         "The selected shell profile could not be resolved; no replacement was started.",
       );
-    const expectedHost = isLocalExecutionTarget(input.executionTargetId)
-      ? LOCAL_SHELL_HOST
-      : remoteShellHost(target);
+    const expectedHost = yield* Effect.try({
+      try: () => terminalShellHost(target),
+      catch: () =>
+        fail(
+          "This execution host cannot be identified for shell profiles; no replacement was started.",
+        ),
+    });
     if (
       !sameShellHost(launch.identity.host, expectedHost) ||
       launch.identity.selection.kind !== "profile" ||

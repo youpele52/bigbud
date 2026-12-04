@@ -214,6 +214,49 @@ describe("TerminalSessionSnapshot", () => {
     });
     expect(decoded).not.toHaveProperty("historyTrimmed");
   });
+  it.each([
+    { actualTransport: "direct-ssh", attemptedAgent: false },
+    {
+      actualTransport: "direct-ssh",
+      attemptedAgent: true,
+      failureCategory: "host-key",
+    },
+    { actualTransport: "agent", attemptedAgent: true },
+  ])("retains observed transport outcome $actualTransport/$attemptedAgent", (transportOutcome) => {
+    const decoded = decodeSync(TerminalSessionSnapshot, {
+      threadId: "thread-1",
+      terminalId: DEFAULT_TERMINAL_ID,
+      dropPathMode: "posix",
+      cwd: "/project",
+      worktreePath: null,
+      status: "running",
+      pid: 1234,
+      history: "",
+      transportOutcome,
+      exitCode: null,
+      exitSignal: null,
+      updatedAt: "2026-10-17T00:00:00.000Z",
+    });
+    expect(decoded.transportOutcome).toEqual(transportOutcome);
+  });
+  it("requires a safe failure category when Direct SSH follows an agent attempt", () => {
+    expect(() =>
+      decodeSync(TerminalSessionSnapshot, {
+        threadId: "thread-1",
+        terminalId: DEFAULT_TERMINAL_ID,
+        dropPathMode: "posix",
+        cwd: "/project",
+        worktreePath: null,
+        status: "running",
+        pid: 1234,
+        history: "",
+        transportOutcome: { actualTransport: "direct-ssh", attemptedAgent: true },
+        exitCode: null,
+        exitSignal: null,
+        updatedAt: "2026-10-17T00:00:00.000Z",
+      }),
+    ).toThrow();
+  });
   it("accepts running snapshots", () => {
     expect(
       decodes(TerminalSessionSnapshot, {

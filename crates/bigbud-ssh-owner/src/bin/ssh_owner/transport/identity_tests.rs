@@ -47,6 +47,7 @@ impl Fixture {
             system_config: None,
             workspace_root: None,
             dev_interactive_terminal: false,
+            host_identity: Default::default(),
         }
     }
 }
@@ -80,8 +81,15 @@ fn rejects_missing_nonprivate_nonregular_linked_or_unsafe_paths() {
     symlink(&fixture.0, &parent_link).unwrap();
     rejected(&parent_link.join("identity"));
     rejected(&fixture.0.join("parent-link/../identity"));
+    // U17: OpenSSH's common readable `0755` `~/.ssh` is accepted; a directory
+    // another user can write is not.
     fs::set_permissions(&fixture.0, fs::Permissions::from_mode(0o755)).unwrap();
-    rejected(&identity);
+    assert!(IdentityFile::bind(&identity).is_ok());
+    for mode in [0o775, 0o757] {
+        fs::set_permissions(&fixture.0, fs::Permissions::from_mode(mode)).unwrap();
+        rejected(&identity);
+    }
+    fs::set_permissions(&fixture.0, fs::Permissions::from_mode(0o700)).unwrap();
 }
 
 #[test]
@@ -117,7 +125,7 @@ fn authenticated_launch_requires_pin_and_rechecks_the_bound_identity() {
             .any(|pair| pair == ["-i".as_ref(), identity.as_os_str()])
     );
     assert!(argv.contains(&"StrictHostKeyChecking=yes".as_ref()));
-    assert!(argv.contains(&"PubkeyAcceptedAlgorithms=ssh-ed25519".as_ref()));
+    assert!(argv.contains(&crate::config::PUBKEY_ACCEPTED_ALGORITHMS.as_ref()));
     assert!(argv.contains(&"IdentityAgent=none".as_ref()));
     assert!(argv.contains(&"BatchMode=yes".as_ref()));
     drop(pinned);

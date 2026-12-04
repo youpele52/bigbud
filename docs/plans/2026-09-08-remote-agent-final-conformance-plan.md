@@ -1,7 +1,9 @@
 # Remote-agent final conformance corrections
 
+> **Status: Implemented** (28 November 2026). Committed with the remote-agent recovery set in `71fbf53347` (8 September 2026). Linux Docker fixture cases were still skipped at that time.
+
 **Date:** 8 September 2026  
-**Status:** Implemented locally; Linux fixture validation pending; no commit, tag, issue, or push  
+**Earlier status:** Implemented locally; Linux fixture validation pending; no commit, tag, issue, or push  
 **Operating parameters:** git tag `none`; issue ID `none`; push `no`
 
 ## Consolidated historical handoff — 22 October, 2026

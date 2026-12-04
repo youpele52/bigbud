@@ -40,6 +40,9 @@ export function makeTargetAwareRuntime(input: {
       readFilePreview: (value) => backend(value.executionTargetId).files.readFilePreview(value),
       readFileRange: (value) => backend(value.executionTargetId).files.readFileRange(value),
       listDirectory: (value) => backend(value.executionTargetId).files.listDirectory(value),
+      statFile: (value) =>
+        backend(value.executionTargetId).files.statFile?.(value) ??
+        Effect.succeed({ unsupported: true }),
     },
     search: {
       searchEntries: (value) => backend(value.executionTargetId).search.searchEntries(value),

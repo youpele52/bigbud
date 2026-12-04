@@ -1,13 +1,19 @@
 import "../../index.css";
 import { expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import {
+  modShortcut,
+  DEFAULT_BINDINGS,
+} from "../../models/keybindings/keybindings.models.test.helpers";
 import { render } from "vitest-browser-react";
 import type { ComponentProps } from "react";
 import { normalizeTerminalSplitLayout, splitTerminalLayout } from "../../lib/terminalSplitLayout";
+import ThreadTerminalDrawer from "./ThreadTerminalDrawer";
 import { ThreadTerminalDrawerViewport } from "./ThreadTerminalDrawerViewport";
 
 vi.mock("./TerminalViewport", () => ({
   TerminalViewport: ({ terminalId }: { terminalId: string }) => (
-    <textarea data-pane={terminalId} aria-label={terminalId} />
+    <textarea data-pane={terminalId} aria-label={terminalId} className="xterm-helper-textarea" />
   ),
 }));
 
@@ -63,50 +69,144 @@ it("renders a downward split within the right pane and preserves the left pane",
   }
 });
 
-it("does not pass a pointer event as the toolbar split direction", async () => {
-  const { default: Drawer } = await import("./ThreadTerminalDrawer");
-  const split = vi.fn();
+it.each([
+  { mode: "drawer", terminalIds: ["a"] },
+  { mode: "panel", terminalIds: ["a", "b"] },
+] as const)(
+  "shows exactly the two directional actions with configured shortcuts in the $mode",
+  async ({ mode, terminalIds }) => {
+    const { default: Drawer } = await import("./ThreadTerminalDrawer");
+    const split = vi.fn();
+    const screen = await render(
+      <div style={{ width: 800, height: 400 }}>
+        <Drawer
+          threadId={"thread" as never}
+          cwd="/repo"
+          height={400}
+          terminalIds={[...terminalIds]}
+          activeTerminalId="a"
+          terminalGroups={[]}
+          activeTerminalGroupId="group-a"
+          focusRequestId={0}
+          keybindings={[
+            { command: "terminal.split", shortcut: modShortcut("k") },
+            { command: "terminal.splitDown", shortcut: modShortcut("y", { shiftKey: true }) },
+          ]}
+          terminalBaseLabel="Terminal"
+          terminalLabelOverrides={{}}
+          terminalProviderById={{}}
+          onSplitTerminal={split}
+          onNewTerminal={vi.fn()}
+          onActiveTerminalChange={vi.fn()}
+          onCloseTerminal={vi.fn()}
+          onHeightChange={vi.fn()}
+          onAddTerminalContext={vi.fn()}
+          onSetTerminalLabelOverride={vi.fn()}
+          onClearTerminalLabelOverride={vi.fn()}
+          mode={mode}
+        />
+      </div>,
+    );
+    try {
+      const trigger = screen.getByRole("button", { name: "Split Terminal", exact: true });
+      await trigger.click();
+      const menu = page.getByRole("menu");
+      const bottom = menu.getByRole("menuitem", { name: "Split Bottom", exact: true });
+      const right = menu.getByRole("menuitem", { name: "Split Right", exact: true });
+      const mac = /mac/i.test(navigator.platform);
+      await expect.element(bottom).toHaveTextContent(mac ? "⇧⌘Y" : "Ctrl+Shift+Y");
+      await expect.element(right).toHaveTextContent(mac ? "⌘K" : "Ctrl+K");
+      expect(menu.getByRole("menuitem").elements()).toHaveLength(2);
+      expect(split).not.toHaveBeenCalled();
+      await bottom.click();
+      await trigger.click();
+      await right.click();
+      expect(split.mock.calls).toEqual([["down"], ["right"]]);
+    } finally {
+      await screen.unmount();
+    }
+  },
+);
+
+const closeShortcutProps: ComponentProps<typeof ThreadTerminalDrawer> = {
+  threadId: "thread" as never,
+  cwd: "/repo",
+  height: 400,
+  terminalIds: ["first", "focused", "last-created"],
+  activeTerminalId: "focused",
+  terminalGroups: [
+    { id: "group-first", terminalIds: ["first"] },
+    { id: "group-focused", terminalIds: ["focused"] },
+    { id: "group-last", terminalIds: ["last-created"] },
+  ],
+  activeTerminalGroupId: "group-focused",
+  focusRequestId: 0,
+  keybindings: DEFAULT_BINDINGS,
+  terminalBaseLabel: "Terminal",
+  terminalLabelOverrides: {},
+  terminalProviderById: {},
+  onSplitTerminal: vi.fn(),
+  onNewTerminal: vi.fn(),
+  onActiveTerminalChange: vi.fn(),
+  onCloseTerminal: vi.fn(),
+  onHeightChange: vi.fn(),
+  onAddTerminalContext: vi.fn(),
+  onSetTerminalLabelOverride: vi.fn(),
+  onClearTerminalLabelOverride: vi.fn(),
+};
+
+function dispatchCloseShortcut(target: HTMLElement) {
+  target.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: "w",
+      bubbles: true,
+      cancelable: true,
+      metaKey: /mac/i.test(navigator.platform),
+      ctrlKey: !/mac/i.test(navigator.platform),
+    }),
+  );
+}
+
+it("closes the focused terminal in a singleton active group, not the last-created terminal", async () => {
+  const onCloseTerminal = vi.fn();
   const screen = await render(
     <div style={{ width: 800, height: 400 }}>
-      <Drawer
-        threadId={"thread" as never}
-        cwd="/repo"
-        height={400}
-        terminalIds={["a", "b", "c"]}
-        activeTerminalId="c"
-        terminalGroups={[
-          {
-            id: "group",
-            terminalIds: ["a", "b", "c"],
-            layout: splitTerminalLayout(
-              normalizeTerminalSplitLayout(undefined, ["a", "b"]),
-              "b",
-              "c",
-              "down",
-            ),
-          },
-        ]}
-        activeTerminalGroupId="group"
-        focusRequestId={0}
-        keybindings={[]}
-        terminalBaseLabel="Terminal"
-        terminalLabelOverrides={{}}
-        terminalProviderById={{}}
-        onSplitTerminal={split}
-        onNewTerminal={vi.fn()}
-        onActiveTerminalChange={vi.fn()}
-        onCloseTerminal={vi.fn()}
-        onHeightChange={vi.fn()}
-        onAddTerminalContext={vi.fn()}
-        onSetTerminalLabelOverride={vi.fn()}
-        onClearTerminalLabelOverride={vi.fn()}
-        mode="panel"
-      />
+      <ThreadTerminalDrawer {...closeShortcutProps} onCloseTerminal={onCloseTerminal} />
     </div>,
   );
   try {
-    await screen.getByRole("button", { name: "Split Terminal", exact: true }).click();
-    expect(split).toHaveBeenCalledExactlyOnceWith(undefined);
+    const focusedPane = screen.container.querySelector('[data-terminal-pane-id="focused"]');
+    expect(focusedPane).not.toBeNull();
+    expect(screen.container.querySelectorAll("[data-terminal-pane-id]")).toHaveLength(1);
+    const terminal = screen.getByRole("textbox", { name: "focused", exact: true }).element() as
+      | HTMLInputElement
+      | HTMLTextAreaElement;
+    terminal.focus();
+    dispatchCloseShortcut(terminal);
+    expect(onCloseTerminal).toHaveBeenCalledExactlyOnceWith("focused");
+    expect(onCloseTerminal).not.toHaveBeenCalledWith("last-created");
+  } finally {
+    await screen.unmount();
+  }
+});
+
+it("opens the close chooser when a focused terminal has no uniquely marked pane", async () => {
+  const onCloseTerminal = vi.fn();
+  const screen = await render(
+    <div style={{ width: 800, height: 400 }}>
+      <ThreadTerminalDrawer {...closeShortcutProps} onCloseTerminal={onCloseTerminal} />
+    </div>,
+  );
+  try {
+    const surface = screen.container.querySelector(".thread-terminal-drawer")!;
+    const ambiguousTerminal = document.createElement("textarea");
+    ambiguousTerminal.className = "xterm-helper-textarea";
+    ambiguousTerminal.setAttribute("aria-label", "Unidentified terminal");
+    surface.append(ambiguousTerminal);
+    ambiguousTerminal.focus();
+    dispatchCloseShortcut(ambiguousTerminal);
+    await expect.element(screen.getByText("Running terminals", { exact: true })).toBeVisible();
+    expect(onCloseTerminal).not.toHaveBeenCalled();
   } finally {
     await screen.unmount();
   }

@@ -5,8 +5,8 @@ const BIN: &str = "/opt/bigbud/pi/bin/pi";
 const ROOT: &str = "/tmp/bigbud-provider-workspace";
 const SESSION: &str = "/tmp/bigbud-provider-workspace/.pi/session.jsonl";
 
-fn scope() -> ProofProviderScope {
-    ProofProviderScope {
+fn scope() -> ProviderScope {
+    ProviderScope {
         thread_id: "thread-1".into(),
         session_epoch: 4,
         cwd: ROOT.into(),
@@ -24,19 +24,19 @@ fn admits_only_the_configured_executable_workspace_and_session() {
     let pi = recipe(Kind::Pi);
     assert!(pi.matches(&scope()));
     for changed in [
-        ProofProviderScope {
+        ProviderScope {
             binary: "/usr/bin/env".into(),
             ..scope()
         },
-        ProofProviderScope {
+        ProviderScope {
             cwd: "/tmp/other-workspace".into(),
             ..scope()
         },
-        ProofProviderScope {
+        ProviderScope {
             cwd: format!("{ROOT}/.."),
             ..scope()
         },
-        ProofProviderScope {
+        ProviderScope {
             thread_id: String::new(),
             ..scope()
         },
@@ -45,7 +45,7 @@ fn admits_only_the_configured_executable_workspace_and_session() {
     }
     let codex = recipe(Kind::Codex);
     assert!(codex.matches(&scope()));
-    assert!(!codex.matches(&ProofProviderScope {
+    assert!(!codex.matches(&ProviderScope {
         binary: BIN.into(),
         cwd: "/".into(),
         thread_id: "thread-1".into(),
@@ -77,7 +77,7 @@ fn refuses_a_binding_without_an_exact_absolute_executable_and_root() {
 #[test]
 fn pi_resume_is_a_bounded_path_inside_the_authorized_workspace() {
     let pi = recipe(Kind::Pi);
-    assert!(pi.matches(&ProofProviderScope {
+    assert!(pi.matches(&ProviderScope {
         session_file: Some(SESSION.into()),
         ..scope()
     }));
@@ -93,7 +93,7 @@ fn pi_resume_is_a_bounded_path_inside_the_authorized_workspace() {
         &format!("/tmp/bigbud-provider-workspace/{}", "a".repeat(4096)),
     ] {
         assert!(
-            !pi.matches(&ProofProviderScope {
+            !pi.matches(&ProviderScope {
                 session_file: Some(file.into()),
                 ..scope()
             }),
@@ -101,7 +101,7 @@ fn pi_resume_is_a_bounded_path_inside_the_authorized_workspace() {
         );
     }
     // Codex never accepts a resume operand.
-    assert!(!recipe(Kind::Codex).matches(&ProofProviderScope {
+    assert!(!recipe(Kind::Codex).matches(&ProviderScope {
         session_file: Some(SESSION.into()),
         ..scope()
     }));
@@ -127,7 +127,7 @@ fn one_owner_compiled_recipe_per_verb_with_no_forward_or_extra_options() {
     assert!(!start.contains(SESSION));
     assert!(start.ends_with("'' 0"));
 
-    let resume = pi.command(&ProofProviderScope {
+    let resume = pi.command(&ProviderScope {
         session_file: Some(SESSION.into()),
         ..scope()
     });

@@ -20,6 +20,7 @@ interface ThreadTerminalDrawerViewportProps {
   worktreePath: string | null | undefined;
   runtimeEnv: Record<string, string> | undefined;
   visible: boolean;
+  surface?: "drawer" | "panel";
   visibleTerminalIds: string[];
   splitLayout?: TerminalSplitLayout | undefined;
   resolvedActiveTerminalId: string;
@@ -40,6 +41,7 @@ export function ThreadTerminalDrawerViewport({
   worktreePath,
   runtimeEnv,
   visible,
+  surface = "drawer",
   visibleTerminalIds,
   splitLayout,
   resolvedActiveTerminalId,
@@ -55,6 +57,7 @@ export function ThreadTerminalDrawerViewport({
   const sharedProps = {
     threadId,
     visible,
+    surface,
     executionTargetId,
     cwd,
     ...(worktreePath !== undefined ? { worktreePath } : {}),
@@ -78,6 +81,7 @@ export function ThreadTerminalDrawerViewport({
             style={Object.fromEntries(
               Object.entries(bounds.get(terminalId)!).map(([key, value]) => [key, `${value}%`]),
             )}
+            data-terminal-pane-id={terminalId}
             className={`absolute min-h-0 min-w-0 ${bounds.get(terminalId)!.left > 0 ? "border-l" : ""} ${bounds.get(terminalId)!.top > 0 ? "border-t" : ""} ${
               terminalId === resolvedActiveTerminalId ? "border-border" : "border-border/70"
             }`}
@@ -110,7 +114,10 @@ export function ThreadTerminalDrawerViewport({
   }
 
   return (
-    <div className="thread-terminal-theme-host h-full bg-[var(--app-shell-pane-fill)] p-1">
+    <div
+      data-terminal-pane-id={resolvedActiveTerminalId}
+      className="thread-terminal-theme-host h-full bg-[var(--app-shell-pane-fill)] p-1"
+    >
       <TerminalViewportErrorBoundary
         key={resolvedActiveTerminalId}
         terminalLabel={terminalLabelById.get(resolvedActiveTerminalId) ?? "Terminal"}

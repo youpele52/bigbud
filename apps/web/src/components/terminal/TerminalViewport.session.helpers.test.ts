@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { acceptsTerminalDrop, readDroppedTerminalPaths } from "./TerminalViewport.drop";
+import {
+  acceptsTerminalDrop,
+  readDroppedTerminalPaths,
+  shouldUseTerminalTransfer,
+} from "./TerminalViewport.drop";
 import { formatTerminalPath, formatTerminalPathPastes } from "./TerminalViewport.paths";
 
 describe("terminal drop helpers", () => {
@@ -8,6 +12,22 @@ describe("terminal drop helpers", () => {
     expect(acceptsTerminalDrop(["application/x-bigbud-files-panel-entry"])).toBe(true);
     expect(acceptsTerminalDrop(["Files"])).toBe(true);
     expect(acceptsTerminalDrop(["text/plain"])).toBe(false);
+  });
+
+  it("routes large native drops and folders through transfers", () => {
+    const large = {
+      origin: "native",
+      path: "/tmp/large",
+      file: { size: 10 * 1024 * 1024 + 1 } as unknown as File,
+    } as const;
+    const small = {
+      origin: "native",
+      path: "/tmp/small",
+      file: { size: 10 * 1024 * 1024 } as unknown as File,
+    } as const;
+    expect(shouldUseTerminalTransfer({ paths: [large], containsFolder: false })).toBe(true);
+    expect(shouldUseTerminalTransfer({ paths: [small], containsFolder: false })).toBe(false);
+    expect(shouldUseTerminalTransfer({ paths: [], containsFolder: true })).toBe(true);
   });
 
   it("reads an internal files panel drag path before native files", () => {
@@ -26,6 +46,32 @@ describe("terminal drop helpers", () => {
         readNativeFilePath: () => "",
       }),
     ).toEqual([{ path: "/Users/youpele/DevWorld/bigbud/README.md", origin: "internal" }]);
+  });
+
+  it("preserves remote source identity for terminal routing", () => {
+    expect(
+      readDroppedTerminalPaths({
+        dataTransfer: {
+          types: ["application/x-bigbud-files-panel-entry"],
+          files: [] as unknown as FileList,
+          getData: () =>
+            JSON.stringify({
+              name: "README.md",
+              path: "/remote/project/README.md",
+              entryKind: "file",
+              executionTargetId: "remote-a",
+              workspaceRoot: "/remote/project",
+            }),
+        },
+        readNativeFilePath: () => "",
+      }),
+    ).toEqual([
+      {
+        path: "/remote/project/README.md",
+        origin: "internal",
+        executionTargetId: "remote-a",
+      },
+    ]);
   });
 
   it("reads native file paths when available", () => {

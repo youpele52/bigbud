@@ -5,6 +5,7 @@ use std::net::Ipv4Addr;
 use std::os::fd::IntoRawFd;
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt, symlink};
 use std::os::unix::net::UnixStream;
+use std::time::Duration;
 
 const PIN: &str = "[127.0.0.1]:2200 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\n";
 const FAKE_SSH: &str = r#"#!/bin/sh
@@ -74,17 +75,15 @@ impl Directory {
             system_config: None,
             workspace_root: None,
             dev_interactive_terminal: false,
+            host_identity: Default::default(),
         })
         .expect("loopback proof transport")
     }
 
-    fn fixture(
-        &self,
-        script: &str,
-    ) -> (AgentProxyFixture, v1::ProofAgentProxyOpen, [UnixStream; 3]) {
+    fn fixture(&self, script: &str) -> (AgentProxyFixture, v1::AgentProxyOpen, [UnixStream; 3]) {
         let binary = self.executable("agent's $(unexpanded) path", script);
         let sha256 = format!("{:x}", Sha256::digest(script));
-        let input = v1::ProofAgentProxyOpen {
+        let input = v1::AgentProxyOpen {
             binary_path: binary.to_str().expect("text path").to_owned(),
             sha256: sha256.clone(),
         };
@@ -213,7 +212,7 @@ fn denied_operands_and_changed_bytes_never_consume_the_streams() {
     let directory = Directory::new();
     let transport = directory.transport();
     let (mut fixture, input, [_stdin, _stdout, mut stderr]) = directory.fixture(ECHO_AGENT);
-    let wrong_path = v1::ProofAgentProxyOpen {
+    let wrong_path = v1::AgentProxyOpen {
         binary_path: format!(
             "{}/./{}",
             directory.0.display(),
@@ -221,7 +220,7 @@ fn denied_operands_and_changed_bytes_never_consume_the_streams() {
         ),
         ..input.clone()
     };
-    let wrong_digest = v1::ProofAgentProxyOpen {
+    let wrong_digest = v1::AgentProxyOpen {
         sha256: "0".repeat(64),
         ..input.clone()
     };
@@ -255,11 +254,11 @@ fn installed_binding_refuses_other_request_operands_before_ssh() {
             .expect("startup binding"),
     );
     for wrong in [
-        v1::ProofAgentProxyOpen {
+        v1::AgentProxyOpen {
             binary_path: format!("{}/./agent's $(unexpanded) path", directory.0.display()),
             ..input.clone()
         },
-        v1::ProofAgentProxyOpen {
+        v1::AgentProxyOpen {
             sha256: "0".repeat(64),
             ..input.clone()
         },

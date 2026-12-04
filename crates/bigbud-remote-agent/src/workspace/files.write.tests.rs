@@ -125,12 +125,13 @@ fn single_link_files_owned_by_the_writer_are_replaced_atomically() {
 }
 
 /// An owned, single-link file whose group alone differs stays atomic: the replacement is
-/// given the original group and mode, so read-only and set-group-ID files keep working.
+/// given the original group and mode, so set-group-ID files keep working. (A file without
+/// write permission is refused before this; see `access.tests.rs`.)
 #[test]
 fn owned_files_with_only_a_group_mismatch_stay_atomic_and_keep_group_and_mode() {
     let root = TestRoot::new();
     let workspace = WorkspaceRoot::open(&root.0).unwrap();
-    for mode in [0o444, 0o2750, 0o640] {
+    for mode in [0o644, 0o2750, 0o640] {
         let name = format!("file-{mode:o}");
         let path = root.0.join(&name);
         fs::write(&path, b"original").unwrap();

@@ -1,7 +1,7 @@
 use super::super::*;
 
-fn scope(auth_mode: i32, target: &str) -> ProofTransferScope {
-    ProofTransferScope {
+fn scope(auth_mode: i32, target: &str) -> TransferScope {
+    TransferScope {
         transfer_id: vec![0x11; TRANSFER_ID_BYTES],
         target_id: target.into(),
         target_generation: vec![4],
@@ -82,7 +82,7 @@ fn transfer_fixture_launch_escape_hatches_are_refused_field_by_field() {
     let mut attempt = LaunchAttempt::default();
     assert_eq!(validate_launch(&attempt), Ok(()));
     // The wire shape maps one-to-one onto the refusal surface.
-    let wire = crate::v1::ProofTransferLaunchAttempt {
+    let wire = crate::v1::TransferLaunchAttempt {
         executable: String::new(),
         argv: Vec::new(),
         env: Vec::new(),
@@ -114,7 +114,7 @@ fn transfer_fixture_launch_escape_hatches_are_refused_field_by_field() {
 #[test]
 fn transfer_fixture_operands_are_bounded_and_traversal_free() {
     let operands = |source: &str, destination: &str, max_bytes, max_entries| {
-        validate_operands(&ProofTransferOperands {
+        validate_operands(&WireTransferOperands {
             source: source.into(),
             destination: destination.into(),
             max_bytes,
@@ -144,4 +144,49 @@ fn transfer_fixture_operands_are_bounded_and_traversal_free() {
         operands(&long, "dest", 4096, 8).err(),
         Some(ErrorCode::InvalidOperands)
     );
+}
+
+/// Regression: the production owner's admission allowlist keeps growing per
+/// lane, so pin that neither reserved transfer verb is admitted there and that
+/// the dispatcher still refuses both before any target, storage or lane gate.
+#[test]
+fn transfer_fixture_verbs_stay_refused_by_the_production_owner() {
+    use crate::owner::Pipe;
+    use crate::owner::terminal::production_tests::support::Fixture;
+    use crate::v1::{PackagedRsync, Request, TransferStream, request::Operation};
+
+    let fixture = Fixture::new();
+    let mut owner = fixture.owner(None);
+    let operations = [
+        Operation::TransferStream(TransferStream::default()),
+        Operation::PackagedRsync(PackagedRsync::default()),
+    ];
+    for operation in operations {
+        let request = Request {
+            request_id: vec![1],
+            owner_epoch: owner.epoch.to_vec(),
+            target_id: "ssh:production-a".into(),
+            operation: Some(operation.clone()),
+            ..Request::default()
+        };
+        assert_eq!(
+            owner.validate(&request).err(),
+            Some(ErrorCode::OperationDenied),
+            "admission: {operation:?}"
+        );
+        let mut written = Vec::new();
+        let dispatched = owner
+            .execute(
+                &mut Pipe::new([].as_slice(), &mut written),
+                &request.request_id,
+                operation.clone(),
+            )
+            .expect("dispatch result");
+        assert_eq!(
+            dispatched.err(),
+            Some(ErrorCode::OperationDenied),
+            "dispatch: {operation:?}"
+        );
+        assert!(written.is_empty(), "no frame for {operation:?}");
+    }
 }

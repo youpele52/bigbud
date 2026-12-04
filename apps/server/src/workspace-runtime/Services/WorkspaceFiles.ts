@@ -16,6 +16,10 @@ import type {
   ProjectWriteFileResult,
 } from "@bigbud/contracts/workspace/project.ts";
 import type {
+  ProjectFileStatInput,
+  ProjectFileStatResult,
+} from "@bigbud/contracts/workspace/projectReadPreview.ts";
+import type {
   WorkspaceEntriesError,
   WorkspaceEntriesShape,
 } from "../../workspace/Services/WorkspaceEntries.ts";
@@ -50,6 +54,13 @@ export interface WorkspaceFilesShape {
   readonly listDirectory: (
     input: ProjectListDirectoryInput,
   ) => Effect.Effect<ProjectListDirectoryResult, WorkspaceEntriesError>;
+  /** E4d: one file's size and modification time (Direct SSH early "changed on disk" hint). */
+  readonly statFile?: (
+    input: ProjectFileStatInput,
+  ) => Effect.Effect<
+    ProjectFileStatResult,
+    WorkspaceFileSystemError | WorkspacePathOutsideRootError
+  >;
 }
 
 export const workspaceFilesFromExistingServices = (input: {

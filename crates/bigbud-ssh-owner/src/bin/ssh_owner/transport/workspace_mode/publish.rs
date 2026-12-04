@@ -26,10 +26,7 @@ impl Transport {
     ) -> Result<Publication, ErrorCode> {
         let deadline = Instant::now() + TIMEOUT;
         let remote = command(
-            self.config
-                .workspace_root
-                .as_deref()
-                .and_then(configured_root),
+            super::super::workspace::root_authority(self, requested_root).and_then(configured_root),
             requested_root,
             observed,
             next_record,
@@ -84,8 +81,7 @@ fn command(
     let previous = match (*generation, current_record.as_deref()) {
         (0, None) => "",
         (n @ 1.., Some(raw))
-            if valid_record(raw, host_identity, *account_uid, realpath_sha256, n)
-                && raw.ends_with("\"mode\":\"laptop-runtime\",\"owner\":null}") =>
+            if valid_record(raw, host_identity, *account_uid, realpath_sha256, n) =>
         {
             raw
         }
@@ -97,7 +93,7 @@ fn command(
         *account_uid,
         realpath_sha256,
         next,
-    ) || !next_record.contains("\"mode\":\"laptop-runtime\",\"owner\":\"")
+    ) || !allowed_transition(previous, next_record)
     {
         return Err(invalid);
     }
@@ -114,6 +110,19 @@ fn command(
             next_record,
         ],
     ))
+}
+
+/// The only transitions the owner publishes: a laptop backend claiming an absent or unclaimed
+/// laptop-runtime record, or (U30) converting an absent or laptop-runtime record to an
+/// unclaimed remote-runtime record. Both are one CAS on the observed generation, so a failed
+/// conversion leaves the previous record in place.
+fn allowed_transition(previous: &str, next_record: &str) -> bool {
+    const LAPTOP: &str = "\"mode\":\"laptop-runtime\",\"owner\":";
+    if next_record.contains(&format!("{LAPTOP}\"")) {
+        return previous.is_empty() || previous.ends_with(&format!("{LAPTOP}null}}"));
+    }
+    next_record.ends_with("\"mode\":\"remote-runtime\",\"owner\":null}")
+        && (previous.is_empty() || previous.contains(LAPTOP))
 }
 
 fn decode(output: process::Output, observed: &Inspection) -> Publication {

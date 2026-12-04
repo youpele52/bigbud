@@ -55,8 +55,8 @@ export function CopilotSetupDialog({
       <DialogPopup className="max-w-md">
         <DialogTitle>Do you use GitHub Copilot?</DialogTitle>
         <DialogDescription>
-          Install the GitHub Copilot runtime to use Copilot in bigbud. You can also install it later
-          in Settings → Providers → GitHub Copilot.
+          Install the GitHub Copilot CLI to use Copilot in bigbud. You can also install it later in
+          Settings → Providers → GitHub Copilot.
         </DialogDescription>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button disabled={working} onClick={() => void choose("install")}>

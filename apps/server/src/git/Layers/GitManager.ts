@@ -150,6 +150,7 @@ export const makeGitManager = Effect.fn("makeGitManager")(function* () {
       hasUpstream: details.hasUpstream,
       aheadCount: details.aheadCount,
       behindCount: details.behindCount,
+      lastFetchAt: details.lastFetchAt ?? null,
       pr,
     } satisfies GitStatusRemoteResult;
   });
@@ -168,6 +169,7 @@ export const makeGitManager = Effect.fn("makeGitManager")(function* () {
       hasUpstream: remote.hasUpstream,
       aheadCount: remote.aheadCount,
       behindCount: remote.behindCount,
+      lastFetchAt: remote.lastFetchAt ?? null,
       pr: remote.pr,
     };
   });

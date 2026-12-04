@@ -51,7 +51,7 @@ impl Drop for Fixture {
     }
 }
 
-fn run(fixture: &Fixture) -> Result<crate::v1::ProofAliases, crate::v1::ErrorCode> {
+fn run(fixture: &Fixture) -> Result<crate::v1::Aliases, crate::v1::ErrorCode> {
     list(&fixture.config(), None, &RouteFacts::default())
 }
 

@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 use std::fs::{self, DirEntry, ReadDir};
 
+use super::transfer_visibility::is_transfer_stage_name;
 use super::{DirectoryEntry, WorkspaceError, WorkspaceRoot, map_io};
 use super::{MAX_SEARCH_FILES, MAX_SEARCH_RESULTS};
 
@@ -70,6 +71,10 @@ impl WorkspaceRoot {
             let directory = self.resolve_name_search_directory(&relative_directory)?;
             for entry in read_directory(&directory)? {
                 let entry = entry.map_err(map_io)?;
+                let name = entry.file_name();
+                if is_transfer_stage_name(name.as_encoded_bytes()) {
+                    continue;
+                }
                 // Count all encountered entries, including links and ignored dirs.
                 // This also bounds queued directories and searches with no matches.
                 if visited_entries >= entry_limit {
@@ -80,10 +85,13 @@ impl WorkspaceRoot {
                 if is_search_link(&metadata) {
                     continue;
                 }
-                let name = entry.file_name();
                 // The wire path is UTF-8. An unrepresentable discovered candidate
                 // must not prevent searching its representable siblings.
-                if name.to_str().is_none() {
+                // On Unix a backslash is part of a name that no read accepts (see `wire_path`).
+                if name
+                    .to_str()
+                    .is_none_or(|name| cfg!(unix) && name.contains('\\'))
+                {
                     continue;
                 }
                 if metadata.is_dir() && IGNORED_DIRECTORIES.iter().any(|ignored| name == *ignored) {
@@ -178,6 +186,7 @@ impl WorkspaceRoot {
             is_file: metadata.is_file(),
             size_bytes: metadata.len(),
             modified_unix_ms: super::metadata_modified_unix_ms(metadata)?,
+            name_not_utf8: false,
         })
     }
 }

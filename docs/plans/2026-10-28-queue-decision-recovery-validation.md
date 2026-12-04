@@ -1,5 +1,7 @@
 # Queue decision and recovery validation
 
+> **Status: Historical record** (28 November 2026). Focused validation for the [queue decision and recovery plan](2026-10-28-queue-decision-recovery-plan.md), whose work was committed in `f8c6e9e37e0` (5 November 2026).
+
 Scope: queue changes only. No workspace-wide checks, staging, commits, or pushes.
 
 ## Results

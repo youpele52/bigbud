@@ -1,13 +1,17 @@
 use super::{
     ErrorCode, Transport, normal_components, process, ssh_failure, v1, validate_path,
-    workspace_command,
+    workspace_command, workspace_command_with_arg,
 };
 use prost::{Message, length_delimiter_len};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
-use v1::{ProofWorkspaceIndex, ProofWorkspaceIndexResult, ProofWorkspaceIndexedEntry};
+use v1::{WorkspaceIndex, WorkspaceIndexResult, WorkspaceIndexedEntry};
 
 const TIMEOUT: Duration = Duration::from_secs(30);
+// A whole-machine walk (`/`) stops here, well inside the server's and the app's 30-second waits,
+// and answers with what it found so far as a truncated index instead of failing. The app names
+// this budget when it explains incomplete results; keep the two in step.
+const WHOLE_MACHINE_BUDGET: Duration = Duration::from_secs(20);
 const MAX_ENTRIES: usize = 25_000;
 const WIRE_LIMIT: usize = 8 * 1024 * 1024;
 // Reserve space for the enclosing frame and reply (128-byte request ID, two
@@ -61,13 +65,29 @@ git_index() (
 
 // The default find walk is physical (no -L or -H). POSIX batched -exec and
 // printf keep NUL records portable across BSD and GNU find, without a shell
-// interpreting filenames. Keep this prune list aligned with the legacy scan.
+// interpreting filenames. Keep this prune list aligned with the legacy scan. The -exec
+// primaries stay outside `\( \)`: BusyBox find never runs a batched -exec inside a group
+// (an empty index), and `-exec … {} +` is always true, so the meaning is unchanged.
 const FIND: &str = r#"
 printf 'BIGBUD_WORKSPACE_INDEX_FIND_V1\000' || exit 1
 exec find . \( -name '.[gG][iI][tT]' -o -name .convex -o -name node_modules -o -name .next \
   -o -name .turbo -o -name dist -o -name build -o -name out -o -name .cache \) -prune -o \
-  \( ! -name . -type d -exec /usr/bin/printf 'd\t%s\000' {} + \) -o \
-  \( -type f -exec /usr/bin/printf 'f\t%s\000' {} + \)
+  ! -name . -type d -exec /usr/bin/printf 'd\t%s\000' {} + -o \
+  -type f -exec /usr/bin/printf 'f\t%s\000' {} +
+"#;
+
+// The same walk for a workspace at the remote root `/`. It also prunes the kernel's
+// pseudo-filesystems, skips folders the SSH user cannot read (find reports those and
+// exits non-zero, which would fail the whole index), and stops the walk one byte past
+// the owner's capture so a whole machine ends as a truncated index at once instead of
+// streaming until the deadline. `head -c` exits 0, so a capture-sized result is truncated.
+const FIND_WHOLE_MACHINE: &str = r#"
+printf 'BIGBUD_WORKSPACE_INDEX_FIND_V1\000' || exit 1
+find . \( -path ./proc -o -path ./sys -o -path ./dev -o -path ./run \) -prune -o \
+  \( -name '.[gG][iI][tT]' -o -name .convex -o -name node_modules -o -name .next \
+  -o -name .turbo -o -name dist -o -name build -o -name out -o -name .cache \) -prune -o \
+  ! -name . -type d -exec /usr/bin/printf 'd\t%s\000' {} + -o \
+  -type f -exec /usr/bin/printf 'f\t%s\000' {} + 2>/dev/null | head -c "$3"
 "#;
 
 const TRY_GIT: &str = r#"
@@ -80,21 +100,37 @@ esac
 "#;
 
 fn command(root: &str, try_git: bool) -> String {
-    let script = if try_git {
-        format!("{ENTER}{GIT}{TRY_GIT}{FIND}")
+    scan_command(root, try_git, root == "/")
+}
+
+/// `whole_machine` selects the bounded walk for a workspace at the remote root `/`.
+fn scan_command(root: &str, try_git: bool, whole_machine: bool) -> String {
+    let find = if whole_machine {
+        FIND_WHOLE_MACHINE
     } else {
-        format!("{ENTER}{FIND}")
+        FIND
     };
-    workspace_command(&script, root, "")
+    let script = if try_git {
+        format!("{ENTER}{GIT}{TRY_GIT}{find}")
+    } else {
+        format!("{ENTER}{find}")
+    };
+    if whole_machine {
+        // `$3` caps the walk's output one byte past the owner's capture.
+        workspace_command_with_arg(&script, root, "", &(WIRE_LIMIT + 1).to_string())
+    } else {
+        workspace_command(&script, root, "")
+    }
 }
 
 pub(in super::super) fn index(
     transport: &Transport,
-    operand: &ProofWorkspaceIndex,
-) -> Result<ProofWorkspaceIndexResult, ErrorCode> {
-    let deadline = Instant::now() + TIMEOUT;
+    operand: &WorkspaceIndex,
+) -> Result<WorkspaceIndexResult, ErrorCode> {
+    let started = Instant::now();
+    let deadline = started + TIMEOUT;
     let root = validate_path(
-        transport.config.workspace_root.as_deref(),
+        super::root_authority(transport, &operand.workspace_root),
         &operand.workspace_root,
         "",
         true,
@@ -110,15 +146,24 @@ pub(in super::super) fn index(
         pinned
             .command
             .args(["--", &transport.host, &command(root, try_git)]);
-        process::run(pinned.command, deadline, WIRE_LIMIT).map_err(|error| match error {
+        let run = if root == "/" {
+            let budget = deadline.min(started + WHOLE_MACHINE_BUDGET);
+            process::run_until_deadline(pinned.command, budget, WIRE_LIMIT)
+        } else {
+            process::run(pinned.command, deadline, WIRE_LIMIT).map(|output| (output, false))
+        };
+        run.map_err(|error| match error {
             process::Failure::TimedOut => ErrorCode::WorkspaceReadFailed,
             process::Failure::Spawn => ErrorCode::OwnerUnavailable,
             process::Failure::Io => ErrorCode::TransportLost,
         })
     };
-    let mut output = scan(true)?;
-    if output.status.code() == Some(5) {
-        output = scan(false)?;
+    let (mut output, mut stopped) = scan(true)?;
+    if !stopped && output.status.code() == Some(5) {
+        (output, stopped) = scan(false)?;
+    }
+    if stopped {
+        return parse_stopped(&output.stdout);
     }
     let result = match output.status.code() {
         Some(0) => parse(&output.stdout, output.truncated, ENTRIES_WIRE_LIMIT),
@@ -133,11 +178,26 @@ pub(in super::super) fn index(
     Ok(result)
 }
 
+/// What a whole-machine walk stopped at its budget had found: always truncated, and empty when
+/// the walk had not printed its header yet (a slow connection, or Git still probing).
+fn parse_stopped(bytes: &[u8]) -> Result<WorkspaceIndexResult, ErrorCode> {
+    let started = [GIT_MARKER, FIND_MARKER]
+        .iter()
+        .any(|marker| bytes.starts_with(marker));
+    if !started {
+        return Ok(WorkspaceIndexResult {
+            entries: Vec::new(),
+            truncated: true,
+        });
+    }
+    parse(bytes, true, ENTRIES_WIRE_LIMIT)
+}
+
 fn parse(
     bytes: &[u8],
     capture_truncated: bool,
     entries_wire_limit: usize,
-) -> Result<ProofWorkspaceIndexResult, ErrorCode> {
+) -> Result<WorkspaceIndexResult, ErrorCode> {
     let failed = ErrorCode::WorkspaceReadFailed;
     let (git, payload) = if let Some(payload) = bytes.strip_prefix(GIT_MARKER) {
         (true, payload)
@@ -167,7 +227,17 @@ fn parse(
                 _ => return Err(failed),
             }
         };
-        let path = std::str::from_utf8(path).map_err(|_| failed)?;
+        // A name the protocol can't carry is left out of search rather than failing the whole
+        // index; the Files listing still shows it, escaped and read only (E4a).
+        let Ok(path) = std::str::from_utf8(path) else {
+            if path
+                .split(|&byte| byte == b'/')
+                .any(|part| matches!(part, b"" | b"." | b".."))
+            {
+                return Err(failed);
+            }
+            continue;
+        };
         if !normal_components(path) {
             return Err(failed);
         }
@@ -197,14 +267,14 @@ fn parse(
             break;
         }
     }
-    Ok(ProofWorkspaceIndexResult {
+    Ok(WorkspaceIndexResult {
         entries: entries.paths.into_values().collect(),
         truncated,
     })
 }
 
 struct Entries {
-    paths: BTreeMap<String, ProofWorkspaceIndexedEntry>,
+    paths: BTreeMap<String, WorkspaceIndexedEntry>,
     bytes_left: usize,
 }
 
@@ -246,7 +316,7 @@ impl Entries {
         if self.paths.len() >= MAX_ENTRIES {
             return false;
         }
-        let entry = ProofWorkspaceIndexedEntry {
+        let entry = WorkspaceIndexedEntry {
             path: path.to_owned(),
             directory,
         };
@@ -259,7 +329,7 @@ impl Entries {
     }
 }
 
-fn repeated_entry_len(entry: &ProofWorkspaceIndexedEntry) -> usize {
+fn repeated_entry_len(entry: &WorkspaceIndexedEntry) -> usize {
     let len = entry.encoded_len();
     1 + length_delimiter_len(len) + len // Repeated field tag, length, and message.
 }

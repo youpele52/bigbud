@@ -1,0 +1,130 @@
+import { assert, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+
+import { runMigrations } from "../persistence/Migrations.ts";
+import * as NodeSqliteClient from "../persistence/NodeSqliteClient.ts";
+import { TransferManager } from "./TransferManager.ts";
+import { TransferManagerLive } from "./Layers/TransferManagerLive.ts";
+import { makeResolvedTransferSpec } from "./transferResolvedSpec.ts";
+
+const TestLayer = TransferManagerLive.pipe(Layer.provideMerge(NodeSqliteClient.layerMemory()));
+
+it.effect("creates, transitions, lists and queues cleanup for a transfer", () =>
+  Effect.gen(function* () {
+    yield* runMigrations({ toMigrationInclusive: 188 });
+    const manager = yield* TransferManager;
+    const created = yield* manager.create(
+      makeResolvedTransferSpec({
+        transferId: "22".repeat(16),
+        direction: "upload",
+        kind: "agent",
+        sources: [{ kind: "local", paths: ["/tmp/file"] }],
+        destination: {
+          kind: "workspace",
+          executionTargetId: "target-1",
+          workspaceRoot: "/workspace",
+          relativePaths: ["file"],
+        },
+        placement: "tree",
+      }),
+    );
+    assert.strictEqual(created.state, "queued");
+    const publication = yield* manager.publication(created.transferId);
+    assert.deepEqual(publication?.execution.destinationTargetId, "target-1");
+    assert.strictEqual(publication?.snapshot.transferId, created.transferId);
+    assert.deepEqual(yield* manager.transition(created.transferId, { type: "lanesOpened" }), {
+      state: "scanning",
+    });
+    const listed = (yield* manager.list())[0];
+    assert.strictEqual(listed?.state, "scanning");
+    assert.deepEqual(
+      { direction: listed?.direction, executionTargetId: listed?.executionTargetId },
+      { direction: "upload", executionTargetId: "target-1" },
+    );
+    const observed: number[] = [];
+    const observedTargets: string[] = [];
+    const unsubscribe = yield* manager.subscribe(created.transferId, (snapshot) => {
+      observed.push(snapshot.bytesDone);
+      if (snapshot.executionTargetId) observedTargets.push(snapshot.executionTargetId);
+    });
+    assert.deepEqual(observedTargets, ["target-1"]);
+    const progress = yield* manager.updateProgress(created.transferId, {
+      bytesDone: 10,
+      bytesTotal: 100,
+      filesDone: 0,
+      filesTotal: 1,
+      savedByDelta: 2,
+      activeFiles: [
+        {
+          index: 0,
+          relativePath: "file.txt",
+          bytesDone: 10,
+          bytesTotal: 100,
+          savedByDelta: 2,
+          state: "transferring",
+        },
+      ],
+      now: 1_000,
+    });
+    assert.strictEqual(progress.bytesDone, 10);
+    assert.deepEqual(progress.activeFiles, [
+      {
+        index: 0,
+        relativePath: "file.txt",
+        bytesDone: 10,
+        bytesTotal: 100,
+        savedByDelta: 2,
+        state: "transferring",
+      },
+    ]);
+    assert.deepEqual(observed, [0, 10]);
+    assert.deepEqual((yield* manager.list())[0]?.activeFiles, progress.activeFiles);
+    yield* manager.updateProgress(created.transferId, {
+      bytesDone: 20,
+      bytesTotal: 100,
+      filesDone: 0,
+      filesTotal: 1,
+      savedByDelta: 4,
+      now: 1_100,
+    });
+    assert.deepEqual(observed, [0, 10]);
+    yield* manager.updateProgress(created.transferId, {
+      bytesDone: 30,
+      bytesTotal: 100,
+      filesDone: 0,
+      filesTotal: 1,
+      savedByDelta: 6,
+      now: 1_250,
+    });
+    assert.deepEqual(observed, [0, 10, 30]);
+    unsubscribe();
+    const allObserved: number[] = [];
+    const unsubscribeAll = yield* manager.subscribeAll((snapshot) =>
+      allObserved.push(snapshot.bytesDone),
+    );
+    assert.deepEqual(allObserved, [30]);
+    yield* manager.updateProgress(created.transferId, {
+      bytesDone: 40,
+      bytesTotal: 100,
+      filesDone: 0,
+      filesTotal: 1,
+      savedByDelta: 8,
+      now: 1_500,
+    });
+    assert.deepEqual(allObserved, [30, 40]);
+    unsubscribeAll();
+    yield* manager.updateProgress(created.transferId, {
+      bytesDone: 50,
+      bytesTotal: 100,
+      filesDone: 0,
+      filesTotal: 1,
+      savedByDelta: 10,
+      now: 1_750,
+    });
+    assert.deepEqual(allObserved, [30, 40]);
+    assert.strictEqual((yield* manager.list())[0]?.savedByDelta, 2);
+    yield* manager.enqueueCleanup("target-1", created.transferId);
+    assert.deepEqual(yield* manager.pendingCleanup("target-1"), [created.transferId]);
+  }).pipe(Effect.provide(TestLayer)),
+);

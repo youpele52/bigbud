@@ -1,7 +1,7 @@
+import { WS_MAX_INBOUND_MESSAGE_BYTES } from "@bigbud/contracts/constants/websocket.constant.ts";
 import { Effect, Layer } from "effect";
 
 import { ServerConfig } from "./startup/config.ts";
-import { isDevSshOwnerSelected } from "./ssh/sshOwnerDevMode.ts";
 
 function tcpHttpServerLive(port: number, host: string | undefined) {
   return Layer.unwrap(
@@ -13,6 +13,7 @@ function tcpHttpServerLive(port: number, host: string | undefined) {
         return BunHttpServer.layer({
           port,
           ...(host ? { hostname: host } : {}),
+          webSocketMaxPayload: WS_MAX_INBOUND_MESSAGE_BYTES,
         });
       }
       const [NodeHttpServer, NodeHttp] = yield* Effect.all([
@@ -23,6 +24,7 @@ function tcpHttpServerLive(port: number, host: string | undefined) {
         host,
         port,
         ...NodeHttp.nodeHttpServerShutdownOptions,
+        webSocketMaxPayload: WS_MAX_INBOUND_MESSAGE_BYTES,
       });
     }),
   );
@@ -31,7 +33,7 @@ function tcpHttpServerLive(port: number, host: string | undefined) {
 export const HttpServerLive = Layer.unwrap(
   Effect.gen(function* () {
     const config = yield* ServerConfig;
-    return tcpHttpServerLive(config.port, isDevSshOwnerSelected() ? "127.0.0.1" : config.host);
+    return tcpHttpServerLive(config.port, config.host);
   }),
 );
 
@@ -50,7 +52,10 @@ export function remoteUnixHttpServerLive(path: string) {
         const BunHttpServer = yield* Effect.promise(
           () => import("@effect/platform-bun/BunHttpServer"),
         );
-        return BunHttpServer.layer({ unix: path });
+        return BunHttpServer.layer({
+          unix: path,
+          webSocketMaxPayload: WS_MAX_INBOUND_MESSAGE_BYTES,
+        });
       }
       const [NodeHttpServer, NodeHttp] = yield* Effect.all([
         Effect.promise(() => import("@effect/platform-node/NodeHttpServer")),
@@ -59,6 +64,7 @@ export function remoteUnixHttpServerLive(path: string) {
       return NodeHttpServer.layer(NodeHttp.createShutdownAwareHttpServer, {
         path,
         ...NodeHttp.nodeHttpServerShutdownOptions,
+        webSocketMaxPayload: WS_MAX_INBOUND_MESSAGE_BYTES,
       });
     }),
   );

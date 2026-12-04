@@ -6,6 +6,7 @@ import {
   persistState,
   readPersistedState,
   setLastActiveThreadId,
+  useUiStateStore,
 } from "./ui.store";
 import { initialState } from "./ui.store.types";
 
@@ -42,6 +43,15 @@ describe("last active thread UI persistence", () => {
     expect(JSON.parse(values.get(PERSISTED_STATE_KEY) ?? "{}")).toMatchObject({
       lastActiveThreadId: threadId,
     });
+  });
+
+  it("persists active thread changes immediately without an unload or debounce timer", () => {
+    const values = installStorage();
+    const threadId = ThreadId.makeUnsafe("crash-safe-thread");
+    useUiStateStore.getState().setLastActiveThreadId(threadId);
+    expect(JSON.parse(values.get(PERSISTED_STATE_KEY) ?? "{}").lastActiveThreadId).toBe(threadId);
+    useUiStateStore.getState().setLastActiveThreadId(null);
+    expect(JSON.parse(values.get(PERSISTED_STATE_KEY) ?? "{}").lastActiveThreadId).toBeUndefined();
   });
 
   it("hydrates legacy UI state without a last active thread", () => {

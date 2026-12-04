@@ -1,9 +1,10 @@
-import { isBuiltInChatsProject, isRemoteExecutionTargetId } from "@bigbud/contracts";
+import { isBuiltInChatsProject, isRemoteExecutionTargetId, type ThreadId } from "@bigbud/contracts";
 import { useEffect, useRef } from "react";
 
 import { resolveWorkspaceExecutionTargetId } from "../lib/providerExecutionTargets";
 import type { Project, Thread } from "../models/types";
 import { useUiStateStore } from "../stores/ui";
+import { shouldSkipCalmStartupContextReveal } from "../stores/ui/ui.store.calmStartup";
 
 export interface CanonicalThreadRouteActivation {
   openChats: boolean;
@@ -84,14 +85,34 @@ export function resolveCanonicalThreadRevealTransition(
   };
 }
 
+/** Expands the sidebar sections and project that contain the activated thread. */
+export function revealCanonicalThreadRoute(
+  activation: CanonicalThreadRouteActivation,
+  transition: { revealContext: boolean; revealFavourites: boolean },
+): void {
+  const ui = useUiStateStore.getState();
+  if (transition.revealFavourites) ui.setFavouritesExpanded(true);
+  if (!transition.revealContext) return;
+  if (shouldSkipCalmStartupContextReveal(activation.threadId, activation.openFavourites)) return;
+  if (activation.openChats) ui.setChatsExpanded(true);
+  if (activation.openProjects) ui.setProjectsExpanded(true);
+  if (activation.openRemoteWorkspaces) ui.setRemoteWorkspacesExpanded(true);
+  if (!activation.openChats) {
+    ui.setProjectExpanded(activation.projectId, true);
+    ui.setSelectedProject(activation.projectId);
+  }
+}
+
 export function useCanonicalThreadRouteActivation(input: {
   thread: Thread | undefined;
   project: Project | undefined;
   isPinned: boolean;
+  confirmedDraftThreadId?: ThreadId | null;
 }): void {
   const { isPinned, project, thread } = input;
   const activation = resolveCanonicalThreadRouteActivation({ isPinned, project, thread });
   const threadId = activation?.threadId ?? null;
+  const activeThreadId = threadId ?? input.confirmedDraftThreadId ?? null;
   const projectId = activation?.projectId ?? null;
   const projectResolved = activation?.projectResolved ?? false;
   const scope = activation?.scope ?? null;
@@ -103,8 +124,8 @@ export function useCanonicalThreadRouteActivation(input: {
   });
 
   useEffect(() => {
-    if (threadId) useUiStateStore.getState().setLastActiveThreadId(threadId);
-  }, [threadId]);
+    if (activeThreadId) useUiStateStore.getState().setLastActiveThreadId(activeThreadId);
+  }, [activeThreadId]);
 
   useEffect(() => {
     const currentActivation: CanonicalThreadRouteActivation | null =
@@ -125,16 +146,6 @@ export function useCanonicalThreadRouteActivation(input: {
       currentActivation,
     );
     revealStateRef.current = transition.next;
-    if (!currentActivation) return;
-    const ui = useUiStateStore.getState();
-    if (transition.revealFavourites) ui.setFavouritesExpanded(true);
-    if (!transition.revealContext) return;
-    if (currentActivation.openChats) ui.setChatsExpanded(true);
-    if (currentActivation.openProjects) ui.setProjectsExpanded(true);
-    if (currentActivation.openRemoteWorkspaces) ui.setRemoteWorkspacesExpanded(true);
-    if (!currentActivation.openChats) {
-      ui.setProjectExpanded(currentActivation.projectId, true);
-      ui.setSelectedProject(currentActivation.projectId);
-    }
+    if (currentActivation) revealCanonicalThreadRoute(currentActivation, transition);
   }, [pinned, projectId, projectResolved, scope, threadId]);
 }

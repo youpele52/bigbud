@@ -17,6 +17,7 @@ import {
 } from "../Services/WorkspaceFileSystem.ts";
 import type { WorkspaceMutationWatchOwnerShape } from "../Services/WorkspaceMutationWatchOwner.ts";
 import type { WorkspacePathsShape } from "../Services/WorkspacePaths.ts";
+import { refuseUnsupportedPatch } from "../WorkspaceFilePatch.guard.ts";
 import {
   ConditionalWriteConflict,
   ConditionalWriteOutcomeUnknown,
@@ -41,6 +42,9 @@ export function makeWorkspaceWriteFile(input: {
   const writeFile: WorkspaceFileSystemShape["writeFile"] = Effect.fn(
     "WorkspaceFileSystem.writeFile",
   )(function* (value) {
+    // E4c: local saves are whole-file; a patch is refused, never written as empty contents.
+    const unsupported = refuseUnsupportedPatch(value, "workspaceFileSystem.writeFile");
+    if (unsupported) return yield* unsupported;
     const workspaceTarget = resolveWorkspaceTarget({
       executionTargetId: value.executionTargetId,
       cwd: value.cwd,
@@ -93,6 +97,18 @@ export function makeWorkspaceWriteFile(input: {
         });
       }
       const owner = toolTransportTarget.transport === "ssh" ? input.mutationWatchOwner : undefined;
+      if (
+        owner?.maxWriteBytes !== undefined &&
+        Buffer.byteLength(value.contents, "utf8") > owner.maxWriteBytes
+      ) {
+        return yield* new WorkspaceFileSystemError({
+          cwd: value.cwd,
+          relativePath: value.relativePath,
+          operation: "workspaceFileSystem.writeFileRemote",
+          detail: `Remote SSH writes are limited to ${owner.maxWriteBytes} bytes.`,
+          writeDisposition: "not-dispatched",
+        });
+      }
       yield* Effect.tryPromise({
         try: async () => {
           if (owner) {

@@ -119,6 +119,8 @@ dependencies = [
  "alacritty_terminal",
  "anyhow",
  "bigbud-protocol",
+ "bigbud-terminal-hooks",
+ "bigbud-transfer",
  "bigbud-workspace-watch",
  "grep-matcher",
  "grep-regex",
@@ -130,6 +132,7 @@ dependencies = [
  "serde_core",
  "serde_json",
  "sha2",
+ "socket2",
  "thiserror",
  "vt100",
  "windows",
@@ -155,6 +158,23 @@ name = "bigbud-system"
 version = "0.1.0"
 dependencies = [
  "sysinfo",
+ "thiserror",
+]
+
+[[package]]
+name = "bigbud-terminal-hooks"
+version = "0.1.0"
+dependencies = [
+ "getrandom",
+ "socket2",
+]
+
+[[package]]
+name = "bigbud-transfer"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "sha2",
  "thiserror",
 ]
 

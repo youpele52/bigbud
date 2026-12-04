@@ -1,7 +1,9 @@
 # Remote-agent two-version updates and healthy reconnect selection
 
+> **Status: Implemented** (28 November 2026). Two-build capacity and fallback health checks landed in `71fbf53347` (8 September 2026). Automatic upgrades, plus the amber warning when an older healthy agent is used, landed in `9ceeb56e3e` (16 September 2026).
+
 **Date:** 7 September, 2026
-**Status:** Ready for implementation
+**Earlier status:** Ready for implementation
 **Owner:** Implementing agent; planner profile `/Users/youpele/.config/opencode/agents/planner.md`
 **Created:** 2026-09-07 23:05:19 SAST (UTC+02:00; original file creation time)
 **Last modified:** 2026-09-07 23:17:07 SAST (UTC+02:00)

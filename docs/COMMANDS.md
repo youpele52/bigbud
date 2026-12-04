@@ -55,9 +55,28 @@ Bun scripts remain the source of truth for workflow implementation. The just rec
 | `bun run start:marketing`          | `just start-marketing`          |
 | `bun run start:mock-update-server` | `just start-mock-update-server` |
 
-On macOS, prefix `bun run dev` / `just dev` or `bun run dev:desktop` / `just dev-desktop` with `BIGBUD_SSH_OWNER=1` to build the owner and run the normal app with a separate development profile and one disposable SSH target. See the [manual test runbook](/Users/youpele/DevWorld/bigbud/protocol/ssh-owner/MANUAL-TEST.md#macos-normal-app-dev-opt-in). This flag is off by default and cannot activate in packaged releases.
+**SSH is Rust-only.** Every build runs SSH through the Rust SSH owner (`crates/bigbud-ssh-owner`); there is no TypeScript `ssh`/`ssh-keygen`/`ssh-keyscan`/`scp`/`rsync` launcher, no fallback and no environment switch that turns the owner off. The former `BIGBUD_SSH_OWNER_ACTIVATION` / `BIGBUD_SSH_OWNER_ACTIVATION_LOCAL_BUILD` overrides and the `BIGBUD_SSH_OWNER=1` disposable-fixture dev mode are gone. If the owner is missing or fails verification, local work keeps running and SSH refuses with a typed `sshOwnerUnavailable` reason.
 
-For the stock OpenSSH backend replacement proof, run `BIGBUD_SSH_OWNER=1 BIGBUD_SSH_OWNER_RETAIN=1 bun run dev` (or `just dev` with the same environment). This is non-root macOS Bun development only, with the generated loopback target and no custom SSH config. The launcher keeps the fixture alive across one unexpected backend exit; stopping the launcher retires it. The default, desktop, Linux, Windows, and packaged launch paths do not enable retention.
+### Test the Rust-only SSH build locally
+
+Development (source run). Needs a Rust toolchain; Cargo builds the owner first.
+
+1. `bun install` (or `just install`).
+2. `bun run dev` (`just dev`) for server + web, or `bun run dev:desktop` (`just dev-desktop`) for Electron. The dev runner runs `cargo build --locked --package bigbud-ssh-owner --bin bigbud-ssh-owner` and passes the absolute artifact path to the backend as `BIGBUD_SSH_OWNER_BIN`. `bun run dev:server` does the same; `bun run dev:web` starts no backend and builds nothing.
+3. The backend runs the owner as the `desktop-dev` profile against your own `~/.ssh/config`, keys and SSH agent, with state under the dev state directory (`~/.bigbud/dev`). Load passphrase-protected keys into your agent (`ssh-add`) first: the app does not collect key passphrases or passwords.
+4. Add a remote project through the normal picker. The folder list, host-key trust prompt, Connect/Disconnect, Files, terminals, Git fetch/push to bigbud targets, providers and the remote agent all go through the owner.
+
+Local packaged build (unsigned, this machine). The artifact builder compiles and stages the owner at `server/ssh-owner/bin/bigbud-ssh-owner` inside the app; the packaged backend always uses that staged binary.
+
+- macOS Apple silicon: `bun run dist:desktop:dmg:arm64` (`just dist-desktop-dmg-arm64`); Intel: `bun run dist:desktop:dmg:x64`. Install the DMG from `release/` and launch it normally. Without `--signed` the app is unsigned, so open it with right-click → Open the first time.
+- Linux x64: `bun run dist:desktop:linux` (AppImage) or `bun run dist:desktop:linux:deb`.
+- Check the staged owner: `node scripts/verify-packaged-ssh-owner.ts release mac arm64` (platform `mac|linux|win`, arch `arm64|x64`).
+
+Upgrading from a Build A install (`v0.4.1-beta.1` or older) with live SSH terminals: the first Rust-only start fences SSH with `legacyEntryFenced` and shows an amber "SSH is paused" notice. **Drain identified panes** lists the managed SSH panes on the attached terminal host, retires exactly those, records the retirement marker and starts the owner. A terminal host too old to retire SSH panes must exit first; the drain refuses rather than writing the marker. Restarting with `BIGBUD_SSH_OWNER_DRAIN_IDENTIFIED=1` is the fallback for the same drain.
+
+Known Rust-only limits in this build (typed refusals, never a TypeScript fallback): remote system statistics (the owner `subscribeStatus` verb is not on the wire yet), direct workspace Git status and diff on SSH projects, `gh pr checkout` against a bigbud SSH target, generic remote tool commands on direct SSH targets, and password or key-passphrase entry in the app.
+
+**Strict terminal performance tests.** `crates/bigbud-remote-agent/tests/terminal_host_flow.rs` always checks correctness (complete, in-order output; honest screen-model state) and compares echo latency against an idle baseline taken in the same run. The absolute budgets (echo p99 < 5 ms, managed throughput >= 20 MB/s, model never invalidated) run only with `BIGBUD_TERMINAL_PERF_STRICT=1 cargo test --release -p bigbud-remote-agent --test terminal_host_flow` on a quiet machine; strict mode refuses debug builds.
 
 ## Root: builds
 
@@ -225,6 +244,8 @@ dev and optional dependencies are not followed), plus the project `LICENSE`. Run
 first. The closure is a superset of what Vite bundles. Outputs must not exist.
 
 ## Root: checks, tests, and cleanup
+
+**Typecheck exit code and Effect diagnostics.** Each workspace `prepare` script patches the installed TypeScript so `@effect/language-service` diagnostics run during `tsc --noEmit`. Suggestions print as `message TS…` and warning-category diagnostics print as `warning TS…`; only error-category diagnostics should fail the gate. `apps/server` sets `ignoreEffectSuggestionsInTscExitCode` and `ignoreEffectWarningsInTscExitCode`, so the exit code reflects only error-category diagnostics: native type errors and Effect rules configured as `error` (for example `importFromBarrel`) still fail the gate, while `message TS…` and `warning TS…` output is advisory. When error diagnostics are present the exit code is `1` or `2` depending on whether that run wrote `tsconfig.tsbuildinfo`; both mean failure. A non-zero exit with no `error TS…` line is a crash rather than a type failure; a full rebuild after deleting `tsconfig.tsbuildinfo` needs `NODE_OPTIONS=--max-old-space-size=8192`. TypeScript replays the plugin diagnostics recorded in `tsconfig.tsbuildinfo`, so a changed `diagnosticSeverity` does not take effect on a warm incremental run; delete `tsconfig.tsbuildinfo` and rebuild before trusting the result. The other plugin-configured packages (`apps/web`, `apps/mobile-web`, `packages/contracts`, `scripts`) still use the plugin default where warnings affect the exit code; set the same option there if they begin to emit warnings.
 
 | Bun                                 | just                             |
 | ----------------------------------- | -------------------------------- |
@@ -404,6 +425,8 @@ Source: [apps/server/package.json](../apps/server/package.json).
 | --------------------------------------------------------------------- | ------------------------------------------------------- |
 | `bun run --cwd apps/server dev`                                       | `just server-dev`                                       |
 | `bun run --cwd apps/server build`                                     | `just server-build`                                     |
+| `bun run --cwd apps/server agent-control:templates`                   | `just server-agent-control-templates`                   |
+| `bun run --cwd apps/server agent-control:templates:check`             | `just server-agent-control-templates-check`             |
 | `bun run --cwd apps/server thread-tools:manifest`                     | `just server-thread-tools-manifest`                     |
 | `bun run --cwd apps/server thread-tools:manifest:check`               | `just server-thread-tools-manifest-check`               |
 | `bun run --cwd apps/server thread-tools:native-qualification:check`   | `just server-thread-tools-native-qualification-check`   |

@@ -27,7 +27,7 @@ export function SettingsSearch({
   const selectResult = (result: (typeof SETTINGS_SEARCH_ITEMS)[number]) => {
     setIsOpen(false);
     inputRef.current?.blur();
-    void navigate({ to: result.to, replace: true });
+    void navigate({ to: result.to, replace: true, ...(result.hash ? { hash: result.hash } : {}) });
   };
 
   return (

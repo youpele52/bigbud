@@ -2,6 +2,7 @@ import { isRemoteExecutionTargetId } from "@bigbud/contracts";
 import { AlertCircleIcon } from "lucide-react";
 import { memo, useCallback, useMemo, useState } from "react";
 
+import { useMediaPreviewAccess } from "./useMediaPreviewAccess";
 import { buildWorkspaceFilePreviewUrl } from "../../lib/workspaceFilePreview";
 import { openPathInPreferredApp } from "../../models/editor";
 import { readNativeApi } from "../../rpc/nativeApi";
@@ -47,7 +48,7 @@ export const VideoPreview = memo(function VideoPreview({
   const refreshPreview = useCallback(() => {
     setPreviewVersion((current) => current + 1);
   }, []);
-  const videoUrl = useMemo(() => {
+  const rawUrl = useMemo(() => {
     const url = buildWorkspaceFilePreviewUrl({
       cwd,
       relativePath,
@@ -64,8 +65,9 @@ export const VideoPreview = memo(function VideoPreview({
     refreshPreview,
   });
 
+  const { url: videoUrl, failed } = useMediaPreviewAccess(rawUrl, executionTargetId);
   const phase = getMediaPreviewPhase({ url: videoUrl, loadedUrl, errorUrl });
-  const loadError = phase === "error";
+  const loadError = failed || phase === "error";
   const loading = phase === "loading";
 
   const handleOpenExternally = useCallback(() => {
@@ -132,7 +134,7 @@ export const VideoPreview = memo(function VideoPreview({
             ) : null}
             <video
               key={videoUrl}
-              src={videoUrl}
+              src={videoUrl || undefined}
               controls
               playsInline
               preload="metadata"

@@ -1,6 +1,7 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { ProjectId } from "@bigbud/contracts";
+import { readSshErrorInfo } from "../../lib/ssh.errorInfo";
 import { readNativeApi } from "../../rpc/nativeApi";
 import { connectExecutionTargetForSetup } from "../../stores/remoteAccess/remoteAccess.connect";
 import {
@@ -33,6 +34,8 @@ import {
   type RemoteAgentInstallProgress,
 } from "./Sidebar.remoteWorkspaceAgentInstall";
 import { toastManager } from "../ui/toast.manager";
+import { registerRemoteWorkspaceEditHandler } from "./SidebarRemoteWorkspaceEditBridge";
+import { normalizeSshWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 
 export function useSidebarRemoteWorkspaceAddActions({
   createProject,
@@ -109,6 +112,11 @@ export function useSidebarRemoteWorkspaceAddActions({
     setRemoteWorkspaceVerificationMessage(null);
     setIsRemoteWorkspaceDialogOpen(true);
   }, []);
+  // A thread's workspace notice ("Choose folder") opens this same edit dialog.
+  useEffect(
+    () => registerRemoteWorkspaceEditHandler(openRemoteWorkspaceEditDialog),
+    [openRemoteWorkspaceEditDialog],
+  );
 
   const closeRemoteWorkspaceDialog = useCallback(() => {
     if (isAddingProject || isSavingRemoteWorkspace || unlock.isUnlocking) {
@@ -166,7 +174,7 @@ export function useSidebarRemoteWorkspaceAddActions({
       await connectExecutionTargetForSetup(api, executionTargetId);
       const result = await api.server.verifyExecutionTarget({
         executionTargetId,
-        cwd: remoteWorkspaceDraft.workspaceRoot.trim(),
+        cwd: normalizeSshWorkspaceRoot(remoteWorkspaceDraft.workspaceRoot),
       });
       if (requestId !== verificationRequestIdRef.current) {
         return "invalid" as const;
@@ -215,7 +223,7 @@ export function useSidebarRemoteWorkspaceAddActions({
           ? error.message
           : "Failed to verify the SSH connection for this remote workspace.";
       setRemoteWorkspaceVerificationMessage(null);
-      if (requestUnlock(errorMessage)) {
+      if (requestUnlock(errorMessage, undefined, readSshErrorInfo(error))) {
         return "unlock-required" as const;
       }
       setRemoteWorkspaceError(errorMessage);
@@ -259,17 +267,18 @@ export function useSidebarRemoteWorkspaceAddActions({
   ]);
 
   const submitRemoteWorkspaceUnlock = useCallback(
-    () =>
+    (authenticated?: boolean) =>
       unlock.submit(async () => {
         if ((await verifyRemoteWorkspaceDialog()) === "verified") {
           await submitRemoteWorkspace(remoteWorkspaceDraft);
         }
-      }),
+      }, authenticated),
     [remoteWorkspaceDraft, submitRemoteWorkspace, unlock, verifyRemoteWorkspaceDialog],
   );
 
   return {
     remoteWorkspaceDialogMode,
+    remoteWorkspaceEditingProjectId: editingProjectId,
     isRemoteWorkspaceDialogOpen,
     remoteWorkspaceDraft,
     remoteWorkspaceFieldErrors,
@@ -289,6 +298,7 @@ export function useSidebarRemoteWorkspaceAddActions({
     isRemoteWorkspaceUnlockDialogOpen: unlock.isOpen,
     remoteWorkspaceUnlockMode: unlock.mode,
     remoteWorkspaceUnlockKeyPath: unlock.keyPath,
+    remoteWorkspaceUnlockDetails: unlock.details,
     remoteWorkspaceUnlockPassphrase: unlock.passphrase,
     remoteWorkspaceUnlockError: unlock.error,
     isUnlockingRemoteWorkspaceKey: unlock.isUnlocking,

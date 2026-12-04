@@ -2,6 +2,7 @@ import type { BackendScopeState } from "../../rpc/backendScope.state";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
 import { remoteBackendWindowGuidance } from "./remoteBackendWindow.logic";
+import { RemoteBackendWhereBigbudRuns } from "./RemoteBackendWhereBigbudRuns";
 
 type BlockedState = Exclude<BackendScopeState, { kind: "local" } | { kind: "bound" }>;
 
@@ -23,6 +24,7 @@ export function RemoteBackendWindowStatus({
         <AlertTitle>{guidance.title}</AlertTitle>
         <AlertDescription>
           <p>{guidance.description}</p>
+          <RemoteBackendWhereBigbudRuns />
           <p className="text-xs text-muted-foreground">Backend profile: {state.profileId}</p>
           {guidance.retry ? (
             <Button size="sm" variant="outline" className="mt-2" onClick={onRetry}>

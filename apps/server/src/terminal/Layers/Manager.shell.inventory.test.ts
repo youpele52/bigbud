@@ -7,6 +7,7 @@ import { createTerminalSessionState } from "./Manager.session.state";
 import { host, profile, target } from "./Manager.shell.remote.test.helpers";
 import { remoteShellHost } from "./ShellProfiles.remote.identity";
 import { LOCAL_SHELL_HOST } from "./ShellProfiles.identity";
+import { sshOwnerShellHost } from "./ShellProfiles.host";
 import { ShellProfileDiscoveryError, type ShellProfileInventory } from "../Services/ShellProfiles";
 
 const ids = { threadId: "thread", terminalId: "pane" };
@@ -91,13 +92,40 @@ describe("Manager retained-pane shell inventory", () => {
   it("declares direct SSH disabled even when discovery advertises profiles", async () => {
     const direct = target.replace("transport=agent", "transport=direct-ssh");
     const { session, inventory, list } = fixture(direct);
-    const directHost = remoteShellHost({ executionTargetId: direct });
+    const directHost = sshOwnerShellHost(direct);
     inventory.mockImplementation(() =>
       Effect.succeed({ host: directHost, profiles: [], exactProfileLaunchesEnabled: true }),
     );
     expect(await Effect.runPromise(list(ids))).toMatchObject({
       exactProfileLaunchesEnabled: false,
       runtimeGeneration: session.runtimeGeneration,
+    });
+  });
+
+  // Regression: the owner lists with its own host; checking it against the agent rule always
+  // failed ("Shell profile inventory is unavailable"), and threw for alias targets without a user.
+  it.each([
+    "ssh:host=dev-1&auth=password&transport=direct-ssh",
+    "ssh:host=example.test&user=tester&transport=direct-ssh",
+  ])("accepts the direct-SSH owner inventory for %s", async (direct) => {
+    const { inventory, list } = fixture(direct);
+    inventory.mockImplementation(() =>
+      Effect.succeed({ host: sshOwnerShellHost(direct), profiles: [] }),
+    );
+    expect(await Effect.runPromise(list(ids))).toMatchObject({
+      host: sshOwnerShellHost(direct),
+      exactProfileLaunchesEnabled: false,
+    });
+  });
+
+  it("accepts an agent SSH config alias without a user", async () => {
+    const alias = "ssh:host=dev-1&auth=password&transport=agent";
+    const { inventory, list } = fixture(alias);
+    const aliasHost = remoteShellHost({ executionTargetId: alias });
+    inventory.mockImplementation(() => Effect.succeed({ host: aliasHost, profiles: [] }));
+    expect(await Effect.runPromise(list(ids))).toMatchObject({
+      host: aliasHost,
+      exactProfileLaunchesEnabled: true,
     });
   });
 
@@ -127,15 +155,26 @@ describe("Manager retained-pane shell inventory", () => {
     });
   }
 
-  it("normalizes discovery failure to a visible target error", async () => {
+  it("normalizes discovery failure to a plain target error naming the host and reason", async () => {
     const { inventory, list } = fixture();
     inventory.mockImplementation(() =>
       Effect.fail(new ShellProfileDiscoveryError({ reason: "timed-out" })),
     );
     const failure = await Effect.runPromise(list(ids).pipe(Effect.result));
     expect(failure._tag).toBe("Failure");
-    if (failure._tag === "Failure")
-      expect(failure.failure._tag).toBe("TerminalExecutionTargetError");
+    if (failure._tag !== "Failure") return;
+    expect(failure.failure._tag).toBe("TerminalExecutionTargetError");
+    expect("detail" in failure.failure && failure.failure.detail).toBe(
+      "Couldn't list the shells on this SSH host (the host did not answer in time). Open Automatic terminal still starts your login shell there.",
+    );
+    expect(String(failure.failure.message)).not.toMatch(/Refresh profiles and retry/);
+  });
+
+  it("gives a discovery error a readable message for every reason", () => {
+    for (const reason of ["probe-failed", "timed-out", "unsupported-target"] as const)
+      expect(new ShellProfileDiscoveryError({ reason }).message).toMatch(
+        /^Shell discovery failed: \w.+\.$/,
+      );
   });
 
   it("reports unavailable callback without making it mandatory for legacy fixtures", async () => {

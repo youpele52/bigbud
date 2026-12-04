@@ -15,7 +15,8 @@ import * as Effect from "effect/Effect";
  * @module sshLegacyDrain
  */
 
-export type LegacyDrainTrigger = "installer" | "updater" | "cli-for-upgrade";
+/** `desktop-updater` is the packaged desktop's update entry (W3.4); `updater` is A's own. */
+export type LegacyDrainTrigger = "installer" | "updater" | "cli-for-upgrade" | "desktop-updater";
 export type LegacyDrainSurface = "direct-ssh" | "local" | "remote-agent";
 export type LegacyDrainChoice = "save-and-close" | "drain-now";
 
@@ -78,9 +79,9 @@ export interface LegacyDrainInput {
   readonly savePane?: ((pane: LegacyDrainPane) => Effect.Effect<void, Error>) | undefined;
   /** Marks the pane closed and guarantees no respawn. */
   readonly closePane: (pane: LegacyDrainPane) => Effect.Effect<void, Error>;
-  /** `ssh -O exit` for A's own masters only; never discovered from ambient sockets. */
+  /** `ssh -O exit` for A's own masters only; B: the Rust owner's shutdown (with leases). */
   readonly closeOwnedMasters: Effect.Effect<
-    { readonly closed: number; readonly failed: number },
+    { readonly closed: number; readonly failed: number; readonly leases?: number },
     Error
   >;
   readonly commit: (input: {
@@ -95,7 +96,12 @@ export interface LegacyDrainInput {
   readonly timeoutMs?: number;
 }
 
-const SUPPORTED = new Set<LegacyDrainTrigger>(["installer", "updater", "cli-for-upgrade"]);
+const SUPPORTED = new Set<LegacyDrainTrigger>([
+  "installer",
+  "updater",
+  "cli-for-upgrade",
+  "desktop-updater",
+]);
 
 /** Direct SSH panes always drain; local panes are untouched; remote-agent panes keep U6. */
 export const drainablePanes = (panes: ReadonlyArray<LegacyDrainPane>) =>

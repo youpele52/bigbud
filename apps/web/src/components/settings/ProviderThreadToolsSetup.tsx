@@ -198,7 +198,7 @@ export function ProviderThreadToolsSetup({
             projects. Opening settings or disclosures does not install anything. First installation
             and breaking updates wait for known native work; other clients remain a best-effort
             race. Compatible broker updates do not reload native registrations. Retrying never
-            bypasses runtime checks or changes native permissions.
+            bypasses live checks or changes native permissions.
           </p>
           {result ? (
             <>

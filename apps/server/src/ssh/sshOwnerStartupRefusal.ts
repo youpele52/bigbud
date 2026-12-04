@@ -42,10 +42,35 @@ export class LegacyEntryFencedError extends Data.TaggedError("LegacyEntryFencedE
   }
 }
 
+export type SshOwnerUnavailableReason =
+  | "owner-missing"
+  | "owner-unverified"
+  | "owner-incompatible"
+  | "owner-profile-unavailable"
+  | "owner-profile-missing"
+  | "owner-profile-not-canonical"
+  | "owner-profile-not-directory"
+  | "owner-profile-unexpected-boundary"
+  | "owner-profile-unsafe"
+  | "owner-profile-mismatch"
+  | "owner-startup-timeout"
+  | "owner-version-incompatible"
+  | "owner-capability-missing"
+  | "owner-protocol-invalid"
+  | "owner-second-instance"
+  | "owner-died"
+  | "state-lock-failed"
+  | "retirement-read-failed"
+  | "owner-start-failed"
+  | "hydration-failed"
+  | "retirement-unverifiable"
+  | "pane-unrecoverable"
+  | "admission-failed";
+
 export class SshOwnerUnavailableError extends Data.TaggedError("SshOwnerUnavailableError")<{
   /** Distinct from `legacyEntryFenced` and from a schema-too-new refusal. */
   readonly code: "sshOwnerUnavailable";
-  readonly reason: "owner-missing" | "owner-unverified";
+  readonly reason: SshOwnerUnavailableReason;
   readonly message: string;
 }> {}
 

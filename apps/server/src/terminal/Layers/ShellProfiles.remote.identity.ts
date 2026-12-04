@@ -4,11 +4,16 @@ import { ShellHostScope } from "@bigbud/contracts/workspace/terminalShell.ts";
 import type { TerminalWslIdentity } from "@bigbud/contracts/workspace/terminal.wsl.ts";
 import { parseWslTerminalTargetId } from "@bigbud/shared/terminalExecutionTarget";
 import { parseSshExecutionTarget } from "../../ssh/sshExecutionTarget";
+import { shellProfileDiscoveryReasonText } from "../Services/ShellProfiles";
 
 export class RemoteShellDiscoveryError extends Schema.TaggedErrorClass<RemoteShellDiscoveryError>()(
   "RemoteShellDiscoveryError",
   { reason: Schema.Literals(["probe-failed", "timed-out", "unsupported-target"]) },
-) {}
+) {
+  override get message() {
+    return `Remote shell discovery failed: ${shellProfileDiscoveryReasonText(this.reason)}.`;
+  }
+}
 
 export interface RemoteShellDiscoveryInput {
   readonly executionTargetId: string;
@@ -19,7 +24,15 @@ const unsupported = () => new RemoteShellDiscoveryError({ reason: "unsupported-t
 const hostId = (identity: readonly unknown[]) =>
   createHash("sha256").update(JSON.stringify(identity)).digest("hex");
 
-export function sshShellTarget(input: RemoteShellDiscoveryInput) {
+/**
+ * `user` is absent for an SSH config alias (for example `ssh:host=dev-1`): the account is the
+ * one that alias resolves to on this machine, so the configured target itself is the identity.
+ */
+export function sshShellTarget(input: RemoteShellDiscoveryInput): {
+  readonly host: string;
+  readonly user: string | undefined;
+  readonly port: number;
+} {
   const target = parseSshExecutionTarget(input.executionTargetId);
   if (!target || input.wslIdentity) throw unsupported();
   let host = target.host;
@@ -36,10 +49,11 @@ export function sshShellTarget(input: RemoteShellDiscoveryInput) {
     host.startsWith("-") ||
     // oxlint-disable-next-line no-control-regex -- Reject option/control-bearing SSH destinations.
     /[\x00-\x20\x7f-\x9f@]/.test(host) ||
-    !user ||
-    user.startsWith("-") ||
-    // oxlint-disable-next-line no-control-regex -- SSH account names cannot carry controls.
-    /[\x00-\x20\x7f-\x9f@]/u.test(user) ||
+    (user !== undefined &&
+      (!user ||
+        user.startsWith("-") ||
+        // oxlint-disable-next-line no-control-regex -- SSH account names cannot carry controls.
+        /[\x00-\x20\x7f-\x9f@]/u.test(user))) ||
     (target.port !== undefined &&
       (!/^\d{1,5}$/.test(target.port) || Number(target.port) < 1 || Number(target.port) > 65535))
   )
@@ -48,7 +62,9 @@ export function sshShellTarget(input: RemoteShellDiscoveryInput) {
 }
 
 /** Pure configured identity resolution, not evidence of a successful launch.
- * SSH requires an explicit user, verified by the inventory probe before any output.
+ * An explicit SSH user is verified by the inventory probe before any output; an SSH config
+ * alias without one is identified by its configured target (user slot `null`), so it never
+ * shares a cache entry or profile ID with an explicit-user target.
  * Credentials and transport are absent from the hash; rotating either does not
  * change the account. This module must not load discovery or connection clients.
  */
@@ -78,6 +94,6 @@ export function remoteShellHost(input: RemoteShellDiscoveryInput): ShellHostScop
   const target = sshShellTarget(input);
   return {
     kind: "ssh",
-    hostId: hostId(["ssh", target.host.toLowerCase(), target.user, target.port]),
+    hostId: hostId(["ssh", target.host.toLowerCase(), target.user ?? null, target.port]),
   };
 }

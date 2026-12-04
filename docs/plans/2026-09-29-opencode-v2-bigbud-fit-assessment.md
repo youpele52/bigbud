@@ -1,8 +1,10 @@
 # OpenCode 2 bigbud Fit Assessment
 
+> **Status: Historical record** (28 November 2026). This is the September research baseline. The OpenCode V2 provider it assessed shipped as the default OpenCode option in 48d79ed1d0 (10 October 2026); see the [preview completion plan](2026-10-08-opencode-v2-preview-completion-plan.md) and the [gap-closure plan](2026-10-15-opencode-v2-gap-closure-plan.md) for what followed.
+
 **Date:** 29 September, 2026
 
-**Status:** Historical assessment — implementation in progress
+**Earlier status:** Historical assessment — implementation in progress
 
 > **8 October 2026:** The separate provider is now integrated. Use the [current completion plan](./2026-10-08-opencode-v2-preview-completion-plan.md) for code status, documentation changes and remaining implementation. Findings below describe the September 2.0.19 research baseline; they are not fresh claims about latest 2.0.26 behavior. The questions below were subsequently addressed in the original implementation plan's D1–D8; do not restart those decisions from this assessment.
 

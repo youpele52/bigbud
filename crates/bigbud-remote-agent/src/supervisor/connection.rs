@@ -3,6 +3,9 @@
 
 use super::*;
 
+#[path = "connection.transfer.rs"]
+mod transfer_dispatch;
+
 pub(super) fn serve_connection_loop(
     stream: UnixStream,
     sessions: Arc<Mutex<AgentSession>>,
@@ -14,12 +17,13 @@ pub(super) fn serve_connection_loop(
         Writer,
         frame_reader::HandshakePermit,
         &mut crate::search::SearchWorkers,
+        &mut crate::transfer::TransferWorkers,
         Option<&Arc<host_runtime::HostRuntime>>,
     ),
 ) -> io::Result<()> {
     // Ordinary connections remain available if managed-only peer evidence cannot be obtained.
     let service_peer = crate::service_lease::Peer::read(&stream).ok();
-    let (writer, handshake, searches, runtime) = connection;
+    let (writer, handshake, searches, transfers, runtime) = connection;
     let control_only = handshake.control_only;
     let mut reader = if control_only {
         frame_reader::FrameReader::with_timeout(stream, std::time::Duration::from_secs(1))
@@ -163,6 +167,81 @@ pub(super) fn serve_connection_loop(
                 match response {
                     Ok(response) => write_responses(&writer, vec![response])?,
                     Err(error) => write_protocol_error(&writer, &error)?,
+                }
+            }
+            Some(bigbud_protocol::v1::frame::Payload::TransferCredit(request)) => {
+                let result = sessions
+                    .lock()
+                    .map_err(|_| io::Error::other("agent session lock was poisoned"))?
+                    .accept_transfer_credit(*request);
+                if let Err(error) = result {
+                    write_protocol_error(&writer, &error)?;
+                }
+            }
+            Some(bigbud_protocol::v1::frame::Payload::TransferManifest(message)) => {
+                let result = sessions
+                    .lock()
+                    .map_err(|_| io::Error::other("agent session lock was poisoned"))?
+                    .handle_transfer_manifest(*message);
+                match result {
+                    Ok(responses) => write_responses(&writer, responses)?,
+                    Err(error) => write_protocol_error(&writer, &error)?,
+                }
+            }
+            Some(bigbud_protocol::v1::frame::Payload::TransferDelta(message)) => {
+                let result = sessions
+                    .lock()
+                    .map_err(|_| io::Error::other("agent session lock was poisoned"))?
+                    .handle_transfer_delta(*message);
+                match result {
+                    Ok(responses) => write_responses(&writer, responses)?,
+                    Err(error) => write_protocol_error(&writer, &error)?,
+                }
+            }
+            Some(bigbud_protocol::v1::frame::Payload::TransferSignature(request)) => {
+                let prepared = sessions
+                    .lock()
+                    .map_err(|_| io::Error::other("agent session lock was poisoned"))?
+                    .handle_transfer_signature(*request);
+                transfer_dispatch::dispatch_transfer_preparation(prepared, &writer, transfers)?;
+            }
+            Some(bigbud_protocol::v1::frame::Payload::TransferFileRequest(request)) => {
+                let prepared = sessions
+                    .lock()
+                    .map_err(|_| io::Error::other("agent session lock was poisoned"))?
+                    .prepare_transfer_file(*request);
+                transfer_dispatch::dispatch_transfer_preparation(prepared, &writer, transfers)?;
+            }
+            Some(bigbud_protocol::v1::frame::Payload::TransferOpenRequest(request)) => {
+                let preparation = sessions
+                    .lock()
+                    .map_err(|_| io::Error::other("agent session lock was poisoned"))?
+                    .prepare_transfer_open(*request);
+                match preparation {
+                    Err(error) => write_protocol_error(&writer, &error)?,
+                    Ok(crate::TransferOpenPreparation::Respond(response)) => {
+                        write_responses(&writer, vec![response])?;
+                    }
+                    Ok(crate::TransferOpenPreparation::Start(prepared)) => {
+                        let transfer_id = prepared.transfer_id();
+                        match prepared.execute(&mut |response| {
+                            write_responses(&writer, vec![response]).is_ok()
+                        }) {
+                            Ok(completion) => sessions
+                                .lock()
+                                .map_err(|_| io::Error::other("agent session lock was poisoned"))?
+                                .complete_transfer_open(completion),
+                            Err(error) => {
+                                sessions
+                                    .lock()
+                                    .map_err(|_| {
+                                        io::Error::other("agent session lock was poisoned")
+                                    })?
+                                    .abandon_transfer_open(transfer_id);
+                                write_protocol_error(&writer, &error)?;
+                            }
+                        }
+                    }
                 }
             }
             Some(bigbud_protocol::v1::frame::Payload::ProcessRequest(request)) => {

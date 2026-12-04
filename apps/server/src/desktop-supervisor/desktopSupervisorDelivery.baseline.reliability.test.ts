@@ -4,8 +4,15 @@ import type { OrchestrationReplayEventsResult } from "@bigbud/contracts/orchestr
 
 import { DesktopSupervisorDeliveryCoordinator } from "./desktopSupervisorDelivery.ts";
 import type { DesktopSupervisorOwner } from "./desktopSupervisorDelivery.types.ts";
-import { DESKTOP_SUPERVISOR_BASELINE_ACK_TIMEOUT_MS } from "./desktopSupervisorConfig.ts";
+import {
+  DESKTOP_SUPERVISOR_BASELINE_ACK_TIMEOUT_MS,
+  DESKTOP_SUPERVISOR_REPLAY_BUDGETS,
+} from "./desktopSupervisorConfig.ts";
 import { DesktopSupervisorProtocolError } from "./desktopSupervisorProtocol.ts";
+
+const DIRECT_REPLAY_BUDGET = DESKTOP_SUPERVISOR_REPLAY_BUDGETS["direct-unmanaged"].maxEvents;
+/** Longer than the direct route's replay budget, so a reconnect from zero needs a baseline. */
+const DIRECT_BASELINE_HISTORY = DIRECT_REPLAY_BUDGET + 4_000;
 
 function event(sequence: number): OrchestrationEvent {
   return { sequence } as OrchestrationEvent;
@@ -73,7 +80,7 @@ describe("DesktopSupervisorDelivery baseline reliability", () => {
       const subscription = await coordinator.open({
         consumerId: "baseline-timeout",
         appliedSequence: 0,
-        readReplay: replayReader(10_000),
+        readReplay: replayReader(DIRECT_BASELINE_HISTORY),
       });
       await takeRecovery(subscription);
 
@@ -86,7 +93,7 @@ describe("DesktopSupervisorDelivery baseline reliability", () => {
   });
 
   it("fences a stale browser epoch before canonical inspection", async () => {
-    const readReplay = replayReader(10_000);
+    const readReplay = replayReader(DIRECT_BASELINE_HISTORY);
     const coordinator = new DesktopSupervisorDeliveryCoordinator({
       mode: "direct-unmanaged",
       reasonCode: "standalone",
@@ -111,7 +118,7 @@ describe("DesktopSupervisorDelivery baseline reliability", () => {
   });
 
   it("reports a zero cursor rejection before accepting a valid bounded suffix", async () => {
-    const latestSequence = 10_000;
+    const latestSequence = DIRECT_BASELINE_HISTORY;
     const coordinator = new DesktopSupervisorDeliveryCoordinator({
       mode: "direct-unmanaged",
       reasonCode: "standalone",
@@ -133,44 +140,44 @@ describe("DesktopSupervisorDelivery baseline reliability", () => {
         applicationDurationMs: 1,
       });
 
-    await expect(acknowledge(latestSequence - 4_001)).resolves.toEqual({
+    await expect(acknowledge(latestSequence - DIRECT_REPLAY_BUDGET - 1)).resolves.toEqual({
       accepted: false,
       fenced: false,
       acknowledgedSequence: 0,
     });
-    await expect(acknowledge(latestSequence - 4_000)).resolves.toEqual({
+    await expect(acknowledge(latestSequence - DIRECT_REPLAY_BUDGET)).resolves.toEqual({
       accepted: true,
       fenced: false,
-      acknowledgedSequence: latestSequence - 4_000,
+      acknowledgedSequence: latestSequence - DIRECT_REPLAY_BUDGET,
     });
     await coordinator.close();
   });
 
   it("rejects a baseline whose canonical suffix is unavailable", async () => {
-    const readReplay = replayReader(10_000);
+    const readReplay = replayReader(DIRECT_BASELINE_HISTORY);
     readReplay.mockImplementation(async (fromSequenceExclusive, limit = 1_000) => {
       if (fromSequenceExclusive === 6_000) {
         return {
           requestedFromSequenceExclusive: 6_000,
           retainedFromSequenceExclusive: 6_001,
           earliestAvailableSequence: 6_002,
-          latestSequence: 10_000,
+          latestSequence: DIRECT_BASELINE_HISTORY,
           availability: "gap",
           complete: false,
           events: [],
         };
       }
       const events = Array.from(
-        { length: Math.min(limit, 10_000 - fromSequenceExclusive) },
+        { length: Math.min(limit, DIRECT_BASELINE_HISTORY - fromSequenceExclusive) },
         (_, index) => event(fromSequenceExclusive + index + 1),
       );
       return {
         requestedFromSequenceExclusive: fromSequenceExclusive,
         retainedFromSequenceExclusive: 0,
         earliestAvailableSequence: 1,
-        latestSequence: 10_000,
+        latestSequence: DIRECT_BASELINE_HISTORY,
         availability: "available",
-        complete: events.at(-1)?.sequence === 10_000,
+        complete: events.at(-1)?.sequence === DIRECT_BASELINE_HISTORY,
         events,
       };
     });

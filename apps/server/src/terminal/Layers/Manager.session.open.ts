@@ -1,9 +1,6 @@
 import { DEFAULT_TERMINAL_ID, resolveExecutionTargetId } from "@bigbud/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { isLocalExecutionTarget } from "../../executionTargets";
-import { localShellDefaultsEnabled } from "../../constants/terminalShells";
-
 import { defaultTerminalDropPathMode, normalizedRuntimeEnv, toSessionKey } from "./Manager.shell";
 import { DEFAULT_OPEN_COLS, DEFAULT_OPEN_ROWS } from "./Manager.types";
 import { createTerminalSessionState } from "./Manager.session.state.ts";
@@ -11,7 +8,11 @@ import { nextTerminalTimestamp } from "./Manager.session.timestamp";
 import { type SessionApiContext, type TerminalManagerShape } from "./Manager.session.types.ts";
 import { makeResolveTerminalFolder, type ResolvedTerminalFolder } from "./Manager.cwd";
 import { prepareTerminalRestart } from "./Manager.session.restart";
-import { reattachRunningTerminalSession } from "./Manager.session.open.reattach.ts";
+import {
+  reattachRunningTerminalSession,
+  unconfirmedTerminalRecovery,
+} from "./Manager.session.open.reattach.ts";
+import { replaceUnsafeSshTerminalAfterReattach } from "./Manager.session.open.replacement.ts";
 import {
   endedTerminalSnapshot,
   hostLostPane,
@@ -27,19 +28,10 @@ import {
   resolveOwnedTerminalRecoverOnly,
 } from "./OwnedPtyRuntime.owner.ts";
 import { releaseTerminalLeaseAfterLaunchFailure } from "./Manager.owned-runtime.lease.ts";
-import { resolveTerminalRemoteShellIntent } from "./Manager.shell.intent";
-import {
-  assertDirectShellLaunchAvailable,
-  preflightDirectShellLaunch,
-} from "./Manager.shell.direct";
 import { prepareTerminalLaunchHistory } from "./Manager.session.history";
-import {
-  assertTerminalShellReattach,
-  makeResolveTerminalShellProfile,
-  terminalShellSelectionForNewProcess,
-} from "./Manager.shell.profile";
-
-import { TerminalExecutionTargetError } from "@bigbud/contracts/workspace/terminal.ts";
+import { assertDirectShellLaunchAvailable } from "./Manager.shell.direct.ts";
+import { assertTerminalShellReattach } from "./Manager.shell.profile";
+import { resolveTerminalOpenShellProfile } from "./Manager.session.open.launch.ts";
 
 export function makeTerminalOpen(ctx: SessionApiContext) {
   const {
@@ -66,23 +58,15 @@ export function makeTerminalOpen(ctx: SessionApiContext) {
     ctx.directSshCwdOwner,
   );
 
-  const resolveShellProfile = makeResolveTerminalShellProfile(
-    ctx.resolveShellProfile,
-    ctx.preflightRemoteShellProfile,
-    ctx.directShellOwners,
-  );
-
   const open = (
     request: Parameters<TerminalManagerShape["open"]>[0],
     expectedRemoteResourceId?: string,
   ): ReturnType<TerminalManagerShape["open"]> => {
     const unconfirmed = () =>
-      new TerminalExecutionTargetError({
+      unconfirmedTerminalRecovery({
         threadId: request.threadId,
         terminalId: request.terminalId ?? DEFAULT_TERMINAL_ID,
         executionTargetId: resolveExecutionTargetId(request.executionTargetId),
-        detail:
-          "Remote terminal recovery is unconfirmed. Its process was not restarted. Check SSH access; the project menu’s Reconnect action can request a managed service restart.",
       });
     const operation = withThreadLock(
       request.threadId,
@@ -168,48 +152,14 @@ export function makeTerminalOpen(ctx: SessionApiContext) {
               worktreePath: request.worktreePath,
               env: request.env,
             });
-        const localDefault =
-          !request.shellSelection &&
-          Option.isNone(existing) &&
-          isLocalExecutionTarget(executionTargetId) &&
-          localShellDefaultsEnabled()
-            ? ctx.getLocalShellDefault?.()
-            : undefined;
-        const newDefault =
-          localDefault?.kind === "profile" &&
-          !(yield* ctx.historyExists(request.threadId, terminalId))
-            ? localDefault
-            : undefined;
-        const shellProfileLaunch = recoverOnly
-          ? null
-          : yield* resolveShellProfile({
-              threadId: request.threadId,
-              terminalId,
-              executionTargetId,
-              wslIdentity: folder.wslIdentity,
-              selection: yield* terminalShellSelectionForNewProcess({
-                threadId: request.threadId,
-                terminalId,
-                executionTargetId,
-                selection: request.shellSelection ?? newDefault,
-                existing: Option.getOrUndefined(existing),
-              }),
-            });
-        yield* preflightDirectShellLaunch(ctx.directShellOwners, {
-          threadId: request.threadId,
+        const shellProfileLaunch = yield* resolveTerminalOpenShellProfile({
+          ctx,
+          request,
           terminalId,
           executionTargetId,
-          cwd: folder.cwd,
-          wslIdentity: folder.wslIdentity,
-          launch: shellProfileLaunch,
-        });
-        yield* resolveTerminalRemoteShellIntent({
-          threadId: request.threadId,
-          terminalId,
-          executionTargetId,
-          cwd: folder.cwd,
-          launch: shellProfileLaunch,
+          existing,
           recoverOnly,
+          folder,
         });
         const input = {
           ...request,
@@ -238,6 +188,13 @@ export function makeTerminalOpen(ctx: SessionApiContext) {
           });
           session.directoryFallback = folder.directoryFallback;
           session.wslIdentity = folder.wslIdentity;
+          if (nativeRecovery?.replacementFor) {
+            session.terminalReplacement = nativeRecovery.replacementFor;
+            session.recoveryReplacement = {
+              originalTerminalId: nativeRecovery.replacementFor.originalTerminalId,
+              reason: "unsafe-reattach",
+            };
+          }
 
           const createdSession = session;
           session.remoteOwnerRecoveryRequired = recoverOnly;
@@ -282,6 +239,19 @@ export function makeTerminalOpen(ctx: SessionApiContext) {
               }),
             ),
           );
+          const replacement = yield* replaceUnsafeSshTerminalAfterReattach({
+            ctx,
+            request,
+            session,
+            terminalId,
+            cwd: input.cwd,
+            worktreePath: input.worktreePath,
+            directoryFallback: folder.directoryFallback,
+            cols,
+            rows,
+            expectedRemoteResourceId,
+          });
+          if (replacement) return replacement;
           if (session.hostLimitRefusal)
             return yield* rejectTerminalHostLimit({ ctx, session, created: true });
           if (recoverOnly && session.process)
@@ -302,6 +272,13 @@ export function makeTerminalOpen(ctx: SessionApiContext) {
         }
 
         const liveSession = existing.value;
+        if (nativeRecovery?.replacementFor) {
+          liveSession.terminalReplacement = nativeRecovery.replacementFor;
+          liveSession.recoveryReplacement = {
+            originalTerminalId: nativeRecovery.replacementFor.originalTerminalId,
+            reason: "unsafe-reattach",
+          };
+        }
         if (recoveryLease) {
           liveSession.expectedRemoteResourceId = recoveryLease;
           liveSession.remoteOwnerRecoveryRequired = true;
@@ -309,6 +286,23 @@ export function makeTerminalOpen(ctx: SessionApiContext) {
         const nextRuntimeEnv = normalizedRuntimeEnv(input.env);
         const targetCols = input.cols ?? liveSession.cols;
         const targetRows = input.rows ?? liveSession.rows;
+        const recoverReplacement = () =>
+          replaceUnsafeSshTerminalAfterReattach({
+            ctx,
+            request,
+            session: liveSession,
+            terminalId,
+            cwd: input.cwd,
+            worktreePath: input.worktreePath,
+            directoryFallback: folder.directoryFallback,
+            cols: targetCols,
+            rows: targetRows,
+            expectedRemoteResourceId,
+          });
+        if (!liveSession.process && liveSession.executionTargetId === executionTargetId) {
+          const replacement = yield* recoverReplacement();
+          if (replacement) return replacement;
+        }
         if (!liveSession.process) {
           yield* flushPtyOutput(liveSession.threadId, liveSession.terminalId);
           if (liveSession.restartPreparation) yield* prepareTerminalRestart(liveSession);
@@ -357,6 +351,8 @@ export function makeTerminalOpen(ctx: SessionApiContext) {
             ),
             Effect.ensuring(Effect.sync(restoreFailedHistory)),
           );
+          const replacement = yield* recoverReplacement();
+          if (replacement) return replacement;
           if (liveSession.hostLimitRefusal)
             return yield* rejectTerminalHostLimit({ ctx, session: liveSession, created: false });
           yield* persistHistory(input.threadId, terminalId, liveSession.history);

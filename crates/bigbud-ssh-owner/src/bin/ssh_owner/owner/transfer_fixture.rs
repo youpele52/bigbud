@@ -25,8 +25,8 @@
 use std::time::Duration;
 
 use crate::v1::{
-    ErrorCode, ProofTransferAuthMode, ProofTransferLaunchAttempt, ProofTransferOperands,
-    ProofTransferScope,
+    ErrorCode, ProofTransferAuthMode, TransferLaunchAttempt,
+    TransferOperands as WireTransferOperands, TransferScope,
 };
 
 #[path = "transfer_fixture.stream.rs"]
@@ -111,7 +111,7 @@ impl TransferGrant {
         target: &str,
         generation: &[u8],
         verb: TransferVerb,
-        scope: &ProofTransferScope,
+        scope: &TransferScope,
     ) -> Result<Self, ErrorCode> {
         if scope.transfer_id.len() != TRANSFER_ID_BYTES
             || scope.target_id != target
@@ -167,7 +167,7 @@ impl TransferGrant {
 }
 
 pub(super) fn validate_operands(
-    wire: &ProofTransferOperands,
+    wire: &WireTransferOperands,
 ) -> Result<TransferOperands, ErrorCode> {
     if !relative_operand(&wire.source)
         || !relative_operand(&wire.destination)
@@ -224,7 +224,7 @@ pub(super) struct LaunchAttempt {
 }
 
 impl LaunchAttempt {
-    pub(super) fn from_wire(wire: &ProofTransferLaunchAttempt) -> Self {
+    pub(super) fn from_wire(wire: &TransferLaunchAttempt) -> Self {
         Self {
             executable: wire.executable.clone(),
             argv: wire.argv.clone(),

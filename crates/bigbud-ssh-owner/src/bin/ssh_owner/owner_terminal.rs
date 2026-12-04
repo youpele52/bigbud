@@ -15,6 +15,14 @@ use std::time::{Duration, Instant};
 
 #[path = "owner_terminal/expiry.rs"]
 mod expiry;
+#[path = "owner_terminal/uncertain.rs"]
+mod uncertain;
+#[path = "owner_terminal/witness.rs"]
+mod witness;
+#[cfg(feature = "test-faults")]
+pub(crate) use uncertain::fault_unknown_start;
+pub(crate) use uncertain::{UncertainLaunch, take_uncertain_launch};
+pub(super) use witness::login_command_witness;
 
 const READY: &[u8] = b"BIGBUD_SSH_OWNER_PROOF_PTY_READY";
 // Require a remote TTY even if SSH continues after a rejected allocation.
@@ -37,6 +45,10 @@ pub(super) const FIXTURE_COMMAND: &str = r#"exec /bin/bash -c '
 '"#;
 pub(super) const DEV_PROMPT: &str = "BIGBUD_SSH_OWNER_DEV_PTY_READY> ";
 pub(super) const DEV_TERM: &str = "xterm-256color";
+/// Printed by the resolved login shell wrapper after it enters the requested
+/// directory, before it execs the target's own login shell. It is a launch
+/// witness, not a fixture command.
+pub(super) const LOGIN_READY: &str = "BIGBUD_SSH_OWNER_LOGIN_PTY_READY";
 const MAX_LEASE: Duration = Duration::from_secs(75);
 const DEV_MAX_LEASE: Duration = Duration::from_secs(30 * 60);
 const MAX_INPUT_BYTES: usize = 4 * 1024;
@@ -65,20 +77,9 @@ pub(super) struct TerminalReplay {
 pub(super) enum TerminalMode {
     Proof,
     DevInteractive,
-}
-
-impl TerminalMode {
-    fn ready(self, sample: &[u8]) -> bool {
-        sample.split(|&byte| byte == b'\n').any(|line| match self {
-            Self::Proof => line
-                .strip_prefix(READY)
-                .is_some_and(|rest| rest.iter().all(|&byte| byte == b'\r')),
-            Self::DevInteractive => {
-                // macOS /bin/sh's Readline may enable xterm meta keys before PS1.
-                line.strip_prefix(b"\x1b[?1034h").unwrap_or(line) == DEV_PROMPT.as_bytes()
-            }
-        })
-    }
+    /// A production target's own login shell. Interactive lifetime and ring
+    /// retention apply; readiness is the owner's launch witness.
+    LoginShell,
 }
 
 pub(super) struct TerminalLease {
@@ -94,6 +95,8 @@ impl TerminalLease {
         size: (u16, u16),
         mode: TerminalMode,
     ) -> Result<Self, ErrorCode> {
+        // A record left by an earlier start never describes this one.
+        drop(take_uncertain_launch());
         if Instant::now() >= ready_deadline {
             return Err(ErrorCode::TransportLost);
         }
@@ -101,7 +104,11 @@ impl TerminalLease {
         // The PTY API does not attest successful exec. Require a live child
         // and the authenticated remote TTY marker rather than a launch receipt.
         if let Err(error) = lease.wait_ready(ready_deadline) {
-            lease.revoke()?;
+            let revoked = lease.revoke();
+            let error = revoked.err().unwrap_or(error);
+            if error == ErrorCode::OutcomeUnknown {
+                uncertain::record(UncertainLaunch::Child(Arc::clone(&lease.handle)));
+            }
             return Err(error);
         }
         Ok(lease)
@@ -110,7 +117,7 @@ impl TerminalLease {
     fn spawn(pinned: PinnedSsh, size: (u16, u16), mode: TerminalMode) -> Result<Self, ErrorCode> {
         let (lifetime, term) = match mode {
             TerminalMode::Proof => (MAX_LEASE, "dumb"),
-            TerminalMode::DevInteractive => (DEV_MAX_LEASE, DEV_TERM),
+            TerminalMode::DevInteractive | TerminalMode::LoginShell => (DEV_MAX_LEASE, DEV_TERM),
         };
         let program = pinned
             .command
@@ -152,7 +159,7 @@ impl TerminalLease {
             Ok(job) => job,
             // The shared PTY owner retains failed post-fork setup in its
             // cleanup registry. Do not report a retryable failure until settled.
-            Err(_) => return Err(settle_failed_launch()),
+            Err(_) => return Err(uncertain::settle_failed_launch()),
         };
         let lease = Self {
             handle: Arc::clone(&job.handle),
@@ -160,11 +167,15 @@ impl TerminalLease {
             mode,
         };
         // Keep the private pin in the reader's ownership until the child exits.
-        launch
-            .send((job, pinned))
-            .map_err(|_| ErrorCode::OutcomeUnknown)?;
+        if launch.send((job, pinned)).is_err() {
+            uncertain::record(UncertainLaunch::Child(Arc::clone(&lease.handle)));
+            return Err(ErrorCode::OutcomeUnknown);
+        }
         if expiry::start(Arc::clone(&lease.handle), reader_done, expires_at).is_err() {
-            lease.revoke()?;
+            if let Err(error) = lease.revoke() {
+                uncertain::record(UncertainLaunch::Child(Arc::clone(&lease.handle)));
+                return Err(error);
+            }
             return Err(ErrorCode::OwnerUnavailable);
         }
         Ok(lease)
@@ -175,13 +186,12 @@ impl TerminalLease {
             let status = self.snapshot()?;
             if status.live
                 && self.mode.ready(&status.sample)
-                && (!matches!(self.mode, TerminalMode::DevInteractive)
-                    || !self.handle.child_reaped())
+                && (!self.mode.interactive() || !self.handle.child_reaped())
             {
                 return Ok(());
             }
             if !status.live && self.reader_finished() {
-                return Err(ssh_failure(&status.sample));
+                return Err(witness::launch_failure(self.mode, &status.sample));
             }
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
@@ -196,7 +206,7 @@ impl TerminalLease {
             .handle
             .snapshot()
             .map_err(|_| ErrorCode::TransportLost)?;
-        if matches!(self.mode, TerminalMode::DevInteractive) {
+        if self.mode.interactive() {
             // Publish exit only after the reaper has drained the final PTY
             // output. Take a single ring cut even while the shell is noisy.
             let live = match state.state {
@@ -344,20 +354,6 @@ fn read_job(PtyJob { handle, reader }: PtyJob, _pin: PinnedSsh) {
             let _recorded = handle.mark_exited(exit_code, signal);
         }
     });
-}
-
-fn settle_failed_launch() -> ErrorCode {
-    let deadline = PtyHandle::close_deadline();
-    loop {
-        if pending_cleanup_settled() {
-            return ErrorCode::OwnerUnavailable;
-        }
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
-            return ErrorCode::OutcomeUnknown;
-        }
-        thread::sleep(remaining.min(POLL));
-    }
 }
 
 fn close(handle: &PtyHandle) -> Result<(), ErrorCode> {

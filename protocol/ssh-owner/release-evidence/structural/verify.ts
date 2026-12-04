@@ -5,8 +5,10 @@ import { fileURLToPath } from "node:url";
 import { parseAllowlist } from "./allowlist.ts";
 import { checkStructural } from "./check.ts";
 import type { SourceFile } from "./rules.ts";
+import { isScriptPath } from "./testSupport.ts";
 
 const MAX_FILES = 5_000;
+const MAX_CONTEXT_FILES = 20_000;
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const SKIP_DIRS = new Set([
   ".git",
@@ -19,7 +21,9 @@ const SKIP_DIRS = new Set([
 ]);
 
 function usage(): never {
-  throw new Error("Usage: bun run verify.ts <path> [<path> ...] [--allowlist <allowlist.json>]");
+  throw new Error(
+    "Usage: bun run verify.ts <path> [<path> ...] [--allowlist <allowlist.json>] [--import-context <path> ...]",
+  );
 }
 
 function normalize(root: string, absolute: string) {
@@ -27,12 +31,14 @@ function normalize(root: string, absolute: string) {
   return (relative.startsWith("..") ? absolute : relative).replaceAll("\\", "/");
 }
 
-async function collect(
-  root: string,
-  target: string,
-  files: SourceFile[],
-  budget: { count: number },
-) {
+interface Budget {
+  count: number;
+  readonly limit: number;
+  /** Import-context reads keep only script files; scan inputs keep every file. */
+  readonly scriptsOnly: boolean;
+}
+
+async function collect(root: string, target: string, files: SourceFile[], budget: Budget) {
   const absolute = path.resolve(root, target);
   const info = await lstat(absolute).catch((cause: unknown) => {
     throw new Error(`Input path is missing or unreadable: ${target}`, { cause });
@@ -47,28 +53,42 @@ async function collect(
     return;
   }
   if (!info.isFile()) throw new Error(`Input path is not a file or directory: ${target}`);
+  if (budget.scriptsOnly && !isScriptPath(absolute)) return;
   budget.count += 1;
-  if (budget.count > MAX_FILES) throw new Error(`Input exceeds the ${MAX_FILES}-file limit`);
+  if (budget.count > budget.limit) throw new Error(`Input exceeds the ${budget.limit}-file limit`);
   if (info.size > MAX_FILE_BYTES) throw new Error(`Input file exceeds the 2 MiB limit: ${target}`);
   files.push({ path: normalize(root, absolute), content: await readFile(absolute, "utf8") });
 }
 
+/** Removes every `<flag> <value>` pair from `args` and returns the values. */
+function takeFlag(args: string[], flag: string): string[] {
+  const values: string[] = [];
+  for (let index = args.indexOf(flag); index >= 0; index = args.indexOf(flag)) {
+    const value = args[index + 1];
+    if (!value || value.startsWith("--")) usage();
+    values.push(value);
+    args.splice(index, 2);
+  }
+  return values;
+}
+
 async function main(args: string[]) {
   const root = process.cwd();
-  const allowlistPath = (() => {
-    const index = args.indexOf("--allowlist");
-    if (index < 0) return path.join(path.dirname(fileURLToPath(import.meta.url)), "allowlist.json");
-    const value = args[index + 1];
-    if (!value) usage();
-    args.splice(index, 2);
-    return value;
-  })();
+  const allowlists = takeFlag(args, "--allowlist");
+  if (allowlists.length > 1) usage();
+  const allowlistPath =
+    allowlists[0] ?? path.join(path.dirname(fileURLToPath(import.meta.url)), "allowlist.json");
+  const contexts = takeFlag(args, "--import-context");
   if (args.length === 0) usage();
   const files: SourceFile[] = [];
-  const budget = { count: 0 };
+  const budget: Budget = { count: 0, limit: MAX_FILES, scriptsOnly: false };
   for (const target of args) await collect(root, target, files, budget);
+  // R1: test-support files are skipped only against a named import context.
+  const importContext: SourceFile[] = [];
+  const contextBudget: Budget = { count: 0, limit: MAX_CONTEXT_FILES, scriptsOnly: true };
+  for (const target of contexts) await collect(root, target, importContext, contextBudget);
   const allowlist = parseAllowlist(JSON.parse(await readFile(allowlistPath, "utf8")) as unknown);
-  const report = checkStructural(files, allowlist);
+  const report = checkStructural(files, allowlist, contexts.length > 0 ? { importContext } : {});
   console.log(JSON.stringify(report, null, 2));
   if (report.summary.violations > 0) process.exitCode = 1;
 }

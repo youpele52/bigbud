@@ -13,16 +13,15 @@ export function terminalActionLabels(input: {
   const label = (
     command: "terminal.split" | "terminal.splitDown" | "terminal.close" | "terminal.find",
   ) => shortcutLabelForCommand(input.keybindings, command, options);
-  const splits = [input.splitShortcutLabel ?? label("terminal.split"), label("terminal.splitDown")]
-    .filter(Boolean)
-    .join(" / ");
   const close = input.closeShortcutLabel ?? label("terminal.close");
   return {
     splitTerminalActionLabel: input.hasReachedSplitLimit
       ? `Split Terminal (max ${MAX_TERMINALS_PER_GROUP} per group)`
-      : splits
-        ? `Split Terminal (${splits})`
-        : "Split Terminal",
+      : "Split Terminal",
+    splitShortcuts: {
+      right: input.splitShortcutLabel ?? label("terminal.split"),
+      down: label("terminal.splitDown"),
+    },
     newTerminalActionLabel: input.newShortcutLabel
       ? `New Terminal (${input.newShortcutLabel})`
       : "New Terminal",

@@ -88,6 +88,7 @@ pub fn finish_hits(
             is_file: !row.is_directory,
             size_bytes: row.size_bytes,
             modified_unix_ms: row.modified_unix_ms,
+            name_not_utf8: false,
         };
         let score = rank::score_entry(&entry, &query)
             .map_or(u32::MAX, |score| u32::try_from(score).unwrap_or(u32::MAX));
@@ -134,7 +135,8 @@ pub fn finish_hits(
 /// drops paths outside every scope or on the exclusion list, ranks the rest by name like
 /// [`finish_hits`], and returns the indices of at most `limit` of them, best first. Ties keep the
 /// index's own order, which is the OS index's recency order. Only these rows have their other
-/// attributes read.
+/// attributes read. Only Spotlight (macOS) reads paths first, so other targets omit it.
+#[cfg(any(target_os = "macos", test))]
 pub fn select_top_paths(
     request: &OsIndexRequest,
     exclusions: &Exclusions,
@@ -157,6 +159,7 @@ pub fn select_top_paths(
                 is_file: true,
                 size_bytes: 0,
                 modified_unix_ms: 0,
+                name_not_utf8: false,
             };
             let score = rank::score_entry(&entry, &query)
                 .map_or(u32::MAX, |score| u32::try_from(score).unwrap_or(u32::MAX));

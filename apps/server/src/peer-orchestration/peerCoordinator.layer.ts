@@ -6,7 +6,6 @@
  * @module peerCoordinator.layer
  */
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
 
 import { Effect, Layer, Option } from "effect";
 
@@ -36,11 +35,9 @@ import {
   peerCoordinatorKeyDirectory,
   scanPeerHostKeys,
 } from "./peerCoordinator.transport.ts";
-import {
-  makeSelectedPeerOwnerAdapters,
-  type SelectedPeerOwnerSession,
-} from "./peerCoordinator.owner.selected.ts";
-import { DevSshOwnerRuntime } from "../ssh/sshOwnerDevRuntime.ts";
+import { sshOwnerStateDirectory } from "../ssh/sshOwnerProductionClient.launch.ts";
+import { readSshOwnerProductionOwner } from "../ssh/sshOwnerProductionRegistry.ts";
+import { makeProductionPeerOwnerAdapters } from "./peerCoordinator.owner.production.ts";
 import type { PeerPairingDeps } from "./peerPairing.ts";
 
 export interface PeerCoordinatorRegistration {
@@ -59,32 +56,21 @@ export const PeerCoordinatorLive = Layer.effectDiscard(
     const identity = yield* Effect.serviceOption(RemoteBackendIdentityService);
     const engine = yield* OrchestrationEngineService;
     const pairings = yield* PeerPairingRepository;
-    // The selected dev owner session supplies the peer owner ports. Without it
-    // the coordinator still registers, but peer relay, key and host inspection
-    // refuse typed; there is no TypeScript SSH fallback.
-    const devOwner = yield* Effect.serviceOption(DevSshOwnerRuntime);
-    const session = Option.isSome(devOwner) ? devOwner.value.session : undefined;
-    // The owner provisions the key under its own profile state; read the public
-    // sidecar from there instead of auto-provisioning on a status request.
-    const keyDirectory = session
-      ? join(session.fixture.root, "peer-coordinator")
-      : peerCoordinatorKeyDirectory(config.stateDir);
-    const adapters = session
-      ? makeSelectedPeerOwnerAdapters(
-          {
-            targetId: session.targetId,
-            // The admitted session client is the same object the picker owns.
-            withOwner: session.picker.withOwner as unknown as SelectedPeerOwnerSession["withOwner"],
-          },
-          (pairingId) => Effect.runPromise(pairings.get(pairingId)),
-        )
-      : undefined;
+    // U24: the live production owner holds the coordinator key and the host-key
+    // pins; peer relay, key and host inspection go through it and refuse typed
+    // while it is unavailable. There is no TypeScript SSH fallback.
+    const production = makeProductionPeerOwnerAdapters({
+      owner: readSshOwnerProductionOwner,
+      getPairing: (pairingId) => Effect.runPromise(pairings.get(pairingId)),
+    });
+    const keyDirectory = peerCoordinatorKeyDirectory(sshOwnerStateDirectory(config.stateDir));
+    const adapters = production;
     const deps: PeerCoordinatorDeps = {
       coordinatorAuthorityId: Option.isSome(identity) ? identity.value.authority.authorityId : null,
       dispatches: yield* PeerDispatchRepository,
       requests: yield* PeerDispatchRequestRepository,
       pairings,
-      transport: makeSshPeerTransport({ owner: adapters?.relayOwner }),
+      transport: makeSshPeerTransport({ owner: adapters.relayOwner }),
       deliver: makeEnginePeerDeliver(engine),
       callerRuntimeMode: (threadId) =>
         loadPeerChildThread(engine, threadId).pipe(
@@ -106,19 +92,17 @@ export const PeerCoordinatorLive = Layer.effectDiscard(
         coordinator: deps,
         keyDirectory,
         kick: service.kick,
-        ...(adapters
-          ? {
-              peerOwner: adapters.keyOwner,
-              hostKeyOwner: adapters.hostKeyOwner,
-              ensureKey: async (_directory: string) => ({
-                publicKey: {
-                  fingerprint: (await adapters.keyOwner.ensurePeerCoordinatorKey()).fingerprint,
-                },
-              }),
-              scanHostKeys: (host: string, port: number) =>
-                scanPeerHostKeys(adapters.hostKeyOwner, host, port),
-            }
-          : {}),
+        peerOwner: adapters.keyOwner,
+        hostKeyOwner: adapters.hostKeyOwner,
+        ensureKey: async (_directory: string) => ({
+          publicKey: {
+            fingerprint: (await adapters.keyOwner.ensurePeerCoordinatorKey()).fingerprint,
+          },
+        }),
+        scanHostKeys: (host: string, port: number) =>
+          scanPeerHostKeys(adapters.hostKeyOwner, host, port),
+        approvePin: production.approvePin,
+        revokePin: production.revokePin,
       },
     };
     setThreadPeerToolHandler(service);

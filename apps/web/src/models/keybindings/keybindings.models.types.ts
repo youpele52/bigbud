@@ -6,6 +6,9 @@ export interface ShortcutEventLike {
   ctrlKey: boolean;
   shiftKey: boolean;
   altKey: boolean;
+  isComposing?: boolean | undefined;
+  keyCode?: number | undefined;
+  getModifierState?: ((key: string) => boolean) | undefined;
 }
 
 export interface ShortcutMatchContext {

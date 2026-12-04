@@ -4,18 +4,22 @@ package bigbud.ssh_owner.v1;
 
 // This proof opens one preapproved local loopback artifact. Data is carried
 // only on inherited byte pipes, not on this control channel.
-message ProofAgentProxyOpen {
+//
+// Production per-target proxies reuse the same message with both fields empty:
+// the owner selects the installed agent and opens one private mux session over
+// that target's verified master. Any non-empty value is refused in production.
+message AgentProxyOpen {
   string binary_path = 1;
   string sha256 = 2;
 }
 
-message ProofAgentProxyClose {
+message AgentProxyClose {
   bytes lease = 1;
   bool terminate = 2;
   uint32 timeout_ms = 3;
 }
 
-message ProofAgentProxyStatus {
+message AgentProxyStatus {
   bytes lease = 1;
   uint32 pid = 2;
   bool closed = 3;
@@ -25,7 +29,7 @@ message ProofAgentProxyStatus {
 
 // Append-only proof: match the immutable installation bound at owner startup.
 // Relay data remains on the inherited duplex byte channels.
-message ProofClientRelayOpen {
+message ClientRelayOpen {
   string node_binary = 1;
   string node_sha256 = 2;
   string helper_entry = 3;
@@ -33,25 +37,13 @@ message ProofClientRelayOpen {
   string authority_id = 5;
 }
 
-// Private proof only. The worker pin and dedicated identity are startup-bound.
-message ProofPeerRelayOpen {
-  string pairing_id = 1;
-  string grant_id = 2;
-  string worker_authority_id = 3;
-  string host_key_fingerprint = 4;
-  string coordinator_key_fingerprint = 5;
-}
-
 // Opens only the read-only receive-pack advertisement, never a push session.
-message ProofGitAdvertisementOpen {
+message GitAdvertisementOpen {
   string repository_path = 1;
   string source_ref = 2;
   string destination_ref = 3;
   string source_oid = 4;
 }
-
-// Scoped v2 upload-pack negotiation against an empty bare fixture only.
-message ProofGitUploadOpen { string repository_path = 1; }
 
 // Owner-compiled agent management verbs. The caller names only an enum value;
 // the owner selects the program, arguments, working directory and environment,

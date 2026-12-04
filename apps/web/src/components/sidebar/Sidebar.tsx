@@ -7,8 +7,8 @@ import { SidebarAppHeader } from "./SidebarHeader";
 import { SidebarFooterBar } from "./Sidebar.footer";
 import { SidebarNavigation } from "./Sidebar.navigation";
 import { SidebarRemoteWorkspaceDialog } from "./SidebarRemoteWorkspaceDialog";
+import { SidebarRemoteWorkspaceUnlockDialog } from "./SidebarRemoteWorkspaceUnlockDialog";
 import { SidebarProjectEditDialog } from "./SidebarProjectEditDialog";
-import { SidebarUnlockSshKeyDialog } from "./SidebarUnlockSshKeyDialog";
 import { SidebarInyosiraSnoozeDialog } from "./Sidebar.inyosiraSnoozeDialog";
 import { useSidebarState } from "./Sidebar.state";
 
@@ -84,6 +84,7 @@ export default function Sidebar() {
 
           <SidebarRemoteWorkspaceDialog
             mode={s.remoteWorkspaceDialogMode}
+            editingProjectId={s.remoteWorkspaceEditingProjectId}
             open={s.isRemoteWorkspaceDialogOpen}
             draft={s.remoteWorkspaceDraft}
             fieldErrors={s.remoteWorkspaceFieldErrors}
@@ -108,55 +109,7 @@ export default function Sidebar() {
 
           <SidebarInyosiraSnoozeDialog />
 
-          <SidebarUnlockSshKeyDialog
-            open={s.isRemoteWorkspaceUnlockDialogOpen}
-            keyPath={s.remoteWorkspaceUnlockKeyPath}
-            title={
-              s.remoteWorkspaceUnlockMode === "password" ? "Enter SSH password" : "Unlock SSH key"
-            }
-            fieldLabel={
-              s.remoteWorkspaceUnlockMode === "password" ? "SSH password" : "Key passphrase"
-            }
-            placeholder={
-              s.remoteWorkspaceUnlockMode === "password"
-                ? "Enter the SSH password"
-                : "Enter the SSH key passphrase"
-            }
-            submitLabel={s.remoteWorkspaceUnlockMode === "password" ? "Continue" : "Unlock SSH key"}
-            description={
-              s.remoteWorkspaceUnlockMode === "password" ? (
-                <>
-                  bigbud needs the SSH password for{" "}
-                  <span className="break-all font-light">
-                    &quot;{s.remoteWorkspaceUnlockKeyPath}&quot;
-                  </span>{" "}
-                  before it can verify and{" "}
-                  {s.remoteWorkspaceDialogMode === "edit" ? "update" : "add"} this remote workspace.
-                </>
-              ) : (
-                <>
-                  bigbud needs the passphrase for{" "}
-                  <span className="break-all font-light">
-                    &quot;{s.remoteWorkspaceUnlockKeyPath}&quot;
-                  </span>{" "}
-                  before it can verify and{" "}
-                  {s.remoteWorkspaceDialogMode === "edit" ? "update" : "add"} this remote workspace.
-                </>
-              )
-            }
-            secret={s.remoteWorkspaceUnlockPassphrase}
-            error={s.remoteWorkspaceUnlockError}
-            isSubmitting={s.isUnlockingRemoteWorkspaceKey}
-            onOpenChange={(open) => {
-              if (!open) {
-                s.closeRemoteWorkspaceUnlockDialog();
-              }
-            }}
-            onSecretChange={s.setRemoteWorkspaceUnlockPassphrase}
-            onSubmit={() => {
-              void s.submitRemoteWorkspaceUnlock();
-            }}
-          />
+          <SidebarRemoteWorkspaceUnlockDialog state={s} />
         </>
       )}
     </>

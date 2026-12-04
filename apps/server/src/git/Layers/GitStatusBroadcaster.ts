@@ -186,6 +186,7 @@ export const makeGitStatusBroadcaster = Effect.fn("makeGitStatusBroadcaster")(fu
         hasUpstream: details.hasUpstream,
         aheadCount: details.aheadCount,
         behindCount: details.behindCount,
+        lastFetchAt: details.lastFetchAt ?? null,
         pr: null,
       };
       rememberRemote(cwd, remote);

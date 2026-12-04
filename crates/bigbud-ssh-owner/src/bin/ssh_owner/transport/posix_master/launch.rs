@@ -38,6 +38,21 @@ pub(super) fn validate_fixture_for_auth(
     paths::executable(Path::new(SSH))
 }
 
+/// Production master/PTY image admission. Same fences as the fixture minus the
+/// loopback requirement: only the bound system image, the target's own policy
+/// and identity files, no ambient SSH configuration, and only the agent the
+/// target's own config names (U28).
+pub(super) fn validate_production(transport: &Transport) -> Result<Stamp, ErrorCode> {
+    if transport.config.ssh != Path::new(SSH) || transport.agent_refused() {
+        return Err(ErrorCode::ConfigUnsupported);
+    }
+    transport.revalidate_policy()?;
+    transport.identities.apply_to(&mut Command::new(SSH))?;
+    // Revalidate the image binding this owner reported at startup.
+    transport.images.ssh()?;
+    paths::executable(Path::new(SSH))
+}
+
 #[cfg(test)]
 pub(super) fn master_command(
     pinned: &PinnedSsh,
@@ -45,8 +60,31 @@ pub(super) fn master_command(
     host: &str,
     auth_options: &[&str],
 ) -> Command {
-    master_command_for_link(pinned, socket, host, auth_options, false)
+    master_command_for_link(
+        pinned,
+        socket,
+        host,
+        auth_options,
+        false,
+        &KEY_MASTER_KEEPALIVE,
+    )
 }
+
+/// Keepalive of a credential master: 3 unanswered probes 5 s apart. Losing it means
+/// signing in again, so it tolerates a longer stall.
+pub(super) const MASTER_KEEPALIVE: [&str; 2] = ["ServerAliveInterval=5", "ServerAliveCountMax=3"];
+/// Keepalive of a key master: 2 unanswered probes 3 s apart. It reconnects without the
+/// user, and a dead master found fast ends every request hung on it (and so stalls on
+/// the shared owner pipe) sooner.
+pub(super) const KEY_MASTER_KEEPALIVE: [&str; 2] =
+    ["ServerAliveInterval=3", "ServerAliveCountMax=2"];
+
+/// A master's TCP connect (and banner) bound. Shorter than its 10 s ready bound
+/// (`READY_LIMIT`), so a host that drops packets (one behind a VPN, say) fails with OpenSSH's
+/// own `Operation timed out` while the start is still observed, and is reported as unreachable
+/// instead of an unexplained loss. Matches the jump probes' bound; a slow but reachable host
+/// still has the whole bound to answer.
+pub(super) const MASTER_CONNECT_TIMEOUT: &str = "ConnectTimeout=8";
 
 pub(super) fn master_command_for_link(
     pinned: &PinnedSsh,
@@ -54,6 +92,7 @@ pub(super) fn master_command_for_link(
     host: &str,
     auth_options: &[&str],
     forwarded: bool,
+    keepalive: &[&str],
 ) -> Command {
     // First-set-wins: add the master's overrides before the pinned defaults.
     // No -f, no persist and no remote command.
@@ -68,6 +107,11 @@ pub(super) fn master_command_for_link(
         // transport. No proxy command interpreter or shell is invoked.
         command.args(["-o", "ProxyCommand=-"]);
     }
+    // Mux clients never send keepalives of their own: the master's are the only
+    // liveness check for every session riding it. A silently lost master exits
+    // after its keepalive bound and every multiplexed client gets EOF.
+    command.args(keepalive.iter().flat_map(|option| ["-o", *option]));
+    command.args(["-o", MASTER_CONNECT_TIMEOUT]);
     for option in auth_options {
         command.args(["-o", option]);
     }

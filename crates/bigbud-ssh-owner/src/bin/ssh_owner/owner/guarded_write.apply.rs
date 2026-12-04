@@ -2,8 +2,8 @@ use super::{Committed, Empty, Outcome};
 use crate::{
     transport::{Transport, guarded_recipe as recipe},
     v1::{
-        ProofGuardedWriteConflict, ProofWorkspaceGuardedWriteResult,
-        proof_workspace_guarded_write_result::Outcome as ResultOutcome,
+        GuardedWriteConflict, WorkspaceGuardedWriteResult,
+        workspace_guarded_write_result::Outcome as ResultOutcome,
     },
 };
 
@@ -22,7 +22,7 @@ pub(super) fn dispatch(transport: &Transport, verified: &Committed) -> Outcome {
             bytes: &verified.bytes,
         },
     );
-    Outcome::ProofWorkspaceGuardedWriteResult(ProofWorkspaceGuardedWriteResult {
+    Outcome::ProofWorkspaceGuardedWriteResult(WorkspaceGuardedWriteResult {
         outcome: Some(wire_outcome(result)),
     })
 }
@@ -30,14 +30,12 @@ pub(super) fn dispatch(transport: &Transport, verified: &Committed) -> Outcome {
 fn wire_outcome(result: Result<recipe::Outcome, super::ErrorCode>) -> ResultOutcome {
     match result {
         Ok(recipe::Outcome::Saved { sha256, .. }) => ResultOutcome::SavedSha256(sha256.to_vec()),
-        Ok(recipe::Outcome::Conflict(conflict)) => {
-            ResultOutcome::Conflict(ProofGuardedWriteConflict {
-                current_sha256: match conflict {
-                    recipe::Conflict::Hash(sha256) => Some(sha256.to_vec()),
-                    recipe::Conflict::Missing | recipe::Conflict::Changed => None,
-                },
-            })
-        }
+        Ok(recipe::Outcome::Conflict(conflict)) => ResultOutcome::Conflict(GuardedWriteConflict {
+            current_sha256: match conflict {
+                recipe::Conflict::Hash(sha256) => Some(sha256.to_vec()),
+                recipe::Conflict::Missing | recipe::Conflict::Changed => None,
+            },
+        }),
         // The transport only returns an error when it knows it did not spawn.
         Ok(recipe::Outcome::Terminal(_)) | Err(_) => ResultOutcome::Terminal(Empty {}),
         Ok(recipe::Outcome::Unknown) => ResultOutcome::Unknown(Empty {}),

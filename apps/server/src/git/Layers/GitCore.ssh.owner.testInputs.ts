@@ -58,11 +58,11 @@ export const refusedOwnerInputs = (
     },
   ],
   [
-    "standalone upstream probe",
+    "shorthand upstream probe",
     {
       ...statusInput,
       operation: "GitCore.resolveCurrentUpstream",
-      args: ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"],
+      args: ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"],
     },
   ],
   ["unported fetch", { ...statusInput, operation: "GitCore.fetch", args: ["fetch"] }],

@@ -1,6 +1,7 @@
-import { runSshCommand } from "../ssh/sshProcess.ts";
 import type { RemoteAgentCommandRunner } from "./remoteAgentCommand.types.ts";
 import { runRemoteAgentDiagnosedCommand } from "./remoteAgentDiagnostics.ts";
+import { makeRemoteAgentOwnerExec } from "./remoteAgentControl.owner.ts";
+import { remoteAgentOwnerSelection } from "./remoteAgentControl.selection.ts";
 import {
   MAX_REMOTE_AGENT_REGISTRY_BYTES,
   parseRemoteAgentRegistry,
@@ -28,16 +29,23 @@ export function buildRemoteAgentRegistryReadOnlyProbe(): string {
 /** `null` when there is no registry; throws when the registry exists but cannot be parsed. */
 export async function readRemoteAgentRegistryReadOnly(
   executionTargetId: string,
-  run: RemoteAgentCommandRunner = runSshCommand,
+  run?: RemoteAgentCommandRunner,
   timeoutMs = 15_000,
 ): Promise<RemoteAgentRegistry | null> {
-  const { stdout } = await runRemoteAgentDiagnosedCommand(run, "preflight", {
-    executionTargetId,
-    command: "sh",
-    args: ["-c", buildRemoteAgentRegistryReadOnlyProbe()],
-    timeoutMs,
-    maxBufferBytes: MAX_REMOTE_AGENT_REGISTRY_BYTES + 16,
-  });
+  // U25: reads go through the owner's fixed read-only template (15 s); `run` is the
+  // injected command seam only.
+  const { stdout } = !run
+    ? await makeRemoteAgentOwnerExec(
+        remoteAgentOwnerSelection(),
+        executionTargetId,
+      )({ kind: "readOnlyStatus" })
+    : await runRemoteAgentDiagnosedCommand(run, "preflight", {
+        executionTargetId,
+        command: "sh",
+        args: ["-c", buildRemoteAgentRegistryReadOnlyProbe()],
+        timeoutMs,
+        maxBufferBytes: MAX_REMOTE_AGENT_REGISTRY_BYTES + 16,
+      });
   return stdout.trim() === "absent" ? null : parseRemoteAgentRegistry(stdout);
 }
 

@@ -2,6 +2,7 @@ import type { ThreadId } from "@bigbud/contracts";
 
 import { readNativeApi } from "../../rpc/nativeApi";
 import { useTerminalStateStore } from "../../stores/terminal";
+import { runningTerminalsSummary } from "../terminal/RunningTerminalList.logic";
 import { isTerminalBusy, requestTerminalClose } from "../terminal/terminalCloseGuard";
 import { closeTerminalConfirmed } from "../terminal/terminalLifecycle.operations";
 import { useTerminalCloseConfirmationStore } from "../../stores/terminal/terminalCloseConfirmation.store";
@@ -50,24 +51,37 @@ export function closeIdleProjectTerminals(targets: ReadonlyArray<TerminalTarget>
     if (!isTerminalBusy(target.threadId, target.terminalId)) closeNow(target);
 }
 
+/** Remote shells running in the background, stopped as one batch after the same confirmation. */
+export interface BackgroundTerminalBatch {
+  readonly count: number;
+  readonly busyLabels: ReadonlyArray<string>;
+  readonly stopAll: () => void;
+}
+
 /**
- * "Close all": always asks once for the whole batch, naming the terminals still running, then
- * closes each without a per-terminal prompt.
+ * "Close all": always asks once for the whole batch (open panes and background shells), naming
+ * the terminals still running, then closes each without a per-terminal prompt.
  */
 export function closeAllProjectTerminals(
   targets: ReadonlyArray<TerminalTarget>,
   busyLabels: ReadonlyArray<string>,
+  background?: BackgroundTerminalBatch,
 ): void {
-  if (targets.length === 0) return;
-  const count = targets.length;
+  const hidden = background?.count ?? 0;
+  const count = targets.length + hidden;
+  if (count === 0) return;
   const noun = count === 1 ? "terminal" : "terminals";
-  const running =
-    busyLabels.length === 0
-      ? "None are running a process."
-      : `${busyLabels.length} ${busyLabels.length === 1 ? "is" : "are"} still running (${busyLabels.join(", ")}).`;
+  const running = runningTerminalsSummary([...busyLabels, ...(background?.busyLabels ?? [])]);
+  const split = hidden > 0 ? `${targets.length} open, ${hidden} in background. ` : "";
+  const effect =
+    hidden === 0
+      ? "Closing stops them and deletes their history."
+      : targets.length === 0
+        ? "Closing stops their shells on the server."
+        : "Closing stops them all; open panes also lose their history.";
   useTerminalCloseConfirmationStore.getState().request({
     title: `Close all ${count} ${noun}?`,
-    description: `${running} Closing stops them and deletes their history.`,
+    description: `${split}${running} ${effect}`,
     confirmLabel: "Close all",
     watch: null,
     close: () => {
@@ -75,6 +89,7 @@ export function closeAllProjectTerminals(
       const live = useTerminalLivenessStore.getState().byThreadId;
       for (const target of targets)
         if (live[target.threadId]?.[target.terminalId] !== undefined) closeNow(target);
+      if (hidden > 0) background?.stopAll();
     },
   });
 }

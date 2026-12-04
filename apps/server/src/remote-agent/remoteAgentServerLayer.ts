@@ -1,9 +1,7 @@
 import { Layer, ServiceMap } from "effect";
 
-import type { DevSshOwnerRuntime } from "../ssh/sshOwnerDevRuntime.ts";
 import { makeShellRunnerLayer } from "./remoteAgentServerLayer.shell.ts";
-import { isDevSshOwnerSelected } from "../ssh/sshOwnerDevMode.ts";
-import { makeSelectedDevGitLayer } from "../git/Layers/GitCore.ssh.selected.ts";
+import { makeSshOwnerGitLayer } from "../git/Layers/GitCore.ssh.selected.ts";
 import { RemoteAgentGitOwnership } from "./remoteAgentGit.ts";
 import type { RemoteAgentPtyResolver } from "./remoteAgentPtyAdapter.ts";
 import {
@@ -27,8 +25,6 @@ import {
   WorkspaceRuntimeLayerLive,
   makeWorkspaceRuntimeLayer,
 } from "../workspace-runtime/Layers/WorkspaceRuntime.ts";
-import { runSshCommand } from "../ssh/sshProcess.ts";
-import { runRemoteAgentDiagnosedCommand } from "./remoteAgentDiagnostics.ts";
 import { remoteAgentAdmission } from "./remoteAgentAdmission.ts";
 import { RemoteAgentRuntimeBindingsLive } from "../persistence/Layers/RemoteAgentRuntimeBindings.ts";
 import type { ServerRemoteAgentRuntimeSummary } from "@bigbud/contracts/server/server.ts";
@@ -44,6 +40,8 @@ import { RemoteAgentRestartService } from "./remoteAgentRestart.types.ts";
 import { remoteAgentOwners } from "./remoteAgentOwners.ts";
 import { makeRemoteAgentInstaller } from "./remoteAgentServerLayer.installer.ts";
 import { remoteAgentInstallOperationsLayer } from "./remoteAgentInstall.operation.live.ts";
+import { makeRemoteAgentIdentityProbe } from "./remoteAgentServerLayer.identity.ts";
+import { RemoteAgentTransferProxy } from "./remoteAgentTransferProxy.ts";
 
 export { makeRemoteAgentInstaller };
 
@@ -330,19 +328,14 @@ export function makeRemoteAgentServerServices(
  * Default live composition for remote projects. The per-project target transport
  * selects the managed agent or the direct SSH implementation at operation time.
  */
-export function makeConfiguredRemoteAgentLayers<E = never, R = never>(
-  devOwner?: Layer.Layer<DevSshOwnerRuntime, E, R>,
-) {
+export function makeConfiguredRemoteAgentLayers() {
   const configuration = resolveRemoteAgentConfiguration();
   const composition = getConfiguredRemoteAgentComposition();
   if (!composition) {
     return {
       services: Layer.mergeAll(
-        makeSelectedDevGitLayer(devOwner),
+        makeSshOwnerGitLayer(),
         Layer.succeed(RemoteAgentGitOwnership, "external"),
-        // Preserve the previous no-composition behavior outside the selected
-        // development domain; selected direct shell authority needs the owner.
-        ...(isDevSshOwnerSelected() ? [makeShellRunnerLayer(devOwner)] : []),
       ),
       workspace: WorkspaceRuntimeLayerLive,
       ptyResolver: undefined as RemoteAgentPtyResolver | undefined,
@@ -356,28 +349,22 @@ export function makeConfiguredRemoteAgentLayers<E = never, R = never>(
     pool: composition.pool,
     beginRetirement: (executionTargetId, generation) =>
       composition.pool.beginRetirement(executionTargetId, generation),
-    runIdentityProbe: async (executionTargetId, command) => {
-      const presence = await runRemoteAgentDiagnosedCommand(runSshCommand, "check", {
-        executionTargetId,
-        command: "sh",
-        args: ["-lc", command],
-        timeoutMs: 30_000,
-        maxBufferBytes: 1024,
-      });
-      return presence.stdout;
-    },
+    runIdentityProbe: makeRemoteAgentIdentityProbe(configuration.binaryPath!),
   });
   const services = Layer.mergeAll(
     composition.managed ? RemoteAgentRuntimeBindingsLive : Layer.empty,
     Layer.succeed(RemoteAgentGitOwnership, composition.managed ? "managed" : "external"),
     Layer.succeed(RemoteWorkspaceRuntime, composition.workspaceRuntime),
-    makeSelectedDevGitLayer(devOwner, composition.gitExecutor),
-    makeShellRunnerLayer(devOwner, composition.shellRunner),
+    makeSshOwnerGitLayer(composition.gitExecutor),
+    makeShellRunnerLayer(composition.shellRunner),
     Layer.succeed(RemoteAgentHealthService, health),
     Layer.succeed(RemoteAgentInstallerService, installer),
     remoteAgentInstallOperationsLayer({ installer, updateCoordinator, pool: composition.pool }),
     Layer.succeed(RemoteAgentUpdateCoordinator, updateCoordinator),
     Layer.succeed(RemoteAgentRestartService, restart),
+    Layer.succeed(RemoteAgentTransferProxy, {
+      openDedicated: composition.openDedicatedTransferProxy,
+    }),
   );
   return {
     services,

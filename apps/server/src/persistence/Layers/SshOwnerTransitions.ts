@@ -86,6 +86,25 @@ const transitionDigest = (input: SshOwnerTransition) => {
     .digest("hex");
 };
 
+const readHydration = Effect.fn("readSshOwnerHydration")(function* (
+  connection: Connection,
+  writerEpoch: string,
+): Effect.fn.Return<Hydration, Error | SqlError> {
+  const disconnectedTargets = yield* execute<DisconnectFlag>(
+    connection,
+    `SELECT target_id AS targetId, disconnected_at AS disconnectedAt
+     FROM remote_execution_target_disconnects ORDER BY target_id`,
+  );
+  const sequences = yield* execute<TargetSequence>(
+    connection,
+    "SELECT target_id AS targetId, seq FROM ssh_target_transition ORDER BY target_id",
+  );
+  if (sequences.some(({ seq }) => seq === 0 || !isSequence(seq))) {
+    return yield* Effect.fail(new Error("Invalid stored SSH owner transition sequence"));
+  }
+  return { kind: "hydrated", writerEpoch, disconnectedTargets, sequences };
+});
+
 /** Privileged operation: only the external ownership-lock holder may call this, with admission closed. */
 export const rotateSshOwnerWriterAndHydrate = Effect.fn("rotateSshOwnerWriterAndHydrate")(
   function* (sql: SqlClient.SqlClient, expectedPreviousEpoch: string | null) {
@@ -106,29 +125,32 @@ export const rotateSshOwnerWriterAndHydrate = Effect.fn("rotateSshOwnerWriterAnd
               [writerEpoch, expectedPreviousEpoch],
             );
         if (!installed) return { kind: "epochMismatch" };
-
-        const disconnectedTargets = yield* execute<DisconnectFlag>(
-          connection,
-          `SELECT target_id AS targetId, disconnected_at AS disconnectedAt
-           FROM remote_execution_target_disconnects ORDER BY target_id`,
-        );
-        const sequences = yield* execute<TargetSequence>(
-          connection,
-          "SELECT target_id AS targetId, seq FROM ssh_target_transition ORDER BY target_id",
-        );
-        if (sequences.some(({ seq }) => seq === 0 || !isSequence(seq))) {
-          return yield* Effect.fail(new Error("Invalid stored SSH owner transition sequence"));
-        }
-        return {
-          kind: "hydrated",
-          writerEpoch: installed.writerEpoch,
-          disconnectedTargets,
-          sequences,
-        };
+        return yield* readHydration(connection, installed.writerEpoch);
       }),
     );
   },
 );
+
+/**
+ * Hydrates under an epoch this writer already installed, without rotating it, so
+ * takeover, admission and every later request share one epoch. A different stored
+ * epoch (another writer's compare-and-swap) is `epochMismatch`.
+ */
+export const hydrateSshOwnerWriter = Effect.fn("hydrateSshOwnerWriter")(function* (
+  sql: SqlClient.SqlClient,
+  writerEpoch: string,
+) {
+  return yield* withImmediateTransaction(sql, (connection) =>
+    Effect.gen(function* (): Effect.fn.Return<Hydration, Error | SqlError> {
+      const [writer] = yield* execute<WriterRow>(
+        connection,
+        "SELECT writer_epoch AS writerEpoch FROM ssh_owner_writer WHERE singleton = 1",
+      );
+      if (!writer || writer.writerEpoch !== writerEpoch) return { kind: "epochMismatch" };
+      return yield* readHydration(connection, writerEpoch);
+    }),
+  );
+});
 
 /** Private persistence adapter; callers must only publish effects for a newly committed transition. */
 export const applySshOwnerTransition = Effect.fn("applySshOwnerTransition")(function* (

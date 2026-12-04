@@ -10,6 +10,7 @@ pub const MAX_LIVE_PTYS_CEILING: u32 = 40;
 pub const DEFAULT_MAX_LIVE_PTYS: u32 = 24;
 /// Debug builds only: replaces the idle timeout of every applied policy, so real-process tests
 /// can watch the warning and the close (plan Q1). The warning lead becomes at most half of it.
+#[cfg(debug_assertions)]
 pub const IDLE_OVERRIDE_ENV: &str = "BIGBUD_DEBUG_TERMINAL_IDLE_MS";
 /// The shortest debug idle timeout honoured.
 pub const MIN_DEBUG_IDLE_MS: u64 = 1_000;

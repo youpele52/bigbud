@@ -5,6 +5,7 @@ import type {
 
 import type { DesktopSupervisorDeliverySession } from "./desktopSupervisorDelivery.session.ts";
 import { inspectCompleteReplay } from "./desktopSupervisorDelivery.session.replay.ts";
+import { DESKTOP_SUPERVISOR_REPLAY_BUDGETS } from "./desktopSupervisorConfig.ts";
 import { DesktopSupervisorProtocolError } from "./desktopSupervisorProtocol.ts";
 
 export async function acknowledgeProjectionBaseline(
@@ -45,6 +46,7 @@ export async function acknowledgeProjectionBaseline(
     const inspection = await inspectCompleteReplay({
       acknowledgedSequence: input.appliedProjectionSequence,
       readReplay: session.readReplay,
+      budget: DESKTOP_SUPERVISOR_REPLAY_BUDGETS[session.route],
     });
     if (
       session.closed ||

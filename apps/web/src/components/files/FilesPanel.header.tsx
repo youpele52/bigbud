@@ -1,4 +1,4 @@
-import { FolderLibraryIcon } from "@hugeicons/core-free-icons";
+import { Folder03Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { ComponentProps, ReactNode } from "react";
 
@@ -50,7 +50,7 @@ export function FilesPanelHeader({
                     size="icon-xs"
                   >
                     <HugeiconsIcon
-                      icon={FolderLibraryIcon}
+                      icon={Folder03Icon}
                       size={16}
                       strokeWidth={1.5}
                       className="size-4"

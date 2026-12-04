@@ -1,3 +1,4 @@
+import { TERMINAL_AGENT_HOOKS_SCHEMA } from "./remoteAgentProtocol.codec.terminalAgent.ts";
 import type { RemoteAgentFrame } from "./remoteAgentProtocol.ts";
 import type { RemoteAgentPtyLifecycleFrame } from "./remoteAgentProtocol.ptyLifecycle.ts";
 import {
@@ -20,6 +21,7 @@ export const PTY_CREATE_REQUEST_LIFECYCLE_FIELDS: TableSchema = [
   [18, "threadId", "string"],
   [19, "paneId", "string"],
   [20, "paneKind", "string"],
+  [30, "agentHooks", { optionalMessage: TERMINAL_AGENT_HOOKS_SCHEMA }],
 ];
 export const PTY_CREATE_RESPONSE_LIMIT_FIELDS: TableSchema = [
   [8, "limit", "uint"],

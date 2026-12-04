@@ -3,7 +3,7 @@ package bigbud.ssh_owner.v1;
 
 message Empty {}
 
-message ProofWorkspaceWrite {
+message WorkspaceWrite {
   string workspace_root = 1;
   string relative_path = 2;
   // The isolated proof limits content to 48 KiB within the control frame.
@@ -12,13 +12,14 @@ message ProofWorkspaceWrite {
 }
 
 // Exclusive publication into an existing parent. Never interpret as overwrite.
-message ProofWorkspaceCreate {
+message WorkspaceCreate {
   string workspace_root = 1;
   string relative_path = 2;
   bytes contents = 3; // At most 48 KiB, including empty.
+  bool transfer_stage = 4;
 }
 
-message ProofWorkspaceCreateResult {
+message WorkspaceCreateResult {
   oneof outcome {
     Empty created = 1;
     Empty already_exists = 2;
@@ -28,19 +29,22 @@ message ProofWorkspaceCreateResult {
 // Folder creation and permanent entry deletion for the exact bound workspace
 // root. Paths are relative components: no traversal, NUL, drive prefix or
 // symlink component is admitted. The parent must already exist.
-message ProofWorkspaceCreateDirectory {
+message WorkspaceCreateDirectory {
   string workspace_root = 1;
   string relative_path = 2;
+  bool transfer_stage = 3;
 }
 
-message ProofWorkspaceDeleteEntry {
+message WorkspaceDeleteEntry {
   string workspace_root = 1;
   string relative_path = 2;
   // The kind the user confirmed. A different real entry is refused.
   bool expected_directory = 3;
+  // Set only by internal transfer cleanup for one validated `.bigbud-xfer-<32hex>` stage.
+  bool transfer_stage = 4;
 }
 
-message ProofWorkspaceEntryMutation {
+message WorkspaceEntryMutation {
   oneof outcome {
     Empty created = 1;
     Empty already_exists = 2;
@@ -52,35 +56,35 @@ message ProofWorkspaceEntryMutation {
 // Unguarded overwrite staged in contiguous bounded chunks. The owner holds at
 // most 512 KiB for one draft and dispatches exactly one bounded mutating write
 // on commit. A missing acknowledgement is unknown and is never replayed.
-message ProofWorkspaceWriteBinding {
+message WorkspaceWriteBinding {
   string operation_id = 1;
   string workspace_root = 2;
   string relative_path = 3;
   optional uint32 body_bytes = 4; // Required, including for an empty body; at most 512 KiB.
 }
 
-message ProofWorkspaceWriteBegin {
-  ProofWorkspaceWriteBinding binding = 1;
+message WorkspaceWriteBegin {
+  WorkspaceWriteBinding binding = 1;
 }
 
-message ProofWorkspaceWriteChunk {
-  ProofWorkspaceWriteBinding binding = 1;
+message WorkspaceWriteChunk {
+  WorkspaceWriteBinding binding = 1;
   bytes lease = 2; // Exactly 40 opaque bytes.
   uint32 offset = 3;
   bytes data = 4; // Nonempty; at most 48 KiB.
 }
 
-message ProofWorkspaceWriteCommit {
-  ProofWorkspaceWriteBinding binding = 1;
+message WorkspaceWriteCommit {
+  WorkspaceWriteBinding binding = 1;
   bytes lease = 2;
 }
 
-message ProofWorkspaceWriteAbort {
-  ProofWorkspaceWriteBinding binding = 1;
+message WorkspaceWriteAbort {
+  WorkspaceWriteBinding binding = 1;
   bytes lease = 2;
 }
 
-message ProofWorkspaceWriteStage {
+message WorkspaceWriteStage {
   oneof outcome {
     bytes begun = 1; // Exactly 40 opaque bytes.
     uint32 chunk_accepted = 2; // Next contiguous offset.
@@ -91,7 +95,7 @@ message ProofWorkspaceWriteStage {
 
 // Private direct-workspace fixture only. Each packet has a fresh request ID
 // and a canonical operand-bound grant; operation_id is stable across packets.
-message ProofWorkspaceGuardedWriteBinding {
+message WorkspaceGuardedWriteBinding {
   string operation_id = 1;
   string workspace_root = 2;
   string relative_path = 3;
@@ -100,28 +104,28 @@ message ProofWorkspaceGuardedWriteBinding {
   optional uint32 body_bytes = 6; // Required, including for an empty body; at most 512 KiB.
 }
 
-message ProofWorkspaceGuardedWriteBegin {
-  ProofWorkspaceGuardedWriteBinding binding = 1;
+message WorkspaceGuardedWriteBegin {
+  WorkspaceGuardedWriteBinding binding = 1;
 }
 
-message ProofWorkspaceGuardedWriteChunk {
-  ProofWorkspaceGuardedWriteBinding binding = 1;
+message WorkspaceGuardedWriteChunk {
+  WorkspaceGuardedWriteBinding binding = 1;
   bytes lease = 2; // Exactly 40 opaque bytes.
   uint32 offset = 3;
   bytes data = 4; // Nonempty; at most 48 KiB.
 }
 
-message ProofWorkspaceGuardedWriteCommit {
-  ProofWorkspaceGuardedWriteBinding binding = 1;
+message WorkspaceGuardedWriteCommit {
+  WorkspaceGuardedWriteBinding binding = 1;
   bytes lease = 2;
 }
 
-message ProofWorkspaceGuardedWriteAbort {
-  ProofWorkspaceGuardedWriteBinding binding = 1;
+message WorkspaceGuardedWriteAbort {
+  WorkspaceGuardedWriteBinding binding = 1;
   bytes lease = 2;
 }
 
-message ProofWorkspaceGuardedWriteStage {
+message WorkspaceGuardedWriteStage {
   oneof outcome {
     bytes begun = 1; // Exactly 40 opaque bytes.
     uint32 chunk_accepted = 2; // Next contiguous offset.
@@ -132,20 +136,144 @@ message ProofWorkspaceGuardedWriteStage {
 
 // Disposable proof only. The coordinator must commit durable intent before
 // requesting APPLY. Unlike validation-only COMMIT, APPLY can mutate the host.
-message ProofWorkspaceGuardedWriteApply {
-  ProofWorkspaceGuardedWriteBinding binding = 1;
+message WorkspaceGuardedWriteApply {
+  WorkspaceGuardedWriteBinding binding = 1;
   bytes lease = 2;
 }
 
-message ProofGuardedWriteConflict {
+message GuardedWriteConflict {
   optional bytes current_sha256 = 1; // Exactly 32 bytes when known; absent on missing/changed.
 }
 
-message ProofWorkspaceGuardedWriteResult {
+message WorkspaceGuardedWriteResult {
   oneof outcome {
     bytes saved_sha256 = 1; // Exactly 32 raw bytes, equal to attempted_sha256.
-    ProofGuardedWriteConflict conflict = 2;
+    GuardedWriteConflict conflict = 2;
     Empty terminal = 3; // Definitively did not publish.
     Empty unknown = 4; // May have published; never replay APPLY.
   }
+}
+
+// W2 T-files session-FS verbs (production). Each names the request's own root
+// and one root-relative entry; the owner's path walk refuses a symlink anywhere
+// on it and never follows one. No command, argv or environment is sent.
+
+// Request 122 `workspace_entry_info`: lstat of one entry (the root itself when
+// `relative_path` is empty). Reply 73.
+message WorkspaceEntryInfoRequest {
+  string workspace_root = 1;
+  string relative_path = 2;
+}
+
+// Reply 73. `kind`: 1 missing, 2 regular file, 3 directory, 4 other. Times are
+// milliseconds since the Unix epoch; birth time falls back to ctime.
+message WorkspaceEntryInfo {
+  uint32 kind = 1;
+  uint64 size = 2;
+  uint64 mtime_ms = 3;
+  uint64 birthtime_ms = 4;
+}
+
+// Request 123 `workspace_rename`: within one root; the destination must not
+// exist unless `replace` is set. With `replace`, an existing regular-file
+// destination is replaced by one atomic rename(2) (never copy+delete); a
+// directory destination is refused. Reply 74.
+message WorkspaceRenameRequest {
+  string workspace_root = 1;
+  string relative_path = 2;
+  string destination_path = 3;
+  bool replace = 4;
+}
+
+// Request 124 `workspace_append`: at most 48 KiB to an existing regular file.
+// Reply 74. A missing acknowledgement is `outcome_unknown`; never replay.
+message WorkspaceAppendRequest {
+  string workspace_root = 1;
+  string relative_path = 2;
+  bytes contents = 3;
+}
+
+// Reply 74. `result`: 1 done, 2 source not found, 3 destination exists, 4 not
+// a regular file.
+message WorkspaceEntryChange {
+  uint32 result = 1;
+}
+
+// E4c patch saves over Direct SSH (Request 220 `workspace_patch`, Reply 120), the same steps
+// as the remote agent's `WritePatchRequest`. The client declares ordered edits against the
+// base it read; the inserted bytes arrive in parts of at most 48 KiB, which the owner sends to
+// the host in 1 MiB parts appended to `.bigbud-upload-<id>.payload` beside the target. Compose
+// steps build `.bigbud-upload-<id>.stage` on the host (bounded per step, each a short fixed
+// recipe), the final step checks its SHA-256, and `commit` applies D13: the target must still
+// hash to the base, then the stage takes its mode and group and replaces it by rename(2), and
+// the folder is synced. Paths reach the host only as quoted arguments walked by PATH_WALK.
+message WorkspacePatchEdit {
+  uint64 offset = 1;
+  uint64 delete_length = 2;
+  uint64 insert_length = 3;
+}
+
+message WorkspacePatchRequest {
+  string workspace_root = 1;
+  string relative_path = 2;
+  // 1 begin, 2 part, 3 compose, 4 commit, 5 status, 6 abort.
+  uint32 step = 3;
+  // 16 bytes, issued by `begin`. A `begin` naming one re-attaches to the host's staged
+  // inserted bytes when it was issued for this binding (after a reconnect or owner restart).
+  bytes upload_id = 4;
+  // Begin only: the binding. Hashes are 32 raw bytes.
+  bytes base_sha256 = 5;
+  uint64 base_size = 6;
+  bytes result_sha256 = 7;
+  uint64 result_size = 8;
+  repeated WorkspacePatchEdit edits = 9;
+  // Part only: where `data` (1..48 KiB) starts in the inserted bytes; at most what is held.
+  uint64 offset = 10;
+  bytes data = 11;
+  bool transfer_stage = 12;
+}
+
+// Why a step refused. Nothing was published by any refusal except `OUTCOME_UNKNOWN`, which
+// only `commit` reports (the rename may have happened; read back, never commit again).
+enum WorkspacePatchRefusal {
+  WORKSPACE_PATCH_REFUSAL_NONE = 0;
+  // The target is missing or no longer holds the base (`current_sha256` when known).
+  WORKSPACE_PATCH_REFUSAL_CONFLICT = 1;
+  WORKSPACE_PATCH_REFUSAL_INSUFFICIENT_SPACE = 2;
+  // D16: a rename would split the hard link.
+  WORKSPACE_PATCH_REFUSAL_HARD_LINKED = 3;
+  WORKSPACE_PATCH_REFUSAL_FILE_NOT_WRITABLE = 4;
+  WORKSPACE_PATCH_REFUSAL_FOLDER_NOT_WRITABLE = 5;
+  // An ACL or extended attributes a rename would drop.
+  WORKSPACE_PATCH_REFUSAL_EXTENDED_ATTRIBUTES = 6;
+  // Another user's file, or a group the stage can't take: a rename would change it.
+  WORKSPACE_PATCH_REFUSAL_FOREIGN_OWNER = 7;
+  // The owner or host no longer holds this upload: begin again (re-attach or fresh).
+  WORKSPACE_PATCH_REFUSAL_UPLOAD_UNKNOWN = 8;
+  // The part starts past what is held; `received` says where to resume.
+  WORKSPACE_PATCH_REFUSAL_OUT_OF_ORDER = 9;
+  // The edits applied to the base don't produce the declared result.
+  WORKSPACE_PATCH_REFUSAL_PATCH_MISMATCH = 10;
+  // The host has no SHA-256 tool, `df` or `stat` the recipes need.
+  WORKSPACE_PATCH_REFUSAL_HOST_TOOL_UNAVAILABLE = 11;
+  WORKSPACE_PATCH_REFUSAL_OUTCOME_UNKNOWN = 12;
+  WORKSPACE_PATCH_REFUSAL_NOT_REGULAR = 13;
+  // Another save holds this file's lock.
+  WORKSPACE_PATCH_REFUSAL_BUSY = 14;
+  WORKSPACE_PATCH_REFUSAL_INVALID = 15;
+  // E4c second review: every upload slot of the target holds a live save.
+  WORKSPACE_PATCH_REFUSAL_TOO_MANY_SAVES = 16;
+}
+
+message WorkspacePatchState {
+  bytes upload_id = 1;
+  // 1 uploading, 2 composing, 3 composed, 4 committed, 5 aborted.
+  uint32 state = 2;
+  // Inserted bytes held (sent to the host or buffered by the owner): resume here.
+  uint64 received = 3;
+  uint64 composed = 4;
+  WorkspacePatchRefusal refusal = 5;
+  bytes current_sha256 = 6;
+  // Committed: the SHA-256 of the bytes now on disk.
+  bytes result_sha256 = 7;
 }

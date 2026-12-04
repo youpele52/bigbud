@@ -72,6 +72,10 @@ fn running(pid: i32) -> bool {
 #[cfg(target_os = "linux")]
 #[test]
 fn sigterm_reaps_job_control_children() {
+    // The job runs under bash; a host without it (Alpine) can't run this check.
+    if !std::path::Path::new("/bin/bash").exists() {
+        return;
+    }
     let mut rig = Rig::new("signal-job-control", None);
     let (mut terminal, _) = rig.connect();
     rig.open(&mut terminal);

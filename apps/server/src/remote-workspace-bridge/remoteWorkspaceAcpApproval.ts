@@ -1,3 +1,4 @@
+import { isWithinRemoteWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 import { posix } from "node:path";
 import { randomUUID } from "node:crypto";
 
@@ -10,6 +11,7 @@ import {
   type AcpCommandApproval,
   type AcpOwnerCommand,
 } from "./remoteWorkspaceAcpTerminal.owner.ts";
+import { isAdmissibleAcpShellText } from "./remoteWorkspaceAcpTerminal.owner.command.ts";
 
 export const ACP_APPROVAL_TTL_MS = 60_000;
 
@@ -20,6 +22,8 @@ export interface AcpTerminalApprovalRequest {
   readonly sessionEpoch: number;
   readonly acpSessionId: string;
   readonly cwd: string;
+  /** U21: the exact command text for the ACP shell grant; absent for the fixed `pwd`. */
+  readonly command?: string;
 }
 
 export interface AcpTerminalApprovalProducer {
@@ -58,7 +62,7 @@ export function makeAcpTerminalApprovalProducer(options: {
 }): AcpTerminalApprovalProducer {
   const now = options.now ?? Date.now;
   const ttlMs = options.ttlMs ?? ACP_APPROVAL_TTL_MS;
-  if (!canonicalAbsolute(options.workspaceRoot) || options.workspaceRoot === "/") {
+  if (!canonicalAbsolute(options.workspaceRoot)) {
     throw new AcpTerminalOwnerError("unsupported-cwd");
   }
   return {
@@ -70,10 +74,12 @@ export function makeAcpTerminalApprovalProducer(options: {
         !Number.isSafeInteger(request.sessionEpoch) ||
         request.sessionEpoch < 0 ||
         !canonicalAbsolute(request.cwd) ||
-        (request.cwd !== options.workspaceRoot &&
-          !request.cwd.startsWith(`${options.workspaceRoot}/`))
+        !isWithinRemoteWorkspaceRoot(options.workspaceRoot, request.cwd)
       ) {
         throw new AcpTerminalOwnerError("unsupported-cwd");
+      }
+      if (request.command !== undefined && !isAdmissibleAcpShellText(request.command)) {
+        throw new AcpTerminalOwnerError("unsupported-command");
       }
       const identity: AcpApprovalIdentity = {
         requestId: request.requestId,
@@ -87,7 +93,9 @@ export function makeAcpTerminalApprovalProducer(options: {
         executionTargetId: options.targetId,
         workspaceRoot: options.workspaceRoot,
         cwd: request.cwd,
-        operation: "print-working-directory",
+        ...(request.command === undefined
+          ? { operation: "print-working-directory" as const }
+          : { operation: "shell-command" as const, command: request.command }),
         expiresAt: now() + ttlMs,
         generation: options.generation(),
       };

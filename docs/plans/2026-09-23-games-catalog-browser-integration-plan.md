@@ -1,9 +1,11 @@
 # Games catalog and in-app browser integration
 
+> **Status: Implemented** (28 November 2026). The Games catalog and browser flow landed in `408f39f64c` (24 September 2026), using `packages/shared/src/games.ts` (which includes Retro Games). Later additions include `c17c28d0f2`.
+
 **Date:** 23 September, 2026
 **Created:** 23 September, 2026, 23:12 SAST (UTC+02:00)
 **Last modified:** 24 September, 2026, updated for Retro Games catalog addition
-**Status:** Ready for implementation (24 September refinement incorporated)
+**Earlier status:** Ready for implementation (24 September refinement incorporated)
 **Owner:** Planning agent
 **Project root:** `/Users/youpele/DevWorld/bigbud`
 **Inspected revision:** `dev` at `8389575de327b436c12416f87e457ba983c4b636` (`Fixed: Made terminal harness icons follow the active pane`)

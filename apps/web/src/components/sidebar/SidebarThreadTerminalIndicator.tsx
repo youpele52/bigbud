@@ -8,6 +8,10 @@ import {
   useTerminalLivenessStore,
 } from "../../stores/terminal/terminalLiveness.store";
 import {
+  useThreadHasAgentWorking,
+  useThreadNeedsAgentApproval,
+} from "../../stores/terminal/terminalAgentStatus.store";
+import {
   hasPendingIdleWarning,
   livenessForThreadPanes,
   TERMINAL_LIVENESS_REFRESH_MS,
@@ -25,10 +29,20 @@ function useLivenessRefresh(ticking: boolean): void {
   }, [ticking]);
 }
 
+const AGENT_APPROVAL_STATUS: TerminalStatusIndicator = {
+  label: "Terminal agent needs approval",
+  colorClass: "text-warning",
+  pulse: true,
+};
+const AGENT_WORKING_STATUS: TerminalStatusIndicator = {
+  label: "Terminal agent working",
+  colorClass: "text-info-foreground",
+  pulse: true,
+};
+
 /**
- * The row's terminal glyph. Finished terminal work (`finished`, in Needs you) keeps priority;
- * otherwise it shows the thread's live terminals from the server inventory (plan §11.2), limited
- * to the thread's panes when it has any.
+ * The row's terminal glyph. Agent approval and verified work win across all panes; then finished
+ * terminal work (`finished`, in Needs you), followed by live terminal inventory (plan §11.2).
  */
 export function SidebarThreadTerminalIndicator({
   threadId,
@@ -44,10 +58,16 @@ export function SidebarThreadTerminalIndicator({
     useShallow((state) => selectThreadSurfacePanes(state, threadId)),
   );
   const liveness = livenessForThreadPanes(threadLiveness, panes);
+  const needsApproval = useThreadNeedsAgentApproval(threadId);
+  const agentWorking = useThreadHasAgentWorking(threadId);
   // Read on every render; the refresh only schedules renders while a countdown is visible.
   const now = Date.now();
   useLivenessRefresh(finished === null && hasPendingIdleWarning(liveness, now));
-  const status = finished ?? terminalStatusFromLiveness(liveness, now);
+  const status =
+    (needsApproval ? AGENT_APPROVAL_STATUS : null) ??
+    (agentWorking ? AGENT_WORKING_STATUS : null) ??
+    finished ??
+    terminalStatusFromLiveness(liveness, now);
   if (!status) return null;
   return (
     <span

@@ -1,9 +1,13 @@
+#[cfg(unix)]
 use std::ffi::OsStr;
 #[cfg(not(unix))]
 use std::fs;
+#[cfg(unix)]
 use std::path::Path;
 
+#[cfg(unix)]
 use super::path::validate_relative_path;
+use super::transfer_visibility::is_transfer_stage_name;
 use super::{WorkspaceError, WorkspaceRoot, map_io};
 
 pub const MAX_DIRECTORY_ENTRIES: usize = 10_000;
@@ -21,6 +25,9 @@ pub struct DirectoryEntry {
     pub is_file: bool,
     pub size_bytes: u64,
     pub modified_unix_ms: u64,
+    /// The name is not valid UTF-8: `path` ends in its lossless escape (see
+    /// [`crate::workspace::names::display_name`]), which no read or write accepts, so it is read only.
+    pub name_not_utf8: bool,
 }
 
 impl WorkspaceRoot {
@@ -84,7 +91,7 @@ fn list_directory_unix(
             break;
         }
         let name = unsafe { CStr::from_ptr((*entry).d_name.as_ptr()) }.to_bytes();
-        if name == b"." || name == b".." {
+        if name == b"." || name == b".." || is_transfer_stage_name(name) {
             continue;
         }
         if visited_entries >= MAX_DIRECTORY_ENTRIES {
@@ -117,13 +124,25 @@ fn list_directory_unix(
                 SymlinkPolicy::Skip => continue,
             }
         }
-        let path = relative_entry_path(&parent, OsStr::from_bytes(name))?;
+        let (path, name_not_utf8) = match std::str::from_utf8(name) {
+            // A backslash is part of a Unix name; it is never rewritten to `/` (that would
+            // address another entry) and no read or write accepts it, so the entry is left
+            // out, as the Direct SSH listing does.
+            Ok(text) if text.contains('\\') => continue,
+            Ok(_) => (
+                relative_entry_path(&parent, OsStr::from_bytes(name))?,
+                false,
+            ),
+            // Never fail or hide the whole listing for one undecodable name (E4a).
+            Err(_) => (escaped_entry_path(&parent, name)?, true),
+        };
         entries.push(DirectoryEntry {
             path,
             is_directory: file_type == libc::S_IFDIR,
             is_file: file_type == libc::S_IFREG,
             size_bytes: metadata.st_size as u64,
             modified_unix_ms: modified_unix_ms(&metadata),
+            name_not_utf8,
         });
     }
     unsafe { libc::closedir(directory_stream) };
@@ -142,12 +161,27 @@ fn modified_unix_ms(metadata: &libc::stat) -> u64 {
         .saturating_add((nanos as u64) / 1_000_000)
 }
 
+#[cfg(unix)]
 fn relative_entry_path(parent: &Path, name: &OsStr) -> Result<String, WorkspaceError> {
     let mut path = parent.to_path_buf();
     path.push(name);
-    path.to_str()
-        .map(|value| value.replace('\\', "/"))
-        .ok_or_else(|| WorkspaceError::InvalidPath("non-UTF-8 path".to_owned()))
+    let value = path
+        .to_str()
+        .ok_or_else(|| WorkspaceError::InvalidPath("non-UTF-8 path".to_owned()))?;
+    super::path::wire_path(value)
+}
+
+#[cfg(unix)]
+fn escaped_entry_path(parent: &Path, name: &[u8]) -> Result<String, WorkspaceError> {
+    let parent = parent
+        .to_str()
+        .ok_or_else(|| WorkspaceError::InvalidPath("non-UTF-8 path".to_owned()))?;
+    let (escaped, _) = crate::workspace::names::display_name(name);
+    Ok(if parent.is_empty() {
+        escaped
+    } else {
+        format!("{parent}/{escaped}")
+    })
 }
 
 #[cfg(not(unix))]
@@ -161,13 +195,11 @@ fn list_directory_fallback(
         return Err(WorkspaceError::NotDirectory);
     }
     let mut entries = Vec::new();
-    let mut visited_entries = 0;
-    for entry in fs::read_dir(path).map_err(map_io)? {
+    for (visited_entries, entry) in fs::read_dir(path).map_err(map_io)?.enumerate() {
         let entry = entry.map_err(map_io)?;
         if visited_entries >= MAX_DIRECTORY_ENTRIES {
             return Err(WorkspaceError::DirectoryLimitExceeded);
         }
-        visited_entries += 1;
         if entry.file_type().map_err(map_io)?.is_symlink() {
             match symlink_policy {
                 SymlinkPolicy::Reject => return Err(WorkspaceError::SymlinkComponent),
@@ -181,6 +213,7 @@ fn list_directory_fallback(
             is_file: metadata.is_file(),
             size_bytes: metadata.len(),
             modified_unix_ms: super::metadata_modified_unix_ms(&metadata)?,
+            name_not_utf8: false,
         });
     }
     entries.sort_by(|left, right| left.path.cmp(&right.path));

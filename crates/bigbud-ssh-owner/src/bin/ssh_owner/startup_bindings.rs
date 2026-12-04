@@ -8,6 +8,12 @@ use super::{
 
 type AliasConfig = (PathBuf, String);
 
+#[path = "startup_bindings.guards.rs"]
+mod guards;
+pub(super) use guards::lock_profile;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub(super) use guards::validate_snapshot_fixture;
+
 #[cfg(target_os = "linux")]
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum ServiceProvider {
@@ -47,18 +53,17 @@ pub(super) struct ProofBindings {
     pub(super) agent_fixture: Option<PathBuf>,
     pub(super) agent_sha256: Option<String>,
     pub(super) installed_agent_state: Option<PathBuf>,
-    pub(super) client_relay: Option<v1::ProofClientRelayOpen>,
+    pub(super) client_relay: Option<v1::ClientRelayOpen>,
     pub(super) scoped_duplex: Option<ScopedDuplex>,
-    pub(super) stage: Option<(PathBuf, v1::ProofDeploymentStageBegin)>,
-    pub(super) provider: Option<(ProviderKind, v1::ProofProviderScope, String)>,
+    pub(super) stage: Option<(PathBuf, v1::DeploymentStageBegin)>,
+    pub(super) provider: Option<(ProviderKind, v1::ProviderScope, String)>,
     /// Configured remote provider executable for the product provider service.
     #[cfg(target_os = "linux")]
     pub(super) provider_service: Option<(ServiceProvider, PathBuf)>,
-    /// Configured remote OpenCode executable; the only product forwarding authority.
-    #[cfg(target_os = "linux")]
-    pub(super) opencode_service: Option<PathBuf>,
-    #[cfg(target_os = "linux")]
-    pub(super) opencode: Option<(v1::ProofProviderScope, String)>,
+    /// Configured remote OpenCode v2 executable; owner-selected argv and credential.
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    /// `Some(None)`: discover the remote executable on the target.
+    pub(super) opencode_v2_service: Option<Option<PathBuf>>,
     #[cfg(target_os = "linux")]
     pub(super) tracked_push: Option<super::owner::TrackedPushStartup>,
 }
@@ -75,7 +80,7 @@ pub(super) fn trailing_args(mut args: impl Iterator<Item = OsString>) -> io::Res
                         .and_then(|value| value.into_string().ok())
                         .ok_or_else(invalid_input)
                 };
-                bindings.client_relay = Some(v1::ProofClientRelayOpen {
+                bindings.client_relay = Some(v1::ClientRelayOpen {
                     node_binary: text()?,
                     node_sha256: text()?,
                     helper_entry: text()?,
@@ -104,7 +109,7 @@ pub(super) fn trailing_args(mut args: impl Iterator<Item = OsString>) -> io::Res
                 };
                 bindings.provider = Some((
                     kind,
-                    v1::ProofProviderScope {
+                    v1::ProviderScope {
                         binary,
                         cwd,
                         thread_id,
@@ -115,39 +120,20 @@ pub(super) fn trailing_args(mut args: impl Iterator<Item = OsString>) -> io::Res
                 ));
                 continue;
             }
-            Some(
-                flag @ ("--paired-peer-fixture"
-                | "--git-advertisement-fixture"
-                | "--git-upload-fixture"),
-            ) if (cfg!(target_os = "linux")
-                || (cfg!(target_os = "macos") && flag == "--paired-peer-fixture"))
-                && bindings.scoped_duplex.is_none() =>
+            Some("--git-advertisement-fixture")
+                if cfg!(target_os = "linux") && bindings.scoped_duplex.is_none() =>
             {
                 let mut text = || {
                     args.next()
                         .and_then(|arg| arg.into_string().ok())
                         .ok_or_else(invalid_input)
                 };
-                bindings.scoped_duplex = Some(if flag == "--paired-peer-fixture" {
-                    ScopedDuplex::Peer(v1::ProofPeerRelayOpen {
-                        pairing_id: text()?,
-                        grant_id: text()?,
-                        worker_authority_id: text()?,
-                        host_key_fingerprint: text()?,
-                        coordinator_key_fingerprint: text()?,
-                    })
-                } else if flag == "--git-upload-fixture" {
-                    ScopedDuplex::GitUpload(v1::ProofGitUploadOpen {
-                        repository_path: text()?,
-                    })
-                } else {
-                    ScopedDuplex::Git(v1::ProofGitAdvertisementOpen {
-                        repository_path: text()?,
-                        source_ref: text()?,
-                        destination_ref: text()?,
-                        source_oid: text()?,
-                    })
-                });
+                bindings.scoped_duplex = Some(ScopedDuplex::Git(v1::GitAdvertisementOpen {
+                    repository_path: text()?,
+                    source_ref: text()?,
+                    destination_ref: text()?,
+                    source_oid: text()?,
+                }));
                 continue;
             }
             #[cfg(target_os = "linux")]
@@ -166,30 +152,6 @@ pub(super) fn trailing_args(mut args: impl Iterator<Item = OsString>) -> io::Res
                 });
                 continue;
             }
-            #[cfg(target_os = "linux")]
-            Some("--opencode-v1-fixture") if bindings.opencode.is_none() => {
-                let mut text = || {
-                    args.next()
-                        .and_then(|arg| arg.into_string().ok())
-                        .ok_or_else(invalid_input)
-                };
-                let binary = text()?;
-                let sha256 = text()?;
-                let cwd = text()?;
-                let thread_id = text()?;
-                let session_epoch = text()?.parse().map_err(|_| invalid_input())?;
-                bindings.opencode = Some((
-                    v1::ProofProviderScope {
-                        binary,
-                        cwd,
-                        thread_id,
-                        session_epoch,
-                        session_file: None,
-                    },
-                    sha256,
-                ));
-                continue;
-            }
             Some("--deployment-stage-fixture")
                 if cfg!(target_os = "linux") && bindings.stage.is_none() =>
             {
@@ -201,7 +163,7 @@ pub(super) fn trailing_args(mut args: impl Iterator<Item = OsString>) -> io::Res
                 };
                 bindings.stage = Some((
                     root,
-                    v1::ProofDeploymentStageBegin {
+                    v1::DeploymentStageBegin {
                         request_id: text()?,
                         install_name: text()?,
                         archive_sha256: text()?,
@@ -268,8 +230,8 @@ pub(super) fn trailing_args(mut args: impl Iterator<Item = OsString>) -> io::Res
                 bindings.provider_service = Some((kind, binary));
                 continue;
             }
-            #[cfg(target_os = "linux")]
-            Some("--opencode-service") if bindings.opencode_service.is_none() => {
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            Some("--opencode-v2-service") if bindings.opencode_v2_service.is_none() => {
                 let binary = PathBuf::from(
                     args.next()
                         .and_then(|value| value.into_string().ok())
@@ -278,7 +240,12 @@ pub(super) fn trailing_args(mut args: impl Iterator<Item = OsString>) -> io::Res
                 if !binary.is_absolute() {
                     return Err(invalid_input());
                 }
-                bindings.opencode_service = Some(binary);
+                bindings.opencode_v2_service = Some(Some(binary));
+                continue;
+            }
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            Some("--opencode-v2-discover") if bindings.opencode_v2_service.is_none() => {
+                bindings.opencode_v2_service = Some(None);
                 continue;
             }
             Some("--agent-sha256") if bindings.agent_sha256.is_none() => {
@@ -340,96 +307,4 @@ pub(super) fn trailing_args(mut args: impl Iterator<Item = OsString>) -> io::Res
         return Err(invalid_input());
     }
     Ok(bindings)
-}
-
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-pub(super) fn validate_snapshot_fixture(
-    identity: &std::path::Path,
-    known_hosts: &std::path::Path,
-    profile_lock: &std::path::Path,
-    workspace: Option<&std::path::Path>,
-    alias: Option<&AliasConfig>,
-    interactive: bool,
-) -> io::Result<()> {
-    use std::{fs, os::unix::fs::MetadataExt, path::Path};
-    let root = identity.parent().ok_or_else(invalid_input)?;
-    let name = root
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("");
-    let workspace = workspace.ok_or_else(invalid_input)?;
-    #[cfg(target_os = "linux")]
-    let suffix = if cfg!(target_arch = "aarch64")
-        && std::env::var_os("BIGBUD_SSH_OWNER_SNAPSHOT_CANCEL_FIXTURE").as_deref()
-            == Some(std::ffi::OsStr::new("approved-disposable"))
-        && std::env::var_os("BIGBUD_SSH_OWNER_GUARDED_WRITE_APPLY_PROOF").is_none()
-        && std::env::var_os("BIGBUD_SSH_OWNER_GUARDED_WRITE_STAGE_PROOF").is_none()
-        && std::env::var_os("BIGBUD_SSH_OWNER_PICKER_JUMP").is_none()
-        && workspace == root.join("home/picker's folders; literal")
-        && alias.is_none()
-        && !interactive
-        && fs::symlink_metadata(root.join("home"))?.is_dir()
-    {
-        name.strip_prefix("bigbud-picker-linux-")
-    } else {
-        None
-    };
-    #[cfg(target_os = "macos")]
-    let suffix = if workspace == root.join("workspace") && alias.is_none() && !interactive {
-        name.strip_prefix("bigbud-snapshot-sshd-")
-    } else if workspace == root.join("home/picker's folders; literal")
-        && alias.is_some_and(|(file, _)| file == &root.join("owner-alias.conf"))
-        && interactive
-        && fs::symlink_metadata(root.join("home"))?.is_dir()
-    {
-        name.strip_prefix("bigbud-picker-sshd-")
-    } else {
-        None
-    };
-    if !suffix.is_some_and(|suffix| {
-        !suffix.is_empty()
-            && suffix.len() <= 64
-            && suffix.bytes().all(|byte| byte.is_ascii_alphanumeric())
-    }) || root.parent()
-        != Some(Path::new(if cfg!(target_os = "linux") {
-            "/tmp"
-        } else {
-            "/private/tmp"
-        }))
-        || identity != root.join("identity")
-        || known_hosts != root.join("known_hosts")
-        || profile_lock != root.join("owner.lock")
-    {
-        return Err(invalid_input());
-    }
-    let metadata = fs::symlink_metadata(root)?;
-    // SAFETY: geteuid simply observes the current process's effective UID.
-    let uid = unsafe { libc::geteuid() };
-    if (cfg!(target_os = "linux") && uid == 0)
-        || !metadata.is_dir()
-        || metadata.uid() != uid
-        || metadata.mode() & 0o7777 != 0o700
-    {
-        return Err(invalid_input());
-    }
-    if !fs::symlink_metadata(workspace)?.is_dir() {
-        return Err(invalid_input());
-    }
-    match fs::symlink_metadata(profile_lock) {
-        Ok(lock) if lock.is_file() && lock.uid() == uid && lock.nlink() == 1 => Ok(()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error),
-        Ok(_) => Err(invalid_input()),
-    }
-}
-
-// Every launcher locks the same inode; never unlink it.
-pub(super) fn lock_profile(path: &std::path::Path) -> io::Result<std::fs::File> {
-    let lock = std::fs::File::options()
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(path)?;
-    lock.try_lock().map_err(io::Error::from)?;
-    Ok(lock)
 }

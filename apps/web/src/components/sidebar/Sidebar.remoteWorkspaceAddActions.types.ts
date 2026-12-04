@@ -1,4 +1,5 @@
 import type { Project } from "../../models/types";
+import type { ProjectId } from "@bigbud/contracts/core/baseSchemas.ts";
 import type {
   RemoteWorkspaceConnectionSource,
   RemoteWorkspaceDraft,
@@ -31,6 +32,7 @@ export type SidebarRemoteAgentInstallRequest = {
 
 export interface SidebarRemoteWorkspaceAddActionsOutput {
   readonly remoteWorkspaceDialogMode: "add" | "edit";
+  readonly remoteWorkspaceEditingProjectId: ProjectId | null;
   readonly isRemoteWorkspaceDialogOpen: boolean;
   readonly remoteWorkspaceDraft: RemoteWorkspaceDraft;
   readonly remoteWorkspaceFieldErrors: RemoteWorkspaceFieldErrors;
@@ -55,10 +57,14 @@ export interface SidebarRemoteWorkspaceAddActionsOutput {
   readonly isRemoteWorkspaceUnlockDialogOpen: boolean;
   readonly remoteWorkspaceUnlockMode: import("../../lib/ssh").SshAuthMode | null;
   readonly remoteWorkspaceUnlockKeyPath: string;
+  readonly remoteWorkspaceUnlockDetails:
+    | import("@bigbud/contracts/server/server.sshErrorDetails").SshErrorDetails
+    | null;
   readonly remoteWorkspaceUnlockPassphrase: string;
   readonly remoteWorkspaceUnlockError: string | null;
   readonly isUnlockingRemoteWorkspaceKey: boolean;
   readonly closeRemoteWorkspaceUnlockDialog: () => void;
   readonly setRemoteWorkspaceUnlockPassphrase: (passphrase: string) => void;
-  readonly submitRemoteWorkspaceUnlock: () => Promise<void>;
+  /** `true` after a keyboard-interactive login (U26) already unlocked the target. */
+  readonly submitRemoteWorkspaceUnlock: (authenticated?: boolean) => Promise<void>;
 }

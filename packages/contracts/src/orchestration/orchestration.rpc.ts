@@ -1,4 +1,5 @@
 import { QueueDecisionReason } from "./orchestration.queueDecision";
+import { SshErrorInfo } from "../server/server.sshErrorDetails";
 import { Option, Schema, SchemaIssue, Struct } from "effect";
 import {
   CheckpointRef,
@@ -336,6 +337,8 @@ export class OrchestrationDispatchCommandError extends Schema.TaggedErrorClass<O
     ),
     retryAfterMs: Schema.optional(NonNegativeInt),
     automationId: Schema.optional(AutomationId),
+    /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
+    ssh: Schema.optional(SshErrorInfo),
     cause: Schema.optional(Schema.Defect),
   },
 ) {}

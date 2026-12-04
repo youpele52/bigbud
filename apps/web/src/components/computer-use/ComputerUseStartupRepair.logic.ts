@@ -32,7 +32,7 @@ export function getComputerUseStartupRuntimeNotice(
     title: "Computer Use needs repair",
     description: status.message
       ? normalizeComputerUsePermissionMessage(status.message)
-      : "The desktop automation runtime is not ready. Open Settings to repair it.",
+      : "The desktop automation driver is not ready. Open Settings to repair it.",
   };
 }
 

@@ -13,15 +13,18 @@ use std::time::Instant;
 mod tests;
 
 const KEYGEN: &str = "/usr/bin/ssh-keygen";
+/// The worker's fixed forced-command trigger.
+pub(crate) const PEER_TRIGGER: &str = "bigbud-peer";
 const PUBLIC_LIMIT: usize = 4096;
 const UNSUPPORTED: ErrorCode = ErrorCode::ConfigUnsupported;
 const AUTH: ErrorCode = ErrorCode::AuthRequired;
 const CHANGED: ErrorCode = ErrorCode::HostKeyChanged;
 
 impl Transport {
-    /// Pass the same two trusted startup fingerprints on every call. Keep the
-    /// returned pin snapshot alive through SSH authentication (or child exit).
-    pub(in super::super) fn pinned_peer_ssh(
+    /// Pass the same two trusted fingerprints on every call. Keep the returned
+    /// pin snapshot alive through SSH authentication (or child exit). The
+    /// command has no destination yet: the caller appends `-- host trigger`.
+    pub(super) fn peer_ssh_base(
         &self,
         expected_host_fingerprint: &str,
         expected_coordinator_fingerprint: &str,
@@ -39,7 +42,8 @@ impl Transport {
         // The shared builder only checks identity metadata. Verify the exact
         // snapshot handed to OpenSSH, not a second read of the mutable store.
         let mut pinned = self.pinned_ssh("-T")?;
-        let pin = trust_store::read(pinned._snapshot.path(), &self.scan_label)?.ok_or(CHANGED)?;
+        let pin = trust_store::read_snapshot(pinned._snapshot.path(), &self.scan_label)?
+            .ok_or(CHANGED)?;
         if pin.key.fingerprint() != expected_host_fingerprint || self.scan(deadline)? != pin.key {
             return Err(CHANGED);
         }
@@ -56,13 +60,11 @@ impl Transport {
         verify_coordinator(&identity, expected_coordinator_fingerprint, deadline)?;
         self.identities.apply_to(&mut metadata_only)?;
 
-        pinned.command.env_clear().env("LC_ALL", "C").args([
-            "-o",
-            "EscapeChar=none",
-            "--",
-            &self.host,
-            "bigbud-peer",
-        ]);
+        pinned
+            .command
+            .env_clear()
+            .env("LC_ALL", "C")
+            .args(["-o", "EscapeChar=none"]);
         Ok(pinned)
     }
 }

@@ -5,7 +5,7 @@ use super::*;
 use crate::{
     owner_pipe::{decode_payload, encode_payload},
     startup_bindings::PosixPickerFixture,
-    v1::{ListFolders, ProofStorageSnapshot},
+    v1::{ListFolders, StorageSnapshot},
 };
 use bigbud_ssh_owner::framing::{Endpoint, FrameError};
 use std::{fs, net::Ipv4Addr, os::unix::fs::DirBuilderExt, path::PathBuf};
@@ -78,19 +78,22 @@ fn snapshot_fixture_scopes_cancellation_to_one_admitted_request() {
         &mut pipe,
         OwnerStartup {
             profile,
-            target: TARGET.into(),
-            config: TransportConfig {
-                ssh: "/usr/bin/ssh".into(),
-                keyscan: "/usr/bin/ssh-keyscan".into(),
-                host: Ipv4Addr::LOCALHOST.into(),
-                port: 2200,
-                user: "fixture".into(),
-                identity,
-                known_hosts,
-                alias_config: None,
-                system_config: None,
-                workspace_root: Some(workspace.clone()),
-                dev_interactive_terminal: false,
+            startup: crate::owner::TargetStartup::Pinned {
+                target: TARGET.into(),
+                config: TransportConfig {
+                    ssh: "/usr/bin/ssh".into(),
+                    keyscan: "/usr/bin/ssh-keyscan".into(),
+                    host: Ipv4Addr::LOCALHOST.into(),
+                    port: 2200,
+                    user: "fixture".into(),
+                    identity,
+                    known_hosts,
+                    alias_config: None,
+                    system_config: None,
+                    workspace_root: Some(workspace.clone()),
+                    dev_interactive_terminal: false,
+                    host_identity: Default::default(),
+                },
             },
             route_facts: Default::default(),
             profile_lock_path,
@@ -98,6 +101,10 @@ fn snapshot_fixture_scopes_cancellation_to_one_admitted_request() {
             workspace_snapshot_cancel: Some(SnapshotCancelInbox::new(reader.into())),
             attach_path: None,
             agent_fixture: None,
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            agent_service: None,
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            opencode_v2: None,
             identity_agent_path: None,
             stage: None,
         },
@@ -115,12 +122,10 @@ fn snapshot_fixture_scopes_cancellation_to_one_admitted_request() {
         owner.validate(&request).err(),
         Some(ErrorCode::OperationDenied)
     );
-    request.operation = Some(Operation::ProofWorkspaceSnapshot(
-        crate::v1::ProofWorkspaceList {
-            workspace_root: workspace.to_str().unwrap().into(),
-            relative_dir: String::new(),
-        },
-    ));
+    request.operation = Some(Operation::WorkspaceSnapshot(crate::v1::WorkspaceList {
+        workspace_root: workspace.to_str().unwrap().into(),
+        relative_dir: String::new(),
+    }));
     let generation = std::mem::take(&mut request.target_generation);
     assert_eq!(
         owner.validate(&request).err(),
@@ -165,7 +170,7 @@ fn input(frames: impl IntoIterator<Item = Payload>) -> Result<Vec<u8>, FrameErro
 }
 
 fn snapshot(writer: &str) -> Payload {
-    Payload::ProofStorageSnapshot(ProofStorageSnapshot {
+    Payload::ProofStorageSnapshot(StorageSnapshot {
         target_id: TARGET.into(),
         writer_epoch: writer.into(),
         seq: 1,
@@ -193,19 +198,22 @@ fn connected_rebind_fences_old_requests_without_stranding_posix_picker() {
         &mut Pipe::new(initial.as_slice(), Vec::new()),
         OwnerStartup {
             profile,
-            target: TARGET.into(),
-            config: TransportConfig {
-                ssh: "/usr/bin/ssh".into(),
-                keyscan: "/usr/bin/ssh-keyscan".into(),
-                host: Ipv4Addr::LOCALHOST.into(),
-                port: 2200,
-                user: "fixture".into(),
-                identity: crate::transport::write_identity_fixture(root),
-                known_hosts: root.join("known_hosts"),
-                alias_config: None,
-                system_config: None,
-                workspace_root: None,
-                dev_interactive_terminal: false,
+            startup: crate::owner::TargetStartup::Pinned {
+                target: TARGET.into(),
+                config: TransportConfig {
+                    ssh: "/usr/bin/ssh".into(),
+                    keyscan: "/usr/bin/ssh-keyscan".into(),
+                    host: Ipv4Addr::LOCALHOST.into(),
+                    port: 2200,
+                    user: "fixture".into(),
+                    identity: crate::transport::write_identity_fixture(root),
+                    known_hosts: root.join("known_hosts"),
+                    alias_config: None,
+                    system_config: None,
+                    workspace_root: None,
+                    dev_interactive_terminal: false,
+                    host_identity: Default::default(),
+                },
             },
             route_facts: Default::default(),
             profile_lock_path: &root.join("owner.lock"),
@@ -213,6 +221,10 @@ fn connected_rebind_fences_old_requests_without_stranding_posix_picker() {
             workspace_snapshot_cancel: None,
             attach_path: None,
             agent_fixture: None,
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            agent_service: None,
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            opencode_v2: None,
             identity_agent_path: None,
             stage: None,
         },

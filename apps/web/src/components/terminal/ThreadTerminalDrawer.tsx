@@ -4,13 +4,18 @@ import type { ThreadTerminalDrawerProps } from "./ThreadTerminalDrawer.types";
 import type { TerminalProfileLaunch } from "../../lib/terminalProfileLaunch";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { cn } from "~/lib/utils";
-import { MAX_TERMINALS_PER_GROUP, type ThreadTerminalGroup } from "../../models/types";
+import { MAX_TERMINALS_PER_GROUP } from "../../models/types";
 import { ThreadTerminalDrawerSidebar } from "./ThreadTerminalDrawerSidebar";
 import { ThreadTerminalDrawerFloatingActions } from "./ThreadTerminalDrawerFloatingActions";
 import { ThreadTerminalDrawerRenameEditor } from "./ThreadTerminalDrawerRenameEditor";
 import { useThreadTerminalDrawerResize } from "./ThreadTerminalDrawer.resize";
 import { ThreadTerminalDrawerViewport } from "./ThreadTerminalDrawerViewport";
+import { resolveTerminalGroups } from "./ThreadTerminalDrawer.groups";
+import { useTerminalList } from "./ThreadTerminalDrawer.list";
 import { buildTerminalLabelMap } from "./terminalDisplay";
+import { useTerminalStateStore, terminalEventBufferKey } from "../../stores/terminal";
+import { TerminalTransportOutcomeNotice } from "./TerminalTransportOutcomeNotice";
+import { TerminalRecoveryReplacementNotice } from "./TerminalRecoveryReplacementNotice";
 
 // Re-export pure utilities consumed by tests and other modules
 export {
@@ -87,70 +92,22 @@ function ThreadTerminalDrawerBody({
     ? activeTerminalId
     : (normalizedTerminalIds[0] ?? "");
 
-  const resolvedTerminalGroups = useMemo(() => {
-    const validTerminalIdSet = new Set(normalizedTerminalIds);
-    const assignedTerminalIds = new Set<string>();
-    const usedGroupIds = new Set<string>();
-    const nextGroups: ThreadTerminalGroup[] = [];
-
-    const assignUniqueGroupId = (groupId: string): string => {
-      if (!usedGroupIds.has(groupId)) {
-        usedGroupIds.add(groupId);
-        return groupId;
-      }
-      let suffix = 2;
-      while (usedGroupIds.has(`${groupId}-${suffix}`)) {
-        suffix += 1;
-      }
-      const uniqueGroupId = `${groupId}-${suffix}`;
-      usedGroupIds.add(uniqueGroupId);
-      return uniqueGroupId;
-    };
-
-    for (const terminalGroup of terminalGroups) {
-      const nextTerminalIds = [
-        ...new Set(terminalGroup.terminalIds.map((id) => id.trim()).filter((id) => id.length > 0)),
-      ].filter((terminalId) => {
-        if (!validTerminalIdSet.has(terminalId)) return false;
-        if (assignedTerminalIds.has(terminalId)) return false;
-        return true;
-      });
-      if (nextTerminalIds.length === 0) continue;
-
-      for (const terminalId of nextTerminalIds) {
-        assignedTerminalIds.add(terminalId);
-      }
-
-      const baseGroupId =
-        terminalGroup.id.trim().length > 0
-          ? terminalGroup.id.trim()
-          : `group-${nextTerminalIds[0] ?? ""}`;
-      nextGroups.push({
-        id: assignUniqueGroupId(baseGroupId),
-        layout: terminalGroup.layout,
-        terminalIds: nextTerminalIds,
-      });
-    }
-
-    for (const terminalId of normalizedTerminalIds) {
-      if (assignedTerminalIds.has(terminalId)) continue;
-      nextGroups.push({
-        id: assignUniqueGroupId(`group-${terminalId}`),
-        terminalIds: [terminalId],
-      });
-    }
-
-    if (nextGroups.length > 0) {
-      return nextGroups;
-    }
-
-    return [
-      {
-        id: `group-${resolvedActiveTerminalId}`,
-        terminalIds: [resolvedActiveTerminalId],
-      },
-    ];
-  }, [normalizedTerminalIds, resolvedActiveTerminalId, terminalGroups]);
+  const transportOutcome = useTerminalStateStore(
+    (state) =>
+      state.terminalTransportOutcomesByKey[
+        terminalEventBufferKey(threadId, resolvedActiveTerminalId)
+      ],
+  );
+  const recoveryReplacement = useTerminalStateStore(
+    (state) =>
+      state.terminalRecoveryReplacementsByKey[
+        terminalEventBufferKey(threadId, resolvedActiveTerminalId)
+      ],
+  );
+  const resolvedTerminalGroups = useMemo(
+    () => resolveTerminalGroups(normalizedTerminalIds, resolvedActiveTerminalId, terminalGroups),
+    [normalizedTerminalIds, resolvedActiveTerminalId, terminalGroups],
+  );
 
   const resolvedActiveGroupIndex = useMemo(() => {
     const indexById = resolvedTerminalGroups.findIndex(
@@ -167,6 +124,8 @@ function ThreadTerminalDrawerBody({
     resolvedActiveTerminalId,
   ];
   const hasTerminalSidebar = normalizedTerminalIds.length > 1;
+  const list = useTerminalList(visible && hasTerminalSidebar);
+  const sidebarCollapsed = hasTerminalSidebar && !list.pinned;
   const showGroupHeaders =
     resolvedTerminalGroups.length > 1 ||
     resolvedTerminalGroups.some((terminalGroup) => terminalGroup.terminalIds.length > 1);
@@ -181,10 +140,17 @@ function ThreadTerminalDrawerBody({
   );
   const [editingTerminalId, setEditingTerminalId] = useState<string | null>(null);
   const [terminalRenameDraft, setTerminalRenameDraft] = useState("");
+  const [closeMenuOpen, setCloseMenuOpen] = useState(false);
+  const closeChoices = normalizedTerminalIds.map((id) => ({
+    id,
+    label: terminalLabelById.get(id) ?? "Terminal",
+    show: () => onActiveTerminalChange(id),
+  }));
   const renameInputRef = useRef<HTMLInputElement | null>(null);
   const renameTerminalActionLabel = "Rename Terminal";
   const {
     splitTerminalActionLabel,
+    splitShortcuts,
     newTerminalActionLabel,
     closeTerminalActionLabel,
     closeShortcutLabel: resolvedCloseShortcutLabel,
@@ -214,6 +180,8 @@ function ThreadTerminalDrawerBody({
     surface,
     keybindings,
     activeTerminalId: resolvedActiveTerminalId,
+    terminalIds: normalizedTerminalIds,
+    openCloseMenu: () => setCloseMenuOpen(true),
     split: onSplitTerminalAction,
     create: onNewTerminalAction,
     close: onCloseTerminal,
@@ -301,9 +269,13 @@ function ThreadTerminalDrawerBody({
           hasReachedSplitLimit={hasReachedSplitLimit}
           renameTerminalActionLabel={renameTerminalActionLabel}
           splitTerminalActionLabel={splitTerminalActionLabel}
+          splitShortcuts={splitShortcuts}
           newTerminalActionLabel={newTerminalActionLabel}
           findShortcutLabel={findShortcutLabel}
           closeTerminalActionLabel={closeTerminalActionLabel}
+          closeChoices={closeChoices}
+          closeMenuOpen={closeMenuOpen}
+          onCloseMenuOpenChange={setCloseMenuOpen}
           resolvedActiveTerminalId={resolvedActiveTerminalId}
           onRenameTerminalAction={() => onStartTerminalRename(resolvedActiveTerminalId)}
           onSplitTerminalAction={onSplitTerminalAction}
@@ -312,15 +284,15 @@ function ThreadTerminalDrawerBody({
         />
       )}
 
-      {!hasTerminalSidebar && editingTerminalId === resolvedActiveTerminalId && (
+      {(!hasTerminalSidebar || sidebarCollapsed) && editingTerminalId && (
         <div className="pointer-events-none absolute left-1/2 top-2 z-20 max-w-[min(24rem,calc(100%-8rem))] -translate-x-1/2">
           <ThreadTerminalDrawerRenameEditor
             value={terminalRenameDraft}
-            placeholder={terminalLabelById.get(resolvedActiveTerminalId) ?? "Terminal"}
+            placeholder={terminalLabelById.get(editingTerminalId) ?? "Terminal"}
             onChange={setTerminalRenameDraft}
             onCommit={onCommitTerminalRename}
             onCancel={onCancelTerminalRename}
-            onReset={() => onResetTerminalRename(resolvedActiveTerminalId)}
+            onReset={() => onResetTerminalRename(editingTerminalId)}
             autoFocus
             inputRef={onRenameInputMount}
             className="pointer-events-auto"
@@ -329,27 +301,48 @@ function ThreadTerminalDrawerBody({
       )}
 
       <div className="min-h-0 w-full flex-1">
-        <div className={`flex h-full min-h-0 ${hasTerminalSidebar ? "gap-1.5" : ""}`}>
-          <div className="min-w-0 flex-1">
-            <ThreadTerminalDrawerViewport
-              threadId={threadId}
-              executionTargetId={executionTargetId}
-              cwd={cwd}
-              worktreePath={worktreePath}
-              runtimeEnv={runtimeEnv}
-              visible={visible}
-              visibleTerminalIds={visibleTerminalIds}
-              splitLayout={resolvedTerminalGroups[resolvedActiveGroupIndex]?.layout}
-              resolvedActiveTerminalId={resolvedActiveTerminalId}
-              terminalLabelById={terminalLabelById}
-              focusRequestId={focusRequestId}
-              resizeEpoch={resizeEpoch}
-              drawerHeight={drawerHeight}
-              keybindings={keybindings}
-              onActiveTerminalChange={onActiveTerminalChange}
-              onCloseTerminal={onCloseTerminal}
-              onAddTerminalContext={onAddTerminalContext}
-            />
+        <div
+          className={`relative flex h-full min-h-0 ${sidebarCollapsed ? "flex-col" : hasTerminalSidebar ? "gap-1.5" : ""}`}
+          onPointerMove={list.onPointerMove}
+          onPointerLeave={list.dismissPreview}
+        >
+          <div
+            className="flex min-h-0 min-w-0 flex-1 flex-col"
+            data-terminal-list-edge
+            onKeyDownCapture={list.dismissPreview}
+            onInputCapture={list.dismissPreview}
+          >
+            {recoveryReplacement ? (
+              <TerminalRecoveryReplacementNotice replacement={recoveryReplacement} />
+            ) : null}
+            {executionTargetId && transportOutcome ? (
+              <TerminalTransportOutcomeNotice
+                executionTargetId={executionTargetId}
+                outcome={transportOutcome}
+              />
+            ) : null}
+            <div className="min-h-0 flex-1">
+              <ThreadTerminalDrawerViewport
+                threadId={threadId}
+                executionTargetId={executionTargetId}
+                cwd={cwd}
+                worktreePath={worktreePath}
+                runtimeEnv={runtimeEnv}
+                visible={visible}
+                surface={mode}
+                visibleTerminalIds={visibleTerminalIds}
+                splitLayout={resolvedTerminalGroups[resolvedActiveGroupIndex]?.layout}
+                resolvedActiveTerminalId={resolvedActiveTerminalId}
+                terminalLabelById={terminalLabelById}
+                focusRequestId={focusRequestId}
+                resizeEpoch={resizeEpoch}
+                drawerHeight={drawerHeight}
+                keybindings={keybindings}
+                onActiveTerminalChange={onActiveTerminalChange}
+                onCloseTerminal={onCloseTerminal}
+                onAddTerminalContext={onAddTerminalContext}
+              />
+            </div>
           </div>
 
           {hasTerminalSidebar && (
@@ -362,7 +355,10 @@ function ThreadTerminalDrawerBody({
               resolvedActiveTerminalId={resolvedActiveTerminalId}
               normalizedTerminalIds={normalizedTerminalIds}
               terminalLabelById={terminalLabelById}
-              editingTerminalId={editingTerminalId}
+              editingTerminalId={sidebarCollapsed ? null : editingTerminalId}
+              sidebarPinned={list.pinned}
+              sidebarPreview={list.preview}
+              onToggleSidebar={list.toggle}
               terminalRenameDraft={terminalRenameDraft}
               renameInputRef={onRenameInputMount}
               terminalProviderById={terminalProviderById}
@@ -370,9 +366,13 @@ function ThreadTerminalDrawerBody({
               hasReachedSplitLimit={hasReachedSplitLimit}
               renameTerminalActionLabel={renameTerminalActionLabel}
               splitTerminalActionLabel={splitTerminalActionLabel}
+              splitShortcuts={splitShortcuts}
               newTerminalActionLabel={newTerminalActionLabel}
               findShortcutLabel={findShortcutLabel}
               closeTerminalActionLabel={closeTerminalActionLabel}
+              closeChoices={closeChoices}
+              closeMenuOpen={closeMenuOpen}
+              onCloseMenuOpenChange={setCloseMenuOpen}
               closeShortcutLabel={resolvedCloseShortcutLabel ?? undefined}
               onTerminalRenameDraftChange={setTerminalRenameDraft}
               onStartTerminalRename={onStartTerminalRename}

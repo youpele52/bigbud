@@ -1,7 +1,9 @@
 # Rust SSH ownership: S4 cutover and legacy removal design
 
+> **Status: Implemented (applied by W7); S4 not accepted** (28 November 2026). W7 applied this design on `feat/ssh-rust-only` (`dd28a7c876`, then `7ad7d8b3fe`): the legacy TypeScript SSH launch rows are deleted or converted. S4 acceptance is tracked in [What remains for S4](2026-11-25-rust-ssh-ownership-finish-line-plan.md#what-remains-for-s4) and the [ledger](2026-11-22-rust-ssh-ownership-s0-ledger.md).
+
 - **Date:** 23 November 2026
-- **Status:** Design only. Nothing here activates the owner, accepts S1–S4, or passes [Pre-cutover qualification](/Users/youpele/DevWorld/bigbud/docs/plans/2026-11-22-rust-ssh-ownership-plan.md#pre-cutover-qualification--hard-gate-before-s4).
+- **Earlier status (23 November 2026):** Design only. Nothing here activates the owner, accepts S1–S4, or passes [Pre-cutover qualification](/Users/youpele/DevWorld/bigbud/docs/plans/2026-11-22-rust-ssh-ownership-plan.md#pre-cutover-qualification--hard-gate-before-s4).
 - **Inputs:** [plan S4 and Risks](/Users/youpele/DevWorld/bigbud/docs/plans/2026-11-22-rust-ssh-ownership-plan.md#s4--atomic-activation-failure-behavior-and-dependency-handoff), [S0 ledger](/Users/youpele/DevWorld/bigbud/docs/plans/2026-11-22-rust-ssh-ownership-s0-ledger.md) (C01–C15, X1–X4, deferred rows), [profiles](/Users/youpele/DevWorld/bigbud/docs/plans/2026-11-22-rust-ssh-ownership-s0-profiles.md), [operations G1–G3](/Users/youpele/DevWorld/bigbud/docs/plans/2026-11-22-rust-ssh-ownership-s0-operations.md).
 - **Source snapshot:** dirty `dev` working tree on 23 November 2026, read while another thread was changing code. Line numbers are anchors that may move. Re-run the inventory grep (§e) before starting implementation.
 
@@ -225,14 +227,14 @@ The fence already exists as a process-global selector. B flips it from opt-in to
 
 ## Open questions
 
-Q2–Q8 were closed by the [finish-line plan's accepted decisions (§4)](2026-11-25-rust-ssh-ownership-finish-line-plan.md#4-user-decisions-accepted-2026-11-25). Only the two engineering questions below remain, and neither is a product decision.
+Q2–Q8 were closed by the [finish-line plan's accepted decisions (§4)](2026-11-25-rust-ssh-ownership-finish-line-plan.md#4-user-decisions-accepted-2026-11-25). The two engineering questions below were closed by W7 (27 November 2026).
 
-- **Q1 (open, engineering; W1.1 → W7).** Exact v1 production RPC names for the bounded `exec`, monitor sample, keyscan and key-provisioning verbs. The `proof_*` → production mapping is frozen in [v1.proto](protocol/ssh-owner/v1.proto) and [`v1.golden.verbs`](protocol/ssh-owner/v1.golden.verbs); promotion lands with W7, not before.
-- **Q9 (open, engineering; W0/W7).** The inventory was taken from a dirty tree under concurrent edits. Recount before W7's diff, as plan §2.2 and §6 require.
+- **Q1 (closed by W7, `dd28a7c876`).** Exact v1 production RPC names for the bounded `exec`, monitor sample, keyscan and key-provisioning verbs. W7 renamed the 54 frozen `proof_*` operations in place to their production names (same field numbers and wire bytes), and the 7 superseded fixture variants were retired from the wire on 27 November 2026 (`449d8babf7`; fields 42, 45, 67, 68, 69, 71 and 72 are now `reserved`). See the [ledger](2026-11-22-rust-ssh-ownership-s0-ledger.md#retired-the-7-superseded-proof_-verbs-27-november-2026).
+- **Q9 (closed by W7, `dd28a7c876`).** The inventory was taken from a dirty tree under concurrent edits. The ledger records the §2.2 recount at `c5c8a0f4e9` made with W7's diff: 42 product files imported a legacy SSH module, the callers added after §a were all converted, and no new TS SSH launch site was found.
 
 **Closed:**
 
-- **Q2 — G1 local Git/`gh`.** Closed by **U7**: product Git and `gh` use an owner-controlled transport, and unported verbs stay refused. Row 31 is **convert**.
+- **Q2 — G1 local Git/`gh`.** Closed by **U7**: product Git and `gh` use an owner-controlled transport, and unported verbs stay refused. Row 31 is **convert**. Refined 26 November 2026: HTTP(S)/file remotes run as ordinary local Git under `GIT_ALLOW_PROTOCOL`; SSH remotes to hosts that are not bigbud targets run as fenced local Git with the user's own `~/.ssh` (**U14**, reviewed allowlist entry); SSH remotes to bigbud targets need the production owner Git verbs (**U15**) and stay typed-refused until they ship.
 - **Q3 — coordinator `ssh-keygen`.** Closed by **U9**: `ensurePeerCoordinatorKey` moves into the owner; no `ssh-keygen` allowlist entry. Row 50 is **convert**.
 - **Q4 — `SSH_AUTH_SOCK`.** Closed by **U11**: only D/V import it; N/R use the profile environment.
 - **Q5 — CLI subcommands that open the DB directly.** Closed by **U11**: each holds `backend.lock` or delegates to the running backend (W3.5).

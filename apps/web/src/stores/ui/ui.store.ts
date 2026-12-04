@@ -13,13 +13,15 @@ import {
   PERSISTED_STATE_KEY,
   persistState,
   readPersistedState,
+  syncProjects,
+} from "./ui.store.projects";
+import {
   reorderProjects,
   setSelectedProject,
   setFavouritesExpanded,
   setProjectExpanded,
-  syncProjects,
   toggleProject,
-} from "./ui.store.projects";
+} from "./ui.store.projects.actions";
 import {
   sanitizePersistedLastActiveThreadId,
   sanitizePersistedThreadLastVisitedAt,
@@ -32,13 +34,15 @@ export {
   hydratePersistedProjectState,
   persistState,
   readPersistedState,
+  syncProjects,
+} from "./ui.store.projects";
+export {
   reorderProjects,
   setSelectedProject,
   setFavouritesExpanded,
   setProjectExpanded,
-  syncProjects,
   toggleProject,
-} from "./ui.store.projects";
+} from "./ui.store.projects.actions";
 export {
   sanitizePersistedLastActiveThreadId,
   sanitizePersistedThreadLastVisitedAt,
@@ -318,7 +322,11 @@ export const useUiStateStore = create<UiStateStore>((set) => ({
     set((state) => reorderProjects(state, draggedProjectId, targetProjectId)),
 }));
 
-useUiStateStore.subscribe((state) => debouncedPersistState.maybeExecute(state));
+useUiStateStore.subscribe((state, previousState) => {
+  debouncedPersistState.maybeExecute(state);
+  // An abrupt renderer exit does not fire beforeunload. Commit the active thread now.
+  if (state.lastActiveThreadId !== previousState.lastActiveThreadId) debouncedPersistState.flush();
+});
 // A bound window learns its backend identity after store creation; re-read that backend's state.
 // The resulting update also replaces any pending debounced write captured before the identity.
 onBackendStorageReady(() => useUiStateStore.setState(readPersistedState()));

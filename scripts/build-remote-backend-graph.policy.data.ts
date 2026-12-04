@@ -16,7 +16,12 @@
  * of the rc.3 and 1.1.5 builds: msgpackr only splits declarator lists (and gains a `@__PURE__`
  * comment); the SDK region only drops dead code, inlines single-use values and folds calls to
  * empty functions, and every loader site keeps the same arguments resolving to the same bindings
- * (docs/reports/2026-11-18-tsdown-rolldown-1.1.5.md, "Security re-review"). */
+ * (docs/reports/2026-11-18-tsdown-rolldown-1.1.5.md, "Security re-review"). On 4 Dec 2026 the
+ * Claude agent SDK region was re-pinned: the terminal hook title lookup's lazy `getSessionInfo`
+ * import keeps the SDK's session-transcript reader and its schema validators, which the bundle
+ * used to drop as dead code. The SDK version is unchanged (0.3.310), and the region keeps the
+ * same four loader sites with the same arguments; it adds no `eval`, `import()`, `require` or
+ * `Function` call. */
 const loader = (member: string, sha256: string, reason: string, roots: string[] = []) => ({
   member,
   sha256,
@@ -64,7 +69,7 @@ export const BACKEND_GRAPH_LOADER_POLICY_DATA = {
     ),
     loader(
       "@anthropic-ai/claude-agent-sdk/sdk.mjs",
-      "e17af7aa0bff3353f0ded5d73ea8a03adb2079736d862208855dafde5bbaf3f5",
+      "8cb5013c0823caafa5d5682462f03a6e0f84c8ceed8afd9f9fc36d470a60e618",
       "Claude agent SDK: ajv schema-validator codegen, a globalThis probe, and a native CLI lookup used only without pathToClaudeCodeExecutable (absent here, typed error).",
     ),
     // Pi closure, reached through the reviewed Pi CLI root and its rpc-entry export.

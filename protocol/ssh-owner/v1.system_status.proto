@@ -1,0 +1,101 @@
+syntax = "proto3";
+
+package bigbud.ssh_owner.v1;
+
+// W7 remote system stats (Request 180 `sample_system_status` / Reply 101).
+//
+// The owner runs one fixed, read-only recipe as a mux session over the exact
+// target's verified production master: kernel and user-visible metadata only
+// (`uname`, `/proc/stat`, `/proc/meminfo`, `/proc/uptime`, `df -Pk`,
+// `/proc/net/dev`, a bounded `ps`, thermal zones). No command, argv, path or
+// environment is ever sent; the request has no operands. Output and time are
+// owner-bounded, and nothing on the target is created or modified.
+//
+// Sequencing, fan-out to subscribers and rate derivation stay in the consumer
+// (the reserved `subscribe_status` name is not allocated by this verb).
+message SampleSystemStatus {}
+
+// Raw `/proc/stat` counters of one CPU line: the sum of every field and the
+// idle plus iowait fields. Usage is derived by the consumer from two samples.
+message SystemStatusCpu {
+  uint64 total = 1;
+  uint64 idle = 2;
+}
+
+// One `cpuN` line of `/proc/stat`, in file order. `counters` is absent when the
+// line is malformed, so core lines of two samples still pair by position.
+message SystemStatusCore {
+  string name = 1;
+  SystemStatusCpu counters = 2;
+}
+
+// One `df -Pk` row; sizes are bytes.
+message SystemStatusFilesystem {
+  string filesystem = 1;
+  string mount = 2;
+  uint64 total_bytes = 3;
+  uint64 used_bytes = 4;
+  uint64 free_bytes = 5;
+}
+
+// One `/proc/net/dev` row: cumulative byte counters since boot.
+message SystemStatusInterface {
+  string name = 1;
+  uint64 received_bytes = 2;
+  uint64 transmitted_bytes = 3;
+}
+
+// One `ps` row. Sizes are bytes; `cpu_percent_hundredths` is `ps` %CPU times
+// 100 (absent when unreadable).
+message SystemStatusProcess {
+  uint32 pid = 1;
+  uint32 parent_pid = 2;
+  string name = 3;
+  uint64 resident_bytes = 4;
+  uint64 virtual_bytes = 5;
+  string status = 6;
+  uint64 elapsed_seconds = 7;
+  optional uint64 cpu_percent_hundredths = 8;
+}
+
+// One readable thermal zone inside (-100, 200) °C.
+message SystemStatusTemperature {
+  string name = 1;
+  int32 millidegrees_celsius = 2;
+}
+
+// Reply 101: the owner's typed parse of one complete recipe run (the run
+// reached its END marker and printed its CPU and MEM sections; otherwise the
+// owner refuses with `ERROR_CODE_WORKSPACE_READ_FAILED`). Text is decoded
+// lossily as UTF-8. Only `os_name` is set when the OS is not Linux; the
+// consumer refuses that sample. Counts and strings are owner-bounded: at most
+// 64 CPU cores, filesystems, interfaces and temperatures and 1,000 processes.
+// Every size and counter is at most 2^53 - 1.
+message SystemStatusSample {
+  // The recipe's raw sectioned text before the owner parsed it. Never reuse.
+  reserved 1;
+  reserved "sections";
+  // Trimmed `uname -s`; empty when absent.
+  string os_name = 2;
+  // Trimmed sections; absent when the section is absent.
+  optional string hostname = 3;
+  optional string architecture = 4;
+  optional string kernel = 5;
+  // The first `/proc/stat` line; absent when malformed.
+  SystemStatusCpu cpu = 6;
+  repeated SystemStatusCore cores = 7;
+  optional uint64 memory_total_bytes = 8;
+  optional uint64 memory_available_bytes = 9;
+  optional uint64 swap_total_bytes = 10;
+  optional uint64 swap_free_bytes = 11;
+  // `/proc/uptime` seconds times 100.
+  optional uint64 uptime_centiseconds = 12;
+  // The first 64 rows, with the root mount kept in the last slot if later.
+  repeated SystemStatusFilesystem filesystems = 13;
+  bool filesystems_truncated = 14;
+  repeated SystemStatusInterface interfaces = 15;
+  bool interfaces_truncated = 16;
+  repeated SystemStatusProcess processes = 17;
+  bool processes_truncated = 18;
+  repeated SystemStatusTemperature temperatures = 19;
+}

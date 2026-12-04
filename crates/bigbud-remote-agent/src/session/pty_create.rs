@@ -57,6 +57,22 @@ fn pane_identity(request: &v1::PtyCreateRequest) -> Option<super::pty_handlers::
     })
 }
 
+/// Adds the agent-hook integration environment, layered over this host's environment and the
+/// request's overrides. Failure only leaves the PTY uninstrumented.
+#[cfg(unix)]
+fn with_agent_hooks(
+    pty_id: &str,
+    hooks: &v1::TerminalAgentHooks,
+    mut environment: Vec<(String, String)>,
+) -> Vec<(String, String)> {
+    let mut base: std::collections::HashMap<String, String> = std::env::vars().collect();
+    base.extend(environment.iter().cloned());
+    if let Some(extra) = crate::terminal_hook_remote::prepare_pane(pty_id, hooks, &base) {
+        environment.extend(extra);
+    }
+    environment
+}
+
 impl AgentSession {
     pub fn prepare_pty_create(
         &mut self,
@@ -136,6 +152,11 @@ impl AgentSession {
         } else {
             process_environment_from_entries(&request.environment)?
         };
+        #[cfg(unix)]
+        let environment = match request.agent_hooks.as_ref().filter(|_| !local_launch) {
+            Some(hooks) => with_agent_hooks(&request.pty_id, hooks, environment),
+            None => environment,
+        };
         if request.profile_launch {
             pty_profile::validate(&request.shell, &request.args)?;
         }
@@ -163,6 +184,8 @@ impl AgentSession {
         let job = match spawn(&request, &cwd, &environment) {
             Ok(job) => job,
             Err(error) => {
+                #[cfg(unix)]
+                crate::terminal_hook_remote::release_pane(&request.pty_id);
                 let error = error.to_string();
                 self.pty_create_failures.insert(
                     request.pty_id.clone(),

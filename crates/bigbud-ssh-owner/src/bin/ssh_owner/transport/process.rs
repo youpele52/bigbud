@@ -7,10 +7,18 @@ use std::time::{Duration, Instant};
 
 #[cfg(any(target_os = "macos", target_os = "linux", test))]
 mod cancellable;
-#[cfg(target_os = "macos")]
+mod failure;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(super) use cancellable::run_with_combined_output_limit_cancellable;
 #[cfg(any(target_os = "macos", target_os = "linux", test))]
 pub(super) use cancellable::{PickerFailure, run_picker_cancellable};
+pub(in super::super) use failure::{provider_exit, ssh_failure};
+#[cfg(test)]
+mod deadline_tests;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod streamed;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub(super) use streamed::run_streamed_cancellable;
 
 const STDERR_LIMIT: usize = 16 * 1024;
 const POLL_INTERVAL: Duration = Duration::from_millis(5);
@@ -34,6 +42,7 @@ struct CaptureLimits {
     stdout: usize,
     stderr: usize,
     combined: Option<usize>,
+    keep_on_deadline: bool,
 }
 
 impl CaptureLimits {
@@ -42,6 +51,7 @@ impl CaptureLimits {
             stdout,
             stderr: STDERR_LIMIT,
             combined: None,
+            keep_on_deadline: false,
         }
     }
 
@@ -50,6 +60,7 @@ impl CaptureLimits {
             stdout: limit,
             stderr: limit,
             combined: Some(limit),
+            keep_on_deadline: false,
         }
     }
 
@@ -68,6 +79,24 @@ pub(super) fn run(command: Command, deadline: Instant, limit: usize) -> Result<O
         || Ok(()),
         None,
     )
+}
+
+/// Like `run`, but reaching the deadline stops the command and returns what it printed so far,
+/// marked truncated, for walks whose partial output is still useful. The flag is true when the
+/// deadline stopped it: only that teardown kills the local process with `SIGKILL`.
+pub(super) fn run_until_deadline(
+    command: Command,
+    deadline: Instant,
+    limit: usize,
+) -> Result<(Output, bool), Failure> {
+    let limits = CaptureLimits {
+        keep_on_deadline: true,
+        ..CaptureLimits::separate(limit)
+    };
+    let output = run_command(clean(command), deadline, limits, None, || Ok(()), None)?;
+    // An output-cap cutoff also truncates and may kill, so only a passed deadline counts as a stop.
+    let stopped = output.truncated && Instant::now() >= deadline;
+    Ok((output, stopped))
 }
 
 // Picker commands have already had their environment cleared and rebuilt
@@ -175,6 +204,14 @@ fn collect<E: From<Failure>>(
         // output cannot starve the next cancellation/deadline checkpoint.
         checkpoint()?;
         if Instant::now() >= deadline {
+            if limits.keep_on_deadline && teardown(child) {
+                return Ok(Output {
+                    status: child.try_wait().ok().flatten().ok_or(Failure::Io)?,
+                    stdout: stdout.bytes,
+                    stderr: stderr.bytes,
+                    truncated: true,
+                });
+            }
             return Err(Failure::TimedOut.into());
         }
         let stdout_progress =
@@ -307,50 +344,12 @@ fn teardown(child: &mut Child) -> bool {
     false
 }
 
-pub(in super::super) fn ssh_failure(stderr: &[u8]) -> super::ErrorCode {
-    use super::ErrorCode;
-    let stderr = String::from_utf8_lossy(stderr);
-    // A destination `MaxSessions` refusal is a quota condition, not an
-    // authentication failure, even when the same message also mentions auth.
-    if stderr.contains("open failed: administratively prohibited")
-        || stderr.contains("MaxSessions")
-        || stderr.contains("Too many sessions")
-    {
-        ErrorCode::SessionQuota
-    } else if stderr.contains("Host key verification failed")
-        || stderr.contains("no matching host key type found")
-    {
-        ErrorCode::HostKeyChanged
-    } else if stderr.contains("Permission denied (") {
-        ErrorCode::AuthRequired
-    } else {
-        ErrorCode::TransportLost
-    }
-}
-
 #[cfg(test)]
 mod cancellation_tests;
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::v1::ErrorCode;
-
-    #[test]
-    fn max_sessions_maps_to_quota_never_auth() {
-        for stderr in [
-            b"open failed: administratively prohibited: open failed".as_slice(),
-            b"Received disconnect from 127.0.0.1: Too many sessions".as_slice(),
-            b"sshd: error: MaxSessions exceeded".as_slice(),
-            b"Permission denied (publickey). open failed: administratively prohibited".as_slice(),
-        ] {
-            assert!(matches!(ssh_failure(stderr), ErrorCode::SessionQuota));
-        }
-        assert!(matches!(
-            ssh_failure(b"Permission denied (publickey)."),
-            ErrorCode::AuthRequired
-        ));
-    }
 
     #[test]
     fn bounds_capture_and_discards_excess() {

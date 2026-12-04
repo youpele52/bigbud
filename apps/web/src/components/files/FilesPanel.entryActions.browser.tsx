@@ -165,12 +165,12 @@ describe("Files panel create and delete", () => {
     expect(items).toEqual([
       "open-in-file-viewer",
       "open-externally",
-      "copy-relative-path",
       "copy-path",
+      "copy-relative-path",
       "delete",
     ]);
     expect(document.querySelectorAll('[role="separator"]').length).toBe(2);
-    await page.getByRole("menuitem", { name: "Delete…" }).click();
+    await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
     await expect.element(page.getByText("Delete README.md?")).toBeVisible();
     await expect.element(page.getByText("The file moves to the Trash.")).toBeVisible();
     expect(mocks.deleteEntry).not.toHaveBeenCalled();
@@ -195,7 +195,7 @@ describe("Files panel create and delete", () => {
       <Harness executionTargetId="ssh:host=example&transport=direct-ssh" menuPath="README.md" />,
     );
     await vi.waitFor(() => expect(mocks.entryActions).toHaveBeenCalled());
-    const del = page.getByRole("menuitem", { name: "Delete…" });
+    const del = page.getByRole("menuitem", { name: "Delete", exact: true });
     await expect.element(del).toHaveAttribute("aria-disabled", "true");
     await expect.element(del).toHaveAttribute("title", FILE_EDIT_READ_ONLY_COPY[reason]);
     await userEvent.keyboard("{Escape}");

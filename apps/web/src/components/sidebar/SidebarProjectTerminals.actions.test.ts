@@ -49,6 +49,20 @@ describe("close all project terminals", () => {
     );
   });
 
+  it("asks once for open and background terminals together, then stops both", () => {
+    const stopAll = vi.fn();
+    closeAllProjectTerminals(targets.slice(2), [], { count: 10, busyLabels: ["Build"], stopAll });
+    const pending = useTerminalCloseConfirmationStore.getState().pending!;
+    expect(pending.title).toBe("Close all 11 terminals?");
+    expect(pending.description).toBe(
+      "1 open, 10 in background. 1 is still running (Build). Closing stops them all; open panes also lose their history.",
+    );
+    expect(stopAll).not.toHaveBeenCalled();
+    pending.close();
+    expect(stopAll).toHaveBeenCalledOnce();
+    expect(operations.closeTerminalConfirmed).toHaveBeenCalledOnce();
+  });
+
   it("on confirm closes every terminal still live, skipping ones that ended meanwhile", () => {
     closeAllProjectTerminals(targets, ["OpenCode", "Terminal"]);
     useTerminalLivenessStore.setState({

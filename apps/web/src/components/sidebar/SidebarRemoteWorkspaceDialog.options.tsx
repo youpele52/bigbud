@@ -1,4 +1,3 @@
-import { Input } from "../ui/input";
 import type {
   RemoteWorkspaceDraft,
   UpdateRemoteWorkspaceDraft,
@@ -54,7 +53,8 @@ interface DraftSectionProps {
   onFieldChange: UpdateRemoteWorkspaceDraft;
 }
 
-/** Shown in both connection sources: how bigbud works with the machine once it is found. */
+/** Shown in both connection sources: how bigbud connects to the machine once it is found. Where
+ * bigbud and the AI provider run live under Advanced (`SidebarRemoteWorkspaceDialog.advanced`). */
 export function RemoteWorkspaceConnectionOptions({ draft, onFieldChange }: DraftSectionProps) {
   return (
     <>
@@ -63,7 +63,7 @@ export function RemoteWorkspaceConnectionOptions({ draft, onFieldChange }: Draft
         <p className="text-muted-foreground text-xs leading-4">
           Direct SSH runs each operation over SSH without installing an agent. The bigbud remote
           agent keeps remote terminals and long-running work available through reconnects. This
-          choice is independent of where the provider runtime runs.
+          choice is independent of where the AI provider runs.
         </p>
         <div aria-label="Connection method" className="grid gap-2 sm:grid-cols-2" role="group">
           <RemoteWorkspaceOptionButton
@@ -87,66 +87,6 @@ export function RemoteWorkspaceConnectionOptions({ draft, onFieldChange }: Draft
           </p>
         ) : null}
       </div>
-
-      <div className="space-y-2">
-        <div className="text-xs font-medium text-foreground">Provider runtime</div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <RemoteWorkspaceOptionButton
-            active={draft.providerRuntimeLocation === "local"}
-            description="Run the provider on this machine while using the remote workspace."
-            label="Local runtime"
-            onClick={() => onFieldChange("providerRuntimeLocation", "local")}
-          />
-          <RemoteWorkspaceOptionButton
-            active={draft.providerRuntimeLocation === "remote"}
-            description="Run the provider CLI on the remote host. Requires the CLI and auth there."
-            label="Remote runtime"
-            onClick={() => onFieldChange("providerRuntimeLocation", "remote")}
-          />
-        </div>
-      </div>
-    </>
-  );
-}
-
-/** Manual mode shows this inline; SSH-config mode shows it under Advanced as an override. */
-export function RemoteWorkspaceAuthenticationFields({ draft, onFieldChange }: DraftSectionProps) {
-  return (
-    <>
-      <div className="space-y-2">
-        <div className="text-xs font-medium text-foreground">Authentication</div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <RemoteWorkspaceOptionButton
-            active={draft.authMode === "ssh-key"}
-            description="Leave the key path blank to use your SSH agent or default identities."
-            label="SSH key"
-            onClick={() => onFieldChange("authMode", "ssh-key")}
-          />
-          <RemoteWorkspaceOptionButton
-            active={draft.authMode === "password"}
-            description="Prompt for the SSH password when the remote target needs reconnecting."
-            label="Password"
-            onClick={() => onFieldChange("authMode", "password")}
-          />
-        </div>
-      </div>
-
-      {draft.authMode === "ssh-key" ? (
-        <label htmlFor="remote-workspace-key" className="block">
-          <span className="text-xs font-medium text-foreground">SSH key path</span>
-          <Input
-            id="remote-workspace-key"
-            className={remoteWorkspaceInputClassName}
-            placeholder="Leave blank to use your SSH agent or defaults or e.g. ~/.ssh/id_ed25519"
-            spellCheck={false}
-            value={draft.sshKeyPath}
-            onChange={(event) => onFieldChange("sshKeyPath", event.target.value)}
-          />
-          <p className="mt-1.5 text-muted-foreground text-xs leading-4">
-            Optional. When set, bigbud uses only this key for the connection.
-          </p>
-        </label>
-      ) : null}
     </>
   );
 }

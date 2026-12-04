@@ -22,6 +22,7 @@ import {
 import { useFileOpenTarget } from "./fileOpenTarget.context";
 import { dispatchPathCheckpointAction } from "./pathCheckpoint.action";
 import { toastManager } from "../ui/toast";
+import { downloadRemoteEntry } from "../transfers/fileTransferActions";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -190,6 +191,19 @@ export function FileTargetContextMenu({
         canCopyRelativePath: Boolean(menuOptions.relativePath),
         canCopyPath: true,
         canUsePathCheckpoints: Boolean(threadId && menuOptions.relativePath),
+        canDownload:
+          isRemoteExecutionTargetId(fileOpenTarget) &&
+          (kind === "file" || (typeof window !== "undefined" && Boolean(window.desktopBridge))),
+        canSaveTo:
+          isRemoteExecutionTargetId(fileOpenTarget) &&
+          typeof window !== "undefined" &&
+          Boolean(window.desktopBridge),
+        downloadDisabledReason:
+          isRemoteExecutionTargetId(fileOpenTarget) &&
+          kind === "directory" &&
+          (typeof window === "undefined" || !window.desktopBridge)
+            ? "Folder downloads need the desktop app"
+            : undefined,
         deleteDisabledReason:
           onDelete && menuOptions.relativePath ? (deleteDisabledReason ?? null) : undefined,
       }),
@@ -202,6 +216,23 @@ export function FileTargetContextMenu({
       if (id === "open-internally") return handleOpenDirectoryInternally();
       if (id === "capture-checkpoint") return void handlePathCheckpoint("capture");
       if (id === "restore-checkpoint") return void handlePathCheckpoint("restore");
+      if (id === "download" || id === "save-to") {
+        if (
+          menuOptions.relativePath &&
+          workspaceRoot &&
+          typeof fileOpenTarget === "string" &&
+          isRemoteExecutionTargetId(fileOpenTarget)
+        ) {
+          void downloadRemoteEntry({
+            executionTargetId: fileOpenTarget,
+            workspaceRoot,
+            relativePath: menuOptions.relativePath,
+            kind: kind ?? "file",
+            saveAs: id === "save-to",
+          });
+        }
+        return;
+      }
       if (id === "delete") {
         if (menuOptions.relativePath && kind)
           onDelete?.({ relativePath: menuOptions.relativePath, kind });
@@ -215,6 +246,8 @@ export function FileTargetContextMenu({
       handleOpenInFileViewer,
       handlePathCheckpoint,
       handleSharedAction,
+      fileOpenTarget,
+      workspaceRoot,
       kind,
       menuOptions.relativePath,
       onDelete,

@@ -173,6 +173,26 @@ describe("normalizeDispatchCommand", () => {
     expect(normalized.workspaceRoot).toBe("~/workspace/bigbud");
   });
 
+  it("trims trailing slashes from an SSH workspace root, and leaves / for the decider", async () => {
+    for (const [workspaceRoot, expected] of [
+      ["/srv/app/", "/srv/app"],
+      ["/srv/app//  ", "/srv/app"],
+      ["///", "/"],
+    ] as const) {
+      const normalized = await runNormalize({
+        type: "project.create",
+        commandId: CommandId.makeUnsafe(`cmd-project-create-${expected}`),
+        projectId: ProjectId.makeUnsafe("project-remote-slash"),
+        title: "Remote Project",
+        executionTargetId: "ssh:devbox",
+        workspaceRoot,
+        defaultModelSelection: null,
+        createdAt: "2026-01-01T00:00:00.000Z",
+      });
+      expect((normalized as { workspaceRoot: string | null }).workspaceRoot).toBe(expected);
+    }
+  });
+
   it("preserves explicit remote workspace updates", async () => {
     const normalized = await runNormalize({
       type: "project.meta.update",

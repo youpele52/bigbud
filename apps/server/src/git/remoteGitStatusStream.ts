@@ -7,6 +7,7 @@ import type {
   GitStatusStreamEvent,
 } from "@bigbud/contracts/workspace/git.results.ts";
 import type { GitServiceError } from "@bigbud/contracts/workspace/git.errors.ts";
+import { asSshOwnerBackground } from "../ssh/sshOwnerBackground.ts";
 import type { GitCoreShape } from "./Services/GitCore.ts";
 import type { RemoteGitStatusInvalidationShape } from "./Services/RemoteGitStatusInvalidation.ts";
 
@@ -30,6 +31,7 @@ function toSnapshot(status: GitStatusResult): {
       hasUpstream: status.hasUpstream,
       aheadCount: status.aheadCount,
       behindCount: status.behindCount,
+      lastFetchAt: status.lastFetchAt ?? null,
       pr: status.pr,
     },
   };
@@ -61,8 +63,10 @@ export function makeRemoteGitStatusStream(input: {
       }),
     );
     const updates = refreshTriggers.pipe(
+      // The 2 s poll is automatic: it never takes the target's sign-in prompt.
       Stream.mapEffect(() =>
         input.git.status({ cwd: input.cwd, executionTargetId: input.executionTargetId }).pipe(
+          asSshOwnerBackground,
           Effect.map(toSnapshot),
           Effect.catch(() => Effect.succeed(null)),
         ),

@@ -26,7 +26,7 @@ package bigbud.ssh_owner.v1;
 
 // The owner issues the scope. A worker never supplies the authorization; it
 // echoes the opaque transfer id it received and the exact target/generation.
-message ProofTransferScope {
+message TransferScope {
   // Exactly 32 bytes. Opaque owner-issued transfer id; never a path, URL or
   // capability the worker can mint.
   bytes transfer_id = 1;
@@ -51,7 +51,7 @@ enum ProofTransferAuthMode {
 
 // Bounded operands. The owner validates every value; the worker cannot widen a
 // bound, select a host, or name a program.
-message ProofTransferOperands {
+message TransferOperands {
   // Relative, traversal-free and length-bounded. No glob, brace or shell syntax.
   string source = 1;
   // Relative, traversal-free and length-bounded.
@@ -68,7 +68,7 @@ message ProofTransferOperands {
 // SSH command itself. A non-empty field is refused typed with
 // ERROR_CODE_INVALID_OPERANDS. There is no generic SSH launch escape hatch at
 // this boundary, and none is planned after promotion.
-message ProofTransferLaunchAttempt {
+message TransferLaunchAttempt {
   string executable = 1;
   repeated string argv = 2;
   repeated string env = 3;
@@ -76,23 +76,23 @@ message ProofTransferLaunchAttempt {
 }
 
 // Reserved verb 74 (`transfer_stream`). Fixture-only until S4 is accepted.
-message ProofTransferStream {
-  ProofTransferScope scope = 1;
-  ProofTransferOperands operands = 2;
-  ProofTransferLaunchAttempt launch_attempt = 3;
+message TransferStream {
+  TransferScope scope = 1;
+  TransferOperands operands = 2;
+  TransferLaunchAttempt launch_attempt = 3;
 }
 
 // Reserved verb 75 (`packaged_rsync`). Fixture-only until S4 is accepted.
-message ProofPackagedRsync {
-  ProofTransferScope scope = 1;
-  ProofTransferOperands operands = 2;
-  ProofTransferLaunchAttempt launch_attempt = 3;
+message PackagedRsync {
+  TransferScope scope = 1;
+  TransferOperands operands = 2;
+  TransferLaunchAttempt launch_attempt = 3;
 }
 
 // The only stream control the worker may send. `sequence` is monotonic per
 // lease and an acknowledgement never moves backward. No content bytes exist in
 // this message.
-message ProofTransferStreamControl {
+message TransferStreamControl {
   bytes lease = 1;
   uint64 sequence = 2;
   oneof action {
@@ -106,7 +106,7 @@ message ProofTransferStreamControl {
 }
 
 // Stream state as observed by the owner. Counters only; no content.
-message ProofTransferStreamState {
+message TransferStreamState {
   bytes lease = 1;
   uint64 sequence = 2;
   uint64 credits = 3;
@@ -123,7 +123,7 @@ message ProofTransferStreamState {
 // One bounded progress sample from the supervised child fixture. `phase` is an
 // owner-compiled label, never worker text. Reserved push shape: not enabled for
 // real transfers in S1-S4.
-message ProofTransferChildProgress {
+message TransferChildProgress {
   bytes lease = 1;
   string phase = 2;
   uint64 bytes = 3;
@@ -132,7 +132,7 @@ message ProofTransferChildProgress {
 
 // Supervised-child exit as observed by the owner. `charged_trees` is the number
 // of process trees charged to this one transfer lease.
-message ProofTransferChildState {
+message TransferChildState {
   bytes lease = 1;
   bool exited = 2;
   optional int32 exit_code = 3;

@@ -15,7 +15,14 @@ export function toggleTerminalPanel() {
   closeTerminalPanel();
 }
 
+/** Explicit user open: shows the panel and starts a terminal if the active thread has none. */
 export function openTerminalPanel() {
+  showTerminalPanel();
+  useTerminalPanelStore.getState().requestTerminal();
+}
+
+/** Shows the panel without creating a terminal (e.g. revealing an existing one). */
+export function showTerminalPanel() {
   requestRightPanel("terminal");
   useRightPanelTabsStore.getState().openTab("terminal");
   useTerminalPanelStore.getState().setOpen(true);

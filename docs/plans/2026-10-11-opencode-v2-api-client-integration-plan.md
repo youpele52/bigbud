@@ -1,7 +1,9 @@
 # OpenCode V2 API-first native-service integration
 
+> **Status: Implemented** (28 November 2026). The provider uses the official `@opencode/client`, added in 89c8db2822 (17 October 2026) and now pinned at 2.1.4. Platform qualification was never part of this plan and stays deferred.
+
 **Date:** 11 October 2026  
-**Status:** Ready for implementation — parent independent re-review approved the three corrections against revision-3 baseline; local-only source implementation authorized. This is plan approval, not implementation or platform qualification.  
+**Earlier status:** Ready for implementation — parent independent re-review approved the three corrections against revision-3 baseline; local-only source implementation authorized. This is plan approval, not implementation or platform qualification.  
 **Owner:** implementer; parent session must provide independent review because nested agents are unavailable.
 
 ## Authoritative goal and decisions

@@ -16,7 +16,11 @@ import {
   type BackendScopeState,
   type BoundBackendHttpEndpoint,
 } from "./backendScope.state";
-import { setOrchestrationDeliveryLifecycle } from "./orchestrationDeliveryState";
+import {
+  setOrchestrationDeliveryCatchUp,
+  setOrchestrationDeliveryLifecycle,
+  type OrchestrationDeliveryCatchUp,
+} from "./orchestrationDeliveryState";
 import { RemoteBackendClientRefused } from "./remoteBackendClientEndpoint";
 import { openRemoteBackendClientOwner } from "./remoteBackendClientOwner";
 import { localWsTransportScope } from "./wsTransport.scope";
@@ -31,6 +35,7 @@ export interface BackendScopeDeps {
   readonly randomId: () => string;
   readonly cursorStorage: () => CursorStorage;
   readonly onDeliveryLifecycle: (event: OrchestrationDeliveryLifecycle) => void;
+  readonly onDeliveryCatchUp: (catchUp: OrchestrationDeliveryCatchUp | null) => void;
   /** Lets the desktop shell attach the lease credential to tag-loaded assets (img, iframe). */
   readonly bindAssets: (lease: RemoteBackendRelayLease) => void;
   readonly onUnload: (dispose: () => void) => void;
@@ -45,6 +50,7 @@ function defaultDeps(): BackendScopeDeps {
     randomId: randomUUID,
     cursorStorage: () => ({ session: sessionStorage, local: localStorage, randomId: randomUUID }),
     onDeliveryLifecycle: setOrchestrationDeliveryLifecycle,
+    onDeliveryCatchUp: setOrchestrationDeliveryCatchUp,
     bindAssets: (lease) => {
       void window.desktopBridge
         ?.bindRemoteBackendAssets?.({
@@ -131,6 +137,7 @@ export async function bootstrapBackendScope(
       scope: boundObservers(releaseRelay),
       cursorStorage: deps.cursorStorage(),
       onDeliveryLifecycle: deps.onDeliveryLifecycle,
+      onDeliveryCatchUp: deps.onDeliveryCatchUp,
       onAdmissionFailure: (refusal) => settle({ kind: "refused", profileId, refusal }),
     });
   } catch (error) {

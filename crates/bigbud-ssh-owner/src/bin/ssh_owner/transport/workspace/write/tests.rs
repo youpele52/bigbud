@@ -6,8 +6,8 @@ use std::os::unix::fs::{PermissionsExt, symlink};
 use std::os::unix::process::ExitStatusExt;
 use std::process::{Command, ExitStatus};
 
-fn operand(root: &str, relative: &str, contents: Vec<u8>) -> v1::ProofWorkspaceWrite {
-    v1::ProofWorkspaceWrite {
+fn operand(root: &str, relative: &str, contents: Vec<u8>) -> v1::WorkspaceWrite {
+    v1::WorkspaceWrite {
         workspace_root: root.into(),
         relative_path: relative.into(),
         contents,
@@ -258,6 +258,7 @@ exit "$status"
         system_config: None,
         workspace_root: Some(fixture.0.clone()),
         dev_interactive_terminal: false,
+        host_identity: Default::default(),
     })
     .unwrap();
     let mut contents = "é".repeat(MAX_CONTENT_BYTES / 2).into_bytes();

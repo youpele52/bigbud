@@ -21,6 +21,7 @@ import {
   threadHydrationEventBuffer,
 } from "../logic/orchestration/thread-hydration-events.logic";
 import { notifyFailedThreadDeletions } from "../lib/threadDeletionRemoteShell";
+import { notifyFailedProjectDeletions } from "../lib/projectDeletionRemoteShell";
 import { clearPersistedCommandsForCanonicalEvents } from "../lib/orchestrationCommandRecovery";
 import {
   coalesceOrchestrationUiEvents,
@@ -149,6 +150,8 @@ export function createEventRouterRecovery(input: OrchestrationRecoveryInput) {
       failedThreadIds: batchEffects.failedDeleteThreadIds,
       alreadyNotifiedThreadIds: sidecarDeletionFailureIds,
     });
+    // After the thread notice: a project offer takes over the shared toast slot when it applies.
+    notifyFailedProjectDeletions({ events: nextEvents });
   };
 
   const applyEventBatchNow = async (

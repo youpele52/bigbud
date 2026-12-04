@@ -1,7 +1,7 @@
 use super::super::tests::Fixture;
 use super::*;
 use std::fs;
-use std::os::unix::fs::symlink;
+use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::Path;
 use std::process::Command;
 use v1::{Frame, Reply, frame::Payload, reply::Outcome};
@@ -212,7 +212,7 @@ fn parser_keeps_complete_records_and_rejects_malformed_paths() {
         b"sub/../escape\0",
         b"a//b\0",
         b"a/./b\0",
-        b"\xff\0",
+        b"../\xff\0",
         b"\0",
     ] {
         assert_eq!(
@@ -222,8 +222,16 @@ fn parser_keeps_complete_records_and_rejects_malformed_paths() {
     }
 }
 
-fn entry(path: &str, directory: bool) -> ProofWorkspaceIndexedEntry {
-    ProofWorkspaceIndexedEntry {
+#[test]
+fn parser_leaves_undecodable_names_out_of_search_without_failing() {
+    let data = [GIT_MARKER, b"ok.txt\0caf\xe9.txt\0bad\xff/child\0"].concat();
+    let parsed = parse(&data, false, ENTRIES_WIRE_LIMIT).unwrap();
+    assert!(!parsed.truncated);
+    assert_eq!(parsed.entries, [entry("ok.txt", false)]);
+}
+
+fn entry(path: &str, directory: bool) -> WorkspaceIndexedEntry {
+    WorkspaceIndexedEntry {
         path: path.into(),
         directory,
     }
@@ -275,4 +283,105 @@ fn entry_cap_counts_unique_files_and_ancestors() {
     let overflow = parse(&bytes, false, ENTRIES_WIRE_LIMIT).unwrap();
     assert_eq!(overflow.entries, exact.entries);
     assert!(overflow.truncated);
+}
+
+fn whole_machine_local(remote: &str) -> process::Output {
+    let mut shell = Command::new("/bin/sh");
+    shell.args(["-c", remote]);
+    process::run(shell, Instant::now() + TIMEOUT, WIRE_LIMIT)
+        .map_err(|_| "local whole-machine index recipe did not complete")
+        .expect("run local whole-machine index recipe")
+}
+
+#[test]
+fn the_remote_root_selects_the_bounded_whole_machine_walk() {
+    let root = command("/", true);
+    assert!(root.contains("-path ./proc -o -path ./sys -o -path ./dev -o -path ./run"));
+    assert!(root.contains("head -c"));
+    assert!(root.ends_with(&format!(" '{}'", WIRE_LIMIT + 1)));
+    let project = command("/srv/app", true);
+    assert!(!project.contains("-path ./proc") && !project.contains("head -c"));
+}
+
+#[test]
+fn whole_machine_walk_skips_pseudo_filesystems_and_unreadable_folders() {
+    let fixture = Fixture::new();
+    for directory in [
+        "proc/1",
+        "sys/kernel",
+        "dev/pts",
+        "run/user",
+        "a/proc",
+        "locked",
+    ] {
+        fs::create_dir_all(fixture.0.join(directory)).unwrap();
+    }
+    for file in ["proc/1/status", "a/proc/kept", "locked/hidden", "top"] {
+        fs::write(fixture.0.join(file), "x").unwrap();
+    }
+    let locked = fixture.0.join("locked");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+    let output = whole_machine_local(&scan_command(fixture.root(), false, true));
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(output.status.success(), "{:?}", output.status);
+    let result = parse(&output.stdout, output.truncated, ENTRIES_WIRE_LIMIT).unwrap();
+    let paths: Vec<_> = result.entries.into_iter().map(|entry| entry.path).collect();
+    for kept in ["a", "a/proc", "a/proc/kept", "locked", "top"] {
+        assert!(paths.iter().any(|path| path == kept), "{kept} in {paths:?}");
+    }
+    for pruned in ["proc", "sys", "dev", "run", "proc/1/status"] {
+        assert!(
+            !paths.iter().any(|path| path == pruned),
+            "{pruned} in {paths:?}"
+        );
+    }
+}
+
+#[test]
+fn whole_machine_walk_stops_at_its_output_cap() {
+    let fixture = Fixture::new();
+    for i in 0..64 {
+        fs::write(fixture.0.join(format!("file-{i:03}")), "x").unwrap();
+    }
+    let script = format!("{ENTER}{FIND_WHOLE_MACHINE}");
+    let output = whole_machine_local(&workspace_command_with_arg(
+        &script,
+        fixture.root(),
+        "",
+        "40",
+    ));
+    assert!(output.status.success(), "{:?}", output.status);
+    assert_eq!(output.stdout.len(), FIND_MARKER.len() + 40);
+}
+
+#[test]
+fn a_whole_machine_walk_stopped_at_its_budget_answers_with_what_it_found() {
+    let mut shell = Command::new("/bin/sh");
+    shell.args([
+        "-c",
+        r"printf 'BIGBUD_WORKSPACE_INDEX_FIND_V1\000d\t./etc\000f\t./etc/hosts\000f\t./et'; exec /bin/sleep 8",
+    ]);
+    let (output, stopped) = process::run_until_deadline(
+        shell,
+        Instant::now() + Duration::from_millis(300),
+        WIRE_LIMIT,
+    )
+    .map_err(|_| "stopped walk did not return")
+    .expect("a stopped walk keeps its output");
+    assert!(stopped);
+    let result = parse_stopped(&output.stdout).expect("partial index");
+    assert!(result.truncated);
+    assert_eq!(
+        result.entries,
+        vec![entry("etc", true), entry("etc/hosts", false)]
+    );
+    // Nothing printed yet (the connection or Git probe took the budget): empty, still truncated.
+    for header in [&b""[..], &FIND_MARKER[..10]] {
+        let empty = parse_stopped(header).expect("empty partial index");
+        assert!(empty.entries.is_empty() && empty.truncated);
+    }
+    assert_eq!(
+        parse_stopped(b"BIGBUD_WORKSPACE_INDEX_FIND_V1\0x\0"),
+        Err(ErrorCode::WorkspaceReadFailed)
+    );
 }

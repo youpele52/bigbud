@@ -14,9 +14,34 @@ export function rejectWslTerminalFileDrop(
 }
 
 export type DroppedTerminalPath =
-  | { readonly path: string; readonly origin: "internal" }
+  | {
+      readonly path: string;
+      readonly origin: "internal";
+      readonly executionTargetId?: string;
+    }
   /** `path` is empty when the platform exposes no native path (browsers, phones). */
   | { readonly path: string; readonly origin: "native"; readonly file: File };
+
+export const TERMINAL_TRANSFER_PROGRESS_THRESHOLD_BYTES = 10 * 1024 * 1024;
+
+export function containsDroppedFolder(items: DataTransferItemList): boolean {
+  return Array.from(items).some(
+    (item) => item.kind === "file" && item.webkitGetAsEntry()?.isDirectory,
+  );
+}
+
+export function shouldUseTerminalTransfer(input: {
+  readonly paths: ReadonlyArray<DroppedTerminalPath>;
+  readonly containsFolder: boolean;
+}): boolean {
+  return (
+    input.containsFolder ||
+    input.paths.some(
+      (item) =>
+        item.origin === "native" && item.file.size > TERMINAL_TRANSFER_PROGRESS_THRESHOLD_BYTES,
+    )
+  );
+}
 
 export function acceptsTerminalDrop(types: ReadonlyArray<string>): boolean {
   return types.includes(BIGBUD_FILES_PANEL_DRAG_MIME) || types.includes("Files");
@@ -31,7 +56,13 @@ export function readDroppedTerminalPaths(input: {
       input.dataTransfer.getData(BIGBUD_FILES_PANEL_DRAG_MIME),
     );
     if (payload) {
-      return [{ path: payload.path, origin: "internal" }];
+      return [
+        {
+          path: payload.path,
+          origin: "internal",
+          ...(payload.executionTargetId ? { executionTargetId: payload.executionTargetId } : {}),
+        },
+      ];
     }
   }
 

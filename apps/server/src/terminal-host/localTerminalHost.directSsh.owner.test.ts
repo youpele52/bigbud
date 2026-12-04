@@ -350,12 +350,12 @@ describe("native direct SSH terminal application boundary", () => {
     const route = (await f.route())!;
     const lifecycle = adapter.runtimeForTarget(targetId)!.localSshClient!;
     f.port.close.mockRejectedValueOnce(new Error("transport closed"));
-    await expect(process.prepareRestart?.()).rejects.toThrow("stays reserved");
+    await expect(process.prepareRestart?.()).rejects.toThrow("the pane is kept");
     f.port.close.mockResolvedValueOnce({
       binding: { ...binding, ownerEpoch: "other-epoch" },
       state: "exited",
     });
-    await expect(lifecycle.close(route)).rejects.toThrow("stays reserved");
+    await expect(lifecycle.close(route)).rejects.toThrow("the pane is kept");
     expect(await f.route()).toEqual(route);
     expect(f.kill).not.toHaveBeenCalled();
     await lifecycle.close(route);

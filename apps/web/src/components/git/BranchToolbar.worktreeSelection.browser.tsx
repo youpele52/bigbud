@@ -78,11 +78,18 @@ beforeEach(async () => {
   }));
 });
 
-async function mount(isGitRepo = true) {
+async function mount(isGitRepo = true, panel = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const screen = await render(
     <QueryClientProvider client={client}>
-      <BranchToolbar threadId={threadId} envLocked={false} isGitRepo={isGitRepo} />
+      <div style={{ width: panel ? 400 : undefined }}>
+        <BranchToolbar
+          threadId={threadId}
+          envLocked={false}
+          isGitRepo={isGitRepo}
+          {...(panel ? { panelSync: <button>Fetch</button> } : {})}
+        />
+      </div>
     </QueryClientProvider>,
   );
   return { screen, client };
@@ -109,6 +116,24 @@ async function selectFromBranch(name: "A" | "B", trigger = "branch-A") {
     })
     .click();
 }
+
+it("uses the same guarded worktree and branch switching in the narrow git panel", async () => {
+  const mounted = await mount(true, true);
+  try {
+    await expect.element(page.getByRole("button", { name: "Fetch" })).toBeVisible();
+    await page.getByRole("button", { name: "More repository and worktree options" }).click();
+    await selectFromPicker("A");
+    await selectFromBranch("B");
+    await vi.waitFor(() =>
+      expect(useComposerDraftStore.getState().getDraftThread(threadId)?.worktreePath).toBe(
+        "/trees/B",
+      ),
+    );
+  } finally {
+    await mounted.screen.unmount();
+    mounted.client.clear();
+  }
+});
 
 it("persists B selected by the branch menu after A selected by the picker, through reconciliation and remount", async () => {
   const mounted = await mount();

@@ -1,6 +1,8 @@
 # Agent system resources tool
 
-Status: Implemented; repository-wide validation partial
+> **Status: Implemented** (28 November 2026). `get_system_resources` landed in ab0c4ca9f6 (28 September 2026) and is still wired in `apps/server/src/capabilities/BigbudCapabilityTracks.workspace.ts`. Repository-wide validation at the time was partial.
+
+Earlier status: Implemented; repository-wide validation partial
 
 ## Goal and ownership
 

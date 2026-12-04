@@ -1,3 +1,8 @@
+import type {
+  TerminalAgentHookInstallInput,
+  TerminalAgentHookInstallStatus,
+  TerminalAgentHookRelayStatuses,
+} from "../workspace/terminal.agentHooks";
 import type * as RemoteTerminal from "../workspace/terminal.remote";
 import type * as ShellOwners from "../workspace/terminal.shellOwners";
 import type * as Terminal from "../workspace/terminal";
@@ -28,11 +33,23 @@ export interface TerminalNativeApi {
   forgetRetainedShellOwners?: (
     input: ShellOwners.TerminalRetainedShellOwnersInput,
   ) => Promise<ShellOwners.TerminalForgetRetainedShellOwnersResult>;
+  projectRetainedShellOwners?: (
+    input: ShellOwners.TerminalProjectShellOwnersInput,
+  ) => Promise<ShellOwners.TerminalProjectRetainedShellOwners>;
+  forgetProjectRetainedShellOwners?: (
+    input: ShellOwners.TerminalProjectShellOwnersInput,
+  ) => Promise<ShellOwners.TerminalForgetRetainedShellOwnersResult>;
   shellProfiles?: (input: TerminalShellProfilesInput) => Promise<TerminalShellProfileInventory>;
   recovery?: (
     input: TerminalRecovery.TerminalRecoveryInput,
   ) => Promise<TerminalRecovery.TerminalRecoveryResult>;
   wslDistributions?: () => Promise<TerminalWslDistributions>;
+  /** Opt-in provider hook file (status, install, remove) through the native helper. */
+  agentHookInstall?: (
+    input: TerminalAgentHookInstallInput,
+  ) => Promise<TerminalAgentHookInstallStatus>;
+  /** Direct SSH hook relay state per host (Settings › Remote). */
+  agentHookRelays?: () => Promise<TerminalAgentHookRelayStatuses>;
   snapshot?: (
     input: typeof Terminal.TerminalSnapshotInput.Encoded,
   ) => Promise<Terminal.TerminalSessionSnapshot>;

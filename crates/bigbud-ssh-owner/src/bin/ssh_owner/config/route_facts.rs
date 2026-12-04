@@ -1,12 +1,14 @@
 //! Immutable, trusted fixture startup facts. The caller, not this resolver,
 //! authenticates the initiating account and the provenance of each override.
 
+use super::proxy_gate::ProxyGate;
 use super::syntax::safe_token;
 use super::{ErrorCode, UNSUPPORTED};
 use crate::transport::ConnectorApproval;
 use sha2::{Digest, Sha256};
 use std::net::IpAddr;
 use std::num::NonZeroU16;
+use std::sync::Arc;
 
 #[derive(Clone)]
 pub(crate) struct LocalAccountFact {
@@ -56,9 +58,12 @@ impl RouteOverrides {
 pub(crate) struct RouteFacts {
     local_account: Option<LocalAccountFact>,
     pub(super) overrides: RouteOverrides,
-    #[cfg(any(test, target_os = "linux"))]
     pub(super) allow_jump: bool,
     connector: Option<ConnectorApproval>,
+    production: bool,
+    /// U27 step 4: approved proxy commands and `Match exec` for this
+    /// production alias target; never set for a hop or a fixture.
+    proxy: Option<Arc<ProxyGate>>,
 }
 
 impl RouteFacts {
@@ -66,10 +71,37 @@ impl RouteFacts {
         Self {
             local_account,
             overrides,
-            #[cfg(any(test, target_os = "linux"))]
             allow_jump: false,
             connector: None,
+            production: false,
+            proxy: None,
         }
+    }
+
+    /// Production startup facts admit real destinations and no fixture aliases.
+    pub(crate) fn with_production(mut self) -> Self {
+        self.production = true;
+        self
+    }
+
+    /// U27: admits this alias's own ProxyJump (a production route target).
+    pub(crate) fn with_jump(mut self) -> Self {
+        self.allow_jump = true;
+        self
+    }
+
+    /// U27 step 4: this target's approval gate (production alias targets only).
+    pub(crate) fn with_proxy_gate(mut self, gate: Arc<ProxyGate>) -> Self {
+        self.proxy = Some(gate);
+        self
+    }
+
+    pub(crate) fn proxy_gate(&self) -> Option<&ProxyGate> {
+        self.proxy.as_deref()
+    }
+
+    pub(crate) fn production(&self) -> bool {
+        self.production
     }
 
     /// Trusted approval for the restricted connector; never read from config.
@@ -82,9 +114,12 @@ impl RouteFacts {
         self.connector.as_ref()
     }
 
-    #[cfg(any(test, target_os = "linux"))]
+    /// A hop keeps the account and production scope but no destination
+    /// overrides, connector approval or jump admission of its own.
     pub(super) fn for_hop(&self, overrides: RouteOverrides) -> Self {
-        Self::new(self.local_account.clone(), overrides)
+        let mut hop = Self::new(self.local_account.clone(), overrides);
+        hop.production = self.production;
+        hop
     }
 
     pub(super) fn local_user(&self) -> Option<&str> {
@@ -110,7 +145,6 @@ impl RouteFacts {
         } else {
             digest.update([0]);
         }
-        #[cfg(any(test, target_os = "linux"))]
         if self.allow_jump {
             digest.update(b"jump");
         }

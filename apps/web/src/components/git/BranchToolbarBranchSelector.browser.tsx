@@ -177,6 +177,24 @@ describe("BranchToolbarBranchSelector", () => {
       }
     },
   );
+  it("marks only the trigger's branch with a leading check like the repository picker", async () => {
+    const { host, screen } = await renderSelector();
+    try {
+      await openBranchMenu();
+      const current = page.getByRole("menuitem", { name: /^main/ }).element();
+      const other = page.getByRole("menuitem", { name: /^feature\/branch-042/ }).element();
+      expect(current.firstElementChild?.querySelector("svg")).not.toBeNull();
+      expect(other.firstElementChild?.querySelector("svg")).toBeNull();
+      // The empty slot keeps every branch name aligned.
+      expect(current.children[1]!.getBoundingClientRect().left).toBeCloseTo(
+        other.children[1]!.getBoundingClientRect().left,
+        0,
+      );
+    } finally {
+      await screen.unmount();
+      host.remove();
+    }
+  });
   it("keeps durable operation diagnostics reachable when the center picker is absent", async () => {
     const operations = vi.fn();
     const { host, screen } = await renderSelector(undefined, false, operations);

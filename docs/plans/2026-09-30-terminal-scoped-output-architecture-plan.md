@@ -1,7 +1,9 @@
 # Terminal scoped-output architecture plan
 
+> **Status: Superseded by O5 of the [terminal reliability plan](2026-10-10-terminal-rust-gpu-reliability-plan.md)** (28 November 2026). The terminal-scoped stream was built in a simpler form as `subscribeTerminalSession` with a parse-credit window and `terminal.outputAck` (`packages/contracts/src/workspace/terminal.stream.ts`), committed in 07356fbac1 (25 October 2026). The attachment-sequence design below was not built as written.
+
 **Date:** 30 September, 2026  
-**Status:** Proposed — ready for implementation approval; independent review passed; implementation not authorized  
+**Earlier status:** Proposed — ready for implementation approval; independent review passed; implementation not authorized  
 **Owner:** Planner / main agent  
 **Created:** 2026-09-30T15:17:20+02:00 (SAST)  
 **Last modified:** 2026-09-30T16:09:23+02:00 (SAST)  

@@ -108,7 +108,7 @@ function SettingsContentLayout() {
 
         <SettingsSearchProvider query={searchQuery} terms={[activeSectionLabel]}>
           <div key={restoreSignal} className="min-h-0 flex flex-1 flex-col">
-            <SettingsPagePathProvider path={location.pathname}>
+            <SettingsPagePathProvider path={location.pathname} deepLinked={Boolean(location.hash)}>
               <Outlet />
             </SettingsPagePathProvider>
           </div>

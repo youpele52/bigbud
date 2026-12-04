@@ -50,6 +50,18 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         );
       }
       assert.equal(defaultsByCommand.get("git.toggle"), "mod+g");
+      assert.deepEqual(
+        DEFAULT_KEYBINDINGS.find((rule) => rule.command === "git.toggle")?.when,
+        "!terminalFocus || isMac",
+      );
+      assert.deepEqual(
+        DEFAULT_KEYBINDINGS.find((rule) => rule.command === "terminal.toggle")?.when,
+        "!terminalFocus || isMac",
+      );
+      assert.deepEqual(
+        DEFAULT_KEYBINDINGS.find((rule) => rule.command === "sidebar.toggle")?.when,
+        "!terminalFocus || isMac",
+      );
       assert.equal(defaultsByCommand.get("diff.toggle"), "mod+shift+g");
       assert.equal(defaultsByCommand.get("rightPanel.newTab"), "mod+t");
       assert.equal(defaultsByCommand.get("commandPalette.toggle"), "mod+p");
@@ -151,8 +163,10 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
         );
 
         for (const defaultRule of DEFAULT_KEYBINDINGS) {
+          if (defaultRule.command === "planCard.toggle") continue;
           assert.isTrue(byCommand.has(defaultRule.command), `expected ${defaultRule.command}`);
         }
+        assert.isFalse(byCommand.has("planCard.toggle"));
         assert.isTrue(byCommand.has("script.run-tests.run"));
       }).pipe(Effect.provide(makeKeybindingsLayer())),
   );
@@ -177,7 +191,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       assert.deepEqual(commandPaletteRule, {
         key: "mod+p",
         command: "commandPalette.toggle",
-        when: "!terminalFocus",
+        when: "!terminalFocus || isMac",
       });
       assert.isFalse(
         persisted.some(
@@ -216,7 +230,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
           (entry) =>
             entry.key === "mod+shift+o" &&
             entry.command === "editor.openFavorite" &&
-            entry.when === "!terminalFocus",
+            entry.when === undefined,
         ),
       );
       assert.isTrue(
@@ -224,7 +238,7 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
           (entry) =>
             entry.key === "mod+o" &&
             entry.command === "project.open" &&
-            entry.when === "!terminalFocus",
+            entry.when === "!terminalFocus || isMac",
         ),
       );
       assert.isFalse(
@@ -256,6 +270,56 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
           { key: "mod+shift+d", command: "terminal.split", when: "terminalFocus" },
         ],
       );
+    }).pipe(Effect.provide(makeKeybindingsLayer())),
+  );
+
+  it.effect("migrates only unchanged focused-terminal stock defaults", () =>
+    Effect.gen(function* () {
+      const { keybindingsConfigPath } = yield* ServerConfig;
+      const legacyGuards = new Map<string, string | undefined>([
+        ["terminal.toggle", undefined],
+        ["sidebar.toggle", undefined],
+        ["git.toggle", "!terminalFocus"],
+        ["diff.toggle", "!terminalFocus"],
+        ["browser.toggle", "!terminalFocus"],
+        ["files.toggle", "!terminalFocus"],
+        ["rightPanel.toggle", "!terminalFocus"],
+        ["rightPanel.newTab", "!terminalFocus"],
+        ["commandPalette.toggle", "!terminalFocus"],
+        ["chat.focus", "!terminalFocus"],
+        ["notes.toggle", "!terminalFocus"],
+        ["sidecar.toggle", "!terminalFocus"],
+        ["planCard.toggle", "!terminalFocus"],
+        ["project.open", "!terminalFocus"],
+        ["editor.openFavorite", "!terminalFocus"],
+      ]);
+      const legacyDefaults = DEFAULT_KEYBINDINGS.map((rule) =>
+        legacyGuards.has(rule.command) ? { ...rule, when: legacyGuards.get(rule.command) } : rule,
+      );
+      yield* writeKeybindingsConfig(keybindingsConfigPath, legacyDefaults);
+
+      const keybindings = yield* Keybindings;
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+
+      assert.deepEqual(yield* readKeybindingsConfig(keybindingsConfigPath), DEFAULT_KEYBINDINGS);
+    }).pipe(Effect.provide(makeKeybindingsLayer())),
+  );
+
+  it.effect("preserves custom terminal guards while syncing defaults", () =>
+    Effect.gen(function* () {
+      const { keybindingsConfigPath } = yield* ServerConfig;
+      const customRules = [
+        { key: "mod+shift+e", command: "files.toggle", when: "terminalFocus" },
+        { key: "mod+g", command: "git.toggle", when: "terminalOpen && !terminalFocus" },
+      ] as const;
+      yield* writeKeybindingsConfig(keybindingsConfigPath, customRules);
+
+      const keybindings = yield* Keybindings;
+      yield* keybindings.syncDefaultKeybindingsOnStartup;
+
+      const persisted = yield* readKeybindingsConfig(keybindingsConfigPath);
+      for (const rule of customRules)
+        assert.isTrue(persisted.some((entry) => JSON.stringify(entry) === JSON.stringify(rule)));
     }).pipe(Effect.provide(makeKeybindingsLayer())),
   );
 

@@ -1,7 +1,6 @@
 import { desktopMobileGatewayEnvironment } from "./mobileGatewayOwner";
-import { resolveDesktopSshOwnerDevProfile } from "./backendEnv.sshOwner";
+import { resolveDesktopSshOwnerBinary } from "./backendEnv.sshOwner";
 import { backendChildEnv } from "../logging/logging";
-import { DEV_SSH_OWNER_WINDOWS_FIXTURE_ENV } from "@bigbud/shared/DevLauncher";
 
 export function withBackendNodeOptions(
   env: NodeJS.ProcessEnv,
@@ -23,6 +22,8 @@ export function buildBackendChildEnvironment(input: {
   readonly packagedBundledAgentsDir: string | null;
   readonly packagedWorkspaceAgentBinary: string | null;
   readonly packagedDesktopSupervisorBinary: string | null;
+  /** packaged `ssh-owner/bin` locator; the server verifies the artifact itself. */
+  readonly packagedSshOwnerBinary?: string | null;
   readonly computerUseRuntimeEnv: NodeJS.ProcessEnv;
   readonly backendNodeExecutable: string;
   readonly isPackaged: boolean;
@@ -59,16 +60,16 @@ export function buildBackendChildEnvironment(input: {
     },
     input.backendMaxOldSpaceMb,
   );
-  if (!resolveDesktopSshOwnerDevProfile(input.isPackaged, environment)) {
-    if (!input.isPackaged && process.platform === "win32" && environment.BIGBUD_SSH_OWNER === "1") {
-      throw new Error("Invalid Windows Rust SSH owner dev profile. No legacy backend was started.");
-    }
-    delete environment.BIGBUD_SSH_OWNER;
-    delete environment.BIGBUD_SSH_OWNER_BIN;
-    delete environment.BIGBUD_SSH_OWNER_NORMAL_DEV_READY;
-    delete environment.BIGBUD_SSH_OWNER_NORMAL_DEV_PROFILE;
+  if (input.isPackaged && !input.packagedWorkspaceAgentBinary) {
+    delete environment.BIGBUD_LOCAL_WORKSPACE_AGENT_BINARY;
   }
-  delete environment[DEV_SSH_OWNER_WINDOWS_FIXTURE_ENV];
+  const sshOwnerBinary = resolveDesktopSshOwnerBinary({
+    isPackaged: input.isPackaged,
+    packagedBinary: input.packagedSshOwnerBinary ?? null,
+    environment,
+  });
+  if (sshOwnerBinary) environment.BIGBUD_SSH_OWNER_BIN = sshOwnerBinary;
+  else delete environment.BIGBUD_SSH_OWNER_BIN;
   delete environment.BIGBUD_SYSTEM_MONITOR_AGENT_ENDPOINT;
   delete environment.BIGBUD_SYSTEM_MONITOR_AGENT_TOKEN;
   return environment;

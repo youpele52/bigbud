@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { makeProofPiClient } from "./sshOwnerPickerProof.client.pi.ts";
+import { makeSshOwnerPiClient } from "./sshOwnerClient.client.pi.ts";
 
 const targetId = "ssh:host=fixture&auth=ssh-key&transport=direct-ssh";
 const binary = "/opt/bigbud/pi";
@@ -29,7 +29,7 @@ function recorder() {
 describe("Pi session-file resume through the configured owner service", () => {
   it("carries the bounded session file in the start scope", async () => {
     const fixture = recorder();
-    const owner = makeProofPiClient(
+    const owner = makeSshOwnerPiClient(
       targetId,
       undefined,
       binary,
@@ -51,7 +51,7 @@ describe("Pi session-file resume through the configured owner service", () => {
 
   it("passes an out-of-workspace resume path as data so the owner can refuse it", async () => {
     const fixture = recorder();
-    const owner = makeProofPiClient(
+    const owner = makeSshOwnerPiClient(
       targetId,
       undefined,
       binary,

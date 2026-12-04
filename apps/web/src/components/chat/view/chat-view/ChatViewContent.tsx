@@ -114,7 +114,6 @@ export function ChatViewContent({
           onUpdateProjectScript={runtime.projectScripts.updateProjectScript}
           onDeleteProjectScript={runtime.projectScripts.deleteProjectScript}
           onTogglePlanCard={runtime.togglePlanCard}
-          onOpenTerminal={terminalLayout.openTerminal}
           onSelectTerminalLayout={terminalLayout.selectLayout}
           onToggleRightPanel={runtime.onToggleRightPanel}
         />

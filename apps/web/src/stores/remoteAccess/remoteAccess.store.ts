@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { type AppCheckStatus } from "../../lib/checkStatus";
 import type { ServerRemoteAgentRuntimeSummary } from "@bigbud/contracts/server/server.ts";
+import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails";
 import type { SshAuthMode } from "../../lib/ssh";
 
 interface PendingRemoteAccessAction {
@@ -20,6 +21,8 @@ export interface RemoteExecutionCheckState {
   readonly tip: string | null;
   readonly authMode: RemoteExecutionAuthMode | null;
   readonly promptLabel: string | null;
+  /** The server's structured specifics (target, key path, challenge, raw SSH output). */
+  readonly details?: SshErrorDetails | null;
   readonly updatedAt: string;
 }
 
@@ -38,6 +41,8 @@ interface RemoteAccessState {
   isAuthDialogOpen: boolean;
   authMode: RemoteExecutionAuthMode | null;
   authPromptLabel: string;
+  /** The open prompt's structured details (key path, host-key or command challenge). */
+  authPromptDetails: SshErrorDetails | null;
   authSecret: string;
   authError: string | null;
   isAuthenticating: boolean;
@@ -55,12 +60,13 @@ interface RemoteAccessState {
     pendingAction: PendingRemoteAccessAction;
     authMode: RemoteExecutionAuthMode;
     promptLabel: string;
+    promptDetails?: SshErrorDetails | null;
     skipAgentVerification?: boolean;
   }) => boolean;
   closeAuthDialog: () => void;
   clearAuthDialog: () => void;
   setAuthSecret: (secret: string) => void;
-  setAuthPrompt: (mode: SshAuthMode, label: string) => void;
+  setAuthPrompt: (mode: SshAuthMode, label: string, details?: SshErrorDetails | null) => void;
   setAuthError: (error: string | null) => void;
   setIsAuthenticating: (authenticating: boolean) => void;
 }
@@ -82,6 +88,7 @@ export const useRemoteAccessStore = create<RemoteAccessState>()((set) => ({
   isAuthDialogOpen: false,
   authMode: null,
   authPromptLabel: "",
+  authPromptDetails: null,
   authSecret: "",
   authError: null,
   isAuthenticating: false,
@@ -182,7 +189,7 @@ export const useRemoteAccessStore = create<RemoteAccessState>()((set) => ({
         },
       };
     }),
-  openAuthDialog: ({ pendingAction, authMode, promptLabel }) => {
+  openAuthDialog: ({ pendingAction, authMode, promptLabel, promptDetails }) => {
     const current = useRemoteAccessStore.getState().pendingAction;
     if (current) return false;
     set({
@@ -190,6 +197,7 @@ export const useRemoteAccessStore = create<RemoteAccessState>()((set) => ({
       isAuthDialogOpen: true,
       authMode,
       authPromptLabel: promptLabel,
+      authPromptDetails: promptDetails ?? null,
       authSecret: "",
       authError: null,
       isAuthenticating: false,
@@ -206,13 +214,20 @@ export const useRemoteAccessStore = create<RemoteAccessState>()((set) => ({
       isAuthDialogOpen: false,
       authMode: null,
       authPromptLabel: "",
+      authPromptDetails: null,
       authSecret: "",
       authError: null,
       isAuthenticating: false,
     }),
   setAuthSecret: (authSecret) => set({ authSecret }),
-  setAuthPrompt: (authMode, authPromptLabel) =>
-    set({ authMode, authPromptLabel, authSecret: "", authError: null }),
+  setAuthPrompt: (authMode, authPromptLabel, details) =>
+    set({
+      authMode,
+      authPromptLabel,
+      authPromptDetails: details ?? null,
+      authSecret: "",
+      authError: null,
+    }),
   setAuthError: (authError) => set({ authError }),
   setIsAuthenticating: (isAuthenticating) => set({ isAuthenticating }),
 }));

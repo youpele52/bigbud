@@ -1,4 +1,4 @@
-import type { PtyProcess } from "../terminal/Services/PTY.ts";
+import type { PtyAgentStatus, PtyProcess } from "../terminal/Services/PTY.ts";
 
 /** Only an already-authorized product pane can request the owner's managed login terminal. */
 export interface NativeDirectSshTerminalOpen {
@@ -7,6 +7,20 @@ export interface NativeDirectSshTerminalOpen {
   readonly cwd: string;
   readonly cols: number;
   readonly rows: number;
+  /** U16: an owner-listed `/etc/shells` path; the owner re-checks it at launch. */
+  readonly shell?: string;
+  /** The target relay's env file for this pane's hooks; absent: hooks are off. */
+  readonly hookEnvFile?: string;
+}
+
+/**
+ * One pane's registration with its target's hook relay. Its env file is owner-only on the
+ * host; status is reduced and live-only. Release is idempotent.
+ */
+export interface NativeDirectSshHookPane {
+  readonly envFile: string;
+  readonly onStatus: (listener: (status: PtyAgentStatus) => void) => () => void;
+  readonly release: () => void;
 }
 
 /** Opaque lease within an authenticated owner epoch and target generation. */
@@ -29,6 +43,22 @@ export interface NativeDirectSshTerminalStatus {
   readonly binding: NativeDirectSshTerminalBinding;
   /** Exited is final for this lease: the local SSH process was reaped, not the remote shell or job. */
   readonly state: "live" | "exited" | "unknown";
+}
+
+/**
+ * The owner refused a new pane before anything started (no lease, no reservation, no child),
+ * for example because the host already has as many terminals as allowed. Its message is
+ * already user-facing; the pane is not reserved.
+ */
+export class NativeDirectSshTerminalRefusedError extends Error {
+  /** A value-free code for logic and logs (`sshTerminalLimit`, `sshOwnerUnavailable`). */
+  constructor(
+    readonly code: string,
+    message: string,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+  }
 }
 
 export interface NativeDirectSshTerminalOwner {

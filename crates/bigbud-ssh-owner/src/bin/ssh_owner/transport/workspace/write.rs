@@ -81,9 +81,12 @@ printf 'BIGBUD_WORKSPACE_WRITE_V1\n' || exit 2
 
 pub(in super::super) fn write(
     transport: &Transport,
-    operand: &v1::ProofWorkspaceWrite,
+    operand: &v1::WorkspaceWrite,
 ) -> Result<(), ErrorCode> {
-    let remote = command(transport.config.workspace_root.as_deref(), operand)?;
+    let remote = command(
+        super::root_authority(transport, &operand.workspace_root),
+        operand,
+    )?;
     run(transport, &remote, &operand.contents)
 }
 
@@ -119,7 +122,7 @@ fn run(transport: &Transport, remote: &str, contents: &[u8]) -> Result<(), Error
     decode(output)
 }
 
-fn command(root: Option<&Path>, operand: &v1::ProofWorkspaceWrite) -> Result<String, ErrorCode> {
+fn command(root: Option<&Path>, operand: &v1::WorkspaceWrite) -> Result<String, ErrorCode> {
     let root = validate_path(root, &operand.workspace_root, &operand.relative_path, false)?;
     let size = operand.contents.len();
     if size > MAX_CONTENT_BYTES {

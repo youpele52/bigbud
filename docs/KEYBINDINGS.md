@@ -11,43 +11,43 @@ The file is a JSON array of rules, for example:
 ]
 ```
 
-These are example overrides, not the defaults. The server merges custom rules with defaults, backfills missing default commands on startup, and reports configuration issues. See the [schema](../packages/contracts/src/server/keybindings.ts) and [configuration service](../apps/server/src/keybindings/keybindings.ts).
+These are example overrides, not the defaults. The server merges custom rules with defaults, backfills missing default commands on startup, and reports configuration issues. Exact unchanged stock defaults are migrated when their default changes; custom rules and explicit `when` guards are preserved. See the [schema](../packages/contracts/src/server/keybindings.ts) and [configuration service](../apps/server/src/keybindings/keybindings.ts).
 
 ## Defaults
 
-`mod` is `Cmd` on macOS and `Ctrl` on Windows/Linux. Focus-specific rules let the same shortcut do different things inside and outside a terminal.
+`mod` is `Cmd` on macOS and `Ctrl` on Windows/Linux. The defaults leave ordinary Windows/Linux Ctrl-letter input available to a focused shell (notably Ctrl+B, Ctrl+P, and Ctrl+L); macOS Cmd bindings remain available there. Safe Shift-modified workspace shortcuts work while a terminal is focused. IME composition and AltGr input are not treated as shortcuts.
 
-| Shortcut          | Command                           | Default context  |
-| ----------------- | --------------------------------- | ---------------- |
-| `mod+j`           | `terminal.toggle`                 | Any              |
-| `mod+shift+j`     | `terminalPanel.toggle`            | Any              |
-| `mod+b`           | `sidebar.toggle`                  | Any              |
-| `mod+,`           | `settings.toggle`                 | Any              |
-| `mod+f`           | `search.toggle`                   | Outside terminal |
-| `mod+f`           | `terminal.find`                   | Terminal focused |
-| `mod+d`           | `terminal.split`                  | Terminal focused |
-| `mod+shift+d`     | `terminal.splitDown`              | Terminal focused |
-| `mod+n`           | `terminal.new`                    | Terminal focused |
-| `mod+w`           | `terminal.close`                  | Terminal focused |
-| `mod+w`           | `rightPanel.closeTab`             | Outside terminal |
-| `mod+g`           | `git.toggle`                      | Outside terminal |
-| `mod+shift+g`     | `diff.toggle`                     | Outside terminal |
-| `mod+shift+b`     | `browser.toggle`                  | Outside terminal |
-| `mod+shift+e`     | `files.toggle`                    | Outside terminal |
-| `alt+mod+b`       | `rightPanel.toggle`               | Outside terminal |
-| `mod+t`           | `rightPanel.newTab`               | Outside terminal |
-| `mod+p`           | `commandPalette.toggle`           | Outside terminal |
-| `mod+l`           | `chat.focus`                      | Outside terminal |
-| `mod+n`           | `chat.new`                        | Outside terminal |
-| `mod+alt+n`       | `chat.newLocal`                   | Outside terminal |
-| `mod+shift+n`     | `notes.toggle`                    | Outside terminal |
-| `mod+shift+s`     | `sidecar.toggle`                  | Outside terminal |
-| `mod+shift+t`     | `planCard.toggle`                 | Outside terminal |
-| `mod+o`           | `project.open`                    | Outside terminal |
-| `mod+shift+o`     | `editor.openFavorite`             | Outside terminal |
-| `mod+shift+[`     | `thread.previous`                 | Any              |
-| `mod+shift+]`     | `thread.next`                     | Any              |
-| `mod+1` … `mod+9` | `thread.jump.1` … `thread.jump.9` | Any              |
+| Shortcut          | Command                           | Default context               |
+| ----------------- | --------------------------------- | ----------------------------- |
+| `mod+j`           | `terminal.toggle`                 | Outside terminal, or on macOS |
+| `mod+shift+j`     | `terminalPanel.toggle`            | Any                           |
+| `mod+b`           | `sidebar.toggle`                  | Outside terminal, or on macOS |
+| `mod+,`           | `settings.toggle`                 | Any                           |
+| `mod+f`           | `search.toggle`                   | Outside terminal              |
+| `mod+f`           | `terminal.find`                   | Terminal focused              |
+| `mod+d`           | `terminal.split`                  | Terminal focused              |
+| `mod+shift+d`     | `terminal.splitDown`              | Terminal focused              |
+| `mod+n`           | `terminal.new`                    | Terminal focused              |
+| `mod+w`           | `terminal.close`                  | Terminal focused              |
+| `mod+w`           | `rightPanel.closeTab`             | Outside terminal              |
+| `mod+g`           | `git.toggle`                      | Outside terminal, or on macOS |
+| `mod+shift+g`     | `diff.toggle`                     | Any                           |
+| `mod+shift+b`     | `browser.toggle`                  | Any                           |
+| `mod+shift+e`     | `files.toggle`                    | Any                           |
+| `alt+mod+b`       | `rightPanel.toggle`               | Outside terminal, or on macOS |
+| `mod+t`           | `rightPanel.newTab`               | Outside terminal, or on macOS |
+| `mod+p`           | `commandPalette.toggle`           | Outside terminal, or on macOS |
+| `mod+l`           | `chat.focus`                      | Outside terminal, or on macOS |
+| `mod+n`           | `chat.new`                        | Outside terminal              |
+| `mod+alt+n`       | `chat.newLocal`                   | Outside terminal              |
+| `mod+shift+n`     | `notes.toggle`                    | Any                           |
+| `mod+shift+s`     | `sidecar.toggle`                  | Any                           |
+| `mod+shift+t`     | `planCard.toggle`                 | Any                           |
+| `mod+o`           | `project.open`                    | Outside terminal, or on macOS |
+| `mod+shift+o`     | `editor.openFavorite`             | Any                           |
+| `mod+shift+[`     | `thread.previous`                 | Any                           |
+| `mod+shift+]`     | `thread.next`                     | Any                           |
+| `mod+1` … `mod+9` | `thread.jump.1` … `thread.jump.9` | Any                           |
 
 The authoritative defaults are [`DEFAULT_KEYBINDINGS`](../apps/server/src/keybindings/keybindings.ts). Existing user overrides can differ from these defaults.
 
@@ -60,7 +60,8 @@ It acts on the chat area that has focus, otherwise the main chat composer. A sin
 ## Available commands
 
 - `terminal.toggle`, `terminalPanel.toggle`: toggle the terminal drawer or terminal panel.
-- `terminal.split`, `terminal.splitDown`: split the focused terminal right or down.
+- `terminal.split`, `terminal.splitDown`: split the focused terminal to the right or below, respectively.
+  Both terminal placements offer **Split Right** and **Split Bottom** in the toolbar split menu and show their configured shortcuts when bound.
 - `terminal.new`, `terminal.close`, `terminal.find`: create, close, or search a terminal.
 - `git.toggle`, `diff.toggle`, `browser.toggle`, `files.toggle`, `notes.toggle`: toggle the corresponding workspace panel.
 - `rightPanel.toggle`, `rightPanel.newTab`, `rightPanel.closeTab`: toggle the right panel, open its panel switcher, or close its active tab.
@@ -85,7 +86,7 @@ Supported modifiers include `mod`, `cmd`/`meta`, `ctrl`/`control`, `shift`, and 
 
 ## Conditions and precedence
 
-Available context keys are `terminalFocus` and `terminalOpen`. Expressions support `!`, `&&`, `||`, and parentheses. Unknown condition keys evaluate to `false`.
+Available context keys are `terminalFocus`, `terminalOpen`, and client-resolved `isMac`. Expressions support `!`, `&&`, `||`, and parentheses. Unknown condition keys evaluate to `false`. The built-in `isMac` condition reflects the client platform; explicit custom `when` clauses remain unchanged.
 
 Terminal editing shortcuts (`terminal.split`, `terminal.splitDown`, `terminal.new`, and `terminal.close`) must check actual terminal focus before consuming a key event or changing terminal state. The action handler enforces this even when a custom binding omits `when` or uses a broader condition. `terminal.find`, clear, cursor movement, and input-editing shortcuts are handled by the focused xterm instance. An open or visible terminal is insufficient: focus in the composer, rename field, find field, menus, or other controls does not count as terminal focus. Explicit toolbar and menu clicks remain available without terminal keyboard focus.
 

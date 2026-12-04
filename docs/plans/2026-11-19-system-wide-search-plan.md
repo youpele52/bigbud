@@ -1,7 +1,8 @@
 # System-wide search for Mod+F ("Spotlight, but better")
 
+> **Status: Implemented** (28 November 2026). Phases 1–8 are committed (`97c6a959ff` through `d6776df029`, released together in `8055b33fb1` on 20 November 2026, with follow-ups `0d6c359780`, `1b996f677f` and `026f0c14f0`); the "uncommitted" notes under Implementation progress are stale. Remaining: the items under Pending live verification (packaged Spotlight, live Windows Search and `plocate` runs, performance budgets).
+
 **Date:** 19 November, 2026
-**Status:** Ready for implementation. Revisited on 19 November 2026 against every commit from `724ec1abd5` to `d56720b52e` (terminal paste staging, create-only writes, shared path/byte helpers, Settings › Terminal split). User decisions are recorded in §Decisions; remaining open questions are adopted as "Assumed (recommended) — user may revise".
 **Owner:** bigbud core (server, web, desktop, Rust agent)
 
 ## Summary

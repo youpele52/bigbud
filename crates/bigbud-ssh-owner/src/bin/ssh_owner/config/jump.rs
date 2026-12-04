@@ -1,7 +1,6 @@
 //! Bounded ProxyJump preflight. Transport stays closed until each hop can
 //! resolve, verify its own trust, and forward to the next pinned endpoint.
 
-#[cfg(any(test, target_os = "linux"))]
 use super::{
     HostVerification, IdentityAgent, ResolvedConfig, RouteFacts, RouteOverrides, resolve_with_facts,
 };
@@ -10,7 +9,6 @@ use super::{
     diagnostic::{ConfigDiagnostic, ConfigFailure},
     syntax::{safe_host, safe_token},
 };
-#[cfg(any(test, target_os = "linux"))]
 use std::{collections::HashSet, path::Path};
 use std::{net::Ipv6Addr, num::NonZeroU16};
 
@@ -47,13 +45,22 @@ pub(super) struct Hop {
     port: Option<NonZeroU16>,
 }
 
-#[cfg(any(test, target_os = "linux"))]
 impl Hop {
     /// Canonical operand for the alias descriptor digest; no OpenSSH formatting.
     pub(super) fn write_descriptor(&self, write: &mut impl FnMut(&[u8])) {
         write(self.user.as_deref().unwrap_or("").as_bytes());
         write(self.host.as_bytes());
         write(&self.port.map_or(0, NonZeroU16::get).to_be_bytes());
+    }
+}
+
+impl Hop {
+    pub(super) fn new(user: Option<&str>, host: &str, port: Option<NonZeroU16>) -> Self {
+        Self {
+            user: user.map(str::to_owned),
+            host: host.to_ascii_lowercase(),
+            port,
+        }
     }
 }
 
@@ -94,7 +101,6 @@ fn parse_port(port: &str) -> Option<NonZeroU16> {
     port.parse().ok()
 }
 
-#[cfg(any(test, target_os = "linux"))]
 pub(super) fn check_proxy_conflict(settings: &super::Settings) -> Result<(), ConfigFailure> {
     if let Some(site) = settings.proxy_command
         && settings
@@ -115,14 +121,61 @@ pub(crate) fn resolve_chain(
     mut facts: RouteFacts,
 ) -> Result<Vec<ResolvedConfig>, ConfigFailure> {
     facts.allow_jump = true;
-    let destination = resolve_with_facts(path, system, alias, &facts)?;
+    let destination = resolve_with_facts(path, system, alias, &facts, false)?;
     let Some(route) = &destination.jump else {
         return Err(UNSUPPORTED.into());
     };
     if route.value.is_empty() {
         return Err(route.diagnostic.reject(UNSUPPORTED));
     }
-    let mut endpoints = HashSet::from([(destination.host, destination.port)]);
+    resolve_legs(path, system, alias, &facts, destination, false)
+}
+
+/// U27 production route for an alias target: the ordered legs, jump hops
+/// first and the destination last. A direct alias is a one-leg route. Hops
+/// are aliases in the same owner scope; their `HostName` may be a DNS name
+/// that the owner resolves at bind time. Each leg keeps its own policy.
+pub(crate) fn resolve_production_route(
+    path: &Path,
+    system: Option<&Path>,
+    alias: &str,
+    facts: &RouteFacts,
+) -> Result<Vec<ResolvedConfig>, ConfigFailure> {
+    let mut facts = facts.clone().with_production();
+    facts.allow_jump = true;
+    let destination = resolve_with_facts(path, system, alias, &facts, true)?;
+    match &destination.jump {
+        Some(route) if !route.value.is_empty() => {
+            resolve_legs(path, system, alias, &facts, destination, true)
+        }
+        _ => Ok(vec![destination]),
+    }
+}
+
+/// [`resolve_production_route`] for a target bind: a rejection is reported
+/// on stderr once, as the startup resolver does.
+pub(crate) fn resolve_route_for_startup(
+    path: &Path,
+    system: Option<&Path>,
+    alias: &str,
+    facts: &RouteFacts,
+) -> Result<Vec<ResolvedConfig>, super::ErrorCode> {
+    resolve_production_route(path, system, alias, facts)
+        .map_err(|failure| super::startup::report_rejection(failure, std::io::stderr().lock()))
+}
+
+fn resolve_legs(
+    path: &Path,
+    system: Option<&Path>,
+    alias: &str,
+    facts: &RouteFacts,
+    destination: ResolvedConfig,
+    production: bool,
+) -> Result<Vec<ResolvedConfig>, ConfigFailure> {
+    let Some(route) = &destination.jump else {
+        return Err(UNSUPPORTED.into());
+    };
+    let mut endpoints = HashSet::from([(destination.host.clone(), destination.port)]);
     let mut aliases = HashSet::from([alias.to_ascii_lowercase()]);
     let mut legs = Vec::with_capacity(route.value.len() + 1);
     for (index, hop) in route.value.iter().enumerate() {
@@ -131,21 +184,44 @@ pub(crate) fn resolve_chain(
             return Err(reject(UNSUPPORTED));
         }
         let overrides = RouteOverrides::new(None, hop.user.as_deref(), hop.port).map_err(reject)?;
-        let leg = resolve_with_facts(path, system, &hop.host, &facts.for_hop(overrides))
-            .map_err(|failure| failure.at_jump_hop(index + 1))?;
-        if !endpoints.insert((leg.host, leg.port)) || !key_only(&leg) {
+        let leg = resolve_with_facts(
+            path,
+            system,
+            &hop.host,
+            &facts.for_hop(overrides),
+            production,
+        )
+        .map_err(|failure| failure.at_jump_hop(index + 1))?;
+        // A production hop keeps its own identity and agent policy; the
+        // fixture route stays key-only.
+        if !endpoints.insert((leg.host.clone(), leg.port)) || !production && !key_only(&leg) {
             return Err(reject(UNSUPPORTED));
         }
         legs.push(leg);
     }
-    if !key_only(&destination) {
+    if !production && !key_only(&destination) {
         return Err(route.diagnostic.reject(UNSUPPORTED));
     }
     legs.push(destination);
     Ok(legs)
 }
 
-#[cfg(any(test, target_os = "linux"))]
+impl ResolvedConfig {
+    /// The ProxyJump hops of this destination in route order: alias, user and
+    /// port operands (as trusted facts for each hop's own resolution).
+    pub(crate) fn jump_hops(&self) -> Vec<(String, RouteFacts)> {
+        self.jump
+            .iter()
+            .flat_map(|route| route.value.iter())
+            .filter_map(|hop| {
+                let overrides = RouteOverrides::new(None, hop.user.as_deref(), hop.port).ok()?;
+                let facts = RouteFacts::default().with_production().for_hop(overrides);
+                Some((hop.host.clone(), facts))
+            })
+            .collect()
+    }
+}
+
 fn key_only(leg: &ResolvedConfig) -> bool {
     leg.host_verification == HostVerification::Ed25519Key
         && matches!(

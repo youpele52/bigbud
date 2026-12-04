@@ -1,7 +1,9 @@
 # Thread Deletion Remaining Work Plan
 
+> **Status: Implemented** (28 November 2026). Steps 2–6 landed in `bc6f06c9bf` (19 August 2026), `1dafd8b475` and `b1f3e1c828`: direct deletion without purge jobs (`079_RetireIncompletePurgeJobs`), bounded legacy and canonical recovery, cascades 081–093, and direct-only retention. By design, the parent and canonical identity relations stay explicit, and `EntityPurge` remains only for legacy recovery. This audit found no record of the step 1 packaged-desktop manual checks.
+
 **Date:** 18 August, 2026
-**Status:** In progress; direct deletion, canonical recovery, and cascades 081-092 are implemented; parent/self-referential and canonical ownership remain gated
+**Earlier status:** In progress; direct deletion, canonical recovery, and cascades 081-092 are implemented; parent/self-referential and canonical ownership remain gated
 **Owner:** bigbud team
 
 ## Current Baseline
@@ -14,7 +16,7 @@ Commit `a55fecfe4` moved the user-facing deletion flow toward one server-owned p
 - Manual and scheduled retention select eligible root subtrees directly. Historical incomplete `purge_jobs` no longer exclude candidates or block retention selection.
 - A newer descendant's activity prevents an older root from qualifying for time-based deletion.
 
-The direct deletion path, bounded canonical-history recovery, and incremental ownership migrations are implemented in the current worktree. Remaining release work is validation and operator documentation; new deletion does not require a queued purge worker.
+The direct deletion path, bounded canonical-history recovery, and incremental ownership migrations are implemented and committed (`bc6f06c9bf`, 19 August 2026). Remaining release work is validation and operator documentation; new deletion does not require a queued purge worker.
 
 The bounded ownership migrations through 089 are now present for projection rows, turns, runtime state, auxiliary thread records, watches, and delegations. `EntityPurge` no longer inventories those migrated rows for normal dependent deletion or orphan cleanup; non-owned operational and cross-project records remain explicit until their write contracts are redesigned.
 

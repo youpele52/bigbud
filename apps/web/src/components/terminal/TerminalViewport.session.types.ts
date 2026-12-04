@@ -31,6 +31,7 @@ export interface UseTerminalViewportSessionInput
   threadId: ThreadId;
   visible: boolean;
   terminalId: string;
+  surface?: "drawer" | "panel";
   readTerminalLabel: () => string;
   executionTargetId?: ExecutionTargetId | undefined;
   cwd: string;

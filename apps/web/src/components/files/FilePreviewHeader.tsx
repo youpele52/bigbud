@@ -1,13 +1,23 @@
-import { ArrowLeftIcon, ArrowRightIcon, XIcon } from "lucide-react";
+import { EllipsisVerticalIcon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Popover, PopoverTrigger, PopoverPopup } from "../ui/popover";
+import { FilePreviewHistoryButton } from "./FilePreviewHistoryButton";
+import { XIcon } from "lucide-react";
 
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { writeFilesPanelDragEntry } from "./filesPanel.dnd";
+import { isRemoteExecutionTargetId } from "@bigbud/contracts/core/baseSchemas";
+import { workspaceRelativePath } from "../transfers/transferDrop.logic";
+import { dragRemoteItemToFinder } from "../transfers/finderPromise";
 
 interface FilePreviewHeaderProps {
   readonly breadcrumb: ReadonlyArray<{ id: string; label: string }>;
   readonly absolutePath: string;
+  readonly workspaceRoot?: string | undefined;
+  readonly executionTargetId?: string | undefined;
   readonly canNavigateBack: boolean;
   readonly canNavigateForward: boolean;
   readonly onNavigateBack: () => void;
@@ -21,6 +31,8 @@ interface FilePreviewHeaderProps {
 export function FilePreviewHeader({
   breadcrumb,
   absolutePath,
+  workspaceRoot,
+  executionTargetId,
   canNavigateBack,
   canNavigateForward,
   onNavigateBack,
@@ -30,39 +42,74 @@ export function FilePreviewHeader({
   leadingActions,
   actions,
 }: FilePreviewHeaderProps) {
+  const header = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  useLayoutEffect(() => {
+    const element = header.current;
+    if (!element) return;
+    const measure = () => {
+      const width = element.getBoundingClientRect().width;
+      setCompact(width > 0 && width < 460);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const remote =
+    executionTargetId && isRemoteExecutionTargetId(executionTargetId)
+      ? executionTargetId
+      : undefined;
+  const relativePath =
+    remote && workspaceRoot ? workspaceRelativePath(workspaceRoot, absolutePath) : null;
+  const finder =
+    remote &&
+    relativePath &&
+    !relativePath.includes("\\") &&
+    typeof window !== "undefined" &&
+    !!window.desktopBridge?.transferBeginFinderDrop;
   const shortBreadcrumb = breadcrumb.length > 1 ? breadcrumb.slice(-2) : breadcrumb;
   // Side tracks never shrink below their controls and split leftover space equally,
   // so the path stays centered and truncates only when the header gets tight.
   return (
     <div
-      className="grid min-w-0 grid-cols-[minmax(max-content,1fr)_minmax(0,max-content)_minmax(max-content,1fr)] items-center gap-1 border-b border-border px-2 py-2"
+      className="group/preview-header grid min-w-0 grid-cols-[minmax(max-content,1fr)_minmax(0,max-content)_minmax(max-content,1fr)] items-center gap-1 border-b border-border px-2 py-2"
+      ref={header}
+      data-compact={compact || undefined}
       data-file-preview-header
       onContextMenu={onContextMenu}
     >
       <div className="flex items-center gap-1 justify-self-start">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          disabled={!canNavigateBack}
-          onClick={onNavigateBack}
-          aria-label="Back"
-          title="Back"
-        >
-          <ArrowLeftIcon />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          disabled={!canNavigateForward}
-          onClick={onNavigateForward}
-          aria-label="Forward"
-          title="Forward"
-        >
-          <ArrowRightIcon />
-        </Button>
-        {leadingActions ? (
+        {!compact && <FilePreviewHistoryButton recent />}
+        <FilePreviewHistoryButton back canStep={canNavigateBack} step={onNavigateBack} />
+        <FilePreviewHistoryButton canStep={canNavigateForward} step={onNavigateForward} />
+        {compact ? (
+          <Popover>
+            <PopoverTrigger
+              render={
+                <Button
+                  type="button"
+                  size="icon-xs"
+                  variant="ghost"
+                  title="More file actions"
+                  aria-label="More file actions"
+                >
+                  <HugeiconsIcon icon={EllipsisVerticalIcon} size={16} aria-hidden="true" />
+                </Button>
+              }
+            />
+            <PopoverPopup
+              align="start"
+              sideOffset={2}
+              className="[&_[data-slot=popover-viewport]]:p-1"
+            >
+              <div className="flex items-center gap-1">
+                <FilePreviewHistoryButton recent />
+                {leadingActions}
+              </div>
+            </PopoverPopup>
+          </Popover>
+        ) : leadingActions ? (
           <div className="ml-1 flex items-center gap-1">{leadingActions}</div>
         ) : null}
       </div>
@@ -79,12 +126,30 @@ export function FilePreviewHeader({
                       <span
                         draggable
                         className="cursor-grab truncate font-medium text-foreground active:cursor-grabbing"
+                        data-finder-promise-name={finder ? part.label : undefined}
                         onDragStart={(event) => {
-                          writeFilesPanelDragEntry(event.dataTransfer, {
-                            name: part.label,
-                            path: absolutePath,
-                            entryKind: "file",
-                          });
+                          if (finder && remote && relativePath && workspaceRoot) {
+                            event.preventDefault();
+                            void dragRemoteItemToFinder(
+                              remote,
+                              workspaceRoot,
+                              relativePath,
+                              part.label,
+                              "file",
+                            );
+                            return;
+                          }
+                          if (
+                            !writeFilesPanelDragEntry(event.dataTransfer, {
+                              name: part.label,
+                              path: absolutePath,
+                              entryKind: "file",
+                              ...(remote && workspaceRoot
+                                ? { executionTargetId: remote, workspaceRoot }
+                                : {}),
+                            })
+                          )
+                            event.preventDefault();
                         }}
                       >
                         {part.label}

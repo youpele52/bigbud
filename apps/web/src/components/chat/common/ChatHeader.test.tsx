@@ -81,7 +81,6 @@ describe("ChatHeader", () => {
     onAddProjectScript: async () => undefined,
     onDeleteProjectScript: async () => undefined,
     onOpenOrchestra: () => undefined,
-    onOpenTerminal: () => undefined,
     onSelectTerminalLayout: () => undefined,
     onTogglePlanCard: () => undefined,
     onRunProjectScript: () => undefined,
@@ -96,6 +95,10 @@ describe("ChatHeader", () => {
     sidebarToggleShortcutLabel: null,
     terminalLayoutMode: "chat-only",
   } as const;
+
+  it("omits the transfer shortcut when nothing is active", () => {
+    expect(renderHeader()).not.toContain('aria-label="Transfers"');
+  });
 
   it("renders the sidebar toggle and the right panel toggle", () => {
     const markup = renderHeader();

@@ -9,12 +9,17 @@ import {
   reconcileTerminalLivenessInventory,
   useTerminalLivenessStore,
 } from "../../stores/terminal/terminalLiveness.store";
+import {
+  applyTerminalAgentStatus,
+  resetTerminalAgentStatuses,
+} from "../../stores/terminal/terminalAgentStatus.store";
 import { SidebarThreadTerminalIndicator } from "./SidebarThreadTerminalIndicator";
 
 const at = new Date().toISOString();
 
 beforeEach(() => {
   useTerminalLivenessStore.setState({ byThreadId: {} });
+  resetTerminalAgentStatuses();
 });
 
 it("follows inventory and notices: muted, blue and pulsing when busy, amber when warned", async () => {
@@ -56,6 +61,31 @@ it("follows inventory and notices: muted, blue and pulsing when busy, amber when
     });
     const warned = page.getByRole("img", { name: "Terminal closes in 1 minute (idle)" });
     await expect.element(warned).toHaveClass("text-warning");
+  } finally {
+    await screen.unmount();
+  }
+});
+
+it("shows verified agent work across multiple panes", async () => {
+  applyTerminalAgentStatus({
+    type: "workActivity",
+    threadId: "t1",
+    terminalId: "first",
+    createdAt: at,
+    agentStatus: { runtimeGeneration: "g1", revision: "1", state: "idle" },
+  });
+  applyTerminalAgentStatus({
+    type: "workActivity",
+    threadId: "t1",
+    terminalId: "second",
+    createdAt: at,
+    agentStatus: { runtimeGeneration: "g2", revision: "1", state: "working" },
+  });
+  const screen = await render(<SidebarThreadTerminalIndicator threadId="t1" finished={null} />);
+  try {
+    const working = page.getByRole("img", { name: "Terminal agent working" });
+    await expect.element(working).toHaveClass("text-info-foreground");
+    expect(working.element().querySelector("svg")?.classList.contains("animate-pulse")).toBe(true);
   } finally {
     await screen.unmount();
   }

@@ -254,8 +254,13 @@ export function useSidebarState(): SidebarState {
       registerSidebarAddProjectHandlers({
         handleStartAddProject: projectAddActions.handleStartAddProject,
         isFlowVisible: () => projectAddActions.shouldShowProjectPathEntry,
+        openWorkspacePath: projectAddActions.handleOpenWorkspacePath,
       }),
-    [projectAddActions.handleStartAddProject, projectAddActions.shouldShowProjectPathEntry],
+    [
+      projectAddActions.handleStartAddProject,
+      projectAddActions.handleOpenWorkspacePath,
+      projectAddActions.shouldShowProjectPathEntry,
+    ],
   );
 
   cancelProjectRenameRef.current = projectActions.cancelProjectRename;

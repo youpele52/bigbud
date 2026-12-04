@@ -1,6 +1,11 @@
 import type { NativeApi } from "@bigbud/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("../../rpc/nativeApi", async (original) => ({
+  ...(await original<typeof import("../../rpc/nativeApi")>()),
+  readNativeApi: () => ({ projects: { authorizeFilePreview: async () => "test-grant" } }),
+}));
+
 import { useBrowserPanelStore } from "../../stores/browser/browser.store";
 import { useRightPanelTabsStore } from "../../stores/rightPanel/rightPanelTabs.store";
 import { useFilesPanelStore } from "../../stores/files/filesPanel.store";
@@ -263,10 +268,15 @@ describe("openTerminalPath", () => {
       executionTargetId: "ssh:dev",
     });
 
-    const browserTabId = Object.keys(useBrowserPanelStore.getState().tabsById)[0];
-    expect(useBrowserPanelStore.getState().tabsById[browserTabId ?? ""]?.url).toContain(
-      "executionTargetId=ssh%3Adev",
-    );
+    // Non-agent SSH previews open only after the server grants access to this file.
+    const url = await vi.waitFor(() => {
+      const browserTabId = Object.keys(useBrowserPanelStore.getState().tabsById)[0];
+      const tabUrl = useBrowserPanelStore.getState().tabsById[browserTabId ?? ""]?.url;
+      expect(tabUrl).toBeDefined();
+      return tabUrl!;
+    });
+    expect(url).toContain("executionTargetId=ssh%3Adev");
+    expect(new URL(url, "http://localhost").searchParams.get("grant")).toBe("test-grant");
     expect(useFilesPanelStore.getState().fileOpenRequest).toBeNull();
   });
 

@@ -6,21 +6,21 @@ import { ApprovalRequestId, ThreadId } from "@bigbud/contracts/core/baseSchemas"
 import * as Effect from "effect/Effect";
 import { expect, it, vi } from "vitest";
 
-import { startPickerProofOwner } from "../ssh/sshOwnerPickerProof.client.ts";
+import { startSshOwnerClientOwner } from "../ssh/sshOwnerClient.client.ts";
 import {
-  pickerProofOptedIn,
+  sshOwnerClientOptedIn,
   proofOptions,
   storageScope,
-} from "../ssh/sshOwnerPickerProof.integration.ts";
+} from "../ssh/sshOwnerPickerProof.integration.testUtils.ts";
 import { makeLoopbackPickerFixture } from "../ssh/sshPicker.loopback.fixture.ts";
-import { makeAcpTerminalCwdProofObserver } from "./remoteWorkspaceAcpTerminal.owner.proof.ts";
+import { makeAcpTerminalCwdObserver } from "./remoteWorkspaceAcpTerminal.owner.proof.ts";
 import {
   issueAcpTerminalCommandApproval,
   observeOwnedAcpCwd,
   type AcpOwnerCommand,
 } from "./remoteWorkspaceAcpTerminal.owner.ts";
 
-it.skipIf(!pickerProofOptedIn || process.platform !== "darwin")(
+it.skipIf(!sshOwnerClientOptedIn || process.platform !== "darwin")(
   "observes the exact physical cwd through the Rust owner on a disposable macOS loopback fixture",
   async () => {
     const fixture = await makeLoopbackPickerFixture();
@@ -36,12 +36,17 @@ it.skipIf(!pickerProofOptedIn || process.platform !== "darwin")(
       vi.stubEnv("HOME", fixture.home);
       await storageScope(path.join(fixture.root, "acp-cwd-proof.sqlite"), (sql) =>
         Effect.promise(async () => {
-          const owner = await startPickerProofOwner({ ...options, targetId, workspaceRoot, sql });
+          const owner = await startSshOwnerClientOwner({
+            ...options,
+            targetId,
+            workspaceRoot,
+            sql,
+          });
           try {
             const trust = await owner.inspectTrust();
             if (trust.state !== "approvalRequired") throw new Error("Expected fixture first use");
             await owner.approveTrust(trust.challenge);
-            const observer = makeAcpTerminalCwdProofObserver({
+            const observer = makeAcpTerminalCwdObserver({
               targetId,
               workspaceRoot,
               withOwner: async (target, use) => {

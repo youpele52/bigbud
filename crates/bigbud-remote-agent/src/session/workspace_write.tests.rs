@@ -197,6 +197,10 @@ fn write_lock_verification_and_unknown_outcomes_have_distinct_codes() {
         "WRITE_LOCK_TIMEOUT"
     );
     assert_eq!(
+        workspace_error_code(&WorkspaceError::FileNotWritable),
+        "FILE_NOT_WRITABLE"
+    );
+    assert_eq!(
         workspace_error_code(&WorkspaceError::WriteVerificationFailed),
         "WRITE_VERIFICATION_FAILED"
     );

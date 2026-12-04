@@ -346,7 +346,7 @@ describe("terminal layout integration", () => {
           variant={variant}
           hasReachedSplitLimit={false}
           renameTerminalActionLabel="Rename Terminal"
-          splitTerminalActionLabel="Split Terminal (⌘⇧G)"
+          splitTerminalActionLabel="Split Terminal"
           newTerminalActionLabel="New Terminal (⌘N)"
           closeTerminalActionLabel="Close Terminal (⌘W)"
           resolvedActiveTerminalId="terminal-2"
@@ -362,25 +362,23 @@ describe("terminal layout integration", () => {
         const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("button"));
         expect(buttons.map((button) => button.ariaLabel)).toEqual([
           "New Terminal (⌘N)",
-          "Split Terminal (⌘⇧G)",
+          "Split Terminal",
           "Close Terminal (⌘W)",
           ...(!panel ? ["Minimize terminal", "Expand terminal"] : []),
         ]);
         const dividers = document.querySelectorAll("div.w-px");
-        expect(dividers).toHaveLength(panel ? 2 : 3);
-        expect(dividers[0]!.previousElementSibling).toBe(buttons[0]);
-        expect(dividers[0]!.nextElementSibling).toBe(buttons[1]);
-        expect(dividers[1]!.previousElementSibling).toBe(buttons[1]);
-        expect(dividers[1]!.nextElementSibling).toBe(buttons[2]);
-        if (!panel) {
-          expect(dividers[2]!.previousElementSibling).toBe(buttons[2]);
-          expect(dividers[2]!.nextElementSibling).toBe(buttons[3]);
-          expect(buttons[3]!.nextElementSibling).toBe(buttons[4]);
-        }
+        expect(dividers).toHaveLength(1);
+        expect(dividers[0]!.previousElementSibling).toBe(buttons[1]);
+        expect(dividers[0]!.nextElementSibling).toBe(buttons[2]);
         const callbacks = [onNew, onSplit, onClose, ...(!panel ? [onMinimize, onExpand] : [])];
         for (const [index, button] of buttons.entries()) {
           expect(button.querySelector("svg")?.classList.contains("size-3.25")).toBe(true);
           await page.getByRole("button", { name: button.ariaLabel!, exact: true }).click();
+          if (button === buttons[1]) {
+            expect(onSplit).not.toHaveBeenCalled();
+            await page.getByRole("menuitem", { name: "Split Right", exact: true }).click();
+            expect(onSplit).toHaveBeenCalledExactlyOnceWith("right");
+          }
           expect(callbacks[index]).toHaveBeenCalledTimes(1);
         }
         expect(onRename).not.toHaveBeenCalled();

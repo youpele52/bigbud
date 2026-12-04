@@ -3,8 +3,8 @@ use crate::{
     owner::{self, Operation, Outcome, Owner, OwnerStartup, Pipe},
     owner_pipe::encode_payload,
     v1::{
-        Empty, ErrorCode, Hello, ProofStorageResult, ProofStorageSnapshot, ProofWorkspaceReadiness,
-        ProofWorkspaceReadinessResult, Reply, Request, frame::Payload,
+        Empty, ErrorCode, Hello, Reply, Request, StorageResult, StorageSnapshot,
+        WorkspaceReadiness, WorkspaceReadinessResult, frame::Payload,
     },
 };
 use bigbud_ssh_owner::framing::Endpoint;
@@ -31,6 +31,7 @@ fn config(root: &Path) -> TransportConfig {
         system_config: None,
         workspace_root: Some(root.join("home/picker's folders; literal")),
         dev_interactive_terminal: cfg!(target_os = "macos"),
+        host_identity: Default::default(),
     }
 }
 
@@ -65,7 +66,7 @@ impl Fixture {
                 profile_binding: vec![1],
                 ..Hello::default()
             }),
-            Payload::ProofStorageSnapshot(ProofStorageSnapshot {
+            Payload::ProofStorageSnapshot(StorageSnapshot {
                 target_id: TARGET.into(),
                 writer_epoch: "writer".into(),
                 seq: 1,
@@ -77,8 +78,10 @@ impl Fixture {
             &mut Pipe::new(initial.as_slice(), Vec::new()),
             OwnerStartup {
                 profile: &[1],
-                target: TARGET.into(),
-                config,
+                startup: crate::owner::TargetStartup::Pinned {
+                    target: TARGET.into(),
+                    config,
+                },
                 route_facts: Default::default(),
                 profile_lock_path: lock,
                 posix_picker: None,
@@ -86,14 +89,14 @@ impl Fixture {
                 workspace_snapshot_cancel: None,
                 attach_path: None,
                 agent_fixture: None,
+                #[cfg(any(target_os = "macos", target_os = "linux"))]
+                agent_service: None,
                 identity_agent_path: None,
                 stage: None,
                 #[cfg(target_os = "linux")]
                 tracked_push: None,
-                #[cfg(target_os = "linux")]
-                opencode_recipe: None,
-                #[cfg(target_os = "linux")]
-                opencode_service: None,
+                #[cfg(any(target_os = "macos", target_os = "linux"))]
+                opencode_v2: None,
             },
         )
         .unwrap()
@@ -118,7 +121,7 @@ fn frames(payloads: impl IntoIterator<Item = Payload>) -> Vec<u8> {
 }
 
 fn readiness(root: &str) -> Operation {
-    Operation::ProofWorkspaceReadiness(ProofWorkspaceReadiness {
+    Operation::WorkspaceReadiness(WorkspaceReadiness {
         workspace_root: root.into(),
     })
 }
@@ -184,7 +187,7 @@ fn owner_requires_fixture_grant_exact_scope_and_durable_connection() {
     grant(&mut owner, &mut pending);
     let mut disconnect = request(&owner, 5, Operation::Disconnect(Empty {}));
     grant(&mut owner, &mut disconnect);
-    let ack = frames([Payload::ProofStorageResult(ProofStorageResult {
+    let ack = frames([Payload::ProofStorageResult(StorageResult {
         request_id: disconnect.request_id.clone(),
         seq: 2,
         committed: true,
@@ -214,12 +217,10 @@ fn wire_tags_and_nested_fields_match_v1_contract() {
     };
     assert_eq!(request.encode_to_vec(), b"\xb2\x03\x08\x0a\x06/scope");
     let reply = Reply {
-        outcome: Some(Outcome::ProofWorkspaceReadiness(
-            ProofWorkspaceReadinessResult {
-                os: "linux".into(),
-                architecture: "x86_64".into(),
-            },
-        )),
+        outcome: Some(Outcome::ProofWorkspaceReadiness(WorkspaceReadinessResult {
+            os: "linux".into(),
+            architecture: "x86_64".into(),
+        })),
         ..Reply::default()
     };
     assert_eq!(

@@ -76,6 +76,7 @@ fn candidate(path: &str, is_directory: bool) -> DirectoryEntry {
         is_file: !is_directory,
         size_bytes: 0,
         modified_unix_ms: 0,
+        name_not_utf8: false,
     }
 }
 

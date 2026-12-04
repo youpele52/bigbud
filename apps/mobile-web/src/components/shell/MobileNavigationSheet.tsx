@@ -2,14 +2,7 @@ import { isBuiltInChatsProject, ProjectId } from "@bigbud/contracts";
 import { Chatting01Icon, Comment03Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useNavigate } from "@tanstack/react-router";
-import {
-  ArrowLeftIcon,
-  FolderIcon,
-  LaptopMinimalIcon,
-  SettingsIcon,
-  SquarePenIcon,
-  XIcon,
-} from "lucide-react";
+import { ArrowLeftIcon, LaptopMinimalIcon, SettingsIcon, SquarePenIcon, XIcon } from "lucide-react";
 import type { MobileRecoveryState } from "../../logic/mobileRecovery.types";
 import type { MobileConnectionState } from "../../logic/mobileConnection.logic";
 import type { StoredMobileSession } from "../../lib/mobileSession";
@@ -34,6 +27,8 @@ import {
   DrawerViewport,
 } from "../ui/drawer";
 import { MobileThreadList } from "../threads/MobileThreadList";
+import { MobileWorkspaceKindIcon } from "../threads/MobileWorkspaceKindIcon";
+import { resolveWorkspaceExecutionTargetId } from "~/lib/providerExecutionTargets";
 import { MobileNavigationSettings } from "./MobileNavigationSettings";
 import {
   MOBILE_NAVIGATION_TRIGGER_ID,
@@ -232,7 +227,10 @@ function MobileChatsView({
               onClick={() => onProject(project.id)}
               type="button"
             >
-              <FolderIcon className="size-4 text-muted-foreground" />
+              <MobileWorkspaceKindIcon
+                className="size-4 text-muted-foreground"
+                workspaceExecutionTargetId={resolveWorkspaceExecutionTargetId(project)}
+              />
               <span className="min-w-0 flex-1 truncate">{project.title}</span>
             </button>
           ))

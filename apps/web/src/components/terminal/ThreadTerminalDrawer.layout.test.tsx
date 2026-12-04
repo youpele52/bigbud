@@ -1,3 +1,4 @@
+import { MAX_TERMINALS_PER_GROUP } from "@bigbud/contracts/constants/terminal.constant.ts";
 import { CollapseIcon, ExpandIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { ComponentProps } from "react";
@@ -36,9 +37,8 @@ const baseProps: ComponentProps<typeof ThreadTerminalDrawer> = {
 
 function expectToolbar(markup: string, labels: string[]) {
   // Sidebar row-close buttons can share the toolbar's accessible names.
-  const buttons = (markup.match(/<button[^>]+aria-label="[^"]+"[^>]*>/g) ?? []).filter(
-    (button) =>
-      button.includes("transition-colors") && !button.includes('aria-label="Terminal actions"'),
+  const buttons = (markup.match(/<button[^>]+aria-label="[^"]+"[^>]*>/g) ?? []).filter((button) =>
+    button.includes("transition-colors"),
   );
   expect(buttons.map((button) => button.match(/aria-label="([^"]+)"/)?.[1])).toEqual(labels);
   expect(markup).toContain("lucide-x");
@@ -51,8 +51,7 @@ function expectToolbar(markup: string, labels: string[]) {
     expect(button).toContain("focus-visible:text-foreground");
   }
   const dividers = markup.match(/<div class="[^"]*w-px bg-border\/[^"]+"><\/div>/g) ?? [];
-  const closeIndex = labels.indexOf("Close Terminal");
-  const dividerAfterButtonIndices = closeIndex < labels.length - 1 ? [0, 1, closeIndex] : [0, 1];
+  const dividerAfterButtonIndices = [labels.indexOf("Split Terminal")];
   expect(dividers).toHaveLength(dividerAfterButtonIndices.length);
   for (const [index, buttonIndex] of dividerAfterButtonIndices.entries()) {
     // Identical divider markup needs a forward search to preserve its position.
@@ -91,10 +90,12 @@ describe.each([
       expect(markup).not.toContain("lucide-minimize");
       expectToolbar(markup, [
         "New Terminal",
+        "Terminal actions",
         "Split Terminal",
         "Close Terminal",
         "Minimize terminal",
         label,
+        ...(terminalIds.length > 1 ? ["Show terminal list"] : []),
       ]);
     },
   );
@@ -106,14 +107,37 @@ describe.each([
     expect(markup).not.toContain('aria-label="Expand terminal"');
     expect(markup).not.toContain('aria-label="Restore split view"');
     expect(markup).not.toContain('aria-label="Minimize terminal"');
-    expectToolbar(markup, ["New Terminal", "Split Terminal", "Close Terminal"]);
+    expectToolbar(markup, [
+      "New Terminal",
+      "Terminal actions",
+      "Split Terminal",
+      "Close Terminal",
+      ...(terminalIds.length > 1 ? ["Show terminal list"] : []),
+    ]);
   });
 });
 
-it("shows both configured split shortcuts separated by a slash and restores the close shortcut", () => {
+it("exposes the split menu trigger and preserves the close shortcut", () => {
   const markup = renderToStaticMarkup(
     <ThreadTerminalDrawer {...baseProps} keybindings={DEFAULT_BINDINGS} />,
   );
-  expect(markup).toMatch(/aria-label="Split Terminal \([^"]*D \/ [^"]*D\)"/);
+  expect(markup).toContain('aria-label="Split Terminal"');
+  expect(markup).toContain('aria-haspopup="menu"');
   expect(markup).toMatch(/aria-label="Close Terminal \([^"]*W\)"/);
+});
+
+it("disables the split menu when the active group reaches its pane limit", () => {
+  const terminalIds = Array.from(
+    { length: MAX_TERMINALS_PER_GROUP },
+    (_, index) => `terminal-${index + 1}`,
+  );
+  const markup = renderToStaticMarkup(
+    <ThreadTerminalDrawer
+      {...baseProps}
+      terminalIds={terminalIds}
+      terminalGroups={[{ id: "group-terminal-1", terminalIds }]}
+    />,
+  );
+  const trigger = markup.match(/<button[^>]*aria-label="Split Terminal \(max [^"]*\)"[^>]*>/)?.[0];
+  expect(trigger).toContain("disabled");
 });

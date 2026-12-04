@@ -1,9 +1,28 @@
 import { it, describe, expect } from "@effect/vitest";
 import { Deferred, Effect, Fiber, Option, Stream } from "effect";
 
+import { isBackgroundSignal } from "../../ssh/sshOwnerBackground.ts";
 import { createRemoteDirectoryPollingStream } from "./WorkspaceFileSystem.remoteWatch.ts";
 
 describe("createRemoteDirectoryPollingStream", () => {
+  it.effect("polls as background owner work, so a poll never takes the sign-in prompt", () =>
+    Effect.gen(function* () {
+      const marked: boolean[] = [];
+      const stream = createRemoteDirectoryPollingStream({
+        cwd: "/remote/project",
+        relativePath: "src",
+        pollIntervalMs: 10,
+        readSnapshot: async (signal) => {
+          marked.push(isBackgroundSignal(signal));
+          return "same";
+        },
+      });
+      yield* Stream.runCollect(stream.pipe(Stream.take(1))).pipe(Effect.timeout("5 seconds"));
+      expect(marked.length).toBeGreaterThan(0);
+      expect(marked.every(Boolean)).toBe(true);
+    }),
+  );
+
   it.effect("keeps invalidations in order when a slow consumer fills the bounded queue", () =>
     Effect.gen(function* () {
       let reads = 0;

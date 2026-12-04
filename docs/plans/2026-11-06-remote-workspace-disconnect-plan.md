@@ -1,7 +1,8 @@
 # Remote Workspace Disconnect
 
+> **Status: Implemented** (28 November 2026). Committed in `c77c4698d3` and `c47b7e5361` (6 November 2026). The feature survived the Rust SSH owner cutover (`apps/server/src/ssh/sshTargetDisconnects.ts`, `apps/server/src/ws/wsRemoteConnection.handlers.ts`), although the TypeScript `sshSession` paths this plan names were removed by W7. Manual verification is not recorded.
+
 **Date:** 6 November, 2026
-**Status:** Implemented (manual verification pending)
 **Owner:** Claude (implementer)
 
 ## Summary

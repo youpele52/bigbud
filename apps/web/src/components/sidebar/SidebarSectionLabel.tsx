@@ -16,9 +16,11 @@ interface SidebarSectionLabelProps extends SidebarTopLevelHeaderProps {
 
 export const sidebarSectionLabelContainerClassName =
   "sticky top-0 z-10 isolate -mx-2 flex h-7 items-center bg-transparent px-4 backdrop-blur-[56px]";
-export const sidebarSectionLabelRowClassName = "flex w-full items-center justify-between";
+export const sidebarSectionLabelRowClassName =
+  "group/project-header flex w-full items-center justify-between";
 export const sidebarSectionLabelTextClassName = "text-xs font-medium text-foreground/90";
-export const sidebarSectionLabelActionsClassName = "flex items-center gap-1";
+export const sidebarSectionLabelActionsClassName =
+  "flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover/project-header:opacity-100 group-focus-within/project-header:opacity-100 has-[[data-popup-open]]:opacity-100 [@media(hover:none)]:opacity-100";
 
 /**
  * Sticky outer section label used inside the shared sidebar scroll region.
@@ -35,7 +37,11 @@ export function SidebarSectionLabel({
   const isCollapsible = onExpandedChange !== undefined && isExpanded !== undefined;
 
   return (
-    <div className={sidebarSectionLabelContainerClassName} onContextMenu={onContextMenu}>
+    <div
+      data-slot="sidebar-section-label"
+      className={sidebarSectionLabelContainerClassName}
+      onContextMenu={onContextMenu}
+    >
       <div className={sidebarSectionLabelRowClassName}>
         {isCollapsible ? (
           <button
@@ -52,7 +58,11 @@ export function SidebarSectionLabel({
         ) : (
           <span className={sidebarSectionLabelTextClassName}>{children}</span>
         )}
-        {actions ? <div className={sidebarSectionLabelActionsClassName}>{actions}</div> : null}
+        {actions ? (
+          <div data-slot="sidebar-section-actions" className={sidebarSectionLabelActionsClassName}>
+            {actions}
+          </div>
+        ) : null}
       </div>
     </div>
   );

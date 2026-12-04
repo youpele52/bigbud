@@ -7,6 +7,7 @@ import {
 } from "../../stores/files/filesPanel.history";
 import type { CodeAnnotationDraft } from "./FilePreview";
 import { FilesPanelPreview } from "./FilesPanel.preview";
+import { FilePreviewHistoryWorkspace } from "./FilePreviewHistoryButton";
 import { FilesPanelLayout } from "./FilesPanel.layout";
 
 interface FilesPanelPreviewBodyInput {
@@ -52,23 +53,25 @@ export function renderFilesPanelPreviewBody(input: FilesPanelPreviewBodyInput): 
       }
       preview={
         input.workspaceRoot && input.previewPath ? (
-          <FilesPanelPreview
-            cwd={input.workspaceRoot}
-            relativePath={input.previewPath}
-            targetLine={input.targetLine}
-            executionTargetId={input.executionTargetId}
-            projectName={input.projectName}
-            historyEntry={input.historyEntry}
-            canNavigateBack={canMoveFileHistory(input.history, -1)}
-            canNavigateForward={canMoveFileHistory(input.history, 1)}
-            onNavigateBack={input.onNavigateBack}
-            onNavigateForward={input.onNavigateForward}
-            onClose={input.onClose}
-            onPreviewLoadError={input.onPreviewLoadError}
-            onScrollPositionChange={input.onScrollPositionChange}
-            onCreateAnnotation={input.onCreateAnnotation}
-            onSearchMatch={input.onSearchMatch}
-          />
+          <FilePreviewHistoryWorkspace.Provider value={input.workspaceKey}>
+            <FilesPanelPreview
+              cwd={input.workspaceRoot}
+              relativePath={input.previewPath}
+              targetLine={input.targetLine}
+              executionTargetId={input.executionTargetId}
+              projectName={input.projectName}
+              historyEntry={input.historyEntry}
+              canNavigateBack={canMoveFileHistory(input.history, -1)}
+              canNavigateForward={canMoveFileHistory(input.history, 1)}
+              onNavigateBack={input.onNavigateBack}
+              onNavigateForward={input.onNavigateForward}
+              onClose={input.onClose}
+              onPreviewLoadError={input.onPreviewLoadError}
+              onScrollPositionChange={input.onScrollPositionChange}
+              onCreateAnnotation={input.onCreateAnnotation}
+              onSearchMatch={input.onSearchMatch}
+            />
+          </FilePreviewHistoryWorkspace.Provider>
         ) : null
       }
     />

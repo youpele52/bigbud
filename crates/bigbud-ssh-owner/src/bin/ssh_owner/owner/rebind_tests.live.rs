@@ -45,19 +45,22 @@ fn live_picker_master_retires_before_storage_rebind_acknowledgement() {
         &mut Pipe::new(initial.as_slice(), Vec::new()),
         OwnerStartup {
             profile,
-            target: TARGET.into(),
-            config: TransportConfig {
-                ssh: "/usr/bin/ssh".into(),
-                keyscan: "/usr/bin/ssh-keyscan".into(),
-                host: Ipv4Addr::LOCALHOST.into(),
-                port,
-                user,
-                identity: root.join("identity"),
-                known_hosts: root.join("known_hosts"),
-                alias_config: None,
-                system_config: None,
-                workspace_root: None,
-                dev_interactive_terminal: false,
+            startup: crate::owner::TargetStartup::Pinned {
+                target: TARGET.into(),
+                config: TransportConfig {
+                    ssh: "/usr/bin/ssh".into(),
+                    keyscan: "/usr/bin/ssh-keyscan".into(),
+                    host: Ipv4Addr::LOCALHOST.into(),
+                    port,
+                    user,
+                    identity: root.join("identity"),
+                    known_hosts: root.join("known_hosts"),
+                    alias_config: None,
+                    system_config: None,
+                    workspace_root: None,
+                    dev_interactive_terminal: false,
+                    host_identity: Default::default(),
+                },
             },
             route_facts: Default::default(),
             profile_lock_path: &root.join("owner.lock"),
@@ -66,6 +69,10 @@ fn live_picker_master_retires_before_storage_rebind_acknowledgement() {
             // Exercise the internal rebind without widening supported bootstrap combinations.
             attach_path: None,
             agent_fixture: None,
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            agent_service: None,
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            opencode_v2: None,
             identity_agent_path: None,
             stage: None,
         },

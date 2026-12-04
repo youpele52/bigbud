@@ -1,11 +1,8 @@
-import { CloudIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { LaptopMinimalIcon } from "lucide-react";
-
 import type { Project } from "../../models/types";
 import { resolveWorkspaceExecutionTargetId } from "../../lib/providerExecutionTargets";
-import { isRemoteExecutionTargetId } from "../sidebar/Sidebar.remoteWorkspaces.logic";
+import { WorkspaceKindIcon } from "./WorkspaceKindIcon";
 
+/** Workspace kind icon for a project row in pickers and menus. */
 export function ProjectLocationIcon({
   className,
   project,
@@ -13,19 +10,10 @@ export function ProjectLocationIcon({
   className?: string;
   project: Project | null | undefined;
 }) {
-  const isRemote = project
-    ? isRemoteExecutionTargetId(resolveWorkspaceExecutionTargetId(project))
-    : false;
-
-  return isRemote ? (
-    <HugeiconsIcon
-      aria-hidden="true"
-      className={className}
-      icon={CloudIcon}
-      size={12}
-      strokeWidth={1.5}
+  return (
+    <WorkspaceKindIcon
+      {...(className ? { className } : {})}
+      workspaceExecutionTargetId={project ? resolveWorkspaceExecutionTargetId(project) : null}
     />
-  ) : (
-    <LaptopMinimalIcon aria-hidden="true" className={className} />
   );
 }

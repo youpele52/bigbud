@@ -19,7 +19,10 @@ import {
   MenuTrigger,
 } from "../ui/menu";
 import { createTerminalProfileInventoryLoader } from "./TerminalProfilePicker.inventory";
+import { RemoteTerminalMenuItems } from "./TerminalProfilePicker.remote";
 import { replaceTerminalProfile } from "./TerminalProfilePicker.restart";
+import { namePaneSshHost } from "./terminalHostNaming";
+import { useRemoteAgentTerminalTarget, useRemoteTerminals } from "./useRemoteTerminals";
 import { toastManager } from "../ui/toast.manager";
 
 interface Props {
@@ -37,10 +40,17 @@ export function TerminalProfilePicker(props: Props) {
     () => readTerminalLaunch(props.threadId, props.terminalId),
     () => undefined,
   );
+  const remoteTarget = useRemoteAgentTerminalTarget(props.threadId, props.terminalId);
   return (
     <PaneProfilePicker
-      key={JSON.stringify([props.threadId, props.terminalId, launch?.runtimeGeneration])}
+      key={JSON.stringify([
+        props.threadId,
+        props.terminalId,
+        launch?.runtimeGeneration,
+        remoteTarget,
+      ])}
       {...props}
+      remoteTarget={remoteTarget}
     />
   );
 }
@@ -51,7 +61,8 @@ function PaneProfilePicker({
   onNewTerminal,
   onRename,
   findShortcutLabel,
-}: Props) {
+  remoteTarget,
+}: Props & { remoteTarget: string | undefined }) {
   const launch = useSyncExternalStore(
     subscribeTerminalLaunch,
     () => readTerminalLaunch(threadId, terminalId),
@@ -64,6 +75,9 @@ function PaneProfilePicker({
     loading: boolean;
   }>({ loading: false });
   const [actionError, setActionError] = useState<string>();
+  const [open, setOpen] = useState(false);
+  // Outlives the menu so a confirmed remote action still lands after the menu closes.
+  const remote = useRemoteTerminals({ threadId, terminalId, target: remoteTarget });
   const mounted = useRef(true);
   const loader = useMemo(() => createTerminalProfileInventoryLoader(readNativeApi, setState), []);
   useEffect(() => {
@@ -88,10 +102,19 @@ function PaneProfilePicker({
     : launch?.shellUnconfirmedLaunch
       ? "Shell unconfirmed"
       : "Shell unknown";
-  const error =
-    actionError ??
-    state.error ??
-    (!hostMatches ? "The terminal host changed. Refresh its profile inventory." : undefined);
+  // Discovery problems are non-fatal (amber): the Automatic launch still works. Only a failed
+  // launch the user asked for is an error (red).
+  const notice =
+    (state.error && namePaneSshHost(state.error, threadId, terminalId)) ??
+    (!hostMatches
+      ? "This terminal's host changed. Use Refresh to list its shells again."
+      : undefined);
+  const profileLaunchesAvailable = !!inventory && exactEnabled && hostMatches;
+  const openAutomatic = () =>
+    onNewTerminal({
+      shellSelection: { kind: "legacy-auto" },
+      source: { terminalId, runtimeGeneration: launch?.runtimeGeneration },
+    });
   const perform = async (profileId: string, replace: boolean) => {
     if (
       !mounted.current ||
@@ -120,7 +143,11 @@ function PaneProfilePicker({
       } else onNewTerminal(profile);
     } catch (cause) {
       if (mounted.current) {
-        const message = cause instanceof Error ? cause.message : "Shell launch failed.";
+        const message = namePaneSshHost(
+          cause instanceof Error ? cause.message : "Shell launch failed.",
+          threadId,
+          terminalId,
+        );
         setActionError(message);
         toastManager.add({
           type: "error",
@@ -132,8 +159,10 @@ function PaneProfilePicker({
   };
   return (
     <Menu
-      onOpenChange={(open) => {
-        if (open) {
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) {
           setActionError(undefined);
           void loader.load(threadId, terminalId);
         }
@@ -178,22 +207,14 @@ function PaneProfilePicker({
           Refresh
         </MenuItem>
         <MenuSeparator />
-        <MenuItem
-          onClick={() =>
-            onNewTerminal({
-              shellSelection: { kind: "legacy-auto" },
-              source: { terminalId, runtimeGeneration: launch?.runtimeGeneration },
-            })
-          }
-        >
-          Open Automatic terminal
-        </MenuItem>
+        <MenuItem onClick={openAutomatic}>Open Automatic terminal</MenuItem>
         <MenuSub>
-          <MenuSubTrigger disabled={!inventory || !exactEnabled || !hostMatches || !!lifecycle}>
-            New terminal
-          </MenuSubTrigger>
+          <MenuSubTrigger disabled={!!lifecycle}>New terminal</MenuSubTrigger>
           <MenuSubPopup>
-            {inventory?.profiles.map((profile) => (
+            {/* Always offered: the account's own login shell needs no profile inventory. */}
+            <MenuItem onClick={openAutomatic}>Default login shell</MenuItem>
+            {profileLaunchesAvailable && inventory.profiles.length > 0 && <MenuSeparator />}
+            {(profileLaunchesAvailable ? inventory.profiles : []).map((profile) => (
               <MenuItem
                 key={profile.profileId}
                 disabled={profile.availability !== "available"}
@@ -230,6 +251,15 @@ function PaneProfilePicker({
             ))}
           </MenuSubPopup>
         </MenuSub>
+        {remoteTarget && (
+          <RemoteTerminalMenuItems
+            threadId={threadId}
+            terminalId={terminalId}
+            target={remoteTarget}
+            remote={remote}
+            closeMenu={() => setOpen(false)}
+          />
+        )}
         {inventory && !exactEnabled && (
           <p className="px-2 py-1 text-xs text-muted-foreground">
             Exact shell selection is unavailable for this session. Open Automatic terminal uses the
@@ -244,9 +274,14 @@ function PaneProfilePicker({
             No profiles are available on this terminal's host.
           </p>
         )}
-        {error && (
+        {notice && !actionError && (
+          <p role="status" className="px-2 py-1 text-xs text-amber-600">
+            {notice}
+          </p>
+        )}
+        {actionError && (
           <p role="alert" className="px-2 py-1 text-xs text-destructive">
-            {error}
+            {actionError}
           </p>
         )}
       </MenuPopup>

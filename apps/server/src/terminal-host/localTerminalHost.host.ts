@@ -9,6 +9,10 @@ import {
   type LocalTerminalHostAttachedGeneration,
   type LocalTerminalHostDrainingNotice,
 } from "./localTerminalHost.adopt.ts";
+import {
+  withoutUnretiredGenerations,
+  type LocalTerminalHostAdoptionGate,
+} from "./localTerminalHost.adoptionRetirement.ts";
 import type { StagedLocalTerminalHostBinary } from "./localTerminalHost.binary.ts";
 import { launchLocalTerminalHostGeneration } from "./localTerminalHost.host.launch.ts";
 import {
@@ -75,6 +79,8 @@ export interface LocalTerminalHostController {
   ) => Promise<void>;
   /** User-confirmed "Close them": SIGTERM only a start-time-verified PID. */
   readonly closeDrainingHost: (generation: number) => Promise<void>;
+  /** Installs the SSH-spawn retirement gate; set before the first `ready()` (finding 7). */
+  readonly gateAdoption?: (gate: LocalTerminalHostAdoptionGate) => void;
 }
 
 export function makeLocalTerminalHostController(
@@ -89,6 +95,7 @@ export function makeLocalTerminalHostController(
   let launchBlockedUntil = 0;
   const attached = new Map<number, LocalTerminalHostAttachedGeneration>();
   let notices: ReadonlyArray<LocalTerminalHostDrainingNotice> = [];
+  let adoptionGate: LocalTerminalHostAdoptionGate | undefined;
 
   const stage = () => {
     staging ??= deps.stage().catch((cause: unknown) => {
@@ -120,11 +127,15 @@ export function makeLocalTerminalHostController(
   const ready = () => {
     adoption ??= (async () => {
       const proxy = await proxyBinary();
-      const result = await adoptLocalTerminalHosts({
+      const adopted = await adoptLocalTerminalHosts({
         ...deps,
         probe: (generation) => deps.probe(generation, proxy),
         binaryPathFor: (buildDigest) => localTerminalHostStagedBinaryPath(deps.paths, buildDigest),
       });
+      // Adopt only after every managed-SSH lease on the host was retired (acknowledged).
+      const result = adoptionGate
+        ? withoutUnretiredGenerations(adopted, await adoptionGate(adopted.attached))
+        : adopted;
       highestGeneration = Math.max(highestGeneration, result.highestGeneration);
       for (const entry of result.attached) attached.set(entry.generation.generation, entry);
       admitted = result.admitted;
@@ -187,6 +198,9 @@ export function makeLocalTerminalHostController(
   return {
     mode: deps.mode,
     ready,
+    gateAdoption: (gate) => {
+      adoptionGate = gate;
+    },
     proxyBinary,
     notices: () => notices,
     readNoticeCursor: async (generation) =>

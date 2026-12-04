@@ -4,6 +4,8 @@ import { Effect } from "effect";
 import { GitCommandError } from "@bigbud/contracts/workspace/git.errors.ts";
 
 import { parseSshExecutionTarget } from "../../ssh/sshExecutionTarget.ts";
+import { markIfBackground } from "../../ssh/sshOwnerBackground.ts";
+import { SshOwnerClientOwnerError } from "../../ssh/sshOwnerClient.codec.wire.ts";
 import type { ExecuteGitInput, ExecuteGitResult } from "../Services/GitCore.ts";
 import { DEFAULT_MAX_OUTPUT_BYTES, DEFAULT_TIMEOUT_MS } from "./GitCoreExecutor.ts";
 import {
@@ -14,7 +16,29 @@ import {
   type DirectWorkspaceGitMutationOwner,
   type DirectWorkspaceGitPathReadOwner,
 } from "./GitCore.ssh.owner.mutation.ts";
+import { selectDiffRead, type DirectWorkspaceGitDiffReadOwner } from "./GitCore.ssh.owner.reads.ts";
+import {
+  selectTemplate,
+  type DirectWorkspaceGitTemplateOwner,
+} from "./GitCore.ssh.owner.templates.ts";
+import {
+  selectHistoryRead,
+  type DirectWorkspaceGitHistoryOwner,
+} from "./GitCore.ssh.owner.history.ts";
 
+export type {
+  DirectWorkspaceGitTemplateOwner,
+  DirectWorkspaceGitTemplateRequest,
+} from "./GitCore.ssh.owner.templates.ts";
+export type {
+  DirectWorkspaceGitHistoryOwner,
+  DirectWorkspaceGitHistoryRequest,
+} from "./GitCore.ssh.owner.history.ts";
+export type {
+  DirectWorkspaceGitDiffReadAction,
+  DirectWorkspaceGitDiffReadOwner,
+  DirectWorkspaceGitDiffReadRequest,
+} from "./GitCore.ssh.owner.reads.ts";
 export type {
   DirectWorkspaceGitMutationAction,
   DirectWorkspaceGitMutationOwner,
@@ -103,6 +127,12 @@ export interface DirectWorkspaceGitOwner {
   readonly mutation?: DirectWorkspaceGitMutationOwner;
   /** Optional fixed single-path read used for bounded untracked line counts. */
   readonly pathRead?: DirectWorkspaceGitPathReadOwner;
+  /** Optional fixed diff-panel and branch-list reads (C06, B). */
+  readonly diffRead?: DirectWorkspaceGitDiffReadOwner;
+  /** Optional History panel reads (B). */
+  readonly history?: DirectWorkspaceGitHistoryOwner;
+  /** Optional branch, checkout, commit, worktree and range recipes (B). */
+  readonly template?: DirectWorkspaceGitTemplateOwner;
 }
 
 function exactArgs(actual: readonly string[], expected: readonly string[]): boolean {
@@ -187,6 +217,25 @@ export function executeOwnedWorkspaceGit(
   const mutation = action === undefined ? selectMutation(input) : undefined;
   const pathRead =
     action === undefined && mutation === undefined ? selectPathRead(input) : undefined;
+  const diffRead =
+    action === undefined && mutation === undefined && pathRead === undefined
+      ? selectDiffRead(input)
+      : undefined;
+  const diffReadOwner = owner.diffRead;
+  const history =
+    action === undefined && mutation === undefined && pathRead === undefined && !diffRead
+      ? selectHistoryRead(input)
+      : undefined;
+  const historyOwner = owner.history;
+  const template =
+    action === undefined &&
+    mutation === undefined &&
+    pathRead === undefined &&
+    !diffRead &&
+    history === undefined
+      ? selectTemplate(input)
+      : undefined;
+  const templateOwner = owner.template;
   const statusMetadata = owner.statusMetadata;
   const mutationOwner = owner.mutation;
   const pathReadOwner = owner.pathRead;
@@ -206,6 +255,20 @@ export function executeOwnedWorkspaceGit(
           cwd,
           path: pathRead.path,
         },
+        signal,
+      );
+  } else if (template !== undefined && templateOwner !== undefined) {
+    execute = (signal) =>
+      templateOwner.execute(
+        { action: template.action, operands: template.operands, executionTargetId, cwd },
+        signal,
+      );
+  } else if (history !== undefined && historyOwner !== undefined) {
+    execute = (signal) => historyOwner.execute({ ...history, executionTargetId, cwd }, signal);
+  } else if (diffRead !== undefined && diffReadOwner !== undefined) {
+    execute = (signal) =>
+      diffReadOwner.execute(
+        { action: diffRead.action, executionTargetId, cwd, paths: diffRead.paths },
         signal,
       );
   } else if (mutation !== undefined && mutationOwner !== undefined) {
@@ -230,24 +293,33 @@ export function executeOwnedWorkspaceGit(
     );
   }
 
-  return Effect.tryPromise({
-    try: execute,
-    // Do not let owner/transport errors look like Git's ordinary repository discovery failures.
-    catch: (cause) =>
-      cause instanceof DirectWorkspaceGitOutcomeUnknown
-        ? fail((cause as Error).message, cause)
-        : fail("The direct workspace Git owner could not complete the request.", cause),
-  }).pipe(
-    Effect.flatMap((result) => {
-      if (result.stdoutTruncated || result.stderrTruncated) {
-        return Effect.fail(fail("The direct workspace Git owner exceeded the output limit."));
-      }
-      if (!Number.isInteger(result.code) || result.code < 0 || result.code >= 255) {
-        return Effect.fail(
-          fail("The direct workspace Git owner did not return an ordinary Git exit."),
-        );
-      }
-      return Effect.succeed(result);
-    }),
+  // A background region (the remote status poll) marks the signal the owner binding sees.
+  return Effect.flatMap(markIfBackground(execute), (run) =>
+    Effect.tryPromise({
+      try: run,
+      // Do not let owner/transport errors look like Git's ordinary repository discovery failures.
+      catch: (cause) =>
+        cause instanceof DirectWorkspaceGitOutcomeUnknown ||
+        cause instanceof SshOwnerClientOwnerError
+          ? // An owner refusal carries plain text (for example a workspace folder it refuses).
+            fail((cause as Error).message, cause)
+          : fail("The direct workspace Git owner could not complete the request.", cause),
+    }).pipe(
+      Effect.flatMap((result) => {
+        // Only the per-file commit diff reports a cut instead of failing (typed "too large").
+        const capped =
+          (history?.action === "commitFileDiff" || template?.capped === true) &&
+          !result.stderrTruncated;
+        if (!capped && (result.stdoutTruncated || result.stderrTruncated)) {
+          return Effect.fail(fail("The direct workspace Git owner exceeded the output limit."));
+        }
+        if (!Number.isInteger(result.code) || result.code < 0 || result.code >= 255) {
+          return Effect.fail(
+            fail("The direct workspace Git owner did not return an ordinary Git exit."),
+          );
+        }
+        return Effect.succeed(result);
+      }),
+    ),
   );
 }

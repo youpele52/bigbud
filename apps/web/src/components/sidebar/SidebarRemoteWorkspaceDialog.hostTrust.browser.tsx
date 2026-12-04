@@ -55,7 +55,7 @@ describe("remote workspace host trust", () => {
     await using _ = await mountHarness(createProject);
     await openAdd();
     await page.getByRole("button", { name: "Add remote workspace" }).click();
-    await expect.element(page.getByRole("heading", { name: "Trust SSH server?" })).toBeVisible();
+    await expect.element(page.getByRole("heading", { name: "Trust box?" })).toBeVisible();
     await expect.element(page.getByText(challenge.fingerprint)).toBeVisible();
     await expect.element(page.getByText(challenge.host, { exact: true })).toBeVisible();
     await expect.element(page.getByLabelText("Key passphrase")).not.toBeInTheDocument();
@@ -77,13 +77,13 @@ describe("remote workspace host trust", () => {
     await page.getByRole("button", { name: "Add remote workspace" }).click();
     const dialog = page
       .getByRole("dialog")
-      .filter({ has: page.getByRole("heading", { name: "Trust SSH server?" }) });
+      .filter({ has: page.getByRole("heading", { name: "Trust box?" }) });
     await dialog.getByRole("button", { name: "Cancel" }).click();
     expect(trustSshHost).not.toHaveBeenCalled();
     expect(createProject).not.toHaveBeenCalled();
   });
 
-  it("preserves the folder-browsing continuation through trust and password unlock", async () => {
+  it("preserves the folder-browsing continuation through trust and the SSH login prompts", async () => {
     const listRemoteFolders = vi
       .fn()
       .mockRejectedValueOnce(unknownHost)
@@ -94,20 +94,52 @@ describe("remote workspace host trust", () => {
         folders: [{ name: "notes", isGitRepo: false }],
         truncated: false,
       });
-    const unlockSshPassword = vi.fn().mockResolvedValue({ message: "Unlocked" });
+    // U26: a keyboard-interactive server asks a password, then a one-time code.
+    const prompt = (round: number, text: string) => ({
+      status: "prompt",
+      prompt: {
+        round,
+        name: "",
+        instruction: "",
+        prompt: text,
+        echo: false,
+        attemptsRemaining: 3,
+        answerDeadlineMs: 120_000,
+      },
+    });
+    const sshKeyboardInteractive = vi
+      .fn()
+      .mockResolvedValueOnce(prompt(1, "(dev@box) Password:"))
+      .mockResolvedValueOnce(prompt(2, "(dev@box) Verification code:"))
+      .mockResolvedValueOnce({ status: "unlocked", message: "SSH login accepted." });
+    const unlockSshPassword = vi.fn();
     configure({
       listRemoteFolders,
       trustSshHost: vi.fn().mockResolvedValue({ message: "Trusted" }),
       unlockSshPassword,
+      sshKeyboardInteractive,
     });
     await using _ = await mountHarness();
     await openAdd();
     await page.getByRole("button", { name: "Browse" }).click();
     await page.getByRole("button", { name: "Trust and connect" }).click();
-    await page.getByLabelText("SSH password", { exact: true }).fill("secret");
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect.element(page.getByRole("heading", { name: "Sign in to box" })).toBeVisible();
+    await page.getByLabelText("Password", { exact: true }).fill("secret");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    // A second prompt is step 2; its total is unknown until a login was refused.
+    await expect
+      .element(page.getByRole("heading", { name: "Sign in to box · Step 2" }))
+      .toBeVisible();
+    await page.getByLabelText("(dev@box) Verification code:").fill("123456");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect.element(page.getByRole("button", { name: /notes/u })).toBeVisible();
-    expect(unlockSshPassword).toHaveBeenCalledWith(expect.objectContaining({ password: "secret" }));
+    expect(sshKeyboardInteractive.mock.calls.map(([input]) => input.action)).toEqual([
+      "begin",
+      "answer",
+      "answer",
+    ]);
+    expect(sshKeyboardInteractive.mock.calls[2]?.[0]).toMatchObject({ round: 2, answer: "123456" });
+    expect(unlockSshPassword).not.toHaveBeenCalled();
     expect(listRemoteFolders).toHaveBeenCalledTimes(3);
   });
 });

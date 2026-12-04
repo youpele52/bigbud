@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { WireWriter } from "../remote-agent/remoteAgentProtocol.codec.wire.ts";
+import { DESKTOP_SUPERVISOR_LINK_STATES } from "./desktopSupervisorProtocol.ts";
 import type {
   DesktopSupervisorApplicationAck,
   DesktopSupervisorBaselineInstall,
@@ -125,8 +126,12 @@ function encodeFrameValue(frame: DesktopSupervisorFrame): { field: number; bytes
         writer.fieldUint(2, frame.value.suspendedMillis);
       }
       return { field: 8, bytes: writer.finish() };
-    case "metricsSnapshot":
+    case "metricsSnapshot": {
+      const linkState = frame.value?.linkState;
+      if (linkState) writer.fieldUint(2, DESKTOP_SUPERVISOR_LINK_STATES.indexOf(linkState));
+      if (frame.value?.linkSilenceMs !== undefined) writer.fieldUint(3, frame.value.linkSilenceMs);
       return { field: 10, bytes: writer.finish() };
+    }
     case "shutdown":
       writer.fieldString(1, frame.value.reason);
       return { field: 11, bytes: writer.finish() };

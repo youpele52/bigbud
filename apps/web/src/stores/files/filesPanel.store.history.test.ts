@@ -31,6 +31,24 @@ describe("files panel history store", () => {
     ]);
   });
 
+  it("keeps independent scroll positions when a file is visited twice", () => {
+    const store = useFilesPanelStore.getState();
+    const key = "project:a::local";
+    store.setWorkspaceKey(key);
+    store.openPreview(entry("a.md"));
+    store.updateHistoryEntry("a.md", { scrollTop: 100 });
+    store.openPreview(entry("b.md"));
+    store.openPreview(entry("a.md"));
+    store.updateHistoryEntry("a.md", { scrollTop: 300 });
+    store.moveHistory(-2);
+    store.updateHistoryEntry("a.md", { scrollTop: 120 });
+    expect(useFilesPanelStore.getState().histories[key]?.entries.map((e) => e.scrollTop)).toEqual([
+      120,
+      null,
+      300,
+    ]);
+  });
+
   it("moves history and the visible preview atomically", () => {
     useFilesPanelStore.getState().setWorkspaceKey("project:a::local");
     useFilesPanelStore.getState().openPreview(entry("src/a.ts"));

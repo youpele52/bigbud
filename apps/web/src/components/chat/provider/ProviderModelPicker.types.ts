@@ -15,6 +15,11 @@ export interface ProviderModelPickerProps {
   activeProviderIconClassName?: string;
   compact?: boolean;
   disabled?: boolean;
+  /**
+   * Set while a started session's model is pinned: the picker stays visible with the
+   * active model, cannot open or change, and exposes this explanation accessibly.
+   */
+  modelSelectionLockedReason?: string | undefined;
   enableRecentlyUsed?: boolean;
   triggerVariant?: VariantProps<typeof buttonVariants>["variant"];
   triggerClassName?: string;

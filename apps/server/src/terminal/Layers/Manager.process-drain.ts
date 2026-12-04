@@ -22,19 +22,17 @@ import { resetSessionHistory } from "./Manager.session.state.ts";
 import { TerminalDeviceQueries } from "./TerminalDeviceQueries";
 import { observeTerminalProcessError } from "./Manager.process.error";
 import { TerminalExecutionTargetError } from "@bigbud/contracts/workspace/terminal.ts";
+import { attachTerminalHookBinding } from "./Manager.agentHooks.ts";
 import { resolveTerminalRemoteShellIntent } from "./Manager.shell.intent";
-import { resolveOwnedPtyRuntime } from "./OwnedPtyRuntime.resolve.ts";
-import { ownedTerminalMayBeRetained } from "./OwnedPtyRuntime.owner.ts";
 import {
   terminalRunsLocalSshClient,
   terminalShellPidIsInBand,
 } from "./OwnedPtyRuntime.identity.ts";
 import { drainProcessEventsWith } from "./Manager.process-drain.events.ts";
+import { finishFailedTerminalStart } from "./Manager.process-drain.failStart.ts";
 import { startRecoveryModel, feedRecoveryModel } from "./Manager.recovery";
 import { beginTerminalHostSession, bindTerminalHostLifecycle } from "./Manager.hostLifecycle.ts";
-import { findTerminalHostLimitError } from "./Manager.hostLimit.ts";
 export { drainProcessEventsWith } from "./Manager.process-drain.events.ts";
-import { cleanupFailedTerminalObserver } from "./Manager.process-drain.stop.ts";
 export { cleanupFailedTerminalObserver, stopProcessWith } from "./Manager.process-drain.stop.ts";
 export {
   pollSubprocessActivityWith,
@@ -45,15 +43,45 @@ import { trySpawnWith } from "./Manager.process.spawn";
 export { trySpawnWith } from "./Manager.process.spawn";
 
 /** OSC 133 shell integration env for local POSIX panes only (remote shells are untouched). */
-function withLocalShellIntegration(
+async function withLocalShellIntegration(
   ctx: ProcessLifecycleContext,
   session: TerminalSessionState,
   env: NodeJS.ProcessEnv,
-): NodeJS.ProcessEnv {
-  if (!ctx.shellIntegrationEnv || process.platform === "win32") return env;
+): Promise<NodeJS.ProcessEnv> {
+  if (!ctx.shellIntegrationEnv) return env;
   if (!isLocalExecutionTarget(session.executionTargetId)) return env;
   const extra = ctx.shellIntegrationEnv(env);
-  return extra ? { ...env, ...extra } : env;
+  if (!extra) return env;
+  const output = { ...env, ...extra };
+  if (extra.BIGBUD_TERMINAL_AGENT_HOOKS !== "1" || !ctx.terminalHookLifecycle) return output;
+
+  const runtimeEpoch = session.runtimeEpoch;
+  const runtimeGeneration = session.runtimeGeneration;
+  try {
+    const registration = await ctx.terminalHookLifecycle.registerShell({
+      cwd: session.cwd,
+      runtimeGeneration,
+      threadId: session.threadId,
+      terminalId: session.terminalId,
+      isCurrent: () =>
+        session.runtimeEpoch === runtimeEpoch &&
+        session.runtimeGeneration === runtimeGeneration &&
+        (session.status === "starting" || session.status === "running") &&
+        !session.stopPending,
+    });
+    const previousClose = session.terminalHookClose;
+    session.terminalHookClose = async () => {
+      await Promise.all([previousClose?.(), registration.close()]);
+    };
+    return {
+      ...output,
+      BIGBUD_TERMINAL_LAUNCH_SOCKET: registration.socketPath,
+      BIGBUD_TERMINAL_LAUNCH_TOKEN: registration.token,
+      BIGBUD_TERMINAL_LAUNCHER_BINARY: registration.launcherBinary,
+    };
+  } catch {
+    return output;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -110,6 +138,7 @@ export function startSessionWith(
       session.pendingProcessEventIndex = 0;
       session.processEventDrainRunning = false;
       session.remoteShellPid = undefined;
+      session.unsafeSshTerminalReattach = undefined;
       session.runtimeEpoch += 1;
       session.runtimeGeneration = randomUUID();
       session.modeTracker = undefined; // Modes belong to one process generation.
@@ -143,13 +172,15 @@ export function startSessionWith(
                   : isWslTerminalTargetId(session.executionTargetId)
                     ? [buildWslTerminalShellCandidate(session)]
                     : [buildRemoteTerminalShellCandidate(session)];
-            const terminalEnv = withLocalShellIntegration(
-              ctx,
-              session,
-              withInteractiveTerminalIdentity(
-                createTerminalSpawnEnv(
-                  process.env,
-                  isLocalExecutionTarget(session.executionTargetId) ? session.runtimeEnv : null,
+            const terminalEnv = yield* Effect.promise(() =>
+              withLocalShellIntegration(
+                ctx,
+                session,
+                withInteractiveTerminalIdentity(
+                  createTerminalSpawnEnv(
+                    process.env,
+                    isLocalExecutionTarget(session.executionTargetId) ? session.runtimeEnv : null,
+                  ),
                 ),
               ),
             );
@@ -283,6 +314,8 @@ export function startSessionWith(
               runtimeEpoch,
             );
 
+            yield* attachTerminalHookBinding(ctx, session, queryProcess, runtimeEpoch);
+
             yield* ctx.publishEvent({
               type: eventType,
               threadId: session.threadId,
@@ -300,62 +333,14 @@ export function startSessionWith(
       return;
     }
 
-    {
-      const error = startResult.failure;
-      // A limit refusal created nothing; the open reports it as TerminalLimitError instead.
-      session.hostLimitRefusal = findTerminalHostLimitError(error);
-      session.host = undefined;
-      session.recoveryModel?.dispose("launch-failed");
-      yield* cleanupFailedTerminalObserver(ptyProcess, (process) =>
-        startKillEscalation(process, session.threadId, session.terminalId),
-      );
-
-      // Only a durable owner that may still be live fences the pane; a launch that was
-      // rolled back or never dispatched leaves nothing to recover, so Retry starts fresh.
-      const ownedRuntime = resolveOwnedPtyRuntime(ctx.ptyAdapter, session.executionTargetId);
-      const ownerMayBeRetained = ownedRuntime
-        ? yield* ownedTerminalMayBeRetained(ownedRuntime, session.threadId, session.terminalId)
-        : session.remoteOwnerRecoveryRequired === true;
-      yield* ctx.modifyManagerState((state) => {
-        session.status = "error";
-        session.remoteOwnerRecoveryRequired = ownerMayBeRetained;
-        session.pid = null;
-        session.process = null;
-        session.unsubscribeData = null;
-        session.unsubscribeExit = null;
-        session.hasRunningSubprocess = false;
-        session.pendingProcessEvents = [];
-        session.pendingProcessEventIndex = 0;
-        session.processEventDrainRunning = false;
-        session.updatedAt = nextTerminalTimestamp(session.updatedAt);
-        return [undefined, state] as const;
-      });
-
-      yield* ctx.evictInactiveSessionsIfNeeded();
-
-      const message = error.message;
-      if (session.hostLimitRefusal) {
-        yield* Effect.logInfo("terminal host refused a terminal at its live limit", {
-          threadId: session.threadId,
-          terminalId: session.terminalId,
-        });
-        return;
-      }
-      yield* ctx.publishEvent({
-        type: "error",
-        threadId: session.threadId,
-        terminalId: session.terminalId,
-        createdAt: session.updatedAt,
-        runtimeGeneration: session.runtimeGeneration,
-        message,
-      });
-      yield* Effect.logError("failed to start terminal", {
-        threadId: session.threadId,
-        terminalId: session.terminalId,
-        error: message,
-        ...(startedShell ? { shell: startedShell } : {}),
-      });
-    }
+    yield* finishFailedTerminalStart({
+      ctx,
+      session,
+      error: startResult.failure,
+      ptyProcess,
+      startKillEscalation,
+      startedShell,
+    });
   }).pipe(Effect.withSpan("terminal.startSession"));
 }
 

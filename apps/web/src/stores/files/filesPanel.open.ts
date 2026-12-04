@@ -7,7 +7,7 @@ import {
   openPathInPreferredApp,
   stripPathPositionSuffix,
 } from "../../models/editor";
-import { openNewBrowserTab } from "../browser/browserPanel.actions";
+import { openWorkspacePreviewTab } from "../../lib/workspacePreviewAccess";
 import {
   buildWorkspaceFilePreviewUrl,
   isHtmlFilePath,
@@ -208,7 +208,7 @@ export function openPathInBrowserPanelIfSupported(
     return false;
   }
 
-  openNewBrowserTab({
+  openWorkspacePreviewTab({
     url: buildWorkspaceFilePreviewUrl({
       cwd,
       relativePath,

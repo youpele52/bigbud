@@ -1,5 +1,7 @@
 import type { GitBranch } from "@bigbud/contracts";
 import { parsePullRequestReference } from "../../logic/pull-request";
+import { sshErrorToastData } from "../remote/SshErrorDetailsDialog.store";
+import { toastManager } from "../ui/toast";
 import {
   deriveLocalBranchNameFromRemoteRef,
   type EnvMode,
@@ -10,6 +12,17 @@ import {
 
 export function toBranchActionErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "An error occurred.";
+}
+
+/** The error toast of a failed branch action, with "Show details" for an SSH failure. */
+export function showBranchActionErrorToast(title: string, error: unknown): void {
+  const description = toBranchActionErrorMessage(error);
+  toastManager.add({
+    type: "error",
+    title,
+    description,
+    data: sshErrorToastData(error, { title, message: description }),
+  });
 }
 
 export function getBranchTriggerLabel(input: {

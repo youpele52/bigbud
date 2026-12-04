@@ -1,4 +1,4 @@
-import { FolderLibraryIcon } from "@hugeicons/core-free-icons";
+import { Folder03Icon } from "@hugeicons/core-free-icons";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -14,7 +14,7 @@ describe("FilesPanel top header", () => {
     expect(markup).not.toContain("<button");
   });
 
-  it("renders FolderLibrary as an accessible no-drag icon in the drag-region header", () => {
+  it("renders Folder03 as an accessible no-drag icon in the drag-region header", () => {
     const markup = renderToStaticMarkup(
       <FilesPanelHeader
         treeControl={{
@@ -30,7 +30,7 @@ describe("FilesPanel top header", () => {
     expect(markup).toContain('aria-controls="files-tree"');
     expect(markup).toContain('aria-expanded="false"');
     expect(markup).toContain('aria-hidden="true"');
-    expect(markup).toContain(String(FolderLibraryIcon[0]?.[1].d));
+    expect(markup).toContain(String(Folder03Icon[0]?.[1].d));
   });
 
   it.each([false, true])("shows the keep-open toggle state when kept open is %s", (keptOpen) => {

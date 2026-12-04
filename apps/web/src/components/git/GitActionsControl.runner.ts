@@ -1,3 +1,4 @@
+import { sshErrorToastData } from "../remote/SshErrorDetailsDialog.store";
 import type {
   GitActionProgressEvent,
   GitRunStackedActionResult,
@@ -360,11 +361,16 @@ export function useGitActionRunner({
         }
       } catch (err) {
         activeGitActionProgressRef.current = null;
+        const description = err instanceof Error ? err.message : "An error occurred.";
         toastManager.update(resolvedProgressToastId, {
           type: "error",
           title: "Action failed",
-          description: err instanceof Error ? err.message : "An error occurred.",
-          data: scopedToastData,
+          description,
+          // An SSH failure's specifics (target, key path, raw output) behind "Show details".
+          data: {
+            ...scopedToastData,
+            ...sshErrorToastData(err, { title: "Action failed", message: description }),
+          },
         });
         callbacks.onActionError?.(err);
       }

@@ -17,9 +17,9 @@ import { resolveDefaultBranchActionDialogCopy } from "~/components/git/GitAction
 import { useGitActionRunner } from "~/components/git/GitActionsControl.runner";
 import { actionsForStatus, GitPanelSyncActionButtons } from "./GitPanelSyncControl.actions";
 import { GitPanelSyncIssueDialog } from "./GitPanelSyncIssueDialog";
+import { GitPanelLastFetch } from "./GitPanelLastFetch";
 import {
   buildGitSyncPrompt,
-  formatGitSyncSummary,
   gitSyncActionLabel,
   type GitSyncAction,
   type GitSyncIssue,
@@ -331,9 +331,6 @@ export function GitPanelSyncControl({
     [activeThreadId, cwd, executionTargetId, gitStatus, issueState, queryClient],
   );
 
-  const syncSummary = gitStatusError
-    ? "Remote status unavailable"
-    : formatGitSyncSummary(gitStatus);
   const defaultBranchCopy = pendingDefaultBranchPush
     ? resolveDefaultBranchActionDialogCopy({
         action: "push",
@@ -345,9 +342,7 @@ export function GitPanelSyncControl({
 
   return (
     <>
-      <span className="text-[11px] text-muted-foreground/80" title={syncSummary}>
-        {syncSummary}
-      </span>
+      <GitPanelLastFetch lastFetchAt={gitStatusError ? null : gitStatus?.lastFetchAt} />
       <GitPanelSyncActionButtons
         actions={actions.map((action) => ({
           action,

@@ -12,6 +12,7 @@ import type {
 import { toastManager } from "../../components/ui/toast";
 import { resolveRemoteExecutionFailureStatus } from "../../hooks/useRemoteExecutionAccessGate.shared";
 import { isRemoteExecutionAuthPendingFor } from "../../hooks/useRemoteExecutionAccessGate.access";
+import { readSshErrorInfo } from "../../lib/ssh.errorInfo";
 import { readNativeApi } from "../../rpc/nativeApi";
 import { useRemoteAccessStore } from "./remoteAccess.store";
 import {
@@ -62,7 +63,7 @@ export function reconnectPhaseToast(
 
 function isAuthRequired(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
-  const status = resolveRemoteExecutionFailureStatus(message);
+  const status = resolveRemoteExecutionFailureStatus(message, readSshErrorInfo(error));
   return status.status === "auth_required" ? { message, status } : null;
 }
 
@@ -163,6 +164,7 @@ async function startReconnect(request: PersistedReconnectRequest): Promise<void>
         },
         authMode: auth.status.authMode!,
         promptLabel: auth.status.promptLabel!,
+        promptDetails: auth.status.details ?? null,
       });
       if (!opened) {
         if (!isRemoteExecutionAuthPendingFor(request.expectedWorkspaceExecutionTargetId)) {

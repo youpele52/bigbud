@@ -124,10 +124,13 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         delegatedModelChoice: true,
         peerTools: peerToolsOfferedTo(input.threadId),
       });
-      const mergedConfigArgs = mergeCodexConfigArgs(
-        remoteWorkspaceBridge?.configArgs,
-        orchestrationConfig,
-      );
+      // The orchestration MCP config names local paths (node, bridge script) that an
+      // owner-run remote app-server cannot start, and the owner refuses free-form `-c`
+      // overrides; such a session keeps the dynamic orchestration tools only.
+      const ownerRemote = !isLocalProviderRuntimeTarget(executionContext.providerRuntimeTarget);
+      const mergedConfigArgs = ownerRemote
+        ? (remoteWorkspaceBridge?.configArgs ?? [])
+        : mergeCodexConfigArgs(remoteWorkspaceBridge?.configArgs, orchestrationConfig);
       const cleanupBridge = composeBridgeCleanups(
         remoteWorkspaceBridge?.cleanup,
         orchestrationBridge.cleanup,
@@ -152,7 +155,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         customModels: codexSettings.customModels,
         ...(homePath ? { homePath } : {}),
         ...(mergedConfigArgs.length > 0 ? { configArgs: mergedConfigArgs } : {}),
-        expectedMcpServerNames: [orchestrationConfig.serverName],
+        expectedMcpServerNames: ownerRemote ? [] : [orchestrationConfig.serverName],
         ...(remoteWorkspaceBridge
           ? { requiredMcpServerNames: [REMOTE_WORKSPACE_MCP_SERVER_NAME] }
           : {}),

@@ -2,11 +2,11 @@ syntax = "proto3";
 package bigbud.ssh_owner.v1;
 
 // Read-only setup observation, never an installation command or completion authority.
-message ProofDeploymentHostProbe {
+message DeploymentHostProbe {
   string deployment_request_id = 1;
 }
 
-message ProofDeploymentHostResult {
+message DeploymentHostResult {
   optional int32 code = 1;
   string stdout = 2;
   string stderr = 3;
@@ -18,7 +18,7 @@ message ProofDeploymentHostResult {
 // owner selects every program, argument, cwd and environment value; operands are
 // validated data, never shell text. A step that is dispatched but not confirmed
 // is reported unknown and is never replayed; its request id may be reattached.
-message ProofDeploymentAction {
+message DeploymentAction {
   string request_id = 1;
   ProofDeploymentActionKind kind = 2;
   string install_name = 3;
@@ -37,7 +37,7 @@ message ProofDeploymentAction {
   string node_path = 11;
   string entry_path = 12;
   // Every required graph member and its pinned digest for publication.
-  repeated ProofDeploymentPinnedFile pins = 13;
+  repeated DeploymentPinnedFile pins = 13;
 }
 
 enum ProofDeploymentActionKind {
@@ -58,7 +58,7 @@ enum ProofDeploymentActionKind {
   PROOF_DEPLOYMENT_ACTION_KIND_REATTACH = 7;
 }
 
-message ProofDeploymentPinnedFile {
+message DeploymentPinnedFile {
   // Graph-relative member path, validated before any filesystem operation.
   string path = 1;
   string sha256 = 2;
@@ -74,12 +74,12 @@ enum ProofDeploymentOperationState {
   PROOF_DEPLOYMENT_OPERATION_STATE_REFUSED = 5;
 }
 
-message ProofDeploymentCompletion {
+message DeploymentCompletion {
   string deployment_request_id = 1;
   string authority_id = 2;
 }
 
-message ProofDeploymentStageBegin {
+message DeploymentStageBegin {
   string request_id = 1;
   string install_name = 2;
   string archive_sha256 = 3;
@@ -87,20 +87,20 @@ message ProofDeploymentStageBegin {
 }
 
 // One bounded manifest in the exact acknowledged fixture stage, never an archive.
-message ProofDeploymentManifestPut {
+message DeploymentManifestPut {
   string request_id = 1;
   string manifest_sha256 = 2;
   bytes contents = 3;
 }
 
 // Read the reservation for exactly the workspace root bound at owner startup.
-message ProofWorkspaceModeInspect {
+message WorkspaceModeInspect {
   string root = 1;
 }
 
-message ProofWorkspaceModeInspection {
+message WorkspaceModeInspection {
   oneof result {
-    ProofWorkspaceModeReady ready = 1;
+    WorkspaceModeReady ready = 1;
     ProofWorkspaceModeRefusal refusal = 2;
   }
 }
@@ -113,7 +113,7 @@ enum ProofWorkspaceModeRefusal {
   PROOF_WORKSPACE_MODE_REFUSAL_UNSAFE_STORAGE = 4;
 }
 
-message ProofWorkspaceModeReady {
+message WorkspaceModeReady {
   string physical_root = 1;
   string host_identity = 2;
   uint32 account_uid = 3;
@@ -124,13 +124,13 @@ message ProofWorkspaceModeReady {
 }
 
 // Single-use token for one exact owner-retained observation in the current generation.
-message ProofWorkspaceModePublish {
+message WorkspaceModePublish {
   string root = 1;
   bytes publication_token = 2;
   string next_record = 3;
 }
 
-message ProofWorkspaceModePublication {
+message WorkspaceModePublication {
   ProofWorkspaceModePublishStatus status = 1;
 }
 

@@ -8,11 +8,19 @@ import {
   type ServerRemoteAgentUpdateStatus,
 } from "@bigbud/contracts/server/server.ts";
 import { activateRemoteAgentFresh } from "../remote-agent/remoteAgentActivation.ts";
+import { resolveExistingManagedRemoteAgentBinding } from "../remote-agent/remoteAgentAdmission.existing.ts";
+import {
+  getConfiguredRemoteAgentComposition,
+  isRemoteAgentExecutionTarget,
+} from "../remote-agent/remoteAgentDefault.ts";
 import { isRemoteAgentConfigured } from "../remote-agent/remoteAgentServerLayer.ts";
-import { isRemoteAgentExecutionTarget } from "../remote-agent/remoteAgentDefault.ts";
 import type { RemoteAgentUpdateCoordinatorShape } from "../remote-agent/remoteAgentUpdate.coordinator.ts";
 import { remoteAgentFailureMessage } from "../remote-agent/remoteAgentFailure.ts";
 import type { RemoteAgentInstallOperations } from "../remote-agent/remoteAgentInstall.operation.ts";
+import {
+  REMOTE_AGENT_RETRY_FAILURE_MESSAGES,
+  remoteAgentRetryFailureCategory,
+} from "../remote-agent/remoteAgentAdmission.retryFailure.ts";
 
 /**
  * Fresh admission from the app. With `replace` (the app's default) older builds are retired
@@ -32,6 +40,8 @@ export const connectRemoteAgentEffect = Effect.fn("connectRemoteAgentEffect")(fu
     return yield* new ServerInstallRemoteAgentError({
       message: "This project uses Direct SSH. Select bigbud remote agent before connecting it.",
     });
+  if (input.intent === "retry-existing")
+    return yield* retryExistingRemoteAgent(input.executionTargetId, input.replace);
   const connected = yield* Effect.tryPromise({
     try: () =>
       activateRemoteAgentFresh(
@@ -54,6 +64,55 @@ export const connectRemoteAgentEffect = Effect.fn("connectRemoteAgentEffect")(fu
     ...connected,
     cleanupDeferred: cleanup.cleanupDeferred,
     ...(cleanup.message ? { cleanupMessage: cleanup.message } : {}),
+  };
+});
+
+const retryExistingRemoteAgent = Effect.fn("retryExistingRemoteAgent")(function* (
+  executionTargetId: string,
+  replace: boolean | undefined,
+): Effect.fn.Return<ServerConnectRemoteAgentResult, ServerInstallRemoteAgentError> {
+  if (replace)
+    return yield* new ServerInstallRemoteAgentError({
+      message: "Retry cannot replace or retire an agent runtime.",
+      failureCategory: "agent-unavailable",
+    });
+  const composition = getConfiguredRemoteAgentComposition(executionTargetId);
+  if (!composition?.managed)
+    return yield* new ServerInstallRemoteAgentError({
+      message: REMOTE_AGENT_RETRY_FAILURE_MESSAGES["agent-unavailable"],
+      failureCategory: "agent-unavailable",
+    });
+  const binding = yield* Effect.tryPromise({
+    try: () => resolveExistingManagedRemoteAgentBinding(executionTargetId),
+    catch: (cause) =>
+      new ServerInstallRemoteAgentError({
+        message: REMOTE_AGENT_RETRY_FAILURE_MESSAGES[remoteAgentRetryFailureCategory(cause)],
+        failureCategory: remoteAgentRetryFailureCategory(cause),
+      }),
+  });
+  if (!binding)
+    return yield* new ServerInstallRemoteAgentError({
+      message: REMOTE_AGENT_RETRY_FAILURE_MESSAGES["agent-unavailable"],
+      failureCategory: "agent-unavailable",
+    });
+  yield* Effect.tryPromise({
+    try: () => composition.pool.getBound(executionTargetId, binding, ["terminal.pty"]),
+    catch: (cause) => {
+      const failureCategory = remoteAgentRetryFailureCategory(cause);
+      return new ServerInstallRemoteAgentError({
+        message: REMOTE_AGENT_RETRY_FAILURE_MESSAGES[failureCategory],
+        failureCategory,
+      });
+    },
+  });
+  const connectionId = binding.connectionId ?? binding.runtime.generation;
+  return {
+    connectionId,
+    currentVersion: binding.runtime.version,
+    currentBuildId: binding.runtime.generation,
+    pendingVersion: null,
+    fallbackVersion: null,
+    outcome: "selected",
   };
 });
 

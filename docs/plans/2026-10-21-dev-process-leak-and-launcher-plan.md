@@ -1,7 +1,8 @@
 # Dev process leak and dev launcher lifecycle
 
+> **Status: Implemented** (28 November 2026). Phases 1 to 4 landed and were committed in `07356fbac1a` (25 October 2026), including the dev supervisor (`scripts/dev-supervise.ts`, `scripts/dev-supervise.lib.ts`). Phase 5 is deferred by decision D2.
+
 **Date:** 21 October, 2026
-**Status:** Phases 1–4 implemented on 22 October 2026 (uncommitted); Phase 5 deferred (D2)
 **Owner:** bigbud desktop, server and dev-tooling maintainers
 
 ## Summary

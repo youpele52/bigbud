@@ -11,28 +11,43 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
 const READ_ONLY: ErrorCode = ErrorCode::TrustStoreReadOnly;
-const MAX_PIN_BYTES: u64 = 256;
-const MAX_STORE_BYTES: u64 = 4096;
+/// U23: one record of any accepted type, up to a 16384-bit RSA key.
+const MAX_PIN_BYTES: u64 = 4096;
+const MAX_STORE_BYTES: u64 = 64 * 1024;
 static NEXT_SNAPSHOT: AtomicU64 = AtomicU64::new(0);
 
+/// U17: like OpenSSH, a readable trust directory (the common `0755` `~/.ssh`)
+/// is accepted; only another user's write authority over it is refused.
 pub(super) fn check_directory(path: &Path) -> Result<&Path, ErrorCode> {
     let parent = path.parent().ok_or(READ_ONLY)?;
     let metadata = fs::symlink_metadata(parent).map_err(|_| READ_ONLY)?;
     // SAFETY: geteuid takes no arguments and observes the current process only.
     let euid = unsafe { libc::geteuid() };
-    if !metadata.is_dir() || metadata.mode() & 0o077 != 0 || metadata.uid() != euid {
+    if !metadata.is_dir() || metadata.mode() & 0o022 != 0 || metadata.uid() != euid {
         return Err(READ_ONLY);
     }
     Ok(parent)
 }
 
 pub(super) struct Pin {
+    /// The most preferred pinned key.
     pub(super) key: HostKey,
+    /// U23: pinned keys of other types for the same host (at most one per
+    /// type), from the same trust sources. The snapshot record holds them all.
+    others: Vec<HostKey>,
     record: String,
 }
 
 pub(super) fn read(path: &Path, label: &str) -> Result<Option<Pin>, ErrorCode> {
     read_with_hashing(path, label, true)
+}
+
+/// Re-reads this owner's own `Snapshot`. U23: a pin holds one record per
+/// accepted key type, so the snapshot may carry several records for the same
+/// host; the single-record store reader would call that a changed key.
+pub(super) fn read_snapshot(path: &Path, label: &str) -> Result<Option<Pin>, ErrorCode> {
+    extended::read(&[path], label, Instant::now() + hashed::LOOKUP_LIMIT)
+        .map(|inspection| inspection.pin)
 }
 
 // The cancellable direct picker admits only plain pins: taking a trust
@@ -47,11 +62,11 @@ fn read_with_hashing(
     label: &str,
     allow_hashing: bool,
 ) -> Result<Option<Pin>, ErrorCode> {
-    check_directory(path)?;
+    let directory = check_directory(path)?;
     match options().open(path) {
         Ok(file) => {
             let hashed_deadline = allow_hashing.then(|| Instant::now() + hashed::LOOKUP_LIMIT);
-            read_store(&file, label, hashed_deadline).map(|store| store.pin)
+            read_store(&file, label, hashed_deadline, directory).map(|store| store.pin)
         }
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(_) => Err(READ_ONLY),
@@ -95,7 +110,7 @@ fn approve_locked(
     hash_known_hosts: bool,
     deadline: Instant,
 ) -> Result<(), ErrorCode> {
-    let mut store = read_store(file, label, Some(deadline))?;
+    let mut store = read_store(file, label, Some(deadline), directory)?;
     if let Some(pin) = &store.pin {
         return pin.check_key(key);
     }
@@ -103,7 +118,7 @@ fn approve_locked(
         let generated = hashed::create(directory, label, key, deadline)?;
         // The helper takes time; re-read from the start before appending so a
         // pin installed by a fixture writer without our lock is not masked.
-        store = read_store(file, label, Some(deadline))?;
+        store = read_store(file, label, Some(deadline), directory)?;
         if let Some(pin) = &store.pin {
             return pin.check_key(key);
         }
@@ -137,15 +152,8 @@ fn options() -> OpenOptions {
     options
 }
 
-impl Pin {
-    fn check_key(&self, key: &HostKey) -> Result<(), ErrorCode> {
-        if &self.key == key {
-            Ok(())
-        } else {
-            Err(ErrorCode::HostKeyChanged)
-        }
-    }
-}
+#[path = "trust_store/pin.rs"]
+mod pin;
 
 fn read_private_bytes(mut file: &File, limit: u64) -> Result<Vec<u8>, ErrorCode> {
     let metadata = file.metadata().map_err(|_| READ_ONLY)?;
@@ -153,7 +161,9 @@ fn read_private_bytes(mut file: &File, limit: u64) -> Result<Vec<u8>, ErrorCode>
     let euid = unsafe { libc::geteuid() };
     if !metadata.is_file()
         || metadata.nlink() != 1
-        || metadata.mode() & 0o077 != 0
+        // Like OpenSSH, a group/world-readable store (0644) is accepted; a
+        // group/world-writable one is refused.
+        || metadata.mode() & 0o022 != 0
         || metadata.uid() != euid
     {
         return Err(READ_ONLY);
@@ -176,6 +186,7 @@ fn read_store(
     file: &File,
     label: &str,
     hashed_deadline: Option<Instant>,
+    directory: &Path,
 ) -> Result<Store, ErrorCode> {
     let bytes = read_private_bytes(file, MAX_STORE_BYTES)?;
     let len = bytes.len() as u64;
@@ -183,7 +194,7 @@ fn read_store(
         return Err(ErrorCode::HostKeyChanged);
     }
     let pin = single_record(&bytes)?
-        .map(|record| parse_pin(record, label, hashed_deadline))
+        .map(|record| parse_pin(record, label, hashed_deadline, directory))
         .transpose()?;
     Ok(Store {
         pin,
@@ -227,16 +238,14 @@ fn parse_pin(
     bytes: &[u8],
     label: &str,
     hashed_deadline: Option<Instant>,
+    directory: &Path,
 ) -> Result<Pin, ErrorCode> {
     if bytes.starts_with(b"|") {
         let deadline = hashed_deadline.ok_or(ErrorCode::ConfigUnsupported)?;
-        return hashed::read(bytes, label, deadline);
+        return hashed::read(bytes, label, deadline, directory);
     }
     let key = HostKey::from_record(bytes, label).ok_or(ErrorCode::HostKeyChanged)?;
-    Ok(Pin {
-        record: key.record(label),
-        key,
-    })
+    Ok(Pin::single(key.record(label), key))
 }
 
 pub(super) struct Snapshot(PathBuf);

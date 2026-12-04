@@ -1,9 +1,11 @@
 # create_thread model choice: tributary provider/model chosen by the delegating thread
 
+> **Status: Implemented** (28 November 2026). Phases 0–4 (`ThreadOrchestrationTools.modelChoice.ts`, `deciderThreads.delegationModelChoice.ts`) were committed in 07356fbac1 (25 October 2026). The OpenCode V2 bridge gained `list_available_models` and `modelSelection` (`Orchestration.implementation.types.v6.ts`) together with delegated reasoning effort in 65ef17f9df (23 November 2026). Not verified: the mobile-web picker and the §8.4 live manual check.
+
 ## 1. Metadata
 
 - **Title:** create_thread model choice (extension of bigbud thread orchestration / delegation)
-- **Status:** Ready for implementation. The user accepted the recommended defaults for OD1–OD6 on 2026-10-15 ("defaults OK"). Start only after the dead-thread recovery work is merged into `plan/terminal-rust-gpu-reliability` and fully green. Phase 5 still requires an independent review before merge.
+- **Earlier status:** Ready for implementation. The user accepted the recommended defaults for OD1–OD6 on 2026-10-15 ("defaults OK"). Start only after the dead-thread recovery work is merged into `plan/terminal-rust-gpu-reliability` and fully green. Phase 5 still requires an independent review before merge.
 - **Created:** 2026-10-15T19:25+02:00 (CEST). **Last modified:** 2026-10-15T19:35+02:00 (CEST). Revision 2 reworks the plan as an extension of the existing feature (see the end of §11).
 - **Owner:** bigbud server/web implementation agent.
 - **Project root (inspected):** `/Users/youpele/DevWorld/bigbud/.claude/worktrees/dead-thread-recovery`, branch `fix/dead-thread-recovery`, HEAD `9b49bed833dde9e76bb471aeb3858deebbf7c3fa`.

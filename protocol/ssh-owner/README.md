@@ -36,38 +36,38 @@ The fixture verifiers above open no sockets and execute no SSH. The live picker 
 
 From the repository root on non-root macOS with the system OpenSSH client and server:
 
+The focused selection below omits the former `sshOwnerClient.websocket.test.ts` and `sshOwnerClient.git.test.ts` paths: neither exists in the current tree, and no direct replacement has been verified. Do not infer coverage for those cases from this command.
+
 ```sh
 cargo build --offline --locked -p bigbud-ssh-owner --bin bigbud-ssh-owner
 cargo build --offline --locked -p bigbud-remote-agent --bin bigbud-remote-agent
 BIGBUD_TEST_SSH_OWNER_PICKER_PROOF=1 bun run --cwd "$PWD/apps/server" vitest run \
-  "$PWD/apps/server/src/ssh/sshOwnerPickerProof.test.ts" \
-  "$PWD/apps/server/src/ssh/sshOwnerPickerProof.attachment.test.ts" \
-  "$PWD/apps/server/src/ssh/sshOwnerPickerProof.rollback.test.ts" \
-  "$PWD/apps/server/src/ssh/sshOwnerPickerProof.workspace.test.ts" \
-  "$PWD/apps/server/src/ssh/sshOwnerPickerProof.workspaceLifecycle.test.ts" \
-  "$PWD/apps/server/src/ssh/sshOwnerPickerProof.health.test.ts" \
-  "$PWD/apps/server/src/ssh/sshOwnerPickerProof.websocket.test.ts" \
-  "$PWD/apps/server/src/ssh/sshOwnerPickerProof.git.test.ts" \
-  "$PWD/apps/server/src/ssh/sshOwnerPickerProof.terminalReservation.test.ts" \
-  "$PWD/apps/server/src/ssh/sshOwnerPickerProof.agentProxy.test.ts" \
-  "$PWD/apps/server/src/ssh/sshOwnerPickerProof.agentProxyLifecycle.test.ts" \
-  "$PWD/apps/server/src/ssh/sshOwnerPickerProof.terminalAdapter.test.ts" \
-  "$PWD/apps/server/src/ssh/sshOwnerPickerProof.admission.test.ts" \
-  "$PWD/apps/server/src/ssh/sshOwnerPickerProof.hashedTrust.test.ts" \
-  "$PWD/apps/server/src/ssh/sshOwnerPickerProof.locale.test.ts" \
-  "$PWD/apps/server/src/ssh/sshOwnerPickerProof.cwd.test.ts" \
-  "$PWD/apps/server/src/ssh/sshOwnerPickerProof.terminalRestart.test.ts"
+  "$PWD/apps/server/src/ssh/sshOwnerClient.test.ts" \
+  "$PWD/apps/server/src/ssh/sshOwnerClient.attachment.test.ts" \
+  "$PWD/apps/server/src/ssh/sshOwnerClient.rollback.test.ts" \
+  "$PWD/apps/server/src/ssh/sshOwnerClient.workspace.test.ts" \
+  "$PWD/apps/server/src/ssh/sshOwnerClient.workspaceLifecycle.test.ts" \
+  "$PWD/apps/server/src/ssh/sshOwnerClient.health.test.ts" \
+  "$PWD/apps/server/src/ssh/sshOwnerClient.terminalReservation.test.ts" \
+  "$PWD/apps/server/src/ssh/sshOwnerClient.agentProxy.test.ts" \
+  "$PWD/apps/server/src/ssh/sshOwnerClient.agentProxyLifecycle.test.ts" \
+  "$PWD/apps/server/src/ssh/sshOwnerClient.terminalAdapter.test.ts" \
+  "$PWD/apps/server/src/ssh/sshOwnerClient.admission.test.ts" \
+  "$PWD/apps/server/src/ssh/sshOwnerClient.hashedTrust.test.ts" \
+  "$PWD/apps/server/src/ssh/sshOwnerClient.locale.test.ts" \
+  "$PWD/apps/server/src/ssh/sshOwnerClient.cwd.test.ts" \
+  "$PWD/apps/server/src/ssh/sshOwnerClient.terminalRestart.test.ts"
 ```
 
 The test copies the owner binary to a disposable profile and runs it under a sandbox with one loopback destination. The picker cases use the registered folder-picker request and handler in a test-only RPC group; the separate WebSocket case uses the production route, token check and protocol with isolated layers, not normal app startup. Rust owns the host-key check and launches real system OpenSSH. The TypeScript fixture passes typed requests and executes the existing fenced storage adapter against the profile's real SQLite file. The proof-only channel fields use inherited handles, a profile-domain lock, and one trusted dispatcher; they are not renderer routes or a production attachment or authorization API.
 
-The opt-in flow fails if the binary or daemon cannot start. It covers unknown-host denial, exact-key acceptance, swap between observation and approval, loss and recovery of the loopback listener, durable Disconnect across a new owner and DB binding, changed pinned host, competing owner, forced owner death, missing owner, and version mismatch. There is no TypeScript SSH fallback. Only a direct IPv4 loopback destination, one Ed25519 key, and one private known-hosts file are supported. The alias case resolves a bounded config with `Host` patterns and `HostKeyAlias`, invalidates approvals on observed policy changes, denies applicable `Match exec` before network work, and opens a fresh connection without reusing or closing a separately owned master. The alias includes are restricted to private, bounded files inside the fixture root. A changed include or a new glob match invalidates the frozen policy. This does not cover ambient/system sources, multiple identities or jump/proxy routes. The attachment tests keep the same owner and a real OpenSSH PTY alive across a lost SQLite acknowledgement. A replacement client must authenticate and hydrate the committed flag; the owner confirms the old child exited before completing the rebind. No picker connects until explicit Connect, and the revoked lease cannot close a replacement PTY. The PTY uses a fixed loopback command with a bounded lifetime and no client-supplied input; it does not prove user pane persistence or full terminal migration. A successful new listing after an outage is not an in-flight reconnect guarantee. The rollback rehearsal alternates the real legacy source Bun backend and the Rust proof on the same disposable database. It checks that re-upgrade respects current legacy flag membership rather than an older receipt. This is not the released A/B artifact or production pane-record proof. Full packaged traces remain open. See the [manual test runbook](/Users/youpele/DevWorld/bigbud/protocol/ssh-owner/MANUAL-TEST.md) for macOS commands and Windows inbox preflight; the Windows targets were cross-checked for the portable library, not executed.
+The opt-in flow fails if the binary or daemon cannot start. It covers unknown-host denial, exact-key acceptance, swap between observation and approval, loss and recovery of the loopback listener, durable Disconnect across a new owner and DB binding, changed pinned host, competing owner, forced owner death, missing owner, and version mismatch. There is no TypeScript SSH fallback. Only a direct IPv4 loopback destination, one Ed25519 key, and one private known-hosts file are supported. The alias case resolves a bounded config with `Host` patterns and `HostKeyAlias`, invalidates approvals on observed policy changes, denies applicable `Match exec` before network work, and opens a fresh connection without reusing or closing a separately owned master. The alias includes are restricted to private, bounded files inside the fixture root. A changed include or a new glob match invalidates the frozen policy. This does not cover ambient/system sources, multiple identities or jump/proxy routes. The attachment tests keep the same owner and a real OpenSSH PTY alive across a lost SQLite acknowledgement. A replacement client must authenticate and hydrate the committed flag; the owner confirms the old child exited before completing the rebind. No picker connects until explicit Connect, and the revoked lease cannot close a replacement PTY. The PTY uses a fixed loopback command with a bounded lifetime and no client-supplied input; it does not prove user pane persistence or full terminal migration. A successful new listing after an outage is not an in-flight reconnect guarantee. The rollback rehearsal alternates the real legacy source Bun backend and the Rust proof on the same disposable database. It checks that re-upgrade respects current legacy flag membership rather than an older receipt. This is not the released A/B artifact or production pane-record proof. Full packaged traces remain open. See the [manual test runbook](MANUAL-TEST.md) for macOS commands and Windows inbox preflight; the Windows targets were cross-checked for the portable library, not executed.
 
 ## Isolated workspace file consumers
 
-The [workspace owner service](/Users/youpele/DevWorld/bigbud/apps/server/src/workspace/Services/WorkspaceFileReadOwner.ts) is supplied only by the isolated test. The real workspace file preview and byte-range consumers still resolve scope through `WorkspacePaths`; only direct SSH then delegates to the owner. A failure in the selected owner never falls back to a legacy command. Normal composition, local reads, and remote-agent reads are unchanged.
+The [workspace owner service](../../apps/server/src/workspace/Services/WorkspaceFileReadOwner.ts) is supplied only by the isolated test. The real workspace file preview and byte-range consumers still resolve scope through `WorkspacePaths`; only direct SSH then delegates to the owner. A failure in the selected owner never falls back to a legacy command. Normal composition, local reads, and remote-agent reads are unchanged.
 
-The proof owner binds the workspace root at launch and accepts only preview or range operands. The live fixture covers a quoted filename, the exact 5 MiB preview cap, a binary byte range, EOF, root mismatch, and static symlink refusal. The [directory owner service](/Users/youpele/DevWorld/bigbud/apps/server/src/workspace/Services/WorkspaceDirectoryReadOwner.ts) uses a separate root-bound listing request with a 10-second deadline and a 4 MiB capture limit. Rust returns only complete immediate-child file or directory records; the workspace consumer retains legacy normalization, root-level ignore rules and directory-first sorting. The live fixture covers root and nested listings, quoted names, symlink refusal, Disconnect and owner failure without fallback. These fixed recipes do not defend against concurrent remote path replacement or qualify search, writes, or watchers.
+The proof owner binds the workspace root at launch and accepts only preview or range operands. The live fixture covers a quoted filename, the exact 5 MiB preview cap, a binary byte range, EOF, root mismatch, and static symlink refusal. The [directory owner service](../../apps/server/src/workspace/Services/WorkspaceDirectoryReadOwner.ts) uses a separate root-bound listing request with a 10-second deadline and a 4 MiB capture limit. Rust returns only complete immediate-child file or directory records; the workspace consumer retains legacy normalization, root-level ignore rules and directory-first sorting. The live fixture covers root and nested listings, quoted names, symlink refusal, Disconnect and owner failure without fallback. These fixed recipes do not defend against concurrent remote path replacement or qualify search, writes, or watchers.
 
 ## Isolated terminal and remote-agent consumers
 

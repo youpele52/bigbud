@@ -34,7 +34,7 @@ export function useCopilotRuntime() {
   const act = useCallback(
     async (input: CopilotRuntimeInput) => {
       const state = await ensureNativeApi().server.copilotRuntime?.(input);
-      if (!state) throw new Error("Copilot runtime management is unavailable on this server.");
+      if (!state) throw new Error("Copilot CLI management is unavailable on this server.");
       client.setQueryData(copilotRuntimeQueryKey, state);
       if (state.error) throw new Error(state.error);
       return state;

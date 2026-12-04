@@ -1,13 +1,13 @@
-import type { PickerProofOwner } from "../ssh/sshOwnerPickerProof.client.ts";
-import type { PickerProofWorkspaceContentMatches } from "../ssh/sshOwnerPickerProof.codec.workspace.ts";
+import type { SshOwnerClientOwner } from "../ssh/sshOwnerClient.client.ts";
+import type { SshOwnerClientWorkspaceContentMatches } from "../ssh/sshOwnerClient.codec.workspace.ts";
 
 export interface TypedSshToolOwner {
-  readProofWorkspaceFile: PickerProofOwner["readProofWorkspaceFile"];
-  listProofWorkspaceDirectory: PickerProofOwner["listProofWorkspaceDirectory"];
-  searchProofWorkspaceContents: PickerProofOwner["searchProofWorkspaceContents"];
-  writeProofWorkspaceFile: PickerProofOwner["writeProofWorkspaceFile"];
-  createProofWorkspaceDirectory: PickerProofOwner["createProofWorkspaceDirectory"];
-  deleteProofWorkspaceEntry: PickerProofOwner["deleteProofWorkspaceEntry"];
+  readSshOwnerWorkspaceFile: SshOwnerClientOwner["readSshOwnerWorkspaceFile"];
+  listSshOwnerWorkspaceDirectory: SshOwnerClientOwner["listSshOwnerWorkspaceDirectory"];
+  searchSshOwnerWorkspaceContents: SshOwnerClientOwner["searchSshOwnerWorkspaceContents"];
+  writeSshOwnerWorkspaceFile: SshOwnerClientOwner["writeSshOwnerWorkspaceFile"];
+  createSshOwnerWorkspaceDirectory: SshOwnerClientOwner["createSshOwnerWorkspaceDirectory"];
+  deleteSshOwnerWorkspaceEntry: SshOwnerClientOwner["deleteSshOwnerWorkspaceEntry"];
 }
 
 export interface TypedSshToolCapability {
@@ -53,7 +53,7 @@ export type TypedSshToolResult =
     }
   | { readonly kind: "written"; readonly relativePath: string }
   | { readonly kind: "deleted"; readonly relativePath: string }
-  | { readonly kind: "search"; readonly value: PickerProofWorkspaceContentMatches }
+  | { readonly kind: "search"; readonly value: SshOwnerClientWorkspaceContentMatches }
   | {
       readonly kind: "directory";
       readonly entries: ReadonlyArray<{ readonly name: string; readonly directory: boolean }>;
@@ -86,7 +86,7 @@ export async function runTypedSshToolCommand(
   switch (command.kind) {
     case "file.read": {
       const file = await run((owner) =>
-        owner.readProofWorkspaceFile(
+        owner.readSshOwnerWorkspaceFile(
           {
             executionTargetId: capability.targetId,
             workspaceRoot: root,
@@ -105,7 +105,7 @@ export async function runTypedSshToolCommand(
     }
     case "file.range": {
       const file = await run((owner) =>
-        owner.readProofWorkspaceFile(
+        owner.readSshOwnerWorkspaceFile(
           {
             executionTargetId: capability.targetId,
             workspaceRoot: root,
@@ -126,7 +126,7 @@ export async function runTypedSshToolCommand(
     }
     case "search.contents": {
       const value = await run((owner) =>
-        owner.searchProofWorkspaceContents(
+        owner.searchSshOwnerWorkspaceContents(
           {
             executionTargetId: capability.targetId,
             workspaceRoot: root,
@@ -140,7 +140,7 @@ export async function runTypedSshToolCommand(
     }
     case "directory.list": {
       const directory = await run((owner) =>
-        owner.listProofWorkspaceDirectory(
+        owner.listSshOwnerWorkspaceDirectory(
           {
             executionTargetId: capability.targetId,
             workspaceRoot: root,
@@ -151,17 +151,17 @@ export async function runTypedSshToolCommand(
       );
       return {
         kind: "directory",
-        entries: directory.entries.map(({ name, directory: isDirectory }) => ({
-          name,
-          directory: isDirectory,
-        })),
+        // An escaped non-UTF-8 name (E4a) is for the Files list only; it names no openable file.
+        entries: directory.entries.flatMap(({ name, directory: isDirectory, nameNotUtf8 }) =>
+          nameNotUtf8 ? [] : [{ name, directory: isDirectory }],
+        ),
         truncated: directory.truncated,
       };
     }
     case "directory.create": {
       signal?.throwIfAborted();
       const created = await run((owner) =>
-        owner.createProofWorkspaceDirectory({
+        owner.createSshOwnerWorkspaceDirectory({
           executionTargetId: capability.targetId,
           workspaceRoot: root,
           relativePath: command.relativePath,
@@ -176,7 +176,7 @@ export async function runTypedSshToolCommand(
     case "entry.delete": {
       signal?.throwIfAborted();
       await run((owner) =>
-        owner.deleteProofWorkspaceEntry({
+        owner.deleteSshOwnerWorkspaceEntry({
           executionTargetId: capability.targetId,
           workspaceRoot: root,
           relativePath: command.relativePath,
@@ -188,7 +188,7 @@ export async function runTypedSshToolCommand(
     case "file.write": {
       signal?.throwIfAborted();
       await run((owner) =>
-        owner.writeProofWorkspaceFile({
+        owner.writeSshOwnerWorkspaceFile({
           executionTargetId: capability.targetId,
           workspaceRoot: root,
           relativePath: command.relativePath,
@@ -202,7 +202,7 @@ export async function runTypedSshToolCommand(
       if (command.expectedSha256 !== undefined)
         throw new Error("Hash-guarded patches require the typed editor save path.");
       await run((owner) =>
-        owner.writeProofWorkspaceFile({
+        owner.writeSshOwnerWorkspaceFile({
           executionTargetId: capability.targetId,
           workspaceRoot: root,
           relativePath: command.relativePath,

@@ -17,6 +17,7 @@ export const OPTIONAL_WS_RPC_TAGS: ReadonlySet<string> = new Set([
   WS_METHODS.serverGetWsConnectionDiagnostics,
   WS_METHODS.serverListSshConfigHosts,
   WS_METHODS.serverListRemoteFolders,
+  WS_METHODS.serverProbeRemoteHostProviders,
 ]);
 
 const unsupportedTags = new Set<string>();

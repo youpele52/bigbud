@@ -5,6 +5,7 @@
  */
 import {
   KeybindingRule,
+  type KeybindingWhenNode,
   MAX_KEYBINDINGS_COUNT,
   ResolvedKeybindingRule,
   ResolvedKeybindingsConfig,
@@ -115,6 +116,54 @@ export function hasSameShortcutContext(left: KeybindingRule, right: KeybindingRu
   const rightContext = keybindingShortcutContext(right);
   if (!leftContext || !rightContext) return false;
   return leftContext === rightContext;
+}
+
+function evaluateWhenNode(
+  node: KeybindingWhenNode | undefined,
+  context: Readonly<Record<string, boolean>>,
+): boolean {
+  if (!node) return true;
+  switch (node.type) {
+    case "identifier":
+      if (node.name === "true") return true;
+      if (node.name === "false") return false;
+      return context[node.name] ?? false;
+    case "not":
+      return !evaluateWhenNode(node.node, context);
+    case "and":
+      return evaluateWhenNode(node.left, context) && evaluateWhenNode(node.right, context);
+    case "or":
+      return evaluateWhenNode(node.left, context) || evaluateWhenNode(node.right, context);
+  }
+}
+
+export function hasOverlappingShortcutContext(
+  left: KeybindingRule,
+  right: KeybindingRule,
+): boolean {
+  const leftShortcut = parseKeybindingShortcut(left.key);
+  const rightShortcut = parseKeybindingShortcut(right.key);
+  if (!leftShortcut || !rightShortcut) return false;
+  const leftShortcutKey = encodeShortcut(leftShortcut);
+  const rightShortcutKey = encodeShortcut(rightShortcut);
+  if (!leftShortcutKey || leftShortcutKey !== rightShortcutKey) return false;
+  const leftWhen = left.when ? parseKeybindingWhenExpression(left.when) : undefined;
+  const rightWhen = right.when ? parseKeybindingWhenExpression(right.when) : undefined;
+  if ((left.when && !leftWhen) || (right.when && !rightWhen)) return false;
+
+  for (const terminalFocus of [false, true]) {
+    for (const terminalOpen of [false, true]) {
+      for (const isMac of [false, true]) {
+        const context = { terminalFocus, terminalOpen, isMac };
+        if (
+          evaluateWhenNode(leftWhen ?? undefined, context) &&
+          evaluateWhenNode(rightWhen ?? undefined, context)
+        )
+          return true;
+      }
+    }
+  }
+  return false;
 }
 
 export function mergeWithDefaultKeybindings(

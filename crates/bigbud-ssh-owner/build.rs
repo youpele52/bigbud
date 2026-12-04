@@ -5,6 +5,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.terminal.proto");
     println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.agent_proxy.proto");
     println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.workspace_git.proto");
+    println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.terminal_hook.proto");
     println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.deployment.proto");
     println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.provider.proto");
     println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.workspace_directory.proto");
@@ -12,14 +13,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.shell.proto");
     println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.peer.proto");
     println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.transfer.proto");
+    println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.provider_lease.proto");
+    println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.remote_backend.proto");
+    println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.agent_control.proto");
+    println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.system_status.proto");
+    println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.credential.proto");
+    println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.owner_shutdown.proto");
+    println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.keyboard_interactive.proto");
+    println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.trusted_targets.proto");
+    println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.proxy_approval.proto");
+    println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.errors.proto");
+    println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.targets.proto");
+    println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.workspace_read.proto");
+    println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.handshake.proto");
+    println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.reply.proto");
+    println!("cargo:rerun-if-changed=../../protocol/ssh-owner/v1.proof_storage.proto");
     prost_build::Config::new()
-        .boxed(".bigbud.ssh_owner.v1.Request.operation.proof_git_tracked_push")
+        .boxed(".bigbud.ssh_owner.v1.Request.operation.git_tracked_push")
+        .boxed(".bigbud.ssh_owner.v1.Request.operation.agent_control_open")
+        .boxed(".bigbud.ssh_owner.v1.Request.operation.workspace_patch")
         .message_attribute(
-            ".bigbud.ssh_owner.v1.ProofTransferStreamControl",
+            ".bigbud.ssh_owner.v1.TransferStreamControl",
             "#[allow(dead_code)]",
         )
         .message_attribute(
-            ".bigbud.ssh_owner.v1.ProofTransferChildProgress",
+            ".bigbud.ssh_owner.v1.TransferChildProgress",
             "#[allow(dead_code)]",
         )
         .protoc_executable(protoc_bin_vendored::protoc_bin_path()?)

@@ -16,7 +16,16 @@ import {
   sanitizePersistedThreadChangedFilesExpanded,
   sanitizePersistedThreadLastVisitedAt,
 } from "./ui.store.persistence";
-import { backendScopedLocalStorage as storage } from "../../lib/backendScopedStorage";
+import {
+  backendScopedKey,
+  backendScopedLocalStorage as storage,
+} from "../../lib/backendScopedStorage";
+import { claimCalmStartup } from "../../lib/calmStartup";
+import {
+  CALM_SIDEBAR_SECTIONS,
+  calmPersistedUiState,
+  rememberCalmStartupRevealThread,
+} from "./ui.store.calmStartup";
 
 export const PERSISTED_STATE_KEY = "bigbud:ui-state:v1";
 const LEGACY_PERSISTED_STATE_KEYS = [
@@ -37,6 +46,9 @@ const persistedCollapsedProjectCwds = new Set<string>();
 const persistedExpandedProjectCwds = new Set<string>();
 const persistedProjectOrderCwds: string[] = [];
 let persistedProjectStateUsesLegacyShape = false;
+/** A calm launch also collapses projects the persisted lists do not mention yet, but only those
+ * in the first project sync after the calm read; projects that appear later default as usual. */
+let unrememberedProjectsExpanded = true;
 const currentProjectCwdById = new Map<ProjectId, string | null>();
 let legacyKeysCleanedUp = false;
 
@@ -66,6 +78,9 @@ export function readPersistedState(): UiState {
   if (typeof window === "undefined") {
     return initialState;
   }
+  const calm = claimCalmStartup(backendScopedKey(PERSISTED_STATE_KEY));
+  unrememberedProjectsExpanded = !calm;
+  const fallbackState = calm ? { ...initialState, ...CALM_SIDEBAR_SECTIONS } : initialState;
   try {
     const raw = storage.getItem(PERSISTED_STATE_KEY);
     if (!raw) {
@@ -74,19 +89,28 @@ export function readPersistedState(): UiState {
         if (!legacyRaw) {
           continue;
         }
-        hydratePersistedProjectState(JSON.parse(legacyRaw) as PersistedUiState);
-        return initialState;
+        const legacy = JSON.parse(legacyRaw) as PersistedUiState;
+        const projectState = calm ? calmPersistedUiState(legacy) : legacy;
+        hydratePersistedProjectState(projectState);
+        if (calm) writeCalmStartupState();
+        return fallbackState;
       }
-      return initialState;
+      if (calm) writeCalmStartupState();
+      return fallbackState;
     }
-    const parsed = JSON.parse(raw) as PersistedUiState;
+    const stored = JSON.parse(raw) as PersistedUiState;
+    const parsed = calm ? calmPersistedUiState(stored) : stored;
     hydratePersistedProjectState(parsed);
     const lastActiveThreadId = sanitizePersistedLastActiveThreadId(parsed.lastActiveThreadId);
-    if (parsed.lastActiveThreadId !== undefined && lastActiveThreadId === null) {
-      const sanitized = { ...parsed };
-      delete sanitized.lastActiveThreadId;
+    if (calm) rememberCalmStartupRevealThread(lastActiveThreadId);
+    const invalidLastActiveThreadId =
+      parsed.lastActiveThreadId !== undefined && lastActiveThreadId === null;
+    if (calm || invalidLastActiveThreadId) {
+      const repaired = { ...parsed };
+      if (invalidLastActiveThreadId) delete repaired.lastActiveThreadId;
       try {
-        storage.setItem(PERSISTED_STATE_KEY, JSON.stringify(sanitized));
+        // A calm launch writes back so later reads in this launch keep the calm state.
+        storage.setItem(PERSISTED_STATE_KEY, JSON.stringify(repaired));
       } catch {
         // Hydration remains valid even when best-effort repair cannot be written.
       }
@@ -115,7 +139,25 @@ export function readPersistedState(): UiState {
       threadLastVisitedAtById: sanitizePersistedThreadLastVisitedAt(parsed.threadLastVisitedAtById),
     };
   } catch {
-    return initialState;
+    return fallbackState;
+  }
+}
+
+/** Records a calm launch that had no current-key state, so a reload keeps it calm. Only what
+ * hydration used is written; persistState later fills in the rest. */
+function writeCalmStartupState(): void {
+  try {
+    storage.setItem(
+      PERSISTED_STATE_KEY,
+      JSON.stringify({
+        ...CALM_SIDEBAR_SECTIONS,
+        collapsedProjectCwds: [...persistedCollapsedProjectCwds],
+        expandedProjectCwds: [],
+        projectOrderCwds: [...persistedProjectOrderCwds],
+      } satisfies PersistedUiState),
+    );
+  } catch {
+    // The calm state still applies to this launch when it cannot be written back.
   }
 }
 
@@ -234,7 +276,7 @@ export function syncProjects(state: UiState, projects: readonly SyncProjectInput
         if (persistedProjectStateUsesLegacyShape && persistedExpandedProjectCwds.size > 0) {
           return false;
         }
-        return true;
+        return unrememberedProjectsExpanded;
       })();
     nextExpandedById[project.id] = expanded;
     return {
@@ -296,6 +338,7 @@ export function syncProjects(state: UiState, projects: readonly SyncProjectInput
           })
           .map((project) => project.id);
 
+  if (projects.length > 0) unrememberedProjectsExpanded = true;
   const currentProjectIds = new Set(mappedProjects.map((project) => project.id));
   const nextSelectedProjectId =
     state.selectedProjectId && currentProjectIds.has(state.selectedProjectId)
@@ -316,79 +359,5 @@ export function syncProjects(state: UiState, projects: readonly SyncProjectInput
     projectExpandedById: nextExpandedById,
     projectOrder: nextProjectOrder,
     selectedProjectId: nextSelectedProjectId,
-  };
-}
-
-export function toggleProject(state: UiState, projectId: ProjectId): UiState {
-  const expanded = state.projectExpandedById[projectId] ?? true;
-  return {
-    ...state,
-    projectExpandedById: {
-      ...state.projectExpandedById,
-      [projectId]: !expanded,
-    },
-    selectedProjectId: projectId,
-  };
-}
-
-export function setProjectExpanded(
-  state: UiState,
-  projectId: ProjectId,
-  expanded: boolean,
-): UiState {
-  if ((state.projectExpandedById[projectId] ?? true) === expanded) {
-    return state;
-  }
-  return {
-    ...state,
-    projectExpandedById: {
-      ...state.projectExpandedById,
-      [projectId]: expanded,
-    },
-  };
-}
-
-export function setSelectedProject(state: UiState, projectId: ProjectId | null): UiState {
-  if (state.selectedProjectId === projectId) {
-    return state;
-  }
-  return {
-    ...state,
-    selectedProjectId: projectId,
-  };
-}
-
-export function reorderProjects(
-  state: UiState,
-  draggedProjectId: ProjectId,
-  targetProjectId: ProjectId,
-): UiState {
-  if (draggedProjectId === targetProjectId) {
-    return state;
-  }
-  const draggedIndex = state.projectOrder.findIndex((projectId) => projectId === draggedProjectId);
-  const targetIndex = state.projectOrder.findIndex((projectId) => projectId === targetProjectId);
-  if (draggedIndex < 0 || targetIndex < 0) {
-    return state;
-  }
-  const projectOrder = [...state.projectOrder];
-  const [draggedProject] = projectOrder.splice(draggedIndex, 1);
-  if (!draggedProject) {
-    return state;
-  }
-  projectOrder.splice(targetIndex, 0, draggedProject);
-  return {
-    ...state,
-    projectOrder,
-  };
-}
-
-export function setFavouritesExpanded(state: UiState, expanded: boolean): UiState {
-  if (state.favouritesExpanded === expanded) {
-    return state;
-  }
-  return {
-    ...state,
-    favouritesExpanded: expanded,
   };
 }

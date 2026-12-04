@@ -147,6 +147,32 @@ describe("deleted-module imports and D1-D5", () => {
   });
 });
 
+describe("Direct SSH terminal hook relay (owner verbs 230-232)", () => {
+  const path = "apps/server/src/ssh/sshOwnerProductionTerminalHooks.ts";
+
+  it("passes the owner-proxied relay client with no allowlist row", () => {
+    const relay = file(
+      path,
+      [
+        "const state = await owner.openTerminalHookRelay(lease);",
+        "const socket = Net.createConnection(state.socketPath);",
+        'socket.write(`${JSON.stringify({ op: "hello", version: 1 })}\\n`);',
+      ].join("\n"),
+    );
+    expect(scanFile(relay)).toEqual([]);
+    expect(report(relay, allowlist).summary.violations).toBe(0);
+  });
+
+  it("flags a relay that TypeScript launches over ssh itself", () => {
+    const relay = file(
+      path,
+      'spawn("ssh", ["-T", host, "~/.bigbud/agent/bin/current --terminal-hook-relay"]);',
+    );
+    expect(rules(relay)).toContain(1);
+    expect(report(relay, allowlist).summary.violations).toBeGreaterThan(0);
+  });
+});
+
 describe("Rust second-owner rule", () => {
   it("flags Command::new with an SSH basename outside the owner crate", () => {
     expect(rules(file("crates/other/src/lib.rs", 'let _ = Command::new("ssh");'))).toContain(5);

@@ -1,5 +1,6 @@
 import { MobileListLink, MobileListSection } from "../components/shell/MobileAppHeader";
-import { MobileFolderIcon } from "../components/threads/MobileFolderIcon";
+import { MobileWorkspaceKindIcon } from "../components/threads/MobileWorkspaceKindIcon";
+import { resolveWorkspaceExecutionTargetId } from "~/lib/providerExecutionTargets";
 import { MobileSessionGate } from "../components/shell/MobileSessionGate";
 import { useMobileSnapshot } from "../hooks/useMobileSnapshot";
 import { sortProjectsForMobile } from "../lib/mobileModels";
@@ -25,7 +26,11 @@ export function MobileProjects() {
             {projects.map((project) => (
               <MobileListLink
                 key={project.id}
-                icon={<MobileFolderIcon />}
+                icon={
+                  <MobileWorkspaceKindIcon
+                    workspaceExecutionTargetId={resolveWorkspaceExecutionTargetId(project)}
+                  />
+                }
                 params={{ projectId: project.id }}
                 to="/mobile/projects/$projectId"
               >

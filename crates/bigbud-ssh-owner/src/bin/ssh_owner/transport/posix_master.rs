@@ -7,24 +7,31 @@
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod cancellable;
-#[cfg(target_os = "linux")]
 pub(in crate::transport) mod jump;
 #[cfg(target_os = "linux")]
 pub(crate) use jump::maybe_observe_key;
 mod launch;
 mod lease;
+mod link;
 mod master;
-#[cfg(any(test, target_os = "linux"))]
+mod owner_death;
 mod password;
-#[cfg(target_os = "linux")]
 pub(in super::super) use password::maybe_run_password_helper;
+pub(crate) use password::{ANSWER_DEADLINE as KEYBOARD_ANSWER_DEADLINE, KeyboardStep};
 mod paths;
 mod probe;
+mod production;
+pub(in super::super) use production::validate_production_image;
 mod recovery;
 mod session;
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+pub(crate) use session::agent::open as open_agent_session;
+pub(crate) use session::agent::{AgentIo, RemoteExit, read_exit};
+
+use link::{Binding, LinkMode, TrustRead};
 use master::Master;
 
 use super::{ErrorCode, Folders, HostKey, PinnedSsh, Transport, TransportConfig, trust_store};
@@ -33,7 +40,7 @@ use crate::Token;
 use launch::master_command;
 #[cfg(test)]
 use launch::validate_fixture;
-use launch::validate_fixture_for_auth;
+
 use paths::{PrivatePaths, Stamp};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
@@ -64,6 +71,11 @@ fn checkpoint(cancel: Cancel<'_>) -> Result<(), ErrorCode> {
 pub(in super::super) struct PosixMasterSlot {
     master: Option<Master>,
     retirement: Option<crate::owner::retirement::Retirement>,
+    /// U26: the in-progress keyboard-interactive login of `master`, if any.
+    keyboard: Option<password::Login>,
+    /// A jump leg's own diagnostics, kept for its lifetime: they tell a forward the jump host
+    /// refused from a destination that is only unreachable.
+    leg_diagnostics: Option<jump::Diagnostics>,
 }
 
 impl PosixMasterSlot {
@@ -71,7 +83,20 @@ impl PosixMasterSlot {
         Self {
             master: None,
             retirement,
+            keyboard: None,
+            leg_diagnostics: None,
         }
+    }
+
+    pub(in super::super) fn has_live_master(&self) -> bool {
+        self.master.is_some()
+    }
+
+    #[cfg(test)]
+    pub(in super::super) fn test_live_pid(&mut self) -> Option<u32> {
+        self.master
+            .as_mut()
+            .and_then(|master| master.live_pid().ok())
     }
 
     pub(in super::super) fn require_no_residual_lease(root: &Path) -> Result<(), ErrorCode> {
@@ -111,7 +136,10 @@ impl PosixMasterSlot {
             allocate,
             &[],
             TrustRead::Default,
-            via_connector,
+            LinkMode {
+                forwarded: via_connector,
+                production: false,
+            },
         )?;
         let master = self.master.as_mut().ok_or(UNAVAILABLE)?;
         let result = (|| {
@@ -123,97 +151,6 @@ impl PosixMasterSlot {
             master.binding.revalidate(transport)
         })();
         self.finish_check(generation, result)
-    }
-
-    #[cfg(any(test, target_os = "linux"))]
-    fn prepare(
-        &mut self,
-        transport: &Transport,
-        generation: Token,
-        allocate: impl FnOnce() -> Result<PrivatePaths, ErrorCode>,
-        auth_options: &[&str],
-    ) -> Result<Command, ErrorCode> {
-        self.prepare_with(
-            transport,
-            generation,
-            allocate,
-            auth_options,
-            TrustRead::Default,
-        )
-    }
-
-    fn prepare_with(
-        &mut self,
-        transport: &Transport,
-        generation: Token,
-        allocate: impl FnOnce() -> Result<PrivatePaths, ErrorCode>,
-        auth_options: &[&str],
-        trust: TrustRead,
-    ) -> Result<Command, ErrorCode> {
-        self.prepare_link(transport, generation, allocate, auth_options, trust, false)
-    }
-
-    fn prepare_link(
-        &mut self,
-        transport: &Transport,
-        generation: Token,
-        allocate: impl FnOnce() -> Result<PrivatePaths, ErrorCode>,
-        auth_options: &[&str],
-        trust: TrustRead,
-        forwarded: bool,
-    ) -> Result<Command, ErrorCode> {
-        if self.master.is_some() || forwarded && !auth_options.is_empty() {
-            return Err(UNAVAILABLE);
-        }
-        let password = !auth_options.is_empty();
-        let executable = validate_fixture_for_auth(transport, password)?;
-        let pinned = if forwarded && transport.connector().is_some() {
-            transport.connector_pinned_ssh("-T")?
-        } else {
-            trust.pinned(transport)?
-        };
-        // Bind the actual snapshot used by this child, not an independent read
-        // of the live store that could race snapshot construction.
-        let read_snapshot = match trust {
-            TrustRead::Default => trust_store::read,
-            #[cfg(target_os = "macos")]
-            TrustRead::PlainFixture => trust_store::read_plain,
-        };
-        let key = read_snapshot(pinned._snapshot.path(), &transport.host_label)?
-            .ok_or(ErrorCode::TrustRequired)?
-            .key;
-        let binding = Binding {
-            generation,
-            scope: Arc::clone(&transport.config),
-            key,
-            executable,
-            password,
-        };
-        binding.revalidate_with(transport, trust)?;
-        let paths = allocate()?;
-        let command = launch::master_command_for_link(
-            &pinned,
-            &paths.socket,
-            transport.host(),
-            auth_options,
-            forwarded,
-        );
-        // The slot keeps the exact pin through checked reap, including when a
-        // failed launch cannot yet be reaped and must remain unavailable.
-        self.master = Some(Master {
-            binding,
-            paths,
-            child: None,
-            connector: None,
-            recovery: None,
-            socket: None,
-            closing: false,
-            _pin: pinned._snapshot,
-            retirement: self.retirement.clone(),
-            master_record: None,
-            connector_record: None,
-        });
-        Ok(command)
     }
 
     #[cfg(test)]
@@ -268,7 +205,47 @@ impl PosixMasterSlot {
             Ok(output)
         })()
         .map_err(|error| classify_list_io(error, deadline));
-        self.finish_check(generation, result)?.folders()
+        self.finish_session(transport, generation, result)?
+            .folders()
+    }
+
+    /// One session's failure on a published master (a slow list, a session the
+    /// server refused or a lost picker stream) ends only that session: every
+    /// terminal, shell and provider multiplexed over the master stays. The
+    /// master is reaped only when it is itself unusable: its trust or policy
+    /// changed, or it no longer answers its own control socket. An unpublished
+    /// master (fixtures, an open in progress) keeps the strict reap.
+    fn finish_session<T>(
+        &mut self,
+        transport: &Transport,
+        generation: Token,
+        result: Result<T, ErrorCode>,
+    ) -> Result<T, ErrorCode> {
+        let Err(error) = &result else {
+            return result;
+        };
+        let binding_fault = matches!(
+            error,
+            ErrorCode::HostKeyChanged | ErrorCode::TrustRequired | ErrorCode::ConfigUnsupported
+        );
+        let published = self
+            .master
+            .as_ref()
+            .is_some_and(|master| master.published.is_some() && !master.closing);
+        if published && !binding_fault && self.master_answers(transport) {
+            return result;
+        }
+        self.finish_check(generation, result)
+    }
+
+    /// The master's process is live, its control socket answers a bounded
+    /// probe, and its trust binding still holds.
+    fn master_answers(&mut self, transport: &Transport) -> bool {
+        self.master.as_mut().is_some_and(|master| {
+            master
+                .connect(transport, Instant::now() + CHECK_LIMIT)
+                .is_ok()
+        })
     }
 
     fn admit(
@@ -298,7 +275,18 @@ impl PosixMasterSlot {
             // Close admission before any potentially failing cleanup. Uncertain
             // cleanup retains this slot and blocks a replacement.
             master.closing = true;
+            // New clients of a credential target stop routing here at once.
+            if let Some(published) = master.published.take() {
+                published.clear();
+            }
+            // A master reaped before it was verified no longer holds its target's commands.
+            if let Some(starting) = master.starting_mux.take() {
+                starting.clear_starting();
+            }
             master.reap()?;
+            if let Some(login) = self.keyboard.take() {
+                login.close(&master.paths)?;
+            }
             master.paths.remove(master.socket)?;
             self.master = None;
         }
@@ -310,6 +298,14 @@ impl PosixMasterSlot {
         generation: Token,
         result: Result<T, ErrorCode>,
     ) -> Result<T, ErrorCode> {
+        // A lost dial that OpenSSH explained as an unreachable host keeps that cause.
+        let result = result.map_err(|error| {
+            self.master.as_ref().map_or(error, |master| {
+                master.diagnostics.as_ref().map_or(error, |diagnostics| {
+                    diagnostics.unreachable(error, &master.binding.scope.host.to_string())
+                })
+            })
+        });
         if result.is_err() {
             self.invalidate(generation)?;
         }
@@ -323,60 +319,6 @@ impl Drop for PosixMasterSlot {
             // Best effort on unwind. Normal owners must use checked invalidation.
             let _cleanup_on_drop = self.invalidate(master.binding.generation);
         }
-    }
-}
-
-struct Binding {
-    generation: Token,
-    scope: Arc<TransportConfig>,
-    key: HostKey,
-    executable: Stamp,
-    password: bool,
-}
-
-#[derive(Clone, Copy)]
-enum TrustRead {
-    Default,
-    #[cfg(target_os = "macos")]
-    PlainFixture,
-}
-
-impl TrustRead {
-    fn pin(self, transport: &Transport) -> Result<Option<trust_store::Pin>, ErrorCode> {
-        match self {
-            Self::Default => transport.pin(),
-            #[cfg(target_os = "macos")]
-            Self::PlainFixture => {
-                trust_store::read_plain(&transport.config.known_hosts, &transport.host_label)
-            }
-        }
-    }
-
-    fn pinned(self, transport: &Transport) -> Result<PinnedSsh, ErrorCode> {
-        match self {
-            Self::Default => transport.pinned_ssh("-T"),
-            #[cfg(target_os = "macos")]
-            Self::PlainFixture => {
-                let pin = self.pin(transport)?.ok_or(ErrorCode::TrustRequired)?;
-                transport.ssh_for_pin("-T", None, false, &pin, super::HostVerification::Ed25519Key)
-            }
-        }
-    }
-}
-
-impl Binding {
-    fn revalidate(&self, transport: &Transport) -> Result<(), ErrorCode> {
-        self.revalidate_with(transport, TrustRead::Default)
-    }
-
-    fn revalidate_with(&self, transport: &Transport, trust: TrustRead) -> Result<(), ErrorCode> {
-        if validate_fixture_for_auth(transport, self.password)? != self.executable {
-            return Err(ErrorCode::ConfigUnsupported);
-        }
-        if trust.pin(transport)?.ok_or(ErrorCode::TrustRequired)?.key != self.key {
-            return Err(ErrorCode::HostKeyChanged);
-        }
-        Ok(())
     }
 }
 

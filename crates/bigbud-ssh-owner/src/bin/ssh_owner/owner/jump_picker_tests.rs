@@ -3,7 +3,7 @@
 use super::*;
 use crate::{
     owner_pipe::encode_payload,
-    v1::{Empty, ListFolders, ProofStorageResult, ProofStorageSnapshot},
+    v1::{Empty, ListFolders, StorageResult, StorageSnapshot},
 };
 use bigbud_ssh_owner::framing::Endpoint;
 use std::{env, fs, net::Ipv4Addr};
@@ -29,7 +29,7 @@ fn bound_alias_browses_through_selected_owner_dispatch() {
             profile_binding: PROFILE.to_vec(),
             ..Hello::default()
         }),
-        Payload::ProofStorageSnapshot(ProofStorageSnapshot {
+        Payload::ProofStorageSnapshot(StorageSnapshot {
             target_id: TARGET.into(),
             writer_epoch: "disposable-writer".into(),
             seq: 1,
@@ -45,19 +45,22 @@ fn bound_alias_browses_through_selected_owner_dispatch() {
         &mut Pipe::new(input.as_slice(), Vec::new()),
         OwnerStartup {
             profile: PROFILE,
-            target: TARGET.into(),
-            config: TransportConfig {
-                ssh: "/usr/bin/ssh".into(),
-                keyscan: "/usr/bin/ssh-keyscan".into(),
-                host: Ipv4Addr::LOCALHOST.into(),
-                port: 22223,
-                user: "picker".into(),
-                identity: root.join("d-identity"),
-                known_hosts: root.join("d-pins"),
-                alias_config: Some((root.join("ssh-config"), "workspace".into())),
-                system_config: None,
-                workspace_root: None,
-                dev_interactive_terminal: false,
+            startup: crate::owner::TargetStartup::Pinned {
+                target: TARGET.into(),
+                config: TransportConfig {
+                    ssh: "/usr/bin/ssh".into(),
+                    keyscan: "/usr/bin/ssh-keyscan".into(),
+                    host: Ipv4Addr::LOCALHOST.into(),
+                    port: 22223,
+                    user: "picker".into(),
+                    identity: root.join("d-identity"),
+                    known_hosts: root.join("d-pins"),
+                    alias_config: Some((root.join("ssh-config"), "workspace".into())),
+                    system_config: None,
+                    workspace_root: None,
+                    dev_interactive_terminal: false,
+                    host_identity: Default::default(),
+                },
             },
             route_facts: Default::default(),
             profile_lock_path: &lock_path,
@@ -65,11 +68,12 @@ fn bound_alias_browses_through_selected_owner_dispatch() {
             workspace_snapshot_cancel: None,
             attach_path: None,
             agent_fixture: None,
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            agent_service: None,
             identity_agent_path: None,
             stage: None,
-            opencode_recipe: None,
-            #[cfg(target_os = "linux")]
-            opencode_service: None,
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            opencode_v2: None,
             tracked_push: None,
         },
     )
@@ -179,7 +183,7 @@ fn reply(owner: &mut Owner, id: u8, operation: Operation, seq: Option<u64>) -> R
     req.grant = grant.grant;
     let mut input = Vec::new();
     if let Some(seq) = seq {
-        let frame = Payload::ProofStorageResult(ProofStorageResult {
+        let frame = Payload::ProofStorageResult(StorageResult {
             request_id: vec![id],
             committed: true,
             seq,

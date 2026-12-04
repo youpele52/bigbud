@@ -35,6 +35,7 @@ fn live_fixture() -> (PathBuf, Transport) {
         system_config: None,
         workspace_root: None,
         dev_interactive_terminal: false,
+        host_identity: Default::default(),
     })
     .expect("fixture transport");
     let public = fs::read_to_string(root.join("host-key.pub")).expect("generated host public key");
@@ -220,13 +221,16 @@ fn launch_outside(transport: &Transport) -> PosixMasterSlot {
                     .key,
                 executable: validate_fixture(transport).expect("fixture executable"),
                 password: false,
+                production: false,
             },
             child: Some(
                 master_command(&pinned, &paths.socket, transport.host(), &[])
                     .spawn()
                     .expect("independent stock client"),
             ),
+            death_watch: None,
             connector: None,
+            connector_watch: None,
             recovery: None,
             socket: None,
             paths,
@@ -234,9 +238,15 @@ fn launch_outside(transport: &Transport) -> PosixMasterSlot {
             retirement: None,
             master_record: None,
             connector_record: None,
+            published: None,
+            starting_until: None,
+            starting_mux: None,
+            diagnostics: None,
             _pin: pinned._snapshot,
         }),
         retirement: None,
+        keyboard: None,
+        leg_diagnostics: None,
     };
     outside
         .master

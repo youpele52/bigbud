@@ -7,6 +7,8 @@ import {
 
 import { isVisibleThread } from "../logic/thread/threadVisibility.logic";
 import { useStore } from "../stores/main";
+import { useComposerDraftStore } from "../stores/composer";
+import { initializeOwnershipFromComposer } from "../stores/ownership/ownershipLedger.reconcile";
 
 export type StartupRouteIntent =
   | { kind: "root" }
@@ -67,18 +69,9 @@ export function resolveRootRestorationCandidates(input: {
   persistedThreadId: ThreadId | null;
 }): StartupRestorationCandidate[] {
   const candidates: StartupRestorationCandidate[] = [];
-  if (input.bootstrapProjectId && input.bootstrapThreadId) {
-    candidates.push({
-      expectedProjectId: input.bootstrapProjectId,
-      isPersisted: input.persistedThreadId === input.bootstrapThreadId,
-      source: "server",
-      threadId: input.bootstrapThreadId,
-    });
-  }
-  if (
-    input.persistedThreadId &&
-    !candidates.some((candidate) => candidate.threadId === input.persistedThreadId)
-  ) {
+  // The server's cwd bootstrap also runs by default in web mode, so it is not evidence
+  // of an explicit navigation or of the most recently active chat.
+  if (input.persistedThreadId) {
     candidates.push({
       expectedProjectId: null,
       isPersisted: true,
@@ -127,10 +120,19 @@ export async function validateStartupRestorationCandidate(input: {
     const ownership = await input.api.orchestration.resolveThreadOwnership({
       threadId: input.candidate.threadId,
     });
+    if (ownership.status === "absent") {
+      // Ownership metadata lives in the revisioned ledger, not composer persistence.
+      await initializeOwnershipFromComposer({ scope: "main" });
+      if (useComposerDraftStore.getState().getDraftThread(input.candidate.threadId)) return "valid";
+    }
     return classifyStartupCandidate({ candidate: input.candidate, ownership });
   } catch {
     return "unavailable";
   }
+}
+
+export async function requireStartupBootstrap(operation: Promise<number | null>): Promise<void> {
+  if ((await operation) === null) throw new Error("Startup bootstrap did not complete.");
 }
 
 export async function runCoalescedStartupFreshChat(input: {
@@ -192,7 +194,7 @@ export async function restoreStartupContext(input: {
     try {
       await input.bootstrap(null);
     } catch {
-      return "unavailable";
+      return input.isCurrent() ? "unavailable" : "cancelled";
     }
     if (!input.isCurrent()) return "cancelled";
   }
@@ -200,13 +202,22 @@ export async function restoreStartupContext(input: {
     try {
       await input.bootstrap(candidate.threadId);
     } catch {
-      return "unavailable";
+      if (!input.isCurrent()) return "cancelled";
+      try {
+        await input.bootstrap(null);
+      } catch {
+        return input.isCurrent() ? "unavailable" : "cancelled";
+      }
+      if (!input.isCurrent()) return "cancelled";
+      await input.startFreshChat();
+      return "fresh";
     }
     if (!input.isCurrent()) return "cancelled";
     const validation = await input.validate(candidate);
     if (!input.isCurrent()) return "cancelled";
     if (validation === "unavailable") {
-      return "unavailable";
+      await input.startFreshChat();
+      return "fresh";
     }
     if (validation === "valid") {
       if (!input.isCurrent()) return "cancelled";

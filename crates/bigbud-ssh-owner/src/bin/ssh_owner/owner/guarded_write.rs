@@ -3,10 +3,10 @@ use std::{collections::HashSet, time::Instant};
 use super::{ErrorCode, Operation, Outcome, Owner, guarded_write_stage::*};
 use crate::{
     Token, random_token,
-    v1::ProofWorkspaceGuardedWriteApply,
+    v1::WorkspaceGuardedWriteApply,
     v1::{
-        Empty, ProofWorkspaceGuardedWriteBinding, ProofWorkspaceGuardedWriteStage,
-        proof_workspace_guarded_write_stage as result,
+        Empty, WorkspaceGuardedWriteBinding, WorkspaceGuardedWriteStage,
+        workspace_guarded_write_stage as result,
     },
 };
 
@@ -61,7 +61,7 @@ impl GuardedWrite {
     }
 
     pub(super) fn allows(&self, operation: &Operation) -> bool {
-        self.apply_proof || !matches!(operation, Operation::ProofWorkspaceGuardedWriteApply(_))
+        self.apply_proof || !matches!(operation, Operation::WorkspaceGuardedWriteApply(_))
     }
 
     pub(super) fn reset_attachment(&mut self, generation: Token) {
@@ -104,7 +104,7 @@ impl GuardedWrite {
     ) -> Result<result::Outcome, ErrorCode> {
         let now = Instant::now();
         match operation {
-            Operation::ProofWorkspaceGuardedWriteBegin(begin) => {
+            Operation::WorkspaceGuardedWriteBegin(begin) => {
                 let binding = binding(generation, begin.binding)?;
                 self.admit_new(&binding.operation_id)?;
                 let nonce = random_token().map_err(|_| ErrorCode::OwnerUnavailable)?;
@@ -114,7 +114,7 @@ impl GuardedWrite {
                     .map_err(stage_error)?;
                 Ok(result::Outcome::Begun(lease.to_wire()))
             }
-            Operation::ProofWorkspaceGuardedWriteChunk(chunk) => {
+            Operation::WorkspaceGuardedWriteChunk(chunk) => {
                 let binding = binding(generation, chunk.binding)?;
                 let lease = lease(&chunk.lease)?;
                 let offset =
@@ -127,14 +127,14 @@ impl GuardedWrite {
                     .map_err(|_| ErrorCode::InvalidOperands)?;
                 Ok(result::Outcome::ChunkAccepted(next))
             }
-            Operation::ProofWorkspaceGuardedWriteCommit(commit) => {
+            Operation::WorkspaceGuardedWriteCommit(commit) => {
                 let binding = binding(generation, commit.binding)?;
                 let lease = lease(&commit.lease)?;
                 // COMMIT is always validation-only, including in APPLY proof mode.
                 drop(self.take_verified(&binding, lease, now)?);
                 Ok(result::Outcome::ValidatedNotDispatched(Empty {}))
             }
-            Operation::ProofWorkspaceGuardedWriteAbort(abort) => {
+            Operation::WorkspaceGuardedWriteAbort(abort) => {
                 let binding = binding(generation, abort.binding)?;
                 let lease = lease(&abort.lease)?;
                 self.stage
@@ -150,11 +150,11 @@ impl GuardedWrite {
 pub(super) fn is_guarded_write(operation: &Operation) -> bool {
     matches!(
         operation,
-        Operation::ProofWorkspaceGuardedWriteBegin(_)
-            | Operation::ProofWorkspaceGuardedWriteChunk(_)
-            | Operation::ProofWorkspaceGuardedWriteCommit(_)
-            | Operation::ProofWorkspaceGuardedWriteAbort(_)
-            | Operation::ProofWorkspaceGuardedWriteApply(_)
+        Operation::WorkspaceGuardedWriteBegin(_)
+            | Operation::WorkspaceGuardedWriteChunk(_)
+            | Operation::WorkspaceGuardedWriteCommit(_)
+            | Operation::WorkspaceGuardedWriteAbort(_)
+            | Operation::WorkspaceGuardedWriteApply(_)
     )
 }
 
@@ -169,19 +169,17 @@ impl Owner {
         &mut self,
         operation: Operation,
     ) -> Result<Outcome, ErrorCode> {
-        let guarded = self
-            .guarded_write
-            .as_mut()
-            .ok_or(ErrorCode::OperationDenied)?;
+        let guarded = self.guarded_lane()?;
         if !guarded.allows(&operation) {
             return Err(ErrorCode::OperationDenied);
         }
-        if let Operation::ProofWorkspaceGuardedWriteApply(apply) = operation {
+        if let Operation::WorkspaceGuardedWriteApply(apply) = operation {
             return self.apply_guarded_write(apply);
         }
-        let outcome = guarded.execute(self.generation, operation)?;
+        let generation = self.generation;
+        let outcome = self.guarded_lane()?.execute(generation, operation)?;
         Ok(Outcome::ProofWorkspaceGuardedWriteStage(
-            ProofWorkspaceGuardedWriteStage {
+            WorkspaceGuardedWriteStage {
                 outcome: Some(outcome),
             },
         ))
@@ -189,19 +187,21 @@ impl Owner {
 
     fn apply_guarded_write(
         &mut self,
-        apply: ProofWorkspaceGuardedWriteApply,
+        apply: WorkspaceGuardedWriteApply,
     ) -> Result<Outcome, ErrorCode> {
         #[cfg(any(target_os = "macos", target_os = "linux"))]
         {
-            let guarded = self
-                .guarded_write
-                .as_mut()
+            let generation = self.generation;
+            let guarded = Some(self.guarded_lane()?)
                 .filter(|guarded| guarded.apply_proof)
                 .ok_or(ErrorCode::OperationDenied)?;
-            let binding = binding(self.generation, apply.binding)?;
+            let binding = binding(generation, apply.binding)?;
             let lease = lease(&apply.lease)?;
             let verified = guarded.take_verified(&binding, lease, Instant::now())?;
-            Ok(apply_proof::dispatch(&self.transport, &verified))
+            Ok(apply_proof::dispatch(
+                super::present(&self.transport)?,
+                &verified,
+            ))
         }
         #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         {
@@ -213,7 +213,7 @@ impl Owner {
 
 fn binding(
     generation: Token,
-    wire: Option<ProofWorkspaceGuardedWriteBinding>,
+    wire: Option<WorkspaceGuardedWriteBinding>,
 ) -> Result<Binding, ErrorCode> {
     let wire = wire.ok_or(ErrorCode::InvalidOperands)?;
     let body_bytes = wire.body_bytes.ok_or(ErrorCode::InvalidOperands)?;
@@ -258,6 +258,9 @@ fn stage_error(error: StageError) -> ErrorCode {
 #[path = "guarded_write.tests.rs"]
 mod tests;
 
+#[path = "guarded_write.production.rs"]
+mod production;
+
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[path = "guarded_write.apply.rs"]
 mod apply_proof;
@@ -272,6 +275,8 @@ pub(super) struct Blockers {
     pub connector: bool,
     pub snapshot_cancel: bool,
     pub tracked_push_or_opencode: bool,
+    /// Production mode never selects a fixture guarded-write installation.
+    pub production: bool,
 }
 
 /// Fixture-only guarded-write selection, kept out of `bootstrap`.
@@ -289,6 +294,7 @@ pub(super) fn for_startup(
         || blockers.connector
         || blockers.snapshot_cancel
         || blockers.tracked_push_or_opencode
+        || blockers.production
     {
         return None;
     }

@@ -35,6 +35,35 @@ const makeTempDir = Effect.gen(function* () {
 });
 
 it.layer(TestLayer)("WorkspaceFileSystem create-only writes", (it) => {
+  describe("writeFile with a patch (E4c review finding 6)", () => {
+    it.effect("refuses a patch, not dispatched, and never writes its empty contents", () =>
+      Effect.gen(function* () {
+        const workspaceFileSystem = yield* WorkspaceFileSystem;
+        const cwd = yield* makeTempDir;
+        yield* Effect.promise(() => writeFile(join(cwd, "keep.txt"), "precious\n"));
+        const error = yield* workspaceFileSystem
+          .writeFile({
+            cwd,
+            relativePath: "keep.txt",
+            contents: "",
+            expectedSha256: "a".repeat(64),
+            patch: {
+              baseSize: 9,
+              resultSha256: "b".repeat(64),
+              resultSize: 10,
+              edits: [{ offset: 9, deleteLength: 0, insertLength: 1 }],
+              inserted: "IQ==",
+            },
+          })
+          .pipe(Effect.flip);
+        expect(error).toMatchObject({ writeDisposition: "not-dispatched" });
+        expect(yield* Effect.promise(() => readFile(join(cwd, "keep.txt"), "utf8"))).toBe(
+          "precious\n",
+        );
+      }),
+    );
+  });
+
   describe("writeFile createOnly", () => {
     it.effect("creates a missing file and its parent folders", () =>
       Effect.gen(function* () {

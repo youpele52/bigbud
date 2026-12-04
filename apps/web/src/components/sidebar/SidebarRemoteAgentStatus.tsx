@@ -161,7 +161,7 @@ export function SidebarRemoteAgentStatus({
       useRemoteAccessStore.getState().recordRemoteConnection(executionTargetId, result);
       notifyRemoteAgentConnection(executionTargetId, result);
       setMessage(
-        `Connected to ${usingFallback ? "backup version " : ""}${result.currentVersion}. Existing terminals and operations keep their original runtime.${result.cleanupMessage ? ` ${result.cleanupMessage}` : ""}`,
+        `Connected to ${usingFallback ? "backup version " : ""}${result.currentVersion}. Existing terminals and operations keep their original agent version.${result.cleanupMessage ? ` ${result.cleanupMessage}` : ""}`,
       );
       completeRemoteAgentAdmission(executionTargetId, admissionRequestId);
       requestId.current = undefined;

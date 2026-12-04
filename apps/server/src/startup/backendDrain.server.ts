@@ -1,29 +1,28 @@
 import { timingSafeEqual } from "node:crypto";
-import { chmod, lstat, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, unlink, writeFile } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
-import { join } from "node:path";
 
+import {
+  BACKEND_DRAIN_WINDOWS_ENV,
+  BackendDrainControlUnavailableError,
+  backendDrainControlPaths,
+  windowsBackendDrainEnabled,
+} from "@bigbud/shared/backendDrain.client";
 import { unixSocketPathMaxBytes } from "@bigbud/shared/privateSocketPath";
 
 import {
   BACKEND_DRAIN_ADMISSION_MS,
+  BACKEND_DRAIN_CONNECTION_LIFETIME_MS,
   BACKEND_DRAIN_MAX_REQUEST_BYTES,
   parseBackendDrainRequest,
   type BackendDrainResponse,
 } from "./backendDrain.protocol.ts";
+import { startWindowsBackendDrainControlServer } from "./backendDrain.server.windows.ts";
 
-export function backendDrainControlPaths(stateDir: string) {
-  const directory = join(stateDir, "control");
-  return {
-    directory,
-    socketPath: join(directory, "backend-drain.sock"),
-    tokenPath: join(directory, "backend-drain.token"),
-  };
-}
-
-export class BackendDrainControlUnavailableError extends Error {
-  readonly _tag = "BackendDrainControlUnavailableError";
-}
+export {
+  BackendDrainControlUnavailableError,
+  backendDrainControlPaths,
+} from "@bigbud/shared/backendDrain.client";
 
 const failure = (
   code: "invalid-request" | "unauthorized" | "unavailable" | "failed",
@@ -52,11 +51,18 @@ export async function startBackendDrainControlServer(input: {
   readonly handle: (
     request: import("./backendDrain.protocol.ts").BackendDrainRequest,
   ) => Promise<BackendDrainResponse>;
+  /** Test seams for the platform and the Windows gate's environment. */
+  readonly platform?: NodeJS.Platform;
+  readonly env?: NodeJS.ProcessEnv;
 }): Promise<{ readonly close: () => Promise<void> }> {
-  if (process.platform === "win32")
-    throw new BackendDrainControlUnavailableError(
-      "The backend drain control socket is not available on Windows yet.",
-    );
+  if ((input.platform ?? process.platform) === "win32") {
+    // Not natively verified yet: opt in with BIGBUD_WINDOWS_BACKEND_DRAIN=1.
+    if (!windowsBackendDrainEnabled(input.env))
+      throw new BackendDrainControlUnavailableError(
+        `The backend drain control is off on Windows; set ${BACKEND_DRAIN_WINDOWS_ENV}=1 to enable it.`,
+      );
+    return startWindowsBackendDrainControlServer(input);
+  }
   const { directory, socketPath, tokenPath } = backendDrainControlPaths(input.stateDir);
   if (Buffer.byteLength(socketPath) > unixSocketPathMaxBytes())
     throw new BackendDrainControlUnavailableError(
@@ -72,7 +78,7 @@ export async function startBackendDrainControlServer(input: {
 
   const clients = new Set<Socket>();
   const server: Server = createServer((socket) => {
-    const lifetime = setTimeout(() => socket.destroy(), BACKEND_DRAIN_ADMISSION_MS + 5_000);
+    const lifetime = setTimeout(() => socket.destroy(), BACKEND_DRAIN_CONNECTION_LIFETIME_MS);
     socket.on("close", () => clearTimeout(lifetime));
     socket.on("error", () => socket.destroy());
     const reply = (response: BackendDrainResponse) => {
@@ -144,23 +150,4 @@ export async function startBackendDrainControlServer(input: {
       await unlink(tokenPath).catch(() => undefined);
     },
   };
-}
-
-/** Same-user client. The token file must be mode 0600 and owned by this account. */
-export async function readBackendDrainToken(stateDir: string): Promise<string> {
-  const { tokenPath } = backendDrainControlPaths(stateDir);
-  const info = await lstat(tokenPath);
-  if (
-    !info.isFile() ||
-    info.isSymbolicLink() ||
-    (info.mode & 0o077) !== 0 ||
-    (typeof process.getuid === "function" && info.uid !== process.getuid())
-  )
-    throw new BackendDrainControlUnavailableError(
-      "The backend drain token is not private to this account.",
-    );
-  const token = (await readFile(tokenPath, "utf8")).trim();
-  if (!/^[a-f0-9]{64}$/.test(token))
-    throw new BackendDrainControlUnavailableError("The backend drain token is malformed.");
-  return token;
 }

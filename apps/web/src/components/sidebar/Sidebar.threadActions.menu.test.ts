@@ -68,6 +68,7 @@ describe("thread context menu", () => {
 
   it("adds no remote items for local threads", () => {
     const items = buildThreadContextMenuItems({ thread, remoteItems: [] });
+    expect(items.find((item) => item.id === "generate-title")?.label).toBe("Generate title");
     expect(ids(items).slice(-2)).toEqual(["archive", "delete"]);
     expect(items.some((item) => item.id === "separator-remote")).toBe(false);
     expect(items.some((item) => item.id === "reconnect")).toBe(false);

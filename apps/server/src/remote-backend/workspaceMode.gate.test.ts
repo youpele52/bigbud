@@ -73,9 +73,16 @@ describe.runIf(process.platform === "linux" || process.platform === "darwin")(
         workspaceExecutionTargetId: SSH,
         workspaceRoot: "/srv/app",
       });
-      expect(await failure(laptop.check(create, readModel([])))).toContain(
-        "Could not reserve '/srv/app' on ssh:devbox for laptop-runtime use: ssh: connect to host devbox",
+      const error = await Effect.runPromise(laptop.check(create, readModel([])).pipe(Effect.flip));
+      // Value-free text; OpenSSH's own output is a structured detail for the client only.
+      expect(error.detail).toBe(
+        "Could not reserve '/srv/app' on this SSH host for laptop-runtime use: The SSH connection failed. Check that the configured host and port are reachable. Check the connection and folder, then retry.",
       );
+      expect(error.detail).not.toContain("devbox");
+      expect((error as { ssh?: unknown }).ssh).toMatchObject({
+        reason: "unreachable",
+        details: { target: SSH, raw: "ssh: connect to host devbox port 22: Connection refused" },
+      });
     });
 
     it("existing_project_claims_lazily", async () => {

@@ -7,9 +7,11 @@ import {
   projectTerminalRows,
   projectTerminalDetailText,
   projectTerminalLocationText,
-  projectTerminalStateLabel,
+  projectTerminalBadgeText,
+  toRunningTerminalListRow,
   type ProjectTerminalThread,
 } from "./SidebarProjectTerminals.logic";
+import { runningTerminalStateLabel } from "../terminal/RunningTerminalList.logic";
 
 const NOW = Date.parse("2026-11-24T12:00:00.000Z");
 const a = ThreadId.makeUnsafe("thread-a");
@@ -72,7 +74,7 @@ describe("project terminal list", () => {
     const agent = rows.find((row) => row.terminalId === "term-2")!;
     expect(agent).toMatchObject({ title: "OpenCode", agent: "opencode" });
     expect(projectTerminalDetailText(agent)).toBeNull();
-    expect(projectTerminalStateLabel(agent.state)).toBe("Busy");
+    expect(runningTerminalStateLabel(agent.state)).toBe("Busy");
     expect(projectTerminalLocationText(agent)).toBe("Present · Thread A");
     expect(projectTerminalLocationText({ group: "", threadTitle: "" })).toBe("Untitled thread");
   });
@@ -85,5 +87,40 @@ describe("project terminal list", () => {
     // A row about to be idle-closed is idle too, so Close idle includes it.
     expect(rows[2]!.state).toBe("closing");
     expect(idleProjectTerminals(rows).map((row) => row.terminalId)).toEqual(["term-10", "other"]);
+  });
+
+  it("maps a row to the shared list with its countdown and location", () => {
+    const rows = projectTerminalRows({ threads, identify: byId, nowMs: NOW });
+    expect(toRunningTerminalListRow(rows[2]!)).toMatchObject({
+      key: "thread-b:other",
+      title: "other",
+      state: "closing",
+      detail: "Closes in 5 minutes",
+      tooltip: "Later · Thread B",
+      marker: null,
+      order: "thread-b:other",
+    });
+  });
+
+  it("keeps the badge's open count and adds background shells only to its tooltip", () => {
+    expect(projectTerminalBadgeText({ open: 1, background: 0, title: "Proj" })).toEqual({
+      label: "1 running terminal in Proj",
+      tooltip: "1 running terminal",
+    });
+    expect(projectTerminalBadgeText({ open: 1, background: 10, title: "Proj" })).toEqual({
+      label: "1 open · 10 in background in Proj",
+      tooltip: "1 open · 10 in background",
+    });
+  });
+
+  it("counts background shells alone when no pane is open", () => {
+    expect(projectTerminalBadgeText({ open: 0, background: 3, title: "Proj" })).toEqual({
+      label: "3 terminals running in background in Proj",
+      tooltip: "3 in background",
+    });
+    expect(projectTerminalBadgeText({ open: 0, background: 1 })).toEqual({
+      label: "1 terminal running in background",
+      tooltip: "1 in background",
+    });
   });
 });

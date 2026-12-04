@@ -2,9 +2,10 @@ use std::collections::BTreeMap;
 
 use super::{assert_frame, v1};
 use v1::{
-    AliasRouteKind, ErrorCode, ListAliases, ListFolders, ProofAliasEntry, ProofAliasUnsupported,
-    ProofAliases, ProofGrantReply, ProofStorageHydrate, ProofStorageResult, ProofStorageSnapshot,
-    ProofStorageTransition, Reply, Request, frame::Payload, reply::Outcome, request::Operation,
+    AliasEntry, AliasRouteKind, AliasUnsupported, Aliases, ErrorCode, GrantReply, HelloAccepted,
+    ListAliases, ListFolders, PaneBinding, ReconcileHydrate, ReconcileSnapshot, Reply, Request,
+    RetirementEntry, StorageHydrate, StorageResult, StorageSnapshot, StorageTransition,
+    frame::Payload, reply::Outcome, request::Operation,
 };
 
 pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
@@ -19,12 +20,13 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
                 target_generation: b"gen".to_vec(),
                 target_id: target(),
                 grant: Vec::new(),
+                target_descriptor: None,
                 operation: Some(Operation::ListFolders(ListFolders::default())),
             }),
         ),
         (
             "proof_grant_reply",
-            Payload::ProofGrantReply(ProofGrantReply {
+            Payload::ProofGrantReply(GrantReply {
                 request_id: id(),
                 grant: b"grant".to_vec(),
                 error: ErrorCode::Unspecified.into(),
@@ -32,13 +34,13 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         ),
         (
             "proof_storage_hydrate",
-            Payload::ProofStorageHydrate(ProofStorageHydrate {
+            Payload::ProofStorageHydrate(StorageHydrate {
                 target_id: target(),
             }),
         ),
         (
             "proof_storage_snapshot",
-            Payload::ProofStorageSnapshot(ProofStorageSnapshot {
+            Payload::ProofStorageSnapshot(StorageSnapshot {
                 target_id: target(),
                 writer_epoch: "epoch".into(),
                 seq: 7,
@@ -48,7 +50,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         ),
         (
             "proof_storage_transition",
-            Payload::ProofStorageTransition(ProofStorageTransition {
+            Payload::ProofStorageTransition(StorageTransition {
                 request_id: id(),
                 target_id: target(),
                 writer_epoch: "epoch".into(),
@@ -58,7 +60,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         ),
         (
             "proof_storage_result",
-            Payload::ProofStorageResult(ProofStorageResult {
+            Payload::ProofStorageResult(StorageResult {
                 request_id: id(),
                 seq: 8,
                 committed: true,
@@ -67,10 +69,85 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         ),
         (
             "proof_storage_result_refused",
-            Payload::ProofStorageResult(ProofStorageResult {
+            Payload::ProofStorageResult(StorageResult {
                 request_id: id(),
                 error: ErrorCode::StorageUnavailable.into(),
-                ..ProofStorageResult::default()
+                ..StorageResult::default()
+            }),
+        ),
+        (
+            "proof_reconcile_hydrate",
+            Payload::ProofReconcileHydrate(ReconcileHydrate {
+                request_id: vec![0x21; 32],
+                owner_epoch: b"\xaa\xbb".to_vec(),
+                generation: Vec::new(),
+            }),
+        ),
+        (
+            "proof_reconcile_snapshot",
+            Payload::ProofReconcileSnapshot(ReconcileSnapshot {
+                request_id: vec![0x21; 32],
+                digest: vec![0x5e; 32],
+                retirements: vec![RetirementEntry {
+                    target_id: target(),
+                    kind: "owner".into(),
+                    state: "bound".into(),
+                    owner_epoch: "e".repeat(64),
+                    pid: 4242,
+                    start: 99,
+                    namespace: Some(7),
+                    detail: "prior owner".into(),
+                }],
+                panes: vec![PaneBinding {
+                    owner_key: format!("terminal:{}", "b".repeat(64)),
+                    thread_id: "thread-1".into(),
+                    terminal_id: "terminal-1".into(),
+                    owner_epoch: "aa".into(),
+                    target_id: target(),
+                    generation: "generation".into(),
+                    lease_id: "reservation-1".into(),
+                    state: "prepared".into(),
+                    remote_shell_pid: Some(4242),
+                    terminated: false,
+                }],
+                error: ErrorCode::Unspecified.into(),
+            }),
+        ),
+        (
+            "proof_reconcile_snapshot_unavailable",
+            Payload::ProofReconcileSnapshot(ReconcileSnapshot {
+                request_id: vec![0x21; 32],
+                digest: vec![0x5e; 32],
+                error: ErrorCode::StorageUnavailable.into(),
+                ..ReconcileSnapshot::default()
+            }),
+        ),
+        (
+            "hello_accepted_reconciled",
+            Payload::HelloAccepted(HelloAccepted {
+                major: 1,
+                owner_epoch: b"\x00\x2a".to_vec(),
+                profile_binding: b"\x00\x61\xff".to_vec(),
+                multi_target: true,
+                reconciled: true,
+                reconciliation_id: (0u8..32).map(|i| 0x20 + i).collect(),
+                reconciliation_digest: (0u8..32).map(|i| 0x40 + i).collect(),
+                retirement_count: 1,
+                pane_count: 1,
+                ..HelloAccepted::default()
+            }),
+        ),
+        (
+            "hello_accepted_reconciliation_refused",
+            Payload::HelloAccepted(HelloAccepted {
+                major: 1,
+                owner_epoch: b"\x00\x2a".to_vec(),
+                profile_binding: b"\x00\x61\xff".to_vec(),
+                multi_target: true,
+                reconciliation_id: (0u8..32).map(|i| 0x20 + i).collect(),
+                reconciliation_digest: (0u8..32).map(|i| 0x40 + i).collect(),
+                reconciliation_error: ErrorCode::OwnerRetirementUnverified.into(),
+                ..HelloAccepted::default()
             }),
         ),
         (
@@ -81,6 +158,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
                 target_generation: b"\x04".to_vec(),
                 target_id: "fixture-target".into(),
                 grant: b"\x80\x00".to_vec(),
+                target_descriptor: None,
                 operation: Some(Operation::ListAliases(ListAliases {})),
             }),
         ),
@@ -90,9 +168,9 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
                 request_id: b"\x01\x80\xff".to_vec(),
                 owner_epoch: b"\x00\x2a".to_vec(),
                 target_generation: b"\x04".to_vec(),
-                outcome: Some(Outcome::ProofAliases(ProofAliases {
+                outcome: Some(Outcome::ProofAliases(Aliases {
                     entries: vec![
-                        ProofAliasEntry {
+                        AliasEntry {
                             alias: "build-box".into(),
                             host_name: "build.internal".into(),
                             port: 2222,
@@ -104,7 +182,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
                             line: 5,
                             unsupported: None,
                         },
-                        ProofAliasEntry {
+                        AliasEntry {
                             alias: "blocked".into(),
                             host_name: "blocked.internal".into(),
                             port: 22,
@@ -114,7 +192,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
                             jump_hops: 1,
                             source: "user_config".into(),
                             line: 9,
-                            unsupported: Some(ProofAliasUnsupported {
+                            unsupported: Some(AliasUnsupported {
                                 reason: "localcommand".into(),
                                 remedy: "Remove the unsupported directive from this host.".into(),
                                 source: "user_config".into(),

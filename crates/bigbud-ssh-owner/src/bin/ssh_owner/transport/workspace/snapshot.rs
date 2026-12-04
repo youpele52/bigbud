@@ -8,13 +8,18 @@ const CAPTURE_LIMIT: usize = 4 * 1024 * 1024;
 const MARKER: &[u8] = b"BIGBUD_WORKSPACE_SNAPSHOT_V1\0";
 
 // Both GNU %.9Y and BSD %.9Fm request epoch seconds with nanoseconds, and
-// neither stat dereferences links by default. Batching avoids one process per
+// neither stat dereferences links by default. BusyBox ignores the precision in
+// %.9Y (whole seconds, no `.`), so its flavour appends %y, whose time has the
+// nanoseconds, and keeps only that fraction. Batching avoids one process per
 // child; names never pass through stat's output.
 const SCRIPT: &str = r#"
 [ -d "$target" ] && cd -P "$target" && [ "$PWD" = "$target" ] || exit 3
 [ -r . ] && [ -x . ] || exit 3
 if probe=$(stat -c '%F:%s:%.9Y' . 2>/dev/null) && [ "${probe%%:*}" = directory ]; then
-  stat_flavor=gnu
+  case "${probe##*:}" in
+    *.*) stat_flavor=gnu ;;
+    *) stat_flavor=busybox ;;
+  esac
 elif probe=$(stat -f '%HT:%z:%.9Fm' . 2>/dev/null) && [ "${probe%%:*}" = Directory ]; then
   stat_flavor=bsd
 else
@@ -24,10 +29,16 @@ snapshot_batch() {
   case "$stat_flavor" in
     gnu) records=$(stat -c '%F:%s:%.9Y' "$@") || exit 1 ;;
     bsd) records=$(stat -f '%HT:%z:%.9Fm' "$@") || exit 1 ;;
+    busybox) records=$(stat -c '%F:%s:%Y.%y' "$@") || exit 1 ;;
   esac
   {
     for name do
       IFS= read -r record || exit 1
+      if [ "$stat_flavor" = busybox ]; then
+        # `type:size:seconds.YYYY-MM-DD hh:mm:ss.nnnnnnnnn +zone`; type names have no `.`.
+        fraction=${record##*.}
+        record="${record%%.*}.${fraction%% *}"
+      fi
       case "${record%%:*}" in
         directory|Directory) kind=d ;;
         'regular file'|'regular empty file'|'Regular File') kind=f ;;
@@ -59,8 +70,8 @@ if [ "$#" -gt 0 ]; then snapshot_batch "$@" || exit 1; fi
 
 pub(in super::super) fn snapshot(
     transport: &Transport,
-    operand: &v1::ProofWorkspaceList,
-) -> Result<v1::ProofWorkspaceSnapshotResult, ErrorCode> {
+    operand: &v1::WorkspaceList,
+) -> Result<v1::WorkspaceSnapshotResult, ErrorCode> {
     let remote = snapshot_command(transport, operand)?;
     decode(run(transport, &remote, DEADLINE, CAPTURE_LIMIT)?)
 }
@@ -75,9 +86,9 @@ impl Transport {
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(in super::super) fn snapshot_cancellable(
     transport: &Transport,
-    operand: &v1::ProofWorkspaceList,
+    operand: &v1::WorkspaceList,
     cancelled: impl Fn() -> bool,
-) -> Result<v1::ProofWorkspaceSnapshotResult, ErrorCode> {
+) -> Result<v1::WorkspaceSnapshotResult, ErrorCode> {
     let remote = snapshot_command(transport, operand)?;
     if cancelled() {
         return Err(ErrorCode::ListCancelled);
@@ -93,7 +104,7 @@ fn run_cancellable(
     command: std::process::Command,
     deadline: std::time::Instant,
     cancelled: impl Fn() -> bool,
-) -> Result<v1::ProofWorkspaceSnapshotResult, ErrorCode> {
+) -> Result<v1::WorkspaceSnapshotResult, ErrorCode> {
     let output = process::run_picker_cancellable(
         process::clean(command),
         deadline,
@@ -114,10 +125,10 @@ fn run_cancellable(
 
 fn snapshot_command(
     transport: &Transport,
-    operand: &v1::ProofWorkspaceList,
+    operand: &v1::WorkspaceList,
 ) -> Result<String, ErrorCode> {
     let root = validate_path(
-        transport.config.workspace_root.as_deref(),
+        super::root_authority(transport, &operand.workspace_root),
         &operand.workspace_root,
         &operand.relative_dir,
         true,
@@ -125,7 +136,7 @@ fn snapshot_command(
     Ok(workspace_command(SCRIPT, root, &operand.relative_dir))
 }
 
-fn decode(output: process::Output) -> Result<v1::ProofWorkspaceSnapshotResult, ErrorCode> {
+fn decode(output: process::Output) -> Result<v1::WorkspaceSnapshotResult, ErrorCode> {
     match output.status.code() {
         Some(0) => parse(&output.stdout, output.truncated),
         Some(3) => Err(ErrorCode::WorkspacePathDenied),
@@ -135,7 +146,7 @@ fn decode(output: process::Output) -> Result<v1::ProofWorkspaceSnapshotResult, E
     }
 }
 
-fn parse(bytes: &[u8], truncated: bool) -> Result<v1::ProofWorkspaceSnapshotResult, ErrorCode> {
+fn parse(bytes: &[u8], truncated: bool) -> Result<v1::WorkspaceSnapshotResult, ErrorCode> {
     let failed = ErrorCode::WorkspaceReadFailed;
     if truncated || bytes.len() > CAPTURE_LIMIT {
         return Err(failed);
@@ -182,7 +193,7 @@ fn parse(bytes: &[u8], truncated: bool) -> Result<v1::ProofWorkspaceSnapshotResu
         digest.update(raw);
         previous = Some(name);
     }
-    Ok(v1::ProofWorkspaceSnapshotResult {
+    Ok(v1::WorkspaceSnapshotResult {
         digest: format!("{:x}", digest.finalize()),
     })
 }

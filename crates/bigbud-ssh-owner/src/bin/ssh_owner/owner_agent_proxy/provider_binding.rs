@@ -34,7 +34,7 @@ impl AgentProxyFixture {
     /// One exact startup caller transfers the three live byte descriptors.
     pub(in super::super) unsafe fn new_provider(
         kind: ProviderKind,
-        scope: v1::ProofProviderScope,
+        scope: v1::ProviderScope,
         sha256: String,
     ) -> io::Result<Self> {
         let binary = PathBuf::from(scope.binary);
@@ -92,9 +92,9 @@ impl AgentProxyFixture {
         &mut self,
         transport: &Transport,
         kind: ProviderKind,
-        scope: &v1::ProofProviderScope,
+        scope: &v1::ProviderScope,
         generation: Token,
-    ) -> Result<v1::ProofProviderVersion, ErrorCode> {
+    ) -> Result<v1::OwnerProviderVersion, ErrorCode> {
         let provider = self.provider.as_mut().ok_or(ErrorCode::OperationDenied)?;
         if self.pipes.is_none() || !provider.recipe.matches(kind, scope, &self.sha256) {
             return Err(ErrorCode::OperationDenied);
@@ -131,7 +131,7 @@ impl AgentProxyFixture {
         &mut self,
         transport: &Transport,
         kind: ProviderKind,
-        scope: &v1::ProofProviderScope,
+        scope: &v1::ProviderScope,
         generation: Token,
     ) -> Result<AgentProxyLease, ErrorCode> {
         let provider = self.provider.as_ref().ok_or(ErrorCode::OperationDenied)?;
@@ -151,7 +151,7 @@ impl AgentProxyFixture {
 }
 
 impl Recipe {
-    fn matches(&self, kind: ProviderKind, scope: &v1::ProofProviderScope, sha: &str) -> bool {
+    fn matches(&self, kind: ProviderKind, scope: &v1::ProviderScope, sha: &str) -> bool {
         match (self, kind) {
             (Self::Codex(recipe), ProviderKind::Codex) => {
                 scope.session_file.is_none()
@@ -182,7 +182,7 @@ impl Recipe {
     }
 }
 
-fn recognized_version(kind: ProviderKind, stdout: &str) -> bool {
+pub(in super::super) fn recognized_version(kind: ProviderKind, stdout: &str) -> bool {
     let text = stdout.trim_end();
     let version = match kind {
         ProviderKind::Codex => match text.strip_prefix("codex-cli ") {

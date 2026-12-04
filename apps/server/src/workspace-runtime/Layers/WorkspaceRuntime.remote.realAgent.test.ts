@@ -69,7 +69,8 @@ describe.skipIf(!enabled)("guarded saves against a real remote agent", () => {
     const file = join(root, "notes.txt");
     await writeFile(file, "first line\n", { mode: 0o640 });
     const opened = await read("notes.txt");
-    expect(opened.edit).toEqual({ mode: "guarded", maxBytes: 512 * 1024 });
+    // E4c: a patch-capable agent edits up to its 1 GiB cap.
+    expect(opened.edit).toEqual({ mode: "guarded", maxBytes: 1024 * 1024 * 1024, patch: true });
     expect(opened.sha256).toBe(sha256("first line\n"));
     const saved = await save("notes.txt", "first line!\n", opened.sha256!);
     expect(saved.resultSha256).toBe(sha256("first line!\n"));

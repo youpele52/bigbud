@@ -1,3 +1,4 @@
+use super::super::process;
 use super::*;
 use std::fs;
 use std::os::unix::fs::DirBuilderExt;
@@ -72,7 +73,7 @@ fn shell_recipe_runs_the_exact_command_text_and_binds_cwd() {
     // The owner-selected shell receives the accepted text as one positional
     // argument, so metacharacters are data, not a caller-supplied program.
     let command = "printf '%s\\n' \"$PWD\"; printf '%s\\n' 'a;b$(c)'";
-    let script = workspace_command_with_arg(SHELL_RECIPE, fixture.root(), relative, command);
+    let (script, _) = shell_command(fixture.root(), relative, command, 30_000);
     let output = local(&script);
     assert!(output.status.success(), "{output:?}");
     let text = String::from_utf8(output.stdout).unwrap();
@@ -83,7 +84,7 @@ fn shell_recipe_runs_the_exact_command_text_and_binds_cwd() {
 #[test]
 fn shell_recipe_refuses_a_cwd_outside_the_workspace() {
     let fixture = Fixture::new("outside");
-    let script = workspace_command_with_arg(SHELL_RECIPE, fixture.root(), "../outside", "true");
+    let (script, _) = shell_command(fixture.root(), "../outside", "true", 30_000);
     let output = local(&script);
     assert_eq!(output.status.code(), Some(3));
 }
@@ -121,4 +122,28 @@ fn timeout_is_typed_and_reaps_the_owner_selected_shell() {
         },
         ErrorCode::ShellTimedOut
     );
+}
+
+/// Regression: under dash (Debian `/bin/sh`) the guarded command used to get
+/// `/dev/null` instead of the caller's stdin, starving provider leases.
+#[test]
+fn the_session_guard_keeps_the_callers_stdin_under_posix_sh() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let script = concat!(include_str!("session_guard.sh"), "\nsession_guard 0 cat\n");
+    let mut child = Command::new("/bin/sh")
+        .args(["-c", script])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("sh");
+    child
+        .stdin
+        .take()
+        .expect("stdin")
+        .write_all(b"through\n")
+        .expect("write");
+    let output = child.wait_with_output().expect("wait");
+    assert!(output.status.success());
+    assert_eq!(output.stdout, b"through\n");
 }

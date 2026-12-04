@@ -4,13 +4,18 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstab
 
 import { ServerConfig } from "../startup/config";
 import { isLocalExecutionTarget } from "../executionTargets.ts";
-import { isRemoteAgentExecutionTarget } from "../remote-agent/remoteAgentDefault.ts";
+import { withWsSshOwnerProductionWorkspace } from "./wsSshOwnerProduction.workspace.ts";
+import {
+  isDirectSshExecutionTarget,
+  isRemoteAgentExecutionTarget,
+} from "../remote-agent/remoteAgentDefault.ts";
 import {
   RemoteWorkspaceRuntime,
   WorkspaceRuntime,
 } from "../workspace-runtime/Services/WorkspaceRuntime.ts";
 import { WorkspacePaths } from "../workspace/Services/WorkspacePaths.ts";
 import { serveLocalFile } from "./http.fileResponse.ts";
+import { permitsWorkspacePreview } from "./workspacePreviewGrant.ts";
 import { serveRemoteWorkspaceFile } from "./http.workspace.remote.ts";
 
 const WORKSPACE_FILE_PREVIEW_CACHE_CONTROL = "no-store";
@@ -144,14 +149,31 @@ export const workspaceFilePreviewRouteLayer = HttpRouter.add(
     }
 
     if (executionTargetId && !isLocalExecutionTarget(executionTargetId)) {
+      if (
+        isDirectSshExecutionTarget(executionTargetId) &&
+        !permitsWorkspacePreview(
+          { executionTargetId, cwd: projectCwd, relativePath },
+          url.value.searchParams.get("grant"),
+        )
+      ) {
+        return HttpServerResponse.text("Reopen this file in bigbud to authorize the preview.", {
+          status: 403,
+          headers: { "Cache-Control": "no-store" },
+        });
+      }
       const remoteRuntime = yield* Effect.serviceOption(RemoteWorkspaceRuntime);
       const workspaceRuntime = yield* WorkspaceRuntime;
+      const runtime = isDirectSshExecutionTarget(executionTargetId)
+        ? yield* withWsSshOwnerProductionWorkspace({
+            workspaceRuntime,
+            workspaceMutations: undefined,
+          }).workspaceRuntime
+        : Option.isSome(remoteRuntime) && isRemoteAgentExecutionTarget(executionTargetId)
+          ? remoteRuntime.value
+          : workspaceRuntime;
       return yield* serveRemoteWorkspaceFile({
         request,
-        files:
-          Option.isSome(remoteRuntime) && isRemoteAgentExecutionTarget(executionTargetId)
-            ? remoteRuntime.value.files
-            : workspaceRuntime.files,
+        files: runtime.files,
         executionTargetId,
         cwd: projectCwd,
         relativePath,
@@ -204,7 +226,10 @@ export const workspacePdfViewerRouteLayer = HttpRouter.add(
 
     if (executionTargetId && !isLocalExecutionTarget(executionTargetId)) {
       const path = yield* Path.Path;
-      const pdfUrl = `/api/workspace-file-preview?cwd=${encodeURIComponent(projectCwd)}&relativePath=${encodeURIComponent(relativePath)}&executionTargetId=${encodeURIComponent(executionTargetId)}`;
+      const query = new URLSearchParams({ cwd: projectCwd, relativePath, executionTargetId });
+      const grant = url.value.searchParams.get("grant");
+      if (grant) query.set("grant", grant);
+      const pdfUrl = `/api/workspace-file-preview?${query}`;
       return HttpServerResponse.text(
         buildWorkspacePdfViewerHtml({
           title: path.basename(relativePath),

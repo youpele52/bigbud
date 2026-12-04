@@ -31,7 +31,7 @@ impl Drop for Fixture {
     }
 }
 
-fn run(root: &str, relative: &str, read: Read) -> Result<v1::ProofWorkspaceFile, ErrorCode> {
+fn run(root: &str, relative: &str, read: Read) -> Result<v1::WorkspaceFile, ErrorCode> {
     let mut command = Command::new("/bin/sh");
     command.args(["-c", &read.command(root, relative)]);
     let output = process::run(command, Instant::now() + READ_TIMEOUT, read.capture_limit())
@@ -67,6 +67,8 @@ fn workspace_binding_is_exact_and_rejects_non_normal_paths() {
         "C:foo",
         "C:/foo",
         "\\server\\share",
+        "nested\\file.txt",
+        "a\\b",
     ] {
         assert_eq!(
             validate_path(Some(root), requested, path, false),
@@ -85,9 +87,12 @@ fn workspace_binding_is_exact_and_rejects_non_normal_paths() {
             Err(ErrorCode::WorkspacePathDenied)
         );
     }
+    // `/` is an admitted root; a fixture refuses it in its startup config instead.
+    assert_eq!(configured_root(Path::new("/")), Some("/"));
     for invalid in [
         "relative",
-        "/",
+        "//",
+        "/..",
         "//fixtures",
         "/a/../b",
         "/a/.hidden/",
@@ -99,7 +104,7 @@ fn workspace_binding_is_exact_and_rejects_non_normal_paths() {
 
 #[test]
 fn workspace_range_limits_fail_before_launch() {
-    let select = |offset, max_bytes| Selection::Range(v1::ProofFileRange { offset, max_bytes });
+    let select = |offset, max_bytes| Selection::Range(v1::FileRange { offset, max_bytes });
     assert!(Read::from_selection(Some(&select(MAX_SAFE_OFFSET, RANGE_LIMIT))).is_ok());
     for operand in [
         None,
@@ -156,6 +161,46 @@ fn workspace_range_returns_the_full_maximum_binary_window() {
     );
     assert_eq!(result.size_bytes, u64::from(RANGE_LIMIT + 3));
     assert!(result.truncated);
+    // These offsets exercise the block seek independently of the in-block trim.
+    for (offset, count) in [(65_535, 3), (65_536, 65_536), (262_147, RANGE_LIMIT)] {
+        let result = run(fixture.root(), "binary", range(offset, count)).expect("seek range");
+        let end = (offset as usize + count as usize).min(data.len());
+        assert_eq!(result.data, data[offset as usize..end]);
+        assert_eq!(result.truncated, end < data.len());
+    }
+}
+
+#[test]
+fn single_open_stream_survives_path_replacement_and_accepts_one_span() {
+    use std::io::{BufRead, BufReader, Read as _, Write};
+    use std::process::Stdio;
+    let fixture = Fixture::new();
+    let path = fixture.0.join("large video.mp4");
+    let data: Vec<u8> = (0..1_200_000).map(|i| (i % 251) as u8).collect();
+    fs::write(&path, &data).expect("write original");
+    let command = Relative::Text("large video.mp4").command(RANGE_SCRIPT, fixture.root());
+    let mut child = Command::new("/bin/sh")
+        .args(["-c", &format!("{command} stream")])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("start one reader");
+    let mut stdout = BufReader::new(child.stdout.take().expect("stdout"));
+    let mut line = String::new();
+    stdout.read_line(&mut line).expect("size precedes payload");
+    assert_eq!(line, "BIGBUD_WORKSPACE_FILE_V1 1200000\n");
+    fs::rename(&path, fixture.0.join("prior")).expect("rename open file");
+    fs::write(&path, b"unrelated").expect("replace named file");
+    child
+        .stdin
+        .take()
+        .expect("stdin")
+        .write_all(b"111111 999999\n")
+        .expect("select span");
+    let mut received = Vec::new();
+    stdout.read_to_end(&mut received).expect("read response");
+    assert!(child.wait().expect("reap reader").success());
+    assert_eq!(received, data[111111..1111110]);
 }
 
 #[test]
@@ -259,4 +304,26 @@ fn workspace_decoder_rejects_inconsistent_or_malformed_output() {
         read.parse(b"BIGBUD_WORKSPACE_FILE_V1 4\nabc".to_vec(), true),
         Err(ErrorCode::WorkspaceReadFailed)
     );
+}
+
+#[test]
+fn the_path_walk_reaches_files_below_the_remote_root() {
+    let fixture = Fixture::new();
+    fs::write(fixture.0.join("file"), b"under root").expect("write fixture file");
+    // The fixture is canonical, so walking it from `/` meets no symlink. (`validate_path`
+    // refuses `..` before any walk; see the production tests.)
+    let relative = format!("{}/file", fixture.root().trim_start_matches('/'));
+    assert_eq!(
+        validate_path(Some(Path::new("/")), "/", &relative, false),
+        Ok("/")
+    );
+    let result = run("/", &relative, Read::Preview).expect("read below the remote root");
+    assert_eq!(result.data, b"under root");
+    let linked = fixture.0.join("linked");
+    symlink(fixture.0.join("file"), &linked).expect("link fixture file");
+    let relative = format!("{}/linked", fixture.root().trim_start_matches('/'));
+    assert!(matches!(
+        run("/", &relative, Read::Preview),
+        Err(ErrorCode::WorkspacePathDenied)
+    ));
 }

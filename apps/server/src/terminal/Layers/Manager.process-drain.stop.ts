@@ -4,6 +4,7 @@ import { type PtyProcess } from "../Services/PTY";
 import { cleanupProcessHandles, type ProcessLifecycleContext } from "./Manager.process-lifecycle";
 import { drainProcessEventsWith } from "./Manager.process-drain.events.ts";
 import { confirmTerminalProcessStopped } from "./Manager.process.stop";
+import { closeTerminalHookBinding } from "./Manager.agentHooks.ts";
 import { nextTerminalTimestamp } from "./Manager.session.timestamp";
 import type { TerminalSessionState } from "./Manager.types";
 import type { TerminalExecutionTargetError } from "@bigbud/contracts/workspace/terminal.ts";
@@ -29,6 +30,7 @@ export function stopProcessWith(
 ): Effect.Effect<void, TerminalExecutionTargetError> {
   return Effect.gen(function* () {
     const process = session.process;
+    yield* closeTerminalHookBinding(session);
     yield* confirmTerminalProcessStopped(session, ctx.processKillGraceMs);
     if (!process) return;
     yield* ctx.flushPtyOutput(session.threadId, session.terminalId);

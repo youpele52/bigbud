@@ -14,6 +14,8 @@ pub(super) enum Fault {
     TemporaryChown,
     /// Immediately after an in-place write truncated the target.
     AfterTruncate,
+    /// E4c: the free-space check before staging finds too little room.
+    NoSpace,
 }
 
 #[cfg(test)]

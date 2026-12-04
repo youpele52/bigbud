@@ -1,3 +1,7 @@
+import {
+  terminalDeliveryFailure,
+  type TerminalDeliveryFailure,
+} from "./TerminalViewport.deliveryFailure";
 import type { TerminalSessionSnapshot } from "@bigbud/contracts/workspace/terminal.ts";
 import type { Terminal } from "@xterm/xterm";
 import type { MutableRefObject } from "react";
@@ -21,7 +25,7 @@ export interface TerminalViewportDeliveryContext {
   readonly onScreenApplied: () => void;
   readonly setInputEnabled: (enabled: boolean) => void;
   readonly setHistoryUnavailable: (unavailable: boolean) => void;
-  readonly setDeliveryError: (message: string) => void;
+  readonly setDeliveryError: (failure: TerminalDeliveryFailure) => void;
   readonly onLiveAttach: () => void;
   readonly onStalled: () => void;
 }
@@ -47,7 +51,7 @@ export function makeTerminalViewportDeliveryFactory(context: TerminalViewportDel
         // A stopped lane never acknowledges; release the stream so the PTY is not held.
         output.unsubscribe();
         if (disposed()) return;
-        context.setDeliveryError(error.message);
+        context.setDeliveryError(terminalDeliveryFailure(error));
         if (error instanceof TerminalHistoryUnavailableError) context.setHistoryUnavailable(true);
       },
       observeOutput: instrumentation.observeOutput,

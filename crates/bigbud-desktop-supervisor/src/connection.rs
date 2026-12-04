@@ -73,6 +73,24 @@ impl TransportHealth {
         }
     }
 
+    /// Milliseconds since the last protocol frame from the peer.
+    pub fn silence_ms(&self, now_ms: u64) -> u64 {
+        now_ms.saturating_sub(self.last_protocol_frame_ms)
+    }
+
+    /// Records a heartbeat exchanged on the peer's initiative, so this side does
+    /// not send its own while the peer keeps the link warm.
+    pub fn heartbeat_exchanged(&mut self, now_ms: u64) {
+        self.last_heartbeat_sent_ms = now_ms;
+    }
+
+    /// Excuses a gap during which this process itself was not running (machine
+    /// sleep, descheduling), so local stalls never read as peer silence.
+    pub fn excuse_local_stall(&mut self, gap_ms: u64) {
+        self.last_protocol_frame_ms = self.last_protocol_frame_ms.saturating_add(gap_ms);
+        self.last_heartbeat_sent_ms = self.last_heartbeat_sent_ms.saturating_add(gap_ms);
+    }
+
     pub fn tick(&mut self, now_ms: u64) -> ConnectionAction {
         let silence_ms = now_ms.saturating_sub(self.last_protocol_frame_ms);
         let server_epoch = match &self.state {
@@ -154,6 +172,29 @@ mod tests {
         health.tick(15_000);
         health.observed_protocol_frame(15_001);
         assert!(matches!(health.state(), ConnectionState::Live { .. }));
+    }
+
+    #[test]
+    fn peer_heartbeats_suppress_local_heartbeats() {
+        let mut health = TransportHealth::new(5_000, 15_000, 20_000);
+        health.connected("epoch-1".to_owned(), 0);
+        health.caught_up();
+        health.observed_protocol_frame(4_000);
+        health.heartbeat_exchanged(4_000);
+        assert_eq!(health.tick(5_000), ConnectionAction::None);
+        assert_eq!(health.silence_ms(5_000), 1_000);
+        assert_eq!(health.tick(9_000), ConnectionAction::SendHeartbeat);
+    }
+
+    #[test]
+    fn local_stall_is_not_peer_silence() {
+        let mut health = TransportHealth::new(5_000, 15_000, 20_000);
+        health.connected("epoch-1".to_owned(), 0);
+        health.caught_up();
+        health.excuse_local_stall(60_000);
+        assert_eq!(health.tick(60_100), ConnectionAction::None);
+        assert!(matches!(health.state(), ConnectionState::Live { .. }));
+        assert_eq!(health.tick(80_000), ConnectionAction::ForceReconnect);
     }
 
     #[test]

@@ -21,7 +21,7 @@ fn accepts_only_known_uname_tokens_and_canonicalizes_case() {
     ] {
         assert_eq!(
             parse(raw),
-            Ok(ProofWorkspaceReadinessResult {
+            Ok(WorkspaceReadinessResult {
                 os: os.into(),
                 architecture: architecture.into()
             })
@@ -91,18 +91,19 @@ fn readiness_refuses_connector_routes_without_trying_direct_ssh() {
         system_config: None,
         workspace_root: Some(fixture.0.clone()),
         dev_interactive_terminal: false,
+        host_identity: Default::default(),
     })
     .unwrap();
     transport.connector = Some(Err(ErrorCode::RouteUnavailable));
     assert_eq!(
-        transport.probe_workspace_readiness(&ProofWorkspaceReadiness {
+        transport.probe_workspace_readiness(&WorkspaceReadiness {
             workspace_root: fixture.root().into()
         }),
         Err(ErrorCode::RouteUnavailable)
     );
 }
 
-fn run_recipe(root: &str) -> Result<ProofWorkspaceReadinessResult, ErrorCode> {
+fn run_recipe(root: &str) -> Result<WorkspaceReadinessResult, ErrorCode> {
     let mut command = Command::new("/bin/sh");
     command.args(["-c", &workspace_command(RECIPE, root, "")]);
     let output =

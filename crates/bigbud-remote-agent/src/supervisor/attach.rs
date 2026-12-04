@@ -50,7 +50,7 @@ pub(super) fn attach(
                     .map_or(cursor, |cut| cut.max(cursor));
                 (responses, live, cut)
             })
-            .and_then(|(responses, live, cut)| {
+            .and_then(|(mut responses, live, cut)| {
                 if !live {
                     return Ok((responses, None));
                 }
@@ -68,6 +68,12 @@ pub(super) fn attach(
                 });
                 if list.len() >= 8 {
                     return Err(crate::SessionError::Pty("subscriber limit".to_owned()));
+                }
+                if io_helpers::pty_attach_response_is_live(&responses)
+                    && let Some(status) = crate::terminal_hook_remote::attach_snapshot(&id)
+                {
+                    // State precedes the output replay; the handoff queues subsequent live facts.
+                    responses.insert(1, status);
                 }
                 let generation = Subscription::replay(Arc::clone(writer), cut);
                 list.push(Arc::clone(&generation));

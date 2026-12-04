@@ -79,6 +79,12 @@ describe("forget remote shell and delete", () => {
     );
   });
 
+  it("explains when the record came from the retired shell launcher", () => {
+    expect(forgetRemoteShellConfirmMessage(["iek3028.example"], 1)).toContain(
+      "It was started by an older bigbud version whose shell launcher has been retired",
+    );
+  });
+
   it("offers the action on the failure toast only when remote shell records hold the thread", async () => {
     const api = makeApi(true);
     nativeApi.current = api;
@@ -88,6 +94,8 @@ describe("forget remote shell and delete", () => {
     expect(update).toHaveBeenCalledWith(
       THREAD_DELETION_FAILED_TOAST_ID,
       expect.objectContaining({
+        // A kept thread is a recoverable, non-fatal state: amber, not red.
+        type: "warning",
         actionProps: expect.objectContaining({ children: FORGET_REMOTE_SHELL_ACTION_LABEL }),
       }),
     );

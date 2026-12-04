@@ -4,7 +4,10 @@ import { render } from "vitest-browser-react";
 import { toastManager } from "../ui/toast.manager";
 import { TerminalViewportStatus } from "./TerminalViewportStatus";
 
-vi.mock("../ui/toast.manager", () => ({
+// Only the shared manager is replaced; the module's other exports (`dismissToast`, used by the
+// toast host other imports pull in) stay real.
+vi.mock("../ui/toast.manager", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ui/toast.manager")>()),
   toastManager: { add: vi.fn(() => "terminal-status-toast"), update: vi.fn(), close: vi.fn() },
 }));
 

@@ -4,6 +4,7 @@ mod cancellation;
 mod live;
 #[cfg(target_os = "linux")]
 mod live_jump;
+mod starting;
 
 use super::*;
 use std::fs;
@@ -40,6 +41,7 @@ impl Fixture {
             system_config: None,
             workspace_root: None,
             dev_interactive_terminal: false,
+            host_identity: Default::default(),
         })
         .expect("fixture transport");
         Self { root, transport }
@@ -58,16 +60,23 @@ impl Fixture {
                     key: self.transport.pin().expect("pin read").expect("pin").key,
                     executable: validate_fixture(&self.transport).expect("fixture binding"),
                     password: false,
+                    production: false,
                 },
                 paths: PrivatePaths::new().expect("new master directory"),
                 child: Some(child),
+                death_watch: None,
                 connector: None,
+                connector_watch: None,
                 recovery: None,
                 socket: None,
                 closing: false,
                 retirement: None,
                 master_record: None,
                 connector_record: None,
+                published: None,
+                starting_until: None,
+                starting_mux: None,
+                diagnostics: None,
                 _pin: self
                     .transport
                     .pinned_ssh("-T")
@@ -75,6 +84,8 @@ impl Fixture {
                     ._snapshot,
             }),
             retirement: None,
+            keyboard: None,
+            leg_diagnostics: None,
         }
     }
 }
@@ -297,6 +308,9 @@ fn effective_stock_ssh_options_are_fixture_only() {
         "kbdinteractiveauthentication no",
         "forwardagent no",
         "clearallforwardings yes",
+        // The master's keepalive is the only one its mux clients get.
+        "serveraliveinterval 3",
+        "serveralivecountmax 2",
     ] {
         assert!(
             effective.lines().any(|line| line == option),

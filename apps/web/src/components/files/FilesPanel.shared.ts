@@ -1,9 +1,12 @@
 import type { ProjectEntry } from "@bigbud/contracts";
+import type { SshErrorDetails } from "@bigbud/contracts/server/server.sshErrorDetails";
 
 export interface DirectoryState {
   entries: ReadonlyArray<ProjectEntry>;
   loading: boolean;
   error: string | null;
+  /** The server's structured SSH specifics for `error`, shown behind "Details". */
+  sshDetails?: SshErrorDetails | null;
   recovering?: boolean;
   requestPending?: boolean;
 }

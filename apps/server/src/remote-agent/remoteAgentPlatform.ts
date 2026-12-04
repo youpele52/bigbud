@@ -1,5 +1,5 @@
-import { runSshCommand } from "../ssh/sshProcess.ts";
-import { runRemoteAgentDiagnosedCommand } from "./remoteAgentDiagnostics.ts";
+import { makeRemoteAgentOwnerExec } from "./remoteAgentControl.owner.ts";
+import { remoteAgentOwnerSelection } from "./remoteAgentControl.selection.ts";
 import {
   buildRemoteAgentPreflightScript,
   parseRemoteAgentPreflight,
@@ -46,24 +46,24 @@ export function parseRemoteAgentPlatformProbe(output: string): RemoteAgentPlatfo
   };
 }
 
+/** One round trip: OS, architecture and, on Linux, the install prerequisites. */
+export function buildRemoteAgentPlatformProbeScript(): string {
+  return [
+    'printf \'%s\\n%s\\n\' "$(uname -s)" "$(uname -m)"',
+    // Prerequisite facts are Linux-specific; other systems stop at the unsupported triple.
+    'if [ "$(uname -s)" = Linux ]; then',
+    buildRemoteAgentPreflightScript(),
+    "fi",
+  ].join("\n");
+}
+
 export async function probeRemoteAgentPlatform(
   executionTargetId: string,
 ): Promise<RemoteAgentPlatformInfo> {
-  const result = await runRemoteAgentDiagnosedCommand(runSshCommand, "platform", {
+  // U25: the probe runs as one typed owner operation; there is no TypeScript SSH launch.
+  const { stdout } = await makeRemoteAgentOwnerExec(
+    remoteAgentOwnerSelection(),
     executionTargetId,
-    command: "sh",
-    args: [
-      "-lc",
-      [
-        'printf \'%s\\n%s\\n\' "$(uname -s)" "$(uname -m)"',
-        // Prerequisite facts are Linux-specific; other systems stop at the unsupported triple.
-        'if [ "$(uname -s)" = Linux ]; then',
-        buildRemoteAgentPreflightScript(),
-        "fi",
-      ].join("\n"),
-    ],
-    timeoutMs: 8_000,
-    maxBufferBytes: 4096,
-  });
-  return parseRemoteAgentPlatformProbe(result.stdout);
+  )({ kind: "platformProbe" });
+  return parseRemoteAgentPlatformProbe(stdout);
 }

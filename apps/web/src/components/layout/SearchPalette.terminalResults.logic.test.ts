@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const coordinator = vi.hoisted(() => ({ openTerminalPanel: vi.fn() }));
+const coordinator = vi.hoisted(() => ({ showTerminalPanel: vi.fn() }));
 vi.mock("../../stores/terminal/terminalPanel.coordinator", () => coordinator);
 
 import { useTerminalStateStore } from "../../stores/terminal";
@@ -34,7 +34,7 @@ describe("terminal search results", () => {
   beforeEach(() => {
     resetTerminalStore();
     useSearchStore.setState({ terminalFindRequest: null });
-    coordinator.openTerminalPanel.mockClear();
+    coordinator.showTerminalPanel.mockClear();
     useTerminalStateStore.setState({
       terminalStateByThreadId: {
         [thread]: newThreadTerminal(createSingleThreadTerminalState("default"), "term-2"),
@@ -82,7 +82,7 @@ describe("terminal search results", () => {
     const drawer = useTerminalStateStore.getState().terminalStateByThreadId[thread]!;
     expect(drawer.terminalOpen).toBe(true);
     expect(drawer.activeTerminalId).toBe("term-2");
-    expect(coordinator.openTerminalPanel).not.toHaveBeenCalled();
+    expect(coordinator.showTerminalPanel).not.toHaveBeenCalled();
     expect(useSearchStore.getState().terminalFindRequest).toMatchObject({
       threadId: thread,
       terminalId: "term-2",
@@ -97,7 +97,7 @@ describe("terminal search results", () => {
       store: useTerminalStateStore.getState(),
     });
     revealTerminalSearchResult(result!, "failed");
-    expect(coordinator.openTerminalPanel).toHaveBeenCalledOnce();
+    expect(coordinator.showTerminalPanel).toHaveBeenCalledOnce();
     expect(
       useTerminalStateStore.getState().panelTerminalStateByThreadId[thread]!.activeTerminalId,
     ).toBe("panel-1");

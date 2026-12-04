@@ -8,7 +8,7 @@ import {
   canonicalBackendGraphPayload,
   decodeBackendGraphManifest,
 } from "./backendGraph.manifest.ts";
-import { runBoundedProcess } from "./deployment.ssh.ts";
+import { runBoundedProcess } from "./deployment.process.ts";
 import { SSH_HOST_KEY_DIR } from "./deployment.remoteSetup.ts";
 import type {
   DeploymentGraphSource,
@@ -27,6 +27,7 @@ const sha = (value: string | Buffer) => createHash("sha256").update(value).diges
 /** Fake graph Node: records backend CLI calls and writes the setup completion record. */
 const FAKE_NODE = `#!/bin/sh
 set -eu
+node=$0; entry=$1
 shift
 [ "$1" = backend ] || exit 2
 op=$2; shift 2
@@ -37,9 +38,15 @@ setup)
   while [ $# -gt 0 ]; do case "$1" in --request-id) req=$2; shift 2 ;; *) shift ;; esac; done
   dir="$HOME/.bigbud/backend-services/${AUTHORITY}"; mkdir -p "$dir"
   printf '{"version":1,"requestId":"%s","authority":{"authorityId":"${AUTHORITY}","keyEpoch":1,"keyFingerprint":"${KEY_FINGERPRINT}"},"installationFingerprint":"${INSTALLATION}"}\\n' "$req" > "$dir/setup-complete-v1"
+  printf 'version=1\\nnode_binary=%s\\nbackend_entry=%s\\n' "$node" "$entry" > "$dir/config-v1"
   echo "setup $req" >> "$log"
   echo "Configured authority: ${AUTHORITY}" ;;
-start|enable) echo "$op $*" >> "$log"; echo "backend: active" ;;
+start|enable) echo "$op $*" >> "$log"; rm -f "$HOME/.fake-backend-stopped"; echo "backend: active" ;;
+status)
+  state=Active; [ -f "$HOME/.fake-backend-stopped" ] && state=Stopped
+  echo "bigbud-backend-$2.service: $state; crash-restarts=0"
+  echo "bigbud-rust-$2.service: $state; crash-restarts=0" ;;
+stop) echo "stop $*" >> "$log"; : > "$HOME/.fake-backend-stopped" ;;
 *) exit 3 ;;
 esac
 `;

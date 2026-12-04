@@ -3,6 +3,7 @@ syntax = "proto3";
 package bigbud.remote_agent.v1;
 
 import "remote-agent/process.proto";
+import "remote-agent/terminal_agent.proto";
 
 message PtyCreateRequest {
   string request_id = 1;
@@ -38,6 +39,8 @@ message PtyCreateRequest {
   string pane_id = 19;
   // "local" | "managed-ssh"; empty means infer from the launch command.
   string pane_kind = 20;
+  // Requires terminal.agent-status v1. Absent keeps today's uninstrumented PTY.
+  TerminalAgentHooks agent_hooks = 30;
 }
 
 message PtyCreateResponse {

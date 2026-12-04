@@ -3,28 +3,30 @@ use super::{
     workspace_command,
 };
 use crate::transport::DEADLINE;
-use v1::{ProofWorkspaceReadiness, ProofWorkspaceReadinessResult};
+use v1::{WorkspaceReadiness, WorkspaceReadinessResult};
 
 const OUTPUT_LIMIT: usize = 4 * 1024;
+// `uname` by name: PATH_WALK sets PATH, and hosts without a merged /usr (Alpine) only
+// ship /bin/uname.
 const RECIPE: &str = r#"
 [ -d "$target" ] && [ -x "$target" ] && cd -P "$target" && [ "$PWD" = "$target" ] || exit 3
-/usr/bin/uname -s || exit 1
-exec /usr/bin/uname -m
+uname -s || exit 1
+exec uname -m
 "#;
 
 impl Transport {
     pub(crate) fn probe_workspace_readiness(
         &self,
-        operand: &ProofWorkspaceReadiness,
-    ) -> Result<ProofWorkspaceReadinessResult, ErrorCode> {
+        operand: &WorkspaceReadiness,
+    ) -> Result<WorkspaceReadinessResult, ErrorCode> {
         let root = validate_path(
-            self.config.workspace_root.as_deref(),
+            super::root_authority(self, &operand.workspace_root),
             &operand.workspace_root,
             "",
             true,
         )?;
         self.require_direct_route()?;
-        if self.proof_agent.is_some()
+        if self.agent_refused()
             || self
                 .policy
                 .as_ref()
@@ -32,8 +34,12 @@ impl Transport {
         {
             return Err(ErrorCode::OperationDenied);
         }
+        // The mounted-image fence is the Linux fixture's; production validates
+        // the bound system image when it opens the target's transport.
         #[cfg(target_os = "linux")]
-        self.images.require_mounted_linux_fixture()?;
+        if !self.facts.production() {
+            self.images.require_mounted_linux_fixture()?;
+        }
         let output = run_with_capture(
             self,
             &workspace_command(RECIPE, root, ""),
@@ -45,7 +51,7 @@ impl Transport {
     }
 }
 
-fn decode(output: process::Output) -> Result<ProofWorkspaceReadinessResult, ErrorCode> {
+fn decode(output: process::Output) -> Result<WorkspaceReadinessResult, ErrorCode> {
     match output.status.code() {
         Some(0) if !output.truncated && output.stderr.is_empty() => parse(&output.stdout),
         Some(3) => Err(ErrorCode::WorkspacePathDenied),
@@ -55,7 +61,7 @@ fn decode(output: process::Output) -> Result<ProofWorkspaceReadinessResult, Erro
     }
 }
 
-fn parse(stdout: &[u8]) -> Result<ProofWorkspaceReadinessResult, ErrorCode> {
+fn parse(stdout: &[u8]) -> Result<WorkspaceReadinessResult, ErrorCode> {
     let failed = ErrorCode::WorkspaceReadFailed;
     let mut lines = stdout
         .strip_suffix(b"\n")
@@ -70,7 +76,7 @@ fn parse(stdout: &[u8]) -> Result<ProofWorkspaceReadinessResult, ErrorCode> {
     if lines.next().is_some() {
         return Err(failed);
     }
-    Ok(ProofWorkspaceReadinessResult {
+    Ok(WorkspaceReadinessResult {
         os: os.into(),
         architecture: architecture.into(),
     })

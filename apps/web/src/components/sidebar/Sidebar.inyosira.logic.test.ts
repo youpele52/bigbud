@@ -168,15 +168,17 @@ describe("Inyosira location", () => {
     expect(resolveInyosiraLocation(summary("a"), { name: "bigbud" })).toEqual({
       kind: "local",
       label: "bigbud",
+      targetId: "local",
     });
     expect(
       resolveInyosiraLocation(summary("a", { workspaceExecutionTargetId: "ssh:me@vps.example" }), {
         name: "VPS app",
       }),
-    ).toEqual({ kind: "remote", label: "VPS app" });
+    ).toEqual({ kind: "remote", label: "VPS app", targetId: "ssh:me@vps.example" });
     expect(resolveInyosiraLocation(summary("a"), undefined)).toEqual({
       kind: "local",
       label: "Project",
+      targetId: "local",
     });
   });
 });

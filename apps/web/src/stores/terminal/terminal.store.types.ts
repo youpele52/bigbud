@@ -16,6 +16,26 @@ export interface TerminalStateStoreState extends TerminalLayoutState {
     string,
     import("../../lib/terminalProfileLaunch").TerminalProfileLaunch
   >;
+  terminalTransportOutcomesByKey: Record<
+    string,
+    import("@bigbud/contracts/workspace/terminal.ts").TerminalTransportOutcome
+  >;
+  setTerminalTransportOutcome: (
+    threadId: ThreadId,
+    terminalId: string,
+    outcome: import("@bigbud/contracts/workspace/terminal.ts").TerminalTransportOutcome | null,
+  ) => void;
+  terminalRecoveryReplacementsByKey: Record<
+    string,
+    import("@bigbud/contracts/workspace/terminal.ts").TerminalRecoveryReplacement
+  >;
+  setTerminalRecoveryReplacement: (
+    threadId: ThreadId,
+    terminalId: string,
+    replacement:
+      | import("@bigbud/contracts/workspace/terminal.ts").TerminalRecoveryReplacement
+      | null,
+  ) => void;
   setTerminalLayout: (threadId: string, mode: TerminalLayoutMode) => void;
   terminalWslDistributionByThreadId: Record<string, string>;
   setTerminalWslDistribution: (threadId: ThreadId, distribution: string | null) => void;
@@ -31,6 +51,11 @@ export interface TerminalStateStoreState extends TerminalLayoutState {
   /** Set by hydration: the next authoritative inventory drops restored panes it lacks. */
   restoredPanesAwaitingInventory?: boolean;
   setTerminalOpen: (threadId: ThreadId, open: boolean) => void;
+  viewLiveTerminalGeneration: (
+    threadId: ThreadId,
+    terminalId: string,
+    generation: string,
+  ) => boolean;
   setTerminalHeight: (threadId: ThreadId, height: number) => void;
   splitTerminal: (
     threadId: ThreadId,

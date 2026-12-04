@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package bigbud.ssh_owner.v1;
+
+// Owner-private verified-target record (U35 follow-up; Request 210, Reply 116).
+//
+// The production owner appends a target id to its own record (an append-only
+// 0600 file in a 0700 directory under the owner state directory) when
+// `approve_trust` succeeds or `inspect_trust` answers `verified` for that
+// target. The record is never derived from a `known_hosts` file, which also
+// holds hosts bigbud never pinned. It is bounded; a full record keeps its
+// entries and records nothing more.
+//
+// `list_trusted_targets` (210, owner-wide, no operands, read-only) answers
+// `TrustedTargets` with every recorded id, sorted and unique. The backend adds
+// them to the bigbud Git target set so a host verified in an earlier run is
+// still routed through the owner after a restart. Request 211–212 and Reply 117
+// stay reserved for this record.
+message ListTrustedTargets {}
+
+message TrustedTargets {
+  repeated string target_ids = 1;
+}

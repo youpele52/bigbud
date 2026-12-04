@@ -1,6 +1,7 @@
+import { relativeToRemoteWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 import { posix } from "node:path";
 
-import type { PickerProofOwner } from "../ssh/sshOwnerPickerProof.client.ts";
+import type { SshOwnerClientOwner } from "../ssh/sshOwnerClient.client.ts";
 import type { WorkspaceTarget } from "../workspace-target/workspaceTarget.ts";
 import { SelectedSshOwnerWorkspaceBridgeError } from "./remoteWorkspaceReadiness.ts";
 import {
@@ -11,14 +12,14 @@ import {
 const MAX_FILE_BYTES = 512 * 1024; // Existing owner range ceiling; no multi-request assembly.
 
 type ReadOwner = Pick<
-  PickerProofOwner,
+  SshOwnerClientOwner,
   | "ownerEpoch"
   | "trackedGitTargetGeneration"
-  | "probeProofWorkspaceReadiness"
-  | "readProofWorkspaceFile"
-  | "writeProofWorkspaceFile"
-  | "createProofWorkspaceDirectory"
-  | "deleteProofWorkspaceEntry"
+  | "probeSshOwnerWorkspaceReadiness"
+  | "readSshOwnerWorkspaceFile"
+  | "writeSshOwnerWorkspaceFile"
+  | "createSshOwnerWorkspaceDirectory"
+  | "deleteSshOwnerWorkspaceEntry"
 >;
 
 export interface SessionFsOwnerWorkspace {
@@ -42,10 +43,9 @@ export async function bindSessionFsOwner(
     target.location !== "remote" ||
     target.executionTargetId !== workspace.targetId ||
     target.cwd !== workspace.workspaceRoot ||
-    workspace.workspaceRoot === "/" ||
     !posix.isAbsolute(workspace.workspaceRoot) ||
     posix.normalize(workspace.workspaceRoot) !== workspace.workspaceRoot ||
-    workspace.workspaceRoot.endsWith("/") ||
+    (workspace.workspaceRoot !== "/" && workspace.workspaceRoot.endsWith("/")) ||
     workspace.workspaceRoot.includes("\0")
   ) {
     throw sessionFsUnavailable();
@@ -54,6 +54,25 @@ export async function bindSessionFsOwner(
   const generation = await withOwner(targetId, async (owner) => identity(owner));
   let caller: string | undefined;
   let closed = false;
+  /** The caller-bound, workspace-contained relative path, or a typed refusal. */
+  const workspaceRelative = (sessionId: string, inputPath: string, bridgeCwd: string) => {
+    if (closed || caller === undefined || sessionId !== caller) throw sessionFsUnavailable();
+    if (!inputPath || inputPath.includes("\0") || inputPath.split("/").includes(".."))
+      throw sessionFsUnavailable();
+    const resolved = resolveSessionFsPath(inputPath, workspaceRoot, bridgeCwd);
+    const relativePath =
+      resolved.kind === "workspace"
+        ? relativeToRemoteWorkspaceRoot(workspaceRoot, resolved.path)
+        : null;
+    if (relativePath === null) throw sessionFsUnavailable();
+    if (
+      !relativePath ||
+      relativePath === REMOTE_WORKSPACE_SESSION_STATE_PATH ||
+      relativePath.startsWith(`${REMOTE_WORKSPACE_SESSION_STATE_PATH}/`)
+    )
+      throw sessionFsUnavailable();
+    return relativePath;
+  };
   return {
     workspaceRoot,
     bindCaller(sessionId: string) {
@@ -65,22 +84,10 @@ export async function bindSessionFsOwner(
       closed = true;
     },
     async readBytes(sessionId: string, inputPath: string, bridgeCwd: string) {
-      if (closed || caller === undefined || sessionId !== caller) throw sessionFsUnavailable();
-      if (!inputPath || inputPath.includes("\0") || inputPath.split("/").includes(".."))
-        throw sessionFsUnavailable();
-      const resolved = resolveSessionFsPath(inputPath, workspaceRoot, bridgeCwd);
-      if (resolved.kind !== "workspace" || !resolved.path.startsWith(`${workspaceRoot}/`))
-        throw sessionFsUnavailable();
-      const relativePath = resolved.path.slice(workspaceRoot.length + 1);
-      if (
-        !relativePath ||
-        relativePath === REMOTE_WORKSPACE_SESSION_STATE_PATH ||
-        relativePath.startsWith(`${REMOTE_WORKSPACE_SESSION_STATE_PATH}/`)
-      )
-        throw sessionFsUnavailable();
+      const relativePath = workspaceRelative(sessionId, inputPath, bridgeCwd);
       const result = await withOwner(targetId, async (owner) => {
         if (closed || identity(owner) !== generation) throw sessionFsUnavailable();
-        const reply = await owner.readProofWorkspaceFile({
+        const reply = await owner.readSshOwnerWorkspaceFile({
           executionTargetId: targetId,
           workspaceRoot,
           relativePath,
@@ -99,6 +106,25 @@ export async function bindSessionFsOwner(
       )
         throw sessionFsUnavailable();
       return result.data;
+    },
+    /**
+     * ACP `fs/write_text_file` (W2 T-shell). Same caller, path and generation
+     * fences as reads; at most 512 KiB of UTF-8 through the owner's bounded
+     * write verb. Never retried: an ambiguous write surfaces as an error.
+     */
+    async writeText(sessionId: string, inputPath: string, bridgeCwd: string, content: string) {
+      const relativePath = workspaceRelative(sessionId, inputPath, bridgeCwd);
+      const contents = new TextEncoder().encode(content);
+      if (contents.byteLength > MAX_FILE_BYTES) throw sessionFsUnavailable();
+      await withOwner(targetId, async (owner) => {
+        if (closed || identity(owner) !== generation) throw sessionFsUnavailable();
+        await owner.writeSshOwnerWorkspaceFile({
+          executionTargetId: targetId,
+          workspaceRoot,
+          relativePath,
+          contents,
+        });
+      });
     },
   };
 }

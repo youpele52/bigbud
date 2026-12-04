@@ -1,7 +1,8 @@
 # Terminal crash containment and bounded failure plan
 
+> **Status: Implemented** (28 November 2026). Committed in `f8c6e9e37e0` (5 November 2026), including `apps/web/src/components/terminal/TerminalViewportErrorBoundary.tsx`. The manual checks listed below are not recorded.
+
 **Date:** 29 October, 2026
-**Status:** Implemented in the working tree (not committed); manual checks pending
 **Owner:** bigbud engineering (implementer agent)
 
 ## Summary
@@ -201,7 +202,7 @@ Manual checks for the user after implementation:
 
 ## Implementation Record
 
-**Implemented:** 29 October, 2026, in the working tree on `feature/computer-use`. Nothing was committed.
+**Implemented:** 29 October, 2026, in the working tree on `feature/computer-use`. It was committed later in `f8c6e9e37e0` (5 November 2026).
 
 ### Changes beyond the original plan text
 

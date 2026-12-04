@@ -1,8 +1,10 @@
 # Official Sign in with ChatGPT and ChatGPT Plan Usage Integration
 
+> **Status: Proposed — not started** (28 November 2026). There is no ChatGPT OAuth, token broker or plan usage code in `apps/server/src` or contracts. The plan was last reviewed and marked ready on 1 November 2026.
+
 **Date:** 11 October, 2026
 **Last reviewed:** 1 November, 2026
-**Status:** Proposed
+**Earlier status:** Proposed
 **Owner:** bigbud maintainers; implementation-planning agent
 **Readiness:** Ready for implementation. Fresh independent plan and security rereviews on 1 November verified all corrections and found no remaining substantive planning or security-design blockers. This verdict applies to the November revision, not merely the historical October plan. This task edits the plan only; implementation, native/live qualification and release remain future work.
 

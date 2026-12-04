@@ -36,6 +36,14 @@ pub fn run_supervisor_with(
         policy_loop::spawn(Arc::clone(&sessions), Arc::clone(runtime), options)?;
     }
     let subscribers = Arc::new(Mutex::new(HashMap::new()));
+    // Agent-hook status frames go to the PTY's current subscribers, like its output.
+    #[cfg(unix)]
+    {
+        let status_subscribers: super::Subscribers = Arc::clone(&subscribers);
+        crate::terminal_hook_remote::set_status_sink(Box::new(move |pty_id, frame| {
+            let _ = broadcast_response(&status_subscribers, pty_id, frame);
+        }));
+    }
     let watch_subscribers = Arc::new(Mutex::new(HashMap::new()));
     let watch_sink = Arc::clone(&watch_subscribers);
     let watchers = Arc::new(WorkspaceWatchRegistry::new(move |event| {

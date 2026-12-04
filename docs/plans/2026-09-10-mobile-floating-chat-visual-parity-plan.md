@@ -1,7 +1,9 @@
 # Mobile Floating Chat Visual Parity Plan
 
+> **Status: Implemented** (28 November 2026). The floating-style mobile header, drawer and composer, plus the `visual-parity.mjs` and `drawer-lifecycle.mjs` browser checks, landed in `629e906213` (13 September 2026). Layout was refined in `02d0e8ecf0`.
+
 **Date:** 10 September 2026  
-**Status:** Ready for implementation  
+**Earlier status:** Ready for implementation  
 **Document lifecycle:** Proposed  
 **Owner:** Planning agent; implementation owner unassigned
 

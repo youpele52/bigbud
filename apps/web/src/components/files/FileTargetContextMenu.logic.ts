@@ -1,3 +1,5 @@
+import { createPathCopyItems } from "./FileActionsMenu.shared";
+
 export type FileTargetMenuItemId =
   | "open-in-browser"
   | "open-in-file-viewer"
@@ -7,7 +9,9 @@ export type FileTargetMenuItemId =
   | "copy-path"
   | "capture-checkpoint"
   | "delete"
-  | "restore-checkpoint";
+  | "restore-checkpoint"
+  | "download"
+  | "save-to";
 
 export interface FileTargetMenuItem {
   readonly id: FileTargetMenuItemId;
@@ -27,10 +31,13 @@ export interface FileTargetMenuInput {
   readonly canUsePathCheckpoints: boolean;
   /** Undefined hides Delete (surfaces without delete support); null means enabled. */
   readonly deleteDisabledReason?: string | null | undefined;
+  readonly canDownload?: boolean;
+  readonly canSaveTo?: boolean;
+  readonly downloadDisabledReason?: string | undefined;
 }
 
 /**
- * Items grouped for dividers: open | copy | capture | destructive. Delete sits right before
+ * Items grouped for dividers: open | copy | transfer | capture | destructive. Delete sits right before
  * Restore path checkpoint so both destructive actions stay together. Empty groups are dropped.
  */
 export function buildFileTargetMenuGroups(
@@ -46,11 +53,15 @@ export function buildFileTargetMenuGroups(
   }
   if (input.canOpenExternally) open.push({ id: "open-externally", label: "Open externally" });
 
-  const copy: FileTargetMenuItem[] = [];
-  if (input.canCopyRelativePath) {
-    copy.push({ id: "copy-relative-path", label: "Copy relative path" });
+  const transfer: FileTargetMenuItem[] = [];
+  if (input.canDownload || input.downloadDisabledReason) {
+    transfer.push({
+      id: "download",
+      label: "Download",
+      ...(input.downloadDisabledReason ? { disabledReason: input.downloadDisabledReason } : {}),
+    });
+    if (input.canSaveTo ?? input.canDownload) transfer.push({ id: "save-to", label: "Save to" });
   }
-  if (input.canCopyPath) copy.push({ id: "copy-path", label: "Copy path" });
 
   const capture: FileTargetMenuItem[] = input.canUsePathCheckpoints
     ? [{ id: "capture-checkpoint", label: "Capture path checkpoint" }]
@@ -60,7 +71,7 @@ export function buildFileTargetMenuGroups(
   if (input.deleteDisabledReason !== undefined) {
     destructive.push({
       id: "delete",
-      label: "Delete…",
+      label: "Delete",
       destructive: true,
       ...(input.deleteDisabledReason ? { disabledReason: input.deleteDisabledReason } : {}),
     });
@@ -72,5 +83,7 @@ export function buildFileTargetMenuGroups(
       destructive: true,
     });
   }
-  return [open, copy, capture, destructive].filter((group) => group.length > 0);
+  return [open, createPathCopyItems(input), transfer, capture, destructive].filter(
+    (group) => group.length > 0,
+  );
 }

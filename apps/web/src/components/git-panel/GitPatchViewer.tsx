@@ -53,7 +53,7 @@ export function GitPatchViewer({
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto p-3">
+    <div className="min-h-0 flex-1 overflow-auto">
       <Virtualizer
         className="grid gap-3"
         config={{
@@ -69,7 +69,7 @@ export function GitPatchViewer({
               className="overflow-hidden"
               onClickCapture={(event) => {
                 if (!isDiffFileTitleClick(event)) return;
-                openRootFileInFilesPanel(workspaceRoot, filePath, executionTargetId);
+                openRootFileInFilesPanel(workspaceRoot, filePath, executionTargetId ?? "local");
               }}
             >
               <FileDiff

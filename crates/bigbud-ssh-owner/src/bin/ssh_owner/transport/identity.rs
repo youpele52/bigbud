@@ -31,6 +31,11 @@ impl IdentityFiles {
             .map(Self)
     }
 
+    /// The first `-i` path, as OpenSSH names it in a passphrase prompt.
+    pub(super) fn first_path(&self) -> Option<&Path> {
+        self.0.first().map(|identity| identity.path.as_path())
+    }
+
     pub(super) fn apply_to(&self, ssh: &mut Command) -> Result<(), ErrorCode> {
         for identity in &self.0 {
             identity.revalidate()?;
@@ -74,7 +79,13 @@ fn check(path: &Path) -> Result<(Stamp, Option<Stamp>), ErrorCode> {
     let mut parents = path.ancestors().skip(1);
     let parent =
         fs::symlink_metadata(parents.next().ok_or(UNSUPPORTED)?).map_err(|_| UNSUPPORTED)?;
-    if !parent.is_dir() || parent.uid() != uid || parent.mode() & 0o577 != 0o500 {
+    // U17: like OpenSSH, a readable `0755` `~/.ssh` is accepted; the key file
+    // itself stays private and no other user may write its directory.
+    if !parent.is_dir()
+        || parent.uid() != uid
+        || parent.mode() & 0o022 != 0
+        || parent.mode() & 0o500 != 0o500
+    {
         return Err(UNSUPPORTED);
     }
     // SSH reopens by path. Keep the containing tree outside other users'
@@ -91,6 +102,18 @@ fn check(path: &Path) -> Result<(Stamp, Option<Stamp>), ErrorCode> {
         }
     }
     let meta = fs::symlink_metadata(path).map_err(|_| UNSUPPORTED)?;
+    // U33: a `.pub` identity names the agent-held key; it is public but must
+    // still be the account's own file that no one else can rewrite.
+    if path.extension().is_some_and(|extension| extension == "pub") {
+        if !regular_owned(&meta, uid)
+            || meta.mode() & 0o7022 != 0
+            || meta.mode() & 0o400 == 0
+            || !(1..=MAX_IDENTITY_BYTES).contains(&meta.len())
+        {
+            return Err(UNSUPPORTED);
+        }
+        return Ok((Stamp::of(&meta), None));
+    }
     if !regular_owned(&meta, uid)
         || meta.mode() & 0o7077 != 0
         || meta.mode() & 0o400 == 0
@@ -145,7 +168,7 @@ fn macos_temp_alias(path: &Path) -> PathBuf {
     path.to_owned()
 }
 
-pub(super) fn literal_path(path: &Path) -> bool {
+pub(crate) fn literal_path(path: &Path) -> bool {
     // These paths go through OpenSSH's own config/token parser, not a shell.
     // Only literal fixture paths are supported; no glob, tilde, percent or env expansion.
     path.is_absolute()

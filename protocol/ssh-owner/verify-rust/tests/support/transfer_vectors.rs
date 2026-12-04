@@ -2,12 +2,12 @@ use std::collections::BTreeMap;
 
 use super::{assert_frame, reply, request, v1};
 use v1::{
-    ProofPackagedRsync, ProofTransferChildState, ProofTransferOperands, ProofTransferScope,
-    ProofTransferStream, ProofTransferStreamState, reply::Outcome, request::Operation,
+    PackagedRsync, TransferChildState, TransferOperands, TransferScope, TransferStream,
+    TransferStreamState, reply::Outcome, request::Operation,
 };
 
-fn scope(auth_mode: i32) -> ProofTransferScope {
-    ProofTransferScope {
+fn scope(auth_mode: i32) -> TransferScope {
+    TransferScope {
         transfer_id: vec![0x11; 32],
         target_id: "fixture-target".into(),
         target_generation: vec![4],
@@ -15,13 +15,8 @@ fn scope(auth_mode: i32) -> ProofTransferScope {
     }
 }
 
-fn operands(
-    source: &str,
-    destination: &str,
-    max_bytes: u64,
-    max_entries: u32,
-) -> ProofTransferOperands {
-    ProofTransferOperands {
+fn operands(source: &str, destination: &str, max_bytes: u64, max_entries: u32) -> TransferOperands {
+    TransferOperands {
         source: source.into(),
         destination: destination.into(),
         max_bytes,
@@ -37,7 +32,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
     for (name, payload) in [
         (
             "proof_transfer_stream",
-            request(Operation::ProofTransferStream(ProofTransferStream {
+            request(Operation::TransferStream(TransferStream {
                 scope: Some(scope(2)),
                 operands: Some(stream_operands),
                 launch_attempt: None,
@@ -45,7 +40,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         ),
         (
             "proof_packaged_rsync",
-            request(Operation::ProofPackagedRsync(ProofPackagedRsync {
+            request(Operation::PackagedRsync(PackagedRsync {
                 scope: Some(scope(1)),
                 operands: Some(rsync_operands),
                 launch_attempt: None,
@@ -53,25 +48,23 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         ),
         (
             "proof_transfer_stream_state_reply",
-            reply(Outcome::ProofTransferStreamState(
-                ProofTransferStreamState {
-                    lease: vec![0x22; 32],
-                    sequence: 7,
-                    credits: 4096,
-                    sent: 48,
-                    received: 48,
-                    write_closed: true,
-                    peer_closed: true,
-                    cancelled: false,
-                    exited: true,
-                    exit_code: Some(0),
-                    exit_signal: None,
-                },
-            )),
+            reply(Outcome::ProofTransferStreamState(TransferStreamState {
+                lease: vec![0x22; 32],
+                sequence: 7,
+                credits: 4096,
+                sent: 48,
+                received: 48,
+                write_closed: true,
+                peer_closed: true,
+                cancelled: false,
+                exited: true,
+                exit_code: Some(0),
+                exit_signal: None,
+            })),
         ),
         (
             "proof_transfer_child_state_reply",
-            reply(Outcome::ProofTransferChildState(ProofTransferChildState {
+            reply(Outcome::ProofTransferChildState(TransferChildState {
                 lease: vec![0x33; 32],
                 exited: true,
                 exit_code: Some(3),

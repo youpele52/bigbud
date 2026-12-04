@@ -26,6 +26,7 @@ import { useStore } from "../../stores/main";
 import { useUiStateStore } from "../../stores/ui";
 import type { Project } from "../../models/types";
 import { ProjectLocationIcon } from "../project/ProjectLocationIcon";
+import { ProjectCatalogLoadMore } from "../project/ProjectCatalogMenuItems";
 import { BranchToolbarProjectSubmenu } from "./BranchToolbarProjectMenu.projectSubmenu";
 
 interface BranchToolbarProjectMenuProps {
@@ -147,6 +148,8 @@ export default function BranchToolbarProjectMenu({
         )}
 
         <MenuGroup>
+          <ProjectCatalogLoadMore scope="local" />
+          <ProjectCatalogLoadMore scope="remote" />
           <MenuSeparator />
           <MenuItem onClick={startSidebarAddProjectFlow} inset className="sm:text-sm">
             <FolderPlusIcon className="size-3 opacity-60" />

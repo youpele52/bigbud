@@ -14,8 +14,8 @@ describe("FileActionsMenu.shared", () => {
     ).toEqual([
       { id: "select-all", label: "Select All" },
       { id: "open-externally", label: "Open externally" },
-      { id: "copy-relative-path", label: "Copy relative path" },
       { id: "copy-path", label: "Copy path" },
+      { id: "copy-relative-path", label: "Copy relative path" },
     ]);
   });
 

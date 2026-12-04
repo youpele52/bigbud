@@ -39,6 +39,7 @@ export function promptRemoteTargetAuth(input: RemoteTargetAccessInput): boolean 
     onVerified: input.onVerified ?? (() => undefined),
     authMode: check.authMode,
     promptLabel: check.promptLabel,
+    promptDetails: check.details ?? null,
   });
   if (!opened) {
     toastManager.add({

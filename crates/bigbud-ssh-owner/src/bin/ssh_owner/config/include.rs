@@ -2,7 +2,7 @@ use super::diagnostic::{ConfigDiagnostic, ConfigFailure, Directive, SourceClass}
 use super::fixture_fs::{Directory, DirectoryChild};
 use super::paths::{auth_byte, include_path};
 use super::source::{FileId, FileVersion, Scope};
-use super::syntax::{Tokens, host_matches, match_stanza, wildcard};
+use super::syntax::{Tokens, host_matches, wildcard};
 use super::{ErrorCode, RouteFacts, Settings, UNSUPPORTED};
 use std::ffi::{CStr, CString, OsStr};
 use std::os::unix::ffi::OsStrExt;
@@ -14,6 +14,9 @@ const MAX_DEPTH: usize = 16;
 const MAX_FILES: usize = 64;
 pub(super) const MAX_INCLUDE_DEPTH: usize = MAX_DEPTH;
 pub(super) const MAX_INCLUDE_FILES: usize = MAX_FILES;
+#[path = "include.gate.rs"]
+mod gate;
+
 const MAX_GLOB_WORK: usize = 65_536;
 
 #[derive(Default, PartialEq, Eq)]
@@ -48,11 +51,10 @@ pub(super) fn evaluate(
         stack: Vec::new(),
         work: MAX_GLOB_WORK,
     };
-    evaluation.read(user, Path::new(user.config_name()?), true)?;
+    evaluation.read(user, &user.config_name()?, true)?;
     if let Some(system) = system {
-        evaluation.read(system, Path::new(system.config_name()?), false)?;
+        evaluation.read(system, &system.config_name()?, false)?;
     }
-    #[cfg(any(test, target_os = "linux"))]
     super::jump::check_proxy_conflict(&evaluation.settings)?;
     Ok((evaluation.settings, evaluation.sources))
 }
@@ -127,15 +129,10 @@ impl Evaluation<'_> {
             match directive {
                 Directive::Host => active = host_matches(&mut args, self.alias).map_err(reject)?,
                 Directive::Match => {
-                    let route = self.settings.route(self.alias, self.facts);
-                    active = match_stanza(
-                        &mut args,
-                        route.host,
-                        self.alias,
-                        route.user,
-                        self.facts.local_user(),
-                    )
-                    .map_err(reject)?;
+                    active = self
+                        .match_active(&mut args)
+                        .map_err(|code| self.refuse(directive, code))
+                        .map_err(reject)?;
                 }
                 Directive::Include if active => {
                     let user_source =
@@ -143,9 +140,15 @@ impl Evaluation<'_> {
                     self.read_include(scope, args, user_source)
                         .map_err(|failure| failure.at(diagnostic))?;
                 }
+                // U17: a keyword OpenSSH would itself ignore under IgnoreUnknown.
+                Directive::Unknown if active && self.settings.ignore_unknown.ignores(line) => {}
                 _ if active => self
                     .settings
-                    .apply_directive(diagnostic, &mut args, self.alias, self.facts)?,
+                    .apply_directive(diagnostic, &mut args, self.alias, self.facts)
+                    .map_err(|mut failure| {
+                        failure.code = self.refuse(directive, failure.code);
+                        failure
+                    })?,
                 _ => {}
             }
         }
@@ -268,7 +271,7 @@ impl Expansion<'_> {
                 return Err(UNSUPPORTED);
             }
         } else {
-            match directory.child(name, self.scope.uid())? {
+            match directory.child(name, self.scope.uid(), self.scope.openssh())? {
                 DirectoryChild::Directory(child) => self.walk(&child, tail, prefix)?,
                 // A regular file cannot contain a matching suffix. Never open it.
                 DirectoryChild::RegularFile if self.has_glob => {}

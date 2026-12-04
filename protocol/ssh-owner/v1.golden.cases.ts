@@ -1,5 +1,8 @@
 import { bytes, type Message } from "./v1.golden.codec.ts";
 import { workspaceGitCases } from "./v1.golden.git.ts";
+import { workspacePatchWireCases } from "./v1.golden.workspacePatch.ts";
+import { terminalHookRelayWireCases } from "./v1.golden.terminalHookRelay.ts";
+import { workspaceReadWireCases } from "./v1.golden.workspaceRead.ts";
 import { providerCases, relayOpenCase } from "./v1.golden.relay.ts";
 import { controlCases } from "./v1.golden.control.ts";
 import { errorCases } from "./v1.golden.errors.ts";
@@ -7,6 +10,7 @@ import { shellWireCases } from "./v1.golden.shell.ts";
 import { agentActionWireCases } from "./v1.golden.agentAction.ts";
 import { terminalWireCases } from "./v1.golden.terminal.ts";
 import { transferWireCases } from "./v1.golden.transfer.ts";
+import { productionLeaseWireCases } from "./v1.golden.production.ts";
 
 export const UNKNOWN_SENTINEL = 127;
 const correlation: Message = [
@@ -21,6 +25,24 @@ export const reply = (tag: number, outcome: Message): Message => [
   [4, [...correlation, [tag, outcome]]],
 ];
 const list = (path?: string): Message => (path === undefined ? [] : [[1, path]]);
+
+/** W3.7 additive target descriptor; no credential material or raw config text. */
+export const targetDescriptor: Message = [
+  [1, "ssh:host=a"],
+  [2, 2],
+  [3, "127.0.0.1"],
+  [4, 2222],
+  [5, "tester"],
+  [6, 1],
+  [7, "/home/fixture/.ssh/id_ed25519"],
+  [8, "fixture-host"],
+  [9, "/home/fixture/.ssh/known_hosts"],
+];
+/** The descriptor names its own target, so the envelope carries no generation. */
+const descriptorCorrelation: Message = [
+  [1, bytes("0180ff")],
+  [2, bytes("002a")],
+];
 export const challenge = (value = "00feff"): Message => [[1, bytes(value)]];
 export const pickerPath = "~/café/資料";
 const sequence = (first: number) => Buffer.from(Array.from({ length: 32 }, (_, i) => first + i));
@@ -35,6 +57,7 @@ export const wireCases: Record<string, Message> = {
   ...agentActionWireCases(request, reply),
   ...terminalWireCases(request, reply),
   ...transferWireCases(request, reply),
+  ...productionLeaseWireCases(request, reply),
   hello: [
     [
       1,
@@ -59,6 +82,51 @@ export const wireCases: Record<string, Message> = {
       [
         [1, 1],
         [3, bytes("002a")],
+        [6, bytes("0061ff")],
+      ],
+    ],
+  ],
+  // W3.7: a production owner has no pinned target and reports no generation.
+  hello_accepted_multi_target: [
+    [
+      2,
+      [
+        [1, 1],
+        [3, bytes("002a")],
+        [6, bytes("0061ff")],
+        [7, true],
+      ],
+    ],
+  ],
+  // A production owner acknowledged the exact restart reconciliation round.
+  hello_accepted_reconciled: [
+    [
+      2,
+      [
+        [1, 1],
+        [3, bytes("002a")],
+        [6, bytes("0061ff")],
+        [7, true],
+        [8, true],
+        [9, sequence(32)],
+        [10, sequence(64)],
+        [11, 1],
+        [12, 1],
+      ],
+    ],
+  ],
+  // A refused retirement row keeps admission closed with a typed code (31).
+  hello_accepted_reconciliation_refused: [
+    [
+      2,
+      [
+        [1, 1],
+        [3, bytes("002a")],
+        [6, bytes("0061ff")],
+        [7, true],
+        [9, sequence(32)],
+        [10, sequence(64)],
+        [13, 31],
       ],
     ],
   ],
@@ -79,6 +147,18 @@ export const wireCases: Record<string, Message> = {
       [
         [1, attachHello],
         [2, bytes("4d37008410d3ce6598d07a89f42a18172795ab30d2ab8ae7d46cd86a2e2563f4")],
+      ],
+    ],
+  ],
+  target_descriptor_request: [
+    [
+      3,
+      [
+        ...descriptorCorrelation,
+        [4, "ssh:host=a"],
+        [5, bytes("8000")],
+        [6, targetDescriptor],
+        [10, []],
       ],
     ],
   ],
@@ -236,17 +316,9 @@ export const wireCases: Record<string, Message> = {
     [1, "/fixture/root"],
     [2, "folder with space"],
   ]),
-  proof_directory_result: reply(16, [
-    [
-      1,
-      [
-        [1, "hidden"],
-        [2, true],
-      ],
-    ],
-    [1, [[1, "name\twith-tab"]]],
-    [2, true],
-  ]),
+  ...workspaceReadWireCases(request, reply),
+  ...workspacePatchWireCases(request, reply),
+  ...terminalHookRelayWireCases(request, reply),
   // Empty operands keep these vectors purely syntactic; semantic admission is owner-tested.
   proof_workspace_guarded_write_begin: request(55, []),
   proof_workspace_guarded_write_chunk: request(56, []),

@@ -11,17 +11,17 @@ import {
 } from "./remoteAgentArtifact.ts";
 import { installRemoteAgentArtifact, type RemoteAgentInstallPaths } from "./remoteAgentInstall.ts";
 import { openRemoteAgentControl, type RemoteAgentControl } from "./remoteAgentControl.ts";
-import {
-  RemoteAgentStageDefinitiveError,
-  stageRemoteAgentBuild,
-} from "./remoteAgentInstall.stage.ts";
+import { stageRemoteAgentBuild } from "./remoteAgentInstall.stage.ts";
 import { cleanupRemoteAgentBuilds } from "./remoteAgentInstall.cleanup.ts";
 import { prepareRemoteAgentInstallCapacity } from "./remoteAgentInstall.capacity.ts";
 import { remoteAgentRuntimeSummary } from "./remoteAgentStatus.ts";
 import { buildRemoteAgentIdentityProbeCommand } from "./remoteAgentConnection.ts";
 import { probeRemoteAgentPlatform, type RemoteAgentPlatformInfo } from "./remoteAgentPlatform.ts";
-import { runSshCommand, type RunSshCommandInput } from "../ssh/sshProcess.ts";
-import { parseRemoteAgentCheckOutput, remoteAgentIdentityMatches } from "./remoteAgentIdentity.ts";
+import { SshOwnerRequiredError } from "../ssh/sshOwnerRequired.ts";
+import type { RemoteAgentCommandRunner } from "./remoteAgentCommand.types.ts";
+import { assertInstalledRemoteAgentCheck } from "./remoteAgentInstallManager.verify.ts";
+import { makeOwnerRemoteAgentInstallDependencies } from "./remoteAgentControl.owner.install.ts";
+import { remoteAgentOwnerSelection } from "./remoteAgentControl.selection.ts";
 import { downloadRemoteAgentArtifact } from "./remoteAgentArtifactDownload.ts";
 import {
   RemoteAgentRemoteCommandError,
@@ -41,14 +41,8 @@ import {
   type RemoteAgentTerminalOwnerList,
 } from "./remoteAgentInstall.remove.ts";
 
-export class RemoteAgentInstallManagerError extends Error {
-  readonly _tag = "RemoteAgentInstallManagerError";
-
-  constructor(message: string) {
-    super(message);
-    this.name = "RemoteAgentInstallManagerError";
-  }
-}
+import { RemoteAgentInstallManagerError } from "./remoteAgentInstallManager.verify.ts";
+export { RemoteAgentInstallManagerError };
 
 export interface RemoteAgentInstallSource {
   readonly manifest: RemoteAgentArtifactManifest;
@@ -99,7 +93,7 @@ interface RemoteAgentInstallManagerDependencies {
     readonly skipSignatureVerification?: boolean;
     readonly reservationId?: string;
   }) => Promise<RemoteAgentInstallPaths>;
-  readonly runRemoteCommand: (input: RunSshCommandInput) => Promise<unknown>;
+  readonly runRemoteCommand: RemoteAgentCommandRunner;
   readonly probePlacedArtifact: (
     executionTargetId: string,
     artifact: RemoteAgentArtifact,
@@ -126,8 +120,12 @@ interface RemoteAgentInstallManagerDependencies {
   readonly resumeRemoval?: (control: RemoteAgentControl) => Promise<boolean>;
 }
 
+const refuseRemoteCommand: RemoteAgentCommandRunner = async () => {
+  throw new SshOwnerRequiredError();
+};
+
 function defaultDependencies(
-  runRemoteCommand: (input: RunSshCommandInput) => Promise<unknown>,
+  runRemoteCommand: RemoteAgentCommandRunner,
 ): RemoteAgentInstallManagerDependencies {
   return {
     openControl: (executionTargetId) => openRemoteAgentControl(executionTargetId, runRemoteCommand),
@@ -153,24 +151,7 @@ function defaultDependencies(
         timeoutMs: 30_000,
         maxBufferBytes: 64 * 1024,
       });
-      try {
-        const identity = parseRemoteAgentCheckOutput(stdout);
-        const architecture = input.targetTriple.startsWith("aarch64") ? "aarch64" : "x86_64";
-        if (
-          !remoteAgentIdentityMatches(identity, input) ||
-          identity.operatingSystem !== "linux" ||
-          identity.architecture !== architecture
-        ) {
-          throw new RemoteAgentInstallManagerError(
-            "Installed remote agent candidate returned an invalid handshake.",
-          );
-        }
-      } catch (cause) {
-        throw new RemoteAgentStageDefinitiveError(
-          "Installed remote agent candidate returned an invalid check.",
-          { cause },
-        );
-      }
+      assertInstalledRemoteAgentCheck(stdout, input);
     },
   };
 }
@@ -178,8 +159,12 @@ function defaultDependencies(
 export function makeRemoteAgentInstallManager(
   overrides: Partial<RemoteAgentInstallManagerDependencies> = {},
 ) {
+  // U25: every remote step routes through the live SSH owner. A step the owner does not
+  // serve is refused; `runRemoteCommand` is only the injected command seam.
+  const owner = overrides.runRemoteCommand ? undefined : remoteAgentOwnerSelection();
   const dependencies = {
-    ...defaultDependencies(overrides.runRemoteCommand ?? runSshCommand),
+    ...defaultDependencies(overrides.runRemoteCommand ?? refuseRemoteCommand),
+    ...(owner ? makeOwnerRemoteAgentInstallDependencies(owner) : {}),
     ...overrides,
   };
   const installTails = new Map<string, Promise<void>>();

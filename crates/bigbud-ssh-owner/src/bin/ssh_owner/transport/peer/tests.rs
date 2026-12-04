@@ -13,6 +13,21 @@ const HOST_FP: &str = "SHA256:kmYcvdi2GkPeWxB6XLjrZB8JHsy2Hm8luHMFp9GMvqk";
 const GRANT_FP: &str = "sha256:92661cbdd8b61a43de5b107a5cb8eb641f091eccb61e6f25b87305a7d18cbea9";
 static SERIAL: AtomicU64 = AtomicU64::new(0);
 
+impl Transport {
+    /// The checked base plus the fixed trigger, as the production peer relay
+    /// command uses it (the dev-only `pinned_peer_ssh` verb is retired).
+    fn pinned_peer_ssh(
+        &self,
+        expected_host_fingerprint: &str,
+        expected_coordinator_fingerprint: &str,
+    ) -> Result<PinnedSsh, ErrorCode> {
+        let mut pinned =
+            self.peer_ssh_base(expected_host_fingerprint, expected_coordinator_fingerprint)?;
+        pinned.command.args(["--", &self.host, PEER_TRIGGER]);
+        Ok(pinned)
+    }
+}
+
 struct Fixture(PathBuf);
 
 impl Fixture {
@@ -88,6 +103,7 @@ impl Fixture {
             system_config: None,
             workspace_root: None,
             dev_interactive_terminal: false,
+            host_identity: Default::default(),
         }
     }
 }

@@ -1,7 +1,9 @@
 # Remote project Reconnect with remote-service restart
 
+> **Status: Implemented** (28 November 2026). The `server.restartRemoteAgent` contract, durable restart records and the sidebar Reconnect action landed in `3a5fa9fbd9` (9 September 2026), with a follow-up in `81bee484d5`.
+
 **Date:** 7 September, 2026  
-**Status:** Ready for implementation — revalidate the implementation baseline before editing  
+**Earlier status:** Ready for implementation — revalidate the implementation baseline before editing  
 **Owner:** implementing agent  
 **Created:** 2026-09-07 17:52:08 SAST (UTC+02:00)  
 **Last modified:** 2026-09-07 17:52:08 SAST (UTC+02:00)  

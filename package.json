@@ -82,7 +82,7 @@
     "@types/node": "catalog:",
     "oxfmt": "^0.40.0",
     "oxlint": "^1.55.0",
-    "turbo": "2.11.5",
+    "turbo": "2.11.13",
     "vitest": "catalog:"
   },
   "overrides": {
@@ -101,7 +101,9 @@
     ]
   },
   "patchedDependencies": {
-    "effect@4.0.0-beta.43": "patches/effect@4.0.0-beta.43.patch"
+    "effect@4.0.0-beta.43": "patches/effect@4.0.0-beta.43.patch",
+    "@effect/platform-bun@4.0.0-beta.43": "patches/@effect%2Fplatform-bun@4.0.0-beta.43.patch",
+    "@effect/platform-node@4.0.0-beta.43": "patches/@effect%2Fplatform-node@4.0.0-beta.43.patch"
   },
   "trustedDependencies": [
     "electron",

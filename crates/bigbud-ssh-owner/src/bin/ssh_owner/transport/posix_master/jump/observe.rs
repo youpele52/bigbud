@@ -2,6 +2,7 @@
 //! fixed lookup child records only the presented Ed25519 key and returns no
 //! known-host records. Strict host verification therefore stops before auth.
 
+use super::super::launch::validate_fixture_for_auth;
 use super::*;
 use crate::transport::host_key;
 use std::{
@@ -42,7 +43,9 @@ impl Route {
                         .admit(prior, self.generation)?
                         .connect(prior, deadline)?;
                     let endpoint = SocketAddr::new(pending.config.host, pending.config.port);
-                    Some(session::forward::open_forward(control, endpoint, deadline)?)
+                    Some(session::forward::open_forward(
+                        control, endpoint, deadline, false,
+                    )?)
                 }
                 (None, None) => None,
                 _ => return Err(UNAVAILABLE),

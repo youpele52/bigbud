@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { slots } from "./catalog.ts";
 import { fixtures } from "./check.fixture.ts";
 import { checkMatrix } from "./check.ts";
 
@@ -39,7 +40,8 @@ describe("matrix claim coverage", () => {
         "V-E.linux.arm64.electron-dev",
         "V-B.darwin.arm64.bun-dev",
         "N.linux.arm64.node-web",
-        "N.win32.arm64.node-desktop.win11",
+        "N.win32.x64.node-desktop.win11",
+        "N.no-win32-arm64-standalone",
         "R.linux.arm64.signed-gnu-graph",
         "R.non-linux",
         "N.linux-musl",
@@ -50,7 +52,8 @@ describe("matrix claim coverage", () => {
   it.each([
     win10,
     win11,
-    "N.win32.arm64.node-desktop.win11",
+    "N.win32.x64.node-desktop.win10-22h2",
+    "N.no-win32-arm64-standalone",
     "N.linux.arm64.node-web",
     "R.linux.arm64.signed-gnu-graph",
     "V-E.linux.arm64.electron-dev",
@@ -218,6 +221,28 @@ describe("matrix claim coverage", () => {
     expect(() => check(f)).toThrow(/scope-exclusion: mismatched/);
     dev.claims[0]!.decision = "synthetic-dev-decision";
     expect(check(f).status).toBe("matrix-claim-coverage-conforms");
+  });
+
+  it("records per-cell N code signing and requires an unsigned-release decision for Windows x64", () => {
+    const signing = Object.fromEntries(
+      slots.filter((slot) => slot.profile === "N" && slot.os).map((s) => [s.id, s.codeSignature]),
+    );
+    expect(signing["N.win32.x64.node-web.win10-22h2"]).toBe("unsigned");
+    expect(signing["N.win32.x64.node-desktop.win11"]).toBe("unsigned");
+    expect(signing["N.darwin.arm64.node-web"]).toBe("developer-id-notarized");
+    expect(signing["N.linux.x64.node-desktop"]).toBe("none");
+    expect(slots.find((slot) => slot.id === win10)?.codeSignature).toBeNull();
+
+    const f = fixtures();
+    const provenance = report(f, "N.win32.x64.node-web.win11").claims.find(
+      (item) => item.lane === "provenance",
+    )!;
+    provenance.decision = null;
+    expect(() => check(f)).toThrow(/provenance: mismatched/);
+    provenance.decision = "synthetic-signing-decision";
+    report(f, "N.darwin.x64.node-web").claims.find((item) => item.lane === "provenance")!.decision =
+      "signed-cells-take-no-decision";
+    expect(() => check(f)).toThrow(/provenance: mismatched/);
   });
 
   it("rejects missing or duplicate cells, duplicate/reused references and unrelated claims", () => {

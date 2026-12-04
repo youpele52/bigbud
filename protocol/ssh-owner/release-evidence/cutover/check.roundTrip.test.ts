@@ -41,49 +41,85 @@ describe("offline A/B round-trip evidence continuity", () => {
     f.evidence.scopeReview = "other-review";
     expect(() => check(f)).toThrow(/matrix scope review/);
     f.evidence.scopeReview = f.matrix.scopeReview;
-    f.evidence.capture.fenceContinuous = false;
+    f.evidence.capture.complete = false;
     expect(() => check(f)).toThrow(/one continuous round-trip capture/);
-    f.evidence.capture.fenceContinuous = true;
+    f.evidence.capture.complete = true;
     f.evidence.capture.otherBStarts = 1;
     expect(() => check(f)).toThrow(/unaccounted A\/B starts/);
   });
 
   const splices: Array<[string, (f: Fixture) => void, RegExp]> = [
-    ["another profile instance", ({ evidence }) => {
-      evidence.rollback.profileInstance = "other-profile";
-    }, /Profile, DB instance/],
-    ["an internally consistent copied DB", (f) => {
-      for (const { db } of rollbackSnapshots(f)) db.instance = "copied-db";
-    }, /Profile, DB instance/],
-    ["a separately acquired release fence", (f) => {
-      for (const snapshot of rollbackSnapshots(f)) snapshot.fence = "different-fence";
-    }, /release fence/],
-    ["different migration bytes under the same schema numbers", (f) => {
-      const { plan, observations } = f.evidence.rollback;
-      for (const metadata of [plan.metadata, observations.a.metadata, observations.b.metadata, ...rollbackSnapshots(f).map(({ db }) => db.metadata)]) {
-        metadata.migrationSha256 = hash("9");
-      }
-    }, /schema\/migration identity/],
-    ["an overlapping rollback", ({ evidence }) => {
-      evidence.rollback.observations.before.seq = 29;
-    }, /after the forward capture/],
-    ["a reused recorder position at the join", ({ evidence }) => {
-      evidence.rollback.observations.before.seq = 30;
-    }, /after the forward capture/],
-    ["another B owner lifetime with the correct image", ({ evidence }) => {
-      const { before, exit } = evidence.rollback.observations.retirements[1]!;
-      before.instance = exit.instance = "replacement-owner";
-    }, /Process lifetimes/],
-    ["another B writer lifetime with the correct image", ({ evidence }) => {
-      const { before, drained, retirements } = evidence.rollback.observations;
-      before.db.holders = drained.db.holders = ["replacement-writer"];
-      retirements[0]!.before.instance = retirements[0]!.exit.instance = "replacement-writer";
-    }, /Process lifetimes/],
-    ["an already retired A lifetime reopening the DB", ({ evidence }) => {
-      const { aStart, aOpen } = evidence.rollback.observations;
-      aStart.process.instance = evidence.forward.observations.retirements[0]!.exit.instance;
-      aOpen.db.holders = [aStart.process.instance];
-    }, /Process lifetimes/],
+    [
+      "another profile instance",
+      ({ evidence }) => {
+        evidence.rollback.profileInstance = "other-profile";
+      },
+      /Profile, DB instance/,
+    ],
+    [
+      "an internally consistent copied DB",
+      (f) => {
+        for (const { db } of rollbackSnapshots(f)) db.instance = "copied-db";
+      },
+      /Profile, DB instance/,
+    ],
+    [
+      "different migration bytes under the same schema numbers",
+      (f) => {
+        const { plan, observations } = f.evidence.rollback;
+        for (const metadata of [
+          plan.metadata,
+          observations.a.metadata,
+          observations.b.metadata,
+          ...rollbackSnapshots(f).map(({ db }) => db.metadata),
+        ]) {
+          metadata.migrationSha256 = hash("9");
+        }
+      },
+      /schema\/migration identity/,
+    ],
+    [
+      "an overlapping rollback",
+      ({ evidence }) => {
+        evidence.rollback.observations.before.seq = 29;
+      },
+      /after the forward capture/,
+    ],
+    [
+      "a reused recorder position at the join",
+      ({ evidence }) => {
+        evidence.rollback.observations.before.seq = 30;
+      },
+      /after the forward capture/,
+    ],
+    [
+      "another B owner lifetime with the correct image",
+      ({ evidence }) => {
+        const { before, exit } = evidence.rollback.observations.retirements[1]!;
+        before.instance = exit.instance = "replacement-owner";
+      },
+      /Process lifetimes/,
+    ],
+    [
+      "another B writer lifetime with the correct image holding the lock",
+      ({ evidence }) => {
+        const { before, drained, retirements } = evidence.rollback.observations;
+        before.db.holders = drained.db.holders = ["replacement-writer"];
+        before.lock = drained.lock = "replacement-writer";
+        retirements[0]!.before.instance = retirements[0]!.exit.instance = "replacement-writer";
+      },
+      /state-dir lock holder/,
+    ],
+    [
+      "an already retired A lifetime reopening the DB",
+      ({ evidence }) => {
+        const { aStart, aOpen } = evidence.rollback.observations;
+        aStart.process.instance = evidence.forward.observations.retirements[0]!.exit.instance;
+        aOpen.db.holders = [aStart.process.instance];
+        aOpen.lock = aStart.process.instance;
+      },
+      /Process lifetimes/,
+    ],
   ];
   it.each(splices)("rejects %s even when both standalone checkers pass", (_name, change, error) => {
     const f = fixture();
@@ -94,7 +130,7 @@ describe("offline A/B round-trip evidence continuity", () => {
     expect(() => check(f)).toThrow(error);
   });
 
-  it("still requires forward v2 refusals and rollback DB consistency", () => {
+  it("still requires forward v3 refusals and rollback DB consistency", () => {
     const missingRefusal = fixture();
     missingRefusal.evidence.forward.observations.relaunches.pop();
     expect(() => check(missingRefusal)).toThrow(/Missing legacy relaunch observations/);

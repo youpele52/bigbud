@@ -49,7 +49,6 @@ impl ResolvedConfig {
         if let Some(connector) = &self.connector {
             field(&mut out, 11, connector.descriptor_operand());
         }
-        #[cfg(any(test, target_os = "linux"))]
         for hop in self.jump.iter().flat_map(|route| route.value.iter()) {
             hop.write_descriptor(&mut |bytes| field(&mut out, 10, bytes));
         }

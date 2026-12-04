@@ -2,6 +2,9 @@ use super::diagnostic::Directive;
 use super::{ErrorCode, UNSUPPORTED};
 
 const MAX_LINE: usize = 4096;
+
+/// U27 step 4: runs one approved `Match exec` command and reports its result.
+pub(super) type ExecPredicate<'a> = &'a dyn Fn(&str) -> Result<bool, ErrorCode>;
 const MAX_PATTERNS: usize = 64;
 
 #[derive(Clone, Copy)]
@@ -79,7 +82,7 @@ fn trim_space(value: &str) -> &str {
 
 // The same restricted alphabet is safe for the structured user and OpenSSH
 // HostKeyAlias option and cannot be confused with patterned known-hosts names.
-pub(super) fn safe_token(value: &str, max: usize) -> bool {
+pub(crate) fn safe_token(value: &str, max: usize) -> bool {
     !value.is_empty()
         && value.len() <= max
         && value.bytes().all(token_byte)
@@ -108,6 +111,7 @@ pub(super) fn match_stanza(
     alias: &str,
     user: Option<&str>,
     local_user: Option<&str>,
+    exec: Option<ExecPredicate<'_>>,
 ) -> Result<bool, ErrorCode> {
     let mut condition = args.next()?.ok_or(UNSUPPORTED)?;
     if condition.eq_ignore_ascii_case("all") {
@@ -128,7 +132,12 @@ pub(super) fn match_stanza(
             "localuser" => Some((local_user, PatternSubject::User)),
             // OpenSSH evaluates conditions in order. An earlier false predicate
             // prevents exec; a later false predicate does not make it safe.
-            "exec" if active => return Err(UNSUPPORTED),
+            // U27 step 4: only an approved command runs (production gate).
+            "exec" if active => {
+                let run = exec.ok_or(UNSUPPORTED)?;
+                active &= run(argument)? != negated;
+                None
+            }
             "exec" => None,
             _ => return Err(UNSUPPORTED),
         };

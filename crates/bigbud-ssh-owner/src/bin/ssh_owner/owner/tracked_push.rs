@@ -1,7 +1,5 @@
 use super::{Outcome, Owner};
-use crate::v1::{
-    ProofGitTrackedPush, ProofGitTrackedPushReceipt, ProofGitTrackedPushStatus as Status,
-};
+use crate::v1::{GitTrackedPush, GitTrackedPushReceipt, ProofGitTrackedPushStatus as Status};
 
 #[cfg(target_os = "linux")]
 use crate::{
@@ -110,11 +108,7 @@ fn token_hex(token: &[u8]) -> String {
 }
 
 #[cfg(target_os = "linux")]
-fn request(
-    raw: ProofGitTrackedPush,
-    target: &str,
-    generation: Token,
-) -> Option<TrackedPushRequest> {
+fn request(raw: GitTrackedPush, target: &str, generation: Token) -> Option<TrackedPushRequest> {
     let repository = raw.repository?;
     let destination = raw.destination?;
     if destination.execution_target_id != target || destination.target_generation != generation {
@@ -147,7 +141,7 @@ fn request(
 }
 
 impl Owner {
-    pub(super) fn receive_tracked_push(&mut self, raw: ProofGitTrackedPush) -> Outcome {
+    pub(super) fn receive_tracked_push(&mut self, raw: GitTrackedPush) -> Outcome {
         let status = Status::DeniedBeforeDispatch;
         #[cfg(target_os = "linux")]
         let status = match (
@@ -156,7 +150,12 @@ impl Owner {
         ) {
             (Some(state), Some(request)) => {
                 match state.connector.run(&request, |binding, deadline| {
-                    state.launcher.launch(&self.transport, binding, deadline)
+                    state.launcher.launch(
+                        super::present(&self.transport)
+                            .map_err(|_| io::Error::from(io::ErrorKind::NotFound))?,
+                        binding,
+                        deadline,
+                    )
                 }) {
                     TrackedPushResult::DeniedBeforeDispatch => status,
                     TrackedPushResult::Finished(receipt) => match receipt {
@@ -171,7 +170,7 @@ impl Owner {
         };
         #[cfg(not(target_os = "linux"))]
         let _ = raw;
-        Outcome::ProofGitTrackedPush(ProofGitTrackedPushReceipt {
+        Outcome::ProofGitTrackedPush(GitTrackedPushReceipt {
             status: status.into(),
         })
     }

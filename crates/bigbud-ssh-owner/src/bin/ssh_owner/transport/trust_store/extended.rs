@@ -1,5 +1,6 @@
 //! Ordered trust sources for the scoped config path. A matching unsupported
 //! or revoked policy is a refusal, never permission to enroll a different key.
+use super::super::host_key;
 use super::{ErrorCode, HostKey, Pin, READ_ONLY, check_directory, hashed, options};
 use crate::config::HostVerification;
 use sha2::{Digest, Sha256};
@@ -54,15 +55,22 @@ fn inspect(
     first_file: Option<&File>,
     verification: HostVerification,
 ) -> Result<Inspection, ErrorCode> {
-    if paths.is_empty() || paths.len() > MAX_SOURCES {
+    let Some(first) = paths.first() else {
+        return Err(ErrorCode::ConfigUnsupported);
+    };
+    if paths.len() > MAX_SOURCES {
         return Err(ErrorCode::ConfigUnsupported);
     }
+    // The matcher stages its single validated record beside the first source,
+    // which is the only file this path ever appends to.
+    let directory = check_directory(first)?;
     let mut selection = Selection {
         label,
         pin: None,
         hashes: 0,
         deadline,
         verification,
+        directory,
     };
     let mut digest = Sha256::new();
     for (index, path) in paths.iter().enumerate() {
@@ -190,6 +198,7 @@ struct Selection<'a> {
     hashes: usize,
     deadline: Instant,
     verification: HostVerification,
+    directory: &'a Path,
 }
 
 impl Selection<'_> {
@@ -227,8 +236,15 @@ impl Selection<'_> {
             };
             let kind = fields.next().ok_or(CHANGED)?;
             let key = fields.next().ok_or(CHANGED)?;
-            if kind != "ssh-ed25519" {
+            // U23: a CA may be ed25519, ECDSA or RSA; RSA CA signatures are
+            // limited to SHA-2 by the launch. DSA or unknown CAs are refused.
+            if ca && !host_key::accepted_type(kind) {
                 return Err(ErrorCode::ConfigUnsupported);
+            }
+            // U23: like OpenSSH, a key type the owner does not accept (DSA,
+            // security-key or unknown) is skipped rather than trusted.
+            if !host_key::accepted_type(kind) {
+                continue;
             }
             let snapshot_host = if hosts.starts_with('|') {
                 hosts
@@ -237,15 +253,16 @@ impl Selection<'_> {
             };
             let record = format!("{snapshot_host} {kind} {key}\n");
             let key = HostKey::from_record(record.as_bytes(), snapshot_host).ok_or(CHANGED)?;
-            if let Some(existing) = &self.pin {
-                existing.check_key(&key)?;
+            let record = if ca {
+                format!("@cert-authority {record}")
             } else {
-                let record = if ca {
-                    format!("@cert-authority {record}")
-                } else {
-                    record
-                };
-                self.pin = Some(Pin { key, record });
+                record
+            };
+            match &mut self.pin {
+                // A certificate authority stays a single exact key.
+                Some(existing) if ca => existing.check_key(&key)?,
+                Some(existing) => existing.add(key, &record)?,
+                None => self.pin = Some(Pin::single(record, key)),
             }
         }
         Ok(())
@@ -257,7 +274,7 @@ impl Selection<'_> {
             if self.hashes > MAX_HASHED_ROWS {
                 return Err(ErrorCode::ConfigUnsupported);
             }
-            return hashed::matches_field(hosts, self.label, self.deadline);
+            return hashed::matches_field(hosts, self.label, self.deadline, self.directory);
         }
         pattern_list(hosts, self.label)
     }

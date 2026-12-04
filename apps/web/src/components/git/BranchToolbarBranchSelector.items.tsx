@@ -1,4 +1,5 @@
 import type { GitBranch } from "@bigbud/contracts";
+import { CheckIcon } from "lucide-react";
 import { MenuItem, MenuSub, MenuSubPopup, MenuSubTrigger } from "../ui/menu";
 import { BranchToolbarBranchActions } from "./BranchToolbarBranchActions";
 import { WorktreeIcon } from "./WorktreeIcon";
@@ -10,6 +11,8 @@ export function BranchToolbarBranchSelectorItems(props: {
   prReference: string | null;
   trimmedBranchQuery: string;
   branchByName: Map<string, GitBranch>;
+  /** The branch shown on the trigger; it gets the leading check like the repository picker. */
+  selectedBranchName: string | null;
   activeProjectCwd: string | null;
   isSelectingWorktreeBase: boolean;
   actionPending: boolean;
@@ -55,6 +58,9 @@ export function BranchToolbarBranchSelectorItems(props: {
     return (
       <MenuSub key={itemValue}>
         <MenuSubTrigger>
+          <span className="w-4 shrink-0">
+            {branch.name === props.selectedBranchName ? <CheckIcon className="size-3" /> : null}
+          </span>
           <span className="truncate">{itemValue}</span>
           {hasSecondaryWorktree && <WorktreeIcon />}
           {badge ? <span className="text-[10px] text-muted-foreground/45">{badge}</span> : null}

@@ -35,6 +35,14 @@ impl Fixture {
     }
 
     fn transport_with_policy(&self, agent: Option<&str>) -> Result<Transport, ErrorCode> {
+        self.transport_with_lines(agent, "")
+    }
+
+    fn transport_with_lines(
+        &self,
+        agent: Option<&str>,
+        extra: &str,
+    ) -> Result<Transport, ErrorCode> {
         let ssh = self.0.join("record-ssh");
         fs::write(
             &ssh,
@@ -45,10 +53,16 @@ impl Fixture {
         let identity = write_identity_fixture(&self.0);
         let known_hosts = self.0.join("known_hosts");
         let alias_config = agent.map(|agent| {
+            // An empty operand writes no `IdentityAgent` line at all.
+            let agent = if agent.is_empty() {
+                String::new()
+            } else {
+                format!("IdentityAgent {agent}\n")
+            };
             let config = self.0.join("config");
             fs::write(
                 &config,
-                format!("Host fixture\nHostName 127.0.0.1\nPort 2200\nUser fixture\nIdentityFile {}\nUserKnownHostsFile {}\nIdentityAgent {agent}\n", identity.display(), known_hosts.display()),
+                format!("Host fixture\nHostName 127.0.0.1\nPort 2200\nUser fixture\nIdentityFile {}\nUserKnownHostsFile {}\n{agent}{extra}", identity.display(), known_hosts.display()),
             ).unwrap();
             chmod(&config, 0o600);
             (config, "fixture".to_owned())
@@ -65,6 +79,7 @@ impl Fixture {
             system_config: None,
             workspace_root: None,
             dev_interactive_terminal: false,
+            host_identity: Default::default(),
         })
     }
 
@@ -114,7 +129,7 @@ fn record(transport: &Transport, identity_agent: &str) -> Vec<String> {
     for option in [
         "StrictHostKeyChecking=yes",
         "HostKeyAlgorithms=ssh-ed25519",
-        "PubkeyAcceptedAlgorithms=ssh-ed25519",
+        crate::config::PUBKEY_ACCEPTED_ALGORITHMS,
         "BatchMode=yes",
         "PreferredAuthentications=publickey",
         "IdentitiesOnly=yes",
@@ -259,4 +274,65 @@ fn agent_identity_rejects_replaced_socket_and_parent_before_launch() {
     fs::DirBuilder::new().mode(0o700).create(&parent).unwrap();
     fs::rename(saved_parent.join("agent"), &socket).unwrap();
     assert_refused(&transport);
+}
+
+#[test]
+fn forward_agent_yes_forwards_only_the_bound_agent_and_refuses_other_values() {
+    let fixture = Fixture::new();
+    fixture.pin();
+    let socket = fixture.0.join("agent");
+    let operand = socket.to_str().unwrap();
+    let _listener = listen(&socket);
+    let options = |transport: &Transport| {
+        let output = transport
+            .pinned_ssh("-T")
+            .unwrap()
+            .command
+            .output()
+            .unwrap();
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .lines()
+            .filter(|line| line.starts_with("ForwardAgent="))
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+    let forwarding = fixture
+        .transport_with_lines(Some(operand), "ForwardAgent yes\nForwardAgent no\n")
+        .unwrap();
+    assert_eq!(options(&forwarding), ["ForwardAgent=yes"]);
+    let disabled = fixture
+        .transport_with_lines(Some("none"), "ForwardAgent yes\n")
+        .unwrap();
+    assert_eq!(options(&disabled), ["ForwardAgent=no"]);
+    let default = fixture.transport_with_policy(Some(operand)).unwrap();
+    assert_eq!(options(&default), ["ForwardAgent=no"]);
+    for value in [operand, "$SSH_AUTH_SOCK", "SSH_AUTH_SOCK"] {
+        assert!(matches!(
+            fixture.transport_with_lines(Some(operand), &format!("ForwardAgent {value}\n")),
+            Err(UNSUPPORTED)
+        ));
+    }
+}
+
+#[test]
+fn launcher_agent_is_bound_only_for_forward_agent_hosts_without_identity_agent() {
+    let fixture = Fixture::new();
+    fixture.pin();
+    let socket = fixture.0.join("agent");
+    let _listener = listen(&socket);
+    let forwarded = |agent: &str, extra: &str| {
+        let mut transport = fixture.transport_with_lines(Some(agent), extra).unwrap();
+        transport.bind_forward_agent(&socket);
+        transport.forward_agent_option()
+    };
+    assert_eq!(forwarded("", "ForwardAgent yes\n"), "ForwardAgent=yes");
+    assert_eq!(forwarded("", ""), "ForwardAgent=no");
+    assert_eq!(forwarded("none", "ForwardAgent yes\n"), "ForwardAgent=no");
+    let mut unusable = fixture
+        .transport_with_lines(Some(""), "ForwardAgent yes\n")
+        .unwrap();
+    unusable.bind_forward_agent(&fixture.0.join("missing"));
+    assert_eq!(unusable.forward_agent_option(), "ForwardAgent=no");
+    assert!(unusable.pinned_ssh("-T").is_ok());
 }

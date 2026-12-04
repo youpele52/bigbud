@@ -1,7 +1,9 @@
 # Remote-agent residual corrections
 
+> **Status: Implemented** (28 November 2026). Committed with the remote-agent recovery set in `71fbf53347` (8 September 2026).
+
 **Date:** 8 September 2026
-**Status:** Implemented locally; validation recorded; no release/push
+**Earlier status:** Implemented locally; validation recorded; no release/push
 **Owner:** `bigbud-github-action-debugger`
 **Project root:** `/Users/youpele/DevWorld/bigbud`
 **Baseline:** `main` at `545301f8eeadd22284b2c8e1730f7dd45197cb95`, plus the inherited dirty worktree

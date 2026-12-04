@@ -8,6 +8,7 @@ import { useThreadRemoteTarget } from "../../../hooks/useThreadRemoteTarget";
 import { startRemoteExecutionCheck } from "../../../hooks/useRemoteExecutionAccessGate.checks";
 import { verifyRemoteExecutionTarget } from "../../../hooks/useRemoteExecutionAccessGate.verification";
 import { useStore } from "../../../stores/main";
+import { useRemoteWorkspaceRootNotice } from "./RemoteWorkspaceRootNotice";
 import { useRemoteAccessStore } from "../../../stores/remoteAccess/remoteAccess.store";
 import {
   promptRemoteTargetAuth,
@@ -80,6 +81,7 @@ export function ThreadRemoteTargetGate({
   readonly children: ReactNode;
 }) {
   const target = useThreadRemoteTarget(threadId, projectId);
+  useRemoteWorkspaceRootNotice(projectId);
   const executionTargetId = target?.executionTargetId;
   const targetCwd = target?.cwd;
   const check = useRemoteAccessStore((state) =>
@@ -187,9 +189,11 @@ export function ThreadRemoteTargetGate({
       data-remote-target-gate={state.kind}
     >
       <GateIcon tone={copy.tone} />
-      <p className={`max-w-sm text-sm font-medium ${TONE_CLASS[copy.tone]}`}>{copy.title}</p>
+      <p className={`max-w-sm text-sm font-medium wrap-break-word ${TONE_CLASS[copy.tone]}`}>
+        {copy.title}
+      </p>
       {copy.description ? (
-        <p className="max-w-sm text-xs text-muted-foreground">{copy.description}</p>
+        <p className="max-w-sm text-xs wrap-break-word text-muted-foreground">{copy.description}</p>
       ) : null}
       <p className="max-w-sm text-xs text-muted-foreground">
         Your thread history is safe. It opens when the connection is back.

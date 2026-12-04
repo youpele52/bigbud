@@ -9,31 +9,39 @@ impl Owner {
         id: &[u8],
         operation: Operation,
     ) -> RunResult<Result<Outcome, ErrorCode>> {
-        if self.terminal_uncertain {
+        // Connect and Disconnect are how a fenced target recovers (`transition`).
+        if self.lanes.terminal_fence_holds()
+            && !matches!(operation, Operation::Connect(_) | Operation::Disconnect(_))
+        {
             return Ok(Err(ErrorCode::OutcomeUnknown));
         }
-        let agent_control = matches!(
-            operation,
-            Operation::ProofAgentProxyStatus(_)
-                | Operation::ProofAgentProxyClose(_)
-                | Operation::ProofOpencodeStatus(_)
-                | Operation::ProofOpencodeClose(_)
-        );
-        // Local-only enrollment reads and writes no network resource.
-        let local_control = agent_control
-            || matches!(
-                operation,
-                Operation::ProofEnsurePeerCoordinatorKey(_) | Operation::ListAliases(_)
-            );
-        if self.agent_close_uncertain && !agent_control {
+        // One session budget per master: refused before anything starts.
+        if super::master_budget::opens_master_session(&operation)
+            && let Err(error) = self.admit_master_session(ErrorCode::SessionQuota)
+        {
+            return Ok(Err(error));
+        }
+        let local_control = !needs_storage(&operation);
+        if self.lanes.agent_close_uncertain && !is_agent_control(&operation) {
             return Ok(Err(ErrorCode::OutcomeUnknown));
+        }
+        // The active target's transport, or a typed refusal. A production owner
+        // at rest binds a target before dispatch, so this cannot be reached
+        // without one; fixture sessions keep the pinned target bound.
+        macro_rules! transport {
+            () => {
+                match self.transport.as_ref() {
+                    Some(transport) => transport,
+                    None => return Ok(Err(ErrorCode::OwnerUnavailable)),
+                }
+            };
         }
         // C15 / W2 T-xfer: both verbs are reserved and fixture-only. No product
         // request policy admits them in S1-S4, so refuse before any resource
         // gate; the native fixture exercises them directly under cfg(test).
         if matches!(
             operation,
-            Operation::ProofTransferStream(_) | Operation::ProofPackagedRsync(_)
+            Operation::TransferStream(_) | Operation::PackagedRsync(_)
         ) {
             return Ok(Err(ErrorCode::OperationDenied));
         }
@@ -44,283 +52,313 @@ impl Owner {
             return Ok(Err(error));
         }
         match operation {
-            operation @ (Operation::ProofWorkspaceGuardedWriteBegin(_)
-            | Operation::ProofWorkspaceGuardedWriteChunk(_)
-            | Operation::ProofWorkspaceGuardedWriteCommit(_)
-            | Operation::ProofWorkspaceGuardedWriteAbort(_)
-            | Operation::ProofWorkspaceGuardedWriteApply(_)) => {
+            operation @ (Operation::WorkspaceGuardedWriteBegin(_)
+            | Operation::WorkspaceGuardedWriteChunk(_)
+            | Operation::WorkspaceGuardedWriteCommit(_)
+            | Operation::WorkspaceGuardedWriteAbort(_)
+            | Operation::WorkspaceGuardedWriteApply(_)) => {
                 Ok(self.execute_guarded_write(operation))
+            }
+            // E4c patch saves on the target's own lane (owner/workspace_patch.rs).
+            Operation::WorkspacePatch(request) => {
+                let generation = self.generation;
+                let lane = &mut self.lanes.workspace_patch;
+                lane.bind(generation);
+                Ok(super::workspace_patch::handle(lane, transport!(), *request)
+                    .map(Outcome::WorkspacePatchState))
             }
             Operation::Connect(_) => self.transition(pipe, id, false),
             Operation::Disconnect(_) => self.transition(pipe, id, true),
-            Operation::InspectTrust(_) => {
-                #[cfg(target_os = "linux")]
-                if let Some(jump) = &mut self.jump_picker {
-                    return Ok(jump
-                        .inspect_trust(&self.transport, self.generation)
-                        .map(Outcome::Trust));
-                }
-                Ok(self.trust.inspect(&self.transport).map(Outcome::Trust))
-            }
-            Operation::ApproveTrust(approval) => {
-                #[cfg(target_os = "linux")]
-                if let Some(jump) = &mut self.jump_picker {
-                    return Ok(jump
-                        .approve_trust(&self.transport, self.generation, &approval.challenge)
-                        .map(Outcome::Trust));
-                }
-                Ok(self
-                    .trust
-                    .approve(&self.transport, &approval.challenge)
-                    .map(|trust| {
-                        self.reconnect.reset();
-                        Outcome::Trust(trust)
-                    }))
-            }
+            // Trust inspection/approval and the verified-target record
+            // (owner/dispatch.trust.rs, owner/trusted_targets.rs).
+            operation @ (Operation::InspectTrust(_)
+            | Operation::ApproveTrust(_)
+            | Operation::ListTrustedTargets(_)) => Ok(self.dispatch_trust(operation)),
+            // U27 step 4 / U32 owner-wide proxy approvals (dispatch.proxy.rs).
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            operation @ (Operation::InspectProxyCommand(_)
+            | Operation::ApproveProxyCommand(_)
+            | Operation::RevokeProxyCommand(_)
+            | Operation::ListProxyApprovals(_)) => Ok(self.dispatch_proxy(operation)),
+            #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+            Operation::InspectProxyCommand(_)
+            | Operation::ApproveProxyCommand(_)
+            | Operation::RevokeProxyCommand(_)
+            | Operation::ListProxyApprovals(_) => Ok(Err(ErrorCode::OperationDenied)),
             #[cfg(target_os = "linux")]
-            Operation::ProofUnlockSyntheticPosixPassword(_) => {
-                Ok(self.unlock_synthetic_posix_password())
-            }
+            Operation::UnlockPosixPassword(_) => Ok(self.unlock_synthetic_posix_password()),
             #[cfg(not(target_os = "linux"))]
-            Operation::ProofUnlockSyntheticPosixPassword(_) => Ok(Err(ErrorCode::OperationDenied)),
+            Operation::UnlockPosixPassword(_) => Ok(Err(ErrorCode::OperationDenied)),
             Operation::ListFolders(list) => {
                 let path = list.path.as_deref().filter(|path| !path.is_empty());
                 #[cfg(target_os = "linux")]
+                let transport = transport!();
+                #[cfg(target_os = "linux")]
                 if let Some(picker) = &mut self.jump_picker {
-                    return Ok(Ok(
-                        match picker.list(&self.transport, self.generation, path) {
-                            Ok(folders) => {
-                                self.reconnect.reset();
-                                Outcome::Folders(folders)
-                            }
-                            Err(error) => Outcome::Error(error),
-                        },
-                    ));
+                    return Ok(Ok(match picker.list(transport, self.generation, path) {
+                        Ok(folders) => {
+                            self.reconnect.reset();
+                            Outcome::Folders(folders)
+                        }
+                        Err(error) => Outcome::Error(error),
+                    }));
                 }
                 Ok(self.list_picker_folders(id, path).map(|folders| {
                     self.reconnect.reset();
                     Outcome::Folders(folders)
                 }))
             }
-            Operation::ListAliases(_) => {
-                Ok(self.transport.list_aliases().map(Outcome::ProofAliases))
-            }
-            Operation::ProofAgentProxyOpen(open) => {
+            Operation::ListAliases(_) => match &self.authority {
+                Some(authority) => Ok(authority.list_aliases().map(Outcome::ProofAliases)),
+                None => Ok(transport!().list_aliases().map(Outcome::ProofAliases)),
+            },
+            Operation::AgentProxyOpen(open) => {
                 Ok(self.open_agent_proxy(&open).map(Outcome::ProofAgentProxy))
             }
-            Operation::ProofCodexProbe(probe) => Ok(self
+            Operation::CodexProbe(probe) => Ok(self
                 .probe_provider(ProviderKind::Codex, &probe)
                 .map(Outcome::ProofCodexVersion)),
-            Operation::ProofCodexOpen(open) => Ok(self
+            Operation::CodexOpen(open) => Ok(self
                 .open_provider(ProviderKind::Codex, &open)
                 .map(Outcome::ProofAgentProxy)),
-            Operation::ProofPiProbe(probe) => Ok(self
+            Operation::PiProbe(probe) => Ok(self
                 .probe_provider(ProviderKind::Pi, &probe)
                 .map(Outcome::ProofPiVersion)),
-            Operation::ProofPiOpen(open) => Ok(self
+            Operation::PiOpen(open) => Ok(self
                 .open_provider(ProviderKind::Pi, &open)
                 .map(Outcome::ProofAgentProxy)),
-            Operation::ProofPeerRelayOpen(open) => Ok(self
-                .open_scoped_duplex(ScopedDuplex::Peer(open))
-                .map(Outcome::ProofAgentProxy)),
-            Operation::ProofGitAdvertisementOpen(open) => Ok(self
+            Operation::GitAdvertisementOpen(open) => Ok(self
                 .open_scoped_duplex(ScopedDuplex::Git(open))
                 .map(Outcome::ProofAgentProxy)),
-            Operation::ProofGitUploadOpen(open) => Ok(self
-                .open_scoped_duplex(ScopedDuplex::GitUpload(open))
-                .map(Outcome::ProofAgentProxy)),
-            Operation::ProofClientRelayOpen(open) => {
+            Operation::ClientRelayOpen(open) => {
                 Ok(self.open_client_relay(&open).map(Outcome::ProofAgentProxy))
             }
-            Operation::ProofAgentProxyStatus(status) => Ok(self
+            Operation::AgentProxyStatus(status) => Ok(self
                 .agent_status(&status.lease)
                 .map(Outcome::ProofAgentProxy)),
-            Operation::ProofAgentProxyClose(close) => Ok(self
+            Operation::AgentProxyClose(close) => Ok(self
                 .close_agent_proxy(&close.lease, close.terminate, close.timeout_ms)
                 .map(Outcome::ProofAgentProxy)),
-            Operation::ProofDeploymentManifestPut(operand) => Ok(self
+            Operation::DeploymentManifestPut(operand) => Ok(self
                 .put_manifest(&operand)
                 .map(Outcome::ProofDeploymentHostResult)),
-            Operation::ProofDeploymentStageBegin(operand) => Ok(self
+            Operation::DeploymentStageBegin(operand) => Ok(self
                 .begin_stage(&operand)
                 .map(Outcome::ProofDeploymentHostResult)),
-            Operation::ProofDeploymentAction(operand) => Ok(self
+            Operation::DeploymentAction(operand) => Ok(self
                 .deployment_action(&operand)
                 .map(Outcome::ProofDeploymentHostResult)),
-            Operation::ProofDeploymentCompletion(operand) => Ok(self
-                .transport
+            Operation::DeploymentCompletion(operand) => Ok(transport!()
                 .read_deployment_completion(&operand)
                 .map(Outcome::ProofDeploymentHostResult)),
-            Operation::ProofDeploymentHostProbe(operand) => Ok(self
-                .transport
+            Operation::DeploymentHostProbe(operand) => Ok(transport!()
                 .probe_deployment_host(&operand)
                 .map(Outcome::ProofDeploymentHostResult)),
             #[cfg(any(target_os = "macos", target_os = "linux"))]
-            Operation::ProofWorkspaceReadiness(operand) => Ok(self
-                .transport
+            Operation::WorkspaceReadiness(operand) => Ok(transport!()
                 .probe_workspace_readiness(&operand)
                 .map(Outcome::ProofWorkspaceReadiness)),
             #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-            Operation::ProofWorkspaceReadiness(_) => Ok(Err(ErrorCode::OperationDenied)),
-            Operation::ProofWorkspaceModeInspect(operand) => {
+            Operation::WorkspaceReadiness(_) => Ok(Err(ErrorCode::OperationDenied)),
+            Operation::WorkspaceModeInspect(operand) => {
                 Ok(self.inspect_workspace_mode(operand.root))
             }
-            Operation::ProofWorkspaceModePublish(operand) => {
-                Ok(self.publish_workspace_mode(operand))
+            Operation::WorkspaceModePublish(operand) => Ok(self.publish_workspace_mode(operand)),
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            Operation::OpencodeOpen(operand) => Ok(self.open_opencode(operand)),
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            Operation::OpencodeStatus(operand) => Ok(self.observe_opencode(&operand.lease, false)),
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            Operation::OpencodeClose(operand) => Ok(self.observe_opencode(&operand.lease, true)),
+            #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+            Operation::OpencodeOpen(_)
+            | Operation::OpencodeStatus(_)
+            | Operation::OpencodeClose(_) => Ok(Err(ErrorCode::OperationDenied)),
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            Operation::GitUploadOpen(operand) => Ok(self.open_git_upload(operand)),
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            Operation::GitUploadStatus(operand) => {
+                Ok(self.observe_git_upload(&operand.lease, false))
             }
-            #[cfg(target_os = "linux")]
-            Operation::ProofOpencodeOpen(operand) => Ok(self.open_opencode(operand)),
-            #[cfg(target_os = "linux")]
-            Operation::ProofOpencodeStatus(operand) => {
-                Ok(self.observe_opencode(&operand.lease, false))
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            Operation::GitUploadClose(operand) => Ok(self.observe_git_upload(&operand.lease, true)),
+            #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+            Operation::GitUploadOpen(_)
+            | Operation::GitUploadStatus(_)
+            | Operation::GitUploadClose(_) => Ok(Err(ErrorCode::OperationDenied)),
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            Operation::TerminalHookRelayOpen(operand) => Ok(self.open_terminal_hook_relay(operand)),
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            Operation::TerminalHookRelayStatus(operand) => {
+                Ok(self.observe_terminal_hook_relay(&operand.lease, false))
             }
-            #[cfg(target_os = "linux")]
-            Operation::ProofOpencodeClose(operand) => {
-                Ok(self.observe_opencode(&operand.lease, true))
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            Operation::TerminalHookRelayClose(operand) => {
+                Ok(self.observe_terminal_hook_relay(&operand.lease, true))
             }
-            #[cfg(not(target_os = "linux"))]
-            Operation::ProofOpencodeOpen(_)
-            | Operation::ProofOpencodeStatus(_)
-            | Operation::ProofOpencodeClose(_) => Ok(Err(ErrorCode::OperationDenied)),
-            Operation::ProofGitTrackedPush(operand) => Ok(Ok(self.receive_tracked_push(*operand))),
-            Operation::ProofWorkspaceGit(operand) => Ok(self
-                .transport
+            #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+            Operation::TerminalHookRelayOpen(_)
+            | Operation::TerminalHookRelayStatus(_)
+            | Operation::TerminalHookRelayClose(_) => Ok(Err(ErrorCode::OperationDenied)),
+            // U15 production Git receive lease (owner/git_receive.rs).
+            operation @ (Operation::GitReceiveOpen(_)
+            | Operation::GitReceiveStatus(_)
+            | Operation::GitReceiveClose(_)) => Ok(self.dispatch_git_receive(operation)),
+            // Drain-time owner shutdown (owner/shutdown.rs), production only.
+            Operation::OwnerShutdown(_) => Ok(self.shutdown_for_drain()),
+            Operation::GitTrackedPush(operand) => Ok(Ok(self.receive_tracked_push(*operand))),
+            Operation::WorkspaceGit(operand) => Ok(transport!()
                 .execute_workspace_git(&operand)
                 .map(Outcome::ProofWorkspaceGit)),
-            Operation::ProofSampleHealth(_) => {
+            Operation::SampleHealth(_) => {
                 Ok(self.sample_picker_health(id).map(Outcome::ProofHealth))
             }
-            Operation::ProofWorkspaceContentSearch(search) => Ok(self
-                .transport
+            Operation::WorkspaceContentSearch(search) => Ok(transport!()
                 .search_workspace_contents(&search)
                 .map(Outcome::ProofWorkspaceContentMatches)),
-            Operation::ProofWorkspaceSnapshot(list) => {
+            Operation::WorkspaceSnapshot(list) => {
                 #[cfg(any(target_os = "macos", target_os = "linux"))]
                 if let Some(inbox) = &mut self.workspace_snapshot_cancel {
+                    let Some(transport) = self.transport.as_ref() else {
+                        return Ok(Err(ErrorCode::OwnerUnavailable));
+                    };
                     return Ok(inbox
                         .run(id, |cancelled| {
-                            self.transport
-                                .snapshot_workspace_directory_cancellable(&list, cancelled)
+                            transport.snapshot_workspace_directory_cancellable(&list, cancelled)
                         })
                         .map(Outcome::ProofWorkspaceSnapshot));
                 }
-                Ok(self
-                    .transport
+                Ok(transport!()
                     .snapshot_workspace_directory(&list)
                     .map(Outcome::ProofWorkspaceSnapshot))
             }
-            Operation::ProofWorkspaceIndex(index) => Ok(self
-                .transport
+            Operation::WorkspaceIndex(index) => Ok(transport!()
                 .index_workspace(&index)
                 .map(Outcome::ProofWorkspaceIndex)),
-            Operation::ProofWorkspaceCreate(operand) => Ok(
-                super::super::transport::workspace::create::run(&self.transport, &operand)
+            Operation::WorkspaceCreate(operand) => Ok(
+                super::super::transport::workspace::create::run(transport!(), &operand)
                     .map(Outcome::ProofWorkspaceCreateResult),
             ),
-            Operation::ProofWorkspaceCreateDirectory(operand) => Ok(self
-                .transport
+            Operation::WorkspaceCreateDirectory(operand) => Ok(transport!()
                 .create_workspace_directory(&operand)
                 .map(Outcome::ProofWorkspaceEntryMutation)),
-            Operation::ProofWorkspaceDeleteEntry(operand) => Ok(self
-                .transport
+            Operation::WorkspaceDeleteEntry(operand) => Ok(transport!()
                 .delete_workspace_entry(&operand)
                 .map(Outcome::ProofWorkspaceEntryMutation)),
-            Operation::ProofWorkspaceWriteBegin(operand) => Ok(self
-                .transport
+            // W2 T-files session-FS verbs (`transport/workspace/entry_ops.rs`).
+            operation @ (Operation::WorkspaceEntryInfo(_)
+            | Operation::WorkspaceRename(_)
+            | Operation::WorkspaceAppend(_)) => Ok(
+                crate::transport::workspace::entry_ops::dispatch(transport!(), operation),
+            ),
+            Operation::WorkspaceWriteBegin(operand) => Ok(transport!()
                 .begin_workspace_write(&operand)
                 .map(Outcome::ProofWorkspaceWriteStage)),
-            Operation::ProofWorkspaceWriteChunk(operand) => Ok(self
-                .transport
+            Operation::WorkspaceWriteChunk(operand) => Ok(transport!()
                 .chunk_workspace_write(&operand)
                 .map(Outcome::ProofWorkspaceWriteStage)),
-            Operation::ProofWorkspaceWriteCommit(operand) => Ok(self
-                .transport
+            Operation::WorkspaceWriteCommit(operand) => Ok(transport!()
                 .commit_workspace_write(&operand)
                 .map(Outcome::ProofWorkspaceWriteStage)),
-            Operation::ProofWorkspaceWriteAbort(operand) => Ok(self
-                .transport
+            Operation::WorkspaceWriteAbort(operand) => Ok(transport!()
                 .abort_workspace_write(&operand)
                 .map(Outcome::ProofWorkspaceWriteStage)),
-            Operation::ProofWorkspaceWrite(write) => Ok(self
-                .transport
+            Operation::WorkspaceWrite(write) => Ok(transport!()
                 .write_workspace(&write)
                 .map(|()| Outcome::ProofWorkspaceWritten(crate::v1::Empty {}))),
-            Operation::ProofWorkspaceList(list) => Ok(self
-                .transport
+            Operation::WorkspaceList(list) => Ok(transport!()
                 .list_workspace_directory(&list)
                 .map(Outcome::ProofWorkspaceDirectory)),
-            Operation::ProofWorkspaceRead(read) => Ok(self
-                .transport
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            Operation::WorkspaceRead(read)
+                if matches!(
+                    read.read,
+                    Some(
+                        crate::v1::workspace_read::Read::PreviewStreamOpen(_)
+                            | crate::v1::workspace_read::Read::PreviewStreamClose(_)
+                    )
+                ) =>
+            {
+                Ok(self.preview_stream(&read))
+            }
+            Operation::WorkspaceRead(read) => Ok(transport!()
                 .read_workspace(&read)
                 .map(Outcome::ProofWorkspaceFile)),
-            Operation::ProofPrepareTerminal(request) => Ok(self
-                .prepare_terminal(request)
-                .map(Outcome::ProofTerminalReservation)),
-            Operation::ProofCancelTerminalReservation(request) => Ok(self
-                .cancel_terminal_reservation(&request.lease)
-                .map(Outcome::ProofTerminalReservation)),
-            Operation::ProofOpenTerminal(request) => Ok(self
-                .open_terminal(&request.lease)
-                .map(Outcome::ProofTerminal)),
-            Operation::ProofTerminalCwd(request) => Ok(self
-                .transport
-                .probe_terminal_cwd(request)
-                .map(Outcome::ProofTerminalCwd)),
-            Operation::ProofTerminalReplay(request) => Ok(self
-                .replay_terminal(&request.lease, request.after_sequence)
-                .map(Outcome::ProofTerminalReplay)),
-            Operation::ProofTerminalStatus(handle) => Ok(self
-                .terminal_status(&handle.lease)
-                .map(Outcome::ProofTerminal)),
-            Operation::ProofCloseTerminal(handle) => Ok(self
-                .close_terminal(&handle.lease)
-                .map(Outcome::ProofTerminal)),
-            Operation::ProofTerminalInput(input) => Ok(self
-                .write_terminal_input(&input.lease, input.sequence, &input.data)
-                .and_then(|()| self.terminal_status(&input.lease))
-                .map(Outcome::ProofTerminal)),
-            Operation::ProofTerminalResize(input) => Ok(self
-                .leased_terminal(&input.lease)
-                .and_then(|terminal| {
-                    let cols = u16::try_from(input.cols).map_err(|_| ErrorCode::InvalidOperands)?;
-                    let rows = u16::try_from(input.rows).map_err(|_| ErrorCode::InvalidOperands)?;
-                    terminal.resize_proof_terminal(cols, rows)
-                })
-                .and_then(|()| self.terminal_status(&input.lease))
-                .map(Outcome::ProofTerminal)),
-            Operation::ProofRunThreadShell(operand) => Ok(self
-                .transport
-                .run_thread_shell(&operand)
-                .map(Outcome::ProofThreadShell)),
-            Operation::ProofRunProviderWorkspaceShell(operand) => Ok(self
-                .transport
-                .run_provider_workspace_shell(&operand)
-                .map(Outcome::ProofProviderWorkspaceShell)),
-            Operation::ProofRunAcpCommand(operand) => Ok(self
-                .transport
-                .run_acp_command(&operand)
-                .map(Outcome::ProofAcpCommand)),
-            Operation::ProofAgentAction(operand) => {
+            // W2 T-term: every terminal verb, fixture and production (see
+            // `owner/terminal_dispatch.rs`).
+            operation @ (Operation::PrepareTerminal(_)
+            | Operation::CancelTerminalReservation(_)
+            | Operation::OpenTerminal(_)
+            | Operation::TerminalCwd(_)
+            | Operation::TerminalReplay(_)
+            | Operation::TerminalStatus(_)
+            | Operation::CloseTerminal(_)
+            | Operation::TerminalInput(_)
+            | Operation::TerminalResize(_)
+            | Operation::TerminalInspect(_)
+            | Operation::ListTerminalShells(_)
+            | Operation::SampleSystemStatus(_)) => Ok(self.dispatch_terminal(operation)),
+            Operation::AgentAction(operand) => {
                 Ok(self.agent_action(&operand).map(Outcome::ProofAgentAction))
             }
-            Operation::ProofEnsurePeerCoordinatorKey(_) => {
-                let Some(state_dir) = &self.peer_state_dir else {
-                    return Ok(Err(ErrorCode::OperationDenied));
-                };
-                Ok(self
-                    .transport
-                    .ensure_peer_coordinator_key(state_dir, &self.profile)
-                    .map(Outcome::ProofPeerCoordinatorKey))
-            }
-            Operation::ProofInspectPeerHostKey(operand) => Ok(self
-                .transport
-                .inspect_peer_host_key(&operand)
-                .map(Outcome::ProofPeerHostKey)),
+            // Per-target production leases and owner-wide peer verbs (dispatch.leases.rs).
+            operation @ (Operation::DeploymentStepOpen(_)
+            | Operation::DeploymentStepStatus(_)
+            | Operation::DeploymentStepCancel(_)
+            | Operation::ClientRelayLeaseOpen(_)
+            | Operation::ClientRelayLeaseStatus(_)
+            | Operation::ClientRelayLeaseClose(_)
+            | Operation::AgentControlOpen(_)
+            | Operation::AgentControlStatus(_)
+            | Operation::AgentControlCancel(_)
+            | Operation::AgentProxyLeaseOpen(_)
+            | Operation::AgentProxyLeaseStatus(_)
+            | Operation::AgentProxyLeaseClose(_)
+            | Operation::InspectCredential(_)
+            | Operation::CredentialUnlockOpen(_)
+            | Operation::CredentialUnlockCommit(_)
+            | Operation::CredentialLock(_)
+            | Operation::KeyboardInteractiveBegin(_)
+            | Operation::KeyboardInteractiveAnswer(_)
+            | Operation::KeyboardInteractiveCancel(_)
+            | Operation::ProbeProvider(_)
+            | Operation::ProviderLeaseOpen(_)
+            | Operation::ProviderLeaseStatus(_)
+            | Operation::ProviderLeaseClose(_)
+            | Operation::RunThreadShell(_)
+            | Operation::RunProviderWorkspaceShell(_)
+            | Operation::RunAcpCommand(_)
+            | Operation::RunAcpShell(_)
+            | Operation::ShellStatus(_)
+            | Operation::ShellClose(_)
+            | Operation::EnsurePeerCoordinatorKey(_)
+            | Operation::InspectPeerHostKey(_)
+            | Operation::ApprovePeerPin(_)
+            | Operation::RevokePeerPin(_)
+            | Operation::PeerRelayOpen(_)
+            | Operation::PeerRelayStatus(_)
+            | Operation::PeerRelayClose(_)) => Ok(self.dispatch_production_lease(operation)),
             // Reserved transfer boundary (C15). Unreachable here; see the early
             // refusal above and `owner/transfer_fixture*.rs` (cfg(test)).
-            Operation::ProofTransferStream(_) | Operation::ProofPackagedRsync(_) => {
+            Operation::TransferStream(_) | Operation::PackagedRsync(_) => {
                 Ok(Err(ErrorCode::OperationDenied))
             }
         }
     }
 }
+
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "linux")),
+    allow(unused_imports)
+)]
+#[path = "dispatch.leases.rs"]
+mod leases;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[path = "dispatch.proxy.rs"]
+pub(crate) mod proxy;
+#[path = "dispatch.scope.rs"]
+mod scope;
+#[path = "dispatch.trust.rs"]
+mod trust;
+use scope::is_agent_control;
+pub(super) use scope::needs_storage;

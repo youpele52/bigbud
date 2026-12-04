@@ -179,7 +179,7 @@ fn scope_and_request_grammar_fail_closed() {
         "../edit.txt",
         "./edit.txt",
         "x//edit.txt",
-        "a;echo",
+        "edit.txt/",
         ".BIGBUD-edit-x",
     ] {
         assert_eq!(

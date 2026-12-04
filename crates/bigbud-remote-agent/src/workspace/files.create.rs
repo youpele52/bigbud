@@ -21,7 +21,7 @@ use super::files_lock::lock_for_write;
 use super::files_seams::after_sync;
 #[cfg(unix)]
 use super::files_target::verify_read_back;
-use super::path::validate_relative_path;
+use super::path::validate_editable_path;
 use super::{MAX_WRITE_BYTES, WorkspaceError, WorkspaceRoot, map_io};
 
 fn map_create_error(error: std::io::Error) -> WorkspaceError {
@@ -39,7 +39,7 @@ impl WorkspaceRoot {
         if bytes.len() > MAX_WRITE_BYTES {
             return Err(WorkspaceError::WriteLimitExceeded);
         }
-        let relative = validate_relative_path(relative_path)?;
+        let relative = validate_editable_path(relative_path)?;
         let Some(file_name) = relative.file_name() else {
             return Err(WorkspaceError::InvalidPath(relative_path.to_owned()));
         };

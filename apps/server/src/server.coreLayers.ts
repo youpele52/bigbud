@@ -27,6 +27,8 @@ import { ProjectionCatalogQueryLive } from "./orchestration/Layers/ProjectionCat
 import { ProjectionOperationalStateQueryLive } from "./orchestration/Layers/ProjectionOperationalStateQuery";
 import { layerConfig as SqlitePersistenceLayerLive } from "./persistence/Layers/Sqlite";
 import { withRemoteExecutionTargetDisconnects } from "./persistence/Layers/RemoteExecutionTargetDisconnects.ts";
+import { TransferManagerLive } from "./transfer/Layers/TransferManagerLive.ts";
+import { BrowserUploadSessionRegistryLive } from "./transfer/TransferBrowserUploadRegistry.ts";
 import { ProjectionNoteRepositoryLive } from "./persistence/Layers/ProjectionNotes";
 import { ProjectionKanbanRepositoryLive } from "./persistence/Layers/ProjectionKanban";
 import { ProjectionThreadRepositoryLive } from "./persistence/Layers/ProjectionThreads";
@@ -84,6 +86,13 @@ export const OrchestrationInfrastructureLayerLive = Layer.mergeAll(
 // Disconnect flags load before any SqlClient consumer, including remote-agent startup work.
 export const PersistenceLayerLive = withRemoteExecutionTargetDisconnects(
   SqlitePersistenceLayerLive,
+);
+
+const TransferManagerInfrastructureLayerLive = TransferManagerLive.pipe(
+  Layer.provideMerge(PersistenceLayerLive),
+);
+export const TransferInfrastructureLayerLive = BrowserUploadSessionRegistryLive.pipe(
+  Layer.provideMerge(TransferManagerInfrastructureLayerLive),
 );
 
 const NotesPersistenceLayerLive = ProjectionNoteRepositoryLive;

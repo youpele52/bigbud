@@ -57,13 +57,21 @@ export function toSearchableWorkspaceEntry(entry: {
   return { ...entry, ...nameRankFields(entry.path) };
 }
 
+const INTERNAL_TRANSFER_PREFIXES = [".bigbud-xfer-", ".bigbud-upload-", ".xfer-root-"] as const;
+
 export function isPathInIgnoredDirectory(
   relativePath: string,
   ignoredDirectoryNames: Set<string>,
 ): boolean {
-  const firstSegment = relativePath.split("/")[0];
-  if (!firstSegment) return false;
-  return ignoredDirectoryNames.has(firstSegment);
+  const segments = relativePath.split("/");
+  if (
+    segments.some((segment) =>
+      INTERNAL_TRANSFER_PREFIXES.some((prefix) => segment.startsWith(prefix)),
+    )
+  )
+    return true;
+  const firstSegment = segments[0];
+  return firstSegment ? ignoredDirectoryNames.has(firstSegment) : false;
 }
 
 export function directoryAncestorsOf(relativePath: string): string[] {

@@ -1,8 +1,10 @@
 # Exact checkpoint completion: owned rows and maintained xterm state authority
 
+> **Status: Superseded** (28 November 2026). Exact private-state checkpoints were not chosen for production. Recovery went to bounded Orca-style ANSI snapshots (see `docs/reports/terminal-recovery-2026-11-01.md`) and then Rust terminal-host screen copies in the [terminal lifecycle plan](2026-11-21-terminal-lifecycle-plan.md). The experiment scripts remain in `scripts/terminal-reliability/` for comparison only.
+
 ## 1. Metadata
 
-- **Status:** Ready for implementation **for scoped E0–E3**, independently plan-reviewed with the toolchain wording correction incorporated. **Handoff waits for parent acceptance of the active offline integration.** E4–E7 remain required later work; full exact capability is not established. No unresolved product choice or additional feasibility-before-code gate is introduced.
+- **Earlier status:** Ready for implementation **for scoped E0–E3**, independently plan-reviewed with the toolchain wording correction incorporated. **Handoff waits for parent acceptance of the active offline integration.** E4–E7 remain required later work; full exact capability is not established. No unresolved product choice or additional feasibility-before-code gate is introduced.
 - **Created:** 2026-10-10T22:50:55+02:00
 - **Last modified:** 2026-10-10T23:04:07+02:00
 - **Project root:** `/Users/youpele/DevWorld/bigbud`

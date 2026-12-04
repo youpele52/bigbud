@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-
 import { consume, goldens, operandPreimage, type Message } from "./v1.golden.codec.ts";
+import { readOwnerSchema } from "./v1.schema.ts";
 
 export function assertGrantDigestCoverage(cases: Record<string, Message>) {
   const digests = goldens("v1.golden.grants");
@@ -29,10 +28,7 @@ export function assertGrantDigestCoverage(cases: Record<string, Message>) {
 }
 
 export function assertReservedSentinels(tag: number) {
-  const schema = readFileSync(new URL("v1.proto", import.meta.url), "utf8").replace(
-    /\/\/[^\n]*/g,
-    "",
-  );
+  const schema = readOwnerSchema().replace(/\/\/[^\n]*/g, "");
   for (const declaration of [
     "message Frame",
     "message Request",
@@ -45,10 +41,7 @@ export function assertReservedSentinels(tag: number) {
 
 /** Catch a schema allocation that has no positive cross-language wire example yet. */
 export function assertOneofCoverage(cases: Record<string, Message>) {
-  const source = readFileSync(new URL("v1.proto", import.meta.url), "utf8").replace(
-    /\/\/[^\n]*/g,
-    "",
-  );
+  const source = readOwnerSchema().replace(/\/\/[^\n]*/g, "");
   for (const { name, envelope, firstVariant } of [
     { name: "payload", envelope: undefined, firstVariant: 1 },
     { name: "operation", envelope: 3, firstVariant: 10 },

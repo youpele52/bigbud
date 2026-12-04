@@ -13,6 +13,8 @@ interface FilePreviewCodeProps {
   readonly themeName: DiffThemeName;
   readonly isPlainTextFile: boolean;
   readonly truncated: boolean;
+  /** Why only part of the file is shown (E4b `tooLarge`), instead of the generic notice. */
+  readonly truncatedNotice?: string | null | undefined;
   readonly targetLine?: number | undefined;
   readonly selectedRange: { startLine: number; endLine: number } | null;
   readonly selectedText: string;
@@ -33,6 +35,7 @@ export function FilePreviewCode({
   themeName,
   isPlainTextFile,
   truncated,
+  truncatedNotice,
   targetLine,
   selectedRange,
   selectedText,
@@ -79,7 +82,7 @@ export function FilePreviewCode({
     >
       {truncated ? (
         <div className="border-b border-border bg-muted/35 px-3 py-2 text-xs text-muted-foreground">
-          Preview truncated.
+          {truncatedNotice ?? "Preview truncated."}
         </div>
       ) : null}
       <div

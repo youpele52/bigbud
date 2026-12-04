@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { ServerListRemoteFoldersResult } from "@bigbud/contracts/server/server.remoteFolders";
 import { getSshOwnershipMessage, getSshUnsupportedCredentialMessage } from "../../lib/ssh";
+import { readSshErrorInfo } from "../../lib/ssh.errorInfo";
 import { readNativeApi } from "../../rpc/nativeApi";
 import type { RequestRemoteWorkspaceUnlock } from "./Sidebar.remoteWorkspaces.logic";
 
@@ -64,7 +65,7 @@ export function useRemoteFolderBrowser({
             (error instanceof Error && error.message.trim()
               ? error.message
               : "Failed to list remote folders.");
-          if (requestUnlock(message, () => load(path))) {
+          if (requestUnlock(message, () => load(path), readSshErrorInfo(error))) {
             setState({ status: "error", message: LOCKED_MESSAGE, path });
             return;
           }
