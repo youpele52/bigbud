@@ -149,3 +149,27 @@ fn recursively_sweeps_workspace_stages_without_following_symlinks() {
             .exists()
     );
 }
+
+#[test]
+fn sweeps_skip_a_stage_locked_by_another_agent_without_waiting() {
+    let root = TestRoot::new();
+    fs::create_dir(root.0.join("dest")).unwrap();
+    let workspace = WorkspaceRoot::open(&root.0).unwrap();
+    let id = [0x66; 16];
+    let held = TransferStage::open_locked_tree(&workspace, b"dest", id).unwrap();
+    let stage_path = root
+        .0
+        .join("dest/.bigbud-xfer-66666666666666666666666666666666");
+    age_marker(&stage_path.join("owner"));
+
+    let started = std::time::Instant::now();
+    let destination = TransferStage::sweep_destination(&workspace, b"dest", 0, &[]).unwrap();
+    let workspace_wide = TransferStage::sweep_workspace(&workspace, 0, &[]).unwrap();
+
+    // Removal and resume wait up to 250 ms for a contended stage lock; sweeps must not.
+    assert!(started.elapsed() < std::time::Duration::from_millis(200));
+    assert_eq!(destination.removed_stages, 0);
+    assert_eq!(workspace_wide.removed_stages, 0);
+    assert!(stage_path.exists());
+    drop(held);
+}

@@ -6,17 +6,19 @@ use std::os::fd::AsRawFd;
 use crate::transfer::MAX_TRANSFER_ENTRIES;
 
 pub(super) fn read_names(directory: &File) -> io::Result<Vec<CString>> {
-    // SAFETY: dup returns a separately owned descriptor for fdopendir.
-    let duplicate = unsafe { libc::dup(directory.as_raw_fd()) };
+    // SAFETY: F_DUPFD_CLOEXEC returns a separately owned close-on-exec descriptor for
+    // fdopendir, so a child spawned meanwhile never keeps it (or the stage lock) past exec.
+    let duplicate = unsafe { libc::fcntl(directory.as_raw_fd(), libc::F_DUPFD_CLOEXEC, 0) };
     if duplicate < 0 {
         return Err(io::Error::last_os_error());
     }
     // SAFETY: fdopendir takes ownership of duplicate on success.
     let stream = unsafe { libc::fdopendir(duplicate) };
     if stream.is_null() {
+        let error = io::Error::last_os_error();
         // SAFETY: fdopendir failed, so duplicate is still owned here.
         unsafe { libc::close(duplicate) };
-        return Err(io::Error::last_os_error());
+        return Err(error);
     }
     let stream = DirectoryStream(stream);
     let mut names = Vec::new();

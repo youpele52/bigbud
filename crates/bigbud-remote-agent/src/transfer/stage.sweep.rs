@@ -1,6 +1,6 @@
 use std::fs::File;
 use std::os::fd::AsRawFd;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::transfer::MAX_TRANSFER_ENTRIES;
 use crate::workspace::{WorkspaceError, WorkspaceRoot};
@@ -8,6 +8,8 @@ use crate::workspace::{WorkspaceError, WorkspaceRoot};
 use super::{TransferStage, join_path, verify_private_directory};
 
 const TREE_STAGE_PREFIX: &[u8] = b".bigbud-xfer-";
+/// A sweep never waits on a stage lock: a stage held by another live agent is skipped at once.
+const SWEEP_LOCK_WAIT: Duration = Duration::ZERO;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TransferSweepSummary {
@@ -175,7 +177,14 @@ fn sweep_children(
         if keep.iter().any(|active| active == &id) {
             continue;
         }
-        let stage = match TransferStage::open_named(workspace, parent_path, bytes, id, tree) {
+        let stage = match TransferStage::open_named(
+            workspace,
+            parent_path,
+            bytes,
+            id,
+            tree,
+            SWEEP_LOCK_WAIT,
+        ) {
             Ok(stage) => stage,
             Err(_) => continue,
         };
@@ -217,8 +226,14 @@ fn sweep_workspace_tree(
         if let Some(id_bytes) = name_bytes.strip_prefix(TREE_STAGE_PREFIX) {
             if let Some(id) = decode_id(id_bytes)
                 && !keep.iter().any(|active| active == &id)
-                && let Ok(stage) =
-                    TransferStage::open_named(workspace, relative_path, name_bytes, id, true)
+                && let Ok(stage) = TransferStage::open_named(
+                    workspace,
+                    relative_path,
+                    name_bytes,
+                    id,
+                    true,
+                    SWEEP_LOCK_WAIT,
+                )
                 && now.saturating_sub(stage.created_at_unix_secs()) >= older_than
                 && let Ok(bytes) = stage.remove_with_bytes()
             {

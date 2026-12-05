@@ -98,7 +98,7 @@ pub(super) fn lock_for_write(
     let reopened = open_lock_at(directory, current, libc::O_RDONLY | libc::O_DIRECTORY)?;
     let directory_lock = match flock_until(&reopened, deadline, Some(Fault::DirectoryLock)) {
         Ok(()) => Some(reopened),
-        Err(LockFailure::Unsupported) => None,
+        Err(LockFailure::Unsupported(_)) => None,
         Err(LockFailure::TimedOut) => return Err(WorkspaceError::WriteLockTimeout),
         Err(LockFailure::Io(error)) => return Err(map_io(error)),
     };
@@ -118,10 +118,26 @@ pub(super) fn lock_for_write(
             _path: path_lock,
         }),
         Err(LockFailure::TimedOut) => Err(WorkspaceError::WriteLockTimeout),
-        Err(LockFailure::Unsupported) => {
+        Err(LockFailure::Unsupported(_)) => {
             Err(map_io(std::io::Error::from_raw_os_error(libc::EOPNOTSUPP)))
         }
         Err(LockFailure::Io(error)) => Err(map_io(error)),
+    }
+}
+
+/// Takes an exclusive `flock` on `lock`, polling until `wait` passes, and fails with
+/// [`WorkspaceError::WriteLockTimeout`] if another holder still has it. A short wait absorbs a
+/// copy of the descriptor that a concurrently forked child holds until its `exec` closes it.
+pub(crate) fn lock_exclusive_within(lock: &File, wait: Duration) -> Result<(), WorkspaceError> {
+    let deadline = Instant::now()
+        .checked_add(wait)
+        .ok_or(WorkspaceError::WriteLockTimeout)?;
+    match flock_until(lock, deadline, None) {
+        Ok(()) => Ok(()),
+        Err(LockFailure::TimedOut) => Err(WorkspaceError::WriteLockTimeout),
+        Err(LockFailure::Unsupported(error) | LockFailure::Io(error)) => {
+            Err(WorkspaceError::Io(error))
+        }
     }
 }
 
@@ -148,7 +164,7 @@ fn open_lock_at(directory: &File, name: &CStr, flags: libc::c_int) -> Result<Fil
 
 enum LockFailure {
     /// The filesystem cannot `flock` this descriptor.
-    Unsupported,
+    Unsupported(std::io::Error),
     TimedOut,
     Io(std::io::Error),
 }
@@ -179,7 +195,7 @@ fn flock_until(lock: &File, deadline: Instant, fault: Option<Fault>) -> Result<(
         }
         if error.kind() != std::io::ErrorKind::WouldBlock {
             return Err(if is_unsupported(&error) {
-                LockFailure::Unsupported
+                LockFailure::Unsupported(error)
             } else {
                 LockFailure::Io(error)
             });

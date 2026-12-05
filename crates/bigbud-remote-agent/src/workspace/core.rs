@@ -99,6 +99,8 @@ pub use files_full_read::{
 };
 pub use files_full_read_version::FULL_READ_REHASH_MAX_BYTES;
 #[cfg(unix)]
+pub(crate) use files_lock::lock_exclusive_within;
+#[cfg(unix)]
 pub use files_patch::{
     MAX_PATCH_UPLOADS, PATCH_SPACE_MARGIN, PATCH_UPLOAD_IDLE, PatchProgress, PatchState,
     PatchUploads,

@@ -5,6 +5,8 @@ pub mod names;
 pub use core::WriteAccess;
 #[cfg(unix)]
 pub(crate) use core::ensure_space;
+#[cfg(unix)]
+pub(crate) use core::lock_exclusive_within;
 pub use core::{
     ContentMatch, DirectoryEntry, EntryKind, FULL_READ_LEASE_IDLE, FULL_READ_PART_BYTES,
     FULL_READ_REHASH_MAX_BYTES, FullReadLeases, FullReadPart, FullReadRequest,
