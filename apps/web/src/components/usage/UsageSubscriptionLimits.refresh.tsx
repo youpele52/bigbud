@@ -2,7 +2,7 @@ import { PROVIDER_DISPLAY_NAMES } from "@bigbud/contracts/constants/provider.con
 import { ServerRefreshUsageLimitsResult } from "@bigbud/contracts/server/rpc.usage.ts";
 import type { SubscriptionRefreshOutcome } from "@bigbud/contracts/server/usageLimits.ts";
 import { Schema } from "effect";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ensureNativeApi } from "../../rpc/nativeApi";
 import { useWsConnectionStatus } from "../../rpc/wsConnectionState";
 import { RefreshIconButton } from "../ui/RefreshIconButton";
@@ -15,8 +15,7 @@ const subscriptionRefresh = createSubscriptionRefreshCoordinator(async () => {
   return result;
 });
 
-const outcomeLabels: Record<SubscriptionRefreshOutcome["status"], string> = {
-  fresh: "Updated",
+const outcomeLabels: Record<Exclude<SubscriptionRefreshOutcome["status"], "fresh">, string> = {
   cached: "Cached values",
   unavailable: "Allowance unavailable",
   failed: "Refresh failed",
@@ -24,13 +23,7 @@ const outcomeLabels: Record<SubscriptionRefreshOutcome["status"], string> = {
   "timed-out": "Refresh timed out",
 };
 
-export function UsageSubscriptionLimitsRefresh({
-  children,
-  visible,
-}: {
-  readonly children: ReactNode;
-  readonly visible: boolean;
-}) {
+export function useSubscriptionLimitsRefresh(visible: boolean) {
   const { phase, connectedAt } = useWsConnectionStatus();
 
   useEffect(() => {
@@ -73,34 +66,38 @@ export function UsageSubscriptionLimitsRefresh({
     }
   }
 
-  return (
-    <>
-      <div className="flex items-center justify-between gap-2">
-        {children}
-        <RefreshIconButton
-          label="Refresh subscription limits"
-          busy={isRefreshing}
-          onClick={() => void refresh()}
-        />
-      </div>
-      {failed ? (
-        <p role="alert" className="text-xs text-destructive">
-          Couldn’t refresh limits. Try again.
-        </p>
-      ) : null}
-      <div role="status" className="text-xs text-muted-foreground empty:hidden">
-        {outcomes?.length ? (
+  const notices = outcomes?.flatMap(({ provider, status }) =>
+    status === "fresh" ? [] : [{ provider, label: outcomeLabels[status] }],
+  );
+  const hasResults = Boolean(notices?.length || outcomes?.length === 0);
+
+  return {
+    button: (
+      <RefreshIconButton
+        label="Refresh subscription limits"
+        busy={isRefreshing}
+        onClick={() => void refresh()}
+      />
+    ),
+    error: failed ? (
+      <p role="alert" className="text-xs text-destructive">
+        Couldn’t refresh limits. Try again.
+      </p>
+    ) : null,
+    results: (
+      <div role="status" className={hasResults ? "pt-3 text-xs text-muted-foreground" : undefined}>
+        {notices?.length ? (
           <ul aria-label="Subscription refresh results" className="flex flex-wrap gap-x-3 gap-y-1">
-            {outcomes.map(({ provider, status }) => (
-              <li key={provider} className={status === "fresh" ? undefined : "text-warning"}>
-                {PROVIDER_DISPLAY_NAMES[provider]}: {outcomeLabels[status]}
+            {notices.map(({ provider, label }) => (
+              <li key={provider} className="text-warning">
+                {PROVIDER_DISPLAY_NAMES[provider]}: {label}
               </li>
             ))}
           </ul>
-        ) : outcomes ? (
+        ) : outcomes?.length === 0 ? (
           "No enabled subscription readers."
         ) : null}
       </div>
-    </>
-  );
+    ),
+  };
 }

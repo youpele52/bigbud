@@ -21,6 +21,9 @@ export function UsageSubscriptionProviderLimits({
   const title = `${SUBSCRIPTION_PROVIDER_LABELS[limits.source]} subscription limits`;
   const extraUtilization = limits.extraUsage ? extraUsageUtilization(limits.extraUsage) : undefined;
 
+  const lastUpdated = limits.status === "available" ? limits.lastSuccessfulAt : undefined;
+  const showCursorNote = limits.source === "cursor-dashboard";
+
   return (
     <section aria-label={title} className="space-y-3 py-5 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -31,11 +34,6 @@ export function UsageSubscriptionProviderLimits({
           </span>
         ) : null}
       </div>
-      {limits.source === "cursor-dashboard" ? (
-        <p className="text-xs text-muted-foreground">
-          Uses the account signed in to Cursor desktop.
-        </p>
-      ) : null}
       {limits.status === "stale" ? (
         <StatusBanner
           dismissalKey={["subscription-limits", limits.source, "stale"]}
@@ -64,11 +62,6 @@ export function UsageSubscriptionProviderLimits({
       ) : null}
       {limits.status === "pending" ? (
         <BigbudLoader className="h-auto min-h-40 rounded-lg" label={`Checking ${title}`} />
-      ) : null}
-      {limits.status === "available" && limits.lastSuccessfulAt ? (
-        <p className="text-xs text-muted-foreground">
-          Last successful update: {formatSubscriptionTimestamp(limits.lastSuccessfulAt)}
-        </p>
       ) : null}
       {hasRetainedLimits ? (
         <div
@@ -102,6 +95,14 @@ export function UsageSubscriptionProviderLimits({
       ) : null}
       {hasRetainedLimits && limits.manualResets ? (
         <UsageSubscriptionManualResets resets={limits.manualResets} />
+      ) : null}
+      {showCursorNote || lastUpdated ? (
+        <div className="space-y-1 pt-1 text-xs text-muted-foreground">
+          {showCursorNote ? <p>Uses the account signed in to Cursor desktop.</p> : null}
+          {lastUpdated ? (
+            <p>Last successful update: {formatSubscriptionTimestamp(lastUpdated)}</p>
+          ) : null}
+        </div>
       ) : null}
     </section>
   );
