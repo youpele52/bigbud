@@ -1,16 +1,22 @@
 import { createHmac, randomBytes } from "node:crypto";
-import { mkdtemp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import type { FinderDropReceipt } from "@bigbud/contracts/transfer/finderDrop.schema.ts";
 import type { TransferSnapshot } from "@bigbud/contracts/transfer/transfer.schema.ts";
+import type { TransferExecutionRow } from "./transferJournal.ts";
+import { resolvedSpecToJob } from "./transferResolvedSpec.job.ts";
+import { makeResolvedTransferSpec } from "./transferResolvedSpec.ts";
 import { verifyFinderDropReceipt } from "./finderDropReceipt.verify.ts";
 
 const KEY = "ab".repeat(32);
 const DOMAIN = "bigbud-finder-drop-delivery-v1";
 let root: string;
-afterEach(async () => rm(root, { recursive: true, force: true }));
+const roots: string[] = [];
+afterEach(async () => {
+  await Promise.all(roots.splice(0).map((path) => rm(path, { recursive: true, force: true })));
+});
 function prefix(value: string) {
   const bytes = Buffer.from(value);
   const size = Buffer.alloc(4);
@@ -37,13 +43,32 @@ function receipt(fields: Omit<FinderDropReceipt, "mac">): FinderDropReceipt {
 }
 async function fixture(kind: "agent" | "directSsh" = "agent") {
   root = await realpath(await mkdtemp(join(tmpdir(), "bigbud-finder-receipt-")));
-  const stage = join(root, "stage");
-  const destination = join(root, "native", "actual.txt");
-  await mkdir(stage);
-  await mkdir(join(root, "native"));
+  roots.push(root);
+  const stage = join(root, "Desktop", ".bigbud-finder-stage");
+  const destination = join(root, "Desktop", "actual.txt");
+  await mkdir(stage, { recursive: true });
   await writeFile(destination, "published");
   const publishedPath = join(stage, "actual.txt");
   const transferId = "12".repeat(16);
+  const job = resolvedSpecToJob(
+    makeResolvedTransferSpec({
+      transferId,
+      direction: "download",
+      kind,
+      sources: [
+        {
+          kind: "workspace",
+          executionTargetId: "ssh:fixture",
+          workspaceRoot: "/workspace",
+          relativePaths: ["actual.txt"],
+        },
+      ],
+      destination: { kind: "local", paths: [stage] },
+      placement: "tree",
+    }),
+    new Date().toISOString(),
+  );
+  const execution: TransferExecutionRow = { ...job, state: "done" };
   const snapshot: TransferSnapshot = {
     transferId,
     state: "done",
@@ -72,18 +97,14 @@ async function fixture(kind: "agent" | "directSsh" = "agent") {
     issuedAtUnixMs: Date.now(),
     nonce128: randomBytes(16).toString("hex"),
   });
-  const execution = {
-    direction: "download" as const,
-    kind,
-    sourceTargetId: "ssh:fixture",
-    destinationRoot: stage,
-    destinationRelative: ".",
-  };
+  await rm(stage, { recursive: true });
   return { signed, snapshot, execution, destination };
 }
-it("accepts native-signed delivery proof for agent and direct SSH publications", async () => {
+it("accepts native-signed delivery proof for production journal roots", async () => {
   for (const kind of ["agent", "directSsh"] as const) {
     const fixtureData = await fixture(kind);
+    expect(fixtureData.execution.destinationRelative).toBe(".bigbud-finder-stage");
+    expect(fixtureData.execution.destinationRoot).toBe(join(root, "Desktop"));
     expect(
       await verifyFinderDropReceipt({
         receipt: fixtureData.signed,
@@ -111,7 +132,6 @@ it("accepts native-signed delivery proof for agent and direct SSH publications",
         },
       }),
     ).toBe(true);
-    await rm(root, { recursive: true, force: true });
   }
 });
 it("rejects renderer path tampering, bad signatures, and unsuccessful publications", async () => {
@@ -127,6 +147,16 @@ it("rejects renderer path tampering, bad signatures, and unsuccessful publicatio
   expect(
     await verifyFinderDropReceipt({
       receipt: { ...data.signed, mac: "00".repeat(32) },
+      keyHex: KEY,
+      snapshot: data.snapshot,
+      execution: data.execution,
+    }),
+  ).toBe(false);
+  const linkedDestination = join(root, "Desktop", "linked.txt");
+  await symlink(data.destination, linkedDestination);
+  expect(
+    await verifyFinderDropReceipt({
+      receipt: receipt({ ...data.signed, destinationPath: linkedDestination }),
       keyHex: KEY,
       snapshot: data.snapshot,
       execution: data.execution,
@@ -148,4 +178,19 @@ it("rejects renderer path tampering, bad signatures, and unsuccessful publicatio
       execution: { ...data.execution, kind: "browserUpload" },
     }),
   ).toBe(false);
+  for (const execution of [
+    { ...data.execution, destinationRelative: "../outside" },
+    { ...data.execution, destinationTargetId: "ssh:other" },
+    { ...data.execution, placement: "terminalStaging" as const },
+    { ...data.execution, transferId: "34".repeat(16) },
+  ]) {
+    expect(
+      await verifyFinderDropReceipt({
+        receipt: data.signed,
+        keyHex: KEY,
+        snapshot: data.snapshot,
+        execution,
+      }),
+    ).toBe(false);
+  }
 });

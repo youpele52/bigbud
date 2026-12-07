@@ -9,29 +9,40 @@ import {
   updateTransferSnapshot,
 } from "./transferJournal.ts";
 import { updateFinderDelivery } from "./transferJournal.finderDrop.ts";
+import { resolvedSpecToJob } from "./transferResolvedSpec.job.ts";
+import { makeResolvedTransferSpec } from "./transferResolvedSpec.ts";
 
 it.effect("persists a confirmed Finder path and rebases native drag grants to its parent", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* runMigrations({ toMigrationInclusive: 193 });
     const transferId = "a1".repeat(16);
-    const stage = "/tmp/.bigbud-finder-stage";
+    const stage = "/Users/example/Desktop/.bigbud-finder-stage";
     const sourcePath = `${stage}/remote.txt`;
-    const destinationPath = "/Users/example/Remote.txt";
-    yield* createTransferJob(sql, {
-      transferId,
-      direction: "download",
-      kind: "agent",
-      sourceTargetId: "ssh:fixture",
-      sourceRoot: "/workspace",
-      sourcePaths: ["remote.txt"],
-      destinationTargetId: null,
-      destinationRoot: stage,
-      destinationRelative: ".",
-      placement: "tree",
-      createdAt: "2026-12-07T10:00:00.000Z",
-      expiresAt: "2026-12-08T10:00:00.000Z",
-    });
+    const destinationPath = "/Users/example/Desktop/Remote.txt";
+    const createdAt = "2026-12-07T10:00:00.000Z";
+    const job = resolvedSpecToJob(
+      makeResolvedTransferSpec({
+        transferId,
+        direction: "download",
+        kind: "agent",
+        sources: [
+          {
+            kind: "workspace",
+            executionTargetId: "ssh:fixture",
+            workspaceRoot: "/workspace",
+            relativePaths: ["remote.txt"],
+          },
+        ],
+        destination: { kind: "local", paths: [stage] },
+        placement: "tree",
+      }),
+      createdAt,
+    );
+    yield* createTransferJob(sql, job);
+    const stagedPublication = yield* getTransferPublicationRow(sql, transferId);
+    assert.strictEqual(stagedPublication?.execution.destinationRoot, "/Users/example/Desktop");
+    assert.strictEqual(stagedPublication?.execution.destinationRelative, ".bigbud-finder-stage");
     const completedAt = "2026-12-07T10:01:00.000Z";
     yield* updateTransferSnapshot(
       sql,
@@ -79,7 +90,7 @@ it.effect("persists a confirmed Finder path and rebases native drag grants to it
     ]);
 
     const publication = yield* getTransferPublicationRow(sql, transferId);
-    assert.strictEqual(publication?.execution.destinationRoot, "/Users/example");
+    assert.strictEqual(publication?.execution.destinationRoot, "/Users/example/Desktop");
     assert.strictEqual(publication?.execution.destinationRelative, ".");
     const retry = yield* updateFinderDelivery(
       sql,

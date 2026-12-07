@@ -4,30 +4,50 @@ import type { TransferSnapshot } from "@bigbud/contracts/transfer/transfer.schem
 import type { TransferExecutionRow } from "./transferJournal.ts";
 import { TransferGrantError } from "./transferGrantAuthority.ts";
 
+export function getLocalTransferDestinationRoot(
+  execution: Pick<
+    TransferExecutionRow,
+    | "direction"
+    | "kind"
+    | "sourceTargetId"
+    | "destinationTargetId"
+    | "destinationRoot"
+    | "destinationRelative"
+    | "placement"
+  >,
+): string | undefined {
+  if (
+    execution.direction !== "download" ||
+    (execution.kind !== "agent" && execution.kind !== "directSsh") ||
+    !execution.sourceTargetId ||
+    execution.destinationTargetId !== null ||
+    execution.placement !== "tree" ||
+    !execution.destinationRoot ||
+    !execution.destinationRelative ||
+    !isAbsolute(execution.destinationRoot) ||
+    isAbsolute(execution.destinationRelative) ||
+    execution.destinationRelative.split(/[\\/]/).includes("..")
+  ) {
+    return undefined;
+  }
+  return resolve(execution.destinationRoot, execution.destinationRelative);
+}
+
 export async function resolvePublishedOutputLocation(input: {
   readonly snapshot: TransferSnapshot;
   readonly execution: TransferExecutionRow;
   readonly destinationPath: string;
 }): Promise<{ readonly canonicalLocalPath: string; readonly destinationRoot: string }> {
   const { snapshot, execution, destinationPath } = input;
+  const destinationRoot = getLocalTransferDestinationRoot(execution);
   if (
     !["done", "doneWithWarnings"].includes(snapshot.state) ||
-    execution.direction !== "download" ||
-    (execution.kind !== "agent" && execution.kind !== "directSsh") ||
     execution.transferId !== snapshot.transferId ||
-    !execution.sourceTargetId ||
-    execution.placement !== "tree" ||
-    execution.destinationTargetId !== null ||
-    !execution.destinationRoot ||
-    !execution.destinationRelative ||
-    !isAbsolute(execution.destinationRoot) ||
-    isAbsolute(execution.destinationRelative) ||
-    execution.destinationRelative.split(/[\\/]/).includes("..") ||
+    !destinationRoot ||
     !isAbsolute(destinationPath)
   ) {
     throw new TransferGrantError("Transfer has no eligible local published output.");
   }
-  const destinationRoot = resolve(execution.destinationRoot, execution.destinationRelative);
   const rootRelative = relative(destinationRoot, destinationPath);
   if (
     rootRelative === "" ||

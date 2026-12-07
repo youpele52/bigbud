@@ -3,6 +3,8 @@ import { lstat, realpath } from "node:fs/promises";
 import * as Path from "node:path";
 import type { FinderDropReceipt } from "@bigbud/contracts/transfer/finderDrop.schema.ts";
 import type { TransferSnapshot } from "@bigbud/contracts/transfer/transfer.schema.ts";
+import type { TransferExecutionRow } from "./transferJournal.ts";
+import { getLocalTransferDestinationRoot } from "./transferPublishedGrant.resolve.ts";
 
 const DOMAIN = "bigbud-finder-drop-delivery-v1";
 const MAX_RECEIPT_AGE_MS = 5 * 60_000;
@@ -47,34 +49,28 @@ export async function verifyFinderDropReceipt(input: {
   readonly receipt: FinderDropReceipt;
   readonly keyHex: string | undefined;
   readonly snapshot: TransferSnapshot;
-  readonly execution: {
-    readonly direction: "upload" | "download";
-    readonly kind: string;
-    readonly sourceTargetId: string | null;
-    readonly destinationRoot: string | null;
-    readonly destinationRelative: string | null;
-  };
+  readonly execution: TransferExecutionRow;
   readonly now?: number;
 }): Promise<boolean> {
   const { receipt, snapshot, execution } = input;
   const now = input.now ?? Date.now();
+  const destinationRoot = getLocalTransferDestinationRoot(execution);
   if (
     !input.keyHex ||
     !hasValidMac(receipt, input.keyHex, now) ||
     receipt.transferId !== snapshot.transferId ||
+    execution.transferId !== snapshot.transferId ||
     !Path.isAbsolute(receipt.publishedPath) ||
     !Path.isAbsolute(receipt.stageRoot) ||
     !Path.isAbsolute(receipt.destinationPath) ||
-    execution.direction !== "download" ||
-    !(execution.kind === "directSsh" || execution.kind === "agent") ||
-    !execution.sourceTargetId ||
+    !destinationRoot ||
     !["done", "doneWithWarnings"].includes(snapshot.state) ||
     receipt.publishedPath === receipt.destinationPath ||
     Path.dirname(receipt.publishedPath) !== receipt.stageRoot ||
     !(
-      (receipt.stageRoot === execution.destinationRoot &&
+      (receipt.stageRoot === destinationRoot &&
         snapshot.published.some((item) => item.destinationPath === receipt.publishedPath)) ||
-      (Path.dirname(receipt.destinationPath) === execution.destinationRoot &&
+      (Path.dirname(receipt.destinationPath) === destinationRoot &&
         execution.destinationRelative === "." &&
         snapshot.published.some((item) => item.destinationPath === receipt.destinationPath))
     )
