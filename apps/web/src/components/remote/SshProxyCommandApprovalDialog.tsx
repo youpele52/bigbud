@@ -86,7 +86,11 @@ export function SshProxyCommandApprovalDialog({
               {error}
             </p>
           ) : null}
-          <SshErrorDetailsDisclosure details={details} executionTargetId={executionTargetId} />
+          <SshErrorDetailsDisclosure
+            details={details}
+            executionTargetId={executionTargetId}
+            hideTargetOnly
+          />
         </DialogPanel>
 
         <DialogFooter>

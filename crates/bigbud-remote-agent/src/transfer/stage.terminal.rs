@@ -33,7 +33,15 @@ impl TransferStage {
         let scope_directory = workspace.open_or_create_directory_bytes(&scope_root)?;
         verify_private_directory(&scope_directory)?;
         let stage_name = hex(&transfer_id).into_bytes();
-        TransferStage::open_named(&workspace, &scope_root, &stage_name, transfer_id, false)
+        // Terminal stages are created unlocked, so no lock wait ever applies to them.
+        TransferStage::open_named(
+            &workspace,
+            &scope_root,
+            &stage_name,
+            transfer_id,
+            false,
+            std::time::Duration::ZERO,
+        )
     }
 
     /// Absolute root for U3 path insertion; bytes preserve a non-UTF-8 home path.

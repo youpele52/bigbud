@@ -226,7 +226,8 @@ describe("production SSH owner target descriptors", () => {
       knownHostsFile: path.join(root, ".ssh/known_hosts"),
     });
     expect(descriptorServesTarget(descriptor, targetId)).toBe(true);
-    expect(descriptorServesTarget(descriptor, "ssh:pw")).toBe(true);
+    // The bare id is the alias's key form, never this password one.
+    expect(descriptorServesTarget(descriptor, "ssh:pw")).toBe(false);
     expect(descriptorServesTarget(descriptor, "ssh:host=other&auth=password")).toBe(false);
     // Matching explicit fields are admitted; contradicting ones are refused on a jump route.
     await expect(

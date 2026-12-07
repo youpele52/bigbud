@@ -12,6 +12,7 @@ import {
   listProcesses,
   processAlive,
 } from "../../../scripts/lib/dev-process-tree.ts";
+import { prepareDevMacFilePromise } from "./dev-mac-file-promise.mjs";
 import { prepareDevSystemMonitorEnv } from "./dev-system-monitor.mjs";
 import { desktopDir, resolveElectronPath } from "./electron-launcher.mjs";
 import { waitForResources } from "./wait-for-resources.mjs";
@@ -135,6 +136,8 @@ function startWatchers() {
 
 startWatchers();
 cleanupStaleDevApps();
+// macOS only, and never fatal: without the addon the Finder drag is simply unavailable.
+prepareDevMacFilePromise(desktopDir);
 launcher.start();
 
 process.once("SIGINT", () => {

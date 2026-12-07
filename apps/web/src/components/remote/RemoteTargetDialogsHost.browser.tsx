@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
       getRemoteAgentRestartStatus: vi.fn(),
       disconnectExecutionTarget: vi.fn(),
       sshKeyboardInteractive: vi.fn(),
+      trustSshHost: vi.fn(),
+      verifyExecutionTarget: vi.fn(),
     },
   },
 }));
@@ -134,5 +136,69 @@ describe("RemoteTargetDialogsHost (sidebar not mounted, e.g. mobile)", () => {
     const field = page.getByLabelText(/password/i);
     await expect.element(field).toHaveFocus();
     await expect.element(page.getByRole("button", { name: /sign in/i })).toBeVisible();
+  });
+
+  it("a login refused for an untrusted host key shows the trust prompt, then signs in", async () => {
+    const hostTrust = {
+      challengeId: "rust-owner:challenge-1",
+      host: "ice-2-kg",
+      keyType: "ED25519",
+      fingerprint: "SHA256:abc123",
+    };
+    const trustFirst = Object.assign(
+      new Error(
+        "SSH host trust is required for this SSH host. Verify the server fingerprint to continue.",
+      ),
+      {
+        reason: "unavailable",
+        ssh: {
+          reason: "auth-required",
+          authMode: "host-trust",
+          details: { target: SSH, hostTrust },
+        },
+      },
+    );
+    const passwordNext = Object.assign(
+      new Error(
+        "SSH password is required for this SSH host. Re-enter it before using this target.",
+      ),
+      { ssh: { reason: "auth-required", authMode: "password", details: { target: SSH } } },
+    );
+    mocks.api.server.sshKeyboardInteractive.mockRejectedValueOnce(trustFirst).mockResolvedValue({
+      status: "prompt",
+      prompt: {
+        round: 1,
+        name: "",
+        instruction: "",
+        prompt: "Password:",
+        echo: false,
+        attemptsRemaining: 3,
+        answerDeadlineMs: 120_000,
+      },
+    });
+    mocks.api.server.trustSshHost.mockResolvedValue({ message: "SSH host trusted." });
+    mocks.api.server.verifyExecutionTarget.mockRejectedValueOnce(passwordNext);
+    await render(<RemoteTargetDialogsHost />);
+    useRemoteAccessStore.getState().openAuthDialog({
+      pendingAction: { executionTargetId: SSH, onVerified: () => undefined },
+      authMode: "password",
+      promptLabel: "root@ice-2-kg",
+    });
+
+    // Not a disabled sign-in loop: the host-key decision comes first.
+    await expect.element(page.getByText("SHA256:abc123")).toBeVisible();
+    await page.getByRole("button", { name: "Trust and connect" }).click();
+    await vi.waitFor(() =>
+      expect(mocks.api.server.trustSshHost).toHaveBeenCalledWith({
+        executionTargetId: SSH,
+        challengeId: "rust-owner:challenge-1",
+      }),
+    );
+    // Verify now asks for the password: the login begins again and shows its prompt.
+    await expect.element(page.getByLabelText("Password", { exact: true })).toBeVisible();
+    expect(mocks.api.server.sshKeyboardInteractive).toHaveBeenLastCalledWith({
+      executionTargetId: SSH,
+      action: "begin",
+    });
   });
 });

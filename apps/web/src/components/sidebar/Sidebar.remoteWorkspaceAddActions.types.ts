@@ -64,6 +64,8 @@ export interface SidebarRemoteWorkspaceAddActionsOutput {
   readonly remoteWorkspaceUnlockError: string | null;
   readonly isUnlockingRemoteWorkspaceKey: boolean;
   readonly closeRemoteWorkspaceUnlockDialog: () => void;
+  /** The keyboard-interactive login needs the host key confirmed first: show host trust. */
+  readonly requireRemoteWorkspaceHostTrust: (cause: unknown) => boolean;
   readonly setRemoteWorkspaceUnlockPassphrase: (passphrase: string) => void;
   /** `true` after a keyboard-interactive login (U26) already unlocked the target. */
   readonly submitRemoteWorkspaceUnlock: (authenticated?: boolean) => Promise<void>;

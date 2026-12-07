@@ -59,6 +59,11 @@ impl CredentialLane {
         let count = MAX_ATTEMPTS - self.remaining(generation) + 1;
         self.failures = Some((generation, count));
     }
+
+    /// An entry channel or a keyboard-interactive prompt is open for this target.
+    pub(crate) fn in_flight(&self) -> bool {
+        self.pending.is_some() || self.keyboard.is_some()
+    }
 }
 
 pub(super) fn production_verb(operation: &Operation) -> bool {

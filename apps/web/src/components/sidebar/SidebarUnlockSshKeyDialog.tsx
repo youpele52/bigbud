@@ -146,7 +146,11 @@ export function SidebarUnlockSshKeyDialog({
               </p>
             ) : null}
           </div>
-          <SshErrorDetailsDisclosure details={details} executionTargetId={executionTargetId} />
+          <SshErrorDetailsDisclosure
+            details={details}
+            executionTargetId={executionTargetId}
+            hideTargetOnly
+          />
         </DialogPanel>
 
         <DialogFooter>

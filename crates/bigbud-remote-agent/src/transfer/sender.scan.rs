@@ -290,17 +290,19 @@ fn read_link(parent: &File, name: &CString) -> Result<Vec<u8>, WorkspaceError> {
 }
 
 fn read_child_names(directory: &File) -> Result<Vec<Vec<u8>>, WorkspaceError> {
-    // SAFETY: dup returns a new descriptor with the same open directory description.
-    let duplicate = unsafe { libc::dup(directory.as_raw_fd()) };
+    // SAFETY: F_DUPFD_CLOEXEC returns a new close-on-exec descriptor with the same open
+    // directory description, so a child spawned meanwhile never keeps it past exec.
+    let duplicate = unsafe { libc::fcntl(directory.as_raw_fd(), libc::F_DUPFD_CLOEXEC, 0) };
     if duplicate < 0 {
         return Err(WorkspaceError::Io(io::Error::last_os_error()));
     }
     // SAFETY: `fdopendir` takes ownership of the duplicate descriptor on success.
     let stream = unsafe { libc::fdopendir(duplicate) };
     if stream.is_null() {
+        let error = io::Error::last_os_error();
         // SAFETY: `duplicate` remains owned here because fdopendir failed.
         unsafe { libc::close(duplicate) };
-        return Err(WorkspaceError::Io(io::Error::last_os_error()));
+        return Err(WorkspaceError::Io(error));
     }
     let stream = DirectoryStream(stream);
     let mut names = Vec::new();

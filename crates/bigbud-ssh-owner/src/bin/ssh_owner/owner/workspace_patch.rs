@@ -91,6 +91,13 @@ impl PatchLane {
             self.generation = Some(generation);
         }
     }
+
+    /// An upload that has not committed yet; a rebuilt target would cut it off.
+    pub(crate) fn has_open_uploads(&self) -> bool {
+        self.uploads
+            .values()
+            .any(|upload| upload.state != STATE_COMMITTED)
+    }
 }
 
 fn hex(bytes: &[u8]) -> String {

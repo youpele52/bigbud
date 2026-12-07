@@ -129,6 +129,19 @@ describe("SSH target disconnect registry", () => {
     expect(isSshTargetDisconnected(otherUser)).toBe(false);
   });
 
+  it("keeps a password id off the alias row until it resolves to that alias", () => {
+    // A password sign-in on a direct alias is its own owner target, not the alias's row.
+    configureSshTargetDisconnects(store(), ["H2-Atlas-prod"]);
+    const password = "ssh:host=H2-Atlas-prod&auth=password&transport=direct-ssh";
+    expect(isSshTargetDisconnected(password)).toBe(false);
+    expect(isSshTargetDisconnected("ssh:host=H2-Atlas-prod&auth=ssh-key")).toBe(true);
+    // A jump-routed alias's password form resolves to the alias descriptor, and then counts.
+    noteSshOwnerTargetId(password, "H2-Atlas-prod");
+    expect(isSshTargetDisconnected(password)).toBe(true);
+    noteSshOwnerTargetId(password, password);
+    expect(isSshTargetDisconnected(password)).toBe(false);
+  });
+
   it("replaces memory with loaded flags and lists them sorted", () => {
     configureSshTargetDisconnects(store(), ["ssh:host=b", "ssh:host=a"]);
     expect(listDisconnectedSshTargets()).toEqual(["ssh:host=a", "ssh:host=b"]);

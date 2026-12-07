@@ -32,3 +32,29 @@ export async function submitSshAuthentication(input: {
     await api.server.unlockSshKey({ executionTargetId, passphrase: secret });
   }
 }
+
+/** Owner-held host-key challenges a dismissed prompt gives back (each is single use). */
+const CANCELABLE_HOST_TRUST_CHALLENGES = ["rust-owner:", "rust-dev-jump:"] as const;
+
+/**
+ * A dismissed host-trust prompt gives its owner challenge back, so it cannot be approved later.
+ * Best effort: a challenge already used or expired is ignored. Shared by both prompt hosts.
+ */
+export function cancelSshHostTrust(input: {
+  executionTargetId: string;
+  mode: SshAuthMode | null;
+  promptLabel: string;
+  promptDetails?: SshErrorDetails | null;
+}): void {
+  if (input.mode !== "host-trust") return;
+  const challenge = getSshHostTrustChallenge(input.promptLabel, input.promptDetails);
+  if (!CANCELABLE_HOST_TRUST_CHALLENGES.some((prefix) => challenge?.challengeId.startsWith(prefix)))
+    return;
+  void readNativeApi()
+    ?.server.trustSshHost({
+      executionTargetId: input.executionTargetId,
+      challengeId: challenge!.challengeId,
+      cancel: true,
+    })
+    .catch(() => undefined);
+}

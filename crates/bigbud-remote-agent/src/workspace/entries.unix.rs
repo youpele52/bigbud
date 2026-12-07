@@ -74,8 +74,9 @@ fn open_directory_at(directory: RawFd, name: &CStr) -> Result<OwnedFd, Workspace
 
 /// The names in a directory, excluding `.` and `..`, refusing more than `remaining`.
 fn read_names(directory: RawFd, remaining: usize) -> Result<Vec<CString>, WorkspaceError> {
-    // SAFETY: dup creates a descriptor that fdopendir consumes, leaving the caller's intact.
-    let duplicate = unsafe { libc::dup(directory) };
+    // SAFETY: F_DUPFD_CLOEXEC creates a close-on-exec descriptor that fdopendir consumes,
+    // leaving the caller's intact; a child spawned meanwhile never keeps it past exec.
+    let duplicate = unsafe { libc::fcntl(directory, libc::F_DUPFD_CLOEXEC, 0) };
     if duplicate < 0 {
         return Err(map_io(last_error()));
     }

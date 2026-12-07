@@ -38,3 +38,6 @@ build-certs/
 bigbud-remote-agent-signing-key.pem
 # Local A8-2 SSH descriptors contain host and filesystem details.
 /apps/server/.a8-2-targets.local.yaml
+# Built by dev startup (apps/desktop/scripts/dev-mac-file-promise.mjs) and by packaging.
+/apps/desktop/native/macosFilePromise.node
+/apps/desktop/native/macosFilePromise.node.*.tmp

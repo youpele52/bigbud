@@ -14,6 +14,7 @@ type UnlockState = Pick<
   | "remoteWorkspaceUnlockError"
   | "isUnlockingRemoteWorkspaceKey"
   | "closeRemoteWorkspaceUnlockDialog"
+  | "requireRemoteWorkspaceHostTrust"
   | "setRemoteWorkspaceUnlockPassphrase"
   | "submitRemoteWorkspaceUnlock"
 >;
@@ -34,6 +35,7 @@ export function SidebarRemoteWorkspaceUnlockDialog({ state: s }: { readonly stat
         details={s.remoteWorkspaceUnlockDetails}
         onClose={s.closeRemoteWorkspaceUnlockDialog}
         onUnlocked={() => s.submitRemoteWorkspaceUnlock(true)}
+        onHostTrustRequired={s.requireRemoteWorkspaceHostTrust}
       />
     );
   return (

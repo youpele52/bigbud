@@ -14,6 +14,8 @@ interface SshErrorDetailsDisclosureProps {
   readonly executionTargetId?: string | null | undefined;
   /** Starts expanded (the "Show details" dialog); collapsed everywhere else. */
   readonly defaultOpen?: boolean;
+  /** Renders nothing when only the target would show: the dialog's header already names it. */
+  readonly hideTargetOnly?: boolean;
   readonly className?: string;
 }
 
@@ -25,9 +27,10 @@ export function SshErrorDetailsDisclosure({
   details,
   executionTargetId,
   defaultOpen = false,
+  hideTargetOnly = false,
   className,
 }: SshErrorDetailsDisclosureProps) {
-  const rows = sshErrorDetailRows(details, executionTargetId);
+  const rows = sshErrorDetailRows(details, executionTargetId, { hideTargetOnly });
   const { copyToClipboard, isCopied } = useCopyToClipboard();
   if (rows.length === 0) return null;
   return (

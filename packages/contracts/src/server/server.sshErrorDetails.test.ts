@@ -1,7 +1,12 @@
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { ServerVerifyExecutionTargetError } from "./server";
+import {
+  ServerUnlockSshKeyError,
+  ServerUnlockSshPasswordError,
+  ServerVerifyExecutionTargetError,
+} from "./server";
+import { ServerSshKeyboardInteractiveError } from "./server.sshKeyboardInteractive";
 import { ServerListRemoteFoldersError } from "./server.remoteFolders";
 import { SshConnectionStateEvent } from "./server.sshConnectionState";
 import {
@@ -66,5 +71,28 @@ describe("SSH error details contracts", () => {
       updatedAt: "2026-11-28T00:00:00.000Z",
     });
     expect(event.promptDetails?.hostTrust?.fingerprint).toBe("SHA256:abc123");
+  });
+
+  it("travels on the sign-in errors, so a login can switch to the host-key decision", () => {
+    const ssh = { reason: "auth-required", authMode: "host-trust", details: { hostTrust } };
+    const message = "SSH host trust is required for this SSH host.";
+    const password = Schema.decodeUnknownSync(ServerUnlockSshPasswordError)({
+      _tag: "ServerUnlockSshPasswordError",
+      message,
+      ssh,
+    });
+    expect(password.ssh).toEqual(ssh);
+    const key = Schema.decodeUnknownSync(ServerUnlockSshKeyError)({
+      _tag: "ServerUnlockSshKeyError",
+      message,
+    });
+    expect(key.ssh).toBeUndefined();
+    const login = Schema.decodeUnknownSync(ServerSshKeyboardInteractiveError)({
+      _tag: "ServerSshKeyboardInteractiveError",
+      message,
+      reason: "unavailable",
+      ssh,
+    });
+    expect(login.ssh?.details?.hostTrust?.challengeId).toBe("rust-owner:abc");
   });
 });

@@ -167,15 +167,19 @@ fn open_directory(
 }
 
 fn read_entries(fd: RawFd, remaining: usize) -> io::Result<Vec<CString>> {
-    // SAFETY: dup creates a descriptor consumed by fdopendir without affecting the caller's descriptor.
-    let duplicate = unsafe { libc::dup(fd) };
+    // SAFETY: F_DUPFD_CLOEXEC creates a close-on-exec descriptor consumed by fdopendir without
+    // affecting the caller's descriptor; a child spawned meanwhile never keeps it past exec.
+    let duplicate = unsafe { libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, 0) };
     if duplicate < 0 {
         return Err(io::Error::last_os_error());
     }
     // SAFETY: duplicate is a directory descriptor and ownership transfers to DIR.
     let directory = unsafe { libc::fdopendir(duplicate) };
     if directory.is_null() {
-        return Err(io::Error::last_os_error());
+        let error = io::Error::last_os_error();
+        // SAFETY: fdopendir failed, so the duplicate is still ours to close exactly once.
+        unsafe { libc::close(duplicate) };
+        return Err(error);
     }
     let mut entries = Vec::new();
     loop {

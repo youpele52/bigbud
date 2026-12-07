@@ -14,6 +14,18 @@ import type { SshExecutionTarget } from "./sshExecutionTarget.ts";
  *   alias only. The owner re-resolves an alias descriptor exactly, so it cannot honour another
  *   value through a jump host or proxy command; that one case is a typed `alias-override`
  *   refusal. An explicit key always counts, so `descriptorServesTarget` can decide from the id.
+ * - A password sign-in on a direct alias: also a structured descriptor (its own owner target).
+ *   The owner keeps one descriptor per target id for its whole epoch, and the alias's key or
+ *   agent form (`ssh:<alias>`, the SSH-config picker's `auth=ssh-key`) has the same id, so the
+ *   two forms would refuse each other with `targetMismatch` until bigbud restarts. A
+ *   jump-routed alias keeps the alias descriptor: only it can carry the route (its password
+ *   and key forms share the alias id; the owner rebuilds that target while it is idle).
+ *   The override names no key (a password master never offers one) and dials the alias's
+ *   `HostName`, `User`, `Port`, `HostKeyAlias` and `UserKnownHostsFile` only. As a structured
+ *   target the owner applies no other alias setting: `ForwardAgent`, `ServerAliveInterval` /
+ *   `ServerAliveCountMax`, `SendEnv`, a second or global known_hosts file
+ *   (`GlobalKnownHostsFile`, more than one `UserKnownHostsFile`) and `@cert-authority` trust
+ *   are dropped for this sign-in.
  *
  * @module sshOwnerProductionTargets.alias
  */
@@ -37,6 +49,7 @@ export function resolveStructuredAlias(
   target: SshExecutionTarget,
   hint: SshConfigAliasHint,
 ): StructuredAliasResolution {
-  if (!overridesAlias(target, hint)) return "alias";
-  return hint.route === "direct" ? "override" : "override-refused";
+  const direct = hint.route === "direct";
+  if (overridesAlias(target, hint)) return direct ? "override" : "override-refused";
+  return direct && target.authMode === "password" ? "override" : "alias";
 }
