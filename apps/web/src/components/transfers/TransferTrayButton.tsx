@@ -110,7 +110,12 @@ export function HeaderTransferTray({
             }
           />
         )}
-        <PopoverPopup anchor={anchor} finalFocus={anchor} align="end" className="w-80 p-0">
+        <PopoverPopup
+          anchor={anchor}
+          finalFocus={anchor}
+          align="end"
+          className="w-80 border-0 bg-transparent p-0 shadow-none before:hidden [&>[data-slot=popover-viewport]]:overflow-visible [&>[data-slot=popover-viewport]]:p-0"
+        >
           <TransferPanel onClose={() => setOpen(false)} />
         </PopoverPopup>
       </Popover>

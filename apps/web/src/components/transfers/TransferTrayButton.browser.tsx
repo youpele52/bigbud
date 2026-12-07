@@ -149,6 +149,9 @@ describe("header transfer tray", () => {
     const positioner = tray.closest('[data-slot="popover-positioner"]');
     expect(positioner).not.toBeNull();
     expect(positioner?.closest("[data-overflow-root]")).toBeNull();
+    const popup = tray.closest<HTMLElement>('[data-slot="popover-popup"]')!;
+    expect(getComputedStyle(popup).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(getComputedStyle(popup).borderTopWidth).toBe("0px");
 
     mocks.snapshots = [{ state: "done" }];
     for (const listener of mocks.listeners) listener();

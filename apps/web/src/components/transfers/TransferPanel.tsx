@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "../ui/button";
+import { FloatingPanelSurface } from "../ui/FloatingPanelSurface";
 import { toastManager } from "../ui/toast";
 import { clearTransferHistory, useTransferSnapshots, controlTransfer } from "./transferStore";
 import { CompletedTransfers } from "./TransferPanel.completed";
@@ -166,78 +167,83 @@ export function TransferPanel({ onClose }: { onClose: () => void }) {
     }
   };
   return (
-    <section aria-label="Transfers" className="w-full rounded-lg p-3 text-popover-foreground">
-      <header className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-medium">Transfers</h2>
-        <div className="flex gap-1">
-          {canPauseAll ? (
+    <FloatingPanelSurface>
+      <section aria-label="Transfers" className="flex min-h-0 flex-col">
+        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-border/60 px-4 py-3">
+          <h2 className="text-sm font-medium text-foreground/92">Transfers</h2>
+          <div className="flex gap-1">
+            {canPauseAll ? (
+              <Button
+                size="icon-xs"
+                variant="toolbar"
+                aria-label="Pause all"
+                title="Pause all"
+                onClick={() => void controlAll("pause")}
+              >
+                <Pause />
+              </Button>
+            ) : null}
+            {canCancelAll ? (
+              <Button
+                size="icon-xs"
+                variant="toolbar"
+                aria-label="Cancel all"
+                title="Cancel all"
+                onClick={() => void controlAll("cancel")}
+              >
+                <XCircle />
+              </Button>
+            ) : null}
+            {completed.length > 0 || issues.some(({ state }) => state !== "outcomeUnknown") ? (
+              <Button
+                size="icon-xs"
+                variant="toolbar"
+                className="group"
+                aria-label="Clear history"
+                title="Clear history (keeps saved files)"
+                disabled={clearing}
+                onClick={() => void clearHistory()}
+              >
+                <Trash2 className="group-hover:text-destructive" />
+              </Button>
+            ) : null}
             <Button
               size="icon-xs"
               variant="toolbar"
-              aria-label="Pause all"
-              title="Pause all"
-              onClick={() => void controlAll("pause")}
+              className="text-muted-foreground/50 hover:text-foreground/70"
+              aria-label="Close transfers"
+              title="Close transfers"
+              onClick={onClose}
             >
-              <Pause />
+              <X className="size-3.5" />
             </Button>
-          ) : null}
-          {canCancelAll ? (
-            <Button
-              size="icon-xs"
-              variant="toolbar"
-              aria-label="Cancel all"
-              title="Cancel all"
-              onClick={() => void controlAll("cancel")}
-            >
-              <XCircle />
-            </Button>
-          ) : null}
-          {completed.length > 0 || issues.some(({ state }) => state !== "outcomeUnknown") ? (
-            <Button
-              size="icon-xs"
-              variant="toolbar"
-              className="group"
-              aria-label="Clear history"
-              title="Clear history (keeps saved files)"
-              disabled={clearing}
-              onClick={() => void clearHistory()}
-            >
-              <Trash2 className="group-hover:text-destructive" />
-            </Button>
-          ) : null}
-          <Button
-            size="icon-xs"
-            variant="toolbar"
-            aria-label="Close transfers"
-            title="Close transfers"
-            onClick={onClose}
-          >
-            <X />
-          </Button>
+          </div>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-gutter:stable]">
+          {hasTransferRows ? (
+            <div className="divide-y">
+              {ongoing.length > 0 ? (
+                <TransferGroup title="Ongoing transfers">
+                  {ongoing.map((snapshot) => (
+                    <TransferRow key={snapshot.transferId} snapshot={snapshot} />
+                  ))}
+                </TransferGroup>
+              ) : null}
+              {issues.length > 0 ? (
+                <TransferGroup title="Transfer issues">
+                  {issues.map((snapshot) => (
+                    <TransferRow key={snapshot.transferId} snapshot={snapshot} issue />
+                  ))}
+                </TransferGroup>
+              ) : null}
+              {completed.length > 0 ? <CompletedTransfers snapshots={completed} /> : null}
+            </div>
+          ) : (
+            <p className="py-8 text-center text-sm text-muted-foreground/40">No transfers yet</p>
+          )}
+          {knownTargets.length > 0 ? <TransferStorage targets={knownTargets} /> : null}
         </div>
-      </header>
-      {hasTransferRows ? (
-        <div className="max-h-80 divide-y overflow-y-auto">
-          {ongoing.length > 0 ? (
-            <TransferGroup title="Ongoing transfers">
-              {ongoing.map((snapshot) => (
-                <TransferRow key={snapshot.transferId} snapshot={snapshot} />
-              ))}
-            </TransferGroup>
-          ) : null}
-          {issues.length > 0 ? (
-            <TransferGroup title="Transfer issues">
-              {issues.map((snapshot) => (
-                <TransferRow key={snapshot.transferId} snapshot={snapshot} issue />
-              ))}
-            </TransferGroup>
-          ) : null}
-          {completed.length > 0 ? <CompletedTransfers snapshots={completed} /> : null}
-        </div>
-      ) : (
-        <p className="py-4 text-center text-xs text-muted-foreground">No transfers yet</p>
-      )}
-      {knownTargets.length > 0 ? <TransferStorage targets={knownTargets} /> : null}
-    </section>
+      </section>
+    </FloatingPanelSurface>
   );
 }

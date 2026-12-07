@@ -6,7 +6,9 @@ import type {
 import { isAbsolutePath, isWindowsAbsolutePath } from "@bigbud/shared/path";
 
 import { beginVerifiedRemoteExecutionTargetAccess } from "~/hooks/useRemoteExecutionAccessGate.verified";
-import { openWithSystemDefault } from "~/lib/openSystemPath";
+import { inAppViewerFor, openWithSystemDefault } from "~/lib/openSystemPath";
+import { buildWorkspaceFilePreviewUrl } from "~/lib/workspaceFilePreview";
+import { openWorkspacePreviewTab } from "~/lib/workspacePreviewAccess";
 import { isBoundBackendWindow } from "~/rpc/backendScope.state";
 import { resolveWorkspaceExecutionTargetId } from "~/lib/providerExecutionTargets";
 import {
@@ -15,7 +17,10 @@ import {
 } from "~/stores/files/filesPanel.coordinator";
 import { lookupFilesPanelEntryKind } from "~/stores/files/filesPanel.entryKind";
 import { useStore } from "~/stores/main";
-import { describeSystemOpenResult } from "../layout/SearchPalette.open.logic";
+import {
+  describeSystemOpenResult,
+  REMOTE_UNSUPPORTED_NOTICE,
+} from "../layout/SearchPalette.open.logic";
 import { toastManager } from "../ui/toast";
 
 /** Published paths are literal filenames, never chat-style path:line links. */
@@ -50,19 +55,58 @@ function filesPanelDestination(path: string, executionTargetId: string) {
   };
 }
 
-async function openInFiles(
+async function resolvePublishedKind(
   path: string,
   kind: TransferPublished["kind"],
   executionTargetId: string,
 ) {
-  const { workspaceRoot, relativePath } = filesPanelDestination(path, executionTargetId);
-  if (!kind && relativePath) {
-    kind = await lookupFilesPanelEntryKind(workspaceRoot, relativePath, executionTargetId);
-    if (!kind) throw new Error("The saved item was not found in its destination folder.");
-  }
-  if (!kind || kind === "directory")
+  if (kind) return kind;
+  const { relativePath, workspaceRoot } = filesPanelDestination(path, executionTargetId);
+  if (!relativePath) return "directory";
+  const resolvedKind = await lookupFilesPanelEntryKind(
+    workspaceRoot,
+    relativePath,
+    executionTargetId,
+  );
+  if (!resolvedKind) throw new Error("The saved item was not found in its destination folder.");
+  return resolvedKind;
+}
+
+async function openInApp(
+  path: string,
+  kind: TransferPublished["kind"],
+  executionTargetId: string,
+): Promise<boolean> {
+  const { relativePath, workspaceRoot } = filesPanelDestination(path, executionTargetId);
+  const resolvedKind = await resolvePublishedKind(path, kind, executionTargetId);
+  if (resolvedKind === "directory") {
     openDirectoryInFilesPanel(relativePath, workspaceRoot, executionTargetId);
-  else openFileInFilesPanel(relativePath, null, workspaceRoot, executionTargetId);
+    return true;
+  }
+  if (inAppViewerFor(path)?.panel === "browser") {
+    openWorkspacePreviewTab({
+      url: buildWorkspaceFilePreviewUrl({
+        cwd: workspaceRoot,
+        relativePath,
+        executionTargetId,
+      }),
+    });
+    return true;
+  }
+  if (inAppViewerFor(path)?.panel === "files") {
+    openFileInFilesPanel(relativePath, null, workspaceRoot, executionTargetId);
+    return true;
+  }
+  return false;
+}
+
+async function openUnsupported(absolutePath: string, executionTargetId: string): Promise<void> {
+  if (isRemoteExecutionTargetId(executionTargetId) || isBoundBackendWindow()) {
+    toastManager.add(REMOTE_UNSUPPORTED_NOTICE);
+    return;
+  }
+  const notice = describeSystemOpenResult(await openWithSystemDefault(absolutePath));
+  if (notice) toastManager.add(notice);
 }
 
 type Destination = Pick<TransferSnapshot, "direction" | "executionTargetId">;
@@ -74,7 +118,12 @@ export async function openCompletedTransferItem(
 ): Promise<void> {
   const unavailable = () =>
     toastManager.add({ type: "error", title: "Transfer destination is unavailable" });
-  if (!isAbsolutePath(path) || path.includes("\0") || !direction) {
+  if (
+    !isAbsolutePath(path) ||
+    path.includes("\0") ||
+    path.split(/[\\/]+/).includes("..") ||
+    !direction
+  ) {
     unavailable();
     return;
   }
@@ -91,7 +140,8 @@ export async function openCompletedTransferItem(
         return;
       }
       if (!isRemoteExecutionTargetId(executionTargetId)) {
-        await openInFiles(path, kind, executionTargetId);
+        const opened = await openInApp(path, kind, executionTargetId);
+        if (!opened) await openUnsupported(path, executionTargetId);
         return;
       }
       await beginVerifiedRemoteExecutionTargetAccess({
@@ -100,7 +150,8 @@ export async function openCompletedTransferItem(
         unavailableTitle: "Could not open the remote transfer item",
         onVerified: async () => {
           try {
-            await openInFiles(path, kind, executionTargetId);
+            const opened = await openInApp(path, kind, executionTargetId);
+            if (!opened) toastManager.add(REMOTE_UNSUPPORTED_NOTICE);
           } catch (error) {
             showError(error);
           }
@@ -108,13 +159,12 @@ export async function openCompletedTransferItem(
       });
       return;
     }
-    if (isBoundBackendWindow() || !window.desktopBridge?.openPath) {
-      // A download destination is local to the backend, not necessarily this device.
-      await openInFiles(path, kind, "local");
+    const resolvedKind = await resolvePublishedKind(path, kind, "local");
+    if (resolvedKind === "directory" || inAppViewerFor(path) !== null) {
+      await openInApp(path, resolvedKind, "local");
       return;
     }
-    const notice = describeSystemOpenResult(await openWithSystemDefault(path));
-    if (notice) toastManager.add(notice);
+    await openUnsupported(path, "local");
   } catch (error) {
     showError(error);
   }
