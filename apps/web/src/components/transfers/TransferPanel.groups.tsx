@@ -25,8 +25,10 @@ export function groupTransfers(snapshots: readonly TransferSnapshot[]) {
       case "doneWithWarnings":
         completed.push(snapshot);
         break;
-      case "failed":
       case "cancelled":
+        if (snapshot.published.length > 0) issues.push(snapshot);
+        break;
+      case "failed":
       case "expired":
       case "outcomeUnknown":
         issues.push(snapshot);

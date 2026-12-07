@@ -19,6 +19,7 @@ import type { DesktopRemoteBackendBridge } from "./ipc.desktopRemoteBackend";
 import type { TerminalRenderingPolicy } from "./ipc.terminal";
 import type { DesktopWindowMaterialState } from "./ipc.windowMaterial";
 import type { TransferGrant, TransferPublishedGrant } from "../transfer/transfer.schema";
+import type { FinderDropReceipt } from "../transfer/finderDrop.schema";
 
 export type {
   DesktopRuntimeArch,
@@ -192,7 +193,7 @@ export interface DesktopBridge
   transferFinishFinderDrop?: (
     id: string,
     assertion: TransferPublishedGrant | null,
-  ) => Promise<boolean>;
+  ) => Promise<FinderDropReceipt | null>;
   getFilePath: (file: File) => string;
   pickFolder: () => Promise<string | null>;
   confirm: (message: string) => Promise<boolean>;

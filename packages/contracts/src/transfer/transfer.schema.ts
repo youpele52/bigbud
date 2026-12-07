@@ -104,6 +104,8 @@ export const TransferSnapshot = Schema.Struct({
   savedByDelta: Schema.Number,
   warnings: Schema.Array(TransferWarning),
   published: Schema.Array(TransferPublished),
+  /** Ephemeral subscription marker indicating the terminal history row was hidden. */
+  historyHidden: Schema.optional(Schema.Boolean),
 });
 export type TransferSnapshot = typeof TransferSnapshot.Type;
 

@@ -12,6 +12,8 @@ export function createTransferRpcMethods(transport: WsTransport): WsTransferRpcM
       transport.request((client) => client[WS_METHODS.transfersResume]({ transferId })),
     cancel: (transferId) =>
       transport.request((client) => client[WS_METHODS.transfersCancel]({ transferId })),
+    clearHistory: () =>
+      transport.request((client) => client[WS_METHODS.transfersClearHistory](EMPTY)),
     list: () => transport.request((client) => client[WS_METHODS.transfersList](EMPTY)),
     subscribe: (listener, options) =>
       transport.subscribe(
@@ -21,6 +23,10 @@ export function createTransferRpcMethods(transport: WsTransport): WsTransferRpcM
       ),
     getPublishedGrant: (input) =>
       transport.request((client) => client[WS_METHODS.transfersGetPublishedGrant](input)),
+    recordFinderDelivery: (receipt) =>
+      transport.request((client) => client[WS_METHODS.transfersRecordFinderDelivery]({ receipt }), {
+        signal: AbortSignal.timeout(10_000),
+      }),
     removeTransferFiles: (input) =>
       transport.request((client) => client[WS_METHODS.transfersRemoveTransferFiles](input)),
     beginBrowserUpload: (input) =>

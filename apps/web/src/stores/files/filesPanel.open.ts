@@ -24,12 +24,14 @@ import { inAppViewerFor, openWithSystemDefault } from "../../lib/openSystemPath"
 import { readNativeApi } from "../../rpc/nativeApi";
 import { openDirectoryInFilesPanel, openFileInFilesPanel } from "./filesPanel.coordinator";
 
+import { lookupFilesPanelEntryKind } from "./filesPanel.entryKind";
+
 /**
  * Every open names its Files panel root explicitly (`workspaceRoot`): a path is never resolved
  * against whichever project happens to be active. The Files panel treats a root equal to its own
  * workspace as that workspace (`resolveFilesPanelWorkspaceRoot`).
  */
-interface InternalOpenTarget {
+export interface ResolvedInternalOpenTarget {
   cwd: string;
   relativePath: string;
   workspaceRoot: string;
@@ -46,10 +48,11 @@ function isWindowsStylePath(pathValue: string): boolean {
 export function resolveWorkspaceRelativeEntryPath(
   targetPath: string,
   workspaceRoot: string | undefined,
+  literalPath = false,
 ): string | null {
   if (!workspaceRoot) return null;
 
-  const strippedTargetPath = stripPathPositionSuffix(targetPath);
+  const strippedTargetPath = literalPath ? targetPath : stripPathPositionSuffix(targetPath);
   const normalizedTarget = normalizePathForCompare(strippedTargetPath);
   const normalizedRoot = normalizePathForCompare(workspaceRoot);
 
@@ -83,8 +86,13 @@ function trimTrailingSeparators(pathValue: string): string {
   return pathValue.replaceAll("\\", "/").replace(/\/+$/, "");
 }
 
-function splitAbsolutePath(pathValue: string): { cwd: string; name: string } | null {
-  const normalizedPath = trimTrailingSeparators(stripPathPositionSuffix(pathValue));
+function splitAbsolutePath(
+  pathValue: string,
+  literalPath = false,
+): { cwd: string; name: string } | null {
+  const normalizedPath = trimTrailingSeparators(
+    literalPath ? pathValue : stripPathPositionSuffix(pathValue),
+  );
   const slashIndex = normalizedPath.lastIndexOf("/");
   if (slashIndex < 0 || slashIndex === normalizedPath.length - 1) {
     return null;
@@ -104,17 +112,19 @@ function splitAbsolutePath(pathValue: string): { cwd: string; name: string } | n
   return { cwd, name };
 }
 
-function resolveInternalOpenTarget(
+export function resolveInternalOpenTarget(
   targetPath: string,
   workspaceRoot: string | undefined,
-): InternalOpenTarget | null {
-  const relativePath = resolveWorkspaceRelativeEntryPath(targetPath, workspaceRoot);
+  options?: { readonly literalPath?: boolean },
+): ResolvedInternalOpenTarget | null {
+  const literalPath = options?.literalPath ?? false;
+  const relativePath = resolveWorkspaceRelativeEntryPath(targetPath, workspaceRoot, literalPath);
   if (relativePath !== null && workspaceRoot) {
     const cwd = trimTrailingSeparators(workspaceRoot);
     return { cwd, relativePath, workspaceRoot: cwd };
   }
 
-  const strippedTargetPath = stripPathPositionSuffix(targetPath);
+  const strippedTargetPath = literalPath ? targetPath : stripPathPositionSuffix(targetPath);
   if (!isAbsolutePath(strippedTargetPath)) {
     if (!workspaceRoot) {
       return null;
@@ -125,12 +135,43 @@ function resolveInternalOpenTarget(
     return { cwd, relativePath: normalizePathForCompare(strippedTargetPath), workspaceRoot: cwd };
   }
 
-  const splitPath = splitAbsolutePath(strippedTargetPath);
+  const splitPath = splitAbsolutePath(strippedTargetPath, literalPath);
   if (!splitPath) {
     return null;
   }
 
   return { cwd: splitPath.cwd, relativePath: splitPath.name, workspaceRoot: splitPath.cwd };
+}
+
+function normalizeRelativeEntryPath(path: string): string {
+  return path
+    .replaceAll("\\", "/")
+    .split("/")
+    .filter((segment) => segment.length > 0 && segment !== ".")
+    .join("/");
+}
+
+/** Resolve an ambiguous path's kind from its containing workspace directory listing. */
+export async function resolvePathKindFromWorkspace(
+  targetPath: string,
+  workspaceRoot: string | undefined,
+  executionTargetId?: ExecutionTargetId | undefined,
+  fallbackKind: "file" | "directory" = "file",
+  options?: { readonly literalPath?: boolean; readonly requireMatch?: boolean },
+): Promise<"file" | "directory" | undefined> {
+  if (fallbackKind === "directory" || /[\\/]$/.test(targetPath)) return "directory";
+  const openTarget = resolveInternalOpenTarget(targetPath, workspaceRoot, options);
+  const fallback = options?.requireMatch ? undefined : fallbackKind;
+  if (!openTarget) return fallback;
+  const relativePath = normalizeRelativeEntryPath(openTarget.relativePath);
+  try {
+    return (
+      (await lookupFilesPanelEntryKind(openTarget.cwd, relativePath, executionTargetId)) ?? fallback
+    );
+  } catch {
+    // Preserve the caller's default when the directory cannot be inspected.
+    return fallback;
+  }
 }
 
 function resolveDirectoryOpenTarget(
@@ -139,12 +180,27 @@ function resolveDirectoryOpenTarget(
 ): { path: string; workspaceRoot: string } | null {
   const relativePath = resolveWorkspaceRelativeEntryPath(targetPath, workspaceRoot);
   if (relativePath !== null && workspaceRoot) {
-    return { path: relativePath, workspaceRoot: trimTrailingSeparators(workspaceRoot) };
+    return {
+      path: normalizeRelativeEntryPath(relativePath),
+      workspaceRoot: trimTrailingSeparators(workspaceRoot),
+    };
   }
 
   const strippedTargetPath = stripPathPositionSuffix(targetPath);
   if (!isAbsolutePath(strippedTargetPath)) {
-    return null;
+    if (!workspaceRoot) return null;
+    const normalizedRelativePath = normalizeRelativeEntryPath(strippedTargetPath);
+    if (
+      normalizedRelativePath === ".." ||
+      normalizedRelativePath.startsWith("../") ||
+      normalizedRelativePath.split("/").includes("..")
+    ) {
+      return null;
+    }
+    return {
+      path: normalizedRelativePath,
+      workspaceRoot: trimTrailingSeparators(workspaceRoot),
+    };
   }
 
   return { path: "", workspaceRoot: trimTrailingSeparators(strippedTargetPath) };

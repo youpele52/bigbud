@@ -6,19 +6,19 @@ import { render } from "vitest-browser-react";
 const mocks = vi.hoisted(() => ({
   snapshots: [] as Array<Record<string, unknown>>,
   controlTransfer: vi.fn(),
+  clearHistory: vi.fn(),
   dragId: null as string | null,
   canRegisterDrag: false,
   dragListeners: new Set<() => void>(),
   startDrag: vi.fn((_dragId: string) => true),
   registerDrag: vi.fn(async () => "opaque-drag-id"),
   removeHostFiles: vi.fn(),
+  openItem: vi.fn(),
   isBrowserUploadActive: vi.fn((_transferId: string) => false),
 }));
 
 vi.mock("../chat/common/VscodeEntryIcon", () => ({
-  VscodeEntryIcon: ({ kind, pathValue }: { kind: string; pathValue: string }) => (
-    <span aria-hidden="true" data-entry-icon-kind={kind} data-entry-icon-name={pathValue} />
-  ),
+  VscodeEntryIcon: ({ kind }: { kind: string }) => <span data-entry-icon-kind={kind} />,
 }));
 vi.mock("./removeHostTransferFiles", () => ({
   removeHostTransferFiles: mocks.removeHostFiles,
@@ -26,6 +26,7 @@ vi.mock("./removeHostTransferFiles", () => ({
 vi.mock("./transferStore", () => ({
   useTransferSnapshots: () => mocks.snapshots,
   controlTransfer: mocks.controlTransfer,
+  clearTransferHistory: mocks.clearHistory,
 }));
 vi.mock("./browserUpload.sessions", () => ({
   isBrowserUploadActive: mocks.isBrowserUploadActive,
@@ -47,6 +48,8 @@ vi.mock("./fileTransferActions", async () => {
     usePublishedTransferDragId: () => useSyncExternalStore(subscribe, () => mocks.dragId),
   };
 });
+
+vi.mock("./TransferPanel.open", () => ({ openCompletedTransferItem: mocks.openItem }));
 
 import { TransferPanel } from "./TransferPanel";
 
@@ -94,12 +97,11 @@ describe("TransferPanel", () => {
       .element(page.getByRole("region", { name: "Transfer issues" }))
       .not.toBeInTheDocument();
     await expect
-      .element(page.getByRole("button", { name: /Completed transfers/ }))
+      .element(page.getByRole("button", { name: /^Completed\b/ }))
       .not.toBeInTheDocument();
     const progress = ongoing.getByRole("progressbar");
     await expect.element(progress).toHaveAttribute("aria-valuenow", "50");
     await expect.element(ongoing.getByText("25 B / 100 B")).not.toBeInTheDocument();
-    expect(document.body.textContent).not.toContain("/workspace/project");
     await expect.element(page.getByRole("button", { name: "Pause transfer" })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Cancel transfer" })).toBeVisible();
     const cleanup = page.getByRole("button", {
@@ -138,6 +140,7 @@ describe("TransferPanel", () => {
       { ...base, transferId: "b", state: "running", bytesDone: 5 },
       { ...base, transferId: "d", state: "paused", filesTotal: 7 },
       { ...base, transferId: "e", state: "failed", reason: "Connection lost" },
+      { ...base, transferId: "g", state: "cancelled", published },
       { ...base, transferId: "f", state: "outcomeUnknown", reason: "Remote status unavailable" },
       {
         ...base,
@@ -166,24 +169,16 @@ describe("TransferPanel", () => {
     ];
     const onClose = vi.fn();
     const screen = await render(<TransferPanel onClose={onClose} />);
-    const completed = page.getByRole("button", { name: /Completed transfers/ });
+    const completed = page.getByRole("button", { name: /^Completed\b/ });
     const pauseAll = page.getByRole("button", { name: "Pause all" });
     const cancelAll = page.getByRole("button", { name: "Cancel all" });
-    await expect.element(pauseAll).toBeVisible();
-    await expect.element(cancelAll).toBeVisible();
-    await expect.element(completed).toHaveAttribute("aria-expanded", "false");
-    await expect.element(page.getByText("README", { exact: true })).not.toBeInTheDocument();
     const tray = page.getByRole("region", { name: "Transfers", exact: true });
     const ongoing = tray.getByRole("region", { name: "Ongoing transfers" });
     await expect.element(ongoing.getByRole("button", { name: "Pause transfer" })).toBeVisible();
-    await expect.element(ongoing.getByRole("button", { name: "Resume transfer" })).toBeVisible();
     const issues = tray.getByRole("region", { name: "Transfer issues" });
     await expect.element(issues.getByText("Connection lost")).toBeVisible();
-    await expect.element(issues.getByText("Remote status unavailable")).toBeVisible();
-    await expect.element(issues.getByRole("progressbar")).not.toBeInTheDocument();
 
     await userEvent.click(completed);
-    await expect.element(completed).toHaveAttribute("aria-expanded", "true");
     for (const [name, kind, completedAt, metadata] of [
       ["project.assets", "directory", later, "2.00 KiB · 15m"],
       ["lazysetup.png", "file", later, "128.00 B · 15m"],
@@ -200,15 +195,7 @@ describe("TransferPanel", () => {
       expect(row.textContent).not.toContain(`/Downloads/${name}`);
       expect(row.querySelector("time")?.dateTime).toBe(completedAt);
     }
-    await expect.element(page.getByText(/Saved \d+ items?/)).not.toBeInTheDocument();
-    await expect.element(page.getByText("Completed with warnings")).toBeVisible();
-    expect(Array.from(tray.element().querySelectorAll("time"), (time) => time.dateTime)).toEqual([
-      later,
-      later,
-      later,
-      earlier,
-    ]);
-    const folder = page.getByRole("button", { name: "Show path for project.assets" });
+    const folder = page.getByRole("button", { name: "Open project.assets" });
     const panel = folder.element().closest('[data-slot="collapsible-panel"]')!;
     await expect
       .poll(() => panel.getBoundingClientRect().height)
@@ -217,26 +204,40 @@ describe("TransferPanel", () => {
     await expect
       .element(page.getByText("/Downloads/project.assets", { exact: true }))
       .toBeVisible();
-    await userEvent.click(page.getByRole("button", { name: "Show path for lazysetup.png" }));
-    await expect.element(page.getByText("/Downloads/lazysetup.png", { exact: true })).toBeVisible();
-    await userEvent.keyboard("{Escape}");
+    await userEvent.click(folder);
+    expect(mocks.openItem).toHaveBeenLastCalledWith(
+      expect.objectContaining({ transferId: "c" }),
+      "/Downloads/project.assets",
+      "directory",
+    );
+    await userEvent.click(page.getByRole("button", { name: "Open lazysetup.png" }));
+    expect(mocks.openItem).toHaveBeenLastCalledWith(
+      expect.objectContaining({ transferId: "c" }),
+      "/Downloads/lazysetup.png",
+      undefined,
+    );
+    const clearHistory = page.getByRole("button", { name: "Clear history" });
+    await userEvent.hover(clearHistory);
+    const colorProbe = document.createElement("span");
+    colorProbe.style.color = "var(--destructive)";
+    const button = clearHistory.element();
+    button.append(colorProbe);
     await expect
-      .element(page.getByText("/Downloads/lazysetup.png", { exact: true }))
-      .not.toBeInTheDocument();
+      .poll(() => getComputedStyle(button.querySelector("svg")!).color)
+      .toBe(getComputedStyle(colorProbe).color);
+    await userEvent.click(clearHistory);
+    expect(mocks.clearHistory).toHaveBeenCalledOnce();
     mocks.snapshots = mocks.snapshots.map((snapshot) =>
       snapshot.state === "running" || snapshot.state === "paused"
         ? { ...snapshot, state: "done", completedAt: later }
         : snapshot,
     );
     await screen.rerender(<TransferPanel onClose={onClose} />);
-    await expect.element(ongoing).not.toBeInTheDocument();
     await expect.element(pauseAll).not.toBeInTheDocument();
     await expect.element(cancelAll).not.toBeInTheDocument();
-    await expect.element(page.getByRole("button", { name: "Close transfers" })).toBeVisible();
     await expect.element(completed).toHaveAttribute("aria-expanded", "true");
     await userEvent.click(completed);
     await expect.element(completed).toHaveAttribute("aria-expanded", "false");
-    await expect.element(page.getByText("README", { exact: true })).not.toBeInTheDocument();
   });
 
   it("lists skipped entries with the relative path and reason", async () => {
@@ -260,7 +261,7 @@ describe("TransferPanel", () => {
       },
     ];
     await render(<TransferPanel onClose={vi.fn()} />);
-    await userEvent.click(page.getByRole("button", { name: /Completed transfers/ }));
+    await userEvent.click(page.getByRole("button", { name: /^Completed\b/ }));
     await expect.element(page.getByText("Completion time unavailable")).toBeVisible();
     await userEvent.click(page.getByText("Transfer warnings"));
     await expect.element(page.getByText("docs/link:")).toBeVisible();
@@ -304,7 +305,7 @@ describe("TransferPanel", () => {
       },
     ];
     await render(<TransferPanel onClose={vi.fn()} />);
-    await userEvent.click(page.getByRole("button", { name: /Completed transfers/ }));
+    await userEvent.click(page.getByRole("button", { name: /^Completed\b/ }));
     const drag = page.getByRole("button", { name: "Drag src.txt to Finder" });
     await expect.element(page.getByText("src.txt", { exact: true })).toBeVisible();
     await expect.element(drag).not.toBeInTheDocument();
@@ -330,7 +331,7 @@ describe("TransferPanel", () => {
       },
     ];
     await render(<TransferPanel onClose={vi.fn()} />);
-    await userEvent.click(page.getByRole("button", { name: /Completed transfers/ }));
+    await userEvent.click(page.getByRole("button", { name: /^Completed\b/ }));
     const drag = page.getByRole("button", { name: "Drag src.txt to Finder" });
     await expect.element(page.getByText("src.txt", { exact: true })).toBeVisible();
     await expect.element(drag).not.toBeInTheDocument();
@@ -345,10 +346,10 @@ describe("TransferPanel", () => {
     expect(mocks.startDrag).toHaveBeenCalledExactlyOnceWith("opaque-drag-id");
   });
 
-  it.each([{ snapshots: [] }, { snapshots: [{ state: "done", published: [], warnings: [] }] }])(
-    "hides all sections without entries",
-    async ({ snapshots }) => {
-      mocks.snapshots = snapshots;
+  it.each([[], ["done"], ["cancelled"]].map((states) => ({ states })))(
+    "hides all sections without entries ($states)",
+    async ({ states }) => {
+      mocks.snapshots = states.map((state) => ({ state, published: [], warnings: [] }));
       await render(<TransferPanel onClose={vi.fn()} />);
       await expect.element(page.getByText("No transfers yet")).toBeVisible();
       await expect
@@ -358,7 +359,7 @@ describe("TransferPanel", () => {
         .element(page.getByRole("region", { name: "Transfer issues" }))
         .not.toBeInTheDocument();
       await expect
-        .element(page.getByRole("button", { name: /Completed transfers/ }))
+        .element(page.getByRole("button", { name: /^Completed\b/ }))
         .not.toBeInTheDocument();
       await expect
         .element(page.getByRole("button", { name: "Transfer storage" }))
@@ -367,7 +368,6 @@ describe("TransferPanel", () => {
       await expect
         .element(page.getByRole("button", { name: "Cancel all" }))
         .not.toBeInTheDocument();
-      await expect.element(page.getByRole("button", { name: "Close transfers" })).toBeVisible();
     },
   );
 

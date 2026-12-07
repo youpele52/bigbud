@@ -9,6 +9,8 @@ import {
   WsTransfersUploadPartRpc,
   WsTransfersRemoveFilesRpc,
   WsTransfersGetPublishedGrantRpc,
+  WsTransfersRecordFinderDeliveryRpc,
+  WsTransfersClearHistoryRpc,
 } from "./transfer.rpc";
 
 export const WsTransferRpcs = [
@@ -22,4 +24,6 @@ export const WsTransferRpcs = [
   WsTransfersUploadPartRpc,
   WsTransfersRemoveFilesRpc,
   WsTransfersGetPublishedGrantRpc,
+  WsTransfersRecordFinderDeliveryRpc,
+  WsTransfersClearHistoryRpc,
 ] as const;

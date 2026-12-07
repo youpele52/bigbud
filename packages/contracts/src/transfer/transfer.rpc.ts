@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import * as Rpc from "effect/unstable/rpc/Rpc";
 import { TransferPeerAuthority } from "./rpc.transferAuthority";
+import { FinderDropReceipt } from "./finderDrop.schema";
 import { BrowserUploadPeerAuthority } from "./rpc.browserUploadAuthority";
 
 import { WS_METHODS } from "../constants/websocket.constant";
@@ -168,4 +169,17 @@ export const WsTransfersGetPublishedGrantRpc = Rpc.make(WS_METHODS.transfersGetP
     destinationPath: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(4096)),
   }),
   success: TransferPublishedGrant,
+}).middleware(TransferPeerAuthority);
+
+export const WsTransfersRecordFinderDeliveryRpc = Rpc.make(
+  WS_METHODS.transfersRecordFinderDelivery,
+  {
+    payload: Schema.Struct({ receipt: FinderDropReceipt }),
+    success: TransferSnapshot,
+  },
+).middleware(TransferPeerAuthority);
+
+export const WsTransfersClearHistoryRpc = Rpc.make(WS_METHODS.transfersClearHistory, {
+  payload: Schema.Struct({}),
+  success: Schema.Array(TransferId),
 }).middleware(TransferPeerAuthority);

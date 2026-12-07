@@ -50,6 +50,8 @@ export const WS_METHODS = {
   transfersUploadPart: "transfers.uploadPart",
   transfersRemoveTransferFiles: "transfers.removeTransferFiles",
   transfersGetPublishedGrant: "transfers.getPublishedGrant",
+  transfersRecordFinderDelivery: "transfers.recordFinderDelivery",
+  transfersClearHistory: "transfers.clearHistory",
 
   // Notes methods
   notesList: "notes.list",

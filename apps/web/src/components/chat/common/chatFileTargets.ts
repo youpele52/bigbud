@@ -3,7 +3,11 @@ import {
   type ExecutionTargetId,
 } from "@bigbud/contracts/core/baseSchemas";
 
-import { openPathFromChat } from "../../../stores/files/filesPanel.open";
+import { beginVerifiedRemoteExecutionTargetAccess } from "../../../hooks/useRemoteExecutionAccessGate.verified";
+import {
+  openPathFromChat,
+  resolvePathKindFromWorkspace,
+} from "../../../stores/files/filesPanel.open";
 
 export function openChatFileTarget(
   targetPath: string,
@@ -11,8 +15,26 @@ export function openChatFileTarget(
   kind: "file" | "directory" = "file",
   /** The target `workspaceRoot` is on (`useFileOpenTarget()`); omitted means local. */
   executionTargetId?: ExecutionTargetId | undefined,
+  onMissing?: () => void,
 ): void {
-  void openPathFromChat(targetPath, workspaceRoot, kind, executionTargetId).catch((error) => {
+  void beginVerifiedRemoteExecutionTargetAccess({
+    executionTargetId,
+    ...(workspaceRoot ? { cwd: workspaceRoot } : {}),
+    onVerified: async () => {
+      const targetKind = await resolvePathKindFromWorkspace(
+        targetPath,
+        workspaceRoot,
+        executionTargetId,
+        kind,
+        ...(onMissing ? [{ requireMatch: true }] : []),
+      );
+      if (!targetKind) {
+        onMissing?.();
+        return;
+      }
+      await openPathFromChat(targetPath, workspaceRoot, targetKind, executionTargetId);
+    },
+  }).catch((error) => {
     console.error("Failed to open file:", error);
   });
 }

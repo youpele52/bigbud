@@ -6,6 +6,7 @@ const EXTERNAL_SCHEME_PATTERN = /^([A-Za-z][A-Za-z0-9+.-]*):(.*)$/;
 const RELATIVE_PATH_PREFIX_PATTERN = /^(~\/|\.{1,2}\/)/;
 const RELATIVE_FILE_PATH_PATTERN = /^[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+(?::\d+){0,2}$/;
 const RELATIVE_FILE_NAME_PATTERN = /^[A-Za-z0-9._-]+\.[A-Za-z0-9_-]+(?::\d+){0,2}$/;
+const BARE_WORKSPACE_ENTRY_PATTERN = /^[A-Za-z0-9_-]+$/;
 const POSITION_SUFFIX_PATTERN = /:\d+(?::\d+)?$/;
 const POSITION_ONLY_PATTERN = /^\d+(?::\d+)?$/;
 const POSIX_FILE_ROOT_PREFIXES = [
@@ -85,11 +86,43 @@ function appendLineColumnFromHash(path: string, hash: string): string {
   return `${path}:${line}${column ? `:${column}` : ""}`;
 }
 
-function isLikelyPathCandidate(path: string): boolean {
-  if (WINDOWS_DRIVE_PATH_PATTERN.test(path) || WINDOWS_UNC_PATH_PATTERN.test(path)) return true;
+function isWithinCwd(path: string, cwd: string | undefined): boolean {
+  if (!cwd) return false;
+  const normalizedPath = path.replaceAll("\\", "/");
+  const normalizedCwd = cwd.replaceAll("\\", "/").replace(/\/+$/, "");
+  if (!normalizedCwd) return normalizedPath.startsWith("/");
+
+  const comparablePath = isWindowsPath(normalizedPath)
+    ? normalizedPath.toLowerCase()
+    : normalizedPath;
+  const comparableCwd = isWindowsPath(normalizedCwd) ? normalizedCwd.toLowerCase() : normalizedCwd;
+  return comparablePath === comparableCwd || comparablePath.startsWith(`${comparableCwd}/`);
+}
+
+function isWindowsPath(path: string): boolean {
+  return WINDOWS_DRIVE_PATH_PATTERN.test(path) || WINDOWS_UNC_PATH_PATTERN.test(path);
+}
+
+export function isBareMarkdownWorkspaceEntry(href: string): boolean {
+  return BARE_WORKSPACE_ENTRY_PATTERN.test(safeDecode(href.trim()));
+}
+
+function isLikelyPathCandidate(path: string, cwd?: string): boolean {
+  if (isWindowsPath(path)) return true;
   if (RELATIVE_PATH_PREFIX_PATTERN.test(path)) return true;
-  if (path.startsWith("/")) return looksLikePosixFilesystemPath(path);
-  return RELATIVE_FILE_PATH_PATTERN.test(path) || RELATIVE_FILE_NAME_PATTERN.test(path);
+  // A trailing separator or a path within the current workspace explicitly names a filesystem
+  // target, even without a file extension. This also keeps unrelated app routes external.
+  if (path.endsWith("/") || path.endsWith("\\")) {
+    return !path.startsWith("/") || looksLikePosixFilesystemPath(path) || isWithinCwd(path, cwd);
+  }
+  if (path.startsWith("/")) {
+    return looksLikePosixFilesystemPath(path) || isWithinCwd(path, cwd);
+  }
+  return (
+    RELATIVE_FILE_PATH_PATTERN.test(path) ||
+    RELATIVE_FILE_NAME_PATTERN.test(path) ||
+    (Boolean(cwd) && BARE_WORKSPACE_ENTRY_PATTERN.test(path))
+  );
 }
 
 function isRelativePath(path: string): boolean {
@@ -133,7 +166,7 @@ export function resolveMarkdownFileLinkTarget(
     return null;
   }
 
-  if (!isLikelyPathCandidate(decodedPath)) return null;
+  if (!isLikelyPathCandidate(decodedPath, cwd)) return null;
 
   const pathWithPosition = appendLineColumnFromHash(decodedPath, decodedHash);
   if (!isRelativePath(pathWithPosition)) {

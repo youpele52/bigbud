@@ -35,6 +35,20 @@ describe("resolveMarkdownFileLinkTarget", () => {
     );
   });
 
+  it("resolves folder links inside cwd, with or without a trailing separator", () => {
+    expect(resolveMarkdownFileLinkTarget("docs/", "/Users/julius/project")).toBe(
+      "/Users/julius/project/docs/",
+    );
+    expect(resolveMarkdownFileLinkTarget("Images", "/repo")).toBe("/repo/Images");
+    expect(resolveMarkdownFileLinkTarget("Images")).toBeNull();
+    expect(resolveMarkdownFileLinkTarget("./Images", "/repo")).toBe("/repo/./Images");
+    expect(resolveMarkdownFileLinkTarget("/repo/Images", "/repo")).toBe("/repo/Images");
+    expect(resolveMarkdownFileLinkTarget("/srv/project/docs/", "/srv/project")).toBe(
+      "/srv/project/docs/",
+    );
+    expect(resolveMarkdownFileLinkTarget("/chat/settings/", "/srv/project")).toBeNull();
+  });
+
   it("resolves bare file names against cwd", () => {
     expect(resolveMarkdownFileLinkTarget("AGENTS.md", "/Users/julius/project")).toBe(
       "/Users/julius/project/AGENTS.md",

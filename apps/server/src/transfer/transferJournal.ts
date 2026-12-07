@@ -134,31 +134,41 @@ export function updateTransferSnapshot(
 
 export function listTransferSnapshots(
   sql: SqlClient.SqlClient,
+  includeHidden = true,
 ): Effect.Effect<ReadonlyArray<TransferSnapshot>, TransferJournalError> {
-  return sql<TransferSnapshotRow>`
+  const historyFilter = includeHidden
+    ? ""
+    : `WHERE NOT EXISTS (
+        SELECT 1 FROM transfer_history_hidden hidden
+        WHERE hidden.transfer_id = transfer_jobs.transfer_id
+      )`;
+  return sql
+    .unsafe<TransferSnapshotRow>(`
     SELECT transfer_id AS transferId, state, updated_at AS updatedAt, reason,
       bytes_done AS bytesDone, bytes_total AS bytesTotal,
       files_done AS filesDone, files_total AS filesTotal,
       saved_by_delta AS savedByDelta, warnings_json AS warningsJson,
       published_json AS publishedJson, active_files_json AS activeFilesJson
-    FROM transfer_jobs ORDER BY created_at, transfer_id
-  `.pipe(
-    Effect.flatMap((rows) =>
-      Effect.try({
-        try: () => rows.map(toSnapshot),
-        catch: (cause) =>
-          new TransferJournalError({
-            message: "Stored transfer job has invalid snapshot data.",
-            cause,
-          }),
-      }),
-    ),
-    Effect.mapError((cause) =>
-      cause instanceof TransferJournalError
-        ? cause
-        : new TransferJournalError({ message: "Could not list transfer jobs.", cause }),
-    ),
-  );
+    FROM transfer_jobs ${historyFilter}
+    ORDER BY created_at, transfer_id
+  `)
+    .pipe(
+      Effect.flatMap((rows) =>
+        Effect.try({
+          try: () => rows.map(toSnapshot),
+          catch: (cause) =>
+            new TransferJournalError({
+              message: "Stored transfer job has invalid snapshot data.",
+              cause,
+            }),
+        }),
+      ),
+      Effect.mapError((cause) =>
+        cause instanceof TransferJournalError
+          ? cause
+          : new TransferJournalError({ message: "Could not list transfer jobs.", cause }),
+      ),
+    );
 }
 
 export function listTransferExecutionRows(

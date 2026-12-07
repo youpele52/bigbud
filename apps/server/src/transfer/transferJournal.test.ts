@@ -16,7 +16,7 @@ import {
 it.effect("persists transfer job snapshots and cleanup work", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* runMigrations({ toMigrationInclusive: 188 });
+    yield* runMigrations({ toMigrationInclusive: 193 });
     const transferId = "11".repeat(16);
     yield* createTransferJob(sql, {
       transferId,

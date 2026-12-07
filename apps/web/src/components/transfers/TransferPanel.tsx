@@ -7,13 +7,14 @@ import {
   CircleAlert,
   Pause,
   Play,
+  Trash2,
   X,
   XCircle,
 } from "lucide-react";
 
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
-import { useTransferSnapshots, controlTransfer } from "./transferStore";
+import { clearTransferHistory, useTransferSnapshots, controlTransfer } from "./transferStore";
 import { CompletedTransfers } from "./TransferPanel.completed";
 import { TransferGroup, canPauseTransfer, groupTransfers } from "./TransferPanel.groups";
 import { TransferWarnings } from "./TransferPanel.warnings";
@@ -131,6 +132,7 @@ function TransferRow({ snapshot, issue = false }: { snapshot: TransferSnapshot; 
 
 export function TransferPanel({ onClose }: { onClose: () => void }) {
   const snapshots = useTransferSnapshots();
+  const [clearing, setClearing] = useState(false);
   const { ongoing, completed, issues } = groupTransfers(snapshots);
   const knownTargets = [
     ...new Set(snapshots.flatMap((snapshot) => snapshot.executionTargetId ?? [])),
@@ -147,6 +149,20 @@ export function TransferPanel({ onClose }: { onClose: () => void }) {
         title: `Unable to ${action} all transfers`,
         description: error instanceof Error ? error.message : "The request could not be sent.",
       });
+    }
+  };
+  const clearHistory = async () => {
+    setClearing(true);
+    try {
+      await clearTransferHistory();
+    } catch (error) {
+      toastManager.add({
+        type: "error",
+        title: "Unable to clear transfer history",
+        description: error instanceof Error ? error.message : "The server refused the request.",
+      });
+    } finally {
+      setClearing(false);
     }
   };
   return (
@@ -174,6 +190,19 @@ export function TransferPanel({ onClose }: { onClose: () => void }) {
               onClick={() => void controlAll("cancel")}
             >
               <XCircle />
+            </Button>
+          ) : null}
+          {completed.length > 0 || issues.some(({ state }) => state !== "outcomeUnknown") ? (
+            <Button
+              size="icon-xs"
+              variant="toolbar"
+              className="group"
+              aria-label="Clear history"
+              title="Clear history (keeps saved files)"
+              disabled={clearing}
+              onClick={() => void clearHistory()}
+            >
+              <Trash2 className="group-hover:text-destructive" />
             </Button>
           ) : null}
           <Button

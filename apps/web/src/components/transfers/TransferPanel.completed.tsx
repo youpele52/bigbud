@@ -11,7 +11,7 @@ import { inferTransferEntryKindFromPath } from "~/lib/vscode-icons";
 import { formatHumanReadableDate, formatRelativeTimeLabel } from "~/utils/timestamp";
 import { VscodeEntryIcon } from "../chat/common/VscodeEntryIcon";
 import { Collapsible, CollapsiblePanel, CollapsibleRowTrigger } from "../ui/collapsible";
-import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   canRegisterPublishedTransferDrag,
   getTransferDownloadGrantId,
@@ -20,6 +20,7 @@ import {
   usePublishedTransferDragId,
 } from "./fileTransferActions";
 import { transferItemName, transferStateLabel } from "./TransferPanel.labels";
+import { openCompletedTransferItem } from "./TransferPanel.open";
 import { TransferWarnings } from "./TransferPanel.warnings";
 
 function PublishedFileDragHandle({
@@ -75,51 +76,39 @@ function CompletionTime({ value }: { value: string | undefined }) {
 
 function CompletedItemRow({
   item,
-  transferId,
-  completedAt,
+  snapshot,
   theme,
 }: {
   item: TransferPublished;
-  transferId: string;
-  completedAt: string | undefined;
+  snapshot: TransferSnapshot;
   theme: "light" | "dark";
 }) {
   const { destinationPath, kind } = item;
   const name = transferItemName(destinationPath);
+  const entryKind = kind ?? inferTransferEntryKindFromPath(name);
   return (
     <li className="flex items-start gap-2.5 py-2 text-sm">
       <div className="min-w-0 flex-1 space-y-0.5">
-        <Popover>
-          <PopoverTrigger
-            openOnHover
-            delay={250}
-            aria-label={`Show path for ${name}`}
+        <Tooltip>
+          <TooltipTrigger
+            type="button"
+            aria-label={`Open ${name}`}
+            onClick={() => void openCompletedTransferItem(snapshot, destinationPath, kind)}
             className="flex max-w-full items-center gap-2.5 rounded-sm text-left font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring"
           >
-            <VscodeEntryIcon
-              pathValue={name}
-              kind={kind ?? inferTransferEntryKindFromPath(name)}
-              theme={theme}
-            />
+            <VscodeEntryIcon pathValue={name} kind={entryKind} theme={theme} />
             <bdi className="truncate">{name}</bdi>
-          </PopoverTrigger>
-          <PopoverPopup
-            aria-label="Destination path"
-            tooltipStyle
-            align="start"
-            className="max-w-[min(22rem,calc(100vw-2rem))]"
-          >
-            <p className="select-text text-xs [overflow-wrap:anywhere]">
-              <bdi>{destinationPath}</bdi>
-            </p>
-          </PopoverPopup>
-        </Popover>
+          </TooltipTrigger>
+          <TooltipPopup side="bottom" align="start" className="max-w-[min(22rem,calc(100vw-2rem))]">
+            <bdi className="[overflow-wrap:anywhere]">{destinationPath}</bdi>
+          </TooltipPopup>
+        </Tooltip>
         <p className="pl-6.5 text-xs text-muted-foreground">
           {item.sizeBytes !== undefined ? <>{formatBytes(item.sizeBytes)} · </> : null}
-          <CompletionTime value={completedAt} />
+          <CompletionTime value={snapshot.completedAt} />
         </p>
       </div>
-      <PublishedFileDragHandle transferId={transferId} destinationPath={destinationPath} />
+      <PublishedFileDragHandle transferId={snapshot.transferId} destinationPath={destinationPath} />
     </li>
   );
 }
@@ -131,28 +120,30 @@ function CompletedTransferList({ snapshots }: { snapshots: readonly TransferSnap
   );
   return (
     <ul className="divide-y pl-5">
-      {newestFirst.map(({ transferId, published, completedAt, state, warnings }) => (
-        <Fragment key={transferId}>
-          {published.map((item) => (
-            <CompletedItemRow
-              key={item.destinationPath}
-              item={item}
-              transferId={transferId}
-              completedAt={completedAt}
-              theme={resolvedTheme}
-            />
-          ))}
-          {state === "doneWithWarnings" || warnings.length > 0 ? (
-            <li className="space-y-0.5 py-2 pl-6">
-              <p className="text-xs text-warning-foreground">
-                {transferStateLabel.doneWithWarnings}
-              </p>
-              {published.length === 0 ? <CompletionTime value={completedAt} /> : null}
-              <TransferWarnings warnings={warnings} />
-            </li>
-          ) : null}
-        </Fragment>
-      ))}
+      {newestFirst.map((snapshot) => {
+        const { transferId, published, completedAt, state, warnings } = snapshot;
+        return (
+          <Fragment key={transferId}>
+            {published.map((item) => (
+              <CompletedItemRow
+                key={item.destinationPath}
+                item={item}
+                snapshot={snapshot}
+                theme={resolvedTheme}
+              />
+            ))}
+            {state === "doneWithWarnings" || warnings.length > 0 ? (
+              <li className="space-y-0.5 py-2 pl-6">
+                <p className="text-xs text-warning-foreground">
+                  {transferStateLabel.doneWithWarnings}
+                </p>
+                {published.length === 0 ? <CompletionTime value={completedAt} /> : null}
+                <TransferWarnings warnings={warnings} />
+              </li>
+            ) : null}
+          </Fragment>
+        );
+      })}
     </ul>
   );
 }
@@ -161,7 +152,7 @@ export function CompletedTransfers({ snapshots }: { snapshots: readonly Transfer
   return (
     <Collapsible>
       <CollapsibleRowTrigger className="w-full py-2 text-sm">
-        <span className="font-medium">Completed transfers</span>
+        <span className="font-medium">Completed</span>
         <span className="text-xs text-muted-foreground">{snapshots.length}</span>
       </CollapsibleRowTrigger>
       <CollapsiblePanel>

@@ -13,7 +13,7 @@ const TestLayer = TransferManagerLive.pipe(Layer.provideMerge(NodeSqliteClient.l
 
 it.effect("creates, transitions, lists and queues cleanup for a transfer", () =>
   Effect.gen(function* () {
-    yield* runMigrations({ toMigrationInclusive: 188 });
+    yield* runMigrations({ toMigrationInclusive: 193 });
     const manager = yield* TransferManager;
     const created = yield* manager.create(
       makeResolvedTransferSpec({
@@ -132,7 +132,7 @@ it.effect("creates, transitions, lists and queues cleanup for a transfer", () =>
 
 it.effect("publishes and reloads completion timestamps for successful transfers", () =>
   Effect.gen(function* () {
-    yield* runMigrations({ toMigrationInclusive: 188 });
+    yield* runMigrations({ toMigrationInclusive: 193 });
     const manager = yield* TransferManager;
     for (const [transferId, hasWarnings, expectedState] of [
       ["33".repeat(16), false, "done"],
@@ -187,4 +187,52 @@ it.effect("publishes and reloads completion timestamps for successful transfers"
       unsubscribe();
     }
   }).pipe(Effect.provide(TestLayer)),
+);
+
+it.effect(
+  "clears completed transfer history without touching active jobs and broadcasts hidden IDs",
+  () =>
+    Effect.gen(function* () {
+      yield* runMigrations({ toMigrationInclusive: 193 });
+      const manager = yield* TransferManager;
+      const completedId = "55".repeat(16);
+      const activeId = "66".repeat(16);
+      const make = (transferId: string) =>
+        makeResolvedTransferSpec({
+          transferId,
+          direction: "upload",
+          kind: "agent",
+          sources: [{ kind: "local", paths: ["/tmp/file"] }],
+          destination: {
+            kind: "workspace",
+            executionTargetId: "target-1",
+            workspaceRoot: "/workspace",
+            relativePaths: ["file"],
+          },
+          placement: "tree",
+        });
+      yield* manager.create(make(completedId));
+      yield* manager.create(make(activeId));
+      yield* manager.transition(completedId, { type: "lanesOpened" });
+      yield* manager.transition(completedId, { type: "manifestComplete" });
+      yield* manager.transition(completedId, { type: "entriesSettled", hasWarnings: false });
+      yield* manager.transition(completedId, { type: "commitAcknowledged", hasWarnings: false });
+      const events: TransferSnapshot[] = [];
+      const stop = yield* manager.subscribeAll((snapshot) => events.push(snapshot));
+
+      assert.deepEqual(yield* manager.clearHistory(), [completedId]);
+      assert.deepEqual(yield* manager.clearHistory(), []);
+      assert.deepEqual(
+        (yield* manager.list()).map(({ transferId }) => transferId),
+        [activeId],
+      );
+      assert.strictEqual((yield* manager.publication(completedId))?.snapshot.state, "done");
+      assert.strictEqual(
+        events.find((snapshot) => snapshot.transferId === completedId && snapshot.historyHidden)
+          ?.historyHidden,
+        true,
+      );
+      assert.strictEqual((yield* manager.publication(activeId))?.snapshot.state, "queued");
+      stop();
+    }).pipe(Effect.provide(TestLayer)),
 );

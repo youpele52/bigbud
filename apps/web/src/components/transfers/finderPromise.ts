@@ -1,3 +1,4 @@
+import type { FinderDropReceipt } from "@bigbud/contracts/transfer/finderDrop.schema.ts";
 import type { TransferSnapshot } from "@bigbud/contracts/transfer/transfer.schema.ts";
 import { isFinderPromiseName } from "@bigbud/shared/finderPromiseName";
 import { joinWorkspaceEntryPath } from "../files/filesPanel.dnd";
@@ -33,6 +34,19 @@ async function waitForPublication(
   } finally {
     clearTimeout(timer);
     stop?.();
+  }
+}
+
+/** Native delivery already succeeded; a failed history write must never cancel or retry the copy. */
+async function recordFinderDelivery(api: WsTransferRpcMethods, receipt: FinderDropReceipt) {
+  try {
+    await api.recordFinderDelivery(receipt);
+  } catch {
+    toastManager.add({
+      type: "warning",
+      title: "Copied to Finder, but transfer history could not be updated",
+      actionProps: { children: "Retry", onClick: () => void recordFinderDelivery(api, receipt) },
+    });
   }
 }
 
@@ -101,8 +115,9 @@ export async function dragRemoteItemToFinder(
       placement: "tree",
     });
     const assertion = await waitForPublication(api, transferId, `${drop.path}/${name}`);
-    if (!(await bridge.transferFinishFinderDrop(drop.id, assertion)))
-      throw new Error("Finder could not save the item at the drop location.");
+    const receipt = await bridge.transferFinishFinderDrop(drop.id, assertion);
+    if (!receipt) throw new Error("Finder could not save the item at the drop location.");
+    await recordFinderDelivery(api, receipt);
   } catch (error) {
     if (transferId) {
       const job = (await api.list().catch(() => [])).find((item) => item.transferId === transferId);
