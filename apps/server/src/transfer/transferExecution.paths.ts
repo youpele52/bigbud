@@ -42,14 +42,30 @@ export function toPublished(
   response: Extract<RemoteAgentTransferFrame, { type: "transferControlResponse" }>,
   destinationRoot: string,
   sourcePaths: ReadonlyMap<number, string>,
+  sourceKinds: ReadonlyMap<number, "file" | "directory"> = new Map(),
 ): ReadonlyArray<TransferPublished> {
   return response.value.published.map((entry) => {
     const relativePath = decode(entry.relativePath);
+    const kind = sourceKinds.get(entry.index);
     return {
       sourcePath: sourcePaths.get(entry.index) ?? relativePath,
       destinationPath: publishedAbsolutePath(destinationRoot, entry.relativePath),
       renamed: entry.renamed,
+      ...(kind ? { kind } : {}),
     };
+  });
+}
+
+export function preservePublishedMetadata(
+  published: ReadonlyArray<TransferPublished>,
+  previous: ReadonlyArray<TransferPublished>,
+): ReadonlyArray<TransferPublished> {
+  const previousByDestination = new Map(previous.map((entry) => [entry.destinationPath, entry]));
+  return published.map((entry) => {
+    const saved = previousByDestination.get(entry.destinationPath);
+    return saved
+      ? { ...entry, sourcePath: saved.sourcePath, ...(saved.kind ? { kind: saved.kind } : {}) }
+      : entry;
   });
 }
 

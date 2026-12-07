@@ -37,7 +37,11 @@ function TransferIcon({ active }: { active: boolean }) {
     <HugeiconsIcon
       icon={ArrowDataTransferVerticalIcon}
       aria-hidden="true"
-      className={`size-4 text-info [&>path:last-of-type]:stroke-destructive ${active ? "motion-safe:animate-breathe drop-shadow-[0_0_2px_var(--info)]" : ""}`}
+      className={
+        active
+          ? "size-4 text-info [&>path:last-of-type]:stroke-destructive motion-safe:animate-breathe drop-shadow-[0_0_2px_var(--info)]"
+          : "size-4"
+      }
     />
   );
 }

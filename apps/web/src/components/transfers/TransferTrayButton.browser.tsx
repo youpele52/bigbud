@@ -34,6 +34,20 @@ vi.mock("./TransferPanel", () => ({
 
 import { ChatHeader } from "../chat/common/ChatHeader";
 
+function expectTransferArrowColors(icon: SVGElement, upColor: string, downColor: string) {
+  const [up, down] = icon.querySelectorAll("path");
+  const probe = document.createElement("span");
+  document.body.append(probe);
+  try {
+    probe.style.color = `var(${upColor})`;
+    expect(getComputedStyle(up!).stroke).toBe(getComputedStyle(probe).color);
+    probe.style.color = `var(${downColor})`;
+    expect(getComputedStyle(down!).stroke).toBe(getComputedStyle(probe).color);
+  } finally {
+    probe.remove();
+  }
+}
+
 describe("header transfer tray", () => {
   async function renderHeader(states: string[]) {
     mocks.snapshots = states.map((state) => ({ state }));
@@ -94,6 +108,15 @@ describe("header transfer tray", () => {
         .getByRole("menuitem", { name: "Transfers" })
         .element()
         .querySelector("svg")!;
+      const tasksIcon = page
+        .getByRole("menuitem", { name: "Show tasks" })
+        .element()
+        .querySelector("svg")!;
+      const tasksStyle = getComputedStyle(tasksIcon);
+      expect(getComputedStyle(idleIcon).opacity).toBe(tasksStyle.opacity);
+      expect(
+        Array.from(idleIcon.querySelectorAll("path"), (path) => getComputedStyle(path).stroke),
+      ).toEqual([tasksStyle.stroke, tasksStyle.stroke]);
       expect(getComputedStyle(idleIcon).animationName).toBe("none");
       await userEvent.click(page.getByRole("menuitem", { name: "Transfers", exact: true }));
       await expect.element(page.getByRole("region", { name: "Transfers" })).toBeVisible();
@@ -105,26 +128,18 @@ describe("header transfer tray", () => {
   it("opens from the active shortcut and escapes header overflow clipping", async () => {
     await renderHeader(["queued", "done"]);
     await userEvent.click(page.getByRole("button", { name: "Quick actions" }));
-    await userEvent.click(page.getByRole("menuitem", { name: "Transfers", exact: true }));
+    const menuItem = page.getByRole("menuitem", { name: "Transfers", exact: true });
+    expectTransferArrowColors(menuItem.element().querySelector("svg")!, "--info", "--destructive");
+    await userEvent.click(menuItem);
     await expect.element(page.getByRole("region", { name: "Transfers" })).toBeVisible();
     await userEvent.keyboard("{Escape}");
     const trigger = page.getByRole("button", { name: "Transfers", exact: true });
     await expect.element(trigger).toHaveAttribute("aria-expanded", "false");
     const icon = trigger.element().querySelector("svg")!;
-    const [up, down] = icon.querySelectorAll("path");
-    const probe = document.createElement("span");
-    document.body.append(probe);
-    try {
-      probe.style.color = "var(--info)";
-      expect(getComputedStyle(up!).stroke).toBe(getComputedStyle(probe).color);
-      probe.style.color = "var(--destructive)";
-      expect(getComputedStyle(down!).stroke).toBe(getComputedStyle(probe).color);
-      expect(getComputedStyle(icon).animationName).toBe(
-        matchMedia("(prefers-reduced-motion: reduce)").matches ? "none" : "breathe",
-      );
-    } finally {
-      probe.remove();
-    }
+    expectTransferArrowColors(icon, "--info", "--destructive");
+    expect(getComputedStyle(icon).animationName).toBe(
+      matchMedia("(prefers-reduced-motion: reduce)").matches ? "none" : "breathe",
+    );
     await userEvent.click(trigger);
     await expect.element(page.getByRole("region", { name: "Transfers" })).toBeVisible();
     await expect.element(trigger).toHaveAttribute("aria-expanded", "true");

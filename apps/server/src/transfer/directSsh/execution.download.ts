@@ -57,6 +57,7 @@ export async function downloadDirectSshFileToLocal(
       sourcePath: `${source.workspaceRoot}/${file.path}`,
       destinationPath: actualOutput,
       renamed: actualOutput !== output,
+      kind: "file",
     };
   } catch (error) {
     stream.destroy();

@@ -243,6 +243,7 @@ export async function runDirectSshExecution(options: TransferExecutionOptions): 
                   sourcePath,
                   destinationPath: `${destination.workspaceRoot}/${result.relativePath}`,
                   renamed: result.renamed,
+                  kind: "file",
                 });
             }
           },
@@ -317,6 +318,7 @@ export async function runDirectSshExecution(options: TransferExecutionOptions): 
               sourcePath: root.path,
               destinationPath: `${destination.workspaceRoot}/${actual.path}`,
               renamed: actual.renamed,
+              kind: "directory",
             });
             folderMarkersToRemove.push(
               posix.join(actual.path, folderManifests.get(root.path)!.markerName),
@@ -338,6 +340,7 @@ export async function runDirectSshExecution(options: TransferExecutionOptions): 
           sourcePath: `${source.workspaceRoot}/${root.path}`,
           destinationPath: actual,
           renamed: actual !== requested,
+          kind: "directory",
         });
       }
     }

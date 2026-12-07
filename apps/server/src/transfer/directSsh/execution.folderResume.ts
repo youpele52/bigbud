@@ -157,6 +157,7 @@ export async function prepareDirectSshFolderRoots(
         sourcePath: root.path,
         destinationPath: `${input.workspaceRoot}/${recovered.published.path}`,
         renamed: recovered.published.path !== requestedPath,
+        kind: "directory",
       });
       state.alreadyPublishedRoots.add(root.path);
       state.folderMarkersToRemove.push(recovered.published.markerPath);

@@ -10,7 +10,7 @@ import type { TransferJobEvent } from "./transferJob.state.ts";
 import { TransferExecutionActiveFiles } from "./transferExecution.activeFiles.ts";
 import { TransferEntryWarnings } from "./transferExecution.warnings.ts";
 import { sample } from "./transferExecution.progress.ts";
-import { mergeSourceEndpoints, toPublished } from "./transferExecution.paths.ts";
+import * as transferExecutionPaths from "./transferExecution.paths.ts";
 import { relayTransfer } from "./transferRelay.ts";
 import {
   openTransferReceiver,
@@ -75,7 +75,7 @@ const decode = (value: Uint8Array) => Buffer.from(value).toString("utf8");
 
 export async function runTransferExecution(options: TransferExecutionOptions): Promise<void> {
   const { spec, callbacks } = options;
-  const source = mergeSourceEndpoints(spec.sources);
+  const source = transferExecutionPaths.mergeSourceEndpoints(spec.sources);
   const destination = spec.destination;
   if (source.kind === "workspace" && destination.kind === "workspace") {
     throw new Error("Remote-to-remote transfers are not supported.");
@@ -116,6 +116,7 @@ export async function runTransferExecution(options: TransferExecutionOptions): P
         receiver,
         transferId,
         destinationRoot,
+        options.initialSnapshot?.published ?? [],
         options.initialSnapshot?.warnings ?? [],
         callbacks,
       ))
@@ -149,6 +150,7 @@ export async function runTransferExecution(options: TransferExecutionOptions): P
       options.initialSnapshot?.activeFiles ?? [],
     );
     const sourcePaths = new Map<number, string>();
+    const sourceKinds = new Map<number, "file" | "directory">();
     const entryWarnings = new TransferEntryWarnings(initial?.warnings);
     await relayTransfer({
       transferId,
@@ -158,7 +160,11 @@ export async function runTransferExecution(options: TransferExecutionOptions): P
       stopAfterSettled: true,
       literalOnly: spec.literalOnly === true || spec.kind === "browserUpload",
       onManifestEntries: (entries) => {
-        for (const entry of entries) sourcePaths.set(entry.index, decode(entry.relativePath));
+        for (const entry of entries) {
+          sourcePaths.set(entry.index, decode(entry.relativePath));
+          if (entry.kind === 1) sourceKinds.set(entry.index, "file");
+          else if (entry.kind === 2) sourceKinds.set(entry.index, "directory");
+        }
       },
       onFileStarted: async (index, entry, resumeFrom) => {
         activeFiles.start(index, entry, resumeFrom);
@@ -208,6 +214,7 @@ export async function runTransferExecution(options: TransferExecutionOptions): P
       transferId,
       destinationRoot,
       sourcePaths,
+      sourceKinds,
       warnings,
       callbacks,
     );
@@ -239,6 +246,7 @@ async function reconcileBeforeRelay(
   receiver: TransferAgentLane,
   transferId: Uint8Array,
   destinationRoot: string,
+  previouslyPublished: ReadonlyArray<TransferPublished>,
   warnings: ReadonlyArray<TransferWarning>,
   callbacks: TransferExecutionCallbacks,
 ): Promise<boolean> {
@@ -255,7 +263,10 @@ async function reconcileBeforeRelay(
     const response = await requestControl(receiver, transferId, 3);
     if (!response.value.errorCode) {
       await callbacks.publish(
-        toPublished(response, destinationRoot, new Map()),
+        transferExecutionPaths.preservePublishedMetadata(
+          transferExecutionPaths.toPublished(response, destinationRoot, new Map()),
+          previouslyPublished,
+        ),
         hasWarnings,
         warnings,
       );
@@ -275,6 +286,7 @@ async function commitWithReconciliation(
   transferId: Uint8Array,
   destinationRoot: string,
   sourcePaths: ReadonlyMap<number, string>,
+  sourceKinds: ReadonlyMap<number, "file" | "directory">,
   warnings: ReadonlyArray<TransferWarning>,
   callbacks: TransferExecutionCallbacks,
 ): Promise<void> {
@@ -284,7 +296,7 @@ async function commitWithReconciliation(
     if (response.value.errorCode)
       throw new Error(response.value.errorMessage || response.value.errorCode);
     await callbacks.publish(
-      toPublished(response, destinationRoot, sourcePaths),
+      transferExecutionPaths.toPublished(response, destinationRoot, sourcePaths, sourceKinds),
       hasWarnings,
       warnings,
     );
@@ -313,7 +325,7 @@ async function commitWithReconciliation(
       if (committed.value.errorCode)
         throw new Error(committed.value.errorMessage || committed.value.errorCode);
       await callbacks.publish(
-        toPublished(committed, destinationRoot, sourcePaths),
+        transferExecutionPaths.toPublished(committed, destinationRoot, sourcePaths, sourceKinds),
         hasWarnings,
         warnings,
       );
@@ -331,7 +343,7 @@ async function commitWithReconciliation(
     if (response.value.errorCode)
       throw new Error(response.value.errorMessage || response.value.errorCode);
     await callbacks.publish(
-      toPublished(response, destinationRoot, sourcePaths),
+      transferExecutionPaths.toPublished(response, destinationRoot, sourcePaths, sourceKinds),
       hasWarnings,
       warnings,
     );

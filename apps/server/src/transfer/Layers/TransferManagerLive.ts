@@ -147,12 +147,16 @@ const makeTransferManager = Effect.gen(function* () {
           });
         }
         const latest = progress.get(transferId)?.current() ?? snapshot;
+        const completedAt =
+          after.state === "done" || after.state === "doneWithWarnings" ? now() : undefined;
+        const updatedAt = completedAt ?? now();
         const updated = {
           ...latest,
           state: after.state,
+          ...(completedAt ? { completedAt } : {}),
           ...(after.reason ? { reason: after.reason } : { reason: undefined }),
         };
-        yield* updateTransferSnapshot(sql, updated, now());
+        yield* updateTransferSnapshot(sql, updated, updatedAt);
         progress.get(transferId)?.replace(updated);
         transitions.set(transferId, after);
         notify(updated);

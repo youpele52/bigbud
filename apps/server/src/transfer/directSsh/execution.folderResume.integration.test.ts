@@ -31,7 +31,7 @@ describe("Direct SSH folder resume execution", () => {
       const callbacks = executionCallbacks(id, new Map());
       await runDirectSshExecution({ spec, resume: false, callbacks });
       expect(callbacks.publish).toHaveBeenCalledWith(
-        paths.map((sourcePath) => expect.objectContaining({ sourcePath })),
+        paths.map((sourcePath) => expect.objectContaining({ sourcePath, kind: "file" })),
         false,
         [],
       );
@@ -139,7 +139,56 @@ describe("Direct SSH folder resume execution", () => {
         Buffer.from("second payload"),
       );
       expect(resumed.publish).toHaveBeenCalledWith(
-        [expect.objectContaining({ sourcePath: root, destinationPath: "/workspace/drop/bundle" })],
+        [
+          expect.objectContaining({
+            sourcePath: root,
+            destinationPath: "/workspace/drop/bundle",
+            kind: "directory",
+          }),
+        ],
+        false,
+        [],
+      );
+    } finally {
+      unregister();
+      await rm(parent, { recursive: true, force: true });
+    }
+  });
+
+  it("recovers a folder published before result persistence with its directory kind", async () => {
+    const parent = await mkdtemp(join(tmpdir(), "bigbud-folder-publish-recovery-"));
+    const root = join(parent, "bundle");
+    await mkdir(root, { recursive: true });
+    await writeFile(join(root, "file.txt"), "payload");
+    const transferId = "5".repeat(32);
+    const state = memoryOwner();
+    const unregister = installOwner(state.owner, "target");
+    try {
+      const interrupted = executionCallbacks(transferId, new Map());
+      interrupted.publish.mockRejectedValueOnce(new Error("simulate result persistence failure"));
+      await expect(
+        runDirectSshExecution({
+          spec: makeSpec(transferId, root),
+          resume: false,
+          callbacks: interrupted,
+        }),
+      ).rejects.toThrow("simulate result persistence failure");
+
+      const resumed = executionCallbacks(transferId, new Map());
+      await runDirectSshExecution({
+        spec: makeSpec(transferId, root),
+        resume: true,
+        initialSnapshot: snapshot(transferId),
+        callbacks: resumed,
+      });
+      expect(resumed.publish).toHaveBeenCalledWith(
+        [
+          expect.objectContaining({
+            sourcePath: root,
+            destinationPath: "/workspace/drop/bundle",
+            kind: "directory",
+          }),
+        ],
         false,
         [],
       );

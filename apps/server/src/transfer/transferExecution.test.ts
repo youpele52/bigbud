@@ -4,6 +4,7 @@ import type { TransferSnapshot } from "@bigbud/contracts/transfer/transfer.schem
 import type { RemoteAgentFrame } from "../remote-agent/remoteAgentProtocol.ts";
 import type { RemoteAgentTransferFrame } from "../remote-agent/remoteAgentProtocol.transfer.ts";
 import type { TransferAgentLane } from "./transferLane.ts";
+import { preservePublishedMetadata, toPublished } from "./transferExecution.paths.ts";
 import { runTransferExecution } from "./transferExecution.ts";
 import { cancelExecution, pauseExecution } from "./transferExecution.control.ts";
 import { makeResolvedTransferSpec } from "./transferResolvedSpec.ts";
@@ -43,6 +44,7 @@ function makeLane(
     readonly commitAckLost?: boolean;
     readonly statusState?: number;
     readonly commitError?: string;
+    readonly manifestKind?: number;
   } = {},
 ): TransferAgentLane {
   const id = new Uint8Array(16).fill(role === "sender" ? 0x11 : 0x22);
@@ -55,7 +57,7 @@ function makeLane(
         {
           index: 0,
           relativePath: new TextEncoder().encode("source.txt"),
-          kind: 1,
+          kind: options.manifestKind ?? 1,
           size: 3,
           mode: 0,
           mtimeNs: 0n,
@@ -206,6 +208,44 @@ function callbacks(log: string[], published: unknown[], progress: unknown[]) {
 }
 
 describe("runTransferExecution", () => {
+  it("preserves persisted kinds when reconciling a committed transfer after restart", () => {
+    const response = {
+      type: "transferControlResponse",
+      value: {
+        requestId: "request",
+        transferId: idBytes,
+        state: 4,
+        published: [
+          {
+            index: 0,
+            relativePath: new TextEncoder().encode("file.txt"),
+            renamed: false,
+          },
+        ],
+        errorCode: "",
+        errorMessage: "",
+      },
+    } as const;
+    const published = toPublished(response, "/workspace/destination", new Map());
+    expect(
+      preservePublishedMetadata(published, [
+        {
+          sourcePath: "source.txt",
+          destinationPath: "/workspace/destination/file.txt",
+          renamed: false,
+          kind: "file",
+        },
+      ]),
+    ).toEqual([
+      {
+        sourcePath: "source.txt",
+        destinationPath: "/workspace/destination/file.txt",
+        renamed: false,
+        kind: "file",
+      },
+    ]);
+  });
+
   it("opens the receiver before the sender, relays the retained manifest, and commits", async () => {
     const log: string[] = [];
     const published: unknown[] = [];
@@ -235,9 +275,32 @@ describe("runTransferExecution", () => {
         sourcePath: "source.txt",
         destinationPath: "/workspace/destination/file.txt",
         renamed: false,
+        kind: "file",
       },
     ]);
     expect(progress.length).toBeGreaterThan(1);
+  });
+
+  it("uses the manifest kind when publishing a committed directory", async () => {
+    const log: string[] = [];
+    const published: unknown[] = [];
+    const receiver = makeLane("receiver", log);
+    const sender = makeLane("sender", log, { manifestKind: 2 });
+    await runTransferExecution({
+      spec: resolvedSpec(),
+      resume: false,
+      proxy: { openDedicated: vi.fn() },
+      laneFactory: { local: async () => sender, remote: async () => receiver },
+      callbacks: callbacks(log, published, []),
+    });
+    expect(published).toEqual([
+      {
+        sourcePath: "source.txt",
+        destinationPath: "/workspace/destination/file.txt",
+        renamed: false,
+        kind: "directory",
+      },
+    ]);
   });
 
   it("reconciles a lost COMMIT acknowledgement against committed receiver status", async () => {
