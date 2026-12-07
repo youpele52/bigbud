@@ -4,7 +4,6 @@ import type { TransferSnapshot } from "@bigbud/contracts/transfer/transfer.schem
 import type { RemoteAgentFrame } from "../remote-agent/remoteAgentProtocol.ts";
 import type { RemoteAgentTransferFrame } from "../remote-agent/remoteAgentProtocol.transfer.ts";
 import type { TransferAgentLane } from "./transferLane.ts";
-import { preservePublishedMetadata, toPublished } from "./transferExecution.paths.ts";
 import { runTransferExecution } from "./transferExecution.ts";
 import { cancelExecution, pauseExecution } from "./transferExecution.control.ts";
 import { makeResolvedTransferSpec } from "./transferResolvedSpec.ts";
@@ -208,44 +207,6 @@ function callbacks(log: string[], published: unknown[], progress: unknown[]) {
 }
 
 describe("runTransferExecution", () => {
-  it("preserves persisted kinds when reconciling a committed transfer after restart", () => {
-    const response = {
-      type: "transferControlResponse",
-      value: {
-        requestId: "request",
-        transferId: idBytes,
-        state: 4,
-        published: [
-          {
-            index: 0,
-            relativePath: new TextEncoder().encode("file.txt"),
-            renamed: false,
-          },
-        ],
-        errorCode: "",
-        errorMessage: "",
-      },
-    } as const;
-    const published = toPublished(response, "/workspace/destination", new Map());
-    expect(
-      preservePublishedMetadata(published, [
-        {
-          sourcePath: "source.txt",
-          destinationPath: "/workspace/destination/file.txt",
-          renamed: false,
-          kind: "file",
-        },
-      ]),
-    ).toEqual([
-      {
-        sourcePath: "source.txt",
-        destinationPath: "/workspace/destination/file.txt",
-        renamed: false,
-        kind: "file",
-      },
-    ]);
-  });
-
   it("opens the receiver before the sender, relays the retained manifest, and commits", async () => {
     const log: string[] = [];
     const published: unknown[] = [];
@@ -276,6 +237,7 @@ describe("runTransferExecution", () => {
         destinationPath: "/workspace/destination/file.txt",
         renamed: false,
         kind: "file",
+        sizeBytes: 3,
       },
     ]);
     expect(progress.length).toBeGreaterThan(1);

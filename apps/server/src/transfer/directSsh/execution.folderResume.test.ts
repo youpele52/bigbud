@@ -115,6 +115,7 @@ async function makeEmptyFolderManifest() {
   await writeFile(join(root, "file.txt"), "data");
   const tree = await collectDirectSshLocalTree([root]);
   const manifest = await makeDirectSshFolderManifest(root, basename(root), 0, "a".repeat(32), tree);
+  expect(manifest.sizeBytes).toBe(4);
   return { parent, root, tree, manifest };
 }
 

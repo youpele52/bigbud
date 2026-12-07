@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createHash } from "node:crypto";
 import type { SshOwnerClientWorkspaceClient } from "../../ssh/sshOwnerClient.client.workspace.ts";
-import { downloadDirectSshFileToLocal } from "./execution.download.ts";
+import { addDownloadedFolderSize, downloadDirectSshFileToLocal } from "./execution.download.ts";
 import { runDirectSshExecution } from "./execution.ts";
 import {
   collectDirectSshLocalTree,
@@ -22,6 +22,13 @@ import {
 } from "./execution.staging.ts";
 
 describe("Direct SSH tree path mapping and staging", () => {
+  it("accumulates folder bytes from completed download streams", () => {
+    const sizes = new Map<string, number | undefined>([["bundle", 0]]);
+    addDownloadedFolderSize(sizes, "bundle", 4);
+    addDownloadedFolderSize(sizes, "bundle", 3);
+    expect(sizes.get("bundle")).toBe(7);
+  });
+
   it("publishes a downloaded file with its authoritative kind", async () => {
     const destinationRoot = await mkdtemp(join(tmpdir(), "bigbud-direct-ssh-download-"));
     const data = Buffer.from("payload");
@@ -57,7 +64,14 @@ describe("Direct SSH tree path mapping and staging", () => {
         },
         undefined,
       );
-      expect(published).toMatchObject({ kind: "file", sourcePath: "/workspace/report.txt" });
+      expect(published).toMatchObject({
+        sizeBytes: data.byteLength,
+        published: {
+          kind: "file",
+          sourcePath: "/workspace/report.txt",
+          sizeBytes: data.byteLength,
+        },
+      });
       expect(await readFile(join(destinationRoot, "report.txt"), "utf8")).toBe("payload");
     } finally {
       await rm(destinationRoot, { recursive: true, force: true });
@@ -90,6 +104,7 @@ describe("Direct SSH tree path mapping and staging", () => {
       expect(tree.files).toEqual([
         expect.objectContaining({ relativePath: "bundle/nested/item.bin", bytes: 4 }),
       ]);
+      expect(tree.files.reduce((total, file) => total + file.bytes, 0)).toBe(4);
       expect(tree.directories.map((entry) => entry.relativePath)).toEqual([
         "bundle",
         "bundle/nested",

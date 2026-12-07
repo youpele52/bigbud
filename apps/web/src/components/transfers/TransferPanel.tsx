@@ -1,3 +1,4 @@
+import { formatBytes } from "@bigbud/shared/bytes";
 import { useState } from "react";
 import type { TransferSnapshot } from "@bigbud/contracts/transfer/transfer.schema.ts";
 import {
@@ -46,7 +47,8 @@ function TransferRow({ snapshot, issue = false }: { snapshot: TransferSnapshot; 
     !issue && filesTotal === 1 && currentFile ? transferItemName(currentFile.relativePath) : status;
   const meta = [
     title !== status ? status : null,
-    filesTotal > 1 ? `${filesDone}/${filesTotal} files` : null,
+    bytesTotal > 0 ? `${formatBytes(bytesDone)} / ${formatBytes(bytesTotal)}` : null,
+    filesTotal > 1 && bytesTotal <= 0 ? `${filesDone}/${filesTotal} files` : null,
     snapshot.etaSeconds !== undefined && snapshot.etaSeconds > 0
       ? `${Math.ceil(snapshot.etaSeconds)}s remaining`
       : null,

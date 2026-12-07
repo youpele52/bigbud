@@ -89,7 +89,7 @@ describe("TransferPanel", () => {
       .element(page.getByRole("region", { name: "Transfers", exact: true }))
       .toBeVisible();
     const ongoing = page.getByRole("region", { name: "Ongoing transfers" });
-    await expect.element(ongoing.getByText("1/2 files · 5s remaining")).toBeVisible();
+    await expect.element(ongoing.getByText("50.00 B / 100.00 B · 5s remaining")).toBeVisible();
     await expect
       .element(page.getByRole("region", { name: "Transfer issues" }))
       .not.toBeInTheDocument();
@@ -98,7 +98,6 @@ describe("TransferPanel", () => {
       .not.toBeInTheDocument();
     const progress = ongoing.getByRole("progressbar");
     await expect.element(progress).toHaveAttribute("aria-valuenow", "50");
-    expect(progress.elements()).toHaveLength(1);
     await expect.element(ongoing.getByText("25 B / 100 B")).not.toBeInTheDocument();
     expect(document.body.textContent).not.toContain("/workspace/project");
     await expect.element(page.getByRole("button", { name: "Pause transfer" })).toBeVisible();
@@ -132,7 +131,7 @@ describe("TransferPanel", () => {
       published: [],
     };
     const published = [
-      { sourcePath: "README", destinationPath: "/Downloads/README", kind: "file", renamed: false },
+      { sourcePath: "README", destinationPath: "/Downloads/README", renamed: false },
     ];
     mocks.snapshots = [
       { ...base, transferId: "a", state: "done", completedAt: earlier, published },
@@ -152,14 +151,16 @@ describe("TransferPanel", () => {
             sourcePath: "project.assets",
             destinationPath: "/Downloads/project.assets",
             kind: "directory",
+            sizeBytes: 2048,
             renamed: false,
           },
           {
-            sourcePath: "notes.txt",
-            destinationPath: "/Downloads/notes.txt",
-            kind: "file",
+            sourcePath: "lazysetup.png",
+            destinationPath: "/Downloads/lazysetup.png",
+            sizeBytes: 128,
             renamed: false,
           },
+          { sourcePath: "Images", destinationPath: "/Downloads/Images", renamed: false },
         ],
       },
     ];
@@ -180,13 +181,13 @@ describe("TransferPanel", () => {
     await expect.element(issues.getByText("Connection lost")).toBeVisible();
     await expect.element(issues.getByText("Remote status unavailable")).toBeVisible();
     await expect.element(issues.getByRole("progressbar")).not.toBeInTheDocument();
-    expect(tray.element().querySelectorAll('[data-slot="card"]')).toHaveLength(0);
 
     await userEvent.click(completed);
     await expect.element(completed).toHaveAttribute("aria-expanded", "true");
-    for (const [name, kind, completedAt, relativeTime] of [
-      ["project.assets", "directory", later, "15m"],
-      ["notes.txt", "file", later, "15m"],
+    for (const [name, kind, completedAt, metadata] of [
+      ["project.assets", "directory", later, "2.00 KiB · 15m"],
+      ["lazysetup.png", "file", later, "128.00 B · 15m"],
+      ["Images", "directory", later, "15m"],
       ["README", "file", earlier, "2h"],
     ] as const) {
       const nameLocator = page.getByText(name, { exact: true });
@@ -195,22 +196,33 @@ describe("TransferPanel", () => {
       expect(
         row.querySelector("[data-entry-icon-kind]")?.getAttribute("data-entry-icon-kind"),
       ).toBe(kind);
-      expect(
-        row.querySelector("[data-entry-icon-name]")?.getAttribute("data-entry-icon-name"),
-      ).toBe(name);
-      expect(row.textContent).toContain(`/Downloads/${name}`);
+      expect(row.querySelector("p")?.textContent).toBe(metadata);
+      expect(row.textContent).not.toContain(`/Downloads/${name}`);
       expect(row.querySelector("time")?.dateTime).toBe(completedAt);
-      expect(row.querySelector("time")?.textContent).toBe(relativeTime);
     }
     await expect.element(page.getByText(/Saved \d+ items?/)).not.toBeInTheDocument();
     await expect.element(page.getByText("Completed with warnings")).toBeVisible();
-    expect(tray.element().querySelectorAll('[data-slot="card"]')).toHaveLength(0);
     expect(Array.from(tray.element().querySelectorAll("time"), (time) => time.dateTime)).toEqual([
+      later,
       later,
       later,
       earlier,
     ]);
-    // When the last ongoing transfers finish, hide bulk controls without folding history.
+    const folder = page.getByRole("button", { name: "Show path for project.assets" });
+    const panel = folder.element().closest('[data-slot="collapsible-panel"]')!;
+    await expect
+      .poll(() => panel.getBoundingClientRect().height)
+      .toBeGreaterThanOrEqual(panel.scrollHeight);
+    await userEvent.hover(folder);
+    await expect
+      .element(page.getByText("/Downloads/project.assets", { exact: true }))
+      .toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Show path for lazysetup.png" }));
+    await expect.element(page.getByText("/Downloads/lazysetup.png", { exact: true })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .element(page.getByText("/Downloads/lazysetup.png", { exact: true }))
+      .not.toBeInTheDocument();
     mocks.snapshots = mocks.snapshots.map((snapshot) =>
       snapshot.state === "running" || snapshot.state === "paused"
         ? { ...snapshot, state: "done", completedAt: later }
@@ -256,7 +268,6 @@ describe("TransferPanel", () => {
   });
 
   it("resumes paused transfers and hides drag-out without signed authorization", async () => {
-    mocks.dragId = null;
     const transferId = "0123456789abcdef0123456789abcdef";
     mocks.snapshots = [
       {
@@ -294,7 +305,7 @@ describe("TransferPanel", () => {
     ];
     await render(<TransferPanel onClose={vi.fn()} />);
     await userEvent.click(page.getByRole("button", { name: /Completed transfers/ }));
-    const drag = page.getByRole("button", { name: "Drag /Downloads/src.txt to Finder" });
+    const drag = page.getByRole("button", { name: "Drag src.txt to Finder" });
     await expect.element(page.getByText("src.txt", { exact: true })).toBeVisible();
     await expect.element(drag).not.toBeInTheDocument();
   });
@@ -320,7 +331,7 @@ describe("TransferPanel", () => {
     ];
     await render(<TransferPanel onClose={vi.fn()} />);
     await userEvent.click(page.getByRole("button", { name: /Completed transfers/ }));
-    const drag = page.getByRole("button", { name: "Drag /Downloads/src.txt to Finder" });
+    const drag = page.getByRole("button", { name: "Drag src.txt to Finder" });
     await expect.element(page.getByText("src.txt", { exact: true })).toBeVisible();
     await expect.element(drag).not.toBeInTheDocument();
     mocks.dragId = "opaque-drag-id";

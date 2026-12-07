@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { IsoDateTime } from "../core/baseSchemas";
+import { IsoDateTime, NonNegativeInt } from "../core/baseSchemas";
 import { TRANSFER_MAX_FILES_IN_FLIGHT } from "./transfer.limits";
 
 const TransferIdSchema = Schema.String.check(
@@ -70,6 +70,7 @@ export const TransferPublished = Schema.Struct({
   destinationPath: Schema.String,
   renamed: Schema.Boolean,
   kind: Schema.optional(Schema.Literals(["file", "directory"])),
+  sizeBytes: Schema.optional(NonNegativeInt),
 });
 export type TransferPublished = typeof TransferPublished.Type;
 

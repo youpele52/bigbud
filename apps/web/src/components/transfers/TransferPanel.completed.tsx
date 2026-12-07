@@ -2,13 +2,16 @@ import type {
   TransferPublished,
   TransferSnapshot,
 } from "@bigbud/contracts/transfer/transfer.schema.ts";
-import { FileIcon, GripVertical } from "lucide-react";
+import { formatBytes } from "@bigbud/shared/bytes";
+import { GripVertical } from "lucide-react";
 import { Fragment, useEffect } from "react";
 
 import { useTheme } from "~/hooks/useTheme";
+import { inferTransferEntryKindFromPath } from "~/lib/vscode-icons";
 import { formatHumanReadableDate, formatRelativeTimeLabel } from "~/utils/timestamp";
 import { VscodeEntryIcon } from "../chat/common/VscodeEntryIcon";
 import { Collapsible, CollapsiblePanel, CollapsibleRowTrigger } from "../ui/collapsible";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import {
   canRegisterPublishedTransferDrag,
   getTransferDownloadGrantId,
@@ -40,7 +43,7 @@ function PublishedFileDragHandle({
     <button
       type="button"
       draggable
-      aria-label={`Drag ${destinationPath} to Finder`}
+      aria-label={`Drag ${transferItemName(destinationPath)} to Finder`}
       title="Drag the saved item to Finder"
       className="inline-flex size-6 shrink-0 cursor-grab items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-ring"
       onDragStart={(event) => {
@@ -61,7 +64,7 @@ function CompletionTime({ value }: { value: string | undefined }) {
   }
   return (
     <time
-      className="block text-xs text-muted-foreground"
+      className="text-xs text-muted-foreground"
       dateTime={value}
       title={formatHumanReadableDate(value, "date-time")}
     >
@@ -85,24 +88,36 @@ function CompletedItemRow({
   const name = transferItemName(destinationPath);
   return (
     <li className="flex items-start gap-2.5 py-2 text-sm">
-      {kind ? (
-        <VscodeEntryIcon
-          pathValue={name}
-          kind={kind}
-          theme={theme}
-          className="mt-0.5 size-4 shrink-0"
-        />
-      ) : (
-        <FileIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-      )}
       <div className="min-w-0 flex-1 space-y-0.5">
-        <p className="truncate font-medium" title={name}>
-          <bdi>{name}</bdi>
+        <Popover>
+          <PopoverTrigger
+            openOnHover
+            delay={250}
+            aria-label={`Show path for ${name}`}
+            className="flex max-w-full items-center gap-2.5 rounded-sm text-left font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <VscodeEntryIcon
+              pathValue={name}
+              kind={kind ?? inferTransferEntryKindFromPath(name)}
+              theme={theme}
+            />
+            <bdi className="truncate">{name}</bdi>
+          </PopoverTrigger>
+          <PopoverPopup
+            aria-label="Destination path"
+            tooltipStyle
+            align="start"
+            className="max-w-[min(22rem,calc(100vw-2rem))]"
+          >
+            <p className="select-text text-xs [overflow-wrap:anywhere]">
+              <bdi>{destinationPath}</bdi>
+            </p>
+          </PopoverPopup>
+        </Popover>
+        <p className="pl-6.5 text-xs text-muted-foreground">
+          {item.sizeBytes !== undefined ? <>{formatBytes(item.sizeBytes)} · </> : null}
+          <CompletionTime value={completedAt} />
         </p>
-        <p className="truncate text-xs text-muted-foreground" title={destinationPath}>
-          <bdi>{destinationPath}</bdi>
-        </p>
-        <CompletionTime value={completedAt} />
       </div>
       <PublishedFileDragHandle transferId={transferId} destinationPath={destinationPath} />
     </li>

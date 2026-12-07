@@ -43,7 +43,14 @@ it.effect("persists transfer job snapshots and cleanup work", () =>
       warnings: [
         { code: "UNSAFE_SYMLINK", entryPath: "docs/link", message: "Unsafe link omitted." },
       ],
-      published: [{ sourcePath: "source.txt", destinationPath: "source (2).txt", renamed: true }],
+      published: [
+        {
+          sourcePath: "source.txt",
+          destinationPath: "source (2).txt",
+          renamed: true,
+          sizeBytes: 1024,
+        },
+      ],
     };
     yield* updateTransferSnapshot(sql, snapshot, "2026-11-30T00:00:01.000Z");
     assert.deepEqual(yield* listTransferSnapshots(sql), [{ ...snapshot, activeFiles: [] }]);

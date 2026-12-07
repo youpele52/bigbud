@@ -1,7 +1,10 @@
 import { isAbsolute, relative, resolve, sep } from "node:path";
 
 import type { TransferPublished } from "@bigbud/contracts/transfer/transfer.schema.ts";
-import type { RemoteAgentTransferFrame } from "../remote-agent/remoteAgentProtocol.transfer.ts";
+import type {
+  RemoteAgentTransferFrame,
+  TransferEntry,
+} from "../remote-agent/remoteAgentProtocol.transfer.ts";
 
 import type { ResolvedTransferEndpoint, ResolvedTransferSpec } from "./transferResolvedSpec.ts";
 
@@ -43,15 +46,18 @@ export function toPublished(
   destinationRoot: string,
   sourcePaths: ReadonlyMap<number, string>,
   sourceKinds: ReadonlyMap<number, "file" | "directory"> = new Map(),
+  sourceEntries: ReadonlyMap<number, TransferEntry> = new Map(),
 ): ReadonlyArray<TransferPublished> {
   return response.value.published.map((entry) => {
     const relativePath = decode(entry.relativePath);
     const kind = sourceKinds.get(entry.index);
+    const sizeBytes = publishedFileSizeBytes(entry.index, sourceEntries);
     return {
       sourcePath: sourcePaths.get(entry.index) ?? relativePath,
       destinationPath: publishedAbsolutePath(destinationRoot, entry.relativePath),
       renamed: entry.renamed,
       ...(kind ? { kind } : {}),
+      ...(sizeBytes !== undefined ? { sizeBytes } : {}),
     };
   });
 }
@@ -64,9 +70,27 @@ export function preservePublishedMetadata(
   return published.map((entry) => {
     const saved = previousByDestination.get(entry.destinationPath);
     return saved
-      ? { ...entry, sourcePath: saved.sourcePath, ...(saved.kind ? { kind: saved.kind } : {}) }
+      ? {
+          ...entry,
+          sourcePath: saved.sourcePath,
+          ...(saved.kind ? { kind: saved.kind } : {}),
+          ...(saved.sizeBytes !== undefined ? { sizeBytes: saved.sizeBytes } : {}),
+        }
       : entry;
   });
+}
+
+function publishedFileSizeBytes(
+  index: number,
+  entries: ReadonlyMap<number, TransferEntry>,
+): number | undefined {
+  const entry = entries.get(index);
+  return entry?.kind === 1 &&
+    entry.skip === 0 &&
+    Number.isSafeInteger(entry.size) &&
+    entry.size >= 0
+    ? entry.size
+    : undefined;
 }
 
 export function publishedAbsolutePath(root: string, relativePath: Uint8Array): string {

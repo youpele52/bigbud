@@ -29,6 +29,12 @@ export function inferEntryKindFromPath(pathValue: string): "file" | "directory" 
   return "directory";
 }
 
+export function inferTransferEntryKindFromPath(pathValue: string): "file" | "directory" {
+  const name = basenameOfPath(pathValue).toLowerCase();
+  if (darkFileNames[name] ?? lightFileNames[name]) return "file";
+  return inferEntryKindFromPath(pathValue);
+}
+
 function lowercaseLookup(values: Record<string, string> | undefined): Record<string, string> {
   const lookup: Record<string, string> = {};
   for (const [key, value] of Object.entries(values ?? {})) {

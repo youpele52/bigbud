@@ -1,8 +1,15 @@
 import { assert, describe, it } from "vitest";
 
-import { getVscodeIconUrlForEntry } from "./icons.lib";
+import { getVscodeIconUrlForEntry, inferTransferEntryKindFromPath } from "./icons.lib";
 
 describe("getVscodeIconUrlForEntry", () => {
+  it("recognizes extensionless known files for completed transfers", () => {
+    assert.equal(inferTransferEntryKindFromPath("/Downloads/README"), "file");
+    assert.equal(inferTransferEntryKindFromPath("/Downloads/Dockerfile"), "file");
+    assert.equal(inferTransferEntryKindFromPath("/Downloads/Images"), "directory");
+    assert.equal(inferTransferEntryKindFromPath("/Downloads/photo.png"), "file");
+  });
+
   it("uses Material Icon Theme filename mappings and theme variants", () => {
     const darkUrl = getVscodeIconUrlForEntry("pnpm-workspace.yaml", "file", "dark");
     const lightUrl = getVscodeIconUrlForEntry("pnpm-workspace.yaml", "file", "light");

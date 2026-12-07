@@ -187,6 +187,7 @@ describe("Direct SSH folder resume execution", () => {
             sourcePath: root,
             destinationPath: "/workspace/drop/bundle",
             kind: "directory",
+            sizeBytes: 7,
           }),
         ],
         false,

@@ -45,7 +45,7 @@ const validGrant = {
 } as const;
 
 describe("transfer contracts", () => {
-  it("accepts optional authoritative kinds on published items", () => {
+  it("accepts optional authoritative kind and size metadata on published items", () => {
     const decodePublished = Schema.decodeUnknownSync(TransferPublished);
     const legacy = { sourcePath: "a", destinationPath: "/out/a", renamed: false };
     expect(decodePublished(legacy)).toEqual(legacy);
@@ -53,6 +53,10 @@ describe("transfer contracts", () => {
       expect(decodePublished({ ...legacy, kind })).toEqual({ ...legacy, kind });
     }
     expect(() => decodePublished({ ...legacy, kind: "symlink" })).toThrow();
+    expect(decodePublished({ ...legacy, sizeBytes: 0 })).toEqual({ ...legacy, sizeBytes: 0 });
+    expect(decodePublished({ ...legacy, sizeBytes: 42 })).toEqual({ ...legacy, sizeBytes: 42 });
+    expect(() => decodePublished({ ...legacy, sizeBytes: -1 })).toThrow();
+    expect(() => decodePublished({ ...legacy, sizeBytes: 1.5 })).toThrow();
   });
 
   it("accepts exactly 128-bit hexadecimal transfer ids", () => {
