@@ -4,14 +4,50 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 
 ## What's new?
 
-- **[Orchestrate work from a single thread](#orchestrate-work-from-a-single-thread):** Message, organize and start chats in any project, including ones on your VPS or VM, and get replies back. Hand work to another paired machine when it fits better there.
-- **[Search everything from one place](#search-everything-from-one-place):** **Cmd/Ctrl+F** searches your chats, projects, your computer and connected servers; **Cmd/Ctrl+P** finds any file by name.
-- **[Run bigbud on your own Linux server](#run-bigbud-on-your-own-linux-server):** Keep chats, terminals and agents running on a VPS or VM, and connect from your Mac whenever you like.
-- **[Never miss finished terminal work](#never-miss-finished-terminal-work):** Long-running commands move their chat to **Needs you** when they finish, with a red or green terminal icon and a notification.
-- **[Focus on what matters with Inyosira](#keep-present-focused-with-inyosira):** A gentle nudge in **Needs you** draws attention to chats waiting for you. Keep current work in **Present**, while inactive chats move automatically to **Later** or **Done**.
-- **[A window that feels all of a piece](#a-window-that-feels-all-of-a-piece):** Let your wallpaper show through the whole window, and browse files beside your code instead of under a drawer.
+- **[Orchestrate work from a single thread](#orchestrate-work-from-a-single-thread):** Ask an agent to start, organize, and message chats across your projects, or hand work to another paired machine.
+- **[Move files between machines](#work-with-files-across-machines):** Transfer files between your computer and remote workspaces, follow their progress, and create or edit files in bigbud.
+- **[Search everything](#search-everything-from-one-place):** Find chats, projects, and files on your computer and connected servers with **Cmd/Ctrl+F** or **Cmd/Ctrl+P**.
+- **[Run bigbud on your server](#run-bigbud-on-your-own-linux-server):** Keep chats, terminals, and agents running on your VPS or virtual machine, even when your laptop is away.
+- **[Keep your terminals ready](#terminals-that-stay-where-you-left-them):** Switch between chats without losing your terminal view, see which terminals are running, and try the opt-in preview for keeping terminals across restarts.
 
-## v0.4.1 Preview (29 November, 2026)
+## v0.4.1 (4 December, 2026)
+
+### Work With Files Across Machines
+
+- **Follow transfers as they happen:** The Transfers panel shows progress for individual files and lets you pause, resume, or cancel transfers. You can also pause or cancel all transfers and remove temporary transfer files from a host.
+- **Move remote files to your Mac:** Drag a remote file to Finder to save it. bigbud can offer to install its remote agent for faster, resumable transfers.
+- **Create and delete in Files:** Add files and folders from the Files panel. Deletion asks for confirmation and explains whether the item goes to Trash or is permanently deleted.
+- **Recover a file edit:** If a file changes on disk, compare it with your draft and choose which version to keep. Failed saves offer options to check the disk and retry.
+- **Open text with the right encoding:** Reopen a file using a chosen encoding or automatic detection. Files that cannot be saved safely in their original encoding show why they are read only.
+
+### Terminals That Stay Where You Left Them
+
+- **Open terminals when you need them:** New chats no longer start a terminal automatically. Terminal views stay available as you switch between chats and projects.
+- **See and close running terminals:** The sidebar shows running terminals. A popover lists them and offers **Close all**. bigbud asks before closing a terminal with a running process.
+- **Try keeping terminals across restarts:** The opt-in terminal host can keep local and Direct SSH terminals running across backend restarts. It offers idle warnings, a terminal limit, and a summary of terminals closed while bigbud was away.
+
+### More Control Over Remote Work
+
+- **Change how a workspace connects:** Switch its connection type in place and open **Edit remote workspace** from a chat's context menu. bigbud closes the workspace's terminals before changing the connection.
+- **Review server identity:** SSH sign-in can show a server fingerprint for you to verify and trust, including when a connection uses a jump host.
+- **Handle SSH sign-in in bigbud:** Answer password and multi-step verification prompts in the app. SSH configuration commands ask for approval before they run, and changed commands ask again.
+- **See connected hosts in System Monitor:** SSH hosts now appear in the monitor.
+
+### Smoother Everyday Work
+
+- **Keep queued work moving:** Eligible queued prompts can resume after another prompt is removed, while your decision to hold the queue is respected. Approval and input requests remain visible during busy sessions.
+- **Recover a held message:** Move a held queued prompt back to a draft to review or edit it before sending.
+- **Choose reasoning effort for delegated chats:** An agent starting a chat can select a supported reasoning effort for its chosen model.
+- **Delete chats and use Sidecar more reliably:** Fixed a terminal cleanup issue that could block chat deletion. Sidecar chats no longer appear in the main sidebar, and deletion failures explain the reason.
+- **Discard changes from the Git panel:** Discard changes without leaving the panel.
+- **See subscription refresh results:** Usage shows whether each provider's allowance was updated, cached, unavailable, or could not be refreshed.
+- **Follow a consistent header:** Project and chat headers use the same breadcrumb style as Settings, with long titles fitting the available space.
+- **Set a browser tab limit:** Choose the maximum number of built-in browser tabs in Settings. Opening another tab at the limit replaces the oldest one.
+- **Start with a quieter sidebar:** The sidebar starts in a calmer state each time you open bigbud.
+
+### More Dependable Releases
+
+- **Install reliably across platforms:** Fixed release and CI failures affecting Linux, musl, and Windows builds.
 
 ## v0.4.0 (21 November, 2026)
 
