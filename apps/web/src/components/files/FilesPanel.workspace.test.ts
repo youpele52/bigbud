@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   createFilesPanelWorkspaceKey,
+  createFilesPanelWorkspaceKeys,
   resolveFilesPanelWorkspaceRootOverride,
 } from "./FilesPanel.workspace";
 
@@ -24,6 +25,25 @@ describe("createFilesPanelWorkspaceKey", () => {
         executionTargetId: "local:a",
       }),
     ).toBe("chat:/workspace/demo::local:a");
+  });
+
+  it("keeps recent-folder history stable across thread-specific file histories", () => {
+    const first = createFilesPanelWorkspaceKeys({
+      projectId: "project-1",
+      workspaceRoot: "/worktrees/a",
+      executionTargetId: "ssh:dev",
+      isolatedId: "thread-1",
+    });
+    const second = createFilesPanelWorkspaceKeys({
+      projectId: "project-1",
+      workspaceRoot: "/worktrees/a",
+      executionTargetId: "ssh:dev",
+      isolatedId: "thread-2",
+    });
+
+    expect(first.workspaceKey).toBe(second.workspaceKey);
+    expect(first.recentFolderWorkspaceKey).toBe(second.recentFolderWorkspaceKey);
+    expect(first.recentFolderWorkspaceKey).toBe("project:project-1:/worktrees/a::ssh:dev");
   });
 
   it("isolates chats without a directory", () => {

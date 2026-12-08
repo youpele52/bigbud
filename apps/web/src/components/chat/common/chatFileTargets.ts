@@ -26,10 +26,10 @@ export function openChatFileTarget(
         workspaceRoot,
         executionTargetId,
         kind,
-        ...(onMissing ? [{ requireMatch: true }] : []),
+        { requireMatch: true },
       );
-      if (!targetKind) {
-        onMissing?.();
+      if (!targetKind || targetKind === "missing") {
+        if (targetKind === "missing") onMissing?.();
         return;
       }
       await openPathFromChat(targetPath, workspaceRoot, targetKind, executionTargetId);

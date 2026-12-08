@@ -46,6 +46,7 @@ describe("openChatFileTarget", () => {
       "/srv/app",
       "ssh:host=box",
       "directory",
+      { requireMatch: true },
     );
     expect(mocks.openPath).toHaveBeenCalledExactlyOnceWith(
       "/srv/app/docs/",
@@ -55,9 +56,49 @@ describe("openChatFileTarget", () => {
     );
   });
 
+  it("resolves an ambiguous extensioned folder before opening it from chat", async () => {
+    mocks.beginAccess.mockImplementation(async ({ onVerified }) => onVerified());
+    mocks.resolvePathKind.mockResolvedValue("directory");
+
+    openChatFileTarget("/repo/bigbud", "/repo", "file", "local");
+
+    await vi.waitFor(() => expect(mocks.openPath).toHaveBeenCalledOnce());
+    expect(mocks.resolvePathKind).toHaveBeenCalledExactlyOnceWith(
+      "/repo/bigbud",
+      "/repo",
+      "local",
+      "file",
+      { requireMatch: true },
+    );
+    expect(mocks.openPath).toHaveBeenCalledWith("/repo/bigbud", "/repo", "directory", "local");
+  });
+
+  it("does not attempt a file preview when workspace kind cannot be confirmed", async () => {
+    mocks.beginAccess.mockImplementation(async ({ onVerified }) => onVerified());
+    mocks.resolvePathKind.mockResolvedValue(undefined);
+
+    openChatFileTarget("/repo/missing", "/repo", "file", "local");
+
+    await vi.waitFor(() => expect(mocks.resolvePathKind).toHaveBeenCalledOnce());
+    expect(mocks.openPath).not.toHaveBeenCalled();
+  });
+
+  it("does not trigger external fallback when workspace inspection is unknown", async () => {
+    mocks.beginAccess.mockImplementation(async ({ onVerified }) => onVerified());
+    const onMissing = vi.fn();
+    mocks.resolvePathKind.mockResolvedValue(undefined);
+
+    openChatFileTarget("/repo/settings", "/repo", "file", "local", onMissing);
+
+    await vi.waitFor(() => expect(mocks.resolvePathKind).toHaveBeenCalledOnce());
+    expect(onMissing).not.toHaveBeenCalled();
+    expect(mocks.openPath).not.toHaveBeenCalled();
+  });
+
   it("falls back to normal navigation when a bare link is not a workspace entry", async () => {
     mocks.beginAccess.mockImplementation(async ({ onVerified }) => onVerified());
     const onMissing = vi.fn();
+    mocks.resolvePathKind.mockResolvedValue("missing");
     openChatFileTarget("/repo/settings", "/repo", "file", "local", onMissing);
     await vi.waitFor(() => expect(onMissing).toHaveBeenCalledOnce());
     expect(mocks.openPath).not.toHaveBeenCalled();

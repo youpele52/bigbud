@@ -22,6 +22,7 @@ import {
 import { toastManager } from "../../components/ui/toast";
 import { inAppViewerFor, openWithSystemDefault } from "../../lib/openSystemPath";
 import { readNativeApi } from "../../rpc/nativeApi";
+import { isConfirmedMissingWorkspacePathError } from "../../components/files/FilesPanel.errors";
 import { openDirectoryInFilesPanel, openFileInFilesPanel } from "./filesPanel.coordinator";
 
 import { lookupFilesPanelEntryKind } from "./filesPanel.entryKind";
@@ -158,17 +159,18 @@ export async function resolvePathKindFromWorkspace(
   executionTargetId?: ExecutionTargetId | undefined,
   fallbackKind: "file" | "directory" = "file",
   options?: { readonly literalPath?: boolean; readonly requireMatch?: boolean },
-): Promise<"file" | "directory" | undefined> {
+): Promise<"file" | "directory" | "missing" | undefined> {
   if (fallbackKind === "directory" || /[\\/]$/.test(targetPath)) return "directory";
   const openTarget = resolveInternalOpenTarget(targetPath, workspaceRoot, options);
   const fallback = options?.requireMatch ? undefined : fallbackKind;
   if (!openTarget) return fallback;
   const relativePath = normalizeRelativeEntryPath(openTarget.relativePath);
+  if (!readNativeApi() || !relativePath) return fallback;
   try {
-    return (
-      (await lookupFilesPanelEntryKind(openTarget.cwd, relativePath, executionTargetId)) ?? fallback
-    );
-  } catch {
+    const kind = await lookupFilesPanelEntryKind(openTarget.cwd, relativePath, executionTargetId);
+    return kind ?? (options?.requireMatch ? "missing" : fallback);
+  } catch (error) {
+    if (options?.requireMatch && isConfirmedMissingWorkspacePathError(error)) return "missing";
     // Preserve the caller's default when the directory cannot be inspected.
     return fallback;
   }

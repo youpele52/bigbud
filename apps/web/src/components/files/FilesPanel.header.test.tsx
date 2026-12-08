@@ -7,11 +7,12 @@ vi.mock("~/config/env", () => ({ isElectron: true }));
 import { FilesPanelHeader } from "./FilesPanel.header";
 
 describe("FilesPanel top header", () => {
-  it("keeps the title without a preview control", () => {
+  it("keeps the recent folders button without the inner heading or preview control", () => {
     const markup = renderToStaticMarkup(<FilesPanelHeader />);
-    expect(markup).toContain("Files</p>");
+    expect(markup).not.toContain("Files</p>");
+    expect(markup).toContain('aria-label="Recent files"');
     expect(markup).toContain("drag-region");
-    expect(markup).not.toContain("<button");
+    expect(markup.match(/<button/g)).toHaveLength(1);
   });
 
   it("renders Folder03 as an accessible no-drag icon in the drag-region header", () => {
@@ -37,12 +38,13 @@ describe("FilesPanel top header", () => {
     const markup = renderToStaticMarkup(
       <FilesPanelHeader keptOpen={keptOpen} treeControl={{ "aria-expanded": keptOpen }} />,
     );
-    expect(markup.match(/<button/g)).toHaveLength(1);
+    const toggle = markup.match(/<button[^>]*data-files-tree-toggle[^>]*>/)?.[0];
     expect(markup).toContain(
       `aria-label="${keptOpen ? "Close file tree" : "Keep file tree open"}"`,
     );
     expect(markup).toContain(`aria-pressed="${keptOpen}"`);
-    expect(markup.includes("bg-accent")).toBe(keptOpen);
+    expect(toggle).toBeDefined();
+    expect(toggle?.includes("bg-accent")).toBe(keptOpen);
     expect(markup).not.toContain("lucide-pin");
     expect(markup).not.toContain("Close files tree");
   });

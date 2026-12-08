@@ -1,4 +1,5 @@
 import type { ProjectEntry } from "@bigbud/contracts";
+import { normalizeWorkspaceRoot } from "./FilesPanel.workspace";
 import type { Dispatch, SetStateAction } from "react";
 
 import {
@@ -9,6 +10,15 @@ import {
 } from "../../lib/workspaceFilePreview";
 import { openWorkspacePreviewTab } from "../../lib/workspacePreviewAccess";
 import type { FileHistoryEntry } from "../../stores/files/filesPanel.history";
+
+export function createFilesPanelPreviewLoadErrorHandler(
+  previewPath: string | null,
+  removePreviewIfMissing: (path: string, error?: unknown) => unknown,
+) {
+  return (error?: unknown) => {
+    if (previewPath) void removePreviewIfMissing(previewPath, error);
+  };
+}
 
 interface ReconcilePreviewPathAfterDirectoryRefreshInput {
   readonly previewPath: string | null;
@@ -50,6 +60,23 @@ export function getRemovedEntryPaths(
 export function getParentDirectoryPath(path: string): string {
   const separatorIndex = path.lastIndexOf("/");
   return separatorIndex < 0 ? "" : path.slice(0, separatorIndex);
+}
+
+export function matchesDirectoryNavigationWorkspace(
+  request: {
+    readonly workspaceRootOverride: string | null;
+    readonly workspaceExecutionTargetIdOverride?: string | null;
+  },
+  workspaceRoot: string | null,
+  executionTargetId: string | null | undefined,
+): boolean {
+  if (!request.workspaceRootOverride || !workspaceRoot) return false;
+  if (
+    normalizeWorkspaceRoot(request.workspaceRootOverride) !== normalizeWorkspaceRoot(workspaceRoot)
+  )
+    return false;
+  const requestedTarget = request.workspaceExecutionTargetIdOverride;
+  return !requestedTarget || requestedTarget === (executionTargetId ?? "local");
 }
 
 export function applyDirectoryNavigationRequest(

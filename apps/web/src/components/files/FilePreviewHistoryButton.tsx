@@ -3,14 +3,38 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem } from "../ui/menu";
+import {
+  Menu,
+  MenuGroup,
+  MenuPopup,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuGroupLabel,
+  MenuSeparator,
+} from "../ui/menu";
+import { openDirectoryInFilesPanel } from "../../stores/files/filesPanel.coordinator";
+import { checkWorkspaceEntryKind } from "./useFilesPanelHistory";
+import { notifyRemovedFileHistoryEntries } from "./FilesPanel.historyNotification";
 import { recentFilePaths } from "../../stores/files/filesPanel.history";
 import { useFilesPanelStore } from "../../stores/files/filesPanel.store";
 import { Button } from "../ui/button";
+import { VscodeEntryIcon } from "../chat/common/VscodeEntryIcon";
+import { useTheme } from "../../hooks/useTheme";
 
 export const FilePreviewHistoryWorkspace = createContext<string | null>(null);
+export interface FilePreviewRecentFolderWorkspaceValue {
+  readonly key: string;
+  readonly root: string;
+  readonly executionTargetId?: string | undefined;
+}
+export const FilePreviewRecentFolderWorkspace =
+  createContext<FilePreviewRecentFolderWorkspaceValue | null>(null);
 
-function selectFile(key: string, path: string) {
+async function selectFile(
+  key: string,
+  path: string,
+  workspace: FilePreviewRecentFolderWorkspaceValue | null,
+) {
   const current = useFilesPanelStore.getState();
   const latest = current.histories[key];
   if (
@@ -21,15 +45,47 @@ function selectFile(key: string, path: string) {
     current.previewPath === path
   )
     return;
-  const index = latest.entries.map((entry) => entry.path).lastIndexOf(path);
-  if (index >= 0) current.moveHistory(index - latest.index);
-  else current.openPreview({ path, position: null, scrollTop: null });
+
+  let selectedState = current;
+  let selectedHistory = latest;
+  if (workspace) {
+    const kind = await checkWorkspaceEntryKind(workspace.root, path, workspace.executionTargetId);
+    const next = useFilesPanelStore.getState();
+    const nextHistory = next.histories[key];
+    if (
+      next.workspaceKey !== key ||
+      !nextHistory ||
+      !recentFilePaths(nextHistory).includes(path) ||
+      next.previewPath !== current.previewPath ||
+      next.previewPosition !== current.previewPosition ||
+      next.directoryNavigationRevision !== current.directoryNavigationRevision
+    )
+      return;
+    if (kind === "directory") {
+      next.removeHistoryPaths(key, [path]);
+      openDirectoryInFilesPanel(path, workspace.root, workspace.executionTargetId);
+      return;
+    }
+    if (kind === "missing") {
+      const removedCount = next.removeHistoryPaths(key, [path]);
+      notifyRemovedFileHistoryEntries(Math.max(removedCount, 1));
+      return;
+    }
+    if (kind !== "file") return;
+    selectedState = next;
+    selectedHistory = nextHistory;
+  }
+
+  const index = selectedHistory.entries.map((entry) => entry.path).lastIndexOf(path);
+  if (index >= 0) selectedState.moveHistory(index - selectedHistory.index);
+  else selectedState.openPreview({ path, position: null, scrollTop: null });
 }
 
 export function FilePreviewHistoryButton(
   props: { recent: true } | { recent?: false; back?: boolean; canStep: boolean; step: () => void },
 ) {
   const key = useContext(FilePreviewHistoryWorkspace);
+  const folderWorkspace = useContext(FilePreviewRecentFolderWorkspace);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const held = useRef(false);
   const label = props.recent ? "Recent files" : props.back ? "Back" : "Forward";
@@ -37,19 +93,27 @@ export function FilePreviewHistoryButton(
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = null;
   };
-  useEffect(() => clear, [key]);
   const anchor = useRef<HTMLButtonElement>(null);
   const [openedFor, setOpenedFor] = useState<string | null>(null);
   const history = useFilesPanelStore((state) =>
     key && state.workspaceKey === key ? state.histories[key] : undefined,
   );
+  const folders = useFilesPanelStore((state) =>
+    folderWorkspace ? state.recentFolders[folderWorkspace.key] : undefined,
+  );
   const currentPath = useFilesPanelStore((state) => state.previewPath);
-  const open = !!history && !!key && openedFor === key;
+  const currentFolderPath = currentPath ? "\u0000" : (folders?.[0] ?? "");
+  const menuKey = `files:${key ?? ""}:folders:${folderWorkspace?.key ?? ""}`;
+  const hasRecentFiles = !!history && recentFilePaths(history).length > 0;
+  const hasRecentFolders = !!folderWorkspace && !!folders?.length;
+  useEffect(() => clear, [menuKey]);
+  const open = (hasRecentFiles || hasRecentFolders) && openedFor === menuKey;
+  const { resolvedTheme } = useTheme();
   // A workspace switch dismisses the menu; returning must not reopen it.
   if (openedFor !== null && !open) setOpenedFor(null);
   function menu() {
     clear();
-    if (history && recentFilePaths(history).length) setOpenedFor(key);
+    if (hasRecentFiles || hasRecentFolders) setOpenedFor(menuKey);
   }
   return (
     <Menu
@@ -70,7 +134,7 @@ export function FilePreviewHistoryButton(
                 aria-label={label}
                 aria-haspopup="menu"
                 aria-expanded={open}
-                disabled={!history || !recentFilePaths(history).length}
+                disabled={!hasRecentFiles && !hasRecentFolders}
                 onClick={() => (open ? setOpenedFor(null) : menu())}
               >
                 <HugeiconsIcon
@@ -138,16 +202,78 @@ export function FilePreviewHistoryButton(
           align="start"
           sideOffset={2}
           finalFocus={anchor}
-          aria-label="Recently viewed files"
-          className="max-w-[min(32rem,95vw)]"
+          aria-label="Recently viewed files and folders"
+          className="w-max min-w-[min(16rem,var(--available-width))] max-w-[min(28rem,var(--available-width))]"
         >
-          <MenuRadioGroup value={currentPath ?? ""} onValueChange={(path) => selectFile(key, path)}>
-            {recentFilePaths(history).map((path) => (
-              <MenuRadioItem key={path} value={path} title={path} className="text-sm" closeOnClick>
-                <span className="block truncate">{path}</span>
-              </MenuRadioItem>
-            ))}
-          </MenuRadioGroup>
+          {history && recentFilePaths(history).length ? (
+            <MenuGroup>
+              <MenuGroupLabel>Recent files</MenuGroupLabel>
+              <MenuRadioGroup
+                value={currentPath ?? ""}
+                onValueChange={(path) => key && void selectFile(key, path, folderWorkspace)}
+              >
+                {recentFilePaths(history).map((path) => (
+                  <MenuRadioItem
+                    key={`file:${path}`}
+                    value={path}
+                    title={path}
+                    className="w-full min-w-0"
+                    contentClassName="flex w-full min-w-0 items-center gap-2"
+                    closeOnClick
+                  >
+                    <VscodeEntryIcon
+                      pathValue={path}
+                      kind="file"
+                      theme={resolvedTheme}
+                      className="size-3.5 shrink-0"
+                    />
+                    <span data-recent-path-label className="min-w-0 truncate">
+                      {path}
+                    </span>
+                  </MenuRadioItem>
+                ))}
+              </MenuRadioGroup>
+            </MenuGroup>
+          ) : null}
+          {folderWorkspace && folders?.length ? (
+            <>
+              {history && recentFilePaths(history).length ? <MenuSeparator /> : null}
+              <MenuGroup>
+                <MenuGroupLabel>Recent folders</MenuGroupLabel>
+                <MenuRadioGroup
+                  value={currentFolderPath}
+                  onValueChange={(path) =>
+                    openDirectoryInFilesPanel(
+                      path,
+                      folderWorkspace.root,
+                      folderWorkspace.executionTargetId,
+                    )
+                  }
+                >
+                  {folders.map((path) => (
+                    <MenuRadioItem
+                      key={`folder:${path}`}
+                      value={path}
+                      title={path || folderWorkspace.root}
+                      className="w-full min-w-0"
+                      contentClassName="flex w-full min-w-0 items-center gap-2"
+                      closeOnClick
+                    >
+                      <VscodeEntryIcon
+                        pathValue={path || folderWorkspace.root}
+                        kind="directory"
+                        theme={resolvedTheme}
+                        className="size-3.5 shrink-0"
+                      />
+                      <span data-recent-path-label className="min-w-0 truncate">
+                        {path || folderWorkspace.root}
+                      </span>
+                    </MenuRadioItem>
+                  ))}
+                </MenuRadioGroup>
+              </MenuGroup>
+            </>
+          ) : null}
         </MenuPopup>
       )}
     </Menu>

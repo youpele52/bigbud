@@ -9,9 +9,9 @@ import { canMoveFileHistory, EMPTY_FILE_HISTORY } from "../../stores/files/files
 import { FilesPanelContextMenu, useFilesPanelContextMenu } from "./FilesPanel.contextMenu";
 import { notifyRemovedFileHistoryEntries } from "./FilesPanel.historyNotification";
 import {
-  applyDirectoryNavigationRequest,
   applyFileOpenRequest,
   applyPreviewDirectoryNavigation,
+  createFilesPanelPreviewLoadErrorHandler,
   openFilesPanelEntry,
 } from "./FilesPanel.logic";
 import { EMPTY_ENTRIES } from "./FilesPanel.shared";
@@ -21,6 +21,7 @@ import { renderFilesPanelTreeBody } from "./FilesPanel.body";
 import { FilesPanelRefreshCoordinator } from "./FilesPanelRefreshCoordinator";
 import { useFilesPanelNativeUploadRefresh } from "./FilesPanel.nativeUploadRefresh";
 import { useFilesPanelDirectoryLoader } from "./useFilesPanelDirectoryLoader";
+import { useFilesPanelRecentFolders } from "./useFilesPanelRecentFolders";
 import { useFilesPanelSwipeNavigation } from "./useFilesPanelSwipeNavigation";
 import {
   useFilesPanelAuxNavigation,
@@ -28,7 +29,7 @@ import {
   useFilesPanelScrollPersistence,
 } from "./useFilesPanelHistory";
 import {
-  createFilesPanelWorkspaceKey,
+  createFilesPanelWorkspaceKeys,
   resolveFilesPanelWorkspaceRootOverride,
 } from "./FilesPanel.workspace";
 import { FileOpenTargetContext } from "./fileOpenTarget.context";
@@ -57,6 +58,7 @@ export const FilesPanelContent = memo(function FilesPanelContent({
   );
   const histories = useFilesPanelStore((state) => state.histories);
   const setWorkspaceKey = useFilesPanelStore((state) => state.setWorkspaceKey);
+  const recordRecentFolder = useFilesPanelStore((state) => state.recordRecentFolder);
   const openPreview = useFilesPanelStore((state) => state.openPreview);
   const consumeFileOpenRequest = useFilesPanelStore((state) => state.consumeFileOpenRequest);
   const consumeDirectoryNavigationRequest = useFilesPanelStore(
@@ -85,7 +87,7 @@ export const FilesPanelContent = memo(function FilesPanelContent({
       ? (workspaceExecutionTargetIdOverride ?? workspaceExecutionTargetId)
       : (workspaceExecutionTargetIdOverride ?? undefined);
   const activeProjectName = workspaceRootOverride === null ? regularProject?.name : undefined;
-  const workspaceKey = createFilesPanelWorkspaceKey({
+  const { workspaceKey, recentFolderWorkspaceKey } = createFilesPanelWorkspaceKeys({
     ...(regularProject && workspaceRootOverride === null ? { projectId: regularProject.id } : {}),
     workspaceRoot: activeWorkspaceRoot,
     executionTargetId: activeWorkspaceExecutionTargetId,
@@ -123,27 +125,24 @@ export const FilesPanelContent = memo(function FilesPanelContent({
   const directoryStateByPathRef = useRef(directoryStateByPath);
   directoryStateByPathRef.current = directoryStateByPath;
   const { contextMenuState, openContextMenu, closeContextMenu } = useFilesPanelContextMenu();
-  const { navigation, removePreviewIfMissing, restoreCurrentPreview } = useFilesPanelHistory({
-    workspaceKey,
-    workspaceRoot: activeWorkspaceRoot,
-    workspaceExecutionTargetId: activeWorkspaceExecutionTargetId,
-  });
+  const { navigation, removePreviewIfMissing, restoreCurrentPreview, rootDirectoryState } =
+    useFilesPanelHistory({
+      workspaceKey,
+      workspaceRoot: activeWorkspaceRoot,
+      workspaceExecutionTargetId: activeWorkspaceExecutionTargetId,
+      directoryStateByPath,
+    });
   const persistScrollPosition = useFilesPanelScrollPersistence(workspaceKey, previewPath);
 
-  const handlePreviewLoadError = useCallback(
-    (error?: unknown) => {
-      if (previewPath) void removePreviewIfMissing(previewPath, error);
-    },
+  const handlePreviewLoadError = useMemo(
+    () => createFilesPanelPreviewLoadErrorHandler(previewPath, removePreviewIfMissing),
     [previewPath, removePreviewIfMissing],
   );
 
   useEffect(() => {
     previewPathRef.current = previewPath;
-  }, [previewPath]);
-
-  useEffect(() => {
     previewPositionRef.current = previewPosition;
-  }, [previewPosition]);
+  }, [previewPath, previewPosition]);
 
   useEffect(() => {
     setWorkspaceKey(workspaceKey);
@@ -196,22 +195,17 @@ export const FilesPanelContent = memo(function FilesPanelContent({
   useFilesPanelAuxNavigation(panelContainerRef, canNavigateHistory, navigation.byHistory);
   useFilesPanelSwipeNavigation(panelContainerRef, canNavigateHistory, navigation.byHistory);
 
-  useEffect(() => {
-    if (!directoryNavigationRequest) return;
-
-    applyDirectoryNavigationRequest(
-      directoryNavigationRequest.path,
-      directoryStateByPath,
-      loadDirectory,
-      setExpandedDirectories,
-    );
-    consumeDirectoryNavigationRequest(directoryNavigationRequest.requestId);
-  }, [
-    consumeDirectoryNavigationRequest,
-    directoryNavigationRequest,
+  useFilesPanelRecentFolders({
+    workspaceRoot: activeWorkspaceRoot,
+    executionTargetId: activeWorkspaceExecutionTargetId,
+    workspaceKey: recentFolderWorkspaceKey,
+    request: directoryNavigationRequest,
     directoryStateByPath,
     loadDirectory,
-  ]);
+    setExpandedDirectories,
+    recordRecentFolder,
+    consumeRequest: consumeDirectoryNavigationRequest,
+  });
 
   useEffect(() => {
     if (!activeWorkspaceRoot) return;
@@ -219,7 +213,6 @@ export const FilesPanelContent = memo(function FilesPanelContent({
     void loadDirectory("");
   }, [activeWorkspaceRoot, directoryStateByPath, loadDirectory]);
 
-  const rootDirectoryState = directoryStateByPath[""];
   const sortedRootEntries = rootDirectoryState?.entries ?? EMPTY_ENTRIES;
   const showRootLoading = rootDirectoryState?.loading && sortedRootEntries.length === 0;
   const previewTargetLine = previewPosition?.line;
@@ -334,6 +327,14 @@ export const FilesPanelContent = memo(function FilesPanelContent({
       executionTargetId: activeWorkspaceExecutionTargetId,
       projectName: activeProjectName,
       workspaceKey,
+      recentFolderWorkspace:
+        recentFolderWorkspaceKey && activeWorkspaceRoot
+          ? {
+              key: recentFolderWorkspaceKey,
+              root: activeWorkspaceRoot,
+              executionTargetId: activeWorkspaceExecutionTargetId,
+            }
+          : null,
       contextMenuOpen: contextMenuState !== null,
       visible,
       headerActions: entryUi.headerActions,
@@ -364,6 +365,7 @@ export const FilesPanelContent = memo(function FilesPanelContent({
     activeWorkspaceExecutionTargetId,
     activeWorkspaceRoot,
     workspaceKey,
+    recentFolderWorkspaceKey,
     visible,
     entryUi.headerActions,
     entryUi.revealTreeSignal,

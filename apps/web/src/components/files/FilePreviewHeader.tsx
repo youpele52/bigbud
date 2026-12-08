@@ -84,10 +84,9 @@ export function FilePreviewHeader({
       onContextMenu={onContextMenu}
     >
       <div className="flex items-center gap-1 justify-self-start">
-        {!compact && <FilePreviewHistoryButton recent />}
         <FilePreviewHistoryButton back canStep={canNavigateBack} step={onNavigateBack} />
         <FilePreviewHistoryButton canStep={canNavigateForward} step={onNavigateForward} />
-        {compact ? (
+        {compact && leadingActions ? (
           <Popover>
             <PopoverTrigger
               render={
@@ -107,10 +106,7 @@ export function FilePreviewHeader({
               sideOffset={2}
               className="[&_[data-slot=popover-viewport]]:p-1"
             >
-              <div className="flex items-center gap-1">
-                <FilePreviewHistoryButton recent />
-                {leadingActions}
-              </div>
+              <div className="flex items-center gap-1">{leadingActions}</div>
             </PopoverPopup>
           </Popover>
         ) : leadingActions ? (

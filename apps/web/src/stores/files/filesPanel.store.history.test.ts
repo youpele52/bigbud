@@ -9,6 +9,8 @@ function resetStore() {
     workspaceKey: null,
     histories: {},
     historyKeys: [],
+    recentFolders: {},
+    recentFolderKeys: [],
     previewPath: null,
     previewPosition: null,
     fileOpenRequest: null,
@@ -106,6 +108,29 @@ describe("files panel history store", () => {
 
     expect(useFilesPanelStore.getState().previewPath).toBe("src/current.ts");
     expect(useFilesPanelStore.getState().histories["project:a::local"]?.entries).toEqual([]);
+  });
+
+  it("captures the execution target on explicit directory navigation requests", () => {
+    useFilesPanelStore.getState().requestDirectoryNavigation("src", "/repo", "ssh:dev");
+
+    expect(useFilesPanelStore.getState().directoryNavigationRequest).toMatchObject({
+      path: "src",
+      workspaceRootOverride: "/repo",
+      workspaceExecutionTargetIdOverride: "ssh:dev",
+    });
+  });
+
+  it("keeps recent folders newest-first and isolated by stable workspace key", () => {
+    const store = useFilesPanelStore.getState();
+    store.recordRecentFolder("project:a:/repo::ssh:dev", "");
+    store.recordRecentFolder("project:a:/repo::ssh:dev", "src");
+    store.recordRecentFolder("project:a:/repo::ssh:dev", "");
+    store.recordRecentFolder("project:b:/repo::ssh:dev", "docs");
+
+    expect(useFilesPanelStore.getState().recentFolders).toEqual({
+      "project:a:/repo::ssh:dev": ["", "src"],
+      "project:b:/repo::ssh:dev": ["docs"],
+    });
   });
 
   it("consumes external open requests so reopening the panel does not replay them", () => {

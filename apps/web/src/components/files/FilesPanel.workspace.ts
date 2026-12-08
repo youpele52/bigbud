@@ -5,7 +5,7 @@ interface FilesPanelWorkspaceKeyInput {
   readonly isolatedId?: string | undefined;
 }
 
-function normalizeWorkspaceRoot(path: string): string {
+export function normalizeWorkspaceRoot(path: string): string {
   if (path === "/" || /^[A-Za-z]:[\\/]?$/.test(path)) return path.replaceAll("\\", "/");
   return path.replaceAll("\\", "/").replace(/\/+$/, "");
 }
@@ -23,6 +23,16 @@ export function createFilesPanelWorkspaceKey({
   if (projectId) return `project:${projectId}:${root}::${target}`;
   if (root) return `chat:${root}::${target}`;
   return `isolated:${isolatedId ?? "unassigned"}::${target}`;
+}
+
+export function createFilesPanelWorkspaceKeys(input: FilesPanelWorkspaceKeyInput) {
+  const recentFolderWorkspaceKey = input.workspaceRoot
+    ? createFilesPanelWorkspaceKey({ ...input, isolatedId: undefined })
+    : null;
+  return {
+    workspaceKey: createFilesPanelWorkspaceKey(input),
+    recentFolderWorkspaceKey,
+  };
 }
 
 /**
