@@ -20,8 +20,15 @@ import {
   waitForEvent,
   waitForGitRefExists,
   waitForThread,
+  createGitRepository,
+  trackTempDir,
+  runGit,
 } from "./CheckpointReactor.test.helpers.ts";
-import { checkpointRefForThreadTurn } from "../../checkpointing/Utils.ts";
+import {
+  checkpointRefForThreadTurn,
+  workspaceCheckpointBaselineRef,
+  workspaceCheckpointRefForThreadTurn,
+} from "../../checkpointing/Utils.ts";
 
 describe("CheckpointReactor", () => {
   registerCheckpointReactorTestCleanup();
@@ -101,6 +108,77 @@ describe("CheckpointReactor", () => {
         "README.md",
       ),
     ).toBe("v2\n");
+  });
+
+  it("keeps checkpoint baselines and turn diffs scoped to a switched worktree", async () => {
+    const main = await createHarness({ seedFilesystemCheckpoints: false });
+    const feature = createGitRepository();
+    trackTempDir(feature);
+    main.provider.setSessionCwd(feature);
+    const featureIdentity = fs.statSync(feature);
+    fs.writeFileSync(path.join(feature, "README.md"), "feature baseline\n", "utf8");
+    const threadId = ThreadId.makeUnsafe("thread-1");
+    const nextTurnWorkspace = {
+      cwd: feature,
+      name: "feature-checkpoint-worktree",
+      branch: "feature-checkpoint",
+      repository: runGit(feature, [
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-common-dir",
+      ]).trim(),
+      identity: `${featureIdentity.dev}:${featureIdentity.ino}`,
+      executionTargetId: "local",
+    };
+    await Effect.runPromise(
+      main.engine.dispatch({
+        type: "thread.turn.start",
+        commandId: CommandId.makeUnsafe("cmd-feature-checkpoint-turn"),
+        threadId,
+        message: {
+          messageId: MessageId.makeUnsafe("feature-checkpoint-message"),
+          role: "user",
+          text: "edit the feature worktree",
+          attachments: [],
+        },
+        runtimeMode: "full-access",
+        interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+        nextTurnWorkspace,
+        createdAt: new Date().toISOString(),
+      }),
+    );
+    const turnId = asTurnId("feature-checkpoint-turn");
+    main.provider.emit({
+      type: "turn.started",
+      eventId: EventId.makeUnsafe("evt-feature-turn-started"),
+      provider: "codex",
+      createdAt: new Date().toISOString(),
+      threadId,
+      turnId,
+    });
+    const baselineRef = workspaceCheckpointBaselineRef(threadId, feature);
+    await waitForGitRefExists(feature, baselineRef);
+    expect(gitShowFileAtRef(feature, baselineRef, "README.md")).toBe("feature baseline\n");
+
+    fs.writeFileSync(path.join(feature, "README.md"), "feature after turn\n", "utf8");
+    main.provider.emit({
+      type: "turn.completed",
+      eventId: EventId.makeUnsafe("evt-feature-turn-completed"),
+      provider: "codex",
+      createdAt: new Date().toISOString(),
+      threadId,
+      turnId,
+      payload: { state: "completed" },
+    });
+    await waitForEvent(main.engine, (event) => event.type === "thread.turn-diff-completed");
+
+    const readModel = await Effect.runPromise(main.engine.getReadModel());
+    const checkpoint = readModel.threads[0]?.checkpoints[0];
+    const turnRef = workspaceCheckpointRefForThreadTurn(threadId, feature, 1);
+    expect(checkpoint?.checkpointRef).toBe(turnRef);
+    expect(gitShowFileAtRef(feature, turnRef, "README.md")).toBe("feature after turn\n");
+    expect(checkpoint?.files.map((file) => file.path)).toEqual(["README.md"]);
+    expect(gitRefExists(main.cwd, checkpointRefForThreadTurn(threadId, 1))).toBe(false);
   });
 
   it("captures pre-turn and completion checkpoints for claude runtime events", async () => {

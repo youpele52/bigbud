@@ -98,7 +98,7 @@ async function mount(isGitRepo = true, panel = false) {
 async function selectFromPicker(name: "A" | "B") {
   await page.getByRole("button", { name: /^Worktree:/ }).click();
   await page.getByText(name, { exact: true }).hover();
-  await page.getByRole("menuitem", { name: "Switch chat workspace" }).click();
+  await page.getByRole("menuitem", { name: "Switch" }).click();
   await vi.waitFor(() =>
     expect(useComposerDraftStore.getState().getDraftThread(threadId)?.worktreePath).toBe(
       `/trees/${name}`,
@@ -189,7 +189,7 @@ it.each(["replaced path", "failed refresh"])(
           if (replacement) Object.assign(replacement, { identity: "9:9" });
           return changed;
         });
-      await page.getByRole("menuitem", { name: "Switch chat workspace" }).click();
+      await page.getByRole("menuitem", { name: "Switch" }).click();
       await vi.waitFor(() =>
         expect(toast).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -247,24 +247,18 @@ it.each(["A", "B"])("only switches a saved chat when worktree %s is not current"
   try {
     await page.getByRole("button", { name: /^Worktree:/ }).click();
     await page.getByRole("menuitem", { name: new RegExp(`^${name}\\b`) }).hover();
-    const action = page.getByRole("menuitem", { name: "Switch chat workspace" });
+    const action = page.getByRole("menuitem", { name: "Switch" });
     if (name === "A") {
       await expect.element(action).toBeDisabled();
       expect(api.worktrees.select).not.toHaveBeenCalled();
       return;
     }
     await action.click();
-    await vi.waitFor(() =>
-      expect(api.worktrees.select).toHaveBeenCalledWith(
-        expect.objectContaining({
-          cwd: "/repo",
-          threadId,
-          expectedPath: "/trees/A",
-          path: "/trees/B",
-          expectedIdentity: "1:3",
-        }),
-      ),
+    await expect.element(page.getByRole("button", { name: "Worktree: B" })).toBeVisible();
+    expect(useComposerDraftStore.getState().nextTurnWorkspaceByThreadId[threadId]?.cwd).toBe(
+      "/trees/B",
     );
+    expect(api.worktrees.select).not.toHaveBeenCalled();
     expect(api.git.checkout).not.toHaveBeenCalled();
     expect(api.orchestration.dispatchCommand).not.toHaveBeenCalled();
   } finally {
@@ -273,12 +267,14 @@ it.each(["A", "B"])("only switches a saved chat when worktree %s is not current"
   }
 });
 
-it("keeps next-turn selection available while a live session blocks chat workspace switching", async () => {
+it("switches the displayed worktree without rebinding a running session", async () => {
   useStore.setState({
     threads: [
       makeThread({
         id: threadId,
         projectId,
+        worktreePath: "/trees/B",
+        branch: "branch-B",
         session: {
           provider: "codex",
           status: "running",
@@ -293,23 +289,15 @@ it("keeps next-turn selection available while a live session blocks chat workspa
   try {
     await page.getByRole("button", { name: /^Worktree:/ }).click();
     await page.getByRole("menuitem", { name: /^A\b/ }).hover();
+    const switchAction = page.getByRole("menuitem", { name: "Switch", exact: true });
+    await switchAction.click();
+    await expect.element(page.getByRole("button", { name: "Worktree: A" })).toBeVisible();
+    expect(useStore.getState().threads[0]?.worktreePath).toBe("/trees/B");
     await expect
-      .element(page.getByRole("menuitem", { name: "Switch chat workspace" }))
-      .toBeDisabled();
-    await expect.element(page.getByRole("menuitem", { name: "Use for next turn" })).toBeEnabled();
-    await page.getByRole("menuitem", { name: "Use for next turn" }).click();
-    expect(useComposerDraftStore.getState().nextTurnWorkspaceByThreadId[threadId]).toMatchObject({
-      cwd: "/trees/A",
-      name: "A",
-      branch: "branch-A",
-      identity: "1:2",
-      executionTargetId: "local",
-    });
+      .element(page.getByRole("menuitem", { name: /next turn/i }))
+      .not.toBeInTheDocument();
     expect(api.worktrees.select).not.toHaveBeenCalled();
     expect(api.orchestration.dispatchCommand).not.toHaveBeenCalled();
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Workspace selected for the next turn." }),
-    );
   } finally {
     await mounted.screen.unmount();
     mounted.client.clear();

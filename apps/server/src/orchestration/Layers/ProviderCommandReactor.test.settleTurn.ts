@@ -1,4 +1,4 @@
-import { CommandId, ThreadId } from "@bigbud/contracts";
+import { CommandId, ThreadId, type ProviderKind } from "@bigbud/contracts";
 import { Effect } from "effect";
 
 import type { OrchestrationEngineShape } from "../Services/OrchestrationEngine.ts";
@@ -17,7 +17,7 @@ export async function settleActiveTurn(
   commandId: string,
   createdAt: string,
   options: {
-    readonly providerName?: "claudeAgent" | "codex" | "cursor";
+    readonly providerName?: ProviderKind;
     readonly runtimeMode?: "approval-required" | "full-access";
   } = {},
 ): Promise<void> {

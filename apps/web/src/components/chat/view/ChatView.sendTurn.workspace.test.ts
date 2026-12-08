@@ -34,7 +34,6 @@ const thread = { worktreePath: null, messages: [] };
 const check = (options?: {
   selection?: NextTurnWorkspace;
   inventory?: WorktreeInventory;
-  provider?: string;
   messages?: Array<{ role: string }>;
   target?: string;
 }) =>
@@ -46,7 +45,6 @@ const check = (options?: {
       ...(options?.target ? { workspaceExecutionTargetId: options.target } : {}),
     },
     project,
-    provider: options?.provider ?? "claudeAgent",
     listInventory: vi.fn(async () => options?.inventory ?? inventory),
   });
 
@@ -71,9 +69,10 @@ describe("next-turn workspace send gate", () => {
     await expect(check({ target: "ssh:host=test" })).resolves.toContain("remote execution target");
   });
 
-  it("keeps native-history chats at their original workspace", async () => {
+  it("does not gate a verified workspace switch on prior chat history", async () => {
+    await expect(check({ messages: [{ role: "user" }] })).resolves.toBeNull();
     await expect(
-      check({ provider: "opencodeV2", messages: [{ role: "user" }] }),
-    ).resolves.toContain("start a new chat");
+      check({ messages: [{ role: "user" }, { role: "assistant" }] }),
+    ).resolves.toBeNull();
   });
 });

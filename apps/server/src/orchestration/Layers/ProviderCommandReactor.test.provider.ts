@@ -66,14 +66,22 @@ export function makeReactorProvider(
       createdAt: now,
       updatedAt: now,
     };
+    const existingIndex = runtimeSessions.findIndex((entry) => entry.threadId === threadId);
+    if (existingIndex >= 0) runtimeSessions.splice(existingIndex, 1);
     runtimeSessions.push(session);
     return Effect.succeed(session);
   });
-  const sendTurn = vi.fn((_: unknown) => {
-    const threadId = ThreadId.makeUnsafe("thread-1");
-    const turnId = TurnId.makeUnsafe("turn-1");
-    const sessionIndex = runtimeSessions.findIndex((session) => session.threadId === threadId);
+  const recordedProviderCwds: Array<string | undefined> = [];
+  let nextTurnIndex = 1;
+  const sendTurn = vi.fn((sendInput: unknown) => {
+    const threadId =
+      typeof sendInput === "object" && sendInput !== null && "threadId" in sendInput
+        ? ThreadId.makeUnsafe(String(sendInput.threadId))
+        : ThreadId.makeUnsafe("thread-1");
+    const turnId = TurnId.makeUnsafe(`turn-${nextTurnIndex++}`);
+    const sessionIndex = runtimeSessions.findIndex((entry) => entry.threadId === threadId);
     const session = runtimeSessions[sessionIndex];
+    recordedProviderCwds.push(session?.cwd);
     if (session && sessionIndex >= 0) {
       runtimeSessions[sessionIndex] = {
         ...session,
@@ -184,6 +192,7 @@ export function makeReactorProvider(
     respondToRequest,
     respondToUserInput,
     stopSession,
+    recordedProviderCwds,
     settleLiveSession: (threadId: ThreadId) => {
       const sessionIndex = runtimeSessions.findIndex((session) => session.threadId === threadId);
       const session = runtimeSessions[sessionIndex];

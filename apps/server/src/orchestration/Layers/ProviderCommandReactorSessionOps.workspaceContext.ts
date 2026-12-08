@@ -9,6 +9,8 @@ export function sameNextTurnWorkspace(
     left.cwd === right.cwd &&
     left.name === right.name &&
     left.branch === right.branch &&
+    left.repository === right.repository &&
+    left.identity === right.identity &&
     left.executionTargetId === right.executionTargetId
   );
 }

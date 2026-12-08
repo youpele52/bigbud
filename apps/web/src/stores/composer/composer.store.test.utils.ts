@@ -133,6 +133,7 @@ export function makeTerminalAnnotation(input: {
 export function resetComposerDraftStore() {
   useComposerDraftStore.setState({
     draftsByThreadId: {},
+    nextTurnWorkspaceByThreadId: {},
     draftThreadsByThreadId: {},
     projectDraftThreadIdByProjectId: {},
     stickyModelSelectionByProvider: {},

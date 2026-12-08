@@ -74,7 +74,6 @@ export async function sendChatTurn({
       selected: nextTurnWorkspace,
       thread,
       project: activeProject,
-      provider: selectedModelSelection.provider,
       listInventory: (cwd, executionTargetId, selectedPath) => {
         if (!api.worktrees) throw new Error("Worktree verification is unavailable.");
         return api.worktrees.list({
@@ -128,6 +127,7 @@ export async function sendChatTurn({
     const messageCreatedAt = new Date().toISOString();
     const requestDigest = await digestMaterializationRequest({
       kind: "turn",
+      ...(nextTurnWorkspace ? { nextTurnWorkspace } : {}),
       threadId: threadIdForSend,
       projectId: project.id,
       message: {

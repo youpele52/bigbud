@@ -217,6 +217,7 @@ export const ThreadShellRunCommand = Schema.Struct({
 
 const ClientThreadTurnStartCommand = Schema.Struct({
   type: Schema.Literal("thread.turn.start"),
+  nextTurnWorkspace: Schema.optional(NextTurnWorkspace),
   commandId: CommandId,
   threadId: ThreadId,
   message: Schema.Struct({

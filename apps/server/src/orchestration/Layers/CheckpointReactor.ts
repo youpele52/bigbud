@@ -28,7 +28,11 @@ import {
   makeCaptureCheckpointFromTurnCompletion,
 } from "./CheckpointReactorCapture.handlers.ts";
 import { makeHandleRevertRequested } from "./CheckpointReactorRevert.ts";
-import { checkpointRefForThreadTurn } from "../../checkpointing/Utils.ts";
+import {
+  checkpointRefForThreadTurn,
+  resolveThreadWorkspaceCwd,
+  workspaceCheckpointBaselineRef,
+} from "../../checkpointing/Utils.ts";
 import { makeHandlePathCheckpointRequested } from "./CheckpointReactorPath.ts";
 import { isInspectedTerminal } from "../../provider/Services/ProviderInspectionTerminal.ts";
 import type { ProviderServiceError } from "../../provider/Errors.ts";
@@ -99,16 +103,20 @@ const make = Effect.gen(function* () {
         threadId: thread.id,
         thread,
         projects: readModel.projects,
-        preferSessionRuntime: false,
+        preferSessionRuntime: true,
       });
       if (!checkpointCwd) return;
 
+      const defaultCwd = resolveThreadWorkspaceCwd({ thread, projects: readModel.projects });
+      const workspaceScoped = checkpointCwd !== defaultCwd;
       const currentTurnCount = thread.checkpoints.reduce(
         (maxTurnCount: number, checkpoint: any) =>
           Math.max(maxTurnCount, checkpoint.checkpointTurnCount),
         0,
       );
-      const baselineCheckpointRef = checkpointRefForThreadTurn(thread.id, currentTurnCount);
+      const baselineCheckpointRef = workspaceScoped
+        ? workspaceCheckpointBaselineRef(thread.id, checkpointCwd)
+        : checkpointRefForThreadTurn(thread.id, currentTurnCount);
       const baselineExists = yield* checkpointStore.hasCheckpointRef({
         cwd: checkpointCwd,
         checkpointRef: baselineCheckpointRef,
@@ -146,6 +154,8 @@ const make = Effect.gen(function* () {
         return;
       }
     }
+
+    if (event.type === "thread.turn-start-requested" && event.payload.nextTurnWorkspace) return;
 
     const threadId = event.payload.threadId;
     const thread = yield* getOrchestrationThread(orchestrationEngine, threadId, "history");

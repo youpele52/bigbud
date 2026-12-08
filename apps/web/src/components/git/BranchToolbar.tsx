@@ -1,5 +1,4 @@
 import type { ThreadId } from "@bigbud/contracts";
-import type { NextTurnWorkspace } from "@bigbud/contracts/workspace/nextTurnWorkspace.ts";
 import { useCallback, type ReactNode } from "react";
 
 import { StatusBanner } from "../common/StatusBanner";
@@ -57,10 +56,6 @@ export default function BranchToolbar({
   const pendingEnvMode = useComposerDraftStore(
     (store) => store.draftsByThreadId[threadId]?.pendingEnvMode,
   );
-  const nextTurnWorkspace = useComposerDraftStore(
-    (store) => store.nextTurnWorkspaceByThreadId[threadId] ?? null,
-  );
-  const setNextTurnWorkspace = useComposerDraftStore((store) => store.setNextTurnWorkspace);
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
 
   const serverThread = threads.find((thread) => thread.id === threadId);
@@ -73,7 +68,15 @@ export default function BranchToolbar({
   const activeThreadId = serverThread?.id ?? (draftThread ? threadId : undefined);
   const activeThreadBranch = serverThread?.branch ?? draftThread?.branch ?? null;
   const activeWorktreePath = serverThread?.worktreePath ?? draftThread?.worktreePath ?? null;
-  const branchCwd = activeWorktreePath ?? activeProject?.cwd ?? null;
+  const desired = useComposerDraftStore((store) => store.nextTurnWorkspaceByThreadId[threadId]);
+  const viewed =
+    desired?.executionTargetId === (workspaceTargetId ?? "local") ? desired : undefined;
+  const branchCwd = viewed?.cwd ?? activeWorktreePath ?? activeProject?.cwd ?? null;
+  const viewedPath = viewed
+    ? viewed.cwd === activeProject?.cwd
+      ? null
+      : viewed.cwd
+    : activeWorktreePath;
   const hasServerThread = serverThread !== undefined;
   const effectiveEnvMode = resolveEffectiveEnvMode({
     activeWorktreePath,
@@ -209,12 +212,22 @@ export default function BranchToolbar({
   );
 
   const worktrees = useWorktreeToolbar({
-    selectedPath: activeWorktreePath,
+    selectedPath: viewedPath,
+    onView: hasServerThread
+      ? (entry, repository) => {
+          useComposerDraftStore.getState().setNextTurnWorkspace(threadId, {
+            cwd: entry.path,
+            branch: entry.branch,
+            name: entry.name,
+            identity: entry.identity,
+            repository,
+            executionTargetId: "local",
+          });
+        }
+      : undefined,
     cwd: activeProject?.cwd ?? null,
     ...(workspaceTargetId ? { executionTargetId: workspaceTargetId } : {}),
     disabled: workspaceLocked,
-    onNextTurnSelect: (workspace: NextTurnWorkspace | null) =>
-      setNextTurnWorkspace(threadId, workspace),
     onSelect: setThreadBranch,
   });
 
@@ -236,16 +249,15 @@ export default function BranchToolbar({
     <WorktreeToolbarPicker
       inventory={worktrees.inventory.data}
       {...(worktrees.inventory.error ? { error: String(worktrees.inventory.error) } : {})}
-      nextTurnWorkspace={nextTurnWorkspace}
-      onSelectForNextTurn={worktrees.selectForNextTurn}
-      onClearNextTurn={worktrees.clearNextTurnSelection}
       selectedPath={
+        viewed?.cwd ??
         worktrees.inventory.data.selectedPath ??
         activeWorktreePath ??
         worktrees.inventory.data.checkoutPath ??
         branchCwd
       }
       disabled={workspaceLocked || worktrees.pending}
+      switchDisabled={worktrees.pending}
       createDisabled={worktrees.pending}
       onRefresh={() => void worktrees.refresh()}
       onCreate={() => worktrees.setTarget({ kind: "create" })}
@@ -259,8 +271,8 @@ export default function BranchToolbar({
       <BranchToolbarBranchSelector
         activeProjectCwd={activeProject.cwd}
         executionTargetId={workspaceTargetId}
-        activeThreadBranch={activeThreadBranch}
-        activeWorktreePath={activeWorktreePath}
+        activeThreadBranch={viewed ? viewed.branch : activeThreadBranch}
+        activeWorktreePath={viewedPath}
         branchCwd={branchCwd}
         effectiveEnvMode={effectiveEnvMode}
         envLocked={envModeLocked}
@@ -270,7 +282,15 @@ export default function BranchToolbar({
         {...(!workspaceTargetId || workspaceTargetId === "local"
           ? { onWorktreeOperationsRequest: () => worktrees.setShowOperations(true) }
           : {})}
-        onSetThreadBranch={setThreadBranch}
+        onSetThreadBranch={
+          viewed
+            ? (branch) => {
+                const store = useComposerDraftStore.getState();
+                if (store.nextTurnWorkspaceByThreadId[threadId] === viewed)
+                  store.setNextTurnWorkspace(threadId, { ...viewed, branch });
+              }
+            : setThreadBranch
+        }
         {...(onCheckoutPullRequestRequest ? { onCheckoutPullRequestRequest } : {})}
         {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
       />

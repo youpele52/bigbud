@@ -201,7 +201,6 @@ export const makeWsRpcContext = (
           command,
           engine: orchestrationEngine,
           git,
-          providerService,
         }),
       resolveBootstrapWorktreeIdentity,
       bootstrapRecipes,

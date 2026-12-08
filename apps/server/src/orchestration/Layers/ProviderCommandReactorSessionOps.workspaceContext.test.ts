@@ -4,7 +4,6 @@ import {
   nextTurnWorkspaceContext,
   sameNextTurnWorkspace,
 } from "./ProviderCommandReactorSessionOps.workspaceContext.ts";
-import { workspaceChangeRefusal } from "./ProviderCommandReactorSessionOps.workspace.ts";
 
 const workspace: NextTurnWorkspace = {
   cwd: "/repo/worktrees/feature",
@@ -21,7 +20,7 @@ describe("next-turn workspace context", () => {
     expect(sameNextTurnWorkspace(workspace, other)).toBe(false);
     expect(
       sameNextTurnWorkspace(workspace, { ...workspace, repository: "/new/.git", identity: "3:4" }),
-    ).toBe(true);
+    ).toBe(false);
     expect(nextTurnWorkspaceContext(workspace, workspace)).toBe("");
     expect(nextTurnWorkspaceContext(workspace, null)).toBe("");
   });
@@ -41,18 +40,10 @@ describe("next-turn workspace context", () => {
     expect(sameNextTurnWorkspace(workspace, { ...workspace, branch: "renamed" })).toBe(false);
   });
 
-  it("refuses unsafe native-history moves but permits the same execution directory", () => {
-    const request = {
-      provider: "opencodeV2",
-      previousCwd: "/repo",
-      nextCwd: workspace.cwd,
-      priorUserTurns: 1,
-      hasResumeCursor: false,
-    };
-    expect(workspaceChangeRefusal(request)).toContain("native history");
-    expect(workspaceChangeRefusal({ ...request, previousCwd: workspace.cwd })).toBeUndefined();
-    expect(
-      workspaceChangeRefusal({ ...request, previousCwd: undefined, hasResumeCursor: true }),
-    ).toContain("resume unsafe");
+  it("adds one hidden context block for each actual workspace transition", () => {
+    const other = { ...workspace, cwd: "/repo/worktrees/other", name: "other", branch: "other" };
+    expect(nextTurnWorkspaceContext(workspace, other)).toContain('"other"');
+    expect(nextTurnWorkspaceContext(other, workspace)).toContain('"feature"');
+    expect(nextTurnWorkspaceContext(workspace, workspace)).toBe("");
   });
 });

@@ -3,12 +3,10 @@ import type { OrchestrationThread, ProviderSession } from "@bigbud/contracts";
 import { Effect } from "effect";
 import { ProviderValidationError } from "../../provider/Errors.ts";
 import { isLiveProviderSessionIdle } from "../../provider/liveProviderSessionIdle.ts";
-import { resolveThreadWorkspaceCwd } from "../../checkpointing/Utils.ts";
 import {
   resolveDispatchWorkspace,
   sameVerifiedDispatchWorkspace,
 } from "./ProviderCommandReactorSessionOps.workspace.ts";
-import { workspaceChangeRefusal } from "./ProviderCommandReactorSessionOps.workspace.ts";
 import { nextTurnWorkspaceContext } from "./ProviderCommandReactorSessionOps.workspaceContext.ts";
 import type {
   SendTurnForThreadInput,
@@ -44,40 +42,17 @@ export const prepareTurnWorkspaceDispatch = Effect.fn("prepareTurnWorkspaceDispa
           selected: undefined,
         })
       : dispatchWorkspace;
-    const previousCwd =
-      input.activeSession?.cwd ??
-      resolveThreadWorkspaceCwd({ thread: input.thread, projects: readModel.projects }) ??
-      undefined;
-    const priorUserTurns = Math.max(
-      0,
-      input.thread.messages.filter((message) => message.role === "user").length -
-        (input.thread.messages.some((message) => message.id === input.request.requestMessageId)
-          ? 1
-          : 0),
-    );
-    const refusal = dispatchWorkspace
-      ? workspaceChangeRefusal({
-          provider: input.activeSession?.provider ?? input.request.modelSelection!.provider,
-          previousCwd,
-          nextCwd: dispatchWorkspace.cwd,
-          priorUserTurns,
-          hasResumeCursor: input.activeSession?.resumeCursor !== undefined,
-          hasUnverifiedSessionCwd:
-            input.activeSession !== undefined && input.activeSession.cwd === undefined,
-        })
-      : undefined;
-    if (refusal) {
-      return yield* new ProviderValidationError({
-        operation: "ProviderCommandReactor.sendTurnForThread",
-        issue: refusal,
-      });
-    }
     const previous = input.services.lastDispatchedWorkspace
       ? yield* input.services.lastDispatchedWorkspace.get(input.request.threadId)
       : null;
+    const priorWorkspace = previous ?? defaultWorkspace;
     return {
       dispatchWorkspace,
-      workspaceNotice: nextTurnWorkspaceContext(previous ?? defaultWorkspace, dispatchWorkspace),
+      workspaceChanged:
+        dispatchWorkspace !== null &&
+        priorWorkspace !== null &&
+        dispatchWorkspace.cwd !== priorWorkspace.cwd,
+      workspaceNotice: nextTurnWorkspaceContext(priorWorkspace, dispatchWorkspace),
     };
   },
 );

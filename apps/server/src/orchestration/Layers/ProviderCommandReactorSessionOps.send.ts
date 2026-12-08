@@ -88,12 +88,13 @@ export const sendTurnAttempt = (
     const ongoingWorkError = ongoingProviderWorkError(thread, activeSession);
     if (ongoingWorkError) return yield* ongoingWorkError;
 
-    const { dispatchWorkspace, workspaceNotice } = yield* prepareTurnWorkspaceDispatch({
-      services,
-      thread,
-      request: input,
-      activeSession,
-    });
+    const { dispatchWorkspace, workspaceChanged, workspaceNotice } =
+      yield* prepareTurnWorkspaceDispatch({
+        services,
+        thread,
+        request: input,
+        activeSession,
+      });
 
     activeSession = yield* rolloverProviderSessionAtHighWater({
       providerService,
@@ -142,7 +143,8 @@ export const sendTurnAttempt = (
       ...(input.modelSelectionWasCaptured ? { modelSelection: input.modelSelection } : {}),
       runtimeMode: input.runtimeMode,
       requireExactModel: input.modelSelectionWasCaptured,
-      restartFreshIfInactive: shouldBootstrapFromTranscript || input.recovery?.mode === "fresh",
+      restartFreshIfInactive:
+        shouldBootstrapFromTranscript || workspaceChanged || input.recovery?.mode === "fresh",
       ...(input.recovery?.mode === "revive" ? { resumeCursor: input.recovery.resumeCursor } : {}),
       ...(input.nextTurnWorkspace && dispatchWorkspace
         ? { workspaceCwd: dispatchWorkspace.cwd }

@@ -27,24 +27,6 @@ function invalidWorkspace(issue: string) {
   });
 }
 
-export function workspaceChangeRefusal(input: {
-  readonly provider: string;
-  readonly previousCwd: string | undefined;
-  readonly nextCwd: string;
-  readonly priorUserTurns: number;
-  readonly hasResumeCursor: boolean;
-  readonly hasUnverifiedSessionCwd?: boolean;
-}): string | undefined {
-  if (input.hasUnverifiedSessionCwd)
-    return "The provider session's execution directory cannot be verified. Your selection is saved, but moving this chat is unsafe; start a new chat for the selected worktree.";
-  if (input.previousCwd === input.nextCwd) return undefined;
-  const nativeResumeBound =
-    input.hasResumeCursor || ["opencode", "opencodeV2", "muse"].includes(input.provider);
-  return nativeResumeBound && (input.priorUserTurns > 0 || input.hasResumeCursor)
-    ? "This provider has native history bound to its original workspace. The selection is saved, but moving this chat would make resume unsafe; start a new chat for that worktree."
-    : undefined;
-}
-
 export function resolveDispatchWorkspace(input: {
   readonly git: GitCoreShape;
   readonly thread: OrchestrationThread;

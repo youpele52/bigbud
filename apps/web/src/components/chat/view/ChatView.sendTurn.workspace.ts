@@ -17,7 +17,6 @@ export async function nextTurnWorkspaceSendIssue(input: {
   readonly selected: NextTurnWorkspace;
   readonly thread: WorkspaceThreadState;
   readonly project: WorkspaceProjectState;
-  readonly provider: string;
   readonly listInventory: (
     cwd: string,
     executionTargetId: string,
@@ -63,17 +62,6 @@ export async function nextTurnWorkspaceSendIssue(input: {
     entry.prunable !== null
   ) {
     return "The selected worktree changed. Your draft is unchanged; refresh and select it again.";
-  }
-  const currentCwd = input.thread.worktreePath
-    ? (inventory.selectedPath ?? input.thread.worktreePath)
-    : inventory.checkoutPath;
-  const nativeResumeBound = ["opencode", "opencodeV2", "muse"].includes(input.provider);
-  if (
-    currentCwd !== input.selected.cwd &&
-    nativeResumeBound &&
-    input.thread.messages.some((message) => message.role === "user")
-  ) {
-    return "This provider keeps native history at the current workspace. Your draft and selection are saved; start a new chat for the selected worktree.";
   }
   return null;
 }

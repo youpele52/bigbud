@@ -5,6 +5,7 @@
  * All functions accept the services they need as parameters.
  */
 import {
+  CheckpointRef,
   CommandId,
   EventId,
   MessageId,
@@ -19,7 +20,10 @@ import { Effect, Option } from "effect";
 import { parseTurnDiffFilesFromUnifiedDiff } from "../../checkpointing/Diffs.ts";
 import {
   checkpointRefForThreadTurn,
+  isWorkspaceCheckpointRefForCwd,
   resolveThreadWorkspaceCwd,
+  workspaceCheckpointBaselineRef,
+  workspaceCheckpointRefForThreadTurn,
 } from "../../checkpointing/Utils.ts";
 import { isGitRepository } from "../../git/Utils.ts";
 import type { CheckpointStoreError } from "../../checkpointing/Errors.ts";
@@ -226,13 +230,31 @@ export function makeCaptureAndDispatchCheckpoint(
     };
     readonly cwd: string;
     readonly turnCount: number;
+    readonly workspaceScoped?: boolean;
+    readonly priorCheckpoints?: ReadonlyArray<{
+      readonly checkpointTurnCount: number;
+      readonly checkpointRef: CheckpointRef;
+    }>;
     readonly status: "ready" | "missing" | "error";
     readonly assistantMessageId: MessageId | undefined;
     readonly createdAt: string;
   }): Effect.fn.Return<void, CheckpointStoreError | OrchestrationDispatchError> {
-    const fromTurnCount = Math.max(0, input.turnCount - 1);
-    const fromCheckpointRef = checkpointRefForThreadTurn(input.threadId, fromTurnCount);
-    const targetCheckpointRef = checkpointRefForThreadTurn(input.threadId, input.turnCount);
+    const priorWorkspaceCheckpoint = input.workspaceScoped
+      ? input.priorCheckpoints
+          ?.filter(
+            (checkpoint) =>
+              checkpoint.checkpointTurnCount < input.turnCount &&
+              isWorkspaceCheckpointRefForCwd(input.threadId, input.cwd, checkpoint.checkpointRef),
+          )
+          .toSorted((left, right) => right.checkpointTurnCount - left.checkpointTurnCount)[0]
+      : undefined;
+    const fromCheckpointRef = input.workspaceScoped
+      ? (priorWorkspaceCheckpoint?.checkpointRef ??
+        workspaceCheckpointBaselineRef(input.threadId, input.cwd))
+      : checkpointRefForThreadTurn(input.threadId, Math.max(0, input.turnCount - 1));
+    const targetCheckpointRef = input.workspaceScoped
+      ? workspaceCheckpointRefForThreadTurn(input.threadId, input.cwd, input.turnCount)
+      : checkpointRefForThreadTurn(input.threadId, input.turnCount);
 
     const fromCheckpointExists = yield* checkpointStore.hasCheckpointRef({
       cwd: input.cwd,
@@ -242,7 +264,7 @@ export function makeCaptureAndDispatchCheckpoint(
       yield* Effect.logWarning("checkpoint capture missing pre-turn baseline", {
         threadId: input.threadId,
         turnId: input.turnId,
-        fromTurnCount,
+        fromTurnCount: Math.max(0, input.turnCount - 1),
       });
     }
 

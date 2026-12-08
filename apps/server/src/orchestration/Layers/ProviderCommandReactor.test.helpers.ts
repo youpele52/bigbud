@@ -4,21 +4,14 @@ import path from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import type { ModelSelection, ServerDiscoveryCatalog, ServerSettings } from "@bigbud/contracts";
-import {
-  ApprovalRequestId,
-  CommandId,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
-  MessageId,
-  ProjectId,
-  ThreadId,
-  TurnId,
-} from "@bigbud/contracts";
+import { CommandId, DEFAULT_PROVIDER_INTERACTION_MODE, ThreadId } from "@bigbud/contracts";
 import { TextGenerationError } from "@bigbud/contracts";
 import { Effect, Exit, Layer, ManagedRuntime, Scope, Stream } from "effect";
 import * as SqlClient from "effect/unstable/sql/SqlClient";
 import { afterEach, vi } from "vitest";
 
 import type { DeepPartial } from "@bigbud/shared/Struct";
+import { asProjectId } from "./ProviderCommandReactor.test.ids.ts";
 import {
   BrowserManager,
   BrowserManagerError,
@@ -66,11 +59,12 @@ import { registerLiveSessionSettler } from "./ProviderCommandReactor.test.settle
 const cleanupTasks = new Set<() => Promise<void>>();
 const trackedDirs = new Set<string>();
 
-export const asProjectId = (value: string): ProjectId => ProjectId.makeUnsafe(value);
-export const asApprovalRequestId = (value: string): ApprovalRequestId =>
-  ApprovalRequestId.makeUnsafe(value);
-export const asMessageId = (value: string): MessageId => MessageId.makeUnsafe(value);
-export const asTurnId = (value: string): TurnId => TurnId.makeUnsafe(value);
+export {
+  asApprovalRequestId,
+  asMessageId,
+  asProjectId,
+  asTurnId,
+} from "./ProviderCommandReactor.test.ids.ts";
 
 const deriveServerPathsSync = (baseDir: string, devUrl: URL | undefined) =>
   Effect.runSync(deriveServerPaths(baseDir, devUrl).pipe(Effect.provide(NodeServices.layer)));
@@ -95,24 +89,7 @@ export function makeTrackedTempDir(prefix: string): string {
   return dir;
 }
 
-export async function waitFor(
-  predicate: () => boolean | Promise<boolean>,
-  timeoutMs = 2000,
-): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  const poll = async (): Promise<void> => {
-    if (await predicate()) {
-      return;
-    }
-    if (Date.now() >= deadline) {
-      throw new Error("Timed out waiting for expectation.");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    return poll();
-  };
-
-  return poll();
-}
+export { waitFor } from "./ProviderCommandReactor.test.wait.ts";
 
 type ReactorProvider = typeof ProviderService.Service;
 export async function createHarness(input?: {
@@ -122,6 +99,7 @@ export async function createHarness(input?: {
   readonly baseDir?: string;
   readonly workspaceRoot?: string;
   readonly threadModelSelection?: ModelSelection;
+  readonly gitCore?: GitCoreShape;
   readonly sessionModelSwitch?: "unsupported" | "in-session";
   readonly interruptTurnFailure?: string;
   readonly interruptTurnLeavesSessionActive?: boolean;
@@ -147,6 +125,7 @@ export async function createHarness(input?: {
     respondToUserInput,
     stopSession,
     settleLiveSession,
+    recordedProviderCwds,
   } = makeReactorProvider(input, now);
   const service = input?.overrideProvider?.(defaultProvider) ?? defaultProvider;
   const renameBranch = vi.fn((gitInput: unknown) =>
@@ -294,7 +273,9 @@ export async function createHarness(input?: {
         streamChanges: Stream.empty,
       }),
     ),
-    Layer.provideMerge(Layer.succeed(GitCore, { renameBranch } as unknown as GitCoreShape)),
+    Layer.provideMerge(
+      Layer.succeed(GitCore, input?.gitCore ?? ({ renameBranch } as unknown as GitCoreShape)),
+    ),
     Layer.provideMerge(
       Layer.succeed(GitStatusBroadcaster, {
         refreshLocalStatus,
@@ -380,8 +361,10 @@ export async function createHarness(input?: {
     engine,
     projectionPipeline,
     sql,
+    providerService: service,
     startSession,
     sendTurn,
+    recordedProviderCwds,
     interruptTurn,
     respondToRequest,
     respondToUserInput,
