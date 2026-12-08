@@ -203,7 +203,7 @@ describe("full-height files drawer preview edge", () => {
         previewPath: null,
         treeBody: null,
         workspaceKey: "none",
-        recentFolderWorkspace: null,
+        recentFolderWorkspaceKey: null,
         contextMenuOpen: false,
         history: EMPTY_FILE_HISTORY,
         historyEntry: undefined,

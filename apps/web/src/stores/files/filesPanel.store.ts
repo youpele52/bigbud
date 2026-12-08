@@ -14,12 +14,16 @@ import {
   normalizeFileHistory,
   openFileInHistory,
   recentFilePaths,
-  RECENT_FOLDER_LIMIT,
   removeFileFromHistory,
   updateCurrentFileHistoryEntry,
   type FileHistory,
   type FileHistoryEntry,
 } from "./filesPanel.history";
+import {
+  normalizeRecentFolders,
+  visitRecentFolder,
+  type FilesPanelRecentFolder,
+} from "./filesPanel.recentFolders";
 
 const FILE_HISTORY_STORAGE_KEY = "bigbud:file-history:v1";
 const fileHistoryStorage = createDebouncedStorage(
@@ -52,7 +56,7 @@ interface FilesPanelState {
   workspaceKey: string | null;
   histories: Record<string, FileHistory>;
   historyKeys: ReadonlyArray<string>;
-  recentFolders: Record<string, ReadonlyArray<string>>;
+  recentFolders: Record<string, ReadonlyArray<FilesPanelRecentFolder>>;
   recentFolderKeys: ReadonlyArray<string>;
   setOpen: (open: boolean) => void;
   setWorkspaceRootOverride: (workspaceRootOverride: string | null) => void;
@@ -72,7 +76,7 @@ interface FilesPanelState {
   consumeFileOpenRequest: (requestId: number) => void;
   consumeDirectoryNavigationRequest: (requestId: number) => void;
   setWorkspaceKey: (workspaceKey: string | null) => void;
-  recordRecentFolder: (workspaceKey: string, path: string) => void;
+  recordRecentFolder: (workspaceKey: string, folder: FilesPanelRecentFolder) => void;
   openPreview: (entry: FileHistoryEntry) => void;
   closePreview: () => void;
   showCurrentPreview: () => void;
@@ -101,7 +105,7 @@ function updateWorkspaceHistory(
 function normalizedPersistedHistories(value: unknown): {
   histories: Record<string, FileHistory>;
   historyKeys: ReadonlyArray<string>;
-  recentFolders: Record<string, ReadonlyArray<string>>;
+  recentFolders: Record<string, ReadonlyArray<FilesPanelRecentFolder>>;
   recentFolderKeys: ReadonlyArray<string>;
 } {
   if (typeof value !== "object" || value === null)
@@ -132,16 +136,9 @@ function normalizedPersistedHistories(value: unknown): {
     ...storedKeys,
   ].slice(-FILE_HISTORY_WORKSPACE_LIMIT);
   const recentFolders = Object.fromEntries(
-    Object.entries(persisted.recentFolders ?? {})
-      .filter((entry): entry is [string, unknown[]] => Array.isArray(entry[1]))
-      .slice(-FILE_HISTORY_WORKSPACE_LIMIT)
-      .map(([key, paths]) => [
-        key,
-        [...new Set(paths.filter((path): path is string => typeof path === "string"))].slice(
-          0,
-          RECENT_FOLDER_LIMIT,
-        ),
-      ]),
+    Object.entries(normalizeRecentFolders(persisted.recentFolders)).slice(
+      -FILE_HISTORY_WORKSPACE_LIMIT,
+    ),
   );
   const storedFolderKeys = Array.isArray(persisted.recentFolderKeys)
     ? persisted.recentFolderKeys.filter(
@@ -220,15 +217,16 @@ export const useFilesPanelStore = create<FilesPanelState>()(
         ),
       setWorkspaceKey: (workspaceKey) =>
         set({ workspaceKey, previewPath: null, previewPosition: null }),
-      recordRecentFolder: (workspaceKey, path) =>
+      recordRecentFolder: (workspaceKey, folder) =>
         set((state) => {
           if (!workspaceKey) return state;
           const recentFolders = {
             ...state.recentFolders,
-            [workspaceKey]: [
-              path,
-              ...(state.recentFolders[workspaceKey] ?? []).filter((item) => item !== path),
-            ].slice(0, RECENT_FOLDER_LIMIT),
+            [workspaceKey]: visitRecentFolder(
+              workspaceKey,
+              state.recentFolders[workspaceKey] ?? [],
+              folder,
+            ),
           };
           const recentFolderKeys = [
             ...state.recentFolderKeys.filter((key) => key !== workspaceKey),

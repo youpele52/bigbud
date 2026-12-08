@@ -29,7 +29,7 @@ import {
   useFilesPanelScrollPersistence,
 } from "./useFilesPanelHistory";
 import {
-  createFilesPanelWorkspaceKeys,
+  createFilesPanelWorkspaceKeysForPanel,
   resolveFilesPanelWorkspaceRootOverride,
 } from "./FilesPanel.workspace";
 import { FileOpenTargetContext } from "./fileOpenTarget.context";
@@ -87,10 +87,13 @@ export const FilesPanelContent = memo(function FilesPanelContent({
       ? (workspaceExecutionTargetIdOverride ?? workspaceExecutionTargetId)
       : (workspaceExecutionTargetIdOverride ?? undefined);
   const activeProjectName = workspaceRootOverride === null ? regularProject?.name : undefined;
-  const { workspaceKey, recentFolderWorkspaceKey } = createFilesPanelWorkspaceKeys({
-    ...(regularProject && workspaceRootOverride === null ? { projectId: regularProject.id } : {}),
-    workspaceRoot: activeWorkspaceRoot,
-    executionTargetId: activeWorkspaceExecutionTargetId,
+  const { workspaceKey, recentFolderWorkspaceKey } = createFilesPanelWorkspaceKeysForPanel({
+    projectId: regularProject?.id,
+    projectWorkspaceRoot: workspaceRoot,
+    projectExecutionTargetId: workspaceExecutionTargetId,
+    workspaceRootOverride,
+    activeWorkspaceRoot,
+    activeWorkspaceExecutionTargetId,
     isolatedId: activeThreadId ?? undefined,
   });
   const activeHistory = histories[workspaceKey] ?? EMPTY_FILE_HISTORY;
@@ -327,14 +330,7 @@ export const FilesPanelContent = memo(function FilesPanelContent({
       executionTargetId: activeWorkspaceExecutionTargetId,
       projectName: activeProjectName,
       workspaceKey,
-      recentFolderWorkspace:
-        recentFolderWorkspaceKey && activeWorkspaceRoot
-          ? {
-              key: recentFolderWorkspaceKey,
-              root: activeWorkspaceRoot,
-              executionTargetId: activeWorkspaceExecutionTargetId,
-            }
-          : null,
+      recentFolderWorkspaceKey,
       contextMenuOpen: contextMenuState !== null,
       visible,
       headerActions: entryUi.headerActions,

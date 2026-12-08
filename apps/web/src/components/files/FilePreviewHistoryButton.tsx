@@ -16,6 +16,7 @@ import { openDirectoryInFilesPanel } from "../../stores/files/filesPanel.coordin
 import { checkWorkspaceEntryKind } from "./useFilesPanelHistory";
 import { notifyRemovedFileHistoryEntries } from "./FilesPanel.historyNotification";
 import { recentFilePaths } from "../../stores/files/filesPanel.history";
+import { recentFolderId } from "../../stores/files/filesPanel.recentFolders";
 import { useFilesPanelStore } from "../../stores/files/filesPanel.store";
 import { Button } from "../ui/button";
 import { VscodeEntryIcon } from "../chat/common/VscodeEntryIcon";
@@ -102,7 +103,7 @@ export function FilePreviewHistoryButton(
     folderWorkspace ? state.recentFolders[folderWorkspace.key] : undefined,
   );
   const currentPath = useFilesPanelStore((state) => state.previewPath);
-  const currentFolderPath = currentPath ? "\u0000" : (folders?.[0] ?? "");
+  const currentFolderPath = currentPath ? "\u0000" : folders?.[0] ? recentFolderId(folders[0]) : "";
   const menuKey = `files:${key ?? ""}:folders:${folderWorkspace?.key ?? ""}`;
   const hasRecentFiles = !!history && recentFilePaths(history).length > 0;
   const hasRecentFolders = !!folderWorkspace && !!folders?.length;
@@ -242,34 +243,41 @@ export function FilePreviewHistoryButton(
                 <MenuGroupLabel>Recent folders</MenuGroupLabel>
                 <MenuRadioGroup
                   value={currentFolderPath}
-                  onValueChange={(path) =>
-                    openDirectoryInFilesPanel(
-                      path,
-                      folderWorkspace.root,
-                      folderWorkspace.executionTargetId,
-                    )
-                  }
+                  onValueChange={(id) => {
+                    const folder = folders.find((candidate) => recentFolderId(candidate) === id);
+                    if (folder) {
+                      openDirectoryInFilesPanel(folder.path, folder.root, folder.executionTargetId);
+                    }
+                  }}
                 >
-                  {folders.map((path) => (
-                    <MenuRadioItem
-                      key={`folder:${path}`}
-                      value={path}
-                      title={path || folderWorkspace.root}
-                      className="w-full min-w-0"
-                      contentClassName="flex w-full min-w-0 items-center gap-2"
-                      closeOnClick
-                    >
-                      <VscodeEntryIcon
-                        pathValue={path || folderWorkspace.root}
-                        kind="directory"
-                        theme={resolvedTheme}
-                        className="size-3.5 shrink-0"
-                      />
-                      <span data-recent-path-label className="min-w-0 truncate">
-                        {path || folderWorkspace.root}
-                      </span>
-                    </MenuRadioItem>
-                  ))}
+                  {folders.map((folder) => {
+                    const id = recentFolderId(folder);
+                    const label = folder.path || folder.root;
+                    const detail =
+                      !folder.path || folder.root === folderWorkspace.root
+                        ? label
+                        : `${label} · ${folder.root}`;
+                    return (
+                      <MenuRadioItem
+                        key={`folder:${id}`}
+                        value={id}
+                        title={`${folder.root}${folder.path ? `/${folder.path}` : ""}`}
+                        className="w-full min-w-0"
+                        contentClassName="flex w-full min-w-0 items-center gap-2"
+                        closeOnClick
+                      >
+                        <VscodeEntryIcon
+                          pathValue={folder.path || folder.root}
+                          kind="directory"
+                          theme={resolvedTheme}
+                          className="size-3.5 shrink-0"
+                        />
+                        <span data-recent-path-label className="min-w-0 truncate">
+                          {detail}
+                        </span>
+                      </MenuRadioItem>
+                    );
+                  })}
                 </MenuRadioGroup>
               </MenuGroup>
             </>

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 
 import {
   canMoveFileHistory,
@@ -14,6 +14,14 @@ import {
 } from "./FilePreviewHistoryButton";
 import { FilesPanelLayout } from "./FilesPanel.layout";
 
+export function createFilesPanelRecentFolderWorkspace(
+  key: string | null,
+  root: string | null,
+  executionTargetId: string | undefined,
+): FilePreviewRecentFolderWorkspaceValue | null {
+  return key && root ? { key, root, executionTargetId } : null;
+}
+
 interface FilesPanelPreviewBodyInput {
   readonly workspaceRoot: string | null;
   readonly previewPath: string | null;
@@ -24,7 +32,7 @@ interface FilesPanelPreviewBodyInput {
   readonly executionTargetId: string | undefined;
   readonly projectName: string | undefined;
   readonly workspaceKey: string;
-  readonly recentFolderWorkspace: FilePreviewRecentFolderWorkspaceValue | null;
+  readonly recentFolderWorkspaceKey: string | null;
   readonly contextMenuOpen: boolean;
   readonly visible?: boolean;
   readonly headerActions?: ReactNode;
@@ -38,9 +46,18 @@ interface FilesPanelPreviewBodyInput {
   readonly onSearchMatch: (line: number) => void;
 }
 
-export function renderFilesPanelPreviewBody(input: FilesPanelPreviewBodyInput): ReactNode {
+function FilesPanelPreviewBody({ input }: { readonly input: FilesPanelPreviewBodyInput }) {
+  const recentFolderWorkspace = useMemo(
+    () =>
+      createFilesPanelRecentFolderWorkspace(
+        input.recentFolderWorkspaceKey,
+        input.workspaceRoot,
+        input.executionTargetId,
+      ),
+    [input.executionTargetId, input.recentFolderWorkspaceKey, input.workspaceRoot],
+  );
   return (
-    <FilePreviewRecentFolderWorkspace.Provider value={input.recentFolderWorkspace}>
+    <FilePreviewRecentFolderWorkspace.Provider value={recentFolderWorkspace}>
       <FilePreviewHistoryWorkspace.Provider value={input.workspaceKey}>
         <FilesPanelLayout
           workspaceKey={input.workspaceKey}
@@ -83,4 +100,8 @@ export function renderFilesPanelPreviewBody(input: FilesPanelPreviewBodyInput): 
       </FilePreviewHistoryWorkspace.Provider>
     </FilePreviewRecentFolderWorkspace.Provider>
   );
+}
+
+export function renderFilesPanelPreviewBody(input: FilesPanelPreviewBodyInput): ReactNode {
+  return <FilesPanelPreviewBody input={input} />;
 }

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   createFilesPanelWorkspaceKey,
   createFilesPanelWorkspaceKeys,
+  createFilesPanelWorkspaceKeysForPanel,
   resolveFilesPanelWorkspaceRootOverride,
 } from "./FilesPanel.workspace";
 
@@ -25,6 +26,21 @@ describe("createFilesPanelWorkspaceKey", () => {
         executionTargetId: "local:a",
       }),
     ).toBe("chat:/workspace/demo::local:a");
+  });
+
+  it("keeps recent folders owned by the project while file history follows an external root", () => {
+    const keys = createFilesPanelWorkspaceKeysForPanel({
+      projectId: "project-1",
+      projectWorkspaceRoot: "/Users/youpele/DevWorld/bigbud",
+      projectExecutionTargetId: "local",
+      workspaceRootOverride: "/Users/youpele/Desktop",
+      activeWorkspaceRoot: "/Users/youpele/Desktop",
+      activeWorkspaceExecutionTargetId: "local",
+    });
+    expect(keys).toEqual({
+      workspaceKey: "chat:/Users/youpele/Desktop::local",
+      recentFolderWorkspaceKey: "project:project-1:/Users/youpele/DevWorld/bigbud::local",
+    });
   });
 
   it("keeps recent-folder history stable across thread-specific file histories", () => {

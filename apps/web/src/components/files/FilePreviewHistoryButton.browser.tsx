@@ -47,7 +47,7 @@ function RecentFolderRequestHarness({
   return <span data-incidental-preview={previewPath ?? "none"} />;
 }
 
-it("records the workspace root and explicit directory requests, not preview loads", async () => {
+it("records explicit folder navigation, not workspace-root or preview loads", async () => {
   const key = "project:fixture:/repo::ssh:dev";
   useFilesPanelStore.setState({
     histories: {},
@@ -60,13 +60,17 @@ it("records the workspace root and explicit directory requests, not preview load
   const onLoad = (path: string) => loadedPaths.push(path);
   const view = await render(<RecentFolderRequestHarness previewPath={null} onLoad={onLoad} />);
   try {
-    await vi.waitFor(() => expect(useFilesPanelStore.getState().recentFolders[key]).toEqual([""]));
+    await vi.waitFor(() =>
+      expect(useFilesPanelStore.getState().recentFolders[key]).toBeUndefined(),
+    );
     await view.rerender(<RecentFolderRequestHarness previewPath="src/README.md" onLoad={onLoad} />);
-    expect(useFilesPanelStore.getState().recentFolders[key]).toEqual([""]);
+    expect(useFilesPanelStore.getState().recentFolders[key]).toBeUndefined();
 
     useFilesPanelStore.getState().requestDirectoryNavigation("src", "/repo", "ssh:dev");
     await vi.waitFor(() =>
-      expect(useFilesPanelStore.getState().recentFolders[key]).toEqual(["src", ""]),
+      expect(useFilesPanelStore.getState().recentFolders[key]).toEqual([
+        { root: "/repo", path: "src", executionTargetId: "ssh:dev" },
+      ]),
     );
     expect(loadedPaths).toEqual(["src"]);
     expect(useFilesPanelStore.getState().directoryNavigationRequest).toBeNull();
@@ -141,7 +145,12 @@ it("lists recent files before folders with path-aware icons and a conditional di
     previewPath: null,
     histories: {},
     historyKeys: [],
-    recentFolders: { [folderKey]: [LONG_RECENT_FOLDER, ""] },
+    recentFolders: {
+      [folderKey]: [
+        { root: "/email-assistant", path: LONG_RECENT_FOLDER, executionTargetId: "ssh:dev" },
+        { root: "/email-assistant", path: "", executionTargetId: "ssh:dev" },
+      ],
+    },
     recentFolderKeys: [folderKey],
   });
   const state = useFilesPanelStore.getState();
@@ -221,7 +230,7 @@ it("shows folder-only history without a divider", async () => {
     previewPath: null,
     histories: {},
     historyKeys: [],
-    recentFolders: { [folderKey]: ["docs"] },
+    recentFolders: { [folderKey]: [{ root: "/repo", path: "docs" }] },
     recentFolderKeys: [folderKey],
   });
   const view = await render(

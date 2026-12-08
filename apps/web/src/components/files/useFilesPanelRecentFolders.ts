@@ -1,5 +1,8 @@
+import type { ExecutionTargetId } from "@bigbud/contracts/core/baseSchemas";
 import { useEffect, type Dispatch, type SetStateAction } from "react";
 
+import { normalizeWorkspaceRoot } from "./FilesPanel.workspace";
+import type { FilesPanelRecentFolder } from "../../stores/files/filesPanel.recentFolders";
 import {
   applyDirectoryNavigationRequest,
   matchesDirectoryNavigationWorkspace,
@@ -8,19 +11,19 @@ import {
 interface DirectoryNavigationRequest {
   readonly path: string;
   readonly workspaceRootOverride: string | null;
-  readonly workspaceExecutionTargetIdOverride: string | null;
+  readonly workspaceExecutionTargetIdOverride: ExecutionTargetId | null;
   readonly requestId: number;
 }
 
 interface UseFilesPanelRecentFoldersInput {
   readonly workspaceRoot: string | null;
-  readonly executionTargetId: string | undefined;
+  readonly executionTargetId: ExecutionTargetId | undefined;
   readonly workspaceKey: string | null;
   readonly request: DirectoryNavigationRequest | null;
   readonly directoryStateByPath: Readonly<Record<string, unknown>>;
   readonly loadDirectory: (relativePath: string) => void | Promise<void>;
   readonly setExpandedDirectories: Dispatch<SetStateAction<Record<string, boolean>>>;
-  readonly recordRecentFolder: (workspaceKey: string, path: string) => void;
+  readonly recordRecentFolder: (workspaceKey: string, folder: FilesPanelRecentFolder) => void;
   readonly consumeRequest: (requestId: number) => void;
 }
 
@@ -36,14 +39,14 @@ export function useFilesPanelRecentFolders({
   consumeRequest,
 }: UseFilesPanelRecentFoldersInput) {
   useEffect(() => {
-    if (workspaceKey && workspaceRoot) recordRecentFolder(workspaceKey, "");
-  }, [recordRecentFolder, workspaceKey, workspaceRoot]);
-
-  useEffect(() => {
     if (!request || !workspaceRoot || !workspaceKey) return;
     if (!matchesDirectoryNavigationWorkspace(request, workspaceRoot, executionTargetId)) return;
 
-    recordRecentFolder(workspaceKey, request.path);
+    recordRecentFolder(workspaceKey, {
+      root: normalizeWorkspaceRoot(workspaceRoot),
+      path: request.path,
+      ...(executionTargetId ? { executionTargetId } : {}),
+    });
     applyDirectoryNavigationRequest(
       request.path,
       directoryStateByPath,

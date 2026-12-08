@@ -120,16 +120,24 @@ describe("files panel history store", () => {
     });
   });
 
-  it("keeps recent folders newest-first and isolated by stable workspace key", () => {
+  it("keeps recent folders newest-first with each root and target isolated", () => {
     const store = useFilesPanelStore.getState();
-    store.recordRecentFolder("project:a:/repo::ssh:dev", "");
-    store.recordRecentFolder("project:a:/repo::ssh:dev", "src");
-    store.recordRecentFolder("project:a:/repo::ssh:dev", "");
-    store.recordRecentFolder("project:b:/repo::ssh:dev", "docs");
+    const key = "project:a:/repo::ssh:dev";
+    store.recordRecentFolder(key, { root: "/repo", path: "" });
+    store.recordRecentFolder(key, { root: "/repo", path: "src", executionTargetId: "ssh:dev" });
+    store.recordRecentFolder(key, { root: "/repo", path: "", executionTargetId: "ssh:dev" });
+    store.recordRecentFolder("project:b:/repo::ssh:dev", { root: "/other", path: "docs" });
 
     expect(useFilesPanelStore.getState().recentFolders).toEqual({
-      "project:a:/repo::ssh:dev": ["", "src"],
-      "project:b:/repo::ssh:dev": ["docs"],
+      [key]: [
+        { root: "/repo", path: "", executionTargetId: "ssh:dev" },
+        { root: "/repo", path: "src", executionTargetId: "ssh:dev" },
+        { root: "/repo", path: "" },
+      ],
+      "project:b:/repo::ssh:dev": [
+        { root: "/other", path: "docs" },
+        { root: "/repo", path: "", executionTargetId: "ssh:dev" },
+      ],
     });
   });
 
