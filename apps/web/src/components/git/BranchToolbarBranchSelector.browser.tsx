@@ -258,7 +258,7 @@ describe("BranchToolbarBranchSelector", () => {
     try {
       await openBranchSubmenu();
       const checkoutItem = Array.from(document.querySelectorAll('[data-slot="menu-item"]')).find(
-        (element) => element.textContent?.trim() === "Checkout",
+        (element) => element.textContent?.trim() === "Switch branch",
       );
       expect(checkoutItem).toBeTruthy();
       expect(getComputedStyle(checkoutItem!).fontSize).toBe("14px");
@@ -316,7 +316,7 @@ describe("BranchToolbarBranchSelector", () => {
     try {
       onSetThreadBranchSpy.mockRejectedValueOnce(new Error("Chat changed"));
       await openBranchSubmenu();
-      await page.getByText("Checkout", { exact: true }).click();
+      await page.getByText("Switch branch", { exact: true }).click();
       await vi.waitFor(() =>
         expect(toastAddSpy).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -336,7 +336,7 @@ describe("BranchToolbarBranchSelector", () => {
     const { host, screen } = await renderSelector();
     try {
       await openBranchSubmenu();
-      await page.getByText("Checkout", { exact: true }).click();
+      await page.getByText("Switch branch", { exact: true }).click();
       await vi.waitFor(() => {
         expect(checkoutSpy).toHaveBeenCalledWith({
           cwd: "/repo/project",

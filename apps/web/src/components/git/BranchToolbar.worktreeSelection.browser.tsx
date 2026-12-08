@@ -117,7 +117,7 @@ it.each(["branch-A", "branch-B"])(
       await page.getByRole("button", { name: "branch-A", exact: true }).click();
       await page.getByRole("menuitem", { name: new RegExp(name) }).hover();
       await expect
-        .element(page.getByRole("menuitem", { name: "Checkout", exact: true }))
+        .element(page.getByRole("menuitem", { name: "Switch branch", exact: true }))
         .toBeDisabled();
       expect(api.git.checkout).not.toHaveBeenCalled();
     } finally {
@@ -334,7 +334,7 @@ it.each(["ready", "running"] as const)(
     try {
       await page.getByRole("button", { name: "main", exact: true }).click();
       await page.getByText("feature", { exact: true }).hover();
-      const checkout = page.getByRole("menuitem", { name: "Checkout", exact: true });
+      const checkout = page.getByRole("menuitem", { name: "Switch branch", exact: true });
       if (status === "running") {
         await expect.element(checkout).toBeDisabled();
         await expect

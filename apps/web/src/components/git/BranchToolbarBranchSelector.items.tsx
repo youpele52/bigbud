@@ -75,7 +75,7 @@ export function BranchToolbarBranchSelectorItems(props: {
           <BranchToolbarBranchActions
             branch={branch}
             disabled={props.actionPending || reason !== null}
-            selectLabel={props.isSelectingWorktreeBase ? "Select base branch" : "Checkout"}
+            selectLabel={props.isSelectingWorktreeBase ? "Select base branch" : "Switch branch"}
             onSelect={props.onSelect}
             onRenameRequest={props.onRenameRequest}
             onDeleteRequest={props.onDeleteRequest}
