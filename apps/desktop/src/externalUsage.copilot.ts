@@ -1,3 +1,4 @@
+import { ambiguousCounters, usageCounterMetadata } from "./externalUsage.counters.ts";
 import { createHash } from "node:crypto";
 import { makeExternalUsageRecord, type ExternalUsageRecord } from "./externalUsage.parse.ts";
 
@@ -59,15 +60,57 @@ export function parseCopilotShutdownLine(
     const usage = object(metric?.usage);
     if (!usage) continue;
     const details = object(metric?.tokenDetails);
-    const input = metricToken(details, "input", usage, "inputTokens");
-    const cacheRead = metricToken(details, "cache_read", usage, "cacheReadTokens");
-    const cacheWrite = metricToken(details, "cache_write", usage, "cacheWriteTokens");
-    const output = metricToken(details, "output", usage, "outputTokens");
+    const detailCounts = details
+      ? ["input", "output", "cache_read", "cache_write"].map(
+          (field) => object(details[field])?.tokenCount,
+        )
+      : [];
+    const disjointDetails = detailCounts.length === 4 && detailCounts.every(tokenCount);
+    const counterMetadata = usageCounterMetadata(
+      usage,
+      undefined,
+      disjointDetails
+        ? undefined
+        : ["reasoning_tokens", "reasoningTokens", "cache_tokens"].concat([
+            "cacheReadTokens",
+            "cacheWriteTokens",
+          ]),
+    );
+    const input = disjointDetails
+      ? detailCounts[0]
+      : metricToken(null, "input", usage, "inputTokens");
+    const cacheRead = disjointDetails ? detailCounts[2] : 0;
+    const cacheWrite = disjointDetails ? detailCounts[3] : 0;
+    const output = disjointDetails
+      ? detailCounts[1]
+      : metricToken(null, "output", usage, "outputTokens");
+    const componentsComplete =
+      tokenCount(input) && tokenCount(output) && tokenCount(cacheRead) && tokenCount(cacheWrite);
+    const classifiedTotal =
+      (tokenCount(input) ? input : 0) +
+      (tokenCount(output) ? output : 0) +
+      (tokenCount(cacheRead) ? cacheRead : 0) +
+      (tokenCount(cacheWrite) ? cacheWrite : 0);
+    const totalConflict =
+      counterMetadata.reportedTokens !== undefined &&
+      classifiedTotal > counterMetadata.reportedTokens;
+    const detailCounters = details
+      ? ["input", "output", "cache_read", "cache_write"].flatMap((field) => {
+          const value = object(details[field])?.tokenCount;
+          return tokenCount(value) ? [{ field: `tokenDetails.${field}.tokenCount`, value }] : [];
+        })
+      : [];
+    const recordMetadata = totalConflict
+      ? {
+          ...counterMetadata,
+          uncombinedCounters: [...ambiguousCounters(usage), ...detailCounters],
+        }
+      : { ...counterMetadata, componentsComplete };
     if (
-      !tokenCount(input) ||
-      !tokenCount(cacheRead) ||
-      !tokenCount(cacheWrite) ||
-      !tokenCount(output) ||
+      (!tokenCount(input) && counterMetadata.reportedTokens === undefined) ||
+      (!tokenCount(cacheRead) && counterMetadata.reportedTokens === undefined) ||
+      (!tokenCount(cacheWrite) && counterMetadata.reportedTokens === undefined) ||
+      (!tokenCount(output) && counterMetadata.reportedTokens === undefined) ||
       model.length === 0
     )
       continue;
@@ -76,37 +119,72 @@ export function parseCopilotShutdownLine(
       row.timestamp,
       model,
       "copilot",
-      input,
-      output,
-      cacheRead,
-      cacheWrite,
+      tokenCount(input) ? input : undefined,
+      tokenCount(output) ? output : undefined,
+      tokenCount(cacheRead) ? cacheRead : undefined,
+      tokenCount(cacheWrite) ? cacheWrite : undefined,
       "aggregate",
       start,
+      recordMetadata,
     );
     if (record) records.push(record);
   }
   return records;
 }
 
+function checkpointTokenTotal(record: ExternalUsageRecord) {
+  return (
+    record.inputTokens + record.outputTokens + record.cacheReadTokens + record.cacheWriteTokens
+  );
+}
+
 /** Converts cumulative Copilot session shutdown checkpoints to non-overlapping token deltas. */
 export function copilotCheckpointDelta(
   current: ExternalUsageRecord,
   previous: ExternalUsageRecord | undefined,
-): ExternalUsageRecord {
+): ExternalUsageRecord | null {
   if (!previous) return current;
-  const currentTotal =
-    current.inputTokens + current.outputTokens + current.cacheReadTokens + current.cacheWriteTokens;
   const previousTotal =
-    previous.inputTokens +
-    previous.outputTokens +
-    previous.cacheReadTokens +
-    previous.cacheWriteTokens;
-  if (currentTotal < previousTotal) return current;
+    previous.reportedTokens ??
+    (previous.componentsComplete ? checkpointTokenTotal(previous) : null);
+  const currentTotal =
+    current.reportedTokens ?? (current.componentsComplete ? checkpointTokenTotal(current) : null);
+  if (previousTotal === null || currentTotal === null || currentTotal < previousTotal) return null;
+
+  const totalDelta = currentTotal - previousTotal;
+  const categoryReset =
+    current.inputTokens < previous.inputTokens ||
+    current.outputTokens < previous.outputTokens ||
+    current.cacheReadTokens < previous.cacheReadTokens ||
+    current.cacheWriteTokens < previous.cacheWriteTokens;
+  const categoryValues =
+    current.componentsComplete && previous.componentsComplete && !categoryReset
+      ? {
+          inputTokens: current.inputTokens - previous.inputTokens,
+          outputTokens: current.outputTokens - previous.outputTokens,
+          cacheReadTokens: current.cacheReadTokens - previous.cacheReadTokens,
+          cacheWriteTokens: current.cacheWriteTokens - previous.cacheWriteTokens,
+        }
+      : { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+  const classified =
+    categoryValues.inputTokens +
+    categoryValues.outputTokens +
+    categoryValues.cacheReadTokens +
+    categoryValues.cacheWriteTokens;
+  const canClassify = classified <= totalDelta;
   return {
     ...current,
-    inputTokens: Math.max(0, current.inputTokens - previous.inputTokens),
-    outputTokens: Math.max(0, current.outputTokens - previous.outputTokens),
-    cacheReadTokens: Math.max(0, current.cacheReadTokens - previous.cacheReadTokens),
-    cacheWriteTokens: Math.max(0, current.cacheWriteTokens - previous.cacheWriteTokens),
+    inputTokens: canClassify ? categoryValues.inputTokens : 0,
+    outputTokens: canClassify ? categoryValues.outputTokens : 0,
+    cacheReadTokens: canClassify ? categoryValues.cacheReadTokens : 0,
+    cacheWriteTokens: canClassify ? categoryValues.cacheWriteTokens : 0,
+    ...(current.reportedTokens !== undefined ||
+    previous.reportedTokens !== undefined ||
+    classified !== totalDelta
+      ? {
+          reportedTokens: totalDelta,
+          unclassifiedTokens: totalDelta - (canClassify ? classified : 0),
+        }
+      : {}),
   };
 }

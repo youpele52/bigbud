@@ -1,15 +1,12 @@
-export interface ExternalUsageRecord {
-  readonly id: string;
-  readonly timestamp: string;
-  readonly provider: "claude" | "codex" | "copilot" | "cursor" | "muse" | "opencode" | "pi";
-  readonly model: string | null;
-  readonly inputTokens: number;
-  readonly outputTokens: number;
-  readonly cacheReadTokens: number;
-  readonly cacheWriteTokens: number;
-  readonly granularity?: "response" | "aggregate";
-  readonly periodStart?: string;
-}
+import {
+  ambiguousCounters,
+  usageCounterMetadata,
+  usageCounterMetadataForComponents,
+} from "./externalUsage.counters.ts";
+
+import { makeExternalUsageRecord, type ExternalUsageRecord } from "./externalUsage.record.ts";
+export { makeExternalUsageRecord } from "./externalUsage.record.ts";
+export type { ExternalUsageRecord } from "./externalUsage.record.ts";
 
 export interface ParsedExternalUsage {
   readonly records: ReadonlyArray<ExternalUsageRecord>;
@@ -27,59 +24,6 @@ function validTokenCount(value: unknown): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 
-function normalizeTimestamp(value: unknown): string | null {
-  if (typeof value === "number" && Number.isSafeInteger(value) && Math.abs(value) <= 8.64e15) {
-    return new Date(value).toISOString();
-  }
-  if (typeof value === "string" && Number.isFinite(Date.parse(value))) {
-    return new Date(value).toISOString();
-  }
-  return null;
-}
-
-export function makeExternalUsageRecord(
-  id: unknown,
-  timestamp: unknown,
-  model: unknown,
-  provider: ExternalUsageRecord["provider"],
-  input: unknown,
-  output: unknown,
-  cacheRead: unknown,
-  cacheWrite: unknown,
-  granularity?: ExternalUsageRecord["granularity"],
-  periodStart?: unknown,
-): ExternalUsageRecord | null {
-  if (typeof id !== "string" || id.length === 0 || id.length > 256) return null;
-  const normalizedTimestamp = normalizeTimestamp(timestamp);
-  const normalizedPeriodStart =
-    periodStart === undefined ? undefined : normalizeTimestamp(periodStart);
-  if (!normalizedTimestamp || (periodStart !== undefined && !normalizedPeriodStart)) return null;
-  const inputTokens = validTokenCount(input);
-  const outputTokens = validTokenCount(output);
-  const cacheReadTokens = validTokenCount(cacheRead ?? 0);
-  const cacheWriteTokens = validTokenCount(cacheWrite ?? 0);
-  if (
-    inputTokens === null ||
-    outputTokens === null ||
-    cacheReadTokens === null ||
-    cacheWriteTokens === null
-  ) {
-    return null;
-  }
-  return {
-    id,
-    timestamp: normalizedTimestamp,
-    provider,
-    model: typeof model === "string" && model.trim().length > 0 ? model.trim().slice(0, 256) : null,
-    inputTokens,
-    outputTokens,
-    cacheReadTokens,
-    cacheWriteTokens,
-    ...(granularity ? { granularity } : {}),
-    ...(normalizedPeriodStart ? { periodStart: normalizedPeriodStart } : {}),
-  };
-}
-
 function parsePiAssistant(value: Record<string, unknown>): ExternalUsageRecord | null {
   if (value.type !== "message" || !isRecord(value.message)) return null;
   const message = value.message;
@@ -94,6 +38,14 @@ function parsePiAssistant(value: Record<string, unknown>): ExternalUsageRecord |
     usage.output,
     usage.cacheRead ?? 0,
     usage.cacheWrite ?? 0,
+    undefined,
+    undefined,
+    usageCounterMetadataForComponents(
+      usage,
+      [usage.input, usage.output, usage.cacheRead ?? 0, usage.cacheWrite ?? 0],
+      undefined,
+      ["reasoning_tokens", "reasoningTokens", "cache_tokens", "cached_tokens"],
+    ),
   );
 }
 
@@ -104,10 +56,9 @@ function parsePiAggregate(
   if (!isRecord(value.usage)) return null;
   const usage = value.usage;
   if (typeof value.id !== "string" || value.id.length === 0) return null;
-  const timestamp = normalizeTimestamp(value.timestamp);
   return makeExternalUsageRecord(
     `${kind}:${value.id}`,
-    timestamp,
+    value.timestamp,
     value.model,
     "pi",
     usage.input,
@@ -115,6 +66,13 @@ function parsePiAggregate(
     usage.cacheRead ?? 0,
     usage.cacheWrite ?? 0,
     "aggregate",
+    undefined,
+    usageCounterMetadataForComponents(
+      usage,
+      [usage.input, usage.output, usage.cacheRead ?? 0, usage.cacheWrite ?? 0],
+      undefined,
+      ["reasoning_tokens", "reasoningTokens", "cache_tokens", "cached_tokens"],
+    ),
   );
 }
 
@@ -206,6 +164,14 @@ export function parseClaudeUsageLine(line: string): ExternalUsageRecord | null {
     usage.output_tokens,
     usage.cache_read_input_tokens ?? 0,
     usage.cache_creation_input_tokens ?? 0,
+    undefined,
+    undefined,
+    usageCounterMetadataForComponents(usage, [
+      usage.input_tokens,
+      usage.output_tokens,
+      usage.cache_read_input_tokens ?? 0,
+      usage.cache_creation_input_tokens ?? 0,
+    ]),
   );
 }
 
@@ -236,6 +202,14 @@ export function parseClaudeUsageRecordsLine(line: string): ReadonlyArray<Externa
       advisor.output_tokens,
       advisor.cache_read_input_tokens ?? 0,
       advisor.cache_creation_input_tokens ?? 0,
+      undefined,
+      undefined,
+      usageCounterMetadataForComponents(advisor, [
+        advisor.input_tokens,
+        advisor.output_tokens,
+        advisor.cache_read_input_tokens ?? 0,
+        advisor.cache_creation_input_tokens ?? 0,
+      ]),
     );
     if (record) records.push(record);
   }
@@ -266,12 +240,25 @@ export function parseMuseUsageLine(line: string): ExternalUsageRecord | null {
     !usage
   )
     return null;
-  const input = validTokenCount(usage.input_tokens);
-  const cacheRead = validTokenCount(
-    usage.cache_read_tokens ?? usage.cached_input_tokens ?? usage.cached_tokens ?? 0,
-  );
-  const cacheWrite = validTokenCount(usage.cache_write_tokens ?? 0);
-  if (input === null || cacheRead === null || cacheWrite === null || cacheRead + cacheWrite > input)
+  const counterMetadata = usageCounterMetadata(usage);
+  const input =
+    validTokenCount(usage.input_tokens) ??
+    (counterMetadata.reportedTokens !== undefined ? 0 : null);
+  const cacheRead =
+    validTokenCount(
+      usage.cache_read_tokens ?? usage.cached_input_tokens ?? usage.cached_tokens ?? 0,
+    ) ?? (counterMetadata.reportedTokens !== undefined ? 0 : null);
+  const cacheWrite =
+    validTokenCount(usage.cache_write_tokens ?? 0) ??
+    (counterMetadata.reportedTokens !== undefined ? 0 : null);
+  const cacheConflicts =
+    input !== null && cacheRead !== null && cacheWrite !== null && cacheRead + cacheWrite > input;
+  if (
+    input === null ||
+    cacheRead === null ||
+    cacheWrite === null ||
+    (cacheConflicts && counterMetadata.reportedTokens === undefined)
+  )
     return null;
   const model = typeof event?.model === "string" ? event.model : object(event?.model)?.model_id;
   const sourceId =
@@ -281,10 +268,24 @@ export function parseMuseUsageLine(line: string): ExternalUsageRecord | null {
     typeof row.recorded_at === "number" ? Math.trunc(row.recorded_at / 1_000) : null,
     model,
     "muse",
-    input - cacheRead - cacheWrite,
+    usage.input_tokens === undefined ? undefined : input - cacheRead - cacheWrite,
     usage.output_tokens,
     cacheRead,
     cacheWrite,
+    undefined,
+    undefined,
+    cacheConflicts
+      ? {
+          ...counterMetadata,
+          forceUnclassified: true,
+          uncombinedCounters: ambiguousCounters(usage),
+        }
+      : usageCounterMetadataForComponents(usage, [
+          input - cacheRead - cacheWrite,
+          usage.output_tokens,
+          cacheRead,
+          cacheWrite,
+        ]),
   );
 }
 
@@ -302,48 +303,57 @@ export function parseCodexUsageLine(
   const row = object(value);
   const payload = object(row?.payload);
   const usage = object(payload?.usage);
-  if (row?.type !== "token_usage_record" || !payload || !usage || !model) return null;
+  if (row?.type !== "token_usage_record" || !payload || !usage) return null;
+  const counterMetadata = usageCounterMetadata(usage);
+  const safeModel =
+    typeof model === "string" && model.trim().length > 0 && !model.trim().startsWith("<")
+      ? model
+      : null;
+  if (!safeModel && counterMetadata.reportedTokens === undefined) return null;
   const responseId = payload.response_id;
   if (typeof responseId !== "string" || responseId.length === 0) return null;
-  const input = validTokenCount(usage.input_tokens);
-  const cached = validTokenCount(usage.cached_input_tokens ?? 0);
-  const cacheWrite = validTokenCount(usage.cache_write_input_tokens ?? 0);
-  if (input === null || cached === null || cacheWrite === null || cached + cacheWrite > input)
+  const input =
+    validTokenCount(usage.input_tokens) ??
+    (counterMetadata.reportedTokens !== undefined ? 0 : null);
+  const cached =
+    validTokenCount(usage.cached_input_tokens ?? 0) ??
+    (counterMetadata.reportedTokens !== undefined ? 0 : null);
+  const cacheWrite =
+    validTokenCount(usage.cache_write_input_tokens ?? 0) ??
+    (counterMetadata.reportedTokens !== undefined ? 0 : null);
+  const cacheConflicts =
+    input !== null && cached !== null && cacheWrite !== null && cached + cacheWrite > input;
+  if (
+    input === null ||
+    cached === null ||
+    cacheWrite === null ||
+    (cacheConflicts && counterMetadata.reportedTokens === undefined)
+  )
     return null;
   return makeExternalUsageRecord(
     responseId,
     row.timestamp,
-    model,
+    safeModel,
     "codex",
-    input - cached - cacheWrite,
+    usage.input_tokens === undefined ? undefined : input - cached - cacheWrite,
     usage.output_tokens,
     cached,
     cacheWrite,
+    undefined,
+    undefined,
+    cacheConflicts
+      ? {
+          ...counterMetadata,
+          forceUnclassified: true,
+          uncombinedCounters: ambiguousCounters(usage),
+        }
+      : usageCounterMetadataForComponents(usage, [
+          input - cached - cacheWrite,
+          usage.output_tokens,
+          cached,
+          cacheWrite,
+        ]),
   );
 }
 
-/** OpenCode's assistant message metadata, returned by a read-only SQLite projection. */
-export function parseOpenCodeUsageRecord(
-  value: unknown,
-  fallback: { id: string; created?: number },
-): ExternalUsageRecord | null {
-  const row = object(value);
-  if (!row || (row.role !== undefined && row.role !== "assistant")) return null;
-  const tokenData = object(row.tokens);
-  const cache = object(tokenData?.cache);
-  const modelData = object(row.model);
-  const model = modelData?.id ?? modelData?.modelID ?? row.modelID;
-  const timestamp = object(row.time)?.created ?? fallback.created;
-  return makeExternalUsageRecord(
-    typeof row.id === "string" ? row.id : fallback.id,
-    timestamp,
-    model,
-    "opencode",
-    tokenData?.input,
-    typeof tokenData?.output === "number" && typeof tokenData.reasoning === "number"
-      ? tokenData.output + tokenData.reasoning
-      : tokenData?.output,
-    cache?.read ?? 0,
-    cache?.write ?? 0,
-  );
-}
+export { parseOpenCodeUsageRecord } from "./externalUsage.parse.opencode.ts";

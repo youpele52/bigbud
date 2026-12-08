@@ -59,7 +59,6 @@ export function UsageExternalDataStatus({
   }
 
   const coverage = mergeInstalledExternalProviders(providers, installedProviders);
-  const count = summary.usage.providers.length;
   return (
     <footer
       aria-label="Provider usage coverage"
@@ -69,15 +68,28 @@ export function UsageExternalDataStatus({
         {summary.scanComplete === false
           ? `Scanning local history in bounded batches; current totals are staged.`
           : rangeHasData
-            ? `Local usage from ${count} ${count === 1 ? "provider" : "providers"}. Counts vary by provider.`
-            : "No local history records are available for this period."}
+            ? "Tokens are shown as reported. Providers count them differently."
+            : "No local token total is available for this period."}
       </p>
       <details>
         <summary className="w-fit cursor-pointer">Coverage details</summary>
+        <p className="mt-1">
+          Reported totals take precedence. Without a total, only non-overlapping counters are added.
+          Tokens without a reliable breakdown appear as Unsplit usage.
+        </p>
         <ul className="mt-1 space-y-1">
           {coverage.map((source) => (
             <li key={source.provider}>
               {PROVIDER_NAMES[source.provider]}: {source.detail}
+              {source.uncombinedCounters?.length ? (
+                <span className="block">
+                  Observed counters, not added together:{" "}
+                  {source.uncombinedCounters
+                    .map(({ field, value }) => `${field}: ${value.toLocaleString()}`)
+                    .join(", ")}
+                  .
+                </span>
+              ) : null}
             </li>
           ))}
         </ul>

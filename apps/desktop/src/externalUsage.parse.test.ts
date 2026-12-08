@@ -131,7 +131,7 @@ describe("independent local provider usage parsers", () => {
       cacheWriteTokens: 2,
       outputTokens: 8,
     });
-    expect(parsed && Date.parse(parsed.timestamp)).toBe(1_798_500_000_000);
+    expect(parsed?.timestamp && Date.parse(parsed.timestamp)).toBe(1_798_500_000_000);
   });
 
   it("reads Pi assistant usage but excludes message content", () => {
@@ -280,15 +280,10 @@ describe("independent local provider usage parsers", () => {
     expect(copilotCheckpointDelta(second, first)).toMatchObject({
       inputTokens: 5,
       outputTokens: 2,
-      cacheReadTokens: 2,
+      cacheReadTokens: 0,
       cacheWriteTokens: 0,
     });
-    expect(copilotCheckpointDelta(first, second)).toMatchObject({
-      inputTokens: 10,
-      outputTokens: 5,
-      cacheReadTokens: 2,
-      cacheWriteTokens: 1,
-    });
+    expect(copilotCheckpointDelta(first, second)).toBeNull();
   });
 
   it("reads OpenCode assistant metadata with disjoint cache totals", () => {

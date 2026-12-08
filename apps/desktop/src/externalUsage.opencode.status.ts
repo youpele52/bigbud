@@ -4,6 +4,7 @@ interface OpenCodeScanStatusInput {
   readonly openCodeResponseCount: number;
   readonly openCodeDetected: boolean;
   readonly openCodePartial: boolean;
+  readonly openCodeUncombinedCounters?: DesktopExternalUsageProviderSummary["uncombinedCounters"];
   readonly done: boolean;
 }
 
@@ -22,6 +23,9 @@ export function buildOpenCodeProviderStatus(
           : scan.done
             ? "no-data"
             : "partial",
+    ...(scan.openCodeUncombinedCounters
+      ? { uncombinedCounters: scan.openCodeUncombinedCounters }
+      : {}),
     responseCount: hasRecords ? scan.openCodeResponseCount : null,
     ...(hasRecords ? { granularity: "response" } : {}),
     detail: !scan.openCodeDetected
@@ -29,9 +33,9 @@ export function buildOpenCodeProviderStatus(
       : !scan.done
         ? "Scanning local OpenCode usage in bounded batches."
         : scan.openCodePartial
-          ? "Some local database rows were skipped or changed during the scan."
+          ? "Partial local message history; some records could not be counted."
           : hasRecords
-            ? "Read from local OpenCode assistant-message usage records."
+            ? "Counted metered local assistant and compaction messages."
             : "Local database source detected; no usage records were available.",
   };
 }

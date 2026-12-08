@@ -9,6 +9,7 @@ export interface RangeScan {
   partial: boolean;
   openCodeDetected: boolean;
   openCodePartial: boolean;
+  openCodeUncombinedCounters: DesktopExternalUsageSummary["providers"][number]["uncombinedCounters"];
   resetCount: number;
   readonly openCodeRecordIds: Set<string>;
   checkpoint: OpenCodeBatchCheckpoint | null;
@@ -26,6 +27,7 @@ export function createRangeScan(generatedAt: Date): RangeScan {
     partial: false,
     openCodeDetected: false,
     openCodePartial: false,
+    openCodeUncombinedCounters: undefined,
     resetCount: 0,
     openCodeRecordIds: new Set(),
     checkpoint: null,

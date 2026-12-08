@@ -25,6 +25,8 @@ export interface DesktopExternalUsageProviderSummary {
   readonly responseCount: number | null;
   readonly granularity?: "response" | "aggregate" | "session";
   readonly detail: string;
+  /** Latest observed ambiguous provider counters, not range totals. Only allowlisted numeric usage fields. */
+  readonly uncombinedCounters?: ReadonlyArray<{ readonly field: string; readonly value: number }>;
 }
 
 export interface DesktopExternalUsageSummary {

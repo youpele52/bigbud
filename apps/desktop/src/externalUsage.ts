@@ -194,6 +194,7 @@ async function summaryForRange(
     scan.openCodePartial ||= batch.partial;
     if (batch.reset) {
       scan.resetCount += 1;
+      scan.openCodeUncombinedCounters = undefined;
       scan.checkpoint = null;
       scan.openCodeSummary = null;
       scan.openCodeResponseCount = 0;
@@ -202,6 +203,7 @@ async function summaryForRange(
       scan.openCodePartial = true;
       scan.done = scan.resetCount >= MAX_OPEN_CODE_RESETS;
     } else {
+      if (batch.uncombinedCounters) scan.openCodeUncombinedCounters = batch.uncombinedCounters;
       scan.checkpoint = batch.checkpoint;
       scan.done = batch.done;
       scan.partial ||= batch.partial;

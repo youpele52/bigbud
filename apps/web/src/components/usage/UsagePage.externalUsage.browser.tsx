@@ -352,7 +352,7 @@ describe("Usage provider source charts", () => {
       .toBeVisible();
     await expect
       .element(page.getByRole("region", { name: "Overview" }))
-      .not.toHaveTextContent("No local history records are available");
+      .not.toHaveTextContent("No local token total is available");
   });
 
   it("distinguishes empty coverage from a reported zero and requires consent before reads", async () => {
@@ -383,7 +383,7 @@ describe("Usage provider source charts", () => {
     mounted = await render(<UsagePage />);
     expect(getSummary).not.toHaveBeenCalled();
     await userEvent.click(page.getByRole("button", { name: "Show local history" }));
-    await expect.element(page.getByText(/No local history records are available/)).toBeVisible();
+    await expect.element(page.getByText(/No local token total is available/)).toBeVisible();
     expect(setEnabled).toHaveBeenCalledExactlyOnceWith(true);
     expect(getSummary).toHaveBeenCalledExactlyOnceWith("7d", false);
     expect(document.body.textContent).not.toContain("1,000");

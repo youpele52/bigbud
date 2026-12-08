@@ -1,7 +1,11 @@
+import { createCodexCheckpointCollector } from "./externalUsage.codexCheckpoints.ts";
+import { localFileCoverageDetail } from "./externalUsage.coverage.ts";
 import * as FS from "node:fs/promises";
 import type { Dirent } from "node:fs";
 
 import * as Path from "node:path";
+import { safeReadUsageFile } from "./externalUsage.sources.read.ts";
+import { uncombinedCountersFromRow } from "./externalUsage.counters.ts";
 import { orderClaudeEntries } from "./externalUsage.sources.order.ts";
 import { copilotCheckpointDelta, parseCopilotShutdownLine } from "./externalUsage.copilot.ts";
 import { parseCursorUsageLine } from "./externalUsage.cursor.ts";
@@ -38,7 +42,11 @@ function baseSummary(
   status: DesktopExternalUsageProviderSummary["status"],
   records: ReadonlyArray<ExternalUsageRecord>,
   detail: string,
+  uncombinedCounters?: DesktopExternalUsageProviderSummary["uncombinedCounters"],
 ): DesktopExternalUsageProviderSummary {
+  const latestCounters =
+    uncombinedCounters ??
+    records.toReversed().find((record) => record.uncombinedCounters?.length)?.uncombinedCounters;
   return {
     provider,
     status,
@@ -49,42 +57,8 @@ function baseSummary(
         ? { granularity: "response" as const }
         : {}),
     detail,
+    ...(latestCounters ? { uncombinedCounters: latestCounters } : {}),
   };
-}
-
-async function safeRead(filePath: string, root: string): Promise<string | null> {
-  try {
-    const before = await FS.lstat(filePath);
-    if (!before.isFile() || before.isSymbolicLink() || before.size > MAX_FILE_BYTES) return null;
-    const real = await FS.realpath(filePath);
-    if (!real.startsWith(`${root}${Path.sep}`)) return null;
-    const handle = await FS.open(real, "r");
-    try {
-      const opened = await handle.stat();
-      if (
-        !opened.isFile() ||
-        opened.dev !== before.dev ||
-        opened.ino !== before.ino ||
-        opened.size !== before.size
-      )
-        return null;
-      const data = Buffer.alloc(opened.size + 1);
-      let read = 0;
-      while (read < data.length) {
-        const result = await handle.read(data, read, data.length - read, read);
-        if (result.bytesRead === 0) break;
-        read += result.bytesRead;
-      }
-      const after = await handle.stat();
-      if (read !== opened.size || after.size !== opened.size || after.mtimeMs !== opened.mtimeMs)
-        return null;
-      return data.subarray(0, read).toString("utf8");
-    } finally {
-      await handle.close();
-    }
-  } catch {
-    return null;
-  }
 }
 
 async function scanJsonlRoot(
@@ -94,31 +68,39 @@ async function scanJsonlRoot(
   shouldContinue: () => boolean,
   requiredDirectory?: string,
   requiredFileName?: string,
-): Promise<{ records: ExternalUsageRecord[]; partial: boolean; detected: boolean }> {
+): Promise<{
+  records: ExternalUsageRecord[];
+  partial: boolean;
+  detected: boolean;
+  uncombinedCounters: DesktopExternalUsageProviderSummary["uncombinedCounters"];
+}> {
   let rootInfo;
   try {
     rootInfo = await FS.lstat(root);
   } catch {
-    return { records: [], partial: false, detected: false };
+    return { records: [], partial: false, detected: false, uncombinedCounters: undefined };
   }
   if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) {
-    return { records: [], partial: true, detected: true };
+    return { records: [], partial: true, detected: true, uncombinedCounters: undefined };
   }
   let canonicalRoot: string;
   try {
     canonicalRoot = await FS.realpath(root);
   } catch {
-    return { records: [], partial: true, detected: true };
+    return { records: [], partial: true, detected: true, uncombinedCounters: undefined };
   }
-  if (canonicalRoot !== root) return { records: [], partial: true, detected: true };
+  if (canonicalRoot !== root)
+    return { records: [], partial: true, detected: true, uncombinedCounters: undefined };
   const queue = [root];
   const seen = new Map<string, ExternalUsageRecord>();
+  const codexTotals = provider === "codex" ? createCodexCheckpointCollector() : undefined;
   let files = 0;
   let directories = 0;
   let bytes = 0;
   let malformed = 0;
   let partial = false;
   const ambiguous = new Set<string>();
+  let uncombinedCounters: DesktopExternalUsageProviderSummary["uncombinedCounters"];
   while (queue.length && shouldContinue()) {
     if (++directories > MAX_DIRECTORIES) {
       partial = true;
@@ -168,12 +150,13 @@ async function scanJsonlRoot(
         partial = true;
         continue;
       }
-      const text = await safeRead(full, canonicalRoot);
+      const text = await safeReadUsageFile(full, canonicalRoot);
       if (text === null) {
         partial = true;
         continue;
       }
       bytes += info.size;
+      codexTotals?.beginFile();
       let model: string | null = null;
       const sessionPath =
         provider === "copilot" ? Path.basename(Path.dirname(full)) : Path.relative(root, full);
@@ -201,8 +184,7 @@ async function scanJsonlRoot(
               : null;
           if (row.type === "turn_context" && typeof payload?.model === "string")
             model = payload.model;
-          // Cumulative-only token_count events are deliberately not mixed with request ledger records.
-          if (row.type === "event_msg" && payload?.type === "token_count") partial = true;
+          codexTotals?.observe(row, model);
         }
         const parsedRecords = reader(line, { model, sessionPath });
         const records = Array.isArray(parsedRecords)
@@ -210,6 +192,14 @@ async function scanJsonlRoot(
           : parsedRecords
             ? [parsedRecords]
             : [];
+        const recordCounters = records.find(
+          (record) => record.uncombinedCounters?.length,
+        )?.uncombinedCounters;
+        if (recordCounters?.length) uncombinedCounters = recordCounters;
+        else if (records.length === 0) {
+          const observedCounters = uncombinedCountersFromRow(provider, parsed);
+          if (observedCounters.length > 0) uncombinedCounters = observedCounters;
+        }
         if (records.length === 0 && typeof parsed === "object" && parsed !== null) {
           const row = parsed as Record<string, unknown>;
           const message =
@@ -241,23 +231,47 @@ async function scanJsonlRoot(
             copilotSnapshotEvents.set(record.id, record);
             const snapshotKey = record.model ?? "unknown";
             const previousSnapshot = copilotSnapshots.get(snapshotKey);
-            copilotSnapshots.set(snapshotKey, record);
-            record = copilotCheckpointDelta(record, previousSnapshot);
+            const delta = copilotCheckpointDelta(record, previousSnapshot);
+            if (!delta) {
+              partial = true;
+              continue;
+            }
+            record = delta;
+            copilotSnapshots.set(snapshotKey, sourceRecord);
           }
           const previous = seen.get(record.id);
           if (!previous) {
             seen.set(record.id, record);
           } else if (provider === "claude") {
+            const mergedInput = Math.max(previous.inputTokens, record.inputTokens);
+            const mergedOutput = Math.max(previous.outputTokens, record.outputTokens);
+            const mergedCacheRead = Math.max(previous.cacheReadTokens, record.cacheReadTokens);
+            const mergedCacheWrite = Math.max(previous.cacheWriteTokens, record.cacheWriteTokens);
+            const mergedTotal =
+              previous.reportedTokens === undefined && record.reportedTokens === undefined
+                ? undefined
+                : Math.max(previous.reportedTokens ?? 0, record.reportedTokens ?? 0);
+            const componentTotal = mergedInput + mergedOutput + mergedCacheRead + mergedCacheWrite;
+            const componentsConflict = mergedTotal !== undefined && componentTotal > mergedTotal;
+            const mergedTimestamp =
+              Date.parse(record.timestamp ?? "") >= Date.parse(previous.timestamp ?? "")
+                ? record.timestamp
+                : previous.timestamp;
             seen.set(record.id, {
               ...record,
-              timestamp:
-                Date.parse(record.timestamp) >= Date.parse(previous.timestamp)
-                  ? record.timestamp
-                  : previous.timestamp,
-              inputTokens: Math.max(previous.inputTokens, record.inputTokens),
-              outputTokens: Math.max(previous.outputTokens, record.outputTokens),
-              cacheReadTokens: Math.max(previous.cacheReadTokens, record.cacheReadTokens),
-              cacheWriteTokens: Math.max(previous.cacheWriteTokens, record.cacheWriteTokens),
+              timestamp: mergedTimestamp ?? null,
+              inputTokens: componentsConflict ? 0 : mergedInput,
+              outputTokens: componentsConflict ? 0 : mergedOutput,
+              cacheReadTokens: componentsConflict ? 0 : mergedCacheRead,
+              cacheWriteTokens: componentsConflict ? 0 : mergedCacheWrite,
+              ...(mergedTotal !== undefined
+                ? {
+                    reportedTokens: mergedTotal,
+                    unclassifiedTokens: componentsConflict
+                      ? mergedTotal
+                      : mergedTotal - componentTotal,
+                  }
+                : {}),
             });
           } else if (JSON.stringify(previous) !== JSON.stringify(record)) {
             partial = true;
@@ -266,10 +280,23 @@ async function scanJsonlRoot(
           }
         }
       }
+      codexTotals?.endFile();
       if (seen.size >= MAX_RECORDS) break;
     }
   }
-  return { records: [...seen.values()], partial: partial || malformed > 0, detected: true };
+  for (const record of codexTotals?.records() ?? []) {
+    if (seen.size >= MAX_RECORDS || !shouldContinue()) {
+      partial = true;
+      break;
+    }
+    if (!seen.has(record.id)) seen.set(record.id, record);
+  }
+  return {
+    records: [...seen.values()],
+    partial: partial || malformed > 0 || Boolean(codexTotals?.partial),
+    detected: true,
+    uncombinedCounters,
+  };
 }
 
 export async function readExternalUsageSources(
@@ -334,23 +361,8 @@ export async function readExternalUsageSources(
             ? "available"
             : "no-data",
       source.records,
-      !source.detected
-        ? "Local source not detected."
-        : source.partial
-          ? provider === "codex"
-            ? "Stable response-ledger records only; cumulative token_count snapshots are excluded."
-            : provider === "cursor"
-              ? "Some local transcript counters were skipped; account and team sources are excluded."
-              : "Some local usage records were skipped or could not be normalized."
-          : source.records.length || provider === "muse"
-            ? provider === "copilot"
-              ? "Persisted session-shutdown totals only; active or unclosed sessions are not covered."
-              : provider === "cursor"
-                ? "Local agent-transcript token counters only; account and team reporting are excluded."
-                : provider === "muse"
-                  ? "Default ~/.muse/sessions source only; custom homes are not covered."
-                  : "Read from local provider session usage records."
-            : "Local source detected; no usage records were available.",
+      localFileCoverageDetail(provider, source.detected, source.partial, source.records.length),
+      source.uncombinedCounters,
     );
   });
   return {

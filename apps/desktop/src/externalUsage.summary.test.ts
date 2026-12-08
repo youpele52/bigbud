@@ -88,6 +88,94 @@ describe("external Usage summary", () => {
     ).toBe(45);
   });
 
+  it("reconciles authoritative totals, classified token mix, splits, and undated aggregates", () => {
+    const summary = buildExternalUsageSummary({
+      records: [
+        {
+          id: "total-only",
+          timestamp: "2026-12-01T10:00:00.000Z",
+          provider: "pi",
+          model: "pi-model",
+          inputTokens: 5,
+          outputTokens: 2,
+          cacheReadTokens: 1,
+          cacheWriteTokens: 0,
+          reportedTokens: 20,
+          unclassifiedTokens: 12,
+        },
+        {
+          id: "undated-total",
+          timestamp: null,
+          provider: "copilot",
+          model: "copilot-model",
+          inputTokens: 0,
+          outputTokens: 0,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          reportedTokens: 4,
+          unclassifiedTokens: 4,
+          granularity: "aggregate",
+        },
+      ],
+      providers: [],
+      range: "all",
+      generatedAt: new Date("2026-12-02T00:00:00.000Z"),
+      partial: false,
+    });
+    expect(summary.summary.totals).toMatchObject({ usedTokens: 24 });
+    expect(summary.summary.totals.tokenMix).toEqual({
+      inputTokens: 5,
+      cacheReadTokens: 1,
+      cacheWriteTokens: 0,
+      outputTokens: 2,
+      unclassifiedTokens: 16,
+    });
+    expect(
+      summary.summary.providers.map(({ usedTokens }) => usedTokens).reduce((a, b) => a + b),
+    ).toBe(24);
+    expect(summary.summary.buckets.reduce((sum, bucket) => sum + bucket.usedTokens, 0)).toBe(20);
+  });
+
+  it("rejects future-dated aggregate snapshots without blocking undated All totals", () => {
+    const summary = buildExternalUsageSummary({
+      records: [
+        {
+          id: "future-aggregate",
+          timestamp: "2026-12-03T00:00:00.000Z",
+          granularity: "aggregate",
+          provider: "copilot",
+          model: "future-model",
+          inputTokens: 0,
+          outputTokens: 0,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          reportedTokens: 50,
+          unclassifiedTokens: 50,
+        },
+        {
+          id: "undated-aggregate",
+          timestamp: null,
+          granularity: "aggregate",
+          provider: "pi",
+          model: "undated-model",
+          inputTokens: 0,
+          outputTokens: 0,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          reportedTokens: 7,
+          unclassifiedTokens: 7,
+        },
+      ],
+      providers: [],
+      range: "all",
+      generatedAt: new Date("2026-12-02T00:00:00.000Z"),
+      partial: false,
+    });
+    expect(summary.summary.totals.usedTokens).toBe(7);
+    expect(summary.summary.buckets).toEqual([]);
+    expect(summary.summary.providers.map(({ id }) => id)).toEqual(["pi"]);
+  });
+
   it("keeps aggregate intervals whole at the selected range boundary", () => {
     const summary = buildExternalUsageSummary({
       records: [

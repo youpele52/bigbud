@@ -16,6 +16,7 @@ interface UsageAggregate {
   reasoningOutputTokens: number;
   turnCount: number;
   responseCount: number;
+  unclassifiedTokens: number;
 }
 
 const emptyAggregate = (): UsageAggregate => ({
@@ -28,6 +29,7 @@ const emptyAggregate = (): UsageAggregate => ({
   reasoningOutputTokens: 0,
   turnCount: 0,
   responseCount: 0,
+  unclassifiedTokens: 0,
 });
 
 function rangeStart(range: ServerUsageRange, now: Date): number | null {
@@ -54,7 +56,8 @@ function bucketStart(timestamp: string, range: ServerUsageRange): string {
 
 function addRecord(aggregate: UsageAggregate, record: ExternalUsageRecord): boolean {
   const cachedInputTokens = record.cacheReadTokens + record.cacheWriteTokens;
-  const usedTokens = record.inputTokens + record.outputTokens + cachedInputTokens;
+  const usedTokens =
+    record.reportedTokens ?? record.inputTokens + record.outputTokens + cachedInputTokens;
   const next = [
     aggregate.usedTokens + usedTokens,
     aggregate.inputTokens + record.inputTokens,
@@ -62,6 +65,7 @@ function addRecord(aggregate: UsageAggregate, record: ExternalUsageRecord): bool
     aggregate.cacheReadTokens + record.cacheReadTokens,
     aggregate.cacheWriteTokens + record.cacheWriteTokens,
     aggregate.outputTokens + record.outputTokens,
+    aggregate.unclassifiedTokens + (record.unclassifiedTokens ?? 0),
   ];
   if (next.some((value) => !Number.isSafeInteger(value))) return false;
   aggregate.usedTokens = next[0]!;
@@ -70,6 +74,7 @@ function addRecord(aggregate: UsageAggregate, record: ExternalUsageRecord): bool
   aggregate.cacheReadTokens = next[3]!;
   aggregate.cacheWriteTokens = next[4]!;
   aggregate.outputTokens = next[5]!;
+  aggregate.unclassifiedTokens = next[6]!;
   if (record.granularity !== "aggregate") aggregate.responseCount += 1;
   return true;
 }
@@ -133,18 +138,20 @@ export function buildExternalUsageSummary(input: {
   let partial = input.partial;
 
   for (const record of input.records) {
-    const timestamp = Date.parse(record.timestamp);
-    if (!Number.isFinite(timestamp) || timestamp > input.generatedAt.getTime()) {
-      partial = true;
-      continue;
-    }
+    const timestamp = record.timestamp === null ? Number.NaN : Date.parse(record.timestamp);
     if (record.granularity === "aggregate") {
-      if (start !== null) {
+      if (
+        start !== null ||
+        (Number.isFinite(timestamp) && timestamp > input.generatedAt.getTime())
+      ) {
         partial = true;
         continue;
       }
+    } else if (!Number.isFinite(timestamp) || timestamp > input.generatedAt.getTime()) {
+      partial = true;
+      continue;
     }
-    if (start !== null && timestamp < start) continue;
+    if (record.granularity !== "aggregate" && start !== null && timestamp < start) continue;
     let bucketTimestamp = timestamp;
     if (record.granularity !== "aggregate" && record.periodStart) {
       const periodStart = Date.parse(record.periodStart);
@@ -167,6 +174,7 @@ export function buildExternalUsageSummary(input: {
       bucketTimestamp = timestamp - 1;
     }
     const usedTokens =
+      record.reportedTokens ??
       record.inputTokens + record.outputTokens + record.cacheReadTokens + record.cacheWriteTokens;
     if (!Number.isSafeInteger(usedTokens)) {
       partial = true;
@@ -247,7 +255,7 @@ export function buildExternalUsageSummary(input: {
     cacheReadTokens: totals.cacheReadTokens,
     cacheWriteTokens: totals.cacheWriteTokens,
     outputTokens: totals.outputTokens,
-    unclassifiedTokens: 0,
+    unclassifiedTokens: totals.unclassifiedTokens,
   };
   const favoriteProvider = providerEntries[0] ?? null;
   const favoriteModel = modelEntries[0] ?? null;

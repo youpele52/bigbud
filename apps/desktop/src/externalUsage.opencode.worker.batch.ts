@@ -1,3 +1,4 @@
+import { uncombinedCountersFromUsage } from "./externalUsage.counters.ts";
 import { DatabaseSync } from "node:sqlite";
 import { parentPort } from "node:worker_threads";
 import { parseOpenCodeUsageRecord, type ExternalUsageRecord } from "./externalUsage.parse.ts";
@@ -13,6 +14,7 @@ export interface OpenCodeBatchInput {
 }
 export interface OpenCodeBatchOutput {
   readonly records: ReadonlyArray<ExternalUsageRecord>;
+  readonly uncombinedCounters?: NonNullable<ExternalUsageRecord["uncombinedCounters"]>;
   readonly nextTableIndex: number;
   readonly cursorRowid: number | null;
   readonly cursorCreated: number | null;
@@ -173,6 +175,7 @@ export function readOpenCodeUsageDatabaseBatch(
         ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY ${timestampIndex ? "time_created DESC, " : ""}rowid DESC LIMIT ${batchSize}`)
       .iterate(...values);
     const records: ExternalUsageRecord[] = [];
+    let uncombinedCounters: ExternalUsageRecord["uncombinedCounters"];
     let partial = false;
     let cursorRowid = input.cursorRowid;
     let cursorCreated = input.cursorCreated;
@@ -200,13 +203,33 @@ export function readOpenCodeUsageDatabaseBatch(
         ...(typeof row.created === "number" ? { created: row.created } : {}),
       });
       if (!record) {
-        const parsed = value as { role?: unknown } | null;
-        if (parsed?.role === "user" || parsed?.role === "system") continue;
+        const parsed = value as {
+          role?: unknown;
+          tokens?: Record<string, unknown>;
+          time?: { created?: unknown };
+        } | null;
+        if (parsed?.role !== "assistant") continue;
+        const created = parsed.time?.created ?? row.created;
+        if (
+          parsed.tokens &&
+          typeof parsed.tokens === "object" &&
+          (start === null ||
+            (typeof created === "number" && created >= start && created <= input.generatedAtMs))
+        ) {
+          const counters = uncombinedCountersFromUsage(parsed.tokens);
+          if (counters.length) uncombinedCounters = counters;
+        }
         partial = true;
         continue;
       }
-      const timestamp = Date.parse(record.timestamp);
-      if (timestamp > input.generatedAtMs || (start !== null && timestamp < start)) continue;
+      const timestamp = record.timestamp === null ? Number.NaN : Date.parse(record.timestamp);
+      if (
+        !Number.isFinite(timestamp) ||
+        timestamp > input.generatedAtMs ||
+        (start !== null && timestamp < start)
+      )
+        continue;
+      if (record.uncombinedCounters?.length) uncombinedCounters = record.uncombinedCounters;
       records.push(record);
     }
     db.exec("COMMIT");
@@ -214,6 +237,7 @@ export function readOpenCodeUsageDatabaseBatch(
     const nextTableIndex = tableDone ? input.tableIndex + 1 : input.tableIndex;
     return {
       records,
+      ...(uncombinedCounters ? { uncombinedCounters } : {}),
       nextTableIndex,
       cursorRowid: tableDone ? null : cursorRowid,
       cursorCreated: tableDone ? null : cursorCreated,

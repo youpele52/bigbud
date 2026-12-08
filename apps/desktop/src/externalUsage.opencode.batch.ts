@@ -26,6 +26,7 @@ export interface OpenCodeBatchCheckpoint {
 }
 
 export interface OpenCodeUsageBatchResult {
+  readonly uncombinedCounters?: NonNullable<ExternalUsageRecord["uncombinedCounters"]>;
   readonly records: ReadonlyArray<ExternalUsageRecord>;
   readonly checkpoint: OpenCodeBatchCheckpoint | null;
   readonly done: boolean;
@@ -246,6 +247,7 @@ export async function readOpenCodeUsageBatch(
       };
   return {
     records: worker.records,
+    ...(worker.uncombinedCounters ? { uncombinedCounters: worker.uncombinedCounters } : {}),
     checkpoint: next,
     done,
     detected: inventory.detected || worker.detected,

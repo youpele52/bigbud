@@ -144,6 +144,43 @@ describe("compact provider-only Usage", () => {
     expect(getUsageSummary).toHaveBeenCalledOnce();
   });
 
+  it("explains reported totals and keeps uncombined native counters in collapsed coverage", async () => {
+    const bridge = window.desktopBridge!;
+    window.desktopBridge = {
+      ...bridge,
+      externalUsage: {
+        ...bridge.externalUsage!,
+        getSummary: async () => ({
+          ...providerResponse,
+          providers: [
+            {
+              provider: "cursor",
+              status: "partial",
+              responseCount: 1,
+              detail: "Local assistant replies with token counters.",
+              uncombinedCounters: [
+                { field: "input_tokens", value: 120 },
+                { field: "cached_tokens", value: 40 },
+              ],
+            },
+          ],
+        }),
+      },
+    };
+    mounted = await render(<UsagePanel visible />);
+    await userEvent.click(page.getByRole("button", { name: "Show local history" }));
+    await expect
+      .element(page.getByText("Tokens are shown as reported. Providers count them differently."))
+      .toBeVisible();
+    const raw = page.getByText(/Observed counters, not added together/);
+    await expect.element(raw).not.toBeVisible();
+    await userEvent.click(page.getByText("Coverage details"));
+    await expect.element(raw).toHaveTextContent("input_tokens: 120, cached_tokens: 40");
+    await expect.element(page.getByText(/only non-overlapping counters are added/)).toBeVisible();
+    await userEvent.click(page.getByRole("button", { name: "Show bigbud usage" }));
+    await expect.element(raw).not.toBeInTheDocument();
+  });
+
   it("keeps aggregate-only provider totals without falling back to the internal panel", async () => {
     const bridge = window.desktopBridge!;
     window.desktopBridge = {
@@ -213,7 +250,7 @@ describe("compact provider-only Usage", () => {
     mounted = await render(<UsagePanel visible />);
     expect(getSummary).not.toHaveBeenCalled();
     await userEvent.click(page.getByRole("button", { name: "Show local history" }));
-    await expect.element(page.getByText(/No local history records are available/)).toBeVisible();
+    await expect.element(page.getByText(/No local token total is available/)).toBeVisible();
     expect(setEnabled).toHaveBeenCalledExactlyOnceWith(true);
     expect(getSummary).toHaveBeenCalledExactlyOnceWith("24h", false);
     await expect

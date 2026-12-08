@@ -30,14 +30,12 @@ const SUPPORTED_LOCAL_USAGE_PROVIDERS = new Set<DesktopExternalUsageProviderSumm
 const PROVIDER_COVERAGE_DETAILS: Partial<
   Record<DesktopExternalUsageProviderSummary["provider"], string>
 > = {
-  codex: "Stable response-ledger records only; cumulative token_count snapshots are excluded.",
-  copilot:
-    "Only persisted local session shutdown metrics are included; active and unclosed sessions are unavailable.",
-  cursor:
-    "Only transcript records with explicit token counters are included; account and team reporting are excluded.",
-  muse: "Default ~/.muse/sessions source only; custom homes are not covered.",
+  codex: "No local response records found.",
+  copilot: "No completed local session totals found.",
+  cursor: "No local reply counters found; account and team activity is excluded.",
+  muse: "No usage found in the default Muse sessions folder.",
   devin: "Devin ACUs are not tokens and are not converted.",
-  cliProxy: "Shared-proxy queues are excluded.",
+  cliProxy: "Shared proxy queues are not read.",
 };
 
 export function mergeInstalledExternalProviders(
