@@ -1,16 +1,16 @@
-import { randomUUID } from "node:crypto";
-
 import type {
   TransferPublished,
   TransferSnapshot,
   TransferWarning,
 } from "@bigbud/contracts/transfer/transfer.schema.ts";
-import type { RemoteAgentTransferFrame } from "../remote-agent/remoteAgentProtocol.transfer.ts";
+import type { TransferEntry } from "../remote-agent/remoteAgentProtocol.transfer.ts";
 import type { TransferJobEvent } from "./transferJob.state.ts";
 import { TransferExecutionActiveFiles } from "./transferExecution.activeFiles.ts";
+import { requestControl, requestStatus } from "./transferExecution.control.ts";
+export { requestControl };
 import { TransferEntryWarnings } from "./transferExecution.warnings.ts";
 import { sample } from "./transferExecution.progress.ts";
-import { mergeSourceEndpoints, toPublished } from "./transferExecution.paths.ts";
+import * as transferExecutionPaths from "./transferExecution.paths.ts";
 import { relayTransfer } from "./transferRelay.ts";
 import {
   openTransferReceiver,
@@ -65,17 +65,12 @@ export interface TransferExecutionOptions {
   };
 }
 
-const TRANSFER_REQUEST_TIMEOUT_MS = 30_000;
-const TRANSFER_COMMIT_TIMEOUT_MS = 5 * 60_000;
 const idBytes = (id: string) => Buffer.from(id, "hex");
-const requestTimeout = (timeoutMs = TRANSFER_REQUEST_TIMEOUT_MS) => AbortSignal.timeout(timeoutMs);
-const matchesTransferId = (actual: Uint8Array, expected: Uint8Array) =>
-  Buffer.from(actual).equals(Buffer.from(expected));
 const decode = (value: Uint8Array) => Buffer.from(value).toString("utf8");
 
 export async function runTransferExecution(options: TransferExecutionOptions): Promise<void> {
   const { spec, callbacks } = options;
-  const source = mergeSourceEndpoints(spec.sources);
+  const source = transferExecutionPaths.mergeSourceEndpoints(spec.sources);
   const destination = spec.destination;
   if (source.kind === "workspace" && destination.kind === "workspace") {
     throw new Error("Remote-to-remote transfers are not supported.");
@@ -116,6 +111,7 @@ export async function runTransferExecution(options: TransferExecutionOptions): P
         receiver,
         transferId,
         destinationRoot,
+        options.initialSnapshot?.published ?? [],
         options.initialSnapshot?.warnings ?? [],
         callbacks,
       ))
@@ -149,6 +145,8 @@ export async function runTransferExecution(options: TransferExecutionOptions): P
       options.initialSnapshot?.activeFiles ?? [],
     );
     const sourcePaths = new Map<number, string>();
+    const sourceKinds = new Map<number, "file" | "directory">();
+    const sourceEntries = new Map<number, TransferEntry>();
     const entryWarnings = new TransferEntryWarnings(initial?.warnings);
     await relayTransfer({
       transferId,
@@ -158,7 +156,12 @@ export async function runTransferExecution(options: TransferExecutionOptions): P
       stopAfterSettled: true,
       literalOnly: spec.literalOnly === true || spec.kind === "browserUpload",
       onManifestEntries: (entries) => {
-        for (const entry of entries) sourcePaths.set(entry.index, decode(entry.relativePath));
+        for (const entry of entries) {
+          sourcePaths.set(entry.index, decode(entry.relativePath));
+          sourceEntries.set(entry.index, entry);
+          if (entry.kind === 1) sourceKinds.set(entry.index, "file");
+          else if (entry.kind === 2) sourceKinds.set(entry.index, "directory");
+        }
       },
       onFileStarted: async (index, entry, resumeFrom) => {
         activeFiles.start(index, entry, resumeFrom);
@@ -208,6 +211,8 @@ export async function runTransferExecution(options: TransferExecutionOptions): P
       transferId,
       destinationRoot,
       sourcePaths,
+      sourceKinds,
+      sourceEntries,
       warnings,
       callbacks,
     );
@@ -239,6 +244,7 @@ async function reconcileBeforeRelay(
   receiver: TransferAgentLane,
   transferId: Uint8Array,
   destinationRoot: string,
+  previouslyPublished: ReadonlyArray<TransferPublished>,
   warnings: ReadonlyArray<TransferWarning>,
   callbacks: TransferExecutionCallbacks,
 ): Promise<boolean> {
@@ -255,7 +261,10 @@ async function reconcileBeforeRelay(
     const response = await requestControl(receiver, transferId, 3);
     if (!response.value.errorCode) {
       await callbacks.publish(
-        toPublished(response, destinationRoot, new Map()),
+        transferExecutionPaths.preservePublishedMetadata(
+          transferExecutionPaths.toPublished(response, destinationRoot, new Map()),
+          previouslyPublished,
+        ),
         hasWarnings,
         warnings,
       );
@@ -275,6 +284,8 @@ async function commitWithReconciliation(
   transferId: Uint8Array,
   destinationRoot: string,
   sourcePaths: ReadonlyMap<number, string>,
+  sourceKinds: ReadonlyMap<number, "file" | "directory">,
+  sourceEntries: ReadonlyMap<number, TransferEntry>,
   warnings: ReadonlyArray<TransferWarning>,
   callbacks: TransferExecutionCallbacks,
 ): Promise<void> {
@@ -284,7 +295,13 @@ async function commitWithReconciliation(
     if (response.value.errorCode)
       throw new Error(response.value.errorMessage || response.value.errorCode);
     await callbacks.publish(
-      toPublished(response, destinationRoot, sourcePaths),
+      transferExecutionPaths.toPublished(
+        response,
+        destinationRoot,
+        sourcePaths,
+        sourceKinds,
+        sourceEntries,
+      ),
       hasWarnings,
       warnings,
     );
@@ -313,7 +330,13 @@ async function commitWithReconciliation(
       if (committed.value.errorCode)
         throw new Error(committed.value.errorMessage || committed.value.errorCode);
       await callbacks.publish(
-        toPublished(committed, destinationRoot, sourcePaths),
+        transferExecutionPaths.toPublished(
+          committed,
+          destinationRoot,
+          sourcePaths,
+          sourceKinds,
+          sourceEntries,
+        ),
         hasWarnings,
         warnings,
       );
@@ -331,7 +354,13 @@ async function commitWithReconciliation(
     if (response.value.errorCode)
       throw new Error(response.value.errorMessage || response.value.errorCode);
     await callbacks.publish(
-      toPublished(response, destinationRoot, sourcePaths),
+      transferExecutionPaths.toPublished(
+        response,
+        destinationRoot,
+        sourcePaths,
+        sourceKinds,
+        sourceEntries,
+      ),
       hasWarnings,
       warnings,
     );
@@ -339,48 +368,4 @@ async function commitWithReconciliation(
   } catch {
     await callbacks.transition({ type: "commitOutcomeUnknown" });
   }
-}
-
-async function requestStatus(receiver: TransferAgentLane, transferId: Uint8Array) {
-  const requestId = randomUUID();
-  const frame: RemoteAgentTransferFrame = {
-    type: "transferStatusRequest",
-    value: { requestId, transferId },
-  };
-  const response = await receiver.request(
-    frame,
-    (candidate) =>
-      candidate.type === "transferStatusResponse" && candidate.value.requestId === requestId,
-    requestTimeout(),
-  );
-  if (response.type !== "transferStatusResponse")
-    throw new Error("Invalid transfer status response.");
-  if (!matchesTransferId(response.value.transferId, transferId)) {
-    throw new Error("Transfer status response ID does not match the request.");
-  }
-  return response;
-}
-
-export async function requestControl(
-  lane: TransferAgentLane,
-  transferId: Uint8Array,
-  action: number,
-): Promise<Extract<RemoteAgentTransferFrame, { type: "transferControlResponse" }>> {
-  const requestId = randomUUID();
-  const frame: RemoteAgentTransferFrame = {
-    type: "transferControlRequest",
-    value: { requestId, transferId, action },
-  };
-  const response = await lane.request(
-    frame,
-    (candidate) =>
-      candidate.type === "transferControlResponse" && candidate.value.requestId === requestId,
-    requestTimeout(action === 3 ? TRANSFER_COMMIT_TIMEOUT_MS : TRANSFER_REQUEST_TIMEOUT_MS),
-  );
-  if (response.type !== "transferControlResponse")
-    throw new Error("Invalid transfer control response.");
-  if (!matchesTransferId(response.value.transferId, transferId)) {
-    throw new Error("Transfer control response ID does not match the request.");
-  }
-  return response;
 }

@@ -133,19 +133,28 @@ describe("UsageSubscriptionLimits", () => {
     expect(api.refreshUsageLimits).toHaveBeenCalledTimes(2);
   });
 
-  it("reports manual per-reader results without masking partial success", async () => {
+  it("puts manual refresh notices in the card footer without routine success labels", async () => {
     api.refreshUsageLimits.mockResolvedValueOnce({
       providers: [],
       outcomes: [
         { provider: "codex", status: "fresh" },
         { provider: "cursor", status: "cached" },
+        { provider: "muse", status: "unavailable" },
         { provider: "claudeAgent", status: "timed-out" },
       ],
     });
     await renderLimits(status("available"));
     await page.getByRole("button", { name: "Refresh subscription limits" }).click();
     const results = page.getByRole("list", { name: "Subscription refresh results" });
-    await expect.element(results).toHaveTextContent("Codex: Updated");
+    await expect.element(results).not.toHaveTextContent("Codex: Updated");
+    await expect.element(results).toHaveTextContent("Muse Code: Allowance unavailable");
+    const provider = page.getByRole("region", { name: "Claude subscription limits" }).element();
+    expect(results.element().closest('[data-slot="card"]')).toBe(
+      provider.closest('[data-slot="card"]'),
+    );
+    expect(
+      provider.compareDocumentPosition(results.element()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     await expect.element(results).toHaveTextContent("Cursor: Cached values");
     await expect.element(results).toHaveTextContent("Refresh timed out");
     await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
@@ -193,7 +202,9 @@ describe("UsageSubscriptionLimits", () => {
     };
     await renderLimits(status("pending"), ready);
     await expect.element(page.getByRole("progressbar", { name: "Weekly limit" })).toBeVisible();
-    const loader = page.getByRole("status");
+    const loader = page
+      .getByRole("region", { name: "Claude subscription limits" })
+      .getByRole("status");
     await expect.element(loader).toHaveTextContent("Checking Claude subscription limits");
     const bounds = loader.element().getBoundingClientRect();
     expect(bounds.height).toBeGreaterThanOrEqual(160);

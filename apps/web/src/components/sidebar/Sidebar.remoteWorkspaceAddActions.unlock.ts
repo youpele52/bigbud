@@ -3,17 +3,15 @@ import { useCallback, useRef, useState, type Dispatch, type SetStateAction } fro
 import { presentSshErrorMessage } from "../remote/SshSignIn.logic";
 import { describeSshTargetNow } from "../remote/SshTargetLine.target";
 import { toastManager } from "../ui/toast";
-import { readNativeApi } from "../../rpc/nativeApi";
 import type {
   SshErrorDetails,
   SshErrorInfo,
 } from "@bigbud/contracts/server/server.sshErrorDetails";
-import { submitSshAuthentication } from "../../lib/ssh.auth";
+import { cancelSshHostTrust, submitSshAuthentication } from "../../lib/ssh.auth";
 import { readSshErrorInfo } from "../../lib/ssh.errorInfo";
 import {
   getSshAuthPrompt,
   getSshAuthFailureToastTitle,
-  getSshHostTrustChallenge,
   sshAuthModeNeedsSecret,
   type SshAuthMode,
 } from "../../lib/ssh";
@@ -81,18 +79,26 @@ export function useRemoteWorkspaceUnlock({
     [setDialogError],
   );
 
+  /**
+   * The keyboard-interactive login was refused because the host key must be confirmed first:
+   * the prompt switches to host trust and keeps the pending continuation. Returns whether it did.
+   */
+  const requireHostTrust = useCallback(
+    (cause: unknown) => {
+      const message = cause instanceof Error ? cause.message : "";
+      return request(message, continuationRef.current ?? undefined, readSshErrorInfo(cause));
+    },
+    [request],
+  );
+
   const close = useCallback(() => {
     if (isUnlocking) return;
-    const challenge = mode === "host-trust" ? getSshHostTrustChallenge(keyPath, details) : null;
-    if (challenge?.challengeId.startsWith("rust-dev-jump:")) {
-      void readNativeApi()
-        ?.server.trustSshHost({
-          executionTargetId: createRemoteWorkspaceExecutionTargetId(draft),
-          challengeId: challenge.challengeId,
-          cancel: true,
-        })
-        .catch(() => undefined);
-    }
+    cancelSshHostTrust({
+      executionTargetId: createRemoteWorkspaceExecutionTargetId(draft),
+      mode,
+      promptLabel: keyPath,
+      promptDetails: details,
+    });
     dismiss();
   }, [details, dismiss, draft, isUnlocking, keyPath, mode]);
 
@@ -183,6 +189,7 @@ export function useRemoteWorkspaceUnlock({
     error,
     isUnlocking,
     request,
+    requireHostTrust,
     close,
     dismiss,
     reset,

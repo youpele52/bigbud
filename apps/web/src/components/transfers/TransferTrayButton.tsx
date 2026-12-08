@@ -37,7 +37,11 @@ function TransferIcon({ active }: { active: boolean }) {
     <HugeiconsIcon
       icon={ArrowDataTransferVerticalIcon}
       aria-hidden="true"
-      className={`size-4 text-info [&>path:last-of-type]:stroke-destructive ${active ? "motion-safe:animate-breathe drop-shadow-[0_0_2px_var(--info)]" : ""}`}
+      className={
+        active
+          ? "size-4 text-info [&>path:last-of-type]:stroke-destructive motion-safe:animate-breathe drop-shadow-[0_0_2px_var(--info)]"
+          : "size-4"
+      }
     />
   );
 }
@@ -106,7 +110,12 @@ export function HeaderTransferTray({
             }
           />
         )}
-        <PopoverPopup anchor={anchor} finalFocus={anchor} align="end" className="w-80 p-0">
+        <PopoverPopup
+          anchor={anchor}
+          finalFocus={anchor}
+          align="end"
+          className="w-80 border-0 bg-transparent p-0 shadow-none before:hidden [&>[data-slot=popover-viewport]]:overflow-visible [&>[data-slot=popover-viewport]]:p-0"
+        >
           <TransferPanel onClose={() => setOpen(false)} />
         </PopoverPopup>
       </Popover>

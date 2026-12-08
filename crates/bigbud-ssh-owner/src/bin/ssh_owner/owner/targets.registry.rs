@@ -2,8 +2,9 @@
 //!
 //! Resolution is pure filesystem/config work: the first descriptor for a target
 //! validates and caches its transport, later requests must match the descriptor
-//! digest and generation, and the one pinned fixture target is cached the same
-//! way. No socket is opened here.
+//! digest and generation (an idle target may be rebuilt for a changed digest,
+//! `targets.registry.rebuild`), and the one pinned fixture target is cached the
+//! same way. No socket is opened here.
 
 use super::super::reconnect::ReconnectAdmission;
 use super::super::{RunResult, Token};
@@ -384,3 +385,6 @@ fn production_transport(
     let _ = (descriptor, authority);
     Ok(transport)
 }
+
+#[path = "targets.registry.rebuild.rs"]
+mod rebuild;

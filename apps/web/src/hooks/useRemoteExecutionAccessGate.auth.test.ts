@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useRemoteAccessStore } from "../stores/remoteAccess/remoteAccess.store";
-import { submitRemoteExecutionAuth } from "./useRemoteExecutionAccessGate.auth";
+import { isSshHostTrustFailure } from "../components/remote/SshKeyboardInteractiveDialog.logic";
+import {
+  cancelRemoteExecutionHostTrust,
+  submitRemoteExecutionAuth,
+  switchRemoteExecutionAuthToHostTrust,
+} from "./useRemoteExecutionAccessGate.auth";
 
 const api = vi.hoisted(() => ({
   server: {
@@ -97,5 +102,65 @@ describe("remote access authentication continuation", () => {
     expect(api.server.trustSshHost).not.toHaveBeenCalled();
     expect(api.server.unlockSshPassword).not.toHaveBeenCalled();
     expect(onVerified).not.toHaveBeenCalled();
+  });
+
+  it("a password login refused for an untrusted key goes trust, verify, then password", async () => {
+    useRemoteAccessStore.getState().setAuthPrompt("password", "box");
+    const hostTrust = { ...challenge, challengeId: "rust-owner:1" };
+    const refusal = Object.assign(
+      new Error("SSH host trust is required for this SSH host. Verify the server fingerprint."),
+      { ssh: { reason: "auth-required", authMode: "host-trust", details: { target, hostTrust } } },
+    );
+    expect(isSshHostTrustFailure(refusal)).toBe(true);
+    expect(isSshHostTrustFailure(new Error("SSH login failed."))).toBe(false);
+    expect(switchRemoteExecutionAuthToHostTrust(refusal)).toBe(true);
+    expect(useRemoteAccessStore.getState()).toMatchObject({
+      isAuthDialogOpen: true,
+      authMode: "host-trust",
+      authPromptDetails: { hostTrust },
+    });
+    // Approval re-runs verify, which now asks for the password: the same action continues.
+    api.server.verifyExecutionTarget.mockRejectedValueOnce(
+      Object.assign(new Error("SSH password is required for this SSH host."), {
+        ssh: { reason: "auth-required", authMode: "password", details: { target } },
+      }),
+    );
+    await submitRemoteExecutionAuth(vi.fn());
+    expect(api.server.trustSshHost).toHaveBeenCalledWith({
+      executionTargetId: target,
+      challengeId: "rust-owner:1",
+    });
+    expect(useRemoteAccessStore.getState()).toMatchObject({
+      isAuthDialogOpen: true,
+      authMode: "password",
+    });
+    expect(onVerified).not.toHaveBeenCalled();
+  });
+
+  it("never switches without a pending action or for another refusal", () => {
+    expect(switchRemoteExecutionAuthToHostTrust(new Error("SSH login failed."))).toBe(false);
+    useRemoteAccessStore.getState().clearAuthDialog();
+    const refusal = Object.assign(new Error("trust"), {
+      ssh: { reason: "auth-required", authMode: "host-trust", details: { hostTrust: challenge } },
+    });
+    expect(switchRemoteExecutionAuthToHostTrust(refusal)).toBe(false);
+  });
+
+  it("dismissing gives an owner host-key challenge back, never another prompt's", () => {
+    api.server.trustSshHost.mockResolvedValue({ message: "SSH host trust request canceled." });
+    // A legacy message-only challenge is not owner-held: nothing to give back.
+    cancelRemoteExecutionHostTrust();
+    expect(api.server.trustSshHost).not.toHaveBeenCalled();
+    const hostTrust = { ...challenge, challengeId: "rust-owner:1" };
+    useRemoteAccessStore.getState().setAuthPrompt("host-trust", "box", { target, hostTrust });
+    cancelRemoteExecutionHostTrust();
+    expect(api.server.trustSshHost).toHaveBeenCalledExactlyOnceWith({
+      executionTargetId: target,
+      challengeId: "rust-owner:1",
+      cancel: true,
+    });
+    useRemoteAccessStore.getState().setAuthPrompt("password", "box", { target, hostTrust });
+    cancelRemoteExecutionHostTrust();
+    expect(api.server.trustSshHost).toHaveBeenCalledOnce();
   });
 });

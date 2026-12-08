@@ -41,7 +41,29 @@ describe("compact link handoff handling", () => {
     expect(openFile).not.toHaveBeenCalled();
     resolveNavigation();
     await handling;
-    expect(openFile).toHaveBeenCalledWith("/compact/worktree/src/index.ts:4", "/compact/worktree");
+    expect(openFile).toHaveBeenCalledWith(
+      "/compact/worktree/src/index.ts:4",
+      "/compact/worktree",
+      "file",
+    );
+  });
+
+  it("routes explicit folder links as directories", async () => {
+    const openFile = vi.fn();
+    await handleCompactLinkHandoff({
+      action: { ...action, href: "docs/" },
+      navigateToThread: async () => undefined,
+      workspaceRoot: () => "/compact/worktree",
+      isCurrent: () => true,
+      openFile,
+      openBrowser: vi.fn(),
+    });
+
+    expect(openFile).toHaveBeenCalledExactlyOnceWith(
+      "/compact/worktree/docs/",
+      "/compact/worktree",
+      "directory",
+    );
   });
 
   it("uses the compact workspace root over a fallback root", () => {

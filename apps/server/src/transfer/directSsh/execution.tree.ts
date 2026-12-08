@@ -25,6 +25,14 @@ export interface DirectSshLocalTree {
   }>;
 }
 
+export function directSshSizeMetadata(
+  sizes: ReadonlyMap<string, number | undefined>,
+  rootPath: string,
+): { readonly sizeBytes?: number } {
+  const sizeBytes = sizes.get(rootPath);
+  return sizeBytes === undefined ? {} : { sizeBytes };
+}
+
 /** Walks with lstat so symlink files/directories are never followed. */
 export async function collectDirectSshLocalTree(
   paths: ReadonlyArray<string>,

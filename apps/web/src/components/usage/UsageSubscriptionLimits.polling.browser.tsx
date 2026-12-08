@@ -9,7 +9,7 @@ import {
   resetWsConnectionStateForTests,
 } from "../../rpc/wsConnectionState";
 import { SUBSCRIPTION_REFRESH_INTERVAL_MS as interval } from "./UsageSubscriptionLimits.polling";
-import { UsageSubscriptionLimitsRefresh } from "./UsageSubscriptionLimits.refresh";
+import { UsageSubscriptionLimits } from "./UsageSubscriptionLimits";
 
 const api = vi.hoisted(() => ({ refreshUsageLimits: vi.fn() }));
 vi.mock("../../rpc/nativeApi", () => ({ ensureNativeApi: () => ({ server: api }) }));
@@ -30,7 +30,7 @@ it("pauses subscription reads in a hidden tab or during a disconnect and catches
   recordWsConnectionOpened();
   mounted = await render(
     <AppAtomRegistryProvider>
-      <UsageSubscriptionLimitsRefresh visible>Subscription limits</UsageSubscriptionLimitsRefresh>
+      <UsageSubscriptionLimits visible limits={[]} />
     </AppAtomRegistryProvider>,
   );
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

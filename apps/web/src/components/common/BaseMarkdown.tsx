@@ -22,7 +22,11 @@ import { cn } from "~/lib/utils";
 import { resolveDiffThemeName } from "../../lib/diffRendering";
 import { useTheme } from "../../hooks/useTheme";
 import { openLinkFromClick } from "../../lib/openLink";
-import { resolveMarkdownFileLinkTarget, rewriteMarkdownFileUriHref } from "../../utils/markdown";
+import {
+  isBareMarkdownWorkspaceEntry,
+  resolveMarkdownFileLinkTarget,
+  rewriteMarkdownFileUriHref,
+} from "../../utils/markdown";
 import { SyntaxHighlightedCode } from "../chat/common/SyntaxHighlightedCode";
 import { openChatFileTarget } from "../chat/common/chatFileTargets";
 import { useFileOpenTarget } from "../files/fileOpenTarget.context";
@@ -47,7 +51,7 @@ interface BaseMarkdownProps {
   onFileContextMenu?: (input: {
     targetPath: string;
     workspaceRoot: string | undefined;
-    kind: "file";
+    kind: "file" | "directory";
     x: number;
     y: number;
   }) => void;
@@ -212,6 +216,7 @@ export const BaseMarkdown = memo(function BaseMarkdown({
         }
 
         const linkText = typeof props.children === "string" ? props.children : "";
+        const targetKind = /[\\/]$/.test(targetPath) ? "directory" : "file";
         return (
           <a
             {...props}
@@ -224,7 +229,13 @@ export const BaseMarkdown = memo(function BaseMarkdown({
                 onAnchorClick({ href, workspaceRoot: cwd });
                 return;
               }
-              openChatFileTarget(targetPath, cwd, "file", fileOpenTarget);
+              if (isBareMarkdownWorkspaceEntry(href)) {
+                openChatFileTarget(targetPath, cwd, targetKind, fileOpenTarget, () =>
+                  openLinkFromClick(href),
+                );
+              } else {
+                openChatFileTarget(targetPath, cwd, targetKind, fileOpenTarget);
+              }
             }}
             onContextMenu={
               onFileContextMenu
@@ -234,7 +245,7 @@ export const BaseMarkdown = memo(function BaseMarkdown({
                     onFileContextMenu({
                       targetPath,
                       workspaceRoot: cwd,
-                      kind: "file",
+                      kind: targetKind,
                       x: event.clientX,
                       y: event.clientY,
                     });
@@ -244,7 +255,7 @@ export const BaseMarkdown = memo(function BaseMarkdown({
           >
             <VscodeEntryIcon
               pathValue={linkText || href}
-              kind="file"
+              kind={targetKind}
               theme={resolvedTheme}
               className="size-3.5 opacity-70"
             />
@@ -254,7 +265,10 @@ export const BaseMarkdown = memo(function BaseMarkdown({
       },
       code({ node: _node, className: codeClassName, children, ...props }) {
         const inlineText = nodeToPlainText(children).trim();
-        const targetPath = codeClassName ? null : resolveMarkdownFileLinkTarget(inlineText, cwd);
+        const targetPath =
+          codeClassName || isBareMarkdownWorkspaceEntry(inlineText)
+            ? null
+            : resolveMarkdownFileLinkTarget(inlineText, cwd);
         if (!targetPath) {
           return (
             <code className={codeClassName} {...props}>

@@ -132,3 +132,48 @@ fn rejects_unfinished_unlocked_and_contended_stages_without_removing_them() {
     );
     drop(contended);
 }
+
+/// A child forked by another thread (PTY, backend or helper spawns) shares the stage's open file
+/// description, and so its `flock`, until its `exec` closes the CLOEXEC copy. Cleanup right after
+/// the stage is dropped must wait out that window rather than fail with `WriteLockTimeout`.
+#[test]
+fn removal_waits_out_a_lock_copy_held_by_a_child_forked_before_exec() {
+    let root = TestRoot::new();
+    fs::DirBuilder::new()
+        .mode(0o700)
+        .create(root.0.join("dest"))
+        .unwrap();
+    let id = [0x46; 16];
+    let stage = create_locked_stage(&root, id, true);
+    let gate = crate::spawn_gate::lock().unwrap();
+    // SAFETY: the child only sleeps and calls _exit; no Rust allocation, lock or destructor runs.
+    let pid = unsafe { libc::fork() };
+    assert!(pid >= 0);
+    if pid == 0 {
+        // About 15 ms, well inside the 250 ms stage lock wait, standing in for the pre-exec window.
+        let pause = libc::timespec {
+            tv_sec: 0,
+            tv_nsec: 15_000_000,
+        };
+        // SAFETY: nanosleep and _exit are async-signal-safe, and `pause` outlives the call.
+        unsafe {
+            libc::nanosleep(&pause, std::ptr::null_mut());
+            libc::_exit(0);
+        }
+    }
+    drop(gate);
+    drop(stage);
+
+    let workspace = WorkspaceRoot::open(&root.0).unwrap();
+    let result = TransferStage::remove_finished_tree(&workspace, b"dest", id);
+    let mut status = 0;
+    // SAFETY: this test exclusively owns the direct child and its wait status.
+    assert_eq!(unsafe { libc::waitpid(pid, &mut status, 0) }, pid);
+    result.unwrap();
+    assert!(
+        !root
+            .0
+            .join(format!("dest/.bigbud-xfer-{}", "46".repeat(16)))
+            .exists()
+    );
+}

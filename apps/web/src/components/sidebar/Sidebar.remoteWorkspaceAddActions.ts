@@ -303,6 +303,7 @@ export function useSidebarRemoteWorkspaceAddActions({
     remoteWorkspaceUnlockError: unlock.error,
     isUnlockingRemoteWorkspaceKey: unlock.isUnlocking,
     closeRemoteWorkspaceUnlockDialog: unlock.close,
+    requireRemoteWorkspaceHostTrust: unlock.requireHostTrust,
     setRemoteWorkspaceUnlockPassphrase: unlock.setPassphrase,
     submitRemoteWorkspaceUnlock,
   };

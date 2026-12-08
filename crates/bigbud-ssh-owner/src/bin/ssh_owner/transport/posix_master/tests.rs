@@ -1,5 +1,6 @@
 #[cfg(target_os = "macos")]
 mod cancellation;
+mod credential_order;
 #[cfg(target_os = "macos")]
 mod live;
 #[cfg(target_os = "linux")]
@@ -22,29 +23,46 @@ pub(super) struct Fixture {
     pub(super) transport: Transport,
 }
 
+/// A fixture transport whose pinned `known_hosts` and identity live in the private `parent`.
+pub(super) fn fixture_transport(parent: &Path) -> Transport {
+    let known_hosts = parent.join("known_hosts");
+    fs::write(&known_hosts, PIN).expect("synthetic pin");
+    fs::set_permissions(&known_hosts, fs::Permissions::from_mode(0o600)).expect("private pin");
+    Transport::new(TransportConfig {
+        ssh: SSH.into(),
+        keyscan: "/usr/bin/ssh-keyscan".into(),
+        host: std::net::Ipv4Addr::LOCALHOST.into(),
+        port: 2200,
+        user: "fixture".to_owned(),
+        identity: super::super::write_identity_fixture(parent),
+        known_hosts,
+        alias_config: None,
+        system_config: None,
+        workspace_root: None,
+        dev_interactive_terminal: false,
+        host_identity: Default::default(),
+    })
+    .expect("fixture transport")
+}
+
 impl Fixture {
     pub(super) fn new() -> Self {
+        Self::prepared(|_| {})
+    }
+
+    /// `prepare` writes into the private parent before the transport reads it
+    /// (for example an encrypted identity).
+    pub(super) fn prepared(prepare: impl FnOnce(&Path)) -> Self {
         let root = PrivatePaths::new().expect("private fixture");
         let parent = root.socket.parent().expect("fixture parent");
-        let known_hosts = parent.join("known_hosts");
-        fs::write(&known_hosts, PIN).expect("synthetic pin");
-        fs::set_permissions(&known_hosts, fs::Permissions::from_mode(0o600)).expect("private pin");
-        let transport = Transport::new(TransportConfig {
-            ssh: SSH.into(),
-            keyscan: "/usr/bin/ssh-keyscan".into(),
-            host: std::net::Ipv4Addr::LOCALHOST.into(),
-            port: 2200,
-            user: "fixture".to_owned(),
-            identity: super::super::write_identity_fixture(parent),
-            known_hosts,
-            alias_config: None,
-            system_config: None,
-            workspace_root: None,
-            dev_interactive_terminal: false,
-            host_identity: Default::default(),
-        })
-        .expect("fixture transport");
+        prepare(parent);
+        let transport = fixture_transport(parent);
         Self { root, transport }
+    }
+
+    /// The private parent directory every fixture file lives in.
+    pub(super) fn parent(&self) -> &Path {
+        self.root.socket.parent().expect("fixture parent")
     }
 
     fn sleeping_slot(&self) -> PosixMasterSlot {

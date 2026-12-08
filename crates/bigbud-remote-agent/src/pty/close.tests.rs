@@ -112,6 +112,37 @@ fn left_on(tty: &str) -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_owned()
 }
 
+fn left_in_session(tty: &str, session: u32) -> String {
+    left_on(tty)
+        .lines()
+        .filter(|row| {
+            let pid = row.split_whitespace().next().unwrap().parse().unwrap();
+            // SAFETY: getsid only queries the process; it may already have exited.
+            let sid = unsafe { libc::getsid(pid) };
+            if sid == -1 {
+                assert_eq!(
+                    std::io::Error::last_os_error().raw_os_error(),
+                    Some(libc::ESRCH)
+                );
+                return false;
+            }
+            sid as u32 == session
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn a_reassigned_terminal_does_not_count_as_a_surviving_job() {
+    let spawned = spawn("reassigned", "/bin/sh", &["-c", "exec sleep 30"]);
+    let own = left_in_session(&spawned.tty, spawned.handle.pid);
+    let foreign = left_in_session(&spawned.tty, std::process::id());
+    spawned.handle.close(true).unwrap();
+    spawned.reader.join().unwrap();
+    assert!(!own.is_empty());
+    assert!(foreign.is_empty(), "unrelated session: {foreign}");
+}
+
 fn close_and_check(spawned: Spawned, name: &str, min: Duration) {
     let started = Instant::now();
     spawned.handle.close(true).unwrap();
@@ -121,10 +152,10 @@ fn close_and_check(spawned: Spawned, name: &str, min: Duration) {
     assert!(took >= min, "{name} closed in {took:?}");
     assert!(!spawned.handle.close_outcome_unknown());
     let deadline = Instant::now() + Duration::from_secs(3);
-    let mut left = left_on(&spawned.tty);
+    let mut left = left_in_session(&spawned.tty, spawned.handle.pid);
     while !left.is_empty() && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(50));
-        left = left_on(&spawned.tty);
+        left = left_in_session(&spawned.tty, spawned.handle.pid);
     }
     assert!(
         left.is_empty(),
@@ -162,7 +193,7 @@ fn a_foreground_job_of_an_interactive_shell_is_ended_with_it() {
         std::thread::sleep(Duration::from_millis(300));
         spawned.handle.write_input(1, b"sleep 300\n").unwrap();
         let deadline = Instant::now() + Duration::from_secs(5);
-        while !left_on(&spawned.tty).contains("sleep") {
+        while !left_in_session(&spawned.tty, spawned.handle.pid).contains("sleep") {
             assert!(Instant::now() < deadline, "{name}: the job never started");
             std::thread::sleep(Duration::from_millis(20));
         }

@@ -2,6 +2,10 @@ import { Effect, Layer } from "effect";
 import * as Semaphore from "effect/Semaphore";
 import * as SqlClient from "effect/unstable/sql/SqlClient";
 import { coldStartEvent } from "../transferManager.recovery.ts";
+import { listHiddenTransferHistory, makeHistoryClearer } from "../transferJournal.history.ts";
+import { makeTransferExecutionMetadata } from "../transferManager.executionMetadata.ts";
+import { makeTransferNotifier } from "../transferManager.subscribers.ts";
+import { makeFinderDeliveryRecorder } from "../transferManager.finderDrop.ts";
 
 import type { TransferSnapshot } from "@bigbud/contracts/transfer/transfer.schema.ts";
 import {
@@ -14,7 +18,6 @@ import {
   removeTransferCleanup,
   TransferJournalError,
   updateTransferSnapshot,
-  type TransferExecutionRow,
 } from "../transferJournal.ts";
 import { reduceTransferJob, type TransferJobTransition } from "../transferJob.state.ts";
 import { TransferManager, type TransferManagerShape } from "../TransferManager.ts";
@@ -46,42 +49,15 @@ const makeTransferManager = Effect.gen(function* () {
   const progress = new Map<string, TransferProgressTracker>();
   const subscribers = new Map<string, Set<(snapshot: TransferSnapshot) => void>>();
   const allSubscribers = new Set<(snapshot: TransferSnapshot) => void>();
-  const executionMetadata = new Map<
-    string,
-    {
-      readonly direction: "upload" | "download";
-      readonly kind?: "agent" | "directSsh" | "browserUpload";
-      readonly executionTargetId?: string;
-    }
-  >();
-  const exposeExecutionMetadata = (snapshot: TransferSnapshot): TransferSnapshot => {
-    const metadata = executionMetadata.get(snapshot.transferId);
-    return metadata ? { ...snapshot, ...metadata } : snapshot;
-  };
-  const registerExecutionMetadata = (
-    row: Pick<
-      TransferExecutionRow,
-      "transferId" | "direction" | "kind" | "sourceTargetId" | "destinationTargetId"
-    >,
-  ) => {
-    const executionTargetId =
-      row.direction === "upload" ? row.destinationTargetId : row.sourceTargetId;
-    executionMetadata.set(row.transferId, {
-      direction: row.direction,
-      ...(row.kind === "browserDownload" ? {} : { kind: row.kind }),
-      ...(executionTargetId ? { executionTargetId } : {}),
-    });
-  };
-  const notify = (snapshot: TransferSnapshot) => {
-    const exposed = exposeExecutionMetadata(snapshot);
-    for (const listener of [...(subscribers.get(snapshot.transferId) ?? []), ...allSubscribers]) {
-      try {
-        listener(exposed);
-      } catch {
-        // A slow or faulty observer must not interfere with a transfer.
-      }
-    }
-  };
+  const hiddenHistoryIds = new Set<string>();
+  const { expose: exposeExecutionMetadata, register: registerExecutionMetadata } =
+    makeTransferExecutionMetadata();
+  const notify = makeTransferNotifier({
+    hiddenIds: hiddenHistoryIds,
+    expose: exposeExecutionMetadata,
+    subscribers,
+    allSubscribers,
+  });
 
   const listSnapshots = () => listTransferSnapshots(sql);
   let recovered = false;
@@ -147,12 +123,16 @@ const makeTransferManager = Effect.gen(function* () {
           });
         }
         const latest = progress.get(transferId)?.current() ?? snapshot;
+        const completedAt =
+          after.state === "done" || after.state === "doneWithWarnings" ? now() : undefined;
+        const updatedAt = completedAt ?? now();
         const updated = {
           ...latest,
           state: after.state,
+          ...(completedAt ? { completedAt } : {}),
           ...(after.reason ? { reason: after.reason } : { reason: undefined }),
         };
-        yield* updateTransferSnapshot(sql, updated, now());
+        yield* updateTransferSnapshot(sql, updated, updatedAt);
         progress.get(transferId)?.replace(updated);
         transitions.set(transferId, after);
         notify(updated);
@@ -167,6 +147,7 @@ const makeTransferManager = Effect.gen(function* () {
       : recoveryLock.withPermits(1)(
           Effect.gen(function* () {
             if (recovered) return;
+            for (const id of yield* listHiddenTransferHistory(sql)) hiddenHistoryIds.add(id);
             const executionRows = yield* listTransferExecutionRows(sql);
             const snapshots = new Map(
               (yield* listSnapshots()).map((item) => [item.transferId, item]),
@@ -276,6 +257,17 @@ const makeTransferManager = Effect.gen(function* () {
       progress.get(transferId)?.replace(updated);
       notify(updated);
     });
+  const clearHistory: TransferManagerShape["clearHistory"] = makeHistoryClearer({
+    sql,
+    ensureRecovered: () => ensureRecovered(),
+    hiddenIds: hiddenHistoryIds,
+    now,
+    listSnapshots,
+    expose: exposeExecutionMetadata,
+    subscribers,
+    allSubscribers,
+  });
+
   const attachAvailableProxy = Effect.gen(function* () {
     const proxy = yield* Effect.serviceOption(RemoteAgentTransferProxy);
     execution.attachProxy(proxy._tag === "Some" ? proxy.value : undefined);
@@ -284,7 +276,9 @@ const makeTransferManager = Effect.gen(function* () {
     Effect.gen(function* () {
       yield* ensureRecovered();
       yield* attachAvailableProxy;
-      const snapshot = (yield* listSnapshots()).find((item) => item.transferId === transferId);
+      const snapshot = (yield* listTransferSnapshots(sql, false)).find(
+        (item) => item.transferId === transferId,
+      );
       if (!snapshot) {
         return yield* new TransferJournalError({
           message: `Transfer ${transferId} does not exist.`,
@@ -310,7 +304,7 @@ const makeTransferManager = Effect.gen(function* () {
         else pending.set(snapshot.transferId, snapshot);
       };
       allSubscribers.add(trackedListener);
-      const snapshots = yield* listSnapshots().pipe(
+      const snapshots = yield* listTransferSnapshots(sql, false).pipe(
         Effect.onError(() =>
           Effect.asVoid(Effect.sync(() => allSubscribers.delete(trackedListener))),
         ),
@@ -369,7 +363,7 @@ const makeTransferManager = Effect.gen(function* () {
       Effect.gen(function* () {
         yield* ensureRecovered();
         yield* attachAvailableProxy;
-        return (yield* listSnapshots()).map(exposeExecutionMetadata);
+        return (yield* listTransferSnapshots(sql, false)).map(exposeExecutionMetadata);
       }),
     publication: (transferId) =>
       ensureRecovered().pipe(Effect.flatMap(() => getTransferPublicationRow(sql, transferId))),
@@ -377,6 +371,15 @@ const makeTransferManager = Effect.gen(function* () {
     transition: (transferId, event) =>
       ensureRecovered().pipe(Effect.flatMap(() => transition(transferId, event))),
     saveResults,
+    recordFinderDelivery: makeFinderDeliveryRecorder({
+      sql,
+      ensureRecovered: () => ensureRecovered(),
+      now,
+      progress,
+      notify,
+      expose: exposeExecutionMetadata,
+    }),
+    clearHistory,
     enqueueCleanup: (targetId, transferId) =>
       enqueueTransferCleanup(sql, targetId, transferId, now()),
     pendingCleanup: (targetId) => listTransferCleanup(sql, targetId),

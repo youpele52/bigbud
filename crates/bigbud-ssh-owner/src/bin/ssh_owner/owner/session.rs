@@ -42,9 +42,20 @@ impl Owner {
                     .transport
                     .as_ref()
                     .map(|_| (self.target.as_ref(), self.generation));
-                let preview = self
+                let preview = match self
                     .targets
-                    .resolve(self.authority.as_ref(), &request, bound)?;
+                    .resolve(self.authority.as_ref(), &request, bound)
+                {
+                    // A changed descriptor replaces a target that holds nothing, not
+                    // even an outstanding grant (`targets.registry.rebuild`).
+                    Err(ErrorCode::TargetMismatch)
+                        if !self.grants.pending_for(&request.target_id, Instant::now()) =>
+                    {
+                        self.targets
+                            .rebuild_idle(self.authority.as_ref(), &request)?
+                    }
+                    resolved => resolved?,
+                };
                 self.targets.storage_available(&preview.target_id)?;
                 resolved = Some(preview.target_id);
             }

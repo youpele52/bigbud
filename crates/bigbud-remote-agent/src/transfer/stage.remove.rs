@@ -63,17 +63,19 @@ fn remove_contents(
     if depth > 128 {
         return Err(WorkspaceError::TransferLimitExceeded);
     }
-    // SAFETY: dup returns an independently owned descriptor for the opened directory.
-    let duplicate = unsafe { libc::dup(directory.as_raw_fd()) };
+    // SAFETY: F_DUPFD_CLOEXEC returns a separately owned close-on-exec descriptor for
+    // fdopendir, so a child spawned meanwhile never keeps it past exec.
+    let duplicate = unsafe { libc::fcntl(directory.as_raw_fd(), libc::F_DUPFD_CLOEXEC, 0) };
     if duplicate < 0 {
         return Err(WorkspaceError::Io(io::Error::last_os_error()));
     }
     // SAFETY: fdopendir takes ownership of duplicate on success.
     let raw_stream = unsafe { libc::fdopendir(duplicate) };
     if raw_stream.is_null() {
+        let error = io::Error::last_os_error();
         // SAFETY: fdopendir failed, so duplicate is still owned here.
         unsafe { libc::close(duplicate) };
-        return Err(WorkspaceError::Io(io::Error::last_os_error()));
+        return Err(WorkspaceError::Io(error));
     }
     let stream = DirectoryStream(raw_stream);
     loop {

@@ -1,3 +1,4 @@
+import type { FinderDropReceipt } from "@bigbud/contracts/transfer/finderDrop.schema.ts";
 import type {
   BrowserUploadBeginInput,
   BrowserUploadBeginResult,
@@ -19,6 +20,7 @@ export interface WsTransferRpcMethods {
   readonly pause: (transferId: TransferId | "all") => Promise<void>;
   readonly resume: (transferId: TransferId | "all") => Promise<void>;
   readonly cancel: (transferId: TransferId | "all") => Promise<void>;
+  readonly clearHistory: () => Promise<ReadonlyArray<TransferId>>;
   readonly list: () => Promise<ReadonlyArray<TransferSnapshot>>;
   readonly subscribe: (
     listener: (snapshot: TransferSnapshot) => void,
@@ -28,6 +30,7 @@ export interface WsTransferRpcMethods {
     readonly transferId: TransferId;
     readonly destinationPath: string;
   }) => Promise<TransferPublishedGrant>;
+  readonly recordFinderDelivery: (receipt: FinderDropReceipt) => Promise<TransferSnapshot>;
   readonly removeTransferFiles: (input: TransferRemoveFilesInput) => Promise<void>;
   readonly beginBrowserUpload: (
     input: BrowserUploadBeginInput,

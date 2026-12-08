@@ -107,6 +107,7 @@ import Migration0189 from "./Migrations/189_DirectSshUploadResume.ts";
 import Migration0190 from "./Migrations/190_DirectSshUploadClaimPhase.ts";
 import Migration0191 from "./Migrations/191_TransferJobActiveFiles.ts";
 import Migration0192 from "./Migrations/192_TerminalAgentApproval.ts";
+import Migration0193 from "./Migrations/193_TransferHistoryHidden.ts";
 
 export const migrationEntries = [
   ...baseMigrationEntries,
@@ -202,6 +203,7 @@ export const migrationEntries = [
   [190, "DirectSshUploadClaimPhase", Migration0190],
   [191, "TransferJobActiveFiles", Migration0191],
   [192, "TerminalAgentApproval", Migration0192],
+  [193, "TransferHistoryHidden", Migration0193],
 ] as const;
 
 export const latestMigrationId = migrationEntries.at(-1)?.[0] ?? 0;

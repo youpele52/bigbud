@@ -23,7 +23,11 @@ import {
 } from "../transfers/transferDrop.logic";
 import { downloadRemoteEntryToWorkspace } from "../transfers/fileTransferActions";
 import { toastManager } from "../ui/toast";
-import { dragRemoteItemToFinder } from "../transfers/finderPromise";
+import {
+  canStartFinderDrag,
+  dragRemoteItemToFinder,
+  finderDragRowRect,
+} from "../transfers/finderPromise";
 import { uploadNativeDrop } from "../transfers/nativeUpload";
 
 /** The inline new-entry input, rendered first inside `parentPath` ("" is the root). */
@@ -86,7 +90,7 @@ export function renderFilesPanelTree(props: FilesPanelTreeProps): ReactNode {
             undecodable
               ? FILE_EDIT_READ_ONLY_COPY.nameNotUtf8
               : finderTarget
-                ? "Drag the name to Finder to download, or drag the icon within bigbud."
+                ? "Drag into the chat to attach, or drag the name to Finder to download."
                 : props.remote && !isDirectory
                   ? "To drag this file to Finder, download it first, then drag it from Transfers."
                   : undefined
@@ -250,12 +254,16 @@ export function renderFilesPanelTree(props: FilesPanelTreeProps): ReactNode {
             className="size-3.5 shrink-0"
           />
           <span
-            className="truncate text-xs text-foreground/80"
+            // Not selectable: the native drag starts a moment after the gesture, and until then
+            // the moving pointer would otherwise sweep a text selection across the panel.
+            className={cn("truncate text-xs text-foreground/80", finderTarget && "select-none")}
             draggable={finderTarget ? true : undefined}
             data-finder-promise-name={finderTarget ? name : undefined}
             onDragStart={
               finderTarget && props.workspaceRoot
                 ? (event) => {
+                    // Otherwise the row's own drag below runs, for a drop inside the app.
+                    if (!canStartFinderDrag(name)) return;
                     event.stopPropagation();
                     event.preventDefault();
                     void dragRemoteItemToFinder(
@@ -264,6 +272,10 @@ export function renderFilesPanelTree(props: FilesPanelTreeProps): ReactNode {
                       entry.path,
                       name,
                       isDirectory ? "directory" : "file",
+                      // The whole row, which is what the row's own HTML drag shows.
+                      finderDragRowRect(
+                        event.currentTarget.closest("button") ?? event.currentTarget,
+                      ),
                     );
                   }
                 : undefined

@@ -47,6 +47,7 @@ export class TransferJournalError extends Data.TaggedError("TransferJournalError
 interface TransferSnapshotRow {
   readonly transferId: string;
   readonly state: string;
+  readonly updatedAt: string;
   readonly reason: string | null;
   readonly bytesDone: number;
   readonly bytesTotal: number;
@@ -62,6 +63,9 @@ const toSnapshot = (row: TransferSnapshotRow): TransferSnapshot =>
   Schema.decodeUnknownSync(TransferSnapshotSchema)({
     transferId: row.transferId,
     state: row.state,
+    ...(row.state === "done" || row.state === "doneWithWarnings"
+      ? { completedAt: row.updatedAt }
+      : {}),
     ...(row.reason === null ? {} : { reason: row.reason }),
     bytesDone: row.bytesDone,
     bytesTotal: row.bytesTotal,
@@ -115,7 +119,10 @@ export function updateTransferSnapshot(
       warnings_json = ${JSON.stringify(snapshot.warnings)},
       published_json = ${JSON.stringify(snapshot.published)},
       active_files_json = ${JSON.stringify(snapshot.activeFiles ?? [])},
-      updated_at = ${updatedAt}
+      updated_at = CASE
+        WHEN state IN ('done', 'doneWithWarnings') THEN updated_at
+        ELSE ${updatedAt}
+      END
     WHERE transfer_id = ${snapshot.transferId}
   `.pipe(
     Effect.asVoid,
@@ -127,30 +134,41 @@ export function updateTransferSnapshot(
 
 export function listTransferSnapshots(
   sql: SqlClient.SqlClient,
+  includeHidden = true,
 ): Effect.Effect<ReadonlyArray<TransferSnapshot>, TransferJournalError> {
-  return sql<TransferSnapshotRow>`
-    SELECT transfer_id AS transferId, state, reason, bytes_done AS bytesDone,
-      bytes_total AS bytesTotal, files_done AS filesDone, files_total AS filesTotal,
+  const historyFilter = includeHidden
+    ? ""
+    : `WHERE NOT EXISTS (
+        SELECT 1 FROM transfer_history_hidden hidden
+        WHERE hidden.transfer_id = transfer_jobs.transfer_id
+      )`;
+  return sql
+    .unsafe<TransferSnapshotRow>(`
+    SELECT transfer_id AS transferId, state, updated_at AS updatedAt, reason,
+      bytes_done AS bytesDone, bytes_total AS bytesTotal,
+      files_done AS filesDone, files_total AS filesTotal,
       saved_by_delta AS savedByDelta, warnings_json AS warningsJson,
       published_json AS publishedJson, active_files_json AS activeFilesJson
-    FROM transfer_jobs ORDER BY created_at, transfer_id
-  `.pipe(
-    Effect.flatMap((rows) =>
-      Effect.try({
-        try: () => rows.map(toSnapshot),
-        catch: (cause) =>
-          new TransferJournalError({
-            message: "Stored transfer job has invalid snapshot data.",
-            cause,
-          }),
-      }),
-    ),
-    Effect.mapError((cause) =>
-      cause instanceof TransferJournalError
-        ? cause
-        : new TransferJournalError({ message: "Could not list transfer jobs.", cause }),
-    ),
-  );
+    FROM transfer_jobs ${historyFilter}
+    ORDER BY created_at, transfer_id
+  `)
+    .pipe(
+      Effect.flatMap((rows) =>
+        Effect.try({
+          try: () => rows.map(toSnapshot),
+          catch: (cause) =>
+            new TransferJournalError({
+              message: "Stored transfer job has invalid snapshot data.",
+              cause,
+            }),
+        }),
+      ),
+      Effect.mapError((cause) =>
+        cause instanceof TransferJournalError
+          ? cause
+          : new TransferJournalError({ message: "Could not list transfer jobs.", cause }),
+      ),
+    );
 }
 
 export function listTransferExecutionRows(
@@ -228,8 +246,9 @@ export function getTransferPublicationRow(
     warningsJson: string;
     publishedJson: string;
     activeFilesJson: string;
+    updatedAt: string;
   }>`
-    SELECT transfer_id AS transferId, direction, kind, state,
+    SELECT transfer_id AS transferId, direction, kind, state, updated_at AS updatedAt,
       source_target_id AS sourceTargetId, source_root AS sourceRoot,
       source_paths_json AS sourcePathsJson, destination_target_id AS destinationTargetId,
       destination_root AS destinationRoot, destination_relative AS destinationRelative,

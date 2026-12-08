@@ -19,6 +19,7 @@ import type { DesktopRemoteBackendBridge } from "./ipc.desktopRemoteBackend";
 import type { TerminalRenderingPolicy } from "./ipc.terminal";
 import type { DesktopWindowMaterialState } from "./ipc.windowMaterial";
 import type { TransferGrant, TransferPublishedGrant } from "../transfer/transfer.schema";
+import type { FinderDropReceipt } from "../transfer/finderDrop.schema";
 
 export type {
   DesktopRuntimeArch,
@@ -164,10 +165,26 @@ export interface DesktopBridge
     assertion: TransferPublishedGrant,
   ) => Promise<string | null>;
   transferStartDrag: (dragId: string) => boolean;
+  /**
+   * Starts the native drag of a remote Files panel entry. `inApp` lets the same drag be dropped
+   * inside bigbud (the composer, a terminal) as well as on Finder. `rowRect` is where the dragged
+   * row is in the viewport, in CSS pixels; the desktop app snapshots that part of its own window
+   * as the drag image, so the drag looks like the Files panel's HTML drag.
+   */
   transferBeginFinderDrop?: (
     targetId: string,
     name: string,
     kind: "file" | "directory",
+    inApp?: {
+      readonly path: string;
+      readonly workspaceRoot: string;
+      readonly rowRect?: {
+        readonly x: number;
+        readonly y: number;
+        readonly width: number;
+        readonly height: number;
+      };
+    },
   ) => Promise<{
     readonly id: string;
     readonly path: string;
@@ -176,7 +193,7 @@ export interface DesktopBridge
   transferFinishFinderDrop?: (
     id: string,
     assertion: TransferPublishedGrant | null,
-  ) => Promise<boolean>;
+  ) => Promise<FinderDropReceipt | null>;
   getFilePath: (file: File) => string;
   pickFolder: () => Promise<string | null>;
   confirm: (message: string) => Promise<boolean>;

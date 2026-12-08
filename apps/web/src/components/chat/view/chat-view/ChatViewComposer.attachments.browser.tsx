@@ -137,6 +137,33 @@ it("V2 attachment controls accept paste/drop/files without a default warning and
     const toast = (await import("../../../ui/toast")).toastManager.add;
     expect(toast).not.toHaveBeenCalled();
     add.mockClear();
+    // A remote Files entry, as the row's HTML drag, the name's native drag and the file preview
+    // header all carry it, is offered a copy and attaches like a local entry.
+    const remoteDrag = {
+      types: [BIGBUD_FILES_PANEL_DRAG_MIME],
+      files: [],
+      dropEffect: "none",
+      getData: () =>
+        JSON.stringify({
+          name: "note.txt",
+          path: "/remote/workspace/note.txt",
+          entryKind: "file",
+          executionTargetId: "ssh:fixture",
+          workspaceRoot: "/remote/workspace",
+        }),
+    };
+    handlers.onComposerDragOver({ dataTransfer: remoteDrag, preventDefault: vi.fn() } as never);
+    expect(remoteDrag.dropEffect).toBe("copy");
+    handlers.onComposerDrop({ dataTransfer: remoteDrag, preventDefault: vi.fn() } as never);
+    expect(add).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        attachmentMode: "path-reference",
+        name: "note.txt",
+        entryKind: "file",
+        filePath: "/remote/workspace/note.txt",
+      }),
+    );
+    add.mockClear();
     handlers.onComposerDrop({
       dataTransfer: {
         types: [BIGBUD_FILES_PANEL_DRAG_MIME, "Files"],

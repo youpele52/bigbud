@@ -30,6 +30,23 @@ describe("grouped subscription limits", () => {
     expect(html).toContain("75% remaining");
     if (source === "cursor-dashboard") expect(html).toContain("signed in to Cursor desktop");
   });
+  it("places Cursor account and update details after the allowance", () => {
+    const html = renderToStaticMarkup(
+      <UsageSubscriptionLimits
+        limits={[
+          {
+            ...available,
+            source: "cursor-dashboard",
+            lastSuccessfulAt: available.checkedAt,
+          },
+        ]}
+      />,
+    );
+    const note = html.indexOf("Uses the account signed in to Cursor desktop.");
+    expect(note).toBeGreaterThan(html.indexOf("75% remaining"));
+    expect(html.indexOf("Last successful update:")).toBeGreaterThan(note);
+  });
+
   it("keeps refresh available while unsupported and missing limits remain hidden", () => {
     for (const limits of [[], [undefined, { ...available, status: "unavailable" as const }]]) {
       const html = renderToStaticMarkup(<UsageSubscriptionLimits limits={limits} />);

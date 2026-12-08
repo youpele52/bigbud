@@ -1,17 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckIcon, ChevronRightIcon, CopyIcon, FileIcon, FilePlusIcon } from "lucide-react";
-import { useState } from "react";
+import { CheckIcon, CopyIcon, FileIcon, FilePlusIcon } from "lucide-react";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useTheme } from "../../hooks/useTheme";
 import { resolveDiffThemeName } from "../../lib/diffRendering";
-import { cn } from "../../lib/utils";
 import { isBoundBackendWindow } from "../../rpc/backendScope.state";
 import { ensureNativeApi } from "../../rpc/nativeApi";
 import { useServerConfig } from "../../rpc/serverState";
 import { openFileInFilesPanel } from "../../stores/files/filesPanel.coordinator";
 import { SyntaxHighlightedCode } from "../chat/common/SyntaxHighlightedCode";
 import { Button } from "../ui/button";
-import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
+import { Collapsible, CollapsiblePanel, CollapsibleRowTrigger } from "../ui/collapsible";
 import {
   createHookConfigFile,
   resolveHookConfigFile,
@@ -109,19 +107,11 @@ function HookSnippetBody({ entry }: { entry: TerminalAgentHookSnippet }) {
 
 /** One collapsed-by-default hook row; Copy works without expanding it. */
 export function TerminalAgentHookItem({ entry }: { entry: TerminalAgentHookSnippet }) {
-  const [open, setOpen] = useState(false);
   const { copyToClipboard, isCopied } = useCopyToClipboard();
   return (
-    <Collapsible open={open} onOpenChange={setOpen}>
+    <Collapsible>
       <div className="flex items-start justify-between gap-2">
-        <CollapsibleTrigger className="flex min-w-0 flex-1 items-start gap-1.5 rounded-sm text-left">
-          <ChevronRightIcon
-            aria-hidden
-            className={cn(
-              "mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform",
-              open && "rotate-90",
-            )}
-          />
+        <CollapsibleRowTrigger>
           <span className="min-w-0">
             <span className="block text-sm font-medium">
               {entry.tool}
@@ -131,7 +121,7 @@ export function TerminalAgentHookItem({ entry }: { entry: TerminalAgentHookSnipp
             </span>
             <span className="block break-all text-xs text-muted-foreground">{entry.where}</span>
           </span>
-        </CollapsibleTrigger>
+        </CollapsibleRowTrigger>
         <Button
           size="sm"
           variant="outline"

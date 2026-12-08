@@ -35,6 +35,17 @@ describe("SSH error details rows", () => {
     expect(sshErrorDetailRows({}, null)).toEqual([]);
   });
 
+  it("hides a Details that would only repeat the target, and keeps it whole otherwise", () => {
+    const hide = { hideTargetOnly: true };
+    expect(sshErrorDetailRows({ target: TARGET }, TARGET, hide)).toEqual([]);
+    expect(sshErrorDetailRows({}, "ssh:dev-1", hide)).toEqual([]);
+    // Anything beyond the target keeps every row, the target included.
+    expect(sshErrorDetailRows({ keyPath: "/k" }, TARGET, hide).map((row) => row.label)).toEqual([
+      "Target",
+      "Key",
+    ]);
+  });
+
   it("drops blank or control-only values so Details never shows an empty field", () => {
     expect(sshErrorDetailRows({ raw: "\n  \n" }, null)).toEqual([]);
     expect(sshErrorDetailRows({ raw: "\u001b[0m\r\n", keyPath: "  " }, null)).toEqual([]);

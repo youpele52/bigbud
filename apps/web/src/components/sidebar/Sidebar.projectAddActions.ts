@@ -69,6 +69,7 @@ export interface SidebarProjectAddActionsOutput {
   remoteWorkspaceUnlockError: SidebarRemoteWorkspaceAddActionsOutput["remoteWorkspaceUnlockError"];
   isUnlockingRemoteWorkspaceKey: SidebarRemoteWorkspaceAddActionsOutput["isUnlockingRemoteWorkspaceKey"];
   closeRemoteWorkspaceUnlockDialog: SidebarRemoteWorkspaceAddActionsOutput["closeRemoteWorkspaceUnlockDialog"];
+  requireRemoteWorkspaceHostTrust: SidebarRemoteWorkspaceAddActionsOutput["requireRemoteWorkspaceHostTrust"];
   setRemoteWorkspaceUnlockPassphrase: SidebarRemoteWorkspaceAddActionsOutput["setRemoteWorkspaceUnlockPassphrase"];
   submitRemoteWorkspaceUnlock: SidebarRemoteWorkspaceAddActionsOutput["submitRemoteWorkspaceUnlock"];
 }

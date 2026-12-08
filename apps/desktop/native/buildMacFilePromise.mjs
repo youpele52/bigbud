@@ -3,13 +3,11 @@ import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { MAC_FILE_PROMISE_SOURCES } from "./macFilePromiseSources.mjs";
+
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, "../../..");
-const sources = [
-  "macosFilePromise.mm",
-  "macosFilePromise.publish.mm",
-  "macosFilePromise.proof.mm",
-].map((filename) => resolve(scriptDir, filename));
+const sources = MAC_FILE_PROMISE_SOURCES.map((filename) => resolve(scriptDir, filename));
 const output = resolve(process.argv[2] ?? "");
 const arch = process.argv[3];
 const proofMode = process.argv[4] === "--proof";

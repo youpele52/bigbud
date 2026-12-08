@@ -359,6 +359,10 @@
       "types": "./src/remoteWorkspaceRoot.ts",
       "import": "./src/remoteWorkspaceRoot.ts"
     },
+    "./finderPromiseName": {
+      "types": "./src/finderPromiseName.ts",
+      "import": "./src/finderPromiseName.ts"
+    },
     "./SshOwnerTargets": {
       "types": "./src/SshOwnerTargets.ts",
       "import": "./src/SshOwnerTargets.ts"

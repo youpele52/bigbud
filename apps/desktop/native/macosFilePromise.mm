@@ -1,7 +1,8 @@
 #import "macosFilePromise.delegate.h"
+#import "macosFilePromise.dragImage.h"
+#import "macosFilePromise.inApp.h"
 #import <AppKit/AppKit.h>
 #import <Foundation/Foundation.h>
-#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include <algorithm>
 #include <atomic>
 #include <mutex>
@@ -14,7 +15,8 @@ napi_value PublishMacPromisedItem(napi_env env, napi_callback_info info);
 void AddMacFilePromiseProofExport(napi_env env, napi_value exports);
 
 namespace {
-constexpr double kMouseEventLifetimeSeconds = 3.0;
+// Only an upper bound: the guard is the latest mouse-down in this window with the button still held.
+constexpr double kMouseEventLifetimeSeconds = 60.0;
 constexpr double kPromiseTimeoutSeconds = 24.0 * 60.0 * 60.0;
 constexpr double kAcceptedDropGraceSeconds = 120.0;
 
@@ -180,18 +182,6 @@ void InvokeRenderer(const std::shared_ptr<PromiseRequest> &request) {
 }
 @end
 
-@interface BBFilePromiseDragSource : NSObject <NSDraggingSource>
-@property(nonatomic, copy) void (^ended)(NSDragOperation);
-@end
-@implementation BBFilePromiseDragSource
-- (NSDragOperation)draggingSession:(NSDraggingSession *)session sourceOperationMaskForDraggingContext:(NSDraggingContext)context {
-  return NSDragOperationCopy;
-}
-- (void)draggingSession:(NSDraggingSession *)session endedAtPoint:(NSPoint)point operation:(NSDragOperation)operation {
-  if (self.ended) self.ended(operation);
-}
-@end
-
 napi_value SetupWindow(napi_env env, napi_callback_info info) {
   size_t argc = 1;
   napi_value argv[1];
@@ -240,6 +230,8 @@ napi_value CloseWindow(napi_env env, napi_callback_info info) {
     monitor = gMonitors[key];
     gMonitors.erase(key);
     gMouseDowns.erase(key);
+    BBTakePendingWebDragData(key);
+    BBTakePendingDragImage(key);
     auto found = gRequests.find(key);
     if (found != gRequests.end()) {
       requests = std::move(found->second);
@@ -264,10 +256,24 @@ napi_value StartFilePromise(napi_env env, napi_callback_info info) {
   NSString *name = argc == 5 ? BasenameArgument(env, argv[1]) : nil;
   std::string kind;
   napi_valuetype type;
+  // Taken before any refusal, so one drag's in-app data or row image can never ride on a later drag.
+  void *pendingKey = nullptr;
+  const bool hasKey = argc && ReadHandle(env, argv[0], &pendingKey);
+  NSData *webCustomData = hasKey ? BBTakePendingWebDragData(pendingKey) : nil;
+  BBPendingDragImage *dragImage = hasKey ? BBTakePendingDragImage(pendingKey) : nil;
   if (argc != 5 || !ReadView(env, argv[0], &view) || !name || napi_typeof(env, argv[2], &type) != napi_ok || type != napi_string ||
       napi_typeof(env, argv[3], &type) != napi_ok || type != napi_function || napi_typeof(env, argv[4], &type) != napi_ok || type != napi_function ||
       !ReadString(env, argv[2], &kind, 32) || (kind != "file" && kind != "directory"))
     return nullptr;
+  if (!BBLeftMouseButtonIsDown()) {
+    // Released while main was still preparing the drag: a session begun from that stale mouse-down
+    // would stick to the pointer. Nothing went wrong, so the drag is cancelled without a reason.
+    {
+      std::lock_guard<std::mutex> lock(gMutex);
+      gMouseDowns.erase((__bridge void *)view);
+    }
+    return BBCancelFilePromiseSilently(env, argv[4]);
+  }
   NSEvent *event = nil;
   {
     std::lock_guard<std::mutex> lock(gMutex);
@@ -301,7 +307,9 @@ napi_value StartFilePromise(napi_env env, napi_callback_info info) {
   BBFilePromiseDelegate *delegate = [BBFilePromiseDelegate new];
   delegate.displayName = name;
   request->delegate = delegate;
-  request->provider = [[NSFilePromiseProvider alloc] initWithFileType:fileType delegate:delegate];
+  BBInAppFilePromiseProvider *provider = [[BBInAppFilePromiseProvider alloc] initWithFileType:fileType delegate:delegate];
+  provider.webCustomData = webCustomData;
+  request->provider = provider;
   if (!request->provider) {
     napi_delete_reference(env, request->callback);
     napi_delete_reference(env, request->cancelCallback);
@@ -332,15 +340,13 @@ napi_value StartFilePromise(napi_env env, napi_callback_info info) {
     });
   };
   NSDraggingItem *item = [[NSDraggingItem alloc] initWithPasteboardWriter:request->provider];
-  UTType *contentType = [UTType typeWithIdentifier:fileType];
-  NSImage *icon = [[NSWorkspace sharedWorkspace] iconForContentType:contentType];
-  NSPoint point = event.locationInWindow;
-  [item setDraggingFrame:NSMakeRect(point.x - 32, point.y - 32, 64, 64) contents:icon];
+  BBSetDraggingItemImage(item, view, event, fileType, dragImage);
   BBFilePromiseDragSource *source = [BBFilePromiseDragSource new];
   request->dragSource = source;
-  source.ended = ^(NSDragOperation operation) {
+  source.ended = ^(NSDragOperation operation, NSPoint screenPoint) {
     if (request->writeStarted.load()) return;
-    if (operation == NSDragOperationNone) {
+    // A drop on bigbud itself was taken by the web content; no promised file will be requested.
+    if (operation == NSDragOperationNone || BBDragEndedInsideApp(screenPoint)) {
       FinishRequest(request, [NSError errorWithDomain:@"bigbud.file-promise" code:6 userInfo:@{NSLocalizedDescriptionKey : @"Drag cancelled"}]);
       return;
     }
@@ -375,6 +381,8 @@ napi_value Init(napi_env env, napi_value exports) {
       {"closeWindow", nullptr, CloseWindow, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"startFilePromise", nullptr, StartFilePromise, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"publishMacPromisedItem", nullptr, PublishMacPromisedItem, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"setPendingWebDragData", nullptr, SetPendingWebDragData, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"setPendingDragImage", nullptr, SetPendingDragImage, nullptr, nullptr, nullptr, napi_default, nullptr},
   };
   napi_define_properties(env, exports, sizeof(properties) / sizeof(properties[0]), properties);
   AddMacFilePromiseProofExport(env, exports);

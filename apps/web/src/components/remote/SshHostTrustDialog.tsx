@@ -13,13 +13,9 @@ import {
 } from "../ui/dialog";
 import { SshErrorDetailsDisclosure } from "./SshErrorDetails";
 import { formatSshTrustTitle, presentSshErrorMessage } from "./SshSignIn.logic";
+import { trustTarget } from "./SshHostTrustDialog.logic";
 import { SshTargetLine } from "./SshTargetLine";
-import {
-  formatSshDestination,
-  formatSshJumpLeg,
-  parseKnownHostName,
-  type SshTargetDescriptor,
-} from "./SshTargetLine.logic";
+import type { SshTargetDescriptor } from "./SshTargetLine.logic";
 
 interface SshHostTrustDialogProps {
   open: boolean;
@@ -32,39 +28,6 @@ interface SshHostTrustDialogProps {
   isSubmitting: boolean;
   onOpenChange: (open: boolean) => void;
   onTrust: () => void;
-}
-
-/**
- * The destination this key belongs to: the prompt's target with the host (and port) the owner
- * presented the key for, plus the route's jump hosts. A jump leg keeps the destination line.
- */
-function trustTarget(
-  target: SshTargetDescriptor | null,
-  challenge: SshHostTrustChallenge,
-): { target: SshTargetDescriptor; jumpLeg: string | null } {
-  const { jumpLeg, jumpLegs } = challenge;
-  const jumpHosts = jumpLegs === undefined ? 0 : jumpLegs - 1;
-  const presented = parseKnownHostName(challenge.host);
-  const base: SshTargetDescriptor = target ?? {
-    displayName: null,
-    alias: null,
-    user: null,
-    host: presented.host,
-    port: presented.port,
-    jumps: [],
-    jumpCount: 0,
-  };
-  const withRoute = { ...base, jumpCount: Math.max(base.jumpCount, jumpHosts) };
-  if (jumpLeg !== undefined && jumpLeg < jumpHosts + 1)
-    return {
-      target: withRoute,
-      jumpLeg: formatSshJumpLeg(
-        jumpLeg,
-        jumpHosts,
-        formatSshDestination({ ...presented, user: null }),
-      ),
-    };
-  return { target: { ...withRoute, host: presented.host, port: presented.port }, jumpLeg: null };
 }
 
 /** A host-key decision before connecting: who the key is for, its fingerprint, Trust or Cancel. */
@@ -108,7 +71,11 @@ export function SshHostTrustDialog({
               {presentSshErrorMessage(error, shown.target, executionTargetId)}
             </p>
           ) : null}
-          <SshErrorDetailsDisclosure details={details} executionTargetId={executionTargetId} />
+          <SshErrorDetailsDisclosure
+            details={details}
+            executionTargetId={executionTargetId}
+            hideTargetOnly
+          />
         </DialogPanel>
 
         <DialogFooter>

@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import { ExecutionTargetId, TrimmedNonEmptyString } from "../core/baseSchemas";
+import { SshErrorInfo } from "./server.sshErrorDetails";
 
 /**
  * U26 keyboard-interactive SSH login through the Rust owner. `begin` starts the login, each
@@ -54,6 +55,8 @@ export class ServerSshKeyboardInteractiveError extends Schema.TaggedErrorClass<S
   {
     message: TrimmedNonEmptyString,
     reason: SshKeyboardInteractiveFailure,
+    /** The SSH failure's typed reason and details (a host-key challenge to approve first). */
+    ssh: Schema.optional(SshErrorInfo),
     cause: Schema.optional(Schema.Defect),
   },
 ) {}

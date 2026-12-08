@@ -53,12 +53,13 @@ export function CompactLinkHandoffCoordinator() {
         workspaceRoot: () =>
           resolveCompactLinkWorkspaceRoot(action, resolveFallbackWorkspaceRoot(action)),
         isCurrent: () => latestRequestRef.current === requestId,
-        openFile: (targetPath, workspaceRoot) =>
+        openFile: (targetPath, workspaceRoot, kind, onMissing) =>
           openChatFileTarget(
             targetPath,
             workspaceRoot,
-            "file",
+            kind,
             resolveHandoffExecutionTargetId(action),
+            onMissing,
           ),
         openBrowser: openLinkFromClick,
       }).catch((error) => {

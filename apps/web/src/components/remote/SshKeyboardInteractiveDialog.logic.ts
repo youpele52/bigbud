@@ -4,6 +4,7 @@ import type {
 } from "@bigbud/contracts/server/server.sshKeyboardInteractive";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { readSshErrorInfo } from "../../lib/ssh.errorInfo";
 import { readNativeApi } from "../../rpc/nativeApi";
 import { isSshPasswordPrompt, type SshSignInSecretKind } from "./SshSignIn.logic";
 
@@ -11,6 +12,14 @@ import { isSshPasswordPrompt, type SshSignInSecretKind } from "./SshSignIn.logic
 const RESTARTABLE = new Set(["rejected", "expired"]);
 /** Reasons that follow wrong answers (the server refused the login). */
 const REFUSED = new Set(["rejected", "exhausted"]);
+
+/**
+ * A login step refused because the host key must be confirmed first (the owner reads the pin
+ * before any password): the dialog cannot continue, its host shows the host-trust prompt.
+ */
+export function isSshHostTrustFailure(error: unknown): boolean {
+  return readSshErrorInfo(error)?.authMode === "host-trust";
+}
 
 function failure(error: unknown): { message: string; reason: string | undefined } {
   const reason = (error as { readonly reason?: unknown } | undefined)?.reason;
@@ -29,6 +38,11 @@ export function useSshKeyboardInteractiveLogin(input: {
   readonly open: boolean;
   readonly executionTargetId: string | null;
   readonly onUnlocked: () => Promise<void>;
+  /**
+   * The login needs the host key confirmed first: the host switches to its trust prompt and
+   * returns whether it did (a refusal shows as the login's own failure).
+   */
+  readonly onHostTrustRequired?: (error: unknown) => boolean;
 }) {
   const { open, executionTargetId, onUnlocked } = input;
   const [prompt, setPrompt] = useState<SshKeyboardInteractivePrompt | null>(null);
@@ -45,6 +59,18 @@ export function useSshKeyboardInteractiveLogin(input: {
   // The caller's callback may change identity on every render; the login must not restart.
   const unlocked = useRef(onUnlocked);
   unlocked.current = onUnlocked;
+  const hostTrust = useRef(input.onHostTrustRequired);
+  hostTrust.current = input.onHostTrustRequired;
+
+  /** Hands a host-key refusal to the trust prompt; on success no stale login error is left. */
+  const handOffHostTrust = useCallback((cause: unknown) => {
+    if (!hostTrust.current || !isSshHostTrustFailure(cause) || !hostTrust.current(cause))
+      return false;
+    setPrompt(null);
+    setError(null);
+    setFailureReason(undefined);
+    return true;
+  }, []);
 
   const apply = useCallback(async (result: ServerSshKeyboardInteractiveResult) => {
     if (result.status === "prompt") {
@@ -70,6 +96,8 @@ export function useSshKeyboardInteractiveLogin(input: {
         if (current === generation.current) await apply(result);
       } catch (cause) {
         if (current !== generation.current) return;
+        // Retrying the login cannot help: the host key is confirmed in its own prompt.
+        if (handOffHostTrust(cause)) return;
         const { message, reason } = failure(cause);
         setError(message);
         setFailureReason(reason);
@@ -84,6 +112,7 @@ export function useSshKeyboardInteractiveLogin(input: {
           const next = await api.server
             .sshKeyboardInteractive({ executionTargetId, action: "begin" })
             .catch((again: unknown) => {
+              if (handOffHostTrust(again)) return null;
               const next = failure(again);
               setError(next.message);
               setFailureReason(next.reason);
@@ -95,7 +124,7 @@ export function useSshKeyboardInteractiveLogin(input: {
         if (current === generation.current) setBusy(false);
       }
     },
-    [apply, executionTargetId],
+    [apply, executionTargetId, handOffHostTrust],
   );
 
   useEffect(() => {

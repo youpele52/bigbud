@@ -5,7 +5,8 @@ use std::os::fd::AsRawFd;
 use std::os::unix::fs::MetadataExt;
 
 use super::{
-    Marker, TransferStage, c_name, effective_uid, hex, lock_stage, verify_private_directory,
+    Marker, STAGE_LOCK_WAIT, TransferStage, c_name, effective_uid, hex, lock_stage,
+    verify_private_directory,
 };
 use crate::workspace::{WorkspaceError, WorkspaceRoot};
 
@@ -25,7 +26,7 @@ impl TransferStage {
             other => other.map_err(WorkspaceError::Io)?,
         };
         verify_private_directory(&stage)?;
-        lock_stage(&stage)?;
+        lock_stage(&stage, STAGE_LOCK_WAIT)?;
         if !Marker::read(&stage, &id)?.locked {
             return Err(invalid());
         }

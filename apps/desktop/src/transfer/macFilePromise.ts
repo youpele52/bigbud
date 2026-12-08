@@ -18,6 +18,36 @@ interface MacFilePromiseNative {
     onCancel: (reason: string | null) => void,
   ): boolean;
   publishMacPromisedItem(stageRoot: string, sourceName: string, exactDestination: string): boolean;
+  /** Absent in an addon built before in-app drops; the drag then serves Finder only. */
+  setPendingWebDragData?(
+    nativeViewHandle: Buffer | Uint8Array,
+    mimeType?: string,
+    value?: string,
+  ): boolean;
+  /** Absent in an addon built before row drag images; the drag then shows the generic icon. */
+  setPendingDragImage?(
+    nativeViewHandle: Buffer | Uint8Array,
+    png?: Buffer | Uint8Array,
+    x?: number,
+    y?: number,
+    width?: number,
+    height?: number,
+  ): boolean;
+}
+
+/** A PNG snapshot of the dragged row and where that row is, in points from the content's top left. */
+export interface MacFilePromiseDragImage {
+  readonly png: Buffer | Uint8Array;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** One `DataTransfer` entry that bigbud's own drop targets read from the native drag. */
+export interface MacFilePromiseWebDragData {
+  readonly mimeType: string;
+  readonly value: string;
 }
 
 const require = createRequire(__filename);
@@ -27,11 +57,20 @@ let native: MacFilePromiseNative | null | undefined;
 function loadNative(): MacFilePromiseNative | null {
   if (native !== undefined) return native;
   if (process.platform !== "darwin") return (native = null);
+  const addonPath = join(__dirname, "../native/macosFilePromise.node");
   try {
-    native = require(join(__dirname, "../native/macosFilePromise.node")) as MacFilePromiseNative;
-  } catch {
+    native = require(addonPath) as MacFilePromiseNative;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(
+      `[finder-drag] Could not load the macOS file-promise addon ${addonPath}: ${message}`,
+    );
     native = null;
   }
+  if (native && !native.setPendingWebDragData)
+    console.warn(
+      `[finder-drag] The macOS file-promise addon ${addonPath} was built before in-app drops; rebuild it so a name dragged from the Files panel can be dropped inside bigbud.`,
+    );
   return native;
 }
 
@@ -59,13 +98,20 @@ export function closeMacFilePromiseWindow(webContents: WebContents): void {
   if (addon && handle) addon.closeWindow(handle);
 }
 
-/** Begin a native Finder file promise using a recent mouse-down from this exact window. */
+/**
+ * Begin a native Finder file promise using the latest mouse-down from this exact window. When
+ * the button is no longer held, no drag starts: `onCancel(null)` is called and this returns true.
+ * `webDragData` rides on the same drag for a drop inside the app's own web content, and
+ * `dragImage` is shown under the pointer in place of the generic file or folder icon.
+ */
 export function startMacFilePromise(
   webContents: WebContents,
   displayBasename: string,
   kind: "file" | "directory",
   onDestination: (exactAbsoluteFileUrlPath: string) => Promise<void>,
   onCancel: (reason: string | null) => void = () => undefined,
+  webDragData?: MacFilePromiseWebDragData,
+  dragImage?: MacFilePromiseDragImage,
 ): boolean {
   const addon = loadNative();
   const handle = nativeViewHandle(webContents);
@@ -77,6 +123,19 @@ export function startMacFilePromise(
     displayBasename.includes("\\")
   )
     return false;
+  // Always set or clear, so data from an earlier refused drag can never ride on this one.
+  // The result is not checked: the addon drops a value over its 16 KiB cap and the drag then
+  // serves Finder only. A Files panel entry is at most 4096 (path) + 4096 (workspace root) +
+  // 255 (name) + 512 (host) bytes plus under 100 of JSON, about 9 KiB; JSON escaping can double
+  // that, so `finderPromiseInAppDragData` leaves out an entry that would not fit.
+  if (webDragData) addon.setPendingWebDragData?.(handle, webDragData.mimeType, webDragData.value);
+  else addon.setPendingWebDragData?.(handle);
+  // Likewise always set or cleared. The addon keeps the generic icon when it cannot decode the
+  // snapshot, or when the mouse did not go down on the row the snapshot shows.
+  if (dragImage) {
+    const { png, x, y, width, height } = dragImage;
+    addon.setPendingDragImage?.(handle, png, x, y, width, height);
+  } else addon.setPendingDragImage?.(handle);
   return addon.startFilePromise(
     handle,
     displayBasename,

@@ -219,12 +219,13 @@ fn open_parent(
     let name = path
         .file_name()
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "missing name"))?;
-    // SAFETY: dup creates an independently owned descriptor from the live root descriptor.
-    let duplicate = unsafe { libc::dup(root_fd) };
+    // SAFETY: F_DUPFD_CLOEXEC creates an independently owned close-on-exec descriptor from the
+    // live root descriptor, so a child spawned meanwhile never keeps it past exec.
+    let duplicate = unsafe { libc::fcntl(root_fd, libc::F_DUPFD_CLOEXEC, 0) };
     if duplicate < 0 {
         return Err(io::Error::last_os_error());
     }
-    // SAFETY: dup returned an owned descriptor.
+    // SAFETY: fcntl returned an owned descriptor.
     let mut parent = unsafe { OwnedFd::from_raw_fd(duplicate) };
     if let Some(ancestors) = path.parent() {
         for component in ancestors.components() {

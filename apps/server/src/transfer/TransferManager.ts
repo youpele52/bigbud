@@ -48,6 +48,12 @@ export interface TransferManagerShape {
     transferId: string,
     event: TransferJobEvent,
   ) => Effect.Effect<TransferJobTransition, TransferJournalError>;
+  readonly clearHistory: () => Effect.Effect<ReadonlyArray<string>, TransferJournalError>;
+  readonly recordFinderDelivery: (input: {
+    readonly transferId: string;
+    readonly publishedPath: string;
+    readonly destinationPath: string;
+  }) => Effect.Effect<TransferSnapshot, TransferJournalError>;
   readonly saveResults: (
     transferId: string,
     published: ReadonlyArray<TransferPublished>,

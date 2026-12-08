@@ -21,6 +21,7 @@ import {
   TransferEndpoint,
   TransferGrant,
   TransferId,
+  TransferPublished,
   TransferPublishedGrant,
   TransferSnapshot,
   TransferState,
@@ -44,6 +45,20 @@ const validGrant = {
 } as const;
 
 describe("transfer contracts", () => {
+  it("accepts optional authoritative kind and size metadata on published items", () => {
+    const decodePublished = Schema.decodeUnknownSync(TransferPublished);
+    const legacy = { sourcePath: "a", destinationPath: "/out/a", renamed: false };
+    expect(decodePublished(legacy)).toEqual(legacy);
+    for (const kind of ["file", "directory"] as const) {
+      expect(decodePublished({ ...legacy, kind })).toEqual({ ...legacy, kind });
+    }
+    expect(() => decodePublished({ ...legacy, kind: "symlink" })).toThrow();
+    expect(decodePublished({ ...legacy, sizeBytes: 0 })).toEqual({ ...legacy, sizeBytes: 0 });
+    expect(decodePublished({ ...legacy, sizeBytes: 42 })).toEqual({ ...legacy, sizeBytes: 42 });
+    expect(() => decodePublished({ ...legacy, sizeBytes: -1 })).toThrow();
+    expect(() => decodePublished({ ...legacy, sizeBytes: 1.5 })).toThrow();
+  });
+
   it("accepts exactly 128-bit hexadecimal transfer ids", () => {
     expect(decodeId("ab".repeat(16))).toBe("ab".repeat(16));
     expect(() => decodeId("ab".repeat(15))).toThrow();
@@ -106,10 +121,15 @@ describe("transfer contracts", () => {
       warnings: [],
       published: [],
     };
-    expect(Schema.decodeUnknownSync(TransferSnapshot)({ ...base, kind: "directSsh" }).kind).toBe(
-      "directSsh",
-    );
-    expect(() => Schema.decodeUnknownSync(TransferSnapshot)({ ...base, kind: "ssh" })).toThrow();
+    const decodeSnapshot = Schema.decodeUnknownSync(TransferSnapshot);
+    expect(decodeSnapshot({ ...base, kind: "directSsh" }).kind).toBe("directSsh");
+    expect(decodeSnapshot(base)).toEqual(base);
+    expect(
+      decodeSnapshot({ ...base, state: "done", completedAt: "2026-12-07T12:00:00.000Z" })
+        .completedAt,
+    ).toBe("2026-12-07T12:00:00.000Z");
+    expect(() => decodeSnapshot({ ...base, completedAt: 123 })).toThrow();
+    expect(() => decodeSnapshot({ ...base, kind: "ssh" })).toThrow();
   });
 
   it("bounds per-file snapshot detail to the in-flight window", () => {

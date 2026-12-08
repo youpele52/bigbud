@@ -5,7 +5,7 @@ mod marker;
 use marker::Marker;
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::fs::MetadataExt;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 #[path = "stage.basis.rs"]
 mod basis;
@@ -41,6 +41,10 @@ use bigbud_transfer::{keep_link, validate_relative};
 use crate::workspace::{WorkspaceError, WorkspaceRoot};
 
 const TREE_NAME: &[u8] = b"tree";
+/// The stage `flock` belongs to its open file description, which a child forked by any other
+/// thread (PTY, backend or helper spawns) shares until its `exec` closes the CLOEXEC copy. This
+/// bounded wait absorbs that window; a real concurrent holder still fails promptly.
+const STAGE_LOCK_WAIT: Duration = Duration::from_millis(250);
 
 pub struct TransferStage {
     workspace: WorkspaceRoot,
@@ -59,15 +63,25 @@ impl TransferStage {
         transfer_id: [u8; 16],
     ) -> Result<Self, WorkspaceError> {
         let stage_name = format!(".bigbud-xfer-{}", hex(&transfer_id)).into_bytes();
-        Self::open_named(workspace, destination, &stage_name, transfer_id, true)
+        Self::open_named(
+            workspace,
+            destination,
+            &stage_name,
+            transfer_id,
+            true,
+            STAGE_LOCK_WAIT,
+        )
     }
 
+    /// `lock_wait` bounds how long a locked stage's `flock` is retried; sweeps pass zero so a
+    /// stage held by another live agent is skipped at once.
     pub(super) fn open_named(
         workspace: &WorkspaceRoot,
         parent_path: &[u8],
         stage_name: &[u8],
         transfer_id: [u8; 16],
         create_tree_subdirectory: bool,
+        lock_wait: Duration,
     ) -> Result<Self, WorkspaceError> {
         Self::open_named_with_lock(
             workspace,
@@ -76,6 +90,7 @@ impl TransferStage {
             transfer_id,
             create_tree_subdirectory,
             false,
+            lock_wait,
         )
     }
 
@@ -85,7 +100,15 @@ impl TransferStage {
         id: [u8; 16],
     ) -> Result<Self, WorkspaceError> {
         let name = format!(".bigbud-xfer-{}", hex(&id));
-        Self::open_named_with_lock(workspace, destination, name.as_bytes(), id, true, true)
+        Self::open_named_with_lock(
+            workspace,
+            destination,
+            name.as_bytes(),
+            id,
+            true,
+            true,
+            STAGE_LOCK_WAIT,
+        )
     }
 
     fn open_named_with_lock(
@@ -95,6 +118,7 @@ impl TransferStage {
         transfer_id: [u8; 16],
         create_tree_subdirectory: bool,
         lock_new: bool,
+        lock_wait: Duration,
     ) -> Result<Self, WorkspaceError> {
         let parent = workspace.open_directory_bytes(parent_path)?;
         let stage_c = c_name(stage_name)?;
@@ -118,7 +142,7 @@ impl TransferStage {
             Marker::read(&stage, &transfer_id)?
         };
         if marker.locked {
-            lock_stage(&stage)?;
+            lock_stage(&stage, lock_wait)?;
         }
         if created {
             marker.write(&stage, &transfer_id)?;
@@ -282,11 +306,8 @@ fn now_unix_secs() -> Result<u64, WorkspaceError> {
         .map_err(|error| WorkspaceError::Io(std::io::Error::other(error)))
 }
 
-fn lock_stage(stage: &File) -> Result<(), WorkspaceError> {
-    stage.try_lock().map_err(|error| match error {
-        std::fs::TryLockError::WouldBlock => WorkspaceError::WriteLockTimeout,
-        std::fs::TryLockError::Error(error) => WorkspaceError::Io(error),
-    })
+fn lock_stage(stage: &File, wait: Duration) -> Result<(), WorkspaceError> {
+    crate::workspace::lock_exclusive_within(stage, wait)
 }
 
 fn c_name(name: &[u8]) -> Result<CString, WorkspaceError> {

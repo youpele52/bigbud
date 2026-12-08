@@ -75,14 +75,13 @@ describe("in-app credential through the production owner", () => {
 
   it("maps a required credential to value-free prompts with structured details", async () => {
     const password = await credentialRequiredError(
-      { targetId: "t", inspectCredential: async () => locked },
+      { inspectCredential: async () => locked },
       "ssh:host=h",
     );
     expect(password?.message).toMatch(/^SSH password is required for this SSH host\./u);
     expect(password?.details).toEqual({ target: "ssh:host=h" });
     const key = await credentialRequiredError(
       {
-        targetId: "t",
         inspectCredential: async () => ({
           credential: "keyPassphrase",
           unlocked: false,
