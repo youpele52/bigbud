@@ -17,19 +17,28 @@ export function UsageBucketInspector({
   providerLabel,
   modelLabel,
   onClear,
+  showTurnMetrics = true,
 }: {
   readonly detail: UsageBucketDetail;
   readonly range: ServerUsageRange;
   readonly providerLabel: string | null;
   readonly modelLabel: string | null;
   readonly onClear: () => void;
+  readonly showTurnMetrics?: boolean;
 }) {
   const { bucket } = detail;
   const rows: ReadonlyArray<readonly [string, string | null]> = [
     ["Share of range", formatSharePercent(detail.shareOfRange)],
     ["Rank", `#${detail.rank} of ${detail.activeBuckets}`],
-    ["Turns", bucket.turnCount.toLocaleString()],
-    ["Per turn", detail.tokensPerTurn === null ? null : formatCompactNumber(detail.tokensPerTurn)],
+    ...(showTurnMetrics
+      ? [
+          ["Turns", bucket.turnCount.toLocaleString()] as const,
+          [
+            "Per turn",
+            detail.tokensPerTurn === null ? null : formatCompactNumber(detail.tokensPerTurn),
+          ] as const,
+        ]
+      : []),
     ["Source", usageSourceLabel(bucket.accounting) || "Reported"],
     ["Top provider", providerLabel],
     ["Top model", modelLabel],

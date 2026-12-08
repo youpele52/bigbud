@@ -9,6 +9,8 @@ export interface DesktopPreferences {
   floatingAssistantCaller: FloatingAssistantCaller;
   mascotVisible: boolean;
   mascotBounds: { x: number; y: number } | null;
+  externalUsageEnabled: boolean;
+  externalUsageConsentVersion: number;
 }
 
 const defaults: DesktopPreferences = {
@@ -17,6 +19,8 @@ const defaults: DesktopPreferences = {
   floatingAssistantCaller: "matte",
   mascotVisible: true,
   mascotBounds: null,
+  externalUsageEnabled: false,
+  externalUsageConsentVersion: 0,
 };
 
 function isFinitePoint(value: unknown): value is { x: number; y: number } {
@@ -41,6 +45,9 @@ function decode(value: unknown): DesktopPreferences | null {
       state.floatingAssistantCaller === "logo" || state.floatingAssistantCaller === "chrome"
         ? state.floatingAssistantCaller
         : "matte",
+    externalUsageEnabled:
+      state.externalUsageEnabled === true && state.externalUsageConsentVersion === 2,
+    externalUsageConsentVersion: state.externalUsageConsentVersion === 2 ? 2 : 0,
   } as DesktopPreferences;
 }
 

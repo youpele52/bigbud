@@ -24,6 +24,7 @@ const appMarker = `--t3code-dev-root=${desktopDir}`;
 const requiredFiles = [
   "dist-electron/main.js",
   "dist-electron/preload.js",
+  "resources/local-history-consent/local-history-consent.html",
   "../server/dist/bin.mjs",
 ];
 // Bun's directory fs.watch drops per-file events during multi-file rebuilds (tsdown writes the

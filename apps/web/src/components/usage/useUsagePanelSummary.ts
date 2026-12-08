@@ -5,7 +5,7 @@ import { readNativeApi } from "~/rpc/nativeApi";
 import { createUsagePanelPoller } from "./UsagePanel.polling";
 import { requestUsagePanelSummary } from "./UsagePanel.request";
 
-export function useUsagePanelSummary(visible: boolean) {
+export function useUsagePanelSummary(visible: boolean, enabled = true) {
   const api = readNativeApi();
   const [state, setState] = useState<{
     summary: ServerUsageSummaryResult | null;
@@ -34,14 +34,14 @@ export function useUsagePanelSummary(visible: boolean) {
   useEffect(() => {
     if (!poller) return;
     const syncVisibility = () =>
-      poller.setEnabled(visible && document.visibilityState !== "hidden");
+      poller.setEnabled(visible && enabled && document.visibilityState !== "hidden");
     syncVisibility();
     document.addEventListener("visibilitychange", syncVisibility);
     return () => {
       document.removeEventListener("visibilitychange", syncVisibility);
       poller.setEnabled(false);
     };
-  }, [poller, visible]);
+  }, [enabled, poller, visible]);
 
   return api ? state : { ...state, loading: false, error: "Usage connection unavailable." };
 }

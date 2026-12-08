@@ -9,11 +9,11 @@
   },
   "main": "dist-electron/main.js",
   "scripts": {
-    "dev": "node ../../scripts/dev-supervise.ts 'dev:server-bundle=bun run dev:server-bundle' 'dev:bundle=bun run dev:bundle' 'dev:electron=bun run dev:electron'",
+    "dev": "node ../../scripts/dev-supervise.ts 'dev:server-bundle=bun run dev:server-bundle' 'dev:bundle=bun run dev:bundle' 'dev:consent=bun run --cwd ../web vite build --config vite.localHistoryConsent.config.ts --watch' 'dev:electron=bun run dev:electron'",
     "dev:server-bundle": "bun --cwd ../server tsdown --watch",
     "dev:bundle": "tsdown --watch",
     "dev:electron": "bun run scripts/dev-electron.mjs",
-    "build": "tsdown",
+    "build": "tsdown && bun run --cwd ../web vite build --config vite.localHistoryConsent.config.ts",
     "start": "bun run scripts/start-electron.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",

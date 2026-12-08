@@ -1,6 +1,5 @@
 import { cn } from "~/lib/utils";
 import { BigbudLoader } from "../layout/BigbudLoader";
-import { Card, CardHeader } from "../ui/card";
 
 /** Reserve a visualization-sized surface without blocking unrelated usage data. */
 export function UsageSectionLoader({
@@ -15,12 +14,8 @@ export function UsageSectionLoader({
   readonly activity?: boolean;
 }) {
   return (
-    <Card className="@container overflow-hidden">
-      {title ? (
-        <CardHeader>
-          <h3>{title}</h3>
-        </CardHeader>
-      ) : null}
+    <div className="@container flex flex-col">
+      {title ? <h3 className="mb-4">{title}</h3> : null}
       <BigbudLoader
         label={label}
         className={cn(
@@ -33,6 +28,6 @@ export function UsageSectionLoader({
               : "min-h-96",
         )}
       />
-    </Card>
+    </div>
   );
 }

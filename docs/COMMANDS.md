@@ -370,6 +370,10 @@ Source: [apps/desktop/package.json](../apps/desktop/package.json).
 | `bun run --cwd apps/desktop test`              | `just desktop-test`              |
 | `bun run --cwd apps/desktop smoke-test`        | `just desktop-smoke-test`        |
 
+The desktop `dev` and `build` commands also build the trusted Local history consent dialog from
+[its web build configuration](../apps/web/vite.localHistoryConsent.config.ts). The standalone
+`dev:bundle` command watches the Electron bundles only; use `dev` when editing the dialog.
+
 ## Workspace: apps/marketing
 
 Source: [apps/marketing/package.json](../apps/marketing/package.json).

@@ -118,6 +118,14 @@ describe("UsageSubscriptionLimits", () => {
     expect(refresh.element().querySelector(".animate-spin")).toBeNull();
   });
 
+  it("uses the exact Remaining allowance subtitle in compact mode", async () => {
+    mounted = await render(<UsageSubscriptionLimits limits={[status("available")]} compact />);
+    await expect.element(page.getByText("Remaining allowance", { exact: true })).toBeVisible();
+    expect(
+      page.getByText("Remaining allowance · provider-defined windows", { exact: true }).all(),
+    ).toHaveLength(0);
+  });
+
   it("recovers the refresh control after a transport failure and shows a retry message", async () => {
     api.refreshUsageLimits.mockRejectedValueOnce(new Error("offline"));
     await renderLimits(status("unavailable"));
@@ -240,6 +248,14 @@ describe("UsageSubscriptionLimits", () => {
       .toBeInTheDocument();
     await expect.element(page.getByText("7-day limit")).toBeInTheDocument();
     await expect.element(page.getByText("25% remaining")).toBeInTheDocument();
+  });
+
+  it("shows the empty limits loader directly on the section background", async () => {
+    mounted = await render(<UsageSubscriptionLimits limits={[]} loading />);
+    const loader = page.getByRole("status").first().element();
+    expect(loader.closest('[data-slot="card"]')).toBeNull();
+    expect(loader.className).not.toContain("bg-background");
+    expect(loader.getBoundingClientRect().height).toBeGreaterThanOrEqual(160);
   });
 
   it("keeps refresh available when subscription limits are unavailable", async () => {

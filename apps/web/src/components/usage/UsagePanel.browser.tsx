@@ -174,18 +174,31 @@ describe("Usage panel", () => {
       }),
     );
     tick!();
-    await expect.element(mounted.getByRole("status")).toHaveTextContent("Refreshing usage");
+    await expect
+      .element(mounted.getByRole("region", { name: "Usage overview" }).getByRole("status"))
+      .toHaveTextContent("Refreshing usage");
     await expect.element(mounted.getByText("12,345")).toBeVisible();
     expect(document.querySelector(".animate-pulse-slow")).toBeNull();
     finishRefresh(summary);
-    await expect.element(mounted.getByRole("status")).not.toBeInTheDocument();
+    await expect
+      .element(mounted.getByRole("region", { name: "Usage overview" }).getByRole("status"))
+      .not.toBeInTheDocument();
     getUsageSummary.mockRejectedValueOnce(new Error("offline"));
     tick!();
     await expect
-      .element(mounted.getByRole("status"))
+      .element(mounted.getByRole("region", { name: "Usage overview" }).getByRole("status"))
       .toHaveTextContent("Showing last successful data");
-    expectCenteredStatuses(mounted.getByRole("status").element().parentElement!);
-    expect(mounted.getByRole("status").element().querySelector("svg")).toBeNull();
+    expectCenteredStatuses(
+      mounted.getByRole("region", { name: "Usage overview" }).getByRole("status").element()
+        .parentElement!,
+    );
+    expect(
+      mounted
+        .getByRole("region", { name: "Usage overview" })
+        .getByRole("status")
+        .element()
+        .querySelector("svg"),
+    ).toBeNull();
     await expect.element(mounted.getByText("12,345")).toBeVisible();
     let finish!: (value: ServerUsageSummaryResult) => void;
     getUsageSummary.mockReturnValueOnce(
@@ -214,7 +227,7 @@ describe("Usage panel", () => {
         </div>
       </RouterContextProvider>,
     );
-    const loader = mounted.getByRole("status");
+    const loader = mounted.getByRole("region", { name: "Usage overview" }).getByRole("status");
     await expect.element(loader).toHaveTextContent("Loading usage overview");
     const logo = loader.element().querySelector(".animate-pulse-slow")!.getBoundingClientRect();
     const bounds = loader.element().getBoundingClientRect();
@@ -325,7 +338,9 @@ describe("Usage panel", () => {
     mounted = await render(content());
     await expect.element(mounted.getByText("12,345")).toBeVisible();
     await expect
-      .element(mounted.getByRole("status"))
+      .element(
+        mounted.getByRole("region", { name: "Subscription limits" }).getByRole("status").first(),
+      )
       .toHaveTextContent("Loading subscription limits");
     expect(
       mounted.getByText("Subscription limits unavailable for enabled providers.").all(),
@@ -339,6 +354,7 @@ describe("Usage panel", () => {
   });
 
   it("does not invent allowances for disabled or unavailable providers", async () => {
+    // oxlint-disable-next-line no-map-spread -- this fixture keeps shared provider snapshots immutable.
     state.providers = state.providers.map((provider, index) => ({
       ...provider,
       enabled: index !== 0,

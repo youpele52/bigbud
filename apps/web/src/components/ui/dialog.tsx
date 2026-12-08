@@ -170,7 +170,65 @@ function DialogPanel({
   );
 }
 
+/** Standard small action dialog used by Add project and the desktop consent prompt. */
+function DialogForm({
+  title,
+  children,
+  actionLabel,
+  onCancel,
+  onSubmit,
+  busy = false,
+  submitDisabled = false,
+  bottomStickOnMobile = true,
+}: {
+  title: string;
+  children: React.ReactNode;
+  actionLabel: string;
+  onCancel: () => void;
+  onSubmit: () => void;
+  busy?: boolean;
+  submitDisabled?: boolean;
+  bottomStickOnMobile?: boolean;
+}) {
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) onCancel();
+      }}
+    >
+      <DialogPopup
+        className="max-w-sm"
+        showCloseButton={!busy}
+        bottomStickOnMobile={bottomStickOnMobile}
+      >
+        <form
+          className="contents"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!busy && !submitDisabled) onSubmit();
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+          </DialogHeader>
+          <DialogPanel className="space-y-4">{children}</DialogPanel>
+          <DialogFooter className="shrink-0">
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onCancel}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" disabled={submitDisabled || busy}>
+              {actionLabel}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogPopup>
+    </Dialog>
+  );
+}
+
 export {
+  DialogForm,
   DialogCreateHandle,
   Dialog,
   DialogTrigger,

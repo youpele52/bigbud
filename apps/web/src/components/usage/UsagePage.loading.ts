@@ -6,14 +6,19 @@ import { readNativeApi } from "~/rpc/nativeApi";
 import { toastManager } from "../ui/toast";
 
 /** Refresh in place and ignore completions belonging to an obsolete range or unmounted page. */
-export function useUsagePageSummary(range: ServerUsageRange) {
+export function useUsagePageSummary(range: ServerUsageRange, enabled = true) {
   const api = readNativeApi();
   const [summary, setSummary] = useState<ServerUsageSummaryResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!api) return;
+    if (!api || !enabled) {
+      setSummary(null);
+      setLoading(false);
+      setError(null);
+      return;
+    }
     let active = true;
     setLoading(true);
     setError(null);
@@ -36,7 +41,7 @@ export function useUsagePageSummary(range: ServerUsageRange) {
     return () => {
       active = false;
     };
-  }, [api, range]);
+  }, [api, enabled, range]);
 
   return api
     ? { summary, loading, error }
