@@ -35,6 +35,15 @@ it("restores text and attachments when the running-turn queue refuses the prompt
       recentId,
       makeImage({ id: "queued-image", previewUrl: "data:image/png;base64,AQ==" }),
     );
+  const selected = {
+    cwd: "/repo/B",
+    branch: "B",
+    name: "B",
+    repository: "/repo/.git",
+    identity: "4:2",
+    executionTargetId: "local",
+  };
+  useComposerDraftStore.getState().setNextTurnWorkspace(recentId, selected);
   const submit = vi.fn(async () => "full" as const);
   const control = createSendControl();
   mounted = await render(
@@ -52,6 +61,7 @@ it("restores text and attachments when the running-turn queue refuses the prompt
   expect(submit).toHaveBeenCalledWith(
     expect.objectContaining({
       text: "Original follow-up",
+      nextTurnWorkspace: selected,
       attachments: [expect.objectContaining({ type: "image" })],
     }),
   );

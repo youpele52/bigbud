@@ -1,18 +1,21 @@
 import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { WorktreeEntry } from "@bigbud/contracts/workspace/worktrees.ts";
+import type { NextTurnWorkspace } from "@bigbud/contracts/workspace/nextTurnWorkspace.ts";
 import type { WorktreeBinding } from "@bigbud/contracts/workspace/worktreeBinding.ts";
 import { LOCAL_EXECUTION_TARGET_ID } from "@bigbud/contracts/core/baseSchemas.ts";
 import { readNativeApi } from "../../rpc/nativeApi";
 import { worktreeInventoryOptions, worktreeOperationsOptions } from "./worktreeReactQuery";
 import type { WorktreeDialogTarget } from "./WorktreeToolbarDialog";
 import { toastManager } from "../ui/toast";
+import { createNextTurnSelectionSequence } from "./nextTurnSelectionSequence";
 
 export function useWorktreeToolbar(props: {
   cwd: string | null;
   selectedPath?: string | null;
   executionTargetId?: string;
   disabled: boolean;
+  onNextTurnSelect: (workspace: NextTurnWorkspace | null) => void;
   onSelect: (
     branch: string | null,
     worktreePath: string | null,
@@ -31,6 +34,7 @@ export function useWorktreeToolbar(props: {
     worktreeOperationsOptions(props.cwd, props.executionTargetId, showOperations),
   );
   const operationIds = useRef(new Map<string, string>());
+  const nextTurnSelectionSequence = useRef(createNextTurnSelectionSequence());
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ["worktrees"] });
     await queryClient.invalidateQueries({ queryKey: ["worktreeOperations"] });
@@ -137,16 +141,52 @@ export function useWorktreeToolbar(props: {
       )
       .finally(() => setPending(false));
   };
-  const selectExistingWorktree = async (path: string) => {
-    const entry = inventory.data?.entries.find((candidate) => candidate.path === path);
-    if (!entry?.identity)
-      throw new Error("Worktree inventory is unavailable. Refresh and select again.");
+  const clearNextTurnSelection = () => {
+    nextTurnSelectionSequence.current.invalidate();
+    setPending(false);
+    props.onNextTurnSelect(null);
+  };
+  const selectForNextTurn = (entry: WorktreeEntry) => {
+    const generation = nextTurnSelectionSequence.current.begin();
     setPending(true);
-    try {
-      await select(entry);
-    } finally {
-      setPending(false);
-    }
+    void inventory
+      .refetch()
+      .then((latest) => {
+        if (!nextTurnSelectionSequence.current.isCurrent(generation)) return;
+        const verified = latest.data?.entries.find((candidate) => candidate.path === entry.path);
+        if (
+          latest.isError ||
+          !latest.data?.local ||
+          !verified?.identity ||
+          verified.identity !== entry.identity ||
+          verified.name !== entry.name ||
+          verified.branch !== entry.branch ||
+          verified.bare ||
+          verified.locked !== null ||
+          verified.prunable !== null
+        )
+          throw new Error("Worktree changed. Refresh and select it again.");
+        props.onNextTurnSelect({
+          cwd: verified.path,
+          name: verified.name,
+          branch: verified.branch,
+          repository: latest.data.repository,
+          identity: verified.identity,
+          executionTargetId: LOCAL_EXECUTION_TARGET_ID,
+        });
+        toastManager.add({ type: "success", title: "Workspace selected for the next turn." });
+      })
+      .catch((cause) => {
+        if (!nextTurnSelectionSequence.current.isCurrent(generation)) return;
+        toastManager.add({
+          type: "error",
+          title: "Could not select workspace for the next turn.",
+          description: String(cause),
+        });
+      })
+      .finally(() => {
+        if (nextTurnSelectionSequence.current.isCurrent(generation)) setPending(false);
+      });
   };
   const recheckOperation = async (operationId: string) => {
     const api = readNativeApi()?.worktrees;
@@ -181,7 +221,8 @@ export function useWorktreeToolbar(props: {
     refresh,
     submit,
     selectFromMenu,
-    selectExistingWorktree,
+    selectForNextTurn,
+    clearNextTurnSelection,
     showOperations,
     setShowOperations,
     operations,

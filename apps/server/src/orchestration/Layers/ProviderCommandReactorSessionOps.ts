@@ -94,6 +94,7 @@ export const ensureSessionForThread = (services: SessionOpServices) =>
       Effect.catch(() => Effect.succeed(DEFAULT_SERVER_SETTINGS)),
     );
     const effectiveCwd =
+      options?.workspaceCwd ??
       resolveThreadWorkspaceCwd({
         thread,
         projects: readModel.projects,

@@ -92,6 +92,7 @@ export function sameQueuedPromptOptions(left: QueueOptions, right: QueueOptions)
 /** Prompts that must start their own turn under their own message ID. */
 export function hasNonCombinableQueuedPromptMetadata(prompt: OrchestrationQueuedPrompt): boolean {
   return Boolean(
+    prompt.nextTurnWorkspace ||
     prompt.alreadySent ||
     prompt.text.trim().length === 0 ||
     prompt.attachments?.length ||

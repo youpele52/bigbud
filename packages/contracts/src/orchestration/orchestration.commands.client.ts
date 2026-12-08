@@ -31,6 +31,7 @@ import { ElevatorSummary, SourceProposedPlanReference } from "./orchestration.th
 import { ThreadTurnStartBootstrap } from "./orchestration.commands.client.bootstrap";
 import * as MessageOrigin from "./orchestration.messageOrigin";
 import { ThreadForkCommand } from "./orchestration.fork";
+import { NextTurnWorkspace } from "../workspace/nextTurnWorkspace";
 import { ThreadCreateCommand } from "./orchestration.commands.client.threadCreate";
 import { ThreadDelegationModelChoicePickCommand } from "./orchestration.delegationModelChoice";
 import {
@@ -157,6 +158,8 @@ export const ThreadTurnStartCommand = Schema.Struct({
   bootstrap: Schema.optional(ThreadTurnStartBootstrap),
   bootstrapSourceThreadId: Schema.optional(ThreadId),
   sourceProposedPlan: Schema.optional(SourceProposedPlanReference),
+  /** Captured desired next-turn workspace; server revalidates it before runtime dispatch. */
+  nextTurnWorkspace: Schema.optional(NextTurnWorkspace),
   createdAt: IsoDateTime,
 });
 

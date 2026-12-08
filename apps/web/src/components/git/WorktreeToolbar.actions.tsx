@@ -9,7 +9,10 @@ export function WorktreeToolbarActions(props: {
   entry: WorktreeEntry;
   local: boolean;
   disabled: boolean;
+  nextTurnSelected?: boolean;
+  current?: boolean;
   onSelect: () => void;
+  onSelectForNextTurn?: () => void;
   onDelete: () => void;
 }) {
   const copy = async (text: string) => {
@@ -42,8 +45,16 @@ export function WorktreeToolbarActions(props: {
     props.entry.bare || props.entry.locked !== null || props.entry.prunable !== null;
   return (
     <>
-      <MenuItem disabled={props.disabled || unavailable || !props.local} onClick={props.onSelect}>
-        Switch to worktree
+      {props.onSelectForNextTurn && (
+        <MenuItem disabled={unavailable || !props.local} onClick={props.onSelectForNextTurn}>
+          {props.nextTurnSelected ? "Selected for next turn" : "Use for next turn"}
+        </MenuItem>
+      )}
+      <MenuItem
+        disabled={props.current || props.disabled || unavailable || !props.local}
+        onClick={props.onSelect}
+      >
+        Switch chat workspace
       </MenuItem>
       <MenuSeparator />
       <MenuItem onClick={() => void copy(props.entry.name)}>Copy worktree name</MenuItem>

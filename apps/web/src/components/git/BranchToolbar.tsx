@@ -1,4 +1,5 @@
 import type { ThreadId } from "@bigbud/contracts";
+import type { NextTurnWorkspace } from "@bigbud/contracts/workspace/nextTurnWorkspace.ts";
 import { useCallback, type ReactNode } from "react";
 
 import { StatusBanner } from "../common/StatusBanner";
@@ -56,6 +57,10 @@ export default function BranchToolbar({
   const pendingEnvMode = useComposerDraftStore(
     (store) => store.draftsByThreadId[threadId]?.pendingEnvMode,
   );
+  const nextTurnWorkspace = useComposerDraftStore(
+    (store) => store.nextTurnWorkspaceByThreadId[threadId] ?? null,
+  );
+  const setNextTurnWorkspace = useComposerDraftStore((store) => store.setNextTurnWorkspace);
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
 
   const serverThread = threads.find((thread) => thread.id === threadId);
@@ -101,7 +106,12 @@ export default function BranchToolbar({
       if (
         latestThread &&
         (!hasServerThread ||
-          isThreadWorkspaceLocked(latestThread) ||
+          isThreadWorkspaceLocked(
+            latestThread,
+            !existingCheckout && worktreePath === activeWorktreePath
+              ? "checkout-branch"
+              : "switch-workspace",
+          ) ||
           latestThread.worktreePath !== activeWorktreePath)
       )
         throw new Error(
@@ -113,7 +123,7 @@ export default function BranchToolbar({
         throw new Error(
           "Draft workspace changed while this action was running. Select the worktree again.",
         );
-      if (workspaceLocked) throw new Error("Stop the active session before changing workspace.");
+      if (hasServerThread && !latestThread) throw new Error("Chat is no longer available.");
       if (api && hasServerThread) {
         if (
           worktreePath !== activeWorktreePath &&
@@ -193,7 +203,6 @@ export default function BranchToolbar({
       setDraftThreadContext,
       threadId,
       effectiveEnvMode,
-      workspaceLocked,
       activeProject?.cwd,
       workspaceTargetId,
     ],
@@ -204,6 +213,8 @@ export default function BranchToolbar({
     cwd: activeProject?.cwd ?? null,
     ...(workspaceTargetId ? { executionTargetId: workspaceTargetId } : {}),
     disabled: workspaceLocked,
+    onNextTurnSelect: (workspace: NextTurnWorkspace | null) =>
+      setNextTurnWorkspace(threadId, workspace),
     onSelect: setThreadBranch,
   });
 
@@ -225,6 +236,9 @@ export default function BranchToolbar({
     <WorktreeToolbarPicker
       inventory={worktrees.inventory.data}
       {...(worktrees.inventory.error ? { error: String(worktrees.inventory.error) } : {})}
+      nextTurnWorkspace={nextTurnWorkspace}
+      onSelectForNextTurn={worktrees.selectForNextTurn}
+      onClearNextTurn={worktrees.clearNextTurnSelection}
       selectedPath={
         worktrees.inventory.data.selectedPath ??
         activeWorktreePath ??
@@ -251,12 +265,12 @@ export default function BranchToolbar({
         effectiveEnvMode={effectiveEnvMode}
         envLocked={envModeLocked}
         workspaceLocked={workspaceLocked}
+        checkoutLocked={isThreadWorkspaceLocked(serverThread, "checkout-branch")}
         onCreateWorktreeRequest={() => worktrees.setTarget({ kind: "create" })}
         {...(!workspaceTargetId || workspaceTargetId === "local"
           ? { onWorktreeOperationsRequest: () => worktrees.setShowOperations(true) }
           : {})}
         onSetThreadBranch={setThreadBranch}
-        onSelectExistingWorktree={worktrees.selectExistingWorktree}
         {...(onCheckoutPullRequestRequest ? { onCheckoutPullRequestRequest } : {})}
         {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
       />

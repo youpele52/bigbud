@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronDownIcon, CheckIcon } from "lucide-react";
 import type { WorktreeEntry, WorktreeInventory } from "@bigbud/contracts/workspace/worktrees.ts";
+import type { NextTurnWorkspace } from "@bigbud/contracts/workspace/nextTurnWorkspace.ts";
 import {
   Menu,
   MenuTrigger,
@@ -18,6 +19,7 @@ import { WorktreeToolbarActions } from "./WorktreeToolbar.actions";
 export function WorktreeToolbarPicker(props: {
   inventory: WorktreeInventory | undefined;
   selectedPath: string | null;
+  nextTurnWorkspace?: NextTurnWorkspace | null;
   disabled: boolean;
   createDisabled?: boolean;
   error?: string;
@@ -25,6 +27,8 @@ export function WorktreeToolbarPicker(props: {
   onCreate: () => void;
   onOperations?: () => void;
   onSelect: (entry: WorktreeEntry) => void;
+  onSelectForNextTurn?: (entry: WorktreeEntry) => void;
+  onClearNextTurn?: () => void;
   onDelete: (entry: WorktreeEntry) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -51,12 +55,17 @@ export function WorktreeToolbarPicker(props: {
             className="max-w-full min-w-0 text-muted-foreground/70"
           />
         }
-        aria-label={`Worktree: ${label}`}
+        aria-label={`Worktree: ${label}${props.nextTurnWorkspace ? `; next turn: ${props.nextTurnWorkspace.name}` : ""}`}
         aria-description={selected?.path ?? props.selectedPath ?? undefined}
         title={selected?.path ?? props.selectedPath ?? "Worktree unavailable"}
       >
         <WorktreeIcon />
         <span className="min-w-0 truncate">{label}</span>
+        {props.nextTurnWorkspace && (
+          <span className="max-w-24 truncate text-[10px] text-primary">
+            Next: {props.nextTurnWorkspace.name}
+          </span>
+        )}
         <ChevronDownIcon className="size-3 shrink-0" />
       </MenuTrigger>
       <MenuPopup side="top" align="center" className="w-80 max-w-[calc(100vw-2rem)]">
@@ -64,6 +73,11 @@ export function WorktreeToolbarPicker(props: {
           <p role="alert" className="px-3 py-2 text-xs text-destructive">
             Could not refresh worktrees. Actions will revalidate their target.
           </p>
+        )}
+        {props.nextTurnWorkspace && props.onClearNextTurn && (
+          <MenuItem onClick={props.onClearNextTurn}>
+            Use chat workspace next turn ({props.nextTurnWorkspace.name})
+          </MenuItem>
         )}
         <input
           aria-label="Search worktrees"
@@ -101,7 +115,12 @@ export function WorktreeToolbarPicker(props: {
                     entry={entry}
                     local={props.inventory!.local}
                     disabled={props.disabled}
+                    current={props.selectedPath === entry.path}
+                    nextTurnSelected={props.nextTurnWorkspace?.cwd === entry.path}
                     onSelect={() => props.onSelect(entry)}
+                    {...(props.onSelectForNextTurn
+                      ? { onSelectForNextTurn: () => props.onSelectForNextTurn?.(entry) }
+                      : {})}
                     onDelete={() => props.onDelete(entry)}
                   />
                 </MenuSubPopup>

@@ -18,6 +18,7 @@ import { ChatAttachment } from "./orchestration.attachments";
 import { TurnStartFailureClass } from "./orchestration.turnFailure";
 import { ThreadForkOrigin } from "./orchestration.fork";
 import { MessageOriginSegment } from "./orchestration.messageOrigin";
+import { NextTurnWorkspace } from "../workspace/nextTurnWorkspace";
 import {
   DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
@@ -196,6 +197,8 @@ export const ThreadTurnStartRequestedPayload = Schema.Struct({
   ),
   bootstrapSourceThreadId: Schema.optional(ThreadId),
   sourceProposedPlan: Schema.optional(SourceProposedPlanReference),
+  /** Captured workspace used for this turn; never part of the visible chat transcript. */
+  nextTurnWorkspace: Schema.optional(NextTurnWorkspace),
   createdAt: IsoDateTime,
 });
 

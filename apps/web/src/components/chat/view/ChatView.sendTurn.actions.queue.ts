@@ -1,3 +1,4 @@
+import { useComposerDraftStore } from "../../../stores/composer";
 import type { readNativeApi } from "../../../rpc/nativeApi";
 import { toastManager } from "../../ui/toast";
 
@@ -63,6 +64,7 @@ export async function queueComposerTurn(input: {
   const { sendInput } = input;
   const thread = sendInput.activeThread;
   if (!thread) return;
+  const nextTurnWorkspace = useComposerDraftStore.getState().nextTurnWorkspaceByThreadId[thread.id];
   const prepared = await prepareComposerPrompt(input);
   if (!prepared) return;
   const replyTarget = sendInput.replyTarget;
@@ -72,6 +74,7 @@ export async function queueComposerTurn(input: {
     const attachments = await buildTurnAttachments(prepared.images, prepared.files);
     const result = await sendInput.submitQueuedComposerPrompt({
       text: prepared.outgoingMessageText,
+      ...(nextTurnWorkspace ? { nextTurnWorkspace } : {}),
       ...(attachments.length > 0 ? { attachments } : {}),
       ...(replyTarget ? { replyToMessageId: replyTarget.messageId } : {}),
       ...changedQueuedPromptSettings(sendInput, thread),

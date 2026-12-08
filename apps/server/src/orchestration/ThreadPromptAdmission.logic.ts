@@ -177,6 +177,9 @@ export function makeQueuedPrompt(input: {
       ...(references.sourceProposedPlan !== undefined
         ? { sourceProposedPlan: references.sourceProposedPlan }
         : {}),
+      ...(command.nextTurnWorkspace !== undefined
+        ? { nextTurnWorkspace: command.nextTurnWorkspace }
+        : {}),
       ...(originSegments !== undefined ? { originSegments } : {}),
       ...(isSentMessageRedelivery(command) ? { alreadySent: true } : {}),
     };
@@ -229,6 +232,7 @@ export function queuedPromptMatchesCommand(
     prompt.interactionMode === command.interactionMode &&
     prompt.bootstrapSourceThreadId === command.bootstrapSourceThreadId &&
     Equal.equals(prompt.sourceProposedPlan, command.sourceProposedPlan) &&
+    Equal.equals(prompt.nextTurnWorkspace, command.nextTurnWorkspace) &&
     Equal.equals(
       prompt.originSegments,
       command.type === "thread.message.submit"
@@ -278,6 +282,9 @@ export function queuedPromptToTurnStartCommand(input: {
       : {}),
     ...(prompt.sourceProposedPlan !== undefined
       ? { sourceProposedPlan: prompt.sourceProposedPlan }
+      : {}),
+    ...(prompt.nextTurnWorkspace !== undefined
+      ? { nextTurnWorkspace: prompt.nextTurnWorkspace }
       : {}),
     createdAt: input.createdAt,
   };

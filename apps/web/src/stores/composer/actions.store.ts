@@ -16,6 +16,7 @@ export function createComposerDraftActions(
 ): Omit<
   ComposerDraftStoreState,
   | "draftsByThreadId"
+  | "nextTurnWorkspaceByThreadId"
   | "draftThreadsByThreadId"
   | "projectDraftThreadIdByProjectId"
   | "stickyModelSelectionByProvider"

@@ -16,6 +16,7 @@ export function BranchToolbarBranchSelectorItems(props: {
   activeProjectCwd: string | null;
   isSelectingWorktreeBase: boolean;
   actionPending: boolean;
+  checkoutBlockReason: (branch: GitBranch) => string | null;
   onSelect: (branch: GitBranch) => void;
   onCheckoutPullRequest: () => void;
   onCreateBranch: () => void;
@@ -25,7 +26,11 @@ export function BranchToolbarBranchSelectorItems(props: {
   return props.itemValues.map((itemValue) => {
     if (props.checkoutPullRequestItemValue && itemValue === props.checkoutPullRequestItemValue) {
       return (
-        <MenuItem key={itemValue} onClick={props.onCheckoutPullRequest}>
+        <MenuItem
+          key={itemValue}
+          disabled={props.actionPending}
+          onClick={props.onCheckoutPullRequest}
+        >
           <div className="flex min-w-0 flex-col items-start py-1">
             <span className="truncate font-medium">Checkout Pull Request</span>
             <span className="truncate text-xs text-muted-foreground">{props.prReference}</span>
@@ -35,7 +40,7 @@ export function BranchToolbarBranchSelectorItems(props: {
     }
     if (props.createBranchItemValue && itemValue === props.createBranchItemValue) {
       return (
-        <MenuItem key={itemValue} onClick={props.onCreateBranch}>
+        <MenuItem key={itemValue} disabled={props.actionPending} onClick={props.onCreateBranch}>
           <span className="truncate">Create new branch "{props.trimmedBranchQuery}"</span>
         </MenuItem>
       );
@@ -43,6 +48,7 @@ export function BranchToolbarBranchSelectorItems(props: {
 
     const branch = props.branchByName.get(itemValue);
     if (!branch) return null;
+    const reason = props.checkoutBlockReason(branch);
     const hasSecondaryWorktree =
       branch.worktreePath && branch.worktreePath !== props.activeProjectCwd;
     const badge = branch.current
@@ -68,12 +74,13 @@ export function BranchToolbarBranchSelectorItems(props: {
         <MenuSubPopup sideOffset={4} className="w-56">
           <BranchToolbarBranchActions
             branch={branch}
-            disabled={props.actionPending}
+            disabled={props.actionPending || reason !== null}
             selectLabel={props.isSelectingWorktreeBase ? "Select base branch" : "Checkout"}
             onSelect={props.onSelect}
             onRenameRequest={props.onRenameRequest}
             onDeleteRequest={props.onDeleteRequest}
           />
+          {reason && <p className="px-3 py-2 text-xs text-muted-foreground">{reason}</p>}
         </MenuSubPopup>
       </MenuSub>
     );

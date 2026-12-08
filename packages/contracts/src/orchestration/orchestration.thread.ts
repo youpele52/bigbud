@@ -28,6 +28,7 @@ import { OrchestrationTask } from "./orchestration.thread.tasks";
 import { ThreadRecovery } from "./orchestration.recovery";
 import { ThreadOrganizationField } from "./orchestration.organization";
 import { PendingInteractionGate } from "./orchestration.pendingInteractionGate";
+import { NextTurnWorkspace } from "../workspace/nextTurnWorkspace";
 
 export const ELEVATOR_SUMMARY_MAX_CHARS = 150;
 export const ElevatorSummary = TrimmedNonEmptyString.check(
@@ -210,6 +211,8 @@ export const OrchestrationQueuedPrompt = Schema.Struct({
   interactionMode: Schema.optional(ProviderInteractionMode),
   bootstrapSourceThreadId: Schema.optional(ThreadId),
   sourceProposedPlan: Schema.optional(SourceProposedPlanReference),
+  /** Captured at enqueue time so retries cannot retarget an already-submitted prompt. */
+  nextTurnWorkspace: Schema.optional(NextTurnWorkspace),
   originSegments: Schema.optional(Schema.Array(MessageOriginSegment)),
   /**
    * The message is already in the transcript; the provider refused it as busy. Flushing

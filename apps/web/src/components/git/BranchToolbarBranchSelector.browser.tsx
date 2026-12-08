@@ -135,7 +135,6 @@ async function renderSelector(
       envLocked={false}
       workspaceLocked={workspaceLocked}
       onSetThreadBranch={onSetThreadBranchSpy}
-      onSelectExistingWorktree={vi.fn()}
       {...(onCreateWorktreeRequest ? { onCreateWorktreeRequest } : {})}
       {...(onWorktreeOperationsRequest ? { onWorktreeOperationsRequest } : {})}
     />,
@@ -306,6 +305,27 @@ describe("BranchToolbarBranchSelector", () => {
           description: "Opening was blocked.",
         });
       });
+    } finally {
+      await screen.unmount();
+      host.remove();
+    }
+  });
+
+  it("reports a chat metadata update failure after Git successfully checks out", async () => {
+    const { host, screen } = await renderSelector();
+    try {
+      onSetThreadBranchSpy.mockRejectedValueOnce(new Error("Chat changed"));
+      await openBranchSubmenu();
+      await page.getByText("Checkout", { exact: true }).click();
+      await vi.waitFor(() =>
+        expect(toastAddSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: "Could not update the chat after branch checkout.",
+            description: "Chat changed",
+          }),
+        ),
+      );
+      expect(checkoutSpy).toHaveBeenCalledTimes(1);
     } finally {
       await screen.unmount();
       host.remove();

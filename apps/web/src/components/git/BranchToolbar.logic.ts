@@ -82,12 +82,9 @@ export function resolveBranchSelectionTarget(input: {
     };
   }
 
-  const nextWorktreePath =
-    activeWorktreePath !== null && branch.isDefault ? null : activeWorktreePath;
-
   return {
-    checkoutCwd: nextWorktreePath ?? activeProjectCwd,
-    nextWorktreePath,
+    checkoutCwd: activeWorktreePath ?? activeProjectCwd,
+    nextWorktreePath: activeWorktreePath,
     reuseExistingWorktree: false,
   };
 }
