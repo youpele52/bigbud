@@ -9,6 +9,7 @@ import {
 import { Effect, Schema } from "effect";
 import { vi } from "vitest";
 
+import { nonRepositoryGitCore } from "../../git/Layers/GitCore.test.fixtures.ts";
 import type { ProviderServiceShape } from "../../provider/Services/ProviderService.ts";
 import type { SessionOpServices } from "./ProviderCommandReactorSessionOps.types.ts";
 
@@ -81,6 +82,7 @@ export function makeSettingsHarness(provider: ProviderKind = "codex") {
     Effect.succeed({ sessionModelSwitch: "in-session" }),
   );
   const services = {
+    git: nonRepositoryGitCore,
     orchestrationEngine: {
       getReadModel: () =>
         Effect.succeed({

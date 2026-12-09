@@ -286,6 +286,9 @@ fn observes_cancellation_before_mutating_the_next_entry() {
 
 #[test]
 fn refuses_a_managed_root_replaced_after_bootstrap() {
+    let _guard = super::super::CANCELLATION_TEST_LOCK
+        .lock()
+        .expect("execution lock");
     let root = temporary_root("root-replacement");
     let displaced = root.with_extension("displaced");
     let target = root.join("target");
