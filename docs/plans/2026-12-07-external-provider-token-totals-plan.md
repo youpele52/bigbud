@@ -1,7 +1,7 @@
 # External Provider Token Usage
 
-**Date:** 8 December 2026  
-**Status:** Implementation in progress; focused validation pending  
+**Date:** 8 December 2026\
+**Status:** Implementation in progress; focused validation pending\
 **Authority:** Latest user direction supersedes the earlier official-only local format restriction and the prior no-majority implementation gate.
 
 ## Goal and scope

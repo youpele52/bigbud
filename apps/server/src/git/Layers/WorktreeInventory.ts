@@ -2,7 +2,11 @@ import path from "node:path";
 import { realpath, stat } from "node:fs/promises";
 import { Effect } from "effect";
 import { GitCommandError } from "@bigbud/contracts/workspace/git.errors.ts";
-import type { WorktreeContext, WorktreeEntry } from "@bigbud/contracts/workspace/worktrees.ts";
+import type {
+  WorktreeContext,
+  WorktreeEntry,
+  WorktreeInventory,
+} from "@bigbud/contracts/workspace/worktrees.ts";
 import type { GitCoreShape } from "../Services/GitCore.ts";
 import { isLocalExecutionTarget } from "../../executionTargets.ts";
 import { isDirectSshExecutionTarget } from "../../remote-agent/remoteAgentTransport.ts";
@@ -154,17 +158,27 @@ export function makeWorktreeInventory(git: Pick<GitCoreShape, "execute" | "isIns
               requested.startsWith(entry.path + (local ? path.sep : "/")),
           )
           .toSorted((a, b) => b.path.length - a.path.length)[0]?.path ?? requested;
-      const selectedPath = input.selectedPath
-        ? local
-          ? yield* Effect.promise(() =>
-              realpath(input.selectedPath!).catch(() => input.selectedPath!),
-            )
-          : input.selectedPath
-        : undefined;
+      const selectedPath = input.selectedPath;
+      const selection: Pick<WorktreeInventory, "selectedPath" | "selectedPathMissing"> =
+        selectedPath && local
+          ? yield* Effect.promise(async () => {
+              try {
+                return { selectedPath: await realpath(selectedPath) };
+              } catch (error) {
+                const code = (error as NodeJS.ErrnoException).code;
+                return {
+                  selectedPath,
+                  selectedPathMissing: code === "ENOENT" || code === "ENOTDIR",
+                };
+              }
+            })
+          : selectedPath
+            ? { selectedPath }
+            : {};
       return {
         repository: local ? path.resolve(repository) : repository,
         checkoutPath,
-        ...(selectedPath ? { selectedPath } : {}),
+        ...selection,
         entries,
         linkedCount: entries.filter((entry) => !entry.main).length,
         local,

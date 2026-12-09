@@ -61,10 +61,11 @@ export function resolveDispatchWorkspace(input: {
         return yield* invalidWorkspace("The chat project has no local workspace root.");
       return null;
     }
+    const requestedPath = input.selected?.cwd ?? input.thread.worktreePath;
     const inventory = yield* makeWorktreeInventory(input.git)({
       cwd: projectRoot,
       executionTargetId,
-      ...(input.thread.worktreePath ? { selectedPath: input.thread.worktreePath } : {}),
+      ...(requestedPath ? { selectedPath: requestedPath } : {}),
     }).pipe(
       Effect.catch(() =>
         input.selected
@@ -85,12 +86,37 @@ export function resolveDispatchWorkspace(input: {
     }
     const path = input.selected?.cwd ?? input.thread.worktreePath ?? inventory.checkoutPath;
     const entry = inventory.entries.find((candidate) => candidate.path === path);
+    const pathIsMissing = inventory.selectedPath === path && inventory.selectedPathMissing === true;
+    const verifiedMain = inventory.entries.find(
+      (candidate) =>
+        candidate.main && candidate.identity && !candidate.bare && candidate.locked === null,
+    );
+    const selectionMatchesRepository =
+      !input.selected || input.selected.repository === inventory.repository;
+    const selectedEntryWasRemoved =
+      selectionMatchesRepository &&
+      pathIsMissing &&
+      (!entry || entry.prunable !== null || !entry.identity);
+    const fallbackFrom = selectedEntryWasRemoved
+      ? (input.selected ??
+        (input.thread.worktreePath
+          ? {
+              cwd: input.thread.worktreePath,
+              name: input.thread.worktreePath.split(/[\\/]/u).at(-1) ?? input.thread.worktreePath,
+              branch: null,
+              repository: inventory.repository,
+              identity: `removed:${input.thread.worktreePath}`,
+              executionTargetId,
+            }
+          : undefined))
+      : undefined;
+    const resolvedEntry = selectedEntryWasRemoved ? verifiedMain : entry;
     if (
-      !entry ||
-      !entry.identity ||
-      entry.bare ||
-      entry.locked !== null ||
-      entry.prunable !== null
+      !resolvedEntry ||
+      !resolvedEntry.identity ||
+      resolvedEntry.bare ||
+      resolvedEntry.locked !== null ||
+      resolvedEntry.prunable !== null
     ) {
       if (input.selected) {
         return yield* invalidWorkspace(
@@ -104,9 +130,8 @@ export function resolveDispatchWorkspace(input: {
       if (
         selected.executionTargetId !== executionTargetId ||
         selected.repository !== inventory.repository ||
-        selected.identity !== entry.identity ||
-        selected.name !== entry.name ||
-        selected.branch !== entry.branch
+        (!selectedEntryWasRemoved &&
+          (selected.identity !== resolvedEntry.identity || selected.name !== resolvedEntry.name))
       ) {
         return yield* invalidWorkspace(
           "The selected worktree identity, name, branch, or execution target changed. Refresh and select it again.",
@@ -114,12 +139,13 @@ export function resolveDispatchWorkspace(input: {
       }
     }
     return {
-      cwd: entry.path,
-      name: entry.name,
-      branch: entry.branch,
+      cwd: resolvedEntry.path,
+      name: resolvedEntry.name,
+      branch: resolvedEntry.branch,
       repository: inventory.repository,
-      identity: entry.identity,
+      identity: resolvedEntry.identity,
       executionTargetId,
-    } satisfies NextTurnWorkspace;
+      ...(fallbackFrom ? { fallbackFrom } : {}),
+    };
   });
 }

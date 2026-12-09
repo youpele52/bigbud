@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { CommandId, DEFAULT_PROVIDER_INTERACTION_MODE, ThreadId } from "@bigbud/contracts";
 import { ProviderAdapterRequestError } from "../../provider/Errors.ts";
 import { Effect } from "effect";
@@ -7,6 +8,7 @@ import {
   asMessageId,
   asTurnId,
   createHarness,
+  makeTrackedTempDir,
   registerProviderCommandReactorTestCleanup,
   waitFor,
 } from "./ProviderCommandReactor.test.helpers.ts";
@@ -16,7 +18,8 @@ describe("ProviderCommandReactor", () => {
   registerProviderCommandReactorTestCleanup();
 
   it("reacts to thread.turn.start by ensuring session and sending provider turn", async () => {
-    const harness = await createHarness();
+    const workspaceRoot = realpathSync(makeTrackedTempDir("bigbud-turn-start-"));
+    const harness = await createHarness({ workspaceRoot });
     const now = new Date().toISOString();
 
     await Effect.runPromise(
@@ -43,7 +46,7 @@ describe("ProviderCommandReactor", () => {
     });
     expect(harness.startSession.mock.calls[0]?.[0]).toEqual(ThreadId.makeUnsafe("thread-1"));
     expect(harness.startSession.mock.calls[0]?.[1]).toMatchObject({
-      cwd: "/tmp/provider-project",
+      cwd: workspaceRoot,
       modelSelection: {
         provider: "codex",
         model: "gpt-5-codex",

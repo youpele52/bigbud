@@ -171,6 +171,50 @@ afterEach(() => {
   useGitPanelViewStore.getState().setActiveView("changes");
 });
 
+it("recovers after the missing checkout reports non-repo before inventory resolves", async () => {
+  const removed = "/repo/removed";
+  useComposerDraftStore.getState().setNextTurnWorkspace(threadId, {
+    cwd: removed,
+    name: "removed",
+    branch: "gone",
+    identity: "old",
+    repository: fixture.repository,
+    executionTargetId: "local",
+  });
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  api.worktrees.list.mockImplementation(async ({ selectedPath }: { selectedPath?: string }) => {
+    await wait;
+    return { ...actualInventory(selectedPath), selectedPathMissing: selectedPath === removed };
+  });
+  api.git.refreshStatus.mockImplementation(async ({ cwd }: { cwd: string }) =>
+    cwd === removed
+      ? { ...fixture.repositories[fixture.checkoutPath]!.status, isRepo: false }
+      : fixture.repositories[cwd]!.status,
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const mounted = await render(
+    <QueryClientProvider client={client}>
+      <GitPanelContent activeThreadId={threadId} />
+    </QueryClientProvider>,
+  );
+  try {
+    await expect.element(page.getByTestId("git-panel-not-repo")).toBeVisible();
+    release();
+    await expect.element(page.getByRole("button", { name: "dev", exact: true })).toBeVisible();
+    expect(useComposerDraftStore.getState().nextTurnWorkspaceByThreadId[threadId]?.cwd).toBe(
+      fixture.checkoutPath,
+    );
+    expect(api.orchestration.dispatchCommand).not.toHaveBeenCalled();
+  } finally {
+    release();
+    await mounted.unmount();
+    client.clear();
+  }
+});
+
 async function switchTo(branch: "dev" | "dummy") {
   const target = branch === "dev" ? dev : dummy;
   if (!target) throw new Error(`Missing ${branch} worktree in the Git fixture.`);

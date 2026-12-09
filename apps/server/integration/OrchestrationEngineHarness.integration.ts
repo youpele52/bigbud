@@ -5,7 +5,7 @@ import { TestClock } from "effect/testing";
 import { CheckpointStoreLive } from "../src/checkpointing/Layers/CheckpointStore.ts";
 import { CheckpointStore } from "../src/checkpointing/Services/CheckpointStore.ts";
 import { GitCoreLive } from "../src/git/Layers/GitCore.ts";
-import { GitCore, type GitCoreShape } from "../src/git/Services/GitCore.ts";
+import { GitCore } from "../src/git/Services/GitCore.ts";
 import { GitStatusBroadcaster } from "../src/git/Services/GitStatusBroadcaster.ts";
 import { TextGeneration, type TextGenerationShape } from "../src/git/Services/TextGeneration.ts";
 import { OrchestrationCommandReceiptRepositoryLive } from "../src/persistence/Layers/OrchestrationCommandReceipts.ts";
@@ -60,6 +60,7 @@ import { WorkspacePathsLive } from "../src/workspace/Layers/WorkspacePaths.ts";
 import { BrowserManager } from "../src/browser/Services/BrowserManager.ts";
 import { TerminalManager } from "../src/terminal/Services/Manager.ts";
 import { EntityPurgeTest } from "../src/deletion/Services/EntityPurge.ts";
+import { makeIntegrationGitCore } from "./OrchestrationEngineHarness.integration.git.ts";
 
 import {
   initializeGitWorkspace,
@@ -173,10 +174,10 @@ export const makeOrchestrationIntegrationHarness = (
       Layer.provideMerge(runtimeServicesLayer),
       Layer.provideMerge(serverSettingsLayer),
     );
-    const gitCoreLayer = Layer.succeed(GitCore, {
-      renameBranch: (input: Parameters<GitCoreShape["renameBranch"]>[0]) =>
-        Effect.succeed({ branch: input.newBranch }),
-    } as unknown as GitCoreShape);
+    const gitCoreLayer = Layer.succeed(
+      GitCore,
+      makeIntegrationGitCore((input) => Effect.succeed({ branch: input.newBranch })),
+    );
     const textGenerationLayer = Layer.succeed(TextGeneration, {
       generateBranchName: () => Effect.succeed({ branch: "update" }),
       generateThreadTitle: () => Effect.succeed({ title: "New thread" }),

@@ -162,7 +162,6 @@ async function run(port: NonNullable<typeof parentPort>, input: OpenCodeWorkerIn
       partial = true;
     }
   }
-  // oxlint-disable-next-line require-post-message-target-origin -- Node worker MessagePort is not a browser Window.
   port.postMessage({ records: [...records.values()], detected, partial });
   port.close();
 }
@@ -175,7 +174,6 @@ if (
 ) {
   const port = parentPort;
   void run(port, workerData).catch(() => {
-    // oxlint-disable-next-line require-post-message-target-origin -- Node worker MessagePort is not a browser Window.
     port.postMessage({ records: [], detected: true, partial: true });
     port.close();
   });

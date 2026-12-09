@@ -246,7 +246,15 @@ function GitPanelRepositoryContent({
   }
 
   if (gitStatus && !isGitRepo) {
-    return <GitPanelNotRepository />;
+    return (
+      <GitPanelStateFrame
+        activeThreadId={activeThreadId}
+        picker={picker}
+        projectContext={projectContext}
+      >
+        <GitPanelNotRepository />
+      </GitPanelStateFrame>
+    );
   }
   if (!gitStatus) {
     return (

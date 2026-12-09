@@ -92,6 +92,77 @@ describe("dispatch-time next-turn workspace verification", () => {
     ).rejects.toThrow("identity, name, branch, or execution target changed");
   });
 
+  it("falls back to the verified main checkout when the selected directory was removed", async () => {
+    const test = await fixture();
+    await rm(test.worktree, { recursive: true, force: true });
+    const verified = await Effect.runPromise(
+      resolveDispatchWorkspace({
+        git: test.git,
+        project: test.project,
+        thread: test.thread,
+        selected: test.selection,
+      }),
+    );
+    expect(verified).toMatchObject({
+      cwd: await realpath(test.root),
+      branch: "main",
+      repository: test.selection.repository,
+      executionTargetId: "local",
+      fallbackFrom: test.selection,
+    });
+  });
+
+  it("does not fall back when a selected path is absent from inventory but still exists", async () => {
+    const test = await fixture();
+    const execute = test.git.execute as unknown as ReturnType<typeof vi.fn>;
+    execute.mockImplementation(({ args }: { args: string[] }) =>
+      Effect.succeed({
+        code: 0,
+        stdout:
+          args[0] === "rev-parse"
+            ? `${test.root}/.git\n`
+            : `worktree ${test.root}\0HEAD abc\0branch refs/heads/main\0\0`,
+        stderr: "",
+        stdoutTruncated: false,
+      }),
+    );
+    await expect(
+      Effect.runPromise(
+        resolveDispatchWorkspace({
+          git: test.git,
+          project: test.project,
+          thread: test.thread,
+          selected: test.selection,
+        }),
+      ),
+    ).rejects.toThrow("selected worktree is unavailable");
+  });
+
+  it("uses the current branch for a still-identical selected checkout", async () => {
+    const test = await fixture();
+    const changedBranch = test.git.execute as unknown as ReturnType<typeof vi.fn>;
+    changedBranch.mockImplementation(({ args }: { args: string[] }) =>
+      Effect.succeed({
+        code: 0,
+        stdout:
+          args[0] === "rev-parse"
+            ? `${test.root}/.git\n`
+            : `worktree ${test.root}\0HEAD abc\0branch refs/heads/main\0\0worktree ${test.worktree}\0HEAD def\0branch refs/heads/renamed\0\0`,
+        stderr: "",
+        stdoutTruncated: false,
+      }),
+    );
+    const verified = await Effect.runPromise(
+      resolveDispatchWorkspace({
+        git: test.git,
+        project: test.project,
+        thread: test.thread,
+        selected: test.selection,
+      }),
+    );
+    expect(verified?.branch).toBe("renamed");
+  });
+
   it("rejects remote targets without invoking local Git", async () => {
     const test = await fixture();
     const remoteThread = {

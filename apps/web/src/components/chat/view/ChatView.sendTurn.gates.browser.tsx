@@ -43,6 +43,30 @@ it("restores text and attachments when the running-turn queue refuses the prompt
     identity: "4:2",
     executionTargetId: "local",
   };
+  const projectId = useStore.getState().threads.find((thread) => thread.id === recentId)!.projectId;
+  useStore.setState((state) => ({
+    projects: state.projects.map((project) =>
+      project.id === projectId ? { ...project, cwd: "/repo" } : project,
+    ),
+  }));
+  const list = vi.fn(async () => ({
+    local: true,
+    repository: selected.repository,
+    checkoutPath: "/repo",
+    linkedCount: 1,
+    entries: [
+      {
+        ...selected,
+        path: selected.cwd,
+        head: "head-B",
+        main: false,
+        bare: false,
+        locked: null,
+        prunable: null,
+      },
+    ],
+  }));
+  Object.assign(api.api, { worktrees: { list } });
   useComposerDraftStore.getState().setNextTurnWorkspace(recentId, selected);
   const submit = vi.fn(async () => "full" as const);
   const control = createSendControl();
@@ -137,6 +161,74 @@ it.each([
     expect(second?.commandId).not.toBe(first.commandId);
   },
 );
+
+it("queues a stale-worktree prompt from the verified main checkout", async () => {
+  const fixture = await installSendApi();
+  const projectId = useStore.getState().threads.find((thread) => thread.id === recentId)!.projectId;
+  useStore.setState((state) => ({
+    projects: state.projects.map((project) =>
+      project.id === projectId ? { ...project, cwd: "/repo" } : project,
+    ),
+  }));
+  const selected = {
+    cwd: "/repo/worktrees/removed",
+    name: "removed",
+    branch: "feature",
+    repository: "/repo/.git",
+    identity: "old-identity",
+    executionTargetId: "local",
+  };
+  const main = {
+    cwd: "/repo",
+    name: "repo",
+    branch: "main-live",
+    repository: "/repo/.git",
+    identity: "main-identity",
+    executionTargetId: "local",
+  };
+  useComposerDraftStore.getState().setNextTurnWorkspace(recentId, selected);
+  Object.assign(fixture.api, {
+    worktrees: {
+      list: async ({ selectedPath }: { readonly selectedPath?: string }) => ({
+        local: true,
+        repository: main.repository,
+        checkoutPath: main.cwd,
+        selectedPath,
+        selectedPathMissing: true,
+        linkedCount: 0,
+        entries: [
+          {
+            ...main,
+            path: main.cwd,
+            head: "head-main",
+            main: true,
+            bare: false,
+            locked: null,
+            prunable: null,
+          },
+        ],
+      }),
+    },
+  });
+  const submit = vi.fn(async () => "queued" as const);
+  const control = createSendControl();
+  mounted = await render(
+    <SendHarness
+      threadId={recentId}
+      control={control}
+      overrides={{
+        isSendBusy: true,
+        shouldQueuePrompt: () => true,
+        submitQueuedComposerPrompt: submit,
+      }}
+    />,
+  );
+  await control.onSend();
+  expect(submit).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ text: "Original follow-up", nextTurnWorkspace: main }),
+  );
+  expect(fixture.dispatchCommand).not.toHaveBeenCalled();
+});
 
 it("queues while a provider request is pending even when the thread appears idle", async () => {
   const api = await installSendApi();

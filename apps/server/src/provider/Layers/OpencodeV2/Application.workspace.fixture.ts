@@ -16,6 +16,7 @@ import { SqlitePersistenceMemory } from "../../../persistence/Layers/Sqlite.ts";
 import { AnalyticsService } from "../../../telemetry/Services/AnalyticsService.ts";
 import { ServerSettingsService } from "../../../ws/serverSettings.ts";
 import { sendTurnForThread } from "../../../orchestration/Layers/ProviderCommandReactorSessionOps.ts";
+import { nonRepositoryGitCore } from "../../../git/Layers/GitCore.test.fixtures.ts";
 import {
   makeSettingsHarness,
   threadId,
@@ -136,6 +137,7 @@ async function workspaceHarness(input: {
   const services = {
     ...base.services,
     providerService: provider,
+    git: nonRepositoryGitCore,
     serverConfig: { ...base.services.serverConfig, stateDir: input.stateDir },
     orchestrationEngine: {
       ...base.services.orchestrationEngine,
@@ -147,7 +149,7 @@ async function workspaceHarness(input: {
           updatedAt: createdAt,
         }),
     },
-  } satisfies typeof base.services;
+  } satisfies typeof base.services & { git: typeof nonRepositoryGitCore };
   const send = async (id: string) => {
     await Effect.runPromise(
       sendTurnForThread(services)({

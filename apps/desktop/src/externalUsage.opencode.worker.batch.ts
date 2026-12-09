@@ -281,7 +281,6 @@ export function serveOpenCodeBatches(port: NonNullable<typeof parentPort>) {
       path = msg.input.file;
       identity = msg.signature;
     }
-    // oxlint-disable-next-line require-post-message-target-origin -- Local worker port.
     port.postMessage(readOpenCodeUsageDatabaseBatch(msg.input, connection));
   });
   port.once("close", () => connection?.close());

@@ -40,7 +40,6 @@ it("releases the read transaction between pages and reopens a replaced database"
       cursorCreated: null,
       cursorRowid: null,
     };
-    // oxlint-disable-next-line require-post-message-target-origin -- Local Node port.
     port2.postMessage({ input, signature });
     return (await wait)[0] as OpenCodeBatchOutput;
   }

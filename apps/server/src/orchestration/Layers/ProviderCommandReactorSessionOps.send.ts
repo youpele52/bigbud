@@ -146,9 +146,7 @@ export const sendTurnAttempt = (
       restartFreshIfInactive:
         shouldBootstrapFromTranscript || workspaceChanged || input.recovery?.mode === "fresh",
       ...(input.recovery?.mode === "revive" ? { resumeCursor: input.recovery.resumeCursor } : {}),
-      ...(input.nextTurnWorkspace && dispatchWorkspace
-        ? { workspaceCwd: dispatchWorkspace.cwd }
-        : {}),
+      ...(dispatchWorkspace ? { workspaceCwd: dispatchWorkspace.cwd } : {}),
     }).pipe(Effect.provideService(ExactDelegatedAcpEffort, delegatedEffort));
     activeSession = yield* providerService
       .listSessions()
@@ -258,7 +256,7 @@ export const sendTurnAttempt = (
         attachment.type === "image" ||
         (modelForTurn.provider === "opencodeV2" && attachment.type === "path"),
     );
-    if (input.nextTurnWorkspace && dispatchWorkspace) {
+    if (dispatchWorkspace) {
       activeSession = yield* verifyTurnWorkspaceBeforeDispatch({
         services,
         thread,
