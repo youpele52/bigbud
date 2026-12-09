@@ -1,17 +1,16 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
 import { CommandId, EventId, ThreadId } from "@bigbud/contracts";
 import { Effect } from "effect";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { CheckpointInvariantError } from "../../checkpointing/Errors.ts";
 
 import {
   asTurnId,
   createHarness,
   gitRefExists,
   registerCheckpointReactorTestCleanup,
-  trackTempDir,
   waitForGitRefExists,
   waitForThread,
 } from "./CheckpointReactor.test.helpers.ts";
@@ -159,15 +158,17 @@ describe("CheckpointReactor", () => {
   });
 
   it("continues processing runtime events after a single checkpoint runtime failure", async () => {
-    const nonRepositorySessionCwd = fs.mkdtempSync(
-      path.join(os.tmpdir(), "t3-checkpoint-runtime-non-repo-"),
-    );
-    trackTempDir(nonRepositorySessionCwd);
-
-    const harness = await createHarness({
-      seedFilesystemCheckpoints: false,
-      providerSessionCwd: nonRepositorySessionCwd,
-    });
+    const harness = await createHarness({ seedFilesystemCheckpoints: false });
+    const capture = vi
+      .spyOn(harness.checkpointStore, "captureCheckpoint")
+      .mockImplementationOnce(() =>
+        Effect.fail(
+          new CheckpointInvariantError({
+            operation: "captureCheckpoint",
+            detail: "synthetic runtime capture failure",
+          }),
+        ),
+      );
     const createdAt = new Date().toISOString();
 
     await Effect.runPromise(
@@ -198,6 +199,7 @@ describe("CheckpointReactor", () => {
       turnId: asTurnId("turn-runtime-failure"),
       payload: { state: "completed" },
     });
+    await harness.drain();
 
     harness.provider.emit({
       type: "turn.started",
@@ -216,5 +218,6 @@ describe("CheckpointReactor", () => {
     expect(
       gitRefExists(harness.cwd, checkpointRefForThreadTurn(ThreadId.makeUnsafe("thread-1"), 0)),
     ).toBe(true);
+    expect(capture).toHaveBeenCalledTimes(2);
   });
 });

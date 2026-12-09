@@ -47,6 +47,7 @@ import { OrchestrationProjectionPipelineLive } from "./ProjectionPipeline.ts";
 import { ProjectionOperationalStateQueryLive } from "./ProjectionOperationalStateQuery.ts";
 import { OrchestrationProjectionSnapshotQueryLive } from "./ProjectionSnapshotQuery.ts";
 import { makeReactorProvider } from "./ProviderCommandReactor.test.provider.ts";
+import { makeReactorTestGitCore } from "./ProviderCommandReactor.test.git.ts";
 import { ProjectionNoteRepositoryLive } from "../../persistence/Layers/ProjectionNotes.ts";
 import { ProjectionKanbanRepositoryLive } from "../../persistence/Layers/ProjectionKanban.ts";
 import {
@@ -274,7 +275,7 @@ export async function createHarness(input?: {
       }),
     ),
     Layer.provideMerge(
-      Layer.succeed(GitCore, input?.gitCore ?? ({ renameBranch } as unknown as GitCoreShape)),
+      Layer.succeed(GitCore, input?.gitCore ?? makeReactorTestGitCore(renameBranch)),
     ),
     Layer.provideMerge(
       Layer.succeed(GitStatusBroadcaster, {
@@ -335,7 +336,7 @@ export async function createHarness(input?: {
       commandId: CommandId.makeUnsafe("cmd-project-create"),
       projectId: asProjectId("project-1"),
       title: "Provider Project",
-      workspaceRoot: input?.workspaceRoot ?? "/tmp/provider-project",
+      workspaceRoot: input?.workspaceRoot ?? baseDir,
       defaultModelSelection: modelSelection,
       createdAt: now,
     }),
