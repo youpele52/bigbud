@@ -5,12 +5,10 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 ## What's new?
 
 - **[Switch a chat between worktrees](#switch-chats-between-worktrees):** Choose the checkout a chat should use, and keep new work and queued prompts pointed at the right branch.
-- **[Move files between local and remote hosts](#drag-and-drop-files-between-local-and-remote-hosts):** Drag and drop files in either direction and follow transfers in one place.
-- **[See usage from local provider history](#review-usage-from-local-history):** With your consent, view token usage recorded in provider session files on this device.
+- **[Move files between machines](#work-with-files-across-machines):** Transfer files between your computer and remote workspaces, follow their progress, and create or edit files in bigbud.
 - **[Orchestrate work from a single thread](#orchestrate-work-from-a-single-thread):** Ask an agent to start, organize, and message chats across your projects, or hand work to another paired machine.
-- **[Search everything](#search-everything-from-one-place):** Find chats, projects, and files on your computer and connected servers with **Cmd/Ctrl+F** or **Cmd/Ctrl+P**.
 - **[Run bigbud on your server](#run-bigbud-on-your-own-linux-server):** Keep chats, terminals, and agents running on your VPS or virtual machine, even when your laptop is away.
-- **[Keep your terminals ready](#terminals-that-stay-where-you-left-them):** Switch between chats without losing your terminal view, see which terminals are running, and try the opt-in preview for keeping terminals across restarts.
+- **[Find recent files and folders](#find-recent-files-and-folders-again):** Reopen recently visited files and folders from the Files panel.
 
 ## v0.4.2 (9 December, 2026)
 
