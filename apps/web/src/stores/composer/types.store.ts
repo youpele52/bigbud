@@ -14,6 +14,10 @@ import {
 import { CodexReasoningEffort } from "@bigbud/contracts/core/model";
 import * as Schema from "effect/Schema";
 import { WorktreeBinding } from "@bigbud/contracts/workspace/worktreeBinding.ts";
+import {
+  NextTurnWorkspace as NextTurnWorkspaceSchema,
+  type NextTurnWorkspace,
+} from "@bigbud/contracts/workspace/nextTurnWorkspace.ts";
 import { type TerminalContextDraft } from "../../lib/terminalContext";
 import {
   type ChatFileAttachment,
@@ -182,6 +186,7 @@ export const PersistedComposerDraftStoreState = Schema.Struct({
   draftsByThreadId: Schema.Record(ThreadId, PersistedComposerThreadDraftState),
   draftThreadsByThreadId: Schema.Record(ThreadId, PersistedDraftThreadState),
   projectDraftThreadIdByProjectId: Schema.Record(ProjectId, ThreadId),
+  nextTurnWorkspaceByThreadId: Schema.optionalKey(Schema.Record(ThreadId, NextTurnWorkspaceSchema)),
   stickyModelSelectionByProvider: Schema.optionalKey(
     Schema.Record(ProviderKind, Schema.optionalKey(ModelSelection)),
   ),
@@ -230,6 +235,8 @@ export interface ProjectDraftThread extends DraftThreadState {
 
 export interface ComposerDraftStoreState {
   draftsByThreadId: Record<ThreadId, ComposerThreadDraftState>;
+  nextTurnWorkspaceByThreadId: Partial<Record<ThreadId, NextTurnWorkspace>>;
+  setNextTurnWorkspace: (threadId: ThreadId, workspace: NextTurnWorkspace | null) => void;
   draftThreadsByThreadId: Record<ThreadId, DraftThreadState>;
   projectDraftThreadIdByProjectId: Record<ProjectId, ThreadId>;
   stickyModelSelectionByProvider: Partial<Record<ProviderKind, ModelSelection>>;
@@ -369,6 +376,7 @@ export const EMPTY_PERSISTED_DRAFT_STORE_STATE = Object.freeze<PersistedComposer
   draftsByThreadId: {},
   draftThreadsByThreadId: {},
   projectDraftThreadIdByProjectId: {},
+  nextTurnWorkspaceByThreadId: {},
   stickyModelSelectionByProvider: {},
   stickyActiveProvider: null,
 });

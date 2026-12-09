@@ -135,7 +135,6 @@ async function renderSelector(
       envLocked={false}
       workspaceLocked={workspaceLocked}
       onSetThreadBranch={onSetThreadBranchSpy}
-      onSelectExistingWorktree={vi.fn()}
       {...(onCreateWorktreeRequest ? { onCreateWorktreeRequest } : {})}
       {...(onWorktreeOperationsRequest ? { onWorktreeOperationsRequest } : {})}
     />,
@@ -259,7 +258,7 @@ describe("BranchToolbarBranchSelector", () => {
     try {
       await openBranchSubmenu();
       const checkoutItem = Array.from(document.querySelectorAll('[data-slot="menu-item"]')).find(
-        (element) => element.textContent?.trim() === "Checkout",
+        (element) => element.textContent?.trim() === "Switch branch",
       );
       expect(checkoutItem).toBeTruthy();
       expect(getComputedStyle(checkoutItem!).fontSize).toBe("14px");
@@ -312,11 +311,32 @@ describe("BranchToolbarBranchSelector", () => {
     }
   });
 
+  it("reports a chat metadata update failure after Git successfully checks out", async () => {
+    const { host, screen } = await renderSelector();
+    try {
+      onSetThreadBranchSpy.mockRejectedValueOnce(new Error("Chat changed"));
+      await openBranchSubmenu();
+      await page.getByText("Switch branch", { exact: true }).click();
+      await vi.waitFor(() =>
+        expect(toastAddSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: "Could not update the chat after branch checkout.",
+            description: "Chat changed",
+          }),
+        ),
+      );
+      expect(checkoutSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      await screen.unmount();
+      host.remove();
+    }
+  });
+
   it("checks out a branch from its primary submenu action", async () => {
     const { host, screen } = await renderSelector();
     try {
       await openBranchSubmenu();
-      await page.getByText("Checkout", { exact: true }).click();
+      await page.getByText("Switch branch", { exact: true }).click();
       await vi.waitFor(() => {
         expect(checkoutSpy).toHaveBeenCalledWith({
           cwd: "/repo/project",

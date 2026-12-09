@@ -94,6 +94,7 @@ export const ensureSessionForThread = (services: SessionOpServices) =>
       Effect.catch(() => Effect.succeed(DEFAULT_SERVER_SETTINGS)),
     );
     const effectiveCwd =
+      options?.workspaceCwd ??
       resolveThreadWorkspaceCwd({
         thread,
         projects: readModel.projects,
@@ -174,8 +175,8 @@ export const ensureSessionForThread = (services: SessionOpServices) =>
       // V2's canonical Location assertion above accepts equivalent path aliases.
       const workspaceChanged =
         currentProvider !== "opencodeV2" &&
-        activeSession?.cwd !== undefined &&
-        activeSession.cwd !== effectiveCwd;
+        ((activeSession?.cwd !== undefined && activeSession.cwd !== effectiveCwd) ||
+          (options?.workspaceCwd !== undefined && activeSession?.cwd === undefined));
       const providerChanged =
         requestedModelSelection !== undefined &&
         requestedModelSelection.provider !== currentProvider;

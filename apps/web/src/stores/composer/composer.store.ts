@@ -142,6 +142,7 @@ export const useComposerDraftStore = create<ComposerDraftStoreState>()(
   persist(
     (set, get) => ({
       draftsByThreadId: {},
+      nextTurnWorkspaceByThreadId: {},
       draftThreadsByThreadId: {},
       projectDraftThreadIdByProjectId: {},
       stickyModelSelectionByProvider: {},
@@ -168,6 +169,7 @@ export const useComposerDraftStore = create<ComposerDraftStoreState>()(
         return {
           ...currentState,
           draftsByThreadId,
+          nextTurnWorkspaceByThreadId: normalizedPersisted.nextTurnWorkspaceByThreadId ?? {},
           draftThreadsByThreadId: normalizedPersisted.draftThreadsByThreadId,
           projectDraftThreadIdByProjectId: normalizedPersisted.projectDraftThreadIdByProjectId,
           stickyModelSelectionByProvider: normalizedPersisted.stickyModelSelectionByProvider ?? {},

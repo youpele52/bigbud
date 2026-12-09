@@ -121,11 +121,18 @@ it.skipIf(process.platform !== "darwin")(
     const src = join(ready.path, "note.txt");
     await writeFile(src, "fixture bytes");
     const signed = assertion(src, ready.path);
-    expect(await r.finish({ sender: new EventEmitter() }, ready.id, signed)).toBe(false);
-    expect(await r.finish({ sender: r.sender }, ready.id, signed)).toBe(true);
+    expect(await r.finish({ sender: new EventEmitter() }, ready.id, signed)).toBeNull();
+    const receipt = await r.finish({ sender: r.sender }, ready.id, signed);
+    expect(receipt).toMatchObject({
+      transferId: signed.transferId,
+      publishedPath: src,
+      stageRoot: ready.path,
+      destinationPath: dest,
+      grantNonce128: signed.nonce128,
+    });
     await done;
     expect(await readFile(dest, "utf8")).toBe("fixture bytes");
-    expect(await r.finish({ sender: r.sender }, ready.id, signed)).toBe(false);
+    expect(await r.finish({ sender: r.sender }, ready.id, signed)).toBeNull();
   },
 );
 it.skipIf(process.platform !== "darwin")(
@@ -152,7 +159,7 @@ it.skipIf(process.platform !== "darwin")(
         ...assertion(src, ready.path),
         mac: "00".repeat(32),
       }),
-    ).toBe(false);
+    ).toBeNull();
     await done;
     expect(mocks.publish).not.toHaveBeenCalled();
     expect(await readFile(dest, "utf8")).toBe("original");

@@ -223,8 +223,10 @@ export function createDraftThreadActions(set: SetFn, get: GetFn) {
         const nextDraftThreadsByThreadId: Record<ThreadId, DraftThreadState> = {
           ...state.draftThreadsByThreadId,
         };
+        const nextTurnWorkspaceByThreadId = { ...state.nextTurnWorkspaceByThreadId };
         let nextDraftsByThreadId = state.draftsByThreadId;
         if (!Object.values(restProjectMappings).includes(threadId)) {
+          delete nextTurnWorkspaceByThreadId[threadId];
           delete nextDraftThreadsByThreadId[threadId];
           if (state.draftsByThreadId[threadId] !== undefined) {
             nextDraftsByThreadId = { ...state.draftsByThreadId };
@@ -235,6 +237,7 @@ export function createDraftThreadActions(set: SetFn, get: GetFn) {
           draftsByThreadId: nextDraftsByThreadId,
           draftThreadsByThreadId: nextDraftThreadsByThreadId,
           projectDraftThreadIdByProjectId: restProjectMappings,
+          nextTurnWorkspaceByThreadId,
         };
       });
     },
@@ -252,8 +255,10 @@ export function createDraftThreadActions(set: SetFn, get: GetFn) {
         const nextDraftThreadsByThreadId: Record<ThreadId, DraftThreadState> = {
           ...state.draftThreadsByThreadId,
         };
+        const nextTurnWorkspaceByThreadId = { ...state.nextTurnWorkspaceByThreadId };
         let nextDraftsByThreadId = state.draftsByThreadId;
         if (!Object.values(restProjectMappings).includes(threadId)) {
+          delete nextTurnWorkspaceByThreadId[threadId];
           delete nextDraftThreadsByThreadId[threadId];
           if (state.draftsByThreadId[threadId] !== undefined) {
             nextDraftsByThreadId = { ...state.draftsByThreadId };
@@ -264,6 +269,7 @@ export function createDraftThreadActions(set: SetFn, get: GetFn) {
           draftsByThreadId: nextDraftsByThreadId,
           draftThreadsByThreadId: nextDraftThreadsByThreadId,
           projectDraftThreadIdByProjectId: restProjectMappings,
+          nextTurnWorkspaceByThreadId,
         };
       });
     },
@@ -329,10 +335,14 @@ export function createDraftThreadActions(set: SetFn, get: GetFn) {
         if (composerDraft) {
           draftsByThreadId[nextThreadId] = composerDraft;
         }
+        const { [threadId]: nextTurnWorkspace, ...nextTurnWorkspaceByThreadId } =
+          state.nextTurnWorkspaceByThreadId;
+        if (nextTurnWorkspace) nextTurnWorkspaceByThreadId[nextThreadId] = nextTurnWorkspace;
         return {
           draftsByThreadId,
           draftThreadsByThreadId,
           projectDraftThreadIdByProjectId,
+          nextTurnWorkspaceByThreadId,
         };
       });
     },
@@ -352,7 +362,8 @@ export function createDraftThreadActions(set: SetFn, get: GetFn) {
           threadId,
         );
         const hasComposerDraft = state.draftsByThreadId[threadId] !== undefined;
-        if (!hasDraftThread && !hasProjectMapping && !hasComposerDraft) {
+        const hasWorkspaceSelection = state.nextTurnWorkspaceByThreadId[threadId] !== undefined;
+        if (!hasDraftThread && !hasProjectMapping && !hasComposerDraft && !hasWorkspaceSelection) {
           return state;
         }
         const nextProjectDraftThreadIdByProjectId = Object.fromEntries(
@@ -364,8 +375,11 @@ export function createDraftThreadActions(set: SetFn, get: GetFn) {
           state.draftThreadsByThreadId;
         const { [threadId]: _removedComposerDraft, ...restDraftsByThreadId } =
           state.draftsByThreadId;
+        const { [threadId]: _removedWorkspaceSelection, ...nextTurnWorkspaceByThreadId } =
+          state.nextTurnWorkspaceByThreadId;
         return {
           draftsByThreadId: restDraftsByThreadId,
+          nextTurnWorkspaceByThreadId,
           draftThreadsByThreadId: restDraftThreadsByThreadId,
           projectDraftThreadIdByProjectId: nextProjectDraftThreadIdByProjectId,
         };

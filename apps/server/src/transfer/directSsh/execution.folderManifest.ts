@@ -18,6 +18,7 @@ export interface DirectSshFolderManifest {
   readonly digest: string;
   readonly markerName: string;
   readonly filesByPath: ReadonlyMap<string, DirectSshFolderFileManifest>;
+  readonly sizeBytes: number | undefined;
 }
 
 export async function makeDirectSshFolderManifest(
@@ -64,6 +65,7 @@ export async function makeDirectSshFolderManifest(
     digest: createHash("sha256").update(manifestData).digest("hex"),
     markerName,
     filesByPath: new Map(files.map((file) => [file.relativePath, file])),
+    sizeBytes: sumManifestFileSizes(files),
   };
 }
 
@@ -89,4 +91,15 @@ async function digestLocalFile(
       "Local folder source changed while its manifest was prepared.",
     );
   return hash.digest("hex");
+}
+
+function sumManifestFileSizes(
+  files: ReadonlyArray<DirectSshFolderFileManifest>,
+): number | undefined {
+  let total = 0;
+  for (const file of files) {
+    total += file.size;
+    if (!Number.isSafeInteger(total)) return undefined;
+  }
+  return total;
 }

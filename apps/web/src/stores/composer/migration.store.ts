@@ -1,4 +1,9 @@
-import { type ModelSelection, type ProviderKind } from "@bigbud/contracts";
+import { type ModelSelection, type ProviderKind, type ThreadId } from "@bigbud/contracts";
+import * as Schema from "effect/Schema";
+import {
+  NextTurnWorkspace,
+  type NextTurnWorkspace as NextTurnWorkspaceValue,
+} from "@bigbud/contracts/workspace/nextTurnWorkspace.ts";
 import {
   EMPTY_PERSISTED_DRAFT_STORE_STATE,
   type LegacyPersistedComposerDraftStoreState,
@@ -19,6 +24,19 @@ import {
 } from "./normalizers.store";
 
 // ── Migration (version migration step) ───────────────────────────────
+
+function normalizeNextTurnWorkspaces(value: unknown): Record<ThreadId, NextTurnWorkspaceValue> {
+  if (!value || typeof value !== "object") return {};
+  const normalized: Record<ThreadId, NextTurnWorkspaceValue> = {};
+  for (const [threadId, workspace] of Object.entries(value)) {
+    try {
+      normalized[threadId as ThreadId] = Schema.decodeUnknownSync(NextTurnWorkspace)(workspace);
+    } catch {
+      // An obsolete or malformed selection is discarded; server-side identity validation remains authoritative.
+    }
+  }
+  return normalized;
+}
 
 export function migratePersistedComposerDraftStoreState(
   persistedState: unknown,
@@ -59,6 +77,7 @@ export function migratePersistedComposerDraftStoreState(
     draftsByThreadId,
     draftThreadsByThreadId,
     projectDraftThreadIdByProjectId,
+    nextTurnWorkspaceByThreadId: normalizeNextTurnWorkspaces(candidate.nextTurnWorkspaceByThreadId),
     stickyModelSelectionByProvider,
     stickyActiveProvider,
   };
@@ -121,6 +140,9 @@ export function normalizeCurrentPersistedComposerDraftStoreState(
     draftsByThreadId: normalizePersistedDraftsByThreadId(normalizedPersistedState.draftsByThreadId),
     draftThreadsByThreadId,
     projectDraftThreadIdByProjectId,
+    nextTurnWorkspaceByThreadId: normalizeNextTurnWorkspaces(
+      normalizedPersistedState.nextTurnWorkspaceByThreadId,
+    ),
     stickyModelSelectionByProvider,
     stickyActiveProvider,
   };

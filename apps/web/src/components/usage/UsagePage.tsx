@@ -21,7 +21,11 @@ import { UsageOverviewCard } from "./UsageOverviewCard";
 import { UsageSubscriptionLimits } from "./UsageSubscriptionLimits";
 import { UsageTokenUsageCard } from "./UsageTokenUsageCard";
 import { UsageAccountingFooter } from "./UsageAccountingFooter";
+import { UsageExternalDataStatus } from "./UsageExternalData";
+import { UsageExternalUsageToggle } from "./UsageExternalUsageToggle";
 import { useUsagePageSummary } from "./UsagePage.loading";
+import { useExternalUsageForRange } from "./UsageExternalData.store";
+import { selectUsageDataset } from "./UsageDataset.selection";
 
 const RANGE_OPTIONS: ReadonlyArray<ServerUsageRange> = ["24h", "7d", "30d", "all"];
 
@@ -31,14 +35,29 @@ export function UsagePage() {
   const serverProviders = useServerProviders();
   const providersLoading = useServerConfig() === null;
   const [range, setRange] = useState<ServerUsageRange>("7d");
-  const { summary, loading, error } = useUsagePageSummary(range);
+  const external = useExternalUsageForRange(range);
+  const providerMode = external.enabled;
+  const loadInternal = !external.available || (external.initialized && !external.enabled);
+  const {
+    summary: internalSummary,
+    loading: internalLoading,
+    error: internalError,
+  } = useUsagePageSummary(range, loadInternal);
+  const sourceSummary = selectUsageDataset(
+    providerMode ? "providers" : "bigbud",
+    internalSummary,
+    external.summary?.usage ?? null,
+  );
+  const hasProviderRangeData = providerMode && sourceSummary !== null;
+  const loading = providerMode ? external.loading : internalLoading;
+  const error = providerMode ? external.error : internalError;
   const [breakdownView, setBreakdownView] = useState<UsageBreakdownView>("trend");
   const subscriptionLimits = serverProviders
     .filter((provider) => provider.enabled)
     .map((provider) => provider.usageLimits);
   const displaySummary = useMemo(
-    () => (summary ? applyUsageDisplayLabels(summary, serverProviders) : null),
-    [serverProviders, summary],
+    () => (sourceSummary ? applyUsageDisplayLabels(sourceSummary, serverProviders) : null),
+    [serverProviders, sourceSummary],
   );
   const timeline = useMemo(
     () => (displaySummary ? fillUsageTimeline(displaySummary) : []),
@@ -76,20 +95,26 @@ export function UsagePage() {
       header={<StandaloneChatPageHeader actions={headerActions} title="Usage" />}
     >
       <StandalonePageContent contentClassName="flex flex-col gap-8">
-        {error ? (
+        {error && !providerMode ? (
           <p role="alert" className="text-sm text-muted-foreground">
             Could not load usage: {error}
-            {summary ? " Showing last successful data." : " Choose a range to retry."}
+            {providerMode
+              ? ""
+              : internalSummary
+                ? " Showing last successful data."
+                : " Choose a range to retry."}
           </p>
         ) : null}
-        <section aria-label="Overview" className="space-y-4">
+        <section aria-label="Overview" className="relative space-y-4">
           <h2>Overview</h2>
+          <div className="absolute right-0 top-0">
+            <UsageExternalUsageToggle range={range} />
+          </div>
+          {displaySummary ? <UsageDataStatus summary={displaySummary} /> : null}
+
           {displaySummary ? (
-            <>
-              <UsageDataStatus summary={displaySummary} />
-              <UsageOverviewCard summary={displaySummary} />
-            </>
-          ) : loading ? (
+            <UsageOverviewCard summary={displaySummary} showStreak={!providerMode} />
+          ) : loading && !providerMode ? (
             <UsageSectionLoader overview label="Loading usage overview" />
           ) : null}
         </section>
@@ -97,7 +122,7 @@ export function UsagePage() {
         <section aria-label="Activity" className="space-y-4">
           <h2>Activity</h2>
           {!displaySummary ? (
-            loading ? (
+            loading && !providerMode ? (
               <UsageSectionLoader activity label="Loading usage activity" />
             ) : null
           ) : timeline.length > 0 ? (
@@ -105,6 +130,7 @@ export function UsagePage() {
               key={displaySummary.range}
               summary={displaySummary}
               timeline={timeline}
+              showTurnMetrics={!providerMode}
             />
           ) : (
             <Card>
@@ -114,9 +140,19 @@ export function UsagePage() {
                     <UsageIcon className="size-4" />
                   </EmptyMedia>
                   <EmptyHeader>
-                    <EmptyTitle>No usage yet.</EmptyTitle>
+                    <EmptyTitle>
+                      {providerMode
+                        ? displaySummary
+                          ? "No timestamped local history is available."
+                          : "No local history in this range."
+                        : "No usage yet."}
+                    </EmptyTitle>
                     <EmptyDescription>
-                      Run a few turns and the chart will start filling in.
+                      {providerMode
+                        ? displaySummary
+                          ? "Aggregate local history totals remain available in the Providers split; no timestamps are invented."
+                          : "No supported local history records are available for this range. bigbud ledger data is not substituted."
+                        : "Run a few turns and the chart will start filling in."}
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
@@ -169,15 +205,24 @@ export function UsagePage() {
           </div>
         </section>
         <UsageSubscriptionLimits visible limits={subscriptionLimits} loading={providersLoading} />
-        {displaySummary ? (
+        <UsageExternalDataStatus
+          enabled={providerMode}
+          summary={external.summary}
+          providers={external.providers}
+          installedProviders={serverProviders}
+          loading={external.loading}
+          error={external.error}
+          rangeHasData={hasProviderRangeData}
+        />
+        {displaySummary && !providerMode ? (
           <section className="mt-8 space-y-4 text-xs text-muted-foreground">
-            <UsageAccountingFooter summary={displaySummary} />
+            {!providerMode ? <UsageAccountingFooter summary={displaySummary} /> : null}
             <p>
               *Token counts are reported differently by each provider. bigbud normalizes available
               usage fields for comparison, but totals should be treated as directional rather than
               billing-accurate.
             </p>
-            <UsageDefinitions />
+            {!providerMode ? <UsageDefinitions /> : null}
           </section>
         ) : null}
       </StandalonePageContent>

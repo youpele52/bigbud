@@ -5,7 +5,7 @@ interface FilesPanelWorkspaceKeyInput {
   readonly isolatedId?: string | undefined;
 }
 
-function normalizeWorkspaceRoot(path: string): string {
+export function normalizeWorkspaceRoot(path: string): string {
   if (path === "/" || /^[A-Za-z]:[\\/]?$/.test(path)) return path.replaceAll("\\", "/");
   return path.replaceAll("\\", "/").replace(/\/+$/, "");
 }
@@ -23,6 +23,47 @@ export function createFilesPanelWorkspaceKey({
   if (projectId) return `project:${projectId}:${root}::${target}`;
   if (root) return `chat:${root}::${target}`;
   return `isolated:${isolatedId ?? "unassigned"}::${target}`;
+}
+
+export function createFilesPanelWorkspaceKeys(
+  input: FilesPanelWorkspaceKeyInput,
+  recentFolderWorkspace = input,
+) {
+  const recentFolderWorkspaceKey = recentFolderWorkspace.workspaceRoot
+    ? createFilesPanelWorkspaceKey({ ...recentFolderWorkspace, isolatedId: undefined })
+    : null;
+  return {
+    workspaceKey: createFilesPanelWorkspaceKey(input),
+    recentFolderWorkspaceKey,
+  };
+}
+
+export function createFilesPanelWorkspaceKeysForPanel(input: {
+  readonly projectId?: string | undefined;
+  readonly projectWorkspaceRoot: string | null;
+  readonly projectExecutionTargetId?: string | undefined;
+  readonly workspaceRootOverride: string | null;
+  readonly activeWorkspaceRoot: string | null;
+  readonly activeWorkspaceExecutionTargetId?: string | undefined;
+  readonly isolatedId?: string | undefined;
+}) {
+  const activeInput = {
+    ...(input.projectId && input.workspaceRootOverride === null
+      ? { projectId: input.projectId }
+      : {}),
+    workspaceRoot: input.activeWorkspaceRoot,
+    executionTargetId: input.activeWorkspaceExecutionTargetId,
+    isolatedId: input.isolatedId,
+  };
+  const ownerInput =
+    input.projectId && input.projectWorkspaceRoot
+      ? {
+          projectId: input.projectId,
+          workspaceRoot: input.projectWorkspaceRoot,
+          executionTargetId: input.projectExecutionTargetId,
+        }
+      : activeInput;
+  return createFilesPanelWorkspaceKeys(activeInput, ownerInput);
 }
 
 /**

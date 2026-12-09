@@ -10,6 +10,11 @@ import type { DirectSshTreeFile } from "./execution.tree.ts";
 import { publishLocalNoReplace, stageName } from "./execution.staging.ts";
 import { openDirectSshDownload } from "./download.ts";
 
+export interface DirectSshLocalDownloadResult {
+  readonly sizeBytes: number;
+  readonly published?: TransferPublished;
+}
+
 export async function downloadDirectSshFileToLocal(
   owner: SshOwnerClientWorkspaceClient,
   source: {
@@ -20,7 +25,7 @@ export async function downloadDirectSshFileToLocal(
   file: DirectSshTreeFile,
   stageRoot: string | undefined,
   signal?: AbortSignal,
-): Promise<TransferPublished | undefined> {
+): Promise<DirectSshLocalDownloadResult> {
   const download = await openDirectSshDownload(
     owner,
     {
@@ -39,9 +44,11 @@ export async function downloadDirectSshFileToLocal(
   await mkdir(dirname(output), { recursive: true });
   const temp = join(dirname(output), stageName());
   const stream = createWriteStream(temp, { flags: "wx" });
+  let sizeBytes = 0;
   try {
     for await (const chunk of download.chunks) {
       signal?.throwIfAborted();
+      sizeBytes += chunk.byteLength;
       if (!stream.write(chunk)) await once(stream, "drain");
     }
     stream.end();
@@ -49,18 +56,33 @@ export async function downloadDirectSshFileToLocal(
     if (stageRoot) {
       await link(temp, output);
       await unlink(temp);
-      return undefined;
+      return { sizeBytes };
     }
     const actualOutput = await publishLocalNoReplace(temp, output);
     await unlink(temp);
     return {
-      sourcePath: `${source.workspaceRoot}/${file.path}`,
-      destinationPath: actualOutput,
-      renamed: actualOutput !== output,
+      sizeBytes,
+      published: {
+        sourcePath: `${source.workspaceRoot}/${file.path}`,
+        destinationPath: actualOutput,
+        renamed: actualOutput !== output,
+        kind: "file",
+        sizeBytes,
+      },
     };
   } catch (error) {
     stream.destroy();
     await unlink(temp).catch(() => undefined);
     throw error;
   }
+}
+
+export function addDownloadedFolderSize(
+  sizes: Map<string, number | undefined>,
+  rootPath: string,
+  sizeBytes: number,
+): void {
+  const previous = sizes.get(rootPath);
+  const total = previous === undefined ? undefined : previous + sizeBytes;
+  sizes.set(rootPath, total !== undefined && Number.isSafeInteger(total) ? total : undefined);
 }

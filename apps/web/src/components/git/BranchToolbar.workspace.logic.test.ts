@@ -17,6 +17,23 @@ describe("workspace execution locking", () => {
       expect(isThreadWorkspaceLocked({ session: { status } })).toBe(true);
     },
   );
+  it.each(["idle", "ready"])(
+    "allows same-checkout changes in %s sessions only without pending work",
+    (status) => {
+      const session = { status };
+      expect(isThreadWorkspaceLocked({ session }, "checkout-branch")).toBe(false);
+      expect(isThreadWorkspaceLocked({ session })).toBe(true);
+      for (const activity of [
+        { queuedPrompts: [{}] },
+        { turnStartRequest: { outcome: "pending" } },
+        { latestTurn: { state: "running" } },
+        { pendingTurnControlOperation: {} },
+        { session: { status, activeTurnId: "turn" } },
+      ]) {
+        expect(isThreadWorkspaceLocked({ session, ...activity }, "checkout-branch")).toBe(true);
+      }
+    },
+  );
   it("blocks admission and queued execution before a provider session appears", () => {
     expect(isThreadWorkspaceLocked({ turnStartRequest: { outcome: "pending" } })).toBe(true);
     expect(isThreadWorkspaceLocked({ queuedPrompts: [{}] })).toBe(true);

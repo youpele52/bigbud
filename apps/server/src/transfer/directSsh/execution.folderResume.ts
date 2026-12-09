@@ -133,6 +133,13 @@ export async function prepareDirectSshFolderRoots(
           "A previously published folder no longer matches its saved source.",
         );
       }
+      if (prior.sizeBytes === undefined && manifest.sizeBytes !== undefined) {
+        const publishedIndex = state.published.findIndex(
+          (entry) => entry.destinationPath === prior.destinationPath,
+        );
+        if (publishedIndex >= 0)
+          state.published[publishedIndex] = { ...prior, sizeBytes: manifest.sizeBytes };
+      }
       state.alreadyPublishedRoots.add(root.path);
       state.folderMarkersToRemove.push(posix.join(publishedPath, manifest.markerName));
       continue;
@@ -157,6 +164,8 @@ export async function prepareDirectSshFolderRoots(
         sourcePath: root.path,
         destinationPath: `${input.workspaceRoot}/${recovered.published.path}`,
         renamed: recovered.published.path !== requestedPath,
+        kind: "directory",
+        ...(manifest.sizeBytes !== undefined ? { sizeBytes: manifest.sizeBytes } : {}),
       });
       state.alreadyPublishedRoots.add(root.path);
       state.folderMarkersToRemove.push(recovered.published.markerPath);

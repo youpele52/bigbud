@@ -131,7 +131,9 @@ describe("Usage page heading hierarchy", () => {
     for (const name of ["Overview", "Activity", "Providers & models"]) {
       await expect.element(page.getByRole("region", { name, exact: true })).toBeVisible();
     }
-    const loaders = document.querySelectorAll('[data-slot="card"] [role="status"]');
+    const loaders = Array.from(document.querySelectorAll('[role="status"]')).filter((loader) =>
+      loader.querySelector(".animate-pulse-slow"),
+    );
     expect(loaders).toHaveLength(4);
     for (const loader of loaders) {
       expect(loader.closest('[aria-busy="true"]')).toBeNull();

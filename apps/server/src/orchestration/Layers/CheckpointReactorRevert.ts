@@ -6,7 +6,13 @@
 import { ThreadId, type OrchestrationCommand, type ProviderSession } from "@bigbud/contracts";
 import { Effect, Option } from "effect";
 
-import { checkpointRefForThreadTurn } from "../../checkpointing/Utils.ts";
+import {
+  checkpointRefForThreadTurn,
+  isWorkspaceCheckpointRef,
+  isWorkspaceCheckpointRefForCwd,
+  resolveThreadWorkspaceCwd,
+  workspaceCheckpointBaselineRef,
+} from "../../checkpointing/Utils.ts";
 import { isGitRepository } from "../../git/Utils.ts";
 import { serverCommandId } from "./CheckpointReactorCapture.ts";
 import type { OrchestrationEvent, OrchestrationReadModel } from "@bigbud/contracts";
@@ -97,6 +103,7 @@ export function makeHandleRevertRequested(
       return;
     }
 
+    const readModel = yield* orchestrationEngine.getReadModel();
     const sessionRuntime = yield* resolveSessionRuntimeForThread(event.payload.threadId);
     if (Option.isNone(sessionRuntime)) {
       yield* appendRevertFailureActivity({
@@ -176,9 +183,14 @@ export function makeHandleRevertRequested(
       return;
     }
 
+    const defaultCwd =
+      resolveThreadWorkspaceCwd({ thread, projects: readModel.projects }) ??
+      sessionRuntime.value.cwd;
     const targetCheckpointRef =
       event.payload.turnCount === 0
-        ? checkpointRefForThreadTurn(event.payload.threadId, 0)
+        ? sessionRuntime.value.cwd !== defaultCwd
+          ? workspaceCheckpointBaselineRef(thread.id, sessionRuntime.value.cwd)
+          : checkpointRefForThreadTurn(event.payload.threadId, 0)
         : thread.checkpoints.find(
             (checkpoint) => checkpoint.checkpointTurnCount === event.payload.turnCount,
           )?.checkpointRef;
@@ -188,6 +200,20 @@ export function makeHandleRevertRequested(
         threadId: event.payload.threadId,
         turnCount: event.payload.turnCount,
         detail: `Checkpoint ref for turn ${event.payload.turnCount} is unavailable in read model.`,
+        createdAt: now,
+      }).pipe(Effect.catch(() => Effect.void));
+      return;
+    }
+
+    const targetMatchesActiveWorkspace = isWorkspaceCheckpointRef(targetCheckpointRef)
+      ? isWorkspaceCheckpointRefForCwd(thread.id, sessionRuntime.value.cwd, targetCheckpointRef)
+      : sessionRuntime.value.cwd === defaultCwd;
+    if (!targetMatchesActiveWorkspace) {
+      yield* appendRevertFailureActivity({
+        threadId: event.payload.threadId,
+        turnCount: event.payload.turnCount,
+        detail:
+          "Checkpoint rewind cannot cross worktree boundaries. No files or provider history were changed.",
         createdAt: now,
       }).pipe(Effect.catch(() => Effect.void));
       return;

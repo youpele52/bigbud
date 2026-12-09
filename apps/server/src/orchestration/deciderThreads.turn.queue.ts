@@ -74,6 +74,7 @@ function makeTurnStartCommand(
     message,
     ...(command.modelSelection !== undefined ? { modelSelection: command.modelSelection } : {}),
     ...(command.titleSeed !== undefined ? { titleSeed: command.titleSeed } : {}),
+    ...(command.nextTurnWorkspace ? { nextTurnWorkspace: command.nextTurnWorkspace } : {}),
     runtimeMode: command.runtimeMode ?? thread.runtimeMode,
     interactionMode: command.interactionMode ?? thread.interactionMode,
     ...(command.bootstrap !== undefined ? { bootstrap: command.bootstrap } : {}),

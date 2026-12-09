@@ -17,9 +17,14 @@ import { transferIpcChannels } from "./transferChannels";
 import { getTransferGrantKeyHex } from "./transferGrantKey";
 import { mintTransferGrant } from "./transferGrants";
 import { verifyAndConsumePublishedGrant } from "./transferPublishedAssertion";
+import { signFinderDropReceipt } from "./finderDropReceipt";
+import type { FinderDropReceipt } from "@bigbud/contracts/transfer/finderDrop.schema.ts";
 
 type Ready = Awaited<ReturnType<NonNullable<DesktopBridge["transferBeginFinderDrop"]>>>;
-type Pending = { owner: WebContents; finish: (assertion: unknown) => Promise<boolean> };
+type Pending = {
+  owner: WebContents;
+  finish: (assertion: unknown) => Promise<FinderDropReceipt | null>;
+};
 const MAIN = ["main"] as const;
 const pending = new Map<string, Pending>();
 const readyWindows = new WeakSet<WebContents>();
@@ -117,12 +122,15 @@ async function begin(
       requested = true;
       let root: string | undefined;
       let identity: { dev: number; ino: number } | undefined;
-      let published = false;
+      let delivered = false;
       try {
         const parent = await realpath(dirname(destination));
         const exactDestination = join(parent, basename(destination));
+        if (exactDestination.length > 4096) throw new Error("Invalid Finder destination.");
         root = await mkdtemp(join(parent, ".bigbud-finder-"));
         const stage = root;
+        if (stage.length > 4096 || join(stage, name).length > 4096)
+          throw new Error("Invalid Finder destination.");
         identity = await lstat(stage);
         const grant = mintTransferGrant(key, {
           operation: "download",
@@ -134,7 +142,7 @@ async function begin(
         clearTimeout(timer);
         timer = setTimeout(cancel, 24 * 60 * 60_000);
         timer.unref();
-        await new Promise<void>((complete, fail) => {
+        await new Promise<FinderDropReceipt>((complete, fail) => {
           abortWrite = () => fail(new Error("Finder download was cancelled."));
           pending.set(id, {
             owner: sender,
@@ -158,16 +166,25 @@ async function begin(
                   (kind === "file" ? !stat.isFile() : !stat.isDirectory())
                 )
                   throw new Error("The downloaded item changed before delivery.");
+                const receipt = signFinderDropReceipt({
+                  keyHex: key,
+                  transferId: assertion.transferId,
+                  publishedPath: source,
+                  stageRoot: stage,
+                  destinationPath: exactDestination,
+                  grantNonce128: assertion.nonce128,
+                });
+                if (!receipt) throw new Error("The Finder delivery could not be recorded.");
                 if (!publishMacPromisedItem(stage, name, exactDestination))
                   throw new Error(
                     "Could not save at Finder’s destination without replacing an item.",
                   );
-                published = true;
-                complete();
-                return true;
+                delivered = true;
+                complete(receipt);
+                return receipt;
               } catch (error) {
                 fail(error);
-                return false;
+                return null;
               }
             },
           });
@@ -181,7 +198,7 @@ async function begin(
         if (root && identity) {
           const current = await lstat(root).catch(() => undefined);
           if (current?.dev === identity.dev && current.ino === identity.ino) {
-            if (published) await rm(root, { recursive: true }).catch(() => undefined);
+            if (delivered) await rm(root, { recursive: true }).catch(() => undefined);
             else await rmdir(root).catch(() => undefined);
           }
         }
@@ -233,6 +250,6 @@ export function registerFinderPromiseIpc() {
   );
   authorizedHandle(transferIpcChannels.finishFinderDrop, MAIN, async (event, id, assertion) => {
     const drop = typeof id === "string" ? pending.get(id) : undefined;
-    return drop?.owner === event.sender && (await drop.finish(assertion));
+    return drop?.owner === event.sender ? drop.finish(assertion) : null;
   });
 }

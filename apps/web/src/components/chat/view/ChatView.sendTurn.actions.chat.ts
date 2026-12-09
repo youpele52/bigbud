@@ -25,6 +25,9 @@ import {
 import { handleChatSendFailure } from "./ChatView.sendTurn.chat.failure";
 import { preservePendingEnvMode } from "../../../lib/threadMaterialization.envMode";
 import { ensureCopilotRuntimeForChat } from "../provider/copilotRuntime.guard";
+import { useComposerDraftStore } from "../../../stores/composer";
+import { nextTurnWorkspaceSendIssue } from "./ChatView.sendTurn.workspace";
+import { toastManager } from "../../ui/toast";
 
 interface SendTurnActionInput {
   api: NonNullable<ReturnType<typeof readNativeApi>>;
@@ -55,6 +58,40 @@ export async function sendChatTurn({
     shouldAutoScrollRef,
   } = input;
   if (!thread) return;
+  const nextTurnWorkspace = useComposerDraftStore.getState().nextTurnWorkspaceByThreadId[thread.id];
+  if (nextTurnWorkspace && !project) {
+    toastManager.add({
+      type: "warning",
+      title: "Workspace not changed for this turn.",
+      description: "Open the chat's project before sending to a selected worktree.",
+    });
+    return;
+  }
+  if (nextTurnWorkspace) {
+    const activeProject = project;
+    if (!activeProject) return;
+    const issue = await nextTurnWorkspaceSendIssue({
+      selected: nextTurnWorkspace,
+      thread,
+      project: activeProject,
+      listInventory: (cwd, executionTargetId, selectedPath) => {
+        if (!api.worktrees) throw new Error("Worktree verification is unavailable.");
+        return api.worktrees.list({
+          cwd,
+          executionTargetId,
+          ...(selectedPath ? { selectedPath } : {}),
+        });
+      },
+    });
+    if (issue) {
+      toastManager.add({
+        type: "warning",
+        title: "Workspace not changed for this turn.",
+        description: issue,
+      });
+      return;
+    }
+  }
   if (selectedModelSelection.provider === "copilot" && !(await ensureCopilotRuntimeForChat(api)))
     return;
   const prepared = await prepareComposerPrompt({ api, sendInput: input, resetComposerDraft });
@@ -90,6 +127,7 @@ export async function sendChatTurn({
     const messageCreatedAt = new Date().toISOString();
     const requestDigest = await digestMaterializationRequest({
       kind: "turn",
+      ...(nextTurnWorkspace ? { nextTurnWorkspace } : {}),
       threadId: threadIdForSend,
       projectId: project.id,
       message: {
@@ -207,6 +245,7 @@ export async function sendChatTurn({
         modelSelection: selectedModelSelection,
         runtimeMode,
         interactionMode,
+        ...(nextTurnWorkspace ? { nextTurnWorkspace } : {}),
         ...(bootstrap ? { bootstrap } : {}),
         ...(bootstrapSourceThreadId ? { bootstrapSourceThreadId } : {}),
         ...(seededTitle ? { titleSeed: seededTitle } : {}),

@@ -12,7 +12,7 @@ const TestLayer = TransferManagerLive.pipe(Layer.provideMerge(NodeSqliteClient.l
 
 it.effect("exposes path-free route kind on created and listed snapshots", () =>
   Effect.gen(function* () {
-    yield* runMigrations({ toMigrationInclusive: 188 });
+    yield* runMigrations({ toMigrationInclusive: 193 });
     const manager = yield* TransferManager;
     const created = yield* manager.create(
       makeResolvedTransferSpec({

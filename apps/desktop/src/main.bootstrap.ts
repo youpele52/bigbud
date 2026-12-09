@@ -193,6 +193,13 @@ export async function bootstrapDesktop(options: BootstrapDesktopOptions): Promis
   );
 
   registerIpcHandlers({
+    EXTERNAL_USAGE_GET_ENABLED_CHANNEL: channels.externalUsageGetEnabled,
+    EXTERNAL_USAGE_GET_SUMMARY_CHANNEL: channels.externalUsageGetSummary,
+    EXTERNAL_USAGE_SET_ENABLED_CHANNEL: channels.externalUsageSetEnabled,
+    EXTERNAL_USAGE_SET_SCAN_LEASE_CHANNEL: channels.externalUsageSetScanLease,
+    EXTERNAL_USAGE_PROGRESS_CHANNEL: channels.externalUsageProgress,
+    desktopPreferences,
+    serverSettingsPath,
     PICK_FOLDER_CHANNEL: channels.pickFolder,
     CONFIRM_CHANNEL: channels.confirm,
     SET_THEME_CHANNEL: channels.setTheme,

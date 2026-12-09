@@ -5,6 +5,7 @@ const m = vi.hoisted(() => ({
   subscribe: vi.fn(),
   stop: vi.fn(),
   grant: vi.fn(),
+  record: vi.fn(),
   cancel: vi.fn(),
   list: vi.fn(),
   toast: vi.fn(),
@@ -15,6 +16,7 @@ vi.mock("../../rpc/wsRpcClient", () => ({
       start: m.start,
       subscribe: m.subscribe,
       getPublishedGrant: m.grant,
+      recordFinderDelivery: m.record,
       list: m.list,
       cancel: m.cancel,
     },
@@ -68,7 +70,8 @@ it.each(["file", "directory"] as const)(
   "hands only a signed complete %s to the local Finder promise",
   async (kind) => {
     const prepared = { id: "one-drop", path: "/fixture/stage", grant: { operation: "download" } };
-    const finish = vi.fn(async () => true);
+    const delivery = { destinationPath: "/Desktop/item" };
+    const finish = vi.fn(async () => delivery);
     vi.stubGlobal("window", {
       desktopBridge: {
         transferBeginFinderDrop: async () => prepared,
@@ -103,6 +106,8 @@ it.each(["file", "directory"] as const)(
     });
     expect(m.grant).toHaveBeenCalledWith({ transferId: id, destinationPath: path });
     expect(finish).toHaveBeenCalledWith(prepared.id, receipt);
+    expect(m.record).toHaveBeenCalledExactlyOnceWith(delivery);
+    expect(finish).toHaveBeenCalledBefore(m.record);
     expect(m.stop).toHaveBeenCalledOnce();
     expect(m.toast).not.toHaveBeenCalled();
   },
@@ -112,7 +117,7 @@ it("keeps the HTML drag while a Finder drop from this window is still downloadin
   vi.stubGlobal("window", {
     desktopBridge: {
       transferBeginFinderDrop: async () => prepared,
-      transferFinishFinderDrop: vi.fn(async () => true),
+      transferFinishFinderDrop: vi.fn(async () => ({ destinationPath: "/Desktop/item" })),
     },
   });
   const id = "22".repeat(16);
@@ -136,13 +141,44 @@ it("allows the next Finder drag once a drop has failed", async () => {
   vi.stubGlobal("window", {
     desktopBridge: {
       transferBeginFinderDrop: async () => ({ id: "one-drop", path: "/fixture/stage", grant: {} }),
-      transferFinishFinderDrop: vi.fn(async () => false),
+      transferFinishFinderDrop: vi.fn(async () => null),
     },
   });
   m.start.mockRejectedValue(new Error("The host refused the download."));
   await dragRemoteItemToFinder("ssh:fixture", "/workspace", "item", "item", "file");
   expect(m.toast).toHaveBeenCalledOnce();
+  expect(m.record).not.toHaveBeenCalled();
   expect(canStartFinderDrag("item")).toBe(true);
+});
+it("retries a failed history update without repeating or cancelling successful delivery", async () => {
+  const id = "33".repeat(16);
+  const prepared = { id: "one-drop", path: "/fixture/stage", grant: {} };
+  const delivery = { transferId: id, destinationPath: "/Desktop/item 2" };
+  const finish = vi.fn(async () => delivery);
+  vi.stubGlobal("window", {
+    desktopBridge: {
+      transferBeginFinderDrop: async () => prepared,
+      transferFinishFinderDrop: finish,
+    },
+  });
+  m.start.mockResolvedValue(id);
+  m.grant.mockResolvedValue({ transferId: id });
+  m.subscribe.mockImplementation((inspect) => {
+    inspect({
+      transferId: id,
+      state: "done",
+      published: [{ destinationPath: `${prepared.path}/item` }],
+    });
+    return m.stop;
+  });
+  m.record.mockRejectedValueOnce(new Error("Offline")).mockResolvedValueOnce({});
+  await dragRemoteItemToFinder("ssh:fixture", "/workspace", "item", "item", "file");
+  const notice = m.toast.mock.calls[0]?.[0];
+  expect(notice).toMatchObject({ type: "warning", actionProps: { children: "Retry" } });
+  notice.actionProps.onClick();
+  await vi.waitFor(() => expect(m.record.mock.calls).toEqual([[delivery], [delivery]]));
+  expect(finish).toHaveBeenCalledOnce();
+  expect(m.cancel).not.toHaveBeenCalled();
 });
 it.each(["a:b.txt", "a\\b.txt", "a".repeat(256), "..", ""])(
   "keeps the HTML drag for %j, a name macOS cannot store",

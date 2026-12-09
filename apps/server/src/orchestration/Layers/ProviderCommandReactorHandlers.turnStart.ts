@@ -95,6 +95,9 @@ function queueTurnStart(input: {
     ...(event.payload.sourceProposedPlan !== undefined
       ? { sourceProposedPlan: event.payload.sourceProposedPlan }
       : {}),
+    ...(event.payload.nextTurnWorkspace !== undefined
+      ? { nextTurnWorkspace: event.payload.nextTurnWorkspace }
+      : {}),
     // Keep provenance: a merged flush labels a prompt without segments as user-typed.
     ...(message.originSegments ? { originSegments: message.originSegments } : {}),
     // The message is already in the transcript; the flush redelivers it under the same ID.

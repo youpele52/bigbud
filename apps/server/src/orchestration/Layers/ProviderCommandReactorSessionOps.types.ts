@@ -7,6 +7,7 @@ import type {
   ThreadId,
 } from "@bigbud/contracts";
 import type { MessageId } from "@bigbud/contracts/core/baseSchemas";
+import type { NextTurnWorkspace } from "@bigbud/contracts/workspace/nextTurnWorkspace.ts";
 import { Effect } from "effect";
 
 import type { CapabilityCatalog } from "../../capabilities/CapabilityCatalog.ts";
@@ -32,6 +33,7 @@ export interface SessionOpServices {
   readonly serverConfig: ServerConfigShape;
   readonly threadModelSelections: Map<string, ModelSelection>;
   readonly capabilityContextStates: Map<string, ProviderCapabilityContextState>;
+  readonly lastDispatchedWorkspace?: import("../../persistence/Services/LastDispatchedWorkspace.ts").LastDispatchedWorkspaceRepository;
   readonly setThreadSession: (input: {
     readonly threadId: ThreadId;
     readonly session: OrchestrationSession;
@@ -57,5 +59,6 @@ export type SendTurnForThreadInput = {
   readonly runtimeMode?: RuntimeMode;
   readonly interactionMode?: "default" | "plan";
   readonly bootstrapSourceThreadId?: ThreadId;
+  readonly nextTurnWorkspace?: NextTurnWorkspace;
   readonly createdAt: string;
 };

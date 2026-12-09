@@ -168,6 +168,118 @@ describe("prepareDraftMaterialization", () => {
     });
   });
 
+  it.each(["sha256:old-request", "sha256:different-request"])(
+    "unlocks repeated or distinct text only after canonical absence is proven (%s)",
+    async (retryDigest) => {
+      const getSelectedThreadDetail = vi.fn(async () => ({
+        projectionSequence: 8,
+        messages: [],
+      }));
+      const api = {
+        orchestration: {
+          getCommandOutcome: vi.fn(async () => ({
+            commandId,
+            status: "unknown" as const,
+            serverEpoch: "server-1",
+            canonicalRevision: 8,
+          })),
+          getSelectedThreadDetail,
+          resolveThreadOwnership: vi.fn(async () => ({
+            threadId,
+            projectId,
+            status: "active" as const,
+            serverEpoch: "server-1",
+            canonicalRevision: 8,
+          })),
+        },
+      } as never;
+      await prepareDraftMaterialization({
+        api,
+        threadId,
+        projectId,
+        commandId,
+        messageId,
+        kind: "turn",
+        createdAt: "2026-08-26T12:00:00.000Z",
+        requestDigest: "sha256:old-request",
+        trackExistingThread: true,
+      });
+
+      const recovered = await prepareDraftMaterialization({
+        api,
+        threadId,
+        projectId,
+        commandId: CommandId.makeUnsafe("command-next"),
+        messageId: MessageId.makeUnsafe("message-next"),
+        kind: "turn",
+        createdAt: "2026-08-26T12:01:00.000Z",
+        requestDigest: retryDigest,
+        trackExistingThread: true,
+      });
+
+      expect(getSelectedThreadDetail).toHaveBeenCalledWith({
+        threadId,
+        messageLimit: 1,
+        messageAnchorId: messageId,
+      });
+      expect(recovered).toMatchObject({
+        status: "ready",
+        attempt: { commandId: "command-next", messageId: "message-next", generation: 2 },
+      });
+    },
+  );
+
+  it("does not resend an unknown attempt when its message is already canonical", async () => {
+    const resolveThreadOwnership = vi.fn(async () => ({
+      threadId,
+      projectId,
+      status: "active" as const,
+      serverEpoch: "server-1",
+      canonicalRevision: 8,
+    }));
+    const api = {
+      orchestration: {
+        getCommandOutcome: vi.fn(async () => ({
+          commandId,
+          status: "unknown" as const,
+          serverEpoch: "server-1",
+          canonicalRevision: 8,
+        })),
+        getSelectedThreadDetail: vi.fn(async () => ({
+          projectionSequence: 8,
+          messages: [{ id: messageId }],
+        })),
+        resolveThreadOwnership,
+      },
+    } as never;
+    await prepareDraftMaterialization({
+      api,
+      threadId,
+      projectId,
+      commandId,
+      messageId,
+      kind: "turn",
+      createdAt: "2026-08-26T12:00:00.000Z",
+      requestDigest: "sha256:request",
+      trackExistingThread: true,
+    });
+
+    const recovered = await prepareDraftMaterialization({
+      api,
+      threadId,
+      projectId,
+      commandId: CommandId.makeUnsafe("command-next"),
+      messageId: MessageId.makeUnsafe("message-next"),
+      kind: "turn",
+      createdAt: "2026-08-26T12:01:00.000Z",
+      requestDigest: "sha256:request",
+      trackExistingThread: true,
+    });
+
+    expect(recovered).toMatchObject({ status: "already-accepted", attempt: { messageId } });
+    expect(resolveThreadOwnership).toHaveBeenCalledOnce();
+  });
+
   it("persists an outcome-required attempt for an existing thread", async () => {
     const result = await prepareDraftMaterialization({
       api: {

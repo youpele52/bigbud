@@ -2,6 +2,7 @@ import { Folder03Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { ComponentProps, ReactNode } from "react";
 
+import { FilePreviewHistoryButton } from "./FilePreviewHistoryButton";
 import { isElectron } from "~/config/env";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
@@ -26,7 +27,11 @@ export function FilesPanelHeader({
         isElectron && "drag-region",
       )}
     >
-      <p className="text-sm font-medium text-foreground">Files</p>
+      <div className="flex items-center gap-1">
+        <span className="inline-flex [-webkit-app-region:no-drag]">
+          <FilePreviewHistoryButton recent />
+        </span>
+      </div>
       {treeControl || actions ? (
         <div
           className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]"

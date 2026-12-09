@@ -35,6 +35,15 @@ it("restores text and attachments when the running-turn queue refuses the prompt
       recentId,
       makeImage({ id: "queued-image", previewUrl: "data:image/png;base64,AQ==" }),
     );
+  const selected = {
+    cwd: "/repo/B",
+    branch: "B",
+    name: "B",
+    repository: "/repo/.git",
+    identity: "4:2",
+    executionTargetId: "local",
+  };
+  useComposerDraftStore.getState().setNextTurnWorkspace(recentId, selected);
   const submit = vi.fn(async () => "full" as const);
   const control = createSendControl();
   mounted = await render(
@@ -52,12 +61,82 @@ it("restores text and attachments when the running-turn queue refuses the prompt
   expect(submit).toHaveBeenCalledWith(
     expect.objectContaining({
       text: "Original follow-up",
+      nextTurnWorkspace: selected,
       attachments: [expect.objectContaining({ type: "image" })],
     }),
   );
   expect(api.dispatchCommand).not.toHaveBeenCalled();
   expect(draft()).toMatchObject({ prompt: "Original follow-up", images: [{ id: "queued-image" }] });
 });
+
+it.each([
+  { text: "and now", switchWorktree: true },
+  { text: "Original follow-up", switchWorktree: true },
+  { text: "Original follow-up", switchWorktree: false },
+])(
+  "reconciles an accepted receipt for $text with switch=$switchWorktree",
+  async ({ text, switchWorktree }) => {
+    const fixture = await installSendApi();
+    const projectId = useStore
+      .getState()
+      .threads.find((thread) => thread.id === recentId)!.projectId;
+    useStore.setState((state) => ({
+      projects: state.projects.map((project) =>
+        project.id === projectId ? { ...project, cwd: "/repo" } : project,
+      ),
+    }));
+    const control = createSendControl();
+    mounted = await render(<SendHarness threadId={recentId} control={control} />);
+    await control.onSend();
+    const first = fixture.dispatchCommand.mock.calls[0]?.[0];
+    if (first?.type !== "thread.turn.start") throw new Error("Expected original turn");
+    fixture.getCommandOutcome.mockResolvedValue({
+      status: "accepted",
+      commandId: first.commandId,
+      aggregateKind: "thread",
+      aggregateId: recentId,
+      acceptedAt: first.createdAt,
+      resultSequence: 11,
+      serverEpoch: "test-server",
+      canonicalRevision: 11,
+    });
+    const selected = {
+      cwd: "/repo-dummy",
+      name: "repo-dummy",
+      branch: "dummy",
+      repository: "/repo/.git",
+      identity: "4:2",
+      executionTargetId: "local",
+    };
+    Object.assign(fixture.api, {
+      worktrees: {
+        list: async () => ({
+          local: true,
+          repository: selected.repository,
+          entries: [{ ...selected, path: selected.cwd, bare: false, locked: null, prunable: null }],
+        }),
+      },
+    });
+    if (switchWorktree) useComposerDraftStore.getState().setNextTurnWorkspace(recentId, selected);
+    useComposerDraftStore.getState().setPrompt(recentId, text);
+    await vi.waitFor(() => expect(control.input?.promptRef.current).toBe(text));
+    await control.onSend();
+    expect(fixture.getCommandOutcome).toHaveBeenCalledWith({ commandId: first.commandId });
+    expect(draft()?.prompt ?? "").toBe(switchWorktree ? "" : text);
+    if (!switchWorktree) {
+      expect(fixture.dispatchCommand).toHaveBeenCalledTimes(1);
+      return;
+    }
+    expect(fixture.dispatchCommand).toHaveBeenCalledTimes(2);
+    const second = fixture.dispatchCommand.mock.calls[1]?.[0];
+    expect(second).toMatchObject({
+      type: "thread.turn.start",
+      message: { text },
+      nextTurnWorkspace: selected,
+    });
+    expect(second?.commandId).not.toBe(first.commandId);
+  },
+);
 
 it("queues while a provider request is pending even when the thread appears idle", async () => {
   const api = await installSendApi();

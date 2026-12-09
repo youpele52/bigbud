@@ -151,7 +151,12 @@ function MenuRadioGroup(props: MenuPrimitive.RadioGroup.Props) {
   return <MenuPrimitive.RadioGroup data-slot="menu-radio-group" {...props} />;
 }
 
-function MenuRadioItem({ className, children, ...props }: MenuPrimitive.RadioItem.Props) {
+function MenuRadioItem({
+  className,
+  contentClassName,
+  children,
+  ...props
+}: MenuPrimitive.RadioItem.Props & { contentClassName?: string }) {
   return (
     <MenuPrimitive.RadioItem
       className={cn(
@@ -176,7 +181,7 @@ function MenuRadioItem({ className, children, ...props }: MenuPrimitive.RadioIte
           <path d="M5.252 12.7 10.2 18.63 18.748 5.37" />
         </svg>
       </MenuPrimitive.RadioItemIndicator>
-      <span className="col-start-2 min-w-0">{children}</span>
+      <span className={cn("col-start-2 min-w-0", contentClassName)}>{children}</span>
     </MenuPrimitive.RadioItem>
   );
 }

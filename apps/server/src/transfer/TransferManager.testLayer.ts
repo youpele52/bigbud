@@ -22,6 +22,8 @@ export const TransferManagerTestLayer = Layer.mergeAll(
     updateProgress: notImplemented,
     transition: notImplemented,
     saveResults: notImplemented,
+    recordFinderDelivery: notImplemented,
+    clearHistory: notImplemented,
     enqueueCleanup: notImplemented,
     pendingCleanup: () => Effect.succeed([]),
     removeHostFiles: notImplemented,

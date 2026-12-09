@@ -28,6 +28,8 @@ import { registerCertificateChallengeHandlers } from "./ipcHandlers.certificateC
 import { registerContextMenuIpcHandler } from "./ipcHandlers.contextMenu";
 import { probeFileAccess } from "./ipcHandlers.fileAccess";
 import { registerTransferIpc } from "../transfer/transferIpc";
+import type { DesktopPreferencesStore } from "./desktopPreferences";
+import { registerExternalUsageIpcHandlers } from "./ipcHandlers.externalUsage";
 
 // ---------------------------------------------------------------------------
 // Internal helpers
@@ -75,6 +77,13 @@ export interface IpcHandlerDeps extends ComputerUseIpcHandlerDeps {
 
   // State/action accessors
   readonly getMainWindow: () => BrowserWindow | null;
+  readonly desktopPreferences?: DesktopPreferencesStore;
+  readonly serverSettingsPath?: string;
+  readonly EXTERNAL_USAGE_GET_ENABLED_CHANNEL?: string;
+  readonly EXTERNAL_USAGE_GET_SUMMARY_CHANNEL?: string;
+  readonly EXTERNAL_USAGE_SET_ENABLED_CHANNEL?: string;
+  readonly EXTERNAL_USAGE_SET_SCAN_LEASE_CHANNEL?: string;
+  readonly EXTERNAL_USAGE_PROGRESS_CHANNEL?: string;
   readonly openMainWindow: (threadId?: string) => BrowserWindow;
   readonly isTrustedRenderer?: (webContents: Electron.WebContents) => boolean;
   readonly getBackendWsUrl: () => string;
@@ -99,6 +108,25 @@ export interface IpcHandlerDeps extends ComputerUseIpcHandlerDeps {
 
 export function registerIpcHandlers(deps: IpcHandlerDeps): void {
   registerTransferIpc();
+  if (
+    deps.desktopPreferences &&
+    deps.EXTERNAL_USAGE_GET_ENABLED_CHANNEL &&
+    deps.EXTERNAL_USAGE_GET_SUMMARY_CHANNEL &&
+    deps.EXTERNAL_USAGE_SET_ENABLED_CHANNEL &&
+    deps.EXTERNAL_USAGE_SET_SCAN_LEASE_CHANNEL &&
+    deps.EXTERNAL_USAGE_PROGRESS_CHANNEL
+  ) {
+    registerExternalUsageIpcHandlers({
+      getEnabledChannel: deps.EXTERNAL_USAGE_GET_ENABLED_CHANNEL,
+      getSummaryChannel: deps.EXTERNAL_USAGE_GET_SUMMARY_CHANNEL,
+      setEnabledChannel: deps.EXTERNAL_USAGE_SET_ENABLED_CHANNEL,
+      setScanLeaseChannel: deps.EXTERNAL_USAGE_SET_SCAN_LEASE_CHANNEL,
+      progressChannel: deps.EXTERNAL_USAGE_PROGRESS_CHANNEL,
+      preferences: deps.desktopPreferences,
+      serverSettingsPath: deps.serverSettingsPath,
+      getMainWindow: deps.getMainWindow,
+    });
+  }
   const {
     PICK_FOLDER_CHANNEL,
     CONFIRM_CHANNEL,

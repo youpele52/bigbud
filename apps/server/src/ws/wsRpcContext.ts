@@ -76,6 +76,7 @@ import { EventLogMaintenance } from "../persistence/Services/EventLogMaintenance
 import { ThreadBranchCopy } from "../orchestration/Services/ThreadBranchCopy.ts";
 import { CommandGateway } from "../command-gateway/Services/CommandGateway.ts";
 import { makeWsRpcCommandDispatch } from "./wsRpcContext.commandDispatch.ts";
+import { validateNextTurnWorkspaceSubmission } from "./wsRpcContext.commandDispatch.workspace.ts";
 import { makeV2ThreadToolsSetup } from "../provider/Layers/OpencodeV2/ThreadToolsSetup.ts";
 import { ProviderSessionRuntimeRepositoryLive } from "../persistence/Layers/ProviderSessionRuntime.ts";
 import { ProviderTurnAdmissionsLive } from "../persistence/Layers/ProviderTurnAdmissions.ts";
@@ -195,6 +196,12 @@ export const makeWsRpcContext = (
       projectSetupScriptRunner,
       refreshGitStatus,
       withBootstrapCommandLock,
+      validateNextTurnWorkspace: (command) =>
+        validateNextTurnWorkspaceSubmission({
+          command,
+          engine: orchestrationEngine,
+          git,
+        }),
       resolveBootstrapWorktreeIdentity,
       bootstrapRecipes,
     });

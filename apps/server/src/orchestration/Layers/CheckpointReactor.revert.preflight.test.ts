@@ -9,8 +9,13 @@ import {
   createHarness,
   registerCheckpointReactorTestCleanup,
   waitForThread,
+  createGitRepository,
+  trackTempDir,
 } from "./CheckpointReactor.test.helpers.ts";
-import { checkpointRefForThreadTurn } from "../../checkpointing/Utils.ts";
+import {
+  checkpointRefForThreadTurn,
+  workspaceCheckpointRefForThreadTurn,
+} from "../../checkpointing/Utils.ts";
 
 describe("exact filesystem checkpoint preflight", () => {
   registerCheckpointReactorTestCleanup();
@@ -97,4 +102,46 @@ describe("exact filesystem checkpoint preflight", () => {
         ).toBe(true);
     },
   );
+
+  it("refuses a checkpoint from another workspace before restoring files or native history", async () => {
+    const h = await createHarness({ seedFilesystemCheckpoints: false });
+    const threadId = ThreadId.makeUnsafe("thread-1");
+    const feature = createGitRepository();
+    trackTempDir(feature);
+    const checkpointRef = workspaceCheckpointRefForThreadTurn(threadId, feature, 1);
+    await Effect.runPromise(h.checkpointStore.captureCheckpoint({ cwd: feature, checkpointRef }));
+    const at = new Date().toISOString();
+    await Effect.runPromise(
+      h.engine.dispatch({
+        type: "thread.turn.diff.complete",
+        commandId: CommandId.makeUnsafe("feature-checkpoint"),
+        threadId,
+        turnId: asTurnId("feature-turn"),
+        checkpointRef,
+        checkpointTurnCount: 1,
+        status: "ready",
+        files: [],
+        completedAt: at,
+        createdAt: at,
+      }),
+    );
+
+    await Effect.runPromise(
+      h.engine.dispatch({
+        type: "thread.checkpoint.revert",
+        commandId: CommandId.makeUnsafe("cross-worktree-revert"),
+        threadId,
+        turnCount: 1,
+        createdAt: at,
+      }),
+    );
+    await waitForThread(h.engine, (thread) =>
+      thread.activities.some((activity) => activity.kind === "checkpoint.revert.failed"),
+    );
+
+    expect(fs.readFileSync(path.join(h.cwd, "README.md"), "utf8")).toBe("v1\n");
+    expect(fs.readFileSync(path.join(feature, "README.md"), "utf8")).toBe("v1\n");
+    expect(h.provider.rewindInputs).toHaveLength(0);
+    expect(h.provider.rollbackConversation).not.toHaveBeenCalled();
+  });
 });

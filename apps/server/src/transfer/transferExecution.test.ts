@@ -43,6 +43,7 @@ function makeLane(
     readonly commitAckLost?: boolean;
     readonly statusState?: number;
     readonly commitError?: string;
+    readonly manifestKind?: number;
   } = {},
 ): TransferAgentLane {
   const id = new Uint8Array(16).fill(role === "sender" ? 0x11 : 0x22);
@@ -55,7 +56,7 @@ function makeLane(
         {
           index: 0,
           relativePath: new TextEncoder().encode("source.txt"),
-          kind: 1,
+          kind: options.manifestKind ?? 1,
           size: 3,
           mode: 0,
           mtimeNs: 0n,
@@ -235,9 +236,33 @@ describe("runTransferExecution", () => {
         sourcePath: "source.txt",
         destinationPath: "/workspace/destination/file.txt",
         renamed: false,
+        kind: "file",
+        sizeBytes: 3,
       },
     ]);
     expect(progress.length).toBeGreaterThan(1);
+  });
+
+  it("uses the manifest kind when publishing a committed directory", async () => {
+    const log: string[] = [];
+    const published: unknown[] = [];
+    const receiver = makeLane("receiver", log);
+    const sender = makeLane("sender", log, { manifestKind: 2 });
+    await runTransferExecution({
+      spec: resolvedSpec(),
+      resume: false,
+      proxy: { openDedicated: vi.fn() },
+      laneFactory: { local: async () => sender, remote: async () => receiver },
+      callbacks: callbacks(log, published, []),
+    });
+    expect(published).toEqual([
+      {
+        sourcePath: "source.txt",
+        destinationPath: "/workspace/destination/file.txt",
+        renamed: false,
+        kind: "directory",
+      },
+    ]);
   });
 
   it("reconciles a lost COMMIT acknowledgement against committed receiver status", async () => {

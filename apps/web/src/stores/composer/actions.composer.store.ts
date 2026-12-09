@@ -1,4 +1,5 @@
 import { type ThreadId } from "@bigbud/contracts";
+import type { NextTurnWorkspace } from "@bigbud/contracts/workspace/nextTurnWorkspace.ts";
 import type { StoreApi } from "zustand";
 import {
   ensureInlineTerminalContextPlaceholders,
@@ -25,6 +26,17 @@ export function createComposerContentActions(
 ) {
   return {
     ...createComposerAttachmentActions(set, get, composerDebouncedStorageFlush),
+    setNextTurnWorkspace: (threadId: ThreadId, workspace: NextTurnWorkspace | null) => {
+      if (!threadId) return;
+      set((state) => {
+        const existing = state.nextTurnWorkspaceByThreadId[threadId];
+        if (existing === workspace) return state;
+        const next = { ...state.nextTurnWorkspaceByThreadId };
+        if (workspace) next[threadId] = workspace;
+        else delete next[threadId];
+        return { nextTurnWorkspaceByThreadId: next };
+      });
+    },
     setPrompt: (threadId: ThreadId, prompt: string) => {
       if (threadId.length === 0) {
         return;

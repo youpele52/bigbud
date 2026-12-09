@@ -12,6 +12,7 @@ import type {
   ThreadId,
   TurnId,
 } from "@bigbud/contracts";
+import type { NextTurnWorkspace } from "@bigbud/contracts/workspace/nextTurnWorkspace.ts";
 import type { UploadChatAttachment } from "@bigbud/contracts/orchestration/orchestration.attachments.ts";
 import { useCallback, useMemo } from "react";
 import { readNativeApi } from "../../../rpc/nativeApi";
@@ -34,6 +35,7 @@ export type QueuePromptResult = "queued" | "empty" | "full";
 
 /** Everything a composer send carries; execution settings only when they differ from the thread. */
 export interface QueuedPromptSubmission {
+  readonly nextTurnWorkspace?: NextTurnWorkspace;
   readonly text: string;
   readonly attachments?: ReadonlyArray<UploadChatAttachment>;
   readonly replyToMessageId?: MessageId;
@@ -177,6 +179,7 @@ export function buildComposerFollowUpCommand(input: {
     ...(submission.interactionMode !== undefined
       ? { interactionMode: submission.interactionMode }
       : {}),
+    ...(submission.nextTurnWorkspace ? { nextTurnWorkspace: submission.nextTurnWorkspace } : {}),
     delivery: "auto" as const,
     createdAt: input.createdAt,
   };

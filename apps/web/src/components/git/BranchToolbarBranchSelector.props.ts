@@ -9,8 +9,8 @@ export interface BranchToolbarBranchSelectorProps {
   effectiveEnvMode: EnvMode;
   envLocked: boolean;
   workspaceLocked?: boolean;
+  checkoutLocked?: boolean;
   onSetThreadBranch: (branch: string | null, worktreePath: string | null) => Promise<void> | void;
-  onSelectExistingWorktree: (path: string) => Promise<void>;
   onCreateWorktreeRequest?: () => void;
   onWorktreeOperationsRequest?: () => void;
   onCheckoutPullRequestRequest?: (reference: string) => void;

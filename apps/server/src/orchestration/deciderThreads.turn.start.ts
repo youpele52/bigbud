@@ -171,6 +171,9 @@ export const decideThreadTurnStartCommand = Effect.fn("decideThreadTurnStartComm
         ? { bootstrapSourceThreadId: command.bootstrapSourceThreadId }
         : {}),
       ...(sourceProposedPlan !== undefined ? { sourceProposedPlan } : {}),
+      ...(command.nextTurnWorkspace !== undefined
+        ? { nextTurnWorkspace: command.nextTurnWorkspace }
+        : {}),
       createdAt: command.createdAt,
     },
   };

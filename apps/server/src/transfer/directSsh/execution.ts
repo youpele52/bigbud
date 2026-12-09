@@ -15,6 +15,7 @@ import { uploadDirectSshFile } from "./upload.ts";
 import {
   collectDirectSshLocalTree,
   collectDirectSshWorkspaceTree,
+  directSshSizeMetadata,
   publishLocalDirectoryNoReplace,
   type DirectSshLocalTree,
 } from "./execution.tree.ts";
@@ -27,14 +28,14 @@ import {
   verifyRemoteStagedFile,
 } from "./execution.folderResume.verify.ts";
 import {
-  cleanupRemoteDirectory,
   createLocalDirectoryStage,
   ensureRemoteDirectories,
   publishRemoteDirectory,
   removeOwnedLocalStage,
   type OwnedLocalStage,
 } from "./execution.staging.ts";
-import { downloadDirectSshFileToLocal } from "./execution.download.ts";
+import { addDownloadedFolderSize, downloadDirectSshFileToLocal } from "./execution.download.ts";
+import { cleanupDirectSshFailure } from "./execution.cleanup.ts";
 
 export async function runDirectSshExecution(options: TransferExecutionOptions): Promise<void> {
   const { spec, callbacks } = options;
@@ -66,13 +67,12 @@ export async function runDirectSshExecution(options: TransferExecutionOptions): 
               signal,
             ),
         );
-  const files = tree.files;
-  const bytesTotal = files.reduce((total, file) => total + file.bytes, 0);
+  const bytesTotal = tree.files.reduce((total, file) => total + file.bytes, 0);
   await callbacks.progress({
     bytesDone: options.initialSnapshot?.bytesDone ?? 0,
     bytesTotal,
     filesDone: options.initialSnapshot?.filesDone ?? 0,
-    filesTotal: files.length,
+    filesTotal: tree.files.length,
     savedByDelta: options.initialSnapshot?.savedByDelta ?? 0,
     now: Date.now(),
   });
@@ -100,6 +100,7 @@ export async function runDirectSshExecution(options: TransferExecutionOptions): 
   let filesDone = 0;
   const remoteStages = new Map<string, string>();
   const localStages = new Map<string, OwnedLocalStage>();
+  const downloadedFolderSizes = new Map<string, number | undefined>();
   const alreadyPublishedRoots = new Set<string>();
   const folderMarkersToRemove: string[] = [];
   const warnings: TransferWarning[] = [];
@@ -133,13 +134,14 @@ export async function runDirectSshExecution(options: TransferExecutionOptions): 
       for (const root of tree.roots.filter((entry) => entry.directory)) {
         const stage = await createLocalDirectoryStage(target);
         localStages.set(root.path, stage);
+        downloadedFolderSizes.set(root.path, 0);
         for (const directory of tree.directories.filter((entry) => entry.rootPath === root.path)) {
           const suffix = posix.relative(root.name, directory.relativePath);
           if (suffix && suffix !== ".") await mkdir(join(stage.path, suffix), { recursive: true });
         }
       }
     }
-    for (const [fileIndex, file] of files.entries()) {
+    for (const [fileIndex, file] of tree.files.entries()) {
       signal?.throwIfAborted();
       if (
         source.kind === "local" &&
@@ -153,7 +155,7 @@ export async function runDirectSshExecution(options: TransferExecutionOptions): 
           bytesDone,
           bytesTotal,
           filesDone,
-          filesTotal: files.length,
+          filesTotal: tree.files.length,
           savedByDelta: 0,
           now: Date.now(),
         });
@@ -224,7 +226,7 @@ export async function runDirectSshExecution(options: TransferExecutionOptions): 
                     bytesDone: bytesDone + fileBytesDone,
                     bytesTotal,
                     filesDone,
-                    filesTotal: files.length,
+                    filesTotal: tree.files.length,
                     savedByDelta: 0,
                     now: Date.now(),
                   });
@@ -243,6 +245,8 @@ export async function runDirectSshExecution(options: TransferExecutionOptions): 
                   sourcePath,
                   destinationPath: `${destination.workspaceRoot}/${result.relativePath}`,
                   renamed: result.renamed,
+                  kind: "file",
+                  sizeBytes: sourceStat.size,
                 });
             }
           },
@@ -263,7 +267,9 @@ export async function runDirectSshExecution(options: TransferExecutionOptions): 
             ),
           signal,
         );
-        if (result) published.push(result);
+        if (file.rootDirectory)
+          addDownloadedFolderSize(downloadedFolderSizes, file.rootPath, result.sizeBytes);
+        if (result.published) published.push(result.published);
       }
       filesDone++;
       bytesDone += file.bytes;
@@ -271,7 +277,7 @@ export async function runDirectSshExecution(options: TransferExecutionOptions): 
         bytesDone,
         bytesTotal,
         filesDone,
-        filesTotal: files.length,
+        filesTotal: tree.files.length,
         savedByDelta: 0,
         now: Date.now(),
       });
@@ -317,6 +323,8 @@ export async function runDirectSshExecution(options: TransferExecutionOptions): 
               sourcePath: root.path,
               destinationPath: `${destination.workspaceRoot}/${actual.path}`,
               renamed: actual.renamed,
+              kind: "directory",
+              ...(manifest.sizeBytes !== undefined ? { sizeBytes: manifest.sizeBytes } : {}),
             });
             folderMarkersToRemove.push(
               posix.join(actual.path, folderManifests.get(root.path)!.markerName),
@@ -338,35 +346,13 @@ export async function runDirectSshExecution(options: TransferExecutionOptions): 
           sourcePath: `${source.workspaceRoot}/${root.path}`,
           destinationPath: actual,
           renamed: actual !== requested,
+          kind: "directory",
+          ...directSshSizeMetadata(downloadedFolderSizes, root.path),
         });
       }
     }
   } catch (error) {
-    await Promise.all([...localStages.values()].map(removeOwnedLocalStage));
-    const cancelled = signal?.aborted && /cancelled by user/i.test(String(signal.reason ?? ""));
-    const interrupted = signal?.aborted && !cancelled;
-    const retryableTransport = !(error instanceof DirectSshTransferError);
-    if (
-      !interrupted &&
-      (cancelled || !retryableTransport) &&
-      (error as { code?: string }).code !== "DIRECT_SSH_OUTCOME_UNKNOWN"
-    ) {
-      if (destination.kind === "workspace") {
-        for (const stage of remoteStages.values()) {
-          await withProductionWorkspaceOwner(
-            readSshOwnerProductionOwner,
-            destination.executionTargetId,
-            (owner) =>
-              cleanupRemoteDirectory(
-                owner,
-                destination.executionTargetId,
-                destination.workspaceRoot,
-                stage,
-              ),
-          ).catch(() => undefined);
-        }
-      }
-    }
+    await cleanupDirectSshFailure({ error, signal, destination, remoteStages, localStages });
     throw error;
   }
   const hasWarnings = warnings.length > 0;

@@ -98,7 +98,7 @@ async function mount(isGitRepo = true, panel = false) {
 async function selectFromPicker(name: "A" | "B") {
   await page.getByRole("button", { name: /^Worktree:/ }).click();
   await page.getByText(name, { exact: true }).hover();
-  await page.getByRole("menuitem", { name: "Switch to worktree" }).click();
+  await page.getByRole("menuitem", { name: "Switch" }).click();
   await vi.waitFor(() =>
     expect(useComposerDraftStore.getState().getDraftThread(threadId)?.worktreePath).toBe(
       `/trees/${name}`,
@@ -106,45 +106,32 @@ async function selectFromPicker(name: "A" | "B") {
   );
 }
 
-async function selectFromBranch(name: "A" | "B", trigger = "branch-A") {
-  await page.getByRole("button", { name: trigger, exact: true }).click();
-  await page.getByText(`branch-${name}`, { exact: true }).hover();
-  await page
-    .getByRole("menuitem", {
-      name: trigger.startsWith("From ") ? "Select base branch" : "Checkout",
-      exact: true,
-    })
-    .click();
-}
+it.each(["branch-A", "branch-B"])(
+  "disables Checkout for occupied branch %s in the narrow git panel",
+  async (name) => {
+    const mounted = await mount(true, true);
+    try {
+      await expect.element(page.getByRole("button", { name: "Fetch" })).toBeVisible();
+      await page.getByRole("button", { name: "More repository and worktree options" }).click();
+      await selectFromPicker("A");
+      await page.getByRole("button", { name: "branch-A", exact: true }).click();
+      await page.getByRole("menuitem", { name: new RegExp(name) }).hover();
+      await expect
+        .element(page.getByRole("menuitem", { name: "Switch branch", exact: true }))
+        .toBeDisabled();
+      expect(api.git.checkout).not.toHaveBeenCalled();
+    } finally {
+      await mounted.screen.unmount();
+      mounted.client.clear();
+    }
+  },
+);
 
-it("uses the same guarded worktree and branch switching in the narrow git panel", async () => {
-  const mounted = await mount(true, true);
-  try {
-    await expect.element(page.getByRole("button", { name: "Fetch" })).toBeVisible();
-    await page.getByRole("button", { name: "More repository and worktree options" }).click();
-    await selectFromPicker("A");
-    await selectFromBranch("B");
-    await vi.waitFor(() =>
-      expect(useComposerDraftStore.getState().getDraftThread(threadId)?.worktreePath).toBe(
-        "/trees/B",
-      ),
-    );
-  } finally {
-    await mounted.screen.unmount();
-    mounted.client.clear();
-  }
-});
-
-it("persists B selected by the branch menu after A selected by the picker, through reconciliation and remount", async () => {
+it("persists the selected worktree through reconciliation and remount", async () => {
   const mounted = await mount();
   try {
     await selectFromPicker("A");
-    await selectFromBranch("B");
-    await vi.waitFor(() =>
-      expect(useComposerDraftStore.getState().getDraftThread(threadId)?.worktreePath).toBe(
-        "/trees/B",
-      ),
-    );
+    await selectFromPicker("B");
     const ledger = readOwnershipLedger();
     expect(ledger.status).toBe("ready");
     if (ledger.status !== "ready") throw new Error("Ownership unavailable");
@@ -191,6 +178,8 @@ it.each(["replaced path", "failed refresh"])(
     try {
       await selectFromPicker("A");
       const previous = useComposerDraftStore.getState().getDraftThread(threadId);
+      await page.getByRole("button", { name: /^Worktree:/ }).click();
+      await page.getByText("B", { exact: true }).hover();
       if (failure === "failed refresh")
         api.worktrees.list.mockRejectedValue(new Error("Inventory unavailable"));
       else
@@ -200,12 +189,12 @@ it.each(["replaced path", "failed refresh"])(
           if (replacement) Object.assign(replacement, { identity: "9:9" });
           return changed;
         });
-      await selectFromBranch("B");
+      await page.getByRole("menuitem", { name: "Switch" }).click();
       await vi.waitFor(() =>
         expect(toast).toHaveBeenCalledWith(
           expect.objectContaining({
             type: "error",
-            description: "Worktree changed. Refresh and select again.",
+            description: expect.stringContaining("Worktree changed. Refresh and select again."),
           }),
         ),
       );
@@ -227,7 +216,9 @@ it("keeps deferred worktree-base selection on its existing first-send path", asy
   useComposerDraftStore.getState().setDraftThreadContext(threadId, { envMode: "worktree" });
   const mounted = await mount();
   try {
-    await selectFromBranch("B", "From main");
+    await page.getByRole("button", { name: "From main", exact: true }).click();
+    await page.getByText("branch-B", { exact: true }).hover();
+    await page.getByRole("menuitem", { name: "Select base branch" }).click();
     await vi.waitFor(() =>
       expect(useComposerDraftStore.getState().getDraftThread(threadId)?.branch).toBe("branch-B"),
     );
@@ -246,7 +237,7 @@ it("keeps deferred worktree-base selection on its existing first-send path", asy
   }
 });
 
-it("uses safe server selection when a saved chat reuses an existing branch worktree", async () => {
+it.each(["A", "B"])("only switches a saved chat when worktree %s is not current", async (name) => {
   useStore.setState({
     threads: [
       makeThread({ id: threadId, projectId, worktreePath: "/trees/A", branch: "branch-A" }),
@@ -254,18 +245,20 @@ it("uses safe server selection when a saved chat reuses an existing branch workt
   });
   const mounted = await mount();
   try {
-    await selectFromBranch("B");
-    await vi.waitFor(() =>
-      expect(api.worktrees.select).toHaveBeenCalledWith(
-        expect.objectContaining({
-          cwd: "/repo",
-          threadId,
-          expectedPath: "/trees/A",
-          path: "/trees/B",
-          expectedIdentity: "1:3",
-        }),
-      ),
+    await page.getByRole("button", { name: /^Worktree:/ }).click();
+    await page.getByRole("menuitem", { name: new RegExp(`^${name}\\b`) }).hover();
+    const action = page.getByRole("menuitem", { name: "Switch" });
+    if (name === "A") {
+      await expect.element(action).toBeDisabled();
+      expect(api.worktrees.select).not.toHaveBeenCalled();
+      return;
+    }
+    await action.click();
+    await expect.element(page.getByRole("button", { name: "Worktree: B" })).toBeVisible();
+    expect(useComposerDraftStore.getState().nextTurnWorkspaceByThreadId[threadId]?.cwd).toBe(
+      "/trees/B",
     );
+    expect(api.worktrees.select).not.toHaveBeenCalled();
     expect(api.git.checkout).not.toHaveBeenCalled();
     expect(api.orchestration.dispatchCommand).not.toHaveBeenCalled();
   } finally {
@@ -273,6 +266,102 @@ it("uses safe server selection when a saved chat reuses an existing branch workt
     mounted.client.clear();
   }
 });
+
+it("switches the displayed worktree without rebinding a running session", async () => {
+  useStore.setState({
+    threads: [
+      makeThread({
+        id: threadId,
+        projectId,
+        worktreePath: "/trees/B",
+        branch: "branch-B",
+        session: {
+          provider: "codex",
+          status: "running",
+          orchestrationStatus: "running",
+          createdAt: "2026-02-13T00:00:00.000Z",
+          updatedAt: "2026-02-13T00:00:00.000Z",
+        },
+      }),
+    ],
+  });
+  const mounted = await mount();
+  try {
+    await page.getByRole("button", { name: /^Worktree:/ }).click();
+    await page.getByRole("menuitem", { name: /^A\b/ }).hover();
+    const switchAction = page.getByRole("menuitem", { name: "Switch", exact: true });
+    await switchAction.click();
+    await expect.element(page.getByRole("button", { name: "Worktree: A" })).toBeVisible();
+    expect(useStore.getState().threads[0]?.worktreePath).toBe("/trees/B");
+    await expect
+      .element(page.getByRole("menuitem", { name: /next turn/i }))
+      .not.toBeInTheDocument();
+    expect(api.worktrees.select).not.toHaveBeenCalled();
+    expect(api.orchestration.dispatchCommand).not.toHaveBeenCalled();
+  } finally {
+    await mounted.screen.unmount();
+    mounted.client.clear();
+  }
+});
+
+it.each(["ready", "running"] as const)(
+  "checks out an unoccupied branch only when the session is idle: %s",
+  async (status) => {
+    useStore.setState({
+      threads: [
+        makeThread({
+          id: threadId,
+          projectId,
+          branch: "main",
+          session: {
+            provider: "codex",
+            status,
+            orchestrationStatus: status,
+            createdAt: "2026-02-13T00:00:00.000Z",
+            updatedAt: "2026-02-13T00:00:00.000Z",
+          },
+        }),
+      ],
+    });
+    api.git.listBranches.mockResolvedValue({
+      branches: [{ name: "feature", current: false, worktreePath: null }],
+      isRepo: true,
+      hasOriginRemote: false,
+      nextCursor: null,
+      totalCount: 1,
+    });
+    const mounted = await mount(true, true);
+    try {
+      await page.getByRole("button", { name: "main", exact: true }).click();
+      await page.getByText("feature", { exact: true }).hover();
+      const checkout = page.getByRole("menuitem", { name: "Switch branch", exact: true });
+      if (status === "running") {
+        await expect.element(checkout).toBeDisabled();
+        await expect
+          .element(
+            page.getByText("Checkout is unavailable while chat execution is active or unsettled."),
+          )
+          .toBeVisible();
+        expect(api.git.checkout).not.toHaveBeenCalled();
+      } else {
+        await checkout.click();
+        await vi.waitFor(() =>
+          expect(api.git.checkout).toHaveBeenCalledWith(
+            expect.objectContaining({ cwd: "/repo", branch: "feature" }),
+          ),
+        );
+        await vi.waitFor(() =>
+          expect(api.orchestration.dispatchCommand).toHaveBeenCalledWith(
+            expect.objectContaining({ type: "thread.meta.update", branch: "feature" }),
+          ),
+        );
+      }
+    } finally {
+      await mounted.screen.unmount();
+      mounted.client.clear();
+    }
+  },
+);
 
 it("checks the project and reports a broken association even when its old checkout is no longer a Git repo", async () => {
   api.worktrees.list.mockResolvedValue({

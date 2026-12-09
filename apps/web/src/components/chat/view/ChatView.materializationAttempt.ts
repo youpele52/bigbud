@@ -30,7 +30,12 @@ export type DraftMaterializationPreflight =
 async function resolveExistingAttempt(
   api: Pick<NativeApi, "orchestration">,
   attempt: MaterializationAttempt,
-): Promise<DraftMaterializationPreflight | MaterializationAttempt | null> {
+): Promise<
+  | DraftMaterializationPreflight
+  | MaterializationAttempt
+  | { readonly status: "canonical-accepted"; readonly attempt: MaterializationAttempt }
+  | null
+> {
   try {
     const outcome = await api.orchestration.getCommandOutcome({ commandId: attempt.commandId });
     if (outcome.status === "accepted") {
@@ -60,6 +65,17 @@ async function resolveExistingAttempt(
       };
     }
     if (outcome.status === "unknown") {
+      const detail = await api.orchestration.getSelectedThreadDetail({
+        threadId: attempt.threadId,
+        messageLimit: 1,
+        messageAnchorId: attempt.messageId,
+      });
+      const acceptedMessage = detail.messages.some((message) => message.id === attempt.messageId);
+      if (acceptedMessage) return { status: "canonical-accepted", attempt };
+      if (detail.projectionSequence >= outcome.canonicalRevision) {
+        await clearMaterializationAttempt(attempt.threadId, attempt.generation);
+        return null;
+      }
       await setMaterializationAttemptStatus(attempt.threadId, attempt.generation, "ambiguous");
       return { ...attempt, status: "ambiguous" };
     }
@@ -103,8 +119,20 @@ export async function prepareDraftMaterialization(input: {
   let retryAttempt: MaterializationAttempt | null = null;
   if (existing) {
     const resolution = await resolveExistingAttempt(input.api, existing);
-    if (resolution && "threadId" in resolution) retryAttempt = resolution;
-    else if (resolution) return resolution;
+    if (resolution?.status === "canonical-accepted" || resolution?.status === "already-accepted") {
+      if (
+        resolution.status === "already-accepted" &&
+        existing.requestDigest === input.requestDigest
+      )
+        return resolution;
+      await clearMaterializationAttempt(existing.threadId, existing.generation);
+      if (existing.requestDigest === input.requestDigest)
+        return { status: "already-accepted", attempt: resolution.attempt };
+    } else if (resolution && "threadId" in resolution) {
+      retryAttempt = resolution;
+    } else if (resolution) {
+      return resolution;
+    }
   }
 
   let ownership: GetThreadOwnershipResult;

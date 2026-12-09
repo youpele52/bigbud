@@ -29,6 +29,21 @@ function configure(overrides: Partial<Parameters<typeof setApi>[0]>) {
   });
 }
 
+function createKeyboardInteractivePrompt(round: number, text: string) {
+  return {
+    status: "prompt",
+    prompt: {
+      round,
+      name: "",
+      instruction: "",
+      prompt: text,
+      echo: false,
+      attemptsRemaining: 3,
+      answerDeadlineMs: 120_000,
+    },
+  };
+}
+
 async function openAdd() {
   await page.getByRole("button", { name: "Open add dialog" }).click();
   await page
@@ -119,22 +134,10 @@ describe("remote workspace host trust", () => {
         truncated: false,
       });
     // U26: a keyboard-interactive server asks a password, then a one-time code.
-    const prompt = (round: number, text: string) => ({
-      status: "prompt",
-      prompt: {
-        round,
-        name: "",
-        instruction: "",
-        prompt: text,
-        echo: false,
-        attemptsRemaining: 3,
-        answerDeadlineMs: 120_000,
-      },
-    });
     const sshKeyboardInteractive = vi
       .fn()
-      .mockResolvedValueOnce(prompt(1, "(dev@box) Password:"))
-      .mockResolvedValueOnce(prompt(2, "(dev@box) Verification code:"))
+      .mockResolvedValueOnce(createKeyboardInteractivePrompt(1, "(dev@box) Password:"))
+      .mockResolvedValueOnce(createKeyboardInteractivePrompt(2, "(dev@box) Verification code:"))
       .mockResolvedValueOnce({ status: "unlocked", message: "SSH login accepted." });
     const unlockSshPassword = vi.fn();
     configure({

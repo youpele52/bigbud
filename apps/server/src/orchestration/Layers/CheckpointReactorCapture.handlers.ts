@@ -1,4 +1,5 @@
 import {
+  type CheckpointRef,
   type MessageId,
   type OrchestrationEvent,
   type ProjectId,
@@ -10,6 +11,7 @@ import { Effect } from "effect";
 
 import type { CheckpointStoreError } from "../../checkpointing/Errors.ts";
 import type { OrchestrationDispatchError } from "../Errors.ts";
+import { resolveThreadWorkspaceCwd } from "../../checkpointing/Utils.ts";
 import {
   getOrchestrationThread,
   type OrchestrationEngineShape,
@@ -27,6 +29,7 @@ type ThreadReadModel = {
     readonly turnId: TurnId | null;
     readonly status: "ready" | "missing" | "error";
     readonly checkpointTurnCount: number;
+    readonly checkpointRef: CheckpointRef;
   }>;
   readonly messages: ReadonlyArray<{
     readonly id: MessageId;
@@ -58,6 +61,11 @@ export function makeCaptureCheckpointFromTurnCompletion(
     };
     readonly cwd: string;
     readonly turnCount: number;
+    readonly workspaceScoped?: boolean;
+    readonly priorCheckpoints?: ReadonlyArray<{
+      readonly checkpointTurnCount: number;
+      readonly checkpointRef: CheckpointRef;
+    }>;
     readonly status: "ready" | "missing" | "error";
     readonly assistantMessageId: MessageId | undefined;
     readonly createdAt: string;
@@ -99,6 +107,8 @@ export function makeCaptureCheckpointFromTurnCompletion(
     const existingPlaceholder = thread.checkpoints.find(
       (checkpoint) => checkpoint.turnId === turnId && checkpoint.status === "missing",
     );
+    const defaultCwd = resolveThreadWorkspaceCwd({ thread, projects: readModel.projects });
+    const workspaceScoped = checkpointCwd !== defaultCwd;
     const currentTurnCount = thread.checkpoints.reduce(
       (maxTurnCount, checkpoint) => Math.max(maxTurnCount, checkpoint.checkpointTurnCount),
       0,
@@ -113,6 +123,8 @@ export function makeCaptureCheckpointFromTurnCompletion(
       thread,
       cwd: checkpointCwd,
       turnCount: nextTurnCount,
+      workspaceScoped,
+      priorCheckpoints: thread.checkpoints,
       status: checkpointStatusFromRuntime(event.payload.state),
       assistantMessageId: undefined,
       createdAt: event.createdAt,
@@ -143,6 +155,11 @@ export function makeCaptureCheckpointFromPlaceholder(
     };
     readonly cwd: string;
     readonly turnCount: number;
+    readonly workspaceScoped?: boolean;
+    readonly priorCheckpoints?: ReadonlyArray<{
+      readonly checkpointTurnCount: number;
+      readonly checkpointRef: CheckpointRef;
+    }>;
     readonly status: "ready" | "missing" | "error";
     readonly assistantMessageId: MessageId | undefined;
     readonly createdAt: string;
@@ -186,6 +203,7 @@ export function makeCaptureCheckpointFromPlaceholder(
       preferSessionRuntime: true,
     });
     if (!checkpointCwd) return;
+    const defaultCwd = resolveThreadWorkspaceCwd({ thread, projects: readModel.projects });
 
     yield* captureAndDispatchCheckpoint({
       threadId,
@@ -193,6 +211,8 @@ export function makeCaptureCheckpointFromPlaceholder(
       thread,
       cwd: checkpointCwd,
       turnCount: checkpointTurnCount,
+      workspaceScoped: checkpointCwd !== defaultCwd,
+      priorCheckpoints: thread.checkpoints,
       status: "ready",
       assistantMessageId: event.payload.assistantMessageId ?? undefined,
       createdAt: event.payload.completedAt,

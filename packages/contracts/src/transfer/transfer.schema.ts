@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import { IsoDateTime, NonNegativeInt } from "../core/baseSchemas";
 import { TRANSFER_MAX_FILES_IN_FLIGHT } from "./transfer.limits";
 
 const TransferIdSchema = Schema.String.check(
@@ -68,6 +69,8 @@ export const TransferPublished = Schema.Struct({
   sourcePath: Schema.String,
   destinationPath: Schema.String,
   renamed: Schema.Boolean,
+  kind: Schema.optional(Schema.Literals(["file", "directory"])),
+  sizeBytes: Schema.optional(NonNegativeInt),
 });
 export type TransferPublished = typeof TransferPublished.Type;
 
@@ -91,6 +94,7 @@ export const TransferSnapshot = Schema.Struct({
     Schema.Array(TransferActiveFile).check(Schema.isMaxLength(TRANSFER_MAX_FILES_IN_FLIGHT)),
   ),
   reason: Schema.optional(Schema.String),
+  completedAt: Schema.optional(IsoDateTime),
   bytesDone: Schema.Number,
   bytesTotal: Schema.Number,
   filesDone: Schema.Number,
@@ -100,6 +104,8 @@ export const TransferSnapshot = Schema.Struct({
   savedByDelta: Schema.Number,
   warnings: Schema.Array(TransferWarning),
   published: Schema.Array(TransferPublished),
+  /** Ephemeral subscription marker indicating the terminal history row was hidden. */
+  historyHidden: Schema.optional(Schema.Boolean),
 });
 export type TransferSnapshot = typeof TransferSnapshot.Type;
 

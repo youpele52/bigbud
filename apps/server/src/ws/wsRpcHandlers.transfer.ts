@@ -18,8 +18,7 @@ import {
   type TransferGrantExpectation,
 } from "../transfer/transferGrantAuthority.ts";
 import { resolveRegisteredWorkspacePath } from "../transfer/transferResolve.workspace.ts";
-import { createTransferPublishedGrant } from "../transfer/transferPublishedGrant.ts";
-import { resolvePublishedOutputLocation } from "../transfer/transferPublishedGrant.resolve.ts";
+import { makeFinderDropRpcHandlers } from "./wsRpcHandlers.transfer.finderDrop.ts";
 import {
   BrowserUploadSessionRegistry,
   cancelUnfinishedBrowserUpload,
@@ -73,6 +72,11 @@ export const makeWsRpcTransferHandlers = (
     const config = yield* ServerConfig;
     const proxy = yield* Effect.serviceOption(RemoteAgentTransferProxy);
     const browserUploads = yield* BrowserUploadSessionRegistry;
+    const finderDrop = makeFinderDropRpcHandlers({
+      manager,
+      mode: config.mode,
+      keyHex: config.transferGrantKey,
+    });
     const grants = makeTransferGrantAuthority(
       config.mode === "desktop" ? config.transferGrantKey : undefined,
     );
@@ -323,39 +327,9 @@ export const makeWsRpcTransferHandlers = (
             : cancelOne(transferId),
         ),
       [WS_METHODS.transfersList]: () => Effect.orDie(manager.list()),
-      [WS_METHODS.transfersGetPublishedGrant]: ({
-        transferId,
-        destinationPath,
-      }: {
-        transferId: string;
-        destinationPath: string;
-      }) =>
-        Effect.gen(function* () {
-          if (
-            config.mode !== "desktop" ||
-            !config.transferGrantKey ||
-            !/^[0-9a-f]{64}$/.test(config.transferGrantKey)
-          ) {
-            return yield* Effect.die(
-              new TransferGrantError("Native drag authorization is unavailable."),
-            );
-          }
-          const publication = yield* Effect.orDie(manager.publication(transferId));
-          if (!publication)
-            return yield* Effect.die(new TransferGrantError("Transfer does not exist."));
-          const location = yield* Effect.orDie(
-            Effect.tryPromise({
-              try: () => resolvePublishedOutputLocation({ ...publication, destinationPath }),
-              catch: () =>
-                new TransferGrantError("Published output is not eligible for drag authorization."),
-            }),
-          );
-          return createTransferPublishedGrant({
-            keyHex: config.transferGrantKey,
-            transferId,
-            ...location,
-          });
-        }),
+      [WS_METHODS.transfersGetPublishedGrant]: finderDrop.getPublishedGrant,
+      [WS_METHODS.transfersRecordFinderDelivery]: finderDrop.recordFinderDelivery,
+      [WS_METHODS.transfersClearHistory]: () => Effect.orDie(manager.clearHistory()),
       [WS_METHODS.transfersSubscribe]: () =>
         Stream.callback<TransferSnapshot>((queue) =>
           Effect.orDie(manager.subscribeAll((snapshot) => Queue.offerUnsafe(queue, snapshot))).pipe(

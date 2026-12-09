@@ -25,6 +25,7 @@ export function createProviderServiceHarness(
   providerName: ProviderSession["provider"] = "codex",
 ) {
   const now = new Date().toISOString();
+  let liveSessionCwd = sessionCwd;
   const runtimeEventPubSub = Effect.runSync(PubSub.unbounded<ProviderRuntimeEvent>());
   const rollbackConversation = vi.fn(
     (_input: { readonly threadId: ThreadId; readonly numTurns: number }) => Effect.void,
@@ -51,7 +52,7 @@ export function createProviderServiceHarness(
             status: "ready",
             runtimeMode: "full-access",
             threadId: ThreadId.makeUnsafe("thread-1"),
-            cwd: sessionCwd,
+            cwd: liveSessionCwd,
             createdAt: now,
             updatedAt: now,
           },
@@ -104,5 +105,8 @@ export function createProviderServiceHarness(
     rollbackConversation,
     rewindInputs,
     emit,
+    setSessionCwd: (cwd: string) => {
+      liveSessionCwd = cwd;
+    },
   };
 }

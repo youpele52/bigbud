@@ -41,8 +41,8 @@ export function BranchToolbarBranchSelector({
   effectiveEnvMode,
   envLocked,
   workspaceLocked = false,
+  checkoutLocked = workspaceLocked,
   onSetThreadBranch,
-  onSelectExistingWorktree,
   onCreateWorktreeRequest,
   onWorktreeOperationsRequest,
   onCheckoutPullRequestRequest,
@@ -134,7 +134,9 @@ export function BranchToolbarBranchSelector({
 
   const runBranchAction = (action: () => Promise<void>) => {
     startBranchActionTransition(async () => {
-      await action().catch(() => undefined);
+      await action().catch((error) =>
+        showBranchActionErrorToast("Could not update the chat after branch checkout.", error),
+      );
       await invalidateGitQueries(queryClient, {
         cwd: branchCwd,
         executionTargetId,
@@ -142,9 +144,25 @@ export function BranchToolbarBranchSelector({
     });
   };
 
+  const checkoutBlockReason = (branch: GitBranch) => {
+    if (!isSelectingWorktreeBase && (branch.current || branch.worktreePath))
+      return branch.current
+        ? "Already checked out here."
+        : "Already checked out in another worktree. Use the worktree picker instead.";
+    if (checkoutLocked)
+      return "Checkout is unavailable while chat execution is active or unsettled.";
+    if (!activeProjectCwd) return "Checkout requires a project folder.";
+    if (workspaceLocked && !isSelectingWorktreeBase) {
+      const target = resolveBranchSelectionTarget({ activeProjectCwd, activeWorktreePath, branch });
+      if (target.reuseExistingWorktree || target.nextWorktreePath !== activeWorktreePath)
+        return "Stop the chat session before switching its workspace.";
+    }
+    return null;
+  };
+
   const selectBranch = async (branch: GitBranch) => {
     const api = readNativeApi();
-    if (!api || !branchCwd || isBranchActionPending) return;
+    if (!api || !branchCwd || isBranchActionPending || checkoutBlockReason(branch)) return;
 
     if (isSelectingWorktreeBase) {
       await onSetThreadBranch(branch.name, null);
@@ -158,15 +176,6 @@ export function BranchToolbarBranchSelector({
       activeWorktreePath,
       branch,
     });
-
-    if (selectionTarget.reuseExistingWorktree) {
-      if (!executionTargetId || executionTargetId === "local")
-        await onSelectExistingWorktree(selectionTarget.checkoutCwd);
-      else await onSetThreadBranch(branch.name, selectionTarget.nextWorktreePath);
-      setIsBranchMenuOpen(false);
-      onComposerFocusRequest?.();
-      return;
-    }
 
     const selectedBranchName = deriveSelectedBranchName(branch);
 
@@ -345,7 +354,8 @@ export function BranchToolbarBranchSelector({
           selectedBranchName={resolvedActiveBranch}
           activeProjectCwd={activeProjectCwd}
           isSelectingWorktreeBase={isSelectingWorktreeBase}
-          actionPending={workspaceLocked || isBranchActionPending}
+          actionPending={checkoutLocked || isBranchActionPending}
+          checkoutBlockReason={checkoutBlockReason}
           onQueryChange={setBranchQuery}
           onSelect={(branch) =>
             void selectBranch(branch).catch((error) =>

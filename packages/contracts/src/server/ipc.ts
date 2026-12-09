@@ -16,9 +16,11 @@ import type { DesktopSystemMonitorBridge } from "../system-monitor/types";
 import type { DesktopScreenshotBridge } from "./ipc.desktopScreenshot";
 import type { DesktopShellPathBridge } from "./ipc.desktopShellPath";
 import type { DesktopRemoteBackendBridge } from "./ipc.desktopRemoteBackend";
+import type { DesktopExternalUsageBridge } from "./externalUsage";
 import type { TerminalRenderingPolicy } from "./ipc.terminal";
 import type { DesktopWindowMaterialState } from "./ipc.windowMaterial";
 import type { TransferGrant, TransferPublishedGrant } from "../transfer/transfer.schema";
+import type { FinderDropReceipt } from "../transfer/finderDrop.schema";
 
 export type {
   DesktopRuntimeArch,
@@ -104,6 +106,7 @@ export interface DesktopBridge
     DesktopRemoteBackendBridge,
     DesktopShellPathBridge,
     DesktopSystemMonitorBridge {
+  externalUsage?: DesktopExternalUsageBridge;
   getWindowRole?: () => DesktopWindowRole | null;
   /** One id per desktop app process: the same across reloads and windows, new on restart. */
   getLaunchId?: () => string | null;
@@ -192,7 +195,7 @@ export interface DesktopBridge
   transferFinishFinderDrop?: (
     id: string,
     assertion: TransferPublishedGrant | null,
-  ) => Promise<boolean>;
+  ) => Promise<FinderDropReceipt | null>;
   getFilePath: (file: File) => string;
   pickFolder: () => Promise<string | null>;
   confirm: (message: string) => Promise<boolean>;

@@ -10,7 +10,7 @@ import { createTransferJob, type NewTransferJob } from "./transferJournal.ts";
 
 it.effect("restores uncertain publications from SQLite without replaying Direct SSH writes", () =>
   Effect.gen(function* () {
-    yield* runMigrations({ toMigrationInclusive: 191 });
+    yield* runMigrations({ toMigrationInclusive: 193 });
     const sql = yield* SqlClient.SqlClient;
     const job: NewTransferJob = {
       transferId: "11".repeat(16),

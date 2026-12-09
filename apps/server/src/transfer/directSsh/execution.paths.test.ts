@@ -1,10 +1,12 @@
-import { mkdtemp, mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { tmpdir } from "node:os";
 
 import { describe, expect, it, vi } from "vitest";
 
+import { createHash } from "node:crypto";
 import type { SshOwnerClientWorkspaceClient } from "../../ssh/sshOwnerClient.client.workspace.ts";
+import { addDownloadedFolderSize, downloadDirectSshFileToLocal } from "./execution.download.ts";
 import { runDirectSshExecution } from "./execution.ts";
 import {
   collectDirectSshLocalTree,
@@ -20,6 +22,62 @@ import {
 } from "./execution.staging.ts";
 
 describe("Direct SSH tree path mapping and staging", () => {
+  it("accumulates folder bytes from completed download streams", () => {
+    const sizes = new Map<string, number | undefined>([["bundle", 0]]);
+    addDownloadedFolderSize(sizes, "bundle", 4);
+    addDownloadedFolderSize(sizes, "bundle", 3);
+    expect(sizes.get("bundle")).toBe(7);
+  });
+
+  it("publishes a downloaded file with its authoritative kind", async () => {
+    const destinationRoot = await mkdtemp(join(tmpdir(), "bigbud-direct-ssh-download-"));
+    const data = Buffer.from("payload");
+    const version = {
+      sizeBytes: data.length,
+      modifiedUnixSeconds: 1,
+      changedUnixSeconds: 1,
+      inode: 1,
+    };
+    const owner = {
+      readSshOwnerWorkspaceFile: vi.fn(async (input: { readonly kind: string }) => ({
+        data: input.kind === "chunk" ? data : new Uint8Array(),
+        sizeBytes: data.length,
+        truncated: false,
+        version,
+        ...(input.kind === "digest"
+          ? { sha256: createHash("sha256").update(data).digest("hex") }
+          : {}),
+      })),
+    } as unknown as SshOwnerClientWorkspaceClient;
+    try {
+      const published = await downloadDirectSshFileToLocal(
+        owner,
+        { executionTargetId: "target", workspaceRoot: "/workspace" },
+        destinationRoot,
+        {
+          path: "report.txt",
+          relativePath: "report.txt",
+          bytes: data.length,
+          rootPath: "report.txt",
+          rootName: "report.txt",
+          rootDirectory: false,
+        },
+        undefined,
+      );
+      expect(published).toMatchObject({
+        sizeBytes: data.byteLength,
+        published: {
+          kind: "file",
+          sourcePath: "/workspace/report.txt",
+          sizeBytes: data.byteLength,
+        },
+      });
+      expect(await readFile(join(destinationRoot, "report.txt"), "utf8")).toBe("payload");
+    } finally {
+      await rm(destinationRoot, { recursive: true, force: true });
+    }
+  });
+
   it("exports the manager-facing execution entry point", () => {
     expect(runDirectSshExecution).toBeTypeOf("function");
   });
@@ -46,6 +104,7 @@ describe("Direct SSH tree path mapping and staging", () => {
       expect(tree.files).toEqual([
         expect.objectContaining({ relativePath: "bundle/nested/item.bin", bytes: 4 }),
       ]);
+      expect(tree.files.reduce((total, file) => total + file.bytes, 0)).toBe(4);
       expect(tree.directories.map((entry) => entry.relativePath)).toEqual([
         "bundle",
         "bundle/nested",

@@ -112,12 +112,16 @@ describe("every-handler IPC authorization", () => {
 
   it("registers the audited production channel set", () => {
     // Includes the window-material snapshot and floating-assistant helper channels.
-    expect(registered.handle.size).toBe(63);
+    expect(registered.handle.size).toBe(67);
     expect(registered.on.size).toBe(6);
     for (const credentialOrEffect of [
       "channel:GET_WS_URL_CHANNEL",
       "channel:GET_MOBILE_BACKEND_BASE_URL_CHANNEL",
       "channel:REQUEST_COMPUTER_USE_PERMISSIONS_CHANNEL",
+      "channel:EXTERNAL_USAGE_GET_ENABLED_CHANNEL",
+      "channel:EXTERNAL_USAGE_GET_SUMMARY_CHANNEL",
+      "channel:EXTERNAL_USAGE_SET_ENABLED_CHANNEL",
+      "channel:EXTERNAL_USAGE_SET_SCAN_LEASE_CHANNEL",
       "channel:INSTALL_COMPUTER_USE_RUNTIME_CHANNEL",
       "channel:RUN_COMPUTER_USE_DOCTOR_CHANNEL",
       "channel:ENABLE_TAILSCALE_REMOTE_ACCESS_CHANNEL",
@@ -169,6 +173,17 @@ describe("every-handler IPC authorization", () => {
     const listener = registered.handle.get(desktopIpcChannels.bindRemoteBackendAssets)!;
     const binding = { baseUrl: "http://127.0.0.1:4000", localCredential: "a".repeat(64) };
     expect(await listener({ sender: legit, senderFrame: legit.mainFrame }, binding)).toBeNull();
+    expect(sideEffect).not.toHaveBeenCalled();
+  });
+
+  it("denies external usage reads to remote-backend windows", async () => {
+    const remote = fakeIpcSender(9);
+    authorizeFakeSenders([[remote, "remote-backend"]]);
+    registerEverything();
+    const getEnabled = registered.handle.get("channel:EXTERNAL_USAGE_GET_ENABLED_CHANNEL")!;
+    const getSummary = registered.handle.get("channel:EXTERNAL_USAGE_GET_SUMMARY_CHANNEL")!;
+    expect(await getEnabled({ sender: remote, senderFrame: remote.mainFrame })).toBeNull();
+    expect(await getSummary({ sender: remote, senderFrame: remote.mainFrame }, "7d")).toBeNull();
     expect(sideEffect).not.toHaveBeenCalled();
   });
 

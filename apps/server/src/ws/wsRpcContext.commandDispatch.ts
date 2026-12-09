@@ -9,6 +9,7 @@ import type {
   CommandGatewaySource,
 } from "../command-gateway/Services/CommandGateway.ts";
 import type { OrchestrationEngineShape } from "../orchestration/Services/OrchestrationEngine.ts";
+import type { ProviderValidationError } from "../provider/Errors.ts";
 import type { OrchestrationBootstrapRecipeRepositoryShape } from "../persistence/Services/OrchestrationBootstrapRecipes.ts";
 import type { ProjectSetupScriptRunnerShape } from "../project/Services/ProjectSetupScriptRunner.ts";
 import type {
@@ -41,6 +42,9 @@ export function makeWsRpcCommandDispatch(input: {
     readonly executionTargetId?: string;
   }) => BootstrapWorktreeIdentity | null;
   readonly bootstrapRecipes: OrchestrationBootstrapRecipeRepositoryShape;
+  readonly validateNextTurnWorkspace?: (
+    command: OrchestrationCommand,
+  ) => Effect.Effect<void, ProviderValidationError>;
 }) {
   const serverCommandId = (parentOrTag: CommandId | string, tag?: string) =>
     CommandId.makeUnsafe(
@@ -95,28 +99,31 @@ export function makeWsRpcCommandDispatch(input: {
     OrchestrationDispatchCommandError | ServerRuntimeStartupError | CommandAdmissionError
   > => {
     const normalizedCommand = source === "internal" ? command : stripPublicProvenance(command);
-    const dispatchEffect =
-      (normalizedCommand.type === "thread.turn.start" ||
-        normalizedCommand.type === "thread.message.submit") &&
-      normalizedCommand.bootstrap
-        ? dispatchBootstrapThreadCommand(normalizedCommand)
-        : Effect.gen(function* () {
-            // A retry must not evade the original recipe by removing bootstrap.
-            if (normalizedCommand.type === "thread.message.submit") {
-              yield* findMatchingBootstrapSubmissionRecipe({
-                command: normalizedCommand,
-                repository: input.bootstrapRecipes,
-              });
-            }
-            return yield* input.commandGateway.dispatchNormalized({
-              command: normalizedCommand,
-              context: {
-                actor: source === "internal" ? "server" : "authenticated-user",
-                source,
-                authorizationScope: source === "internal" ? "internal" : "authenticated-session",
-              },
-            });
-          });
+    const dispatchEffect = Effect.gen(function* () {
+      const validation = input.validateNextTurnWorkspace?.(normalizedCommand);
+      if (validation) yield* validation;
+      if (
+        (normalizedCommand.type === "thread.turn.start" ||
+          normalizedCommand.type === "thread.message.submit") &&
+        normalizedCommand.bootstrap
+      )
+        return yield* dispatchBootstrapThreadCommand(normalizedCommand);
+      // A retry must not evade the original recipe by removing bootstrap.
+      if (normalizedCommand.type === "thread.message.submit") {
+        yield* findMatchingBootstrapSubmissionRecipe({
+          command: normalizedCommand,
+          repository: input.bootstrapRecipes,
+        });
+      }
+      return yield* input.commandGateway.dispatchNormalized({
+        command: normalizedCommand,
+        context: {
+          actor: source === "internal" ? "server" : "authenticated-user",
+          source,
+          authorizationScope: source === "internal" ? "internal" : "authenticated-session",
+        },
+      });
+    });
 
     const serializedEffect =
       normalizedCommand.type === "thread.message.submit" && !normalizedCommand.bootstrap

@@ -1,14 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
 
+const mocks = vi.hoisted(() => ({ listDirectory: vi.fn() }));
 vi.mock("../../rpc/nativeApi", async (original) => ({
   ...(await original<typeof import("../../rpc/nativeApi")>()),
-  readNativeApi: () => ({ projects: { authorizeFilePreview: async () => "test-grant" } }),
+  readNativeApi: () => ({
+    projects: {
+      authorizeFilePreview: async () => "test-grant",
+      listDirectory: mocks.listDirectory,
+    },
+  }),
 }));
 
 import { useBrowserPanelStore } from "../browser/browser.store";
 import { useRightPanelTabsStore } from "../rightPanel/rightPanelTabs.store";
 import { useFilesPanelStore } from "./filesPanel.store";
-import { openPathFromChat } from "./filesPanel.open";
+import { openPathFromChat, resolvePathKindFromWorkspace } from "./filesPanel.open";
 
 function resetFilesPanelState() {
   useBrowserPanelStore.setState({
@@ -206,7 +212,7 @@ describe("openPathFromChat", () => {
     resetFilesPanelState();
 
     await openPathFromChat(
-      "/Users/alice/project/src/components",
+      "/Users/alice/project/src/components/",
       "/Users/alice/project",
       "directory",
     );
@@ -240,5 +246,64 @@ describe("openPathFromChat", () => {
       },
     });
     expect(useFilesPanelStore.getState().fileOpenRequest).toBeNull();
+  });
+
+  it("resolves extensionless files and dotted folders from the directory listing", async () => {
+    mocks.listDirectory.mockResolvedValue({
+      entries: [
+        { path: "Images", kind: "directory" },
+        { path: "README", kind: "file" },
+        { path: "Images.v2", kind: "directory" },
+        { path: "report:5", kind: "directory" },
+      ],
+    });
+
+    expect(await resolvePathKindFromWorkspace("/repo/Images", "/repo", "ssh:vps")).toBe(
+      "directory",
+    );
+    expect(await resolvePathKindFromWorkspace("/repo/README", "/repo", "ssh:vps")).toBe("file");
+    expect(await resolvePathKindFromWorkspace("/repo/Images.v2", "/repo", "ssh:vps")).toBe(
+      "directory",
+    );
+    expect(
+      await resolvePathKindFromWorkspace("/repo/report:5", "/repo", "ssh:vps", "file", {
+        literalPath: true,
+      }),
+    ).toBe("directory");
+    expect(mocks.listDirectory).toHaveBeenCalledWith({
+      cwd: "/repo",
+      executionTargetId: "ssh:vps",
+    });
+  });
+
+  it("distinguishes confirmed non-entries from unavailable workspace listings", async () => {
+    mocks.listDirectory.mockResolvedValue({ entries: [] });
+    await expect(
+      resolvePathKindFromWorkspace("/repo/missing", "/repo", "local", "file", {
+        requireMatch: true,
+      }),
+    ).resolves.toBe("missing");
+
+    mocks.listDirectory.mockRejectedValue(new Error("Permission denied"));
+    await expect(
+      resolvePathKindFromWorkspace("/repo/settings", "/repo", "local", "file", {
+        requireMatch: true,
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("routes relative slash-terminated folder paths within their workspace", async () => {
+    resetFilesPanelState();
+
+    await openPathFromChat("docs/", "/Users/alice/project", "directory", "ssh:vps");
+
+    expect(useFilesPanelStore.getState()).toMatchObject({
+      workspaceRootOverride: "/Users/alice/project",
+      workspaceExecutionTargetIdOverride: "ssh:vps",
+      directoryNavigationRequest: {
+        path: "docs",
+        workspaceRootOverride: "/Users/alice/project",
+      },
+    });
   });
 });
