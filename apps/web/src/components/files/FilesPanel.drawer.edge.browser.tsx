@@ -192,16 +192,18 @@ describe("full-height files drawer preview edge", () => {
     }
   });
 
-  it("keeps the top Files header in no-preview and no-workspace states", async () => {
+  it("keeps the recent files button and removes the inner heading without a preview", async () => {
     const mounted = await render(<DrawerHarness />);
     try {
-      expect(document.querySelector("[data-files-panel-header]")?.textContent).toBe("Files");
+      expect(document.querySelector("[data-files-panel-header]")?.textContent).toBe("");
+      expect(document.querySelector('[aria-label="Recent files"]')).not.toBeNull();
       expect(document.querySelector("[data-files-tree-toggle]")).toBeNull();
       const emptyBody = renderFilesPanelPreviewBody({
         workspaceRoot: null,
         previewPath: null,
         treeBody: null,
         workspaceKey: "none",
+        recentFolderWorkspaceKey: null,
         contextMenuOpen: false,
         history: EMPTY_FILE_HISTORY,
         historyEntry: undefined,
@@ -218,7 +220,8 @@ describe("full-height files drawer preview edge", () => {
       });
       await mounted.rerender(<div style={{ width: 900, height: 500 }}>{emptyBody}</div>);
       expect(document.querySelectorAll("[data-files-panel-header]")).toHaveLength(1);
-      expect(document.querySelector("[data-files-panel-header]")?.textContent).toBe("Files");
+      expect(document.querySelector("[data-files-panel-header]")?.textContent).toBe("");
+      expect(document.querySelector('[aria-label="Recent files"]')).not.toBeNull();
       expect(treeRegion().textContent).toContain("Select a project to browse files.");
     } finally {
       await mounted.unmount();

@@ -22,6 +22,7 @@ import {
 } from "./ProviderCommandReactorSessionOps.settings.test.helpers.ts";
 import { createEmptyReadModel } from "../projectorReadModel.ts";
 import { dispatchAutomationRun } from "./SchedulerReactor.logic.ts";
+import { nonRepositoryGitCore } from "../../git/Layers/GitCore.test.fixtures.ts";
 
 it("scheduled Full access uses the real adapter once, retains waiting work through disable/restart and interrupts without escalation or resend", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
@@ -38,6 +39,7 @@ it("scheduled Full access uses the real adapter once, retains waiting work throu
           const repository = yield* AutomationScheduleRepository;
           const { adapter, runtime: owned } = yield* makeIsolatedOpencodeV2Adapter(runtime.options);
           const h = makeSettingsHarness("opencodeV2");
+          Object.assign(h.services, { git: nonRepositoryGitCore });
           const modelSelection = {
             provider: "opencodeV2" as const,
             model: "synthetic-model",

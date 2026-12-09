@@ -1,8 +1,8 @@
 import type { ThreadId } from "@bigbud/contracts";
 import { useCallback, type ReactNode } from "react";
 
-import { StatusBanner } from "../common/StatusBanner";
 import BranchToolbarProjectMenu from "./BranchToolbarProjectMenu";
+import { BranchToolbarInventoryNotices } from "./BranchToolbarInventoryNotices";
 
 import { newCommandId } from "../../lib/utils";
 import { dispatchCommandWithOutcomeRecovery } from "../../lib/orchestrationCommandRecovery";
@@ -24,6 +24,7 @@ import type { WorktreeBinding } from "@bigbud/contracts/workspace/worktreeBindin
 import { persistWorktreeDraftSelection } from "./WorktreeDraftSelection";
 import { WorktreeOperationsDialog } from "./WorktreeOperationsDialog";
 import { BranchToolbarPanelLayout, GitPanelRepositoryLabel } from "./BranchToolbar.panel";
+import { useRepairStaleWorkspace } from "./useRepairStaleWorkspace";
 
 interface BranchToolbarProps {
   threadId: ThreadId;
@@ -68,7 +69,15 @@ export default function BranchToolbar({
   const activeThreadId = serverThread?.id ?? (draftThread ? threadId : undefined);
   const activeThreadBranch = serverThread?.branch ?? draftThread?.branch ?? null;
   const activeWorktreePath = serverThread?.worktreePath ?? draftThread?.worktreePath ?? null;
-  const branchCwd = activeWorktreePath ?? activeProject?.cwd ?? null;
+  const desired = useComposerDraftStore((store) => store.nextTurnWorkspaceByThreadId[threadId]);
+  const viewed =
+    desired?.executionTargetId === (workspaceTargetId ?? "local") ? desired : undefined;
+  const branchCwd = viewed?.cwd ?? activeWorktreePath ?? activeProject?.cwd ?? null;
+  const viewedPath = viewed
+    ? viewed.cwd === activeProject?.cwd
+      ? null
+      : viewed.cwd
+    : activeWorktreePath;
   const hasServerThread = serverThread !== undefined;
   const effectiveEnvMode = resolveEffectiveEnvMode({
     activeWorktreePath,
@@ -101,7 +110,12 @@ export default function BranchToolbar({
       if (
         latestThread &&
         (!hasServerThread ||
-          isThreadWorkspaceLocked(latestThread) ||
+          isThreadWorkspaceLocked(
+            latestThread,
+            !existingCheckout && worktreePath === activeWorktreePath
+              ? "checkout-branch"
+              : "switch-workspace",
+          ) ||
           latestThread.worktreePath !== activeWorktreePath)
       )
         throw new Error(
@@ -113,7 +127,7 @@ export default function BranchToolbar({
         throw new Error(
           "Draft workspace changed while this action was running. Select the worktree again.",
         );
-      if (workspaceLocked) throw new Error("Stop the active session before changing workspace.");
+      if (hasServerThread && !latestThread) throw new Error("Chat is no longer available.");
       if (api && hasServerThread) {
         if (
           worktreePath !== activeWorktreePath &&
@@ -193,18 +207,38 @@ export default function BranchToolbar({
       setDraftThreadContext,
       threadId,
       effectiveEnvMode,
-      workspaceLocked,
       activeProject?.cwd,
       workspaceTargetId,
     ],
   );
 
   const worktrees = useWorktreeToolbar({
-    selectedPath: activeWorktreePath,
+    selectedPath: viewedPath,
+    onView: hasServerThread
+      ? (entry, repository) => {
+          useComposerDraftStore.getState().setNextTurnWorkspace(threadId, {
+            cwd: entry.path,
+            branch: entry.branch,
+            name: entry.name,
+            identity: entry.identity,
+            repository,
+            executionTargetId: "local",
+          });
+        }
+      : undefined,
     cwd: activeProject?.cwd ?? null,
     ...(workspaceTargetId ? { executionTargetId: workspaceTargetId } : {}),
     disabled: workspaceLocked,
     onSelect: setThreadBranch,
+  });
+
+  useRepairStaleWorkspace({
+    threadId,
+    activeThreadId,
+    selected: viewed,
+    legacyPath: activeWorktreePath,
+    binding: serverThread?.worktreeBinding,
+    inventory: worktrees.inventory.data,
   });
 
   if (!activeThreadId) {
@@ -226,12 +260,14 @@ export default function BranchToolbar({
       inventory={worktrees.inventory.data}
       {...(worktrees.inventory.error ? { error: String(worktrees.inventory.error) } : {})}
       selectedPath={
+        viewed?.cwd ??
         worktrees.inventory.data.selectedPath ??
         activeWorktreePath ??
         worktrees.inventory.data.checkoutPath ??
         branchCwd
       }
       disabled={workspaceLocked || worktrees.pending}
+      switchDisabled={worktrees.pending}
       createDisabled={worktrees.pending}
       onRefresh={() => void worktrees.refresh()}
       onCreate={() => worktrees.setTarget({ kind: "create" })}
@@ -245,18 +281,26 @@ export default function BranchToolbar({
       <BranchToolbarBranchSelector
         activeProjectCwd={activeProject.cwd}
         executionTargetId={workspaceTargetId}
-        activeThreadBranch={activeThreadBranch}
-        activeWorktreePath={activeWorktreePath}
+        activeThreadBranch={viewed ? viewed.branch : activeThreadBranch}
+        activeWorktreePath={viewedPath}
         branchCwd={branchCwd}
         effectiveEnvMode={effectiveEnvMode}
         envLocked={envModeLocked}
         workspaceLocked={workspaceLocked}
+        checkoutLocked={isThreadWorkspaceLocked(serverThread, "checkout-branch")}
         onCreateWorktreeRequest={() => worktrees.setTarget({ kind: "create" })}
         {...(!workspaceTargetId || workspaceTargetId === "local"
           ? { onWorktreeOperationsRequest: () => worktrees.setShowOperations(true) }
           : {})}
-        onSetThreadBranch={setThreadBranch}
-        onSelectExistingWorktree={worktrees.selectExistingWorktree}
+        onSetThreadBranch={
+          viewed
+            ? (branch) => {
+                const store = useComposerDraftStore.getState();
+                if (store.nextTurnWorkspaceByThreadId[threadId] === viewed)
+                  store.setNextTurnWorkspace(threadId, { ...viewed, branch });
+              }
+            : setThreadBranch
+        }
         {...(onCheckoutPullRequestRequest ? { onCheckoutPullRequestRequest } : {})}
         {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
       />
@@ -298,59 +342,16 @@ export default function BranchToolbar({
           onSubmit={worktrees.submit}
         />
       )}
-      {worktrees.inventory.data?.issues?.length ? (
-        <StatusBanner
-          dismissalKey={["worktree", threadId, workspaceTargetId, branchCwd, "inventory-issues"]}
-          variant="warning"
-          className="col-span-3"
-          dismissLabel="Dismiss workspace inventory warnings"
-          description={
-            <ul>
-              {worktrees.inventory.data.issues.map((issue) => (
-                <li key={issue}>{issue}</li>
-              ))}
-            </ul>
-          }
-        />
-      ) : null}
-      {panelSync !== undefined &&
-        isGitRepo &&
-        !activeWorktreePath &&
-        !worktrees.inventory.data &&
-        worktrees.inventory.error && (
-          <StatusBanner
-            dismissalKey={[
-              "worktree",
-              threadId,
-              workspaceTargetId,
-              branchCwd,
-              "inventory-unavailable",
-            ]}
-            variant="warning"
-            dismissLabel="Dismiss worktree inventory warning"
-            description="Worktree inventory is unavailable. Git changes and history remain accessible."
-          />
-        )}
-      {activeWorktreePath && worktrees.inventory.error && (
-        <StatusBanner
-          dismissalKey={[
-            "worktree",
-            threadId,
-            workspaceTargetId,
-            activeWorktreePath,
-            "inspection-error",
-          ]}
-          variant="error"
-          className="col-span-3"
-          dismissLabel="Dismiss workspace inspection error"
-          description={
-            <>
-              Could not inspect the saved workspace. Its path may be missing or unsupported; history
-              was not changed. {String(worktrees.inventory.error)}
-            </>
-          }
-        />
-      )}
+      <BranchToolbarInventoryNotices
+        threadId={threadId}
+        targetId={workspaceTargetId}
+        cwd={branchCwd}
+        inventory={worktrees.inventory.data}
+        inventoryError={worktrees.inventory.error}
+        panel={panelSync !== undefined}
+        isGitRepo={isGitRepo}
+        activeWorktreePath={activeWorktreePath}
+      />
       {worktrees.showOperations && (
         <WorktreeOperationsDialog
           operations={worktrees.operations.data}

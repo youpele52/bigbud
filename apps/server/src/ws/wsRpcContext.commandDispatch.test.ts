@@ -4,6 +4,7 @@ import { Effect, Option, Stream } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
 import type { CommandGatewayRequestContext } from "../command-gateway/Services/CommandGateway.ts";
+import { ProviderValidationError } from "../provider/Errors.ts";
 import { makeWsRpcCommandDispatch } from "./wsRpcContext.commandDispatch.ts";
 import type { OrchestrationBootstrapRecipe } from "../persistence/Services/OrchestrationBootstrapRecipes.ts";
 
@@ -17,7 +18,12 @@ const command = {
   createdAt: "2026-08-27T00:00:00.000Z",
 } satisfies OrchestrationCommand;
 
-function makeDispatch(startupGate: Effect.Effect<void> = Effect.void) {
+function makeDispatch(
+  startupGate: Effect.Effect<void> = Effect.void,
+  validateNextTurnWorkspace?: (
+    command: OrchestrationCommand,
+  ) => Effect.Effect<void, ProviderValidationError>,
+) {
   const contexts: CommandGatewayRequestContext[] = [];
   const commands: OrchestrationCommand[] = [];
   const recipes = new Map<CommandId, OrchestrationBootstrapRecipe>();
@@ -76,6 +82,7 @@ function makeDispatch(startupGate: Effect.Effect<void> = Effect.void) {
           }),
         getByParentCommandId: (id) => Effect.succeed(Option.fromNullishOr(recipes.get(id))),
       },
+      ...(validateNextTurnWorkspace ? { validateNextTurnWorkspace } : {}),
     }),
   };
 }
@@ -151,6 +158,49 @@ describe("ws RPC command dispatch", () => {
         authorizationScope: "authenticated-session",
       },
     ]);
+    expect(run.engineDispatch).not.toHaveBeenCalled();
+  });
+
+  it("rejects unsafe workspace selection before recording the user command", async () => {
+    const validate = vi.fn(() =>
+      Effect.fail(
+        new ProviderValidationError({
+          operation: "thread.turn.start",
+          issue: "Native workspace resume is unsafe.",
+        }),
+      ),
+    );
+    const run = makeDispatch(Effect.void, validate);
+    const turnStart = {
+      type: "thread.turn.start",
+      commandId: CommandId.makeUnsafe("unsafe-next-workspace"),
+      threadId: ThreadId.makeUnsafe("thread"),
+      message: {
+        messageId: MessageId.makeUnsafe("draft-message"),
+        role: "user",
+        text: "Keep this draft unsent",
+        attachments: [],
+      },
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      nextTurnWorkspace: {
+        cwd: "/repo/worktrees/feature",
+        name: "feature",
+        branch: "feature",
+        repository: "/repo/.git",
+        identity: "1:2",
+        executionTargetId: "local",
+      },
+      createdAt: command.createdAt,
+    } satisfies OrchestrationCommand;
+
+    await expect(
+      Effect.runPromise(run.dispatch.dispatchNormalizedCommand(turnStart)),
+    ).rejects.toMatchObject({
+      message: expect.stringContaining("Native workspace resume is unsafe"),
+    });
+    expect(validate).toHaveBeenCalledWith(turnStart);
+    expect(run.commands).toEqual([]);
     expect(run.engineDispatch).not.toHaveBeenCalled();
   });
 

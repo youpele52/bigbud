@@ -1,5 +1,6 @@
 export const FILE_HISTORY_LIMIT = 5;
 export const FILE_HISTORY_WORKSPACE_LIMIT = 50;
+export const RECENT_FOLDER_LIMIT = 25;
 
 export interface FileHistoryEntry {
   readonly path: string;

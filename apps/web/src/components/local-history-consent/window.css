@@ -1,0 +1,33 @@
+/* The native modal already dims its owner. Only the dialog should paint in the child window. */
+html[data-local-history-window],
+html[data-local-history-window] body,
+html[data-local-history-window] #root {
+  background: transparent;
+}
+
+html[data-local-history-window] body::after {
+  display: none;
+}
+
+html[data-local-history-window] [data-slot="dialog-backdrop"] {
+  background: transparent;
+  backdrop-filter: none;
+}
+
+/* macOS composites its own sheet surface, even behind transparent renderer pixels.
+   Make the shared dialog the entire sheet, instead of centering a card inside another panel. */
+html[data-local-history-window] [data-slot="dialog-viewport"] {
+  display: block;
+  padding: 0;
+}
+html[data-local-history-window] [data-slot="dialog-popup"] {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+}
+html[data-local-history-window] [data-slot="dialog-footer"] {
+  margin-top: auto;
+  flex-direction: row;
+  justify-content: flex-end;
+}

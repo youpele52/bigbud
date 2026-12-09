@@ -33,12 +33,16 @@ import type {
   SessionOpServices,
 } from "./ProviderCommandReactorSessionOps.types.ts";
 import { shouldStampRunningSessionAfterSend } from "./ProviderCommandReactorSessionOps.send.stamp.ts";
-import { isLiveProviderSessionIdle } from "../../provider/liveProviderSessionIdle.ts";
 import { ExactDelegatedAcpEffort } from "../../provider/acp/acpSessionEffort.ts";
+import { isLiveProviderSessionIdle } from "../../provider/liveProviderSessionIdle.ts";
 import { buildThreadReconciliationCommand } from "./ProviderRuntimeIngestion.reconcile.ts";
 import type { TurnStartRecoveryAttempt } from "./ProviderCommandReactorSessionOps.recovery.turnStart.ts";
 import type { TurnStartDispatchPhase } from "./ProviderCommandReactorSessionOps.recovery.dispatch.phase.ts";
 import { recordSubmittedUserTurn } from "./ProviderCommandReactorSessionOps.userTurn.ts";
+import {
+  prepareTurnWorkspaceDispatch,
+  verifyTurnWorkspaceBeforeDispatch,
+} from "./ProviderCommandReactorSessionOps.send.workspace.ts";
 
 export const sendTurnAttempt = (
   services: SessionOpServices,
@@ -84,6 +88,14 @@ export const sendTurnAttempt = (
     const ongoingWorkError = ongoingProviderWorkError(thread, activeSession);
     if (ongoingWorkError) return yield* ongoingWorkError;
 
+    const { dispatchWorkspace, workspaceChanged, workspaceNotice } =
+      yield* prepareTurnWorkspaceDispatch({
+        services,
+        thread,
+        request: input,
+        activeSession,
+      });
+
     activeSession = yield* rolloverProviderSessionAtHighWater({
       providerService,
       states: services.capabilityContextStates,
@@ -103,6 +115,7 @@ export const sendTurnAttempt = (
         activeSession,
         messageText: input.messageText,
         attachments: normalizedAttachments,
+        ...(dispatchWorkspace ? { workspaceCwd: dispatchWorkspace.cwd } : {}),
       });
 
     const selection = input.modelSelection;
@@ -130,8 +143,10 @@ export const sendTurnAttempt = (
       ...(input.modelSelectionWasCaptured ? { modelSelection: input.modelSelection } : {}),
       runtimeMode: input.runtimeMode,
       requireExactModel: input.modelSelectionWasCaptured,
-      restartFreshIfInactive: shouldBootstrapFromTranscript || input.recovery?.mode === "fresh",
+      restartFreshIfInactive:
+        shouldBootstrapFromTranscript || workspaceChanged || input.recovery?.mode === "fresh",
       ...(input.recovery?.mode === "revive" ? { resumeCursor: input.recovery.resumeCursor } : {}),
+      ...(dispatchWorkspace ? { workspaceCwd: dispatchWorkspace.cwd } : {}),
     }).pipe(Effect.provideService(ExactDelegatedAcpEffort, delegatedEffort));
     activeSession = yield* providerService
       .listSessions()
@@ -227,6 +242,7 @@ export const sendTurnAttempt = (
     const normalizedInput = toNonEmptyProviderInput(
       [
         "Always use full absolute filesystem paths on the file's host for Markdown file-link targets, inline file references, and HTML file-link hrefs (including render_html); never use relative paths.",
+        workspaceNotice,
         resourceContext.block,
         providerInputWithReferencedThreads,
       ]
@@ -240,6 +256,14 @@ export const sendTurnAttempt = (
         attachment.type === "image" ||
         (modelForTurn.provider === "opencodeV2" && attachment.type === "path"),
     );
+    if (dispatchWorkspace) {
+      activeSession = yield* verifyTurnWorkspaceBeforeDispatch({
+        services,
+        thread,
+        selected: input.nextTurnWorkspace,
+        expected: dispatchWorkspace,
+      });
+    }
     if (input.dispatch) input.dispatch.dispatched = true;
     const turn = yield* providerService
       .sendTurn({
@@ -254,6 +278,25 @@ export const sendTurnAttempt = (
         sessionEpoch: sessionBeforeTurn?.sessionEpoch ?? 0,
       })
       .pipe(Effect.provideService(ExactDelegatedAcpEffort, delegatedEffort));
+
+    if (dispatchWorkspace && input.requestMessageId && services.lastDispatchedWorkspace) {
+      yield* services.lastDispatchedWorkspace
+        .record({
+          threadId: input.threadId,
+          messageId: input.requestMessageId,
+          workspace: dispatchWorkspace,
+          dispatchedAt: new Date().toISOString(),
+        })
+        .pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("could not persist the last dispatched workspace", {
+              threadId: input.threadId,
+              messageId: input.requestMessageId,
+              cause,
+            }),
+          ),
+        );
+    }
 
     resourceState.resourceContext = resourceContext.next;
     const sessionAfterTurn = (yield* resolveThread(input.threadId))?.session ?? null;

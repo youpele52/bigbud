@@ -19,6 +19,11 @@ import {
   type FileHistory,
   type FileHistoryEntry,
 } from "./filesPanel.history";
+import {
+  normalizeRecentFolders,
+  visitRecentFolder,
+  type FilesPanelRecentFolder,
+} from "./filesPanel.recentFolders";
 
 const FILE_HISTORY_STORAGE_KEY = "bigbud:file-history:v1";
 const fileHistoryStorage = createDebouncedStorage(
@@ -44,11 +49,15 @@ interface FilesPanelState {
   directoryNavigationRequest: {
     path: string;
     workspaceRootOverride: string | null;
+    workspaceExecutionTargetIdOverride: ExecutionTargetId | null;
     requestId: number;
   } | null;
+  directoryNavigationRevision: number;
   workspaceKey: string | null;
   histories: Record<string, FileHistory>;
   historyKeys: ReadonlyArray<string>;
+  recentFolders: Record<string, ReadonlyArray<FilesPanelRecentFolder>>;
+  recentFolderKeys: ReadonlyArray<string>;
   setOpen: (open: boolean) => void;
   setWorkspaceRootOverride: (workspaceRootOverride: string | null) => void;
   setPreviewPath: (previewPath: string | null) => void;
@@ -67,6 +76,7 @@ interface FilesPanelState {
   consumeFileOpenRequest: (requestId: number) => void;
   consumeDirectoryNavigationRequest: (requestId: number) => void;
   setWorkspaceKey: (workspaceKey: string | null) => void;
+  recordRecentFolder: (workspaceKey: string, folder: FilesPanelRecentFolder) => void;
   openPreview: (entry: FileHistoryEntry) => void;
   closePreview: () => void;
   showCurrentPreview: () => void;
@@ -95,11 +105,19 @@ function updateWorkspaceHistory(
 function normalizedPersistedHistories(value: unknown): {
   histories: Record<string, FileHistory>;
   historyKeys: ReadonlyArray<string>;
+  recentFolders: Record<string, ReadonlyArray<FilesPanelRecentFolder>>;
+  recentFolderKeys: ReadonlyArray<string>;
 } {
-  if (typeof value !== "object" || value === null) return { histories: {}, historyKeys: [] };
-  const persisted = value as { histories?: unknown; historyKeys?: unknown };
+  if (typeof value !== "object" || value === null)
+    return { histories: {}, historyKeys: [], recentFolders: {}, recentFolderKeys: [] };
+  const persisted = value as {
+    histories?: unknown;
+    historyKeys?: unknown;
+    recentFolders?: unknown;
+    recentFolderKeys?: unknown;
+  };
   if (typeof persisted.histories !== "object" || persisted.histories === null) {
-    return { histories: {}, historyKeys: [] };
+    return { histories: {}, historyKeys: [], recentFolders: {}, recentFolderKeys: [] };
   }
 
   const histories = Object.fromEntries(
@@ -117,7 +135,22 @@ function normalizedPersistedHistories(value: unknown): {
     ...Object.keys(histories).filter((key) => !storedKeySet.has(key)),
     ...storedKeys,
   ].slice(-FILE_HISTORY_WORKSPACE_LIMIT);
-  return { histories, historyKeys };
+  const recentFolders = Object.fromEntries(
+    Object.entries(normalizeRecentFolders(persisted.recentFolders)).slice(
+      -FILE_HISTORY_WORKSPACE_LIMIT,
+    ),
+  );
+  const storedFolderKeys = Array.isArray(persisted.recentFolderKeys)
+    ? persisted.recentFolderKeys.filter(
+        (key): key is string => typeof key === "string" && recentFolders[key] !== undefined,
+      )
+    : [];
+  const storedFolderKeySet = new Set(storedFolderKeys);
+  const recentFolderKeys = [
+    ...Object.keys(recentFolders).filter((key) => !storedFolderKeySet.has(key)),
+    ...storedFolderKeys,
+  ].slice(-FILE_HISTORY_WORKSPACE_LIMIT);
+  return { histories, historyKeys, recentFolders, recentFolderKeys };
 }
 
 export const useFilesPanelStore = create<FilesPanelState>()(
@@ -130,9 +163,12 @@ export const useFilesPanelStore = create<FilesPanelState>()(
       previewPosition: null,
       fileOpenRequest: null,
       directoryNavigationRequest: null,
+      directoryNavigationRevision: 0,
       workspaceKey: null,
       histories: {},
       historyKeys: [],
+      recentFolders: {},
+      recentFolderKeys: [],
       setOpen: (open) => set({ open }),
       setWorkspaceRootOverride: (workspaceRootOverride) => set({ workspaceRootOverride }),
       setPreviewPath: (previewPath) => set({ previewPath }),
@@ -161,9 +197,11 @@ export const useFilesPanelStore = create<FilesPanelState>()(
         set((state) => ({
           workspaceRootOverride,
           workspaceExecutionTargetIdOverride,
+          directoryNavigationRevision: state.directoryNavigationRevision + 1,
           directoryNavigationRequest: {
             path,
             workspaceRootOverride,
+            workspaceExecutionTargetIdOverride,
             requestId: (state.directoryNavigationRequest?.requestId ?? 0) + 1,
           },
         })),
@@ -179,6 +217,27 @@ export const useFilesPanelStore = create<FilesPanelState>()(
         ),
       setWorkspaceKey: (workspaceKey) =>
         set({ workspaceKey, previewPath: null, previewPosition: null }),
+      recordRecentFolder: (workspaceKey, folder) =>
+        set((state) => {
+          if (!workspaceKey) return state;
+          const recentFolders = {
+            ...state.recentFolders,
+            [workspaceKey]: visitRecentFolder(
+              workspaceKey,
+              state.recentFolders[workspaceKey] ?? [],
+              folder,
+            ),
+          };
+          const recentFolderKeys = [
+            ...state.recentFolderKeys.filter((key) => key !== workspaceKey),
+            workspaceKey,
+          ];
+          while (recentFolderKeys.length > FILE_HISTORY_WORKSPACE_LIMIT) {
+            const evictedKey = recentFolderKeys.shift();
+            if (evictedKey) delete recentFolders[evictedKey];
+          }
+          return { recentFolders, recentFolderKeys };
+        }),
       openPreview: (entry) =>
         set((state) => {
           const key = state.workspaceKey;
@@ -263,7 +322,12 @@ export const useFilesPanelStore = create<FilesPanelState>()(
       name: FILE_HISTORY_STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(() => createBackendScopedStorage(fileHistoryStorage)),
-      partialize: (state) => ({ histories: state.histories, historyKeys: state.historyKeys }),
+      partialize: (state) => ({
+        histories: state.histories,
+        historyKeys: state.historyKeys,
+        recentFolders: state.recentFolders,
+        recentFolderKeys: state.recentFolderKeys,
+      }),
       merge: (persistedState, currentState) => ({
         ...currentState,
         ...normalizedPersistedHistories(persistedState),

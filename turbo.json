@@ -45,6 +45,20 @@
       "dependsOn": ["^build"],
       "outputs": ["dist/**", "dist-electron/**"]
     },
+    "@bigbud/desktop#build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/web/local-history-consent.html",
+        "$TURBO_ROOT$/apps/web/vite.localHistoryConsent.config.ts",
+        "$TURBO_ROOT$/apps/web/src/**",
+        "$TURBO_ROOT$/apps/web/public/**",
+        "$TURBO_ROOT$/apps/web/tsconfig.json",
+        "$TURBO_ROOT$/apps/web/package.json",
+        "$TURBO_ROOT$/tsconfig.base.json"
+      ],
+      "outputs": ["dist-electron/**", "resources/local-history-consent/**"]
+    },
     "dev": {
       "dependsOn": ["@bigbud/contracts#build"],
       "cache": false,

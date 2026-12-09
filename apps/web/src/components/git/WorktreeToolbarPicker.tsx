@@ -19,6 +19,7 @@ export function WorktreeToolbarPicker(props: {
   inventory: WorktreeInventory | undefined;
   selectedPath: string | null;
   disabled: boolean;
+  switchDisabled?: boolean;
   createDisabled?: boolean;
   error?: string;
   onRefresh: () => void;
@@ -101,6 +102,10 @@ export function WorktreeToolbarPicker(props: {
                     entry={entry}
                     local={props.inventory!.local}
                     disabled={props.disabled}
+                    {...(props.switchDisabled !== undefined
+                      ? { switchDisabled: props.switchDisabled }
+                      : {})}
+                    current={props.selectedPath === entry.path}
                     onSelect={() => props.onSelect(entry)}
                     onDelete={() => props.onDelete(entry)}
                   />

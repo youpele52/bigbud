@@ -1,2 +1,3 @@
 dist-electron/
 .electron-runtime/
+resources/local-history-consent/

@@ -23,4 +23,9 @@ export default defineConfig([
     ...shared,
     entry: { "computerUseSafety.preload": "src/computer-use/safetyPreload.ts" },
   },
+  {
+    ...shared,
+    outExtensions: () => ({ js: ".cjs" }),
+    entry: { "externalUsage.opencode.worker": "src/externalUsage.opencode.worker.ts" },
+  },
 ]);

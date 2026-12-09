@@ -35,6 +35,7 @@ export const WorktreeInventory = Schema.Struct({
   revision: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   checkoutPath: Path,
   selectedPath: Schema.optional(Path),
+  selectedPathMissing: Schema.optional(Schema.Boolean),
   entries: Schema.Array(WorktreeEntry),
   linkedCount: Schema.Number,
   local: Schema.Boolean,

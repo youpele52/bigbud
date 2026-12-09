@@ -19,9 +19,11 @@ function entryLabel(entries: ServerUsageSummaryResult["providers"], id: string |
 export function UsageTokenUsageCard({
   summary,
   timeline,
+  showTurnMetrics = true,
 }: {
   readonly summary: ServerUsageSummaryResult;
   readonly timeline: ReadonlyArray<UsageTimelineBucket>;
+  readonly showTurnMetrics?: boolean;
 }) {
   // Keyed by bucket start, not index, so a refreshed summary keeps the same period selected.
   const [selected, setSelected] = useState<string | null>(null);
@@ -53,6 +55,7 @@ export function UsageTokenUsageCard({
           <UsageBucketInspector
             detail={detail}
             modelLabel={entryLabel(summary.models, detail.topModelId)}
+            showTurnMetrics={showTurnMetrics}
             onClear={() => setSelected(null)}
             providerLabel={entryLabel(summary.providers, detail.topProviderId)}
             range={summary.range}

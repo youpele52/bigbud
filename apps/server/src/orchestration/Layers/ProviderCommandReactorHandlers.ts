@@ -9,6 +9,7 @@ import { ProviderService } from "../../provider/Services/ProviderService.ts";
 import { DiscoveryRegistry } from "../../provider/Services/DiscoveryRegistry.ts";
 import { TextGeneration } from "../../git/Services/TextGeneration.ts";
 import { ProjectionThreadWatchRepository } from "../../persistence/Services/ProjectionThreadWatches.ts";
+import { makeLastDispatchedWorkspaceRepositoryLive } from "../../persistence/Services/LastDispatchedWorkspace.ts";
 import { makeThreadDelegationRepository } from "../../persistence/Layers/ThreadDelegations.ts";
 import { registerThreadWatchesFromAttachments } from "../ThreadWatch.logic.ts";
 import { OrchestrationEngineService } from "../Services/OrchestrationEngine.ts";
@@ -106,6 +107,7 @@ export const makeProviderCommandHandlers = Effect.gen(function* () {
 
   const { resolveProject, resolveThreadsByProject } =
     makeProviderCommandProjectResolvers(orchestrationEngine);
+  const lastDispatchedWorkspace = yield* makeLastDispatchedWorkspaceRepositoryLive();
   const sessionOpServices: SessionOpServices = {
     threadDelegationRepository: yield* makeThreadDelegationRepository,
     orchestrationEngine,
@@ -122,6 +124,7 @@ export const makeProviderCommandHandlers = Effect.gen(function* () {
     serverConfig,
     threadModelSelections,
     capabilityContextStates,
+    lastDispatchedWorkspace,
     setThreadSession,
     assertRuntimeStartAllowed,
     resolveThread,
@@ -295,6 +298,9 @@ export const makeProviderCommandHandlers = Effect.gen(function* () {
       interactionMode: event.payload.interactionMode,
       ...(event.payload.bootstrapSourceThreadId !== undefined
         ? { bootstrapSourceThreadId: event.payload.bootstrapSourceThreadId }
+        : {}),
+      ...(event.payload.nextTurnWorkspace !== undefined
+        ? { nextTurnWorkspace: event.payload.nextTurnWorkspace }
         : {}),
       createdAt: event.payload.createdAt,
     }).pipe(Effect.catchCause((cause) => handleTurnStartFailure({ event, message, cause })));

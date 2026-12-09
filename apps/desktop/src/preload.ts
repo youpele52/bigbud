@@ -93,6 +93,28 @@ const transferBridge = {
 };
 
 contextBridge.exposeInMainWorld("desktopBridge", {
+  externalUsage: {
+    getEnabled: () => ipcRenderer.invoke(desktopIpcChannels.externalUsageGetEnabled),
+    getSummary: (range, refresh) =>
+      ipcRenderer.invoke(desktopIpcChannels.externalUsageGetSummary, range, refresh),
+    setScanLease: (leaseId, range) =>
+      ipcRenderer.invoke(desktopIpcChannels.externalUsageSetScanLease, leaseId, range),
+    onProgress: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, range: unknown, summary: unknown) => {
+        if (
+          (range === "24h" || range === "7d" || range === "30d" || range === "all") &&
+          summary &&
+          typeof summary === "object"
+        ) {
+          listener(range, summary as Parameters<typeof listener>[1]);
+        }
+      };
+      ipcRenderer.on(desktopIpcChannels.externalUsageProgress, handler);
+      return () => ipcRenderer.removeListener(desktopIpcChannels.externalUsageProgress, handler);
+    },
+    setEnabled: (enabled: boolean) =>
+      ipcRenderer.invoke(desktopIpcChannels.externalUsageSetEnabled, enabled),
+  },
   ...windowMaterialBridge,
   ...transferBridge,
   resourceAwarenessGet: () => ipcRenderer.invoke(desktopIpcChannels.resourceAwarenessGet),

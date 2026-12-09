@@ -34,9 +34,7 @@ export function UsageSubscriptionLimits({
       <div className="space-y-1">
         <h2 className={compact ? "text-sm font-semibold" : undefined}>Subscription limits</h2>
         <div className="flex items-center justify-between gap-2">
-          <p className="text-xs text-muted-foreground">
-            {compact ? "Remaining allowance · provider-defined windows" : "Remaining allowance"}
-          </p>
+          <p className="text-xs text-muted-foreground">Remaining allowance</p>
           {refresh.button}
         </div>
         {refresh.error}
@@ -45,9 +43,7 @@ export function UsageSubscriptionLimits({
       {supportedLimits.length === 0 ? (
         <div>
           {loading ? (
-            <Card className="overflow-hidden">
-              <BigbudLoader className="h-auto min-h-40" label="Loading subscription limits" />
-            </Card>
+            <BigbudLoader className="h-auto min-h-40" label="Loading subscription limits" />
           ) : (
             <CenteredStatus>Subscription limits unavailable for enabled providers.</CenteredStatus>
           )}

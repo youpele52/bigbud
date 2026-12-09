@@ -27,6 +27,8 @@ export interface EnsureSessionOptions {
   readonly requireExactModel?: boolean;
   /** Resume cursor of a dead session to revive when no live session exists (plan D12). */
   readonly resumeCursor?: unknown;
+  /** Dispatch-time, server-verified cwd override; thread organization remains unchanged. */
+  readonly workspaceCwd?: string;
 }
 
 // Resolve once per send, outside the retry loop. Later reads of the thread remain

@@ -1,4 +1,5 @@
 import type { ThreadId } from "@bigbud/contracts";
+import type { NextTurnWorkspace } from "@bigbud/contracts/workspace/nextTurnWorkspace.ts";
 import { DeepMutable } from "effect/Types";
 import { BACKEND_SCOPED_STORAGE_OPTIONS, getLocalStorageItem } from "../../hooks/useLocalStorage";
 import {
@@ -181,6 +182,10 @@ export function partializeComposerDraftStoreState(
     // Composer persistence owns content only and cannot restore invalidated mappings.
     draftThreadsByThreadId: {},
     projectDraftThreadIdByProjectId: {},
+    nextTurnWorkspaceByThreadId: state.nextTurnWorkspaceByThreadId as Record<
+      ThreadId,
+      NextTurnWorkspace
+    >,
     stickyModelSelectionByProvider: state.stickyModelSelectionByProvider,
     stickyActiveProvider: state.stickyActiveProvider,
   };

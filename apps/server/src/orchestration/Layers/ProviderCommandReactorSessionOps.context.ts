@@ -22,12 +22,18 @@ export function shouldRebuildProviderContextFromTranscript(input: {
   readonly activeSession: ProviderSession | undefined;
   readonly messageText: string;
   readonly attachments: ReadonlyArray<ChatAttachment>;
+  readonly workspaceCwd?: string;
 }): boolean {
   if (input.bootstrapThread) {
     return input.bootstrapThread.messages.length > 0;
   }
   if (input.activeSession) {
-    return false;
+    return (
+      input.workspaceCwd !== undefined &&
+      input.activeSession.cwd !== input.workspaceCwd &&
+      !FRESH_REPLAY_EXCLUDED_PROVIDERS.has(input.provider) &&
+      input.thread.messages.length > 1
+    );
   }
   if (FRESH_REPLAY_EXCLUDED_PROVIDERS.has(input.provider) && hasNativeHistory(input.thread)) {
     return false;

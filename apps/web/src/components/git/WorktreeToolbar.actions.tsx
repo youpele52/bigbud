@@ -9,6 +9,8 @@ export function WorktreeToolbarActions(props: {
   entry: WorktreeEntry;
   local: boolean;
   disabled: boolean;
+  switchDisabled?: boolean;
+  current?: boolean;
   onSelect: () => void;
   onDelete: () => void;
 }) {
@@ -42,8 +44,11 @@ export function WorktreeToolbarActions(props: {
     props.entry.bare || props.entry.locked !== null || props.entry.prunable !== null;
   return (
     <>
-      <MenuItem disabled={props.disabled || unavailable || !props.local} onClick={props.onSelect}>
-        Switch to worktree
+      <MenuItem
+        disabled={props.current || props.switchDisabled || unavailable || !props.local}
+        onClick={props.onSelect}
+      >
+        Switch
       </MenuItem>
       <MenuSeparator />
       <MenuItem onClick={() => void copy(props.entry.name)}>Copy worktree name</MenuItem>

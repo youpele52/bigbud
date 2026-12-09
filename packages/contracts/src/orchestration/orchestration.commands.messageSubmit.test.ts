@@ -17,6 +17,29 @@ const submission = {
   createdAt: "2026-09-11T00:00:00.000Z",
 };
 
+it("preserves the selected worktree across the direct-send RPC round trip", () => {
+  const nextTurnWorkspace = {
+    cwd: "/repo-dummy",
+    name: "repo-dummy",
+    branch: "dummy",
+    repository: "/repo/.git",
+    identity: "4:2",
+    executionTargetId: "local",
+  };
+  const decode = Schema.decodeUnknownSync(ClientOrchestrationCommand);
+  const command = decode({
+    ...submission,
+    type: "thread.turn.start",
+    message: { ...submission.message, role: "user", attachments: [] },
+    runtimeMode: "full-access",
+    interactionMode: "default",
+    nextTurnWorkspace,
+  });
+  const received = decode(Schema.encodeSync(ClientOrchestrationCommand)(command));
+  assert.equal(received.type, "thread.turn.start");
+  assert.deepStrictEqual(received.nextTurnWorkspace, nextTurnWorkspace);
+});
+
 it("accepts attachment-only submissions in client and normalized contracts", () => {
   const attachment = { type: "image", name: "image.png", mimeType: "image/png", sizeBytes: 1 };
   assert.doesNotThrow(() =>

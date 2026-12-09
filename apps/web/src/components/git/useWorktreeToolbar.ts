@@ -13,6 +13,7 @@ export function useWorktreeToolbar(props: {
   selectedPath?: string | null;
   executionTargetId?: string;
   disabled: boolean;
+  onView?: ((entry: WorktreeEntry & { identity: string }, repository: string) => void) | undefined;
   onSelect: (
     branch: string | null,
     worktreePath: string | null,
@@ -38,7 +39,8 @@ export function useWorktreeToolbar(props: {
     return inventory.refetch();
   };
   const select = async (entry: WorktreeEntry) => {
-    if (props.disabled) throw new Error("Stop the active session before switching worktrees.");
+    if (!props.onView && props.disabled)
+      throw new Error("Stop the active session before switching worktrees.");
     const latest = await inventory.refetch();
     const verified = latest.data?.entries.find((candidate) => candidate.path === entry.path);
     if (
@@ -52,6 +54,10 @@ export function useWorktreeToolbar(props: {
       verified.prunable !== null
     )
       throw new Error("Worktree changed. Refresh and select again.");
+    if (props.onView) {
+      props.onView({ ...verified, identity: verified.identity }, latest.data.repository);
+      return;
+    }
     await props.onSelect(
       verified.branch,
       verified.path === latest.data?.checkoutPath ? null : verified.path,
@@ -137,17 +143,6 @@ export function useWorktreeToolbar(props: {
       )
       .finally(() => setPending(false));
   };
-  const selectExistingWorktree = async (path: string) => {
-    const entry = inventory.data?.entries.find((candidate) => candidate.path === path);
-    if (!entry?.identity)
-      throw new Error("Worktree inventory is unavailable. Refresh and select again.");
-    setPending(true);
-    try {
-      await select(entry);
-    } finally {
-      setPending(false);
-    }
-  };
   const recheckOperation = async (operationId: string) => {
     const api = readNativeApi()?.worktrees;
     if (!api || !props.cwd) throw new Error("Worktree recovery is unavailable.");
@@ -181,7 +176,6 @@ export function useWorktreeToolbar(props: {
     refresh,
     submit,
     selectFromMenu,
-    selectExistingWorktree,
     showOperations,
     setShowOperations,
     operations,

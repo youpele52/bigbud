@@ -13,6 +13,9 @@ describe("BigbudLoader", () => {
     expect(markup).toContain("w-full");
     expect(markup).toContain("items-center");
     expect(markup).toContain("justify-center");
+    expect(markup).not.toContain("bg-background");
+    expect(markup).not.toContain("radial-gradient");
+    expect(markup).not.toContain("linear-gradient");
     expect(markup).toContain("animate-pulse-slow");
     expect(markup).toContain('aria-hidden="true"');
     expect(markup).not.toContain("bigbud-logo-title");

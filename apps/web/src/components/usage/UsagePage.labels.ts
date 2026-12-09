@@ -38,7 +38,9 @@ export function applyUsageDisplayLabels(
 
 export function resolveUsageProviderLabel(providerId: string): string {
   if (providerId === "unknown") return "Unattributed usage";
-  const displayName = PROVIDER_DISPLAY_NAMES[providerId as keyof typeof PROVIDER_DISPLAY_NAMES];
+  const displayProviderId = providerId === "claude" ? "claudeAgent" : providerId;
+  const displayName =
+    PROVIDER_DISPLAY_NAMES[displayProviderId as keyof typeof PROVIDER_DISPLAY_NAMES];
   return displayName ?? providerId;
 }
 

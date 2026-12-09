@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import path from "node:path";
+
 import { Encoding } from "effect";
 import { CheckpointRef, ProjectId, type ThreadId } from "@bigbud/contracts";
 import { BUILT_IN_CHATS_PROJECT_ID } from "@bigbud/contracts/constants/project.constant.ts";
@@ -19,6 +22,37 @@ function checkpointRefForThreadTurnWithPrefix(
 
 export function checkpointRefForThreadTurn(threadId: ThreadId, turnCount: number): CheckpointRef {
   return checkpointRefForThreadTurnWithPrefix(threadId, turnCount, CHECKPOINT_REFS_PREFIX);
+}
+
+export function workspaceCheckpointRefPrefix(threadId: ThreadId, cwd: string): string {
+  const workspaceKey = createHash("sha256").update(path.resolve(cwd)).digest("hex");
+  return `${CHECKPOINT_REFS_PREFIX}/${Encoding.encodeBase64Url(threadId)}/workspace/${workspaceKey}`;
+}
+
+export function workspaceCheckpointBaselineRef(threadId: ThreadId, cwd: string): CheckpointRef {
+  return CheckpointRef.makeUnsafe(`${workspaceCheckpointRefPrefix(threadId, cwd)}/baseline`);
+}
+
+export function workspaceCheckpointRefForThreadTurn(
+  threadId: ThreadId,
+  cwd: string,
+  turnCount: number,
+): CheckpointRef {
+  return CheckpointRef.makeUnsafe(
+    `${workspaceCheckpointRefPrefix(threadId, cwd)}/turn/${turnCount}`,
+  );
+}
+
+export function isWorkspaceCheckpointRef(checkpointRef: CheckpointRef): boolean {
+  return String(checkpointRef).includes("/workspace/");
+}
+
+export function isWorkspaceCheckpointRefForCwd(
+  threadId: ThreadId,
+  cwd: string,
+  checkpointRef: CheckpointRef,
+): boolean {
+  return String(checkpointRef).startsWith(`${workspaceCheckpointRefPrefix(threadId, cwd)}/`);
 }
 
 export function pathCheckpointRefForThreadPath(

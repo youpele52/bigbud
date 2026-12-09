@@ -1,4 +1,9 @@
 export const desktopIpcChannels = {
+  externalUsageGetEnabled: "desktop:external-usage-get-enabled",
+  externalUsageGetSummary: "desktop:external-usage-get-summary",
+  externalUsageSetEnabled: "desktop:external-usage-set-enabled",
+  externalUsageSetScanLease: "desktop:external-usage-set-scan-lease",
+  externalUsageProgress: "desktop:external-usage-progress",
   resourceAwarenessGet: "desktop:resource-awareness-get",
   resourceAwarenessAcknowledge: "desktop:resource-awareness-acknowledge",
   resourceAwarenessMutate: "desktop:resource-awareness-mutate",

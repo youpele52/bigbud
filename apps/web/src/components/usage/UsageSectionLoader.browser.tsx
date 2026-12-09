@@ -57,7 +57,9 @@ describe("Usage section loader", () => {
     const logo = loader.querySelector(".animate-pulse-slow")!.getBoundingClientRect();
     expect(logo.left + logo.width / 2).toBeCloseTo(bounds.left + bounds.width / 2, 0);
     expect(logo.top + logo.height / 2).toBeCloseTo(bounds.top + bounds.height / 2, 0);
-    const reservedHeight = loader.closest('[data-slot="card"]')!.getBoundingClientRect().height;
+    expect(loader.closest('[data-slot="card"]')).toBeNull();
+    expect(loader.className).not.toContain("bg-background");
+    const reservedHeight = bounds.height;
     await mounted.rerender(
       <UsageTokenUsageCard summary={summary} timeline={fillUsageTimeline(summary)} />,
     );

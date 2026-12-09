@@ -14,6 +14,7 @@ import { SourceProposedPlanReference } from "./orchestration.thread";
 import { ThreadTurnStartBootstrap } from "./orchestration.commands.client.bootstrap";
 import { PendingInteractionGate } from "./orchestration.pendingInteractionGate";
 import { MessageOriginSegment } from "./orchestration.messageOrigin";
+import { NextTurnWorkspace } from "../workspace/nextTurnWorkspace";
 
 /** Server-side form with normalized attachments. */
 export const ThreadMessageSubmitCommand = Schema.Struct({
@@ -40,6 +41,7 @@ export const ThreadMessageSubmitCommand = Schema.Struct({
   bootstrap: Schema.optional(ThreadTurnStartBootstrap),
   bootstrapSourceThreadId: Schema.optional(ThreadId),
   sourceProposedPlan: Schema.optional(SourceProposedPlanReference),
+  nextTurnWorkspace: Schema.optional(NextTurnWorkspace),
   /** Server-trusted provenance. The client command schema intentionally omits this field. */
   originSegments: Schema.optional(Schema.Array(MessageOriginSegment)),
   /**
@@ -78,6 +80,7 @@ export const ClientThreadMessageSubmitCommand = Schema.Struct({
   bootstrap: Schema.optional(ThreadTurnStartBootstrap),
   bootstrapSourceThreadId: Schema.optional(ThreadId),
   sourceProposedPlan: Schema.optional(SourceProposedPlanReference),
+  nextTurnWorkspace: Schema.optional(NextTurnWorkspace),
   delivery: Schema.Literals(["auto", "queue"]).pipe(
     Schema.withDecodingDefault(() => "auto" as const),
   ),

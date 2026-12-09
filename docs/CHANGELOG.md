@@ -4,11 +4,40 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 
 ## What's new?
 
+- **[Switch a chat between worktrees](#switch-chats-between-worktrees):** Choose the checkout a chat should use, and keep new work and queued prompts pointed at the right branch.
+- **[Move files between local and remote hosts](#drag-and-drop-files-between-local-and-remote-hosts):** Drag and drop files in either direction and follow transfers in one place.
+- **[See usage from local provider history](#review-usage-from-local-history):** With your consent, view token usage recorded in provider session files on this device.
 - **[Orchestrate work from a single thread](#orchestrate-work-from-a-single-thread):** Ask an agent to start, organize, and message chats across your projects, or hand work to another paired machine.
-- **[Move files between machines](#work-with-files-across-machines):** Transfer files between your computer and remote workspaces, follow their progress, and create or edit files in bigbud.
 - **[Search everything](#search-everything-from-one-place):** Find chats, projects, and files on your computer and connected servers with **Cmd/Ctrl+F** or **Cmd/Ctrl+P**.
 - **[Run bigbud on your server](#run-bigbud-on-your-own-linux-server):** Keep chats, terminals, and agents running on your VPS or virtual machine, even when your laptop is away.
 - **[Keep your terminals ready](#terminals-that-stay-where-you-left-them):** Switch between chats without losing your terminal view, see which terminals are running, and try the opt-in preview for keeping terminals across restarts.
+
+## v0.4.2 (9 December, 2026)
+
+### Switch Chats Between Worktrees
+
+- **Choose where a chat works:** Switch a chat between Git worktrees and branches. New messages and queued prompts use the selected checkout, while a turn already in progress stays with the checkout where it started.
+- **Keep Git changes with the right checkout:** Branch history, checkpoints, and rewind operations stay tied to the worktree where the work happened.
+
+### Drag and Drop Files Between Local and Remote Hosts
+
+- **Move files in either direction:** Drag files between remote workspaces and your Mac, including dropping remote files into Finder and local files into remote workspaces.
+- **See what was transferred:** Transfer history shows file sizes and paths, including the actual Finder destination if a file was renamed. Clear completed transfers from the panel without deleting the saved files.
+- **Keep transfers moving reliably:** Remote transfers better handle agent activity during file staging. If history needs updating after delivery, bigbud retries that update without copying the file again.
+
+### Sign In to SSH Hosts More Safely
+
+- **Verify the host before entering a password:** bigbud asks you to trust an SSH host key before it requests credentials.
+- **Get clearer sign-in prompts:** SSH password and verification dialogs are tidier, and new SSH connections handle workspace matching more reliably.
+
+### Review Usage From Local History
+
+- **See provider usage alongside bigbud usage:** The Usage page and panel can show token counts from local session files for supported providers.
+- **Choose to enable it:** bigbud asks before reading local session files. Message text is not saved or uploaded, and the view explains when some usage data could not be counted.
+
+### Find Recent Files and Folders Again
+
+- **Return to files you recently opened:** Use the Files panel to revisit recent files and folders. Recent folders are remembered per project, including their original location.
 
 ## v0.4.1 (4 December, 2026)
 

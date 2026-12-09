@@ -154,11 +154,9 @@ describe("file viewers follow the window material", () => {
         const pane = document.querySelector<HTMLElement>('[data-testid="viewer"]')!;
         pane.style.width = "360px";
         const overflow = page.getByRole("button", { name: "More file actions" });
-        await expect.element(overflow).toBeVisible();
-        expect(
-          page.getByRole("button", { name: "Forward" }).element().getBoundingClientRect().right,
-        ).toBeLessThanOrEqual(overflow.element().getBoundingClientRect().left);
-        expect(getComputedStyle(label).display).toBe("none");
+        if (kind === "notebook") await expect.element(overflow).not.toBeInTheDocument();
+        else await expect.element(overflow).toBeVisible();
+        await expect.poll(() => getComputedStyle(label).display).toBe("none");
         expect(getComputedStyle(raw.element().querySelector("svg")!).display).not.toBe("none");
         await raw.click();
         if (kind === "notebook")
@@ -166,11 +164,13 @@ describe("file viewers follow the window material", () => {
             NOTEBOOK,
           );
         await page.getByRole("button", { name: `View ${kind} preview` }).click();
-        await overflow.click();
-        await expect.element(page.getByRole("button", { name: "Recent files" })).toBeVisible();
+        if (kind !== "notebook") await overflow.click();
+        await expect
+          .element(page.getByRole("button", { name: "Recent files" }))
+          .not.toBeInTheDocument();
         pane.style.width = "600px";
         await expect.element(overflow).not.toBeInTheDocument();
-        expect(getComputedStyle(label).display).not.toBe("none");
+        await expect.poll(() => getComputedStyle(label).display).not.toBe("none");
       } finally {
         await mounted.unmount();
       }

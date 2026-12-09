@@ -1,3 +1,4 @@
+import { useComposerDraftStore } from "../../../stores/composer";
 import type { readNativeApi } from "../../../rpc/nativeApi";
 import { toastManager } from "../../ui/toast";
 
@@ -14,6 +15,7 @@ import {
   type PreparedComposerPrompt,
 } from "./ChatView.sendTurn.prepare";
 import type { UseOnSendInput } from "./ChatView.sendTurn.types";
+import { resolveNextTurnWorkspaceForSend } from "./ChatView.sendTurn.workspace";
 
 function restoreQueuedDraft(input: {
   readonly sendInput: UseOnSendInput;
@@ -63,6 +65,43 @@ export async function queueComposerTurn(input: {
   const { sendInput } = input;
   const thread = sendInput.activeThread;
   if (!thread) return;
+  const requestedWorkspace =
+    useComposerDraftStore.getState().nextTurnWorkspaceByThreadId[thread.id];
+  let nextTurnWorkspace = requestedWorkspace;
+  if (requestedWorkspace || thread.worktreePath) {
+    const resolution = await resolveNextTurnWorkspaceForSend({
+      ...(requestedWorkspace ? { selected: requestedWorkspace } : {}),
+      thread,
+      project: sendInput.activeProject ?? { cwd: null },
+      listInventory: (cwd, executionTargetId, selectedPath) => {
+        if (!input.api.worktrees) throw new Error("Worktree verification is unavailable.");
+        return input.api.worktrees.list({
+          cwd,
+          executionTargetId,
+          ...(selectedPath ? { selectedPath } : {}),
+        });
+      },
+    });
+    if (resolution.issue) {
+      toastManager.add({
+        type: "warning",
+        title: "Workspace not changed for this turn.",
+        description: resolution.issue,
+      });
+      return;
+    }
+    nextTurnWorkspace = resolution.workspace;
+    if (
+      resolution.recovered ||
+      (requestedWorkspace &&
+        resolution.workspace &&
+        (requestedWorkspace.branch !== resolution.workspace.branch ||
+          requestedWorkspace.name !== resolution.workspace.name))
+    )
+      useComposerDraftStore
+        .getState()
+        .setNextTurnWorkspace(thread.id, resolution.workspace ?? null);
+  }
   const prepared = await prepareComposerPrompt(input);
   if (!prepared) return;
   const replyTarget = sendInput.replyTarget;
@@ -72,6 +111,7 @@ export async function queueComposerTurn(input: {
     const attachments = await buildTurnAttachments(prepared.images, prepared.files);
     const result = await sendInput.submitQueuedComposerPrompt({
       text: prepared.outgoingMessageText,
+      ...(nextTurnWorkspace ? { nextTurnWorkspace } : {}),
       ...(attachments.length > 0 ? { attachments } : {}),
       ...(replyTarget ? { replyToMessageId: replyTarget.messageId } : {}),
       ...changedQueuedPromptSettings(sendInput, thread),

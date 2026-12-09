@@ -8,6 +8,7 @@ import {
   applyPreviewDirectoryNavigation,
   getRemovedEntryPaths,
   getParentDirectoryPath,
+  matchesDirectoryNavigationWorkspace,
   reconcilePreviewPathAfterDirectoryRefresh,
 } from "./FilesPanel.logic";
 import { renderFilesPanelTree } from "./FilesPanel.tree";
@@ -42,6 +43,48 @@ function renderRootTree(rootState: DirectoryState): string {
     </div>,
   );
 }
+
+describe("explicit directory navigation workspace matching", () => {
+  it("matches the requested root and execution target", () => {
+    expect(
+      matchesDirectoryNavigationWorkspace(
+        {
+          workspaceRootOverride: "/repo/",
+          workspaceExecutionTargetIdOverride: "ssh:dev",
+        },
+        "/repo",
+        "ssh:dev",
+      ),
+    ).toBe(true);
+    expect(
+      matchesDirectoryNavigationWorkspace(
+        {
+          workspaceRootOverride: "/repo",
+          workspaceExecutionTargetIdOverride: "ssh:other",
+        },
+        "/repo",
+        "ssh:dev",
+      ),
+    ).toBe(false);
+    expect(
+      matchesDirectoryNavigationWorkspace(
+        { workspaceRootOverride: "/other", workspaceExecutionTargetIdOverride: null },
+        "/repo",
+        "ssh:dev",
+      ),
+    ).toBe(false);
+  });
+
+  it("treats an omitted target as the current target for a matching root", () => {
+    expect(
+      matchesDirectoryNavigationWorkspace(
+        { workspaceRootOverride: "/repo", workspaceExecutionTargetIdOverride: null },
+        "/repo",
+        "ssh:dev",
+      ),
+    ).toBe(true);
+  });
+});
 
 describe("FilesPanel root loading behavior", () => {
   it("keeps cached root entries visible during background refresh", () => {

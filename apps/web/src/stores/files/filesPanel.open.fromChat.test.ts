@@ -276,6 +276,22 @@ describe("openPathFromChat", () => {
     });
   });
 
+  it("distinguishes confirmed non-entries from unavailable workspace listings", async () => {
+    mocks.listDirectory.mockResolvedValue({ entries: [] });
+    await expect(
+      resolvePathKindFromWorkspace("/repo/missing", "/repo", "local", "file", {
+        requireMatch: true,
+      }),
+    ).resolves.toBe("missing");
+
+    mocks.listDirectory.mockRejectedValue(new Error("Permission denied"));
+    await expect(
+      resolvePathKindFromWorkspace("/repo/settings", "/repo", "local", "file", {
+        requireMatch: true,
+      }),
+    ).resolves.toBeUndefined();
+  });
+
   it("routes relative slash-terminated folder paths within their workspace", async () => {
     resetFilesPanelState();
 

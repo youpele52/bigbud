@@ -51,7 +51,13 @@ function UsageOverviewStat({
  * Totals and favourites in one 2×2 card, shared by the usage page and side panel. Sized by its
  * own width (container query) so a narrow panel stacks to one column whatever the window size.
  */
-export function UsageOverviewCard({ summary }: { readonly summary: ServerUsageSummaryResult }) {
+export function UsageOverviewCard({
+  summary,
+  showStreak = true,
+}: {
+  readonly summary: ServerUsageSummaryResult;
+  readonly showStreak?: boolean;
+}) {
   return (
     <Card className="@container py-2">
       <div className="grid grid-cols-1 @sm:grid-cols-2" data-slot="usage-overview-grid">
@@ -72,11 +78,13 @@ export function UsageOverviewCard({ summary }: { readonly summary: ServerUsageSu
           label="Top model"
           value={summary.favoriteModel?.label ?? "None"}
         />
-        <UsageOverviewStat
-          icon={FlameIcon}
-          label="Streak"
-          value={`${summary.streakDays} ${summary.streakDays === 1 ? "day" : "days"}`}
-        />
+        {showStreak ? (
+          <UsageOverviewStat
+            icon={FlameIcon}
+            label="Streak"
+            value={`${summary.streakDays} ${summary.streakDays === 1 ? "day" : "days"}`}
+          />
+        ) : null}
       </div>
     </Card>
   );
