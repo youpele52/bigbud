@@ -1,8 +1,8 @@
 import type { ThreadId } from "@bigbud/contracts";
 import { useCallback, type ReactNode } from "react";
 
-import { StatusBanner } from "../common/StatusBanner";
 import BranchToolbarProjectMenu from "./BranchToolbarProjectMenu";
+import { BranchToolbarInventoryNotices } from "./BranchToolbarInventoryNotices";
 
 import { newCommandId } from "../../lib/utils";
 import { dispatchCommandWithOutcomeRecovery } from "../../lib/orchestrationCommandRecovery";
@@ -24,6 +24,7 @@ import type { WorktreeBinding } from "@bigbud/contracts/workspace/worktreeBindin
 import { persistWorktreeDraftSelection } from "./WorktreeDraftSelection";
 import { WorktreeOperationsDialog } from "./WorktreeOperationsDialog";
 import { BranchToolbarPanelLayout, GitPanelRepositoryLabel } from "./BranchToolbar.panel";
+import { useRepairStaleWorkspace } from "./useRepairStaleWorkspace";
 
 interface BranchToolbarProps {
   threadId: ThreadId;
@@ -231,6 +232,15 @@ export default function BranchToolbar({
     onSelect: setThreadBranch,
   });
 
+  useRepairStaleWorkspace({
+    threadId,
+    activeThreadId,
+    selected: viewed,
+    legacyPath: activeWorktreePath,
+    binding: serverThread?.worktreeBinding,
+    inventory: worktrees.inventory.data,
+  });
+
   if (!activeThreadId) {
     return panelSync !== undefined ? (
       <BranchToolbarPanelLayout
@@ -332,59 +342,16 @@ export default function BranchToolbar({
           onSubmit={worktrees.submit}
         />
       )}
-      {worktrees.inventory.data?.issues?.length ? (
-        <StatusBanner
-          dismissalKey={["worktree", threadId, workspaceTargetId, branchCwd, "inventory-issues"]}
-          variant="warning"
-          className="col-span-3"
-          dismissLabel="Dismiss workspace inventory warnings"
-          description={
-            <ul>
-              {worktrees.inventory.data.issues.map((issue) => (
-                <li key={issue}>{issue}</li>
-              ))}
-            </ul>
-          }
-        />
-      ) : null}
-      {panelSync !== undefined &&
-        isGitRepo &&
-        !activeWorktreePath &&
-        !worktrees.inventory.data &&
-        worktrees.inventory.error && (
-          <StatusBanner
-            dismissalKey={[
-              "worktree",
-              threadId,
-              workspaceTargetId,
-              branchCwd,
-              "inventory-unavailable",
-            ]}
-            variant="warning"
-            dismissLabel="Dismiss worktree inventory warning"
-            description="Worktree inventory is unavailable. Git changes and history remain accessible."
-          />
-        )}
-      {activeWorktreePath && worktrees.inventory.error && (
-        <StatusBanner
-          dismissalKey={[
-            "worktree",
-            threadId,
-            workspaceTargetId,
-            activeWorktreePath,
-            "inspection-error",
-          ]}
-          variant="error"
-          className="col-span-3"
-          dismissLabel="Dismiss workspace inspection error"
-          description={
-            <>
-              Could not inspect the saved workspace. Its path may be missing or unsupported; history
-              was not changed. {String(worktrees.inventory.error)}
-            </>
-          }
-        />
-      )}
+      <BranchToolbarInventoryNotices
+        threadId={threadId}
+        targetId={workspaceTargetId}
+        cwd={branchCwd}
+        inventory={worktrees.inventory.data}
+        inventoryError={worktrees.inventory.error}
+        panel={panelSync !== undefined}
+        isGitRepo={isGitRepo}
+        activeWorktreePath={activeWorktreePath}
+      />
       {worktrees.showOperations && (
         <WorktreeOperationsDialog
           operations={worktrees.operations.data}

@@ -45,13 +45,20 @@ export const prepareTurnWorkspaceDispatch = Effect.fn("prepareTurnWorkspaceDispa
     const previous = input.services.lastDispatchedWorkspace
       ? yield* input.services.lastDispatchedWorkspace.get(input.request.threadId)
       : null;
-    const priorWorkspace = previous ?? defaultWorkspace;
+    const priorWorkspace =
+      previous ??
+      dispatchWorkspace?.fallbackFrom ??
+      defaultWorkspace ??
+      input.request.nextTurnWorkspace;
     return {
       dispatchWorkspace,
       workspaceChanged:
         dispatchWorkspace !== null &&
-        priorWorkspace !== null &&
-        dispatchWorkspace.cwd !== priorWorkspace.cwd,
+        ((priorWorkspace !== null && priorWorkspace !== undefined
+          ? dispatchWorkspace.cwd !== priorWorkspace.cwd
+          : false) ||
+          (input.activeSession?.cwd !== undefined &&
+            input.activeSession.cwd !== dispatchWorkspace.cwd)),
       workspaceNotice: nextTurnWorkspaceContext(priorWorkspace, dispatchWorkspace),
     };
   },
@@ -61,7 +68,7 @@ export const verifyTurnWorkspaceBeforeDispatch = Effect.fn("verifyTurnWorkspaceB
   function* (input: {
     readonly services: SessionOpServices;
     readonly thread: OrchestrationThread;
-    readonly selected: NextTurnWorkspace;
+    readonly selected: NextTurnWorkspace | undefined;
     readonly expected: NextTurnWorkspace;
   }) {
     const latestThread = yield* input.services.resolveThread(input.thread.id);

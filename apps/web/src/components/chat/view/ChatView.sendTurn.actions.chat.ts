@@ -26,7 +26,7 @@ import { handleChatSendFailure } from "./ChatView.sendTurn.chat.failure";
 import { preservePendingEnvMode } from "../../../lib/threadMaterialization.envMode";
 import { ensureCopilotRuntimeForChat } from "../provider/copilotRuntime.guard";
 import { useComposerDraftStore } from "../../../stores/composer";
-import { nextTurnWorkspaceSendIssue } from "./ChatView.sendTurn.workspace";
+import { resolveNextTurnWorkspaceForSend } from "./ChatView.sendTurn.workspace";
 import { toastManager } from "../../ui/toast";
 
 interface SendTurnActionInput {
@@ -58,22 +58,14 @@ export async function sendChatTurn({
     shouldAutoScrollRef,
   } = input;
   if (!thread) return;
-  const nextTurnWorkspace = useComposerDraftStore.getState().nextTurnWorkspaceByThreadId[thread.id];
-  if (nextTurnWorkspace && !project) {
-    toastManager.add({
-      type: "warning",
-      title: "Workspace not changed for this turn.",
-      description: "Open the chat's project before sending to a selected worktree.",
-    });
-    return;
-  }
-  if (nextTurnWorkspace) {
-    const activeProject = project;
-    if (!activeProject) return;
-    const issue = await nextTurnWorkspaceSendIssue({
-      selected: nextTurnWorkspace,
+  const requestedWorkspace =
+    useComposerDraftStore.getState().nextTurnWorkspaceByThreadId[thread.id];
+  let nextTurnWorkspace = requestedWorkspace;
+  if (requestedWorkspace || thread.worktreePath) {
+    const issue = await resolveNextTurnWorkspaceForSend({
+      ...(requestedWorkspace ? { selected: requestedWorkspace } : {}),
       thread,
-      project: activeProject,
+      project: project ?? { cwd: null },
       listInventory: (cwd, executionTargetId, selectedPath) => {
         if (!api.worktrees) throw new Error("Worktree verification is unavailable.");
         return api.worktrees.list({
@@ -83,14 +75,23 @@ export async function sendChatTurn({
         });
       },
     });
-    if (issue) {
+    if (issue.issue) {
       toastManager.add({
         type: "warning",
         title: "Workspace not changed for this turn.",
-        description: issue,
+        description: issue.issue,
       });
       return;
     }
+    nextTurnWorkspace = issue.workspace;
+    if (
+      issue.recovered ||
+      (requestedWorkspace &&
+        issue.workspace &&
+        (requestedWorkspace.branch !== issue.workspace.branch ||
+          requestedWorkspace.name !== issue.workspace.name))
+    )
+      useComposerDraftStore.getState().setNextTurnWorkspace(thread.id, issue.workspace ?? null);
   }
   if (selectedModelSelection.provider === "copilot" && !(await ensureCopilotRuntimeForChat(api)))
     return;
