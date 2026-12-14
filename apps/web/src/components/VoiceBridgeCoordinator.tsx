@@ -2,6 +2,11 @@ import { useEffect } from "react";
 import { useServerKeybindings } from "../rpc/serverState";
 
 import { useVoiceStore } from "../stores/voice/voice.store";
+import {
+  observeVoiceReadbackEvents,
+  setVoiceReadbackObserver,
+  stopVoiceReadback,
+} from "./voice/voiceReadback";
 import { VoiceSetupDialog } from "./voice/VoiceSetupDialog";
 import { canOpenVoiceSettings, canUseLocalVoiceInRenderer } from "./voice/voiceAvailability";
 
@@ -24,6 +29,38 @@ export function VoiceBridgeCoordinator() {
   const applyEvent = useVoiceStore((store) => store.applyEvent);
   const setAvailable = useVoiceStore((store) => store.setAvailable);
   const setState = useVoiceStore((store) => store.setState);
+
+  useEffect(() => {
+    if (!canUseLocalVoiceInRenderer()) return;
+    const unsubscribe = setVoiceReadbackObserver(observeVoiceReadbackEvents);
+    const stopOnDeviceChange = () => stopVoiceReadback();
+    navigator.mediaDevices?.addEventListener?.("devicechange", stopOnDeviceChange);
+    const stopWhenUnfocused = () => {
+      if (document.hidden || !document.hasFocus()) stopVoiceReadback();
+    };
+    window.addEventListener("blur", stopWhenUnfocused);
+    document.addEventListener("visibilitychange", stopWhenUnfocused);
+    const allowed = (state: ReturnType<typeof useVoiceStore.getState>["state"]) =>
+      Boolean(
+        state?.preferences.enabled &&
+        !state.preferences.paused &&
+        state.readback?.enabled &&
+        state.readback.acknowledged,
+      );
+    const unsubscribeState = useVoiceStore.subscribe((store, previousStore) => {
+      const state = store.state;
+      const previousState = previousStore.state;
+      const startedDictation = state?.status !== "idle" && previousState?.status === "idle";
+      if ((allowed(previousState) && !allowed(state)) || startedDictation) stopVoiceReadback();
+    });
+    return () => {
+      unsubscribeState();
+      navigator.mediaDevices?.removeEventListener?.("devicechange", stopOnDeviceChange);
+      window.removeEventListener("blur", stopWhenUnfocused);
+      document.removeEventListener("visibilitychange", stopWhenUnfocused);
+      unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     const bridge = canUseLocalVoiceInRenderer() ? window.desktopBridge?.voice : undefined;

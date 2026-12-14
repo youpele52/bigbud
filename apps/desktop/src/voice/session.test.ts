@@ -9,7 +9,7 @@ vi.mock("electron", () => ({
   BrowserWindow: { getFocusedWindow: () => null },
   Notification: { isSupported: () => false },
 }));
-function fixture() {
+function fixture(silence?: () => Promise<void>) {
   const state = initialState({ ...defaults, enabled: true, model: "whisper" });
   state.models = ["speech-detector", "whisper"].map((id) => ({
     id,
@@ -30,6 +30,8 @@ function fixture() {
     vi.fn(),
     vi.fn(),
     vi.fn(),
+    undefined,
+    silence,
   );
   const deliver = vi.fn();
   const owner = Object.assign(new EventEmitter(), {
@@ -39,6 +41,40 @@ function fixture() {
   return { state, sessions, worker, owner, deliver };
 }
 describe("voice sessions", () => {
+  it("rejects dictation when only readback is enabled", async () => {
+    const { sessions, state, owner, worker } = fixture();
+    state.preferences.dictationEnabled = false;
+    await expect(sessions.start(owner, "one")).rejects.toThrow("dictation");
+    expect(worker.send).not.toHaveBeenCalled();
+  });
+  it("does not open the microphone if playback shutdown fails", async () => {
+    const { sessions, state, owner, worker } = fixture(async () => {
+      throw new Error("still playing");
+    });
+    await expect(sessions.start(owner, "one")).rejects.toThrow("still playing");
+    expect(state.status).toBe("idle");
+    expect(worker.send).not.toHaveBeenCalled();
+  });
+  it("honors a release while waiting for silence", async () => {
+    let release!: () => void;
+    const barrier = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { sessions, owner, worker } = fixture(() => barrier);
+    const start = sessions.start(owner, "one", false, false, {
+      token: "k",
+      hold: true,
+      valid: () => true,
+      confirm: vi.fn(),
+    });
+    sessions.endGesture("k", false);
+    release();
+    await start;
+    expect(worker.send).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: "start" }),
+      expect.anything(),
+    );
+  });
   it("requires a fresh physical confirmation per hold challenge and stops only the right hold", async () => {
     const { sessions, state, owner, worker } = fixture();
     let answer: (() => void) | undefined;

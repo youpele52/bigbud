@@ -16,10 +16,12 @@ import {
 import { createHash, randomUUID } from "node:crypto";
 import { join, isAbsolute } from "node:path";
 import { homedir } from "node:os";
-import type { VoicePreferences, VoiceState } from "@bigbud/contracts/voice";
+import type { ReadbackPreferences, VoicePreferences, VoiceState } from "@bigbud/contracts/voice";
+import { defaultReadback, parseReadbackPreferences } from "./preferences.readback";
 
 export const defaults: VoicePreferences = {
   enabled: false,
+  dictationEnabled: true,
   paused: false,
   global: true,
   shortcut: "Alt+V",
@@ -88,7 +90,7 @@ export function initialState(preferences: VoicePreferences): VoiceState {
   };
 }
 
-type FileStatus = "absent" | "v1" | "v2" | "unsupported" | "malformed";
+type FileStatus = "absent" | "v1" | "v2" | "v3" | "unsupported" | "malformed";
 
 export class VoiceSettings {
   readonly file: string;
@@ -96,6 +98,7 @@ export class VoiceSettings {
   roots: string[] = [];
   forgotten: string[] = [];
   preferences: VoicePreferences;
+  readback: ReadbackPreferences = { ...defaultReadback };
   fileStatus: FileStatus = "absent";
   settingsReadOnly = false;
   private sourceIdentity: string | null = null;
@@ -119,17 +122,23 @@ export class VoiceSettings {
       if (!saved || typeof saved !== "object" || Array.isArray(saved)) throw new Error();
       if (
         Object.keys(saved).some(
-          (key) => !["version", "preferences", "roots", "forgotten"].includes(key),
+          (key) => !["version", "preferences", "roots", "forgotten", "readback"].includes(key),
         )
       )
         throw new Error("Unknown voice settings field");
-      if (saved.version !== 1 && saved.version !== 2) {
+      if (saved.version !== 1 && saved.version !== 2 && saved.version !== 3) {
         this.fileStatus = "unsupported";
         this.settingsReadOnly = true;
         return;
       }
-      if (saved.version === 2 && !saved.preferences?.activation) throw new Error();
+      if (saved.version >= 2 && !saved.preferences?.activation) throw new Error();
+      if (saved.version !== 3 && Object.hasOwn(saved, "readback")) throw new Error();
+      if (saved.version === 3 && !Object.hasOwn(saved, "readback")) throw new Error();
       const preferences = parsePreferences(saved.preferences);
+      const readback =
+        saved.version === 3
+          ? { ...defaultReadback, ...parseReadbackPreferences(saved.readback) }
+          : { ...defaultReadback };
       if (
         (saved.roots !== undefined &&
           (!Array.isArray(saved.roots) ||
@@ -141,7 +150,8 @@ export class VoiceSettings {
             !saved.forgotten.every(validId)))
       )
         throw new Error("Invalid voice settings metadata");
-      this.fileStatus = saved.version === 1 ? "v1" : "v2";
+      this.fileStatus = saved.version === 1 ? "v1" : saved.version === 2 ? "v2" : "v3";
+      this.readback = readback;
       this.preferences = {
         ...this.preferences,
         ...preferences,
@@ -159,7 +169,10 @@ export class VoiceSettings {
   }
 
   get activationAcknowledged() {
-    return this.fileStatus === "v2" && this.preferences.activationAcknowledged === true;
+    return (
+      (this.fileStatus === "v2" || this.fileStatus === "v3") &&
+      this.preferences.activationAcknowledged === true
+    );
   }
 
   get activationMigrationPending() {
@@ -177,9 +190,15 @@ export class VoiceSettings {
     return source;
   }
 
-  save(preferences: VoicePreferences, roots = this.roots, forgotten = this.forgotten) {
+  save(
+    preferences: VoicePreferences,
+    roots = this.roots,
+    forgotten = this.forgotten,
+    readback: ReadbackPreferences = this.readback,
+  ) {
     const source = this.checkedSource();
     const next = { ...preferences, activation: preferences.activation ?? "hold" };
+    const nextReadback = { ...defaultReadback, ...parseReadbackPreferences(readback) };
     if (next.activation !== "hold" && next.activation !== "toggle")
       throw new Error("Invalid voice activation mode");
     mkdirSync(this.directory, { recursive: true, mode: 0o700 });
@@ -195,7 +214,9 @@ export class VoiceSettings {
     }
     const temp = `${this.file}.${randomUUID()}.tmp`;
     const displaced = `${this.file}.${randomUUID()}.conflict`;
-    const bytes = Buffer.from(JSON.stringify({ version: 2, preferences: next, roots, forgotten }));
+    const bytes = Buffer.from(
+      JSON.stringify({ version: 3, preferences: next, roots, forgotten, readback: nextReadback }),
+    );
     writeFileSync(temp, bytes, { flag: "wx", mode: 0o600 });
     try {
       this.beforeReplace?.();
@@ -225,8 +246,9 @@ export class VoiceSettings {
       throw error;
     }
     this.sourceIdentity = identity(bytes);
-    this.fileStatus = "v2";
+    this.fileStatus = "v3";
     this.preferences = next;
+    this.readback = nextReadback;
     this.roots = roots;
     this.forgotten = forgotten;
   }
@@ -236,6 +258,7 @@ export class VoiceSettings {
     const {
       activation: _activation,
       activationAcknowledged: _acknowledged,
+      dictationEnabled: _dictationEnabled,
       ...preferences
     } = this.preferences;
     const exportPath = join(this.directory, "voice.json.v1-disabled");

@@ -3,6 +3,7 @@ import type { VoiceState } from "@bigbud/contracts/voice";
 export type VoiceSetupReason =
   | "state-unavailable"
   | "disabled"
+  | "dictation-disabled"
   | "paused"
   | "model-not-selected"
   | "model-unavailable"
@@ -12,6 +13,8 @@ export type VoiceSetupReason =
 
 export function voiceSetupReason(state: VoiceState | null): VoiceSetupReason | null {
   if (!state) return "state-unavailable";
+  if (!state.preferences.enabled) return "disabled";
+  if (state.preferences.dictationEnabled === false) return "dictation-disabled";
   const modelId = state.preferences.model;
   if (!modelId) return "model-not-selected";
   const model = state.models.find((entry) => entry.id === modelId);
@@ -22,7 +25,6 @@ export function voiceSetupReason(state: VoiceState | null): VoiceSetupReason | n
   }
   if (/denied|blocked|unavailable/i.test(state.microphone)) return "microphone-denied";
   if (state.preferences.paused) return "paused";
-  if (!state.preferences.enabled) return "disabled";
   return null;
 }
 

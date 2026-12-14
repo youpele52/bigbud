@@ -26,21 +26,24 @@ function childProcess() {
   );
   spawn.mockReturnValueOnce(child);
   const emit = (message: object) => child.stdout.write(encodeVoiceFrame(message));
-  const ready = (epoch: string) =>
+  const ready = (
+    epoch: string,
+    capabilities = ["scan", "verify", "dictation", "cleanup", "hold-lease"],
+  ) =>
     emit({
       type: "ready",
       version: 1,
       maxBytes: maxVoiceFrameBytes,
-      capabilities: ["scan", "verify", "dictation", "cleanup", "hold-lease"],
+      capabilities,
       epoch,
       sequence: 0,
     });
   return { child, emit, ready, requests };
 }
-function fixture() {
+function fixture(mode: "audio" | "shortcuts" | "tts" = "audio") {
   const receive = vi.fn(),
     fail = vi.fn();
-  const worker = new VoiceWorker("voice-helper", tmpdir(), receive, fail);
+  const worker = new VoiceWorker("voice-helper", tmpdir(), receive, fail, mode);
   return { worker, receive, fail };
 }
 
@@ -69,6 +72,33 @@ it.each([
   expect(receive).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: "catalog" }));
   worker.close();
   second.child.emit("close");
+});
+
+it("launches the TTS mode with its exact capability handshake", async () => {
+  const { worker } = fixture("tts");
+  const process = childProcess();
+  const pending = worker.send({ type: "voices" });
+  expect(spawn).toHaveBeenCalledWith(
+    "voice-helper",
+    ["--tts"],
+    expect.objectContaining({ cwd: expect.any(String) }),
+  );
+  expect(process.requests[0]).toMatchObject({ type: "hello", version: 1 });
+  process.ready("tts-epoch", ["tts"]);
+  await pending;
+  expect(process.requests.at(-1)).toEqual({ type: "voices" });
+  worker.close();
+  process.child.emit("close");
+});
+
+it("rejects TTS handshakes with extra or missing capabilities", async () => {
+  const { worker } = fixture("tts");
+  const process = childProcess();
+  const pending = worker.send({ type: "voices" });
+  process.ready("tts-epoch", ["tts", "dictation"]);
+  await expect(pending).rejects.toThrow();
+  expect(process.requests).toHaveLength(1);
+  process.child.emit("close");
 });
 
 it("rejects incompatible handshakes before dispatch", async () => {

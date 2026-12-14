@@ -38,6 +38,8 @@ import { createAsyncOperationQueue } from "./-__root.recovery.serial";
 import { subscribeAppTerminalState, trackTerminalServerRun } from "./-__root.terminal-events";
 import { TerminalLimitDialog } from "../components/terminal/TerminalLimitDialog";
 import { emitTerminalWorkActivity } from "../notifications/terminalWorkEvents";
+import { createVoiceReadbackDelivery } from "./-__root.logic.voiceReadback";
+import { stopVoiceReadback } from "../components/voice/voiceReadback";
 import {
   resolveStartupRouteIntent,
   requireStartupBootstrap,
@@ -93,6 +95,10 @@ export function EventRouter({ ownedThreadId }: { ownedThreadId?: ThreadId } = {}
   const readThinkingStreamingEnabled = useEffectEvent(() => serverSettings.enableThinkingStreaming);
   const readOwnedThreadId = useEffectEvent(() => ownedThreadId ?? null);
   const ownsThread = ownedThreadId !== undefined;
+
+  useEffect(() => {
+    stopVoiceReadback();
+  }, [ownedThreadId, pathname]);
 
   const handleWelcome = useEffectEvent((payload: ServerLifecycleWelcomePayload | null) => {
     if (!payload) return;
@@ -225,6 +231,7 @@ export function EventRouter({ ownedThreadId }: { ownedThreadId?: ThreadId } = {}
     });
     const deliveryApplicationQueue = createAsyncOperationQueue();
     const organizationNotifications = createOrganizationNotifications();
+    const voiceDelivery = createVoiceReadbackDelivery();
 
     let selectedThreadId: ThreadId | null = readOwnedThreadId();
     const deliveryBaselineAbort = new AbortController();
@@ -249,6 +256,7 @@ export function EventRouter({ ownedThreadId }: { ownedThreadId?: ThreadId } = {}
             if (disposed) return;
             if (item.type === "lifecycle") {
               setOrchestrationDeliveryLifecycle(item);
+              voiceDelivery.setLive(item.state === "live");
               // Toasts are armed only once replay has finished on this connection.
               if (item.state === "live")
                 organizationNotifications.arm(eventRecovery.getAppliedSequence());
@@ -259,6 +267,7 @@ export function EventRouter({ ownedThreadId }: { ownedThreadId?: ThreadId } = {}
               return;
             }
             if (item.type === "recovery") {
+              voiceDelivery.setLive(false);
               organizationNotifications.disarm();
               selectedThreadId = ownsThread
                 ? readOwnedThreadId()
@@ -277,13 +286,26 @@ export function EventRouter({ ownedThreadId }: { ownedThreadId?: ThreadId } = {}
               });
               return;
             }
+            const liveDelivery = voiceDelivery.isLive(
+              item.events[0]?.sequence,
+              eventRecovery.classifyDomainEvent,
+            );
             await routeOrchestrationDeliveryBatch({
               batch: item,
               classify: eventRecovery.classifyDomainEvent,
-              recover: fallbackToBoundedRecovery,
+              recover: () => voiceDelivery.recover(fallbackToBoundedRecovery),
               apply: async (events) => {
                 const previousSequence = eventRecovery.getAppliedSequence();
                 await eventRecovery.applyEventBatch(events, { disposed: () => disposed });
+                voiceDelivery.publish({
+                  events,
+                  previousSequence,
+                  appliedThrough: eventRecovery.getAppliedSequence(),
+                  live: liveDelivery && !disposed,
+                  ownsThread,
+                  ownedThreadId: readOwnedThreadId(),
+                  pathname: readPathname(),
+                });
                 if (!disposed && !ownsThread) {
                   organizationNotifications.add(
                     events.filter((event) => event.sequence > previousSequence),
@@ -323,6 +345,7 @@ export function EventRouter({ ownedThreadId }: { ownedThreadId?: ThreadId } = {}
     });
     return () => {
       disposed = true;
+      voiceDelivery.stop();
       organizationNotifications.dispose();
       deliveryBaselineAbort.abort();
       disposedRef.current = true;

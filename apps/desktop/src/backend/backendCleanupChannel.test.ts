@@ -11,11 +11,12 @@ function fakeChildPipe() {
     read() {},
     write(chunk, _encoding, callback) {
       const request = JSON.parse(String(chunk)) as { requestId: string; operation: string };
-      if (request.operation !== "cleanup") {
+      if (!["cleanup", "summary"].includes(request.operation)) {
         callback(new Error("Unexpected fake operation"));
         return;
       }
-      this.push(`${JSON.stringify({ requestId: request.requestId, ok: true, value: [3] })}\n`);
+      const value = request.operation === "summary" ? "A concise recap." : [3];
+      this.push(`${JSON.stringify({ requestId: request.requestId, ok: true, value })}\n`);
       callback();
     },
   });
@@ -51,7 +52,7 @@ describe("backend cleanup inherited channel", () => {
     attachBackendCleanupChannel(childPipe);
     const pending = requestBackendCleanupChannel("destination", {});
     childPipe.push(
-      `${JSON.stringify({ requestId: "large", ok: true, value: "x".repeat(1_100) })}\n`,
+      `${JSON.stringify({ requestId: "large", ok: true, value: "x".repeat(4_100) })}\n`,
     );
     await expect(pending).rejects.toThrow("Private cleanup channel unavailable");
     childPipe.destroy();

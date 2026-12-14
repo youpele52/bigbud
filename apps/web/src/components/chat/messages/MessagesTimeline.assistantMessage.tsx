@@ -17,6 +17,7 @@ import { terminalFontFamilyFromSettings } from "../../terminal/terminalTypograph
 import { cn } from "~/lib/utils";
 import { deriveAutomationAssistantDisplayState } from "~/lib/automation";
 import type { MarkdownAnchorClick } from "../../common/BaseMarkdown";
+import { MessageReadbackControls } from "../../voice/MessageReadbackControls";
 
 import { formatMessageMeta } from "./MessagesTimeline.assistantMessage.meta";
 import { MessagesTimelineAutomationRequest } from "./MessagesTimeline.automationRequest";
@@ -216,6 +217,7 @@ export function AssistantMessageBody({
               <MessageBranchButton onClick={() => onBranchThread(row.message.id)} />
             ) : null}
             {row.showAssistantCopyButton ? <OlderTurnWorkLogButton message={row.message} /> : null}
+            <MessageReadbackControls message={row.message} />
             <p className="min-w-0 max-w-full break-words text-[10px] text-muted-foreground/30">
               <AssistantMessageMeta
                 createdAt={row.message.createdAt}

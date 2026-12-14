@@ -191,6 +191,53 @@ describe("stateless voice cleanup", () => {
     expect(request).not.toHaveBeenCalled();
     adapter.close();
   });
+  it("generates a bounded plain-text summary only through verified local Ollama", async () => {
+    const { adapter, runtime, request, chat } = fixture();
+    runtime.answer = "The change is ready, with one caveat.";
+    await expect(adapter.requestSummary("Final reply", new AbortController().signal)).resolves.toBe(
+      runtime.answer,
+    );
+    const body = chat.mock.calls[0]![0];
+    expect(body).toMatchObject({ model: "fixture:latest", stream: false });
+    expect(body.tools).toBeUndefined();
+    expect(body.messages[1].content).toBe(JSON.stringify({ reply: "Final reply" }));
+    expect(body.messages[0].content).toContain("1–3 short, friendly sentences");
+    await expect(
+      adapter.requestSummary("x".repeat(32 * 1024 + 1), new AbortController().signal),
+    ).rejects.toThrow();
+    expect(request).toHaveBeenCalledTimes(5);
+    adapter.close();
+  });
+
+  it("rejects remote routing, stale identity and oversized summary output", async () => {
+    const { adapter, snapshots, settings, runtime, request, chat } = fixture();
+    runtime.answer = "x".repeat(601);
+    await expect(adapter.requestSummary("reply", new AbortController().signal)).rejects.toThrow();
+    expect(chat).toHaveBeenCalledOnce();
+    runtime.answer = "answer";
+    runtime.remote = true;
+    await expect(adapter.requestSummary("reply", new AbortController().signal)).rejects.toThrow();
+    expect(chat).toHaveBeenCalledOnce();
+    runtime.remote = false;
+    request.mockImplementation(async (url) => {
+      if (String(url).endsWith("/api/tags"))
+        return Response.json({ models: [{ name: "fixture:latest", digest: runtime.digest }] });
+      if (String(url).endsWith("/api/show"))
+        return Response.json({ model_info: {}, capabilities: ["completion"] });
+      if (String(url).endsWith("/api/chat")) {
+        snapshots.accept({ ...settings, textGenerationModelSelection: null });
+        return Response.json({
+          model: "fixture:latest",
+          done: true,
+          message: { content: "late result" },
+        });
+      }
+      throw new Error("Unexpected request");
+    });
+    await expect(adapter.requestSummary("reply", new AbortController().signal)).rejects.toThrow();
+    adapter.close();
+  });
+
   it.each([
     '{"dropIds":[999]}',
     '{"dropIds":[0,0]}',

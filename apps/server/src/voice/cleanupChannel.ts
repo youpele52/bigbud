@@ -5,9 +5,10 @@ import { ServerConfig } from "../startup/config.ts";
 import { ServerSettingsService } from "../ws/serverSettings.ts";
 import { createVoiceCleanupAdapter } from "./cleanupAdapter.ts";
 
-const MAX_FRAME_BYTES = 12 * 1024;
-const MAX_RESPONSE_BYTES = 1024;
+const MAX_FRAME_BYTES = 256 * 1024;
+const MAX_RESPONSE_BYTES = 4 * 1024;
 const MAX_INPUT_BYTES = 8 * 1024;
+const MAX_SUMMARY_INPUT_BYTES = 32 * 1024;
 const MAX_CANDIDATES = 32;
 const MAX_OUTSTANDING = 4;
 
@@ -26,6 +27,7 @@ export interface CleanupRequest {
 export interface CleanupChannelHandlers {
   readonly getDestination: () => Promise<{ label: string; fingerprint: string } | null>;
   readonly requestCleanup: (input: CleanupRequest, signal: AbortSignal) => Promise<number[]>;
+  readonly requestSummary: (text: string, signal: AbortSignal) => Promise<string>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -79,7 +81,7 @@ function makeRequest(value: unknown): Record<string, unknown> | null {
     !isRecord(value) ||
     typeof value.requestId !== "string" ||
     value.requestId.length > 64 ||
-    !["destination", "cleanup", "cancel"].includes(String(value.operation))
+    !["destination", "cleanup", "summary", "cancel"].includes(String(value.operation))
   )
     return null;
   return value;
@@ -117,6 +119,34 @@ export function serveCleanupChannel(socket: Socket, handlers: CleanupChannelHand
         send(response(id, true, await handlers.getDestination()));
       } catch {
         send(response(id, false));
+      }
+      return;
+    }
+    if (request.operation === "summary") {
+      if (
+        typeof request.text !== "string" ||
+        Buffer.byteLength(request.text, "utf8") > MAX_SUMMARY_INPUT_BYTES
+      ) {
+        send(response(id, false));
+        return;
+      }
+      const controller = new AbortController();
+      active.set(id, controller);
+      try {
+        const summary = await handlers.requestSummary(request.text, controller.signal);
+        if (
+          controller.signal.aborted ||
+          typeof summary !== "string" ||
+          summary.trim().length === 0 ||
+          Array.from(summary).length > 600 ||
+          Buffer.byteLength(summary, "utf8") > MAX_RESPONSE_BYTES - 256
+        )
+          send(response(id, false));
+        else send(response(id, true, summary));
+      } catch {
+        send(response(id, false));
+      } finally {
+        active.delete(id);
       }
       return;
     }

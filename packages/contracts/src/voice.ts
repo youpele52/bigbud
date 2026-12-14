@@ -11,8 +11,50 @@ export interface VoiceModel {
   license: string;
   repository: string;
 }
+export interface ReadbackPreferences {
+  enabled: boolean;
+  acknowledged: boolean;
+  mode: "full" | "summary";
+  voice: string | null;
+  rate: number;
+  includeCode: boolean;
+  includePaths: boolean;
+  includeUrls: boolean;
+}
+export interface ReadbackState extends ReadbackPreferences {
+  voices: { id: string; name: string; language: string }[];
+  status: "idle" | "speaking" | "summarizing" | "paused";
+  job?: string;
+  threadId?: string;
+  turnId?: string;
+  error?: string | null;
+}
+export type ReadbackCommand =
+  | { type: "readback-configure"; preferences: Partial<ReadbackPreferences> }
+  | { type: "readback-scan" | "readback-preview" }
+  | {
+      type: "readback-begin";
+      job: string;
+      threadId: string;
+      turnId: string;
+      sessionEpoch: number;
+    }
+  | { type: "readback-stop" | "readback-pause" | "readback-resume"; job: string }
+  | {
+      type: "readback";
+      job: string;
+      threadId: string;
+      turnId: string;
+      sessionEpoch: number;
+      revision: number;
+      text: string;
+      final: boolean;
+      mode?: "full" | "summary";
+      replay?: boolean;
+    };
 export interface VoicePreferences {
   enabled: boolean;
+  dictationEnabled?: boolean;
   global: boolean;
   paused: boolean;
   shortcut: string;
@@ -29,6 +71,7 @@ export interface VoicePreferences {
   cleanup: "off" | "local";
 }
 export interface VoiceState {
+  readback?: ReadbackState;
   preferences: VoicePreferences;
   models: VoiceModel[];
   recommended: string | null;
@@ -86,7 +129,9 @@ export type VoiceEvent =
   | { type: "cancelled"; id: string }
   | { type: "error"; id?: string; message: string };
 export type VoiceCommand =
+  | ReadbackCommand
   | { type: "configure"; preferences: Partial<VoicePreferences> }
+  | { type: "activate-voice"; preferences: Partial<VoicePreferences> }
   | { type: "cleanup-consent"; scope: "chat" | "external"; enabled: boolean }
   | { type: "cleanup-status" }
   | { type: "storage"; action: "forget" | "restore" | "discard" | "forget-folder"; key: string }

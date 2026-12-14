@@ -16,7 +16,7 @@ export class VoiceControls {
     return this.tray !== null;
   }
   updateTray(p: VoicePreferences) {
-    if (!p.enabled || !p.global) {
+    if (!p.enabled || p.dictationEnabled === false || !p.global) {
       this.tray?.destroy();
       this.tray = null;
     } else if (!this.tray) {

@@ -147,14 +147,14 @@ export class ShortcutCoordinator {
     if (this.closed || this.busy) throw new Error("Voice shortcut update in progress.");
     if (this.practice || this.suppressed) this.resetInteraction();
     const before = this.active;
-    if (!p.activationAcknowledged) {
+    if (!p.activationAcknowledged && p.dictationEnabled !== false) {
       if (p !== this.state.preferences) save();
       this.disarm();
       this.reportActive();
       if (p.enabled) this.state.shortcutStatus = "pending";
       return;
     }
-    if (!p.enabled || p.paused || this.state.settingsReadOnly) {
+    if (!p.enabled || p.dictationEnabled === false || p.paused || this.state.settingsReadOnly) {
       save();
       this.disarm();
       this.reportActive();

@@ -75,6 +75,13 @@ describe("voice start readiness", () => {
     );
   });
 
+  it("keeps dictation unavailable when independently switched off", () => {
+    const disabled = state({
+      preferences: { ...state().preferences, dictationEnabled: false },
+    });
+    expect(voiceSetupReason(disabled)).toBe("dictation-disabled");
+  });
+
   it("routes a missing selected model to model selection", () => {
     const missing = state({
       preferences: { ...state().preferences, model: "missing-model" },

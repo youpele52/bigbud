@@ -31,12 +31,12 @@ const STEP_COPY: Record<SetupStep, { title: string; description: string }> = {
   models: {
     title: "Choose a speech model",
     description:
-      "Check for models already on this computer, or download one you choose. Nothing downloads automatically.",
+      "Check for models already on this computer, or download one you choose. Nothing downloads automatically. Dictation models are optional for reply playback.",
   },
   microphone: {
     title: "Check your microphone",
     description:
-      "Request access only when you choose. Practice recordings stay out of drafts and are never sent to a provider.",
+      "Request access only when you choose. Practice recordings stay out of drafts and are never sent to a provider. Microphone access is only needed for dictation.",
   },
   shortcut: {
     title: "Choose a shortcut",
@@ -46,7 +46,7 @@ const STEP_COPY: Record<SetupStep, { title: string; description: string }> = {
   finish: {
     title: "Ready when you are",
     description:
-      "Review your choice and enable voice. This does not start recording; click the composer mic when you are ready.",
+      "Activating bigbud voice enables dictation and reading assistant replies aloud. Playback needs no microphone or speech-recognition model; dictation readiness is independent. No recording starts until you choose to dictate.",
   },
 };
 
@@ -200,8 +200,9 @@ export function VoiceSetupDialog() {
                 Otherwise, bigbud transcribes after you stop.
               </p>
               {!activeModelReady ? (
-                <p className="text-xs text-amber-600 dark:text-amber-400">
-                  An installed speech model is required before voice can be enabled.
+                <p className="text-xs text-muted-foreground">
+                  Dictation is not ready yet. You can activate reply playback now and finish
+                  dictation setup later.
                 </p>
               ) : null}
             </div>
@@ -225,17 +226,18 @@ export function VoiceSetupDialog() {
             {step === "finish" ? (
               <Button
                 size="sm"
-                disabled={!activeModelReady}
                 onClick={async () => {
-                  const configured = await runVoiceCommand({
-                    type: "configure",
-                    preferences: {
-                      enabled: true,
-                      paused: false,
-                      activation: state?.preferences.activation ?? "hold",
-                      activationAcknowledged: true,
-                    },
-                  });
+                  const preferences = {
+                    dictationEnabled: true,
+                    paused: false,
+                    activation: state?.preferences.activation ?? "hold",
+                    activationAcknowledged: true,
+                  } as const;
+                  const configured = await runVoiceCommand(
+                    state?.preferences.enabled
+                      ? { type: "configure", preferences }
+                      : { type: "activate-voice", preferences },
+                  );
                   if (configured) {
                     setStep("scope");
                     closeSetup();
@@ -245,14 +247,7 @@ export function VoiceSetupDialog() {
                 {state?.preferences.paused ? "Resume bigbud voice" : "Enable bigbud voice"}
               </Button>
             ) : (
-              <Button
-                size="sm"
-                disabled={
-                  (step === "models" && !activeModelReady) ||
-                  (step === "microphone" && state?.microphone !== "granted")
-                }
-                onClick={stepNext}
-              >
+              <Button size="sm" onClick={stepNext}>
                 {step === "scope" ? "Continue" : "Next"}
               </Button>
             )}

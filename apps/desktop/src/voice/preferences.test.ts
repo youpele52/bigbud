@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it } from "vitest";
 import { VoiceSettings, defaults, parsePreferences } from "./preferences";
+import { defaultReadback, parseReadbackPreferences } from "./preferences.readback";
 
 it("defaults missing activation to hold without rewriting the legacy file", async () => {
   const directory = await mkdtemp(join(tmpdir(), "voice-preferences-"));
@@ -22,14 +23,46 @@ it("defaults missing activation to hold without rewriting the legacy file", asyn
     settings.save({ ...settings.preferences, language: "fr" });
     expect(settings.activationMigrationPending).toBe(true);
     expect(JSON.parse(await readFile(settings.file, "utf8"))).toMatchObject({
-      version: 2,
-      preferences: { activation: "hold", enabled: true, language: "fr" },
+      version: 3,
+      preferences: { activation: "hold", enabled: true, language: "fr", dictationEnabled: true },
+      readback: {
+        enabled: true,
+        acknowledged: false,
+        mode: "full",
+        voice: null,
+        rate: 1,
+        includeCode: false,
+        includePaths: false,
+        includeUrls: false,
+      },
       roots: ["/models"],
       forgotten: ["old-model"],
     });
     expect(await readFile(settings.recoveryFile, "utf8")).toBe(source);
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+it("loads v1 and v2 unchanged with default, unacknowledged readback", async () => {
+  for (const version of [1, 2]) {
+    const directory = await mkdtemp(join(tmpdir(), "voice-preferences-"));
+    try {
+      await writeFile(
+        join(directory, "voice.json"),
+        JSON.stringify({
+          version,
+          preferences: { ...defaults, activation: "hold", dictationEnabled: undefined },
+        }),
+      );
+      const settings = new VoiceSettings(directory, "en");
+      expect(settings.fileStatus).toBe(`v${version}`);
+      expect(settings.preferences.dictationEnabled).toBe(true);
+      expect(settings.readback).toEqual(defaultReadback);
+      expect(settings.readback.acknowledged).toBe(false);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   }
 });
 
@@ -48,7 +81,7 @@ it("does not trust an activation acknowledgement stored by a v1 reader", async (
   }
 });
 
-it("records explicit activation acknowledgement in the same v2 save", async () => {
+it("records explicit activation acknowledgement in the same v3 save", async () => {
   const directory = await mkdtemp(join(tmpdir(), "voice-preferences-"));
   try {
     const settings = new VoiceSettings(directory, "en");
@@ -61,18 +94,30 @@ it("records explicit activation acknowledgement in the same v2 save", async () =
     });
     const saved = JSON.parse(await readFile(settings.file, "utf8"));
     expect(saved).toMatchObject({
-      version: 2,
+      version: 3,
       preferences: { enabled: true, activation: "toggle", activationAcknowledged: true },
+      readback: {
+        enabled: true,
+        acknowledged: false,
+        mode: "full",
+        voice: null,
+        rate: 1,
+        includeCode: false,
+        includePaths: false,
+        includeUrls: false,
+      },
     });
     expect(settings.activationMigrationPending).toBe(false);
+    expect(settings.activationAcknowledged).toBe(true);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 });
 
 it.each([
-  ["unsupported version", '{"version":3,"preferences":{}}'],
+  ["unsupported version", '{"version":4,"preferences":{}}'],
   ["malformed preferences", '{"version":1,"preferences":{"mystery":true}}'],
+  ["v3 without readback", '{"version":3,"preferences":{"activation":"hold"}}'],
   ["unknown file field", '{"version":1,"preferences":{},"extra":true}'],
   ["invalid JSON", "{"],
 ])("blocks writes for %s files", async (_label, source) => {
@@ -116,6 +161,42 @@ it.each([
     expect(() => settings.exportRecovery()).toThrow();
     expect(await readFile(join(recoveryDirectory, "original.bin"), "utf8")).toBe(original);
     expect(settings.settingsReadOnly).toBe(true);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+it("saves dictation and readback preferences atomically as v3", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "voice-preferences-"));
+  try {
+    const settings = new VoiceSettings(directory, "en");
+    const readback = {
+      ...defaultReadback,
+      enabled: false,
+      acknowledged: true,
+      mode: "summary" as const,
+    };
+    settings.save({ ...defaults, dictationEnabled: false }, undefined, undefined, readback);
+    const saved = JSON.parse(await readFile(settings.file, "utf8"));
+    expect(saved).toEqual({
+      version: 3,
+      preferences: { ...defaults, dictationEnabled: false, activation: "hold" },
+      roots: [],
+      forgotten: [],
+      readback,
+    });
+    const reloaded = new VoiceSettings(directory, "en");
+    expect(reloaded.preferences.dictationEnabled).toBe(false);
+    expect(reloaded.readback).toEqual(readback);
+    expect(parseReadbackPreferences({ mode: "summary", rate: 1.2 })).toEqual({
+      mode: "summary",
+      rate: 1.2,
+    });
+    expect(() => parseReadbackPreferences({ mystery: true })).toThrow();
+    expect(() => parseReadbackPreferences({ enabled: "yes" })).toThrow();
+    expect(() => parseReadbackPreferences({ rate: 2.1 })).toThrow();
+    expect(() => parseReadbackPreferences({ voice: "" })).toThrow();
+    expect(() => parseReadbackPreferences({ voice: "voice\0id" })).toThrow();
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -185,7 +266,11 @@ it("exports an exclusive disabled v1-compatible sibling", async () => {
     };
     settings.exportDisabledV1();
     const exportedPath = join(directory, "voice.json.v1-disabled");
-    const { activation: _activation, ...v1Defaults } = defaults;
+    const {
+      activation: _activation,
+      dictationEnabled: _dictationEnabled,
+      ...v1Defaults
+    } = defaults;
     expect(JSON.parse(await readFile(exportedPath, "utf8"))).toEqual({
       version: 1,
       preferences: { ...v1Defaults, enabled: false },
@@ -202,7 +287,7 @@ it("detects a file replaced after loading and accepts the activation fields", as
   const directory = await mkdtemp(join(tmpdir(), "voice-preferences-"));
   try {
     const settings = new VoiceSettings(directory, "en");
-    await writeFile(settings.file, '{"version":3,"preferences":{}}');
+    await writeFile(settings.file, '{"version":4,"preferences":{}}');
     expect(() => settings.save(defaults)).toThrow("changed on disk");
     expect(parsePreferences({ activation: "hold", activationAcknowledged: false })).toEqual({
       activation: "hold",

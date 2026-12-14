@@ -9,6 +9,7 @@ export class VoiceWorker {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private idle: ReturnType<typeof setTimeout> | undefined;
   private activeRecordingId: string | undefined;
+  private termination: Promise<void> | null = null;
   unload() {
     clearTimeout(this.idle);
     const child = this.child;
@@ -22,7 +23,7 @@ export class VoiceWorker {
     private root: string,
     private event: (value: Record<string, unknown>) => void,
     private failed: (message: string) => void,
-    private mode: "audio" | "shortcuts" = "audio",
+    private mode: "audio" | "shortcuts" | "tts" = "audio",
   ) {}
   private launch() {
     mkdirSync(this.root, { recursive: true, mode: 0o700 });
@@ -52,12 +53,16 @@ export class VoiceWorker {
         if (process.env[key]) env[key] = process.env[key];
       }
     }
-    const child = spawn(this.binary, this.mode === "shortcuts" ? ["--shortcuts"] : [], {
-      stdio: ["pipe", "pipe", "ignore"],
-      env,
-      windowsHide: true,
-      cwd: this.root,
-    });
+    const child = spawn(
+      this.binary,
+      this.mode === "shortcuts" ? ["--shortcuts"] : this.mode === "tts" ? ["--tts"] : [],
+      {
+        stdio: ["pipe", "pipe", "ignore"],
+        env,
+        windowsHide: true,
+        cwd: this.root,
+      },
+    );
     this.child = child;
     const frames = new VoiceFrames();
     let ready = false;
@@ -65,7 +70,8 @@ export class VoiceWorker {
     let sequence = 0;
     const fail = () => {
       if (this.child !== child) return;
-      this.close();
+      if (this.mode === "tts") void this.terminate().catch(() => {});
+      else this.close();
       this.failed("Voice service stopped. Check the desktop installation and try again.");
     };
     child.once("error", fail);
@@ -97,7 +103,9 @@ export class VoiceWorker {
                   (!Array.isArray(supported) ||
                     !["scan", "verify", "dictation", "cleanup", "hold-lease"].every((cap) =>
                       supported.includes(cap),
-                    )))
+                    ))) ||
+                (this.mode === "tts" &&
+                  (!Array.isArray(supported) || supported.length !== 1 || supported[0] !== "tts"))
               )
                 throw new Error("Voice protocol mismatch");
               clearTimeout(this.timer);
@@ -126,7 +134,7 @@ export class VoiceWorker {
         encodeVoiceFrame({
           type: "hello",
           version: 1,
-          ...(this.mode === "audio" ? { root: this.root } : {}),
+          ...(this.mode === "audio" || this.mode === "tts" ? { root: this.root } : {}),
         }),
       );
     });
@@ -147,6 +155,44 @@ export class VoiceWorker {
         "id" in message && typeof message.id === "string" ? message.id : undefined;
     }
     child.stdin.write(frame);
+  }
+  terminate(): Promise<void> {
+    if (this.termination) return this.termination;
+    clearTimeout(this.idle);
+    clearTimeout(this.timer);
+    this.rejectStart?.(new Error("Voice worker terminated"));
+    this.rejectStart = undefined;
+    this.activeRecordingId = undefined;
+    const child = this.child;
+    this.child = null;
+    this.handshake = null;
+    if (!child || child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+    let resolveTermination!: () => void;
+    let rejectTermination!: (error: Error) => void;
+    const termination = new Promise<void>((resolve, reject) => {
+      resolveTermination = resolve;
+      rejectTermination = reject;
+    });
+    this.termination = termination;
+    let settled = false;
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) rejectTermination(error);
+      else resolveTermination();
+    };
+    const timer = setTimeout(() => finish(new Error("Voice worker exit was not confirmed")), 1500);
+    child.once("close", () => {
+      finish();
+      if (this.termination === termination) this.termination = null;
+    });
+    try {
+      child.kill("SIGKILL");
+    } catch {
+      finish(new Error("Voice worker could not be terminated"));
+    }
+    return termination;
   }
   close() {
     clearTimeout(this.idle);

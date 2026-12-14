@@ -1,11 +1,12 @@
 import type { Duplex } from "node:stream";
 import { randomUUID } from "node:crypto";
 
-const MAX_REQUEST_BYTES = 12 * 1024;
-const MAX_RESPONSE_BYTES = 1024;
+const MAX_REQUEST_BYTES = 256 * 1024;
+const MAX_RESPONSE_BYTES = 4 * 1024;
 const MAX_LINE_BYTES = MAX_RESPONSE_BYTES + 1;
 const MAX_OUTSTANDING = 4;
 const REQUEST_TIMEOUT_MS = 1_750;
+const SUMMARY_TIMEOUT_MS = 15_000;
 const DESTINATION_TIMEOUT_MS = 750;
 
 type Reply =
@@ -100,7 +101,7 @@ export function detachBackendCleanupChannel(): void {
 }
 
 export function requestBackendCleanupChannel(
-  operation: "destination" | "cleanup",
+  operation: "destination" | "cleanup" | "summary",
   payload: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<unknown> {
@@ -123,7 +124,11 @@ export function requestBackendCleanupChannel(
         sendCancel(stream, requestId);
         reject(new Error("Private cleanup request timed out"));
       },
-      operation === "destination" ? DESTINATION_TIMEOUT_MS : REQUEST_TIMEOUT_MS,
+      operation === "destination"
+        ? DESTINATION_TIMEOUT_MS
+        : operation === "summary"
+          ? SUMMARY_TIMEOUT_MS
+          : REQUEST_TIMEOUT_MS,
     );
     const request: Pending = {
       resolve,

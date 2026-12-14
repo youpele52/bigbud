@@ -2,6 +2,7 @@ pub mod artifacts;
 pub mod catalog;
 pub mod recognition;
 pub mod service;
+pub mod synthesis;
 
 mod audio;
 mod cleanup;

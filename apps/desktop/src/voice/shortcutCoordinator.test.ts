@@ -43,11 +43,12 @@ describe("device shortcut registration", () => {
       defaults,
       { ...enabled, activationAcknowledged: false },
       { ...enabled, paused: true },
+      { ...enabled, dictationEnabled: false },
     ])
       await coordinator.configure(p, save);
     expect(brokers).toHaveLength(0);
     expect(state.shortcutActive).toBe(false);
-    expect(save).toHaveBeenCalledTimes(3);
+    expect(save).toHaveBeenCalledTimes(4);
   });
   it("does not write or arm a pending profile on startup or resume", async () => {
     const { coordinator, brokers, state, save } = fixture();

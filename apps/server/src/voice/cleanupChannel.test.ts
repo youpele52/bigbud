@@ -28,6 +28,7 @@ describe("private voice cleanup channel dispatch", () => {
     const fixture = channelFixture({
       getDestination: async () => null,
       requestCleanup,
+      requestSummary: vi.fn(),
     });
     fixture.send({ requestId: "dest", operation: "destination" });
     await expect(fixture.reply()).resolves.toEqual({
@@ -44,6 +45,7 @@ describe("private voice cleanup channel dispatch", () => {
     const fixture = channelFixture({
       getDestination: async () => ({ label: "test", fingerprint: "a".repeat(64) }),
       requestCleanup,
+      requestSummary: vi.fn(),
     });
     fixture.send({
       requestId: "cleanup",
@@ -75,6 +77,7 @@ describe("private voice cleanup channel dispatch", () => {
     const fixture = channelFixture({
       getDestination: async () => null,
       requestCleanup,
+      requestSummary: vi.fn(),
     });
     fixture.send({
       requestId: "invalid",
@@ -100,6 +103,7 @@ describe("private voice cleanup channel dispatch", () => {
     const fixture = channelFixture({
       getDestination: async () => null,
       requestCleanup,
+      requestSummary: vi.fn(),
     });
     fixture.send({
       requestId: "in-flight",
@@ -111,5 +115,26 @@ describe("private voice cleanup channel dispatch", () => {
     await vi.waitFor(() => expect(captured).toBeInstanceOf(AbortSignal));
     fixture.close();
     expect(captured?.aborted).toBe(true);
+  });
+
+  it("dispatches only bounded summary text and validates its plain-text result", async () => {
+    const requestSummary = vi.fn(async () => "A short result.");
+    const fixture = channelFixture({
+      getDestination: async () => null,
+      requestCleanup: vi.fn(),
+      requestSummary,
+    });
+    const text = "x".repeat(32 * 1024);
+    fixture.send({ requestId: "summary", operation: "summary", text, workspace: "/ignored" });
+    await expect(fixture.reply()).resolves.toEqual({
+      requestId: "summary",
+      ok: true,
+      value: "A short result.",
+    });
+    expect(requestSummary).toHaveBeenCalledWith(text, expect.any(AbortSignal));
+    fixture.send({ requestId: "oversized", operation: "summary", text: `${text}x` });
+    await expect(fixture.reply()).resolves.toMatchObject({ requestId: "oversized", ok: false });
+    expect(requestSummary).toHaveBeenCalledOnce();
+    fixture.close();
   });
 });

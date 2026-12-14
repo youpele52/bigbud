@@ -1,0 +1,145 @@
+use super::next_phrase;
+
+fn next(text: &str, offset: usize, finished: bool) -> Option<(String, usize)> {
+    next_phrase(text, offset, finished, false, false, false)
+}
+
+#[test]
+fn extracts_sentence_phrases_and_keeps_utf8_offsets_valid() {
+    let text = "Café is ready. 東京 is next.";
+    let (first, offset) = next(text, 0, true).unwrap();
+    assert_eq!(first, "Café is ready.");
+    assert!(text.is_char_boundary(offset));
+    let (second, end) = next(text, offset, true).unwrap();
+    assert_eq!(second, "東京 is next.");
+    assert_eq!(end, text.len());
+}
+
+#[test]
+fn emits_stable_sentences_before_the_line_finishes() {
+    let partial = "First sentence. Still being typed";
+    let (phrase, offset) = next(partial, 0, false).unwrap();
+    assert_eq!(phrase, "First sentence.");
+    assert_eq!(next(partial, offset, false), None);
+
+    let complete = "First sentence. Still being typed\n";
+    let (phrase, offset) = next(complete, 0, false).unwrap();
+    assert_eq!(phrase, "First sentence.");
+    let (remainder, _) = next(complete, offset, false).unwrap();
+    assert_eq!(remainder, "Still being typed");
+}
+
+#[test]
+fn skips_code_and_noise_but_preserves_link_labels() {
+    let text =
+        "```rust\nlet value = 1;\n```\n- Read [the guide](https://example.com).\n| a | b |\n";
+    let (skipped, after_fence) = next(text, 0, false).unwrap();
+    assert!(skipped.is_empty());
+    assert!(after_fence > 0);
+    let (skipped, after_code) = next(text, after_fence, false).unwrap();
+    assert!(skipped.is_empty());
+    let (skipped, after_close) = next(text, after_code, false).unwrap();
+    assert!(skipped.is_empty());
+    let (phrase, after_prose) = next(text, after_close, false).unwrap();
+    assert_eq!(phrase, "Read the guide.");
+    let (remainder, after_remainder) = next(text, after_prose, false).unwrap();
+    assert!(remainder.is_empty());
+    let (table, end) = next(text, after_remainder, false).unwrap();
+    assert!(table.is_empty());
+    assert_eq!(end, text.len());
+}
+
+#[test]
+fn settings_can_include_code_paths_and_urls_independently() {
+    let code = "```\nrun this\n```\n";
+    let (_, first) = next_phrase(code, 0, true, true, false, false).unwrap();
+    let (included, _) = next_phrase(code, first, true, true, false, false).unwrap();
+    assert_eq!(included, "run this");
+
+    let text = "See /tmp/notes and src/main.rs and https://example.com now.\n";
+    let (default, _) = next_phrase(text, 0, true, false, false, false).unwrap();
+    assert_eq!(default, "See and now.");
+    let (with_path, _) = next_phrase(text, 0, true, false, true, false).unwrap();
+    assert_eq!(with_path, "See /tmp/notes and src/main.rs and now.");
+    let (with_url, _) = next_phrase(text, 0, true, false, false, true).unwrap();
+    assert_eq!(with_url, "See and https://example.com now.");
+}
+
+#[test]
+fn hidden_link_and_code_spans_never_reappear_after_the_returned_offset() {
+    let link = "See [the guide](https://example.com) next. Later.";
+    let (phrase, offset) = next(link, 0, true).unwrap();
+    assert_eq!(phrase, "See the guide next.");
+    assert!(offset > link.find("https://example.com").unwrap());
+    assert_eq!(next(link, offset, true).unwrap().0, "Later.");
+
+    let code = "Say `alpha beta` now. Later.";
+    let (phrase, offset) = next_phrase(code, 0, true, true, false, false).unwrap();
+    assert_eq!(phrase, "Say alpha beta now.");
+    assert!(offset > code.find("alpha beta").unwrap());
+    assert_eq!(
+        next_phrase(code, offset, true, true, false, false)
+            .unwrap()
+            .0,
+        "Later."
+    );
+}
+
+#[test]
+fn skips_multiple_path_sentences_without_splitting_on_filename_dots() {
+    let text = "Use /tmp/first.rs. Then open src/second.txt. Done.";
+    let (first, offset) = next(text, 0, true).unwrap();
+    assert_eq!(first, "Use.");
+    let (second, offset) = next(text, offset, true).unwrap();
+    assert_eq!(second, "Then open.");
+    assert_eq!(next(text, offset, true).unwrap().0, "Done.");
+}
+
+#[test]
+fn handles_mixed_fence_markers_without_leaking_code() {
+    let text = "```rust\nlet hidden = true;\n~~~\nstill hidden();\n```\nSpoken text.\n";
+    let mut offset = 0;
+    loop {
+        let (phrase, next_offset) = next(text, offset, true).unwrap();
+        assert!(next_offset > offset);
+        if !phrase.is_empty() {
+            assert_eq!(phrase, "Spoken text.");
+            break;
+        }
+        offset = next_offset;
+    }
+}
+
+#[test]
+fn avoids_abbreviation_and_decimal_sentence_splits() {
+    let text = "Dr. Smith measured 3.14 units. Then left.";
+    let (first, offset) = next(text, 0, true).unwrap();
+    assert_eq!(first, "Dr. Smith measured 3.14 units.");
+    assert_eq!(next(text, offset, true).unwrap().0, "Then left.");
+}
+
+#[test]
+fn caps_ordinary_phrases_at_256_characters() {
+    let text = format!("{} tail\n", "word ".repeat(80));
+    let (phrase, offset) = next(&text, 0, false).unwrap();
+    assert!(phrase.chars().count() <= 256);
+    assert!(offset < text.len());
+    let (remainder, _) = next(&text, offset, false).unwrap();
+    assert!(!remainder.is_empty());
+}
+
+#[test]
+fn holds_incomplete_markdown_boundaries_until_the_line_is_ready() {
+    assert_eq!(next("```rust", 0, false), None);
+    assert_eq!(next("[guide](https://exam", 0, false), None);
+
+    let complete = "[guide](https://example.com)\n";
+    assert_eq!(next(complete, 0, false).unwrap().0, "guide");
+}
+
+#[test]
+fn invalid_or_incomplete_offsets_wait_without_panicking() {
+    assert_eq!(next("é", 1, true), None);
+    assert_eq!(next("text", 5, true), None);
+    assert_eq!(next("A partial", 0, false), None);
+}

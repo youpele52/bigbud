@@ -9,8 +9,16 @@ message Envelope {
   string json = 1;
 }
 
-// --shortcuts is an independent process mode. Hello/ready negotiate version 1
-// and the frame cap. Every response includes epoch and monotonic sequence.
+// --shortcuts and --tts are independent process modes. Hello/ready negotiate
+// version 1 and the frame cap. Every response includes epoch and monotonic sequence.
+// TTS commands are {type:"voices"} or {type:"speak", id, text, offset,
+// final, voice, language, rate, includeCode, includePaths, includeUrls}.
+// TTS uses installed voices. The 64 KiB text is cumulative; offset counts
+// UTF-8 bytes consumed. Waiting has no offset; spoken advances one phrase
+// (including skipped markup); done reports the final byte length. Stop closes
+// the worker. Requests with unknown pack or speaker sources are rejected.
+
+// Shortcut mode:
 // bind -> bound/rejected -> commit/rollback; arm-local -> local-armed/rejected.
 // observe requests proof for a local down; unbind releases the registration.
 message ShortcutRequest {

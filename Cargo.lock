@@ -212,11 +212,15 @@ version = "0.1.0"
 dependencies = [
  "cpal",
  "global-hotkey",
+ "objc2",
+ "objc2-avf-audio",
+ "objc2-foundation",
  "prost",
  "serde_json",
  "sha2",
  "thiserror 2.0.20",
  "transcribe-cpp",
+ "windows",
 ]
 
 [[package]]

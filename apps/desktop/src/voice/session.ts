@@ -41,6 +41,7 @@ export class VoiceSessions {
     private escape: (on: boolean) => void,
     private setup: () => void,
     private cleanup?: VoiceCleanup,
+    private silencePlayback?: () => Promise<void>,
   ) {}
   useOriginal(owner: WebContents, id: string) {
     if (this.active?.owner === owner && this.active.id === id) this.cleanup?.original();
@@ -88,7 +89,8 @@ export class VoiceSessions {
     if (this.active) throw new Error("Already dictating");
     if (this.state.download) throw new Error("Finish the voice download before dictating.");
     const p = this.state.preferences;
-    if (!practice && (!p.enabled || p.paused)) throw new Error("Enable bigbud voice first.");
+    if (p.dictationEnabled === false || (!practice && (!p.enabled || p.paused)))
+      throw new Error("Enable bigbud voice and dictation first.");
     if (
       !p.model ||
       p.model === "speech-detector" ||
@@ -130,6 +132,11 @@ export class VoiceSessions {
     this.publish();
     this.arm(45_000);
     try {
+      if (this.silencePlayback) {
+        await this.silencePlayback();
+        if (this.active !== session) return;
+        if (gesture && !gesture.valid()) return this.cancel();
+      }
       if (!owner) {
         const indicator = new Indicator();
         session.indicator = indicator;
