@@ -2,7 +2,9 @@
 
 `@bigbud/ui` owns presentation needed by both web clients. Import explicit subpaths: `alert`, `statusSurface`, `composerSurface`, `cn` and `notificationTypography.css`. React is a peer dependency. There is no barrel or dependency on application stores, provider lifecycle, server modules or desktop bridges.
 
-The initial extraction preserves existing alert markup, status colors, 14px notification typography and composer surface tokens. Desktop compatibility modules re-export the same implementations; mobile consumes package subpaths directly. Behavior stays with consumer callbacks and children.
+For approval prompts, use `pendingApprovalCopy` and `pendingApprovalSurface`. For questions, use `pendingUserInputPresentation` and `pendingUserInputChoice`. The empty-chat greeting uses `chatGreetingSurface`. See the [package exports](package.json) for the full list.
+
+The shared components preserve alert markup, status colors, 14px notification typography and composer surface tokens. Desktop compatibility modules re-export the same implementations; mobile consumes package subpaths directly. Behavior stays with consumer callbacks and children.
 
 Both app stylesheets scan `packages/ui/src` for Tailwind classes. Alerts import notification typography; existing desktop toast consumers retain their CSS compatibility import. When adding a primitive, keep its dependencies presentation-only and verify both consumers. Existing mobile imports of desktop markdown, model pickers and application logic are separate migration debt, not exported through this package.
 
