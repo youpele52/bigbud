@@ -155,7 +155,11 @@ Capturing or inspecting the desktop does not require Full access, but actions th
 
 ## Speech to Text
 
-Add your OpenAI API key in **Settings → AI → Speech to Text** and choose **Save & Verify**. In the composer, click the microphone once to start dictating and again to stop. The transcript goes into your draft so you can review it before sending. Audio streams directly to OpenAI, not through the bigbud server.
+In the desktop app, click the existing composer microphone to set up **bigbud voice**, or open **Settings → Voice**. Choose a compatible speech model already on your computer or download one. Speech recognition runs locally. No speech weights ship with the app, and no OpenAI API key is required. Review the resulting draft before sending it.
+
+For dictation in other apps, enable the global shortcut (Option+V on macOS, Alt+V on Windows and Linux). Press once to start and again to finish. If direct insertion is unavailable, choose Copy and paste the result yourself. Standalone web no longer includes OpenAI microphone input. Removing old STT credentials from local storage does not revoke the key at OpenAI.
+
+Cleanup is off by default. Offline rules can remove English hesitations and restarts. If your text generation model uses Codex with local Ollama, you can separately allow it to check possible repeats in final English text. Dictation in other apps requires separate consent. Audio never goes to the text model.
 
 On macOS, allow microphone access when prompted. If you previously denied it, you can restore it in **System Settings → Privacy & Security → Microphone**.
 

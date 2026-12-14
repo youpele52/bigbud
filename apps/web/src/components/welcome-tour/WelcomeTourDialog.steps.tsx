@@ -22,6 +22,11 @@ export const WELCOME_TOUR_STEP_COPY: Record<
     description:
       "bigbud works with the AI tools already on this computer. Here is what it found; you can add more anytime in Settings → Providers.",
   },
+  voice: {
+    title: "Try local dictation",
+    description:
+      "Desktop voice recognition runs on this computer and never sends audio to a provider. Choose whether to set it up after this tour; no model downloads until you explicitly choose one.",
+  },
   "file-access": { title: FILE_ACCESS_PROMPT_TITLE, description: FILE_ACCESS_PROMPT_DESCRIPTION },
 };
 

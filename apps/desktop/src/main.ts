@@ -1,4 +1,5 @@
 import * as Crypto from "node:crypto";
+import { registerVoice } from "./voice/desktop";
 import { SystemMonitorBridge } from "./system-monitor/bridge";
 import { getDesktopMonitorRoots } from "./system-monitor/ownership";
 import { stopDesktopResourceAwareness } from "./main.systemMonitor";
@@ -81,6 +82,7 @@ const APP_RUN_ID = Crypto.randomBytes(6).toString("hex");
 
 let mainWindow: BrowserWindow | null = null;
 let isQuitting = false;
+let voice: ReturnType<typeof registerVoice> | undefined;
 let desktopProtocolRegistered = false;
 let desktopLogSink: QueuedLogSink | null = null;
 let backendLogSink: QueuedLogSink | null = null;
@@ -118,6 +120,7 @@ const quitTeardown = createDesktopQuitTeardown({
   log: logHeader,
   markQuitting: () => (isQuitting = true),
   stopRuntime: () => {
+    voice?.close();
     systemMonitor.stop();
     stopDesktopConnectivitySignals();
     stopDesktopResourceAwareness();
@@ -277,14 +280,13 @@ function openMainWindow(threadId?: string): BrowserWindow {
   return window;
 }
 
-// App event handlers
-
 registerQuitTeardownAppHandlers(app, quitTeardown);
 
 app
   .whenReady()
   .then(() => {
     logHeader("app ready");
+    voice = registerVoice(windowRegistry, ROOT_DIR, openMainWindow, () => resolveIconPath("png"));
     registerQuitTeardownPowerMonitor(powerMonitor, quitTeardown);
     registerDesktopRuntimeMonitoring({
       appInstance: app,
@@ -386,6 +388,7 @@ app.on("window-all-closed", () => {
   if (
     process.platform !== "darwin" &&
     !isQuitting &&
+    !voice?.background() &&
     !desktopPreferences.get().floatingAssistantEnabled
   ) {
     app.quit();

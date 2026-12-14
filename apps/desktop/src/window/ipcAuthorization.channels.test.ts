@@ -39,6 +39,7 @@ import { DESKTOP_LAUNCH_ID } from "../main.launchId";
 import { registerFloatingAssistantIpc } from "../main.floatingAssistant";
 import { registerTerminalRenderingIpc } from "../main.terminalRendering";
 import { registerSystemMonitorIpc } from "../system-monitor/ipc";
+import { registerVoiceIpc } from "../voice/ipc";
 import { COMPUTER_USE_SAFETY_ROLE } from "./DesktopWindowRegistry";
 import { registerIpcHandlers } from "./ipcHandlers";
 import { registerOwnershipRecoveryIpc } from "./ipcHandlers.ownershipRecovery";
@@ -70,6 +71,7 @@ function registerEverything(): void {
       },
     ) as never,
   );
+  registerVoiceIpc(sideEffect, sideEffect);
   registerSystemMonitorIpc(detector, () => true);
   registerTerminalRenderingIpc(() => true);
   registerOwnershipRecoveryIpc(() => undefined, Object.assign(sideEffect, { check: sideEffect }));
@@ -112,7 +114,9 @@ describe("every-handler IPC authorization", () => {
 
   it("registers the audited production channel set", () => {
     // Includes the window-material snapshot and floating-assistant helper channels.
-    expect(registered.handle.size).toBe(67);
+    expect(registered.handle.size).toBe(69);
+    expect(registered.handle.has("voice:command")).toBe(true);
+    expect(registered.handle.has("voice:state")).toBe(true);
     expect(registered.on.size).toBe(6);
     for (const credentialOrEffect of [
       "channel:GET_WS_URL_CHANNEL",

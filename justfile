@@ -113,6 +113,9 @@ build-workspace-agent *args:
 build-desktop-supervisor *args:
     bun run build:desktop-supervisor "$@"
 
+verify-voice-matrix evidence:
+    bun run verify:voice-matrix "$1"
+
 smoke-desktop-supervisor *args:
     bun run smoke:desktop-supervisor "$@"
 

@@ -2,15 +2,16 @@ import type { ServerProvider } from "@bigbud/contracts";
 
 import type { WelcomeTourMode } from "../../stores/ui/welcomeTour.store";
 
-export type WelcomeTourStep = "name" | "providers" | "file-access";
+export type WelcomeTourStep = "name" | "providers" | "voice" | "file-access";
 
-const STEPS_BY_MODE: Record<WelcomeTourMode, ReadonlyArray<WelcomeTourStep>> = {
-  tour: ["name", "providers", "file-access"],
-  "file-access": ["file-access"],
-};
-
-export function welcomeTourSteps(mode: WelcomeTourMode): ReadonlyArray<WelcomeTourStep> {
-  return STEPS_BY_MODE[mode];
+export function welcomeTourSteps(
+  mode: WelcomeTourMode,
+  includeVoice = false,
+): ReadonlyArray<WelcomeTourStep> {
+  if (mode === "file-access") return ["file-access"];
+  return includeVoice
+    ? ["name", "providers", "voice", "file-access"]
+    : ["name", "providers", "file-access"];
 }
 
 /** Marks the tour and the first-launch File Access question as answered, without a level. */

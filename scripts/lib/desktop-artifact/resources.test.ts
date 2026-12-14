@@ -123,6 +123,9 @@ describe("createBuildConfig", () => {
         binaries: [
           "Contents/Resources/server/workspace-agent/bin/bigbud-remote-agent",
           "Contents/Resources/server/delivery-supervisor/bin/bigbud-desktop-supervisor",
+          "Contents/Resources/server/voice/bin/bigbud-voice",
+          "Contents/Resources/server/voice/bin/bigbud-voice-target",
+          "Contents/Resources/server/voice/bin/bigbud-voice-speech",
           // U4: both Mac architectures ship and sign the native SSH owner.
           "Contents/Resources/server/ssh-owner/bin/bigbud-ssh-owner",
         ],

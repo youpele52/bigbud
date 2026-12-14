@@ -3,9 +3,9 @@ import { AiSettingsSection } from "./AiSettingsSection";
 import { ComputerUseAccessSettingsSection } from "./ComputerUseAccessSettingsSection";
 import { FileAccessSettingsSection } from "./FileAccessSettingsSection";
 import { SearchSettingsSection } from "./SearchSettingsSection";
-import { SttSettingsSection } from "./SttSettingsSection";
 import { FloatingAssistantSettingsSection } from "./FloatingAssistantSettingsSection";
 import { DelegatedThreadsSettingsSection } from "./DelegatedThreadsSettingsSection";
+import { VoiceSettingsShortcutLink } from "./VoiceSettingsShortcutLink";
 
 export function AiSettingsPanel() {
   return (
@@ -16,7 +16,7 @@ export function AiSettingsPanel() {
       <ComputerUseAccessSettingsSection />
       <DelegatedThreadsSettingsSection />
       <AiSettingsSection />
-      <SttSettingsSection />
+      <VoiceSettingsShortcutLink />
     </SettingsPageContainer>
   );
 }

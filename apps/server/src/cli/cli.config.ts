@@ -60,6 +60,7 @@ const BootstrapEnvelopeSchema = Schema.Struct({
   ),
   startReason: Schema.optional(DesktopBackendStartReason),
   lifecycleHintFd: Schema.optional(DesktopLifecycleHintFd),
+  cleanupFd: Schema.optional(Schema.Literal(8)),
   ownershipHandoff: Schema.optional(Schema.Boolean),
   transferGrantKey: Schema.optional(Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))),
 });
@@ -123,6 +124,10 @@ export const resolveServerConfig = (
       ),
       () => "web",
     );
+
+    const cleanupFd = Option.getOrUndefined(bootstrapEnvelope)?.cleanupFd;
+    if (cleanupFd !== undefined && mode !== "desktop")
+      return yield* Effect.fail(new Error("Private cleanup descriptor is desktop-only."));
 
     const authToken = Option.getOrUndefined(
       resolveOptionPrecedence(
@@ -331,5 +336,6 @@ export const resolveServerConfig = (
       autoBootstrapProjectFromCwd,
       logWebSocketEvents,
       ...desktopLifecycleFields(Option.getOrUndefined(bootstrapEnvelope), mode),
+      ...(cleanupFd === undefined ? {} : { desktopCleanupFd: cleanupFd }),
     } satisfies ServerConfigShape;
   });

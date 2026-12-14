@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ChatRouteImport } from './routes/_chat'
 import { Route as ChatIndexRouteImport } from './routes/_chat.index'
+import { Route as SettingsVoiceRouteImport } from './routes/settings.voice'
 import { Route as SettingsTerminalRouteImport } from './routes/settings.terminal'
 import { Route as SettingsRemoteRouteImport } from './routes/settings.remote'
 import { Route as SettingsProvidersRouteImport } from './routes/settings.providers'
@@ -49,6 +50,11 @@ const ChatIndexRoute = ChatIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => ChatRoute,
+} as any)
+const SettingsVoiceRoute = SettingsVoiceRouteImport.update({
+  id: '/voice',
+  path: '/voice',
+  getParentRoute: () => SettingsRoute,
 } as any)
 const SettingsTerminalRoute = SettingsTerminalRouteImport.update({
   id: '/terminal',
@@ -186,6 +192,7 @@ export interface FileRoutesByFullPath {
   '/settings/providers': typeof SettingsProvidersRoute
   '/settings/remote': typeof SettingsRemoteRoute
   '/settings/terminal': typeof SettingsTerminalRoute
+  '/settings/voice': typeof SettingsVoiceRoute
   '/automations/$automationId': typeof ChatAutomationsAutomationIdRoute
   '/plugins/$pluginId': typeof ChatPluginsPluginIdRoute
   '/automations/': typeof ChatAutomationsIndexRoute
@@ -207,6 +214,7 @@ export interface FileRoutesByTo {
   '/settings/providers': typeof SettingsProvidersRoute
   '/settings/remote': typeof SettingsRemoteRoute
   '/settings/terminal': typeof SettingsTerminalRoute
+  '/settings/voice': typeof SettingsVoiceRoute
   '/': typeof ChatIndexRoute
   '/automations/$automationId': typeof ChatAutomationsAutomationIdRoute
   '/plugins/$pluginId': typeof ChatPluginsPluginIdRoute
@@ -236,6 +244,7 @@ export interface FileRoutesById {
   '/settings/providers': typeof SettingsProvidersRoute
   '/settings/remote': typeof SettingsRemoteRoute
   '/settings/terminal': typeof SettingsTerminalRoute
+  '/settings/voice': typeof SettingsVoiceRoute
   '/_chat/': typeof ChatIndexRoute
   '/_chat/automations/$automationId': typeof ChatAutomationsAutomationIdRoute
   '/_chat/plugins/$pluginId': typeof ChatPluginsPluginIdRoute
@@ -266,6 +275,7 @@ export interface FileRouteTypes {
     | '/settings/providers'
     | '/settings/remote'
     | '/settings/terminal'
+    | '/settings/voice'
     | '/automations/$automationId'
     | '/plugins/$pluginId'
     | '/automations/'
@@ -287,6 +297,7 @@ export interface FileRouteTypes {
     | '/settings/providers'
     | '/settings/remote'
     | '/settings/terminal'
+    | '/settings/voice'
     | '/'
     | '/automations/$automationId'
     | '/plugins/$pluginId'
@@ -315,6 +326,7 @@ export interface FileRouteTypes {
     | '/settings/providers'
     | '/settings/remote'
     | '/settings/terminal'
+    | '/settings/voice'
     | '/_chat/'
     | '/_chat/automations/$automationId'
     | '/_chat/plugins/$pluginId'
@@ -352,6 +364,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof ChatIndexRouteImport
       parentRoute: typeof ChatRoute
+    }
+    '/settings/voice': {
+      id: '/settings/voice'
+      path: '/voice'
+      fullPath: '/settings/voice'
+      preLoaderRoute: typeof SettingsVoiceRouteImport
+      parentRoute: typeof SettingsRoute
     }
     '/settings/terminal': {
       id: '/settings/terminal'
@@ -614,6 +633,7 @@ interface SettingsRouteChildren {
   SettingsProvidersRoute: typeof SettingsProvidersRoute
   SettingsRemoteRoute: typeof SettingsRemoteRoute
   SettingsTerminalRoute: typeof SettingsTerminalRoute
+  SettingsVoiceRoute: typeof SettingsVoiceRoute
 }
 
 const SettingsRouteChildren: SettingsRouteChildren = {
@@ -626,6 +646,7 @@ const SettingsRouteChildren: SettingsRouteChildren = {
   SettingsProvidersRoute: SettingsProvidersRoute,
   SettingsRemoteRoute: SettingsRemoteRoute,
   SettingsTerminalRoute: SettingsTerminalRoute,
+  SettingsVoiceRoute: SettingsVoiceRoute,
 }
 
 const SettingsRouteWithChildren = SettingsRoute._addFileChildren(

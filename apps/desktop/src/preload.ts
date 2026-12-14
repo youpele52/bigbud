@@ -93,6 +93,18 @@ const transferBridge = {
 };
 
 contextBridge.exposeInMainWorld("desktopBridge", {
+  voice: {
+    getState: () => ipcRenderer.invoke("voice:state"),
+    command: (command) => ipcRenderer.invoke("voice:command", command),
+    subscribe: (listener) => {
+      const handle = (
+        _event: Electron.IpcRendererEvent,
+        value: import("@bigbud/contracts/voice").VoiceEvent,
+      ) => listener(value);
+      ipcRenderer.on("voice:event", handle);
+      return () => ipcRenderer.removeListener("voice:event", handle);
+    },
+  },
   externalUsage: {
     getEnabled: () => ipcRenderer.invoke(desktopIpcChannels.externalUsageGetEnabled),
     getSummary: (range, refresh) =>

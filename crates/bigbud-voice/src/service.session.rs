@@ -1,0 +1,389 @@
+#[path = "service.session.recovery.rs"]
+mod recovery;
+
+use super::engine::Source;
+use crate::audio;
+use crate::cleanup::clean_final;
+use crate::recognition::{self, Detector};
+use crate::service::{Output, write_event};
+use cpal::traits::StreamTrait;
+use recovery::{append_audio, can_emit_partial};
+use serde_json::json;
+use std::path::PathBuf;
+use std::sync::atomic::Ordering;
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::thread;
+use std::time::{Duration, Instant};
+use transcribe_cpp::{CancelToken, RunOptions};
+
+const CHUNK_SAMPLES: usize = 8_000;
+const MAX_DURATION: Duration = Duration::from_secs(300);
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Control {
+    Stop,
+    Cancel,
+    Shutdown,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SessionError {
+    #[error(transparent)]
+    Audio(#[from] audio::AudioError),
+    #[error(transparent)]
+    Recognition(#[from] recognition::RecognitionError),
+    #[error("microphone capture overflowed or disconnected")]
+    CaptureLost,
+    #[error("recording exceeded the memory bound")]
+    TooLong,
+}
+
+struct ControlMonitor {
+    shutdown: Sender<Control>,
+    join: Option<thread::JoinHandle<()>>,
+}
+
+impl ControlMonitor {
+    fn start(
+        receiver: Receiver<Control>,
+        shutdown: Sender<Control>,
+        stop_requested: std::sync::Arc<std::sync::atomic::AtomicBool>,
+        cancel: CancelToken,
+        stream: std::sync::Arc<std::sync::Mutex<Option<cpal::Stream>>>,
+        failed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    ) -> Self {
+        let join = thread::spawn(move || {
+            while let Ok(command) = receiver.recv() {
+                match command {
+                    Control::Stop => stop_requested.store(true, Ordering::Release),
+                    Control::Cancel => {
+                        cancel.cancel();
+                        stop_requested.store(true, Ordering::Release);
+                    }
+                    Control::Shutdown => break,
+                }
+                match stream.lock() {
+                    Ok(guard) => {
+                        if let Some(stream) = guard.as_ref()
+                            && stream.pause().is_err()
+                        {
+                            failed.store(true, Ordering::Release);
+                        }
+                    }
+                    Err(_) => failed.store(true, Ordering::Release),
+                }
+            }
+        });
+        Self {
+            shutdown,
+            join: Some(join),
+        }
+    }
+}
+
+impl Drop for ControlMonitor {
+    fn drop(&mut self) {
+        let _sent = self.shutdown.send(Control::Shutdown);
+        if let Some(join) = self.join.take() {
+            let _joined = join.join();
+        }
+    }
+}
+
+pub(super) struct Request {
+    pub id: String,
+    pub model: Source,
+    pub detector_path: PathBuf,
+    pub language: String,
+    pub device: Option<String>,
+    pub cleanup: bool,
+    pub want_live: bool,
+}
+
+pub(super) fn spawn(
+    output: Output,
+    request: Request,
+) -> (Sender<Control>, CancelToken, thread::JoinHandle<()>) {
+    let Request {
+        id,
+        model,
+        detector_path,
+        language,
+        device,
+        cleanup,
+        want_live,
+    } = request;
+    let (control_tx, control_rx) = mpsc::channel();
+    let cancel = CancelToken::new();
+    let worker_cancel = cancel.clone();
+    let worker_shutdown = control_tx.clone();
+    let worker = thread::spawn(move || {
+        let stop_requested = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stream = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let monitor_failed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let monitor = ControlMonitor::start(
+            control_rx,
+            worker_shutdown,
+            std::sync::Arc::clone(&stop_requested),
+            worker_cancel.clone(),
+            std::sync::Arc::clone(&stream),
+            std::sync::Arc::clone(&monitor_failed),
+        );
+        let result = record(
+            &output,
+            &id,
+            model,
+            &detector_path,
+            &language,
+            device.as_deref(),
+            want_live,
+            &worker_cancel,
+            &stop_requested,
+            &stream,
+            &monitor_failed,
+        );
+        if let Ok(mut active_stream) = stream.lock() {
+            *active_stream = None;
+        }
+        drop(monitor);
+        let terminal = match result {
+            _ if worker_cancel.is_cancelled() => json!({"type":"cancelled","id":id}),
+            Ok(raw) if cleanup && language == "en" => {
+                let text = clean_final(&raw, &language);
+                let candidates = crate::cleanup::candidates::candidates(&text);
+                json!({"type":"final","id":id,"text":text,"raw":raw,"candidates":candidates})
+            }
+            Ok(text) => json!({"type":"final","id":id,"text":text}),
+            Err(error) => json!({"type":"error","id":id,"message":error.to_string()}),
+        };
+        // Seal the operation before exposing its terminal event so the next start joins it.
+        worker_cancel.cancel();
+        write_event(&output, terminal);
+    });
+    (control_tx, cancel, worker)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn record(
+    output: &Output,
+    id: &str,
+    model: Source,
+    detector_path: &std::path::Path,
+    language: &str,
+    device: Option<&str>,
+    want_live: bool,
+    cancel: &CancelToken,
+    stop_requested: &std::sync::atomic::AtomicBool,
+    stream_handle: &std::sync::Arc<std::sync::Mutex<Option<cpal::Stream>>>,
+    monitor_failed: &std::sync::atomic::AtomicBool,
+) -> Result<String, SessionError> {
+    let hint = model.language_hint(language);
+    if cancel.is_cancelled() {
+        return Ok(String::new());
+    }
+    if stop_requested.load(Ordering::Acquire) {
+        return Ok(String::new());
+    }
+    let capture = audio::start(device)?;
+    let crate::audio::Capture {
+        stream,
+        chunks,
+        overflowed,
+        failed,
+        channels,
+        sample_rate,
+    } = capture;
+    let mut resampler = audio::MonoResampler::new(sample_rate, channels);
+    match stream_handle.lock() {
+        Ok(mut guard) => *guard = Some(stream),
+        Err(_) => return Err(SessionError::CaptureLost),
+    }
+    if stop_requested.load(Ordering::Acquire) || cancel.is_cancelled() {
+        close_stream(stream_handle, monitor_failed);
+        return Ok(String::new());
+    }
+    let started = Instant::now();
+    write_event(output, json!({"type":"capture-ready","id":id}));
+    // Capture is already filling a bounded queue while the weights are verified and loaded.
+    let mut recognizer = model.load_preferred(cancel)?;
+    if cancel.is_cancelled() {
+        return Ok(String::new());
+    }
+    let mut detector = Detector::load(detector_path)?;
+    if cancel.is_cancelled() {
+        return Ok(String::new());
+    }
+    let run_options = RunOptions {
+        language: hint,
+        ..RunOptions::default()
+    };
+    let mut live = if want_live && !stop_requested.load(Ordering::Acquire) {
+        recognizer.preview(&run_options, cancel)
+    } else {
+        None
+    };
+    write_event(
+        output,
+        json!({"type":"listening","id":id,"live":live.is_some()}),
+    );
+    let mut audio = Vec::with_capacity(recognition::SAMPLE_RATE * 30);
+    let mut pending = Vec::with_capacity(CHUNK_SAMPLES);
+    let mut speech_window = Vec::with_capacity(recognition::SAMPLE_RATE);
+    let mut detected_speech = false;
+    let mut last_level = Instant::now();
+    while !stop_requested.load(Ordering::Acquire)
+        && !cancel.is_cancelled()
+        && started.elapsed() < MAX_DURATION
+        && audio.len() < recognition::MAX_SAMPLES
+    {
+        if monitor_failed.load(Ordering::Acquire)
+            || overflowed.load(Ordering::Acquire)
+            || failed.load(Ordering::Acquire)
+        {
+            close_stream(stream_handle, monitor_failed);
+            return Err(SessionError::CaptureLost);
+        }
+        let chunk = match chunks.recv_timeout(Duration::from_millis(50)) {
+            Ok(chunk) => resampler.process(&chunk),
+            Err(RecvTimeoutError::Timeout) => continue,
+            Err(RecvTimeoutError::Disconnected) => return Err(SessionError::CaptureLost),
+        };
+        append_audio(&mut audio, &mut pending, &chunk, recognition::MAX_SAMPLES)?;
+        while pending.len() >= CHUNK_SAMPLES {
+            let frame = pending.drain(..CHUNK_SAMPLES).collect::<Vec<_>>();
+            if last_level.elapsed() >= Duration::from_millis(100) {
+                write_event(
+                    output,
+                    json!({"type":"level","id":id,"level":rms_level(&frame)}),
+                );
+                last_level = Instant::now();
+            }
+            speech_window.extend_from_slice(&frame);
+            if speech_window.len() >= recognition::SAMPLE_RATE {
+                detected_speech |= detector.has_speech(&speech_window)?;
+                speech_window.clear();
+            }
+            if cancel.is_cancelled() {
+                close_stream(stream_handle, monitor_failed);
+                return Ok(String::new());
+            }
+            if let Some(stream) = live.as_mut() {
+                match stream.feed(&frame) {
+                    Ok(Some(snapshot))
+                        if detected_speech && can_emit_partial(stop_requested, cancel) =>
+                    {
+                        write_event(
+                            output,
+                            json!({
+                                "type":"partial","id":id,"stable":snapshot.committed,"tentative":snapshot.tentative,
+                            }),
+                        );
+                    }
+                    Ok(_) => {}
+                    Err(_) if cancel.is_cancelled() => {
+                        close_stream(stream_handle, monitor_failed);
+                        return Ok(String::new());
+                    }
+                    Err(_) => {
+                        live = None;
+                        write_event(output, json!({"type":"listening","id":id,"live":false}));
+                    }
+                }
+            }
+        }
+    }
+    close_stream(stream_handle, monitor_failed);
+    if monitor_failed.load(Ordering::Acquire)
+        || overflowed.load(Ordering::Acquire)
+        || failed.load(Ordering::Acquire)
+    {
+        return Err(SessionError::CaptureLost);
+    }
+    if cancel.is_cancelled() {
+        return Ok(String::new());
+    }
+    // A stop or duration limit can occur while a slow decoder is consuming an earlier frame.
+    // Replay queued capture data even past the wall-clock deadline, capped by the audio bound.
+    for captured in chunks.try_iter() {
+        if cancel.is_cancelled() {
+            return Ok(String::new());
+        }
+        if audio.len() >= recognition::MAX_SAMPLES {
+            break;
+        }
+        let chunk = resampler.process(&captured);
+        append_audio(&mut audio, &mut pending, &chunk, recognition::MAX_SAMPLES)?;
+        if audio.len() >= recognition::MAX_SAMPLES {
+            break;
+        }
+    }
+    if let Some(stream) = live.as_mut() {
+        for frame in pending.chunks(CHUNK_SAMPLES) {
+            if cancel.is_cancelled() {
+                return Ok(String::new());
+            }
+            match stream.feed(frame) {
+                Ok(_) => {}
+                Err(_) if cancel.is_cancelled() => return Ok(String::new()),
+                Err(_) => {
+                    live = None;
+                    break;
+                }
+            }
+        }
+    }
+    if cancel.is_cancelled() {
+        return Ok(String::new());
+    }
+    if !detected_speech && !audio.is_empty() {
+        detected_speech = detector.has_speech(&audio)?;
+    }
+    if !detected_speech {
+        return Ok(String::new());
+    }
+
+    let stream_result = live.take().map(|stream| stream.finish());
+    drop(live);
+    if cancel.is_cancelled() {
+        return Ok(String::new());
+    }
+    let text = match stream_result {
+        Some(Ok(text)) if !text.trim().is_empty() => text,
+        _ => recognizer.batch_with_recovery(&model, &audio, &run_options, cancel)?,
+    };
+    if cancel.is_cancelled() {
+        return Ok(String::new());
+    }
+    Ok(text)
+}
+
+fn close_stream(
+    stream_handle: &std::sync::Arc<std::sync::Mutex<Option<cpal::Stream>>>,
+    failed: &std::sync::atomic::AtomicBool,
+) {
+    match stream_handle.lock() {
+        Ok(mut stream) => *stream = None,
+        Err(_) => failed.store(true, Ordering::Release),
+    }
+}
+
+fn rms_level(samples: &[f32]) -> f32 {
+    if samples.is_empty() {
+        return 0.0;
+    }
+    (samples.iter().map(|sample| sample * sample).sum::<f32>() / samples.len() as f32)
+        .sqrt()
+        .clamp(0.0, 1.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::rms_level;
+
+    #[test]
+    fn levels_are_bounded_and_silence_is_zero() {
+        assert_eq!(rms_level(&[]), 0.0);
+        assert_eq!(rms_level(&[0.0, 0.0]), 0.0);
+        assert_eq!(rms_level(&[-1.0, 1.0]), 1.0);
+    }
+}

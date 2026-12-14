@@ -6,15 +6,19 @@ import { cn } from "~/lib/utils";
 import { ContextWindowMeter } from "../../common/ContextWindowMeter";
 import { ComposerAttachmentMenu } from "../../composer/ComposerAttachmentMenu";
 import { ComposerFooterLeading } from "../../composer/ComposerFooterLeading";
-import { ComposerListeningBar } from "../../composer/ComposerListeningBar";
+import {
+  ComposerListeningBar,
+  type ComposerVoiceStatus,
+} from "../../composer/ComposerListeningBar";
 import { ComposerMicButton, type ComposerMicButtonHandle } from "../../composer/ComposerMicButton";
+import { useComposerVoiceTarget } from "../../composer/useComposerVoiceTarget";
 import { ComposerPendingApprovalActions } from "../../composer/ComposerPendingApprovalActions";
 import { ComposerPrimaryActions } from "../../composer/ComposerPrimaryActions";
 import { ComposerPromptEditor } from "../../composer/ComposerPromptEditor";
 import { ComposerReadDialog } from "../../composer/ComposerReadDialog";
 import { composerSurfaceStyles } from "../../composer/ComposerSurface.styles";
 import { ChatViewComposerPreviews } from "./ChatViewComposerPreviews";
-import { useSttStore } from "../../../../stores/stt/stt.store";
+import { useVoiceStore } from "../../../../stores/voice/voice.store";
 import { deriveVisiblePromptSuggestion } from "../../../../logic/promptSuggestion.logic";
 import { describeThreadBackgroundWork } from "../ChatView.subagents.logic";
 
@@ -53,7 +57,12 @@ export function ChatViewComposer({
   onOpenSideChat,
   onOpenReplySource,
 }: ChatViewComposerProps) {
-  const { keyVerified } = useSttStore();
+  const voiceAvailable = useVoiceStore((store) => store.available);
+  const voicePreferences = useVoiceStore((store) => store.state?.preferences);
+  const isCompactVoiceWindow = window.desktopBridge?.getWindowRole?.() === "compact-chat";
+  const previewEnabled = isCompactVoiceWindow
+    ? (voicePreferences?.previewFloaty ?? true)
+    : (voicePreferences?.previewMain ?? true);
   const attachmentPolicy = providerAttachmentPolicy(composer.selectedProvider);
   const promptHasText = base.prompt.trim().length > 0;
   const backgroundWork = describeThreadBackgroundWork(base.activeThread);
@@ -65,11 +74,13 @@ export function ChatViewComposer({
     thread.phase !== "running" &&
     !thread.showPlanFollowUpPrompt;
   const micReplacesSend =
-    keyVerified === true && !base.composerSendState.hasSendableContent && isDefaultComposerState;
-
-  // Track whether the mic is actively recording so we can show the listening
-  // bar and hide the send button.
+    voiceAvailable && !base.composerSendState.hasSendableContent && isDefaultComposerState;
+  const voiceTarget = useComposerVoiceTarget(base.composerEditorRef, base.threadId);
   const [isRecording, setIsRecording] = useState(false);
+  const [voiceSessionStatus, setVoiceSessionStatus] = useState<ComposerVoiceStatus | null>(null);
+  const [voicePreview, setVoicePreview] = useState<{ stable: string; tentative: string } | null>(
+    null,
+  );
   const micRef = useRef<ComposerMicButtonHandle>(null);
   const suggestionThread = base.isServerThread ? base.activeThread : undefined;
   const suggestionBlocked =
@@ -87,7 +98,6 @@ export function ChatViewComposer({
   );
   const {
     insertMention,
-    onMicTranscript,
     onOpenReadDialog,
     onSubmitReadFiles,
     onSubmitReadUrl,
@@ -189,6 +199,7 @@ export function ChatViewComposer({
               onChange={interactions.composerCommandHandlers.onPromptChange}
               onCommandKeyDown={interactions.composerCommandHandlers.onComposerCommandKey}
               onPaste={interactions.onComposerPaste}
+              onFocusChange={voiceTarget.onFocusChange}
               promptSuggestion={promptSuggestion}
               placeholder={
                 base.composerDraft.shellMode
@@ -271,7 +282,13 @@ export function ChatViewComposer({
               >
                 {isRecording ? (
                   // Listening bar replaces mic + send while STT is active.
-                  <ComposerListeningBar onStop={() => micRef.current?.stopRecording()} />
+                  <ComposerListeningBar
+                    status={voiceSessionStatus ?? "starting"}
+                    preview={voicePreview}
+                    waveform={voicePreferences?.waveform ?? true}
+                    onStop={() => micRef.current?.stopRecording()}
+                    onCancel={() => micRef.current?.cancelRecording()}
+                  />
                 ) : (
                   <>
                     {thread.activeContextWindow ? (
@@ -312,10 +329,17 @@ export function ChatViewComposer({
                     the send button in normal (non-recording) flow. */}
                 <span aria-hidden={isRecording} className={isRecording ? "hidden" : ""}>
                   <ComposerMicButton
+                    key={base.threadId}
                     ref={micRef}
-                    prompt={base.prompt}
-                    onTranscript={onMicTranscript}
+                    owner={voiceTarget.owner}
+                    focusedRef={voiceTarget.focusedRef}
+                    readSnapshot={voiceTarget.readSnapshot}
+                    onInsertFinal={voiceTarget.insertAtSnapshot}
+                    onInsertHere={voiceTarget.insertAtCurrentSelection}
+                    previewEnabled={previewEnabled}
+                    onPreviewChange={setVoicePreview}
                     onRecordingChange={setIsRecording}
+                    onStatusChange={setVoiceSessionStatus}
                     disabled={base.isConnecting}
                   />
                 </span>

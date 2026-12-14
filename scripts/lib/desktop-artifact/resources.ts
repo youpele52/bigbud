@@ -296,6 +296,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(
           const binaries = [
             "Contents/Resources/server/workspace-agent/bin/bigbud-remote-agent",
             "Contents/Resources/server/delivery-supervisor/bin/bigbud-desktop-supervisor",
+            "Contents/Resources/server/voice/bin/bigbud-voice",
+            "Contents/Resources/server/voice/bin/bigbud-voice-target",
+            "Contents/Resources/server/voice/bin/bigbud-voice-speech",
           ];
           const sshOwner = findDesktopSshOwnerTarget(platform, arch);
           if (sshOwner) {

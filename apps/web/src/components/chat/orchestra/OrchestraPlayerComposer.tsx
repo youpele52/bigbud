@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { useVoiceStore } from "../../../stores/voice/voice.store";
 import {
   type ExecutionTargetId,
   type ModelSelection,
@@ -14,8 +16,9 @@ import { cn } from "~/lib/utils";
 import { openDiscoveredSourcePath } from "../common/chatFileTargets";
 import { ComposerAttachmentMenu } from "../composer/ComposerAttachmentMenu";
 import { ComposerCommandMenu } from "../composer/ComposerCommandMenu";
-import { ComposerListeningBar } from "../composer/ComposerListeningBar";
+import { ComposerListeningBar, type ComposerVoiceStatus } from "../composer/ComposerListeningBar";
 import { ComposerMicButton } from "../composer/ComposerMicButton";
+import { useComposerVoiceTarget } from "../composer/useComposerVoiceTarget";
 import { ComposerPromptEditor } from "../composer/ComposerPromptEditor";
 import { composerSurfaceStyles } from "../composer/ComposerSurface.styles";
 import { ProviderModelPicker } from "../provider/ProviderModelPicker";
@@ -51,6 +54,13 @@ export function OrchestraPlayerComposer(props: {
     workspaceExecutionTargetId: props.workspaceExecutionTargetId,
     onChange: props.onChange,
   });
+  const voiceTarget = useComposerVoiceTarget(composer.editorRef, props.assignment.id);
+  const voicePreferences = useVoiceStore((store) => store.state?.preferences);
+  const [voicePreview, setVoicePreview] = useState<{ stable: string; tentative: string } | null>(
+    null,
+  );
+  const [voiceStatus, setVoiceStatus] = useState<ComposerVoiceStatus | null>(null);
+  const previewEnabled = voicePreferences?.previewMain ?? true;
 
   return (
     <div className={cn(composerSurfaceStyles.frame, composer.providerState.composerFrameClassName)}>
@@ -126,6 +136,7 @@ export function OrchestraPlayerComposer(props: {
             onChange={composer.onPromptChange}
             onCommandKeyDown={composer.onCommandKeyDown}
             onPaste={() => undefined}
+            onFocusChange={voiceTarget.onFocusChange}
             placeholder="Write this player's cue"
             disabled={false}
             className="min-h-[2.5rem]"
@@ -162,7 +173,13 @@ export function OrchestraPlayerComposer(props: {
 
           <div className="flex shrink-0 items-center gap-2">
             {composer.isRecording ? (
-              <ComposerListeningBar onStop={() => composer.micRef.current?.stopRecording()} />
+              <ComposerListeningBar
+                status={voiceStatus ?? "starting"}
+                preview={voicePreview}
+                waveform={voicePreferences?.waveform ?? true}
+                onStop={() => composer.micRef.current?.stopRecording()}
+                onCancel={() => composer.micRef.current?.cancelRecording()}
+              />
             ) : (
               <ComposerAttachmentMenu
                 onAttachFiles={() => undefined}
@@ -184,12 +201,17 @@ export function OrchestraPlayerComposer(props: {
               className={composer.isRecording ? "hidden" : ""}
             >
               <ComposerMicButton
+                key={props.assignment.id}
                 ref={composer.micRef}
-                prompt={props.assignment.prompt}
-                onTranscript={(text) => {
-                  composer.setPromptValue(text, text.length, text.length);
-                }}
+                owner={voiceTarget.owner}
+                focusedRef={voiceTarget.focusedRef}
+                readSnapshot={voiceTarget.readSnapshot}
+                onInsertFinal={voiceTarget.insertAtSnapshot}
+                onInsertHere={voiceTarget.insertAtCurrentSelection}
+                previewEnabled={previewEnabled}
+                onPreviewChange={setVoicePreview}
                 onRecordingChange={composer.setIsRecording}
+                onStatusChange={setVoiceStatus}
               />
             </span>
           </div>

@@ -1,7 +1,7 @@
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
-import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
+import { createEmptyHistoryState, HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { PlainTextPlugin } from "@lexical/react/LexicalPlainTextPlugin";
 import { $getRoot, type EditorState } from "lexical";
@@ -48,6 +48,11 @@ import {
   type ComposerPromptEditorHandle,
   type ComposerPromptEditorProps,
 } from "./ComposerPromptEditor.shared";
+import {
+  insertComposerDictationAtCurrentSelection,
+  insertComposerDictationAtSnapshot,
+  readComposerDictationSnapshot,
+} from "./ComposerPromptEditor.dictation";
 
 interface ComposerPromptEditorInnerProps extends ComposerPromptEditorProps {
   editorRef: Ref<ComposerPromptEditorHandle>;
@@ -67,9 +72,16 @@ export function ComposerPromptEditorInner({
   onChange,
   onCommandKeyDown,
   onPaste,
+  onFocusChange,
   editorRef,
 }: ComposerPromptEditorInnerProps) {
   const [editor] = useLexicalComposerContext();
+  // The initial controlled draft predates HistoryPlugin's first update listener.
+  const history = useMemo(createEmptyHistoryState, []);
+  useEffect(() => {
+    const editorState = editor.getEditorState();
+    if (!history.current && !editorState.isEmpty()) history.current = { editor, editorState };
+  }, [editor, history]);
   const ghostSuggestion = !disabled && terminalContexts.length === 0 ? promptSuggestion : null;
   const onChangeRef = useRef(onChange);
   const initialCursor = clampCollapsedComposerCursor(value, cursor);
@@ -214,6 +226,22 @@ export function ComposerPromptEditorInner({
     return snapshot;
   }, [editor]);
 
+  const readDictationSnapshot = useCallback(
+    () => readComposerDictationSnapshot(editor, snapshotRef.current.cursor),
+    [editor],
+  );
+
+  const insertDictationAtSnapshot = useCallback(
+    (text: string, snapshot: ReturnType<typeof readDictationSnapshot>) =>
+      insertComposerDictationAtSnapshot(editor, text, snapshot),
+    [editor],
+  );
+
+  const insertDictationAtCurrentSelection = useCallback(
+    (text: string) => insertComposerDictationAtCurrentSelection(editor, text),
+    [editor],
+  );
+
   useImperativeHandle(
     editorRef,
     () => ({
@@ -230,8 +258,17 @@ export function ComposerPromptEditorInner({
         );
       },
       readSnapshot,
+      readDictationSnapshot,
+      insertDictationAtSnapshot,
+      insertDictationAtCurrentSelection,
     }),
-    [focusAt, readSnapshot],
+    [
+      focusAt,
+      insertDictationAtCurrentSelection,
+      insertDictationAtSnapshot,
+      readDictationSnapshot,
+      readSnapshot,
+    ],
   );
 
   const handleEditorChange = useCallback((editorState: EditorState) => {
@@ -303,6 +340,8 @@ export function ComposerPromptEditorInner({
                 ghostSuggestion ? promptSuggestionAriaLabel(ghostSuggestion) : placeholder
               }
               placeholder={<span />}
+              onFocus={() => onFocusChange?.(true)}
+              onBlur={() => onFocusChange?.(false)}
               onPaste={onPaste}
             />
           }
@@ -330,7 +369,7 @@ export function ComposerPromptEditorInner({
         <ComposerInlineTokenArrowPlugin />
         <ComposerInlineTokenSelectionNormalizePlugin />
         <ComposerInlineTokenBackspacePlugin />
-        <HistoryPlugin />
+        <HistoryPlugin externalHistoryState={history} />
       </div>
     </ComposerTerminalContextActionsContext.Provider>
   );

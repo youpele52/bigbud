@@ -62,6 +62,7 @@
     "build:contracts": "turbo run build --filter=@bigbud/contracts",
     "build:workspace-agent": "cargo build --locked --package bigbud-remote-agent",
     "build:desktop-supervisor": "cargo build --locked --package bigbud-desktop-supervisor",
+    "verify:voice-matrix": "cargo run --locked --package bigbud-voice --example verify_matrix --",
     "smoke:desktop-supervisor": "bun run build:desktop-supervisor && node scripts/smoke-desktop-supervisor.ts",
     "verify:packaged-desktop-supervisor": "bun run scripts/verify-packaged-desktop-supervisor.ts",
     "dist:desktop:artifact": "node scripts/build-desktop-artifact.ts",

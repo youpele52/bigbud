@@ -54,6 +54,13 @@ describe("backend bootstrap envelope", () => {
     expect(silent).not.toHaveProperty("lifecycleHintFd");
   });
 
+  it("announces the private cleanup pipe without adding a credential", () => {
+    const envelope = JSON.parse(buildBackendBootstrapEnvelope({ ...base, cleanupFd: 8 }));
+    expect(envelope.cleanupFd).toBe(8);
+    expect(envelope).not.toHaveProperty("cleanupToken");
+    expect(envelope).not.toHaveProperty("textGenerationModelSelection");
+  });
+
   it("keeps the local hint fd equal to the contract the server reads", () => {
     // Pinned by type: the desktop build cannot import the contracts value at runtime (Thread N
     // note 7), but `bun typecheck` fails here if either fd number changes alone.

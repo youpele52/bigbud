@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { stageVoice } from "./voice.ts";
 import { stagePackagedCommandLineLauncher } from "./commandLineLauncher.ts";
 
 import { stagePackagedDesktopSupervisor } from "./desktopSupervisor.ts";
@@ -19,6 +20,7 @@ export const stageDesktopNativeSidecars = Effect.fn("stageDesktopNativeSidecars"
   }) {
     yield* stagePackagedWorkspaceAgent(input);
     yield* stagePackagedDesktopSupervisor(input);
+    yield* stageVoice(input);
     yield* stagePackagedCommandLineLauncher(input);
     yield* stagePackagedSshOwner(input);
     if (input.platform === "mac") {

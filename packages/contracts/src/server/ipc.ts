@@ -106,6 +106,7 @@ export interface DesktopBridge
     DesktopRemoteBackendBridge,
     DesktopShellPathBridge,
     DesktopSystemMonitorBridge {
+  voice?: import("../voice.ts").VoiceBridge;
   externalUsage?: DesktopExternalUsageBridge;
   getWindowRole?: () => DesktopWindowRole | null;
   /** One id per desktop app process: the same across reloads and windows, new on restart. */

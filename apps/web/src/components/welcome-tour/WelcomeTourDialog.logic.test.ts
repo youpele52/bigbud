@@ -14,7 +14,8 @@ const provider = (installed: boolean) => ({ installed }) as ServerProvider;
 describe("welcome tour logic", () => {
   it("walks the three steps in order, or only File Access after a permissions reset", () => {
     expect(welcomeTourSteps("tour")).toEqual(["name", "providers", "file-access"]);
-    expect(welcomeTourSteps("file-access")).toEqual(["file-access"]);
+    expect(welcomeTourSteps("tour", true)).toEqual(["name", "providers", "voice", "file-access"]);
+    expect(welcomeTourSteps("file-access", true)).toEqual(["file-access"]);
   });
 
   it("counts installed providers and reports checking until the server answers", () => {

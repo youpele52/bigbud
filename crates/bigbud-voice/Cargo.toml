@@ -1,0 +1,20 @@
+[package]
+name = "bigbud-voice"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+cpal = { version = "=0.18.2", default-features = false }
+prost.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+transcribe-cpp = { version = "=0.6.0", default-features = false }
+
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+transcribe-cpp = { version = "=0.6.0", default-features = false, features = ["metal"] }
+
+[lints]
+workspace = true

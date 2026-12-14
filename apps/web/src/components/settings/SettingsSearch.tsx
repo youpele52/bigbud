@@ -2,6 +2,7 @@ import { SearchIcon } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 
+import { canOpenVoiceSettings } from "../voice/voiceAvailability";
 import { cn } from "~/lib/utils";
 import { Input } from "../ui/input";
 import { SOLID_FLOATING_SURFACE_CLASS_NAME } from "../ui/solidSurface";
@@ -22,7 +23,7 @@ export function SettingsSearch({
   const [isOpen, setIsOpen] = useState(false);
   const normalizedQuery = normalizeSettingsSearchQuery(query);
   const showResults = isOpen && Boolean(normalizedQuery);
-  const results = getSettingsSearchResults(query).slice(0, MAX_RESULTS);
+  const results = getSettingsSearchResults(query, canOpenVoiceSettings()).slice(0, MAX_RESULTS);
 
   const selectResult = (result: (typeof SETTINGS_SEARCH_ITEMS)[number]) => {
     setIsOpen(false);

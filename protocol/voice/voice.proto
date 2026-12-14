@@ -1,0 +1,10 @@
+syntax = "proto3";
+
+package bigbud.voice.v1;
+
+// Stdio frame payload. The transport adds a 4-byte little-endian length.
+// Scan: language, selected, preferLive and totalRam/freeRam/freeDisk in bytes.
+// Catalog: language, ranked compatible IDs and nullable measured winner for this profile.
+message Envelope {
+  string json = 1;
+}

@@ -98,6 +98,7 @@ import {
 import { RemoteTerminalAvailabilityLive } from "./remote-backend/terminalAvailability.ts";
 import { PtyAdapterLive } from "./server.pty.ts";
 import { TerminalActivityLive } from "./terminal/Layers/TerminalActivity.ts";
+import { DesktopVoiceCleanupChannelLive } from "./voice/cleanupChannel.ts";
 
 const configuredRemoteAgentLayers = makeConfiguredRemoteAgentLayers();
 const RemoteAgentLayerLive = configuredRemoteAgentLayers.services;
@@ -274,6 +275,7 @@ function localServerLayer(config: ServerConfigShape) {
     httpListeningLayer,
     ThreadToolModelSourcesLive,
     RemoteAgentLocalControlLive,
+    DesktopVoiceCleanupChannelLive,
   );
 
   // The shutdown signal finalizes first, before routes close their WebSocket streams.

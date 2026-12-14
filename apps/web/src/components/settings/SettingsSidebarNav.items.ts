@@ -5,6 +5,7 @@ import {
   CpuIcon,
   InfoIcon,
   KeyboardIcon,
+  Mic2Icon,
   Settings2Icon,
   SmartphoneIcon,
   TerminalIcon,
@@ -17,6 +18,7 @@ export type SettingsSectionPath =
   | "/settings/notifications"
   | "/settings/providers"
   | "/settings/ai"
+  | "/settings/voice"
   | "/settings/terminal"
   | "/settings/keybindings"
   | "/settings/remote"
@@ -27,10 +29,12 @@ export const SETTINGS_NAV_ITEMS: ReadonlyArray<{
   label: string;
   to: SettingsSectionPath;
   icon: ComponentType<{ className?: string }>;
+  desktopOnly?: boolean;
 }> = [
   { label: "General", to: "/settings/general", icon: Settings2Icon },
   { label: "Providers", to: "/settings/providers", icon: CpuIcon },
   { label: "AI", to: "/settings/ai", icon: SettingsAiIcon },
+  { label: "Voice", to: "/settings/voice", icon: Mic2Icon, desktopOnly: true },
   { label: "Terminal", to: "/settings/terminal", icon: TerminalIcon },
   { label: "Remote", to: "/settings/remote", icon: SmartphoneIcon },
   { label: "Notifications", to: "/settings/notifications", icon: BellIcon },
@@ -45,6 +49,7 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
   to: SettingsSectionPath;
   /** Optional deep-link anchor on that page (`settingsAnchor.tsx`). */
   hash?: SettingsAnchorId;
+  desktopOnly?: boolean;
 }> = [
   { label: "Theme", section: "General", to: "/settings/general" },
   { label: "Window material", section: "General", to: "/settings/general" },
@@ -112,9 +117,23 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
   { label: "Search", section: "AI", to: "/settings/ai" },
   { label: "Search this computer", section: "AI", to: "/settings/ai" },
   { label: "Search connected remote backends", section: "AI", to: "/settings/ai" },
-  { label: "Speech to text", section: "AI", to: "/settings/ai" },
-  { label: "OpenAI API key", section: "AI", to: "/settings/ai" },
-  { label: "Transcription model", section: "AI", to: "/settings/ai" },
+  { label: "Voice", section: "Voice", to: "/settings/voice", desktopOnly: true },
+  { label: "Voice dictation", section: "Voice", to: "/settings/voice", desktopOnly: true },
+  { label: "Speech models", section: "Voice", to: "/settings/voice", desktopOnly: true },
+  { label: "Microphone permission", section: "Voice", to: "/settings/voice", desktopOnly: true },
+  { label: "Voice shortcut", section: "Voice", to: "/settings/voice", desktopOnly: true },
+  {
+    label: "Text cleanup after dictation",
+    section: "Voice",
+    to: "/settings/voice",
+    desktopOnly: true,
+  },
+  {
+    label: "Live transcription previews",
+    section: "Voice",
+    to: "/settings/voice",
+    desktopOnly: true,
+  },
   { label: "Keybindings", section: "Keybindings", to: "/settings/keybindings" },
   { label: "Mobile remote", section: "Remote", to: "/settings/remote" },
   { label: "Enable mobile remote control", section: "Remote", to: "/settings/remote" },

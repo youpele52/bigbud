@@ -1,0 +1,146 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { encodeVoiceFrame, maxVoiceFrameBytes, VoiceFrames } from "./protocol";
+
+export class VoiceWorker {
+  private child: ChildProcess | null = null;
+  private handshake: Promise<void> | null = null;
+  private rejectStart: ((reason: Error) => void) | undefined;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private idle: ReturnType<typeof setTimeout> | undefined;
+  private activeRecordingId: string | undefined;
+  unload() {
+    clearTimeout(this.idle);
+    const child = this.child;
+    if (child)
+      void this.send({ type: "unload" }).catch(() => {
+        if (this.child === child) this.close();
+      });
+  }
+  constructor(
+    private binary: string,
+    private root: string,
+    private event: (value: Record<string, unknown>) => void,
+    private failed: (message: string) => void,
+  ) {}
+  private launch() {
+    mkdirSync(this.root, { recursive: true, mode: 0o700 });
+    const env: NodeJS.ProcessEnv = {};
+    for (const key of [
+      "PATH",
+      "SystemRoot",
+      "HOME",
+      "USERPROFILE",
+      "LOCALAPPDATA",
+      "TMPDIR",
+      "TEMP",
+      "TMP",
+      "XDG_RUNTIME_DIR",
+      "PULSE_SERVER",
+      "LANG",
+    ])
+      if (process.env[key]) env[key] = process.env[key];
+    const child = spawn(this.binary, [], {
+      stdio: ["pipe", "pipe", "ignore"],
+      env,
+      windowsHide: true,
+      cwd: this.root,
+    });
+    this.child = child;
+    const frames = new VoiceFrames();
+    let ready = false;
+    let epoch: string | undefined;
+    let sequence = 0;
+    const fail = () => {
+      if (this.child !== child) return;
+      this.close();
+      this.failed("Voice service stopped. Check the desktop installation and try again.");
+    };
+    child.once("error", fail);
+    child.once("close", fail);
+    child.stdin.on("error", fail);
+    child.stdout.on("error", fail);
+    return new Promise<void>((resolve, reject) => {
+      this.rejectStart = reject;
+      this.timer = setTimeout(fail, 15000);
+      child.stdout.on("data", (data: Buffer) => {
+        try {
+          frames.push(data, (event) => {
+            if (this.child !== child) return;
+            if (
+              typeof event.epoch !== "string" ||
+              !event.epoch ||
+              event.sequence !== sequence++ ||
+              (ready && epoch !== event.epoch)
+            )
+              throw new Error("Voice event sequence interrupted");
+            if (!ready) {
+              epoch = event.epoch;
+              const supported = event.capabilities;
+              if (
+                event.type !== "ready" ||
+                event.version !== 1 ||
+                event.maxBytes !== maxVoiceFrameBytes ||
+                !Array.isArray(supported) ||
+                !["scan", "verify", "dictation", "cleanup"].every((cap) => supported.includes(cap))
+              )
+                throw new Error("Voice protocol mismatch");
+              clearTimeout(this.timer);
+              ready = true;
+              this.rejectStart = undefined;
+              resolve();
+              return;
+            }
+            if (
+              (event.type === "final" || event.type === "cancelled" || event.type === "error") &&
+              typeof this.activeRecordingId === "string" &&
+              event.id === this.activeRecordingId
+            ) {
+              this.activeRecordingId = undefined;
+              clearTimeout(this.idle);
+              this.idle = setTimeout(() => this.unload(), 60_000);
+              this.idle.unref();
+            }
+            this.event(event);
+          });
+        } catch {
+          fail();
+        }
+      });
+      child.stdin.write(encodeVoiceFrame({ type: "hello", version: 1, root: this.root }));
+    });
+  }
+  async send(message: object) {
+    this.handshake ??= this.launch();
+    const child = this.child;
+    await this.handshake;
+    if (!child?.stdin || this.child !== child || child.stdin.destroyed)
+      throw new Error("Voice unavailable");
+    const frame = encodeVoiceFrame(message);
+    if (child.stdin.writableLength + frame.length > maxVoiceFrameBytes + 4)
+      throw new Error("Voice busy");
+    if ("type" in message && message.type === "start") {
+      clearTimeout(this.idle);
+      this.activeRecordingId =
+        "id" in message && typeof message.id === "string" ? message.id : undefined;
+    }
+    child.stdin.write(frame);
+  }
+  close() {
+    clearTimeout(this.idle);
+    clearTimeout(this.timer);
+    this.rejectStart?.(new Error("Voice helper unavailable"));
+    this.rejectStart = undefined;
+    this.activeRecordingId = undefined;
+    const child = this.child;
+    this.child = null;
+    this.handshake = null;
+    if (!child) return;
+    child.stdin?.end();
+    if (child.exitCode === null && child.signalCode === null) {
+      const timer = setTimeout(() => child.kill("SIGKILL"), 1500);
+      timer.unref();
+      child.once("close", () => clearTimeout(timer));
+    }
+  }
+}

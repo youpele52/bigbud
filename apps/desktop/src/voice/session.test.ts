@@ -1,0 +1,116 @@
+import { EventEmitter } from "node:events";
+import type { WebContents } from "electron";
+import { describe, it, expect, vi } from "vitest";
+import { defaults, initialState } from "./preferences";
+import type { VoiceWorker } from "./worker";
+import { VoiceSessions } from "./session";
+vi.mock("electron", () => ({
+  systemPreferences: { getMediaAccessStatus: () => "granted" },
+  BrowserWindow: { getFocusedWindow: () => null },
+  Notification: { isSupported: () => false },
+}));
+function fixture() {
+  const state = initialState({ ...defaults, enabled: true, model: "whisper" });
+  state.models = ["speech-detector", "whisper"].map((id) => ({
+    id,
+    name: id,
+    bytes: 5,
+    languages: ["en"],
+    live: false,
+    installed: true,
+    external: false,
+    license: "MIT",
+    repository: "",
+  }));
+  const worker = { send: vi.fn(async () => {}), close: vi.fn() };
+  const sessions = new VoiceSessions(
+    state,
+    worker as unknown as VoiceWorker,
+    "",
+    vi.fn(),
+    vi.fn(),
+    vi.fn(),
+  );
+  const deliver = vi.fn();
+  const owner = Object.assign(new EventEmitter(), {
+    send: deliver,
+    isDestroyed: () => false,
+  }) as unknown as WebContents;
+  return { state, sessions, worker, owner, deliver };
+}
+describe("voice sessions", () => {
+  it("does not start capture during a model installation preflight", async () => {
+    const { state, sessions, owner, worker } = fixture();
+    state.download = { model: "whisper", received: 0, total: 5, stage: "downloading" };
+    await expect(sessions.start(owner, "one")).rejects.toThrow("voice download");
+    expect(worker.send).not.toHaveBeenCalled();
+  });
+  it("does not start capture for an incompatible selected language", async () => {
+    const { state, sessions, owner, worker } = fixture();
+    state.models[1]!.compatible = false;
+    await expect(sessions.start(owner, "one")).rejects.toThrow("verified speech model");
+    expect(worker.send).not.toHaveBeenCalled();
+  });
+  it("finishes captured audio when the shortcut is pressed during model warmup", async () => {
+    const { sessions, state, owner, worker, deliver } = fixture();
+    await sessions.start(owner, "warm");
+    sessions.handle({ type: "capture-ready", id: "warm" });
+    expect(state.warmingUp).toBe(true);
+    sessions.toggle();
+    expect(worker.send).toHaveBeenLastCalledWith({ type: "stop", id: "warm" });
+    sessions.handle({ type: "listening", id: "warm" });
+    expect(state.status).toBe("finalizing");
+    sessions.handle({ type: "final", id: "warm", text: "short phrase" });
+    expect(deliver).toHaveBeenCalledWith("voice:event", {
+      type: "final",
+      id: "warm",
+      text: "short phrase",
+    });
+    expect(state.warmingUp).toBe(false);
+  });
+  it("keeps finals private and does not allow takeover or duplicate delivery", async () => {
+    const { sessions, state, owner, deliver, worker } = fixture();
+    await sessions.start(owner, "one");
+    await expect(sessions.start(owner, "two")).rejects.toThrow("Already");
+    sessions.handle({ type: "capture-ready", id: "one" });
+    expect(state.status).toBe("starting");
+    sessions.handle({ type: "listening", id: "one" });
+    sessions.control({} as WebContents, "one", true);
+    expect(state.status).toBe("listening");
+    sessions.control(owner, "one", true);
+    sessions.control(owner, "one", true);
+    expect(worker.send).toHaveBeenCalledTimes(2);
+    for (const id of ["other", "one", "one"]) sessions.handle({ type: "final", id, text: "draft" });
+    expect(deliver).toHaveBeenCalledExactlyOnceWith("voice:event", {
+      type: "final",
+      id: "one",
+      text: "draft",
+    });
+    expect(state.status).toBe("idle");
+  });
+  it("cancels on navigation and never redelivers the stale result", async () => {
+    const { sessions, state, owner, worker, deliver } = fixture();
+    await sessions.start(owner, "one");
+    owner.emit("did-navigate");
+    sessions.handle({ type: "final", id: "one", text: "draft" });
+    expect(state.status).toBe("idle");
+    expect(worker.send).toHaveBeenLastCalledWith({ type: "cancel", id: "one" });
+    expect(deliver).toHaveBeenCalledExactlyOnceWith("voice:event", {
+      type: "cancelled",
+      id: "one",
+    });
+  });
+  it("suppresses disabled previews and never passes cleanup to practice", async () => {
+    const { sessions, state, owner, worker, deliver } = fixture();
+    state.preferences.previewFloaty = false;
+    state.preferences.cleanup = "local";
+    await sessions.start(owner, "one", false, true);
+    sessions.handle({ type: "listening", id: "one" });
+    sessions.handle({ type: "partial", id: "one", stable: "text", tentative: "" });
+    expect(deliver).not.toHaveBeenCalled();
+    sessions.cancel();
+    await sessions.start(owner, "practice", true);
+    expect(worker.send).toHaveBeenLastCalledWith(expect.objectContaining({ cleanup: false }));
+    sessions.cancel();
+  });
+});

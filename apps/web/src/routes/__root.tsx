@@ -48,6 +48,7 @@ import { useCompactChatThread } from "../hooks/useCompactChatThread";
 import { CompactLinkHandoffCoordinator } from "../components/CompactLinkHandoffCoordinator";
 import { DesktopRendererReadyCoordinator } from "../components/DesktopRendererReadyCoordinator";
 import { DraftOwnershipCoordinator } from "../components/DraftOwnershipCoordinator";
+import { VoiceBridgeCoordinator } from "../components/VoiceBridgeCoordinator";
 import { DRAFT_OWNERSHIP_REPAIR_BY_RENDERER } from "../components/DraftOwnershipCoordinator.logic";
 import { ChatFocusShortcutCoordinator } from "../components/chat/ChatFocusShortcutCoordinator";
 import { TerminalViewParkingHost } from "../components/terminal/view-registry/TerminalViewParkingHost";
@@ -116,6 +117,7 @@ export function RootRouteView() {
   return (
     <ToastProvider>
       <AnchoredToastProvider>
+        <VoiceBridgeCoordinator />
         <CompactLinkHandoffCoordinator />
         <DesktopRendererReadyCoordinator />
         <DraftOwnershipCoordinator
@@ -174,6 +176,7 @@ function CompactChatRoot() {
   return (
     <ToastProvider>
       <AnchoredToastProvider>
+        <VoiceBridgeCoordinator />
         <ServerStateBootstrap />
         <ChatFocusShortcutCoordinator />
         <MetadataWarningToastCoordinator />

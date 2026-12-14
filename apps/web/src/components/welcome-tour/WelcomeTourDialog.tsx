@@ -69,7 +69,7 @@ function WelcomeTourContent({
   mode: WelcomeTourMode;
   skipRef: MutableRefObject<(() => void) | null>;
 }) {
-  const steps = welcomeTourSteps(mode);
+  const steps = welcomeTourSteps(mode, Boolean(window.desktopBridge?.voice));
   const [index, setIndex] = useState(0);
   const step = steps[index] ?? "file-access";
   const isTour = mode === "tour";
@@ -78,6 +78,7 @@ function WelcomeTourContent({
   const [level, setLevel] = useState<FileAccessPromptLevel>("unrestricted");
   const [busy, setBusy] = useState(false);
   const [openProvidersAfterTour, setOpenProvidersAfterTour] = useState(false);
+  const [openVoiceAfterTour, setOpenVoiceAfterTour] = useState(false);
   const closeTour = useWelcomeTourStore((state) => state.closeTour);
   const requestWelcomeGreeting = useWelcomeTourStore((state) => state.requestWelcomeGreeting);
   const navigate = useNavigate();
@@ -107,11 +108,21 @@ function WelcomeTourContent({
     if (!close() || !isTour) return;
     if (openProvidersAfterTour) {
       await navigate({ to: "/settings/providers", search: { providers: [] } });
+    } else if (openVoiceAfterTour) {
+      await navigate({ to: "/settings/voice" });
     } else {
       await handleNewChats();
     }
     requestWelcomeGreeting();
-  }, [close, handleNewChats, isTour, navigate, openProvidersAfterTour, requestWelcomeGreeting]);
+  }, [
+    close,
+    handleNewChats,
+    isTour,
+    navigate,
+    openProvidersAfterTour,
+    openVoiceAfterTour,
+    requestWelcomeGreeting,
+  ]);
 
   const next = useCallback(async () => {
     if (step === "name" && !(await greetingName.save(greetingName.draft))) return;
@@ -152,12 +163,35 @@ function WelcomeTourContent({
             }}
           />
         ) : null}
+        {step === "voice" ? (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Voice setup is optional. It guides you through choosing a model, checking the
+              microphone, and trying a safe practice recording.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setOpenVoiceAfterTour(true);
+                void next();
+              }}
+            >
+              Set up voice after this tour
+            </Button>
+          </div>
+        ) : null}
         {step === "file-access" ? (
           <>
             <FileAccessLevelChoice value={level} onChange={setLevel} disabled={disabled} />
             {openProvidersAfterTour ? (
               <p className="mt-3 text-xs text-muted-foreground">
                 Settings → Providers opens when you finish.
+              </p>
+            ) : null}
+            {openVoiceAfterTour ? (
+              <p className="mt-3 text-xs text-muted-foreground">
+                Settings → Voice opens when you finish.
               </p>
             ) : null}
           </>
