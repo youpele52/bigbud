@@ -1,11 +1,19 @@
 import * as FS from "node:fs";
 import * as Path from "node:path";
 
-import { app, BrowserWindow, dialog, Menu } from "electron";
-import type { MenuItemConstructorOptions } from "electron";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  Menu,
+  type MenuItemConstructorOptions,
+  type WebContents,
+} from "electron";
 import type { DesktopUpdateState } from "@bigbud/contracts";
+import type { ResolvedKeybindingsConfig } from "@bigbud/contracts/server/keybindings.ts";
 
 import { getAutoUpdateDisabledReason } from "../updater/updateState";
+import { projectSettingsAccelerator } from "./menuManager.shortcuts";
 import { broadRendererWindows } from "./rendererWindows";
 
 // ---------------------------------------------------------------------------
@@ -159,6 +167,77 @@ async function checkForUpdatesFromMenu(deps: MenuManagerDeps): Promise<void> {
   }
 }
 
+interface ActiveMenuProjection {
+  readonly sender: WebContents;
+  readonly window: BrowserWindow;
+  readonly onBlur: () => void;
+  readonly onClosed: () => void;
+}
+
+let configuredMenu: (() => void) | null = null;
+let configuredMenuDeps: MenuManagerDeps | null = null;
+let settingsMenuItems: MenuItemConstructorOptions[] = [];
+let activeMenuProjection: ActiveMenuProjection | null = null;
+
+function clearMenuProjection(): void {
+  if (activeMenuProjection) {
+    activeMenuProjection.window.off("blur", activeMenuProjection.onBlur);
+    activeMenuProjection.window.off("closed", activeMenuProjection.onClosed);
+    activeMenuProjection = null;
+  }
+  for (const item of settingsMenuItems) delete item.accelerator;
+  configuredMenu?.();
+}
+
+/** Apply only the current trusted main window's already-resolved settings shortcut. */
+export function updateMenuBindings(sender: WebContents, bindings: ResolvedKeybindingsConfig): void {
+  const deps = configuredMenuDeps;
+  const mainWindow = deps?.getMainWindow();
+  if (
+    !deps ||
+    !mainWindow ||
+    mainWindow.isDestroyed() ||
+    mainWindow.webContents !== sender ||
+    BrowserWindow.getFocusedWindow() !== mainWindow ||
+    !broadRendererWindows().includes(mainWindow) ||
+    sender.isDestroyed() ||
+    !sender.isFocused()
+  ) {
+    return;
+  }
+
+  if (!Array.isArray(bindings) || bindings.length > 256) {
+    clearMenuProjection();
+    return;
+  }
+
+  let accelerator: string | null = null;
+  try {
+    accelerator = projectSettingsAccelerator(bindings);
+  } catch {
+    // Invalid snapshots fail closed; explicit menu clicks remain available.
+  }
+
+  if (activeMenuProjection?.sender !== sender) {
+    clearMenuProjection();
+    const onBlur = () => {
+      if (activeMenuProjection?.sender === sender) clearMenuProjection();
+    };
+    const onClosed = () => {
+      if (activeMenuProjection?.sender === sender) clearMenuProjection();
+    };
+    mainWindow.on("blur", onBlur);
+    mainWindow.once("closed", onClosed);
+    activeMenuProjection = { sender, window: mainWindow, onBlur, onClosed };
+  }
+
+  for (const item of settingsMenuItems) {
+    if (accelerator) item.accelerator = accelerator;
+    else delete item.accelerator;
+  }
+  configuredMenu?.();
+}
+
 function handleCheckForUpdatesMenuClick(deps: MenuManagerDeps): void {
   const disabledReason = getAutoUpdateDisabledReason({
     isDevelopment: deps.isDevelopment,
@@ -186,7 +265,20 @@ function handleCheckForUpdatesMenuClick(deps: MenuManagerDeps): void {
 }
 
 export function configureApplicationMenu(deps: MenuManagerDeps): void {
+  clearMenuProjection();
+  configuredMenu = null;
+  configuredMenuDeps = deps;
+  settingsMenuItems = [];
   const template: MenuItemConstructorOptions[] = [];
+
+  const makeSettingsMenuItem = (): MenuItemConstructorOptions => {
+    const item: MenuItemConstructorOptions = {
+      label: "Settings...",
+      click: () => dispatchMenuAction(deps, "open-settings"),
+    };
+    settingsMenuItems.push(item);
+    return item;
+  };
 
   if (process.platform === "darwin") {
     template.push({
@@ -198,11 +290,7 @@ export function configureApplicationMenu(deps: MenuManagerDeps): void {
           click: () => handleCheckForUpdatesMenuClick(deps),
         },
         { type: "separator" },
-        {
-          label: "Settings...",
-          accelerator: "CmdOrCtrl+,",
-          click: () => dispatchMenuAction(deps, "open-settings"),
-        },
+        makeSettingsMenuItem(),
         { type: "separator" },
         { role: "services" },
         { type: "separator" },
@@ -221,14 +309,7 @@ export function configureApplicationMenu(deps: MenuManagerDeps): void {
       submenu: [
         ...(process.platform === "darwin"
           ? []
-          : [
-              {
-                label: "Settings...",
-                accelerator: "CmdOrCtrl+,",
-                click: () => dispatchMenuAction(deps, "open-settings"),
-              },
-              { type: "separator" as const },
-            ]),
+          : [makeSettingsMenuItem(), { type: "separator" as const }]),
         ...(process.platform === "darwin"
           ? [
               {
@@ -293,5 +374,6 @@ export function configureApplicationMenu(deps: MenuManagerDeps): void {
     },
   );
 
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  configuredMenu = () => Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  configuredMenu();
 }

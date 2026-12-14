@@ -19,7 +19,10 @@ import { updateStorage } from "./storage";
 import { sendVoice, VoiceSessions } from "./session";
 import { VoiceControls } from "./controls";
 import { VoiceCleanup } from "./cleanup";
-import { matchesVoiceShortcut } from "./shortcut";
+import { ShortcutCoordinator } from "./shortcutCoordinator";
+import { ShortcutGestures } from "./shortcutGesture";
+import { ShortcutBroker } from "./shortcutBroker";
+import { updateMenuBindings } from "../window/menuManager";
 
 export function registerVoice(
   registry: DesktopWindowRegistry,
@@ -112,12 +115,10 @@ export function registerVoice(
     () => sessions.toggle(),
     () => sessions.cancel(),
     (patch) => {
-      try {
-        configure(patch);
-      } catch {
+      void configure(patch).catch(() => {
         state.error = "Unable to change voice settings.";
         publish();
-      }
+      });
     },
     setup,
     () => app.quit(),
@@ -132,7 +133,28 @@ export function registerVoice(
     setup,
     cleanup,
   );
-  function configure(patch: Partial<VoicePreferences>) {
+  const gestures = new ShortcutGestures(state, sessions, setup);
+  const shortcuts = new ShortcutCoordinator(
+    state,
+    gestures,
+    publish,
+    (event, failed) =>
+      new ShortcutBroker(
+        join(bin, process.platform === "win32" ? "bigbud-voice.exe" : "bigbud-voice"),
+        root,
+        event,
+        failed,
+      ),
+  );
+  state.shortcutHoldSupported = process.platform === "darwin" || process.platform === "win32";
+  state.settingsReadOnly = settings.settingsReadOnly;
+  function checkWriteBarrier() {
+    if (!settings.settingsReadOnly || state.settingsReadOnly) return;
+    state.settingsReadOnly = true;
+    shortcuts.disarm();
+    publish();
+  }
+  async function configure(patch: Partial<VoicePreferences>, current = () => !closing) {
     const before = state.preferences;
     const next = { ...before, ...parsePreferences(patch) };
     if (
@@ -149,19 +171,25 @@ export function registerVoice(
     }
     if (state.status !== "idle")
       throw new Error("Finish recording before changing voice settings.");
-    try {
-      state.shortcutActive = controls.bind(next);
+    const save = () => {
+      if (!current() || closing || before !== state.preferences)
+        throw new Error("Voice settings changed. Retry.");
       settings.save(next);
-    } catch (error) {
-      try {
-        state.shortcutActive = controls.bind(before);
-      } catch {
-        state.shortcutActive = false;
-      }
-      throw error;
+      state.preferences = settings.preferences;
+    };
+    try {
+      if (
+        ["global", "paused", "enabled", "shortcut", "activation", "activationAcknowledged"].some(
+          (key) => Object.hasOwn(patch, key),
+        )
+      )
+        await shortcuts.configure(next, save, current);
+      else save();
+    } finally {
+      checkWriteBarrier();
     }
+    controls.updateTray(state.preferences);
     if (!next.enabled || next.paused || next.model !== before.model) worker.unload();
-    state.preferences = next;
     state.error = null;
     if (next.language !== before.language || next.preferLive !== before.preferLive) {
       if (next.language !== before.language) {
@@ -172,9 +200,20 @@ export function registerVoice(
     } else if (next.model !== before.model) library.recommend();
     publish();
   }
-  async function command(sender: WebContents, cmd: VoiceCommand) {
+  async function command(sender: WebContents, cmd: VoiceCommand, valid: () => boolean) {
     if (!cmd || typeof cmd !== "object" || closing) throw new Error("Voice unavailable");
     const compact = registry.getRole(sender) === "compact-chat";
+    const current = () =>
+      !closing && valid() && registry.getRole(sender) === "main" && sender.isFocused();
+    if (cmd.type === "shortcut-context" && !compact) {
+      const bindings = shortcuts.context(cmd.bindings, cmd.revision);
+      if (bindings) updateMenuBindings(sender, bindings);
+      return;
+    }
+    if (cmd.type === "export-recovery" && current() && state.settingsReadOnly)
+      return settings.exportRecovery();
+    if (state.settingsReadOnly && cmd.type !== "setup")
+      throw new Error("Voice settings are read-only.");
     if (cmd.type === "focus") {
       if (cmd.owner === null) sessions.focus.delete(sender.id);
       else if (typeof cmd.owner === "string" && cmd.owner.length <= 150)
@@ -197,8 +236,15 @@ export function registerVoice(
     }
     if (cmd.type === "start" && validId(cmd.id)) {
       if (compact && cmd.practice) throw new Error("Practice is available in the main window.");
+      if (shortcuts.updating) throw new Error("Wait for the shortcut update to finish.");
+      const gesture =
+        cmd.activationId === undefined ? undefined : gestures.accept(sender, cmd.activationId);
+      if (gesture === null || (gesture && cmd.practice)) {
+        sendVoice(sender, { type: "cancelled", id: cmd.id });
+        return;
+      }
       refreshPermission();
-      return sessions.start(sender, cmd.id, cmd.practice === true, compact);
+      return sessions.start(sender, cmd.id, cmd.practice === true, compact, gesture);
     }
     if (compact) throw new Error("Manage voice from the main window.");
     if (cmd.type === "cleanup-consent" && !cmd.enabled) return cleanup.consent(cmd.scope, false);
@@ -210,8 +256,15 @@ export function registerVoice(
       case "cleanup-consent":
         return cleanup.consent(cmd.scope, cmd.enabled);
       case "configure":
-        configure(cmd.preferences);
-        return;
+        return configure(cmd.preferences, current);
+      case "shortcut-recording":
+      case "shortcut-practice":
+        return shortcuts.interact(cmd.type, cmd.active, current);
+      case "export-disabled-v1":
+        if (!current()) throw new Error("Focus voice settings before exporting.");
+        return settings.exportDisabledV1();
+      case "shortcut-retry":
+        return shortcuts.configure(state.preferences, () => {}, current, true);
       case "permission":
         if (process.platform === "darwin") await systemPreferences.askForMediaAccess("microphone");
         refreshPermission();
@@ -271,55 +324,71 @@ export function registerVoice(
         throw new Error("Unknown voice command");
     }
   }
-  registerVoiceIpc((sender) => {
-    refreshPermission();
-    if (pendingSetup && registry.getRole(sender) === "main") {
-      pendingSetup = false;
-      sendVoice(sender, { type: "setup" });
-    }
-    return state;
-  }, command);
+  registerVoiceIpc(
+    (sender) => {
+      refreshPermission();
+      if (pendingSetup && registry.getRole(sender) === "main") {
+        pendingSetup = false;
+        sendVoice(sender, { type: "setup" });
+      }
+      return state;
+    },
+    async (sender, cmd, valid) => {
+      try {
+        await command(sender, cmd, valid);
+      } finally {
+        checkWriteBarrier();
+      }
+    },
+  );
   app.on("browser-window-created", (_, win) => {
     const contents = win.webContents;
     const id = contents.id;
     contents.once("destroyed", () => sessions.focus.delete(id));
-    contents.on("did-navigate", () => sessions.focus.delete(id));
+    contents.on("did-navigate", () => {
+      sessions.focus.delete(id);
+      if (registry.getRole(contents) === "main") {
+        shortcuts.navigate();
+        updateMenuBindings(contents, []);
+      }
+    });
+    win.on("blur", () => {
+      if (registry.getRole(contents) === "main" || registry.getRole(contents) === "compact-chat")
+        shortcuts.blur(contents);
+    });
     contents.on("before-input-event", (event, input) => {
-      const p = state.preferences;
-      if (
-        closing ||
-        p.global ||
-        !p.enabled ||
-        p.paused ||
-        !win.isFocused() ||
-        !registry.isTrusted(contents)
-      )
-        return;
-      if (!sessions.focus.has(id) && state.status === "idle") return;
-      if (!matchesVoiceShortcut(input, p.shortcut)) return;
-      event.preventDefault();
-      sessions.toggle();
+      const role = registry.getRole(contents);
+      if (closing || !win.isFocused() || (role !== "main" && role !== "compact-chat")) return;
+      if (shortcuts.input(contents, input, sessions.focus.has(id))) event.preventDefault();
     });
   });
-  powerMonitor.on("suspend", () => sessions.cancel());
-  powerMonitor.on("lock-screen", () => sessions.cancel());
+  const suspend = () => {
+    gestures.cancel();
+    sessions.cancel();
+    shortcuts.suspend();
+  };
+  const resume = () => {
+    if (!closing && !state.settingsReadOnly) void shortcuts.resume().catch(() => undefined);
+  };
+  powerMonitor.on("suspend", suspend);
+  powerMonitor.on("lock-screen", suspend);
+  powerMonitor.on("resume", resume);
+  powerMonitor.on("unlock-screen", resume);
   app.on("browser-window-focus", () => {
     refreshPermission();
     publish();
   });
   refreshPermission();
-  try {
-    state.shortcutActive = controls.bind(state.preferences);
-    controls.refresh(state);
-  } catch {
-    state.error = "Global voice shortcut unavailable. Choose a different shortcut.";
-  }
+  controls.updateTray(state.preferences);
+  controls.refresh(state);
+  resume();
   if (state.preferences.enabled && state.preferences.model)
     void library.scan().catch(() => undefined);
   return {
     background: () => controls.background,
     close() {
       closing = true;
+      shortcuts.close();
       sessions.cancel();
       library.close();
       worker.close();

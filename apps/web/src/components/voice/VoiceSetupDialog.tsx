@@ -16,7 +16,7 @@ import { runVoiceCommand } from "./voiceCommands";
 import { VoiceModelCatalog } from "./VoiceModelCatalog";
 import { VoicePracticeControl } from "./VoicePracticeControl";
 import { VoiceLanguagePreference } from "./VoiceLanguagePreference";
-import { VoiceShortcutRecorder } from "./VoiceShortcutRecorder";
+import { VoiceShortcutControl } from "./VoiceShortcutControl";
 import { setupStepForReason, voiceSetupReason } from "./voiceReadiness.logic";
 
 const STEPS = ["scope", "models", "microphone", "shortcut", "finish"] as const;
@@ -41,7 +41,7 @@ const STEP_COPY: Record<SetupStep, { title: string; description: string }> = {
   shortcut: {
     title: "Choose a shortcut",
     description:
-      "Tap once to start dictation and again to stop. The same shortcut works in bigbud and, if enabled, other apps.",
+      "Choose hold-to-talk or tap-to-toggle. Shortcut checks do not use the microphone; system-wide availability depends on this computer.",
   },
   finish: {
     title: "Ready when you are",
@@ -79,7 +79,14 @@ export function VoiceSetupDialog() {
   if (!available) return null;
 
   const stepIndex = STEPS.indexOf(step);
-  const copy = STEP_COPY[step];
+  const copy =
+    step === "shortcut" && state?.shortcutHoldSupported === false
+      ? {
+          ...STEP_COPY[step],
+          description:
+            "Hold-to-talk is unavailable on Linux. Choose tap-to-toggle to use the shortcut; the microphone button remains available. The saved mode will not change until you choose Toggle.",
+        }
+      : STEP_COPY[step];
   const activeModel = state?.models.find((model) => model.id === state.preferences.model);
   const detectorReady = state?.models.some(
     (model) => model.id === "speech-detector" && model.installed,
@@ -222,7 +229,12 @@ export function VoiceSetupDialog() {
                 onClick={async () => {
                   const configured = await runVoiceCommand({
                     type: "configure",
-                    preferences: { enabled: true, paused: false },
+                    preferences: {
+                      enabled: true,
+                      paused: false,
+                      activation: state?.preferences.activation ?? "hold",
+                      activationAcknowledged: true,
+                    },
                   });
                   if (configured) {
                     setStep("scope");
@@ -281,24 +293,7 @@ function ScopeStep({ state }: { state: VoiceState | null }) {
 }
 
 function ShortcutStep({ state }: { state: VoiceState | null }) {
-  const [shortcut, setShortcut] = useState(state?.preferences.shortcut ?? "");
-  useEffect(() => setShortcut(state?.preferences.shortcut ?? ""), [state?.preferences.shortcut]);
-  return (
-    <div className="space-y-3">
-      <VoiceShortcutRecorder
-        value={shortcut}
-        currentValue={state?.preferences.shortcut ?? ""}
-        onChange={setShortcut}
-        onSave={() =>
-          void runVoiceCommand({ type: "configure", preferences: { shortcut: shortcut.trim() } })
-        }
-      />
-      <p className="text-xs text-muted-foreground">
-        The shortcut is checked by the desktop before it is activated. If the OS or another app owns
-        it, choose a different key.
-      </p>
-    </div>
-  );
+  return state ? <VoiceShortcutControl state={state} /> : null;
 }
 
 function SummaryItem({ label, value }: { label: string; value: string }) {

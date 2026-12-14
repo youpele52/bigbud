@@ -128,7 +128,6 @@ import {
   WsServerUnlockSshKeyRpc,
   WsServerUnlockSshPasswordRpc,
   WsServerUpdateSettingsRpc,
-  WsServerUpsertKeybindingRpc,
   WsServerVerifyExecutionTargetRpc,
   WsServerWriteHandoffDocumentRpc,
   WsShellOpenInEditorRpc,
@@ -136,6 +135,7 @@ import {
   WsShellOpenPathRpc,
   WsSubscribeGitStatusRpc,
 } from "./rpc.core";
+import { WsKeybindingsRpcs } from "./rpc.keybindings";
 import {
   WsServerGetRemoteAgentManualInstallRpc,
   WsServerRemoveRemoteAgentRpc,
@@ -282,7 +282,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerTrustSshHostRpc,
   WsServerSshKeyboardInteractiveRpc,
   WsServerApproveSshProxyCommandRpc,
-  WsServerUpsertKeybindingRpc,
+  ...WsKeybindingsRpcs,
   WsServerGetSettingsRpc,
   WsServerUpdateSettingsRpc,
   WsServerPreviewThreadRetentionRpc,

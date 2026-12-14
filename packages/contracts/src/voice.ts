@@ -16,6 +16,8 @@ export interface VoicePreferences {
   global: boolean;
   paused: boolean;
   shortcut: string;
+  activation?: "hold" | "toggle";
+  activationAcknowledged?: boolean;
   language: string;
   model: string | null;
   device: string | null;
@@ -34,6 +36,22 @@ export interface VoiceState {
   devices: string[];
   microphone: string;
   shortcutActive: boolean;
+  shortcutHoldSupported?: boolean;
+  shortcutStatus?:
+    | "inactive"
+    | "pending"
+    | "registered"
+    | "local"
+    | "conflict"
+    | "reserved"
+    | "permission"
+    | "unavailable"
+    | "unsupported"
+    | "unverified";
+  shortcutSuggestions?: string[];
+  shortcutMessage?: string | null;
+  shortcutPractice?: "waiting" | "pressed" | "passed" | "failed" | null;
+  settingsReadOnly?: boolean;
   download: {
     model: string;
     received: number;
@@ -61,7 +79,7 @@ export interface VoiceState {
 export type VoiceEvent =
   | { type: "state"; state: VoiceState }
   | { type: "setup" }
-  | { type: "shortcut"; owner: string }
+  | { type: "shortcut"; owner: string; activationId?: string }
   | { type: "partial"; id: string; stable: string; tentative: string }
   | { type: "level"; id: string; level: number }
   | { type: "final"; id: string; text: string }
@@ -80,12 +98,21 @@ export type VoiceCommand =
         | "chooseFolder"
         | "permission"
         | "cancelDownload"
+        | "export-disabled-v1"
+        | "export-recovery"
         | "devices"
         | "accessibility";
     }
   | { type: "install" | "remove"; model: string }
   | { type: "focus"; owner: string | null }
-  | { type: "start"; id: string; practice?: boolean }
+  | { type: "shortcut-recording" | "shortcut-practice"; active: boolean }
+  | { type: "shortcut-retry" }
+  | {
+      type: "shortcut-context";
+      bindings: import("./server/keybindings").ResolvedKeybindingsConfig;
+      revision: number;
+    }
+  | { type: "start"; id: string; practice?: boolean; activationId?: string }
   | { type: "stop" | "cancel"; id: string };
 export interface VoiceBridge {
   getState(): Promise<VoiceState>;

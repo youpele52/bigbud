@@ -6,7 +6,10 @@ import {
   hasOpenChatModal,
 } from "~/lib/chatFocus";
 import { isTerminalFocused } from "~/lib/terminalFocus";
-import { resolveShortcutCommand } from "~/models/keybindings";
+import {
+  registerWindowShortcutHandler,
+  resolveShortcutCommandForEvent,
+} from "~/components/keybindings/shortcutDispatchCoordinator";
 import { useServerKeybindings } from "~/rpc/serverState";
 import { useCommandPaletteStore } from "~/stores/ui";
 
@@ -20,7 +23,7 @@ export function ChatFocusShortcutCoordinator() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || commandPaletteOpen || hasOpenChatModal()) return;
 
-      const command = resolveShortcutCommand(event, keybindings, {
+      const command = resolveShortcutCommandForEvent(event, keybindings, {
         context: { terminalFocus: isTerminalFocused() },
       });
       if (command !== "chat.focus" || !focusContextualChatTarget()) return;
@@ -43,9 +46,9 @@ export function ChatFocusShortcutCoordinator() {
           })
         : undefined;
 
-    window.addEventListener("keydown", onKeyDown, { capture: true });
+    const unregister = registerWindowShortcutHandler(onKeyDown);
     return () => {
-      window.removeEventListener("keydown", onKeyDown, { capture: true });
+      unregister();
       unsubscribe?.();
     };
   }, [commandPaletteOpen, keybindings]);

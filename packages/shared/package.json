@@ -339,6 +339,18 @@
       "types": "./src/platform.ts",
       "import": "./src/platform.ts"
     },
+    "./keybindings/defaults": {
+      "types": "./src/keybindings.defaults.ts",
+      "import": "./src/keybindings.defaults.ts"
+    },
+    "./keybindings/commands": {
+      "types": "./src/keybindings.commands.ts",
+      "import": "./src/keybindings.commands.ts"
+    },
+    "./keybindings": {
+      "types": "./src/keybindings.ts",
+      "import": "./src/keybindings.ts"
+    },
     "./remoteAgentArtifact": {
       "types": "./src/remoteAgentArtifact.ts",
       "import": "./src/remoteAgentArtifact.ts"

@@ -39,6 +39,39 @@ function fixture() {
   return { state, sessions, worker, owner, deliver };
 }
 describe("voice sessions", () => {
+  it("requires a fresh physical confirmation per hold challenge and stops only the right hold", async () => {
+    const { sessions, state, owner, worker } = fixture();
+    let answer: (() => void) | undefined;
+    await sessions.start(owner, "one", false, false, {
+      token: "token",
+      hold: true,
+      valid: () => true,
+      confirm: (callback) => {
+        answer = callback;
+      },
+    });
+    expect(worker.send).toHaveBeenCalledWith(
+      expect.objectContaining({ holdId: "token" }),
+      expect.any(Function),
+    );
+    const event = { type: "hold-challenge", id: "one", holdId: "token", challenge: 1 };
+    sessions.handle({ ...event, holdId: "stale" });
+    expect(answer).toBeUndefined();
+    sessions.handle(event);
+    expect(worker.send).toHaveBeenCalledOnce();
+    answer?.();
+    expect(worker.send).toHaveBeenLastCalledWith(
+      { ...event, type: "hold-renew" },
+      expect.any(Function),
+    );
+    sessions.endGesture("stale", false);
+    expect(state.status).toBe("starting");
+    sessions.endGesture("token", false);
+    expect(state.status).toBe("finalizing");
+    answer?.();
+    expect(worker.send).toHaveBeenLastCalledWith({ type: "stop", id: "one", holdId: "token" });
+    sessions.cancel();
+  });
   it("does not start capture during a model installation preflight", async () => {
     const { state, sessions, owner, worker } = fixture();
     state.download = { model: "whisper", received: 0, total: 5, stage: "downloading" };
@@ -110,7 +143,10 @@ describe("voice sessions", () => {
     expect(deliver).not.toHaveBeenCalled();
     sessions.cancel();
     await sessions.start(owner, "practice", true);
-    expect(worker.send).toHaveBeenLastCalledWith(expect.objectContaining({ cleanup: false }));
+    expect(worker.send).toHaveBeenLastCalledWith(
+      expect.objectContaining({ cleanup: false }),
+      expect.any(Function),
+    );
     sessions.cancel();
   });
 });

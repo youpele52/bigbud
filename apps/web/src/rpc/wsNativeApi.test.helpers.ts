@@ -217,6 +217,8 @@ export const rpcClientMock: DeepMock<WsRpcClient> = {
     sshKeyboardInteractive: vi.fn(),
     approveSshProxyCommand: vi.fn(),
     upsertKeybinding: vi.fn(),
+    getEditableKeybindings: vi.fn(),
+    editKeybindings: vi.fn(),
     getSettings: vi.fn(),
     updateSettings: vi.fn(),
     getDatabaseCompactionStatus: vi.fn(),

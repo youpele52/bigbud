@@ -31,7 +31,7 @@ function childProcess() {
       type: "ready",
       version: 1,
       maxBytes: maxVoiceFrameBytes,
-      capabilities: ["scan", "verify", "dictation", "cleanup"],
+      capabilities: ["scan", "verify", "dictation", "cleanup", "hold-lease"],
       epoch,
       sequence: 0,
     });

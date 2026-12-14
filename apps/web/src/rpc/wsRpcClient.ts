@@ -219,6 +219,10 @@ export function createWsRpcClient(
       ...createRemoteRuntimeUpdateRpcMethods(transport),
       upsertKeybinding: (input) =>
         transport.request((client) => client[WS_METHODS.serverUpsertKeybinding](input)),
+      getEditableKeybindings: () =>
+        transport.request((client) => client[WS_METHODS.serverGetEditableKeybindings]({})),
+      editKeybindings: (input) =>
+        transport.request((client) => client[WS_METHODS.serverEditKeybindings](input)),
       getSettings: () => transport.request((client) => client[WS_METHODS.serverGetSettings]({})),
       updateSettings: (patch) =>
         transport.request((client) => client[WS_METHODS.serverUpdateSettings]({ patch })),

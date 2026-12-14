@@ -4,6 +4,7 @@ import {
   type KeybindingRule,
   type ResolvedKeybindingsConfig,
 } from "@bigbud/contracts";
+import { encodeShortcut, parseKeybindingShortcut } from "@bigbud/shared/keybindings";
 import { Schema } from "effect";
 
 export const PROJECT_SCRIPT_KEYBINDING_INVALID_MESSAGE = "Invalid keybinding.";
@@ -21,6 +22,9 @@ export function decodeProjectScriptKeybindingRule(input: {
 }): KeybindingRule | null {
   const normalizedKey = normalizeProjectScriptKeybindingInput(input.keybinding);
   if (!normalizedKey) return null;
+  if (!parseKeybindingShortcut(normalizedKey)) {
+    throw new Error(PROJECT_SCRIPT_KEYBINDING_INVALID_MESSAGE);
+  }
 
   const decoded = Schema.decodeUnknownOption(KeybindingRuleSchema)({
     key: normalizedKey,
@@ -40,20 +44,8 @@ export function keybindingValueForCommand(
     const binding = keybindings[index];
     if (!binding || binding.command !== command) continue;
 
-    const parts: string[] = [];
-    if (binding.shortcut.modKey) parts.push("mod");
-    if (binding.shortcut.ctrlKey) parts.push("ctrl");
-    if (binding.shortcut.metaKey) parts.push("meta");
-    if (binding.shortcut.altKey) parts.push("alt");
-    if (binding.shortcut.shiftKey) parts.push("shift");
-    const keyToken =
-      binding.shortcut.key === " "
-        ? "space"
-        : binding.shortcut.key === "escape"
-          ? "esc"
-          : binding.shortcut.key;
-    parts.push(keyToken);
-    return parts.join("+");
+    const encoded = encodeShortcut(binding.shortcut);
+    return encoded?.replace(/escape$/, "esc") ?? null;
   }
   return null;
 }

@@ -9,6 +9,12 @@ import { captureTarget } from "./target";
 export function sendVoice(owner: WebContents, event: VoiceEvent) {
   if (!owner.isDestroyed()) owner.send("voice:event", event);
 }
+export interface KeyboardGesture {
+  token: string;
+  hold: boolean;
+  valid: () => boolean;
+  confirm: (renew: () => void) => void;
+}
 interface Session {
   id: string;
   owner: WebContents | null;
@@ -17,6 +23,9 @@ interface Session {
   preview: boolean;
   grant: string | null;
   finalReceived?: boolean;
+  gesture?: KeyboardGesture;
+  submitted?: boolean;
+  challenge?: number;
   release: () => void;
 }
 export class VoiceSessions {
@@ -67,7 +76,15 @@ export class VoiceSessions {
       new Notification({ title: "bigbud voice", body: message }).show();
     this.clear();
   }
-  async start(owner: WebContents | null, id: string, practice = false, compact = false) {
+  async start(
+    owner: WebContents | null,
+    id: string,
+    practice = false,
+    compact = false,
+    gesture?: KeyboardGesture,
+  ) {
+    if (this.state.settingsReadOnly || (gesture && !gesture.valid()))
+      throw new Error("Voice activation unavailable.");
     if (this.active) throw new Error("Already dictating");
     if (this.state.download) throw new Error("Finish the voice download before dictating.");
     const p = this.state.preferences;
@@ -93,6 +110,7 @@ export class VoiceSessions {
     const session: Session = {
       owner,
       id,
+      ...(gesture ? { gesture } : {}),
       grant: practice || p.language !== "en" ? null : (this.cleanup?.grant(!owner) ?? null),
       preview,
       release: () => {
@@ -131,17 +149,24 @@ export class VoiceSessions {
       }
       if (this.active !== session) return;
       this.escape(true);
-      await this.worker.send({
-        type: "start",
-        id,
-        model: p.model,
-        language: p.language,
-        device: p.device,
-        cleanup: !practice && p.cleanup === "local",
-        live: preview,
-      });
+      const current = () => this.active === session && (!gesture || gesture.valid());
+      await this.worker.send(
+        {
+          ...(gesture?.hold ? { holdId: gesture.token } : {}),
+          type: "start",
+          id,
+          model: p.model,
+          language: p.language,
+          device: p.device,
+          cleanup: !practice && p.cleanup === "local",
+          live: preview,
+        },
+        current,
+      );
+      session.submitted = true;
     } catch (error) {
-      if (this.active === session) this.fail("Voice could not start.");
+      if (this.active !== session) return;
+      this.fail("Voice could not start.");
       throw error;
     }
   }
@@ -166,6 +191,15 @@ export class VoiceSessions {
     }
     void this.start(null, randomUUID()).catch(() => this.setup());
   }
+  keyboardToggleActive() {
+    return this.active?.gesture?.hold === false;
+  }
+  endGesture(token: string, cancel: boolean) {
+    const s = this.active;
+    if (!s || s.gesture?.token !== token) return;
+    if (cancel || !s.submitted) this.cancel();
+    else this.stop();
+  }
   control(owner: WebContents, id: string, stop: boolean) {
     if (this.active?.owner !== owner || this.active.id !== id) return;
     if (stop) this.stop();
@@ -174,7 +208,11 @@ export class VoiceSessions {
   stop() {
     const s = this.active;
     if (!s || this.state.status === "finalizing") return;
-    if (this.state.status === "starting" && !this.state.warmingUp) {
+    if (
+      this.state.status === "starting" &&
+      !this.state.warmingUp &&
+      !(s.gesture?.hold && s.submitted)
+    ) {
       this.cancel();
       return;
     }
@@ -183,9 +221,11 @@ export class VoiceSessions {
     s.indicator?.update("Processing…");
     this.arm(60_000);
     this.publish();
-    void this.worker.send({ type: "stop", id: s.id }).catch(() => {
-      if (this.active === s) this.fail("Voice could not finish.");
-    });
+    void this.worker
+      .send({ type: "stop", id: s.id, ...(s.gesture?.hold ? { holdId: s.gesture.token } : {}) })
+      .catch(() => {
+        if (this.active === s) this.fail("Voice could not finish.");
+      });
   }
   cancel() {
     this.discard?.();
@@ -194,12 +234,44 @@ export class VoiceSessions {
     if (!s) return;
     if (s.owner) sendVoice(s.owner, { type: "cancelled", id: s.id });
     this.clear();
-    void this.worker.send({ type: "cancel", id: s.id }).catch(() => this.worker.close());
+    if (s.submitted)
+      void this.worker
+        .send({ type: "cancel", id: s.id, ...(s.gesture?.hold ? { holdId: s.gesture.token } : {}) })
+        .catch(() => this.worker.close());
   }
   handle(e: Record<string, unknown>) {
     const s = this.active;
     if (!s || s.id !== e.id) return;
     const { id, owner } = s;
+    if (e.type === "hold-challenge") {
+      const gesture = s.gesture;
+      const challenge = e.challenge;
+      if (
+        !gesture?.hold ||
+        e.holdId !== gesture.token ||
+        !gesture.valid() ||
+        this.state.status === "finalizing" ||
+        typeof challenge !== "number" ||
+        !Number.isSafeInteger(challenge) ||
+        challenge <= (s.challenge ?? 0)
+      )
+        return;
+      s.challenge = challenge;
+      gesture.confirm(() => {
+        const valid = () =>
+          this.active === s &&
+          s.challenge === challenge &&
+          gesture.valid() &&
+          this.state.status !== "finalizing";
+        if (valid())
+          void this.worker
+            .send({ type: "hold-renew", id, holdId: gesture.token, challenge }, valid)
+            .catch(() => {
+              if (valid()) this.cancel();
+            });
+      });
+      return;
+    }
     if (e.type === "capture-ready" && this.state.status === "starting") {
       this.state.warmingUp = true;
       this.publish();

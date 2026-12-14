@@ -60,6 +60,7 @@ export const buildAppUnderTest = (options?: BuildAppUnderTestOptions) =>
       Layer.provide(
         Layer.mock(Keybindings)({
           streamChanges: Stream.empty,
+          openChanges: Effect.succeed(Stream.empty),
           ...options?.layers?.keybindings,
         }),
       ),

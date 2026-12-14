@@ -1,4 +1,19 @@
-import { readFileSync, writeFileSync, renameSync, mkdirSync } from "node:fs";
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  existsSync,
+  linkSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
 import { join, isAbsolute } from "node:path";
 import { homedir } from "node:os";
 import type { VoicePreferences, VoiceState } from "@bigbud/contracts/voice";
@@ -8,6 +23,7 @@ export const defaults: VoicePreferences = {
   paused: false,
   global: true,
   shortcut: "Alt+V",
+  activation: "hold",
   language: "en",
   model: null,
   device: null,
@@ -18,11 +34,15 @@ export const defaults: VoicePreferences = {
   waveform: true,
   cleanup: "off",
 };
+
 export function parsePreferences(value: unknown): Partial<VoicePreferences> {
   if (!value || typeof value !== "object" || Array.isArray(value))
     throw new Error("Invalid voice preferences");
   for (const [key, item] of Object.entries(value)) {
-    if (!Object.hasOwn(defaults, key)) throw new Error("Unknown voice preference");
+    if (!Object.hasOwn(defaults, key) && key !== "activationAcknowledged")
+      throw new Error("Unknown voice preference");
+    if (key === "activation" && (item === "hold" || item === "toggle")) continue;
+    if (key === "activationAcknowledged" && typeof item === "boolean") continue;
     if (key === "model" && (item === null || validId(item))) continue;
     if (
       key === "device" &&
@@ -46,9 +66,11 @@ export function parsePreferences(value: unknown): Partial<VoicePreferences> {
   }
   return value as Partial<VoicePreferences>;
 }
+
 export function validId(id: unknown): id is string {
   return typeof id === "string" && /^[\w-]{1,128}$/.test(id);
 }
+
 export function initialState(preferences: VoicePreferences): VoiceState {
   return {
     preferences,
@@ -65,42 +87,224 @@ export function initialState(preferences: VoicePreferences): VoiceState {
     externalDelivery: "copy",
   };
 }
+
+type FileStatus = "absent" | "v1" | "v2" | "unsupported" | "malformed";
+
 export class VoiceSettings {
   readonly file: string;
+  readonly recoveryFile: string;
   roots: string[] = [];
   forgotten: string[] = [];
   preferences: VoicePreferences;
+  fileStatus: FileStatus = "absent";
+  settingsReadOnly = false;
+  private sourceIdentity: string | null = null;
+
   constructor(
     private directory: string,
     language: string,
+    private beforeReplace?: () => void,
   ) {
     this.file = join(directory, "voice.json");
+    this.recoveryFile = this.file + ".v1-recovery";
     this.preferences = { ...defaults, language: /^[a-z]{2,3}$/.test(language) ? language : "en" };
     try {
-      const saved = JSON.parse(readFileSync(this.file, "utf8"));
-      if (saved.version !== 1) return;
-      this.preferences = { ...this.preferences, ...parsePreferences(saved.preferences) };
-      if (Array.isArray(saved.forgotten))
-        this.forgotten = saved.forgotten.filter(validId).slice(0, 20);
-      if (Array.isArray(saved.roots))
-        this.roots = saved.roots
-          .filter((v: unknown) => typeof v === "string" && isAbsolute(v))
-          .slice(0, 16);
+      if (readdirSync(directory).some((name) => /^voice\.json\.[\da-f-]+\.conflict$/.test(name))) {
+        this.settingsReadOnly = true;
+        return;
+      }
+      const source = readFileSync(this.file);
+      this.sourceIdentity = identity(source);
+      const saved = JSON.parse(source.toString("utf8"));
+      if (!saved || typeof saved !== "object" || Array.isArray(saved)) throw new Error();
+      if (
+        Object.keys(saved).some(
+          (key) => !["version", "preferences", "roots", "forgotten"].includes(key),
+        )
+      )
+        throw new Error("Unknown voice settings field");
+      if (saved.version !== 1 && saved.version !== 2) {
+        this.fileStatus = "unsupported";
+        this.settingsReadOnly = true;
+        return;
+      }
+      if (saved.version === 2 && !saved.preferences?.activation) throw new Error();
+      const preferences = parsePreferences(saved.preferences);
+      if (
+        (saved.roots !== undefined &&
+          (!Array.isArray(saved.roots) ||
+            saved.roots.length > 16 ||
+            !saved.roots.every((path: unknown) => typeof path === "string" && isAbsolute(path)))) ||
+        (saved.forgotten !== undefined &&
+          (!Array.isArray(saved.forgotten) ||
+            saved.forgotten.length > 20 ||
+            !saved.forgotten.every(validId)))
+      )
+        throw new Error("Invalid voice settings metadata");
+      this.fileStatus = saved.version === 1 ? "v1" : "v2";
+      this.preferences = {
+        ...this.preferences,
+        ...preferences,
+        activation: preferences.activation ?? "hold",
+        ...(saved.version === 1 ? { activationAcknowledged: false } : {}),
+      };
+      if (saved.forgotten) this.forgotten = saved.forgotten;
+      if (saved.roots) this.roots = saved.roots;
     } catch {
-      return;
+      if (existsSync(this.file)) {
+        this.fileStatus = "malformed";
+        this.settingsReadOnly = true;
+      }
     }
   }
+
+  get activationAcknowledged() {
+    return this.fileStatus === "v2" && this.preferences.activationAcknowledged === true;
+  }
+
+  get activationMigrationPending() {
+    return this.preferences.enabled && this.preferences.activationAcknowledged !== true;
+  }
+
+  private checkedSource() {
+    if (this.settingsReadOnly)
+      throw new Error("Voice settings are read-only; the file was not changed.");
+    const source = existsSync(this.file) ? readFileSync(this.file) : null;
+    if (identity(source) !== this.sourceIdentity) {
+      this.settingsReadOnly = true;
+      throw new Error("Voice settings changed on disk. Reload before saving.");
+    }
+    return source;
+  }
+
   save(preferences: VoicePreferences, roots = this.roots, forgotten = this.forgotten) {
+    const source = this.checkedSource();
+    const next = { ...preferences, activation: preferences.activation ?? "hold" };
+    if (next.activation !== "hold" && next.activation !== "toggle")
+      throw new Error("Invalid voice activation mode");
     mkdirSync(this.directory, { recursive: true, mode: 0o700 });
-    const temp = this.file + ".tmp";
-    writeFileSync(temp, JSON.stringify({ version: 1, preferences, roots, forgotten }), {
-      mode: 0o600,
-    });
-    renameSync(temp, this.file);
-    this.preferences = preferences;
+    if (this.fileStatus === "v1" && source) {
+      if (existsSync(this.recoveryFile)) {
+        if (identity(readFileSync(this.recoveryFile)) !== identity(source)) {
+          this.settingsReadOnly = true;
+          throw new Error("Voice recovery copy does not match the saved profile.");
+        }
+      } else {
+        writeFileSync(this.recoveryFile, source, { flag: "wx", mode: 0o600 });
+      }
+    }
+    const temp = `${this.file}.${randomUUID()}.tmp`;
+    const displaced = `${this.file}.${randomUUID()}.conflict`;
+    const bytes = Buffer.from(JSON.stringify({ version: 2, preferences: next, roots, forgotten }));
+    writeFileSync(temp, bytes, { flag: "wx", mode: 0o600 });
+    try {
+      this.beforeReplace?.();
+      if (source) {
+        renameSync(this.file, displaced);
+        if (identity(readFileSync(displaced)) !== this.sourceIdentity) {
+          this.restoreDisplaced(displaced);
+          this.settingsReadOnly = true;
+          throw new Error("Voice settings changed during save. Reload before saving.");
+        }
+      }
+      try {
+        linkSync(temp, this.file);
+        if (identity(readFileSync(this.file)) !== identity(bytes)) {
+          throw new Error("Voice settings changed during save. Reload before saving.");
+        }
+      } catch (error) {
+        if (source && existsSync(displaced)) this.restoreDisplaced(displaced);
+        this.settingsReadOnly = true;
+        throw error;
+      }
+      unlinkSync(temp);
+      if (source && existsSync(displaced)) unlinkSync(displaced);
+    } catch (error) {
+      if (existsSync(temp)) unlinkSync(temp);
+      this.settingsReadOnly = true;
+      throw error;
+    }
+    this.sourceIdentity = identity(bytes);
+    this.fileStatus = "v2";
+    this.preferences = next;
     this.roots = roots;
     this.forgotten = forgotten;
   }
+
+  exportDisabledV1(): void {
+    this.checkedSource();
+    const {
+      activation: _activation,
+      activationAcknowledged: _acknowledged,
+      ...preferences
+    } = this.preferences;
+    const exportPath = join(this.directory, "voice.json.v1-disabled");
+    mkdirSync(this.directory, { recursive: true, mode: 0o700 });
+    writeFileSync(
+      exportPath,
+      JSON.stringify({
+        version: 1,
+        preferences: { ...preferences, enabled: false },
+        roots: this.roots,
+        forgotten: this.forgotten,
+      }),
+      { flag: "wx", mode: 0o600 },
+    );
+  }
+
+  exportRecovery(): void {
+    if (!this.settingsReadOnly || !["malformed", "unsupported"].includes(this.fileStatus))
+      throw new Error("Recovery export is available only for unsupported or malformed settings.");
+    const initialPath = lstatSync(this.file);
+    if (!initialPath.isFile()) throw new Error("Voice settings source is not a regular file.");
+    const descriptor = openSync(this.file, constants.O_RDONLY | constants.O_NOFOLLOW);
+    let source: Buffer;
+    try {
+      const before = fstatSync(descriptor);
+      if (!before.isFile() || initialPath.dev !== before.dev || initialPath.ino !== before.ino)
+        throw new Error("Voice settings source is not a regular file.");
+      source = readFileSync(descriptor);
+      const after = fstatSync(descriptor);
+      const currentPath = lstatSync(this.file);
+      if (
+        !currentPath.isFile() ||
+        currentPath.dev !== after.dev ||
+        currentPath.ino !== after.ino ||
+        before.size !== after.size ||
+        before.mtimeMs !== after.mtimeMs ||
+        before.ctimeMs !== after.ctimeMs ||
+        identity(source) !== this.sourceIdentity
+      )
+        throw new Error("Voice settings changed on disk. Reload before recovery export.");
+    } finally {
+      closeSync(descriptor);
+    }
+
+    const recoveryDirectory = join(this.directory, "voice-recovery");
+    mkdirSync(recoveryDirectory, { mode: 0o700 });
+    writeFileSync(join(recoveryDirectory, "original.bin"), source, { flag: "wx", mode: 0o600 });
+    writeFileSync(
+      join(recoveryDirectory, "voice.json"),
+      JSON.stringify({
+        version: 2,
+        preferences: { ...defaults, enabled: false },
+        roots: [],
+        forgotten: [],
+      }),
+      { flag: "wx", mode: 0o600 },
+    );
+  }
+
+  private restoreDisplaced(displaced: string) {
+    try {
+      linkSync(displaced, this.file);
+    } catch (error) {
+      if (existsSync(this.file)) return;
+      throw error;
+    }
+    unlinkSync(displaced);
+  }
+
   discoveryRoots() {
     const home = homedir();
     const env = process.env;
@@ -116,4 +320,8 @@ export class VoiceSettings {
       (s) => isAbsolute(s) && s !== home && !s.startsWith("\\\\"),
     );
   }
+}
+
+function identity(source: Buffer | null) {
+  return source === null ? null : createHash("sha256").update(source).digest("hex");
 }

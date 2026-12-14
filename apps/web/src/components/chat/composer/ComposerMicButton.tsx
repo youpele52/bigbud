@@ -76,48 +76,52 @@ export function ComposerMicButton({
     [clearSession],
   );
 
-  const beginRecording = useCallback(async () => {
-    const bridge = window.desktopBridge?.voice;
-    if (!bridge || activeSessionRef.current || disabled) return;
+  const beginRecording = useCallback(
+    async (activationId?: string) => {
+      const bridge = window.desktopBridge?.voice;
+      if (!bridge || activeSessionRef.current || disabled) return;
 
-    const latest = useVoiceStore.getState().state;
-    if (voiceSetupReason(latest)) {
-      try {
-        await bridge.command({ type: "setup" });
-      } catch (error) {
-        reportFailure(error instanceof Error ? error.message : "Could not open voice setup.");
+      const latest = useVoiceStore.getState().state;
+      if (voiceSetupReason(latest)) {
+        try {
+          await bridge.command({ type: "setup" });
+        } catch (error) {
+          reportFailure(error instanceof Error ? error.message : "Could not open voice setup.");
+        }
+        return;
       }
-      return;
-    }
 
-    const id = createVoiceSessionId();
-    const snapshot = readSnapshot();
-    if (!snapshot) return;
-    snapshotRef.current = snapshot;
-    targetInvalidatedRef.current = false;
-    activeSessionRef.current = id;
-    setSessionId(id);
-    setIsStarting(true);
-    setIsFinalizing(false);
-    onPreviewChange?.(null);
-    onRecordingChange?.(true);
-    onStatusChange?.("starting");
+      const id = createVoiceSessionId();
+      const snapshot = readSnapshot();
+      if (!snapshot) return;
+      snapshotRef.current = snapshot;
+      targetInvalidatedRef.current = false;
+      activeSessionRef.current = id;
+      setSessionId(id);
+      setIsStarting(true);
+      setIsFinalizing(false);
+      onPreviewChange?.(null);
+      onRecordingChange?.(true);
+      onStatusChange?.("starting");
 
-    try {
-      await bridge.command({ type: "focus", owner });
-      if (activeSessionRef.current === id) await bridge.command({ type: "start", id });
-    } catch (error) {
-      reportFailure(error instanceof Error ? error.message : "Could not start voice input.");
-    }
-  }, [
-    disabled,
-    onPreviewChange,
-    onRecordingChange,
-    onStatusChange,
-    owner,
-    readSnapshot,
-    reportFailure,
-  ]);
+      try {
+        await bridge.command({ type: "focus", owner });
+        if (activeSessionRef.current === id)
+          await bridge.command({ type: "start", id, ...(activationId ? { activationId } : {}) });
+      } catch (error) {
+        reportFailure(error instanceof Error ? error.message : "Could not start voice input.");
+      }
+    },
+    [
+      disabled,
+      onPreviewChange,
+      onRecordingChange,
+      onStatusChange,
+      owner,
+      readSnapshot,
+      reportFailure,
+    ],
+  );
 
   const stopRecording = useCallback(() => {
     const id = activeSessionRef.current;
@@ -197,7 +201,7 @@ export function ComposerMicButton({
     if (!bridge) return;
     return bridge.subscribe((event) => {
       if (event.type === "shortcut" && event.owner === owner && focusedRef.current) {
-        void beginRecording();
+        void beginRecording(event.activationId);
         return;
       }
       const currentId = activeSessionRef.current;

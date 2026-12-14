@@ -203,6 +203,8 @@ export function createWsNativeApiContext({
       sshKeyboardInteractive: rpcClient.server.sshKeyboardInteractive,
       approveSshProxyCommand: rpcClient.server.approveSshProxyCommand,
       upsertKeybinding: rpcClient.server.upsertKeybinding,
+      getEditableKeybindings: rpcClient.server.getEditableKeybindings,
+      editKeybindings: rpcClient.server.editKeybindings,
       getSettings: rpcClient.server.getSettings,
       updateSettings: rpcClient.server.updateSettings,
       getDatabaseCompactionStatus: rpcClient.server.getDatabaseCompactionStatus,

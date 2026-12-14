@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   getServerConfig,
+  getServerConfigUpdatedNotification,
   onProvidersUpdated,
   onServerConfigUpdated,
   onWelcome,
@@ -251,6 +252,49 @@ describe("serverState", () => {
     stop();
   });
 
+  it("applies current keybindings revisions and ignores stale replacements", async () => {
+    serverApi.getConfig.mockResolvedValue(baseServerConfig);
+    const stop = startServerStateSync(serverApi);
+    emitServerConfigEvent({
+      version: 1,
+      type: "snapshot",
+      config: { ...baseServerConfig, keybindingsRevision: 0 },
+    });
+    const currentBindings: ServerConfig["keybindings"] = [
+      {
+        command: "search.toggle",
+        shortcut: {
+          key: "k",
+          metaKey: false,
+          ctrlKey: false,
+          shiftKey: false,
+          altKey: false,
+          modKey: true,
+        },
+      },
+    ];
+    emitServerConfigEvent({
+      version: 1,
+      type: "keybindingsUpdated",
+      payload: { keybindings: currentBindings, keybindingsRevision: 1, issues: [] },
+    });
+    emitServerConfigEvent({
+      version: 1,
+      type: "keybindingsUpdated",
+      payload: { keybindings: [], keybindingsRevision: 1, issues: [] },
+    });
+
+    expect(getServerConfig()).toMatchObject({
+      keybindings: currentBindings,
+      keybindingsRevision: 1,
+    });
+    expect(getServerConfigUpdatedNotification()).toMatchObject({
+      source: "keybindingsUpdated",
+      keybindingsRevision: 1,
+    });
+    stop();
+  });
+
   it("merges provider, settings, and keybinding updates into the cached config", async () => {
     serverApi.getConfig.mockResolvedValueOnce(baseServerConfig);
     const configListener = vi.fn();
@@ -279,6 +323,10 @@ describe("serverState", () => {
         issues: [{ kind: "keybindings.malformed-config", message: "bad json" }],
       },
     });
+    expect(getServerConfigUpdatedNotification()).toMatchObject({
+      source: "keybindingsUpdated",
+    });
+    expect(getServerConfigUpdatedNotification()).not.toHaveProperty("keybindingsRevision");
     emitServerConfigEvent({
       version: 1,
       type: "providerStatuses",

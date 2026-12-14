@@ -5,7 +5,9 @@ pub mod service;
 
 mod audio;
 mod cleanup;
-mod protocol;
+pub mod protocol;
+
+pub mod shortcut;
 
 pub fn audio_backend() -> &'static str {
     cpal::default_host().id().name()

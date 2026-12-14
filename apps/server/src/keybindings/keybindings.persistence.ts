@@ -2,12 +2,14 @@ import {
   KeybindingRule,
   KeybindingsConfig,
   KeybindingsConfigError,
+  MAX_KEYBINDINGS_COUNT,
   type ServerConfigIssue,
 } from "@bigbud/contracts";
 import { fromLenientJson } from "@bigbud/shared/schemaJson";
-import { Cause, Effect, type FileSystem, type Path, Predicate, Schema, SchemaGetter } from "effect";
+import { Effect, type FileSystem, type Path, Schema, SchemaGetter } from "effect";
 
 import { ResolvedKeybindingFromConfig } from "./keybindings.compiler";
+import { hasKeybindingsRecoveryFile, writeSafeConfigEffect } from "./keybindings.edit";
 
 const RawKeybindingsEntries = fromLenientJson(Schema.Array(Schema.Unknown));
 const KeybindingsConfigJson = Schema.fromJsonString(KeybindingsConfig);
@@ -44,6 +46,7 @@ function invalidEntryIssue(index: number, detail: string): ServerConfigIssue {
 export interface RuntimeCustomKeybindingsConfig {
   readonly keybindings: readonly KeybindingRule[];
   readonly issues: readonly ServerConfigIssue[];
+  readonly source: string | undefined;
 }
 
 export function makeReadConfigExists(
@@ -78,57 +81,6 @@ export function makeReadRawConfig(
   );
 }
 
-export function makeLoadWritableCustomKeybindingsConfig(input: {
-  readonly keybindingsConfigPath: string;
-  readonly readConfigExists: Effect.Effect<boolean, KeybindingsConfigError>;
-  readonly readRawConfig: Effect.Effect<string, KeybindingsConfigError>;
-}) {
-  return Effect.fn(function* (): Effect.fn.Return<
-    readonly KeybindingRule[],
-    KeybindingsConfigError
-  > {
-    if (!(yield* input.readConfigExists)) {
-      return [];
-    }
-
-    const rawConfig = yield* input.readRawConfig.pipe(
-      Effect.flatMap(Schema.decodeEffect(RawKeybindingsEntries)),
-      Effect.mapError(
-        (cause) =>
-          new KeybindingsConfigError({
-            configPath: input.keybindingsConfigPath,
-            detail: "expected JSON array",
-            cause,
-          }),
-      ),
-    );
-
-    return yield* Effect.forEach(rawConfig, (entry) =>
-      Effect.gen(function* () {
-        const decodedRule = Schema.decodeUnknownExit(KeybindingRule)(entry);
-        if (decodedRule._tag === "Failure") {
-          yield* Effect.logWarning("ignoring invalid keybinding entry", {
-            path: input.keybindingsConfigPath,
-            entry,
-            error: Cause.pretty(decodedRule.cause),
-          });
-          return null;
-        }
-        const resolved = Schema.decodeExit(ResolvedKeybindingFromConfig)(decodedRule.value);
-        if (resolved._tag === "Failure") {
-          yield* Effect.logWarning("ignoring invalid keybinding entry", {
-            path: input.keybindingsConfigPath,
-            entry,
-            error: Cause.pretty(resolved.cause),
-          });
-          return null;
-        }
-        return decodedRule.value;
-      }),
-    ).pipe(Effect.map((values) => values.filter(Predicate.isNotNull)));
-  });
-}
-
 export function makeLoadRuntimeCustomKeybindingsConfig(input: {
   readonly keybindingsConfigPath: string;
   readonly readConfigExists: Effect.Effect<boolean, KeybindingsConfigError>;
@@ -138,52 +90,76 @@ export function makeLoadRuntimeCustomKeybindingsConfig(input: {
     RuntimeCustomKeybindingsConfig,
     KeybindingsConfigError
   > {
+    const hasRecoveryFile = yield* hasKeybindingsRecoveryFile(input.keybindingsConfigPath);
     if (!(yield* input.readConfigExists)) {
-      return { keybindings: [], issues: [] };
+      return {
+        keybindings: [],
+        issues: hasRecoveryFile
+          ? [malformedConfigIssue("unresolved keybindings recovery file")]
+          : [],
+        source: undefined,
+      };
     }
 
     const rawConfig = yield* input.readRawConfig;
     const decodedEntries = Schema.decodeUnknownExit(RawKeybindingsEntries)(rawConfig);
     if (decodedEntries._tag === "Failure") {
-      const detail = `expected JSON array (${Cause.pretty(decodedEntries.cause)})`;
+      const detail = "Expected a JSON array of keybinding rules.";
       return {
         keybindings: [],
-        issues: [malformedConfigIssue(detail)],
+        issues: [
+          malformedConfigIssue(detail),
+          ...(hasRecoveryFile
+            ? [malformedConfigIssue("unresolved keybindings recovery file")]
+            : []),
+        ],
+        source: rawConfig,
       };
     }
 
     const keybindings: KeybindingRule[] = [];
-    const issues: ServerConfigIssue[] = [];
+    const issues: ServerConfigIssue[] = hasRecoveryFile
+      ? [malformedConfigIssue("unresolved keybindings recovery file")]
+      : [];
+    if (decodedEntries.value.length > MAX_KEYBINDINGS_COUNT) {
+      issues.push(
+        invalidEntryIssue(MAX_KEYBINDINGS_COUNT, `maximum ${MAX_KEYBINDINGS_COUNT} rules allowed`),
+      );
+    }
     for (const [index, entry] of decodedEntries.value.entries()) {
+      if (
+        entry === null ||
+        typeof entry !== "object" ||
+        Object.keys(entry).some((key) => !["key", "command", "when"].includes(key))
+      ) {
+        issues.push(invalidEntryIssue(index, "unsupported fields in keybinding entry"));
+        continue;
+      }
       const decodedRule = Schema.decodeUnknownExit(KeybindingRule)(entry);
       if (decodedRule._tag === "Failure") {
-        const detail = Cause.pretty(decodedRule.cause);
+        const detail = "Invalid shortcut, command or condition field.";
         issues.push(invalidEntryIssue(index, detail));
         yield* Effect.logWarning("ignoring invalid keybinding entry", {
           path: input.keybindingsConfigPath,
           index,
-          entry,
-          error: detail,
         });
         continue;
       }
 
       const resolvedRule = Schema.decodeExit(ResolvedKeybindingFromConfig)(decodedRule.value);
       if (resolvedRule._tag === "Failure") {
-        const detail = Cause.pretty(resolvedRule.cause);
+        const detail = "Invalid shortcut or condition syntax.";
         issues.push(invalidEntryIssue(index, detail));
         yield* Effect.logWarning("ignoring invalid keybinding entry", {
           path: input.keybindingsConfigPath,
           index,
-          entry,
-          error: detail,
         });
         continue;
       }
       keybindings.push(decodedRule.value);
     }
 
-    return { keybindings, issues };
+    return { keybindings, issues, source: rawConfig };
   });
 }
 
@@ -192,29 +168,31 @@ export function makeWriteConfigAtomically(input: {
   readonly fileSystem: FileSystem.FileSystem;
   readonly path: Path.Path;
 }) {
-  return (rules: readonly KeybindingRule[]) => {
-    const tempPath = `${input.keybindingsConfigPath}.${process.pid}.${Date.now()}.tmp`;
-
-    return Schema.encodeEffect(KeybindingsConfigPrettyJson)(rules).pipe(
+  return (rules: readonly KeybindingRule[], expectedRevision: string) =>
+    Schema.encodeEffect(KeybindingsConfigPrettyJson)(rules).pipe(
       Effect.map((encoded) => `${encoded}\n`),
       Effect.tap(() =>
         input.fileSystem.makeDirectory(input.path.dirname(input.keybindingsConfigPath), {
           recursive: true,
         }),
       ),
-      Effect.tap((encoded) => input.fileSystem.writeFileString(tempPath, encoded)),
-      Effect.flatMap(() => input.fileSystem.rename(tempPath, input.keybindingsConfigPath)),
-      Effect.ensuring(
-        input.fileSystem.remove(tempPath, { force: true }).pipe(Effect.ignore({ log: true })),
+      Effect.flatMap((content) =>
+        writeSafeConfigEffect({
+          configPath: input.keybindingsConfigPath,
+          expectedRevision,
+          content,
+        }),
       ),
       Effect.mapError(
         (cause) =>
           new KeybindingsConfigError({
             configPath: input.keybindingsConfigPath,
-            detail: "failed to write keybindings config",
+            detail:
+              cause instanceof KeybindingsConfigError
+                ? cause.detail
+                : "failed to encode keybindings config",
             cause,
           }),
       ),
     );
-  };
 }

@@ -20,6 +20,10 @@ import { useCallback, useRef } from "react";
 import type { WsRpcClient } from "./wsRpcClient";
 import { appAtomRegistry, resetAppAtomRegistryForTests } from "./atomRegistry";
 import { startServerConfigSync } from "./serverState.configSync";
+import {
+  applyServerKeybindingsUpdated,
+  mergeRefetchedKeybindings,
+} from "./serverState.keybindings";
 import { recordServerStall } from "./serverStallState";
 import { useBannerDismissalStore } from "../stores/ui/bannerDismissal.store";
 
@@ -29,6 +33,8 @@ export interface ServerConfigUpdatedNotification {
   readonly id: number;
   readonly payload: ServerConfigUpdatedPayload;
   readonly source: ServerConfigUpdateSource;
+  readonly keybindingsRevision?: number;
+  readonly warning?: string;
 }
 
 type ServerStateClient = Pick<
@@ -113,16 +119,14 @@ export function applyServerConfigEvent(event: ServerConfigStreamEvent): void {
       return;
     }
     case "keybindingsUpdated": {
-      const latestServerConfig = getServerConfig();
-      if (!latestServerConfig) {
-        return;
-      }
-      const nextConfig = {
-        ...latestServerConfig,
-        issues: event.payload.issues,
-      } satisfies ServerConfig;
+      const nextConfig = applyServerKeybindingsUpdated(getServerConfig(), event.payload);
+      if (!nextConfig) return;
       resolveServerConfig(nextConfig);
-      emitServerConfigUpdated(toServerConfigUpdatedPayload(nextConfig), event.type);
+      emitServerConfigUpdated(
+        toServerConfigUpdatedPayload(nextConfig),
+        event.type,
+        event.payload.keybindingsRevision,
+      );
       return;
     }
     case "providerStatuses": {
@@ -138,6 +142,17 @@ export function applyServerConfigEvent(event: ServerConfigStreamEvent): void {
       return;
     }
   }
+}
+
+function applyKeybindingsRefetch(config: ServerConfig): void {
+  const nextConfig = mergeRefetchedKeybindings(getServerConfig(), config);
+  if (!nextConfig) return;
+  resolveServerConfig(nextConfig);
+  emitServerConfigUpdated(
+    toServerConfigUpdatedPayload(nextConfig),
+    "keybindingsUpdated",
+    config.keybindingsRevision,
+  );
 }
 
 export function applyProvidersUpdated(payload: ServerProviderUpdatedPayload): void {
@@ -213,8 +228,10 @@ export function startServerStateSync(client: ServerStateClient): () => void {
     getConfig: getServerConfig,
     setSnapshot: setServerConfigSnapshot,
     applyEvent: applyServerConfigEvent,
+    applyKeybindingsRefetch,
     emitWelcome,
     emitStalled: recordServerStall,
+    emitKeybindingsRefetchWarning,
   });
 }
 
@@ -233,14 +250,27 @@ function emitProvidersUpdated(payload: ServerProviderUpdatedPayload): void {
   appAtomRegistry.set(providersUpdatedAtom, payload);
 }
 
+function emitKeybindingsRefetchWarning(warning: string): void {
+  const config = getServerConfig();
+  if (!config) return;
+  appAtomRegistry.set(serverConfigUpdatedAtom, {
+    id: nextServerConfigUpdatedNotificationId++,
+    payload: toServerConfigUpdatedPayload(config),
+    source: "keybindingsUpdated",
+    warning,
+  });
+}
+
 function emitServerConfigUpdated(
   payload: ServerConfigUpdatedPayload,
   source: ServerConfigUpdateSource,
+  keybindingsRevision?: number,
 ): void {
   appAtomRegistry.set(serverConfigUpdatedAtom, {
     id: nextServerConfigUpdatedNotificationId++,
     payload,
     source,
+    ...(keybindingsRevision !== undefined ? { keybindingsRevision } : {}),
   });
 }
 

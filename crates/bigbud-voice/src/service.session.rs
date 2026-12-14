@@ -1,3 +1,5 @@
+#[path = "service.session.level.rs"]
+mod level;
 #[path = "service.session.recovery.rs"]
 mod recovery;
 
@@ -98,11 +100,13 @@ pub(super) struct Request {
     pub device: Option<String>,
     pub cleanup: bool,
     pub want_live: bool,
+    pub hold_lease: Option<super::lease::HoldLease>,
 }
 
 pub(super) fn spawn(
     output: Output,
     request: Request,
+    cancel: CancelToken,
 ) -> (Sender<Control>, CancelToken, thread::JoinHandle<()>) {
     let Request {
         id,
@@ -112,12 +116,16 @@ pub(super) fn spawn(
         device,
         cleanup,
         want_live,
+        hold_lease,
     } = request;
     let (control_tx, control_rx) = mpsc::channel();
-    let cancel = CancelToken::new();
+    if let Some(lease) = hold_lease.as_ref() {
+        lease.start_monitor(output.clone(), control_tx.clone());
+    }
     let worker_cancel = cancel.clone();
     let worker_shutdown = control_tx.clone();
     let worker = thread::spawn(move || {
+        let _cancel_on_exit = super::lease::CancelOnDrop(worker_cancel.clone());
         let stop_requested = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let stream = std::sync::Arc::new(std::sync::Mutex::new(None));
         let monitor_failed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -141,12 +149,13 @@ pub(super) fn spawn(
             &stop_requested,
             &stream,
             &monitor_failed,
+            hold_lease.as_ref(),
         );
         if let Ok(mut active_stream) = stream.lock() {
             *active_stream = None;
         }
         drop(monitor);
-        let terminal = match result {
+        let mut terminal = match result {
             _ if worker_cancel.is_cancelled() => json!({"type":"cancelled","id":id}),
             Ok(raw) if cleanup && language == "en" => {
                 let text = clean_final(&raw, &language);
@@ -156,6 +165,10 @@ pub(super) fn spawn(
             Ok(text) => json!({"type":"final","id":id,"text":text}),
             Err(error) => json!({"type":"error","id":id,"message":error.to_string()}),
         };
+        // Recheck after result construction to prevent a lease loss during cleanup from leaking text.
+        if worker_cancel.is_cancelled() {
+            terminal = json!({"type":"cancelled","id":id});
+        }
         // Seal the operation before exposing its terminal event so the next start joins it.
         worker_cancel.cancel();
         write_event(&output, terminal);
@@ -176,12 +189,19 @@ fn record(
     stop_requested: &std::sync::atomic::AtomicBool,
     stream_handle: &std::sync::Arc<std::sync::Mutex<Option<cpal::Stream>>>,
     monitor_failed: &std::sync::atomic::AtomicBool,
+    hold_lease: Option<&super::lease::HoldLease>,
 ) -> Result<String, SessionError> {
     let hint = model.language_hint(language);
     if cancel.is_cancelled() {
         return Ok(String::new());
     }
     if stop_requested.load(Ordering::Acquire) {
+        return Ok(String::new());
+    }
+    if let Some(lease) = hold_lease
+        && !lease.wait_for_initial_confirmation()
+    {
+        cancel.cancel();
         return Ok(String::new());
     }
     let capture = audio::start(device)?;
@@ -254,7 +274,7 @@ fn record(
             if last_level.elapsed() >= Duration::from_millis(100) {
                 write_event(
                     output,
-                    json!({"type":"level","id":id,"level":rms_level(&frame)}),
+                    json!({"type":"level","id":id,"level":level::rms_level(&frame)}),
                 );
                 last_level = Instant::now();
             }
@@ -364,26 +384,5 @@ fn close_stream(
     match stream_handle.lock() {
         Ok(mut stream) => *stream = None,
         Err(_) => failed.store(true, Ordering::Release),
-    }
-}
-
-fn rms_level(samples: &[f32]) -> f32 {
-    if samples.is_empty() {
-        return 0.0;
-    }
-    (samples.iter().map(|sample| sample * sample).sum::<f32>() / samples.len() as f32)
-        .sqrt()
-        .clamp(0.0, 1.0)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::rms_level;
-
-    #[test]
-    fn levels_are_bounded_and_silence_is_zero() {
-        assert_eq!(rms_level(&[]), 0.0);
-        assert_eq!(rms_level(&[0.0, 0.0]), 0.0);
-        assert_eq!(rms_level(&[-1.0, 1.0]), 1.0);
     }
 }

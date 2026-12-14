@@ -51,6 +51,7 @@ import type * as Mobile from "./mobile";
 import type * as Notes from "./notes";
 import type * as PinnedThreads from "./pinnedThreads";
 import type * as Server from "./server";
+import type { KeybindingsNativeApi } from "./ipc.nativeApi.keybindings";
 import type * as RemoteRestart from "./server.remoteRestart";
 import type * as RemoteAgentInstall from "./server.remoteAgentInstall";
 import type * as RemoteConnection from "./server.remoteConnection";
@@ -196,6 +197,7 @@ export interface NativeApi {
     ) => Promise<T | null>;
   };
   server: RemoteBackendRelayNativeApi &
+    KeybindingsNativeApi &
     DatabaseCompactionNativeApi &
     MetadataWarningsNativeApi &
     BackendDrainNativeApi &

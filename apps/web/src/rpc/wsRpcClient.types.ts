@@ -95,6 +95,10 @@ import type {
   ServerListThreadRetentionRunsInput,
   ServerListThreadRetentionRunsResult,
 } from "@bigbud/contracts/server/threadRetention";
+import type {
+  ServerEditableKeybindings,
+  ServerEditKeybindingsInput,
+} from "@bigbud/contracts/server/server.keybindings.ts";
 
 import type { WsRpcProtocolClient } from "./protocol";
 import type { SubscriptionRetryDelay } from "./wsTransport.retry";
@@ -247,6 +251,10 @@ export interface WsRpcClient {
         typeof WS_METHODS.serverGetRemoteAgentUpdateStatus
       >;
       readonly upsertKeybinding: RpcUnaryMethod<typeof WS_METHODS.serverUpsertKeybinding>;
+      readonly getEditableKeybindings: () => Promise<ServerEditableKeybindings>;
+      readonly editKeybindings: (
+        input: ServerEditKeybindingsInput,
+      ) => Promise<ServerEditableKeybindings>;
       readonly getSettings: RpcUnaryNoArgMethod<typeof WS_METHODS.serverGetSettings>;
       readonly updateSettings: (
         patch: ServerSettingsPatch,

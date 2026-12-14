@@ -47,6 +47,12 @@ fn handshake_catalog_missing_model_and_eof() {
     assert_eq!(hello.get("version"), Some(&json!(1)));
     assert_eq!(hello.get("sequence"), Some(&json!(1)));
     assert!(hello.get("epoch").is_some());
+    assert!(
+        hello
+            .get("capabilities")
+            .and_then(Value::as_array)
+            .is_some_and(|capabilities| capabilities.contains(&json!("hold-lease")))
+    );
     let catalog = request(
         json!({"type":"scan","language":"en","roots":[],"totalRam":17179869184_u64,"freeRam":1024,"freeDisk":0,"preferLive":true}),
     );

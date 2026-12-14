@@ -3,10 +3,13 @@ import { useRef, type MutableRefObject } from "react";
 import type { KeybindingCommand, NativeApi, ResolvedKeybindingsConfig } from "@bigbud/contracts";
 import {
   isTerminalClearShortcut,
-  resolveShortcutCommand,
   terminalDeleteShortcutData,
   terminalNavigationShortcutData,
 } from "../../models/keybindings";
+import {
+  dispatchRegisteredWindowShortcutHandlers,
+  resolveShortcutCommandForEvent,
+} from "../keybindings/shortcutDispatchCoordinator";
 import { writeSystemMessage } from "./ThreadTerminalDrawer.logic";
 
 const TERMINAL_PASSTHROUGH_COMMANDS = new Set<KeybindingCommand>([
@@ -117,8 +120,12 @@ export function createTerminalKeyEventHandler({
       return false;
     }
 
+    if (event.type === "keydown" && dispatchRegisteredWindowShortcutHandlers(event)) {
+      return false;
+    }
+
     const currentKeybindings = keybindingsRef.current;
-    const command = resolveShortcutCommand(event, currentKeybindings, {
+    const command = resolveShortcutCommandForEvent(event, currentKeybindings, {
       context: { terminalFocus: true, terminalOpen: true },
     });
     if (command === "terminal.find" && onFind) {

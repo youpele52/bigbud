@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -26,17 +26,39 @@ export function VoiceShortcutRecorder({
   currentValue,
   onChange,
   onSave,
+  onRecordingChange,
   disabled = false,
 }: {
   value: string;
   currentValue: string;
   onChange: (value: string) => void;
   onSave: () => void;
+  onRecordingChange?: (active: boolean) => void;
   disabled?: boolean;
 }) {
   const [recording, setRecording] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const recordingChangeRef = useRef(onRecordingChange);
+  recordingChangeRef.current = onRecordingChange;
+
+  useEffect(() => {
+    if (!recording) return;
+    const timeout = window.setTimeout(() => {
+      setRecording(false);
+      setMessage("Shortcut recording timed out. Your saved shortcut is unchanged.");
+    }, 30_000);
+    recordingChangeRef.current?.(true);
+    return () => {
+      window.clearTimeout(timeout);
+      recordingChangeRef.current?.(false);
+    };
+  }, [recording]);
+
+  const stopRecording = (notice: string) => {
+    setRecording(false);
+    setMessage(notice);
+  };
 
   return (
     <div className="w-full space-y-1.5 sm:w-auto">
@@ -45,6 +67,9 @@ export function VoiceShortcutRecorder({
           ref={inputRef}
           value={recording ? "Press a shortcut…" : value}
           onChange={(event) => onChange(event.target.value)}
+          onBlur={() => {
+            if (recording) stopRecording("Recording canceled because focus changed.");
+          }}
           onKeyDown={(event) => {
             if (!recording) return;
             event.preventDefault();
@@ -65,6 +90,7 @@ export function VoiceShortcutRecorder({
           }}
           aria-label="Voice shortcut"
           aria-describedby="voice-shortcut-recording-status"
+          data-keybinding-recorder={recording ? "" : undefined}
           placeholder="Option+V"
           readOnly={recording}
           disabled={disabled}

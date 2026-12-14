@@ -157,6 +157,8 @@ export const WS_METHODS = {
   serverSshKeyboardInteractive: "server.sshKeyboardInteractive",
   serverApproveSshProxyCommand: "server.approveSshProxyCommand",
   serverUpsertKeybinding: "server.upsertKeybinding",
+  serverGetEditableKeybindings: "server.getEditableKeybindings",
+  serverEditKeybindings: "server.editKeybindings",
   serverGetSettings: "server.getSettings",
   serverUpdateSettings: "server.updateSettings",
   serverPreviewThreadRetention: "server.previewThreadRetention",

@@ -92,10 +92,19 @@ const transferBridge = {
     ipcRenderer.invoke(transferIpcChannels.grantRemoveHostFiles, targetId),
 };
 
+let voiceToken: Promise<string> | undefined;
+function readVoiceState() {
+  const response = ipcRenderer.invoke("voice:state");
+  voiceToken ??= response.then((value) => value?.token).catch(() => undefined);
+  return response.then((value) => value?.state ?? null);
+}
 contextBridge.exposeInMainWorld("desktopBridge", {
   voice: {
-    getState: () => ipcRenderer.invoke("voice:state"),
-    command: (command) => ipcRenderer.invoke("voice:command", command),
+    getState: readVoiceState,
+    command: async (command) => {
+      if (!voiceToken) await readVoiceState();
+      return ipcRenderer.invoke("voice:command", command, await voiceToken);
+    },
     subscribe: (listener) => {
       const handle = (
         _event: Electron.IpcRendererEvent,

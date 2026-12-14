@@ -11,26 +11,21 @@ import { VoiceCleanupSettings } from "../voice/VoiceCleanupSettings";
 import { VoicePracticeControl } from "../voice/VoicePracticeControl";
 import { runVoiceCommand } from "../voice/voiceCommands";
 import { VoiceLanguagePreference } from "../voice/VoiceLanguagePreference";
-import { VoiceShortcutRecorder } from "../voice/VoiceShortcutRecorder";
+import { VoiceShortcutControl } from "../voice/VoiceShortcutControl";
 
 export function VoiceSettingsPanel() {
   const available = useVoiceStore((store) => store.available);
   const state = useVoiceStore((store) => store.state);
   const error = useVoiceStore((store) => store.error);
   const openSetup = useVoiceStore((store) => store.openSetup);
-  const [shortcutDraft, setShortcutDraft] = useState("");
   const requestedScan = useRef(false);
+  const [exported, setExported] = useState(false);
 
   useEffect(() => {
     if (!available || requestedScan.current) return;
     requestedScan.current = true;
     void runVoiceCommand({ type: "scan" });
   }, [available]);
-
-  const savedShortcut = state?.preferences.shortcut;
-  useEffect(() => {
-    if (savedShortcut) setShortcutDraft(savedShortcut);
-  }, [savedShortcut]);
 
   if (!available) {
     return (
@@ -199,33 +194,39 @@ export function VoiceSettingsPanel() {
           </div>
         </SettingsRow>
         <SettingsRow
-          title="Shortcut"
-          description="Press Option+V on macOS or Alt+V on Windows/Linux to start or stop. Saving a shortcut replaces the existing binding after the native availability check."
-          control={
-            <VoiceShortcutRecorder
-              value={shortcutDraft}
-              currentValue={state?.preferences.shortcut ?? ""}
-              onChange={setShortcutDraft}
-              onSave={() =>
-                void runVoiceCommand({
-                  type: "configure",
-                  preferences: { shortcut: shortcutDraft.trim() },
-                })
-              }
-            />
-          }
-          status={
-            state?.shortcutActive ? "Shortcut registered" : "Shortcut unavailable or not active"
-          }
+          title="Shortcut and activation"
+          description="Choose hold-to-talk or tap-to-toggle, record a device-local shortcut, and recover from conflicts. Shortcut checks do not use the microphone."
         >
+          {state ? <VoiceShortcutControl state={state} /> : null}
+          <SettingsRow
+            title="Older desktop versions"
+            description={
+              exported
+                ? "Saved voice.json.v1-disabled beside voice.json. Current settings are unchanged."
+                : "Save a separate copy of these settings with voice disabled for an older app."
+            }
+            control={
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={exported || state?.status !== "idle" || state.settingsReadOnly}
+                onClick={async () =>
+                  setExported(await runVoiceCommand({ type: "export-disabled-v1" }))
+                }
+              >
+                Export disabled copy
+              </Button>
+            }
+          />
           {state?.preferences.global ? (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2">
               <p className="text-xs text-muted-foreground">
-                System-wide mode needs OS accessibility or shortcut permission.
+                System-wide mode may need OS shortcut permission.
               </p>
               <Button
                 size="xs"
                 variant="outline"
+                disabled={state.settingsReadOnly === true}
                 onClick={() => void runVoiceCommand({ type: "accessibility" })}
               >
                 Check system access

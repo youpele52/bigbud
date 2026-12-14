@@ -22,6 +22,7 @@ export class VoiceWorker {
     private root: string,
     private event: (value: Record<string, unknown>) => void,
     private failed: (message: string) => void,
+    private mode: "audio" | "shortcuts" = "audio",
   ) {}
   private launch() {
     mkdirSync(this.root, { recursive: true, mode: 0o700 });
@@ -40,7 +41,18 @@ export class VoiceWorker {
       "LANG",
     ])
       if (process.env[key]) env[key] = process.env[key];
-    const child = spawn(this.binary, [], {
+    if (this.mode === "shortcuts") {
+      for (const key of [
+        "DISPLAY",
+        "XAUTHORITY",
+        "WAYLAND_DISPLAY",
+        "XDG_SESSION_TYPE",
+        "DBUS_SESSION_BUS_ADDRESS",
+      ]) {
+        if (process.env[key]) env[key] = process.env[key];
+      }
+    }
+    const child = spawn(this.binary, this.mode === "shortcuts" ? ["--shortcuts"] : [], {
       stdio: ["pipe", "pipe", "ignore"],
       env,
       windowsHide: true,
@@ -81,8 +93,11 @@ export class VoiceWorker {
                 event.type !== "ready" ||
                 event.version !== 1 ||
                 event.maxBytes !== maxVoiceFrameBytes ||
-                !Array.isArray(supported) ||
-                !["scan", "verify", "dictation", "cleanup"].every((cap) => supported.includes(cap))
+                (this.mode === "audio" &&
+                  (!Array.isArray(supported) ||
+                    !["scan", "verify", "dictation", "cleanup", "hold-lease"].every((cap) =>
+                      supported.includes(cap),
+                    )))
               )
                 throw new Error("Voice protocol mismatch");
               clearTimeout(this.timer);
@@ -107,13 +122,20 @@ export class VoiceWorker {
           fail();
         }
       });
-      child.stdin.write(encodeVoiceFrame({ type: "hello", version: 1, root: this.root }));
+      child.stdin.write(
+        encodeVoiceFrame({
+          type: "hello",
+          version: 1,
+          ...(this.mode === "audio" ? { root: this.root } : {}),
+        }),
+      );
     });
   }
-  async send(message: object) {
+  async send(message: object, current?: () => boolean) {
     this.handshake ??= this.launch();
     const child = this.child;
     await this.handshake;
+    if (current && !current()) throw new Error("Voice activation expired");
     if (!child?.stdin || this.child !== child || child.stdin.destroyed)
       throw new Error("Voice unavailable");
     const frame = encodeVoiceFrame(message);

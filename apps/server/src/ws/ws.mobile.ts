@@ -289,6 +289,7 @@ const makeMobileWsRpcLayer = (
             makeServerConfigUpdateStream({
               loadServerConfig: context.loadServerConfig,
               keybindings: context.keybindings,
+              fullAuthority: false,
               providerRegistry: context.providerRegistry,
               discoveryRegistry: context.discoveryRegistry,
               serverSettings: context.serverSettings,

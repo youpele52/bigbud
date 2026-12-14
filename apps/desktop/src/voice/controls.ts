@@ -3,8 +3,6 @@ import type { VoicePreferences, VoiceState } from "@bigbud/contracts/voice";
 
 export class VoiceControls {
   private tray: Tray | null = null;
-  private binding: string | null = null;
-  private last = 0;
   private cancelBound = false;
   constructor(
     private icon: () => string | null | undefined,
@@ -17,23 +15,7 @@ export class VoiceControls {
   get background() {
     return this.tray !== null;
   }
-  private release() {
-    if (this.binding) globalShortcut.unregister(this.binding);
-    this.binding = null;
-  }
-  bind(p: VoicePreferences) {
-    const active = p.enabled && p.global && !p.paused;
-    if (active && this.binding !== p.shortcut) {
-      const ok = globalShortcut.register(p.shortcut, () => {
-        const now = Date.now();
-        if (now - this.last < 400) return;
-        this.last = now;
-        this.toggle();
-      });
-      if (!ok) throw new Error("Voice shortcut unavailable. Choose another combination.");
-      this.release();
-      this.binding = p.shortcut;
-    } else if (!active) this.release();
+  updateTray(p: VoicePreferences) {
     if (!p.enabled || !p.global) {
       this.tray?.destroy();
       this.tray = null;
@@ -44,7 +26,6 @@ export class VoiceControls {
         if (!image.isEmpty()) this.tray = new Tray(image.resize({ width: 18, height: 18 }));
       }
     }
-    return this.binding !== null;
   }
   refresh(state: VoiceState) {
     const p = state.preferences;
@@ -74,7 +55,14 @@ export class VoiceControls {
               click: () => this.configure({ model: a.id }),
             })),
         },
-        { label: "Open Voice settings", click: this.setup },
+        {
+          label: !p.activationAcknowledged
+            ? "Choose Hold or Toggle…"
+            : !p.paused && !state.shortcutActive
+              ? "Check inactive voice shortcut…"
+              : "Open Voice settings",
+          click: this.setup,
+        },
         { type: "separator" },
         { label: "Quit bigbud", click: this.quit },
       ]),
@@ -88,7 +76,6 @@ export class VoiceControls {
     }
   }
   close() {
-    this.release();
     this.recording(false);
     this.tray?.destroy();
     this.tray = null;

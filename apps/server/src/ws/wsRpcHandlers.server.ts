@@ -301,12 +301,25 @@ export function makeServerWsRpcHandlers(context: WsRpcContext) {
         }),
         { "rpc.aggregate": "server" },
       ),
+    [WS_METHODS.serverGetEditableKeybindings]: (_input: unknown) =>
+      observeRpcEffect(
+        WS_METHODS.serverGetEditableKeybindings,
+        context.keybindings.getEditableSnapshot,
+        { "rpc.aggregate": "server" },
+      ),
+    [WS_METHODS.serverEditKeybindings]: (
+      input: Parameters<WsRpcContext["keybindings"]["editRules"]>[0],
+    ) =>
+      observeRpcEffect(WS_METHODS.serverEditKeybindings, context.keybindings.editRules(input), {
+        "rpc.aggregate": "server",
+      }),
     [WS_METHODS.subscribeServerConfig]: (_input: unknown) =>
       observeRpcStreamEffect(
         WS_METHODS.subscribeServerConfig,
         makeServerConfigUpdateStream({
           loadServerConfig: context.loadServerConfig,
           keybindings: context.keybindings,
+          fullAuthority: true,
           providerRegistry: context.providerRegistry,
           discoveryRegistry: context.discoveryRegistry,
           serverSettings: context.serverSettings,

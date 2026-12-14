@@ -179,11 +179,16 @@ const worker = setupWorker(
   http.get("*/api/project-favicon", () => new HttpResponse(null, { status: 204 })),
 );
 
+let keybindingsRevision = 0;
 function sendServerConfigUpdatedPush(issues: ServerConfig["issues"]) {
   rpcHarness.emitStreamValue(WS_METHODS.subscribeServerConfig, {
     version: 1,
     type: "keybindingsUpdated",
-    payload: { issues },
+    payload: {
+      issues,
+      keybindings: fixture.serverConfig.keybindings,
+      keybindingsRevision: ++keybindingsRevision,
+    },
   });
 }
 

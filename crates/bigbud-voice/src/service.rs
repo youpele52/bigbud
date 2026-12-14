@@ -2,6 +2,10 @@
 mod benchmarks;
 #[path = "service.engine.rs"]
 mod engine;
+#[path = "service.hold.rs"]
+mod hold;
+#[path = "service.lease.rs"]
+mod lease;
 #[path = "service.recommendation.rs"]
 mod recommendation;
 #[path = "service.session.rs"]
@@ -32,6 +36,8 @@ struct ActiveSession {
     sender: std::sync::mpsc::Sender<session::Control>,
     cancel: CancelToken,
     join: JoinHandle<()>,
+    hold_id: Option<String>,
+    lease: Option<lease::HoldLease>,
 }
 
 struct State {
@@ -117,8 +123,9 @@ impl Service {
             }
             "devices" => self.devices(),
             "start" => self.start(&value),
-            "stop" => self.control(&value, false),
-            "cancel" => self.control(&value, true),
+            "hold-renew" => hold::renew(self, &value),
+            "stop" => hold::control(self, &value, false),
+            "cancel" => hold::control(self, &value, true),
             "verify" => self.verify_model(&value),
             "remove" => self.remove_model(&value),
             _ => Err(CommandError::InvalidCommand),
@@ -148,7 +155,7 @@ impl Service {
         self.state.root = Some(root);
         write_event(
             &self.output,
-            json!({"type":"ready","version":1,"maxBytes":crate::protocol::MAX_FRAME_BYTES,"capabilities":["scan","verify","dictation","cleanup"]}),
+            json!({"type":"ready","version":1,"maxBytes":crate::protocol::MAX_FRAME_BYTES,"capabilities":["scan","verify","dictation","cleanup","hold-lease"]}),
         );
         Ok(())
     }
@@ -227,11 +234,22 @@ impl Service {
             return Err(CommandError::ModelUnavailable);
         }
         let device = optional_string(value, "device", 512)?;
+        let hold_id = optional_string(value, "holdId", 128)?;
+        if hold_id
+            .as_ref()
+            .is_some_and(|hold| hold.trim().is_empty() || hold.chars().any(char::is_control))
+        {
+            return Err(CommandError::InvalidCommand);
+        }
         let cleanup = value
             .get("cleanup")
             .and_then(Value::as_bool)
             .unwrap_or(false);
         let live = value.get("live").and_then(Value::as_bool).unwrap_or(false);
+        let cancel = CancelToken::new();
+        let lease = hold_id
+            .as_ref()
+            .map(|hold_id| lease::HoldLease::new(id.clone(), hold_id.clone(), cancel.clone()));
         let request = session::Request {
             id: id.clone(),
             model: model_path,
@@ -240,35 +258,18 @@ impl Service {
             device,
             cleanup,
             want_live: live,
+            hold_lease: lease.clone(),
         };
-        let (sender, cancel, join) = session::spawn(self.output.clone(), request);
+        let (sender, cancel, join) = session::spawn(self.output.clone(), request, cancel);
         self.state.active = Some(ActiveSession {
             id,
             model: model_id,
             sender,
             cancel,
             join,
+            hold_id,
+            lease,
         });
-        Ok(())
-    }
-
-    fn control(&mut self, value: &Value, cancel: bool) -> Result<(), CommandError> {
-        let id = string_field(value, "id", 128)?;
-        let Some(active) = self.state.active.as_ref() else {
-            return Ok(());
-        };
-        if active.id != id {
-            return Err(CommandError::InvalidCommand);
-        }
-        if cancel {
-            active.cancel.cancel();
-        }
-        let command = if cancel {
-            session::Control::Cancel
-        } else {
-            session::Control::Stop
-        };
-        let _sent = active.sender.send(command);
         Ok(())
     }
 

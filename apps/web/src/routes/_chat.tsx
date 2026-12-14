@@ -8,7 +8,10 @@ import { newCommandId, newProjectId } from "../lib/utils";
 import { dispatchCommandWithOutcomeRecovery } from "../lib/orchestrationCommandRecovery";
 import { buildExplicitExecutionTargets } from "../lib/providerExecutionTargets";
 import { getDefaultModelSelection } from "../models/provider/provider.models";
-import { resolveShortcutCommand } from "../models/keybindings";
+import {
+  registerWindowShortcutHandler,
+  resolveShortcutCommandForEvent,
+} from "../components/keybindings/shortcutDispatchCoordinator";
 import { readNativeApi } from "../rpc/nativeApi";
 import { useServerProviders } from "../rpc/serverState";
 import { selectThreadTerminalState } from "../stores/terminal";
@@ -89,7 +92,7 @@ function ChatRouteGlobalShortcuts({
         return;
       }
 
-      const command = resolveShortcutCommand(event, keybindings, {
+      const command = resolveShortcutCommandForEvent(event, keybindings, {
         context: {
           terminalFocus: isTerminalFocused(),
           terminalOpen,
@@ -233,10 +236,7 @@ function ChatRouteGlobalShortcuts({
       }
     };
 
-    window.addEventListener("keydown", onWindowKeyDown, { capture: true });
-    return () => {
-      window.removeEventListener("keydown", onWindowKeyDown, { capture: true });
-    };
+    return registerWindowShortcutHandler(onWindowKeyDown);
   }, [
     activeDraftThread,
     activeThread,

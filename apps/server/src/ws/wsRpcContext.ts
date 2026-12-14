@@ -293,6 +293,8 @@ export const makeWsRpcContext = (
           kanbanDir: config.kanbanDir,
         },
         keybindingsConfigPath: config.keybindingsConfigPath,
+        keybindingsRevision: 0,
+        keybindingsEditable: true,
         keybindings: keybindingsConfig.keybindings,
         issues: keybindingsConfig.issues,
         providers,

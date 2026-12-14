@@ -1,6 +1,6 @@
 import { Schema, SchemaTransformation } from "effect";
 import { ExecutionTargetId, ThreadId, TrimmedNonEmptyString } from "../core/baseSchemas";
-import { KeybindingRule, ResolvedKeybindingsConfig } from "./keybindings";
+import { ResolvedKeybindingsConfig } from "./keybindings";
 import { EditorId } from "../workspace/editor";
 import { TerminalApplicationId } from "../workspace/terminalApplication";
 import { ServerSettings } from "../core/settings";
@@ -55,6 +55,8 @@ export const ServerConfig = Schema.Struct({
   homeDir: Schema.optional(TrimmedNonEmptyString),
   storage: ServerStoragePaths,
   keybindingsConfigPath: TrimmedNonEmptyString,
+  keybindingsRevision: Schema.optional(Schema.Number),
+  keybindingsEditable: Schema.optional(Schema.Boolean),
   keybindings: ResolvedKeybindingsConfig,
   issues: ServerConfigIssues,
   providers: ServerProviders,
@@ -67,14 +69,7 @@ export const ServerConfig = Schema.Struct({
 });
 export type ServerConfig = typeof ServerConfig.Type;
 
-export const ServerUpsertKeybindingInput = KeybindingRule;
-export type ServerUpsertKeybindingInput = typeof ServerUpsertKeybindingInput.Type;
-
-export const ServerUpsertKeybindingResult = Schema.Struct({
-  keybindings: ResolvedKeybindingsConfig,
-  issues: ServerConfigIssues,
-});
-export type ServerUpsertKeybindingResult = typeof ServerUpsertKeybindingResult.Type;
+export * from "./server.keybindings";
 
 export const ServerReadDocumentUrlInput = Schema.Struct({
   url: TrimmedNonEmptyString,
@@ -297,6 +292,8 @@ export const ServerConfigUpdatedPayload = Schema.Struct({
 export type ServerConfigUpdatedPayload = typeof ServerConfigUpdatedPayload.Type;
 
 export const ServerConfigKeybindingsUpdatedPayload = Schema.Struct({
+  keybindings: Schema.optional(ResolvedKeybindingsConfig),
+  keybindingsRevision: Schema.optional(Schema.Number),
   issues: ServerConfigIssues,
 });
 export type ServerConfigKeybindingsUpdatedPayload =

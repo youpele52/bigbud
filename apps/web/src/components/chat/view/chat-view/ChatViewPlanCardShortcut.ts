@@ -2,7 +2,10 @@ import type { ResolvedKeybindingsConfig } from "@bigbud/contracts";
 import { useEffect } from "react";
 
 import { isTerminalFocused } from "~/lib/terminalFocus";
-import { resolveShortcutCommand } from "~/models/keybindings";
+import {
+  registerWindowShortcutHandler,
+  resolveShortcutCommandForEvent,
+} from "~/components/keybindings/shortcutDispatchCoordinator";
 
 interface UsePlanCardToggleShortcutInput {
   enabled: boolean;
@@ -24,7 +27,7 @@ export function usePlanCardToggleShortcut({
     const onWindowKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       if (
-        resolveShortcutCommand(event, keybindings, {
+        resolveShortcutCommandForEvent(event, keybindings, {
           context: { terminalFocus: isTerminalFocused(), terminalOpen },
         }) !== "planCard.toggle"
       ) {
@@ -35,7 +38,6 @@ export function usePlanCardToggleShortcut({
       togglePlanCard();
     };
 
-    window.addEventListener("keydown", onWindowKeyDown, { capture: true });
-    return () => window.removeEventListener("keydown", onWindowKeyDown, { capture: true });
+    return registerWindowShortcutHandler(onWindowKeyDown);
   }, [enabled, keybindings, terminalOpen, togglePlanCard]);
 }
