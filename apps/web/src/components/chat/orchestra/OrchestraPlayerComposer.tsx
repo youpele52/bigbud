@@ -16,7 +16,8 @@ import { cn } from "~/lib/utils";
 import { openDiscoveredSourcePath } from "../common/chatFileTargets";
 import { ComposerAttachmentMenu } from "../composer/ComposerAttachmentMenu";
 import { ComposerCommandMenu } from "../composer/ComposerCommandMenu";
-import { ComposerListeningBar, type ComposerVoiceStatus } from "../composer/ComposerListeningBar";
+import type { ComposerVoiceStatus } from "../composer/ComposerListeningBar";
+import { ComposerVoiceFrame } from "../composer/ComposerVoiceFrame";
 import { ComposerMicButton } from "../composer/ComposerMicButton";
 import { useComposerVoiceTarget } from "../composer/useComposerVoiceTarget";
 import { ComposerPromptEditor } from "../composer/ComposerPromptEditor";
@@ -63,7 +64,14 @@ export function OrchestraPlayerComposer(props: {
   const previewEnabled = voicePreferences?.previewMain ?? true;
 
   return (
-    <div className={cn(composerSurfaceStyles.frame, composer.providerState.composerFrameClassName)}>
+    <ComposerVoiceFrame
+      className={cn(composerSurfaceStyles.frame, composer.providerState.composerFrameClassName)}
+      recording={voiceStatus}
+      preview={voicePreview}
+      onFocusChange={voiceTarget.onFocusChange}
+      onStop={() => composer.micRef.current?.stopRecording()}
+      onCancel={() => composer.micRef.current?.cancelRecording()}
+    >
       <div
         className={cn(
           "relative",
@@ -172,15 +180,7 @@ export function OrchestraPlayerComposer(props: {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {composer.isRecording ? (
-              <ComposerListeningBar
-                status={voiceStatus ?? "starting"}
-                preview={voicePreview}
-                waveform={voicePreferences?.waveform ?? true}
-                onStop={() => composer.micRef.current?.stopRecording()}
-                onCancel={() => composer.micRef.current?.cancelRecording()}
-              />
-            ) : (
+            {!composer.isRecording && (
               <ComposerAttachmentMenu
                 onAttachFiles={() => undefined}
                 onOpenReadDialog={() => undefined}
@@ -217,6 +217,6 @@ export function OrchestraPlayerComposer(props: {
           </div>
         </div>
       </div>
-    </div>
+    </ComposerVoiceFrame>
   );
 }

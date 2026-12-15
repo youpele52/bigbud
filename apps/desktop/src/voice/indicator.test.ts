@@ -104,7 +104,14 @@ describe("voice indicator", () => {
     await indicator.open(vi.fn(), vi.fn());
 
     expect(electron.BrowserWindow).toHaveBeenCalledWith(
-      expect.objectContaining({ focusable: false, fullscreenable: false }),
+      expect.objectContaining({
+        focusable: false,
+        fullscreenable: false,
+        transparent: true,
+        x: 230,
+        y: 16,
+        width: 340,
+      }),
     );
     expect(window.showInactive).toHaveBeenCalledOnce();
     expect(window.setVisibleOnAllWorkspaces).toHaveBeenCalledWith(true, {
@@ -114,6 +121,49 @@ describe("voice indicator", () => {
       expect(window.setAlwaysOnTop).toHaveBeenCalledWith(true, "screen-saver");
     }
     indicator.close();
+  });
+
+  it("centers on a narrow secondary work area and keeps preview inside the pill", async () => {
+    electron.screen.getDisplayNearestPoint.mockReturnValueOnce({
+      workArea: { x: -300, y: 40, width: 300, height: 500 },
+    });
+    const window = createWindow();
+    electron.BrowserWindow.mockImplementation(function () {
+      return window;
+    });
+    const indicator = new Indicator();
+    await indicator.open(vi.fn(), vi.fn());
+    expect(electron.BrowserWindow).toHaveBeenCalledWith(
+      expect.objectContaining({ x: -300, y: 56, width: 300 }),
+    );
+    indicator.text("preview");
+    expect(window.setSize).not.toHaveBeenCalled();
+    indicator.close();
+  });
+
+  it("samples bounded peaks and stops rendering when closed", async () => {
+    vi.useFakeTimers();
+    const window = createWindow();
+    electron.BrowserWindow.mockImplementation(function () {
+      return window;
+    });
+    const indicator = new Indicator();
+    await indicator.open(vi.fn(), vi.fn());
+    indicator.meter(1.5);
+    indicator.meter(0.5);
+    indicator.meter(Number.NaN);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(window.webContents.executeJavaScript).toHaveBeenLastCalledWith(
+      expect.stringContaining(",0,1];"),
+    );
+    indicator.meter(0.3);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(window.webContents.executeJavaScript).toHaveBeenLastCalledWith(
+      expect.stringContaining(",1,0.3];"),
+    );
+    indicator.close();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(window.webContents.executeJavaScript).toHaveBeenCalledTimes(2);
   });
 
   it("clears preview text when the capture target is lost", async () => {
@@ -130,7 +180,7 @@ describe("voice indicator", () => {
     await Promise.resolve();
 
     expect(window.webContents.executeJavaScript).toHaveBeenLastCalledWith(
-      expect.stringContaining('textContent=""'),
+      expect.stringContaining('const text=""'),
     );
     expect(window.height).toBe(62);
     indicator.close();

@@ -1,6 +1,6 @@
 import "../../../index.css";
 
-import { createRef, useRef, useState } from "react";
+import { createRef, StrictMode, useRef, useState } from "react";
 import type { VoiceEvent, VoiceState } from "@bigbud/contracts/voice";
 import { userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +8,8 @@ import { render } from "vitest-browser-react";
 
 import { useVoiceStore } from "../../../stores/voice/voice.store";
 import { ComposerMicButton, type ComposerMicButtonHandle } from "./ComposerMicButton";
-import { ComposerListeningBar, type ComposerVoiceStatus } from "./ComposerListeningBar";
+import type { ComposerVoiceStatus } from "./ComposerListeningBar";
+import { ComposerVoiceFrame } from "./ComposerVoiceFrame";
 import { ComposerPromptEditor, type ComposerPromptEditorHandle } from "./ComposerPromptEditor";
 import { useComposerVoiceTarget } from "./useComposerVoiceTarget";
 
@@ -31,12 +32,19 @@ function VoiceComposerHarness() {
   const editorRef = useRef<ComposerPromptEditorHandle>(null);
   const micRef = useRef<ComposerMicButtonHandle>(null);
   const target = useComposerVoiceTarget(editorRef, "voice-focus-test");
-  const [recording, setRecording] = useState(false);
   const [status, setStatus] = useState<ComposerVoiceStatus | null>(null);
   const [preview, setPreview] = useState<{ stable: string; tentative: string } | null>(null);
 
   return (
-    <>
+    <ComposerVoiceFrame
+      className="w-full"
+      threadId="voice-focus-test"
+      recording={status}
+      preview={preview}
+      onFocusChange={target.onFocusChange}
+      onStop={() => micRef.current?.stopRecording()}
+      onCancel={() => micRef.current?.cancelRecording()}
+    >
       <ComposerPromptEditor
         ref={editorRef}
         value="draft"
@@ -49,14 +57,6 @@ function VoiceComposerHarness() {
         onPaste={vi.fn()}
         onFocusChange={target.onFocusChange}
       />
-      {recording ? (
-        <ComposerListeningBar
-          status={status ?? "starting"}
-          preview={preview}
-          onStop={() => micRef.current?.stopRecording()}
-          onCancel={() => micRef.current?.cancelRecording()}
-        />
-      ) : null}
       <ComposerMicButton
         ref={micRef}
         owner={target.owner}
@@ -65,10 +65,9 @@ function VoiceComposerHarness() {
         onInsertFinal={target.insertAtSnapshot}
         onInsertHere={target.insertAtCurrentSelection}
         onPreviewChange={setPreview}
-        onRecordingChange={setRecording}
         onStatusChange={setStatus}
       />
-    </>
+    </ComposerVoiceFrame>
   );
 }
 
@@ -143,6 +142,54 @@ describe("ComposerPromptEditor dictation transaction", () => {
     await expect.element(editor).toHaveTextContent("edited draft");
   });
 
+  it("shows only the active session’s microphone level and restores the draft on cancel", async () => {
+    const screen = await render(<VoiceComposerHarness />);
+    const editor = screen.getByTestId("composer-editor").element();
+    await screen.getByRole("button", { name: "Set up or start bigbud voice" }).click();
+    const start = command.mock.calls.find(
+      ([cmd]) => (cmd as { type: string }).type === "start",
+    )?.[0] as { id: string };
+    const live = { ...readyVoiceState, status: "listening" as const, sessionId: start.id };
+    useVoiceStore.setState({ state: live });
+    emitVoiceEvent({ type: "state", state: live });
+    const lastBar = () =>
+      editor.ownerDocument.querySelector<HTMLElement>(
+        '[data-composer-voice-pill="listening"] [data-status="listening"] > span:last-child',
+      );
+    await vi.waitFor(() => expect(lastBar()).not.toBeNull());
+    expect(editor.getClientRects().length).toBe(0);
+    emitVoiceEvent({ type: "level", id: "other", level: 1 });
+    expect(lastBar()!.style.transform).toBe("");
+    emitVoiceEvent({ type: "level", id: start.id, level: 0.5 });
+    expect(lastBar()!.style.transform).toBe("scaleY(1)");
+    await screen.getByRole("button", { name: "Cancel dictation" }).click();
+    expect(command).toHaveBeenCalledWith({ type: "cancel", id: start.id });
+    await expect.element(screen.getByTestId("composer-editor")).toBeVisible();
+    expect(screen.getByTestId("composer-editor").element()).toBe(editor);
+    expect(editor.textContent).toContain("draft");
+  });
+
+  it("keeps the captured target through StrictMode pill ref replay", async () => {
+    const screen = await render(
+      <StrictMode>
+        <VoiceComposerHarness />
+      </StrictMode>,
+    );
+    const editor = screen.getByTestId("composer-editor");
+    await editor.click();
+    await screen.getByRole("button", { name: "Set up or start bigbud voice" }).click();
+    const start = command.mock.calls.find(
+      ([entry]) => (entry as { type: string }).type === "start",
+    )?.[0] as { id: string };
+    emitVoiceEvent({ type: "partial", id: start.id, stable: " spoken", tentative: "" });
+    await screen.getByRole("button", { name: "Stop dictation and insert text" }).click();
+    emitVoiceEvent({ type: "final", id: start.id, text: " spoken" });
+    await expect.element(editor).toHaveTextContent("draft spoken");
+    await expect.element(editor).toBeVisible();
+    await expect.element(editor).toHaveFocus();
+    await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("keeps the target valid when Stop takes focus from the editor", async () => {
     const screen = await render(<VoiceComposerHarness />);
     const editor = screen.getByTestId("composer-editor");
@@ -157,6 +204,76 @@ describe("ComposerPromptEditor dictation transaction", () => {
 
     emitVoiceEvent({ type: "final", id: start.id, text: "spoken" });
     await expect.element(editor).toHaveTextContent("draftspoken");
+    await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("hands keyboard focus back through finalization and restores the editor after Stop", async () => {
+    const screen = await render(<VoiceComposerHarness />);
+    const editor = screen.getByTestId("composer-editor");
+    await editor.click();
+    await screen.getByRole("button", { name: "Set up or start bigbud voice" }).click();
+    const start = command.mock.calls.find(
+      ([entry]) => (entry as { type: string }).type === "start",
+    )?.[0] as { id: string };
+    emitVoiceEvent({ type: "partial", id: start.id, stable: "", tentative: "" });
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Stop dictation and insert text" }).element(),
+      ).toBeVisible(),
+    );
+    const stop = screen.getByRole("button", { name: "Stop dictation and insert text" });
+    stop.element().focus();
+    expect(document.activeElement).toBe(stop.element());
+
+    await userEvent.keyboard("{Enter}");
+    expect(command).toHaveBeenCalledWith({ type: "stop", id: start.id });
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(
+        document.querySelector('[data-composer-voice-pill="listening"] > div'),
+      ),
+    );
+    emitVoiceEvent({ type: "final", id: start.id, text: "spoken" });
+
+    await expect.element(editor).toHaveTextContent("draftspoken");
+    await vi.waitFor(() => expect(document.activeElement).toBe(editor.element()));
+    await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("hands focus off when an external state change finalizes dictation", async () => {
+    const screen = await render(<VoiceComposerHarness />);
+    const editor = screen.getByTestId("composer-editor");
+    await editor.click();
+    await screen.getByRole("button", { name: "Set up or start bigbud voice" }).click();
+    const start = command.mock.calls.find(
+      ([entry]) => (entry as { type: string }).type === "start",
+    )?.[0] as { id: string };
+    emitVoiceEvent({ type: "partial", id: start.id, stable: "", tentative: "" });
+    await vi.waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Stop dictation and insert text" }).element(),
+      ).toBeVisible(),
+    );
+    const stop = screen.getByRole("button", { name: "Stop dictation and insert text" });
+    stop.element().focus();
+    expect(document.activeElement).toBe(stop.element());
+    const pillContent = stop.element().closest("[data-composer-voice-pill]")?.firstElementChild;
+
+    emitVoiceEvent({
+      type: "state",
+      state: { ...readyVoiceState, status: "finalizing", sessionId: start.id },
+    });
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(
+        document.querySelector('[data-composer-voice-pill="listening"] > div'),
+      ),
+    );
+    expect(document.querySelector('[data-composer-voice-pill="listening"] > div')).toBe(
+      pillContent,
+    );
+    emitVoiceEvent({ type: "final", id: start.id, text: "spoken" });
+
+    await expect.element(editor).toHaveTextContent("draftspoken");
+    await vi.waitFor(() => expect(document.activeElement).toBe(editor.element()));
     await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -189,6 +306,34 @@ describe("ComposerPromptEditor dictation transaction", () => {
 
     emitVoiceEvent({ type: "final", id: start.id, text: "spoken" });
     await expect.element(editor).toHaveTextContent("draftspoken");
+  });
+
+  it("does not steal focus from another control during external finalization", async () => {
+    const screen = await render(<VoiceComposerHarness />);
+    const editor = screen.getByTestId("composer-editor");
+    const elsewhere = document.createElement("button");
+    elsewhere.textContent = "Elsewhere";
+    document.body.append(elsewhere);
+    try {
+      await screen.getByRole("button", { name: "Set up or start bigbud voice" }).click();
+      const start = command.mock.calls.find(
+        ([entry]) => (entry as { type: string }).type === "start",
+      )?.[0] as { id: string };
+      emitVoiceEvent({ type: "partial", id: start.id, stable: "", tentative: "" });
+      elsewhere.focus();
+      emitVoiceEvent({
+        type: "state",
+        state: { ...readyVoiceState, status: "finalizing", sessionId: start.id },
+      });
+      expect(document.activeElement).toBe(elsewhere);
+
+      emitVoiceEvent({ type: "final", id: start.id, text: "spoken" });
+      await expect.element(editor).toHaveTextContent("draft");
+      await expect.element(screen.getByRole("alert")).toHaveTextContent("spoken");
+      expect(document.activeElement).toBe(elsewhere);
+    } finally {
+      elsewhere.remove();
+    }
   });
 
   it("hides previews and prevents insertion after whole-window blur", async () => {

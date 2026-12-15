@@ -145,6 +145,7 @@ export function CompactThreadConversation({
               workspaceRoot={workspaceRoot}
               onMarkdownAnchorClick={onMarkdownAnchorClick}
               workspaceExecutionTargetId={workspaceExecutionTargetId}
+              serverThreadId={context.base.isServerThread ? context.base.activeThread!.id : null}
             />
           </div>
         </div>

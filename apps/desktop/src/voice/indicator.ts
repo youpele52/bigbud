@@ -1,13 +1,41 @@
 import { BrowserWindow, clipboard, dialog, screen } from "electron";
 
-const html = `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'"><style>body{background:#1d2025;color:#fff;font:14px system-ui;margin:0;padding:13px 15px}main{display:flex;align-items:center;gap:10px}i{background:#60a5fa;border-radius:50%;width:10px;height:10px}span{flex:1}a{color:#dbeafe;text-decoration:none;padding:5px}a:last-child{color:#cbd5e1}p{font-size:13px;color:#ddd;white-space:pre-wrap;overflow-wrap:anywhere;max-height:52px;overflow:hidden;margin:6px 0}</style><main><i></i><span>Starting…</span><a href="voice-control:stop">Stop</a><a href="voice-control:cancel">Cancel</a></main><p></p>`;
+const barCount = 40;
+const html = `<!doctype html><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'">
+<style>
+body{margin:0;color:white;font:14px system-ui;user-select:none;overflow:hidden}
+main{display:flex;align-items:center;gap:10px;height:56px;box-sizing:border-box;margin:3px;
+  padding:0 10px;background:#171717;border:1px solid #ffffff26;border-radius:28px}
+a{display:grid;place-items:center;flex:none;color:white;text-decoration:none;border-radius:20px;
+  min-width:32px;height:32px}
+a:hover{background:#ffffff20}
+#stop{background:white;color:#111;font-size:12px}
+#stop:hover{background:#ddd}
+#stop:not(:empty){padding:0 10px}
+#stop:empty:before{content:'';width:6px;height:13px;border:solid currentColor;
+  border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+section{flex:1;min-width:0}
+div,aside{display:flex;align-items:center;gap:8px}
+span,p{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;margin:0}
+span{font-variant-numeric:tabular-nums}
+p{color:#ddd;text-align:center;text-overflow:clip}
+aside{flex:1;gap:2px;overflow:hidden;justify-content:flex-end;color:oklch(60.6% .25 292.717)}
+i{height:24px;min-width:2px;flex:1;background:currentColor;border-radius:2px;transform:scaleY(.14)}
+@media(prefers-reduced-motion:no-preference){i{transition:transform 90ms linear}}
+</style>
+<main><a href="voice-control:cancel" aria-label="Cancel dictation" title="Cancel dictation">
+<svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 3L13 13M3 13L13 3" stroke="currentColor" stroke-width="1.5"/></svg></a>
+<section><div><span role="status">Starting…</span><aside aria-hidden="true">${"<i></i>".repeat(barCount)}</aside></div><p></p></section>
+<a id="stop" href="voice-control:stop" aria-label="Stop dictation and insert text" title="Stop dictation and insert text"></a></main>`;
 export class Indicator {
   private window: BrowserWindow | null = null;
   private timer: ReturnType<typeof setInterval> | undefined;
   private started = 0;
   private status = "Starting…";
   private preview = "";
-  private level = 0;
+  private readonly levels = Array.from({ length: barCount }, () => 0);
+  private peak = 0;
   private rendering = false;
   private renderPending = false;
   async open(stop: () => void, cancel: () => void) {
@@ -17,7 +45,9 @@ export class Indicator {
       width,
       height: 62,
       x: Math.round(area.x + (area.width - width) / 2),
-      y: area.y + area.height - 140,
+      y: area.y + 16,
+      transparent: true,
+      hasShadow: false,
       focusable: false,
       frame: false,
       resizable: false,
@@ -25,7 +55,7 @@ export class Indicator {
       show: false,
       alwaysOnTop: true,
       fullscreenable: false,
-      backgroundColor: "#1d2025",
+      backgroundColor: "#00000000",
       webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
     });
     this.window = win;
@@ -45,7 +75,13 @@ export class Indicator {
     if (win.isDestroyed()) throw new Error("Voice indicator unavailable");
     win.showInactive();
     if (!win.isVisible()) throw new Error("Voice indicator not visible");
-    this.timer = setInterval(() => this.render(), 250);
+    this.timer = setInterval(() => {
+      if (!this.peak && !this.levels.some(Boolean) && this.status !== "Listening") return;
+      this.levels.shift();
+      this.levels.push(this.peak);
+      this.peak = 0;
+      this.render();
+    }, 100);
   }
   update(status: string) {
     this.status = status;
@@ -55,7 +91,7 @@ export class Indicator {
     this.render();
   }
   meter(level: number) {
-    this.level = Math.min(1, Math.max(0, level));
+    if (Number.isFinite(level)) this.peak = Math.min(1, Math.max(this.peak, level));
   }
   text(text: string) {
     this.preview = text.slice(-100);
@@ -73,13 +109,30 @@ export class Indicator {
       this.status === "Listening"
         ? `Listening ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`
         : this.status;
-    const [width, height] = win.getSize();
-    const next = this.preview ? 118 : 62;
-    if (width && height !== next) win.setSize(width, next);
+    const cleaning = this.status === "Cleaning up…";
+    const action = cleaning ? "Use original" : "Stop dictation and insert text";
     this.rendering = true;
     void win.webContents
       .executeJavaScript(
-        `document.querySelector('a').textContent=${this.status === "Cleaning up…" ? "'Use original'" : "'Stop'"};document.querySelector('span').textContent=${JSON.stringify(label)};document.querySelector('i').style.transform='scale(${1 + this.level})';document.querySelector('p').textContent=${JSON.stringify(this.preview)};void 0`,
+        `{
+          const stop = document.getElementById('stop');
+          const action=${JSON.stringify(action)};
+          if (stop.title!==action) {
+            stop.title=stop.ariaLabel=action;
+            stop.textContent=${JSON.stringify(cleaning ? action : "")};
+          }
+          const status=document.querySelector('span');
+          const label=${JSON.stringify(label)};
+          if (status.textContent!==label) status.textContent=label;
+          const preview=document.querySelector('p');
+          const text=${JSON.stringify(this.preview)};
+          if (preview.textContent!==text) {
+            preview.textContent=text;
+            preview.scrollLeft=preview.scrollWidth;
+          }
+          const levels=${JSON.stringify(this.levels)};
+          document.querySelectorAll('i').forEach((bar,i)=>bar.style.transform='scaleY('+(0.14+0.86*levels[i])+')');
+        }`,
       )
       .catch(() => undefined)
       .finally(() => {

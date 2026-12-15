@@ -12,6 +12,7 @@ import {
 } from "../../composer/ComposerListeningBar";
 import { ComposerMicButton, type ComposerMicButtonHandle } from "../../composer/ComposerMicButton";
 import { useComposerVoiceTarget } from "../../composer/useComposerVoiceTarget";
+import { ComposerVoiceFrame } from "../../composer/ComposerVoiceFrame";
 import { ComposerPendingApprovalActions } from "../../composer/ComposerPendingApprovalActions";
 import { ComposerPrimaryActions } from "../../composer/ComposerPrimaryActions";
 import { ComposerPromptEditor } from "../../composer/ComposerPromptEditor";
@@ -76,8 +77,9 @@ export function ChatViewComposer({
   const micReplacesSend =
     voiceAvailable && !base.composerSendState.hasSendableContent && isDefaultComposerState;
   const voiceTarget = useComposerVoiceTarget(base.composerEditorRef, base.threadId);
-  const [isRecording, setIsRecording] = useState(false);
   const [voiceSessionStatus, setVoiceSessionStatus] = useState<ComposerVoiceStatus | null>(null);
+  const isRecording = voiceSessionStatus !== null;
+  const inlineVoice = hasPendingRequest;
   const [voicePreview, setVoicePreview] = useState<{ stable: string; tentative: string } | null>(
     null,
   );
@@ -133,7 +135,13 @@ export function ChatViewComposer({
       onDragLeave={interactions.onComposerDragLeave}
       onDrop={interactions.onComposerDrop}
     >
-      <div
+      <ComposerVoiceFrame
+        threadId={inlineVoice ? undefined : base.threadId}
+        recording={inlineVoice ? null : voiceSessionStatus}
+        preview={voicePreview}
+        onFocusChange={voiceTarget.onFocusChange}
+        onStop={() => micRef.current?.stopRecording()}
+        onCancel={() => micRef.current?.cancelRecording()}
         className={cn(
           composerSurfaceStyles.frame,
           composer.composerProviderState.composerFrameClassName,
@@ -281,14 +289,15 @@ export function ChatViewComposer({
                 className="flex shrink-0 flex-nowrap items-center justify-end gap-2"
               >
                 {isRecording ? (
-                  // Listening bar replaces mic + send while STT is active.
-                  <ComposerListeningBar
-                    status={voiceSessionStatus ?? "starting"}
-                    preview={voicePreview}
-                    waveform={voicePreferences?.waveform ?? true}
-                    onStop={() => micRef.current?.stopRecording()}
-                    onCancel={() => micRef.current?.cancelRecording()}
-                  />
+                  inlineVoice && (
+                    <ComposerListeningBar
+                      status={voiceSessionStatus ?? "starting"}
+                      preview={voicePreview}
+                      waveform={voicePreferences?.waveform ?? true}
+                      onStop={() => micRef.current?.stopRecording()}
+                      onCancel={() => micRef.current?.cancelRecording()}
+                    />
+                  )
                 ) : (
                   <>
                     {thread.activeContextWindow ? (
@@ -324,9 +333,7 @@ export function ChatViewComposer({
                     />
                   </>
                 )}
-                {/* Always mounted outside the ternary so micRef is never null
-                    while recording. Positioned here so it sits directly left of
-                    the send button in normal (non-recording) flow. */}
+                {/* Always mounted so approval/input transitions keep a live session stoppable. */}
                 <span aria-hidden={isRecording} className={isRecording ? "hidden" : ""}>
                   <ComposerMicButton
                     key={base.threadId}
@@ -338,7 +345,6 @@ export function ChatViewComposer({
                     onInsertHere={voiceTarget.insertAtCurrentSelection}
                     previewEnabled={previewEnabled}
                     onPreviewChange={setVoicePreview}
-                    onRecordingChange={setIsRecording}
                     onStatusChange={setVoiceSessionStatus}
                     disabled={base.isConnecting}
                   />
@@ -377,7 +383,7 @@ export function ChatViewComposer({
             </div>
           }
         </div>
-      </div>
+      </ComposerVoiceFrame>
       <ComposerReadDialog
         key={base.threadId}
         open={base.readDocumentDialogOpen}
