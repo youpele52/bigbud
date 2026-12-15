@@ -1,0 +1,152 @@
+name: Maintenance qualification (no publish)
+
+on:
+  push:
+    branches: [ci/maintenance-qualification]
+  workflow_dispatch:
+    inputs:
+      installer:
+        description: Optional macOS installer test on a fresh hosted runner
+        type: choice
+        options: [fixtures, npm, cask]
+        default: fixtures
+      provider:
+        description: Provider for the optional installer test
+        type: choice
+        options: [codex, claude]
+        default: codex
+      from_version:
+        description: Exact starting X.Y.Z (npm only)
+        type: string
+        default: ""
+      to_version:
+        description: Exact target X.Y.Z (required for npm or cask)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maintenance-qualification-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  fixtures:
+    name: Maintenance fixtures (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require ephemeral hosted runner
+        run: test "$RUNNER_ENVIRONMENT" = github-hosted && test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: 1.95.0
+      - uses: ./.github/actions/setup-bigbud
+        with:
+          install: ignore-scripts
+      - name: Build and test scoped native workers
+        run: |
+          set -euo pipefail
+          bun run build:maintenance
+          cargo test --locked -p bigbud-delivery -p bigbud-maintenance -p bigbud-protocol
+      - name: Check delivery, repair, desktop receipts and activation gates
+        env:
+          BIGBUD_MAINTENANCE_NATIVE_TEST: "1"
+        run: |
+          set -euo pipefail
+          bun run --cwd apps/server vitest run src/delivery/store.test.ts src/delivery/dispatcher.integration.test.ts src/maintenance/operations.test.ts src/maintenance/reservation.test.ts src/maintenance/health.test.ts src/maintenance/Repair.integration.test.ts src/maintenance/qualification.hosted.test.ts src/remote-agent/remoteAgentAdmission.policyFence.test.ts
+          bun run --cwd apps/desktop vitest run src/backend/maintenance.authority.test.ts src/backend/maintenance.evidence.test.ts src/backend/maintenance.outbox.test.ts src/updater/autoUpdater.quietInstall.test.ts src/updater/updateLaunchReceipt.test.ts
+      - name: Verify the macOS sandbox and portable kit
+        if: runner.os == 'macOS'
+        env:
+          BIGBUD_MAINTENANCE_NATIVE_TEST: "1"
+        run: |
+          set -euo pipefail
+          bun run --cwd apps/server vitest run src/maintenance/qualification.test.ts src/maintenance/external.test.ts
+          bun run qualify:maintenance > "$RUNNER_TEMP/fixtures.json"
+          bun run qualify:maintenance --prepare-guest > "$RUNNER_TEMP/kit.json"
+          kit=$(node -p 'require(process.env.RUNNER_TEMP + "/kit.json").kit')
+          (cd "$kit" && shasum -a 256 -c SHA256SUMS && node check.mjs --self-test > "$RUNNER_TEMP/portable.json")
+          cmp "$RUNNER_TEMP/fixtures.json" "$RUNNER_TEMP/portable.json"
+          cat "$RUNNER_TEMP/fixtures.json"
+
+  installer:
+    name: Disposable macOS ${{ inputs.installer }} receipt check
+    if: github.event_name == 'workflow_dispatch' && (inputs.installer == 'npm' || inputs.installer == 'cask')
+    needs: fixtures
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      INSTALLER: ${{ inputs.installer }}
+      PROVIDER: ${{ inputs.provider }}
+      FROM_VERSION: ${{ inputs.from_version }}
+      TO_VERSION: ${{ inputs.to_version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require clean hosted macOS ARM64
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_ARCH" = ARM64
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: 1.95.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - name: Build isolated receipt checker
+        run: |
+          set -euo pipefail
+          cargo build --locked -p bigbud-maintenance
+          bun build apps/server/src/maintenance/qualification.hosted.ts --target=node --outfile=target/hosted-check.mjs
+      - name: Install only a matching, previously absent cask
+        if: inputs.installer == 'cask'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_ANALYTICS: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          set -euo pipefail
+          case "$PROVIDER" in codex) token=codex ;; claude) token=claude-code ;; *) exit 1 ;; esac
+          test -z "$FROM_VERSION"
+          [[ "$TO_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(brew --prefix)" = /opt/homebrew
+          test ! -e "/opt/homebrew/Caskroom/$token"
+          test ! -L "/opt/homebrew/bin/$PROVIDER"
+          if command -v "$PROVIDER" >/dev/null; then exit 1; fi
+          brew info --json=v2 --cask "$token" | node -e '
+            const { casks } = JSON.parse(require("node:fs").readFileSync(0,"utf8"));
+            const [item] = casks;
+            if (casks.length !== 1 || item.token !== process.argv[1] || item.tap !== "homebrew/cask" || item.version !== process.env.TO_VERSION || item.disabled || !/^[a-f0-9]{64}$/.test(item.sha256)) process.exit(1);' "$token"
+          brew install --cask "$token"
+      - name: Verify exact ownership and receipt changes
+        run: |
+          set -euo pipefail
+          node --input-type=module -e 'import {hostedReceipts} from "./target/hosted-check.mjs"; console.log(JSON.stringify({sha:process.env.GITHUB_SHA,...await hostedReceipts()},null,2))' > "$RUNNER_TEMP/receipt.json"
+          cat "$RUNNER_TEMP/receipt.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: maintenance-${{ inputs.provider }}-${{ inputs.installer }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/receipt.json
+          if-no-files-found: error
+          retention-days: 7

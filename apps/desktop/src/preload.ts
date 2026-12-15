@@ -337,6 +337,7 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   sendMenuAction: (action) => {
     ipcRenderer.send(MENU_ACTION_CHANNEL, action);
   },
+  maintenance: (input) => ipcRenderer.invoke("desktop:maintenance", input),
   getUpdateState: () => ipcRenderer.invoke(UPDATE_GET_STATE_CHANNEL),
   checkForUpdate: () => ipcRenderer.invoke(UPDATE_CHECK_CHANNEL),
   downloadUpdate: () => ipcRenderer.invoke(UPDATE_DOWNLOAD_CHANNEL),

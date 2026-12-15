@@ -1,0 +1,64 @@
+import { expect, it, vi } from "vitest";
+import type { MaintenanceSnapshot } from "@bigbud/contracts/server/maintenance.ts";
+import { maintenanceAuthority } from "./maintenance.authority";
+
+const windowFor = (id: number) => ({
+  id,
+  isDestroyed: () => false,
+  isFocused: vi.fn(() => true),
+  getURL: vi.fn(() => "chat-a"),
+});
+const snapshot = { notifications: [{ id: "notice" }] } as unknown as MaintenanceSnapshot;
+it("rejects stale grants before and after a delayed policy write", async () => {
+  const authority = maintenanceAuthority();
+  const grant = authority.current();
+  expect(authority.permits(grant)).toBe(true);
+  const write = authority.request(
+    windowFor(1),
+    { action: "toggle", installationId: "desktop", revision: 2, enabled: false },
+    async () => {
+      expect(authority.permits(grant)).toBe(false);
+      return snapshot;
+    },
+  );
+  await write;
+  expect(authority.permits(grant)).toBe(false);
+  expect(authority.permits(authority.current())).toBe(true);
+});
+it("leases a notice to one window and replays after an unacknowledged crash", async () => {
+  let now = 0;
+  const authority = maintenanceAuthority(() => now);
+  const poll = (id: number) =>
+    authority.request(windowFor(id), { action: "snapshot" }, async () => snapshot);
+  const [a, b] = await Promise.all([poll(1), poll(2)]);
+  expect(a?.notifications).toHaveLength(1);
+  expect(b?.notifications).toHaveLength(0);
+  now += 16000;
+  expect((await poll(2))?.notifications).toHaveLength(1);
+  const ack = vi.fn(async () => snapshot);
+  expect(
+    await authority.request(windowFor(1), { action: "ack", eventId: "notice" }, ack),
+  ).toBeNull();
+  expect(ack).not.toHaveBeenCalled();
+});
+it("rejects delayed presentation after focus or route changes and retires the nonce", async () => {
+  const sender = windowFor(1);
+  const authority = maintenanceAuthority();
+  let saved: string | undefined;
+  await authority.request(
+    sender,
+    { action: "present", incidentId: "incident", threadId: "a" },
+    async (nonce) => {
+      saved = nonce;
+      expect(authority.confirm(nonce)).toBe(true);
+      sender.isFocused.mockReturnValue(false);
+      expect(authority.confirm(nonce)).toBe(false);
+      sender.isFocused.mockReturnValue(true);
+      sender.getURL.mockReturnValue("chat-b");
+      expect(authority.confirm(nonce)).toBe(false);
+      return snapshot;
+    },
+  );
+  sender.getURL.mockReturnValue("chat-a");
+  expect(authority.confirm(saved)).toBe(false);
+});

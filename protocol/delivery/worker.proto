@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package bigbud.worker.v1;
+
+// Shared bounded transport for the delivery and maintenance child processes.
+message Envelope {
+  uint32 protocol_major = 1;
+  uint32 protocol_minor = 2;
+  Worker worker = 3;
+  MessageKind kind = 4;
+  uint64 generation = 5;
+  string request_id = 6;
+  // UTF-8 JSON bytes; empty only for payload-free control messages.
+  bytes json_payload = 7;
+  repeated Capability capabilities = 8;
+  uint32 max_message_bytes = 9;
+}
+
+enum Worker {
+  WORKER_UNSPECIFIED = 0;
+  WORKER_DELIVERY = 1;
+  WORKER_MAINTENANCE = 2;
+}
+
+enum MessageKind {
+  MESSAGE_KIND_UNSPECIFIED = 0;
+  MESSAGE_KIND_HELLO = 1;
+  MESSAGE_KIND_REQUEST = 2;
+  MESSAGE_KIND_RESPONSE = 3;
+  MESSAGE_KIND_EVENT = 4;
+  MESSAGE_KIND_ERROR = 5;
+}
+
+message Capability {
+  string name = 1;
+  uint32 major = 2;
+  uint32 minor = 3;
+}

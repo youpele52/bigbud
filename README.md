@@ -15,6 +15,7 @@ bigbud is an AI workspace for knowledge work, from researching an idea to writin
   - [Desktop App](#desktop-app)
   - [From Source](#from-source)
 - [Provider Setup](#provider-setup)
+- [Maintenance](#maintenance)
 - [Orchestra and Agent Coordination](#orchestra-and-agent-coordination)
 - [Search and Quick Open](#search-and-quick-open)
 - [Remote Projects](#remote-projects)
@@ -97,6 +98,10 @@ bun dev:desktop
 3. Start a chat and pick your model in the composer.
 
 You only need one provider to get started. Copilot setup can reuse an existing runtime or install one for you. Pi is included; connect the model provider you want to use.
+
+## Maintenance
+
+In the main desktop window, open **Settings → Maintenance** to set the check interval, choose a download window, or opt individual installations into background updates. Only eligible desktop builds default to automatic updates. [See supported installations, recovery and repair permissions](docs/MAINTENANCE.md).
 
 ## Orchestra and Agent Coordination
 

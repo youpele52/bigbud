@@ -1,3 +1,4 @@
+import { attachMaintenance } from "./maintenance.child";
 import type { BackendManagerDeps } from "./backendManager.types";
 import {
   ensureDesktopMobileGateway,
@@ -210,8 +211,8 @@ export async function startBackend(): Promise<void> {
         }),
       }),
       stdio: captureBackendLogs
-        ? ["ignore", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe"]
-        : ["ignore", "inherit", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe"],
+        ? ["ignore", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe", "ipc"]
+        : ["ignore", "inherit", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe", "ipc"],
     });
   } catch (error) {
     clearTransferGrantKey();
@@ -300,6 +301,7 @@ export async function startBackend(): Promise<void> {
     return;
   }
   backendProcess = child;
+  attachMaintenance(child);
   attachOwnershipHandoff(
     child,
     getOwnershipLaunch()!.stateDir,

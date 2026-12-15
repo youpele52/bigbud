@@ -211,6 +211,9 @@ export interface DesktopBridge
   openExternal: (url: string) => Promise<boolean>;
   onMenuAction: (listener: (action: DesktopMenuAction) => void) => () => void;
   sendMenuAction?: (action: DesktopMenuAction) => void;
+  maintenance?: (
+    input: import("./maintenance.ts").MaintenanceInput,
+  ) => Promise<import("./maintenance.ts").MaintenanceSnapshot | null>;
   getUpdateState: () => Promise<DesktopUpdateState>;
   checkForUpdate: () => Promise<DesktopUpdateCheckResult>;
   downloadUpdate: () => Promise<DesktopUpdateActionResult>;

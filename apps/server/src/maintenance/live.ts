@@ -1,0 +1,98 @@
+import { competingWork } from "./reservation.ts";
+import { DeliveryRuntime } from "../delivery/live.ts";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as SqlClient from "effect/unstable/sql/SqlClient";
+import { ServerConfig } from "../startup/config.ts";
+import { ServerRuntimeStartup } from "../startup/serverRuntimeStartup.ts";
+import { OrchestrationEngineService } from "../orchestration/Services/OrchestrationEngine.ts";
+import { ServerSettingsService } from "../ws/serverSettings.ts";
+import { ProviderService } from "../provider/Services/ProviderService.ts";
+import { ProviderRegistry } from "../provider/Services/ProviderRegistry.ts";
+import { TerminalManager } from "../terminal/Services/Manager.ts";
+import { RemoteAgentUpdateCoordinator } from "../remote-agent/remoteAgentUpdate.coordinator.ts";
+import { RuntimeMaintenanceGate } from "../command-admission/RuntimeMaintenanceGate.ts";
+import { nativeWorker } from "../delivery/native.ts";
+import { maintenanceEvents } from "./events.ts";
+import { maintenancePolicy } from "./policy.ts";
+import { desktopTransport } from "./desktop.ts";
+import { controller } from "./controller.ts";
+
+export const MaintenanceLive = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const config = yield* ServerConfig;
+    if (config.mode !== "desktop" || !process.send || !process.connected) return;
+    const sql = yield* SqlClient.SqlClient;
+    const orchestrationEngine = yield* OrchestrationEngineService;
+    const providerService = yield* ProviderService;
+    const registry = yield* ProviderRegistry;
+    const serverSettings = yield* ServerSettingsService;
+    const startup = yield* ServerRuntimeStartup;
+    const terminal = yield* TerminalManager;
+    const gate = yield* RuntimeMaintenanceGate;
+    const remote = Option.getOrUndefined(yield* Effect.serviceOption(RemoteAgentUpdateCoordinator));
+    const desktop = desktopTransport();
+    const delivery = yield* DeliveryRuntime;
+    const maintenance = nativeWorker("bigbud-maintenance");
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const release = async () => {
+      clearTimeout(timer);
+      await Effect.runPromise(gate.open);
+    };
+    const reserve = async (operationId?: string) => {
+      if (gate.isClosed() || !terminal.listDrainPanes || process.platform === "win32") return false;
+      await Effect.runPromise(gate.close);
+      let held = false;
+      try {
+        if (gate.inFlight() !== 0) return false;
+        const panes = await Effect.runPromise(terminal.listDrainPanes());
+        if (panes.length || (await Effect.runPromise(providerService.listSessions())).length)
+          return false;
+        const active = await Effect.runPromise(competingWork(sql, operationId));
+        if (active.length || gate.inFlight() !== 0) return false;
+        held = true;
+        // The installer owns its fence through completion; only a quit handshake can lose its caller.
+        if (!operationId) {
+          timer = setTimeout(() => void release(), 30000);
+          timer.unref();
+        }
+        return true;
+      } finally {
+        if (!held) await release();
+      }
+    };
+    // Do not block listener construction on a startup phase which itself waits for HTTP.
+    yield* Effect.forkScoped(
+      Effect.gen(function* () {
+        yield* startup.awaitCommandReady;
+        const close = controller(
+          {
+            external: new Map(),
+            sql,
+            providerService,
+            registry,
+            orchestrationEngine,
+            serverSettings,
+            remote,
+            desktop,
+            request: maintenance.request,
+            policy: maintenancePolicy(sql),
+            events: maintenanceEvents(sql, { request: desktop.evidence }),
+            reserve,
+            release,
+          },
+          delivery,
+        );
+        yield* Effect.addFinalizer(() =>
+          Effect.promise(async () => {
+            clearTimeout(timer);
+            maintenance.close();
+            await close().catch(() => undefined);
+          }),
+        );
+        return yield* Effect.never;
+      }).pipe(Effect.scoped, Effect.ignoreCause({ log: true })),
+    );
+  }),
+);

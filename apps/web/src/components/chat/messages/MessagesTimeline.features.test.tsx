@@ -1,4 +1,6 @@
 import { MessageId, TurnId } from "@bigbud/contracts";
+import { EventId } from "@bigbud/contracts/core/baseSchemas";
+import type { OrchestrationThreadActivity } from "@bigbud/contracts/orchestration/orchestration.thread.ts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -276,6 +278,72 @@ describe("MessagesTimeline message features", () => {
     expect(markup).toContain("Once on June 16, 2026 at approximately 22:40 (Europe/Berlin)");
     expect(markup).toContain("Automation request data");
     expect(markup).not.toContain("&lt;automation_request&gt;");
+  });
+
+  it("renders a safe maintenance result independently of collapsed tool groups", async () => {
+    const activity: OrchestrationThreadActivity = {
+      id: EventId.makeUnsafe("maintenance-result:result-1"),
+      kind: "maintenance.result",
+      tone: "info",
+      summary: "Repair completed and health was verified.",
+      payload: {
+        outcome: "verified-resolved",
+        causeCode: "internal-cause",
+        actionCode: "internal-action",
+        receiptIds: ["internal-receipt"],
+      },
+      turnId: null,
+      createdAt: "2026-03-17T19:12:28.000Z",
+    };
+    const markup = renderToStaticMarkup(
+      <MessagesTimeline
+        isWorking={false}
+        activeTurnInProgress={false}
+        activeTurnStartedAt={null}
+        scrollContainer={null}
+        timelineEntries={[
+          {
+            id: "collapsed-tool-group",
+            kind: "work",
+            createdAt: "2026-03-17T19:12:27.000Z",
+            entry: {
+              id: "tool-1",
+              createdAt: "2026-03-17T19:12:27.000Z",
+              label: "Internal tool details",
+              tone: "tool",
+            },
+          },
+        ]}
+        maintenanceActivities={[activity]}
+        completionDividerBeforeEntryId={null}
+        completionSummary={null}
+        turnDiffSummaryByAssistantMessageId={new Map()}
+        nowIso="2026-03-17T19:12:30.000Z"
+        expandedWorkGroups={{}}
+        onToggleWorkGroup={() => {}}
+        activityAccordionOpenById={{}}
+        onSetActivityAccordionOpen={() => {}}
+        changedFilesExpandedByTurnId={{}}
+        onSetChangedFilesExpanded={() => {}}
+        onOpenTurnDiff={() => {}}
+        revertTurnCountByUserMessageId={new Map()}
+        onRevertUserMessage={() => {}}
+        isRevertingCheckpoint={false}
+        onImageExpand={() => {}}
+        markdownCwd={undefined}
+        resolvedTheme="light"
+        timestampFormat="locale"
+        workspaceRoot={undefined}
+      />,
+    );
+
+    expect(markup).toContain("Repair completed and health was verified.");
+    expect(markup).toContain("Resolved");
+    expect(markup).toContain('data-maintenance-result="true"');
+    expect(markup).not.toContain("internal-cause");
+    expect(markup).not.toContain("internal-action");
+    expect(markup).not.toContain("internal-receipt");
+    expect(markup).not.toContain("<details open");
   });
 
   it("renders shell output messages as a shell block", async () => {

@@ -31,6 +31,7 @@ import { EventRouter } from "./-__root.logic";
 import { WelcomeTourDialog } from "../components/welcome-tour/WelcomeTourDialog";
 import { ComputerUseStartupRepairCoordinator } from "../components/computer-use/ComputerUseStartupRepairCoordinator";
 import { DatabaseCompactionCoordinator } from "../components/settings/DatabaseCompactionCoordinator";
+import { MaintenanceCoordinator } from "../components/maintenance/MaintenanceCoordinator";
 import { GamesWorkToastCoordinator } from "../components/games/GamesWorkToastCoordinator";
 import { ProviderRecoveryToastCoordinator } from "../components/ProviderRecoveryToastCoordinator";
 import { MetadataWarningToastCoordinator } from "../components/MetadataWarningToastCoordinator";
@@ -145,6 +146,7 @@ export function RootRouteView() {
             <div className="relative h-screen overflow-hidden">
               {/* Before the layout: terminal views live here, above every route and gate. */}
               <TerminalViewParkingHost />
+              <MaintenanceCoordinator />
               <CommandPalette>
                 <AppSidebarLayout>
                   <Outlet />

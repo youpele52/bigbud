@@ -123,6 +123,8 @@ describe("createBuildConfig", () => {
         binaries: [
           "Contents/Resources/server/workspace-agent/bin/bigbud-remote-agent",
           "Contents/Resources/server/delivery-supervisor/bin/bigbud-desktop-supervisor",
+          "Contents/Resources/server/maintenance/bin/bigbud-maintenance",
+          "Contents/Resources/server/delivery/bin/bigbud-delivery",
           "Contents/Resources/server/voice/bin/bigbud-voice",
           "Contents/Resources/server/voice/bin/bigbud-voice-target",
           "Contents/Resources/server/voice/bin/bigbud-voice-speech",

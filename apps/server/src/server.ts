@@ -1,3 +1,9 @@
+import { DeliveryLive } from "./delivery/live.ts";
+import { MaintenanceLive } from "./maintenance/live.ts";
+import {
+  makeRuntimeMaintenanceGate,
+  RuntimeMaintenanceGate,
+} from "./command-admission/RuntimeMaintenanceGate.ts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
@@ -276,12 +282,19 @@ function localServerLayer(config: ServerConfigShape) {
     ThreadToolModelSourcesLive,
     RemoteAgentLocalControlLive,
     DesktopVoiceCleanupChannelLive,
+    MaintenanceLive,
   );
 
   // The shutdown signal finalizes first, before routes close their WebSocket streams.
   return withServerShutdownSignal(serverApplicationLayer).pipe(
+    Layer.provide(DeliveryLive),
     Layer.provideMerge(RuntimeServicesLive),
     Layer.provideMerge(HttpServerLive),
+    Layer.provide(
+      Layer.sync(RuntimeMaintenanceGate, () =>
+        makeRuntimeMaintenanceGate({ initiallyClosed: false }),
+      ),
+    ),
     // One backend per state directory: acquired before the port binds and persistence opens,
     // released after both close.
     Layer.provide(StateDirLockLive),

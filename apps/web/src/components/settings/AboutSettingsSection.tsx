@@ -9,6 +9,7 @@ import { Button } from "../ui/button";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
 import { ABOUT_CHANGELOG_URL, ABOUT_LINKS } from "./AboutSettingsSection.links";
 import { AboutManualInstallRow, AboutVersionRow } from "./AboutSettingsSection.version";
+import { SettingsMaintenanceLink } from "./SettingsMaintenanceLink";
 
 export function AboutSettingsSection() {
   const observability = useServerObservability();
@@ -69,6 +70,11 @@ export function AboutSettingsSection() {
   return (
     <SettingsSection title="Application">
       <AboutVersionRow />
+      <SettingsRow
+        title="Maintenance"
+        description="Manage background update checks, installations, and repair status."
+        control={<SettingsMaintenanceLink label="Open Maintenance" />}
+      />
       <SettingsRow
         title="Changelog"
         description="See what changed in recent updates."

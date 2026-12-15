@@ -12,12 +12,17 @@ export function matchesSettingsSearchTerms(query: string, terms: ReadonlyArray<s
   return normalizedQuery.split(/\s+/).every((term) => searchableText.includes(term));
 }
 
-export function getSettingsSearchResults(query: string, includeDesktopOnly = false) {
+export function getSettingsSearchResults(
+  query: string,
+  includeDesktopOnly = false,
+  includeMaintenance = includeDesktopOnly,
+) {
   if (!normalizeSettingsSearchQuery(query)) return [];
 
   return SETTINGS_SEARCH_ITEMS.filter(
     (item) =>
-      (includeDesktopOnly || !item.desktopOnly) &&
+      (!item.desktopOnly ||
+        (item.desktopCapability === "maintenance" ? includeMaintenance : includeDesktopOnly)) &&
       matchesSettingsSearchTerms(query, [item.label, item.section]),
   );
 }

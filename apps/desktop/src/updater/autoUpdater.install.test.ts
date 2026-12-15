@@ -285,6 +285,89 @@ describe("update install coordinator", () => {
     expect((await harness.coordinator.install()).accepted).toBe(false);
   });
 
+  it("performs a quiet install only after receipt admission and never force-relaunches", async () => {
+    const harness = makeHarness("win32", {
+      drainBeforeInstall: vi.fn(async () => ({
+        kind: "cancelled" as const,
+        message: "consent cancelled",
+      })),
+      beforeQuietInstall: vi.fn(async () => {
+        harness.events.push("receipt persisted");
+      }),
+      canQuietInstall: () => true,
+    });
+
+    const result = await harness.coordinator.installQuietly();
+
+    expect(result.accepted).toBe(true);
+    expect(harness.events).toEqual([
+      "receipt persisted",
+      "quiesce",
+      "cleanup",
+      "installing",
+      "handoff",
+    ]);
+    expect(harness.deps.drainBeforeInstall).not.toHaveBeenCalled();
+    expect(harness.quitAndInstall).toHaveBeenCalledWith(true, false);
+  });
+
+  it("revalidates quiet authorization after process preparation and before handoff", async () => {
+    const quietFailures: boolean[] = [];
+    const harness = makeHarness("darwin", {
+      beforeQuietInstall: vi.fn(async () => {
+        harness.events.push("receipt persisted");
+      }),
+      canQuietInstall: () => false,
+      onQuietInstallFailure: async (resumeQuit) => {
+        quietFailures.push(resumeQuit);
+      },
+    });
+
+    const result = await harness.coordinator.installQuietly();
+
+    expect(result.accepted).toBe(false);
+    expect(harness.events).toEqual(["receipt persisted", "quiesce", "cleanup"]);
+    expect(harness.quitAndInstall).not.toHaveBeenCalled();
+    expect(quietFailures[0]).toBe(false);
+  });
+
+  it("does not claim quiet handoff when receipt persistence fails", async () => {
+    const continueQuit = vi.fn();
+    const harness = makeHarness("darwin", {
+      beforeQuietInstall: vi.fn(async () => {
+        throw new Error("receipt unavailable");
+      }),
+      onQuietInstallFailure: vi.fn(async (resumeQuit) => {
+        if (resumeQuit) continueQuit();
+      }),
+    });
+
+    const result = await harness.coordinator.installQuietly();
+
+    expect(result.accepted).toBe(false);
+    expect(harness.quitAndInstall).not.toHaveBeenCalled();
+    expect(continueQuit).not.toHaveBeenCalled();
+    expect(harness.events).toEqual([]);
+  });
+
+  it("continues a user quit after a quiet updater handoff error", async () => {
+    const continueQuit = vi.fn();
+    const harness = makeHarness("darwin", {
+      beforeQuietInstall: vi.fn(async () => undefined),
+      canQuietInstall: () => true,
+      onQuietInstallFailure: vi.fn(async (resumeQuit) => {
+        if (resumeQuit) continueQuit();
+      }),
+    });
+
+    await harness.coordinator.installQuietly();
+    expect(harness.coordinator.handleUpdaterError(new Error("updater stopped"))).toBe(true);
+    await Promise.resolve();
+
+    expect(continueQuit).toHaveBeenCalledTimes(1);
+    expect(harness.state.quitting).toBe(false);
+  });
+
   it("marks handoff accepted before final teardown and cancels the fallback timer", async () => {
     const harness = makeHarness("win32");
     await harness.coordinator.install();

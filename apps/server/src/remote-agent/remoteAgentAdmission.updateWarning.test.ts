@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fixture } from "./remoteAgentAdmission.fixtures.ts";
 import { remoteAgentRuntimeSummary } from "./remoteAgentStatus.ts";
 import { statusFromState } from "./remoteAgentUpdate.status.ts";
+import { firstRemoteAgentSelection } from "./remoteAgentAdmission.selection.ts";
 
 describe("connection update warnings", () => {
   it("selects only the healthy stable runtime after failed update preparation and preserves warning on replay", async () => {
@@ -18,8 +19,12 @@ describe("connection update warnings", () => {
     expect(remoteAgentRuntimeSummary(connected.state)).toMatchObject({
       outcome: "fallback",
       currentVersion: "0.2.207",
-      ...preparation,
+      requestedVersion: preparation.requestedVersion,
+      warning: preparation.warning,
     });
+    expect(
+      connected.state.admissions.find((entry) => entry.id === "warning")?.requestedBuildId,
+    ).toBeUndefined();
     expect(
       statusFromState("update-failure", "/tmp/agent", connected.state, false, "warning").reason,
     ).toBe(preparation.warning);
@@ -29,6 +34,68 @@ describe("connection update warnings", () => {
     });
     expect(remoteAgentRuntimeSummary(replayed.state)).toEqual(
       remoteAgentRuntimeSummary(connected.state),
+    );
+    expect(f.connect.mock.calls.every(([, runtime]) => runtime.generation === "g2")).toBe(true);
+  });
+
+  it("never selects a prepared pending candidate from absent or empty preparation", async () => {
+    for (const preparation of [undefined, {}] as const) {
+      const f = fixture();
+      const before = await f.control.registry.read();
+      const connected = await f.admission.fresh("stable-only", "stable-only", preparation);
+      expect(connected.state.admissions.find((entry) => entry.id === "stable-only")?.buildId).toBe(
+        before.current,
+      );
+      expect(f.connect.mock.calls.every(([, runtime]) => runtime.generation === "g2")).toBe(true);
+    }
+  });
+
+  it("does not treat a pending ID as stable when referenced as current", async () => {
+    const f = fixture();
+    const state = await f.control.registry.read();
+    const pending = state.pending!;
+
+    expect(
+      firstRemoteAgentSelection({ ...state, current: pending, predecessor: null }, {}),
+    ).toEqual({
+      primary: null,
+    });
+  });
+
+  it("requires exact current authorization before selecting a pending candidate", async () => {
+    const f = fixture();
+    const before = await f.control.registry.read();
+    const authorize = vi.fn(async () => true);
+    const connected = await f.admission.fresh("authorized", "authorized", {
+      requestedBuildId: before.pending!,
+      candidateAuthorization: {
+        buildId: before.pending!,
+        registryRevision: before.revision,
+        policyRevision: "policy-7",
+        authorize,
+      },
+    });
+    expect(connected.state.current).toBe(before.pending);
+    expect(authorize).toHaveBeenCalled();
+    expect(f.connect.mock.calls.some(([, runtime]) => runtime.generation === "g3")).toBe(true);
+  });
+
+  it("falls back to stable when candidate authorization is revoked before activation", async () => {
+    const f = fixture();
+    const before = await f.control.registry.read();
+    let calls = 0;
+    const connected = await f.admission.fresh("revoked", "revoked", {
+      requestedBuildId: before.pending!,
+      candidateAuthorization: {
+        buildId: before.pending!,
+        registryRevision: before.revision,
+        policyRevision: "policy-7",
+        authorize: async () => ++calls === 1,
+      },
+    });
+    expect(connected.state.current).toBe(before.current);
+    expect(connected.state.admissions.find((entry) => entry.id === "revoked")?.buildId).toBe(
+      before.current,
     );
     expect(f.connect.mock.calls.every(([, runtime]) => runtime.generation === "g2")).toBe(true);
   });

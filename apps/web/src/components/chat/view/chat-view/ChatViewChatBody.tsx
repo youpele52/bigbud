@@ -238,6 +238,7 @@ export function ChatViewChatBody({
                     activeTurnStartedAt={thread.activeWorkStartedAt}
                     scrollContainer={runtime.scrollBehavior.messagesScrollElement}
                     timelineEntries={timeline.timelineEntries}
+                    maintenanceActivities={timeline.maintenanceActivities}
                     historicalAgents={(base.activeThread!.providerAgents ?? []).filter(
                       (agent) => !isFreshActiveProviderAgent(agent),
                     )}

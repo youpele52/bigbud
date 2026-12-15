@@ -9,6 +9,7 @@ import {
   Settings2Icon,
   SmartphoneIcon,
   TerminalIcon,
+  WrenchIcon,
 } from "lucide-react";
 import { SettingsAiIcon } from "./SettingsAiIcon";
 import { SETTINGS_ANCHORS, type SettingsAnchorId } from "./settingsAnchor.ids";
@@ -23,13 +24,15 @@ export type SettingsSectionPath =
   | "/settings/keybindings"
   | "/settings/remote"
   | "/settings/archived"
-  | "/settings/about";
+  | "/settings/about"
+  | "/settings/maintenance";
 
 export const SETTINGS_NAV_ITEMS: ReadonlyArray<{
   label: string;
   to: SettingsSectionPath;
   icon: ComponentType<{ className?: string }>;
   desktopOnly?: boolean;
+  desktopCapability?: "maintenance";
 }> = [
   { label: "General", to: "/settings/general", icon: Settings2Icon },
   { label: "Providers", to: "/settings/providers", icon: CpuIcon },
@@ -40,6 +43,13 @@ export const SETTINGS_NAV_ITEMS: ReadonlyArray<{
   { label: "Notifications", to: "/settings/notifications", icon: BellIcon },
   { label: "Keybindings", to: "/settings/keybindings", icon: KeyboardIcon },
   { label: "Archive", to: "/settings/archived", icon: ArchiveIcon },
+  {
+    label: "Maintenance",
+    to: "/settings/maintenance",
+    icon: WrenchIcon,
+    desktopOnly: true,
+    desktopCapability: "maintenance",
+  },
   { label: "About", to: "/settings/about", icon: InfoIcon },
 ];
 
@@ -50,6 +60,7 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
   /** Optional deep-link anchor on that page (`settingsAnchor.tsx`). */
   hash?: SettingsAnchorId;
   desktopOnly?: boolean;
+  desktopCapability?: "maintenance";
 }> = [
   { label: "Theme", section: "General", to: "/settings/general" },
   { label: "Window material", section: "General", to: "/settings/general" },
@@ -154,6 +165,77 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
     hash: SETTINGS_ANCHORS.remoteBackend,
   },
   { label: "Archived threads", section: "Archive", to: "/settings/archived" },
+  {
+    label: "Maintenance",
+    section: "Maintenance",
+    to: "/settings/maintenance",
+    desktopOnly: true,
+    desktopCapability: "maintenance",
+  },
+  {
+    label: "Automatic checks",
+    section: "Maintenance",
+    to: "/settings/maintenance",
+    hash: SETTINGS_ANCHORS.maintenanceSchedule,
+    desktopOnly: true,
+    desktopCapability: "maintenance",
+  },
+  {
+    label: "Check frequency",
+    section: "Maintenance",
+    to: "/settings/maintenance",
+    hash: SETTINGS_ANCHORS.maintenanceSchedule,
+    desktopOnly: true,
+    desktopCapability: "maintenance",
+  },
+  {
+    label: "Download and install window",
+    section: "Maintenance",
+    to: "/settings/maintenance",
+    hash: SETTINGS_ANCHORS.maintenanceSchedule,
+    desktopOnly: true,
+    desktopCapability: "maintenance",
+  },
+  {
+    label: "Programs",
+    section: "Maintenance",
+    to: "/settings/maintenance",
+    hash: SETTINGS_ANCHORS.maintenancePrograms,
+    desktopOnly: true,
+    desktopCapability: "maintenance",
+  },
+  {
+    label: "Managed components",
+    section: "Maintenance",
+    to: "/settings/maintenance",
+    hash: SETTINGS_ANCHORS.maintenanceManaged,
+    desktopOnly: true,
+    desktopCapability: "maintenance",
+  },
+  {
+    label: "Missing dependencies",
+    section: "Maintenance",
+    to: "/settings/maintenance",
+    hash: SETTINGS_ANCHORS.maintenanceMissing,
+    desktopOnly: true,
+    desktopCapability: "maintenance",
+  },
+  {
+    label: "Repair status",
+    section: "Maintenance",
+    to: "/settings/maintenance",
+    hash: SETTINGS_ANCHORS.maintenanceRepairs,
+    desktopOnly: true,
+    desktopCapability: "maintenance",
+  },
+  {
+    label: "Maintenance history",
+    section: "Maintenance",
+    to: "/settings/maintenance",
+    hash: SETTINGS_ANCHORS.maintenanceHistory,
+    desktopOnly: true,
+    desktopCapability: "maintenance",
+  },
   { label: "About", section: "About", to: "/settings/about" },
   { label: "Version", section: "About", to: "/settings/about" },
   { label: "Changelog", section: "About", to: "/settings/about" },

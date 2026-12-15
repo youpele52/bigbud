@@ -71,7 +71,7 @@ describe("compatible release discovery with retained newer builds", () => {
       control: f.control,
       connect: f.connect,
     });
-    const prepared = await f.coordinator.prepareForAdmission(f.target, "newer-current");
+    const prepared = await f.coordinator.prepareManualForAdmission(f.target, "newer-current");
     expect(prepared).toEqual({ requestedBuildId: currentId, requestedVersion: "0.2.999" });
     const connected = await f.admission.fresh(f.target, "newer-current", prepared);
     expect(connected.state.current).toBe(currentId);
@@ -96,7 +96,7 @@ describe("compatible release discovery with retained newer builds", () => {
           noncompliant: false,
         }),
       });
-      const prepared = await f.coordinator.prepareForAdmission(f.target, "blocked-update");
+      const prepared = await f.coordinator.prepareManualForAdmission(f.target, "blocked-update");
       expect(prepared.requestedVersion).toBe(artifact.version);
       expect(prepared.warning).toContain("Both remote agent storage slots are occupied");
       expect((await f.control.registry.read()).updates.at(-1)?.phase).toBe("waiting-for-capacity");
@@ -127,7 +127,7 @@ describe("compatible release discovery with retained newer builds", () => {
               },
         ),
       );
-      const prepared = await f.coordinator.prepareForAdmission(f.target, "replace-unusable");
+      const prepared = await f.coordinator.prepareManualForAdmission(f.target, "replace-unusable");
       expect(prepared.requestedVersion).toBe(artifact.version);
       expect(prepared.warning).toBeUndefined();
       expect(f.installArtifact).toHaveBeenCalledOnce();
@@ -138,8 +138,9 @@ describe("compatible release discovery with retained newer builds", () => {
     const f = setup();
     await seedStable(f);
     const pendingId = await seedNewerPending(f);
-    const prepared = await f.coordinator.prepareForAdmission(f.target, "newer-pending");
-    expect(prepared).toEqual({ requestedBuildId: pendingId, requestedVersion: "0.2.999" });
+    const prepared = await f.coordinator.prepareManualForAdmission(f.target, "newer-pending");
+    expect(prepared).toMatchObject({ requestedBuildId: pendingId, requestedVersion: "0.2.999" });
+    expect(prepared.candidateAuthorization?.buildId).toBe(pendingId);
     const connected = await f.admission.fresh(f.target, "newer-pending", prepared);
     expect(connected.state.current).toBe(pendingId);
     expect(f.installArtifact).not.toHaveBeenCalled();

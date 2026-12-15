@@ -34,7 +34,33 @@ export async function failedInstallFixture(observation = "exited:137", withFallb
   const operations = makeRemoteAgentInstallOperations({
     stage: async () => ({ version: runtime.version, buildId: initial.pending ?? initial.current! }),
     activate: async (target, requestId) => {
-      await f.admission.fresh(target, requestId);
+      const state = await f.control.registry.read();
+      const pending = state.builds.find((build) => build.id === state.pending);
+      const launch = state.launches.find(
+        (entry) => entry.buildId === state.pending && entry.phase === "ready" && entry.epoch,
+      );
+      const update = state.updates.find(
+        (entry) => entry.buildId === state.pending && entry.phase === "ready-for-reconnect",
+      );
+      const preparation =
+        pending && launch && update?.epoch === launch.epoch
+          ? {
+              requestedBuildId: pending.id,
+              candidateAuthorization: {
+                buildId: pending.id,
+                registryRevision: state.revision,
+                policyRevision: "explicit-manual",
+                authorize: async () => {
+                  const current = await f.control.registry.read();
+                  return (
+                    current.pending === pending.id &&
+                    current.builds.some((build) => build.id === pending.id)
+                  );
+                },
+              },
+            }
+          : {};
+      await f.admission.fresh(target, requestId, preparation);
       return { currentVersion: runtime.version };
     },
     retire: async () => ({ deferred: 0 }),

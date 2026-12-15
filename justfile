@@ -113,6 +113,12 @@ build-workspace-agent *args:
 build-desktop-supervisor *args:
     bun run build:desktop-supervisor "$@"
 
+build-maintenance *args:
+    bun run build:maintenance "$@"
+
+qualify-maintenance *args:
+    bun run qualify:maintenance "$@"
+
 verify-voice-matrix evidence:
     bun run verify:voice-matrix "$1"
 

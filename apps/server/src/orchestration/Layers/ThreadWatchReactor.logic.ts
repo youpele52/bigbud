@@ -23,7 +23,8 @@ export function isThreadWatchRelevantEvent(
   return (
     event.type === "thread.session-set" ||
     event.type === "thread.message-sent" ||
-    event.type === "thread.activity-appended"
+    (event.type === "thread.activity-appended" &&
+      !event.payload.activity.kind.startsWith("maintenance."))
   );
 }
 

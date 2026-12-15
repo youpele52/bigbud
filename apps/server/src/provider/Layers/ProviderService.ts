@@ -8,6 +8,7 @@ import {
   type ThreadId,
 } from "@bigbud/contracts";
 import { Effect, Layer, PubSub } from "effect";
+import * as SqlClient from "effect/unstable/sql/SqlClient";
 
 import {
   providerMetricAttributes,
@@ -71,6 +72,7 @@ import { makeInspectionDelivery } from "./ProviderService.inspection.delivery.ts
 import { makeProviderControls } from "./ProviderService.controls.ts";
 import { coordinateProviderControls } from "./ProviderService.controls.admission.ts";
 import { makeCompactionDelivery } from "./ProviderService.compaction.ts";
+import { makeMaintenanceDecisionOperations } from "./ProviderService.maintenanceDecision.ts";
 
 export interface ProviderServiceLiveOptions {
   readonly canonicalEventLogPath?: string;
@@ -94,6 +96,7 @@ const makeProviderService = Effect.fn("makeProviderService")(function* (
       : undefined);
 
   const registry = yield* ProviderAdapterRegistry;
+  const sql = yield* Effect.serviceOption(SqlClient.SqlClient);
   const directory = yield* ProviderSessionDirectory;
   const threadOperation = makeThreadOperations(directory);
   const rewind = makeRewindConversation(registry, directory);
@@ -310,6 +313,16 @@ const makeProviderService = Effect.fn("makeProviderService")(function* (
   const rollbackConversation: ProviderServiceShape["rollbackConversation"] =
     makeRollbackConversation(resolveRoutableSession, analytics);
 
+  const maintenanceDecision =
+    sql._tag === "Some"
+      ? makeMaintenanceDecisionOperations({
+          registry,
+          sql: sql.value,
+          serverSettings,
+          isProviderComposed,
+        })
+      : {};
+
   const recoveryIntents = yield* Effect.serviceOption(ThreadRecoveryIntentRepository);
   const runStopAll = makeRunStopAll(adapters, directory, upsertSessionBinding, analytics, {
     reason: "app-exit",
@@ -338,6 +351,7 @@ const makeProviderService = Effect.fn("makeProviderService")(function* (
         true,
       ),
     runBackgroundReview: background.run,
+    ...maintenanceDecision,
     startSession: (threadId, input) => threadOperation(threadId, startSession(threadId, input)),
     startSessionFresh: (threadId, input) =>
       threadOperation(threadId, startSessionFresh(threadId, input)),

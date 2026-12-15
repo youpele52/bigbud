@@ -218,6 +218,7 @@ export const ServerConnectRemoteAgentResult = Schema.Struct({
 export type ServerConnectRemoteAgentResult = typeof ServerConnectRemoteAgentResult.Type;
 
 export const ServerInstallRemoteAgentResult = Schema.Struct({
+  stagedOperationId: Schema.optional(TrimmedNonEmptyString),
   executionTargetId: ExecutionTargetId,
   outcome: Schema.optional(
     Schema.Literals(["active", "staged", "deferred", "failed", "uncertain"]),

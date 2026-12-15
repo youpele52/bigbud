@@ -57,6 +57,11 @@ Bun scripts remain the source of truth for workflow implementation. The just rec
 
 **SSH is Rust-only.** Every build runs SSH through the Rust SSH owner (`crates/bigbud-ssh-owner`); there is no TypeScript `ssh`/`ssh-keygen`/`ssh-keyscan`/`scp`/`rsync` launcher, no fallback and no environment switch that turns the owner off. The former `BIGBUD_SSH_OWNER_ACTIVATION` / `BIGBUD_SSH_OWNER_ACTIVATION_LOCAL_BUILD` overrides and the `BIGBUD_SSH_OWNER=1` disposable-fixture dev mode are gone. If the owner is missing or fails verification, local work keeps running and SSH refuses with a typed `sshOwnerUnavailable` reason.
 
+### Disposable maintenance qualification (macOS)
+
+- `bun run qualify:maintenance` or `just qualify-maintenance` builds the maintenance worker with locked, offline Cargo dependencies and runs four synthetic provider/installer cases in a fresh sandbox. Requires the Rust toolchain, cached build dependencies, Bun and `/usr/bin/sandbox-exec`. The command fails rather than falling back to an unsandboxed worker.
+- `bun run qualify:maintenance --prepare-guest` or `just qualify-maintenance --prepare-guest` builds a matching-architecture, read-only receipt checker in a new ignored `target/maintenance-guest-*` directory. No VM is created or downloaded. See [the guest runbook](MAINTENANCE.md#disposable-installer-lab).
+
 ### Verify native voice results
 
 Run `bun run verify:voice-matrix <evidence.json>` or `just verify-voice-matrix <evidence.json>` against the reviewed [voice qualification matrix](plans/2026-12-14-bigbud-voice-plan.md#first-release-qualification-matrix). The input is a JSON array (≤1 MiB) with one record per target and model. See [the checker and synthetic test fixture](../crates/bigbud-voice/examples/verify_matrix.rs) for field names. Record actual pinned artifact and signed package hashes, native CPU and fixture results, and required Metal/Vulkan results. Do not include transcripts, audio or user identifiers. This checks coverage and consistency, not report authenticity, and does not replace browser, ranking or Apple Speech qualification.
@@ -100,6 +105,9 @@ Known Rust-only limits in this build (typed refusals, never a TypeScript fallbac
 | `bun run build:contracts`            | `just build-contracts`            |
 | `bun run build:workspace-agent`      | `just build-workspace-agent`      |
 | `bun run build:desktop-supervisor`   | `just build-desktop-supervisor`   |
+| `bun run build:maintenance`          | `just build-maintenance`          |
+
+Build the Rust delivery and maintenance workers before testing [Maintenance](./MAINTENANCE.md) in desktop development. `BIGBUD_MAINTENANCE_NATIVE_TEST=1 bun run --cwd apps/server vitest run src/delivery/dispatcher.integration.test.ts` exercises both locally built workers against disposable SQLite state; it does not install updates.
 
 ### Optional mobile artifact producer
 

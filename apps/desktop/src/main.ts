@@ -1,3 +1,4 @@
+import { installDownloadedUpdateOnQuit } from "./updater/autoUpdater.quietInstall";
 import * as Crypto from "node:crypto";
 import { registerVoice } from "./voice/desktop";
 import { SystemMonitorBridge } from "./system-monitor/bridge";
@@ -56,7 +57,6 @@ import {
 } from "./main.quitTeardown";
 
 const channels = desktopIpcChannels;
-
 const mainConfig = resolveDesktopMainConfig(app, __dirname);
 const {
   appDisplayName: APP_DISPLAY_NAME,
@@ -117,6 +117,7 @@ desktopPreferences = new DesktopPreferencesStore(app.getPath("userData"), logHea
 // Quit teardown stops the backend and every main-process service, once (see main.quitTeardown).
 const quitTeardown = createDesktopQuitTeardown({
   appInstance: app,
+  tryQuietUpdateOnQuit: installDownloadedUpdateOnQuit,
   log: logHeader,
   markQuitting: () => (isQuitting = true),
   stopRuntime: () => {
@@ -157,8 +158,6 @@ floatingAssistantWindows = new FloatingAssistantWindows({
   spellcheckEnabled: desktopLinuxRuntimeConfig.spellcheckEnabled,
 });
 const LOG_DIR = resolveDesktopLogDir(app.getPath("userData"));
-
-// Logging convenience wrapper
 
 function logHeader(message: string): void {
   writeDesktopLogHeader(message, desktopLogSink, APP_RUN_ID);
@@ -352,6 +351,7 @@ app
       logHeader,
       makeWindow,
       prepareForAppQuit,
+      resumeNormalQuit: quitTeardown.resumeNormalQuit,
       runQuitHandshake: quitTeardown.runHandshake,
       systemMonitor,
       registerFloatingAssistantIpc: () =>

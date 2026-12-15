@@ -7,6 +7,7 @@ import {
   type TurnId,
 } from "@bigbud/contracts";
 import { type TimestampFormat } from "@bigbud/contracts/settings";
+import type { OrchestrationThreadActivity } from "@bigbud/contracts/orchestration/orchestration.thread.ts";
 
 import { type deriveTimelineEntries } from "../../../logic/session";
 import { type ChatReaderPosition } from "../scroller/chatScroll.constants";
@@ -30,6 +31,7 @@ export interface MessagesTimelineProps {
   activeTurnStartedAt: string | null;
   scrollContainer: HTMLDivElement | null;
   timelineEntries: ReturnType<typeof deriveTimelineEntries>;
+  maintenanceActivities?: ReadonlyArray<OrchestrationThreadActivity>;
   historicalAgents?: ReadonlyArray<OrchestrationTask>;
   completionDividerBeforeEntryId: string | null;
   completionSummary: string | null;

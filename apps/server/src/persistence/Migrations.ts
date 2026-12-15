@@ -108,6 +108,8 @@ import Migration0190 from "./Migrations/190_DirectSshUploadClaimPhase.ts";
 import Migration0191 from "./Migrations/191_TransferJobActiveFiles.ts";
 import Migration0192 from "./Migrations/192_TerminalAgentApproval.ts";
 import Migration0193 from "./Migrations/193_TransferHistoryHidden.ts";
+import Migration0196 from "./Migrations/196_Repair.ts";
+import Migration0195 from "./Migrations/195_MaintenanceDelivery.ts";
 import Migration0194 from "./Migrations/194_NextTurnWorkspace.ts";
 
 export const migrationEntries = [
@@ -206,6 +208,8 @@ export const migrationEntries = [
   [192, "TerminalAgentApproval", Migration0192],
   [193, "TransferHistoryHidden", Migration0193],
   [194, "NextTurnWorkspace", Migration0194],
+  [195, "MaintenanceDelivery", Migration0195],
+  [196, "Repair", Migration0196],
 ] as const;
 
 export const latestMigrationId = migrationEntries.at(-1)?.[0] ?? 0;

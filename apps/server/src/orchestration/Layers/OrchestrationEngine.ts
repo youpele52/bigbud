@@ -60,6 +60,7 @@ import { makePrepareCommandState } from "./OrchestrationEngine.prepareCommandSta
 import { makeCommandOutcomeQuery } from "./OrchestrationEngine.commandOutcome.ts";
 import { makeOrchestrationDomainEventDistribution } from "./OrchestrationEngine.domainEvents.ts";
 import { installOrchestrationEngineToolDispatchers } from "./OrchestrationEngine.toolDispatcher.ts";
+import { guardMaintenanceThreadCommand } from "../MaintenanceThreadGuard.ts";
 import { calculateCommandPayloadDigest } from "../commandDigest.ts";
 import { validateBootstrapSubmissionIdentity } from "./OrchestrationEngine.bootstrapIdentity.ts";
 import { OrchestrationBootstrapRecipeRepository } from "../../persistence/Services/OrchestrationBootstrapRecipes.ts";
@@ -292,6 +293,7 @@ const makeOrchestrationEngine = Effect.gen(function* () {
     eventStore.readByCommandId!(commandId);
   const dispatch: OrchestrationEngineShape["dispatch"] = (command, options) =>
     Effect.gen(function* () {
+      yield* guardMaintenanceThreadCommand(workspaceSql, command);
       if (Option.isSome(bootstrapRecipes)) {
         yield* validateBootstrapSubmissionIdentity({
           command,

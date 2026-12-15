@@ -1,3 +1,4 @@
+import { registerMaintenance } from "./main.maintenance";
 import * as Crypto from "node:crypto";
 import { preservePackagedCopilotRuntime } from "./backend/copilotRuntimeMigration";
 import { startDesktopResourceAwareness } from "./main.systemMonitor";
@@ -94,6 +95,7 @@ interface BootstrapDesktopOptions {
   readonly makeWindow: (searchParams?: Readonly<Record<string, string>>) => BrowserWindow;
   readonly prepareForAppQuit: (reason: string) => void;
   /** The acknowledged quit handshake; the updater runs it with reason `update` (F7). */
+  readonly resumeNormalQuit: DesktopQuitTeardown["resumeNormalQuit"];
   readonly runQuitHandshake: DesktopQuitTeardown["runHandshake"];
   readonly registerFloatingAssistantIpc: () => void;
   readonly resolveIconPath: (ext: "ico" | "icns" | "png") => string | null;
@@ -311,6 +313,7 @@ export async function bootstrapDesktop(options: BootstrapDesktopOptions): Promis
     logHeader("bootstrap floating assistant created");
   }
   configureAutoUpdater({
+    quietUpdateInstall: registerMaintenance(backendStateDir, options.resumeNormalQuit),
     updateStateChannel: channels.updateState,
     runtimeInfo: desktopRuntimeInfo,
     isDevelopment,

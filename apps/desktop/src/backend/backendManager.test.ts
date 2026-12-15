@@ -169,8 +169,8 @@ describe("backend manager start", () => {
     await startBackend();
     expect(mocks.spawn).toHaveBeenCalledTimes(1);
     const stdio = mocks.spawn.mock.calls[0]![2].stdio as ReadonlyArray<string>;
-    expect(stdio).toHaveLength(9);
-    expect(stdio.slice(3)).toEqual(["pipe", "pipe", "pipe", "pipe", "pipe", "pipe"]);
+    expect(stdio).toHaveLength(10);
+    expect(stdio.slice(3)).toEqual(["pipe", "pipe", "pipe", "pipe", "pipe", "pipe", "ipc"]);
     expect(children[0]!.envelope()).toMatchObject({
       mode: "desktop",
       lifecycleHintFd: 5,

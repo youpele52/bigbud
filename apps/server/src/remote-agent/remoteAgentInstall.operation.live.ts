@@ -29,7 +29,9 @@ export function makeLiveRemoteAgentInstallOperations(input: {
   return makeRemoteAgentInstallOperations({
     stage: (target, signal) => input.install(target, signal),
     activate: async (target, requestId) => {
-      const activated = await activateRemoteAgentFresh(target, requestId, input.updateCoordinator);
+      const activated = await activateRemoteAgentFresh(target, requestId, input.updateCoordinator, {
+        explicitManual: true,
+      });
       return {
         currentVersion: activated.currentVersion,
         currentBuildId: activated.currentBuildId,

@@ -10,3 +10,15 @@ pub mod service_lease {
         ));
     }
 }
+
+pub mod worker_v1 {
+    include!(concat!(env!("OUT_DIR"), "/bigbud.worker.v1.rs"));
+}
+
+pub mod delivery_v1 {
+    include!(concat!(env!("OUT_DIR"), "/bigbud.delivery.v1.rs"));
+}
+
+pub mod maintenance_v1 {
+    include!(concat!(env!("OUT_DIR"), "/bigbud.maintenance.v1.rs"));
+}

@@ -33,6 +33,7 @@ import { makeStreamHandlers } from "./Adapter.stream.ts";
 import { makeBuildUserMessageEffect } from "./Adapter.session.message.ts";
 import { canReadManagedProviderPaths } from "../../../attachments/providerAttachments.managed.ts";
 import { makeStartSession } from "./Adapter.session.ts";
+import { makeClaudeMaintenanceDecision } from "./Adapter.maintenanceDecision.ts";
 import { applyClaudeRuntimeTraits } from "./Adapter.session.traits.ts";
 import { toRequestError } from "./Adapter.utils.ts";
 import { rememberBoundedIdentity } from "./Adapter.dedup.ts";
@@ -90,6 +91,13 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
     offerRuntimeEvent,
     nowIso,
     streamHandlers,
+  });
+
+  const runMaintenanceDecision = makeClaudeMaintenanceDecision({
+    serverSettingsService,
+    ...(options?.harness ? { harness: options.harness } : {}),
+    ...(options?.resolveHarness ? { resolveHarness: options.resolveHarness } : {}),
+    createQuery,
   });
 
   const buildUserMessageEffect = makeBuildUserMessageEffect({ fileSystem, serverConfig });
@@ -364,6 +372,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
       conversationFork: "unsupported",
     },
     mcp,
+    runMaintenanceDecision,
     startSession,
     sendTurn,
     interruptTurn,

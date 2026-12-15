@@ -1,11 +1,9 @@
 import { routeProductionRemoteAgentProxy } from "./remoteAgentConnection.owner.production.ts";
 import { openRemoteAgentControl, type RemoteAgentControl } from "./remoteAgentControl.ts";
 import { finishRemoteAgentAdmission } from "./remoteAgentAdmission.finish.ts";
+import { commitRemoteAgentAdmission } from "./remoteAgentAdmission.commit.ts";
 import { RemoteAgentConnection } from "./remoteAgentConnection.ts";
-import {
-  pinRemoteAgentBuild,
-  promoteRemoteAgentBuild,
-} from "./remoteAgentInstall.registry.transitions.ts";
+import { pinRemoteAgentBuild } from "./remoteAgentInstall.registry.transitions.ts";
 import {
   MAX_REMOTE_AGENT_ADMISSION_RETIREMENTS,
   type RemoteAgentRegistry,
@@ -32,12 +30,16 @@ import {
 import { verifyRemoteAgentRuntimeAdmission } from "./remoteAgentAdmission.verify.ts";
 import type { RemoteAgentArtifact, RemoteAgentArtifactTrustStore } from "./remoteAgentArtifact.ts";
 import {
-  firstRemoteAgentSelection,
   readyRemoteAgentSelection as readySelection,
   readyRemoteAgentStableSelection,
 } from "./remoteAgentAdmission.selection.ts";
 import type { RemoteAgentAdmissionPreparation } from "./remoteAgentUpdate.admission.types.ts";
 import { markRemoteAgentAdmissionFailure } from "./remoteAgentAdmission.failure.ts";
+import {
+  assertRemoteAgentCandidateAuthorized,
+  assertRemoteAgentCandidateSelection,
+  planRemoteAgentSelection,
+} from "./remoteAgentAdmission.policy.ts";
 
 export { RemoteAgentAdmissionError } from "./remoteAgentAdmission.types.ts";
 
@@ -180,11 +182,8 @@ export function makeRemoteAgentAdmission(
           "Remote connection history is full; no new connection can be admitted until it is safely recovered.",
         );
 
-      // Selection is durable before the readiness recheck. A retry of the same
-      // request can only revisit this build or its already-recorded fallback;
-      // it may never observe a newer pending build and silently migrate.
       if (!prior) {
-        const planned = firstRemoteAgentSelection(state, preparation);
+        const planned = await planRemoteAgentSelection(state, preparation);
         if (!planned.primary)
           throw new RemoteAgentAdmissionError(
             "ADMISSION_UNAVAILABLE",
@@ -197,6 +196,7 @@ export function makeRemoteAgentAdmission(
             readySelection(current, planned.primary) ??
             readyRemoteAgentStableSelection(current, current.current) ??
             readyRemoteAgentStableSelection(current, current.predecessor);
+          assertRemoteAgentCandidateSelection(current, selected?.buildId, preparation);
           if (!selected)
             throw new RemoteAgentAdmissionError(
               "ADMISSION_UNAVAILABLE",
@@ -258,6 +258,7 @@ export function makeRemoteAgentAdmission(
         let verified = false;
         let attemptState: RemoteAgentRegistry | undefined;
         try {
+          await assertRemoteAgentCandidateAuthorized(state, buildId, preparation);
           attemptState = await control.registry.update((current) => {
             assertPreparedRemoteAgentAdmission(current, state, requestId, buildId);
             return pinRemoteAgentBuild(
@@ -266,46 +267,20 @@ export function makeRemoteAgentAdmission(
               buildId,
             );
           });
-          // The launch epoch is the pin. Do not repair or launch here: health
-          // preparation owns candidate startup, while fresh admission only
-          // rechecks the exact ready runtime immediately before promotion.
           const epoch = await verify(target, build.runtime, selected.epoch);
           verified = true;
-          const commitState = await control.registry.read();
-          const commitAdmission = commitState.admissions.find((entry) => entry.id === requestId);
-          const commitLaunch = commitState.launches.find(
-            (entry) => entry.buildId === buildId && entry.phase === "ready",
-          );
-          if (
-            !commitAdmission ||
-            commitAdmission.phase !== "prepared" ||
-            commitAdmission.buildId !== buildId ||
-            !commitLaunch ||
-            commitLaunch.epoch !== selected.epoch ||
-            epoch !== selected.epoch
-          )
-            throw new RemoteAgentAdmissionError(
-              "ADMISSION_CONFLICT",
-              "This fresh connection changed concurrently; retry the same request.",
-            );
-          const previousConnectionId = commitState.currentConnectionId;
-          state = await control.registry.update((current) => {
-            const admission = assertPreparedRemoteAgentAdmission(
-              current,
-              attemptState!,
-              requestId,
-              buildId,
-            );
-            const pinned = pinRemoteAgentBuild(current, `connection:${requestId}`, buildId);
-            return promoteRemoteAgentBuild({ ...pinned, revision: current.revision }, buildId, {
-              id: requestId,
-              epoch,
-              ...(admission.requestedBuildId
-                ? { requestedBuildId: admission.requestedBuildId }
-                : {}),
-              ...(failureCode ? { failureCode } : {}),
-            });
+          const commit = await commitRemoteAgentAdmission({
+            control,
+            attemptState: attemptState!,
+            requestId,
+            buildId,
+            epoch,
+            selectedEpoch: selected.epoch,
+            preparation,
+            ...(failureCode ? { failureCode } : {}),
           });
+          state = commit.state;
+          const previousConnectionId = commit.previousConnectionId;
           committed = true;
           await bindings.bindConnection(target, requestId, {
             runtime: build.runtime,

@@ -44,6 +44,7 @@ export function readyRemoteAgentStableSelection(
   state: RemoteAgentRegistry,
   buildId: string | null,
 ): ReadyRemoteAgentSelection | undefined {
+  if (!buildId || buildId === state.pending) return undefined;
   const build = state.builds.find((entry) => entry.id === buildId);
   return build?.health === "healthy" ? readyRemoteAgentSelection(state, buildId) : undefined;
 }
@@ -54,13 +55,21 @@ export function firstRemoteAgentSelection(
   preparation: RemoteAgentAdmissionPreparation = {},
 ): { readonly primary: string | null; readonly requestedBuildId?: string } {
   const requestedBuildId = preparation.requestedBuildId;
-  const pending = preparation.warning
-    ? undefined
-    : readyRemoteAgentSelection(state, requestedBuildId ?? state.pending);
+  const authorization = preparation.candidateAuthorization;
+  const authorizedBuildId =
+    !preparation.warning &&
+    authorization &&
+    authorization.registryRevision === state.revision &&
+    authorization.buildId === requestedBuildId
+      ? authorization.buildId
+      : undefined;
+  const pending = authorizedBuildId
+    ? readyRemoteAgentSelection(state, authorizedBuildId)
+    : undefined;
   if (pending && pending.buildId !== state.current)
-    return { primary: pending.buildId, requestedBuildId: requestedBuildId ?? pending.buildId };
+    return { primary: pending.buildId, requestedBuildId: pending.buildId };
   const stable = [state.current, state.predecessor].find((id) =>
     readyRemoteAgentStableSelection(state, id),
   );
-  return { primary: stable ?? null, ...(requestedBuildId ? { requestedBuildId } : {}) };
+  return { primary: stable ?? null };
 }

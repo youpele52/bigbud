@@ -116,7 +116,7 @@ it.skipIf(process.platform === "win32")(
     try {
       await Manager.startBackend();
       expect(JSON.parse(envelope)).toMatchObject({ ownershipHandoff: true, cleanupFd: 8 });
-      expect(mocks.spawn.mock.calls[0]![2].stdio).toHaveLength(9);
+      expect(mocks.spawn.mock.calls[0]![2].stdio).toHaveLength(10);
       Manager.scheduleBackendRestart("queued-before-handoff");
       expect(Manager.restartTimer).not.toBeNull();
       const request = `${JSON.stringify({ operation: "a".repeat(32), identity: JSON.stringify([4242, "start-v2:test:42", "machine", "nonce", "/state"]) })}\n`;

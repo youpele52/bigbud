@@ -37,6 +37,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
   activeTurnStartedAt,
   scrollContainer,
   timelineEntries,
+  maintenanceActivities = [],
   historicalAgents = [],
   completionDividerBeforeEntryId,
   completionSummary,
@@ -72,6 +73,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
     () =>
       deriveMessagesTimelineRows({
         timelineEntries,
+        maintenanceActivities,
         completionDividerBeforeEntryId,
         isWorking,
         activeTurnStartedAt,
@@ -79,6 +81,7 @@ export const MessagesTimeline = memo(function MessagesTimeline({
       }),
     [
       timelineEntries,
+      maintenanceActivities,
       completionDividerBeforeEntryId,
       isWorking,
       activeTurnStartedAt,

@@ -47,6 +47,7 @@ export const ServerConnectRemoteAgentInput = Schema.Struct({
   requestId: TrimmedNonEmptyString,
   /** `retry-existing` only reconnects the currently configured runtime; it never prepares a build. */
   intent: Schema.Literals(["fresh", "retry-existing"]),
+  stagedOperationId: Schema.optional(TrimmedNonEmptyString),
   replace: Schema.optional(Schema.Boolean),
 });
 export type ServerConnectRemoteAgentInput = typeof ServerConnectRemoteAgentInput.Type;
