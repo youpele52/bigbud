@@ -40,7 +40,7 @@ export function registerVoice(
     ? join(process.resourcesPath, "server", "voice", "bin")
     : join(rootDir, "target", "release");
   const target = getVoiceTargetPath(bin);
-  const settings = new VoiceSettings(directory, app.getLocale().split("-")[0] ?? "en");
+  const settings = new VoiceSettings(directory, app.getLocale());
   const state = initialState(settings.preferences);
   let closing = false;
   let pendingSetup = false;

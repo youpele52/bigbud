@@ -6,6 +6,22 @@ import { expect, it } from "vitest";
 import { VoiceSettings, defaults, parsePreferences } from "./preferences";
 import { defaultReadback, parseReadbackPreferences } from "./preferences.readback";
 
+it("preserves Nigerian English on first setup and reloads all forgotten recognizers", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "voice-preferences-"));
+  try {
+    expect(new VoiceSettings(directory, "en-US").preferences.language).toBe("en");
+    const settings = new VoiceSettings(directory, "en-NG");
+    expect(settings.preferences.language).toBe("en-NG");
+    const ids = Array.from({ length: 22 }, (_, i) => `model-${i}`);
+    settings.save({ ...settings.preferences, language: "pcm" }, [], ids);
+    const restored = new VoiceSettings(directory, "en-NG");
+    expect(restored.preferences.language).toBe("pcm");
+    expect(restored.forgotten).toEqual(ids);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 it("defaults missing activation to hold without rewriting the legacy file", async () => {
   const directory = await mkdtemp(join(tmpdir(), "voice-preferences-"));
   try {

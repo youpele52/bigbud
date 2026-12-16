@@ -80,6 +80,16 @@ pub fn model_description(id: &str) -> (&'static str, &'static [&'static str], bo
             false,
             "CC-BY-4.0",
         ),
+        "tok234-mini" | "tok234" => (
+            if id == "tok234-mini" {
+                "Tok234 Mini"
+            } else {
+                "Tok234"
+            },
+            &["en-NG", "en", "pcm", "ha", "ig", "yo"],
+            id == "tok234-mini",
+            "CC BY-NC-SA 4.0 (non-commercial use only)",
+        ),
         "whisper" => ("Whisper large-v3-turbo", &["*"], false, "MIT"),
         "qwen" | "qwen-1-7b" => (
             if id == "qwen" {

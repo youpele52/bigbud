@@ -134,7 +134,7 @@ fn main() -> Result<()> {
             }
             text
         } else if mode == "batch" {
-            engine.batch(&pcm, &options, &cancel)?
+            engine.batch(&pcm, &options, &cancel, &mut vad)?
         } else {
             return Err("Invalid mode".into());
         };

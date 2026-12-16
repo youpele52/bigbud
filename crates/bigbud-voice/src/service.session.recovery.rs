@@ -1,4 +1,5 @@
 use super::SessionError;
+use crate::recognition::RecognitionError;
 use std::sync::atomic::Ordering;
 use transcribe_cpp::CancelToken;
 
@@ -24,11 +25,63 @@ pub(super) fn can_emit_partial(
     !stop_requested.load(Ordering::Acquire) && !cancel.is_cancelled()
 }
 
+pub(super) fn final_text(
+    live: Option<Result<String, RecognitionError>>,
+    cancel: &CancelToken,
+    batch: impl FnOnce() -> Result<String, RecognitionError>,
+) -> Result<String, SessionError> {
+    if cancel.is_cancelled() {
+        return Ok(String::new());
+    }
+    let text = match live {
+        Some(Ok(text)) if !text.trim().is_empty() => text,
+        _ => batch()?,
+    };
+    if cancel.is_cancelled() {
+        return Ok(String::new());
+    }
+    Ok(text)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{append_audio, can_emit_partial};
+    use super::{RecognitionError, append_audio, can_emit_partial, final_text};
     use std::sync::atomic::AtomicBool;
     use transcribe_cpp::CancelToken;
+
+    #[test]
+    fn batch_recovers_only_missing_empty_or_failed_live_results() {
+        let cancel = CancelToken::new();
+        for live in [
+            None,
+            Some(Ok("  ".into())),
+            Some(Err(RecognitionError::InvalidAudio)),
+        ] {
+            assert_eq!(
+                final_text(live, &cancel, || Ok("batch".into())).unwrap(),
+                "batch"
+            );
+        }
+        let live = Some(Ok("live".into()));
+        assert_eq!(
+            final_text(live, &cancel, || panic!("unexpected retry")).unwrap(),
+            "live"
+        );
+    }
+
+    #[test]
+    fn cancellation_prevents_retry_and_suppresses_late_batch_text() {
+        let cancel = CancelToken::new();
+        let late = final_text(None, &cancel, || {
+            cancel.cancel();
+            Ok("late".into())
+        });
+        assert_eq!(late.unwrap(), "");
+        assert_eq!(
+            final_text(None, &cancel, || panic!("unexpected retry")).unwrap(),
+            ""
+        );
+    }
 
     #[test]
     fn stop_suppresses_partials_while_cancel_also_suppresses_them() {

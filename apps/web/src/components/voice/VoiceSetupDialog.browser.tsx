@@ -91,6 +91,31 @@ describe("VoiceSetupDialog activation", () => {
     });
   });
 
+  it("offers Nigerian Pidgin by name and keeps model download explicit", async () => {
+    const voice = state(true);
+    voice.models = [
+      {
+        id: "tok234-mini",
+        name: "Tok234 Mini",
+        bytes: 139_697_184,
+        languages: ["en-NG", "en", "pcm", "ha", "ig", "yo"],
+        live: true,
+        installed: false,
+        external: false,
+        license: "CC BY-NC-SA 4.0 (non-commercial use only)",
+        repository: "https://huggingface.co/Ray-Tala/Tok234-Mini-GGUF",
+      },
+    ];
+    voice.recommended = "tok234-mini";
+    useVoiceStore.setState({ state: voice, available: true, setupOpen: true });
+    const view = await render(<VoiceSetupDialog />);
+    await expect.element(view.getByText(/non-commercial use only/)).toBeVisible();
+    await view.getByLabelText("Dictation language").click();
+    await view.getByRole("option", { name: "Nigerian Pidgin" }).click();
+    expect(command).toHaveBeenCalledWith({ type: "configure", preferences: { language: "pcm" } });
+    expect(command).not.toHaveBeenCalledWith(expect.objectContaining({ type: "install" }));
+  });
+
   it("uses configure for an already enabled profile without changing readback acknowledgement", async () => {
     useVoiceStore.setState({ state: state(true), available: true, setupOpen: true });
 

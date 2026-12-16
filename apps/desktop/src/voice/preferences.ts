@@ -110,7 +110,11 @@ export class VoiceSettings {
   ) {
     this.file = join(directory, "voice.json");
     this.recoveryFile = this.file + ".v1-recovery";
-    this.preferences = { ...defaults, language: /^[a-z]{2,3}$/.test(language) ? language : "en" };
+    const base = language.split("-")[0] ?? "en";
+    this.preferences = {
+      ...defaults,
+      language: /^en-NG$/i.test(language) ? "en-NG" : /^[a-z]{2,3}$/.test(base) ? base : "en",
+    };
     try {
       if (readdirSync(directory).some((name) => /^voice\.json\.[\da-f-]+\.conflict$/.test(name))) {
         this.settingsReadOnly = true;
@@ -146,7 +150,7 @@ export class VoiceSettings {
             !saved.roots.every((path: unknown) => typeof path === "string" && isAbsolute(path)))) ||
         (saved.forgotten !== undefined &&
           (!Array.isArray(saved.forgotten) ||
-            saved.forgotten.length > 20 ||
+            saved.forgotten.length > 22 ||
             !saved.forgotten.every(validId)))
       )
         throw new Error("Invalid voice settings metadata");

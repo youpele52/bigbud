@@ -39,6 +39,18 @@ fn metadata_has_hex_language_and_license_labels() {
 }
 
 #[test]
+fn tok234_detects_the_language_without_a_forced_runtime_hint() {
+    for id in ["tok234-mini", "tok234"] {
+        let (_, languages, live, _) = model_description(id);
+        assert_eq!(live, id == "tok234-mini");
+        for language in ["en-NG", "pcm", "ha", "ig", "yo"] {
+            assert!(languages.contains(&language));
+            assert_eq!(language_hint(id, language), None);
+        }
+    }
+}
+
+#[test]
 fn same_size_candidates_remain_distinguishable_and_duplicate_paths_are_skipped() {
     let (first, second) = ARTIFACTS
         .iter()

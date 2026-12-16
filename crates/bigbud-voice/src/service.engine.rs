@@ -74,15 +74,18 @@ impl Engine {
         pcm: &[f32],
         options: &RunOptions,
         cancel: &CancelToken,
+        detector: &mut crate::recognition::Detector,
     ) -> Result<String, RecognitionError> {
-        let result = self.batch(pcm, options, cancel);
+        let result = self.batch(pcm, options, cancel, detector);
         if matches!(&self, Self::Local(engine) if !engine.backend.to_ascii_lowercase().starts_with("cpu"))
             && matches!(result, Err(RecognitionError::Engine(_)))
             && !cancel.is_cancelled()
         {
             drop(self);
             crate::recognition::cache::release();
-            return source.load(Backend::Cpu)?.batch(pcm, options, cancel);
+            return source
+                .load(Backend::Cpu)?
+                .batch(pcm, options, cancel, detector);
         }
         result
     }
@@ -91,9 +94,10 @@ impl Engine {
         pcm: &[f32],
         options: &RunOptions,
         cancel: &CancelToken,
+        detector: &mut crate::recognition::Detector,
     ) -> Result<String, RecognitionError> {
         match self {
-            Self::Local(engine) => engine.batch(pcm, options, cancel),
+            Self::Local(engine) => engine.batch(pcm, options, cancel, detector),
             #[cfg(target_os = "macos")]
             Self::Apple => apple(
                 pcm,

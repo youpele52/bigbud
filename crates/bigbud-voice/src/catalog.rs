@@ -80,7 +80,7 @@ mod tests {
                 .iter()
                 .filter(|a| a.id != "speech-detector")
                 .count(),
-            20
+            22
         );
         assert_eq!(
             ARTIFACTS

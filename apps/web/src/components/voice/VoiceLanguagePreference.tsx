@@ -16,13 +16,14 @@ export function VoiceLanguagePreference({ state }: { state: VoiceState }) {
     if (state.preferences.language && state.preferences.language !== "*") {
       options.add(state.preferences.language);
     }
-    const displayNames = new Intl.DisplayNames(undefined, { type: "language" });
+    const displayNames = new Intl.DisplayNames(undefined, { type: "language", fallback: "none" });
     return [...options]
       .filter((language) => language.toLowerCase() !== "auto")
       .map((value) => ({
         value,
         label: /^[a-z]{2,3}([_-][a-z0-9]{2,8})*$/i.test(value)
-          ? (displayNames.of(value.replaceAll("_", "-")) ?? value)
+          ? (displayNames.of(value.replaceAll("_", "-")) ??
+            (value === "pcm" ? "Nigerian Pidgin" : value))
           : value,
       }))
       .toSorted((left, right) => left.label.localeCompare(right.label));

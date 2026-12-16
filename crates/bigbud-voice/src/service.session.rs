@@ -364,17 +364,9 @@ fn record(
 
     let stream_result = live.take().map(|stream| stream.finish());
     drop(live);
-    if cancel.is_cancelled() {
-        return Ok(String::new());
-    }
-    let text = match stream_result {
-        Some(Ok(text)) if !text.trim().is_empty() => text,
-        _ => recognizer.batch_with_recovery(&model, &audio, &run_options, cancel)?,
-    };
-    if cancel.is_cancelled() {
-        return Ok(String::new());
-    }
-    Ok(text)
+    recovery::final_text(stream_result, cancel, || {
+        recognizer.batch_with_recovery(&model, &audio, &run_options, cancel, &mut detector)
+    })
 }
 
 fn close_stream(

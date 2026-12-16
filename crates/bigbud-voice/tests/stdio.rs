@@ -65,7 +65,17 @@ fn handshake_catalog_missing_model_and_eof() {
         Some(&json!("parakeet-unified-english"))
     );
     let models = catalog.get("models").and_then(Value::as_array).unwrap();
-    assert_eq!(models.len(), 21);
+    assert_eq!(models.len(), 23);
+    for (id, live, size) in [
+        ("tok234-mini", true, 139697184),
+        ("tok234", false, 733831648),
+    ] {
+        let row = models.iter().find(|m| m["id"] == id).unwrap();
+        assert_eq!(row["live"], live);
+        assert_eq!(row["bytes"], size);
+        assert!(row["filename"].as_str().unwrap().ends_with("-Q8_0.gguf"));
+        assert!(row["license"].as_str().unwrap().contains("non-commercial"));
+    }
     assert!(
         models
             .iter()
@@ -80,6 +90,9 @@ fn handshake_catalog_missing_model_and_eof() {
     assert_eq!(ranked.first(), catalog.get("recommended"));
     assert!(!ranked.contains(&json!("fluid-speech-pro")));
     assert!(!ranked.contains(&json!("speech-detector")));
+    let nigerian = request(json!({"type":"scan","language":"en-NG","roots":[]}));
+    assert_eq!(nigerian["recommended"], "tok234-mini");
+    assert_eq!(nigerian["ranked"][1], "tok234");
     let text = "Please check the logs, the logs before we release the update.";
     for (ids, expected) in [
         (

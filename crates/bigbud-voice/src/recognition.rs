@@ -1,3 +1,5 @@
+#[path = "recognition.batch.rs"]
+mod batch;
 #[path = "recognition.cache.rs"]
 pub(crate) mod cache;
 use std::path::Path;
@@ -89,6 +91,7 @@ impl Detector {
 
 pub struct Recognizer {
     session: Session,
+    variant: String,
     pub backend: String,
     pub streaming: bool,
 }
@@ -106,6 +109,7 @@ impl Recognizer {
         let model = load_verified(path, backend, false, expected)?;
         Ok(Self {
             session: model.session()?,
+            variant: model.variant(),
             backend: model.backend(),
             streaming: model.capabilities()?.supports_streaming,
         })
@@ -116,10 +120,18 @@ impl Recognizer {
         pcm: &[f32],
         options: &RunOptions,
         cancel: &CancelToken,
+        detector: &mut Detector,
     ) -> Result<String, RecognitionError> {
         validate(pcm)?;
         self.session.set_cancel_token(cancel);
-        Ok(self.session.run(pcm, options)?.text)
+        batch::run(
+            &mut self.session,
+            pcm,
+            options,
+            cancel,
+            &self.variant,
+            detector,
+        )
     }
 
     pub fn start(
@@ -132,16 +144,24 @@ impl Recognizer {
             return Err(RecognitionError::NotStreaming);
         }
         self.session.set_cancel_token(cancel);
-        Ok(LiveRecognition {
+        let mut recognition = LiveRecognition {
             inner: self.session.stream(options, stream)?,
             samples: 0,
-        })
+            pad_mini: self.variant == "tok234-mini",
+        };
+        if recognition.pad_mini {
+            recognition
+                .inner
+                .feed(&[0.0; batch::TOK234_LEADING_SAMPLES])?;
+        }
+        Ok(recognition)
     }
 }
 
 pub struct LiveRecognition<'a> {
     inner: transcribe_cpp::Stream<'a>,
     samples: usize,
+    pad_mini: bool,
 }
 
 impl LiveRecognition<'_> {
@@ -158,6 +178,9 @@ impl LiveRecognition<'_> {
     pub fn finish(mut self) -> Result<String, RecognitionError> {
         if self.samples == 0 {
             return Err(RecognitionError::InvalidAudio);
+        }
+        if self.pad_mini {
+            self.inner.feed(&[0.0; batch::TOK234_TRAILING_SAMPLES])?;
         }
         self.inner.finalize()?;
         Ok(self.inner.text().full)

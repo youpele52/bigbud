@@ -43,8 +43,11 @@ fn expected() -> BTreeSet<(&'static str, &'static str)> {
 
 fn verify(rows: &[Value]) -> Result<(), String> {
     let mut missing = expected();
-    if missing.len() != 80 || rows.len() > 80 {
-        return Err("Expected exactly 80 distinct CPU cells".into());
+    if rows.len() > missing.len() {
+        return Err(format!(
+            "Expected exactly {} distinct CPU cells",
+            missing.len()
+        ));
     }
     let mut builds = BTreeMap::new();
     for (index, row) in rows.iter().enumerate() {
@@ -135,7 +138,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let rows: Vec<Value> = serde_json::from_slice(&bytes)?;
     verify(&rows)?;
     println!(
-        "80 native CPU cells and required GPU rows present. Review source reports, browser, Apple Speech and ranking evidence separately."
+        "{} native CPU cells and required GPU rows present. Review source reports, browser, Apple Speech and ranking evidence separately.",
+        rows.len()
     );
     Ok(())
 }
@@ -156,7 +160,7 @@ mod tests {
     #[test]
     fn rejects_pooled_counts_and_stale_or_failed_cells() {
         let mut rows = complete();
-        assert_eq!(rows.len(), 80);
+        assert_eq!(rows.len(), 22 * TARGETS.len());
         rows.reverse();
         assert_eq!(verify(&rows), Ok(()));
         let last = rows.pop().unwrap();

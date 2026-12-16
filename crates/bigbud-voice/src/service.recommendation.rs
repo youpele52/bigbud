@@ -20,7 +20,18 @@ pub(super) fn ranked_models(
         .map(|artifact| artifact.id)
         .filter(|id| *id != "speech-detector" && supports(id, normalized))
         .collect::<Vec<_>>();
-    candidates.sort_by_key(|id| (!found.contains_key(id), preference(id, normalized)));
+    candidates.sort_by_key(|id| {
+        let (_, languages, _, _) = discovery::model_description(id);
+        let regional = language.contains('-')
+            && languages
+                .iter()
+                .any(|tag| tag.eq_ignore_ascii_case(language));
+        (
+            !found.contains_key(id),
+            !regional,
+            preference(id, normalized),
+        )
+    });
     candidates
 }
 
@@ -38,6 +49,8 @@ fn supports(id: &str, language: &str) -> bool {
                 | "parakeet-ultra"
                 | "nemotron-3-5-asr"
                 | "granite-speech-5"
+                | "tok234-mini"
+                | "tok234"
         );
     }
     let (_, languages, _, _) = discovery::model_description(id);
@@ -46,6 +59,10 @@ fn supports(id: &str, language: &str) -> bool {
 
 fn preference(id: &str, language: &str) -> usize {
     match (language, id) {
+        ("pcm" | "ha" | "ig" | "yo", "tok234-mini") => 0,
+        ("pcm" | "ha" | "ig" | "yo", "tok234") => 1,
+        (_, "tok234-mini") => 21,
+        (_, "tok234") => 22,
         ("en", "parakeet-unified-english") => 0,
         ("en", "parakeet-v2") => 1,
         ("en", "parakeet-v3") => 2,
@@ -89,6 +106,23 @@ mod tests {
         assert_eq!(recommend("en-US", &empty), Some("parakeet-unified-english"));
         assert_eq!(recommend("he", &empty), Some("ivrit-whisper"));
         assert_eq!(recommend("nb-NO", &empty), Some("nb-whisper-medium"));
+    }
+
+    #[test]
+    fn prioritizes_tok234_for_nigerian_languages_only() {
+        let empty = HashMap::new();
+        for locale in ["en-NG", "EN-ng", "pcm", "pcm-NG", "ha", "ig-NG", "yo"] {
+            let ranked = super::ranked_models(locale, &empty);
+            assert!(ranked.starts_with(&["tok234-mini", "tok234"]), "{locale}");
+        }
+        for locale in ["en", "en-US", "auto"] {
+            assert!(super::ranked_models(locale, &empty).ends_with(&["tok234-mini", "tok234"]));
+        }
+        assert!(
+            !super::ranked_models("fr", &empty)
+                .iter()
+                .any(|id| id.starts_with("tok234"))
+        );
     }
 
     #[test]
