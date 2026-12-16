@@ -24,21 +24,20 @@ fn fake_proof(path: &str) -> InstallationProof {
 
 #[test]
 fn selected_probe_confirms_actual_path_and_file_without_running_it() {
-    let path_result = std::env::current_exe();
-    assert!(path_result.is_ok());
-    let Ok(path) = path_result else {
-        return;
-    };
+    let path = std::env::current_exe().expect("test executable path");
     let path_text = path.to_string_lossy().into_owned();
     assert_eq!(
         probe_selected_installation(&fake_proof(&path_text)),
-        Ok(path)
+        Ok(path.canonicalize().expect("canonical test executable path"))
     );
 }
 
 #[test]
 fn path_drift_fails_closed() {
-    let proof = fake_proof("/missing/selected-launcher");
+    let missing = std::env::current_exe()
+        .expect("test executable path")
+        .join("missing-launcher");
+    let proof = fake_proof(&missing.to_string_lossy());
     assert_eq!(
         probe_selected_installation(&proof),
         Err("selected launcher cannot be resolved")
