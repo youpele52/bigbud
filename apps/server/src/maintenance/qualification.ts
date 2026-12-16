@@ -42,16 +42,18 @@ export async function verifyReceipt(
   version: string,
 ) {
   const proof = await issue(request, discovery(prefix, provider, manager));
-  if (
-    proof.kind !== "installation_discovered" ||
-    proof.data.observed_version !== version ||
-    proof.data.pinned !== false ||
-    proof.data.package_id !== (manager === "npm" ? provider.package : provider.token) ||
-    proof.data.installer !== (manager === "npm" ? "global_npm" : "homebrew_cask") ||
-    proof.data.source !== (manager === "npm" ? "https://registry.npmjs.org/" : "homebrew/cask") ||
-    proof.data.prefix !== prefix
-  )
-    throw new Error("Selected installation, receipt, source or exact version did not match.");
+  if (proof.kind !== "installation_discovered")
+    throw new Error(`Native ${manager} discovery rejected the selected layout`);
+  if (proof.data.observed_version !== version) throw new Error("Installed version mismatch");
+  if (proof.data.package_id !== (manager === "npm" ? provider.package : provider.token))
+    throw new Error("Package identity mismatch");
+  if (proof.data.installer !== (manager === "npm" ? "global_npm" : "homebrew_cask"))
+    throw new Error("Installer identity mismatch");
+  if (proof.data.prefix !== prefix) throw new Error("Canonical prefix mismatch");
+  if (proof.data.pinned !== false)
+    throw new Error("Installation pinned or missing trusted source provenance");
+  if (proof.data.source !== (manager === "npm" ? "https://registry.npmjs.org/" : "homebrew/cask"))
+    throw new Error("Installer source mismatch");
   return {
     mode: "guest-receipt",
     tool: provider.bin,

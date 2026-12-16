@@ -66,7 +66,7 @@ jobs:
           BIGBUD_MAINTENANCE_NATIVE_TEST: "1"
         run: |
           set -euo pipefail
-          bun run --cwd apps/server vitest run src/delivery/store.test.ts src/delivery/dispatcher.integration.test.ts src/maintenance/operations.test.ts src/maintenance/reservation.test.ts src/maintenance/health.test.ts src/maintenance/Repair.integration.test.ts src/maintenance/qualification.hosted.test.ts src/remote-agent/remoteAgentAdmission.policyFence.test.ts
+          bun run --cwd apps/server vitest run src/delivery/store.test.ts src/delivery/dispatcher.integration.test.ts src/maintenance/operations.test.ts src/maintenance/reservation.test.ts src/maintenance/health.test.ts src/maintenance/Repair.integration.test.ts src/maintenance/qualification.hosted.test.ts src/maintenance/qualification.registry.test.ts src/remote-agent/remoteAgentAdmission.policyFence.test.ts
           bun run --cwd apps/desktop vitest run src/backend/maintenance.authority.test.ts src/backend/maintenance.evidence.test.ts src/backend/maintenance.outbox.test.ts src/updater/autoUpdater.quietInstall.test.ts src/updater/updateLaunchReceipt.test.ts
       - name: Verify the macOS sandbox and portable kit
         if: runner.os == 'macOS'
@@ -128,16 +128,19 @@ jobs:
         run: |
           set -euo pipefail
           case "$PROVIDER" in codex) token=codex ;; claude) token=claude-code ;; *) exit 1 ;; esac
-          test -z "$FROM_VERSION"
-          [[ "$TO_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test "$(brew --prefix)" = /opt/homebrew
-          test ! -e "/opt/homebrew/Caskroom/$token"
-          test ! -L "/opt/homebrew/bin/$PROVIDER"
-          if command -v "$PROVIDER" >/dev/null; then exit 1; fi
-          brew info --json=v2 --cask "$token" | node -e '
-            const { casks } = JSON.parse(require("node:fs").readFileSync(0,"utf8"));
-            const [item] = casks;
-            if (casks.length !== 1 || item.token !== process.argv[1] || item.tap !== "homebrew/cask" || item.version !== process.env.TO_VERSION || item.disabled || !/^[a-f0-9]{64}$/.test(item.sha256)) process.exit(1);' "$token"
+          fail() { echo "::error::$1"; exit 1; }
+          test -z "$FROM_VERSION" || fail "Cask tests require an empty starting version"
+          [[ "$TO_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Expected an exact cask version"
+          test "$(brew --prefix)" = /opt/homebrew || fail "Unexpected Homebrew prefix"
+          test ! -e "/opt/homebrew/Caskroom/$token" || fail "Runner already contains the selected cask"
+          test ! -L "/opt/homebrew/bin/$PROVIDER" || fail "Runner already contains a launcher symlink"
+          if command -v "$PROVIDER" >/dev/null; then fail "Provider already on runner PATH"; fi
+          export HOMEBREW_CACHE="$(mktemp -d "$RUNNER_TEMP/maintenance-brew.XXXXXXXX")"
+          brew info --json=v2 --cask "$token" > "$RUNNER_TEMP/cask-info.json" || fail "Homebrew cask metadata unavailable"
+          node --input-type=module -e '
+            import {validateCaskInfo} from "./target/hosted-check.mjs";
+            import {readFileSync} from "node:fs";
+            validateCaskInfo(process.env, JSON.parse(readFileSync(0,"utf8")));' < "$RUNNER_TEMP/cask-info.json"
           brew install --cask "$token"
       - name: Verify exact ownership and receipt changes
         run: |
