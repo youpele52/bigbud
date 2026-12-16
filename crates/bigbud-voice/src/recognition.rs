@@ -44,7 +44,7 @@ fn load_verified(
     if expected.is_some_and(|id| entry.id != id) {
         return Err(RecognitionError::Incompatible);
     }
-    if entry.is_detector() != detector {
+    if (entry.architecture == "silero_vad") != detector {
         return Err(RecognitionError::Incompatible);
     }
     let model = Model::load_with(

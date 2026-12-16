@@ -2,9 +2,6 @@ use bigbud_voice::recognition::{Detector, MAX_SAMPLES, Recognizer, SAMPLE_RATE};
 use std::{env, error::Error, fs::File, io::Read, path::Path, time::Instant};
 use transcribe_cpp::{Backend, BackendMask, CancelToken, RunOptions};
 
-#[cfg(feature = "onnx")]
-use bigbud_voice::{onnx::Decoder, packages};
-
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
 fn audio(path: &Path) -> Result<Vec<f32>> {
@@ -23,120 +20,8 @@ fn audio(path: &Path) -> Result<Vec<f32>> {
         .collect())
 }
 
-#[cfg(any(test, feature = "onnx"))]
-fn tail_matches(text: &str, required_tail: &str) -> bool {
-    text.split_whitespace().last().is_some_and(|tail| {
-        tail.trim_matches(|c: char| !c.is_alphanumeric())
-            .eq_ignore_ascii_case(required_tail)
-    })
-}
-
-#[cfg(any(test, feature = "onnx"))]
-fn package_result_valid(previews: usize, preview_tail: bool, final_tail: bool) -> bool {
-    previews >= 2 && preview_tail && final_tail
-}
-
-#[cfg(feature = "onnx")]
-fn qualify_package(args: &[std::ffi::OsString]) -> Result<()> {
-    let [id, directory, file, fixture @ ..] = args else {
-        return Err("Expected --package PACKAGE PACKAGE_DIR PCM16LE [LOCALE]".into());
-    };
-    let id = id.to_str().ok_or("Invalid package id")?;
-    let package = packages::find(id).ok_or("Unknown pinned package")?;
-    let locale = fixture
-        .first()
-        .and_then(|value| value.to_str())
-        .unwrap_or("en-NG");
-    if fixture.len() > 1 || !package.supports(locale) {
-        return Err("Unsupported package fixture language".into());
-    }
-    let pcm = audio(Path::new(file))?;
-    let decoder = Decoder::load(package, Path::new(directory))?;
-    let cancel = CancelToken::new();
-    let required_tail = match locale {
-        "en" | "en-NG" | "pcm" => "lost",
-        "ha" | "ig" | "yo" => return Err("No reviewed tail fixture for this language".into()),
-        _ => return Err("No reviewed tail fixture for this language".into()),
-    };
-    let mut stream = decoder.start(&cancel, true);
-    let mut previews = 0;
-    let mut previous = String::new();
-    let mut preview_tail_passed = false;
-    for frame in pcm.chunks(SAMPLE_RATE / 2) {
-        if let Some((stable, tentative)) = stream.feed(frame)? {
-            let preview = format!("{stable}{tentative}");
-            if !preview.trim().is_empty() && preview != previous {
-                previews += 1;
-                preview_tail_passed |= tail_matches(&preview, required_tail);
-            }
-            previous = preview;
-        }
-    }
-    let final_text = stream.finish()?;
-    let final_tail_passed = tail_matches(&final_text, required_tail);
-    let mut hidden = decoder.start(&cancel, false);
-    for frame in pcm.chunks(SAMPLE_RATE / 2) {
-        if hidden.feed(frame)?.is_some() {
-            return Err("Disabled previews emitted text".into());
-        }
-    }
-    if hidden.finish()? != final_text {
-        return Err("Preview preference changed the final transcript".into());
-    }
-    let mut silent = decoder.start(&cancel, true);
-    for _ in 0..12 {
-        if silent
-            .feed(&[0.0; SAMPLE_RATE / 2])?
-            .is_some_and(|(stable, tentative)| {
-                !stable.trim().is_empty() || !tentative.trim().is_empty()
-            })
-        {
-            return Err("Silence produced a preview".into());
-        }
-    }
-    if !silent.finish()?.is_empty() {
-        return Err("Silence produced a transcript".into());
-    }
-    let mut interrupted = decoder.start(&cancel, true);
-    let _preview = interrupted.feed(pcm.get(..pcm.len().min(SAMPLE_RATE)).ok_or("Missing PCM")?)?;
-    cancel.cancel();
-    if interrupted.finish().is_ok() {
-        return Err("Cancelled stream finalized".into());
-    }
-    let metadata = package.metadata(false, false);
-    let preview_mode = metadata
-        .get("previewMode")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or("unknown");
-    println!(
-        "package={} digest={} profile={} preview_mode={} previews={} preview_tail_passed={} final_tail_passed={}",
-        package.id,
-        package.digest(),
-        package.profile.contract(),
-        preview_mode,
-        previews,
-        preview_tail_passed,
-        final_tail_passed,
-    );
-    if !package_result_valid(previews, preview_tail_passed, final_tail_passed) {
-        return Err("Package preview count or final tail check failed".into());
-    }
-    Ok(())
-}
-
 fn main() -> Result<()> {
     let mut args = env::args_os().skip(1).peekable();
-    if args.peek().is_some_and(|arg| arg == "--package") {
-        args.next();
-        let package_args: Vec<_> = args.collect();
-        #[cfg(feature = "onnx")]
-        return qualify_package(&package_args);
-        #[cfg(not(feature = "onnx"))]
-        {
-            let _ = package_args;
-            return Err("Package qualification requires the onnx feature".into());
-        }
-    }
     let paced = args.next_if(|arg| arg == "--paced").is_some();
     let args: Vec<_> = args.collect();
     let [device, mode, weights, detector, file, fixture @ ..] = args.as_slice() else {
@@ -264,46 +149,4 @@ fn main() -> Result<()> {
         }
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{package_result_valid, tail_matches};
-    use bigbud_voice::packages::PACKAGES;
-
-    #[test]
-    fn pinned_package_profiles_have_contract_and_preview_labels() {
-        let identities = PACKAGES
-            .iter()
-            .map(|p| p.digest())
-            .collect::<std::collections::BTreeSet<_>>();
-        assert_eq!(identities.len(), PACKAGES.len());
-        let profiles: Vec<_> = PACKAGES
-            .iter()
-            .map(|package| {
-                (
-                    package.profile.contract(),
-                    package
-                        .metadata(false, false)
-                        .get("previewMode")
-                        .and_then(serde_json::Value::as_str)
-                        .unwrap()
-                        .to_owned(),
-                )
-            })
-            .collect();
-        assert!(profiles.contains(&(
-            "sherpa-onnx-2.0.4/online-rnnt-16k-80-greedy-pad2560-24000-tags-v1",
-            "streaming".to_owned()
-        )));
-        assert!(profiles.contains(&(
-            "sherpa-onnx-2.0.4/nemo-rnnt-16k-80-greedy-phrase12-preview4-tags-v1",
-            "windowed".to_owned()
-        )));
-        assert!(package_result_valid(2, true, true));
-        assert!(!package_result_valid(1, true, true));
-        assert!(!package_result_valid(2, false, true));
-        assert!(tail_matches("... not lost.", "lost"));
-        assert!(!tail_matches("... lost already", "lost"));
-    }
 }

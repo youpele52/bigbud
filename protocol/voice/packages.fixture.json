@@ -1,8 +1,0 @@
-{
-  "packageDigests": [
-    "73e3da3bbada99d86da0f45536c6c169e0e97c3b64349bf3919403541b9f29d1",
-    "c7a6a9a6658f39a2bf3af4feaac82d0f9c95358ce7b4cbe618f913f6cf1f49c1"
-  ],
-  "models": ["tok234-mini-int8", "tok234-large-int8"],
-  "capabilities": ["scan", "verify", "dictation", "cleanup", "hold-lease", "packages-v1"]
-}

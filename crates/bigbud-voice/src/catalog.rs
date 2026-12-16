@@ -1,14 +1,11 @@
 #[path = "catalog.discovery.rs"]
 pub mod discovery;
-#[path = "catalog.profile.rs"]
-mod profile;
-pub(crate) use profile::{HintProfile, LanguageRank, Metadata, Ranking, valid_language};
 
 use sha2::{Digest, Sha256};
 use std::io::{self, Read};
 use std::path::Path;
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct Artifact {
     pub id: &'static str,
     pub repository: &'static str,
@@ -18,17 +15,6 @@ pub struct Artifact {
     pub sha256: &'static str,
     pub architecture: &'static str,
     pub variant: &'static str,
-    pub(crate) metadata: Metadata,
-}
-
-impl Artifact {
-    pub fn engine_id(&self) -> &'static str {
-        self.metadata.engine_id
-    }
-
-    pub fn is_detector(&self) -> bool {
-        self.architecture == "silero_vad"
-    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -70,129 +56,6 @@ fn identify(
         .ok_or(VerificationError::Integrity)
 }
 
-pub(crate) fn reserved_device_name(stem: &str) -> bool {
-    let device = stem
-        .split('.')
-        .next()
-        .unwrap_or_default()
-        .to_ascii_uppercase();
-    matches!(
-        device.as_str(),
-        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
-    ) || (device.len() == 4
-        && (device.starts_with("COM") || device.starts_with("LPT"))
-        && device
-            .as_bytes()
-            .get(3)
-            .is_some_and(|byte| matches!(byte, b'1'..=b'9')))
-}
-
-fn valid_filename(filename: &str) -> bool {
-    let Some((stem, extension)) = filename.rsplit_once('.') else {
-        return false;
-    };
-    let mut bytes = filename.bytes();
-    let Some(first) = bytes.next() else {
-        return false;
-    };
-    if !(first.is_ascii_alphanumeric() || matches!(first, b'_' | b'-'))
-        || !bytes.all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.'))
-        || stem.len() < 2
-        || !matches!(extension, "gguf" | "bin")
-    {
-        return false;
-    }
-    !reserved_device_name(stem)
-}
-
-pub(crate) fn valid_repository(repository: &str) -> bool {
-    let mut parts = repository.split('/');
-    let Some(owner) = parts.next() else {
-        return false;
-    };
-    let Some(name) = parts.next() else {
-        return false;
-    };
-    !owner.is_empty()
-        && owner
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
-        && !name.is_empty()
-        && !matches!(name, "." | "..")
-        && name
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.'))
-        && parts.next().is_none()
-}
-
-pub fn validate_catalog(catalog: &[Artifact]) -> Result<(), String> {
-    let mut ids = std::collections::HashSet::new();
-    let mut digests = std::collections::HashSet::new();
-    let mut detectors = 0;
-    for artifact in catalog {
-        if artifact.id.is_empty()
-            || artifact.id.len() > 128
-            || !artifact
-                .id
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
-            || reserved_device_name(artifact.id)
-            || !ids.insert(artifact.id.to_ascii_lowercase())
-        {
-            return Err(format!("invalid or duplicate artifact id: {}", artifact.id));
-        }
-        if !valid_repository(artifact.repository)
-            || !valid_filename(artifact.filename)
-            || artifact.architecture.is_empty()
-            || artifact.variant.is_empty()
-        {
-            return Err(format!("invalid pin path for {}", artifact.id));
-        }
-        if artifact.revision.len() != 40
-            || !artifact
-                .revision
-                .bytes()
-                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-            || artifact.sha256.len() != 64
-            || !artifact
-                .sha256
-                .bytes()
-                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-            || artifact.bytes == 0
-            || artifact.bytes >= 4_000_000_000
-            || !digests.insert(artifact.sha256)
-        {
-            return Err(format!(
-                "invalid or duplicate content pin for {}",
-                artifact.id
-            ));
-        }
-        if artifact.is_detector() != (artifact.id == "speech-detector")
-            || (artifact.is_detector() && artifact.variant != "silero-vad-v6.2")
-        {
-            return Err(format!("invalid detector profile for {}", artifact.id));
-        }
-        if artifact.is_detector() {
-            detectors += 1;
-            if artifact.metadata.live
-                || !artifact.metadata.languages.is_empty()
-                || artifact.metadata.auto
-                || artifact.metadata.ranking.default != 10
-                || !artifact.metadata.ranking.regional.is_empty()
-            {
-                return Err(format!("invalid detector metadata for {}", artifact.id));
-            }
-        }
-        if !artifact.metadata.is_valid() {
-            return Err(format!("invalid metadata for {}", artifact.id));
-        }
-    }
-    if detectors != 1 {
-        return Err("catalogue must contain exactly one detector".to_owned());
-    }
-    Ok(())
-}
-
 pub fn verify(path: &Path) -> Result<&'static Artifact, VerificationError> {
     let file = std::fs::File::open(path)?;
     let metadata = file.metadata()?;
@@ -203,5 +66,79 @@ pub fn verify(path: &Path) -> Result<&'static Artifact, VerificationError> {
 }
 
 #[cfg(test)]
-#[path = "catalog.test.rs"]
-mod tests;
+mod tests {
+    use super::*;
+    use crate::artifacts::ARTIFACTS;
+    use std::collections::HashSet;
+
+    #[test]
+    fn catalog_has_unique_content_and_one_detector() {
+        let mut ids = HashSet::new();
+        let mut hashes = HashSet::new();
+        assert_eq!(
+            ARTIFACTS
+                .iter()
+                .filter(|a| a.id != "speech-detector")
+                .count(),
+            20
+        );
+        assert_eq!(
+            ARTIFACTS
+                .iter()
+                .filter(|a| a.architecture == "silero_vad")
+                .count(),
+            1
+        );
+        assert!(
+            ARTIFACTS.iter().any(|entry| {
+                entry.id == "speech-detector" && entry.variant == "silero-vad-v6.2"
+            })
+        );
+        for entry in ARTIFACTS {
+            assert!(ids.insert(entry.id));
+            assert!(hashes.insert(entry.sha256));
+            assert_eq!(entry.sha256.len(), 64);
+            assert_eq!(entry.revision.len(), 40);
+            assert!(
+                entry
+                    .sha256
+                    .bytes()
+                    .chain(entry.revision.bytes())
+                    .all(|b| b.is_ascii_hexdigit())
+            );
+            assert!(!entry.filename.contains(['/', '\\']));
+        }
+    }
+
+    #[test]
+    fn identical_names_and_lengths_do_not_imply_identical_weights() {
+        let fixture = |id, sha256| Artifact {
+            id,
+            repository: "test/test",
+            revision: "fixture",
+            filename: "ggml-model-q5_0.bin",
+            bytes: 3,
+            sha256,
+            architecture: "whisper",
+            variant: "whisper-medium",
+        };
+        let entries = [
+            fixture("first", "invalid"),
+            fixture(
+                "second",
+                "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            ),
+        ];
+        assert!(matches!(identify(&b"abc"[..],3,&entries),Ok(a) if a.id=="second"));
+        for input in ["ab", "abd", "abcd"] {
+            assert!(matches!(
+                identify(input.as_bytes(), 3, &entries),
+                Err(VerificationError::Integrity)
+            ));
+        }
+        assert!(matches!(
+            identify(&b""[..], 0, &entries),
+            Err(VerificationError::Unsupported)
+        ));
+    }
+}

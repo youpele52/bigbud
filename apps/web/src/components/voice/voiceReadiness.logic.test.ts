@@ -58,18 +58,6 @@ function state(overrides: Partial<VoiceState> = {}): VoiceState {
 }
 
 describe("voice start readiness", () => {
-  it("keeps an installed runtime-dependent model unavailable until its runtime is installed", () => {
-    const runtimeMissing = state();
-    runtimeMissing.models[0]!.runtimeRequired = true;
-    runtimeMissing.runtime = { version: "1.2.3", bytes: 1, installed: false };
-
-    expect(voiceSetupReason(runtimeMissing)).toBe("runtime-not-installed");
-    expect(setupStepForReason(voiceSetupReason(runtimeMissing))).toBe("models");
-
-    runtimeMissing.runtime.installed = true;
-    expect(voiceSetupReason(runtimeMissing)).toBeNull();
-  });
-
   it("routes an installed selected model with a missing detector to model repair", () => {
     const incomplete = state({
       models: state().models.filter((model) => model.id !== "speech-detector"),

@@ -1,17 +1,14 @@
 import { freemem, totalmem } from "node:os";
-import { availablePackageMemory } from "./packageMemory";
 import { mkdir, statfs } from "node:fs/promises";
-import { download, downloadPackage, isArtifact, type Artifact } from "./download";
-import { isPackageModel, publicModel, type PackageModel } from "./packageModel";
-import type { VoicePackages } from "./packages";
+import { download, isArtifact, type Artifact } from "./download";
 import { appleSpeech } from "./apple";
-import { downloadReserve, fitsStorage, voiceStorage } from "./storage";
+import { fitsStorage, voiceStorage } from "./storage";
 import type { VoiceState } from "@bigbud/contracts/voice";
 import type { VoiceWorker } from "./worker";
 import type { VoiceSettings } from "./preferences";
 
 export class VoiceLibrary {
-  private artifacts: (Artifact | PackageModel)[] = [];
+  private artifacts: Artifact[] = [];
   private job: AbortController | null = null;
   private verification: {
     model: string;
@@ -30,7 +27,6 @@ export class VoiceLibrary {
     private worker: VoiceWorker,
     private publish: () => void,
     private appleBinary: string,
-    private packages?: VoicePackages,
   ) {}
   private ranked: string[] = [];
   private measured: string | null = null;
@@ -40,26 +36,15 @@ export class VoiceLibrary {
     const installedApple = models.find((a) => a.id === "apple-speech" && a.installed);
     const candidates = this.ranked.flatMap((id) => models.filter((a) => a.id === id));
     if (installedApple) candidates.push(installedApple);
-    const free = this.packages?.memoryBudget ?? freemem();
     const eligible = candidates.filter(
-      (a) =>
-        (!a.minFreeRam || a.minFreeRam <= free) &&
-        a.compatible !== false &&
-        detector &&
-        storage &&
-        fitsStorage([a, detector], storage),
+      (a) => a.compatible !== false && detector && storage && fitsStorage([a, detector], storage),
     );
-    const ready = eligible.filter(
-      (a) => a.installed && (!a.runtimeRequired || this.state.runtime?.installed),
-    );
-    const selected = ready.find((a) => a.id === preferences.model);
+    const selected = eligible.find((a) => a.installed && a.id === preferences.model);
     const measured = eligible.find((a) => a.id === this.measured);
-    const local = ready[0];
+    const local = eligible.find((a) => a.installed);
     const liveMatch =
       preferences.preferLive && !measured
-        ? (local ? ready : eligible).find(
-            (a) => a.live && (!a.runtimeRequired || a.regional || a.id === preferences.model),
-          )
+        ? eligible.find((a) => a.live && (!local || a.installed))
         : undefined;
     const first =
       selected ??
@@ -114,10 +99,7 @@ export class VoiceLibrary {
     }, 120_000);
     try {
       await mkdir(this.root, { recursive: true, mode: 0o700 });
-      const [disk] = await Promise.all([
-        statfs(this.root).catch(() => null),
-        this.packages?.refresh(),
-      ]);
+      const disk = await statfs(this.root).catch(() => null);
       if (!this.state.scanning || generation !== this.scanGeneration) return;
       await this.worker.send({
         type: "scan",
@@ -147,15 +129,7 @@ export class VoiceLibrary {
     }
     if (
       !Array.isArray(models) ||
-      !models.every(
-        (entry): entry is Artifact | PackageModel =>
-          entry &&
-          typeof entry === "object" &&
-          ("files" in entry
-            ? isPackageModel(entry, this.packages?.digests ?? [])
-            : isArtifact(entry)),
-      ) ||
-      new Set(models.map((row) => row.id)).size !== models.length ||
+      !models.every(isArtifact) ||
       !Array.isArray(ranked) ||
       ranked.length > models.length ||
       !ranked.every((id) => typeof id === "string" && models.some((model) => model.id === id))
@@ -164,7 +138,21 @@ export class VoiceLibrary {
     clearTimeout(this.scanTimer);
     this.state.scanning = false;
     this.artifacts = models;
-    this.state.models = this.artifacts.map((model) => publicModel(model, ranked));
+    this.state.models = models.map(
+      ({ id, name, bytes, languages, live, installed, external, license, repository, sha256 }) => ({
+        id,
+        sha256,
+        name,
+        bytes,
+        languages,
+        live,
+        compatible: id === "speech-detector" || ranked.includes(id),
+        installed,
+        external,
+        license,
+        repository: `https://huggingface.co/${repository}`,
+      }),
+    );
     this.measured = typeof measured === "string" && ranked.includes(measured) ? measured : null;
     this.ranked = ranked;
     this.recommend();
@@ -252,56 +240,6 @@ export class VoiceLibrary {
       clearTimeout(timeout);
     }
   }
-  async changeRuntime(install: boolean) {
-    const packages = this.packages;
-    const release = packages?.runtime.release;
-    if (
-      !packages ||
-      !release ||
-      this.closed ||
-      this.job ||
-      this.state.scanning ||
-      this.state.status !== "idle"
-    )
-      throw new Error("Voice runtime unavailable or busy.");
-    if (
-      !install &&
-      this.state.models.some((m) => m.runtimeRequired && m.id === this.state.preferences.model)
-    )
-      throw new Error("Choose a different model first.");
-    const job = new AbortController();
-    this.job = job;
-    const progress = (received: number) => {
-      if (job.signal.aborted || this.closed) return;
-      this.state.download = {
-        model: "voice-runtime",
-        component: "runtime",
-        received,
-        total: release.bytes,
-        stage: received === release.bytes ? "verifying" : "downloading",
-      };
-      this.publish();
-    };
-    progress(0);
-    const timer = setTimeout(() => job.abort(new Error("Voice runtime timed out.")), 10 * 60_000);
-    try {
-      await packages.stop();
-      job.signal.throwIfAborted();
-      if (install) {
-        const disk = await statfs(this.root);
-        if (disk.bavail * disk.bsize < release.bytes + downloadReserve)
-          throw new Error("Insufficient space for voice runtime");
-        await packages.runtime.install(job.signal, progress);
-      } else await packages.runtime.remove();
-    } catch (error) {
-      if (job.signal.reason?.name !== "AbortError") throw error;
-    } finally {
-      clearTimeout(timer);
-      this.job = null;
-      this.state.download = null;
-      if (!this.closed) await this.scan();
-    }
-  }
   async install(id: string) {
     if (this.closed) throw new Error("Voice library is closed.");
     if (this.state.status !== "idle")
@@ -311,8 +249,6 @@ export class VoiceLibrary {
     const model = this.artifacts.find((a) => a.id === (apple ? "speech-detector" : id));
     const detector = this.artifacts.find((a) => a.id === "speech-detector");
     if (!model || !detector) throw new Error("Rescan the voice library before downloading.");
-    if ("files" in model && (!this.packages || !this.state.runtime?.installed))
-      throw new Error("Install the voice runtime first.");
     const job = new AbortController();
     this.job = job;
     this.state.error = null;
@@ -324,39 +260,14 @@ export class VoiceLibrary {
     };
     this.publish();
     try {
-      if ("files" in model && (await availablePackageMemory()) < model.minFreeRam) {
-        const reason = new Error("Free more memory before installing this model.");
-        reason.name = "InsufficientMemory";
-        throw reason;
-      }
-      job.signal.throwIfAborted();
-      const artifacts = [...new Set([detector, model])].map((a) =>
-        "files" in a ? Object.assign({}, a, { runtimeRequired: true }) : a,
-      );
+      const artifacts = [...new Set([detector, model])];
       const storage = await voiceStorage(this.root, this.settings, artifacts);
       job.signal.throwIfAborted();
       if (!fitsStorage(artifacts, storage))
         throw new Error("Insufficient space for voice downloads");
       for (const a of artifacts) {
         job.signal.throwIfAborted();
-        if (a.installed) continue;
-        if ("files" in a) {
-          const packages = this.packages;
-          if (!packages) throw new Error("Voice runtime unavailable");
-          const signal = AbortSignal.any([job.signal, AbortSignal.timeout(60 * 60_000)]);
-          await downloadPackage(this.root, a, packages.digests, signal, (received, component) => {
-            if (this.closed || signal.aborted || this.job !== job) return;
-            this.state.download = {
-              model: id,
-              received,
-              component,
-              total: a.bytes,
-              stage: received === a.bytes ? "verifying" : "downloading",
-            };
-            this.publish();
-          });
-          await packages.verify(a, signal);
-        } else await this.installOne(a, job.signal);
+        if (!a.installed) await this.installOne(a, job.signal);
       }
       if (apple) {
         this.state.download = { model: id, received: 0, total: 0, stage: "downloading" };
@@ -373,11 +284,9 @@ export class VoiceLibrary {
     } catch (error) {
       if (!job.signal.aborted || job.signal.reason?.name !== "AbortError") {
         const message =
-          error instanceof Error && error.name === "InsufficientMemory"
-            ? error.message
-            : job.signal.reason?.name === "TimeoutError"
-              ? String(job.signal.reason.message)
-              : "Model download or verification failed. Check connectivity and free space, then retry.";
+          job.signal.reason?.name === "TimeoutError"
+            ? String(job.signal.reason.message)
+            : "Model download or verification failed. Check connectivity and free space, then retry.";
         this.state.error = message;
         throw new Error(message, { cause: error });
       }

@@ -5,11 +5,7 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
-[features]
-onnx = ["dep:sherpa-onnx"]
-
 [dependencies]
-sherpa-onnx = { version = "=2.0.4", default-features = false, features = ["static"], optional = true }
 cpal = { version = "=0.18.2", default-features = false }
 global-hotkey = "=0.11.0"
 prost.workspace = true
@@ -24,7 +20,7 @@ objc2-avf-audio = { version = "=0.3.2", default-features = false, features = ["A
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSDate", "NSRunLoop", "NSString"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-windows = { version = "=0.62.2", default-features = false, features = ["Foundation", "Media", "Media_Core", "Media_Playback", "Media_SpeechSynthesis", "Storage_Streams", "Win32_System_WinRT", "Win32_Storage_FileSystem"] }
+windows = { version = "=0.62.2", default-features = false, features = ["Foundation", "Media", "Media_Core", "Media_Playback", "Media_SpeechSynthesis", "Storage_Streams", "Win32_System_WinRT"] }
 
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
 transcribe-cpp = { version = "=0.6.0", default-features = false, features = ["metal"] }

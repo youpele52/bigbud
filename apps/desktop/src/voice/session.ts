@@ -1,9 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { availablePackageMemory } from "./packageMemory";
 import { BrowserWindow, Notification, systemPreferences, type WebContents } from "electron";
 import type { VoiceState, VoiceEvent } from "@bigbud/contracts/voice";
 import type { VoiceWorker } from "./worker";
-import type { VoicePackages } from "./packages";
 import type { VoiceCleanup } from "./cleanup";
 import { Indicator, offerCopy } from "./indicator";
 import { captureTarget } from "./target";
@@ -20,7 +18,6 @@ export interface KeyboardGesture {
 interface Session {
   id: string;
   owner: WebContents | null;
-  worker: VoiceWorker;
   indicator?: Indicator;
   target?: ReturnType<typeof captureTarget>;
   preview: boolean;
@@ -45,7 +42,6 @@ export class VoiceSessions {
     private setup: () => void,
     private cleanup?: VoiceCleanup,
     private silencePlayback?: () => Promise<void>,
-    private packages?: VoicePackages,
   ) {}
   useOriginal(owner: WebContents, id: string) {
     if (this.active?.owner === owner && this.active.id === id) this.cleanup?.original();
@@ -53,7 +49,7 @@ export class VoiceSessions {
   private arm(ms: number) {
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
-      if (this.active?.worker === this.worker) this.worker.close();
+      this.worker.close();
       this.state.models = [];
       this.fail("Voice session timed out. Reopen setup to rescan installed models.");
     }, ms);
@@ -107,10 +103,6 @@ export class VoiceSessions {
       systemPreferences.getMediaAccessStatus("microphone") !== "granted"
     )
       throw new Error("Allow microphone access in Voice settings.");
-    const pack = this.state.models.find((model) => model.id === p.model && model.runtimeRequired);
-    if (pack && (!this.packages || !this.state.runtime?.installed))
-      throw new Error("Install the voice runtime first.");
-    const pending = new AbortController();
     const preview = owner
       ? practice || (compact ? p.previewFloaty : p.previewMain)
       : p.previewExternal;
@@ -120,13 +112,10 @@ export class VoiceSessions {
     const session: Session = {
       owner,
       id,
-      worker: this.worker,
       ...(gesture ? { gesture } : {}),
-      grant: practice || pack || p.language !== "en" ? null : (this.cleanup?.grant(!owner) ?? null),
+      grant: practice || p.language !== "en" ? null : (this.cleanup?.grant(!owner) ?? null),
       preview,
       release: () => {
-        pending.abort();
-        if (pack) void this.packages?.stop().catch(() => {});
         owner?.off("destroyed", cancel);
         owner?.off("did-navigate", cancel);
         owner?.off("render-process-gone", cancel);
@@ -167,22 +156,8 @@ export class VoiceSessions {
       }
       if (this.active !== session) return;
       this.escape(true);
-      if (pack && this.packages) {
-        session.worker = await this.packages.prepare(
-          pack,
-          pending.signal,
-          (e) => this.handle(e),
-          (message) => {
-            if (this.active === session) this.fail(message);
-          },
-        );
-        if (this.active !== session) return;
-        if (gesture && !gesture.valid()) return this.cancel();
-      }
-      const freeRam = pack ? await availablePackageMemory() : undefined;
-      if (this.active !== session) return;
       const current = () => this.active === session && (!gesture || gesture.valid());
-      await session.worker.send(
+      await this.worker.send(
         {
           ...(gesture?.hold ? { holdId: gesture.token } : {}),
           type: "start",
@@ -190,8 +165,7 @@ export class VoiceSessions {
           model: p.model,
           language: p.language,
           device: p.device,
-          ...(pack ? { freeRam } : {}),
-          cleanup: !practice && !pack && p.cleanup === "local",
+          cleanup: !practice && p.cleanup === "local",
           live: preview,
         },
         current,
@@ -254,7 +228,7 @@ export class VoiceSessions {
     s.indicator?.update("Processing…");
     this.arm(60_000);
     this.publish();
-    void s.worker
+    void this.worker
       .send({ type: "stop", id: s.id, ...(s.gesture?.hold ? { holdId: s.gesture.token } : {}) })
       .catch(() => {
         if (this.active === s) this.fail("Voice could not finish.");
@@ -267,8 +241,8 @@ export class VoiceSessions {
     if (!s) return;
     if (s.owner) sendVoice(s.owner, { type: "cancelled", id: s.id });
     this.clear();
-    if (s.submitted && s.worker === this.worker)
-      void s.worker
+    if (s.submitted)
+      void this.worker
         .send({ type: "cancel", id: s.id, ...(s.gesture?.hold ? { holdId: s.gesture.token } : {}) })
         .catch(() => this.worker.close());
   }
@@ -297,7 +271,7 @@ export class VoiceSessions {
           gesture.valid() &&
           this.state.status !== "finalizing";
         if (valid())
-          void s.worker
+          void this.worker
             .send({ type: "hold-renew", id, holdId: gesture.token, challenge }, valid)
             .catch(() => {
               if (valid()) this.cancel();

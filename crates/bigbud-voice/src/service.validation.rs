@@ -1,10 +1,7 @@
 use super::CommandError;
-use super::{FoundArtifact, discovery, write_event};
 use crate::artifacts::ARTIFACTS;
 use crate::catalog::Artifact;
 use serde_json::Value;
-use serde_json::json;
-use std::fs;
 
 pub(super) fn verify_download(
     path: &std::path::Path,
@@ -13,7 +10,7 @@ pub(super) fn verify_download(
     use crate::catalog::VerificationError;
     use crate::recognition::{Detector, RecognitionError, Recognizer, cache};
     let stamp = cache::identity(path).ok_or(CommandError::Storage)?;
-    let result = if artifact.is_detector() {
+    let result = if artifact.id == "speech-detector" {
         Detector::load(path).map(drop)
     } else {
         cache::release();
@@ -104,79 +101,12 @@ pub(super) fn optional_string(
     }
 }
 
-impl super::Service {
-    pub(super) fn verify_model(&mut self, value: &Value) -> Result<(), CommandError> {
-        self.reap_finished();
-        if self.state.active.is_some() {
-            return Err(CommandError::Busy);
-        }
-        let root = self.root()?.to_path_buf();
-        let id = string_field(value, "model", 128)?;
-        let artifact = find_artifact(&id).ok_or(CommandError::UnknownModel)?;
-        let partial = discovery::partial_path(&root, artifact);
-        let metadata =
-            fs::symlink_metadata(&partial).map_err(|_| CommandError::ModelUnavailable)?;
-        if !metadata.is_file() || metadata.file_type().is_symlink() {
-            return Err(CommandError::ModelUnavailable);
-        }
-        verify_download(&partial, artifact)?;
-        let target = discovery::model_path(&root, artifact);
-        promote_verified(&partial, &target, artifact)?;
-        self.state.found.insert(
-            artifact.id,
-            FoundArtifact {
-                artifact,
-                path: target,
-                external: false,
-            },
-        );
-        write_event(&self.output, json!({"type":"verified","model":id}));
-        Ok(())
-    }
-
-    pub(super) fn remove_model(&mut self, value: &Value) -> Result<(), CommandError> {
-        self.reap_finished();
-        let root = self.root()?.to_path_buf();
-        let id = string_field(value, "model", 128)?;
-        let artifact = find_artifact(&id).ok_or(CommandError::UnknownModel)?;
-        if self
-            .state
-            .active
-            .as_ref()
-            .is_some_and(|active| active.model == id || artifact.is_detector())
-        {
-            return Err(CommandError::ModelInUse);
-        }
-        if self
-            .state
-            .found
-            .get(artifact.id)
-            .is_some_and(|found| found.external)
-        {
-            return Err(CommandError::ExternalModel);
-        }
-        let path = discovery::model_path(&root, artifact);
-        match fs::symlink_metadata(&path) {
-            Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
-                fs::remove_file(&path).map_err(|_| CommandError::Storage)?;
-            }
-            Ok(_) => return Err(CommandError::Storage),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(_) => return Err(CommandError::Storage),
-        }
-        let partial = discovery::partial_path(&root, artifact);
-        match fs::symlink_metadata(&partial) {
-            Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
-                fs::remove_file(&partial).map_err(|_| CommandError::Storage)?;
-            }
-            Ok(_) => return Err(CommandError::Storage),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(_) => return Err(CommandError::Storage),
-        }
-        self.state.found.remove(artifact.id);
-        write_event(&self.output, json!({"type":"removed","model":id}));
-        Ok(())
-    }
+pub(super) fn valid_language(language: &str) -> bool {
+    language.eq_ignore_ascii_case("auto")
+        || (language.len() <= 32
+            && language
+                .bytes()
+                .all(|byte| byte.is_ascii_alphabetic() || byte == b'-'))
 }
 
 #[cfg(test)]

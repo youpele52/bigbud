@@ -8,7 +8,6 @@ export type VoiceSetupReason =
   | "model-not-selected"
   | "model-unavailable"
   | "model-not-installed"
-  | "runtime-not-installed"
   | "detector-not-installed"
   | "microphone-denied";
 
@@ -21,7 +20,6 @@ export function voiceSetupReason(state: VoiceState | null): VoiceSetupReason | n
   const model = state.models.find((entry) => entry.id === modelId);
   if (model?.compatible === false) return "model-unavailable";
   if (!model || !model.installed) return "model-not-installed";
-  if (model.runtimeRequired && !state.runtime?.installed) return "runtime-not-installed";
   if (!state.models.some((entry) => entry.id === "speech-detector" && entry.installed)) {
     return "detector-not-installed";
   }
@@ -34,7 +32,6 @@ export function setupStepForReason(reason: VoiceSetupReason | null) {
   if (
     reason === "model-not-selected" ||
     reason === "model-not-installed" ||
-    reason === "runtime-not-installed" ||
     reason === "model-unavailable" ||
     reason === "detector-not-installed" ||
     reason === "state-unavailable"

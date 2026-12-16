@@ -15,9 +15,6 @@ import { registerVoiceIpc, voiceRoles } from "./ipc";
 import { initialState, validId, VoiceSettings } from "./preferences";
 import { createVoiceConfigurator } from "./desktop.configure";
 import { VoiceWorker } from "./worker";
-import { VoiceRuntimePack } from "./runtimePack";
-import { VoicePackages } from "./packages";
-import { randomUUID } from "node:crypto";
 import { TtsWorker } from "./ttsWorker";
 import { VoiceReadback, isReadbackCommand } from "./readback";
 import { observeVoiceWindows } from "./desktop.events";
@@ -101,20 +98,11 @@ export function registerVoice(
   }
   const binary = join(bin, process.platform === "win32" ? "bigbud-voice.exe" : "bigbud-voice");
   const playback = new VoiceReadback(state, settings, new TtsWorker(binary, root), publish);
-  const runtime = new VoiceRuntimePack(directory);
-  const packages = new VoicePackages(root, settings, state, runtime);
-  const worker = new VoiceWorker(
-    binary,
-    root,
-    receive,
-    (message) => {
-      state.models = [];
-      library.fail(message);
-      sessions.fail(message);
-    },
-    "audio",
-    runtime.release ? { digests: packages.digests, runtime: false } : undefined,
-  );
+  const worker = new VoiceWorker(binary, root, receive, (message) => {
+    state.models = [];
+    library.fail(message);
+    sessions.fail(message);
+  });
   const library = new VoiceLibrary(
     root,
     settings,
@@ -122,7 +110,6 @@ export function registerVoice(
     worker,
     publish,
     join(bin, "bigbud-voice-speech"),
-    packages,
   );
   const controls = new VoiceControls(
     icon,
@@ -147,7 +134,6 @@ export function registerVoice(
     setup,
     cleanup,
     () => playback.stop(),
-    packages,
   );
   const gestures = new ShortcutGestures(state, sessions, setup);
   const shortcuts = new ShortcutCoordinator(
@@ -286,9 +272,6 @@ export function registerVoice(
         worker.unload();
         return library.scan();
       }
-      case "install-runtime":
-      case "remove-runtime":
-        return library.changeRuntime(cmd.type === "install-runtime");
       case "install":
         return library.install(cmd.model);
       case "cancelDownload":
@@ -303,24 +286,6 @@ export function registerVoice(
           cmd.model === "speech-detector"
         )
           throw new Error("This model is external, shared or in use.");
-        const model = state.models.find((a) => a.id === cmd.model);
-        if (model?.runtimeRequired) {
-          if (state.scanning) throw new Error("Wait for voice discovery to finish.");
-          await packages.stop();
-          if (
-            state.status !== "idle" ||
-            state.download ||
-            state.preferences.model === model.id ||
-            !current()
-          )
-            throw new Error("Voice library changed");
-          return worker.send({
-            type: "remove-package",
-            model: model.id,
-            digest: model.sha256,
-            job: randomUUID(),
-          });
-        }
         return worker.send({ type: "remove", model: cmd.model });
       }
       default:
@@ -377,7 +342,6 @@ export function registerVoice(
       shortcuts.close();
       sessions.cancel();
       library.close();
-      packages.close();
       worker.close();
       controls.close();
     },

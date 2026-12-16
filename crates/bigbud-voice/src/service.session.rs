@@ -237,14 +237,14 @@ fn record(
         language: hint,
         ..RunOptions::default()
     };
-    let mut live = if !stop_requested.load(Ordering::Acquire) {
-        recognizer.preview(&run_options, cancel, want_live)
+    let mut live = if want_live && !stop_requested.load(Ordering::Acquire) {
+        recognizer.preview(&run_options, cancel)
     } else {
         None
     };
     write_event(
         output,
-        json!({"type":"listening","id":id,"live":want_live && live.is_some()}),
+        json!({"type":"listening","id":id,"live":live.is_some()}),
     );
     let mut audio = Vec::with_capacity(recognition::SAMPLE_RATE * 30);
     let mut pending = Vec::with_capacity(CHUNK_SAMPLES);
@@ -295,7 +295,7 @@ fn record(
                         write_event(
                             output,
                             json!({
-                                "type":"partial","id":id,"stable":snapshot.0,"tentative":snapshot.1,
+                                "type":"partial","id":id,"stable":snapshot.committed,"tentative":snapshot.tentative,
                             }),
                         );
                     }

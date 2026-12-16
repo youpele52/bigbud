@@ -6,8 +6,6 @@ mod engine;
 mod hold;
 #[path = "service.lease.rs"]
 mod lease;
-#[path = "service.packages.rs"]
-mod packs;
 #[path = "service.recommendation.rs"]
 mod recommendation;
 #[path = "service.session.rs"]
@@ -17,9 +15,8 @@ mod stdio;
 #[path = "service.validation.rs"]
 mod validation;
 
-use crate::catalog::valid_language;
 use recommendation::ranked_models;
-use validation::{find_artifact, optional_string, string_field};
+use validation::{find_artifact, optional_string, string_field, valid_language};
 
 use crate::artifacts::ARTIFACTS;
 use crate::catalog::Artifact;
@@ -44,7 +41,6 @@ struct ActiveSession {
 }
 
 struct State {
-    packs: packs::Catalog,
     root: Option<PathBuf>,
     found: std::collections::HashMap<&'static str, FoundArtifact>,
     active: Option<ActiveSession>,
@@ -77,8 +73,6 @@ enum CommandError {
     ExternalModel,
     #[error("voice storage operation failed")]
     Storage,
-    #[error("Not enough memory available for this speech model.")]
-    LowMemory,
 }
 
 impl Service {
@@ -86,7 +80,6 @@ impl Service {
         Self {
             output,
             state: State {
-                packs: packs::Catalog::default(),
                 root: None,
                 found: std::collections::HashMap::new(),
                 active: None,
@@ -133,8 +126,6 @@ impl Service {
             "hold-renew" => hold::renew(self, &value),
             "stop" => hold::control(self, &value, false),
             "cancel" => hold::control(self, &value, true),
-            "verify-package" => self.package_command(&value, true),
-            "remove-package" => self.package_command(&value, false),
             "verify" => self.verify_model(&value),
             "remove" => self.remove_model(&value),
             _ => Err(CommandError::InvalidCommand),
@@ -161,9 +152,11 @@ impl Service {
         {
             return Err(CommandError::Storage);
         }
-        self.state.packs = packs::Catalog::negotiate(value)?;
         self.state.root = Some(root);
-        write_event(&self.output, self.state.packs.ready());
+        write_event(
+            &self.output,
+            json!({"type":"ready","version":1,"maxBytes":crate::protocol::MAX_FRAME_BYTES,"capabilities":["scan","verify","dictation","cleanup","hold-lease"]}),
+        );
         Ok(())
     }
 
@@ -188,9 +181,7 @@ impl Service {
                     .ok_or(CommandError::InvalidCommand)
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let package_only = value.get("packageOnly").and_then(Value::as_bool) == Some(true);
-        self.state.found = discovery::scan_for(root, &approved, package_only)
-            .map_err(|_| CommandError::Storage)?;
+        self.state.found = discovery::scan(root, &approved).map_err(|_| CommandError::Storage)?;
         if let Some(ignored) = value.get("forgotten").and_then(Value::as_array) {
             self.state.found.retain(|id, item| {
                 !item.external
@@ -200,21 +191,12 @@ impl Service {
                         .any(|v| v.as_str() == Some(*id))
             });
         }
-        let mut models = ARTIFACTS
+        let models = ARTIFACTS
             .iter()
-            .filter(|artifact| !package_only || artifact.is_detector())
             .map(|artifact| discovery::metadata(artifact, self.state.found.get(artifact.id)))
             .collect::<Vec<_>>();
-        let mut ranked = if package_only {
-            Vec::new()
-        } else {
-            ranked_models(&language, &self.state.found)
-        };
-        let root = self.root()?.to_owned();
-        self.state
-            .packs
-            .scan(&root, &approved, value, &language, &mut models, &mut ranked);
-        let measured = benchmarks::winner(value, &root, &ranked, &self.state.found);
+        let ranked = ranked_models(&language, &self.state.found);
+        let measured = benchmarks::winner(value, self.root()?, &ranked, &self.state.found);
         write_event(
             &self.output,
             json!({"type":"catalog","models":models,"language":language,"ranked":ranked,"measured":measured,"recommended":ranked.first()}),
@@ -239,9 +221,6 @@ impl Service {
             return Err(CommandError::InvalidCommand);
         }
         let model_id = string_field(value, "model", 128)?;
-        if let Some(package) = crate::packages::find(&model_id) {
-            packs::check_memory(value, package)?;
-        }
         let model_path = engine::Source::resolve(self, &root, &model_id)?;
         let detector = find_artifact("speech-detector").ok_or(CommandError::UnknownModel)?;
         let detector_path = self.artifact_path(&root, detector)?;
@@ -250,7 +229,6 @@ impl Service {
             return Err(CommandError::InvalidCommand);
         }
         if model_id != "apple-speech"
-            && !self.state.packs.supports(&model_id, &language)
             && !ranked_models(&language, &self.state.found).contains(&model_id.as_str())
         {
             return Err(CommandError::ModelUnavailable);
@@ -263,11 +241,10 @@ impl Service {
         {
             return Err(CommandError::InvalidCommand);
         }
-        let cleanup = !self.state.packs.supports(&model_id, &language)
-            && value
-                .get("cleanup")
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
+        let cleanup = value
+            .get("cleanup")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         let live = value.get("live").and_then(Value::as_bool).unwrap_or(false);
         let cancel = CancelToken::new();
         let lease = hold_id
@@ -293,6 +270,79 @@ impl Service {
             hold_id,
             lease,
         });
+        Ok(())
+    }
+
+    fn verify_model(&mut self, value: &Value) -> Result<(), CommandError> {
+        self.reap_finished();
+        if self.state.active.is_some() {
+            return Err(CommandError::Busy);
+        }
+        let root = self.root()?.to_path_buf();
+        let id = string_field(value, "model", 128)?;
+        let artifact = find_artifact(&id).ok_or(CommandError::UnknownModel)?;
+        let partial = discovery::partial_path(&root, artifact);
+        let metadata =
+            fs::symlink_metadata(&partial).map_err(|_| CommandError::ModelUnavailable)?;
+        if !metadata.is_file() || metadata.file_type().is_symlink() {
+            return Err(CommandError::ModelUnavailable);
+        }
+        validation::verify_download(&partial, artifact)?;
+        let target = discovery::model_path(&root, artifact);
+        validation::promote_verified(&partial, &target, artifact)?;
+        self.state.found.insert(
+            artifact.id,
+            FoundArtifact {
+                artifact,
+                path: target,
+                external: false,
+            },
+        );
+        write_event(&self.output, json!({"type":"verified","model":id}));
+        Ok(())
+    }
+
+    fn remove_model(&mut self, value: &Value) -> Result<(), CommandError> {
+        self.reap_finished();
+        let root = self.root()?.to_path_buf();
+        let id = string_field(value, "model", 128)?;
+        let artifact = find_artifact(&id).ok_or(CommandError::UnknownModel)?;
+        if self
+            .state
+            .active
+            .as_ref()
+            .is_some_and(|active| active.model == id || id == "speech-detector")
+        {
+            return Err(CommandError::ModelInUse);
+        }
+        if self
+            .state
+            .found
+            .get(artifact.id)
+            .is_some_and(|found| found.external)
+        {
+            return Err(CommandError::ExternalModel);
+        }
+        let path = discovery::model_path(&root, artifact);
+        match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
+                fs::remove_file(&path).map_err(|_| CommandError::Storage)?;
+            }
+            Ok(_) => return Err(CommandError::Storage),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => return Err(CommandError::Storage),
+        }
+        let partial = discovery::partial_path(&root, artifact);
+        match fs::symlink_metadata(&partial) {
+            Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
+                fs::remove_file(&partial).map_err(|_| CommandError::Storage)?;
+            }
+            Ok(_) => return Err(CommandError::Storage),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => return Err(CommandError::Storage),
+        }
+        self.state.found.remove(artifact.id);
+        write_event(&self.output, json!({"type":"removed","model":id}));
         Ok(())
     }
 

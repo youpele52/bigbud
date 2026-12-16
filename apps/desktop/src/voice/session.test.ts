@@ -9,7 +9,7 @@ vi.mock("electron", () => ({
   BrowserWindow: { getFocusedWindow: () => null },
   Notification: { isSupported: () => false },
 }));
-function fixture(silence?: () => Promise<void>, packages?: import("./packages").VoicePackages) {
+function fixture(silence?: () => Promise<void>) {
   const state = initialState({ ...defaults, enabled: true, model: "whisper" });
   state.models = ["speech-detector", "whisper"].map((id) => ({
     id,
@@ -32,7 +32,6 @@ function fixture(silence?: () => Promise<void>, packages?: import("./packages").
     vi.fn(),
     undefined,
     silence,
-    packages,
   );
   const deliver = vi.fn();
   const owner = Object.assign(new EventEmitter(), {
@@ -42,64 +41,6 @@ function fixture(silence?: () => Promise<void>, packages?: import("./packages").
   return { state, sessions, worker, owner, deliver };
 }
 describe("voice sessions", () => {
-  it("pins runtime commands to the package worker and never falls back to the default worker", async () => {
-    const decoder = { send: vi.fn(async () => {}) };
-    const packages = { prepare: vi.fn(async () => decoder), stop: vi.fn(async () => {}) };
-    const { state, sessions, owner, worker } = fixture(
-      undefined,
-      packages as unknown as import("./packages").VoicePackages,
-    );
-    state.models[1]!.runtimeRequired = true;
-    await expect(sessions.start(owner, "blocked")).rejects.toThrow("runtime");
-    state.runtime = { installed: true, bytes: 123, version: "2.0.4" };
-    await sessions.start(owner, "record", false, true, {
-      token: "hold",
-      hold: true,
-      valid: () => true,
-      confirm: (fn) => fn(),
-    });
-    sessions.handle({ type: "hold-challenge", id: "record", challenge: 1, holdId: "hold" });
-    sessions.stop();
-    expect(decoder.send.mock.calls).toEqual([
-      [expect.objectContaining({ type: "start" }), expect.any(Function)],
-      [expect.objectContaining({ type: "hold-renew" }), expect.any(Function)],
-      [expect.objectContaining({ type: "stop" })],
-    ]);
-    sessions.handle({ type: "final", id: "record", text: "words" });
-    expect(packages.stop).toHaveBeenCalledOnce();
-    expect(worker.send).not.toHaveBeenCalled();
-  });
-  it("cancels a pending package launch on key release before starting capture", async () => {
-    let release!: () => void;
-    const decoder = { send: vi.fn() };
-    const packages = {
-      prepare: vi.fn(
-        () =>
-          new Promise((resolve) => {
-            release = () => resolve(decoder);
-          }),
-      ),
-      stop: vi.fn(async () => {}),
-    };
-    const { state, sessions, owner, worker } = fixture(
-      undefined,
-      packages as unknown as import("./packages").VoicePackages,
-    );
-    state.models[1]!.runtimeRequired = true;
-    state.runtime = { installed: true, bytes: 123, version: "2.0.4" };
-    const start = sessions.start(owner, "record", false, true, {
-      token: "hold",
-      hold: true,
-      valid: () => true,
-      confirm: vi.fn(),
-    });
-    sessions.endGesture("hold", false);
-    release();
-    await start;
-    expect(decoder.send).not.toHaveBeenCalled();
-    expect(worker.send).not.toHaveBeenCalled();
-    expect(state.status).toBe("idle");
-  });
   it("rejects dictation when only readback is enabled", async () => {
     const { sessions, state, owner, worker } = fixture();
     state.preferences.dictationEnabled = false;

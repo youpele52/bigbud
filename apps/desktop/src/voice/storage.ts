@@ -4,7 +4,6 @@ import { lstat, statfs, unlink } from "node:fs/promises";
 import type { VoiceState } from "@bigbud/contracts/voice";
 import type { VoiceSettings } from "./preferences";
 import { validId } from "./preferences";
-import { packagePartials } from "./packageModel";
 
 const folderId = (path: string) => createHash("sha256").update(path).digest("hex");
 export const downloadReserve = 256 * 1024 * 1024;
@@ -27,7 +26,6 @@ export function fitsStorage(
     if (model.installed) continue;
     const partial = storage.partials[model.id] ?? 0;
     required += partial > model.bytes ? model.bytes : model.bytes - partial;
-    if (model.runtimeRequired) required += model.bytes; // Rust stages a verified private copy before promotion.
   }
   return !required || storage.freeBytes >= required + downloadReserve;
 }
@@ -43,12 +41,10 @@ export async function voiceStorage(
   for (const a of models) {
     if (a.installed && !a.external) managedBytes += a.bytes;
     if (!a.sha256) continue;
-    for (const path of a.runtimeRequired ? packagePartials(root, a) : [partialPath(root, a)]) {
-      const stat = await lstat(path).catch(() => null);
-      if (stat?.isFile() && stat.nlink === 1 && stat.size > 0) {
-        partials[a.id] = (partials[a.id] ?? 0) + stat.size;
-        managedBytes += stat.size;
-      }
+    const stat = await lstat(partialPath(root, a)).catch(() => null);
+    if (stat?.isFile() && stat.nlink === 1 && stat.size > 0) {
+      partials[a.id] = stat.size;
+      managedBytes += stat.size;
     }
   }
   return {
@@ -84,17 +80,10 @@ export async function updateStorage(
   const model = state.models.find((a) => a.id === key);
   if (!model || key === "apple-speech") throw new Error("Unknown speech download");
   if (action === "discard") {
-    for (const path of model.runtimeRequired
-      ? packagePartials(root, model)
-      : [partialPath(root, model)]) {
-      const stat = await lstat(path).catch((error: NodeJS.ErrnoException) => {
-        if (model.runtimeRequired && error.code === "ENOENT") return null;
-        throw error;
-      });
-      if (!stat) continue;
-      if (!stat.isFile() || stat.nlink !== 1) throw new Error("Invalid partial download");
-      await unlink(path);
-    }
+    const path = partialPath(root, model);
+    const stat = await lstat(path);
+    if (!stat.isFile() || stat.nlink !== 1) throw new Error("Invalid partial download");
+    await unlink(path);
     return;
   }
   if (

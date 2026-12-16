@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 const RESERVE: u64 = 256 << 20;
+const ENGINE: &str = "transcribe-cpp-0.6.0";
 
 struct Measurement {
     digest: &'static str,
@@ -20,12 +21,6 @@ struct Measurement {
     peak_ram: u64,
     install_overhead: u64,
     live_passed: bool,
-}
-
-impl Measurement {
-    fn matches(&self, artifact: &crate::catalog::Artifact) -> bool {
-        self.digest == artifact.sha256 && self.engine == artifact.engine_id()
-    }
 }
 
 // Only reviewed, comparable CPU measurements belong here. Unknown accelerators use the CPU baseline.
@@ -59,6 +54,7 @@ fn choose(profile: &Profile<'_>, mut pool: Vec<Candidate<'_>>) -> Option<&'stati
         row.target == profile.target
             && row.tier_gib == profile.tier_gib
             && row.language == profile.language
+            && row.engine == ENGINE
             && !row.corpus.is_empty()
             && row.samples_per_language >= 30
             && row.failures == 0
@@ -130,7 +126,7 @@ pub(super) fn winner(
         .filter_map(|row| {
             let artifact = ARTIFACTS
                 .iter()
-                .find(|a| !a.is_detector() && row.matches(a) && ranked.contains(&a.id))?;
+                .find(|a| a.sha256 == row.digest && ranked.contains(&a.id))?;
             Some(Candidate {
                 id: artifact.id,
                 installed: found.contains_key(artifact.id),
@@ -159,7 +155,7 @@ mod tests {
     fn row(error_ppm: u32, p95_ms: u32) -> Measurement {
         Measurement {
             digest: "test",
-            engine: "transcribe-cpp-0.6.0",
+            engine: ENGINE,
             target: ("macos", "aarch64"),
             tier_gib: 16,
             language: "en",
@@ -181,17 +177,6 @@ mod tests {
             installed: remaining == 0,
         }
     }
-    #[test]
-    fn measurements_require_both_pinned_content_and_engine() {
-        let artifact = super::super::find_artifact("whisper").unwrap();
-        let mut result = row(60000, 100);
-        assert!(!result.matches(artifact));
-        result.digest = artifact.sha256;
-        assert!(result.matches(artifact));
-        result.engine = "unrelated-engine";
-        assert!(!result.matches(artifact));
-    }
-
     #[test]
     fn compares_only_within_two_absolute_points_then_latency_bytes_and_id() {
         let a = row(60000, 100);

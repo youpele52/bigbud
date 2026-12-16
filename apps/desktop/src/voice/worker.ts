@@ -24,7 +24,6 @@ export class VoiceWorker {
     private event: (value: Record<string, unknown>) => void,
     private failed: (message: string) => void,
     private mode: "audio" | "shortcuts" | "tts" = "audio",
-    private packages?: { digests: readonly string[]; runtime: boolean },
   ) {}
   private launch() {
     mkdirSync(this.root, { recursive: true, mode: 0o700 });
@@ -71,7 +70,7 @@ export class VoiceWorker {
     let sequence = 0;
     const fail = () => {
       if (this.child !== child) return;
-      if (this.mode === "tts" || this.packages?.runtime) void this.terminate().catch(() => {});
+      if (this.mode === "tts") void this.terminate().catch(() => {});
       else this.close();
       this.failed("Voice service stopped. Check the desktop installation and try again.");
     };
@@ -109,18 +108,6 @@ export class VoiceWorker {
                   (!Array.isArray(supported) || supported.length !== 1 || supported[0] !== "tts"))
               )
                 throw new Error("Voice protocol mismatch");
-              if (this.packages) {
-                const pins = event.packageDigests;
-                if (
-                  !Array.isArray(supported) ||
-                  !supported.includes("packages-v1") ||
-                  (this.packages.runtime && !supported.includes("sherpa-onnx-2.0.4")) ||
-                  !Array.isArray(pins) ||
-                  pins.length !== this.packages.digests.length ||
-                  !this.packages.digests.every((pin) => pins.includes(pin))
-                )
-                  throw new Error("Voice package mismatch");
-              }
               clearTimeout(this.timer);
               ready = true;
               this.rejectStart = undefined;
@@ -147,7 +134,6 @@ export class VoiceWorker {
         encodeVoiceFrame({
           type: "hello",
           version: 1,
-          ...(this.packages ? { packageDigests: this.packages.digests } : {}),
           ...(this.mode === "audio" || this.mode === "tts" ? { root: this.root } : {}),
         }),
       );
