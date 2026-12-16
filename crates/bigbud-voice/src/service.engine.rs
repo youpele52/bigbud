@@ -4,12 +4,42 @@ use transcribe_cpp::{Backend, CancelToken, RunOptions, StreamOptions};
 
 pub(super) enum Source {
     Local(PathBuf, &'static str),
+    #[cfg(feature = "onnx")]
+    Package(&'static crate::packages::Package, PathBuf),
     #[cfg(target_os = "macos")]
     Apple,
 }
 
+pub(super) enum Preview<'a> {
+    Local(LiveRecognition<'a>),
+    #[cfg(feature = "onnx")]
+    Package(crate::onnx::DecodeStream<'a>),
+}
+
+impl Preview<'_> {
+    pub(super) fn feed(
+        &mut self,
+        pcm: &[f32],
+    ) -> Result<Option<(String, String)>, RecognitionError> {
+        match self {
+            Self::Local(stream) => Ok(stream.feed(pcm)?.map(|s| (s.committed, s.tentative))),
+            #[cfg(feature = "onnx")]
+            Self::Package(stream) => stream.feed(pcm),
+        }
+    }
+    pub(super) fn finish(self) -> Result<String, RecognitionError> {
+        match self {
+            Self::Local(stream) => stream.finish(),
+            #[cfg(feature = "onnx")]
+            Self::Package(stream) => stream.finish(),
+        }
+    }
+}
+
 pub(super) enum Engine {
     Local(Recognizer),
+    #[cfg(feature = "onnx")]
+    Package(crate::onnx::Decoder),
     #[cfg(target_os = "macos")]
     Apple,
 }
@@ -24,8 +54,12 @@ impl Source {
         if id == "apple-speech" {
             return Ok(Self::Apple);
         }
+        #[cfg(feature = "onnx")]
+        if let Some((package, dir)) = service.state.packs.source(id) {
+            return Ok(Self::Package(package, dir));
+        }
         let artifact = super::find_artifact(id)
-            .filter(|a| a.id != "speech-detector")
+            .filter(|a| !a.is_detector())
             .ok_or(super::CommandError::UnknownModel)?;
         service
             .artifact_path(root, artifact)
@@ -34,6 +68,8 @@ impl Source {
     pub(super) fn language_hint(&self, language: &str) -> Option<String> {
         match self {
             Self::Local(_, id) => crate::catalog::discovery::language_hint(id, language),
+            #[cfg(feature = "onnx")]
+            Self::Package(..) => None,
             #[cfg(target_os = "macos")]
             Self::Apple => Some(language.to_owned()),
         }
@@ -46,6 +82,10 @@ impl Source {
     }
     pub(super) fn load(&self, backend: Backend) -> Result<Engine, RecognitionError> {
         match self {
+            #[cfg(feature = "onnx")]
+            Self::Package(package, dir) => {
+                crate::onnx::Decoder::load(package, dir).map(Engine::Package)
+            }
             Self::Local(path, id) => {
                 Recognizer::load_expected(path, backend, Some(id)).map(Engine::Local)
             }
@@ -60,11 +100,15 @@ impl Engine {
         &mut self,
         options: &RunOptions,
         cancel: &CancelToken,
-    ) -> Option<LiveRecognition<'_>> {
+        enabled: bool,
+    ) -> Option<Preview<'_>> {
         match self {
-            Self::Local(engine) if engine.streaming => engine
+            #[cfg(feature = "onnx")]
+            Self::Package(engine) => Some(Preview::Package(engine.start(cancel, enabled))),
+            Self::Local(engine) if enabled && engine.streaming => engine
                 .start(options, &StreamOptions::default(), cancel)
-                .ok(),
+                .ok()
+                .map(Preview::Local),
             _ => None,
         }
     }
@@ -94,6 +138,14 @@ impl Engine {
     ) -> Result<String, RecognitionError> {
         match self {
             Self::Local(engine) => engine.batch(pcm, options, cancel),
+            #[cfg(feature = "onnx")]
+            Self::Package(engine) => {
+                let mut stream = engine.start(cancel, false);
+                for chunk in pcm.chunks(crate::recognition::SAMPLE_RATE / 2) {
+                    let _preview = stream.feed(chunk)?;
+                }
+                stream.finish()
+            }
             #[cfg(target_os = "macos")]
             Self::Apple => apple(
                 pcm,

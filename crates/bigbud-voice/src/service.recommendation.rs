@@ -1,84 +1,70 @@
 use crate::artifacts::ARTIFACTS;
-use crate::catalog::discovery::{self, FoundArtifact};
+#[cfg(test)]
+use crate::catalog::discovery;
+use crate::catalog::discovery::FoundArtifact;
+use crate::catalog::{Artifact, Metadata};
 use std::collections::HashMap;
 
 pub(super) fn ranked_models(
     language: &str,
     found: &HashMap<&'static str, FoundArtifact>,
 ) -> Vec<&'static str> {
-    let normalized = language.split_once('-').map_or_else(
-        || language.to_ascii_lowercase(),
-        |(base, _)| base.to_ascii_lowercase(),
-    );
-    let normalized = if normalized == "nb" {
+    ranked_models_in(ARTIFACTS, language, found)
+}
+
+fn ranked_models_in(
+    artifacts: &[Artifact],
+    language: &str,
+    found: &HashMap<&'static str, FoundArtifact>,
+) -> Vec<&'static str> {
+    let normalized = language.to_ascii_lowercase();
+    let ranking_language = if normalized == "nb" {
         "no"
     } else {
-        &normalized
+        normalized.as_str()
     };
-    let mut candidates = ARTIFACTS
+    let mut candidates = artifacts
         .iter()
-        .map(|artifact| artifact.id)
-        .filter(|id| *id != "speech-detector" && supports(id, normalized))
+        .filter(|artifact| !artifact.is_detector())
+        .filter(|artifact| supports(&artifact.metadata, &normalized))
         .collect::<Vec<_>>();
-    candidates.sort_by_key(|id| (!found.contains_key(id), preference(id, normalized)));
-    candidates
+    candidates.sort_by_key(|artifact| {
+        (
+            !found.contains_key(artifact.id),
+            artifact.metadata.rank(ranking_language),
+        )
+    });
+    candidates.into_iter().map(|artifact| artifact.id).collect()
 }
 
-fn supports(id: &str, language: &str) -> bool {
+fn supports(profile: &Metadata, language: &str) -> bool {
     if language == "auto" {
-        return matches!(
-            id,
-            "whisper"
-                | "qwen"
-                | "qwen-1-7b"
-                | "cohere-2"
-                | "cohere-2-nano"
-                | "parakeet-v3"
-                | "orukeet"
-                | "parakeet-ultra"
-                | "nemotron-3-5-asr"
-                | "granite-speech-5"
-        );
+        return profile.auto;
     }
-    let (_, languages, _, _) = discovery::model_description(id);
-    languages.contains(&"*") || languages.contains(&language)
-}
-
-fn preference(id: &str, language: &str) -> usize {
-    match (language, id) {
-        ("en", "parakeet-unified-english") => 0,
-        ("en", "parakeet-v2") => 1,
-        ("en", "parakeet-v3") => 2,
-        (_, "nb-whisper-medium") if language == "no" || language == "nb" => 0,
-        (_, "kb-whisper-medium") if language == "sv" => 0,
-        (_, "ivrit-whisper") if language == "he" => 0,
-        (_, "gigaam-v3-e2e-rnnt") if language == "ru" => 0,
-        (_, "qwencleo") if language == "ar" => 0,
-        ("auto", "whisper") => 0,
-        ("zh" | "ko" | "yue", "qwen") => 0,
-        (_, "parakeet-v3") => 1,
-        (_, "nemotron-3-5-asr") => 2,
-        (_, "qwen") => 3,
-        (_, "granite-speech-5") => 4,
-        (_, "cohere-2") => 5,
-        (_, "cohere-2-nano") => 6,
-        (_, "whisper") => 20,
-        _ => 10,
-    }
+    let base = language.split_once('-').map_or(language, |(base, _)| base);
+    let base = if base.eq_ignore_ascii_case("nb") {
+        "no"
+    } else {
+        base
+    };
+    profile.languages.contains(&"*")
+        || profile.languages.iter().any(|supported| {
+            supported.eq_ignore_ascii_case(language) || supported.eq_ignore_ascii_case(base)
+        })
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use crate::catalog::{HintProfile, LanguageRank, Metadata};
+    use std::path::PathBuf;
+
     fn recommend(
         language: &str,
         found: &HashMap<&'static str, FoundArtifact>,
     ) -> Option<&'static str> {
         super::ranked_models(language, found).first().copied()
     }
-    use crate::artifacts::ARTIFACTS;
-    use crate::catalog::discovery::FoundArtifact;
-    use std::collections::HashMap;
-    use std::path::PathBuf;
 
     #[test]
     fn recommends_compatible_catalog_models_deterministically() {
@@ -124,6 +110,69 @@ mod tests {
         assert_eq!(
             recommend("en", &incompatible),
             Some("parakeet-unified-english")
+        );
+    }
+
+    #[test]
+    fn inert_compatible_fixture_uses_catalogue_rank_metadata_and_hint_path() {
+        let fixture = Artifact {
+            id: "fixture-compatible",
+            repository: "example/fixture",
+            revision: "0123456789012345678901234567890123456789",
+            filename: "fixture.gguf",
+            bytes: 42,
+            sha256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            architecture: "whisper",
+            variant: "fixture-v1",
+            metadata: Metadata {
+                engine_id: "transcribe-cpp-0.6.0",
+                name: "Fixture recognizer",
+                languages: &["en-NG"],
+                live: false,
+                license: "MIT",
+                hint: HintProfile::Whisper,
+                auto: false,
+                ranking: crate::catalog::Ranking {
+                    default: 10,
+                    regional: &[LanguageRank {
+                        language: "en-NG",
+                        rank: 0,
+                    }],
+                },
+            },
+        };
+        let mut artifacts = ARTIFACTS.to_vec();
+        artifacts.push(fixture.clone());
+        crate::catalog::validate_catalog(&artifacts).expect("fixture catalogue should validate");
+        let mut malformed = artifacts.clone();
+        malformed
+            .iter_mut()
+            .find(|artifact| artifact.is_detector())
+            .unwrap()
+            .variant = "silero-vad-v7";
+        assert!(crate::catalog::validate_catalog(&malformed).is_err());
+        let ranked = ranked_models_in(&artifacts, "en-NG", &HashMap::new());
+        let fixture_rank = ranked
+            .iter()
+            .position(|id| *id == "fixture-compatible")
+            .expect("compatible fixture should be recommended");
+        let base_rank = ranked
+            .iter()
+            .position(|id| *id == "parakeet-v2")
+            .expect("base-language artifact should be recommended");
+        assert!(fixture_rank < base_rank, "exact locale should rank first");
+
+        let description = discovery::model_description_in(&artifacts, "fixture-compatible");
+        assert_eq!(
+            description,
+            ("Fixture recognizer", &["en-NG"][..], false, "MIT")
+        );
+        let metadata = discovery::metadata(&fixture, None);
+        assert_eq!(metadata["name"], description.0);
+        assert_eq!(metadata["languages"], serde_json::json!(["en-NG"]));
+        assert_eq!(
+            discovery::language_hint_in(&artifacts, "fixture-compatible", "fil-PH"),
+            Some("tl".to_owned()),
         );
     }
 }

@@ -1,0 +1,3 @@
+[env]
+# Fail closed instead of letting sherpa-onnx-sys download native code during a build.
+SHERPA_ONNX_LIB_DIR = { value = "--set-SHERPA_ONNX_LIB_DIR-to-verified-static-libraries--", relative = true }

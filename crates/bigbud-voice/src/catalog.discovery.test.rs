@@ -63,8 +63,18 @@ fn same_size_candidates_remain_distinguishable_and_duplicate_paths_are_skipped()
         },
     );
 
-    assert!(candidate_is_resolved(&first_path, first.bytes, &found));
-    assert!(!candidate_is_resolved(&second_path, second.bytes, &found));
+    assert!(candidate_is_resolved(
+        false,
+        &first_path,
+        first.bytes,
+        &found
+    ));
+    assert!(!candidate_is_resolved(
+        false,
+        &second_path,
+        second.bytes,
+        &found
+    ));
     for artifact in ARTIFACTS
         .iter()
         .filter(|artifact| artifact.bytes == first.bytes)
@@ -75,7 +85,12 @@ fn same_size_candidates_remain_distinguishable_and_duplicate_paths_are_skipped()
             external: true,
         });
     }
-    assert!(candidate_is_resolved(&second_path, second.bytes, &found));
+    assert!(candidate_is_resolved(
+        false,
+        &second_path,
+        second.bytes,
+        &found
+    ));
 }
 
 #[test]
@@ -106,7 +121,13 @@ fn rejects_hex_manifest_paths_outside_the_authorized_root() {
     )
     .unwrap();
     let mut found = HashMap::new();
-    inspect_manifest(&manifest, &root.0, Some(root.0.as_path()), &mut found);
+    inspect_manifest(
+        false,
+        &manifest,
+        &root.0,
+        Some(root.0.as_path()),
+        &mut found,
+    );
     assert!(found.is_empty());
 }
 
@@ -146,6 +167,7 @@ fn manifest_fifo_is_rejected_without_opening_it() {
     std::thread::spawn(move || {
         let mut found = HashMap::new();
         inspect_manifest(
+            false,
             &root_path.join("0123456789abcdef.json"),
             &root_path,
             Some(root_path.as_path()),

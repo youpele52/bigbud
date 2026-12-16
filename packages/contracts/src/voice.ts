@@ -4,6 +4,10 @@ export interface VoiceModel {
   bytes: number;
   languages: string[];
   live: boolean;
+  previewMode?: "streaming" | "windowed";
+  regional?: boolean;
+  runtimeRequired?: boolean;
+  minFreeRam?: number;
   compatible?: boolean;
   sha256?: string;
   installed: boolean;
@@ -74,6 +78,7 @@ export interface VoiceState {
   readback?: ReadbackState;
   preferences: VoicePreferences;
   models: VoiceModel[];
+  runtime?: { version: string; bytes: number; installed: boolean };
   recommended: string | null;
   measuredRecommendation?: string | null;
   devices: string[];
@@ -100,6 +105,7 @@ export interface VoiceState {
     received: number;
     total: number;
     stage: "downloading" | "verifying";
+    component?: string;
   } | null;
   status: "idle" | "starting" | "listening" | "finalizing";
   sessionId: string | null;
@@ -149,6 +155,7 @@ export type VoiceCommand =
         | "accessibility";
     }
   | { type: "install" | "remove"; model: string }
+  | { type: "install-runtime" | "remove-runtime" }
   | { type: "focus"; owner: string | null }
   | { type: "shortcut-recording" | "shortcut-practice"; active: boolean }
   | { type: "shortcut-retry" }

@@ -2,6 +2,8 @@
 mod model;
 pub(crate) use model::language_hint;
 pub use model::model_description;
+#[cfg(test)]
+pub(crate) use model::{language_hint_in, model_description_in};
 
 use crate::artifacts::ARTIFACTS;
 use crate::catalog::{Artifact, VerificationError, verify};
@@ -34,20 +36,20 @@ pub fn model_path(root: &Path, artifact: &Artifact) -> PathBuf {
 }
 
 pub fn metadata(artifact: &Artifact, found: Option<&FoundArtifact>) -> Value {
-    let (name, languages, live, license) = model_description(artifact.id);
+    let profile = artifact.metadata;
     json!({
         "id": artifact.id,
-        "name": name,
+        "name": profile.name,
         "bytes": artifact.bytes,
         "sha256": artifact.sha256,
         "filename": artifact.filename,
         "repository": artifact.repository,
         "revision": artifact.revision,
-        "languages": languages,
-        "live": live,
+        "languages": profile.languages,
+        "live": profile.live,
         "installed": found.is_some(),
         "external": found.is_some_and(|candidate| candidate.external),
-        "license": license,
+        "license": profile.license,
     })
 }
 
@@ -55,9 +57,20 @@ pub fn scan(
     managed_root: &Path,
     approved_roots: &[String],
 ) -> Result<HashMap<&'static str, FoundArtifact>, ScanError> {
+    scan_for(managed_root, approved_roots, false)
+}
+
+pub(crate) fn scan_for(
+    managed_root: &Path,
+    approved_roots: &[String],
+    detector_only: bool,
+) -> Result<HashMap<&'static str, FoundArtifact>, ScanError> {
     let mut found = HashMap::new();
     let canonical_managed_root = fs::canonicalize(managed_root).ok();
-    for artifact in ARTIFACTS {
+    for artifact in ARTIFACTS
+        .iter()
+        .filter(|a| !detector_only || a.is_detector())
+    {
         let managed = model_path(managed_root, artifact);
         if verified_match(&managed, artifact).is_some() {
             found.insert(
@@ -87,7 +100,11 @@ pub fn scan(
         }
     }
     for canonical_root in roots {
+        if detector_only && found.contains_key("speech-detector") {
+            break;
+        }
         scan_tree(
+            detector_only,
             &canonical_root,
             &canonical_root,
             0,
@@ -100,6 +117,7 @@ pub fn scan(
 }
 
 fn scan_tree(
+    detector_only: bool,
     directory: &Path,
     scan_root: &Path,
     depth: usize,
@@ -131,15 +149,23 @@ fn scan_tree(
         }
         if metadata.file_type().is_symlink() {
             if let Some(target) = approved_snapshot_target(&path, scan_root) {
-                inspect_candidate(&target, managed_root, found);
+                inspect_candidate(detector_only, &target, managed_root, found);
             }
         } else if metadata.is_dir() {
-            scan_tree(&path, scan_root, depth + 1, remaining, found, managed_root);
+            scan_tree(
+                detector_only,
+                &path,
+                scan_root,
+                depth + 1,
+                remaining,
+                found,
+                managed_root,
+            );
         } else if metadata.is_file() {
             if is_hex_manifest(&path) {
-                inspect_manifest(&path, scan_root, managed_root, found);
+                inspect_manifest(detector_only, &path, scan_root, managed_root, found);
             } else {
-                inspect_candidate(&path, managed_root, found);
+                inspect_candidate(detector_only, &path, managed_root, found);
             }
         }
     }
@@ -163,6 +189,7 @@ fn is_hex_manifest(path: &Path) -> bool {
 }
 
 fn inspect_manifest(
+    detector_only: bool,
     manifest: &Path,
     scan_root: &Path,
     managed_root: Option<&Path>,
@@ -207,10 +234,11 @@ fn inspect_manifest(
     if !target.starts_with(&root) || is_hidden_or_partial(&target) {
         return;
     }
-    if let Some(artifact) = ARTIFACTS
-        .iter()
-        .find(|artifact| artifact.bytes == bytes && artifact.sha256.eq_ignore_ascii_case(digest))
-        && !found.contains_key(artifact.id)
+    if let Some(artifact) = ARTIFACTS.iter().find(|artifact| {
+        (!detector_only || artifact.is_detector())
+            && artifact.bytes == bytes
+            && artifact.sha256.eq_ignore_ascii_case(digest)
+    }) && !found.contains_key(artifact.id)
         && fs::metadata(&target)
             .is_ok_and(|metadata| metadata.is_file() && metadata.len() == artifact.bytes)
         && let Ok(verified) = verify(&target)
@@ -229,6 +257,7 @@ fn inspect_manifest(
 }
 
 fn inspect_candidate(
+    detector_only: bool,
     path: &Path,
     managed_root: Option<&Path>,
     found: &mut HashMap<&'static str, FoundArtifact>,
@@ -239,16 +268,17 @@ fn inspect_candidate(
     if !metadata.is_file()
         || metadata.file_type().is_symlink()
         || is_hidden_or_partial(path)
-        || !ARTIFACTS
-            .iter()
-            .any(|candidate| candidate.bytes == metadata.len())
+        || !ARTIFACTS.iter().any(|candidate| {
+            (!detector_only || candidate.is_detector()) && candidate.bytes == metadata.len()
+        })
     {
         return;
     }
-    if candidate_is_resolved(path, metadata.len(), found) {
+    if candidate_is_resolved(detector_only, path, metadata.len(), found) {
         return;
     }
     if let Ok(artifact) = verify(path)
+        && (!detector_only || artifact.is_detector())
         && !found.contains_key(artifact.id)
     {
         found.insert(
@@ -263,6 +293,7 @@ fn inspect_candidate(
 }
 
 fn candidate_is_resolved(
+    detector_only: bool,
     path: &Path,
     bytes: u64,
     found: &HashMap<&'static str, FoundArtifact>,
@@ -270,7 +301,9 @@ fn candidate_is_resolved(
     found.values().any(|candidate| candidate.path == path)
         || ARTIFACTS
             .iter()
-            .filter(|candidate| candidate.bytes == bytes)
+            .filter(|candidate| {
+                (!detector_only || candidate.is_detector()) && candidate.bytes == bytes
+            })
             .all(|candidate| found.contains_key(candidate.id))
 }
 

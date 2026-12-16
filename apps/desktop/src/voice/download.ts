@@ -2,6 +2,7 @@ import { lstat, mkdir, open, statfs, unlink } from "node:fs/promises";
 import { constants } from "node:fs";
 import type { VoiceModel } from "@bigbud/contracts/voice";
 import { validId } from "./preferences";
+import { isPackageModel, packagePartial, type PackageModel } from "./packageModel";
 import { downloadReserve, partialPath } from "./storage";
 
 export interface Artifact extends VoiceModel {
@@ -66,8 +67,46 @@ export async function download(
   progress: (received: number) => void,
 ) {
   if (!isArtifact(a)) throw new Error("Unknown voice model");
+  return downloadFile(root, partialPath(root, a), a, signal, progress);
+}
+
+export async function downloadPackage(
+  root: string,
+  model: PackageModel,
+  authorized: readonly string[],
+  signal: AbortSignal,
+  progress: (received: number, component: string) => void,
+) {
+  if (!isPackageModel(model, authorized)) throw new Error("Unapproved voice package");
+  let completed = 0;
+  for (const file of model.files) {
+    signal.throwIfAborted();
+    const path = packagePartial(root, model, file.role);
+    const timeout = AbortSignal.timeout(30 * 60_000);
+    await downloadFile(
+      root,
+      path,
+      {
+        repository: model.repository,
+        revision: model.revision,
+        filename: `${model.directory}/${file.filename}`,
+        bytes: file.bytes,
+      },
+      AbortSignal.any([signal, timeout]),
+      (received) => progress(completed + received, file.role),
+    );
+    completed += file.bytes;
+  }
+}
+
+async function downloadFile(
+  root: string,
+  file: string,
+  a: Pick<Artifact, "repository" | "revision" | "filename" | "bytes">,
+  signal: AbortSignal,
+  progress: (received: number) => void,
+) {
   await mkdir(root, { recursive: true, mode: 0o700 });
-  const file = partialPath(root, a);
   const before = await lstat(file).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== "ENOENT") throw error;
     return null;
@@ -109,6 +148,7 @@ export async function download(
       }
       if (
         !response.body ||
+        (response.headers.get("content-encoding") ?? "identity").toLowerCase() !== "identity" ||
         !(
           response.status === 200 ||
           (response.status === 206 &&

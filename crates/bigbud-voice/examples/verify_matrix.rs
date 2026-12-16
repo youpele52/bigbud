@@ -1,5 +1,6 @@
 use bigbud_voice::artifacts::ARTIFACTS;
 use bigbud_voice::catalog::discovery::model_description;
+use bigbud_voice::packages::PACKAGES;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
@@ -35,7 +36,7 @@ fn expected() -> BTreeSet<(&'static str, &'static str)> {
         .flat_map(|(target, _)| {
             ARTIFACTS
                 .iter()
-                .filter(|a| a.id != "speech-detector")
+                .filter(|a| !a.is_detector())
                 .map(move |a| (*target, a.id))
         })
         .collect()
@@ -43,8 +44,15 @@ fn expected() -> BTreeSet<(&'static str, &'static str)> {
 
 fn verify(rows: &[Value]) -> Result<(), String> {
     let mut missing = expected();
-    if missing.len() != 80 || rows.len() > 80 {
-        return Err("Expected exactly 80 distinct CPU cells".into());
+    let recognizers = ARTIFACTS.iter().filter(|a| !a.is_detector()).count();
+    if recognizers == 0 || missing.len() != TARGETS.len() * recognizers {
+        return Err("Empty or ambiguous qualification catalogue".into());
+    }
+    if rows.len() > missing.len() {
+        return Err(format!(
+            "Expected exactly {} distinct CPU cells",
+            missing.len()
+        ));
     }
     let mut builds = BTreeMap::new();
     for (index, row) in rows.iter().enumerate() {
@@ -74,7 +82,7 @@ fn verify(rows: &[Value]) -> Result<(), String> {
         let language = text("language").ok_or_else(invalid)?;
         if text("sha256") != Some(artifact.sha256)
             || text("revision") != Some(artifact.revision)
-            || text("engine") != Some("transcribe-cpp-0.6.0")
+            || text("engine") != Some(artifact.engine_id())
             || !text("fixtureSha256").is_some_and(digest)
             || !text("reportSha256").is_some_and(digest)
             || !["osBuild", "cpu", "gpu", "driver"]
@@ -121,10 +129,96 @@ fn verify(rows: &[Value]) -> Result<(), String> {
     Ok(())
 }
 
+fn verify_packages(target: &str, rows: &[Value]) -> Result<(), String> {
+    if !TARGETS.iter().any(|(known, _)| *known == target) {
+        return Err(format!("Unknown qualification target: {target}"));
+    }
+    if rows.len() != PACKAGES.len() {
+        return Err(format!(
+            "Expected exactly {} pinned package rows",
+            PACKAGES.len()
+        ));
+    }
+    let mut found = BTreeSet::new();
+    let mut signed_binary = None;
+    let mut target_binary_pins = None;
+    for (index, row) in rows.iter().enumerate() {
+        let invalid = || format!("Invalid package evidence in row {}", index + 1);
+        let text = |key: &str| row.get(key).and_then(Value::as_str);
+        let package_id = text("package").ok_or_else(invalid)?;
+        let package = PACKAGES
+            .iter()
+            .find(|package| package.id == package_id)
+            .ok_or_else(invalid)?;
+        let metadata = package.metadata(false, false);
+        let binary = text("signedBinarySha256").filter(|value| digest(value));
+        let target_hashes = row.get("targetBinarySha256s");
+        let target_hashes_valid = target_hashes
+            .and_then(Value::as_object)
+            .is_some_and(|hashes| {
+                let values = hashes
+                    .values()
+                    .filter_map(Value::as_str)
+                    .collect::<BTreeSet<_>>();
+                hashes
+                    .keys()
+                    .all(|name| TARGETS.iter().any(|(known, _)| name == known))
+                    && values.iter().all(|value| digest(value))
+                    && values.len() == hashes.len()
+                    && binary.is_some_and(|value| {
+                        hashes.get(target).and_then(Value::as_str) == Some(value)
+                    })
+            });
+        if !found.insert(package_id)
+            || text("target") != Some(target)
+            || text("packageSha256") != Some(package.digest().as_str())
+            || text("engine") != Some(package.profile.contract())
+            || text("runtime") != Some("sherpa-onnx/2.0.4")
+            || text("previewMode") != metadata.get("previewMode").and_then(Value::as_str)
+            || !text("fixtureSha256").is_some_and(digest)
+            || !text("reportSha256").is_some_and(digest)
+            || binary.is_none()
+            || !target_hashes_valid
+            || signed_binary.is_some_and(|previous| Some(previous) != binary)
+            || target_binary_pins.is_some_and(|previous| Some(previous) != target_hashes)
+            || row
+                .get("previewUpdates")
+                .and_then(Value::as_u64)
+                .unwrap_or_default()
+                < 2
+            || ![
+                "signed",
+                "installed",
+                "offlineRestart",
+                "removal",
+                "attribution",
+                "profilePassed",
+                "tailPassed",
+            ]
+            .iter()
+            .all(|key| row.get(key).and_then(Value::as_bool) == Some(true))
+        {
+            return Err(invalid());
+        }
+        signed_binary = binary;
+        target_binary_pins = target_hashes;
+    }
+    if found.len() != PACKAGES.len() {
+        return Err("Missing a pinned package profile".into());
+    }
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let file = std::env::args_os()
-        .nth(1)
-        .ok_or("Expected a local evidence JSON file")?;
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let (package_target, file) = match args.as_slice() {
+        [flag, target, file] if flag == "--packages" => (
+            Some(target.to_str().ok_or("Invalid target argument")?),
+            file,
+        ),
+        [file] => (None, file),
+        _ => return Err("Expected [--packages TARGET] EVIDENCE_JSON".into()),
+    };
     let mut bytes = Vec::new();
     std::fs::File::open(file)?
         .take(MAX_BYTES + 1)
@@ -133,10 +227,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("Evidence exceeds 1 MiB".into());
     }
     let rows: Vec<Value> = serde_json::from_slice(&bytes)?;
-    verify(&rows)?;
-    println!(
-        "80 native CPU cells and required GPU rows present. Review source reports, browser, Apple Speech and ranking evidence separately."
-    );
+    if let Some(target) = package_target {
+        verify_packages(target, &rows)?;
+        println!(
+            "{} pinned package profiles qualified for explicit target {target}; review detailed source reports separately.",
+            rows.len()
+        );
+    } else {
+        verify(&rows)?;
+        println!(
+            "{} native CPU cells and required GPU rows present. Review source reports, browser, Apple Speech and ranking evidence separately.",
+            rows.len()
+        );
+    }
     Ok(())
 }
 
@@ -148,7 +251,7 @@ mod tests {
         expected().into_iter().map(|(target,model)| {
             let artifact=ARTIFACTS.iter().find(|a|a.id==model).unwrap();
             let language=model_description(model).1.first().copied().filter(|s| *s!="*").unwrap_or("en");
-            let mut row=json!({"target":target,"model":model,"language":language,"sha256":artifact.sha256,"revision":artifact.revision,"packageSha256":"a".repeat(64),"fixtureSha256":"b".repeat(64),"reportSha256":"c".repeat(64),"engine":"transcribe-cpp-0.6.0","osBuild":"fixture","cpu":"fixture","gpu":"fixture","driver":"fixture","peakBytes":100,"ramBytes":200,"passed":1,"fixtures":1,"liveBackend":if target=="macos-arm64" {"metal"}else{"vulkan"},"previewUpdates":2,"sustainedSeconds":300,"livePassed":true});
+            let mut row=json!({"target":target,"model":model,"language":language,"sha256":artifact.sha256,"revision":artifact.revision,"packageSha256":"a".repeat(64),"fixtureSha256":"b".repeat(64),"reportSha256":"c".repeat(64),"engine":artifact.engine_id(),"osBuild":"fixture","cpu":"fixture","gpu":"fixture","driver":"fixture","peakBytes":100,"ramBytes":200,"passed":1,"fixtures":1,"liveBackend":if target=="macos-arm64" {"metal"}else{"vulkan"},"previewUpdates":2,"sustainedSeconds":300,"livePassed":true});
             for key in CHECKS {row.as_object_mut().unwrap().insert(key.into(),json!(true));}
             row
         }).collect()
@@ -156,7 +259,7 @@ mod tests {
     #[test]
     fn rejects_pooled_counts_and_stale_or_failed_cells() {
         let mut rows = complete();
-        assert_eq!(rows.len(), 80);
+        assert!(rows.len() >= 80);
         rows.reverse();
         assert_eq!(verify(&rows), Ok(()));
         let last = rows.pop().unwrap();
@@ -166,6 +269,7 @@ mod tests {
         rows.pop();
         for (key, value) in [
             ("sha256", json!("bad")),
+            ("engine", json!("wrong-runtime")),
             ("offlineRestart", json!(false)),
             ("passed", json!(0)),
             ("packageSha256", json!("d".repeat(64))),
@@ -184,5 +288,96 @@ mod tests {
             row.as_object_mut().unwrap().remove("livePassed");
         }
         assert!(verify(&rows).unwrap_err().contains("live evidence"));
+    }
+
+    fn complete_packages(target: &str) -> Vec<Value> {
+        let target_binary = TARGETS
+            .iter()
+            .enumerate()
+            .map(|(index, (name, _))| {
+                (
+                    (*name).to_owned(),
+                    json!(char::from(b'a' + index as u8).to_string().repeat(64)),
+                )
+            })
+            .collect::<serde_json::Map<_, _>>();
+        PACKAGES
+            .iter()
+            .map(|package| {
+                json!({
+                    "target": target,
+                    "package": package.id,
+                    "packageSha256": package.digest(),
+                    "engine": package.profile.contract(),
+                    "runtime": "sherpa-onnx/2.0.4",
+                    "previewMode": package.metadata(false, false).get("previewMode"),
+                    "previewUpdates": 2,
+                    "signedBinarySha256": target_binary.get(target).unwrap(),
+                    "targetBinarySha256s": target_binary,
+                    "signed": true,
+                    "installed": true,
+                    "offlineRestart": true,
+                    "removal": true,
+                    "attribution": true,
+                    "profilePassed": true,
+                    "tailPassed": true,
+                    "fixtureSha256": "a".repeat(64),
+                    "reportSha256": "b".repeat(64),
+                })
+            })
+            .collect()
+    }
+
+    #[test]
+    fn package_qualification_is_explicit_target_bound_and_complete() {
+        let rows = complete_packages("linux-x64");
+        assert_eq!(verify_packages("linux-x64", &rows), Ok(()));
+        let mut single_target = rows.clone();
+        for row in &mut single_target {
+            row.get_mut("targetBinarySha256s")
+                .unwrap()
+                .as_object_mut()
+                .unwrap()
+                .retain(|name, _| name == "linux-x64");
+        }
+        assert_eq!(verify_packages("linux-x64", &single_target), Ok(()));
+        assert!(verify_packages("unknown-target", &rows).is_err());
+        assert!(verify_packages("macos-arm64", &rows).is_err());
+        assert!(verify_packages("linux-x64", &rows[..1]).is_err());
+        let mut failed_profile = rows.clone();
+        failed_profile
+            .first_mut()
+            .unwrap()
+            .as_object_mut()
+            .unwrap()
+            .insert("profilePassed".into(), json!(false));
+        assert!(verify_packages("linux-x64", &failed_profile).is_err());
+        let mut duplicate_target_binary = rows.clone();
+        let signed_targets = duplicate_target_binary
+            .get_mut(1)
+            .unwrap()
+            .get_mut("targetBinarySha256s")
+            .unwrap()
+            .as_object_mut()
+            .unwrap();
+        let linux_hash = signed_targets.get("linux-x64").unwrap().clone();
+        signed_targets.insert("macos-x64".into(), linux_hash);
+        assert!(verify_packages("linux-x64", &duplicate_target_binary).is_err());
+        let mut mixed_binary = rows.clone();
+        mixed_binary
+            .get_mut(1)
+            .unwrap()
+            .as_object_mut()
+            .unwrap()
+            .insert("signedBinarySha256".into(), json!("e".repeat(64)));
+        assert!(verify_packages("linux-x64", &mixed_binary).is_err());
+        let mut stale_pin = rows;
+        stale_pin
+            .first_mut()
+            .unwrap()
+            .as_object_mut()
+            .unwrap()
+            .insert("packageSha256".into(), json!("c".repeat(64)));
+        assert!(verify_packages("linux-x64", &stale_pin).is_err());
     }
 }

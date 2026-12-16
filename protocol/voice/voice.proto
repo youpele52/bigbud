@@ -5,6 +5,18 @@ package bigbud.voice.v1;
 // Stdio frame payload. The transport adds a 4-byte little-endian length.
 // Scan: language, selected, preferLive and totalRam/freeRam/freeDisk in bytes.
 // Catalog: language, ranked compatible IDs and nullable measured winner for this profile.
+// v1 additive extension: audio hello may include packageDigests (<=32 SHA-256
+// strings from a signed target release). Ready echoes the accepted set and
+// advertises packages-v1. Omission exposes legacy models only. Native package
+// workers additionally require sherpa-onnx-2.0.4. No executable paths on wire.
+// Package start and verify-package require available freeRam bytes >= minFreeRam.
+// packageOnly scan is used by a dedicated worker to avoid rehashing unrelated
+// GGUF recognizers. Its catalogue contains only negotiated packages and VAD.
+// Catalog package rows add directory, minFreeRam, previewMode, regional and files (role,
+// filename, bytes, sha256); row sha256 is the package fingerprint. Download
+// files are pinned to repository/revision/directory. verify-package and
+// remove-package take model, digest and job and reply package-verified or
+// removed with all three echoed. Reconcile interrupted jobs by scanning.
 message Envelope {
   string json = 1;
 }

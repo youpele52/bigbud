@@ -9,6 +9,52 @@ struct Envelope {
     json: String,
 }
 
+// Freeze the legacy subset without constraining additions to the catalogue.
+const LEGACY_IDS: [&str; 21] = [
+    "parakeet-v2",
+    "parakeet-unified-english",
+    "parakeet-v3",
+    "orukeet",
+    "whisper",
+    "qwen",
+    "qwen-1-7b",
+    "qwencleo",
+    "ivrit-whisper",
+    "cohere",
+    "cohere-2",
+    "cohere-2-nano",
+    "underdog-bark-3-pro",
+    "underdog-bark-3-clean",
+    "parakeet-ultra",
+    "nemotron-3-5-asr",
+    "gigaam-v3-e2e-rnnt",
+    "nb-whisper-medium",
+    "kb-whisper-medium",
+    "granite-speech-5",
+    "speech-detector",
+];
+
+fn assert_legacy_catalog(models: &[Value]) {
+    use sha2::{Digest, Sha256};
+    let legacy = models
+        .iter()
+        .filter(|model| {
+            model
+                .get("id")
+                .and_then(Value::as_str)
+                .is_some_and(|id| LEGACY_IDS.contains(&id))
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(legacy.len(), LEGACY_IDS.len());
+    let mut canonical = json!(legacy);
+    canonical.sort_all_objects();
+    let digest = Sha256::digest(canonical.to_string());
+    assert_eq!(
+        format!("{digest:x}"),
+        "347cc12a8083f87bb4354593ba66920498b40581dbcf9eb8e2ca871f5be4ef6e"
+    );
+}
+
 #[test]
 fn handshake_catalog_missing_model_and_eof() {
     let root = std::env::temp_dir().join(format!("voice-stdio-{}", std::process::id()));
@@ -65,7 +111,18 @@ fn handshake_catalog_missing_model_and_eof() {
         Some(&json!("parakeet-unified-english"))
     );
     let models = catalog.get("models").and_then(Value::as_array).unwrap();
-    assert_eq!(models.len(), 21);
+    assert_legacy_catalog(models);
+    let ids = models
+        .iter()
+        .map(|m| m.get("id").and_then(Value::as_str).unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        ids,
+        bigbud_voice::artifacts::ARTIFACTS
+            .iter()
+            .map(|a| a.id)
+            .collect::<Vec<_>>()
+    );
     assert!(
         models
             .iter()
@@ -80,6 +137,27 @@ fn handshake_catalog_missing_model_and_eof() {
     assert_eq!(ranked.first(), catalog.get("recommended"));
     assert!(!ranked.contains(&json!("fluid-speech-pro")));
     assert!(!ranked.contains(&json!("speech-detector")));
+    for (language, expected) in [
+        (
+            "auto",
+            "whisper parakeet-v3 nemotron-3-5-asr qwen granite-speech-5 cohere-2 cohere-2-nano orukeet qwen-1-7b parakeet-ultra",
+        ),
+        (
+            "en-US",
+            "parakeet-unified-english parakeet-v2 parakeet-v3 nemotron-3-5-asr qwen granite-speech-5 cohere-2 cohere-2-nano orukeet qwen-1-7b cohere underdog-bark-3-pro underdog-bark-3-clean parakeet-ultra whisper",
+        ),
+    ] {
+        let response = request(json!({"type":"scan", "language":language, "roots":[]}));
+        let legacy = response
+            .get("ranked")
+            .and_then(Value::as_array)
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .filter(|id| LEGACY_IDS.contains(id))
+            .collect::<Vec<_>>();
+        assert_eq!(legacy.join(" "), expected, "{language}");
+    }
     let text = "Please check the logs, the logs before we release the update.";
     for (ids, expected) in [
         (

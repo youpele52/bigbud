@@ -41,9 +41,16 @@ export function createVoiceConfigurator(deps: Dependencies) {
       : configuredPreferences(before, parsed);
     if (
       next.model === "speech-detector" ||
+      (next.model !== before.model && !!state.download) ||
       (next.model !== before.model &&
         next.model !== null &&
-        !state.models.some((m) => m.id === next.model && m.installed && m.compatible !== false))
+        !state.models.some(
+          (m) =>
+            m.id === next.model &&
+            m.installed &&
+            m.compatible !== false &&
+            (!m.runtimeRequired || state.runtime?.installed),
+        ))
     )
       throw new Error("Install the model first.");
     if (!next.enabled || next.paused || !next.dictationEnabled) deps.sessions.cancel();

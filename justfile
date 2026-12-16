@@ -119,8 +119,8 @@ build-maintenance *args:
 qualify-maintenance *args:
     bun run qualify:maintenance "$@"
 
-verify-voice-matrix evidence:
-    bun run verify:voice-matrix "$1"
+verify-voice-matrix +args:
+    bun run verify:voice-matrix "$@"
 
 smoke-desktop-supervisor *args:
     bun run smoke:desktop-supervisor "$@"

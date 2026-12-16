@@ -1,5 +1,24 @@
-// Pinned speech artifacts from Hex v3.8.1, src/transcription/{artifacts,models}.rs.
-use crate::catalog::Artifact;
+use crate::catalog::{Artifact, HintProfile, LanguageRank, Metadata, Ranking};
+
+macro_rules! metadata {
+    (name: $name:literal, languages: [$($language:literal),*], live: $live:expr,
+     license: $license:literal, hint: $hint:ident, auto: $auto:expr,
+     ranking: ($default:literal, [$($rank_language:literal => $rank:literal),*])) => {
+        Metadata {
+            engine_id: "transcribe-cpp-0.6.0",
+            name: $name,
+            languages: &[$($language),*],
+            live: $live,
+            license: $license,
+            hint: HintProfile::$hint,
+            auto: $auto,
+            ranking: Ranking {
+                default: $default,
+                regional: &[$(LanguageRank { language: $rank_language, rank: $rank }),*],
+            },
+        }
+    };
+}
 
 pub const ARTIFACTS: &[Artifact] = &[
     Artifact {
@@ -11,6 +30,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "f0d0e99cebb6d3b83f1f7069b82b5d3c2e39a54545b0da039cb4bafd9c4e5caa",
         architecture: "parakeet",
         variant: "tdt-0.6b-v2",
+        metadata: metadata!(name: "Parakeet v2", languages: ["en"], live: false, license: "CC-BY-4.0", hint: Base, auto: false, ranking: (10, ["en" => 1])),
     },
     Artifact {
         id: "parakeet-unified-english",
@@ -21,6 +41,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795",
         architecture: "parakeet",
         variant: "unified-en-0.6b",
+        metadata: metadata!(name: "Parakeet Unified English", languages: ["en"], live: true, license: "NVIDIA Open Model License", hint: Base, auto: false, ranking: (10, ["en" => 0])),
     },
     Artifact {
         id: "parakeet-v3",
@@ -31,6 +52,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "5859f77944efcd8eafa23a6350731960b2b55b2203df51f319665c807d802cc7",
         architecture: "parakeet",
         variant: "tdt-0.6b-v3",
+        metadata: metadata!(name: "Parakeet v3", languages: ["bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "ru", "sk", "sl", "es", "sv", "uk"], live: false, license: "CC-BY-4.0", hint: None, auto: true, ranking: (1, ["en" => 2])),
     },
     Artifact {
         id: "orukeet",
@@ -41,6 +63,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "68cd64b2a6c3c747f0a9f109884ed75b277c266c0fb8e5888c5a9f4d824fb9f7",
         architecture: "parakeet",
         variant: "tdt-0.6b-orukeet",
+        metadata: metadata!(name: "Orukeet", languages: ["bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "ru", "sk", "sl", "es", "sv", "uk"], live: false, license: "CC-BY-SA-4.0", hint: None, auto: true, ranking: (10, [])),
     },
     Artifact {
         id: "whisper",
@@ -51,6 +74,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "d5e65f2b0828802ae2c231673d31982cebe3a778c95d9494a9f3efee6bd17448",
         architecture: "whisper",
         variant: "whisper-large-v3-turbo",
+        metadata: metadata!(name: "Whisper large-v3-turbo", languages: ["*"], live: false, license: "MIT", hint: Whisper, auto: true, ranking: (20, ["auto" => 0])),
     },
     Artifact {
         id: "qwen",
@@ -61,6 +85,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "f081b2d5e23bd669d92cc331d722a8a0681943b8e6f34b48996fd5c319b5acd8",
         architecture: "qwen3_asr",
         variant: "qwen3-asr-0.6b",
+        metadata: metadata!(name: "Qwen3-ASR 0.6B", languages: ["zh", "en", "yue", "ar", "de", "fr", "es", "pt", "id", "it", "ko", "ru", "th", "vi", "ja", "tr", "hi", "ms", "nl", "sv", "da", "fi", "pl", "cs", "fil", "fa", "el", "ro", "hu", "mk"], live: false, license: "Apache-2.0", hint: Qwen, auto: true, ranking: (3, ["zh" => 0, "ko" => 0, "yue" => 0])),
     },
     Artifact {
         id: "qwen-1-7b",
@@ -71,6 +96,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "9a0d81792dfea2d5f278b8a63deb3ea6e02139ce42c2301f32ea19c4f77526b7",
         architecture: "qwen3_asr",
         variant: "qwen3-asr-1.7b",
+        metadata: metadata!(name: "Qwen3-ASR 1.7B", languages: ["zh", "en", "yue", "ar", "de", "fr", "es", "pt", "id", "it", "ko", "ru", "th", "vi", "ja", "tr", "hi", "ms", "nl", "sv", "da", "fi", "pl", "cs", "fil", "fa", "el", "ro", "hu", "mk"], live: false, license: "Apache-2.0", hint: Qwen, auto: true, ranking: (10, [])),
     },
     Artifact {
         id: "qwencleo",
@@ -81,6 +107,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "43bae9d5d7a26684b4a0faf1abc6e872b5825cc9147dbb7200da9ff4c5d12f87",
         architecture: "qwen3_asr",
         variant: "qwen3-asr-1.7b",
+        metadata: metadata!(name: "QwenCleo-ASR 1.7B", languages: ["ar"], live: false, license: "Apache-2.0", hint: Qwen, auto: false, ranking: (10, ["ar" => 0])),
     },
     Artifact {
         id: "ivrit-whisper",
@@ -91,6 +118,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "23756afa3d3c52cd3cb55e259c8373373eba6d19c3858a67531ba2772b7f272f",
         architecture: "whisper",
         variant: "ivrit-whisper-large-v3-turbo",
+        metadata: metadata!(name: "ivrit.ai Whisper large-v3-turbo", languages: ["he"], live: false, license: "Apache-2.0", hint: Base, auto: false, ranking: (10, ["he" => 0])),
     },
     Artifact {
         id: "cohere",
@@ -101,6 +129,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "931916663432fd895423a4291a8400221802b288967ca2d435fc5e3141c9e71e",
         architecture: "cohere_asr",
         variant: "cohere-transcribe-03-2026",
+        metadata: metadata!(name: "Cohere Transcribe", languages: ["en", "fr", "de", "es", "it", "pt", "nl", "pl", "el", "ar", "ja", "zh", "vi", "ko"], live: false, license: "Apache-2.0", hint: Base, auto: false, ranking: (10, [])),
     },
     Artifact {
         id: "cohere-2",
@@ -111,6 +140,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "5541edf296d1c2eac72aa299d653ad750dc1161c8986e1a3df560c3f1507d9ca",
         architecture: "cohere_v2",
         variant: "cohere-transcribe-2.0",
+        metadata: metadata!(name: "Cohere Transcribe 2", languages: ["en", "fr", "de", "es", "it", "pt", "nl", "pl", "el", "ar", "ja", "zh", "vi", "ko"], live: false, license: "Apache-2.0", hint: Base, auto: true, ranking: (5, [])),
     },
     Artifact {
         id: "cohere-2-nano",
@@ -121,6 +151,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89",
         architecture: "cohere_v2",
         variant: "cohere-transcribe-2.0-nano",
+        metadata: metadata!(name: "Cohere Transcribe 2 Nano", languages: ["en", "fr", "de", "es", "it", "pt", "nl", "pl", "el", "ar", "ja", "zh", "vi", "ko"], live: false, license: "Apache-2.0", hint: Base, auto: true, ranking: (6, [])),
     },
     Artifact {
         id: "underdog-bark-3-pro",
@@ -131,6 +162,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "472d151cc1546bd30629c4c25df3a8e555e8990845843ddafe76800c640e9865",
         architecture: "parakeet",
         variant: "tdt-0.6b-bark-3.0-pro",
+        metadata: metadata!(name: "Underdog Bark 3.0 Pro", languages: ["en"], live: false, license: "CC-BY-4.0", hint: None, auto: false, ranking: (10, [])),
     },
     Artifact {
         id: "underdog-bark-3-clean",
@@ -141,6 +173,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "42ec2f70a3d14842e322391baf5186b2829f271cc7e396aed25580135ae46fae",
         architecture: "parakeet",
         variant: "tdt-0.6b-bark-3.0-clean",
+        metadata: metadata!(name: "Underdog Bark 3.0 Clean", languages: ["en"], live: false, license: "CC-BY-4.0", hint: None, auto: false, ranking: (10, [])),
     },
     Artifact {
         id: "parakeet-ultra",
@@ -151,6 +184,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "007a59761e9258779f189df396b50d12b83bb5b79e66df4b955c230d2f2a0a59",
         architecture: "parakeet",
         variant: "tdt-0.6b-ultra",
+        metadata: metadata!(name: "Parakeet Ultra", languages: ["bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "ru", "sk", "sl", "es", "sv", "uk"], live: false, license: "CC-BY-4.0", hint: None, auto: true, ranking: (10, [])),
     },
     Artifact {
         id: "nemotron-3-5-asr",
@@ -161,6 +195,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "b94545b313b3223fda7b2857a52681da813935c2127643d1e9ff0c23d988089c",
         architecture: "parakeet",
         variant: "nemotron-3.5-asr-streaming-0.6b",
+        metadata: metadata!(name: "Nemotron 3.5 ASR Streaming 0.6B", languages: ["en", "es", "fr", "de", "it", "pt", "nl", "tr", "ru", "uk", "pl", "cs", "sk", "bg", "hr", "ro", "hu", "sv", "da", "fi", "et", "ar", "hi", "ja", "ko", "zh", "vi"], live: true, license: "OpenMDW-1.1", hint: Nemotron, auto: true, ranking: (2, [])),
     },
     Artifact {
         id: "gigaam-v3-e2e-rnnt",
@@ -171,6 +206,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "78d63b47723b7f8d78c6113a6ef983b5a86e2a86f6c273e1f5cb6967b1c4467a",
         architecture: "gigaam",
         variant: "gigaam-v3-e2e-rnnt",
+        metadata: metadata!(name: "GigaAM v3", languages: ["ru"], live: false, license: "MIT", hint: Base, auto: false, ranking: (10, ["ru" => 0])),
     },
     Artifact {
         id: "nb-whisper-medium",
@@ -181,6 +217,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "18733de634af639a43b0f8c5f5a2ea0920de4c5b32a5570ec130981581c0e5e7",
         architecture: "whisper",
         variant: "whisper-medium",
+        metadata: metadata!(name: "NB-Whisper Medium", languages: ["no"], live: false, license: "Apache-2.0", hint: Base, auto: false, ranking: (10, ["no" => 0])),
     },
     Artifact {
         id: "kb-whisper-medium",
@@ -191,6 +228,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "7f8762e0ade9e0073674c0d5acae942a0b1ea98add9baa008ee89c94eaba43d0",
         architecture: "whisper",
         variant: "whisper-medium",
+        metadata: metadata!(name: "KB-Whisper Medium", languages: ["sv"], live: false, license: "Apache-2.0", hint: Base, auto: false, ranking: (10, ["sv" => 0])),
     },
     Artifact {
         id: "granite-speech-5",
@@ -201,6 +239,7 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "f3efdc05b85b3a764bb5bb7022e69f61cafcecc11605c881c6396a6ed07ec91b",
         architecture: "granite_speech5_ctc",
         variant: "granite-speech-5.0-470m-turboctc",
+        metadata: metadata!(name: "Granite Speech 5.0", languages: ["en", "fr", "de", "es", "pt", "it", "ja"], live: false, license: "Apache-2.0", hint: None, auto: true, ranking: (4, [])),
     },
     Artifact {
         id: "speech-detector",
@@ -211,5 +250,6 @@ pub const ARTIFACTS: &[Artifact] = &[
         sha256: "0d871a800c420fdd5d1b17a3aea4296d1c39608f0ff4a9295eb76457eb1c88e6",
         architecture: "silero_vad",
         variant: "silero-vad-v6.2",
+        metadata: metadata!(name: "Silero speech detector v6.2", languages: [], live: false, license: "MIT", hint: None, auto: false, ranking: (10, [])),
     },
 ];

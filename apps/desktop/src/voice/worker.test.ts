@@ -1,4 +1,5 @@
 import { EventEmitter } from "node:events";
+import { readFileSync } from "node:fs";
 import { PassThrough } from "node:stream";
 import { tmpdir } from "node:os";
 import { afterEach, expect, it, vi } from "vitest";
@@ -100,6 +101,48 @@ it("rejects TTS handshakes with extra or missing capabilities", async () => {
   expect(process.requests).toHaveLength(1);
   process.child.emit("close");
 });
+
+it.each(["valid", "legacy", "wrong-pins", "no-native"])(
+  "negotiates the signed package scope before starting: %s",
+  async (scenario) => {
+    const golden = JSON.parse(
+      readFileSync(
+        new URL("../../../../protocol/voice/packages.fixture.json", import.meta.url),
+        "utf8",
+      ),
+    ) as { packageDigests: string[]; capabilities: string[] };
+    const native = scenario !== "legacy";
+    const worker = new VoiceWorker("helper", tmpdir(), vi.fn(), vi.fn(), "audio", {
+      digests: golden.packageDigests,
+      runtime: native,
+    });
+    const child = childProcess();
+    const pending = worker.send({ type: "scan" });
+    expect(child.requests[0]).toMatchObject({ packageDigests: golden.packageDigests });
+    const capabilities = [...golden.capabilities];
+    if (scenario === "legacy") capabilities.pop();
+    if (scenario === "valid" || scenario === "wrong-pins") capabilities.push("sherpa-onnx-2.0.4");
+    child.emit({
+      type: "ready",
+      version: 1,
+      maxBytes: maxVoiceFrameBytes,
+      epoch: "pack",
+      sequence: 0,
+      capabilities,
+      packageDigests:
+        scenario === "wrong-pins" ? ["a".repeat(64), "b".repeat(64)] : golden.packageDigests,
+    });
+    if (scenario === "valid") {
+      await pending;
+      expect(child.requests.at(-1)).toEqual({ type: "scan" });
+      worker.close();
+    } else {
+      await expect(pending).rejects.toThrow();
+      expect(child.requests).toHaveLength(1);
+    }
+    child.child.emit("close");
+  },
+);
 
 it("rejects incompatible handshakes before dispatch", async () => {
   const { worker, fail } = fixture();
