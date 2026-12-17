@@ -57,10 +57,11 @@ Bun scripts remain the source of truth for workflow implementation. The just rec
 
 **SSH is Rust-only.** Every build runs SSH through the Rust SSH owner (`crates/bigbud-ssh-owner`); there is no TypeScript `ssh`/`ssh-keygen`/`ssh-keyscan`/`scp`/`rsync` launcher, no fallback and no environment switch that turns the owner off. The former `BIGBUD_SSH_OWNER_ACTIVATION` / `BIGBUD_SSH_OWNER_ACTIVATION_LOCAL_BUILD` overrides and the `BIGBUD_SSH_OWNER=1` disposable-fixture dev mode are gone. If the owner is missing or fails verification, local work keeps running and SSH refuses with a typed `sshOwnerUnavailable` reason.
 
-### Disposable maintenance qualification (macOS)
+### Disposable maintenance qualification
 
 - `bun run qualify:maintenance` or `just qualify-maintenance` builds the maintenance worker with locked, offline Cargo dependencies and runs four synthetic provider/installer cases in a fresh sandbox. Requires the Rust toolchain, cached build dependencies, Bun and `/usr/bin/sandbox-exec`. The command fails rather than falling back to an unsandboxed worker.
 - `bun run qualify:maintenance --prepare-guest` or `just qualify-maintenance --prepare-guest` builds a matching-architecture, read-only receipt checker in a new ignored `target/maintenance-guest-*` directory. No VM is created or downloaded. See [the guest runbook](MAINTENANCE.md#disposable-installer-lab).
+- `gh workflow run 455778557 --ref dev -f installer=windows-handoff` runs only the unsigned Windows installer checks through the registered [maintenance workflow](../.github/workflows/maintenance-qualification.yml). Verify the reviewed `dev` revision first. See [hosted qualification](MAINTENANCE.md#github-hosted-qualification) for scope and exclusions.
 
 ### Verify native voice results
 

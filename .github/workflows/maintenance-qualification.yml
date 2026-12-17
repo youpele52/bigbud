@@ -6,12 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       installer:
-        description: Optional macOS installer test on a fresh hosted runner
+        description: Qualification scenario on disposable hosted runners
         type: choice
-        options: [fixtures, npm, cask]
+        options: [fixtures, npm, cask, windows-handoff]
         default: fixtures
       provider:
-        description: Provider for the optional installer test
+        description: Provider for npm or cask only
         type: choice
         options: [codex, claude]
         default: codex
@@ -28,11 +28,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: maintenance-qualification-${{ github.ref }}
+  group: maintenance-qualification-${{ github.ref }}-${{ inputs.installer == 'windows-handoff' && 'windows' || 'standard' }}
   cancel-in-progress: false
 
 jobs:
+  windows-handoff:
+    if: github.event_name == 'workflow_dispatch' && inputs.installer == 'windows-handoff'
+    uses: ./.github/workflows/maintenance-windows-handoff.yml
+
   fixtures:
+    if: github.event_name != 'workflow_dispatch' || inputs.installer != 'windows-handoff'
     name: Maintenance fixtures (${{ matrix.runner }})
     strategy:
       fail-fast: false
