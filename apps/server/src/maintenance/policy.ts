@@ -13,6 +13,12 @@ const defaults: MaintenancePolicy = {
   allowMetered: false,
 };
 const decode = Schema.decodeUnknownSync(MaintenancePolicy);
+// Keep check preferences in the revisioned policy, separate from installer evidence and grants.
+const decodeChecks = Schema.decodeUnknownSync(
+  Schema.Struct({
+    programChecks: Schema.optional(Schema.Record(Schema.String, Schema.Boolean)),
+  }),
+);
 export type Installation = {
   id: string;
   enabled: number;
@@ -28,11 +34,13 @@ export function maintenancePolicy(sql: SqlClient) {
         revision: number;
         policy: string;
       }>`SELECT revision,policy FROM maintenance_policy WHERE singleton=1`;
+      const stored: unknown = row ? JSON.parse(row.policy) : defaults;
       const items =
         yield* sql<Installation>`SELECT id,enabled,checked,skipped,offered,evidence FROM maintenance_installations`;
       return {
         revision: row?.revision ?? 0,
-        policy: row ? decode(JSON.parse(row.policy)) : defaults,
+        policy: decode(stored),
+        programChecks: new Map(Object.entries(decodeChecks(stored).programChecks ?? {})),
         items: new Map(items.map((item) => [item.id, item])),
       };
     }),
@@ -40,15 +48,23 @@ export function maintenancePolicy(sql: SqlClient) {
   const write = (
     revision: number,
     policy: MaintenancePolicy,
-    item?: { id: string; enabled: boolean; evidence: string },
+    item?: { id: string; enabled: boolean; evidence: string } | { id: string; checks: boolean },
   ) =>
     sql.withTransaction(
       Effect.gen(function* () {
+        const [row] = yield* sql<{
+          policy: string;
+        }>`SELECT policy FROM maintenance_policy WHERE singleton=1`;
+        const programChecks = {
+          ...(row ? decodeChecks(JSON.parse(row.policy)).programChecks : {}),
+        };
+        if (item && "checks" in item) programChecks[item.id] = item.checks;
+        const stored = JSON.stringify({ ...decode(policy), programChecks });
         const changed =
-          yield* sql`INSERT INTO maintenance_policy(singleton,revision,policy) SELECT 1,${revision + 1},${JSON.stringify(policy)} WHERE ${revision}=0 OR EXISTS (SELECT 1 FROM maintenance_policy WHERE singleton=1 AND revision=${revision}) ON CONFLICT(singleton) DO UPDATE SET revision=excluded.revision,policy=excluded.policy WHERE revision=${revision} RETURNING revision`;
+          yield* sql`INSERT INTO maintenance_policy(singleton,revision,policy) SELECT 1,${revision + 1},${stored} WHERE ${revision}=0 OR EXISTS (SELECT 1 FROM maintenance_policy WHERE singleton=1 AND revision=${revision}) ON CONFLICT(singleton) DO UPDATE SET revision=excluded.revision,policy=excluded.policy WHERE revision=${revision} RETURNING revision`;
         if (changed.length !== 1)
           return yield* Effect.fail(new Error("Maintenance settings changed. Refresh and retry."));
-        if (item)
+        if (item && "evidence" in item)
           yield* sql`INSERT INTO maintenance_installations(id,enabled,evidence) VALUES(${item.id},${Number(item.enabled)},${item.evidence}) ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled,evidence=excluded.evidence,checked=NULL,skipped=NULL,offered=NULL`;
       }),
     );
@@ -71,6 +87,13 @@ export function maintenancePolicy(sql: SqlClient) {
   return { read, write, record, checkedOffer };
 }
 export type PolicySnapshot = Effect.Success<ReturnType<typeof maintenancePolicy>["read"]>;
+export function checksEnabled(state: PolicySnapshot, id: string) {
+  // Previously only opted-in remote agents could open a control connection.
+  return (
+    state.programChecks?.get(id) ??
+    (!id.startsWith("remote:") || state.items.get(id)?.enabled === 1)
+  );
+}
 const Scheduled = Schema.Struct({
   owner_generation: Schema.Literal(1),
   outcome: Schema.Struct({

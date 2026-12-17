@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import * as Effect from "effect/Effect";
+import { programChecks } from "./checks.program.ts";
 import { checkExternal, verifyExternal } from "./external.ts";
 import { fingerprint, program, type Installation } from "./inventory.ts";
 import type { Owner } from "./owner.ts";
@@ -94,8 +95,15 @@ it("uses only the selected cask feed and never grants execution", async () => {
   vi.stubGlobal("fetch", fetcher);
   const calls: string[] = [];
   const owner = {
+    desktop: { facts: () => ({ online: true }) },
+    sql: () => Effect.succeed([]),
+    external: new Map(),
     policy: {
-      read: Effect.succeed({ items: new Map(), policy: { checks: true } }),
+      read: Effect.succeed({
+        items: new Map(),
+        programChecks: new Map([["codex", false]]),
+        policy: { checks: false },
+      }),
       checkedOffer: () => Effect.void,
     },
     request: async ({ action }: { action: string }) => {
@@ -127,14 +135,22 @@ it("uses only the selected cask feed and never grants execution", async () => {
     program: program("codex", "Codex", { path: "/opt/homebrew/bin/codex" }),
     evidence: "",
   };
-  await checkExternal(owner, row, true);
+  const checks = programChecks(owner);
+  const state = await Effect.runPromise(owner.policy.read);
+  await checks.checkOne(row, state);
   expect(calls).toEqual(["discover_cask", "candidate"]);
   expect(fetcher).toHaveBeenCalledExactlyOnceWith(
     "https://formulae.brew.sh/api/cask/codex.json",
     expect.anything(),
   );
-  expect(row.program).toMatchObject({ available: "2.0.0", canUpdate: false, canToggle: false });
-  expect(row.external).toBeUndefined();
+  expect(checks.describe(row, state)).toMatchObject({
+    canCheck: true,
+    checksEnabled: false,
+    available: "2.0.0",
+    canUpdate: false,
+    canToggle: false,
+  });
+  expect(owner.external.size).toBe(0);
 });
 
 it("reconciles Homebrew from fresh ownership and binary health rather than the old cached version", async () => {

@@ -27,8 +27,7 @@ export function maintenanceAuthority(now = Date.now) {
     ) {
       const focused = () => !sender.isDestroyed() && sender.isFocused();
       if (input.action !== "snapshot" && !focused()) return null;
-      const change =
-        input.action === "settings" || input.action === "toggle" || input.action === "skip";
+      const change = ["settings", "toggle", "toggleChecks", "skip"].includes(input.action);
       if (change) pending++;
       const nonce = "incidentId" in input ? randomUUID() : undefined;
       if (nonce) {

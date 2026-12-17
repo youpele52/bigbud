@@ -51,7 +51,7 @@ export function registerMaintenance(
   authorizedHandle("desktop:maintenance", ["main"], async (event, input: unknown) => {
     if (!Schema.is(MaintenanceInput)(input)) return null;
     if (input.action !== "snapshot" && !event.sender.isFocused()) return null;
-    if (["settings", "toggle", "skip"].includes(input.action)) allowedUntil = 0;
+    if (["settings", "toggle", "toggleChecks", "skip"].includes(input.action)) allowedUntil = 0;
     return authority.request(event.sender, input, (nonce) => maintenanceRequest(input, nonce));
   });
   let downloadId: string | undefined;

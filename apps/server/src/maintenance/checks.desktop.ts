@@ -3,7 +3,7 @@ import type { DesktopFacts } from "@bigbud/contracts/server/maintenance.transpor
 import { desktopInstallation } from "./inventory.ts";
 import { allowed } from "./operations.ts";
 import type { Owner } from "./owner.ts";
-import { schedule, type PolicySnapshot } from "./policy.ts";
+import { checksEnabled, schedule, type PolicySnapshot } from "./policy.ts";
 import { sourceChecks } from "./checks.ts";
 import { stagedDesktopOperation } from "./staged.ts";
 
@@ -20,7 +20,7 @@ export async function checkDesktop(
   const saved = state.items.get("desktop");
   const window = await schedule(owner.request, state.policy, saved?.checked ?? null);
   if (window.next_due_unix_seconds) next.set("desktop", window.next_due_unix_seconds * 1000);
-  if (facts.state.status === "downloaded") {
+  if (!manual && facts.state.status === "downloaded") {
     const operation = await Effect.runPromise(
       stagedDesktopOperation(sql, facts.state.downloadedVersion, current.evidence),
     );
@@ -34,6 +34,7 @@ export async function checkDesktop(
     );
   }
   if (!facts.online || (!manual && !state.policy.checks)) return { proceed: false, warning: null };
+  if (!manual && !checksEnabled(state, "desktop")) return { proceed: true, warning: null };
   const cooldown = await checks.pending(current);
   if (!manual && cooldown && cooldown.due > Date.now()) {
     next.set("desktop", cooldown.due);
@@ -54,6 +55,8 @@ export async function checkDesktop(
         policy.checkedOffer("desktop", current.evidence, result.availableVersion, saved?.evidence),
       );
       if (cooldown) await checks.clear(current);
+      next.delete("desktop");
+      return { proceed: true, warning: null, checked: true };
     } else if (result?.status === "error" && result.errorContext === "check") {
       next.set("desktop", await checks.postpone(current, state.policy, true));
       return { proceed: true, warning: "Update check postponed. Maintenance will try again." };

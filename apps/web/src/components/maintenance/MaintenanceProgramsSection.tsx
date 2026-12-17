@@ -1,4 +1,6 @@
+import { ChevronDownIcon } from "lucide-react";
 import { openLinkFromClick } from "~/lib/openLink";
+import { cn } from "~/lib/utils";
 import { useState } from "react";
 import type {
   MaintenanceProgram,
@@ -6,6 +8,7 @@ import type {
 } from "@bigbud/contracts/server/maintenance.ts";
 
 import { Button } from "../ui/button";
+import { Collapsible, CollapsibleContent } from "../ui/collapsible";
 import { SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { toastManager } from "../ui/toast.manager";
 import { Switch } from "../ui/switch";
@@ -91,16 +94,18 @@ function ProgramRow({
   snapshot: MaintenanceSnapshot;
   onSnapshot: (snapshot: MaintenanceSnapshot) => void;
 }) {
-  const [busy, setBusy] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const [pending, setPending] = useState<string | null>(null);
+  const busy = pending !== null;
   const act = async (
-    action: "toggle" | "update" | "skip" | "retry" | "cancel",
+    action: "toggleChecks" | "checkProgram" | "toggle" | "update" | "skip" | "retry" | "cancel",
     enabled?: boolean,
   ) => {
     if (busy) return;
-    setBusy(true);
+    setPending(action);
     try {
       const next =
-        action === "toggle"
+        action === "toggle" || action === "toggleChecks"
           ? await callMaintenance({
               action,
               revision: snapshot.revision,
@@ -110,52 +115,78 @@ function ProgramRow({
           : await callMaintenance({ action, installationId: program.id });
       if (!next) throw new Error("Unavailable maintenance request");
       onSnapshot(next);
+      if (action === "checkProgram") {
+        const result = next.programs.find((row) => row.id === program.id);
+        if (result)
+          toastManager.add({
+            type: "success",
+            title: `Checked ${result.name}`,
+            description: result.available
+              ? `Version ${result.available} is available.`
+              : "No new version found.",
+          });
+      }
     } catch {
       toastManager.add({
         type: "error",
-        title: `Could not update ${program.name}`,
+        title:
+          action === "checkProgram"
+            ? `Could not check ${program.name}`
+            : `Could not update ${program.name}`,
         description: "Open Maintenance to check its status, then try again.",
       });
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   };
 
   const setup = setupLinks.get(program.id);
+  const version = program.installed ?? program.running;
+  const installed = program.category !== "missing";
+  const history = isOpen
+    ? snapshot.history.filter((notice) => notice.installationId === program.id).slice(0, 3)
+    : [];
   const controls = (
     <div className="flex flex-wrap items-center justify-end gap-2">
+      <Button
+        size="sm"
+        variant="ghost"
+        className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+        onClick={() => setIsOpen((open) => !open)}
+        aria-label={`Toggle ${program.name} details`}
+        aria-expanded={isOpen}
+      >
+        <ChevronDownIcon className={cn("size-3.5 transition-transform", isOpen && "rotate-180")} />
+      </Button>
       {program.category === "missing" && setup ? (
         <Button variant="outline" size="xs" onClick={() => openLinkFromClick(setup)}>
           Setup guide
         </Button>
       ) : null}
-      {program.category !== "missing" && program.canToggle ? (
-        <Switch
-          aria-label={`Automatic updates for ${program.name}`}
-          checked={program.enabled}
-          disabled={busy}
-          onCheckedChange={(enabled) => void act("toggle", enabled)}
-        />
+      {installed && program.canCheck ? (
+        <>
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
+            Auto-check
+            <Switch
+              tone="success"
+              aria-label={`Automatic checks for ${program.name}`}
+              checked={program.checksEnabled ?? false}
+              disabled={busy}
+              onCheckedChange={(enabled) => void act("toggleChecks", enabled)}
+            />
+          </label>
+          <Button
+            size="xs"
+            variant="outline"
+            aria-label={`Check now for ${program.name}`}
+            disabled={busy}
+            onClick={() => void act("checkProgram")}
+          >
+            {pending === "checkProgram" ? "Checking…" : "Check now"}
+          </Button>
+        </>
       ) : null}
-      {program.category !== "missing" && program.canUpdate ? (
-        <Button size="xs" variant="outline" disabled={busy} onClick={() => void act("update")}>
-          Update now
-        </Button>
-      ) : null}
-      {program.category !== "missing" && program.status === "failed" ? (
-        <Button size="xs" variant="outline" disabled={busy} onClick={() => void act("retry")}>
-          Retry
-        </Button>
-      ) : null}
-      {program.category !== "missing" &&
-      program.canUpdate &&
-      !!program.available &&
-      program.status !== "Release skipped" ? (
-        <Button size="xs" variant="ghost" disabled={busy} onClick={() => void act("skip")}>
-          Skip this release
-        </Button>
-      ) : null}
-      {program.category !== "missing" && program.canCancel ? (
+      {installed && program.canCancel ? (
         <Button size="xs" variant="outline" disabled={busy} onClick={() => void act("cancel")}>
           Cancel
         </Button>
@@ -165,22 +196,108 @@ function ProgramRow({
 
   return (
     <SettingsRow
-      embedded
-      title={program.name}
+      title={
+        <>
+          <span>{program.name}</span>
+          {version ? (
+            <span className="ml-1.5 text-sm font-light text-muted-foreground">{version}</span>
+          ) : null}
+        </>
+      }
       description={`${program.host} · ${program.status}${program.progress === null ? "" : ` · ${Math.round(program.progress * 100)}%`}`}
       status={
         program.category === "missing" ? (
           "Not installed. Set up manually from the original source; Maintenance will not install missing tools."
-        ) : program.reason ? (
+        ) : program.status === "failed" && program.reason ? (
           <span className="text-xs">{program.reason}</span>
+        ) : !program.canCheck && program.checkReason ? (
+          <span className="text-xs">{program.checkReason}</span>
         ) : undefined
       }
       control={controls}
-      searchTerms={[program.host, program.category, program.installer, program.status]}
+      searchTerms={[
+        program.name,
+        program.host,
+        program.category,
+        program.installer,
+        program.status,
+      ]}
     >
-      <div className="mt-3">
-        <ProgramDetails program={program} />
-      </div>
+      <Collapsible open={isOpen} onOpenChange={setIsOpen}>
+        <CollapsibleContent>
+          <div className="mt-3 space-y-3 border-t border-border/60 pt-3">
+            {installed ? (
+              <div className="flex flex-wrap items-center gap-3 empty:hidden">
+                {program.canToggle ? (
+                  <label className="flex items-center gap-2 text-sm">
+                    Auto-install
+                    <Switch
+                      tone="success"
+                      aria-label={`Auto-install updates for ${program.name}`}
+                      checked={program.enabled}
+                      disabled={busy}
+                      onCheckedChange={(enabled) => void act("toggle", enabled)}
+                    />
+                  </label>
+                ) : !program.canUpdate && program.category === "program" ? (
+                  <p className="text-xs text-muted-foreground">
+                    Update manually using the original installer or package manager.
+                  </p>
+                ) : null}
+                {program.canUpdate ? (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    aria-label={`Update now for ${program.name}`}
+                    disabled={busy}
+                    onClick={() => void act("update")}
+                  >
+                    Update now
+                  </Button>
+                ) : null}
+                {program.status === "failed" ? (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void act("retry")}
+                  >
+                    Retry
+                  </Button>
+                ) : null}
+                {program.canUpdate && program.available && program.status !== "Release skipped" ? (
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => void act("skip")}
+                  >
+                    Skip this release
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+            {program.enabled &&
+            program.canToggle &&
+            (!snapshot.policy.checks || program.checksEnabled === false) ? (
+              <p className="text-xs text-muted-foreground">
+                Auto-install is paused while automatic checks are off.
+              </p>
+            ) : null}
+            <ProgramDetails program={program} />
+            {history.length > 0 ? (
+              <div className="space-y-1 text-xs text-muted-foreground">
+                <h4 className="font-medium text-foreground">Recent history</h4>
+                {history.map((notice) => (
+                  <p key={notice.id}>
+                    {formatTimestamp(notice.timestamp)} · {notice.title} — {notice.description}
+                  </p>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
     </SettingsRow>
   );
 }

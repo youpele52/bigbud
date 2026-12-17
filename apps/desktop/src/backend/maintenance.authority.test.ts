@@ -9,22 +9,25 @@ const windowFor = (id: number) => ({
   getURL: vi.fn(() => "chat-a"),
 });
 const snapshot = { notifications: [{ id: "notice" }] } as unknown as MaintenanceSnapshot;
-it("rejects stale grants before and after a delayed policy write", async () => {
-  const authority = maintenanceAuthority();
-  const grant = authority.current();
-  expect(authority.permits(grant)).toBe(true);
-  const write = authority.request(
-    windowFor(1),
-    { action: "toggle", installationId: "desktop", revision: 2, enabled: false },
-    async () => {
-      expect(authority.permits(grant)).toBe(false);
-      return snapshot;
-    },
-  );
-  await write;
-  expect(authority.permits(grant)).toBe(false);
-  expect(authority.permits(authority.current())).toBe(true);
-});
+it.each(["toggle", "toggleChecks"] as const)(
+  "rejects stale grants during and after %s",
+  async (action) => {
+    const authority = maintenanceAuthority();
+    const grant = authority.current();
+    expect(authority.permits(grant)).toBe(true);
+    const write = authority.request(
+      windowFor(1),
+      { action, installationId: "desktop", revision: 2, enabled: false },
+      async () => {
+        expect(authority.permits(grant)).toBe(false);
+        return snapshot;
+      },
+    );
+    await write;
+    expect(authority.permits(grant)).toBe(false);
+    expect(authority.permits(authority.current())).toBe(true);
+  },
+);
 it("leases a notice to one window and replays after an unacknowledged crash", async () => {
   let now = 0;
   const authority = maintenanceAuthority(() => now);

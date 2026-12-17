@@ -1,6 +1,6 @@
 import { inventoryProbe, applyOwnership } from "./ownership.ts";
 import type { sourceChecks } from "./checks.ts";
-import { intervalPending } from "./policy.ts";
+import { checksEnabled, intervalPending } from "./policy.ts";
 import { realpath } from "node:fs/promises";
 import { join } from "node:path";
 import * as Schema from "effect/Schema";
@@ -154,6 +154,14 @@ export async function verifyExternal(owner: Owner, row: Installation, expected: 
   );
 }
 
+export function hasExternalSource(p: Installation["program"]) {
+  return (
+    !!p.path &&
+    p.category === "program" &&
+    (formulae.has(p.id) || packages.has(p.id) || casks.has(p.id))
+  );
+}
+
 export async function checkExternal(
   owner: Owner,
   row: Installation,
@@ -161,12 +169,7 @@ export async function checkExternal(
   checks?: ReturnType<typeof sourceChecks>,
 ) {
   const p = row.program;
-  if (
-    !p.path ||
-    p.category !== "program" ||
-    (!formulae.has(p.id) && !packages.has(p.id) && !casks.has(p.id))
-  )
-    return;
+  if (!p.path || !hasExternalSource(p)) return;
   const discovered = await discover(owner, p.id, p.path).catch(() => null);
   if (discovered?.kind === "ownership_record") return applyOwnership(row, discovered.data);
   if (discovered?.kind !== "installation_discovered" || !Schema.is(proofSchema)(discovered.data))
@@ -194,6 +197,7 @@ export async function checkExternal(
   row.evidence = installationFingerprint(p.id, p.path, proof);
   if (advisory)
     row.evidence = fingerprint(row.evidence, proof.evidence_digest, proof.observed_version);
+  p.canCheck = true;
   p.installer = noLock
     ? "Global package (unverified)"
     : cask
@@ -222,17 +226,17 @@ export async function checkExternal(
     p.canToggle = true;
     p.reason = "Automatic updates require an isolated, unpinned Homebrew upgrade.";
   }
+  if (!manual && (!saved.policy.checks || !checksEnabled(saved, p.id))) return;
+  const cooldown = await checks?.pending(row);
   if (
     !manual &&
+    !cooldown &&
     previous?.checked &&
     previous.evidence === row.evidence &&
     (advisory || !previous.offered) &&
     intervalPending(previous.checked, saved.policy.intervalDays)
   )
     return;
-  if (!manual && !saved.policy.checks) return;
-
-  const cooldown = await checks?.pending(row);
   if (!manual && cooldown && cooldown.due > Date.now()) {
     p.nextCheck = cooldown.due;
     p.status = "Check postponed";

@@ -61,7 +61,11 @@ function exchange(
   return new Promise<MaintenanceSnapshot | boolean | null>((resolve) => {
     const timer = setTimeout(
       () => finish(null),
-      command.type === "maintenance.control" ? 2500 : 15000,
+      command.type === "maintenance.control"
+        ? 2500
+        : command.input.action === "checkProgram"
+          ? 60_000
+          : 15000,
     );
     function finish(result: MaintenanceSnapshot | boolean | null) {
       clearTimeout(timer);

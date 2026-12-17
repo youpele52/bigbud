@@ -1,7 +1,6 @@
 import { isolatedRepairModels, isolatedRepairProvider } from "@bigbud/shared/maintenance.models";
 import { maintenanceHandlers } from "./dispatch.ts";
-import { checkDesktop } from "./checks.desktop.ts";
-import { sourceChecks } from "./checks.ts";
+import { programChecks, RemoteCheckFailure } from "./checks.program.ts";
 import { managedBackendInventory } from "./managedBackend.ts";
 import { revokeMaintenanceWrites, stopMessage } from "./stop.ts";
 import { withPolicyFence } from "./policyFence.ts";
@@ -12,13 +11,10 @@ import * as Effect from "effect/Effect";
 import type {
   MaintenanceInput,
   MaintenanceSnapshot,
-  MaintenanceProgram,
 } from "@bigbud/contracts/server/maintenance.ts";
 import type { Owner } from "./owner.ts";
-import { schedule, intervalPending } from "./policy.ts";
 import {
   fingerprint,
-  applyPolicy,
   desktopInstallation,
   inventory,
   remoteId,
@@ -30,7 +26,6 @@ import type { DeliveryRuntimeShape } from "../delivery/live.ts";
 import { maintenanceOwner } from "./events.ts";
 import { incidentCommand } from "./repairs.ts";
 import { observeCopilot } from "./copilot.ts";
-import { checkExternal } from "./external.ts";
 
 const run = Effect.runPromise;
 export function controller(
@@ -48,13 +43,12 @@ export function controller(
   let reservationTimeout: ReturnType<typeof setTimeout> | undefined;
   let warning: string | null = null;
   let lastRun = 0;
-  const checks = sourceChecks(owner);
+  const checks = programChecks(owner);
   let lastInventory = 0;
   let observedAt = 0;
   let programs: Installation[] = [];
   let pending: Promise<Installation[]> | undefined;
-  const next = new Map<string, number>();
-  const remoteState = new Map<string, Partial<MaintenanceProgram>>();
+  const { remoteState } = checks;
   const selectedTargets = new Map<string, Installation>();
   async function refresh(force = false) {
     if (pending) return pending;
@@ -124,8 +118,7 @@ export function controller(
     scheduled = true;
     try {
       const state = await run(policy.read);
-      const pref = state.policy;
-      const desktopCheck = await checkDesktop(owner, state, facts, manual, next);
+      const desktopCheck = await checks.scanDesktop(state, manual);
       if (stopped) return;
       warning = desktopCheck.warning;
       if (!desktopCheck.proceed) return;
@@ -134,44 +127,13 @@ export function controller(
       const rows: Installation[] = [desktopInstallation(fresh), ...(await refresh(manual))];
       for (const row of rows) {
         if (stopped || reserved) return;
-        let p = row.program;
-        if (!p.canToggle) {
-          const cached = owner.external.get(p.id);
-          if (
-            !manual &&
-            cached &&
-            cached.program.path === p.path &&
-            cached.program.lastChecked &&
-            intervalPending(cached.program.lastChecked, pref.intervalDays)
-          ) {
-            Object.assign(row, cached);
-          } else {
-            owner.external.delete(p.id);
-            await checkExternal(owner, row, manual, checks);
-            if (row.program.nextCheck) next.set(p.id, row.program.nextCheck);
-            if (row.program.canToggle) owner.external.set(p.id, row);
-          }
-          p = row.program;
-          if (!p.canToggle) continue;
+        try {
+          await checks.scanRow(row, state, manual);
+        } catch (error) {
+          if (!(error instanceof RemoteCheckFailure)) throw error;
+          remoteState.set(row.program.id, { status: "Check unavailable", available: null });
+          warning = "Some remote agents could not be checked. Maintenance will try again.";
         }
-        if (p.id === "desktop" && !p.available) continue;
-        const saved = state.items.get(p.id);
-        const due = await schedule(owner.request, pref, saved?.checked ?? null);
-        if (due.next_due_unix_seconds) next.set(p.id, due.next_due_unix_seconds * 1000);
-        if (manual || !(await allowed(owner, row, state))) continue;
-        if (row.target && remote) {
-          if (!due.is_due) continue;
-          const status = await remote.getStatus(row.target.executionTargetId);
-          remoteState.set(p.id, {
-            status: status.phase,
-            installed: status.currentVersion,
-            running: status.currentVersion,
-            available:
-              status.candidateVersion === status.currentVersion ? null : status.candidateVersion,
-          });
-          if (status.phase !== "connected") continue;
-        } else if (!p.canUpdate) continue;
-        await enqueue(owner, row, state, false);
       }
     } catch {
       warning = "Maintenance is temporarily unavailable. No unverified updates will run.";
@@ -214,12 +176,7 @@ export function controller(
     return {
       policy: saved.policy,
       revision: saved.revision,
-      programs: items.map((row) => {
-        const p = applyPolicy(row, saved);
-        return Object.assign(p, remoteState.get(p.id), {
-          nextCheck: saved.policy.checks ? (next.get(p.id) ?? null) : null,
-        });
-      }),
+      programs: items.map((row) => checks.describe(row, saved)),
       ...data,
       warning: owner.writesStopped?.()
         ? stopMessage
@@ -256,7 +213,24 @@ export function controller(
     if (input.action === "settings")
       await withPolicyFence(() => run(policy.write(input.revision, input.policy)));
     else if (input.action === "check") void scan(true);
-    else if (input.action === "ack")
+    else if (input.action === "checkProgram" || input.action === "toggleChecks") {
+      const id = input.installationId;
+      const row =
+        id === "desktop"
+          ? await getSelected(owner, id)
+          : (await refresh(input.action === "checkProgram")).find((item) => item.program.id === id);
+      const saved = await run(policy.read);
+      if (!row || !checks.describe(row, saved).canCheck || stopped || reserved)
+        throw new Error("Check unavailable");
+      if (input.action === "toggleChecks") {
+        await withPolicyFence(() =>
+          run(policy.write(input.revision, saved.policy, { id, checks: input.enabled })),
+        );
+      } else {
+        await checks.checkOne(row, saved);
+        return snapshot();
+      }
+    } else if (input.action === "ack")
       await run(sql`UPDATE maintenance_notifications SET seen=1 WHERE id=${input.eventId}`);
     else if ("incidentId" in input) await incidentCommand(owner, input);
     else if ("installationId" in input) {
@@ -283,7 +257,7 @@ export function controller(
       else if (input.action === "cancel" && p.id === "copilot") await cancelDownload();
       else throw new Error("Action not available");
     }
-    if (input.action === "toggle" || input.action === "settings" || input.action === "skip") {
+    if (["toggle", "toggleChecks", "settings", "skip"].includes(input.action)) {
       lastRun = 0;
       await desktop.run("deny-quit", null, 0);
     }

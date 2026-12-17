@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import * as Effect from "effect/Effect";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -281,6 +281,17 @@ describe("remote agent update coordinator", () => {
       { executionTargetId: "ssh:known", root: fixture.control.root },
     ]);
     expect(policy).not.toHaveBeenCalled();
+  });
+
+  it("checks release metadata for a known agent without preparing an installation", async () => {
+    const fixture = installManagerFixture();
+    const coordinator = makeRemoteAgentUpdateCoordinator(dependencies(fixture));
+    const target = { executionTargetId: "ssh:known", root: fixture.control.root };
+    await coordinator.getStatus(target.executionTargetId);
+    await expect(coordinator.checkRelease?.({ ...target, root: "changed" })).rejects.toThrow();
+    await expect(coordinator.checkRelease?.(target)).resolves.toBe(artifact.version);
+    expect(fixture.installArtifact).not.toHaveBeenCalled();
+    expect((await fixture.control.registry.read()).updates).toHaveLength(0);
   });
 
   it("does not contact a cached target when its maintenance preflight is denied", async () => {

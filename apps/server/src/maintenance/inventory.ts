@@ -10,7 +10,7 @@ import { resolvePiInvocation } from "../provider/Layers/Pi/Cli.ts";
 import { resolveCommandPath } from "../utils/commandPath.ts";
 import { parseSshExecutionTarget } from "../ssh/sshExecutionTarget.ts";
 import type { RemoteAgentUpdateTargetIdentity } from "../remote-agent/remoteAgentUpdate.coordinator.ts";
-import type { PolicySnapshot } from "./policy.ts";
+import { checksEnabled, type PolicySnapshot } from "./policy.ts";
 import { compareCodexCliVersions } from "../provider/codexCliVersion.ts";
 
 export const fingerprint = (...fields: unknown[]) =>
@@ -60,6 +60,7 @@ export function applyPolicy(row: Installation, snapshot: PolicySnapshot) {
   const skipped = trusted && !!row.program.available && value.skipped === row.program.available;
   return {
     ...row.program,
+    checksEnabled: checksEnabled(snapshot, row.program.id),
     enabled,
     lastChecked: trusted ? value.checked : row.program.lastChecked,
     status: skipped ? "Release skipped" : row.program.status,
@@ -79,6 +80,7 @@ export function desktopInstallation(facts: DesktopFacts) {
       installed: s.currentVersion,
       running: s.currentVersion,
       available: s.availableVersion,
+      canCheck: s.enabled,
       canToggle: supported,
       canUpdate: supported && s.status === "available",
       status: s.status === "downloaded" ? "Ready on safe quit" : s.status,
@@ -100,6 +102,7 @@ export function remoteInstallation(target: RemoteAgentUpdateTargetIdentity): Ins
       category: "managed",
       host: parseSshExecutionTarget(target.executionTargetId)?.host ?? "Remote host",
       installer: "Verified bigbud release",
+      canCheck: true,
       canToggle: true,
       status: "Check on connection",
       reason: "A prepared build activates only on a safe reconnect.",
@@ -125,6 +128,7 @@ export async function managedCopilot(settings: ServerSettings): Promise<Installa
       category: !selected.available ? "missing" : managed || bundled ? "managed" : "program",
       path: selected.path ?? null,
       installed: selected.version,
+      ...(managed ? { canCheck: true } : {}),
       canToggle: managed,
       canUpdate,
       available: canUpdate ? COPILOT_RUNTIME_VERSION : null,

@@ -24,13 +24,13 @@ export const MaintenanceInput = Schema.Union([
     policy: MaintenancePolicy,
   }),
   Schema.Struct({
-    action: Schema.Literal("toggle"),
+    action: Schema.Literals(["toggle", "toggleChecks"]),
     revision: Schema.Int,
     installationId: id,
     enabled: Schema.Boolean,
   }),
   Schema.Struct({
-    action: Schema.Literals(["update", "skip", "retry", "cancel"]),
+    action: Schema.Literals(["update", "skip", "retry", "cancel", "checkProgram"]),
     installationId: id,
   }),
   Schema.Struct({ action: Schema.Literal("present"), incidentId: id, threadId: Schema.NullOr(id) }),
@@ -54,6 +54,9 @@ export interface MaintenanceProgram {
   running: string | null;
   available: string | null;
   enabled: boolean;
+  canCheck?: boolean;
+  checksEnabled?: boolean;
+  checkReason?: string;
   canToggle: boolean;
   canUpdate: boolean;
   canCancel: boolean;

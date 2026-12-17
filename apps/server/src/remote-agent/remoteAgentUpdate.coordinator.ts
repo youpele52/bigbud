@@ -1,4 +1,6 @@
-import { Effect, Scope, ServiceMap } from "effect";
+import * as Effect from "effect/Effect";
+import type * as Scope from "effect/Scope";
+import * as ServiceMap from "effect/ServiceMap";
 
 import { assertSshTargetConnected } from "../ssh/sshTargetDisconnects.ts";
 import { isSshTargetDisconnected } from "../ssh/sshTargetDisconnects.ts";
@@ -50,6 +52,7 @@ export interface RemoteAgentUpdateCoordinatorShape {
   readonly activated?: (target: string, buildId: string, version: string) => Promise<void>;
   readonly setMaintenancePolicy: (policy: RemoteAgentUpdatePolicy | undefined) => void;
   readonly listEligibleTargets: () => Promise<ReadonlyArray<RemoteAgentUpdateTargetIdentity>>;
+  readonly checkRelease?: (target: RemoteAgentUpdateTargetIdentity) => Promise<string>;
   readonly prepareScheduledCandidate: (target: RemoteAgentUpdateTargetIdentity) => Promise<void>;
   readonly authorizeFreshActivation: (
     target: RemoteAgentUpdateTargetIdentity,
@@ -109,10 +112,6 @@ export interface RemoteAgentUpdateCoordinatorDependencies {
   readonly scheduler?: RemoteAgentUpdateScheduler;
 }
 
-function sourceLoader(): RemoteAgentInstallSourceLoader {
-  return makeRemoteAgentInstallSourceLoader();
-}
-
 async function isReusableTarget(
   target: string,
   check: (target: string) => boolean | Promise<boolean>,
@@ -140,7 +139,7 @@ export function makeRemoteAgentUpdateCoordinator(
   dependencies: RemoteAgentUpdateCoordinatorDependencies = {},
 ): RemoteAgentUpdateCoordinatorShape {
   const manager = dependencies.installManager ?? makeRemoteAgentInstallManager();
-  const loadSource = dependencies.loadInstallSource ?? sourceLoader();
+  const loadSource = dependencies.loadInstallSource ?? makeRemoteAgentInstallSourceLoader();
   const openControl = dependencies.openControl ?? openRemoteAgentControl;
   const hasReusableCredentials =
     dependencies.hasReusableCredentials ??
@@ -246,6 +245,12 @@ export function makeRemoteAgentUpdateCoordinator(
     );
   });
 
+  const reusable = async ({ executionTargetId: id, root }: RemoteAgentUpdateTargetIdentity) =>
+    isRemoteAgentExecutionTarget(id) &&
+    !isSshTargetDisconnected(id) &&
+    rootByTarget.get(id) === root &&
+    (await isReusableTarget(id, hasReusableCredentials));
+
   const coordinator: RemoteAgentUpdateCoordinatorShape = {
     start,
     activated: async (target, buildId, version) => {
@@ -271,19 +276,23 @@ export function makeRemoteAgentUpdateCoordinator(
       }
       return eligible;
     },
+    checkRelease: async (target) => {
+      if (!(await reusable(target))) throw new Error("Remote agent unavailable");
+      const source = await loadSource.refresh();
+      if (!(await reusable(target))) throw new Error("Remote agent changed");
+      const { artifact } = await manager.resolveArtifact({
+        executionTargetId: target.executionTargetId,
+        source,
+        verifySignature: true,
+      });
+      return artifact.version;
+    },
     prepareScheduledCandidate: async (target) => {
       const preflight = await decide({
         action: "preflight",
         executionTargetId: target.executionTargetId,
       });
-      if (
-        !preflight.allowed ||
-        !isRemoteAgentExecutionTarget(target.executionTargetId) ||
-        isSshTargetDisconnected(target.executionTargetId) ||
-        rootByTarget.get(target.executionTargetId) !== target.root ||
-        !(await isReusableTarget(target.executionTargetId, hasReusableCredentials))
-      )
-        return;
+      if (!preflight.allowed || !(await reusable(target))) return;
       const control = await openControl(target.executionTargetId);
       rootByTarget.set(target.executionTargetId, control.root);
       if (control.root !== target.root) return;

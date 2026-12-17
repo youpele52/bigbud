@@ -23,7 +23,7 @@ import {
   remoteInstallation,
   applyPolicy,
 } from "./inventory.ts";
-import { schedule, type PolicySnapshot } from "./policy.ts";
+import { checksEnabled, schedule, type PolicySnapshot } from "./policy.ts";
 import type { DeliveryHandler } from "../delivery/dispatcher.ts";
 import { maintenanceOwner } from "./events.ts";
 
@@ -79,6 +79,7 @@ export async function allowed(owner: Owner, row: Installation, s: PolicySnapshot
   if (
     owner.writesStopped?.() ||
     !s.policy.checks ||
+    !checksEnabled(s, row.program.id) ||
     !applyPolicy(row, s).enabled ||
     (item?.skipped && item.skipped === row.program.available)
   )
