@@ -6,6 +6,8 @@ import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import type { Provider } from "./qualification.fixtures.ts";
 
+const terminalStyle = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+
 export function validateCaskDryRun(
   mode: "upgrade" | "staged",
   output: string,
@@ -15,6 +17,7 @@ export function validateCaskDryRun(
 ) {
   const evidence = output.trim();
   const lines = evidence
+    .replaceAll(terminalStyle, "")
     .split(/\r?\n/)
     .map((line) => line.trim().replace(/^==>\s*/, ""))
     .filter(Boolean);

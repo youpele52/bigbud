@@ -6,11 +6,11 @@ import type { Provider } from "./qualification.fixtures.ts";
 
 const registry = "https://registry.npmjs.org/";
 const maxBytes = 8 * 1024 * 1024;
-async function download(url: string, limit: number) {
+export async function download(url: string, limit: number, timeout = 30000) {
   const response = await fetch(url, {
     redirect: "error",
     credentials: "omit",
-    signal: AbortSignal.timeout(30000),
+    signal: AbortSignal.timeout(timeout),
   });
   if (!response.ok || !response.body) throw new Error("Registry download failed");
   const parts: Uint8Array[] = [];
@@ -22,20 +22,23 @@ async function download(url: string, limit: number) {
   }
   return Buffer.concat(parts);
 }
-export function verifyPackageMetadata(provider: Provider, version: string, metadata: unknown) {
+export function verifyArchiveIdentity(name: string, version: string, metadata: unknown) {
   const data = metadata as {
     name?: unknown;
     version?: unknown;
     dist?: { integrity?: unknown; tarball?: unknown };
-    bin?: Record<string, unknown>;
   };
-  const url = `${registry}${provider.package}/-/${provider.token}-${version}.tgz`;
-  const bin = data?.bin?.[provider.bin];
+  const url = `${registry}${name}/-/${name.split("/")[1]}-${version}.tgz`;
   const integrity = data?.dist?.integrity;
-  if (data?.name !== provider.package || data.version !== version || data.dist?.tarball !== url)
+  if (data?.name !== name || data.version !== version || data.dist?.tarball !== url)
     throw new Error("Registry identity or tarball mismatch");
   if (typeof integrity !== "string" || !/^sha512-[A-Za-z0-9+/]{85}[AQgw]==$/.test(integrity))
     throw new Error("Registry SHA-512 missing or malformed");
+  return { url, integrity };
+}
+export function verifyPackageMetadata(provider: Provider, version: string, metadata: unknown) {
+  const { url, integrity } = verifyArchiveIdentity(provider.package, version, metadata);
+  const bin = (metadata as { bin?: Record<string, unknown> }).bin?.[provider.bin];
   if (typeof bin !== "string" || !/^bin\/[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*$/.test(bin))
     throw new Error("Unexpected registry launcher layout");
   return { url, bin, integrity };

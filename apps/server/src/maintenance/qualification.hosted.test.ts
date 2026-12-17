@@ -120,7 +120,17 @@ it("binds dry-run evidence to the selected Homebrew action and cask", () => {
   ).toMatchObject({
     command: "brew install --dry-run --cask",
   });
+  const color = String.fromCharCode(27);
+  expect(
+    validateCaskDryRun(
+      "staged",
+      `${color}[32m==>${color}[0m ${color}[1mWould install 1 cask:${color}[0m\ncodex`,
+      providers[0],
+    ).selectedToken,
+  ).toBe("codex");
   for (const plan of [
+    `Would install 1 cask:\nclaude-code${color}[2K`,
+    `Would install 1 cask:\nclaude-code${color}[0m other`,
     "Would install 1 cask:\nclaude-code@latest",
     "Would install 1 cask:\nclaude-code\nWould install 1 dependency:\nother",
   ])

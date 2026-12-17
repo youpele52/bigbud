@@ -1,3 +1,4 @@
+import { stageClaudeNative } from "./qualification.claude.ts";
 import { validateCaskDryRun, verifyLauncherHealth } from "./qualification.health.ts";
 export { validateCaskDryRun } from "./qualification.health.ts";
 import { createHash } from "node:crypto";
@@ -152,7 +153,11 @@ export async function hostedReceipts() {
       } catch {
         throw new Error("Exact npm installation failed; no alternate manager attempted");
       }
-      return hostedNpmReceipt(request, prefix, provider, version, archive);
+      const receipt = await hostedNpmReceipt(request, prefix, provider, version, archive);
+      if (provider.bin !== "claude") return receipt;
+      if (process.arch !== "arm64") throw new Error("Expected a hosted ARM64 Mac");
+      const native = await stageClaudeNative(prefix, version, archive);
+      return { ...receipt, native };
     };
     const before = await install(scenario.from);
     const beforeHealth = await verifyLauncherHealth(
