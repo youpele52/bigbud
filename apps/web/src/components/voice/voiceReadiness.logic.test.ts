@@ -96,6 +96,13 @@ describe("voice start readiness", () => {
     expect(setupStepForReason(voiceSetupReason(current))).toBe("models");
   });
 
+  it.each(["not-determined", "denied", "restricted", "unknown"])(
+    "routes %s microphone access to setup",
+    (microphone) => {
+      expect(setupStepForReason(voiceSetupReason(state({ microphone })))).toBe("microphone");
+    },
+  );
+
   it("routes denied microphone permission to the microphone step instead of starting", () => {
     const denied = state({ microphone: "permission-denied" });
     expect(voiceSetupReason(denied)).toBe("microphone-denied");

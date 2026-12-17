@@ -12,7 +12,9 @@ import {
   listProcesses,
   processAlive,
 } from "../../../scripts/lib/dev-process-tree.ts";
+import { findStaleDevElectronPids } from "./dev-electron-process.mjs";
 import { prepareDevMacFilePromise } from "./dev-mac-file-promise.mjs";
+import { buildMacDevLauncher, launchMacDevApp } from "./dev-mac-launch.mjs";
 import { prepareDevSystemMonitorEnv } from "./dev-system-monitor.mjs";
 import { desktopDir, resolveElectronPath } from "./electron-launcher.mjs";
 import { waitForResources } from "./wait-for-resources.mjs";
@@ -46,6 +48,7 @@ delete childEnv.ELECTRON_RUN_AS_NODE;
 delete childEnv[DEV_RUNNER_PID_ENV];
 
 const devRunnerPid = Number.parseInt(process.env[DEV_RUNNER_PID_ENV] ?? "", 10);
+const electron = windows ? undefined : resolveElectronPath(true);
 const watchers = [];
 
 function cleanupStaleDevApps() {
@@ -53,7 +56,27 @@ function cleanupStaleDevApps() {
     return;
   }
 
-  spawnSync("pkill", ["-f", "--", appMarker], { stdio: "ignore" });
+  const entryPoint =
+    process.platform === "darwin"
+      ? join(desktopDir, "scripts/dev-mac-entry.cjs")
+      : "dist-electron/main.js";
+  const listing = spawnSync("ps", ["-axo", "pid=,args="], { encoding: "utf8" });
+  if (listing.status !== 0 || listing.error) {
+    return;
+  }
+  for (const pid of findStaleDevElectronPids(
+    listing.stdout ?? "",
+    electron,
+    appMarker,
+    entryPoint,
+    process.pid,
+  )) {
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch {
+      // A stale app may exit between the process listing and signal.
+    }
+  }
 }
 
 const launcher = new DevElectronLauncher({
@@ -61,18 +84,22 @@ const launcher = new DevElectronLauncher({
   launcherPid: process.pid,
   devRunnerPid: Number.isInteger(devRunnerPid) && devRunnerPid > 0 ? devRunnerPid : undefined,
   spawnApp() {
-    const app = spawn(
-      resolveElectronPath(true),
-      ["--no-deprecation", appMarker, "dist-electron/main.js"],
-      {
-        cwd: desktopDir,
-        env: {
-          ...childEnv,
-          VITE_DEV_SERVER_URL: devServerUrl,
-        },
-        stdio: "inherit",
-      },
-    );
+    const appElectron = electron ?? resolveElectronPath(true);
+    const options = { cwd: desktopDir, env: { ...childEnv, VITE_DEV_SERVER_URL: devServerUrl } };
+    const args = ["--no-deprecation", appMarker];
+    if (process.platform === "darwin") {
+      const binary = buildMacDevLauncher(desktopDir, join(desktopDir, ".electron-runtime"));
+      return launchMacDevApp(
+        binary,
+        appElectron,
+        [...args, join(desktopDir, "scripts/dev-mac-entry.cjs")],
+        options,
+      );
+    }
+    const app = spawn(appElectron, [...args, "dist-electron/main.js"], {
+      ...options,
+      stdio: "inherit",
+    });
     return {
       pid: app.pid,
       onExit: (listener) => {

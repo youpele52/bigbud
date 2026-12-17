@@ -11,6 +11,10 @@ export type VoiceSetupReason =
   | "detector-not-installed"
   | "microphone-denied";
 
+export function microphoneNeedsAccess(status: string) {
+  return status !== "granted";
+}
+
 export function voiceSetupReason(state: VoiceState | null): VoiceSetupReason | null {
   if (!state) return "state-unavailable";
   if (!state.preferences.enabled) return "disabled";
@@ -23,7 +27,7 @@ export function voiceSetupReason(state: VoiceState | null): VoiceSetupReason | n
   if (!state.models.some((entry) => entry.id === "speech-detector" && entry.installed)) {
     return "detector-not-installed";
   }
-  if (/denied|blocked|unavailable/i.test(state.microphone)) return "microphone-denied";
+  if (microphoneNeedsAccess(state.microphone)) return "microphone-denied";
   if (state.preferences.paused) return "paused";
   return null;
 }

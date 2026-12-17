@@ -239,6 +239,16 @@ describe("ComposerMicButton local voice bridge", () => {
     await vi.waitFor(() => expect(mocks.command).toHaveBeenCalledWith({ type: "setup" }));
   });
 
+  it("routes a shortcut to permission setup instead of starting before first consent", async () => {
+    useVoiceStore.setState({ state: { ...voiceState(true), microphone: "not-determined" } });
+    const props = makeEditorProps();
+    await render(<ComposerMicButton {...props} />);
+    emit({ type: "shortcut", owner: props.owner, activationId: "press" });
+    await vi.waitFor(() => expect(mocks.command).toHaveBeenCalledWith({ type: "setup" }));
+    expect(mocks.command).not.toHaveBeenCalledWith(expect.objectContaining({ type: "start" }));
+    expect(props.onRecordingChange).not.toHaveBeenCalledWith(true);
+  });
+
   it("opens guided model repair instead of starting when the detector is missing", async () => {
     const incomplete = voiceState(true);
     incomplete.models = incomplete.models.filter((model) => model.id !== "speech-detector");

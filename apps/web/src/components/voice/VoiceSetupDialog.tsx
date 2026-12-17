@@ -14,10 +14,14 @@ import { useVoiceStore } from "../../stores/voice/voice.store";
 import type { VoiceState } from "@bigbud/contracts/voice";
 import { runVoiceCommand } from "./voiceCommands";
 import { VoiceModelCatalog } from "./VoiceModelCatalog";
-import { VoicePracticeControl } from "./VoicePracticeControl";
+import { VoiceMicrophoneControl } from "./VoiceMicrophoneControl";
 import { VoiceLanguagePreference } from "./VoiceLanguagePreference";
 import { VoiceShortcutControl } from "./VoiceShortcutControl";
-import { setupStepForReason, voiceSetupReason } from "./voiceReadiness.logic";
+import {
+  microphoneNeedsAccess,
+  setupStepForReason,
+  voiceSetupReason,
+} from "./voiceReadiness.logic";
 
 const STEPS = ["scope", "models", "microphone", "shortcut", "finish"] as const;
 type SetupStep = (typeof STEPS)[number];
@@ -151,17 +155,7 @@ export function VoiceSetupDialog() {
           ) : null}
           {step === "microphone" ? (
             <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">
-                Microphone status: {state?.microphone ?? "checking"}
-              </p>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => void runVoiceCommand({ type: "permission" })}
-              >
-                Check microphone access
-              </Button>
-              <VoicePracticeControl />
+              <VoiceMicrophoneControl status={state?.microphone} />
               {state?.preferences.global ? (
                 <div className="rounded-lg border border-border/60 p-3">
                   <p className="text-sm font-medium">System-wide delivery</p>
@@ -199,7 +193,7 @@ export function VoiceSetupDialog() {
                 Live preview appears only when supported by the selected model and qualified device.
                 Otherwise, bigbud transcribes after you stop.
               </p>
-              {!activeModelReady ? (
+              {!activeModelReady || !state || microphoneNeedsAccess(state.microphone) ? (
                 <p className="text-xs text-muted-foreground">
                   Dictation is not ready yet. You can activate reply playback now and finish
                   dictation setup later.

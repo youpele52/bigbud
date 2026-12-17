@@ -4,8 +4,9 @@ import { describe, it, expect, vi } from "vitest";
 import { defaults, initialState } from "./preferences";
 import type { VoiceWorker } from "./worker";
 import { VoiceSessions } from "./session";
+const getMediaAccessStatus = vi.hoisted(() => vi.fn(() => "granted"));
 vi.mock("electron", () => ({
-  systemPreferences: { getMediaAccessStatus: () => "granted" },
+  systemPreferences: { getMediaAccessStatus },
   BrowserWindow: { getFocusedWindow: () => null },
   Notification: { isSupported: () => false },
 }));
@@ -23,13 +24,15 @@ function fixture(silence?: () => Promise<void>) {
     repository: "",
   }));
   const worker = { send: vi.fn(async () => {}), close: vi.fn() };
+  const setup = vi.fn();
+  const publish = vi.fn();
   const sessions = new VoiceSessions(
     state,
     worker as unknown as VoiceWorker,
     "",
+    publish,
     vi.fn(),
-    vi.fn(),
-    vi.fn(),
+    setup,
     undefined,
     silence,
   );
@@ -38,9 +41,44 @@ function fixture(silence?: () => Promise<void>) {
     send: deliver,
     isDestroyed: () => false,
   }) as unknown as WebContents;
-  return { state, sessions, worker, owner, deliver };
+  return { state, sessions, worker, owner, deliver, setup, publish };
 }
 describe("voice sessions", () => {
+  it.runIf(process.platform !== "linux")(
+    "cancels a stale start and guides permission recovery without recording",
+    async () => {
+      const { state, sessions, worker, owner, deliver, setup, publish } = fixture();
+      state.microphone = "granted";
+      getMediaAccessStatus.mockReturnValueOnce("denied");
+      await sessions.start(owner, "blocked");
+      expect(state.microphone).toBe("denied");
+      expect(state.status).toBe("idle");
+      expect(publish).toHaveBeenCalledBefore(setup);
+      expect(deliver).toHaveBeenCalledWith("voice:event", { type: "cancelled", id: "blocked" });
+      expect(worker.send).not.toHaveBeenCalled();
+      await sessions.start(owner, "retry");
+      expect(worker.send).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "start", id: "retry" }),
+        expect.any(Function),
+      );
+      sessions.cancel();
+    },
+  );
+  it.runIf(process.platform !== "linux")(
+    "directs an external hold to setup before access without starting a worker",
+    async () => {
+      const { sessions, setup, worker } = fixture();
+      getMediaAccessStatus.mockReturnValueOnce("not-determined");
+      await sessions.start(null, "hold", false, false, {
+        token: "press",
+        hold: true,
+        valid: () => true,
+        confirm: vi.fn(),
+      });
+      expect(setup).toHaveBeenCalledOnce();
+      expect(worker.send).not.toHaveBeenCalled();
+    },
+  );
   it("rejects dictation when only readback is enabled", async () => {
     const { sessions, state, owner, worker } = fixture();
     state.preferences.dictationEnabled = false;

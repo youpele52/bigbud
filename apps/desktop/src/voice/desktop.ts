@@ -15,6 +15,7 @@ import { registerVoiceIpc, voiceRoles } from "./ipc";
 import { initialState, validId, VoiceSettings } from "./preferences";
 import { createVoiceConfigurator } from "./desktop.configure";
 import { VoiceWorker } from "./worker";
+import { microphoneStatus, requestMicrophoneAccess } from "./microphone";
 import { TtsWorker } from "./ttsWorker";
 import { VoiceReadback, isReadbackCommand } from "./readback";
 import { observeVoiceWindows } from "./desktop.events";
@@ -46,10 +47,7 @@ export function registerVoice(
   let pendingSetup = false;
   const roles = voiceRoles;
   function refreshPermission() {
-    state.microphone =
-      process.platform === "linux"
-        ? "granted"
-        : systemPreferences.getMediaAccessStatus("microphone");
+    state.microphone = microphoneStatus();
     state.externalDelivery =
       process.platform === "darwin" && !systemPreferences.isTrustedAccessibilityClient(false)
         ? "copy"
@@ -234,9 +232,12 @@ export function registerVoice(
       case "shortcut-retry":
         return shortcuts.configure(state.preferences, () => {}, current, true);
       case "permission":
-        if (process.platform === "darwin") await systemPreferences.askForMediaAccess("microphone");
-        refreshPermission();
-        publish();
+        try {
+          await requestMicrophoneAccess();
+        } finally {
+          refreshPermission();
+          publish();
+        }
         return;
       case "accessibility":
         if (process.platform === "darwin") systemPreferences.isTrustedAccessibilityClient(true);

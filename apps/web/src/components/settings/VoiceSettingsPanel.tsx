@@ -8,7 +8,7 @@ import { Switch } from "../ui/switch";
 import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
 import { VoiceModelCatalog } from "../voice/VoiceModelCatalog";
 import { VoiceCleanupSettings } from "../voice/VoiceCleanupSettings";
-import { VoicePracticeControl } from "../voice/VoicePracticeControl";
+import { VoiceMicrophoneControl } from "../voice/VoiceMicrophoneControl";
 import { runVoiceCommand } from "../voice/voiceCommands";
 import { VoiceLanguagePreference } from "../voice/VoiceLanguagePreference";
 import { VoiceShortcutControl } from "../voice/VoiceShortcutControl";
@@ -162,19 +162,10 @@ export function VoiceSettingsPanel() {
       <SettingsSection title="Microphone & shortcut" icon={<Settings2Icon className="size-3" />}>
         <SettingsRow
           title="Microphone permission"
-          description={`Current microphone status: ${state?.microphone ?? "checking"}. Permission is requested only when you choose to test or dictate.`}
-          control={
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void runVoiceCommand({ type: "permission" })}
-            >
-              Check microphone access
-            </Button>
-          }
+          description="Only needed for dictation, not for reading replies aloud."
         >
           <div className="mt-3">
-            <VoicePracticeControl />
+            <VoiceMicrophoneControl status={state?.microphone} />
           </div>
         </SettingsRow>
         <SettingsRow

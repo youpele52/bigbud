@@ -91,6 +91,41 @@ describe("VoiceSetupDialog activation", () => {
     });
   });
 
+  it("recovers first-time and denied microphone access without starting a recording", async () => {
+    const platform = vi.spyOn(Navigator.prototype, "platform", "get").mockReturnValue("MacIntel");
+    try {
+      const voice = state(true);
+      voice.preferences.model = "whisper";
+      voice.models = ["whisper", "speech-detector"].map((id) => ({
+        id,
+        name: id,
+        bytes: 1,
+        languages: ["en"],
+        live: false,
+        installed: true,
+        external: false,
+        license: "MIT",
+        repository: "",
+      }));
+      voice.microphone = "not-determined";
+      useVoiceStore.setState({ state: voice, available: true, setupOpen: true });
+      const view = await render(<VoiceSetupDialog />);
+      await expect.element(view.getByText("Check your microphone")).toBeVisible();
+      expect(view.getByRole("button", { name: "Test microphone" }).query()).toBeNull();
+      await view.getByRole("button", { name: "Allow microphone access" }).click();
+      expect(command).toHaveBeenLastCalledWith({ type: "permission" });
+      await expect.element(view.getByText(/macOS did not confirm microphone access/)).toBeVisible();
+      useVoiceStore.setState({ state: { ...voice, microphone: "denied" } });
+      await view.getByRole("button", { name: "Open Microphone Settings" }).click();
+      expect(command).toHaveBeenLastCalledWith({ type: "permission" });
+      useVoiceStore.setState({ state: { ...voice, microphone: "granted" } });
+      await expect.element(view.getByRole("button", { name: "Test microphone" })).toBeVisible();
+      expect(command).not.toHaveBeenCalledWith(expect.objectContaining({ type: "start" }));
+    } finally {
+      platform.mockRestore();
+    }
+  });
+
   it("offers Nigerian Pidgin by name and keeps model download explicit", async () => {
     const voice = state(true);
     voice.models = [

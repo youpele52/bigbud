@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { BrowserWindow, Notification, systemPreferences, type WebContents } from "electron";
+import { BrowserWindow, Notification, type WebContents } from "electron";
+import { microphoneStatus } from "./microphone";
 import type { VoiceState, VoiceEvent } from "@bigbud/contracts/voice";
 import type { VoiceWorker } from "./worker";
 import type { VoiceCleanup } from "./cleanup";
@@ -98,11 +99,13 @@ export class VoiceSessions {
       !this.state.models.some((a) => a.id === "speech-detector" && a.installed)
     )
       throw new Error("Choose a verified speech model and install the detector first.");
-    if (
-      process.platform === "darwin" &&
-      systemPreferences.getMediaAccessStatus("microphone") !== "granted"
-    )
-      throw new Error("Allow microphone access in Voice settings.");
+    this.state.microphone = microphoneStatus();
+    if (this.state.microphone !== "granted") {
+      this.publish();
+      if (owner) sendVoice(owner, { type: "cancelled", id });
+      if (!practice) this.setup();
+      return;
+    }
     const preview = owner
       ? practice || (compact ? p.previewFloaty : p.previewMain)
       : p.previewExternal;
