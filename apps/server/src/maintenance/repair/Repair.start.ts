@@ -10,13 +10,13 @@ import type * as SqlClient from "effect/unstable/sql/SqlClient";
 
 import { getOrchestrationThread } from "../../orchestration/Services/OrchestrationEngine.ts";
 import type { OrchestrationEngineShape } from "../../orchestration/Services/OrchestrationEngine.ts";
-import type { ProviderServiceShape } from "../../provider/Services/ProviderService.ts";
 import { resolveProviderSessionExecutionTargets } from "../../provider/providerSessionExecutionTargets.ts";
 import type {
   ClaimedRepairJob,
   MaintenanceRepairCallbacks,
   MaintenanceRepairStartResult,
   MaintenanceRepairVerification,
+  StartMaintenanceRepairInput,
 } from "./Repair.types.ts";
 import { loadRepairJob, requireRepairing } from "./Repair.persistence.ts";
 import { deliverMaintenanceReport } from "./Repair.report.ts";
@@ -203,16 +203,17 @@ const recoverWithoutModel = Effect.fn("recoverRepairWithoutModelReplay")(functio
   return { state: "blocked", reason: "decision-ambiguous" } as const;
 });
 
-export const startMaintenanceRepair = Effect.fn("startMaintenanceRepair")(function* (input: {
-  readonly repairJobId: string;
-  readonly sql: SqlClient.SqlClient;
-  readonly orchestrationEngine: OrchestrationEngineShape;
-  readonly providerService: ProviderServiceShape;
-  readonly serverSettings: import("../../ws/serverSettings.ts").ServerSettingsShape;
-  readonly callbacks: MaintenanceRepairCallbacks;
-}): Effect.fn.Return<MaintenanceRepairStartResult, Error> {
+export const startMaintenanceRepair = Effect.fn("startMaintenanceRepair")(function* (
+  input: StartMaintenanceRepairInput,
+): Effect.fn.Return<MaintenanceRepairStartResult, Error> {
   const job = yield* loadRepairJob(input.sql, input.repairJobId);
   if (!job) return yield* Effect.fail(new Error("Claimed maintenance repair job was not found."));
+  if (job.state === "waiting") {
+    return { state: "waiting", childId: job.childId, turnId: job.turnId } as const;
+  }
+  if (job.state === "resolved") {
+    return { state: "resolved", childId: job.childId, turnId: job.turnId } as const;
+  }
   const incident = yield* input.sql<{ readonly state: string; readonly expires: number }>`
     SELECT state, expires FROM maintenance_incidents WHERE id = ${input.repairJobId}
   `;
@@ -232,12 +233,6 @@ export const startMaintenanceRepair = Effect.fn("startMaintenanceRepair")(functi
       state: "blocked",
       reason: job.modelSelection ? "isolation-unavailable" : "no-accepted-model",
     } as const;
-  }
-  if (job.state === "waiting") {
-    return { state: "waiting", childId: job.childId, turnId: job.turnId } as const;
-  }
-  if (job.state === "resolved") {
-    return { state: "resolved", childId: job.childId, turnId: job.turnId } as const;
   }
   if (job.state === "running")
     return yield* recoverWithoutModel({
@@ -296,6 +291,9 @@ export const startMaintenanceRepair = Effect.fn("startMaintenanceRepair")(functi
       job: runningJob,
       providerService: input.providerService,
       callbacks: input.callbacks,
+      ...(input.validateModelDispatch
+        ? { validateModelDispatch: input.validateModelDispatch }
+        : {}),
     }),
   );
   if (Result.isFailure(agentResult)) {

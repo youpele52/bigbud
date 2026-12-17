@@ -70,15 +70,20 @@ pub fn validate_candidate(proof: &InstallationProof, candidate: &Candidate) -> C
 }
 
 pub(crate) fn adapter_qualified(proof: &InstallationProof) -> bool {
-    proof.installer == InstallerKind::HomebrewFormula
-        && crate::brew::discovery::formula_for(&proof.tool)
-            .is_some_and(|(name, _)| proof.package_id.as_deref() == Some(name))
-        && proof.source.as_deref() == Some("homebrew/core")
-        && proof.ownership_proof == "homebrew_formula_receipt_v1"
-        && matches!(
-            proof.prefix.as_deref(),
-            Some("/opt/homebrew" | "/usr/local" | "/home/linuxbrew/.linuxbrew")
-        )
+    match &proof.installer {
+        InstallerKind::HomebrewFormula => {
+            crate::brew::discovery::formula_for(&proof.tool)
+                .is_some_and(|(name, _)| proof.package_id.as_deref() == Some(name))
+                && proof.source.as_deref() == Some("homebrew/core")
+                && proof.ownership_proof == "homebrew_formula_receipt_v1"
+                && matches!(
+                    proof.prefix.as_deref(),
+                    Some("/opt/homebrew" | "/usr/local" | "/home/linuxbrew/.linuxbrew")
+                )
+        }
+        InstallerKind::HomebrewCask => crate::brew::cask::is_execution_qualified(proof),
+        _ => false,
+    }
 }
 
 fn validate_proof_shape(proof: &InstallationProof) -> Result<(), &'static str> {

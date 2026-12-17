@@ -29,12 +29,12 @@ it("caches npm advisories by installation and preserves them on failed refresh",
   );
   const proof = {
     observed_version: "1.0.0",
-    source: "registry",
+    source: "https://registry.npmjs.org/" as string | null,
     manager_identity: "npm",
     package_id: "@openai/codex",
     evidence_digest: "a",
     installation_id: "id",
-    ownership_proof: "lock",
+    ownership_proof: "npm_global_install_lock_v1",
   };
   let outcome: unknown = {
     kind: "versions",
@@ -75,6 +75,18 @@ it("caches npm advisories by installation and preserves them on failed refresh",
   outcome = { kind: "versions", data: { candidates: [] } };
   expect(await check(true)).toMatchObject({ available: null, status: "Check only" });
   expect(checkedOffer).toHaveBeenCalledTimes(2);
+  proof.source = null;
+  proof.ownership_proof = "npm_global_install_unknown_v1";
+  outcome = { kind: "versions", data: { candidates: [{ version: "3.0.0", digest: "advisory" }] } };
+  expect(await check(true)).toMatchObject({
+    available: "3.0.0",
+    installer: "Global package (unverified)",
+    canToggle: false,
+  });
+  proof.ownership_proof = "npm_global_install_invalid_lock_v1";
+  fetcher.mockClear();
+  expect(await check(true)).toMatchObject({ status: "Ownership unverified", available: null });
+  expect(fetcher).not.toHaveBeenCalled();
 });
 
 it("uses only the selected cask feed and never grants execution", async () => {
@@ -166,4 +178,38 @@ it("reconciles Homebrew from fresh ownership and binary health rather than the o
     "verify_formula",
     "discover_homebrew",
   ]);
+});
+
+it.each([
+  ["pnpm", "/fixture/pnpm/global/5"],
+  ["bun", "/fixture/.bun/install/global"],
+  ["yarn", "/fixture/yarn/global"],
+])("probes %s only and never falls back to npm", async (manager, base) => {
+  const calls: string[] = [];
+  const owner = {
+    request: async ({ action, input }: { action: string; input: { manager: string } }) => {
+      calls.push(action);
+      expect(input.manager).toBe(manager);
+      return {
+        owner_generation: 1,
+        outcome: {
+          kind: "ownership_record",
+          data: { manager, version: "1.2.3", record_digest: "record" },
+        },
+      };
+    },
+  } as unknown as Owner;
+  const row: Installation = {
+    program: program("codex", "Codex", { path: `${base}/node_modules/@openai/codex/bin/codex.js` }),
+    evidence: "",
+  };
+  await checkExternal(owner, row, true);
+  expect(calls).toEqual(["inspect_ownership"]);
+  expect(row.program).toMatchObject({
+    installed: "1.2.3",
+    canUpdate: false,
+    canToggle: false,
+    status: "Manual update",
+  });
+  expect(row.external).toBeUndefined();
 });

@@ -1,16 +1,16 @@
+import { isolatedRepairProvider } from "@bigbud/shared/maintenance.models";
 import { createHash } from "node:crypto";
-import {
-  LOCAL_EXECUTION_TARGET_ID,
-  MessageId,
-  ThreadId,
-  TurnId,
-} from "@bigbud/contracts/core/baseSchemas";
+import { MessageId, ThreadId, TurnId } from "@bigbud/contracts/core/baseSchemas";
 import { ModelSelection } from "@bigbud/contracts/orchestration/orchestration.provider.ts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as SqlClient from "effect/unstable/sql/SqlClient";
 
-import { resolveProviderSessionExecutionTargets } from "../../provider/providerSessionExecutionTargets.ts";
+import {
+  isLocalRepairExecutionTargets,
+  localRepairExecutionTargets,
+  normalizeRepairExecutionTargets,
+} from "./Repair.executionTargets.ts";
 
 const OWNER = "local-profile";
 const MAX_INCIDENT_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
@@ -28,6 +28,7 @@ export const claimRepair = Effect.fn("claimRepair")(function* (
   sql: SqlClient.SqlClient,
   incidentId: string,
   origin: string | null,
+  explicitModelSelection?: ModelSelection,
 ): Effect.fn.Return<void, Error> {
   if (incidentId.length === 0 || incidentId.length > 256) {
     return yield* Effect.fail(new Error("Invalid repair incident ID."));
@@ -38,8 +39,9 @@ export const claimRepair = Effect.fn("claimRepair")(function* (
     readonly title: string;
     readonly evidence: string | null;
     readonly expires: number;
+    readonly child: string | null;
   }>`
-    SELECT state, origin, title, evidence, expires
+    SELECT state, origin, title, evidence, expires, child
     FROM maintenance_incidents WHERE id = ${incidentId}
   `;
   const incident = incidentRows[0];
@@ -49,17 +51,30 @@ export const claimRepair = Effect.fn("claimRepair")(function* (
   if (incident.expires <= Date.now() || Date.now() - incident.expires > MAX_INCIDENT_LIFETIME_MS) {
     return yield* Effect.fail(new Error("Repair incident evidence has expired."));
   }
-  if (incident.origin !== null && origin !== null && incident.origin !== origin) {
+  if (incident.origin !== origin) {
     return yield* Effect.fail(
       new Error("Repair origin does not match the captured incident address."),
     );
   }
-  const originThreadId = parseOrigin(origin ?? incident.origin);
-  const existing = yield* sql<{ readonly repairJobId: string }>`
-    SELECT repair_job_id AS "repairJobId" FROM maintenance_repair_jobs
-    WHERE repair_job_id = ${incidentId}
+  const originThreadId = parseOrigin(incident.origin);
+  const existing = yield* sql<{
+    readonly state: string;
+    readonly grantGeneration: number;
+    readonly revision: number;
+    readonly modelSelectionSequence: number | null;
+    readonly modelSelectionJson: string | null;
+    readonly startedAt: string | null;
+    readonly actionCount: number;
+    readonly decisionCount: number;
+    readonly decisionInflight: number;
+  }>`
+    SELECT state, grant_generation AS "grantGeneration", revision,
+      model_selection_sequence AS "modelSelectionSequence",
+      model_selection_json AS "modelSelectionJson", started_at AS "startedAt",
+      action_count AS "actionCount", decision_count AS "decisionCount",
+      decision_inflight AS "decisionInflight"
+    FROM maintenance_repair_jobs WHERE repair_job_id = ${incidentId}
   `;
-  if (existing[0]) return;
 
   const selectionRows = yield* sql<{
     readonly sequence: number;
@@ -85,33 +100,28 @@ export const claimRepair = Effect.fn("claimRepair")(function* (
     }
   }
   const validSelection = Schema.is(ModelSelection)(selection) ? selection : null;
-  const validTargets =
-    executionTargets && typeof executionTargets === "object" && !Array.isArray(executionTargets)
-      ? (executionTargets as Record<string, unknown>)
-      : null;
-  const targetValuesAreValid = validTargets
-    ? Object.values(validTargets).every(
-        (value) => value === null || value === undefined || typeof value === "string",
-      )
-    : false;
-  const normalizedTargets =
-    targetValuesAreValid && validTargets
-      ? resolveProviderSessionExecutionTargets({
-          providerRuntimeExecutionTargetId: validTargets.providerRuntimeExecutionTargetId as
-            | string
-            | null
-            | undefined,
-          workspaceExecutionTargetId: validTargets.workspaceExecutionTargetId as
-            | string
-            | null
-            | undefined,
-          executionTargetId: validTargets.executionTargetId as string | null | undefined,
-        })
-      : null;
-  const targetIsLocal =
-    normalizedTargets !== null &&
-    Object.values(normalizedTargets).every((value) => value === LOCAL_EXECUTION_TARGET_ID);
-  const safeSelection = validSelection && targetIsLocal ? validSelection : null;
+  const normalizedTargets = normalizeRepairExecutionTargets(executionTargets);
+  const targetIsLocal = isLocalRepairExecutionTargets(normalizedTargets);
+  const recentEligibleSelection =
+    validSelection?.provider === isolatedRepairProvider && targetIsLocal ? validSelection : null;
+  const explicitSelectionIsSafe =
+    explicitModelSelection !== undefined &&
+    Schema.is(ModelSelection)(explicitModelSelection) &&
+    explicitModelSelection.provider === isolatedRepairProvider;
+  const safeSelection =
+    explicitModelSelection === undefined
+      ? recentEligibleSelection
+      : explicitSelectionIsSafe
+        ? explicitModelSelection
+        : null;
+  const safeTargets =
+    explicitModelSelection === undefined
+      ? targetIsLocal
+        ? normalizedTargets
+        : null
+      : explicitSelectionIsSafe
+        ? localRepairExecutionTargets()
+        : null;
   const now = new Date();
   const deadlineAt = new Date(now.getTime() + 30 * 60 * 1000).toISOString();
   const childId = ThreadId.makeUnsafe(`maintenance-repair-${hashId("child", incidentId)}`);
@@ -126,6 +136,42 @@ export const claimRepair = Effect.fn("claimRepair")(function* (
     .update(incident.evidence ?? "unavailable")
     .digest("hex");
   const state = safeSelection ? "claimed" : "blocked";
+  if (existing[0]) {
+    if (
+      explicitSelectionIsSafe &&
+      existing[0].state === "blocked" &&
+      existing[0].grantGeneration === 1 &&
+      existing[0].revision === 0 &&
+      existing[0].modelSelectionSequence === null &&
+      existing[0].modelSelectionJson === null &&
+      existing[0].startedAt === null &&
+      existing[0].actionCount === 0 &&
+      existing[0].decisionCount === 0 &&
+      existing[0].decisionInflight === 0 &&
+      incident.child === null
+    ) {
+      yield* sql`
+        UPDATE maintenance_repair_jobs
+        SET state = 'claimed', model_selection_sequence = NULL,
+          model_selection_json = ${JSON.stringify(safeSelection)},
+          execution_targets_json = ${JSON.stringify(safeTargets)}
+        WHERE repair_job_id = ${incidentId} AND state = 'blocked'
+          AND grant_generation = 1 AND revision = 0 AND model_selection_sequence IS NULL
+          AND model_selection_json IS NULL
+          AND started_at IS NULL AND action_count = 0 AND decision_count = 0
+          AND decision_inflight = 0
+          AND NOT EXISTS (
+            SELECT 1 FROM maintenance_repair_actions
+            WHERE repair_job_id = ${incidentId}
+          )
+          AND EXISTS (
+            SELECT 1 FROM maintenance_incidents
+            WHERE id = ${incidentId} AND state = 'repairing' AND child IS NULL
+          )
+      `;
+    }
+    return;
+  }
   yield* sql`
     INSERT INTO maintenance_repair_jobs (
       repair_job_id, incident_id, owner, grant_generation, state, revision,
@@ -134,9 +180,9 @@ export const claimRepair = Effect.fn("claimRepair")(function* (
       turn_id, turn_command_id, safe_summary, evidence_digest, deadline_at
     ) VALUES (
       ${incidentId}, ${incidentId}, ${OWNER}, 1, ${state}, 0,
-      ${safeSelection ? (latest?.sequence ?? null) : null},
+      ${safeSelection && explicitModelSelection === undefined ? (latest?.sequence ?? null) : null},
       ${safeSelection ? JSON.stringify(safeSelection) : null},
-      ${safeSelection ? JSON.stringify(normalizedTargets) : null}, ${originThreadId},
+      ${safeSelection ? JSON.stringify(safeTargets) : null}, ${originThreadId},
       ${childId}, ${childProjectId}, ${initialMessageId}, ${createCommandId},
       ${turnId}, ${turnCommandId}, 'Maintenance repair', ${digest}, ${deadlineAt}
     ) ON CONFLICT(repair_job_id) DO NOTHING

@@ -16,6 +16,34 @@ fn rejects_unsupported_tools_without_inspecting_paths() {
 }
 
 #[test]
+fn rejects_a_different_global_npm_manager_from_the_selected_package_root() {
+    let (root, proof) = fixture(ToolId::Codex);
+    let other_manager = Path::new(proof.prefix.as_deref().expect("prefix"))
+        .join("other/lib/node_modules/npm/bin/npm-cli.js");
+    std::fs::create_dir_all(other_manager.parent().expect("manager parent"))
+        .expect("manager fixture directory");
+    std::fs::write(&other_manager, "other npm manager").expect("manager fixture");
+    std::fs::write(
+        other_manager
+            .parent()
+            .and_then(Path::parent)
+            .expect("npm package directory")
+            .join("package.json"),
+        r#"{"name":"npm","version":"10.0.0"}"#,
+    )
+    .expect("manager package record");
+    assert_eq!(
+        discover(
+            ToolId::Codex,
+            Path::new(&proof.launcher_path),
+            &other_manager,
+        ),
+        Err("selected npm manager does not own the selected global package root")
+    );
+    std::fs::remove_dir_all(root).expect("remove fixture tree");
+}
+
+#[test]
 fn discovers_supported_scoped_global_npm_packages_from_fixture_records() {
     for tool in [
         ToolId::Codex,

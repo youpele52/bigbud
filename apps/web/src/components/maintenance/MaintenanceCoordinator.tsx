@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast.manager";
+import { toastSeverityDurationMs } from "../ui/toast.policy";
 import type {
   MaintenanceIncident,
   MaintenanceNotice,
@@ -31,24 +32,66 @@ function isVisibleIncident(incident: MaintenanceIncident): boolean {
 }
 
 type ToastId = ReturnType<typeof toastManager.add>;
+function NoticeTitle({ title, confirm }: { title: string; confirm: () => void }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    let frame: number;
+    let visible = false;
+    const check = () => {
+      const element = ref.current;
+      if (!element || Date.now() >= deadline) return;
+      const shown =
+        document.visibilityState === "visible" &&
+        element.getClientRects().length > 0 &&
+        element.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+      if (shown && visible) {
+        confirm();
+        return;
+      }
+      visible = shown;
+      frame = requestAnimationFrame(check);
+    };
+    const deadline = Date.now() + 4000;
+    frame = requestAnimationFrame(check);
+    return () => cancelAnimationFrame(frame);
+  }, [confirm]);
+  return <span ref={ref}>{title}</span>;
+}
 function showMaintenanceNotice(notice: MaintenanceNotice, active: Map<string, ToastId>) {
-  const start = notice.id.endsWith(":start");
-  const key = start ? notice.id.slice(0, -6) : notice.id;
-  const content = { type: notice.type, title: notice.title, description: notice.description };
-  const existing = active.get(key);
-  if (existing) {
-    toastManager.update(existing, content);
-    active.delete(key);
-    return;
-  }
-  const toast = toastManager.add(content);
-  if (start) {
-    if (active.size >= 32) {
-      const first = active.keys().next().value;
-      if (first) active.delete(first);
+  return new Promise<boolean>((resolve) => {
+    const timeout = setTimeout(() => {
+      toastManager.close(toast);
+      if (active.get(key) === toast) active.delete(key);
+      resolve(false);
+    }, 4000);
+    const confirm = () => {
+      clearTimeout(timeout);
+      resolve(true);
+    };
+    const start = notice.id.endsWith(":start");
+    const key = start ? notice.id.slice(0, -6) : notice.id;
+    const content = {
+      type: notice.type,
+      title: <NoticeTitle title={notice.title} confirm={confirm} />,
+      description: notice.description,
+      timeout: start ? 0 : toastSeverityDurationMs(notice.type),
+    };
+    const existing = active.get(key);
+    const toast = existing ?? toastManager.add(content);
+    if (existing) {
+      toastManager.update(existing, content);
+      active.delete(key);
+      return;
     }
-    active.set(key, toast);
-  }
+
+    if (start) {
+      if (active.size >= 32) {
+        const first = active.keys().next().value;
+        if (first) active.delete(first);
+      }
+      active.set(key, toast);
+    }
+  });
 }
 
 export function MaintenanceCoordinator() {
@@ -56,9 +99,10 @@ export function MaintenanceCoordinator() {
   const snapshot = useMaintenanceSnapshot();
   const activeNotices = useRef(new Map<string, ToastId>());
   const notifiedIds = useRef(new Set<string>());
-  const pendingAcks = useRef(new Set<string>());
+
   const presentationPending = useRef(false);
   const presentationRequested = useRef<string | null>(null);
+  const [presentationAttempt, setPresentationAttempt] = useState(0);
   const [busyIncident, setBusyIncident] = useState<string | null>(null);
 
   useEffect(() => {
@@ -72,24 +116,17 @@ export function MaintenanceCoordinator() {
         const next = await maintenance({ action: "snapshot" });
         if (disposed || !next) return;
         publishMaintenanceSnapshot(next);
-        pendingAcks.current.clear();
         for (const notice of next.notifications) {
-          pendingAcks.current.add(notice.id);
-          if (notifiedIds.current.has(notice.id)) continue;
-          if (notifiedIds.current.size >= 256) {
-            const oldest = notifiedIds.current.values().next().value;
-            if (oldest) notifiedIds.current.delete(oldest);
+          if (disposed || document.visibilityState !== "visible") break;
+          if (!notifiedIds.current.has(notice.id)) {
+            if (!(await showMaintenanceNotice(notice, activeNotices.current)) || disposed) break;
+            if (notifiedIds.current.size >= 256) {
+              const oldest = notifiedIds.current.values().next().value;
+              if (oldest) notifiedIds.current.delete(oldest);
+            }
+            notifiedIds.current.add(notice.id);
           }
-          notifiedIds.current.add(notice.id);
-          showMaintenanceNotice(notice, activeNotices.current);
-        }
-        for (const eventId of pendingAcks.current) {
-          try {
-            if (!(await callMaintenance({ action: "ack", eventId }))) break;
-            pendingAcks.current.delete(eventId);
-          } catch {
-            // Keep the receipt pending; the next poll retries the same event ID.
-          }
+          if (!(await maintenance({ action: "ack", eventId: notice.id }))) break;
         }
       } catch {
         // Temporary bridge loss is not a maintenance failure. Reconcile on the next poll.
@@ -119,13 +156,16 @@ export function MaintenanceCoordinator() {
     presentationPending.current = true;
     void callMaintenance({ action: "present", incidentId: incident.id, threadId })
       .then((next) => {
-        if (next) presentationRequested.current = incident.id;
+        if (next?.incidents.some((item) => item.id === incident.id && item.state === "presented")) {
+          presentationRequested.current = incident.id;
+        }
       })
       .catch(() => undefined)
       .finally(() => {
         presentationPending.current = false;
+        setPresentationAttempt((attempt) => attempt + 1);
       });
-  }, [incident, threadId]);
+  }, [incident, presentationAttempt, threadId]);
 
   if (!incident || incident.state !== "presented") return null;
 
@@ -163,7 +203,7 @@ export function MaintenanceCoordinator() {
   };
 
   return (
-    <div className="pointer-events-none absolute inset-x-3 top-3 z-40 mx-auto max-w-2xl sm:inset-x-6">
+    <div className="pointer-events-none absolute inset-x-3 bottom-3 z-40 mx-auto max-w-2xl sm:inset-x-6 sm:top-3 sm:bottom-auto">
       <Alert
         role="alert"
         variant="error"

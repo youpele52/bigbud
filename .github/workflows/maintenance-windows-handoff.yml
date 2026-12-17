@@ -1,0 +1,120 @@
+name: Windows maintenance handoff proof (no publish)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maintenance-windows-handoff-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  handoff:
+    name: Disposable Windows x64 unsigned NSIS handoff
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      BIGBUD_DESKTOP_SIGNED: "false"
+      BIGBUD_DESKTOP_MOCK_UPDATES: "false"
+    steps:
+      - name: Checkout exact dispatched snapshot
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Require disposable hosted Windows x64 runner
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64') {
+            throw 'Requires a disposable GitHub-hosted Windows x64 runner'
+          }
+          if ((git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Checkout SHA mismatch' }
+          $keys = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*'
+          if (Get-ItemProperty $keys -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'bigbud*' }) {
+            throw 'Refusing to qualify over an existing bigbud installation'
+          }
+          New-Item -ItemType Directory -Force qualification-evidence | Out-Null
+          git rev-parse HEAD | Set-Content qualification-evidence/source-sha.txt
+          Get-ComputerInfo -Property WindowsProductName,WindowsVersion,OsArchitecture | ConvertTo-Json | Set-Content qualification-evidence/host.json
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: 1.95.0
+
+      - name: Install protobuf compiler on disposable runner
+        shell: pwsh
+        run: |
+          choco install protoc --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install dependencies
+        shell: bash
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Build unsigned Windows NSIS package without publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/build-desktop-artifact.ts --platform win --target nsis --arch x64 \
+            --build-version "0.0.0-preview.${GITHUB_RUN_NUMBER}" --output-dir release --verbose \
+            2>&1 | tee qualification-evidence/build.log
+
+      - name: Verify Windows quiet activation remains gated
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & bun run --cwd apps/desktop vitest run src/updater/autoUpdater.quietInstall.test.ts 2>&1 |
+            Tee-Object qualification-evidence/quiet-activation-test.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          @{
+            windowsQuietUpdaterHandoff = 'NOT QUALIFIED: electron-updater quiet activation remains disabled on win32'
+            evidence = 'Focused unit test asserts Windows quiet install is refused; no update receipt or activation was produced'
+          } | ConvertTo-Json | Set-Content qualification-evidence/activation-gates.json
+
+      - name: Exercise packaged silent install and locked-path update
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & powershell -NoProfile -ExecutionPolicy Bypass -File scripts/nsis-close-processes-smoke.ps1 2>&1 |
+            Tee-Object qualification-evidence/close-processes.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & powershell -NoProfile -ExecutionPolicy Bypass -File scripts/nsis-update-smoke.ps1 -ReleaseDir release 2>&1 |
+            Tee-Object qualification-evidence/installer-handoff.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $keys = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*'
+          if (Get-ItemProperty $keys -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -like 'bigbud*' }) {
+            throw 'Installer smoke left a registered bigbud installation'
+          }
+          if (Get-Process -Name bigbud -ErrorAction SilentlyContinue) {
+            throw 'Silent NSIS handoff left bigbud running; unexpected relaunch'
+          }
+          $installers = @(Get-ChildItem release -Filter '*.exe' -File | Where-Object { $_.Name -notlike '*uninstall*' -and $_.Name -notlike '__*' })
+          if ($installers.Count -ne 1) { throw "Expected one unsigned NSIS installer; found $($installers.Count)" }
+          $installers | Get-FileHash -Algorithm SHA256 | Select-Object Path,Hash |
+            ConvertTo-Json | Set-Content qualification-evidence/installer-digest.json
+          @{
+            tested = @('unsigned packaged /S install', 'same-package /S --updated handoff', 'held executable path locked during update', 'no bigbud process remains after silent handoff', 'install registration removed by cleanup')
+            notTested = @('electron-updater download-to-quiet-activation handoff', 'shutdown/relaunch behavior when the app itself is running', 'installed-version activation receipt and exact version/channel reconciliation', 'signed or production release installer')
+          } | ConvertTo-Json -Depth 3 | Set-Content qualification-evidence/handoff-scope.json
+
+      - name: Upload qualification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: maintenance-windows-handoff-${{ github.sha }}-${{ github.run_attempt }}
+          path: qualification-evidence/
+          retention-days: 7
+          if-no-files-found: error

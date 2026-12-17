@@ -56,6 +56,15 @@ pub fn decide_dispatch_lease(request: &LeaseRequest) -> LeaseDecision {
             reason: LeaseRejectReason::InvalidDuration,
         };
     }
+    if request
+        .current
+        .as_ref()
+        .is_some_and(|lease| lease.generation == 0)
+    {
+        return LeaseDecision::Reject {
+            reason: LeaseRejectReason::InvalidGeneration,
+        };
+    }
     let expires_at_ms = request.now_ms.saturating_add(request.lease_ms);
     match &request.current {
         Some(current)
@@ -106,7 +115,7 @@ pub fn validate_fence(
     if lease.owner_id != expected_owner {
         return FenceDecision::StaleOwner;
     }
-    if lease.generation != expected_generation {
+    if expected_generation == 0 || lease.generation != expected_generation {
         return FenceDecision::StaleGeneration;
     }
     if lease.expires_at_ms <= now_ms {

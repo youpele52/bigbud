@@ -1,3 +1,5 @@
+import type { MaintenanceObservation } from "@bigbud/contracts/server/maintenance.transport.ts";
+import { maintenanceStop } from "@bigbud/shared/maintenance.stop";
 import { maintenanceAuthority } from "./backend/maintenance.authority";
 import { downloadObserver, updateOutbox } from "./backend/maintenance.outbox";
 import { createMaintenanceEvidenceStore } from "./backend/maintenance.evidence";
@@ -29,6 +31,7 @@ export function registerMaintenance(
   stateDir: string,
   continueQuit: () => void,
 ): QuietUpdateInstallDeps {
+  const writesStopped = maintenanceStop(stateDir);
   const authority = maintenanceAuthority();
   let allowedUntil = 0;
   let operationId = "";
@@ -37,6 +40,7 @@ export function registerMaintenance(
   const isWithinWindow = () => {
     const state = getUpdateState();
     return (
+      !writesStopped() &&
       allowedUntil > Date.now() &&
       version !== null &&
       state.downloadedVersion === version &&
@@ -52,7 +56,7 @@ export function registerMaintenance(
   });
   let downloadId: string | undefined;
   const outbox = updateOutbox(stateDir, deliverObservation);
-  const evidence = createMaintenanceEvidenceStore(stateDir, safeStorage);
+  const evidence = createMaintenanceEvidenceStore(stateDir, safeStorage, app.getPath("userData"));
   const handleEvidence = async (
     command: import("@bigbud/contracts/server/maintenance.transport.ts").MaintenanceEvidenceCommand,
   ) => {
@@ -67,7 +71,7 @@ export function registerMaintenance(
           evidence.close(command.ownerId, command.incidentId, command.closedAt);
           return { ok: true } as const;
         case "purge":
-          evidence.purge(command.ownerId);
+          await evidence.purge(command.ownerId);
           return { ok: true } as const;
       }
     } catch (error) {
@@ -83,7 +87,11 @@ export function registerMaintenance(
     }
   };
   const observe = downloadObserver(outbox, () => net.isOnline());
-  observeDownload((state) => observe(state, downloadId));
+  let lastDownload: MaintenanceObservation | undefined;
+  observeDownload((state) => {
+    const item = observe(state, downloadId);
+    if (item) lastDownload = item;
+  });
   configureMaintenanceChild({
     replay: () => {
       void outbox.flush().catch(() => console.warn("Update journal unavailable."));
@@ -95,6 +103,7 @@ export function registerMaintenance(
         online: net.isOnline(),
         battery: powerMonitor.isOnBatteryPower(),
         metered: null,
+        lastDownload,
         policyGeneration: authority.current(),
       };
     },
@@ -108,7 +117,7 @@ export function registerMaintenance(
       }
       if (!state.enabled || command.until <= Date.now()) return false;
       if (command.action === "check") return checkForUpdates("maintenance");
-      if (!authority.permits(command.policyGeneration)) return false;
+      if (writesStopped() || !authority.permits(command.policyGeneration)) return false;
       if (command.action === "allow-quit") {
         if (!command.operationId || command.version !== state.downloadedVersion) return false;
         operationId = command.operationId;
@@ -122,6 +131,7 @@ export function registerMaintenance(
         !net.isOnline()
       )
         return false;
+      lastDownload = undefined;
       downloadId = command.operationId;
       try {
         return (await downloadAvailableUpdate()).accepted;

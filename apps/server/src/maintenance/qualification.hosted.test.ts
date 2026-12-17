@@ -1,5 +1,12 @@
+import { validateCaskDryRun, verifyLauncherHealth } from "./qualification.health.ts";
 import { expect, it } from "vitest";
-import { hostedScenario, validateCaskInfo, verifyCaskContinuity } from "./qualification.hosted.ts";
+import {
+  hostedScenario,
+  validateCaskInfo,
+  verifyCaskBaseRecord,
+  verifyCaskContinuity,
+} from "./qualification.hosted.ts";
+import { providers } from "./qualification.fixtures.ts";
 const env = {
   GITHUB_ACTIONS: "true",
   RUNNER_ENVIRONMENT: "github-hosted",
@@ -16,12 +23,15 @@ it("limits package selection to a hosted manual run with increasing stable versi
     hostedScenario({ ...env, INSTALLER: "cask", PROVIDER: "claude", FROM_VERSION: "" }).provider
       .token,
   ).toBe("claude-code");
+  expect(hostedScenario({ ...env, INSTALLER: "cask" })).toMatchObject({
+    from: "1.9.9",
+    to: "1.10.0",
+  });
   for (const change of [
     { GITHUB_EVENT_NAME: "push" },
     { RUNNER_ENVIRONMENT: "self-hosted" },
     { RUNNER_OS: "Linux" },
     { INSTALLER: "yarn" },
-    { INSTALLER: "cask" },
     { PROVIDER: "arbitrary" },
     { TO_VERSION: "latest" },
     { TO_VERSION: "1.9.9" },
@@ -30,6 +40,12 @@ it("limits package selection to a hosted manual run with increasing stable versi
     { TO_VERSION: "1.10.0 --force" },
   ])
     expect(() => hostedScenario({ ...env, ...change })).toThrow();
+  expect(() => hostedScenario({ ...env, INSTALLER: "cask", FROM_VERSION: "latest" })).toThrow(
+    /exact previously installed/,
+  );
+  expect(() =>
+    hostedScenario({ ...env, INSTALLER: "cask", FROM_VERSION: "1.10.0", TO_VERSION: "1.9.9" }),
+  ).toThrow(/newer than the cask base/);
 });
 
 it("distinguishes cask source, version, status and integrity failures without leaking metadata", () => {
@@ -51,6 +67,99 @@ it("distinguishes cask source, version, status and integrity failures without le
   expect(() => check({ version: "private-value" })).toThrow(/received unrecognized/);
   expect(() => check({ disabled: true })).toThrow(/disabled/);
   expect(() => check({ sha256: "bad" })).toThrow(/SHA-256/);
+});
+
+it("accepts only an exact official previously installed base receipt", () => {
+  const inputs = { ...env, INSTALLER: "cask", FROM_VERSION: "1.9.9" };
+  const receipt = {
+    mode: "guest-receipt",
+    manager: "cask",
+    version: "1.9.9",
+    tool: "codex",
+    package: "codex",
+    source: "homebrew/cask",
+    managerDigest: "a".repeat(64),
+    evidenceDigest: "b".repeat(64),
+    liveInstallerQualified: false,
+  };
+  expect(verifyCaskBaseRecord(inputs, receipt)).toEqual({
+    version: "1.9.9",
+    source: "homebrew/cask",
+    managerDigest: receipt.managerDigest,
+    evidenceDigest: receipt.evidenceDigest,
+    verified: true,
+  });
+  for (const patch of [
+    { version: "1.9.8" },
+    { source: "custom/tap" },
+    { manager: "npm" },
+    { package: "other" },
+    { managerDigest: "invalid" },
+    { liveInstallerQualified: true },
+  ])
+    expect(() => verifyCaskBaseRecord(inputs, { ...receipt, ...patch })).toThrow(
+      /official receipt/,
+    );
+});
+
+it("binds dry-run evidence to the selected Homebrew action and cask", () => {
+  expect(
+    validateCaskDryRun(
+      "upgrade",
+      "==> Would upgrade 1 requested outdated package:\ncodex 1.9.9 -> 1.10.0",
+      providers[0],
+      "1.9.9",
+      "1.10.0",
+    ),
+  ).toMatchObject({
+    command: "brew upgrade --dry-run --cask",
+    selectedToken: "codex",
+  });
+  expect(
+    validateCaskDryRun("staged", "Would install 1 cask:\nclaude-code", providers[1]),
+  ).toMatchObject({
+    command: "brew install --dry-run --cask",
+  });
+  for (const plan of [
+    "Would install 1 cask:\nclaude-code@latest",
+    "Would install 1 cask:\nclaude-code\nWould install 1 dependency:\nother",
+  ])
+    expect(() => validateCaskDryRun("staged", plan, providers[1])).toThrow();
+  expect(() => validateCaskDryRun("upgrade", "Would upgrade another-cask", providers[0])).toThrow(
+    /did not identify/,
+  );
+});
+
+it("checks launcher --version with an empty credential environment and no model call", async () => {
+  let invocation: { path: string; args: string[]; env: NodeJS.ProcessEnv } | undefined;
+  const health = await verifyLauncherHealth(
+    providers[0],
+    "/opt/homebrew/bin/codex",
+    "1.10.0",
+    async (path, args, options) => {
+      invocation = { path, args, env: options.env };
+      return { stdout: "codex-cli 1.10.0\n", stderr: "" };
+    },
+  );
+  expect(invocation).toMatchObject({ path: "/opt/homebrew/bin/codex", args: ["--version"] });
+  expect(Object.keys(invocation?.env ?? {}).toSorted()).toEqual([
+    "HOME",
+    "LC_ALL",
+    "PATH",
+    "TMPDIR",
+  ]);
+  expect(health).toMatchObject({
+    command: "--version",
+    version: "1.10.0",
+    credentialEnvironment: "empty",
+    modelCalls: false,
+  });
+  await expect(
+    verifyLauncherHealth(providers[0], "/opt/homebrew/bin/codex", "1.10.0", async () => ({
+      stdout: "codex-cli 11.10.0",
+      stderr: "",
+    })),
+  ).rejects.toThrow(/did not match/);
 });
 
 it("rejects same-version cask drift and ignores only installation state", () => {

@@ -1,3 +1,5 @@
+import { validateCaskDryRun, verifyLauncherHealth } from "./qualification.health.ts";
+export { validateCaskDryRun } from "./qualification.health.ts";
 import { createHash } from "node:crypto";
 import type { NativeRequest } from "../delivery/native.ts";
 import { registryArchive, verifyInstalledBytes } from "./qualification.registry.ts";
@@ -26,9 +28,14 @@ export function hostedScenario(env: NodeJS.ProcessEnv) {
   const to = env.TO_VERSION ?? "";
   if (!provider || !exact.test(to))
     throw new Error("Select a known provider and an exact target version");
-  if (manager === "cask" && !from) return { manager, provider, to } as const;
-  if (manager !== "npm" || !exact.test(from))
-    throw new Error("npm requires two exact versions; cask requires only a target");
+  if (manager === "cask") {
+    if (from && !exact.test(from))
+      throw new Error("A cask base must be an exact previously installed version");
+    if (from && ordinal(to) <= ordinal(from))
+      throw new Error("Target must be newer than the cask base");
+    return { manager, provider, ...(from ? { from } : {}), to } as const;
+  }
+  if (manager !== "npm" || !exact.test(from)) throw new Error("npm requires two exact versions");
   if (ordinal(to) <= ordinal(from))
     throw new Error("Target must be newer than the starting version");
   return { manager, provider, from, to } as const;
@@ -49,17 +56,57 @@ export async function hostedReceipts() {
   if (manager === "cask") {
     const temp = process.env.RUNNER_TEMP;
     if (!temp) throw new Error("Missing runner evidence directory");
+    const mode = process.env.CASK_MODE;
+    if (mode !== "upgrade" && mode !== "staged")
+      throw new Error("Missing cask upgrade or staged qualification mode");
     const checked = verifyCaskContinuity(
       process.env,
       JSON.parse(await readFile(join(temp, "cask-info.json"), "utf8")),
       JSON.parse(await readFile(join(temp, "cask-after.json"), "utf8")),
     );
-    return withSandbox(localAssets, "/opt/homebrew", async (request) => ({
-      mode: "hosted-cask-install",
-      metadata: checked,
-      after: await verifyReceipt(request, "/opt/homebrew", provider, manager, to),
-      liveInstallerQualified: false,
-    }));
+    const dryRun = await validateCaskDryRun(
+      mode,
+      await readFile(join(temp, "cask-dry-run.txt"), "utf8"),
+      provider,
+      scenario.from,
+      to,
+    );
+    const base =
+      mode === "upgrade"
+        ? await verifyCaskBaseRecord(
+            process.env,
+            JSON.parse(await readFile(join(temp, "cask-before.json"), "utf8")),
+          )
+        : null;
+    return withSandbox(localAssets, "/opt/homebrew", async (request) => {
+      const after = await verifyReceipt(request, "/opt/homebrew", provider, manager, to);
+      if (
+        base &&
+        (base.managerDigest !== after.managerDigest || base.evidenceDigest === after.evidenceDigest)
+      )
+        throw new Error("Cask installer changed or receipt did not advance");
+      const launcher = await verifyLauncherHealth(
+        provider,
+        join("/opt/homebrew/bin", provider.bin),
+        to,
+      );
+      return {
+        mode:
+          mode === "upgrade"
+            ? "hosted-cask-in-place-upgrade"
+            : "hosted-cask-staged-current-install",
+        base,
+        metadata: checked,
+        dryRun,
+        after,
+        launcher,
+        qualificationGate:
+          mode === "upgrade"
+            ? null
+            : `Trusted previously installed official Homebrew base ${scenario.from ?? "(not supplied)"} unavailable; in-place upgrade remains unqualified`,
+        liveInstallerQualified: false,
+      };
+    });
   }
   return withSandbox(localAssets, null, async (request, root) => {
     const prefix = join(root, "prefix");
@@ -108,14 +155,88 @@ export async function hostedReceipts() {
       return hostedNpmReceipt(request, prefix, provider, version, archive);
     };
     const before = await install(scenario.from);
+    const beforeHealth = await verifyLauncherHealth(
+      provider,
+      join(prefix, "bin", provider.bin),
+      scenario.from,
+    );
     const after = await install(to);
     if (
       before.managerDigest !== after.managerDigest ||
       before.evidenceDigest === after.evidenceDigest
     )
       throw new Error("Unexpected installer change or unchanged receipt");
-    return { mode: "hosted-npm-upgrade", before, after, liveInstallerQualified: false };
+    const launcher = await verifyLauncherHealth(provider, join(prefix, "bin", provider.bin), to);
+    return {
+      mode: "hosted-npm-upgrade",
+      before,
+      beforeHealth,
+      after,
+      launcher,
+      liveInstallerQualified: false,
+    };
   });
+}
+
+export async function hostedCaskBaseReceipt() {
+  const scenario = hostedScenario(process.env);
+  const from = scenario.from;
+  if (scenario.manager !== "cask" || from === undefined || from === "")
+    throw new Error("An exact reviewed cask base version is required for in-place qualification");
+  const provider = scenario.provider;
+  if (process.platform !== "darwin" || process.getuid?.() === 0)
+    throw new Error("Non-root Darwin runner required");
+  const workspace = process.env.GITHUB_WORKSPACE;
+  if (!workspace || (await realpath(workspace)) !== (await realpath(process.cwd())))
+    throw new Error("Expected the dispatched checkout");
+  return withSandbox(
+    {
+      worker: join(workspace, "target/debug/bigbud-maintenance"),
+      profile: join(workspace, "scripts/maintenance-qualification.sb"),
+    },
+    "/opt/homebrew",
+    (request) => verifyReceipt(request, "/opt/homebrew", provider, "cask", from),
+  );
+}
+
+export function verifyCaskBaseRecord(env: NodeJS.ProcessEnv, record: unknown) {
+  const scenario = hostedScenario(env);
+  const from = scenario.from;
+  const base = record as {
+    mode?: unknown;
+    manager?: unknown;
+    version?: unknown;
+    tool?: unknown;
+    package?: unknown;
+    source?: unknown;
+    managerDigest?: unknown;
+    evidenceDigest?: unknown;
+    liveInstallerQualified?: unknown;
+  };
+  if (
+    scenario.manager !== "cask" ||
+    from === undefined ||
+    from === "" ||
+    base?.mode !== "guest-receipt" ||
+    base.manager !== "cask" ||
+    base.version !== from ||
+    base.tool !== scenario.provider.bin ||
+    base.package !== scenario.provider.token ||
+    base.source !== "homebrew/cask" ||
+    typeof base.managerDigest !== "string" ||
+    !/^[a-f0-9]{64}$/.test(base.managerDigest) ||
+    typeof base.evidenceDigest !== "string" ||
+    !/^[a-f0-9]{64}$/.test(base.evidenceDigest) ||
+    base.liveInstallerQualified !== false
+  )
+    throw new Error("Previously installed cask base lacks exact official receipt evidence");
+  return {
+    version: from,
+    source: base.source,
+    managerDigest: base.managerDigest,
+    evidenceDigest: base.evidenceDigest,
+    verified: true,
+  };
 }
 
 export function validateCaskInfo(env: NodeJS.ProcessEnv, info: unknown) {

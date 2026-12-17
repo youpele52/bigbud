@@ -94,6 +94,10 @@ pub fn read_bounded_frame<R: BufRead>(reader: &mut R) -> Result<Option<Vec<u8>>,
 
 fn dispatch(action: Action) -> Outcome {
     match action {
+        Action::InspectOwnership(input) => match crate::ownership::inventory(&input) {
+            Some(row) => Outcome::OwnershipRecord(row),
+            None => invalid("unverified installation record"),
+        },
         Action::NetworkCost => Outcome::NetworkCost(crate::network::metered()),
         Action::Schedule(input) => match evaluate_schedule(&input) {
             Ok(result) => Outcome::Scheduled(result),
@@ -149,12 +153,17 @@ fn dispatch(action: Action) -> Outcome {
                 return match metadata
                     .as_deref()
                     .ok_or("missing cask metadata")
-                    .and_then(|data| crate::brew::cask::latest(&installation, data))
+                    .and_then(|data| crate::brew::cask::check(&installation, data))
                 {
-                    Ok(item) => Outcome::Versions(VersionResult {
-                        candidates: item.into_iter().collect(),
-                        disabled_reason: Some("Cask advisory only".into()),
-                    }),
+                    Ok(item) => {
+                        let eligible = item.as_ref().is_some_and(|candidate| candidate.compatible);
+                        Outcome::Versions(VersionResult {
+                            candidates: item.into_iter().collect(),
+                            disabled_reason: (!eligible).then(|| {
+                                "Homebrew cask updates remain advisory pending in-place qualification".into()
+                            }),
+                        })
+                    }
                     Err(reason) => invalid(reason),
                 };
             }
@@ -286,7 +295,14 @@ fn execute(
             reason: "execution plan is stale or has an invalid attempt number".to_owned(),
         };
     }
-    if let Err(reason) = revalidate_homebrew_proof(&plan.installation) {
+    let ownership_check = match &plan.installation.installer {
+        crate::InstallerKind::HomebrewFormula => {
+            revalidate_homebrew_proof(&plan.installation).map(|_| ())
+        }
+        crate::InstallerKind::HomebrewCask => Ok(()),
+        _ => Err("no guarded Homebrew adapter is qualified for this installer"),
+    };
+    if let Err(reason) = ownership_check {
         return Outcome::ExecutionRejected {
             reason: reason.to_owned(),
         };
@@ -303,11 +319,25 @@ fn execute(
             reason: reason.to_owned(),
         };
     }
-    match crate::brew::upgrade(&plan.installation, &plan.candidate) {
+    let result = match &plan.installation.installer {
+        crate::InstallerKind::HomebrewFormula => {
+            crate::brew::upgrade(&plan.installation, &plan.candidate)
+        }
+        crate::InstallerKind::HomebrewCask => {
+            crate::brew::cask::upgrade(&plan.installation, &plan.candidate)
+        }
+        _ => Err(crate::brew::ExecutionFailure::Rejected(
+            "no guarded Homebrew adapter is qualified for this installer",
+        )),
+    };
+    match result {
         Ok(_) => Outcome::Installed {
             version: plan.candidate.version,
         },
-        Err(reason) => Outcome::ExecutionRejected {
+        Err(crate::brew::ExecutionFailure::Rejected(reason)) => Outcome::ExecutionRejected {
+            reason: reason.to_owned(),
+        },
+        Err(crate::brew::ExecutionFailure::Uncertain(reason)) => Outcome::ExecutionUncertain {
             reason: reason.to_owned(),
         },
     }

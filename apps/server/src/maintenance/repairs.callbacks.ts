@@ -1,3 +1,4 @@
+import { quarantineCopilotOwnedPartial } from "./partialCopilot.ts";
 import { formatMaintenanceEvidencePage } from "./evidence.ts";
 import { evidenceCursor } from "./repair/Repair.validation.ts";
 import { activeVersionVerified } from "./health.ts";
@@ -9,7 +10,7 @@ import type {
   MaintenanceRepairProbe,
   MaintenanceRepairVerification,
 } from "./repair/Repair.types.ts";
-import { getSelected, perform } from "./operations.ts";
+import { getSelected, perform, resourcesAllow } from "./operations.ts";
 
 interface Evidence {
   candidateDigest?: string;
@@ -35,7 +36,8 @@ export function repairCallbacks(
 ): MaintenanceRepairCallbacks {
   const { sql } = owner;
   async function grant(job: string) {
-    if (id !== job || !(await valid())) throw new Error("Unbound repair");
+    if (owner.writesStopped?.() || id !== job || !(await valid()))
+      throw new Error("Unbound repair");
     const [record] = await Effect.runPromise(
       sql<RecordRow>`SELECT i.evidence,i.created,j.evidence_digest AS digest,i.installation,j.revision,j.deadline_at AS deadline FROM maintenance_incidents i JOIN maintenance_repair_jobs j ON j.incident_id=i.id WHERE i.id=${id} AND i.state='repairing' AND i.expires>${Date.now()} AND j.state IN ('claimed','running') AND j.grant_generation=1`,
     );
@@ -51,7 +53,7 @@ export function repairCallbacks(
     const [active] = await Effect.runPromise(
       sql`SELECT 1 FROM maintenance_incidents i JOIN maintenance_repair_jobs j ON j.incident_id=i.id WHERE i.id=${id} AND i.state='repairing' AND i.expires>${Date.now()} AND j.state='running' AND j.grant_generation=1 AND j.deadline_at>${new Date().toISOString()} AND i.evidence=${record.evidence}`,
     );
-    if (!active) throw new Error("Repair grant revoked");
+    if (owner.writesStopped?.() || !active) throw new Error("Repair grant revoked");
     const evidence = JSON.parse(record.evidence) as Evidence;
     return { record, evidence, snapshot };
   }
@@ -106,13 +108,48 @@ export function repairCallbacks(
                 : ("proven-absent" as const),
         };
       }),
-    // No generic delete: only an installer that owns a partial may quarantine it.
     quarantineOwnedPartial: (input) =>
-      safe(async () => ({
-        revision: (await grant(input.repairJobId)).record.revision,
-        actionId: input.actionId,
-        state: "rejected" as const,
-      })),
+      safe(async () => {
+        const { record, evidence, snapshot } = await grant(input.repairJobId);
+        const rejected = {
+          actionId: input.actionId,
+          revision: record.revision,
+          state: "rejected" as const,
+        };
+        const jobId = /^copilot:([a-f0-9-]{36}):error$/.exec(id)?.[1];
+        const options: unknown = JSON.parse(snapshot.json)?.evidence?.recoveryOptions;
+        if (
+          !jobId ||
+          record.installation !== "copilot" ||
+          evidence.phase !== "error" ||
+          record.revision !== input.expectedRevision ||
+          !Array.isArray(options) ||
+          !options.includes(input.receiptId)
+        )
+          return rejected;
+        const result = await quarantineCopilotOwnedPartial({
+          jobId,
+          receiptId: input.receiptId,
+          authorize: async () => {
+            const row = await getSelected(owner, "copilot");
+            if (
+              !row ||
+              row.program.installer !== "bigbud managed" ||
+              row.evidence !== evidence.owner ||
+              row.program.available !== evidence.version
+            )
+              return false;
+            return (await grant(id)).record.revision === input.expectedRevision;
+          },
+        });
+        if (result.state !== "quarantined") return rejected;
+        return {
+          actionId: input.actionId,
+          revision: record.revision + 1,
+          receiptId: input.receiptId,
+          state: "committed" as const,
+        };
+      }),
     refreshTrustedMetadata: (input) =>
       safe(async () => {
         const { record, evidence } = await grant(input.repairJobId);
@@ -138,7 +175,9 @@ export function repairCallbacks(
         const row = await getSelected(owner, record.installation);
         const base = { revision: record.revision, actionId: input.actionId };
         if (
+          record.revision !== input.expectedRevision ||
           !row ||
+          !(await resourcesAllow(owner, await Effect.runPromise(owner.policy.read))) ||
           row.evidence !== evidence.owner ||
           row.program.available !== evidence.version ||
           row.external?.candidate.digest !== evidence.candidateDigest ||
@@ -155,6 +194,8 @@ export function repairCallbacks(
           owner,
           row,
           async () => {
+            if (!(await resourcesAllow(owner, await Effect.runPromise(owner.policy.read))))
+              return false;
             await grant(id);
             return true;
           },

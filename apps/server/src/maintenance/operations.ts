@@ -1,14 +1,14 @@
+import { postponeDownload, retryAttempt, type UpdateReceipt } from "./downloadRetry.ts";
 import { recoverInterrupted, classify } from "./recovery.ts";
 import { upgradeExternal } from "./external.ts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { randomUUID } from "node:crypto";
 import { copilotRuntimeRoot } from "@bigbud/shared/copilotRuntime.paths";
-import { activeCopilotLeases, withCopilotRuntimeLock } from "@bigbud/shared/copilotRuntime.storage";
+import { withCopilotRuntimeLock } from "@bigbud/shared/copilotRuntime.storage";
 import {
   cancelCopilotJob,
   readCopilotJob,
-  runtimeJobBusy,
   startCopilotJob,
 } from "../provider/Layers/Copilot/Runtime.jobs.ts";
 import type { MaintenanceNotice } from "@bigbud/contracts/server/maintenance.ts";
@@ -77,6 +77,7 @@ export async function resourcesAllow(owner: Owner, s: PolicySnapshot) {
 export async function allowed(owner: Owner, row: Installation, s: PolicySnapshot) {
   const item = s.items.get(row.program.id);
   if (
+    owner.writesStopped?.() ||
     !s.policy.checks ||
     !applyPolicy(row, s).enabled ||
     (item?.skipped && item.skipped === row.program.available)
@@ -88,6 +89,7 @@ export async function allowed(owner: Owner, row: Installation, s: PolicySnapshot
   );
 }
 export async function enqueue(owner: Owner, row: Installation, s: PolicySnapshot, manual: boolean) {
+  if (owner.writesStopped?.()) return;
   const { id, available } = row.program;
   const key = manual
     ? randomUUID()
@@ -146,9 +148,10 @@ export async function perform(
   verifyGrant: () => Promise<boolean>,
   operationId: string,
 ) {
+  if (owner.writesStopped?.()) return "deferred";
   const { program: p, target } = row;
   if (target && owner.remote) {
-    if (!(await verifyGrant())) return "deferred";
+    if (!(await verifyGrant()) || owner.writesStopped?.()) return "deferred";
     await owner.remote.prepareScheduledCandidate(target);
     const result = await owner.remote.getStatus(target.executionTargetId);
     if (result.phase === "ready-for-reconnect") return "staged";
@@ -160,7 +163,7 @@ export async function perform(
   if (row.external) return upgradeExternal(owner, row, verifyGrant, operationId);
   if (p.id === "desktop") {
     const generation = owner.desktop.facts()?.policyGeneration;
-    if (!(await verifyGrant())) return "deferred";
+    if (!(await verifyGrant()) || owner.writesStopped?.()) return "deferred";
     const accepted = await owner.desktop.run(
       "download",
       p.available,
@@ -170,19 +173,38 @@ export async function perform(
     );
     const facts = owner.desktop.facts();
     if (facts?.state.downloadedVersion === p.available) return "staged";
-    if (!accepted || !facts?.online || facts.state.status === "downloading") return "deferred";
+    if (!accepted) return "deferred";
+    if (!facts || facts.state.status === "downloading") return "uncertain";
+    const last = facts.lastDownload;
+    if (
+      last?.id === `${operationId}:offline` &&
+      last.phase === "offline" &&
+      last.version === p.available
+    )
+      return "offline";
+    if (!facts.online) return "uncertain";
     return "failed";
   }
   if (p.id === "copilot") {
-    const root = copilotRuntimeRoot();
-    const busy = await withCopilotRuntimeLock(
-      root,
-      async () =>
-        runtimeJobBusy(await readCopilotJob(root)) || (await activeCopilotLeases(root)) > 0,
-    );
-    if (busy || !(await verifyGrant())) return "deferred";
-    await startCopilotJob(root, false);
-    return "started";
+    const repairJobId = /^repair:copilot:([a-f0-9-]{36}):error$/.exec(operationId)?.[1];
+    if (operationId.startsWith("repair:") && !repairJobId) return "deferred";
+    const started = await startCopilotJob(copilotRuntimeRoot(), false, {
+      authorize: verifyGrant,
+      writesStopped: () => !!owner.writesStopped?.(),
+      ...(repairJobId
+        ? {
+            retry: {
+              originalId: repairJobId,
+              bind: async (jobId: string) => {
+                await run(
+                  owner.sql`INSERT INTO maintenance_copilot_retries(job_id,incident_id) VALUES(${jobId},${operationId.slice(7)})`,
+                );
+              },
+            },
+          }
+        : {}),
+    });
+    return started ? "started" : "deferred";
   }
   return "deferred";
 }
@@ -192,9 +214,10 @@ export function updateHandler(owner: Owner): DeliveryHandler {
     const data = Schema.decodeUnknownSync(intent)(JSON.parse(job.payload));
     const row = await getSelected(owner, data.id);
     const [receipt] = await run(
-      sql<{ phase: string }>`SELECT phase FROM maintenance_receipts WHERE id=${job.id}`,
+      sql<UpdateReceipt>`SELECT phase,updated FROM maintenance_receipts WHERE id=${job.id}`,
     );
-    if (receipt)
+    const attempt = retryAttempt(receipt);
+    if (receipt && attempt === 1)
       return ["started", "probing-1", "probing-2"].includes(receipt.phase)
         ? recoverInterrupted(owner, job, row, data.version, data.evidence, receipt.phase)
         : "delivered";
@@ -203,7 +226,7 @@ export function updateHandler(owner: Owner): DeliveryHandler {
       (await run(owner.policy.read)).revision !== data.revision
     )
       return "permanent_failure";
-    if (!row) return "deferred";
+    if (!row || (receipt && receipt.updated > Date.now())) return "deferred";
     if (row.evidence !== data.evidence || row.external?.candidate.digest !== data.candidateDigest)
       return "permanent_failure";
     if (row.program.available !== data.version) {
@@ -213,8 +236,8 @@ export function updateHandler(owner: Owner): DeliveryHandler {
     }
     const eligible = async () => {
       const s = await run(owner.policy.read);
-      if (s.revision !== data.revision || !(await valid())) return false;
-      if (data.manual) return data.expires > Date.now() && !!owner.desktop.facts()?.online;
+      if (s.revision !== data.revision || !(await valid()) || owner.writesStopped?.()) return false;
+      if (data.manual) return data.expires > Date.now() && resourcesAllow(owner, s);
       if (
         !applyPolicy(row, s).enabled ||
         (s.items.get(data.id)?.skipped === data.version && data.version !== null)
@@ -233,8 +256,9 @@ export function updateHandler(owner: Owner): DeliveryHandler {
     const begin = await run(
       sql.withTransaction(
         Effect.gen(function* () {
-          const added =
-            yield* sql`INSERT OR IGNORE INTO maintenance_receipts(id,phase,version,updated) VALUES(${job.id},'started',${data.version},${Date.now()}) RETURNING id`;
+          const added = receipt
+            ? yield* sql`UPDATE maintenance_receipts SET phase='started',updated=${Date.now()} WHERE id=${job.id} AND phase=${receipt.phase} AND updated=${receipt.updated} RETURNING id`
+            : yield* sql`INSERT OR IGNORE INTO maintenance_receipts(id,phase,version,updated) VALUES(${job.id},'started',${data.version},${Date.now()}) RETURNING id`;
           if (!added.length) return false;
           yield* events.publish(
             notice(
@@ -251,34 +275,51 @@ export function updateHandler(owner: Owner): DeliveryHandler {
     );
     if (!begin) return "permanent_failure";
     const result = await perform(owner, row, eligible, job.id).catch(() => "uncertain");
-    const severity = await classify(owner, job.id, result, job.attempt + 1);
+    if (result === "offline") return postponeDownload(owner, row, job.id, attempt);
+    const severity = await classify(owner, job.id, result, attempt);
     if (severity === "deferred_uncertain") return "deferred";
     if (result === "deferred") {
-      await run(sql`DELETE FROM maintenance_receipts WHERE id=${job.id} AND phase='started'`);
+      if (receipt)
+        await run(
+          sql`UPDATE maintenance_receipts SET phase=${receipt.phase},updated=${receipt.updated} WHERE id=${job.id} AND phase='started'`,
+        );
+      else await run(sql`DELETE FROM maintenance_receipts WHERE id=${job.id} AND phase='started'`);
       return "deferred";
     }
     const error = severity === "terminal_incident";
-    const failed = error
-      ? `${p.name} couldn’t update`
-      : result === "verified"
-        ? `${p.name} updated`
-        : result === "current"
-          ? `${p.name} is current`
-          : result === "started"
-            ? "Installation started"
-            : "Update prepared";
-    const message = error
-      ? "Check Maintenance for the next step."
-      : result === "staged"
-        ? row.target
-          ? "Ready for the next safe reconnect."
-          : "Ready for a safe quit."
-        : p.name;
+    const failed =
+      result === "rejected"
+        ? `${p.name} update postponed`
+        : error
+          ? `${p.name} couldn’t update`
+          : result === "verified"
+            ? `${p.name} updated to ${data.version ?? p.installed ?? "the requested version"}`
+            : result === "current"
+              ? `${p.name} is current`
+              : result === "started"
+                ? "Installation started"
+                : "Update prepared";
+    const message =
+      result === "rejected"
+        ? "The installer could not confirm a safe update. Check again in Maintenance."
+        : error
+          ? "Check Maintenance for the next step."
+          : result === "staged"
+            ? row.target
+              ? "Ready for the next safe reconnect."
+              : "Ready for a safe quit."
+            : p.name;
     const commitNotice = await events.prepare(
       notice(
         row,
         job.id,
-        error ? "error" : result === "verified" ? "success" : "info",
+        error
+          ? "error"
+          : result === "verified"
+            ? "success"
+            : result === "rejected"
+              ? "warning"
+              : "info",
         failed,
         message,
       ),
@@ -286,11 +327,15 @@ export function updateHandler(owner: Owner): DeliveryHandler {
         installationId: p.id,
         version: data.version,
         installed: p.installed,
+        code:
+          owner.desktop.facts()?.lastDownload?.id === job.id
+            ? owner.desktop.facts()?.lastDownload?.code
+            : null,
         intendedDigest: data.candidateDigest,
         owner: row.evidence,
         installer: p.installer,
         phase: result,
-        attempt: job.attempt + 1,
+        attempt,
         platform: process.platform,
         arch: process.arch,
         revision: data.revision,
@@ -301,12 +346,13 @@ export function updateHandler(owner: Owner): DeliveryHandler {
         Effect.gen(function* () {
           yield* sql`UPDATE maintenance_receipts SET phase=${result},updated=${Date.now()} WHERE id=${job.id}`;
           if (result !== "started") yield* commitNotice;
-          yield* owner.policy.record(
-            p.id,
-            row.evidence,
-            Date.now(),
-            error ? (data.version ?? undefined) : undefined,
-          );
+          if (result !== "rejected")
+            yield* owner.policy.record(
+              p.id,
+              row.evidence,
+              Date.now(),
+              error ? (data.version ?? undefined) : undefined,
+            );
         }),
       ),
     );

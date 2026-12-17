@@ -5,6 +5,10 @@ import { commitRemoteAgentAdmission } from "./remoteAgentAdmission.commit.ts";
 import { RemoteAgentConnection } from "./remoteAgentConnection.ts";
 import { pinRemoteAgentBuild } from "./remoteAgentInstall.registry.transitions.ts";
 import {
+  assertPreparedCandidateAuthorization,
+  retireCandidateAfterAuthorizationRevocation,
+} from "./remoteAgentAdmission.authorization.ts";
+import {
   MAX_REMOTE_AGENT_ADMISSION_RETIREMENTS,
   type RemoteAgentRegistry,
 } from "./remoteAgentInstall.registry.ts";
@@ -230,6 +234,14 @@ export function makeRemoteAgentAdmission(
           "ADMISSION_CONFLICT",
           "This fresh connection changed concurrently; retry the same request.",
         );
+      await assertPreparedCandidateAuthorization({
+        control,
+        requestId,
+        prior,
+        prepared,
+        state,
+        preparation,
+      });
       const fallbackIds = prior
         ? []
         : [state.current, state.predecessor].filter(
@@ -304,6 +316,20 @@ export function makeRemoteAgentAdmission(
               false,
               { cause },
               requestId,
+            );
+          if (
+            await retireCandidateAfterAuthorizationRevocation({
+              control,
+              requestId,
+              buildId,
+              cause,
+            })
+          )
+            throw new RemoteAgentAdmissionError(
+              "ADMISSION_RETIRED",
+              "The prepared remote candidate is no longer authorized. Start a fresh connection request to use the stable runtime.",
+              false,
+              { cause },
             );
           failures.push(
             `${build.runtime.version}: ${cause instanceof RemoteAgentAdmissionError ? cause.code : "UNREACHABLE"}`,

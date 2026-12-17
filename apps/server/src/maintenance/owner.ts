@@ -1,3 +1,4 @@
+import type { RemoteBackendInventorySource } from "./managedBackend.ts";
 import type { SqlClient } from "effect/unstable/sql/SqlClient";
 import type { OrchestrationEngineShape } from "../orchestration/Services/OrchestrationEngine.ts";
 import type { ProviderServiceShape } from "../provider/Services/ProviderService.ts";
@@ -14,7 +15,9 @@ export interface MaintenanceServices {
   orchestrationEngine: OrchestrationEngineShape;
   providerService: ProviderServiceShape;
   registry: ProviderRegistryShape;
+  managedBackends?: RemoteBackendInventorySource;
   remote: RemoteAgentUpdateCoordinatorShape | undefined;
+  writesStopped?: () => boolean;
   reserve: (operationId?: string) => Promise<boolean>;
   release: () => Promise<void>;
 }

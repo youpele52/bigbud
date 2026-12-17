@@ -3,6 +3,8 @@ import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/unstable/sql/SqlClient";
 import { layerMemory } from "../persistence/NodeSqliteClient.ts";
 import migrate from "../persistence/Migrations/195_MaintenanceDelivery.ts";
+import migrateRepair from "../persistence/Migrations/196_Repair.ts";
+import migrateStreams from "../persistence/Migrations/198_DeliveryStreams.ts";
 import { deliveryStore } from "./store.ts";
 import { maintenancePolicy } from "../maintenance/policy.ts";
 import { maintenanceEvents } from "../maintenance/events.ts";
@@ -11,7 +13,9 @@ it.effect("replays per consumer, fences old generations and commits only contigu
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* migrate;
+    yield* migrateStreams;
     yield* migrate;
+    yield* migrateStreams;
     const store = deliveryStore(sql, "test");
     const one = yield* store.subscribe("events", "first");
     const two = yield* store.subscribe("events", "second");
@@ -49,6 +53,7 @@ it.effect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* migrate;
+      yield* migrateStreams;
       const store = deliveryStore(sql, "test");
       const settings = maintenancePolicy(sql);
       const initial = yield* settings.read;
@@ -85,6 +90,8 @@ it.effect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* migrate;
+      yield* migrateRepair;
+      yield* migrateStreams;
       const api = maintenanceEvents(sql);
       const base = {
         installationId: "desktop",
@@ -114,6 +121,7 @@ it.effect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* migrate;
+      yield* migrateStreams;
       const store = deliveryStore(sql, "full");
       yield* store.enqueue("first", "work", "{}", 0);
       yield* sql`WITH RECURSIVE items(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM items WHERE n<4095) INSERT INTO delivery_jobs (owner,id,kind,payload,digest,state,due) SELECT 'full',n,'work','{}','digest','ready',0 FROM items`;

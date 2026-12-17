@@ -131,6 +131,7 @@ version = "0.1.0"
 dependencies = [
  "bigbud-protocol",
  "cc",
+ "libc",
  "serde",
  "serde_json",
  "sha2",

@@ -47,11 +47,17 @@ it("runs a structured decision with no tools or project context and uses structu
     plugins: [],
     skills: [],
     persistSession: false,
+    enableFileCheckpointing: false,
     maxTurns: 1,
     permissionMode: "dontAsk",
+    strictMcpConfig: true,
+    outputFormat: { type: "json_schema" },
   });
   expect(options).not.toHaveProperty("agents");
   expect(options).not.toHaveProperty("allowedTools");
+  expect(options).not.toHaveProperty("fallbackModel");
+  expect(options).not.toHaveProperty("resume");
+  expect(options).not.toHaveProperty("continue");
   expect(cwd).toContain("bigbud-maintenance-empty-");
   expect(query.closeCalls).toBe(1);
   await expect(stat(cwd!)).rejects.toThrow();

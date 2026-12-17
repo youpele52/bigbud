@@ -13,7 +13,13 @@ import Migration0195 from "../../persistence/Migrations/195_MaintenanceDelivery.
 import Migration0196 from "../../persistence/Migrations/196_Repair.ts";
 import type { ProviderServiceShape } from "../../provider/Services/ProviderService.ts";
 import type { ClaimedRepairJob, MaintenanceRepairCallbacks } from "./Repair.types.ts";
-import { beginDecision, requireRepairing } from "./Repair.persistence.ts";
+import {
+  beginDecision,
+  requireRepairing,
+  reserveRepairAction,
+  settleRepairAction,
+} from "./Repair.persistence.ts";
+import { actionId } from "./Repair.validation.ts";
 import { runRepairAgent } from "./Repair.execute.ts";
 
 it.effect(
@@ -124,7 +130,15 @@ it.effect(
         decisionCount: 0,
         decisionInflight: false,
       };
-      const result = yield* runRepairAgent({ sql, job, providerService, callbacks });
+      let dispatchValidations = 0;
+      const result = yield* runRepairAgent({
+        sql,
+        job,
+        providerService,
+        callbacks,
+        validateModelDispatch: () => Effect.sync(() => (dispatchValidations += 1)),
+      });
+      assert.equal(dispatchValidations, 2);
       assert.equal(result.verification.outcome, "verified-resolved");
       assert.deepEqual(result.receiptIds, ["receipt-fixture"]);
       assert.equal(decisions.length, 0);
@@ -136,10 +150,71 @@ it.effect(
     `;
       assert.deepEqual(counts, [{ actionCount: 3, decisionCount: 2 }]);
       const actionStates = yield* sql<{ readonly state: string }>`
-      SELECT state FROM maintenance_repair_actions WHERE repair_job_id = ${incidentId}
-      ORDER BY intent_at, action_id
-    `;
+        SELECT state FROM maintenance_repair_actions WHERE repair_job_id = ${incidentId}
+        ORDER BY intent_at, action_id
+      `;
       assert.isTrue(actionStates.every(({ state }) => state === "complete"));
+      const reserve = (
+        ordinal: number,
+        tool: "quarantine_owned_partial" | "retry_original_transaction",
+      ) =>
+        reserveRepairAction(sql, {
+          repairJobId: incidentId,
+          actionId: actionId(incidentId, ordinal),
+          tool,
+          expectedRevision: 2,
+          createdAt: new Date().toISOString(),
+        });
+      yield* reserve(97, "quarantine_owned_partial");
+      yield* reserve(98, "retry_original_transaction");
+      assert.isTrue(
+        yield* Effect.isFailure(reserve(96, "quarantine_owned_partial")),
+        "a second quarantine must exceed its independent mutation budget",
+      );
+      assert.isTrue(
+        yield* Effect.isFailure(reserve(95, "retry_original_transaction")),
+        "a second retry must exceed its independent retry budget",
+      );
+      const budgets = yield* sql<{
+        readonly mutationCount: number;
+        readonly retryCount: number;
+      }>`
+        SELECT mutation_count AS "mutationCount", retry_count AS "retryCount"
+        FROM maintenance_repair_jobs WHERE repair_job_id = ${incidentId}
+      `;
+      assert.deepEqual(budgets, [{ mutationCount: 1, retryCount: 1 }]);
+      const lateReceiptId = actionId(incidentId, 99);
+      const intentAt = new Date().toISOString();
+      yield* reserveRepairAction(sql, {
+        repairJobId: incidentId,
+        actionId: lateReceiptId,
+        tool: "probe_original_owner",
+        expectedRevision: 2,
+        createdAt: intentAt,
+      });
+      yield* sql.withTransaction(
+        Effect.gen(function* () {
+          yield* sql`UPDATE maintenance_incidents SET state='cancelled' WHERE id=${incidentId}`;
+          yield* sql`UPDATE maintenance_repair_jobs SET state='blocked', grant_generation=2 WHERE repair_job_id=${incidentId}`;
+        }),
+      );
+      yield* settleRepairAction(sql, {
+        repairJobId: incidentId,
+        actionId: lateReceiptId,
+        state: "complete",
+        receiptJson: JSON.stringify({ state: "already-fixed" }),
+        revision: 3,
+      });
+      const settled = yield* sql<{ readonly state: string; readonly receiptJson: string | null }>`
+        SELECT state, receipt_json AS "receiptJson" FROM maintenance_repair_actions
+        WHERE repair_job_id=${incidentId} AND action_id=${lateReceiptId}
+      `;
+      assert.equal(settled[0]?.state, "complete");
+      assert.deepEqual(JSON.parse(settled[0]?.receiptJson ?? "null"), { state: "already-fixed" });
+      const revision = yield* sql<{ readonly revision: number }>`
+        SELECT revision FROM maintenance_repair_jobs WHERE repair_job_id=${incidentId}
+      `;
+      assert.equal(revision[0]?.revision, 2);
       yield* sql`UPDATE maintenance_incidents SET expires=0 WHERE id=${incidentId}`;
       assert.isTrue(yield* Effect.isFailure(requireRepairing(sql, incidentId)));
       assert.isTrue(

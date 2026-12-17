@@ -1,3 +1,4 @@
+import { matchesMaintenanceSummary } from "@bigbud/shared/maintenance.result";
 import { type OrchestrationTask } from "@bigbud/contracts";
 import type { OrchestrationThreadActivity } from "@bigbud/contracts/orchestration/orchestration.thread.ts";
 import { type TimelineEntry, type PendingUserInput } from "../../../logic/session";
@@ -240,14 +241,11 @@ export function deriveMessagesTimelineRows(input: {
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) return [];
     const outcome = (payload as { outcome?: unknown }).outcome;
     const summary = activity.summary;
-    const presentations = {
-      "verified-resolved": "Repair completed and health was verified.",
-      "waiting-for-activation": "The repair is waiting for activation before it can be verified.",
-      blocked: "The repair could not continue safely. Review Maintenance for the next step.",
-      unresolved: "The repair outcome could not be verified. Review Maintenance before retrying.",
-    } as const;
     if (!isMaintenanceResultOutcome(outcome)) return [];
-    if (summary !== presentations[outcome]) return [];
+    if (
+      !matchesMaintenanceSummary(outcome, (payload as { actionCode?: unknown }).actionCode, summary)
+    )
+      return [];
     return [
       {
         kind: "maintenance-result" as const,

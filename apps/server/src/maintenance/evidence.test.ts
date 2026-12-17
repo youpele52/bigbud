@@ -32,6 +32,23 @@ describe("maintenance incident evidence", () => {
     expect(decoded.omissions).toContain("field.omitted");
   });
 
+  it("redacts credential variants, home paths, email identities, and nested hostile text", () => {
+    const result = sanitizeMaintenanceEvidence({
+      stdout: "Authorization: Bearer bearer-secret /Users/alice/private.txt",
+      stderr: "api_key=api-secret C:\\Users\\alice\\secrets.txt ~/.ssh/id_rsa",
+      phases: [{ phase: "failed", expected: "contact alice@example.invalid token=other-secret" }],
+      hostAlias: "host-12345678",
+    });
+    expect(result.json).not.toContain("bearer-secret");
+    expect(result.json).not.toContain("api-secret");
+    expect(result.json).not.toContain("alice@example.invalid");
+    expect(result.json).not.toContain("/Users/alice");
+    expect(result.json).not.toContain("C:\\\\Users");
+    expect(result.json).not.toContain("id_rsa");
+    expect(result.json).not.toContain("other-secret");
+    expect(JSON.parse(result.json).evidence.hostAlias).toBe("host-12345678");
+  });
+
   it("marks oversized fields and returns valid bounded JSON pages", async () => {
     const oversized = createMaintenanceEvidenceRecord({
       incidentId: "incident-2",
@@ -39,8 +56,6 @@ describe("maintenance incident evidence", () => {
       capturedAt: 1_000,
       evidence: Object.fromEntries(
         [
-          "stdout",
-          "stderr",
           "operationId",
           "attemptId",
           "trigger",
@@ -54,12 +69,19 @@ describe("maintenance incident evidence", () => {
           "platform",
           "compatibility",
           "activeWork",
-          "exitCode",
           "signal",
           "verification",
           "cleanup",
           "recoveryOptions",
-        ].map((key) => [key, "x".repeat(8000)]),
+          "phase",
+          "state",
+          "causes",
+        ].map((key) => [
+          key,
+          Array.from({ length: 128 }, () =>
+            key.endsWith("Digest") ? "a".repeat(64) : "x".repeat(80),
+          ),
+        ]),
       ),
     });
     const bridge = {
@@ -76,6 +98,32 @@ describe("maintenance incident evidence", () => {
     expect(Buffer.byteLength(small.json)).toBeLessThanOrEqual(512);
     expect(small.nextCursor).toBeDefined();
     expect(Number(small.nextCursor)).toBeGreaterThan(0);
+  });
+
+  it("rejects cursors inside UTF-8 characters and emits complete bounded pages", () => {
+    const pagedRecord = {
+      ...createMaintenanceEvidenceRecord({
+        incidentId: "incident-unicode",
+        ownerId: "profile-1",
+        capturedAt: 1_000,
+        evidence: { phase: "failed" },
+      }),
+      json: JSON.stringify({ evidence: { diagnostic: "🚀".repeat(800) }, omissions: [] }),
+    };
+    const bytes = Buffer.from(pagedRecord.json, "utf8");
+    const emojiOffset = bytes.indexOf(Buffer.from("🚀"));
+    expect(formatMaintenanceEvidencePage(pagedRecord, String(emojiOffset + 1)).expired).toBe(true);
+    expect(formatMaintenanceEvidencePage(pagedRecord, "9999999999").expired).toBe(true);
+    let cursor: string | undefined;
+    let combined = "";
+    do {
+      const page = formatMaintenanceEvidencePage(pagedRecord, cursor, 512);
+      expect(Buffer.byteLength(page.json)).toBeLessThanOrEqual(512);
+      const parsed = JSON.parse(page.json) as { chunk: string };
+      combined += parsed.chunk;
+      cursor = page.nextCursor;
+    } while (cursor);
+    expect(combined).toBe(pagedRecord.json);
   });
 
   it("rejects expired evidence and returns no record for another owner", async () => {

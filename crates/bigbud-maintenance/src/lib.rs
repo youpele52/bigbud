@@ -6,6 +6,7 @@
 mod brew;
 mod network;
 mod npm;
+pub mod ownership;
 mod process;
 mod protocol;
 mod schedule;

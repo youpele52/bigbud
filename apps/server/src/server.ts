@@ -282,7 +282,7 @@ function localServerLayer(config: ServerConfigShape) {
     ThreadToolModelSourcesLive,
     RemoteAgentLocalControlLive,
     DesktopVoiceCleanupChannelLive,
-    MaintenanceLive,
+    MaintenanceLive.pipe(Layer.provide(RemoteBackendDeploymentLive)),
   );
 
   // The shutdown signal finalizes first, before routes close their WebSocket streams.

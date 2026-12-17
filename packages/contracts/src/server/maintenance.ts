@@ -1,4 +1,5 @@
 import * as Schema from "effect/Schema";
+import { ModelSelection } from "../orchestration/orchestration.provider";
 
 const id = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256));
 const minute = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1439 }));
@@ -34,6 +35,11 @@ export const MaintenanceInput = Schema.Union([
   }),
   Schema.Struct({ action: Schema.Literal("present"), incidentId: id, threadId: Schema.NullOr(id) }),
   Schema.Struct({ action: Schema.Literals(["dismiss", "resolve", "stop"]), incidentId: id }),
+  Schema.Struct({
+    action: Schema.Literal("resolveWithModel"),
+    incidentId: id,
+    modelSelection: ModelSelection,
+  }),
   Schema.Struct({ action: Schema.Literal("ack"), eventId: id }),
 ]);
 export type MaintenanceInput = typeof MaintenanceInput.Type;

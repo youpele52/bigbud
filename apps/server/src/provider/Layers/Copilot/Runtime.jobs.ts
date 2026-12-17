@@ -6,6 +6,7 @@ import { CopilotRuntimeJob } from "@bigbud/contracts/server/copilotRuntime";
 import { installCopilotRuntime } from "./Runtime.install.ts";
 import { localCopilotRelease } from "./Runtime.discovery.ts";
 import {
+  activeCopilotLeases,
   readRuntimeState,
   runtimeOwnerAlive,
   withCopilotRuntimeLock,
@@ -54,11 +55,32 @@ async function update(root: string, job: CopilotRuntimeJob) {
 }
 
 /** Starts once in server ownership; renderer disconnects and status polling do not cancel it. */
-export async function startCopilotJob(root: string, uninstall: boolean): Promise<void> {
+export async function startCopilotJob(
+  root: string,
+  uninstall: boolean,
+  admission?: {
+    readonly authorize: () => Promise<boolean>;
+    readonly writesStopped: () => boolean;
+    readonly retry?: { readonly originalId: string; readonly bind: (id: string) => Promise<void> };
+  },
+): Promise<boolean> {
   const release = localCopilotRelease();
   const job = await withCopilotRuntimeLock(root, async () => {
-    if (runtimeJobBusy(await readCopilotJob(root)))
+    if (admission && (!(await admission.authorize()) || admission.writesStopped())) return null;
+    const current = await readCopilotJob(root);
+    if (
+      admission?.retry &&
+      (current?.id !== admission.retry.originalId ||
+        current.phase !== "error" ||
+        current.operation !== "install" ||
+        current.version !== release.version)
+    )
+      return null;
+    if (runtimeJobBusy(current)) {
+      if (admission) return null;
       throw new Error("Another Copilot runtime operation is already in progress.");
+    }
+    if (admission && (await activeCopilotLeases(root)) > 0) return null;
     const reuse =
       !uninstall &&
       readManagedCopilotVersion(root, `${release.version}/${release.target}`) !== undefined;
@@ -71,6 +93,8 @@ export async function startCopilotJob(root: string, uninstall: boolean): Promise
       totalBytes: uninstall || reuse ? 0 : release.archiveBytes,
       error: null,
     };
+    if (admission?.retry) await admission.retry.bind(job.id);
+    if (admission?.writesStopped()) return null;
     await writeRuntimeState(root, ".onboarding.json", true);
     activeJobs.add(job.id);
     try {
@@ -81,6 +105,7 @@ export async function startCopilotJob(root: string, uninstall: boolean): Promise
     }
     return job;
   });
+  if (!job) return false;
   const run = async () => {
     const controller = new AbortController();
     const cancelFile = Path.join(root, `.cancel-${job.id}`);
@@ -100,6 +125,7 @@ export async function startCopilotJob(root: string, uninstall: boolean): Promise
         await installCopilotRuntime({
           root,
           release,
+          jobId: job.id,
           signal: controller.signal,
           onProgress: (progress) => {
             if (progress.phase === "downloading" && Date.now() - last < 250) return;
@@ -135,6 +161,7 @@ export async function startCopilotJob(root: string, uninstall: boolean): Promise
   void run().catch((error) =>
     console.error("[copilot-runtime] Could not persist runtime job outcome", error),
   );
+  return true;
 }
 
 export async function cancelCopilotJob(root: string, id: string | undefined): Promise<void> {

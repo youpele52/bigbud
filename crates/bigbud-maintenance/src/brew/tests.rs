@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::runner::{CommandResult, Runner};
-use super::{check_with, upgrade_with};
+use super::runner::{CommandResult, RunFailure, Runner};
+use super::{ExecutionFailure, check_with, upgrade_with};
 use crate::brew::discovery::{DiscoveryInput, discover_homebrew_formula};
 use crate::protocol::{Candidate, ToolId};
 
@@ -166,4 +166,75 @@ fn stale_or_modified_candidate_is_rejected_before_upgrade() {
     let mut candidate = expected();
     candidate.version = "9.9.9".to_owned();
     assert!(upgrade_with(&fixture.proof, &candidate, &Fake::new(&fixture.root)).is_err());
+}
+
+#[test]
+fn manager_lock_contention_is_classified_before_dispatch() {
+    let fixture = Fixture::new();
+    let manager = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(fixture.proof.manager_path.as_deref().expect("manager path"))
+        .expect("open validated Homebrew manager");
+    manager.try_lock().expect("acquire fixture manager lock");
+    assert!(matches!(
+        upgrade_with(&fixture.proof, &expected(), &Fake::new(&fixture.root)),
+        Err(ExecutionFailure::Rejected(
+            "another Homebrew operation holds the manager lock"
+        ))
+    ));
+}
+
+struct NotStartedWrite(Fake);
+
+impl Runner for NotStartedWrite {
+    fn run(&self, manager: &Path, args: &[&str]) -> Result<CommandResult, &'static str> {
+        self.0.run(manager, args)
+    }
+
+    fn write(&self, _manager: &Path, _args: &[&str]) -> Result<CommandResult, RunFailure> {
+        Err(RunFailure::NotStarted("fixture manager did not start"))
+    }
+}
+
+struct UncertainWrite(Fake);
+
+impl Runner for UncertainWrite {
+    fn run(&self, manager: &Path, args: &[&str]) -> Result<CommandResult, &'static str> {
+        self.0.run(manager, args)
+    }
+
+    fn write(&self, _manager: &Path, _args: &[&str]) -> Result<CommandResult, RunFailure> {
+        Err(RunFailure::OutcomeUncertain(
+            "fixture write outcome is unknown",
+        ))
+    }
+}
+
+#[test]
+fn manager_start_failure_is_classified_before_dispatch() {
+    let fixture = Fixture::new();
+    assert!(matches!(
+        upgrade_with(
+            &fixture.proof,
+            &expected(),
+            &NotStartedWrite(Fake::new(&fixture.root))
+        ),
+        Err(ExecutionFailure::Rejected("fixture manager did not start"))
+    ));
+}
+
+#[test]
+fn write_dispatch_failure_is_classified_as_uncertain() {
+    let fixture = Fixture::new();
+    assert!(matches!(
+        upgrade_with(
+            &fixture.proof,
+            &expected(),
+            &UncertainWrite(Fake::new(&fixture.root))
+        ),
+        Err(ExecutionFailure::Uncertain(
+            "fixture write outcome is unknown"
+        ))
+    ));
 }

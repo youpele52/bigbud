@@ -76,6 +76,11 @@ pub enum Command {
     ValidateCursor {
         ack: CursorAck,
     },
+    ReconcileEffect {
+        operation_id: String,
+        previous_generation: u64,
+        receipt: super::EffectReceipt,
+    },
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -171,6 +176,7 @@ pub enum Output {
     Cursor { decision: super::CursorDecision },
     Replay { decision: super::ReplayDecision },
     DispatchLease { decision: super::LeaseDecision },
+    ReconcileEffect { decision: super::ReclaimDecision },
     Error { code: String, message: String },
 }
 

@@ -1,3 +1,6 @@
+import { BackendInstance } from "../startup/backendInstance.ts";
+import { RemoteBackendManagement } from "../remote-backend/Services/RemoteBackendManagement.ts";
+import { maintenanceStop } from "@bigbud/shared/maintenance.stop";
 import { competingWork } from "./reservation.ts";
 import { DeliveryRuntime } from "../delivery/live.ts";
 import * as Effect from "effect/Effect";
@@ -32,16 +35,27 @@ export const MaintenanceLive = Layer.effectDiscard(
     const terminal = yield* TerminalManager;
     const gate = yield* RuntimeMaintenanceGate;
     const remote = Option.getOrUndefined(yield* Effect.serviceOption(RemoteAgentUpdateCoordinator));
+    const managedBackends = yield* RemoteBackendManagement;
+    const writesStopped = maintenanceStop(config.stateDir);
     const desktop = desktopTransport();
     const delivery = yield* DeliveryRuntime;
+    const backend = yield* BackendInstance;
     const maintenance = nativeWorker("bigbud-maintenance");
+    // A slow package transaction must not be killed by an unrelated short probe timeout.
+    const installer = nativeWorker("bigbud-maintenance");
     let timer: ReturnType<typeof setTimeout> | undefined;
     const release = async () => {
       clearTimeout(timer);
       await Effect.runPromise(gate.open);
     };
     const reserve = async (operationId?: string) => {
-      if (gate.isClosed() || !terminal.listDrainPanes || process.platform === "win32") return false;
+      if (
+        writesStopped() ||
+        gate.isClosed() ||
+        !terminal.listDrainPanes ||
+        process.platform === "win32"
+      )
+        return false;
       await Effect.runPromise(gate.close);
       let held = false;
       try {
@@ -76,18 +90,25 @@ export const MaintenanceLive = Layer.effectDiscard(
             serverSettings,
             remote,
             desktop,
-            request: maintenance.request,
+            request: (message) =>
+              message.action === "execute"
+                ? installer.request(message)
+                : maintenance.request(message),
             policy: maintenancePolicy(sql),
             events: maintenanceEvents(sql, { request: desktop.evidence }),
+            managedBackends,
+            writesStopped,
             reserve,
             release,
           },
           delivery,
+          backend.assertHeld,
         );
         yield* Effect.addFinalizer(() =>
           Effect.promise(async () => {
             clearTimeout(timer);
             maintenance.close();
+            installer.close();
             await close().catch(() => undefined);
           }),
         );

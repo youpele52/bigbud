@@ -94,6 +94,47 @@ export function rollbackRemoteAgentAdmission(
 }
 
 /** Retire a terminally rejected request only after every bounded candidate was tried. */
+export function fencePreparedRemoteAgentAdmission(
+  state: RemoteAgentRegistry,
+  requestId: string,
+  buildId: string,
+  failureCode: string,
+): RemoteAgentRegistry {
+  const admission = state.admissions.find((entry) => entry.id === requestId);
+  if (!admission || admission.phase !== "prepared" || admission.buildId !== buildId) return state;
+  if (state.pins.some((pin) => pin.owner === `connection:${requestId}`)) return state;
+  const retirements = state.admissionRetirements ?? [];
+  if (retirements.length >= MAX_REMOTE_AGENT_ADMISSION_RETIREMENTS)
+    throw new Error("Admission retirement evidence is full; request admission is fenced.");
+  const launch = state.launches.find((entry) => entry.buildId === buildId);
+  return parseRemoteAgentRegistry(
+    JSON.stringify({
+      ...state,
+      revision: state.revision + 1,
+      admissions: state.admissions.filter((entry) => entry.id !== requestId),
+      admissionRetirements: [
+        ...retirements,
+        {
+          id: admission.id,
+          buildId: admission.buildId,
+          epoch: admission.epoch,
+          outcome: "rejected",
+          ...(admission.warning ? { warning: admission.warning } : {}),
+          ...(admission.requestedVersion ? { requestedVersion: admission.requestedVersion } : {}),
+          ...(admission.requestedBuildId ? { requestedBuildId: admission.requestedBuildId } : {}),
+          failureCode,
+        },
+      ],
+      // Preserve an attempt pin while launch outcome is uncertain; a ready candidate remains
+      // protected by its pending/current registry references and can be selected by a new request.
+      pins:
+        launch?.phase === "ready" || launch?.phase === "proven-dead"
+          ? state.pins.filter((pin) => pin.owner !== `activation:${requestId}:${launch.id}`)
+          : state.pins,
+    }),
+  );
+}
+
 export function rejectRemoteAgentAdmission(
   state: RemoteAgentRegistry,
   requestId: string,

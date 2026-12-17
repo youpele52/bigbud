@@ -5,224 +5,12 @@ import type {
   MaintenanceEvidenceRecord,
   MaintenanceEvidenceResult,
 } from "@bigbud/contracts/server/maintenance.transport.ts";
+import { EVIDENCE_INCIDENT_LIMIT, sanitizeMaintenanceEvidence } from "./evidence.redaction.ts";
 
 export const EVIDENCE_INLINE_LIMIT = 16 * 1024;
-export const EVIDENCE_INCIDENT_LIMIT = 1024 * 1024;
+export { EVIDENCE_INCIDENT_LIMIT, sanitizeMaintenanceEvidence };
 export const EVIDENCE_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 const SAFE_ID = /^[a-zA-Z0-9._:-]{1,256}$/;
-const ALLOWED_FIELDS = new Set([
-  "hostAlias",
-  "operationId",
-  "attemptId",
-  "trigger",
-  "phases",
-  "times",
-  "managerProof",
-  "intendedVersion",
-  "observedVersion",
-  "intendedDigest",
-  "observedDigest",
-  "channel",
-  "action",
-  "platform",
-  "compatibility",
-  "locks",
-  "activeWork",
-  "causes",
-  "exitCode",
-  "signal",
-  "stdout",
-  "stderr",
-  "verification",
-  "priorAttempts",
-  "cleanup",
-  "recoveryOptions",
-  "phase",
-  "state",
-  "code",
-  "name",
-  "kind",
-  "result",
-  "status",
-  "reason",
-  "messageCode",
-]);
-const SECRET =
-  /(?:bearer\s+|(?:api[_-]?key|token|password|secret|private[_-]?key)\s*[:=]\s*)[^\s,;]+/gi;
-const URL = /\b(?:https?|ssh|file):\/\/[^\s"'<>]+/gi;
-const ABSOLUTE_PATH = /(?:^|\s)(?:\/[^\s]+|[A-Z]:\\[^\s]+)/g;
-const CONTROL = /\p{Cc}/gu;
-const CODE_FIELDS = new Set([
-  "trigger",
-  "phases",
-  "managerProof",
-  "channel",
-  "action",
-  "platform",
-  "compatibility",
-  "locks",
-  "activeWork",
-  "causes",
-  "verification",
-  "cleanup",
-  "recoveryOptions",
-  "phase",
-  "state",
-  "code",
-  "name",
-  "kind",
-  "result",
-  "status",
-  "reason",
-  "messageCode",
-]);
-const SAFE_CODE_VALUE = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,79}$/;
-const SAFE_NESTED_FIELDS = new Set([
-  ...ALLOWED_FIELDS,
-  "phase",
-  "state",
-  "timestamp",
-  "startedAt",
-  "endedAt",
-  "durationMs",
-  "code",
-  "name",
-  "kind",
-  "result",
-  "revision",
-  "status",
-  "expected",
-  "actual",
-  "reason",
-  "safeFactCodes",
-  "digest",
-  "version",
-  "attempt",
-  "statusCode",
-  "verified",
-  "count",
-  "messageCode",
-]);
-const SAFE_ID_FIELDS = new Set(["operationId", "attemptId"]);
-const LOG_CODE =
-  /\b(?:EACCES|ENOSPC|EPERM|ETIMEDOUT|ECONNRESET|ENOTFOUND|EAI_AGAIN|ERR_[A-Z_]{1,60})\b/g;
-
-export function sanitizeMaintenanceEvidence(input: unknown): {
-  json: string;
-  omissions: readonly string[];
-} {
-  const omissions = new Set<string>();
-  let visited = 0;
-  const sanitize = (value: unknown, key: string, depth: number): unknown => {
-    visited++;
-    if (visited > 2048) {
-      omissions.add("item.limit");
-      return undefined;
-    }
-    if (depth > 8) {
-      omissions.add("depth.limit");
-      return undefined;
-    }
-    if (typeof value === "string") {
-      let text = value.normalize("NFC").replace(CONTROL, "");
-      if ((key === "stdout" || key === "stderr") && depth === 1) {
-        omissions.add("logs.summarized");
-        return [...new Set(text.match(LOG_CODE) ?? [])].slice(0, 32);
-      }
-      if (CODE_FIELDS.has(key) || SAFE_ID_FIELDS.has(key)) {
-        if (!SAFE_CODE_VALUE.test(text)) {
-          omissions.add("fact.invalid");
-          return "unknown";
-        }
-        return text;
-      }
-      if (key === "intendedDigest" || key === "observedDigest") {
-        if (!/^[a-f0-9]{8,128}$/i.test(text)) {
-          omissions.add("digest.invalid");
-          return undefined;
-        }
-        return text;
-      }
-      if (key === "intendedVersion" || key === "observedVersion") {
-        if (!/^[a-zA-Z0-9.+_-]{1,128}$/.test(text)) {
-          omissions.add("version.invalid");
-          return undefined;
-        }
-        return text;
-      }
-      text = text
-        .replace(SECRET, "[redacted]")
-        .replace(URL, "[redacted-url]")
-        .replace(ABSOLUTE_PATH, " [redacted-path]");
-      if (
-        /hostname|computer|user(name)?|email|address/i.test(key) ||
-        (key === "hostAlias" && !/^host-[a-f0-9]{8}$/i.test(text))
-      ) {
-        omissions.add("identity.redacted");
-        return "[redacted]";
-      }
-      if (text.length > 8192) {
-        text = text.slice(0, 8192);
-        omissions.add("field.truncated");
-      }
-      return text;
-    }
-    if (
-      value === null ||
-      typeof value === "boolean" ||
-      (typeof value === "number" && Number.isFinite(value))
-    )
-      return value;
-    if (Array.isArray(value)) {
-      if (value.length > 128) omissions.add("array.truncated");
-      return value
-        .slice(0, 128)
-        .map((entry) => sanitize(entry, key, depth + 1))
-        .filter((entry) => entry !== undefined);
-    }
-    if (typeof value === "object" && value !== null) {
-      const output: Record<string, unknown> = {};
-      for (const [field, entry] of Object.entries(value)) {
-        if (
-          (depth === 0 && !ALLOWED_FIELDS.has(field)) ||
-          (depth > 0 && !SAFE_NESTED_FIELDS.has(field))
-        ) {
-          omissions.add("field.omitted");
-          continue;
-        }
-        if (
-          /credential|environment|contents|prompt|conversation|rawLog|privateKey|signedUrl/i.test(
-            field,
-          )
-        ) {
-          omissions.add("sensitive.field.omitted");
-          continue;
-        }
-        const clean = sanitize(entry, field, depth + 1);
-        if (clean !== undefined) output[field] = clean;
-      }
-      return output;
-    }
-    omissions.add("value.unsupported");
-    return undefined;
-  };
-  const cleaned = sanitize(input, "", 0);
-  const value = { evidence: cleaned, omissions: [...omissions].toSorted() };
-  let json = JSON.stringify(value);
-  if (Buffer.byteLength(json, "utf8") > EVIDENCE_INCIDENT_LIMIT) {
-    const data = (value.evidence ?? {}) as Record<string, unknown>;
-    for (const field of ["stdout", "stderr", "priorAttempts", "phases", "causes", "verification"]) {
-      if (!(field in data)) continue;
-      delete data[field];
-      omissions.add("incident.limit");
-      json = JSON.stringify({ evidence: data, omissions: [...omissions].toSorted() });
-      if (Buffer.byteLength(json, "utf8") <= EVIDENCE_INCIDENT_LIMIT) break;
-    }
-  }
-  if (Buffer.byteLength(json, "utf8") > EVIDENCE_INCIDENT_LIMIT)
-    throw new Error("Sanitized incident evidence exceeds its storage limit.");
-  return { json, omissions: [...omissions].toSorted() };
-}
 
 export function createMaintenanceEvidenceRecord(input: {
   readonly incidentId: string;
@@ -264,22 +52,35 @@ export function formatMaintenanceEvidencePage(
   const limit = Math.min(EVIDENCE_INLINE_LIMIT, maxBytes);
   if (!Number.isSafeInteger(offset) || offset < 0)
     return { json: "{}", omissions: ["cursor.invalid"], expired: true };
+  if (
+    typeof record.json !== "string" ||
+    Buffer.byteLength(record.json, "utf8") > EVIDENCE_INCIDENT_LIMIT
+  )
+    return { json: "{}", omissions: ["evidence.invalid"], expired: true };
   const bytes = Buffer.from(record.json, "utf8");
-  if (offset > bytes.length) return { json: "{}", omissions: ["cursor.invalid"], expired: true };
+  if (
+    offset > bytes.length ||
+    (offset > 0 && offset < bytes.length && ((bytes[offset] ?? 0) & 0xc0) === 0x80)
+  )
+    return { json: "{}", omissions: ["cursor.invalid"], expired: true };
   let omissions: string[] = [];
   try {
     const decoded: unknown = JSON.parse(record.json);
     if (
-      typeof decoded === "object" &&
-      decoded !== null &&
-      "omissions" in decoded &&
-      Array.isArray(decoded.omissions)
+      typeof decoded !== "object" ||
+      decoded === null ||
+      !("evidence" in decoded) ||
+      !("omissions" in decoded) ||
+      !Array.isArray(decoded.omissions)
     )
-      omissions = decoded.omissions
-        .filter((item): item is string => typeof item === "string")
-        .slice(0, 64);
+      throw new Error("Malformed evidence JSON");
+    omissions = decoded.omissions
+      .filter(
+        (item): item is string => typeof item === "string" && /^[a-zA-Z0-9._:-]{1,80}$/.test(item),
+      )
+      .slice(0, 64);
   } catch {
-    omissions = ["evidence.invalid"];
+    return { json: "{}", omissions: ["evidence.invalid"], expired: true };
   }
   const start = offset;
   let end = Math.min(start + Math.max(1, limit - 128), bytes.length);
@@ -349,6 +150,10 @@ export function maintenanceEvidenceStore(bridge: MaintenanceEvidenceBridge, now 
     if (
       !SAFE_ID.test(record.ownerId) ||
       !SAFE_ID.test(record.incidentId) ||
+      !Number.isSafeInteger(record.capturedAt) ||
+      record.capturedAt > now() ||
+      record.closedAt !== null ||
+      typeof record.json !== "string" ||
       Buffer.byteLength(record.json, "utf8") > EVIDENCE_INCIDENT_LIMIT ||
       record.capturedAt + EVIDENCE_LIFETIME_MS <= now()
     )
@@ -357,18 +162,31 @@ export function maintenanceEvidenceStore(bridge: MaintenanceEvidenceBridge, now 
   };
   const get = async (ownerId: string, incidentId: string) => {
     const result = await bridge.request({ type: "get", ownerId, incidentId });
+    const record = result.ok ? result.record : null;
     if (
-      !result.ok ||
-      !result.record ||
-      result.record.ownerId !== ownerId ||
-      result.record.incidentId !== incidentId ||
-      result.record.capturedAt + EVIDENCE_LIFETIME_MS <= now()
+      !record ||
+      record.ownerId !== ownerId ||
+      record.incidentId !== incidentId ||
+      !Number.isSafeInteger(record.capturedAt) ||
+      record.capturedAt > now() ||
+      (record.closedAt !== null && !Number.isSafeInteger(record.closedAt)) ||
+      typeof record.json !== "string" ||
+      Buffer.byteLength(record.json, "utf8") > EVIDENCE_INCIDENT_LIMIT ||
+      record.capturedAt + EVIDENCE_LIFETIME_MS <= now()
     )
       return null;
-    return result.record;
+    return record;
   };
-  const close = async (ownerId: string, incidentId: string, closedAt = now()) =>
-    (await bridge.request({ type: "close", ownerId, incidentId, closedAt })).ok;
+  const close = async (ownerId: string, incidentId: string, closedAt = now()) => {
+    if (
+      !SAFE_ID.test(ownerId) ||
+      !SAFE_ID.test(incidentId) ||
+      !Number.isSafeInteger(closedAt) ||
+      closedAt > now()
+    )
+      return false;
+    return (await bridge.request({ type: "close", ownerId, incidentId, closedAt })).ok;
+  };
   const page = async (
     ownerId: string,
     incidentId: string,

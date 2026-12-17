@@ -14,7 +14,12 @@ export function maintenanceAuthority(now = Date.now) {
   return {
     current,
     permits: (token?: string) => !!token && token === current(),
-    confirm: (nonce?: string) => !!nonce && presentations.get(nonce)?.() === true,
+    confirm: (nonce?: string) => {
+      if (!nonce) return false;
+      const verify = presentations.get(nonce);
+      presentations.delete(nonce);
+      return verify?.() === true;
+    },
     async request(
       sender: Sender,
       input: MaintenanceInput,
@@ -25,10 +30,11 @@ export function maintenanceAuthority(now = Date.now) {
       const change =
         input.action === "settings" || input.action === "toggle" || input.action === "skip";
       if (change) pending++;
-      const nonce = input.action === "present" ? randomUUID() : undefined;
+      const nonce = "incidentId" in input ? randomUUID() : undefined;
       if (nonce) {
         const url = sender.getURL();
-        presentations.set(nonce, () => focused() && sender.getURL() === url);
+        const until = now() + 5000;
+        presentations.set(nonce, () => now() < until && focused() && sender.getURL() === url);
       }
       try {
         if (input.action === "ack" && notices.get(input.eventId)?.sender !== sender.id) return null;

@@ -116,18 +116,18 @@ export const reserveRepairAction = Effect.fn("reserveRepairAction")(function* (
 ) {
   yield* sql.withTransaction(
     Effect.gen(function* () {
-      const writes =
-        input.tool === "quarantine_owned_partial" || input.tool === "retry_original_transaction";
+      const quarantine = input.tool === "quarantine_owned_partial";
       const retry = input.tool === "retry_original_transaction";
       const updated = yield* sql<{ readonly actionCount: number }>`
         UPDATE maintenance_repair_jobs SET
           action_count = action_count + 1,
-          mutation_count = mutation_count + ${writes ? 1 : 0},
+          mutation_count = mutation_count + ${quarantine ? 1 : 0},
           retry_count = retry_count + ${retry ? 1 : 0}
         WHERE repair_job_id = ${input.repairJobId}
           AND state = 'running' AND revision = ${input.expectedRevision}
+          AND grant_generation = 1
           AND action_count < 20
-          AND mutation_count + ${writes ? 1 : 0} <= 1
+          AND mutation_count + ${quarantine ? 1 : 0} <= 1
           AND retry_count + ${retry ? 1 : 0} <= 1
           AND deadline_at > ${input.createdAt}
           AND EXISTS (
@@ -161,26 +161,28 @@ export const settleRepairAction = Effect.fn("settleRepairAction")(function* (
     readonly revision: number;
   },
 ) {
-  const changed = yield* sql`
-    UPDATE maintenance_repair_actions SET state = ${input.state}, receipt_json = ${input.receiptJson}
-    WHERE repair_job_id = ${input.repairJobId} AND action_id = ${input.actionId}
-      AND state = 'dispatching'
-      AND EXISTS (
-        SELECT 1 FROM maintenance_incidents incident
-        JOIN maintenance_repair_jobs job ON job.incident_id = incident.id
-        WHERE job.repair_job_id = ${input.repairJobId} AND incident.state = 'repairing' AND incident.expires > ${Date.now()}
-      ) RETURNING action_id
-  `;
-  if (changed.length === 0)
-    return yield* Effect.fail(new Error("Repair action authority changed before receipt commit."));
-  yield* sql`
-    UPDATE maintenance_repair_jobs SET revision = MAX(revision, ${input.revision})
-    WHERE repair_job_id = ${input.repairJobId} AND state = 'running'
-      AND EXISTS (
-        SELECT 1 FROM maintenance_incidents incident
-        WHERE incident.id = maintenance_repair_jobs.incident_id AND incident.state = 'repairing' AND incident.expires > ${Date.now()}
-      )
-  `;
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      // An in-flight owner call may settle after Stop or expiry. Persist its receipt
+      // for reconciliation, but never let that receipt revive its authority.
+      const changed = yield* sql`
+        UPDATE maintenance_repair_actions SET state = ${input.state}, receipt_json = ${input.receiptJson}
+        WHERE repair_job_id = ${input.repairJobId} AND action_id = ${input.actionId}
+          AND state = 'dispatching' RETURNING action_id
+      `;
+      if (changed.length === 0)
+        return yield* Effect.fail(new Error("Repair action intent is no longer settleable."));
+      yield* sql`
+        UPDATE maintenance_repair_jobs SET revision = MAX(revision, ${input.revision})
+        WHERE repair_job_id = ${input.repairJobId} AND state = 'running' AND grant_generation = 1
+          AND EXISTS (
+            SELECT 1 FROM maintenance_incidents incident
+            WHERE incident.id = maintenance_repair_jobs.incident_id
+              AND incident.state = 'repairing' AND incident.expires > ${Date.now()}
+          )
+      `;
+    }),
+  );
 });
 
 export const beginDecision = Effect.fn("beginRepairDecision")(function* (
@@ -190,8 +192,8 @@ export const beginDecision = Effect.fn("beginRepairDecision")(function* (
 ) {
   const rows = yield* sql`
     UPDATE maintenance_repair_jobs SET decision_inflight = 1
-    WHERE repair_job_id = ${repairJobId} AND state = 'running' AND decision_inflight = 0
-      AND decision_count < 20 AND deadline_at > ${now}
+    WHERE repair_job_id = ${repairJobId} AND state = 'running' AND grant_generation = 1
+      AND decision_inflight = 0 AND decision_count < 20 AND deadline_at > ${now}
       AND EXISTS (
         SELECT 1 FROM maintenance_incidents incident
         WHERE incident.id = maintenance_repair_jobs.incident_id AND incident.state = 'repairing' AND incident.expires > ${Date.now()}
@@ -204,10 +206,12 @@ export const beginDecision = Effect.fn("beginRepairDecision")(function* (
 export const finishDecision = Effect.fn("finishRepairDecision")(function* (
   sql: SqlClient.SqlClient,
   repairJobId: string,
+  now: string,
 ) {
   const rows = yield* sql`
     UPDATE maintenance_repair_jobs SET decision_inflight = 0, decision_count = decision_count + 1
-    WHERE repair_job_id = ${repairJobId} AND state = 'running' AND decision_inflight = 1
+    WHERE repair_job_id = ${repairJobId} AND state = 'running' AND grant_generation = 1
+      AND decision_inflight = 1 AND deadline_at > ${now}
       AND EXISTS (
         SELECT 1 FROM maintenance_incidents incident
         WHERE incident.id = maintenance_repair_jobs.incident_id AND incident.state = 'repairing' AND incident.expires > ${Date.now()}

@@ -46,6 +46,7 @@ async function configure(
     readonly busy?: boolean;
     readonly accepted?: boolean;
     readonly platform?: NodeJS.Platform;
+    readonly replaceOperationAfterReserve?: boolean;
   } = {},
 ) {
   const directory = await mkdtemp(join(tmpdir(), "bigbud-quiet-update-"));
@@ -53,7 +54,11 @@ async function configure(
   const path = join(directory, "receipt.json");
   const release = vi.fn();
   const reportReceipt = vi.fn(async () => undefined);
-  const reserveIdle = vi.fn(async () => (options.busy ? null : release));
+  let operationId = "job-1";
+  const reserveIdle = vi.fn(async () => {
+    if (options.replaceOperationAfterReserve) operationId = "job-2";
+    return options.busy ? null : release;
+  });
   const installQuietly = vi.fn(async () => {
     await beginQuietUpdateReceipt();
     return { accepted: options.accepted ?? true, completed: false };
@@ -70,7 +75,7 @@ async function configure(
     receiptPath: path,
     platform: options.platform ?? "darwin",
     isAuthorized: () => options.authorized ?? true,
-    getReceiptContext: () => ({ operationId: "job-1", channel: "stable" }),
+    getReceiptContext: () => ({ operationId, channel: "stable" }),
     isWithinWindow: () => options.withinWindow ?? true,
     reserveIdle,
     continueQuit: vi.fn(),
@@ -81,6 +86,7 @@ async function configure(
 }
 
 afterEach(async () => {
+  mocks.getVersion.mockReturnValue("1.0.0");
   configureQuietUpdateInstall(undefined, {
     getCoordinator: () => null,
     getState: () => null,
@@ -99,6 +105,15 @@ describe("quiet desktop update activation", () => {
     expect(h.installQuietly).not.toHaveBeenCalled();
   });
 
+  it("revalidates the receipt operation after acquiring the idle reservation", async () => {
+    const h = await configure({ replaceOperationAfterReserve: true });
+
+    expect(await installDownloadedUpdateOnQuit()).toBe(false);
+    expect(h.installQuietly).not.toHaveBeenCalled();
+    expect(h.release).toHaveBeenCalledOnce();
+    expect(await createDesktopUpdateLaunchReceiptStore(h.path).read()).toBeNull();
+  });
+
   it("fails closed without current unattended authorization", async () => {
     const h = await configure({ authorized: false });
 
@@ -115,6 +130,21 @@ describe("quiet desktop update activation", () => {
     const closedWindow = await configure({ withinWindow: false });
     expect(await installDownloadedUpdateOnQuit()).toBe(false);
     expect(closedWindow.reserveIdle).not.toHaveBeenCalled();
+  });
+
+  it("reconciles an unreported launch receipt when startup report is retried", async () => {
+    const h = await configure();
+    expect(await installDownloadedUpdateOnQuit()).toBe(true);
+    mocks.getVersion.mockReturnValue("1.1.0");
+
+    const [first, duplicate] = await Promise.all([
+      reportDesktopUpdateLaunchReceipt(),
+      reportDesktopUpdateLaunchReceipt(),
+    ]);
+
+    expect(first).toMatchObject({ outcome: "installed", observedVersion: "1.1.0" });
+    expect(duplicate).toEqual(first);
+    expect(h.reportReceipt).toHaveBeenCalledOnce();
   });
 
   it("writes before quiet handoff, reconciles launch, reports, then releases the fence", async () => {

@@ -1,6 +1,5 @@
-import { createHash } from "node:crypto";
-import { accessSync, constants, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { accessSync, constants } from "node:fs";
+import { join } from "node:path";
 
 import { Effect, FileSystem, Path } from "effect";
 import { ChildProcess } from "effect/unstable/process";
@@ -11,6 +10,13 @@ import {
   type WorkspaceAgentTarget,
 } from "../workspace-agent-target.ts";
 import { nativeReleaseBuildPlan } from "../native-release-build.ts";
+import {
+  maintenanceBinaryFileEvidence,
+  verifyMaintenanceBinaryEvidence,
+  writeMaintenanceBinaryEvidence,
+} from "../maintenance-binary-evidence.ts";
+export { verifyMaintenanceBinaryEvidence } from "../maintenance-binary-evidence.ts";
+import { verifyNativeWorkerHandshake } from "../native-worker-smoke.ts";
 import {
   BuildScriptError,
   commandOutputOptions,
@@ -75,54 +81,7 @@ export function maintenanceBinaryBuildPlan(input: {
     target,
     native,
   });
-  return { target, ...plan };
-}
-
-function fileEvidence(binaryPath: string) {
-  const bytes = readFileSync(binaryPath);
-  return {
-    sizeBytes: bytes.length,
-    sha256: createHash("sha256").update(bytes).digest("hex"),
-  };
-}
-
-function writeArtifactManifest(binaryPath: string, targetTriple: string): void {
-  const evidence = fileEvidence(binaryPath);
-  writeFileSync(
-    join(dirname(binaryPath), "artifact-manifest.json"),
-    `${JSON.stringify(
-      {
-        schemaVersion: 1,
-        binary: binaryPath.split(/[\\/]/).at(-1),
-        targetTriple,
-        ...evidence,
-      },
-      null,
-      2,
-    )}\n`,
-  );
-}
-
-export function verifyMaintenanceBinaryEvidence(binaryPath: string): void {
-  const manifest = JSON.parse(
-    readFileSync(join(dirname(binaryPath), "artifact-manifest.json"), "utf8"),
-  ) as {
-    readonly schemaVersion?: unknown;
-    readonly binary?: unknown;
-    readonly targetTriple?: unknown;
-    readonly sizeBytes?: unknown;
-    readonly sha256?: unknown;
-  };
-  const actual = fileEvidence(binaryPath);
-  if (
-    manifest.schemaVersion !== 1 ||
-    manifest.binary !== binaryPath.split(/[\\/]/).at(-1) ||
-    typeof manifest.targetTriple !== "string" ||
-    manifest.sizeBytes !== actual.sizeBytes ||
-    manifest.sha256 !== actual.sha256
-  ) {
-    throw new Error(`Native maintenance artifact evidence does not match ${binaryPath}`);
-  }
+  return { target, native, ...plan };
 }
 
 export const stagePackagedMaintenanceBinaries = Effect.fn("stagePackagedMaintenanceBinaries")(
@@ -155,7 +114,7 @@ export const stagePackagedMaintenanceBinaries = Effect.fn("stagePackagedMaintena
       const destination = packagedMaintenanceBinaryPath(input.stageServerDir, name, input.platform);
       yield* assertMaintenanceBinary(plan.source, name, input.platform, plan.target);
       const sourceEvidence = yield* Effect.try({
-        try: () => fileEvidence(plan.source),
+        try: () => maintenanceBinaryFileEvidence(plan.source),
         catch: (cause) =>
           new BuildScriptError({ message: `${name} source integrity failed`, cause }),
       });
@@ -165,7 +124,7 @@ export const stagePackagedMaintenanceBinaries = Effect.fn("stagePackagedMaintena
       yield* assertMaintenanceBinary(destination, name, input.platform, plan.target);
       yield* Effect.try({
         try: () => {
-          const stagedEvidence = fileEvidence(destination);
+          const stagedEvidence = maintenanceBinaryFileEvidence(destination);
           if (
             stagedEvidence.sizeBytes !== sourceEvidence.sizeBytes ||
             stagedEvidence.sha256 !== sourceEvidence.sha256
@@ -177,14 +136,17 @@ export const stagePackagedMaintenanceBinaries = Effect.fn("stagePackagedMaintena
           new BuildScriptError({ message: `${name} staging integrity failed`, cause }),
       });
       yield* Effect.try({
-        try: () => writeArtifactManifest(destination, plan.target.rustTarget),
+        try: () => writeMaintenanceBinaryEvidence(destination, plan.target.rustTarget),
         catch: (cause) =>
           new BuildScriptError({ message: `${name} evidence generation failed`, cause }),
       });
       yield* Effect.try({
-        try: () => verifyMaintenanceBinaryEvidence(destination),
+        try: () => {
+          verifyMaintenanceBinaryEvidence(destination);
+          if (plan.native) verifyNativeWorkerHandshake(destination, name);
+        },
         catch: (cause) =>
-          new BuildScriptError({ message: `${name} evidence verification failed`, cause }),
+          new BuildScriptError({ message: `${name} artifact verification failed`, cause }),
       });
     }
   },

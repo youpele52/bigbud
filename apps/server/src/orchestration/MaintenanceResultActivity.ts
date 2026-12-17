@@ -1,3 +1,4 @@
+import { matchesMaintenanceSummary } from "@bigbud/shared/maintenance.result";
 import { createHash } from "node:crypto";
 import { EventId, ThreadId } from "@bigbud/contracts/core/baseSchemas";
 import type { OrchestrationThreadActivity } from "@bigbud/contracts/orchestration/orchestration.thread.ts";
@@ -23,13 +24,6 @@ export interface MaintenanceResultPayload {
 
 const MAX_RECEIPTS = 8;
 const SAFE_CODE = /^[a-z0-9][a-z0-9._-]{0,79}$/;
-const SAFE_SUMMARIES = new Set([
-  "Repair completed and health was verified.",
-  "The repair is waiting for activation before it can be verified.",
-  "The repair could not continue safely. Review Maintenance for the next step.",
-  "The repair outcome could not be verified. Review Maintenance before retrying.",
-]);
-
 function digest(value: unknown): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
 }
@@ -52,7 +46,7 @@ export function makeMaintenanceResultActivity(input: {
     !SAFE_CODE.test(input.actionCode) ||
     input.receiptIds.length > MAX_RECEIPTS ||
     input.receiptIds.some((id) => !SAFE_CODE.test(id)) ||
-    !SAFE_SUMMARIES.has(input.summary)
+    !matchesMaintenanceSummary(input.outcome, input.actionCode, input.summary)
   ) {
     throw new Error("Maintenance result contains unapproved display data.");
   }
@@ -113,7 +107,7 @@ export function validateMaintenanceResultPayload(input: {
     typeof payload.verificationOnly !== "boolean" ||
     !SAFE_CODE.test(payload.causeCode ?? "") ||
     !SAFE_CODE.test(payload.actionCode ?? "") ||
-    !SAFE_SUMMARIES.has(payload.summary ?? "") ||
+    !matchesMaintenanceSummary(payload.outcome, payload.actionCode, payload.summary) ||
     !Array.isArray(payload.receiptIds) ||
     payload.receiptIds.length > MAX_RECEIPTS ||
     payload.receiptIds.some((item) => typeof item !== "string" || !SAFE_CODE.test(item)) ||

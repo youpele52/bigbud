@@ -80,24 +80,38 @@ describe("connection update warnings", () => {
     expect(f.connect.mock.calls.some(([, runtime]) => runtime.generation === "g3")).toBe(true);
   });
 
-  it("falls back to stable when candidate authorization is revoked before activation", async () => {
+  it("retires a prepared candidate when authorization is revoked and requires a fresh stable request", async () => {
     const f = fixture();
     const before = await f.control.registry.read();
     let calls = 0;
-    const connected = await f.admission.fresh("revoked", "revoked", {
-      requestedBuildId: before.pending!,
-      candidateAuthorization: {
-        buildId: before.pending!,
-        registryRevision: before.revision,
-        policyRevision: "policy-7",
-        authorize: async () => ++calls === 1,
-      },
-    });
-    expect(connected.state.current).toBe(before.current);
-    expect(connected.state.admissions.find((entry) => entry.id === "revoked")?.buildId).toBe(
-      before.current,
+    await expect(
+      f.admission.fresh("revoked", "revoked", {
+        requestedBuildId: before.pending!,
+        candidateAuthorization: {
+          buildId: before.pending!,
+          registryRevision: before.revision,
+          policyRevision: "policy-7",
+          authorize: async () => ++calls === 1,
+        },
+      }),
+    ).rejects.toMatchObject({ code: "ADMISSION_RETIRED" });
+    const revoked = await f.control.registry.read();
+    expect(revoked.current).toBe(before.current);
+    expect(revoked.pending).toBe(before.pending);
+    expect(revoked.admissions).not.toContainEqual(expect.objectContaining({ id: "revoked" }));
+    expect(revoked.admissionRetirements).toContainEqual(
+      expect.objectContaining({
+        id: "revoked",
+        buildId: before.pending,
+        outcome: "rejected",
+        failureCode: "UPDATE_AUTHORIZATION_REVOKED",
+      }),
     );
-    expect(f.connect.mock.calls.every(([, runtime]) => runtime.generation === "g2")).toBe(true);
+    expect(f.connect).not.toHaveBeenCalled();
+
+    const stable = await f.admission.fresh("revoked", "stable-retry");
+    expect(stable.state.current).toBe(before.current);
+    expect(f.connect.mock.calls.at(-1)?.[1].generation).toBe("g2");
   });
 
   it("records unavailable update discovery without inventing a requested version or build", async () => {
@@ -112,6 +126,44 @@ describe("connection update warnings", () => {
     });
     expect(summary.requestedVersion).toBeUndefined();
     expect(summary.requestedBuildId).toBeUndefined();
+  });
+
+  it("retires an uncommitted pending replay when reconnect has no current authorization", async () => {
+    const f = fixture();
+    const before = await f.control.registry.read();
+    const requestId = "revoked-replay";
+    await f.control.registry.update((state) => ({
+      ...state,
+      revision: state.revision + 1,
+      admissions: [
+        ...state.admissions,
+        {
+          id: requestId,
+          buildId: state.pending!,
+          requestedBuildId: state.pending!,
+          phase: "prepared" as const,
+          epoch: "",
+        },
+      ],
+      pins: [...state.pins, { owner: `activation:${requestId}:g3`, buildId: state.pending! }],
+    }));
+
+    await expect(f.admission.fresh("replay-target", requestId, {})).rejects.toMatchObject({
+      code: "ADMISSION_RETIRED",
+    });
+    const replay = await f.control.registry.read();
+    expect(replay.current).toBe(before.current);
+    expect(replay.pending).toBe(before.pending);
+    expect(replay.admissions).not.toContainEqual(expect.objectContaining({ id: requestId }));
+    expect(replay.admissionRetirements).toContainEqual(
+      expect.objectContaining({
+        id: requestId,
+        buildId: before.pending,
+        outcome: "rejected",
+        failureCode: "UPDATE_AUTHORIZATION_REVOKED",
+      }),
+    );
+    expect(f.connect).not.toHaveBeenCalled();
   });
 
   it("does not bless an unauthenticated legacy runtime or select pending when fallback is required", async () => {

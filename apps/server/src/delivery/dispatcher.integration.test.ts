@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/unstable/sql/SqlClient";
 import { layerMemory } from "../persistence/NodeSqliteClient.ts";
 import migrate from "../persistence/Migrations/195_MaintenanceDelivery.ts";
+import migrateStreams from "../persistence/Migrations/198_DeliveryStreams.ts";
 import { deliveryStore } from "./store.ts";
 import { nativeWorker } from "./native.ts";
 import { createDispatcher } from "./dispatcher.ts";
@@ -17,6 +18,7 @@ it.effect.skipIf(!available)(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* migrate;
+      yield* migrateStreams;
       const delivery = nativeWorker("bigbud-delivery");
       const maintenance = nativeWorker("bigbud-maintenance");
       const store = deliveryStore(sql, "test");
@@ -75,6 +77,7 @@ it.effect.skipIf(!available)(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* migrate;
+      yield* migrateStreams;
       const delivery = nativeWorker("bigbud-delivery");
       let now = 1000;
       let acknowledgments = 0;

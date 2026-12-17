@@ -10,9 +10,16 @@ pub fn latest(proof: &InstallationProof, data: &[u8]) -> Result<Option<Candidate
     if data.is_empty() || data.len() > MAX_REGISTRY_BYTES {
         return Err("pinned npm registry response is empty or oversized");
     }
-    discovery::revalidate(proof)?;
-    if proof.pinned || proof.source.as_deref() != Some(REGISTRY) {
-        return Err("npm installation is pinned or lacks trusted registry install evidence");
+    discovery::revalidate_observation(proof)?;
+    let provenance_matches = match proof.ownership_proof.as_str() {
+        "npm_global_install_lock_v1" => !proof.pinned && proof.source.as_deref() == Some(REGISTRY),
+        "npm_global_install_unknown_v1" | "npm_global_install_invalid_lock_v1" => {
+            proof.pinned && proof.source.is_none()
+        }
+        _ => false,
+    };
+    if !provenance_matches {
+        return Err("npm installation source or ownership evidence is invalid");
     }
     let package = discovery::package_for_tool(&proof.tool)
         .ok_or("no npm registry candidate adapter is qualified for this tool")?;
@@ -58,7 +65,7 @@ pub fn latest(proof: &InstallationProof, data: &[u8]) -> Result<Option<Candidate
         digest: integrity.to_owned(),
         source: REGISTRY.to_owned(),
         channel: "latest".to_owned(),
-        compatible: true,
+        compatible: false,
         pinned: false,
         exact_package_id: Some(package.to_owned()),
     }))

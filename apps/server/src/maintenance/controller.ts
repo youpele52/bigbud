@@ -1,7 +1,12 @@
+import { isolatedRepairModels, isolatedRepairProvider } from "@bigbud/shared/maintenance.models";
+import { maintenanceHandlers } from "./dispatch.ts";
+import { checkDesktop } from "./checks.desktop.ts";
+import { sourceChecks } from "./checks.ts";
+import { managedBackendInventory } from "./managedBackend.ts";
+import { revokeMaintenanceWrites, stopMessage } from "./stop.ts";
 import { withPolicyFence } from "./policyFence.ts";
-import { stagedDesktopOperation } from "./staged.ts";
 import { receiveObservation } from "./observations.ts";
-import { collectActivations, reportHandler } from "./activation.ts";
+import { collectActivations } from "./activation.ts";
 import { randomUUID } from "node:crypto";
 import * as Effect from "effect/Effect";
 import type {
@@ -20,32 +25,30 @@ import {
   remoteInstallation,
   type Installation,
 } from "./inventory.ts";
-import {
-  allowed,
-  cancelDownload,
-  enqueue,
-  getSelected,
-  notice,
-  updateHandler,
-} from "./operations.ts";
+import { allowed, cancelDownload, enqueue, getSelected, notice } from "./operations.ts";
 import type { DeliveryRuntimeShape } from "../delivery/live.ts";
 import { maintenanceOwner } from "./events.ts";
-import { incidentCommand, repairHandler } from "./repairs.ts";
+import { incidentCommand } from "./repairs.ts";
 import { observeCopilot } from "./copilot.ts";
 import { checkExternal } from "./external.ts";
 
 const run = Effect.runPromise;
-export function controller(owner: Owner, delivery: DeliveryRuntimeShape) {
+export function controller(
+  owner: Owner,
+  delivery: DeliveryRuntimeShape,
+  assertHeld: () => Promise<void>,
+) {
   const { sql, events, policy, desktop, remote } = owner;
-  const repairs = repairHandler(owner);
-  const handlers = { update: updateHandler(owner), repair: repairs, report: reportHandler(owner) };
+  const handlers = maintenanceHandlers(owner, assertHeld);
   let stopped = false;
+  let revoked = false;
+  let replayGap = false;
   let scheduled = false;
   let reserved = false;
   let reservationTimeout: ReturnType<typeof setTimeout> | undefined;
   let warning: string | null = null;
   let lastRun = 0;
-  let retryCheckAt = 0;
+  const checks = sourceChecks(owner);
   let lastInventory = 0;
   let observedAt = 0;
   let programs: Installation[] = [];
@@ -60,6 +63,12 @@ export function controller(owner: Owner, delivery: DeliveryRuntimeShape) {
       const settings = await run(owner.serverSettings.getSettings);
       const rows = await inventory(settings, await run(owner.registry.getProviders));
       const targets = (await remote?.listEligibleTargets?.().catch(() => [])) ?? [];
+      rows.push(
+        ...(await managedBackendInventory(owner.managedBackends).catch(() => {
+          warning = "Cached backend status is unavailable.";
+          return [];
+        })),
+      );
       selectedTargets.clear();
       for (const target of targets) {
         const row = remoteInstallation(target);
@@ -105,7 +114,7 @@ export function controller(owner: Owner, delivery: DeliveryRuntimeShape) {
     if (!row || (input.action !== "preflight" && row.program.id !== remoteId(input.target)))
       return { allowed: false };
     const state = await run(policy.read);
-    if (!(await allowed(owner, row, state))) return { allowed: false };
+    if (owner.writesStopped?.() || !(await allowed(owner, row, state))) return { allowed: false };
     return { allowed: true, policyRevision: String(state.revision) };
   });
   async function scan(manual: boolean) {
@@ -116,46 +125,10 @@ export function controller(owner: Owner, delivery: DeliveryRuntimeShape) {
     try {
       const state = await run(policy.read);
       const pref = state.policy;
-      const current = desktopInstallation(facts);
-      const window = await schedule(
-        owner.request,
-        pref,
-        state.items.get("desktop")?.checked ?? null,
-      );
-      warning = null;
+      const desktopCheck = await checkDesktop(owner, state, facts, manual, next);
       if (stopped) return;
-      if (window.next_due_unix_seconds) next.set("desktop", window.next_due_unix_seconds * 1000);
-      if (facts.state.status === "downloaded") {
-        const operation = await run(
-          stagedDesktopOperation(sql, facts.state.downloadedVersion, current.evidence),
-        );
-        const permitted = !!operation && (await allowed(owner, current, state));
-        await desktop.run(
-          permitted ? "allow-quit" : "deny-quit",
-          facts.state.downloadedVersion,
-          Date.now() + 45000,
-          operation,
-          facts.policyGeneration,
-        );
-      }
-      if (!facts.online || (!manual && !pref.checks)) return;
-      if (
-        facts.state.enabled &&
-        (manual ||
-          (Date.now() >= retryCheckAt &&
-            (window.is_due ||
-              (facts.state.status === "idle" && !!state.items.get("desktop")?.offered)))) &&
-        !["downloading", "downloaded", "installing"].includes(facts.state.status)
-      ) {
-        await desktop.run("check", null, Date.now() + 10000);
-        const result = desktop.facts()?.state;
-        if (result && ["available", "up-to-date"].includes(result.status))
-          await run(policy.checkedOffer("desktop", current.evidence, result.availableVersion));
-        else {
-          retryCheckAt = Date.now() + 300000;
-          warning = "Update check postponed. Maintenance will try again.";
-        }
-      }
+      warning = desktopCheck.warning;
+      if (!desktopCheck.proceed) return;
       const fresh = desktop.facts();
       if (!fresh || stopped) return;
       const rows: Installation[] = [desktopInstallation(fresh), ...(await refresh(manual))];
@@ -174,7 +147,8 @@ export function controller(owner: Owner, delivery: DeliveryRuntimeShape) {
             Object.assign(row, cached);
           } else {
             owner.external.delete(p.id);
-            await checkExternal(owner, row, manual);
+            await checkExternal(owner, row, manual, checks);
+            if (row.program.nextCheck) next.set(p.id, row.program.nextCheck);
             if (row.program.canToggle) owner.external.set(p.id, row);
           }
           p = row.program;
@@ -211,7 +185,12 @@ export function controller(owner: Owner, delivery: DeliveryRuntimeShape) {
     if (stopped || reserved || consuming) return;
     consuming = true;
     try {
-      await run(events.consume());
+      if (!revoked && owner.writesStopped?.()) {
+        await run(revokeMaintenanceWrites(sql));
+        revoked = true;
+        void desktop.run("deny-quit", null, 0);
+      }
+      replayGap = !(await run(events.consume()));
       if (Date.now() - observedAt >= 30000) {
         observedAt = Date.now();
         await observeCopilot(owner).catch(() => {
@@ -242,13 +221,38 @@ export function controller(owner: Owner, delivery: DeliveryRuntimeShape) {
         });
       }),
       ...data,
-      warning,
+      warning: owner.writesStopped?.()
+        ? stopMessage
+        : replayGap
+          ? "Notification history is incomplete. Delivery is paused until the missing records are recovered."
+          : warning,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     };
   }
   async function request(input: MaintenanceInput) {
     if (stopped || reserved) throw new Error("Backend stopping");
     if (input.action === "snapshot") return snapshot();
+    if (
+      owner.writesStopped?.() &&
+      ["update", "retry", "resolve", "resolveWithModel"].includes(input.action)
+    )
+      throw new Error(stopMessage);
+    if (input.action === "resolveWithModel") {
+      const selection = input.modelSelection;
+      if (
+        selection.provider !== isolatedRepairProvider ||
+        Object.keys(selection).some((k) => k !== "provider" && k !== "model")
+      )
+        throw new Error("Invalid isolated selection");
+      const supported = owner.providerService.supportsMaintenanceDecision;
+      const providers = await run(owner.registry.getProviders);
+      if (
+        !supported ||
+        !(await run(supported(selection.provider))) ||
+        !isolatedRepairModels(providers).some((model) => model.slug === selection.model)
+      )
+        throw new Error("Isolated repair model is unavailable");
+    }
     if (input.action === "settings")
       await withPolicyFence(() => run(policy.write(input.revision, input.policy)));
     else if (input.action === "check") void scan(true);

@@ -71,17 +71,21 @@ const failure = Schema.Struct({
 });
 export async function classify(owner: Owner, id: string, result: string, attempt: number) {
   const evidence =
-    result === "failed"
-      ? "health_check_failed"
-      : result === "uncertain"
-        ? "uncertain_write"
-        : result === "verified"
-          ? "verified"
-          : result === "deferred"
-            ? "waiting"
-            : result === "started"
-              ? "started"
-              : "payload_ready";
+    result === "rejected"
+      ? "warning"
+      : result === "current"
+        ? "routine_no_change"
+        : result === "failed"
+          ? "health_check_failed"
+          : result === "uncertain"
+            ? "uncertain_write"
+            : result === "verified"
+              ? "verified"
+              : result === "deferred"
+                ? "waiting"
+                : result === "started"
+                  ? "started"
+                  : "payload_ready";
   const response = await owner.request({
     protocol_version: 1,
     owner_generation: 1,

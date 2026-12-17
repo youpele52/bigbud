@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./maintenance.result": "./src/maintenance.result.ts",
+    "./maintenance.models": "./src/maintenance.models.ts",
+    "./maintenance.stop": "./src/maintenance.stop.ts",
     "./mobileOptionalAssets.policy": "./src/mobileOptionalAssets.policy.ts",
     "./mobileOptionalArtifact": "./src/mobileOptionalArtifact.ts",
     "./artifactSignature": "./src/artifactSignature.ts",

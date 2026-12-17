@@ -44,6 +44,7 @@ let context: QuietUpdateInstallContext | null = null;
 let receiptStore: DesktopUpdateLaunchReceiptStore | null = null;
 let reservationRelease: (() => void) | null = null;
 let pendingReceipt: DesktopUpdateLaunchReceipt | null = null;
+let receiptReportInFlight: Promise<DesktopUpdateLaunchReceipt | null> | null = null;
 
 export function configureQuietUpdateInstall(
   deps: QuietUpdateInstallDeps | undefined,
@@ -54,6 +55,7 @@ export function configureQuietUpdateInstall(
   receiptStore = deps ? createDesktopUpdateLaunchReceiptStore(deps.receiptPath) : null;
   reservationRelease = null;
   pendingReceipt = null;
+  receiptReportInFlight = null;
 }
 
 function releaseReservation(release: (() => void) | null): void {
@@ -114,6 +116,7 @@ export async function installDownloadedUpdateOnQuit(): Promise<boolean> {
   if ((deps?.platform ?? process.platform) === "win32") return false;
   const runtime = context;
   const state = runtime?.getState();
+  const receiptContext = deps?.getReceiptContext();
   const coordinator = runtime?.getCoordinator();
   if (
     !deps ||
@@ -123,7 +126,7 @@ export async function installDownloadedUpdateOnQuit(): Promise<boolean> {
     !state.downloadedVersion ||
     !state.enabled ||
     !deps.isAuthorized() ||
-    !deps.getReceiptContext() ||
+    !receiptContext ||
     !receiptStore ||
     runtime.getIsQuitting() ||
     !deps.isWithinWindow()
@@ -134,13 +137,19 @@ export async function installDownloadedUpdateOnQuit(): Promise<boolean> {
   let release: (() => void) | null = null;
   try {
     release = await deps.reserveIdle();
+    const currentState = runtime.getState();
+    const currentReceiptContext = deps.getReceiptContext();
     if (
       !release ||
       runtime.getIsQuitting() ||
       !deps.isAuthorized() ||
-      !deps.getReceiptContext() ||
+      !currentReceiptContext ||
+      currentReceiptContext.operationId !== receiptContext.operationId ||
+      currentReceiptContext.channel !== receiptContext.channel ||
       !deps.isWithinWindow() ||
-      runtime.getState()?.status !== "downloaded"
+      currentState?.status !== "downloaded" ||
+      currentState.downloadedVersion !== state.downloadedVersion ||
+      !currentState.enabled
     ) {
       releaseReservation(release);
       return false;
@@ -172,18 +181,32 @@ export async function reconcileDesktopUpdateLaunchReceipt(
   return receipt;
 }
 
-export async function reportDesktopUpdateLaunchReceipt(
+export function reportDesktopUpdateLaunchReceipt(
   report:
     | ((receipt: DesktopUpdateLaunchReceipt) => Promise<void>)
     | undefined = dependencies?.reportReceipt,
 ): Promise<DesktopUpdateLaunchReceipt | null> {
+  if (receiptReportInFlight) return receiptReportInFlight;
   const store = receiptStore;
-  if (!store || !report) return null;
-  const receipt = await store.read();
-  if (!receipt || receipt.outcome === "pending" || receipt.reportedAt) return receipt;
-  await report(receipt);
-  await store.acknowledge(receipt.id);
-  return store.read();
+  if (!store || !report) return Promise.resolve(null);
+
+  const request = (async () => {
+    let receipt = await store.read();
+    if (!receipt) return null;
+    if (receipt.outcome === "pending") {
+      receipt = (await reconcileDesktopUpdateLaunchReceipt(app.getVersion())) ?? receipt;
+    }
+    if (receipt.outcome === "pending" || receipt.reportedAt) return receipt;
+    await report(receipt);
+    await store.acknowledge(receipt.id);
+    return store.read();
+  })();
+  receiptReportInFlight = request;
+  const clearRequest = () => {
+    if (receiptReportInFlight === request) receiptReportInFlight = null;
+  };
+  void request.then(clearRequest, clearRequest);
+  return request;
 }
 
 export function applyDesktopUpdateReceiptState(

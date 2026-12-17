@@ -180,6 +180,7 @@ pub enum Action {
     Retry(RetryInput),
     ClassifyFailure(FailureInput),
     DiscoverHomebrew(HomebrewDiscovery),
+    InspectOwnership(crate::ownership::RecordInput),
     DiscoverCask {
         tool: ToolId,
         token: String,
@@ -237,10 +238,12 @@ pub enum Outcome {
     Retry(RetryResult),
     FailureClassified(FailureDecision),
     InstallationDiscovered(Box<InstallationProof>),
+    OwnershipRecord(crate::ownership::OwnedRecord),
     InstallationProbed { canonical_target: String },
     Versions(VersionResult),
     Installed { version: String },
     ExecutionRejected { reason: String },
+    ExecutionUncertain { reason: String },
     Error { code: ErrorCode, message: String },
 }
 

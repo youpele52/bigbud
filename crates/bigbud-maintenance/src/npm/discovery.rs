@@ -10,6 +10,7 @@ const MAX_EVIDENCE_BYTES: u64 = 8 * 1024 * 1024;
 const SOURCE: &str = "https://registry.npmjs.org/";
 const OWNERSHIP_KNOWN: &str = "npm_global_install_lock_v1";
 const OWNERSHIP_UNKNOWN: &str = "npm_global_install_unknown_v1";
+const OWNERSHIP_INVALID_LOCK: &str = "npm_global_install_invalid_lock_v1";
 
 struct PackageSpec {
     tool: ToolId,
@@ -44,6 +45,13 @@ const SUPPORTED: [PackageSpec; 5] = [
         bin: "copilot",
     },
 ];
+
+pub(crate) fn global_spec(tool: &ToolId) -> Option<(&'static str, &'static str)> {
+    SUPPORTED
+        .iter()
+        .find(|spec| &spec.tool == tool)
+        .map(|spec| (spec.package, spec.bin))
+}
 
 pub(super) fn package_for_tool(tool: &ToolId) -> Option<&'static str> {
     SUPPORTED
@@ -100,6 +108,9 @@ pub fn discover(
     let manager_identity = digest_pair(&manager_json, &manager_bytes);
 
     let (prefix, root, package_dir) = global_package_paths(&launcher_target, spec.package)?;
+    if manager_package != root.join("npm") {
+        return Err("selected npm manager does not own the selected global package root");
+    }
     let package_real = fs::canonicalize(&package_dir)
         .map_err(|_| "selected package is not installed under the npm global root")?;
     if !package_real.starts_with(&root) {
@@ -137,7 +148,7 @@ pub fn discover(
     let (ownership_proof, source, pinned) = match lock_data.as_deref() {
         Some(bytes) => match lock_evidence(bytes, spec.package, version) {
             Some(_) => (OWNERSHIP_KNOWN, Some(SOURCE.to_owned()), false),
-            None => (OWNERSHIP_UNKNOWN, None, true),
+            None => (OWNERSHIP_INVALID_LOCK, None, true),
         },
         None => (OWNERSHIP_UNKNOWN, None, true),
     };
@@ -184,12 +195,9 @@ pub fn discover(
     })
 }
 
-pub(super) fn revalidate(proof: &InstallationProof) -> Result<(), &'static str> {
-    if proof.installer != InstallerKind::GlobalNpm
-        || proof.pinned
-        || proof.ownership_proof != OWNERSHIP_KNOWN
-    {
-        return Err("npm installation has unknown ownership or is check-only");
+pub(super) fn revalidate_observation(proof: &InstallationProof) -> Result<(), &'static str> {
+    if proof.installer != InstallerKind::GlobalNpm {
+        return Err("selected installation is not an npm global package");
     }
     let actual = discover(
         proof.tool.clone(),
@@ -201,21 +209,7 @@ pub(super) fn revalidate(proof: &InstallationProof) -> Result<(), &'static str> 
                 .ok_or("npm manager path is missing")?,
         ),
     )?;
-    if actual.evidence_digest != proof.evidence_digest
-        || actual.installation_id != proof.installation_id
-        || actual.launcher_path != proof.launcher_path
-        || actual.canonical_target != proof.canonical_target
-        || actual.package_id != proof.package_id
-        || actual.source != proof.source
-        || actual.prefix != proof.prefix
-        || actual.scope != proof.scope
-        || actual.channel != proof.channel
-        || actual.pinned != proof.pinned
-        || actual.ownership_proof != proof.ownership_proof
-        || actual.observed_version != proof.observed_version
-        || actual.manager_path != proof.manager_path
-        || actual.manager_identity != proof.manager_identity
-    {
+    if actual != *proof {
         return Err("global npm installation evidence changed; rediscover before checking");
     }
     Ok(())
@@ -262,7 +256,10 @@ fn global_package_paths(
     Err("canonical launcher is not under prefix/lib/node_modules for the selected package")
 }
 
-fn package_bin<'a>(record: &'a serde_json::Value, expected: &str) -> Result<&'a str, &'static str> {
+pub(crate) fn package_bin<'a>(
+    record: &'a serde_json::Value,
+    expected: &str,
+) -> Result<&'a str, &'static str> {
     let bin = record
         .get("bin")
         .ok_or("npm package executable mapping is missing")?;

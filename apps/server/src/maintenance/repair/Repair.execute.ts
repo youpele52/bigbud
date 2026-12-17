@@ -39,6 +39,7 @@ export const runRepairAgent = Effect.fn("runRepairAgent")(function* (input: {
   readonly job: ClaimedRepairJob;
   readonly providerService: ProviderServiceShape;
   readonly callbacks: MaintenanceRepairCallbacks;
+  readonly validateModelDispatch?: () => Effect.Effect<void, Error>;
 }): Effect.fn.Return<RepairAgentResult, Error> {
   const startedAt = Date.now();
   const history: string[] = [];
@@ -206,12 +207,13 @@ export const runRepairAgent = Effect.fn("runRepairAgent")(function* (input: {
         }),
       catch: () => new Error("Private repair decision context exceeded its safe bound."),
     });
+    if (input.validateModelDispatch) yield* input.validateModelDispatch();
     const output = yield* provider({
       repairJobId: input.job.repairJobId,
       modelSelection: input.job.modelSelection,
       prompt,
     });
-    yield* finishDecision(input.sql, input.job.repairJobId);
+    yield* finishDecision(input.sql, input.job.repairJobId, new Date().toISOString());
     terminal = yield* Effect.try({
       try: () => parseRepairDecision(output),
       catch: () => new Error("Repair provider returned invalid structured output."),

@@ -130,6 +130,49 @@ pub(super) fn require_single_formula_preview(
     }
 }
 
+pub(super) fn require_single_cask_preview(
+    data: &[u8],
+    token: &str,
+    installed: Option<&String>,
+    candidate: &str,
+) -> Result<(), &'static str> {
+    if data.is_empty() || data.len() > MAX_JSON || data.contains(&0) {
+        return Err("Homebrew cask upgrade preview is empty, malformed, or oversized");
+    }
+    let output =
+        std::str::from_utf8(data).map_err(|_| "Homebrew cask upgrade preview is not UTF-8")?;
+    let expected = format!(
+        "{token} {} -> {candidate}",
+        installed.ok_or("installed cask version is missing")?
+    );
+    let mut found = false;
+    for line in output
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+    {
+        let line = line.strip_prefix("==> ").unwrap_or(line);
+        if line == "Would upgrade 1 outdated package:"
+            || line == "Would upgrade 1 outdated package"
+            || line == "Would upgrade 1 requested outdated package:"
+        {
+            continue;
+        }
+        if line != expected {
+            return Err("Homebrew preview includes an unbounded or unknown cask change");
+        }
+        if found {
+            return Err("Homebrew preview repeats the selected cask");
+        }
+        found = true;
+    }
+    if found {
+        Ok(())
+    } else {
+        Err("Homebrew preview does not prove exactly the selected cask change")
+    }
+}
+
 fn text<'a>(value: &'a serde_json::Value, key: &str) -> Result<&'a str, &'static str> {
     value
         .get(key)

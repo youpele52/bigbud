@@ -6,6 +6,7 @@ mod metadata;
 pub use discovery::discover;
 #[cfg(test)]
 pub(crate) use discovery::fixture;
+pub(crate) use discovery::{global_spec, package_bin};
 pub use metadata::latest;
 
 /// SHA-512 encodes 64 bytes as 86 base64 symbols and two padding bytes.

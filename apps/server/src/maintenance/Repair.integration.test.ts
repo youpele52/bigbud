@@ -1,3 +1,5 @@
+import { revokeMaintenanceWrites } from "./stop.ts";
+import { maintenancePolicy } from "./policy.ts";
 import { stagedDesktopOperation } from "./staged.ts";
 import type { MaintenanceEvidenceRecord } from "@bigbud/contracts/server/maintenance.transport.ts";
 import { collectActivations, reportHandler } from "./activation.ts";
@@ -15,7 +17,7 @@ import {
 import { getOrchestrationThread } from "../orchestration/Services/OrchestrationEngine.ts";
 import { ServerSettingsService } from "../ws/serverSettings.ts";
 import { maintenanceEvents } from "./events.ts";
-import { incidentCommand } from "./repairs.ts";
+import { incidentCommand, repairHandler } from "./repairs.ts";
 import { startMaintenanceRepair } from "./repair/Repair.ts";
 import { repairCallbacks } from "./repairs.callbacks.ts";
 import { desktopInstallation } from "./inventory.ts";
@@ -41,7 +43,7 @@ it.each([false, true])(
         const facts: DesktopFacts = {
           online: true,
           battery: false,
-          metered: null,
+          metered: false,
           state: {
             status: "available",
             currentVersion: "1.0.0",
@@ -133,6 +135,7 @@ it.each([false, true])(
         const owner = {
           sql,
           events,
+          policy: maintenancePolicy(sql),
           serverSettings,
           orchestrationEngine: engine,
           desktop: { facts: () => facts, run: download },
@@ -156,6 +159,15 @@ it.each([false, true])(
         );
         expect(result.state).toBe(delayed ? "waiting" : "resolved");
         if (delayed) {
+          const [repairJob] = await runtime.runPromise(
+            sql<Job>`SELECT * FROM delivery_jobs WHERE kind='repair'`,
+          );
+          expect(await repairHandler(owner)(repairJob!, async () => true)).toBe("delivered");
+          expect(
+            await runtime.runPromise(
+              sql`SELECT id FROM delivery_events WHERE topic='maintenance.outcomes' AND id=${`waiting:${notice.id}`}`,
+            ),
+          ).toHaveLength(1);
           expect(await runtime.runPromise(stagedDesktopOperation(sql, "1.0.1", evidence))).toBe(
             "repair:failure",
           );
@@ -179,6 +191,56 @@ it.each([false, true])(
           for (let i = 0; i < 2; i++)
             expect(await reportHandler(owner)(reports[0]!, async () => true)).toBe("delivered");
         }
+        const reportJobs = await runtime.runPromise(
+          sql<Job>`SELECT * FROM delivery_jobs WHERE kind='report' ORDER BY id`,
+        );
+        const intentJob = reportJobs.find((job) => job.id.startsWith("repair-report:"));
+        expect(intentJob).toBeDefined();
+        expect(JSON.parse(intentJob!.payload)).toMatchObject({
+          kind: "repair-report",
+          incidentId: notice.id,
+          outcome: "verified-resolved",
+        });
+        vi.spyOn(engine, "dispatch").mockImplementationOnce(() => {
+          throw new Error("temporary report delivery failure");
+        });
+        expect(await reportHandler(owner)(intentJob!, async () => true)).toBe("transient_failure");
+        await incidentCommand(owner, { action: "stop", incidentId: notice.id });
+        await runtime.runPromise(revokeMaintenanceWrites(sql));
+        await runtime.runPromise(
+          sql`UPDATE maintenance_incidents SET expires=0 WHERE id=${notice.id}`,
+        );
+        await runtime.runPromise(events.clean(Date.now()));
+        for (let i = 0; i < 2; i++) {
+          expect(await reportHandler(owner)(intentJob!, async () => true)).toBe("delivered");
+          expect(
+            await runtime.runPromise(
+              sql`SELECT i.state AS incident,j.state AS job,i.evidence FROM maintenance_incidents i JOIN maintenance_repair_jobs j ON j.incident_id=i.id WHERE i.id=${notice.id}`,
+            ),
+          ).toEqual([{ incident: "resolved", job: "resolved", evidence: null }]);
+        }
+        if (delayed) {
+          const toasts = await runtime.runPromise(
+            sql<{
+              readonly id: string;
+            }>`SELECT id FROM delivery_events WHERE topic='maintenance.outcomes'
+              AND id IN (${`waiting:${notice.id}`},${`result:${notice.id}`})`,
+          );
+          expect(toasts.map(({ id }) => id).toSorted()).toEqual(
+            [`result:${notice.id}`, `waiting:${notice.id}`].toSorted(),
+          );
+        }
+        expect(download).toHaveBeenCalledOnce();
+        const decisionsBeforeRecovery = decisions.mock.calls.length;
+        const recovered = await runtime.runPromise(
+          startMaintenanceRepair({
+            ...owner,
+            repairJobId: notice.id,
+            callbacks: repairCallbacks(owner, notice.id, async () => true),
+          }),
+        );
+        expect(recovered.state).toBe("resolved");
+        expect(decisions).toHaveBeenCalledTimes(decisionsBeforeRecovery);
         expect(download).toHaveBeenCalledOnce();
         const a = await runtime.runPromise(getOrchestrationThread(engine, origin));
         const b = await runtime.runPromise(getOrchestrationThread(engine, another));

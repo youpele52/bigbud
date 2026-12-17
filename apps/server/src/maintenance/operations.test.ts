@@ -1,3 +1,5 @@
+import { maintenanceHandlers } from "./dispatch.ts";
+import streams from "../persistence/Migrations/198_DeliveryStreams.ts";
 import { it, assert } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/unstable/sql/SqlClient";
@@ -8,7 +10,7 @@ import { createDispatcher } from "../delivery/dispatcher.ts";
 import { maintenanceEvents, maintenanceOwner } from "./events.ts";
 import { maintenancePolicy } from "./policy.ts";
 import { applyPolicy, desktopInstallation, remoteInstallation, program } from "./inventory.ts";
-import { allowed, enqueue, updateHandler } from "./operations.ts";
+import { allowed, enqueue, perform, updateHandler } from "./operations.ts";
 import type { Owner } from "./owner.ts";
 import type { DesktopFacts } from "@bigbud/contracts/server/maintenance.transport.ts";
 import { receiveObservation } from "./observations.ts";
@@ -42,6 +44,7 @@ it.effect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* migrate;
+      yield* streams;
       const policy = maintenancePolicy(sql);
       const profile = yield* policy.read;
       const app = desktopInstallation(fixture());
@@ -72,6 +75,7 @@ it.effect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* migrate;
+      yield* streams;
       const events = maintenanceEvents(sql);
       const owner = { sql, events } as Owner;
       const row = desktopInstallation(fixture());
@@ -116,6 +120,7 @@ it.effect.skipIf(process.env.BIGBUD_MAINTENANCE_NATIVE_TEST !== "1")(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* migrate;
+      yield* streams;
       const delivery = nativeWorker("bigbud-delivery");
       const maintenance = nativeWorker("bigbud-maintenance");
       const dispatcher = createDispatcher(sql, maintenanceOwner, delivery.request);
@@ -169,6 +174,18 @@ it.effect.skipIf(process.env.BIGBUD_MAINTENANCE_NATIVE_TEST !== "1")(
         for (let n = 0; n < 2; n++)
           yield* Effect.promise(() => dispatcher.pump({ update: updateHandler(owner) }));
         assert.equal(calls, 1);
+        const handlers = maintenanceHandlers(owner, async () => {});
+        for (const phase of ["staged", "started"]) {
+          yield* sql`UPDATE delivery_jobs SET state='leased',generation=7,expires=1,lease='lost',receipt=NULL WHERE kind='update'`;
+          yield* sql`UPDATE maintenance_receipts SET phase=${phase} WHERE id IN (SELECT id FROM delivery_jobs WHERE kind='update')`;
+          yield* Effect.promise(() => dispatcher.pump(handlers));
+          assert.equal(
+            (yield* sql<{ state: string }>`SELECT state FROM delivery_jobs WHERE kind='update'`)[0]
+              ?.state,
+            "complete",
+          );
+          assert.equal(calls, 1);
+        }
         yield* events.consume();
         const output = yield* events.snapshot();
         assert.deepEqual(
@@ -189,6 +206,7 @@ it.effect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* migrate;
+      yield* streams;
       const events = maintenanceEvents(sql);
       const facts = fixture();
       const owner = { sql, events, desktop: { facts: () => facts } } as unknown as Owner;
@@ -219,4 +237,98 @@ it.effect(
       assert.equal(yield* Effect.promise(pump), "delivered");
       assert.equal((yield* events.snapshot()).history[0]?.type, "success");
     }).pipe(Effect.provide(layerMemory())),
+);
+
+it.effect("retries confirmed connection loss but never replays an unknown download", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* migrate;
+    yield* streams;
+    const events = maintenanceEvents(sql);
+    const policy = maintenancePolicy(sql);
+    const facts = fixture();
+    const row = desktopInstallation(facts);
+    let calls = 0;
+    const owner = {
+      sql,
+      events,
+      policy,
+      desktop: {
+        facts: () => facts,
+        run: async () => {
+          calls++;
+          facts.lastDownload = {
+            phase: "offline",
+            id: "download:offline",
+            code: "ENOTFOUND",
+            version: "1.1.0",
+            timestamp: Date.now(),
+          };
+          return true;
+        },
+      },
+      request: async ({
+        action,
+        input,
+      }: {
+        action: string;
+        input: { attempts_completed: number };
+      }) => {
+        assert.equal(action, "retry");
+        return {
+          owner_generation: 1,
+          outcome: {
+            kind: "retry",
+            data: {
+              should_retry: input.attempts_completed < 3,
+              retry_at_unix_seconds:
+                input.attempts_completed < 3 ? Math.ceil(Date.now() / 1000) + 75 : null,
+            },
+          },
+        };
+      },
+    } as unknown as Owner;
+    const job = {
+      id: "download",
+      kind: "update",
+      state: "leased",
+      attempt: 1,
+      lease: null,
+      generation: null,
+      expires: null,
+      due: 0,
+      payload: JSON.stringify({
+        id: "desktop",
+        evidence: row.evidence,
+        version: "1.1.0",
+        manual: true,
+        revision: 0,
+        expires: Date.now() + 600000,
+      }),
+    };
+    const pump = () => updateHandler(owner)(job, async () => true);
+    for (let n = 1; n < 3; n++) {
+      assert.equal(yield* Effect.promise(pump), "deferred");
+      assert.equal(yield* Effect.promise(pump), "deferred");
+      assert.equal(calls, n);
+      yield* sql`UPDATE maintenance_receipts SET updated=0 WHERE id='download'`;
+    }
+    assert.equal(yield* Effect.promise(pump), "delivered");
+    assert.equal(calls, 3);
+    assert.equal((yield* events.snapshot()).incidents.length, 0);
+    const pending = {
+      ...owner,
+      desktop: {
+        ...owner.desktop,
+        run: async () => {
+          facts.state.status = "downloading";
+          return true;
+        },
+      },
+    };
+    assert.equal(
+      yield* Effect.promise(() => perform(pending, row, async () => true, "other")),
+      "uncertain",
+    );
+  }).pipe(Effect.provide(layerMemory())),
 );

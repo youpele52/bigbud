@@ -2,7 +2,7 @@ use std::io::{self, Write};
 
 use crate::{
     Command, Decision, Output, PROTOCOL_VERSION, Request, Response, decide_ack, decide_batch,
-    decide_dispatch_lease, plan_replay, validate_cursor_ack,
+    decide_dispatch_lease, decide_reclaim, plan_replay, validate_cursor_ack,
 };
 use bigbud_protocol::{
     WORKER_PROTOCOL_MAJOR, WORKER_PROTOCOL_MINOR, encode_worker_envelope, read_worker_envelope,
@@ -11,6 +11,7 @@ use bigbud_protocol::{
 
 const MAX_FRAME_BYTES: usize = 1_048_576;
 const WORKER_CAPABILITY: &str = "delivery.v1";
+const WORKER_CAPABILITY_MINOR: u32 = 1;
 
 pub fn run_worker() -> io::Result<()> {
     let stdin = io::stdin();
@@ -34,7 +35,7 @@ pub fn run_worker() -> io::Result<()> {
         capabilities: vec![Capability {
             name: WORKER_CAPABILITY.to_owned(),
             major: 1,
-            minor: 0,
+            minor: WORKER_CAPABILITY_MINOR,
         }],
         max_message_bytes: negotiated_maximum as u32,
     };
@@ -164,6 +165,13 @@ fn process_request(request: Request) -> Response {
         Command::DispatchLease { request } => Output::DispatchLease {
             decision: decide_dispatch_lease(&request),
         },
+        Command::ReconcileEffect {
+            operation_id,
+            previous_generation,
+            receipt,
+        } => Output::ReconcileEffect {
+            decision: decide_reclaim(&operation_id, previous_generation, &receipt),
+        },
     };
     Response {
         version: PROTOCOL_VERSION,
@@ -197,6 +205,29 @@ mod tests {
         assert_eq!(response.version, 1);
         assert_eq!(response.request_id, "r1");
         assert!(matches!(response.output, Output::Scheduled { decisions } if decisions.is_empty()));
+    }
+
+    #[test]
+    fn effect_reconciliation_is_available_through_the_worker_contract() {
+        let response = process_request(Request {
+            version: 1,
+            request_id: "recover-1".to_owned(),
+            command: Command::ReconcileEffect {
+                operation_id: "job-1".to_owned(),
+                previous_generation: 4,
+                receipt: crate::EffectReceipt::Missing {
+                    operation_id: "job-1".to_owned(),
+                },
+            },
+        });
+        assert!(matches!(
+            response.output,
+            Output::ReconcileEffect {
+                decision: crate::ReclaimDecision::Park {
+                    reason: crate::ReclaimParkReason::MissingReceipt
+                }
+            }
+        ));
     }
 
     #[test]

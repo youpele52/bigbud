@@ -86,6 +86,8 @@ export interface StartMaintenanceRepairInput {
   readonly providerService: ProviderServiceShape;
   readonly serverSettings: ServerSettingsShape;
   readonly callbacks: MaintenanceRepairCallbacks;
+  /** Final server-side fence immediately before a provider request is dispatched. */
+  readonly validateModelDispatch?: () => Effect.Effect<void, Error>;
 }
 
 export type MaintenanceRepairStartResult =

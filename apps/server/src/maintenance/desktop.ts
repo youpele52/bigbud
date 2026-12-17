@@ -30,7 +30,7 @@ export function desktopTransport() {
   let facts: DesktopFacts | undefined;
   let latest = 0;
   let owner: MaintenanceOwner | undefined;
-  const waiting = new Map<string, (ok: boolean) => void>();
+  const waiting = new Map<string, (ok: boolean | undefined) => void>();
   const evidence = createMaintenanceEvidenceRpc(send, 1500);
   const receive = (message: MaintenanceMessage) => {
     if (message?.type === "maintenance.evidence.response") {
@@ -60,7 +60,7 @@ export function desktopTransport() {
       const api = owner;
       const deliver = async () => {
         if (
-          input.action === "present" &&
+          "incidentId" in input &&
           (!message.presentation ||
             !(await transport.run(
               "confirm-presentation",
@@ -95,13 +95,18 @@ export function desktopTransport() {
       policyGeneration?: string,
     ) {
       if (!owner || waiting.size >= 4) return Promise.resolve(false);
-      return new Promise<boolean>((resolve) => {
+      return new Promise<boolean>((resolve, reject) => {
         const id = randomUUID();
-        const timeout = setTimeout(() => finish(false), action === "download" ? 300_000 : 30_000);
-        function finish(ok: boolean) {
+        const timeout = setTimeout(
+          () => finish(undefined),
+          action === "download" ? 300_000 : 30_000,
+        );
+        function finish(ok: boolean | undefined) {
           waiting.delete(id);
           clearTimeout(timeout);
-          resolve(ok);
+          if (ok === undefined && action === "download")
+            reject(new Error("Desktop download outcome unknown"));
+          else resolve(ok === true);
         }
         waiting.set(id, finish);
         if (
@@ -122,7 +127,7 @@ export function desktopTransport() {
       owner = undefined;
       evidence.close();
       process.off("message", receive);
-      for (const finish of waiting.values()) finish(false);
+      for (const finish of waiting.values()) finish(undefined);
     },
   };
   return transport;

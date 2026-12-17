@@ -12,10 +12,11 @@ const Lease = Schema.Struct({
 });
 const Decision = Schema.Struct({
   kind: Schema.String,
-  job_id: Schema.String,
+  job_id: Schema.optional(Schema.String),
   lease: Schema.optional(Lease),
   attempt: Schema.optional(Schema.Int),
   due_at_ms: Schema.optional(Schema.Int),
+  receipt_id: Schema.optional(Schema.String),
 });
 const decode = Schema.decodeUnknownSync(
   Schema.Struct({
@@ -27,7 +28,18 @@ const decode = Schema.decodeUnknownSync(
   }),
 );
 export type DeliveryOutcome = "deferred" | "delivered" | "transient_failure" | "permanent_failure";
-export type DeliveryHandler = (job: Job, valid: () => Promise<boolean>) => Promise<DeliveryOutcome>;
+export type DeliveryReconciliation =
+  | { kind: "resume" }
+  | { kind: "applied"; receiptId: string }
+  | { kind: "absent"; priorOwnerStopped: boolean }
+  | { kind: "uncertain" };
+export type DeliveryHandler = ((
+  job: Job,
+  valid: () => Promise<boolean>,
+) => Promise<DeliveryOutcome>) & {
+  /** Required before an expired lease can run again. Receipts must name this job's stable operation ID. */
+  reconcile?: (job: Job, valid: () => Promise<boolean>) => Promise<DeliveryReconciliation>;
+};
 
 export function createDispatcher(
   sql: SqlClient,
@@ -138,8 +150,61 @@ export function createDispatcher(
           ).length === 1;
         const handler = handlers[job.kind];
         if (!handler || !(await valid())) return;
-        // A reclaimed effect is never automatically repeated. The handler must
-        // reconcile its stable operation id with the destination first.
+        const reclaimed = job.state === "leased";
+        let receiptId = job.id;
+        let reconciledOutcome: DeliveryOutcome | undefined;
+        if (reclaimed) {
+          const evidence = handler.reconcile
+            ? await handler.reconcile(job, valid)
+            : { kind: "missing" as const };
+          if (!(await valid())) return;
+          const receipt = {
+            kind:
+              evidence.kind === "absent"
+                ? "proven_absent"
+                : evidence.kind === "applied"
+                  ? "applied"
+                  : evidence.kind,
+            operation_id: job.id,
+            ...(evidence.kind === "applied" ? { receipt_id: evidence.receiptId } : {}),
+            ...(evidence.kind === "absent"
+              ? {
+                  previous_generation: job.generation ?? 0,
+                  previous_owner_stopped: evidence.priorOwnerStopped,
+                }
+              : {}),
+          };
+          const recoveryResponse = decode(
+            await request({
+              version: 1,
+              command: {
+                operation: "reconcile_effect",
+                operation_id: job.id,
+                previous_generation: job.generation ?? 0,
+                receipt,
+              },
+            }),
+          ).output;
+          const recovery = recoveryResponse.decision;
+          if (recoveryResponse.result !== "reconcile_effect")
+            throw new Error("Invalid delivery recovery reply");
+          if (recovery?.kind === "complete" && recovery.receipt_id === job.id) {
+            receiptId = recovery.receipt_id;
+            reconciledOutcome = "delivered";
+          } else if (
+            !(recovery?.kind === "resume" && evidence.kind === "resume") &&
+            !(
+              recovery?.kind === "execute" &&
+              evidence.kind === "absent" &&
+              evidence.priorOwnerStopped
+            )
+          ) {
+            await run(sql`UPDATE delivery_jobs SET state='parked',lease=NULL,expires=NULL,generation=${job.generation}
+              WHERE owner=${owner} AND id=${job.id} AND state='leased' AND lease=${lease.token}
+                AND generation=${generation} AND expires>${clock()} AND ${fence}`);
+            continue;
+          }
+        }
         const renew = setInterval(() => {
           if (stopped || renewalFailed || renewalInFlight) return;
           const now = clock();
@@ -171,7 +236,7 @@ export function createDispatcher(
         }, 20_000);
         let outcome: DeliveryOutcome;
         try {
-          outcome = await handler(job, valid);
+          outcome = reconciledOutcome ?? (await handler(job, valid));
         } finally {
           clearInterval(renew);
           await renewalInFlight;
@@ -198,7 +263,7 @@ export function createDispatcher(
                 now_ms: clock(),
                 outcome:
                   outcome === "delivered"
-                    ? { kind: outcome, receipt_id: job.id }
+                    ? { kind: outcome, receipt_id: receiptId }
                     : outcome === "permanent_failure"
                       ? { kind: outcome, reason: "blocked" }
                       : { kind: outcome, retry_after_ms: null },
@@ -206,11 +271,16 @@ export function createDispatcher(
             },
           }),
         ).output.decision;
-        if (!ack || ack.job_id !== job.id || !["retry", "complete", "park"].includes(ack.kind))
+        if (
+          !ack ||
+          ack.job_id !== job.id ||
+          !["retry", "complete", "park"].includes(ack.kind) ||
+          (ack.kind === "complete" && ack.receipt_id !== receiptId)
+        )
           throw new Error("Invalid delivery acknowledgment");
         const state = ack.kind === "retry" ? "ready" : ack.kind === "park" ? "parked" : "complete";
         await run(
-          sql`UPDATE delivery_jobs SET state=${state},due=${ack.due_at_ms ?? clock()},receipt=${state === "complete" ? job.id : null},lease=NULL WHERE owner=${owner} AND id=${job.id} AND lease=${lease.token} AND generation=${generation} AND expires>${clock()} AND EXISTS(SELECT 1 FROM delivery_dispatchers WHERE owner=${owner} AND holder=${holder} AND generation=${generation} AND expires>${clock()})`,
+          sql`UPDATE delivery_jobs SET state=${state},due=${ack.due_at_ms ?? clock()},receipt=${state === "complete" ? receiptId : null},lease=NULL WHERE owner=${owner} AND id=${job.id} AND lease=${lease.token} AND generation=${generation} AND expires>${clock()} AND EXISTS(SELECT 1 FROM delivery_dispatchers WHERE owner=${owner} AND holder=${holder} AND generation=${generation} AND expires>${clock()})`,
         );
       }
     } finally {

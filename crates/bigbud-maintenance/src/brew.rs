@@ -12,10 +12,31 @@ use crate::brew::discovery::{
 };
 use crate::protocol::{Candidate, InstallationProof, InstallerKind};
 use metadata::{Formula, parse_formula};
-use runner::{Runner, SystemRunner};
+use runner::{RunFailure, Runner, SystemRunner};
 
 const SOURCE: &str = "homebrew/core";
 const CHANNEL: &str = "stable";
+
+#[derive(Debug, Eq, PartialEq)]
+pub(crate) enum ExecutionFailure {
+    Rejected(&'static str),
+    Uncertain(&'static str),
+}
+
+impl From<&'static str> for ExecutionFailure {
+    fn from(reason: &'static str) -> Self {
+        Self::Rejected(reason)
+    }
+}
+
+impl From<RunFailure> for ExecutionFailure {
+    fn from(failure: RunFailure) -> Self {
+        match failure {
+            RunFailure::NotStarted(reason) => Self::Rejected(reason),
+            RunFailure::OutcomeUncertain(reason) => Self::Uncertain(reason),
+        }
+    }
+}
 
 /// Resolve a strictly bounded, stable candidate from the original Homebrew install.
 pub fn check(proof: &InstallationProof) -> Result<Option<Candidate>, &'static str> {
@@ -23,7 +44,10 @@ pub fn check(proof: &InstallationProof) -> Result<Option<Candidate>, &'static st
 }
 
 /// Upgrade only an exact candidate after a fresh one-formula dry-run, then verify receipts.
-pub fn upgrade(proof: &InstallationProof, candidate: &Candidate) -> Result<String, &'static str> {
+pub fn upgrade(
+    proof: &InstallationProof,
+    candidate: &Candidate,
+) -> Result<String, ExecutionFailure> {
     upgrade_with(proof, candidate, &SystemRunner)
 }
 
@@ -47,12 +71,12 @@ fn upgrade_with<R: Runner>(
     proof: &InstallationProof,
     candidate: &Candidate,
     runner: &R,
-) -> Result<String, &'static str> {
+) -> Result<String, ExecutionFailure> {
     let (manager, formula) = validated_formula(proof, runner)?;
     let expected = make_candidate(&formula);
     if candidate != &expected || candidate.pinned || !candidate.compatible {
         return Err(
-            "candidate is stale, pinned, incompatible, or does not match Homebrew metadata",
+            "candidate is stale, pinned, incompatible, or does not match Homebrew metadata".into(),
         );
     }
     let installed = proof
@@ -60,19 +84,29 @@ fn upgrade_with<R: Runner>(
         .as_deref()
         .ok_or("installed version is missing")?;
     if metadata::compare_versions(&formula.version, installed)? != std::cmp::Ordering::Greater {
-        return Err("Homebrew candidate is not newer than the selected installation");
+        return Err("Homebrew candidate is not newer than the selected installation".into());
     }
+    let lock = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&manager)
+        .map_err(|_| "Homebrew manager lock could not be opened")?;
+    lock.try_lock()
+        .map_err(|_| "another Homebrew operation holds the manager lock")?;
     dry_run_exact(runner, &manager, &formula)?;
 
-    runner.run(&manager, &["upgrade", "--formula", &formula.name])?;
+    runner.write(&manager, &["upgrade", "--formula", &formula.name])?;
 
-    let fresh = discover_homebrew_formula(&proof_input(proof)?)?;
+    let fresh =
+        discover_homebrew_formula(&proof_input(proof)?).map_err(ExecutionFailure::Uncertain)?;
     if fresh.observed_version.as_deref() != Some(candidate.version.as_str())
         || fresh.package_id != proof.package_id
         || fresh.manager_identity != proof.manager_identity
         || fresh.source.as_deref() != Some(SOURCE)
     {
-        return Err("Homebrew upgrade completed but the selected formula could not be verified");
+        return Err(ExecutionFailure::Uncertain(
+            "Homebrew upgrade completed but the selected formula could not be verified",
+        ));
     }
     Ok(format!("Updated {} to {}", formula.name, candidate.version))
 }

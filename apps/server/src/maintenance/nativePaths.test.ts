@@ -5,7 +5,11 @@ import { createHash } from "node:crypto";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { resolveMaintenanceBinary, verifyPackagedMaintenanceBinary } from "./nativePaths.ts";
+import {
+  resolveMaintenanceBinary,
+  standaloneServerWorkerAllowed,
+  verifyPackagedMaintenanceBinary,
+} from "./nativePaths.ts";
 
 const originalPackaged = process.env.BIGBUD_DESKTOP_PACKAGED;
 const originalPath = process.env.PATH;
@@ -30,6 +34,11 @@ afterEach(async () => {
 });
 
 describe("resolveMaintenanceBinary", () => {
+  it("keeps standalone mutation authority disabled while allowing the delivery worker", () => {
+    expect(standaloneServerWorkerAllowed("bigbud-delivery")).toBe(true);
+    expect(standaloneServerWorkerAllowed("bigbud-maintenance")).toBe(false);
+  });
+
   it("returns null for a missing packaged sidecar without searching PATH", async () => {
     const pathDirectory = await temporaryDirectory();
     const fakePathBinary = join(pathDirectory, "bigbud-maintenance");
@@ -50,12 +59,20 @@ describe("resolveMaintenanceBinary", () => {
       JSON.stringify({
         schemaVersion: 1,
         binary: "bigbud-maintenance",
-        targetTriple: "x86_64-apple-darwin",
+        targetTriple: process.arch === "arm64" ? "aarch64-apple-darwin" : "x86_64-apple-darwin",
         sizeBytes: bytes.length,
         sha256: createHash("sha256").update(bytes).digest("hex"),
       }),
     );
     await expect(verifyPackagedMaintenanceBinary(binary, "darwin")).resolves.toBe(true);
+    await expect(
+      verifyPackagedMaintenanceBinary(
+        binary,
+        "darwin",
+        undefined,
+        process.arch === "arm64" ? "x64" : "arm64",
+      ),
+    ).resolves.toBe(false);
     await writeFile(binary, "code-signed bytes differ from staged bytes");
     const verifySignature = vi.fn(async () => true);
     await expect(verifyPackagedMaintenanceBinary(binary, "darwin", verifySignature)).resolves.toBe(
@@ -71,8 +88,8 @@ describe("resolveMaintenanceBinary", () => {
     await writeFile(join(project, "target", "debug", "bigbud-delivery"), "untrusted");
     process.env.BIGBUD_DESKTOP_PACKAGED = "0";
 
-    await expect(resolveMaintenanceBinary("bigbud-delivery")).resolves.not.toBe(
-      join(project, "target", "debug", "bigbud-delivery"),
-    );
+    const resolved = await resolveMaintenanceBinary("bigbud-delivery");
+    expect(resolved).not.toBe(join(project, "target", "debug", "bigbud-delivery"));
+    expect(resolved?.includes("/dist/delivery/bin/") ?? false).toBe(false);
   });
 });

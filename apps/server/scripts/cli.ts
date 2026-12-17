@@ -29,6 +29,7 @@ import {
   stageHostServerWorkspaceAgent,
   stageReleasedServerWorkspaceAgents,
 } from "./workspaceAgent.ts";
+import { stageHostServerMaintenanceWorkers } from "./maintenanceWorkers.ts";
 
 // Keep the Node-run build CLI independent from the contracts source barrel.
 const APP_SERVER_NAME = "bigbud server";
@@ -202,8 +203,13 @@ const buildCmd = Command.make(
         try: () => stageHostServerSshOwner(repoRoot, serverDir),
         catch: (cause) => new CliError({ message: "Failed to stage the native SSH owner.", cause }),
       });
+      yield* Effect.try({
+        try: () => stageHostServerMaintenanceWorkers(repoRoot, serverDir),
+        catch: (cause) =>
+          new CliError({ message: "Failed to stage native maintenance workers.", cause }),
+      });
       yield* Effect.log(
-        "[cli] Bundled the native workspace watcher, organisation supervisor and SSH owner",
+        "[cli] Bundled native workspace, organisation, SSH and maintenance helpers",
       );
     }),
 ).pipe(Command.withDescription("Build the server package (tsdown + bundle web client)."));

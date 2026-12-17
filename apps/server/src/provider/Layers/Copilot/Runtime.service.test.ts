@@ -5,7 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CopilotRuntimeState } from "@bigbud/contracts/server/copilotRuntime";
 import type { installCopilotRuntime } from "./Runtime.install.ts";
 import { copilotRuntimeRequest } from "./Runtime.service.ts";
-import { readRuntimeState, writeRuntimeState } from "@bigbud/shared/copilotRuntime.storage";
+import { startCopilotJob } from "./Runtime.jobs.ts";
+import {
+  acquireCopilotLease,
+  readRuntimeState,
+  writeRuntimeState,
+} from "@bigbud/shared/copilotRuntime.storage";
 
 const control = vi.hoisted(() => ({
   source: "missing" as CopilotRuntimeState["source"],
@@ -137,6 +142,93 @@ describe("server-owned Copilot runtime lifecycle", () => {
     });
     expect((await status(root)).job?.error).toContain("interrupted");
     expect(control.install).toHaveBeenCalledTimes(1);
+  });
+  it("checks repair admission before creating the runtime journal", async () => {
+    const root = await storage();
+    const authorize = vi.fn(async () => false);
+    expect(
+      await startCopilotJob(root, false, {
+        authorize,
+        writesStopped: () => false,
+      }),
+    ).toBe(false);
+    expect(authorize).toHaveBeenCalledOnce();
+    expect(await readRuntimeState(root, ".job.json")).toBeUndefined();
+    expect(control.install).not.toHaveBeenCalled();
+
+    expect(
+      await startCopilotJob(root, false, {
+        authorize: async () => true,
+        writesStopped: () => true,
+      }),
+    ).toBe(false);
+    expect(await readRuntimeState(root, ".job.json")).toBeUndefined();
+  });
+  it("checks an active runtime job under the admission lock", async () => {
+    const root = await storage();
+    let finish: (() => void) | undefined;
+    control.install.mockImplementation(async () => {
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      return result;
+    });
+    expect(
+      await startCopilotJob(root, false, {
+        authorize: async () => true,
+        writesStopped: () => false,
+      }),
+    ).toBe(true);
+    const authorize = vi.fn(async () => true);
+    expect(
+      await startCopilotJob(root, false, {
+        authorize,
+        writesStopped: () => false,
+      }),
+    ).toBe(false);
+    expect(authorize).toHaveBeenCalledOnce();
+    expect(control.install).toHaveBeenCalledOnce();
+    finish?.();
+    await finished(root, "installed");
+  });
+  it("defers managed admission while a Copilot client lease is active", async () => {
+    const root = await storage();
+    const release = await acquireCopilotLease(root);
+    try {
+      expect(
+        await startCopilotJob(root, false, {
+          authorize: async () => true,
+          writesStopped: () => false,
+        }),
+      ).toBe(false);
+      expect(await readRuntimeState(root, ".job.json")).toBeUndefined();
+      expect(control.install).not.toHaveBeenCalled();
+    } finally {
+      await release();
+    }
+  });
+  it("binds a fresh retry only to the current failed installation", async () => {
+    const root = await storage();
+    control.install.mockRejectedValueOnce(new Error("checksum mismatch"));
+    await copilotRuntimeRequest({ action: "install" }, ENABLED, root);
+    await finished(root, "error");
+    const originalId = (await status(root)).job!.id;
+    const bind = vi.fn(async (_id: string) => {});
+    const admission = {
+      authorize: async () => true,
+      writesStopped: () => false,
+      retry: { originalId, bind },
+    };
+    expect(
+      await startCopilotJob(root, false, { ...admission, retry: { originalId: "stale", bind } }),
+    ).toBe(false);
+    expect(bind).not.toHaveBeenCalled();
+    expect(await startCopilotJob(root, false, admission)).toBe(true);
+    await finished(root, "installed");
+    const retryId = (await status(root)).job!.id;
+    expect(retryId).not.toBe(originalId);
+    expect(bind).toHaveBeenCalledWith(retryId);
+    expect(control.install).toHaveBeenCalledTimes(2);
   });
   it("intentional uninstall never re-enables onboarding", async () => {
     const root = await storage();

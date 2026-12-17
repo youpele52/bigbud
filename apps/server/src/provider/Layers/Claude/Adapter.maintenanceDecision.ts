@@ -103,6 +103,7 @@ export function makeClaudeMaintenanceDecision(input: {
           plugins: [],
           skills: [],
           persistSession: false,
+          enableFileCheckpointing: false,
           maxTurns: 1,
           permissionMode: "dontAsk",
           outputFormat: { type: "json_schema", schema: decisionSchema },

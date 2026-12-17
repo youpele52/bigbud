@@ -1,3 +1,5 @@
+import "~/index.css";
+import { ToastProvider } from "../ui/toast";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -42,7 +44,7 @@ const baseSnapshot: MaintenanceSnapshot = {
   history: [],
   notifications: [
     {
-      id: "notice-1",
+      id: "notice-1:start",
       installationId: "install-1",
       timestamp: 1,
       type: "error",
@@ -55,25 +57,18 @@ const baseSnapshot: MaintenanceSnapshot = {
   timeZone: "UTC",
 };
 
-function ToastOutput() {
-  const { toasts } = Toast.useToastManager();
-  return (
-    <output data-testid="maintenance-toast">
-      {toasts.map((toast) => (
-        <span key={toast.id}>{toast.title}</span>
-      ))}
-    </output>
-  );
-}
-
-function mount() {
+function mount(renderToasts = true) {
   const root = createRootRoute({
-    component: () => (
-      <Toast.Provider toastManager={toastManager} timeout={0}>
-        <MaintenanceCoordinator />
-        <ToastOutput />
-      </Toast.Provider>
-    ),
+    component: () =>
+      renderToasts ? (
+        <ToastProvider>
+          <MaintenanceCoordinator />
+        </ToastProvider>
+      ) : (
+        <Toast.Provider toastManager={toastManager} timeout={0}>
+          <MaintenanceCoordinator />
+        </Toast.Provider>
+      ),
   });
   const router = createRouter({
     routeTree: root,
@@ -123,23 +118,24 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  toastManager.close();
   delete window.desktopBridge;
   publishMaintenanceSnapshot(null);
   vi.restoreAllMocks();
-  document.body.innerHTML = "";
 });
 
 describe("maintenance notifications", () => {
   it("presents the incident before offering Resolve now or Never mind", async () => {
+    await page.viewport(332, 720);
     await mount();
     await expect.element(page.getByRole("alert")).toHaveTextContent("OpenCode could not update");
     await expect.element(page.getByRole("button", { name: "Never mind" })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Resolve now" })).toBeVisible();
-    expect(maintenance.mock.calls.map(([input]) => input.action)).toEqual(
-      expect.arrayContaining(["snapshot", "present", "ack"]),
-    );
+    await expect
+      .poll(() => maintenance.mock.calls.map(([input]) => input.action))
+      .toEqual(expect.arrayContaining(["snapshot", "present", "ack"]));
     expect(toastManager.add).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "error", title: "Update failed" }),
+      expect.objectContaining({ type: "error", timeout: 0 }),
     );
 
     const presentCall = maintenance.mock.calls.findIndex(([input]) => input.action === "present");
@@ -152,6 +148,39 @@ describe("maintenance notifications", () => {
     expect(toastManager.add).toHaveBeenCalledWith(
       expect.objectContaining({ type: "info", title: "Repair started" }),
     );
+  });
+
+  it("leaves a queued notice unseen when the renderer never mounts the toast", async () => {
+    const view = await mount(false);
+    await expect.poll(() => toastManager.add).toHaveBeenCalled();
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    expect(maintenance).not.toHaveBeenCalledWith({ action: "ack", eventId: "notice-1:start" });
+    await view.unmount();
+  });
+
+  it("retries presentation when the server does not confirm the first origin binding", async () => {
+    let presentations = 0;
+    maintenance.mockImplementation(async (input: { action: string }) => {
+      if (input.action === "present") {
+        presentations += 1;
+        if (presentations > 1) {
+          state = {
+            ...state,
+            incidents: [{ ...incident, state: "presented" }],
+          };
+        }
+      } else if (input.action === "ack") {
+        state = { ...state, notifications: [] };
+      }
+      return state;
+    });
+
+    await mount();
+
+    await expect.element(page.getByRole("alert")).toBeVisible();
+    expect(presentations).toBe(2);
   });
 
   it("dismisses only through the explicit Never mind action", async () => {

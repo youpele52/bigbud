@@ -1,3 +1,5 @@
+import { inventoryProbe, applyOwnership } from "./ownership.ts";
+import type { sourceChecks } from "./checks.ts";
 import { intervalPending } from "./policy.ts";
 import { realpath } from "node:fs/promises";
 import { join } from "node:path";
@@ -31,7 +33,7 @@ const result = Schema.decodeUnknownSync(
 );
 const proofSchema = Schema.Struct({
   observed_version: Schema.String,
-  source: Schema.String,
+  source: Schema.NullOr(Schema.String),
   manager_identity: Schema.String,
   package_id: Schema.String,
   evidence_digest: Schema.String,
@@ -39,7 +41,13 @@ const proofSchema = Schema.Struct({
   ownership_proof: Schema.String,
 });
 const candidateSchema = Schema.Struct({
-  candidates: Schema.Array(Schema.Struct({ version: Schema.String, digest: Schema.String })),
+  candidates: Schema.Array(
+    Schema.Struct({
+      version: Schema.String,
+      digest: Schema.String,
+      pinned: Schema.optional(Schema.Boolean),
+    }),
+  ),
 });
 const call = async (owner: Owner, action: string, input: unknown) =>
   result(await owner.request({ protocol_version: 1, owner_generation: 1, action, input })).outcome;
@@ -49,6 +57,8 @@ async function registryMetadata(url: string) {
     signal: AbortSignal.timeout(6000),
     credentials: "omit",
   });
+  if (response.status === 429 || response.status >= 500)
+    throw new Error("Temporary registry failure");
   if (!response.ok || !response.body) return null;
   const reader = response.body.getReader();
   const parts: Uint8Array[] = [];
@@ -67,9 +77,13 @@ async function registryMetadata(url: string) {
   return Buffer.concat(parts).toString("utf8");
 }
 async function discover(owner: Owner, id: string, path: string) {
+  const canonical = await realpath(path);
   const formula = formulae.get(id);
+  const tool = formula?.[0] ?? packages.get(id)?.[0];
+  const secondary = tool ? inventoryProbe(canonical, path, tool) : undefined;
+  if (secondary !== undefined)
+    return secondary ? call(owner, "inspect_ownership", secondary) : null;
   if (formula) {
-    const canonical = await realpath(path);
     const prefix = ["/opt/homebrew", "/usr/local", "/home/linuxbrew/.linuxbrew"].find((root) =>
       canonical.startsWith(`${root}/Cellar/${formula[1]}/`),
     );
@@ -93,7 +107,6 @@ async function discover(owner: Owner, id: string, path: string) {
   }
   const cask = casks.get(id);
   if (cask) {
-    const canonical = await realpath(path).catch(() => null);
     for (const prefix of ["/opt/homebrew", "/usr/local"]) {
       if (!canonical?.startsWith(`${prefix}/Caskroom/`)) continue;
       const token = canonical.slice(prefix.length + "/Caskroom/".length).split("/")[0];
@@ -141,7 +154,12 @@ export async function verifyExternal(owner: Owner, row: Installation, expected: 
   );
 }
 
-export async function checkExternal(owner: Owner, row: Installation, manual: boolean) {
+export async function checkExternal(
+  owner: Owner,
+  row: Installation,
+  manual: boolean,
+  checks?: ReturnType<typeof sourceChecks>,
+) {
   const p = row.program;
   if (
     !p.path ||
@@ -150,6 +168,7 @@ export async function checkExternal(owner: Owner, row: Installation, manual: boo
   )
     return;
   const discovered = await discover(owner, p.id, p.path).catch(() => null);
+  if (discovered?.kind === "ownership_record") return applyOwnership(row, discovered.data);
   if (discovered?.kind !== "installation_discovered" || !Schema.is(proofSchema)(discovered.data))
     return;
   const proof = discovered.data;
@@ -159,10 +178,29 @@ export async function checkExternal(owner: Owner, row: Installation, manual: boo
   if (!npm && !cask && !formulae.has(p.id)) return;
   const advisory = cask || !!npm;
   if (npm && proof.package_id !== npm[1]) return;
+  const noLock =
+    npm && proof.source === null && proof.ownership_proof === "npm_global_install_unknown_v1";
+  if (
+    npm &&
+    !noLock &&
+    (proof.source !== "https://registry.npmjs.org/" ||
+      proof.ownership_proof !== "npm_global_install_lock_v1")
+  ) {
+    p.reason = "The global package record is inconsistent. Check its original installer.";
+    p.status = "Ownership unverified";
+    return;
+  }
+  if (!npm && !proof.source) return;
   row.evidence = installationFingerprint(p.id, p.path, proof);
   if (advisory)
     row.evidence = fingerprint(row.evidence, proof.evidence_digest, proof.observed_version);
-  p.installer = cask ? `Homebrew cask (${proof.package_id})` : npm ? "Global npm" : "Homebrew";
+  p.installer = noLock
+    ? "Global package (unverified)"
+    : cask
+      ? `Homebrew cask (${proof.package_id})`
+      : npm
+        ? "Global npm"
+        : "Homebrew";
   p.installed = proof.observed_version;
   p.reason = "Only verified, isolated upgrades can run automatically.";
   const saved = await Effect.runPromise(owner.policy.read);
@@ -172,9 +210,11 @@ export async function checkExternal(owner: Owner, row: Installation, manual: boo
   p.lastChecked = cached?.checked ?? null;
   if (advisory) {
     p.status = p.available ? "Update available" : "Check only";
-    p.reason = cask
-      ? "Check only. Update this exact cask through Homebrew."
-      : "Global npm updates are check only. Use the original installer to update.";
+    p.reason = noLock
+      ? "Public npm release information only. The original source is unverified; automatic updates are disabled."
+      : cask
+        ? "Check only. Update this exact cask through Homebrew."
+        : "Global npm updates are check only. Use the original installer to update.";
   } else if (formulae.has(p.id)) {
     delete row.external;
     p.canUpdate = false;
@@ -192,13 +232,26 @@ export async function checkExternal(owner: Owner, row: Installation, manual: boo
     return;
   if (!manual && !saved.policy.checks) return;
 
+  const cooldown = await checks?.pending(row);
+  if (!manual && cooldown && cooldown.due > Date.now()) {
+    p.nextCheck = cooldown.due;
+    p.status = "Check postponed";
+    return;
+  }
   const url = cask
     ? `https://formulae.brew.sh/api/cask/${proof.package_id}.json`
     : npm?.[1]
       ? `https://registry.npmjs.org/${npm[1].replace("/", "%2F")}/latest`
       : null;
-  const metadata = url ? await registryMetadata(url).catch(() => null) : null;
-  const unavailable = () => {
+  let transient = false;
+  const metadata = url
+    ? await registryMetadata(url).catch(() => {
+        transient = true;
+        return null;
+      })
+    : null;
+  const unavailable = async () => {
+    if (checks) p.nextCheck = await checks.postpone(row, saved.policy, transient);
     p.status = "Check unavailable";
     p.reason = p.available
       ? "Could not refresh. Showing the last verified offer."
@@ -209,6 +262,7 @@ export async function checkExternal(owner: Owner, row: Installation, manual: boo
   if (reply.kind !== "versions" || !Schema.is(candidateSchema)(reply.data)) {
     return unavailable();
   }
+  if (cooldown) await checks?.clear(row);
   const candidate = reply.data.candidates[0];
   p.lastChecked = Date.now();
   if (!candidate) {
@@ -218,7 +272,11 @@ export async function checkExternal(owner: Owner, row: Installation, manual: boo
   if (candidate) {
     p.available = candidate.version;
     p.status = "Update available";
-    if (formulae.has(p.id) && !advisory) {
+    if (candidate.pinned) {
+      p.status = "Pinned";
+      p.reason = "The original installer has pinned this version.";
+      p.canToggle = false;
+    } else if (formulae.has(p.id) && !advisory) {
       row.external = { proof, candidate };
       p.canToggle = true;
       p.canUpdate = true;
@@ -259,6 +317,15 @@ export async function upgradeExternal(
         grant_generation: 1,
       },
     });
+    if (outcome.kind === "execution_rejected") {
+      owner.external.delete(row.program.id);
+      row.program.canUpdate = false;
+      row.program.status = "Recheck required";
+      row.program.reason =
+        "The installer could not confirm an isolated upgrade. Check again before retrying.";
+      delete row.external;
+      return "rejected";
+    }
     if (outcome.kind !== "installed" || !(await verifyExternal(owner, row, plan.candidate.version)))
       return "uncertain";
     await Effect.runPromise(owner.policy.checkedOffer(row.program.id, row.evidence, null));

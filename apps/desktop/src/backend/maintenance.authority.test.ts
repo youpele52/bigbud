@@ -50,7 +50,7 @@ it("rejects delayed presentation after focus or route changes and retires the no
     { action: "present", incidentId: "incident", threadId: "a" },
     async (nonce) => {
       saved = nonce;
-      expect(authority.confirm(nonce)).toBe(true);
+
       sender.isFocused.mockReturnValue(false);
       expect(authority.confirm(nonce)).toBe(false);
       sender.isFocused.mockReturnValue(true);
@@ -61,4 +61,21 @@ it("rejects delayed presentation after focus or route changes and retires the no
   );
   sender.getURL.mockReturnValue("chat-a");
   expect(authority.confirm(saved)).toBe(false);
+});
+
+it("limits a focused repair decision to one confirmation within its lifetime", async () => {
+  let now = 0;
+  const authority = maintenanceAuthority(() => now);
+  const sender = windowFor(4);
+  const input = { action: "resolve" as const, incidentId: "failure" };
+  await authority.request(sender, input, async (nonce) => {
+    expect(authority.confirm(nonce)).toBe(true);
+    expect(authority.confirm(nonce)).toBe(false);
+    return snapshot;
+  });
+  await authority.request(sender, input, async (nonce) => {
+    now = 6000;
+    expect(authority.confirm(nonce)).toBe(false);
+    return snapshot;
+  });
 });

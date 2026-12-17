@@ -38,12 +38,23 @@ export function makeRemoteAgentAdmissionPreparation(input: {
     let result: RemoteAgentAdmissionPreparation = {};
     await input.runPreparation(`${target}\u0000${control.root}`, async () => {
       let state = await control.registry.read();
+      const priorAdmission = state.admissions.find((entry) => entry.id === requestId);
       if (
-        state.admissions.some((entry) => entry.id === requestId) ||
-        state.admissionRetirements?.some((entry) => entry.id === requestId)
+        state.admissionRetirements?.some((entry) => entry.id === requestId) ||
+        (priorAdmission &&
+          (priorAdmission.phase === "ready" || priorAdmission.buildId !== state.pending))
       )
         return;
-      if (input.manual) {
+      if (input.manual && priorAdmission) {
+        if (exactBuildId && exactBuildId !== priorAdmission.buildId) return;
+        result = await input.discover(target, control, {
+          refreshSource: false,
+          forceRetry: false,
+          inspectOnly: true,
+          exactBuildId: priorAdmission.buildId,
+        });
+        state = await control.registry.read();
+      } else if (input.manual) {
         try {
           result = await input.discover(target, control, {
             refreshSource: true,

@@ -20,7 +20,7 @@ import {
 type WorkerName = "bigbud-maintenance" | "bigbud-delivery";
 export type NativeRequest = (input: Record<string, unknown>) => Promise<unknown>;
 const capabilities: Record<WorkerName, WorkerCapability> = {
-  "bigbud-delivery": { name: "delivery.v1", major: 1, minor: 0 },
+  "bigbud-delivery": { name: "delivery.v1", major: 1, minor: 1 },
   "bigbud-maintenance": { name: "maintenance.v1", major: 1, minor: 0 },
 };
 
@@ -111,7 +111,9 @@ export function nativeWorker(name: WorkerName, resolve = resolveMaintenanceBinar
               frame.maxMessageBytes !== WORKER_MAX_FRAME_BYTES ||
               !frame.capabilities.some(
                 (item) =>
-                  item.name === capabilities[name].name && item.major === 1 && item.minor >= 0,
+                  item.name === capabilities[name].name &&
+                  item.major === capabilities[name].major &&
+                  item.minor >= capabilities[name].minor,
               )
             )
               return disconnect(proc);
@@ -202,7 +204,7 @@ export function nativeWorker(name: WorkerName, resolve = resolveMaintenanceBinar
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(
         () => disconnect(proc),
-        input.action === "execute" ? 180_000 : 15_000,
+        input.action === "execute" ? 180_000 : input.action === "candidate" ? 100_000 : 15_000,
       );
       requests.set(id, {
         resolve: (value) => {

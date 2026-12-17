@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { mkdirSync, lstatSync } from "node:fs";
+import { chmodSync, closeSync, lstatSync, mkdirSync, openSync } from "node:fs";
 import { join } from "node:path";
 import type { MaintenanceObservation } from "@bigbud/contracts/server/maintenance.transport.ts";
 import type { DesktopUpdateState } from "@bigbud/contracts/server/ipc.desktop.ts";
@@ -16,9 +16,25 @@ export function updateOutbox(
   const filename = join(directory, "pending.sqlite");
   const database = () => {
     mkdirSync(directory, { recursive: true, mode: 0o700 });
-    if (!lstatSync(directory).isDirectory()) throw new Error("Invalid update outbox");
-    const file = lstatSync(filename, { throwIfNoEntry: false });
-    if (file && !file.isFile()) throw new Error("Invalid update spool");
+    const directoryStat = lstatSync(directory);
+    if (!directoryStat.isDirectory() || directoryStat.isSymbolicLink())
+      throw new Error("Invalid update outbox");
+    if (process.platform !== "win32") chmodSync(directory, 0o700);
+    let file = lstatSync(filename, { throwIfNoEntry: false });
+    if (file && (!file.isFile() || file.isSymbolicLink())) throw new Error("Invalid update spool");
+    if (process.platform !== "win32") {
+      if (!file) {
+        try {
+          closeSync(openSync(filename, "wx", 0o600));
+        } catch (error) {
+          file = lstatSync(filename, { throwIfNoEntry: false });
+          if (!file) throw error;
+        }
+      }
+      file = lstatSync(filename);
+      if (!file.isFile() || file.isSymbolicLink()) throw new Error("Invalid update spool");
+      chmodSync(filename, 0o600);
+    }
     const db = new DatabaseSync(filename);
     db.exec("CREATE TABLE IF NOT EXISTS pending(id TEXT PRIMARY KEY, message TEXT NOT NULL)");
     return db;
@@ -101,14 +117,15 @@ export function downloadObserver(outbox: ReturnType<typeof updateOutbox>, online
       ].includes(code);
     const effective = phase === "failed" && transient ? "offline" : phase;
     const item: MaintenanceObservation = {
-      id: effective === "start" ? `${id}:start` : id,
+      id: effective === "start" ? `${id}:start` : effective === "offline" ? `${id}:offline` : id,
       phase: effective,
       version,
       code,
       timestamp: Date.now(),
     };
-    outbox.capture(item);
     if (phase !== "start") id = null;
+    outbox.capture(item);
     void outbox.flush().catch(() => console.warn("Desktop update notice delivery deferred."));
+    return item;
   };
 }

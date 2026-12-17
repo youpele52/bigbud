@@ -31,6 +31,19 @@ function packagedBinaryPath(
   return join(serverDir, directory, "bin", binaryFileName(name, platform));
 }
 
+function standaloneBinaryPath(
+  serverDir: string,
+  name: MaintenanceBinaryName,
+  platform: NodeJS.Platform,
+): string {
+  const directory = name === "bigbud-maintenance" ? "maintenance" : "delivery";
+  return join(serverDir, "dist", directory, "bin", binaryFileName(name, platform));
+}
+
+export function standaloneServerWorkerAllowed(name: MaintenanceBinaryName): boolean {
+  return name === "bigbud-delivery";
+}
+
 async function isExecutableFile(path: string, platform: NodeJS.Platform): Promise<boolean> {
   try {
     const stat = await lstat(path);
@@ -40,6 +53,18 @@ async function isExecutableFile(path: string, platform: NodeJS.Platform): Promis
   } catch {
     return false;
   }
+}
+
+function expectedTargetTriple(platform: NativePlatform, arch: string): string | null {
+  const triples: Record<NativePlatform, Record<string, string>> = {
+    darwin: { arm64: "aarch64-apple-darwin", x64: "x86_64-apple-darwin" },
+    linux: {
+      arm64: "aarch64-unknown-linux-gnu",
+      x64: "x86_64-unknown-linux-gnu",
+    },
+    win32: { arm64: "aarch64-pc-windows-msvc", x64: "x86_64-pc-windows-msvc" },
+  };
+  return triples[platform][arch] ?? null;
 }
 
 function verifyPlatformSignature(path: string, platform: NativePlatform): Promise<boolean> {
@@ -92,6 +117,7 @@ export async function verifyPackagedMaintenanceBinary(
     path: string,
     platform: NativePlatform,
   ) => boolean | Promise<boolean> = verifyPlatformSignature,
+  arch: string = process.arch,
 ): Promise<boolean> {
   try {
     const manifestPath = join(dirname(binaryPath), "artifact-manifest.json");
@@ -109,7 +135,7 @@ export async function verifyPackagedMaintenanceBinary(
     if (
       manifest.schemaVersion !== 1 ||
       manifest.binary !== basename(binaryPath) ||
-      typeof manifest.targetTriple !== "string" ||
+      manifest.targetTriple !== expectedTargetTriple(platform as NativePlatform, arch) ||
       !Number.isSafeInteger(manifest.sizeBytes) ||
       (manifest.sizeBytes as number) <= 0 ||
       typeof manifest.sha256 !== "string" ||
@@ -135,6 +161,7 @@ export async function resolveMaintenanceBinary(
 ): Promise<string | null> {
   const platform = process.platform;
   const fileName = binaryFileName(name, platform);
+  const moduleDirectory = dirname(fileURLToPath(import.meta.url));
   const serverDir = serverDirectory(import.meta.url);
   if (process.env.BIGBUD_DESKTOP_PACKAGED === "1") {
     const packagedPath = packagedBinaryPath(serverDir, name, platform);
@@ -143,6 +170,19 @@ export async function resolveMaintenanceBinary(
       (await verifyPackagedMaintenanceBinary(packagedPath, platform as NativePlatform))
     ) {
       return packagedPath;
+    }
+    return null;
+  }
+
+  if (basename(moduleDirectory) === "dist") {
+    // The standalone npm package can dispatch durable delivery work, but never run the installer.
+    if (!standaloneServerWorkerAllowed(name)) return null;
+    const distributionPath = standaloneBinaryPath(serverDir, name, platform);
+    if (
+      (await isExecutableFile(distributionPath, platform)) &&
+      (await verifyPackagedMaintenanceBinary(distributionPath, platform as NativePlatform))
+    ) {
+      return distributionPath;
     }
     return null;
   }

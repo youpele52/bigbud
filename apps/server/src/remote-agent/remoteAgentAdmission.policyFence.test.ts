@@ -38,9 +38,24 @@ it("rechecks candidate authorization after a fenced policy revocation", async ()
   authorized = false;
   releasePolicy();
 
-  const result = await admission;
-  expect(result.state.current).toBe(before.current);
-  expect(result.state.admissions.find((entry) => entry.id === "fenced-revocation")?.buildId).toBe(
-    before.current,
+  await expect(admission).rejects.toMatchObject({ code: "ADMISSION_RETIRED" });
+  const revoked = await f.control.registry.read();
+  expect(revoked.current).toBe(before.current);
+  expect(revoked.pending).toBe(before.pending);
+  expect(revoked.admissions).not.toContainEqual(
+    expect.objectContaining({ id: "fenced-revocation" }),
   );
+  expect(revoked.admissionRetirements).toContainEqual(
+    expect.objectContaining({
+      id: "fenced-revocation",
+      buildId: before.pending,
+      outcome: "rejected",
+      failureCode: "UPDATE_AUTHORIZATION_REVOKED",
+    }),
+  );
+  expect(f.connect.mock.calls.map(([, runtime]) => runtime.generation)).toEqual(["g3"]);
+
+  const fresh = await f.admission.fresh("fenced-revocation", "stable-after-revocation");
+  expect(fresh.state.current).toBe(before.current);
+  expect(f.connect.mock.calls.at(-1)?.[1].generation).toBe("g2");
 });

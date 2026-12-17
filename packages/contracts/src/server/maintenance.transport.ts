@@ -7,6 +7,7 @@ export type DesktopFacts = {
   battery: boolean;
   online: boolean;
   metered: boolean | null;
+  lastDownload?: MaintenanceObservation | undefined;
   policyGeneration?: string | undefined;
 };
 export type MaintenanceObservation = {

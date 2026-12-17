@@ -41,8 +41,10 @@ export function maintenanceEvents(sql: SqlClient, bridge?: MaintenanceEvidenceBr
   const consume = Effect.fn("maintenance.consume")(function* () {
     sub ??= yield* store.subscribe(topic, "desktop-notices");
     const current = sub;
-    const rows = yield* store.resume(current);
-    for (const row of rows) {
+    const page = yield* store.replay(current);
+    // These are non-reconstructible notices. Never advance through a missing receipt via snapshot.
+    if (page.kind === "gap") return false;
+    for (const row of page.entries) {
       const event = JSON.parse(row.payload) as MaintenanceNotice;
       yield* store.accept(
         current,
@@ -50,6 +52,7 @@ export function maintenanceEvents(sql: SqlClient, bridge?: MaintenanceEvidenceBr
         sql`INSERT OR IGNORE INTO maintenance_notifications(id,payload,created) VALUES(${row.id},${row.payload},${event.timestamp})`,
       );
     }
+    return true;
   });
   const snapshot = Effect.fn("maintenance.history")(function* () {
     const history = yield* sql<{
@@ -68,7 +71,7 @@ export function maintenanceEvents(sql: SqlClient, bridge?: MaintenanceEvidenceBr
     if (archive) {
       const closed = yield* sql<{
         id: string;
-      }>`SELECT id FROM maintenance_incidents WHERE state IN ('dismissed','cancelled','resolved','blocked') AND evidence IS NOT NULL ORDER BY created LIMIT 8`;
+      }>`SELECT id FROM maintenance_incidents WHERE (state IN ('dismissed','cancelled','resolved') OR (state='blocked' AND child IS NOT NULL)) AND evidence IS NOT NULL ORDER BY created LIMIT 8`;
       for (const row of closed) {
         if (yield* Effect.promise(() => archive.close(row.id).catch(() => false)))
           yield* sql`UPDATE maintenance_incidents SET evidence=NULL WHERE id=${row.id} AND state IN ('dismissed','cancelled','resolved','blocked')`;
@@ -84,7 +87,7 @@ export function maintenanceEvents(sql: SqlClient, bridge?: MaintenanceEvidenceBr
     sql.withTransaction(
       Effect.gen(function* () {
         yield* sql`DELETE FROM maintenance_notifications WHERE seen=1 AND created<${now - 86400000}`;
-        yield* sql`UPDATE maintenance_incidents SET evidence=NULL,state=CASE WHEN state IN ('new','presented','repairing','waiting') THEN 'blocked' ELSE state END,detail='This repair request expired.' WHERE expires<=${now} AND (evidence IS NOT NULL OR state IN ('new','presented','repairing','waiting'))`;
+        yield* sql`UPDATE maintenance_incidents SET evidence=NULL,state=CASE WHEN state IN ('new','presented','repairing','waiting') AND NOT EXISTS (SELECT 1 FROM maintenance_repair_jobs j WHERE j.incident_id=maintenance_incidents.id AND j.report_id IS NOT NULL) THEN 'blocked' ELSE state END,detail='This repair request expired.' WHERE expires<=${now} AND (evidence IS NOT NULL OR state IN ('new','presented','repairing','waiting'))`;
         yield* sql`DELETE FROM maintenance_incidents WHERE state IN ('cancelled','resolved','dismissed') AND (expires<${now} OR id IN (SELECT id FROM maintenance_incidents WHERE state IN ('cancelled','resolved','dismissed') ORDER BY created DESC LIMIT -1 OFFSET 100))`;
         yield* sql`DELETE FROM delivery_events WHERE owner=${maintenanceOwner} AND topic=${topic} AND position<=(SELECT min(position) FROM delivery_cursors WHERE owner=${maintenanceOwner} AND topic=${topic}) AND position<=(SELECT max(position)-100 FROM delivery_events WHERE owner=${maintenanceOwner} AND topic=${topic}) AND created<${now - 30 * 86400000}`;
       }),
