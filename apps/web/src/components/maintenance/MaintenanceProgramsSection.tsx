@@ -165,6 +165,15 @@ function ProgramRow({
       ) : null}
       {installed && program.canCheck ? (
         <>
+          <Button
+            size="xs"
+            variant="outline"
+            aria-label={`Check now for ${program.name}`}
+            disabled={busy}
+            onClick={() => void act("checkProgram")}
+          >
+            {pending === "checkProgram" ? "Checking…" : "Check now"}
+          </Button>
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             Auto-check
             <Switch
@@ -175,15 +184,6 @@ function ProgramRow({
               onCheckedChange={(enabled) => void act("toggleChecks", enabled)}
             />
           </label>
-          <Button
-            size="xs"
-            variant="outline"
-            aria-label={`Check now for ${program.name}`}
-            disabled={busy}
-            onClick={() => void act("checkProgram")}
-          >
-            {pending === "checkProgram" ? "Checking…" : "Check now"}
-          </Button>
         </>
       ) : null}
       {installed && program.canCancel ? (
