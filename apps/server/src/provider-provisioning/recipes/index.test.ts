@@ -31,6 +31,12 @@ describe("recipes_cover_selectable_kinds", () => {
     expect(resolveProviderRecipe("opencode")).toBeUndefined();
     expect(resolveProviderRecipe("toString")).toBeUndefined();
   });
+
+  it("provisions only the active OpenCode client package", () => {
+    expect(PROVIDER_RECIPES.opencodeV2.components[0]).toMatchObject({
+      packages: ["@opencode/client"],
+    });
+  });
 });
 
 describe("recipe shape validation", () => {

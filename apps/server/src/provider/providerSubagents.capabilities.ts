@@ -46,22 +46,6 @@ export interface ProviderSubagentCapability {
   readonly stop?: boolean;
 }
 
-const OPENCODE_V1_CHILDREN: ProviderSubagentCapability = {
-  support: "native",
-  fields: [
-    "status",
-    "subject",
-    "model",
-    "metrics",
-    "recentSteps",
-    "lastToolName",
-    "progressSummary",
-  ],
-  evidence:
-    "@opencode-ai/sdk child sessions: session.children, session.created/updated parentID, child messages (modelID, providerID, tokens, cost) and tool parts.",
-  tests: ["provider/Layers/Opencode/Adapter.stream.children.fields.test.ts"],
-};
-
 const CLAUDE_CODE_SUBAGENTS: ProviderSubagentCapability = {
   support: "native",
   fields: [
@@ -81,7 +65,7 @@ const CLAUDE_CODE_SUBAGENTS: ProviderSubagentCapability = {
     "endedAt",
   ],
   evidence:
-    "@anthropic-ai/claude-agent-sdk 0.3.310: task_* system messages, background_tasks_changed, subagent frames (agent_id), Agent tool input and AgentOutput, AgentInfo.model.",
+    "@anthropic-ai/claude-agent-sdk 0.3.352: task_* system messages, background_tasks_changed, subagent frames (agent_id), Agent tool input and AgentOutput, AgentInfo.model.",
   tests: [
     "provider/Layers/Claude/Adapter.stream.subagents.replay.test.ts",
     "provider/Layers/Claude/Adapter.stream.subagents.test.ts",
@@ -152,7 +136,13 @@ export const PROVIDER_SUBAGENT_CAPABILITIES: {
       "Devin CLI via ACP: the same session/update kinds as every ACP agent and no extension methods. No subagent or child-session data.",
     tests: [],
   },
-  opencode: OPENCODE_V1_CHILDREN,
+  opencode: {
+    support: "none",
+    fields: [],
+    evidence:
+      "Legacy OpenCode execution was removed; historical sessions retain transcript rendering only.",
+    tests: [],
+  },
   opencodeV2: {
     support: "gated",
     fields: [],

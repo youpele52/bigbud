@@ -39,10 +39,10 @@ it("refreshes native account metadata without credential reads, preserves native
           expect(initial).toMatchObject({
             status: "warning",
             auth: { status: "unknown" },
-            runtimeUpdateRecommended: "2.1.4",
+            runtimeUpdateRecommended: "2.6.4",
           });
           expect(initial.message).toBe(
-            `Connected to your native OpenCode service. ${opencodeUpdateAdvice("2.0.24", "2.1.4")}`,
+            `Connected to your native OpenCode service. ${opencodeUpdateAdvice("2.0.24", "2.6.4")}`,
           );
           expect(initial.models.length).toBeGreaterThan(0);
           expect(initial.models.every((model) => model.availability === "available")).toBe(true);
@@ -159,9 +159,9 @@ it("keeps the update advice when an outdated service has no native models", asyn
         } as unknown as typeof ServerSettingsService.Service),
       ),
     );
-    expect(snapshot).toMatchObject({ status: "warning", runtimeUpdateRecommended: "2.1.4" });
+    expect(snapshot).toMatchObject({ status: "warning", runtimeUpdateRecommended: "2.6.4" });
     expect(snapshot.message).toBe(
-      `No native models are available. Connect a provider in OpenCode; bigbud detects account changes automatically. ${opencodeUpdateAdvice("2.0.28", "2.1.4")}`,
+      `No native models are available. Connect a provider in OpenCode; bigbud detects account changes automatically. ${opencodeUpdateAdvice("2.0.28", "2.6.4")}`,
     );
   });
 });

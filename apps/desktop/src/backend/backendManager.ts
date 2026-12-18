@@ -19,7 +19,6 @@ import {
   resolveBackendNodeExecutable,
   resolvePackagedBundledAgentsDir,
   resolvePackagedBundledSkillsDir,
-  resolvePackagedOpencodeBinaryDir,
   resolvePackagedWorkspaceAgentBinary,
   resolvePackagedSshOwnerBinary,
   resolvePackagedDesktopSupervisorBinary,
@@ -175,7 +174,6 @@ export async function startBackend(): Promise<void> {
   }
   const backendLogSink = _deps.getBackendLogSink();
   const captureBackendLogs = backendLogSink !== null;
-  const packagedOpencodeBinDir = resolvePackagedOpencodeBinaryDir();
   const packagedBundledSkillsDir = resolvePackagedBundledSkillsDir();
   const packagedBundledAgentsDir = resolvePackagedBundledAgentsDir();
   const packagedWorkspaceAgentBinary = resolvePackagedWorkspaceAgentBinary();
@@ -198,7 +196,6 @@ export async function startBackend(): Promise<void> {
           packagedDesktopSupervisorBinary ??
           (!app.isPackaged ? `${_deps.rootDir}/target/debug/bigbud-desktop-supervisor` : null),
         env: buildBackendChildEnvironment({
-          packagedOpencodeBinDir,
           packagedBundledSkillsDir,
           packagedBundledAgentsDir,
           packagedWorkspaceAgentBinary,

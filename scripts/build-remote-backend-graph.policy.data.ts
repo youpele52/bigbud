@@ -69,29 +69,34 @@ export const BACKEND_GRAPH_LOADER_POLICY_DATA = {
     ),
     loader(
       "@anthropic-ai/claude-agent-sdk/sdk.mjs",
-      "8cb5013c0823caafa5d5682462f03a6e0f84c8ceed8afd9f9fc36d470a60e618",
-      "Claude agent SDK: ajv schema-validator codegen, a globalThis probe, and a native CLI lookup used only without pathToClaudeCodeExecutable (absent here, typed error).",
+      "7f71cd41058c3eed37538ba4edba03bad6b8bb3d1ad0ece7af4d288ba032a9ad",
+      "Claude Agent SDK 0.3.352: AJV validator codegen, an empty JIT probe, and a native CLI lookup used only without pathToClaudeCodeExecutable (absent here, typed error).",
     ),
     // Pi closure, reached through the reviewed Pi CLI root and its rpc-entry export.
     loader(
-      `${pi}/chunks/chunk-4GGCU36O.js`,
-      "375a2f235e159c680f0b44eb4135ed1dc79cf3f51bff3fe0b2cba29ed1be5029",
-      "Pi lazy node-only module import helper (TypeScript extension rewrite); used for user extensions and built-ins.",
+      `${pi}/chunks/chunk-GY4LWJZJ.js`,
+      "b3e7b4571c2654e0a464f1375658443fc4c9a8836664e2640d8b2b69ff335b10",
+      "Pi provider authentication reads node:fs/promises and node:os through its lazy Node import.",
     ),
     loader(
-      `${pi}/chunks/chunk-UKVNB6C4.js`,
-      "2c7346b9cc489160ffc9bf59e36b4016ff28ca1005eb818f2bad5370f1a08941",
-      "Pi lazy dynamic import helper for node:fs/os/path in its browser-safe AI layer.",
+      `${pi}/chunks/chunk-INODY4DR.js`,
+      "43ad5faac32a69008fb0dce842f6fce14e2cca7f80328e5bcdc317e1130cb73c",
+      "Pi browser-safe AI layer imports node:fs, node:os and node:path by constant specifier.",
     ),
     loader(
-      `${pi}/chunks/chunk-T726RZZU.js`,
-      "b09f9387bb838ee733d15a63d1af07876e0932381c2a9b7d42f74f22cd4d2947",
-      "pi-tui native platform helper lookup (clipboard/X11); target addon listed below, failures are caught.",
+      `${pi}/chunks/chunk-WBFRACXY.js`,
+      "81a5e6342cff34822101d6457a5e0cead792d636b2f29c68da3723cb47a82c52",
+      "Pi TUI clipboard/X11 platform helper selection; target addon listed below, failures caught.",
     ),
     loader(
-      `${pi}/chunks/chunk-MM3LKT73.js`,
-      "aa4c8b091657bda611f6fd58343561fa44cda1070ae4cd5dbd09ffe1d9a34aab",
-      "Pi provider SDK lazy imports and workspace-or-package entry resolution for its code-mode runtime.",
+      `${pi}/chunks/chunk-NNJPE6BD.js`,
+      "6e954cae913fb5ef90ad978795aefb2e77bb974fe21d16ebad6441c01bf9e3c4",
+      "Pi Bedrock and OAuth loaders use module-relative URLs for fixed provider modules.",
+    ),
+    loader(
+      `${pi}/chunks/chunk-A6IMDCBN.js`,
+      "2175d4ef778df5a818e2a7a6a167f53d594c4d704a1b38a0589bee58a5f5abe6",
+      "Pi extension resolver chooses fixed workspace entries or Pi agent, TUI and AI package exports.",
     ),
     loader(
       `${pi}/chunks/jiti-loader-GL4HJFAD.js`,

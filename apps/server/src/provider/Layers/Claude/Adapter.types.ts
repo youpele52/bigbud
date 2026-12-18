@@ -78,6 +78,7 @@ export interface ClaudeTurnState {
   readonly assistantTextBlocks: Map<number, AssistantTextBlockState>;
   readonly assistantTextBlockOrder: Array<AssistantTextBlockState>;
   readonly capturedProposedPlanKeys: Set<string>;
+  lastAssistantAborted?: boolean;
   nextSyntheticAssistantBlockIndex: number;
 }
 

@@ -120,22 +120,20 @@ it("checked_in_vendored_licenses_verify", async () => {
   );
   const byKey = new Map(vendored.packages.map((pkg) => [`${pkg.name}@${pkg.version}`, pkg]));
   for (const key of [
-    "@opencode/client@2.1.4",
-    "@opencode-ai/sdk@1.17.13",
+    "@opencode/client@2.6.4",
     "@xterm/headless@6.1.0-beta.304",
     "@xterm/addon-serialize@0.15.0-beta.301",
     "@github/copilot-sdk@1.0.28",
     "@github/copilot-sdk-linux-arm64@1.0.28",
     "@github/copilot-sdk-linux-x64@1.0.28",
-    ...["agent-core", "ai", "codemode", "coding-agent", "telemetry", "tui"].map(
-      (name) => `@earendil-works/pi-${name}@1.4.0`,
+    ...["agent-core", "ai", "codemode", "coding-agent", "mcp", "schema", "telemetry", "tui"].map(
+      (name) => `@earendil-works/pi-${name}@1.10.0`,
     ),
     "@koromix/koffi-linux-arm64@3.2.1",
     "@koromix/koffi-linux-x64@3.2.1",
-    "@aws-sdk/credential-provider-http@3.972.86",
-    "@aws-sdk/credential-provider-login@3.972.92",
-    "@aws-sdk/nested-clients@3.998.3",
-    "standardwebhooks@1.3.0",
+    "@aws-sdk/credential-provider-http@3.973.2",
+    "@aws-sdk/credential-provider-login@3.973.2",
+    "@aws-sdk/nested-clients@3.998.10",
   ])
     expect(byKey.get(key)?.status, key).toBe("vendored");
   for (const key of ["data-uri-to-buffer@4.0.1", "proxy-agent-negotiate@1.1.0"])

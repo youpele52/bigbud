@@ -163,6 +163,9 @@ export function makeTaskSystemHandler(deps: {
           status: workerRestart ? "stopped" : task.status,
           result_summary: task.summary,
           ...(workerRestart ? { terminal_reason: "worker restarted" } : {}),
+          ...(task.reason === "unfinished_at_resume"
+            ? { terminal_reason: "unfinished at resume" }
+            : {}),
           ...(task.runId ? { run_id: task.runId } : {}),
           ...(task.ambient !== undefined ? { ambient: task.ambient } : {}),
           ...(task.usage ? { usage: task.usage, metrics: metrics(task.usage) } : {}),

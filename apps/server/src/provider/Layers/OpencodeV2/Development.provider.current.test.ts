@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 // Release qualification evidence is not a readiness gate: a supported or newer service is ready.
-it.each(["2.1.4", "2.2.0"])(
+it.each(["2.6.4", "2.7.0"])(
   "reports a shared %s runtime as ready with no update notice",
   async (version) => {
     await withV2RuntimeFixture(async ({ runtime, http, directory }) => {

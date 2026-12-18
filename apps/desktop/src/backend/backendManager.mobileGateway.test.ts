@@ -48,7 +48,6 @@ vi.mock("../env/pathResolver", () => ({
   resolveBackendNodeExecutable: () => "/node",
   resolvePackagedBundledAgentsDir: () => null,
   resolvePackagedBundledSkillsDir: () => null,
-  resolvePackagedOpencodeBinaryDir: () => null,
   resolvePackagedWorkspaceAgentBinary: () => null,
   resolvePackagedDesktopSupervisorBinary: () => null,
   resolvePackagedSshOwnerBinary: () => null,

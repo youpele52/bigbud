@@ -6,9 +6,9 @@ import {
   type UsageCredential,
 } from "./providerUsageLimits.http.ts";
 import { buildServerProvider } from "./providerSnapshot.ts";
-import { normalizeOpencodeGoUsageLimits } from "./Layers/Opencode/Provider.usageLimits.normalize.ts";
+import { normalizeCursorUsageLimits } from "./Layers/Cursor/Provider.usageLimits.normalize.ts";
 
-const quota = { usage: { rolling: { percent: 25 } } };
+const quota = { individualUsage: { plan: { totalPercentUsed: 25 } } };
 const signal = () => new AbortController().signal;
 
 function fixture() {
@@ -18,10 +18,10 @@ function fixture() {
   };
   const request = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(quota)));
   const read = makeHttpUsageLimitsReader({
-    source: "opencode-go-api",
-    url: "https://opencode.ai/zen/go/v1/usage",
+    source: "cursor-dashboard",
+    url: "https://cursor.com/api/usage",
     loadCredential: async () => credential,
-    normalize: normalizeOpencodeGoUsageLimits,
+    normalize: normalizeCursorUsageLimits,
     fetch: request,
     timeoutMs: 10,
   });
@@ -78,7 +78,7 @@ describe("bounded optional usage reads", () => {
     const { request, read, setCredential } = fixture();
     await read(signal());
     request.mockResolvedValueOnce(
-      new Response(JSON.stringify({ usage: { rolling: { percent: 70 } } })),
+      new Response(JSON.stringify({ individualUsage: { plan: { totalPercentUsed: 70 } } })),
     );
     expect((await read(signal(), true)).windows[0]?.utilization).toBe(70);
     request.mockRejectedValue(new Error("private"));

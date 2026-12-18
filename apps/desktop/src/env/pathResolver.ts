@@ -8,7 +8,6 @@ import { BIGBUD_LINUX_EXECUTABLE_NAME } from "@bigbud/shared/platform";
 
 import {
   resolvePackagedBackendLauncherPlan,
-  resolvePackagedOpencodeBinaryPlan,
   resolvePackagedWorkspaceAgentPlan,
   resolvePackagedDesktopSupervisorPlan,
   resolvePackagedSshOwnerPlan,
@@ -206,13 +205,6 @@ export function resolveBackendNodeExecutable(backendLauncherPath: string): strin
     `${executableName} Helper`,
   );
   return FS.existsSync(helperPath) ? helperPath : backendLauncherPath;
-}
-
-export function resolvePackagedOpencodeBinaryDir(): string | null {
-  if (!app.isPackaged) return null;
-
-  const plan = resolvePackagedOpencodeBinaryPlan(process.platform, process.resourcesPath);
-  return FS.existsSync(plan.binaryPath) ? plan.binDir : null;
 }
 
 export function resolvePackagedWorkspaceAgentBinary(): string | null {

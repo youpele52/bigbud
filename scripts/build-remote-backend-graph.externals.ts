@@ -22,9 +22,8 @@ export const NODE_RUNTIME_PINS: Readonly<
 export const nodeRuntimeUrl = (target: BackendGraphTarget) =>
   `https://nodejs.org/dist/v${NODE_RUNTIME_VERSION}/${NODE_RUNTIME_PINS[target].name}.tar.xz`;
 /** Packages whose npm install scripts are skipped. Each was reviewed as unnecessary with
- * prebuilt payloads: koffi uses the @koromix platform package; @google/genai and protobufjs
- * scripts are postinstall notices or optional codegen. A new script-bearing package fails. */
-export const REVIEWED_SKIPPED_INSTALL_SCRIPTS = ["@google/genai", "koffi", "protobufjs"] as const;
+ * prebuilt payloads: koffi uses the @koromix platform package; protobufjs skips optional codegen. A new script-bearing package fails. */
+export const REVIEWED_SKIPPED_INSTALL_SCRIPTS = ["koffi", "protobufjs"] as const;
 
 export const npmArch = (target: BackendGraphTarget) =>
   target.startsWith("aarch64") ? "arm64" : "x64";

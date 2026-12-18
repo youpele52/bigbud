@@ -84,11 +84,20 @@ const configureTurn = Effect.fn("configureClaudeTurn")(function* (
         ? (context.basePermissionMode ?? "default")
         : undefined;
   if (requestedPermissionMode && context.effectivePermissionMode !== requestedPermissionMode) {
-    yield* Effect.tryPromise({
+    context.effectivePermissionMode = undefined;
+    const response = yield* Effect.tryPromise({
       try: () => context.query.setPermissionMode(requestedPermissionMode),
       catch: (cause) => toRequestError(input.threadId, "turn/setPermissionMode", cause),
     });
-    context.effectivePermissionMode = requestedPermissionMode;
+    context.effectivePermissionMode = response?.mode;
+    if (!response?.mode) {
+      return yield* refusal(
+        "Claude did not confirm the permission mode. Update Claude Code before retrying. The prompt was not sent.",
+      );
+    }
+    if (response.mode !== requestedPermissionMode) {
+      return yield* refusal("Claude applied a different permission mode. The prompt was not sent.");
+    }
   }
 
   return modelSelection?.model;

@@ -61,20 +61,6 @@ export interface AcpOrchestrationBridgeConfig {
   }>;
 }
 
-export interface OpencodeOrchestrationBridgeConfig {
-  readonly name: string;
-  readonly config: {
-    readonly type: "local";
-    readonly command: Array<string>;
-    readonly cwd?: string;
-    readonly environment: Readonly<Record<string, string>>;
-    readonly enabled: true;
-    readonly timeout: number;
-  };
-}
-
-export const OPENCODE_ORCHESTRATION_MCP_TOOL_TIMEOUT_MS = 10_000;
-
 function quoteTomlString(value: string): string {
   return JSON.stringify(value);
 }
@@ -180,24 +166,6 @@ export function buildClaudeOrchestrationBridgeConfig(
       `mcp__${bridge.serverName}__pin_thread`,
       `mcp__${bridge.serverName}__unpin_thread`,
     ],
-  };
-}
-
-export function buildOpencodeOrchestrationBridgeConfig(
-  bridge: Pick<ThreadOrchestrationBridge, "serverName" | "serverPath"> & {
-    readonly bridgeDir?: string;
-  },
-): OpencodeOrchestrationBridgeConfig {
-  return {
-    name: bridge.serverName,
-    config: {
-      type: "local",
-      command: [resolveNodeExecutable(), bridge.serverPath],
-      ...(bridge.bridgeDir ? { cwd: bridge.bridgeDir } : {}),
-      environment: { ...ELECTRON_NODE_RUNTIME_ENV },
-      enabled: true,
-      timeout: OPENCODE_ORCHESTRATION_MCP_TOOL_TIMEOUT_MS,
-    },
   };
 }
 

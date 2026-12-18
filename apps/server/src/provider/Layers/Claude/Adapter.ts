@@ -28,6 +28,7 @@ import {
 import { isLiveClaudeSession } from "./Adapter.sessionLookup.ts";
 import { makeStreamHandlers } from "./Adapter.stream.ts";
 import { makeBuildUserMessageEffect } from "./Adapter.session.message.ts";
+import { claudeMcpDelivery } from "./Adapter.mcpDelivery.ts";
 import { makeStartSession } from "./Adapter.session.ts";
 import { makeClaudeMaintenanceDecision } from "./Adapter.maintenanceDecision.ts";
 import { makeClaudeControlOperations } from "./Adapter.controls.ts";
@@ -69,6 +70,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
   });
 
   const startSession: ClaudeAdapterShape["startSession"] = makeStartSession({
+    ...(!options?.createQuery ? { probeMcpDelivery: claudeMcpDelivery } : {}),
     ...(options?.remoteWorkspaceReadinessProbe
       ? { remoteWorkspaceReadinessProbe: options.remoteWorkspaceReadinessProbe }
       : {}),

@@ -235,7 +235,7 @@ export const makeV2DevelopmentProvider = Effect.fn("makeV2DevelopmentProvider")(
               ? v2SharedDiscoveryFailure(phase, config.workspace, error)
               : remoteOwned
                 ? "V2 remote readiness failed. Check the OpenCode executable and configuration on this target. No local fallback was attempted."
-                : `V2 readiness failed. Check the executable, qualified private runtime ${OPENCODE_V2_CLIENT_VERSION}, and isolated profile. No fallback was attempted.`,
+                : `V2 readiness failed. Check the executable, isolated development runtime ${OPENCODE_V2_CLIENT_VERSION}, and isolated profile. No fallback was attempted.`,
           },
         }),
         ...(!application ? { developmentOnly: true } : {}),

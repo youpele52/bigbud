@@ -320,6 +320,7 @@ export const makeMessageSpecificHandlers = (deps: MessageSpecificHandlerDeps) =>
     }
 
     if (context.turnState) {
+      context.turnState.lastAssistantAborted = message.aborted === true;
       context.turnState.items.push(message.message);
       yield* blocks.backfillAssistantTextBlocksFromSnapshot(context, message);
     }

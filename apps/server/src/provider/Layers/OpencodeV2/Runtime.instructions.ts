@@ -1,10 +1,16 @@
 import { createHash } from "node:crypto";
 import type { InstructionEntryInfo } from "@opencode/client";
-import { buildOpencodeSystemPrompt } from "../Opencode/Adapter.session.turn.systemPrompt.ts";
 import type { V2RuntimeSession } from "./Runtime.types.ts";
 import type { V2RuntimeMutations } from "./Runtime.mutations.ts";
 import { v2Request } from "./Client.ts";
 import { V2_LOCAL_TOOL_LIMITATION } from "./Runtime.policy.ts";
+
+const BROWSER_SYSTEM_PROMPT =
+  "You have access to a Chromium browser in this environment. " +
+  "Use it when the task requires live web interaction, navigation, UI verification, login flows, repros, scraping, or screenshots. " +
+  "Prefer codebase inspection first when the task is local-only. " +
+  "Summarize what was verified, including URL and important observations. " +
+  "Avoid unnecessary browser use when terminal or file tools are sufficient.";
 
 const OWNED_KEYS = [
   "bigbud.preview.v1.access",
@@ -63,7 +69,7 @@ export function v2InstructionEntries(session: V2RuntimeSession): InstructionEntr
         ]
       : []),
     ...(session.resources?.orchestration && !session.sharedTransport
-      ? [{ key: OWNED_KEYS[2]!, value: buildOpencodeSystemPrompt() }]
+      ? [{ key: OWNED_KEYS[2]!, value: BROWSER_SYSTEM_PROMPT }]
       : []),
   ];
 }

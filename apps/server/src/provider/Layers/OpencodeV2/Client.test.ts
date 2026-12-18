@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { makeOwnedClient, v2Request } from "./Client.ts";
-import { assertDevelopmentVersion, validateOwnedEndpoint } from "./Compatibility.ts";
+import {
+  assertDevelopmentVersion,
+  OPENCODE_V2_CLIENT_VERSION,
+  validateOwnedEndpoint,
+} from "./Compatibility.ts";
 import { V2_DEVELOPMENT_RESPONSE_BYTES, V2ResponseSizeError } from "./Client.response.ts";
 import { V2HttpStatusError } from "./Client.errors.ts";
 
@@ -17,8 +21,8 @@ describe("pinned OpenCode v2 Promise boundary", () => {
     expect(() => validateOwnedEndpoint(url)).toThrow(),
   );
   it("rejects unknown CLI versions", () => {
-    expect(() => assertDevelopmentVersion("2.1.4")).not.toThrow();
-    for (const version of ["1.17.13", "2.0.26", "2.1.3", "2.1.4-preview", "opencode v2.1.4"])
+    expect(() => assertDevelopmentVersion(OPENCODE_V2_CLIENT_VERSION)).not.toThrow();
+    for (const version of ["1.17.13", "2.1.4", "2.6.3", "2.6.4-preview", "opencode v2.6.4"])
       expect(() => assertDevelopmentVersion(version)).toThrow();
   });
   it("authenticates only the owned endpoint and disables redirects", async () => {

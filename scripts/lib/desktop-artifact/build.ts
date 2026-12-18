@@ -25,7 +25,6 @@ import {
   pruneNonRuntimeTypeArtifacts,
   pruneSourceMaps,
   resolveElectronBuilderBinary,
-  stagePackagedOpencodeWindowsBinary,
 } from "./build.runtime.ts";
 import { stageBundledSkills } from "./bundledSkills.ts";
 import {
@@ -186,14 +185,6 @@ export const buildDesktopArtifact = Effect.fn("buildDesktopArtifact")(function* 
   yield* pruneSourceMaps(path.join(stageAppDir, "apps/desktop/dist-electron"), "desktop bundle");
   yield* pruneSourceMaps(path.join(stageServerDir, "dist"), "server bundle");
 
-  if (isWindowsBuildPlatform(options.platform)) {
-    yield* stagePackagedOpencodeWindowsBinary({
-      stageRoot,
-      stageServerDir,
-      arch: options.arch,
-      verbose: options.verbose,
-    });
-  }
   yield* stagePackagedCuaDriverRuntime({
     stageRoot,
     stageServerDir,

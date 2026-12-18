@@ -26,7 +26,6 @@ it("shares one fresh credential with the backend only after readiness and Serve 
   });
   const { buildBackendChildEnvironment } = await import("./backendEnv");
   const environment = buildBackendChildEnvironment({
-    packagedOpencodeBinDir: null,
     packagedBundledSkillsDir: null,
     packagedBundledAgentsDir: null,
     packagedWorkspaceAgentBinary: null,

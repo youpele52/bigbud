@@ -35,6 +35,66 @@ const approval = (id: string | number) => ({
 });
 
 describe("Codex native interaction identity", () => {
+  it("keeps a sandbox escalation approval separate from its initial item approval", async () => {
+    const { context, emitEvent, writeMessage } = harness();
+    const callbacks = { emitEvent, writeMessage };
+    handleServerRequest(
+      context,
+      {
+        id: 1,
+        method: "item/commandExecution/requestApproval",
+        params: {
+          threadId: "child",
+          turnId: "native-child-turn",
+          itemId: "item",
+          approvalId: null,
+        },
+      },
+      callbacks,
+    );
+    handleServerRequest(
+      context,
+      {
+        id: 2,
+        method: "item/commandExecution/requestApproval",
+        params: {
+          threadId: "child",
+          turnId: "native-child-turn",
+          itemId: "item",
+          approvalId: "sandbox-retry-callback",
+        },
+      },
+      callbacks,
+    );
+
+    const [initial, escalation] = [...context.pendingApprovals.values()];
+    expect(initial?.requestId).not.toBe(escalation?.requestId);
+    expect(context.pendingApprovals.size).toBe(2);
+    expect(emitEvent).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        kind: "request",
+        itemId: "item",
+        payload: expect.objectContaining({ approvalId: "sandbox-retry-callback" }),
+      }),
+    );
+    expect(writeMessage).not.toHaveBeenCalled();
+
+    await respondToRequest(context, escalation!.requestId, "accept", {
+      emitEvent,
+      writeMessage,
+      sendRequest: vi.fn(),
+      updateSession: vi.fn(),
+    });
+    expect(writeMessage).toHaveBeenLastCalledWith(
+      context,
+      { id: 2, result: { decision: "accept" } },
+      expect.anything(),
+    );
+    expect(context.pendingApprovals.has(initial!.requestId)).toBe(true);
+    expect(context.pendingApprovals.has(escalation!.requestId)).toBe(true);
+  });
+
   it("does not let an old parent completion settle a newer active turn", () => {
     const { context, emitEvent } = harness();
     context.session = {

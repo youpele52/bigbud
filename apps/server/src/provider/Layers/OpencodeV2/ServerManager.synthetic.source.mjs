@@ -40,7 +40,7 @@ export async function verifyV2SyntheticSource(binary, profile) {
       info.ctimeMs !== after.ctimeMs ||
       info.size !== source.length ||
       createHash("sha256").update(source).digest("hex") !==
-        "c8dc8a497b4f0fc76d0974d2eacde6be7df6a65a70a4ee0be734c6dbbdc5954e"
+        "24f176dd7716acc6f886f9a8c2383f119fb99c510830c58decddec11fd2b63be"
     )
       throw new Error("V2 synthetic fixture source changed; retail execution is not authorized.");
     return { executable: process.execPath, prefix: [binary] };

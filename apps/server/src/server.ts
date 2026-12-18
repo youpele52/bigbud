@@ -42,7 +42,6 @@ import { readProductionOwnerProfileFacts } from "./ssh/sshOwnerProductionProfile
 import { ServerLifecycleEventsLive } from "./startup/serverLifecycleEvents";
 import { withEngineTerminal } from "./server.engineTerminal.ts";
 import { ThreadToolsActivationLive } from "./provider/Layers/OpencodeV2/ThreadToolsActivation.ts";
-import { OpencodeServerManagerLive } from "./provider/Layers/Opencode/ServerManager";
 import { OrchestrationEngineLive } from "./orchestration/Layers/OrchestrationEngine";
 import { WorkspaceModeGateLive } from "./remote-backend/workspaceMode.gate.ts";
 import { ThreadCoordinationGrantsLive } from "./orchestration-tools/Layers/ThreadCoordinationGrants.ts";
@@ -206,8 +205,6 @@ const RuntimeDependenciesLive = ReactorLayerLive.pipe(
   ),
   Layer.provideMerge(WorkspaceLayerLive),
   Layer.provideMerge(ProjectFaviconResolverLive),
-  // Retained by the legacy OpenCode text-generation infrastructure.
-  Layer.provideMerge(OpencodeServerManagerLive),
   // Misc.
   Layer.provideMerge(ProfileAnalyticsLive),
   Layer.provideMerge(

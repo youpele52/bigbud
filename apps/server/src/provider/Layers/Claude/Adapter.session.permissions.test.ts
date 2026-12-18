@@ -1,6 +1,7 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { RuntimeMode } from "@bigbud/contracts";
 import { assert, describe, it } from "@effect/vitest";
+import { vi } from "vitest";
 import { Effect, Fiber, Random, Stream } from "effect";
 
 import { ClaudeAdapter } from "../../Services/Claude/Adapter.ts";
@@ -76,6 +77,36 @@ describe("ClaudeAdapter permission modes", () => {
           dangerousPermissionBypass: true,
         });
       }
+    }).pipe(
+      Effect.provideService(Random.Random, makeDeterministicRandomService()),
+      Effect.provide(harness.layer),
+    );
+  });
+
+  it.effect("refuses an effective mode mismatch before dispatch and rechecks on retry", () => {
+    const harness = makeHarness();
+    return Effect.gen(function* () {
+      const adapter = yield* ClaudeAdapter;
+      yield* adapter.startSession({
+        threadId: THREAD_ID,
+        provider: "claudeAgent",
+        runtimeMode: "full-access",
+      });
+      const setMode = vi
+        .spyOn(harness.query, "setPermissionMode")
+        .mockResolvedValueOnce({ mode: "bypassPermissions" })
+        .mockResolvedValueOnce(undefined);
+      const send = () =>
+        adapter.sendTurn({
+          threadId: THREAD_ID,
+          input: "plan only",
+          interactionMode: "plan",
+          attachments: [],
+        });
+      assert.isTrue(yield* Effect.isFailure(send()));
+      assert.isTrue(yield* Effect.isFailure(send()));
+      yield* send();
+      assert.equal(setMode.mock.calls.length, 3);
     }).pipe(
       Effect.provideService(Random.Random, makeDeterministicRandomService()),
       Effect.provide(harness.layer),

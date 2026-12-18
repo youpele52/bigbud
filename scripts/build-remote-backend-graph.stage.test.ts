@@ -53,11 +53,11 @@ it("stage_rejects_lifecycle_scripts", async () => {
   const manifest = JSON.parse(await readFile(join(externals, "package.json"), "utf8"));
   assertNoLifecycleScripts(manifest);
   expect(Object.values(manifest.dependencies as Record<string, string>)).toEqual(
-    expect.arrayContaining(["1.0.28", "1.4.0"]),
+    expect.arrayContaining(["1.0.28", "1.10.0"]),
   );
   const lock = JSON.parse(await readFile(join(externals, "package-lock.json"), "utf8"));
   expect(lock.lockfileVersion).toBe(3);
-  expect(auditSkippedInstallScripts(lock)).toEqual(["@google/genai", "koffi", "protobufjs"]);
+  expect(auditSkippedInstallScripts(lock)).toEqual(["koffi", "protobufjs"]);
   for (const [path, entry] of Object.entries(
     lock.packages as Record<string, { integrity?: string }>,
   ))

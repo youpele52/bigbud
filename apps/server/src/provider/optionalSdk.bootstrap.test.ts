@@ -27,6 +27,12 @@ vi.mock("@opencode/client", () => {
 vi.mock("@opencode/client/service", () => {
   throw new Error("absent: @opencode/client/service");
 });
+vi.mock("@opencode-ai/sdk/v2", () => {
+  throw new Error("absent: @opencode-ai/sdk/v2");
+});
+vi.mock("@opencode-ai/sdk", () => {
+  throw new Error("absent: @opencode-ai/sdk");
+});
 vi.mock("@earendil-works/pi-coding-agent", () => {
   throw new Error("absent: @earendil-works/pi-coding-agent");
 });

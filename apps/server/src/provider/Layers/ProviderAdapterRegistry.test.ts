@@ -8,7 +8,6 @@ import { ClaudeAdapter, ClaudeAdapterShape } from "../Services/Claude/Adapter.ts
 import type { CliProxyAdapterShape } from "../Services/CliProxy/Adapter.ts";
 import { CopilotAdapter, CopilotAdapterShape } from "../Services/Copilot/Adapter.ts";
 import { CodexAdapter, CodexAdapterShape } from "../Services/Codex/Adapter.ts";
-import { OpencodeAdapter, OpencodeAdapterShape } from "../Services/Opencode/Adapter.ts";
 import { PiAdapter, PiAdapterShape } from "../Services/Pi/Adapter.ts";
 import { CursorAdapter, CursorAdapterShape } from "../Services/Cursor/Adapter.ts";
 import { DevinAdapter, DevinAdapterShape } from "../Services/Devin/Adapter.ts";
@@ -66,24 +65,6 @@ const fakeCliProxyAdapter: CliProxyAdapterShape = {
 const fakeCopilotAdapter: CopilotAdapterShape = {
   provider: "copilot",
   capabilities: { sessionModelSwitch: "restart-session" },
-  startSession: vi.fn(),
-  sendTurn: vi.fn(),
-  interruptTurn: vi.fn(),
-  inspectActiveTurn,
-  respondToRequest: vi.fn(),
-  respondToUserInput: vi.fn(),
-  stopSession: vi.fn(),
-  listSessions: vi.fn(),
-  hasSession: vi.fn(),
-  readThread: vi.fn(),
-  rollbackThread: vi.fn(),
-  stopAll: vi.fn(),
-  streamEvents: Stream.empty,
-};
-
-const fakeOpencodeAdapter: OpencodeAdapterShape = {
-  provider: "opencode",
-  capabilities: { sessionModelSwitch: "in-session" },
   startSession: vi.fn(),
   sendTurn: vi.fn(),
   interruptTurn: vi.fn(),
@@ -163,7 +144,6 @@ const layer = it.layer(
         Layer.succeed(CodexAdapter, fakeCodexAdapter),
         Layer.succeed(ClaudeAdapter, fakeClaudeAdapter),
         Layer.succeed(CopilotAdapter, fakeCopilotAdapter),
-        Layer.succeed(OpencodeAdapter, fakeOpencodeAdapter),
         Layer.succeed(PiAdapter, fakePiAdapter),
         Layer.succeed(CursorAdapter, fakeCursorAdapter),
         Layer.succeed(DevinAdapter, fakeDevinAdapter),
@@ -224,7 +204,6 @@ const withoutCliProxyLayer = it.layer(
         Layer.succeed(CodexAdapter, fakeCodexAdapter),
         Layer.succeed(ClaudeAdapter, fakeClaudeAdapter),
         Layer.succeed(CopilotAdapter, fakeCopilotAdapter),
-        Layer.succeed(OpencodeAdapter, fakeOpencodeAdapter),
         Layer.succeed(PiAdapter, fakePiAdapter),
         Layer.succeed(CursorAdapter, fakeCursorAdapter),
         Layer.succeed(DevinAdapter, fakeDevinAdapter),

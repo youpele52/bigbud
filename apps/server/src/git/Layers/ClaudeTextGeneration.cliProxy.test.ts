@@ -6,7 +6,6 @@ import { expect, vi } from "vitest";
 import { DEFAULT_SERVER_SETTINGS } from "@bigbud/contracts/core/settings.ts";
 import { TextGenerationError } from "@bigbud/contracts/workspace/git.errors.ts";
 import { makeInternalTextGenerationRouter } from "./RoutingTextGeneration.ts";
-import type { OpencodeServerManager } from "../../provider/Services/Opencode/ServerManager.ts";
 import { ClaudeTextGenerationLive } from "./ClaudeTextGeneration.ts";
 import { TextGeneration } from "../Services/TextGeneration.ts";
 import { ServerSettingsService } from "../../ws/serverSettings.ts";
@@ -170,7 +169,6 @@ it.layer(TestLayer)("CLIProxy titles reuse structured Claude generation", (it) =
             codex: other,
             cursor: other,
             serverSettingsService: settings,
-            opencodeServerManager: {} as typeof OpencodeServerManager.Service,
           });
           const fence = vi.fn(() =>
             outcome === "rejected"

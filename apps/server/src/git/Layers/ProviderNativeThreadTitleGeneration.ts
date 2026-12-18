@@ -14,18 +14,12 @@ import { buildThreadElevatorSummaryPrompt } from "../Prompts.ts";
 import { sanitizeElevatorSummary, sanitizeThreadTitle } from "../Utils.ts";
 import { createLeasedCopilotClient } from "../../provider/Layers/Copilot/Runtime.client.ts";
 import { buildCopilotThreadTitlePrompt } from "./ProviderNativeThreadTitleGeneration.copilotPrompt.ts";
-import type { OpencodeServerManagerShape } from "../../provider/Services/Opencode/ServerManager.ts";
-import { extractTitleFromTextCandidate } from "./ProviderNativeThreadTitleGeneration.opencode.ts";
+import { extractTitleFromTextCandidate } from "./ProviderNativeThreadTitleGeneration.extract.ts";
 
 export { generatePiThreadTitleNative } from "./ProviderNativeThreadTitleGeneration.pi.ts";
-export {
-  generateOpencodeThreadTitleNative,
-  generateOpencodeThreadElevatorSummaryNative,
-} from "./ProviderNativeThreadTitleGeneration.opencodeRunner.ts";
 
 export interface NativeThreadTitleGenerationDeps {
   readonly serverSettingsService: ServerSettingsShape;
-  readonly opencodeServerManager: OpencodeServerManagerShape;
 }
 
 const denyAllPermissions = (): PermissionRequestResult => ({ kind: "reject" });

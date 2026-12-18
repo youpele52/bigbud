@@ -16,12 +16,9 @@ import { OpencodeV2TextGenerationLive } from "./OpencodeV2TextGeneration.ts";
 import {
   generateCopilotThreadElevatorSummaryNative,
   generateCopilotThreadTitleNative,
-  generateOpencodeThreadElevatorSummaryNative,
-  generateOpencodeThreadTitleNative,
   generatePiThreadTitleNative,
 } from "./ProviderNativeThreadTitleGeneration.ts";
 import { ServerSettingsService } from "../../ws/serverSettings.ts";
-import { OpencodeServerManager } from "../../provider/Services/Opencode/ServerManager.ts";
 import { runInternalTextGeneration } from "./InternalTextGenerationPolicy.ts";
 import { runMetadataGenerationAttempt } from "./MetadataTextGeneration.ts";
 import { sanitizeElevatorSummary } from "../Utils.ts";
@@ -55,10 +52,9 @@ export function makeInternalTextGenerationRouter(deps: {
   readonly cursor: TextGenerationShape;
   readonly opencodeV2?: TextGenerationShape;
   readonly serverSettingsService: typeof ServerSettingsService.Service;
-  readonly opencodeServerManager: typeof OpencodeServerManager.Service;
 }): TextGenerationShape {
-  const { codex, claude, cursor, serverSettingsService, opencodeServerManager } = deps;
-  const nativeDeps = { serverSettingsService, opencodeServerManager };
+  const { codex, claude, cursor, serverSettingsService } = deps;
+  const nativeDeps = { serverSettingsService };
 
   const route = (selection: ModelSelection) => {
     switch (selection.provider) {
@@ -242,11 +238,6 @@ export function makeInternalTextGenerationRouter(deps: {
               ...resolved,
               modelSelection: selection,
             });
-          case "opencode":
-            return generateOpencodeThreadTitleNative(nativeDeps, {
-              ...resolved,
-              modelSelection: selection,
-            });
           default:
             return unsupported("generateThreadTitle", selection);
         }
@@ -262,11 +253,6 @@ export function makeInternalTextGenerationRouter(deps: {
           return claude.generateThreadElevatorSummary(resolved);
         if (selection.provider === "copilot")
           return generateCopilotThreadElevatorSummaryNative(nativeDeps, {
-            ...resolved,
-            modelSelection: selection,
-          });
-        if (selection.provider === "opencode")
-          return generateOpencodeThreadElevatorSummaryNative(nativeDeps, {
             ...resolved,
             modelSelection: selection,
           });
@@ -292,7 +278,6 @@ const makeRoutingTextGeneration = Effect.gen(function* () {
     cursor: yield* CursorTextGen,
     opencodeV2: yield* OpencodeV2TextGen,
     serverSettingsService: yield* ServerSettingsService,
-    opencodeServerManager: yield* OpencodeServerManager,
   });
 });
 

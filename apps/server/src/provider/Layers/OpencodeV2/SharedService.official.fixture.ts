@@ -9,8 +9,14 @@ export interface V2OfficialFixture {
 }
 
 /** Load a fresh independent pinned upstream endpoint/ref closure; no production manifest is imported. */
-export function v2OfficialContract(version: "2.0.24" | "2.0.26" = "2.0.24"): V2OfficialFixture {
-  const lines = readFileSync(new URL("./SharedService.official.ndjson", import.meta.url), "utf8")
+export function v2OfficialContract(
+  version: "2.0.24" | "2.0.26" | "2.6.4" = "2.0.24",
+): V2OfficialFixture {
+  const file =
+    version === "2.6.4"
+      ? "./SharedService.official.2.6.4.ndjson"
+      : "./SharedService.official.ndjson";
+  const lines = readFileSync(new URL(file, import.meta.url), "utf8")
     .trim()
     .split("\n");
   const result: V2OfficialFixture = { openapi: "", paths: {}, components: { schemas: {} } };

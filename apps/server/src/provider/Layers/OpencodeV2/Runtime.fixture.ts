@@ -22,7 +22,7 @@ import { SqlitePersistenceMemory } from "../../../persistence/Layers/Sqlite.ts";
 import { makeOwnedClient } from "./Client.ts";
 import { OpencodeV2ServerManager } from "./ServerManager.ts";
 import { OpencodeV2Runtime } from "./Runtime.ts";
-import { FixtureEvents } from "./Test.fixtures.ts";
+import { FixtureEvents, fixtureEventSubscription } from "./Test.fixtures.ts";
 import type { V2IsolatedProcessConfig } from "./ServerManager.child.ts";
 
 const response = (data: unknown) =>
@@ -83,8 +83,7 @@ export class V2RuntimeHttpFixture {
   });
 
   constructor() {
-    this.client.event.subscribe = (options) =>
-      this.source.subscribe(options?.signal ?? new AbortController().signal);
+    this.client.event.subscribe = fixtureEventSubscription(this.source);
   }
 
   async fetch(url: string, init?: RequestInit) {

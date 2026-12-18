@@ -39,7 +39,6 @@ import {
   type DiscoveryWatchTarget,
 } from "./DiscoveryRegistry.watch.ts";
 import { makeCoalescedDiscoverySync, type DiscoverySyncKind } from "./DiscoveryRegistry.sync.ts";
-import { opencodeMarkdownAgentSystemHash } from "../opencodeAgentSource.ts";
 import { buildNativeDiscoveryEntries } from "./DiscoveryRegistry.native.ts";
 
 /** Bounds parallel directory walks and file reads during one discovery scan. */
@@ -185,15 +184,7 @@ const makeDiscoveryRegistry = Effect.gen(function* () {
           fs.readFileString(descriptor.path).pipe(
             Effect.map((content) => {
               const parsed = parseDiscoveryFile({ ...descriptor, content });
-              return {
-                ...parsed,
-                systemPromptHash:
-                  parsed.kind === "agent" &&
-                  descriptor.provider === "opencode" &&
-                  /\.(md|markdown)$/i.test(descriptor.path)
-                    ? opencodeMarkdownAgentSystemHash(content)
-                    : undefined,
-              };
+              return parsed;
             }),
             Effect.catch(() => Effect.succeed(null)),
           ),

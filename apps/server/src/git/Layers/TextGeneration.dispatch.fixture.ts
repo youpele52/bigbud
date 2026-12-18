@@ -142,7 +142,6 @@ export async function dispatchRaceFixture(
       cursor: safeService,
       opencodeV2: service,
       serverSettingsService,
-      opencodeServerManager: {} as never,
     });
   };
   let generation = router();

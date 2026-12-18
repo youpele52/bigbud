@@ -67,7 +67,6 @@ it.each(["uncertain", "timeout"])(
             cursor: {} as never,
             opencodeV2: { generatePromptSuggestion: generate } as never,
             serverSettingsService: { getSettings: Effect.succeed(settings) } as never,
-            opencodeServerManager: {} as never,
           });
           const start = () =>
             startPromptSuggestionReactor({

@@ -21,7 +21,7 @@ export const PROVIDER_SESSION_MODEL_SWITCH: {
   cursor: "in-session",
   devin: "in-session",
   muse: "in-session",
-  opencode: "in-session",
+  opencode: "unsupported",
   opencodeV2: "in-session",
   pi: "in-session",
 };

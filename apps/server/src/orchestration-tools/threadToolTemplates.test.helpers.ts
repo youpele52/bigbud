@@ -3,8 +3,9 @@ import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { expect } from "vitest";
 import type { ThreadOrchestrationHttpConfig } from "./threadOrchestrationBridge.shared.ts";
 
@@ -77,10 +78,8 @@ export async function runSource(source: string, input = "") {
 /** Points a generated Pi extension at the installed Pi packages. */
 export function resolvePiExtensionSource(source: string): string {
   const agentUrl = import.meta.resolve("@earendil-works/pi-coding-agent");
-  const aiUrl = pathToFileURL(
-    join(dirname(fileURLToPath(agentUrl)), "../../pi-ai/dist/index.js"),
-  ).href;
+  const typeboxUrl = pathToFileURL(createRequire(agentUrl).resolve("typebox")).href;
   return source
-    .replace('"@earendil-works/pi-ai"', JSON.stringify(aiUrl))
+    .replace('"typebox"', JSON.stringify(typeboxUrl))
     .replace('"@earendil-works/pi-coding-agent"', JSON.stringify(agentUrl));
 }

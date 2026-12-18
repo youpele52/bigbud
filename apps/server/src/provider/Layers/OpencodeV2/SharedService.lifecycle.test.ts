@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { OpencodeV2ServerManager } from "./ServerManager.ts";
 import { makeOwnedClient } from "./Client.ts";
 import { V2RuntimeMutations } from "./Runtime.mutations.ts";
-import { FixtureEvents, deferred } from "./Test.fixtures.ts";
+import { FixtureEvents, deferred, fixtureEventSubscription } from "./Test.fixtures.ts";
 import type { OwnedV2Process } from "./ServerManager.child.ts";
 import { v2SharedGeneration } from "./SharedService.registration.ts";
 
@@ -49,7 +49,7 @@ function borrowed() {
     client: {
       ...makeOwnedClient({ endpoint: "http://127.0.0.1:4000", password: "synthetic" }),
       event: {
-        subscribe: (options) => source.subscribe(options?.signal ?? new AbortController().signal),
+        subscribe: fixtureEventSubscription(source),
       },
     },
     isRunning: () => attached,

@@ -17,7 +17,6 @@ export function withBackendNodeOptions(
 }
 
 export function buildBackendChildEnvironment(input: {
-  readonly packagedOpencodeBinDir: string | null;
   readonly packagedBundledSkillsDir: string | null;
   readonly packagedBundledAgentsDir: string | null;
   readonly packagedWorkspaceAgentBinary: string | null;
@@ -32,13 +31,6 @@ export function buildBackendChildEnvironment(input: {
   const environment = withBackendNodeOptions(
     {
       ...backendChildEnv(),
-      ...(input.packagedOpencodeBinDir
-        ? {
-            PATH: [input.packagedOpencodeBinDir, process.env.PATH]
-              .filter((entry): entry is string => Boolean(entry && entry.length > 0))
-              .join(process.platform === "win32" ? ";" : ":"),
-          }
-        : {}),
       ...(input.packagedBundledSkillsDir
         ? { BIGBUD_BUNDLED_SKILLS_DIR: input.packagedBundledSkillsDir }
         : {}),

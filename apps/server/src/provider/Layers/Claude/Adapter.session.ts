@@ -162,6 +162,10 @@ export const makeStartSession = (deps: SessionStartDeps) => {
         : undefined,
       useLegacyExecutionTargetForProviderRuntime: false,
     });
+    const probe = deps.probeMcpDelivery;
+    const delivery = probe
+      ? yield* Effect.promise(() => probe(claudeBinaryPath, harness?.environment))
+      : undefined;
     const orchestrationBridge = yield* Effect.tryPromise({
       try: () =>
         prepareThreadOrchestrationMcpBridge({
@@ -234,6 +238,7 @@ export const makeStartSession = (deps: SessionStartDeps) => {
       onElicitation,
       ...rolloutOptions,
     });
+    if (delivery) queryOptions.mcpServersDelivery = delivery;
     const protectedSettings = yield* Effect.tryPromise({
       try: () => materializeClaudeQuerySettings(queryOptions),
       catch: (cause) =>
