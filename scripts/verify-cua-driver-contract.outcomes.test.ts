@@ -21,6 +21,7 @@ describe("contractPolicyFor", () => {
       expect(contractPolicyFor(version)).toEqual({
         yaml: CUA_DRIVER_POLICY_YAML,
         requiredTools: CUA_DRIVER_REQUIRED_TOOLS,
+        exclusive: false,
       });
     }
   });

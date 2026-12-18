@@ -26,6 +26,8 @@ describe("selectCuaDriverRuntimeProfile", () => {
     expect(profile.release?.version).toBe(version);
     expect(profile.policy.version).toBe(policy);
     expect(profile.strictMcp).toBe(strict);
+    // Only 0.76.3 has native evidence that it advertises exactly its allowlist.
+    expect(profile.exclusiveMcp).toBe(version === "0.76.3");
   });
 
   it("rejects a reported version that differs from the install metadata", () => {

@@ -11,6 +11,8 @@ export interface ContractRpcResponse {
 export interface CuaDriverContractPolicy {
   readonly yaml: string;
   readonly requiredTools: ReadonlyArray<string>;
+  /** Reject advertised tools outside the allowlist (releases with native evidence only). */
+  readonly exclusive: boolean;
 }
 
 /**
@@ -19,8 +21,12 @@ export interface CuaDriverContractPolicy {
  * for the 0.76.3 candidate. Production clients use the same profile.
  */
 export function contractPolicyFor(version: CuaDriverKnownVersion): CuaDriverContractPolicy {
-  const { policy } = cuaDriverReleaseProfile(version);
-  return { yaml: policy.yaml, requiredTools: policy.requiredTools };
+  const { policy, advertisesOnlyAllowlist } = cuaDriverReleaseProfile(version);
+  return {
+    yaml: policy.yaml,
+    requiredTools: policy.requiredTools,
+    exclusive: advertisesOnlyAllowlist,
+  };
 }
 
 export function assertRequiredTools(

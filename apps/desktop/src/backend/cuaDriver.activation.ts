@@ -154,6 +154,7 @@ export async function validateCuaDriverActivation(input: {
         {
           requiredTools: cuaDriverReleaseProfile(input.version).policy.requiredTools,
           strict: true,
+          exclusive: cuaDriverReleaseProfile(input.version).advertisesOnlyAllowlist,
         },
       );
       session = disposable;

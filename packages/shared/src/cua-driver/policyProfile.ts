@@ -31,6 +31,12 @@ export interface CuaDriverReleaseProfile {
   readonly policy: CuaDriverPolicyProfile;
   readonly honoursPidFile: boolean;
   readonly honoursCursorTheme: boolean;
+  /**
+   * With bigbud's policy loaded, `tools/list` advertises exactly the allowlist, so any
+   * other tool is rejected at the handshake. Set only from native evidence: the
+   * 0.76.3 darwin-arm64 capture of 2026-12-18 listed exactly the 15 policy v2 tools.
+   */
+  readonly advertisesOnlyAllowlist: boolean;
 }
 
 /** 0.9.1 and 0.38.0: unchanged bytes and digest; old files are never rewritten. */
@@ -67,19 +73,21 @@ const POLICY_V2: CuaDriverPolicyProfile = Object.freeze({
 function releaseProfile(
   version: CuaDriverKnownVersion,
   policy: CuaDriverPolicyProfile,
+  advertisesOnlyAllowlist = false,
 ): CuaDriverReleaseProfile {
   return Object.freeze({
     version,
     policy,
     honoursPidFile: cuaDriverHonoursPidFile(version),
     honoursCursorTheme: cuaDriverHonoursCursorTheme(version),
+    advertisesOnlyAllowlist,
   });
 }
 
 const PROFILES: Readonly<Record<CuaDriverKnownVersion, CuaDriverReleaseProfile>> = Object.freeze({
   "0.9.1": releaseProfile("0.9.1", POLICY_V1),
   "0.38.0": releaseProfile("0.38.0", POLICY_V1),
-  "0.76.3": releaseProfile("0.76.3", POLICY_V2),
+  "0.76.3": releaseProfile("0.76.3", POLICY_V2, true),
 });
 
 /** The profile for a known release. Callers must first verify the runtime is that release. */

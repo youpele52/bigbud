@@ -119,9 +119,9 @@ export interface CuaDriverMcpToolExpectation {
   /** The profile's allowlist: each must be advertised exactly once with a compatible schema. */
   readonly requiredTools: ReadonlyArray<string>;
   /**
-   * Reject any other advertised tool. Only for releases PROVEN to hide
-   * non-allowlisted tools; whether 0.76.3 does is an open Phase 6 check, so
-   * production callers pass `false` until live schemas confirm it.
+   * Reject any other advertised tool. Only for releases proven by native
+   * evidence to hide non-allowlisted tools (`advertisesOnlyAllowlist` on the
+   * release profile: 0.76.3 from the 2026-12-18 darwin-arm64 capture).
    */
   readonly exclusive: boolean;
 }

@@ -44,13 +44,24 @@ export const nodeContractFixtureFs: ContractFixtureFs = {
   writeNewFile: (path, content) => FSP.writeFile(path, content, { flag: "wx" }),
 };
 
-/** Replace run-specific paths, session names and PIDs so captures are comparable. */
+const PID_KEYS: ReadonlySet<string> = new Set([
+  "pid",
+  "responsible_ppid",
+  "parent_pid",
+  "parent_process_id",
+]);
+
+/**
+ * Replace run-specific paths, session names and PIDs so captures are comparable.
+ * Only numeric PID values are redacted: a `pid` schema property (an object in
+ * `tools/list`) is evidence and is kept.
+ */
 export function sanitizeContractFixture(
   value: unknown,
   privatePaths: ReadonlyArray<string>,
   key?: string,
 ): unknown {
-  if (key === "pid" || key === "responsible_ppid") return 0;
+  if (key !== undefined && PID_KEYS.has(key) && typeof value === "number") return 0;
   if (typeof value === "string") {
     let text = value;
     for (const path of privatePaths) text = text.replaceAll(path, "<TEMP_DIR>");

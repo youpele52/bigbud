@@ -37,10 +37,12 @@ export interface CuaDriverRuntimeProfile {
   readonly policy: CuaDriverPolicyProfile;
   /** Validate protocol and tool schemas at every handshake, not only at install. */
   readonly strictMcp: boolean;
+  /** Strict checks also reject any advertised tool outside the allowlist. */
+  readonly exclusiveMcp: boolean;
 }
 
 function unverifiedProfile(strictMcp: boolean): CuaDriverRuntimeProfile {
-  return Object.freeze({ release: null, policy: LEGACY_POLICY, strictMcp });
+  return Object.freeze({ release: null, policy: LEGACY_POLICY, strictMcp, exclusiveMcp: false });
 }
 
 function verifiedProfile(release: CuaDriverReleaseProfile): CuaDriverRuntimeProfile {
@@ -48,6 +50,7 @@ function verifiedProfile(release: CuaDriverReleaseProfile): CuaDriverRuntimeProf
     release,
     policy: release.policy,
     strictMcp: !CUA_DRIVER_REVIEWED_VERSIONS.has(release.version),
+    exclusiveMcp: release.advertisesOnlyAllowlist,
   });
 }
 

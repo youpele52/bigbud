@@ -161,6 +161,7 @@ describe("Computer Use activation probe", () => {
       expect(mockedOpenSession.mock.calls[0]?.[3]).toEqual({
         requiredTools: cuaDriverReleaseProfile("0.38.0").policy.requiredTools,
         strict: true,
+        exclusive: false,
       });
     },
   );
@@ -172,6 +173,7 @@ describe("Computer Use activation probe", () => {
     );
     await validateCuaDriverActivation({ ...probeInput, version: "0.76.3" });
     expect(mockedOpenSession.mock.calls[0]?.[3]?.requiredTools).not.toContain("get_session_state");
+    expect(mockedOpenSession.mock.calls[0]?.[3]).toMatchObject({ exclusive: true });
   });
 
   it("never opens a client when status succeeds only after the deadline", async () => {

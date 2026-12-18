@@ -25,9 +25,9 @@ function captured038(): Tool[] {
 
 const candidate = cuaDriverReleaseProfile("0.76.3").policy;
 /**
- * `exclusive` here is an UNVERIFIED assumption that 0.76.3 hides tools outside
- * its allowlist; production callers pass `false` until Phase 6 live schemas
- * confirm it. These tests pin the validator's behaviour, not the Driver's.
+ * `exclusive` matches the release profile: the 0.76.3 darwin-arm64 capture
+ * (`scripts/fixtures/cua-driver/0.76.3/darwin-arm64/tools-list.json`) lists
+ * exactly the 15 policy v2 tools.
  */
 const CANDIDATE: CuaDriverMcpToolExpectation = {
   requiredTools: candidate.requiredTools as CuaDriverMcpToolExpectation["requiredTools"],
@@ -137,5 +137,24 @@ describe("0.76.3 source-derived live schemas", () => {
 
   it("still fail the legacy profile for the removed tools", () => {
     expect(() => validateCuaDriverMcpTools(candidateLive())).toThrow("get_session_state");
+  });
+
+  it("match the native 0.76.3 capture exactly, which advertises only the allowlist", () => {
+    const capture = JSON.parse(
+      FS.readFileSync(
+        new URL(
+          "../../../../scripts/fixtures/cua-driver/0.76.3/darwin-arm64/tools-list.json",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    ) as { tools: Array<{ name: string; inputSchema: unknown }> };
+    expect(capture.tools.map((tool) => tool.name).toSorted()).toEqual(
+      [...candidate.requiredTools].toSorted(),
+    );
+    const live = Object.fromEntries(capture.tools.map((tool) => [tool.name, tool.inputSchema]));
+    for (const tool of candidateLive().tools) expect(live[tool.name]).toEqual(tool.inputSchema);
+    expect(cuaDriverReleaseProfile("0.76.3").advertisesOnlyAllowlist).toBe(true);
+    expect(() => validateCuaDriverMcpTools(capture, CANDIDATE)).not.toThrow();
   });
 });

@@ -55,6 +55,13 @@ describe("verify-cua-driver-contract fixtures", () => {
     expect([...files.keys()]).toEqual(Object.values(contractFixtureNames("darwin")));
     expect(files.get("health-report.darwin.json")).toContain("<TEMP_DIR>/cua.sock healthy");
     expect(files.get("check-permissions.darwin.json")).toContain('"pid": 0');
+    // A `pid` schema property is evidence, not a run-specific value.
+    const schema = { properties: { pid: { type: "integer" } } };
+    expect(sanitizeContractFixture(schema, [])).toEqual(schema);
+    expect(sanitizeContractFixture({ parent_pid: 7, parent_process_id: 8 }, [])).toEqual({
+      parent_pid: 0,
+      parent_process_id: 0,
+    });
     expect(files.get("action-outcomes.json")).toContain("bigbud-contract-session");
     expect(JSON.parse(files.get("action-outcomes.json") ?? "{}").denied).toEqual({
       error: { code: -32000, message: EXACT_DENIAL },

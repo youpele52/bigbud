@@ -129,7 +129,7 @@ async function createSession(profile: CuaDriverRuntimeProfile): Promise<CuaDrive
     if (profile.strictMcp) {
       validateCuaDriverMcpTools(tools, {
         requiredTools: profile.policy.requiredTools,
-        exclusive: false,
+        exclusive: profile.exclusiveMcp,
       });
     }
     const availableTools = parseAvailableTools(tools);

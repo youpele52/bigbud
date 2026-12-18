@@ -38,6 +38,8 @@ interface CuaDriverMcpOptions {
 
 interface PersistentMcpSession {
   readonly strictCompatibility: boolean;
+  /** With strict checks, also reject tools outside `requiredTools`. */
+  readonly exclusiveInventory: boolean;
   /** The selected release profile's allowlist (policy v1 for unverified runtimes). */
   readonly requiredTools: ReadonlyArray<string>;
   readonly key: string;
@@ -86,6 +88,7 @@ function getPersistentSession(
   if (persistentSession) stopSession(persistentSession);
   persistentSession = {
     strictCompatibility: profile.strictMcp,
+    exclusiveInventory: profile.exclusiveMcp,
     requiredTools: profile.policy.requiredTools,
     key,
     child: createMcpChild(binaryPath, socketPath, environment),
@@ -128,7 +131,10 @@ async function initializeSession(
     Math.max(1, deadline - Date.now()),
   );
   if (session.strictCompatibility) {
-    validateCuaDriverMcpTools(tools, { requiredTools: session.requiredTools, exclusive: false });
+    validateCuaDriverMcpTools(tools, {
+      requiredTools: session.requiredTools,
+      exclusive: session.exclusiveInventory,
+    });
   }
   session.availableTools = parseToolNames(tools);
   return session.availableTools;
@@ -260,7 +266,11 @@ export function openDisposableCuaDriverMcpSession(
   socketPath: string,
   environment: NodeJS.ProcessEnv,
   /** The staged release's profile; strict validates protocol and schemas even for known releases. */
-  expectation: { readonly requiredTools: ReadonlyArray<string>; readonly strict: boolean } = {
+  expectation: {
+    readonly requiredTools: ReadonlyArray<string>;
+    readonly strict: boolean;
+    readonly exclusive?: boolean;
+  } = {
     requiredTools: cuaDriverRuntimeProfileFromEnvironment(environment).policy.requiredTools,
     strict: cuaDriverRuntimeProfileFromEnvironment(environment).strictMcp,
   },
@@ -268,6 +278,7 @@ export function openDisposableCuaDriverMcpSession(
   assertCuaDriverMcpStartAllowed();
   const session: PersistentMcpSession = {
     strictCompatibility: expectation.strict,
+    exclusiveInventory: expectation.exclusive ?? false,
     requiredTools: expectation.requiredTools,
     key: `disposable\0${binaryPath}\0${socketPath}`,
     child: createMcpChild(binaryPath, socketPath, environment),

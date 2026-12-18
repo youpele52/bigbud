@@ -53,7 +53,10 @@ export async function runCuaDriverContractSequence(
   client.notify("notifications/initialized");
   const toolsList = expectRpcResult("tools/list", await client.request("tools/list"));
   assertRequiredTools(toolsList, policy.requiredTools);
-  validateCuaDriverMcpTools(toolsList, { requiredTools: policy.requiredTools, exclusive: false });
+  validateCuaDriverMcpTools(toolsList, {
+    requiredTools: policy.requiredTools,
+    exclusive: policy.exclusive,
+  });
   const health = expectToolSuccess("health_report", await callTool(client, "health_report", {}));
   const permissions = expectToolSuccess(
     "check_permissions",
