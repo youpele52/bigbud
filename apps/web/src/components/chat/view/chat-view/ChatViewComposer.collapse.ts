@@ -58,12 +58,10 @@ export function shouldCollapseComposer(input: ComposerCollapseInput): boolean {
   );
 }
 
-const morphMotion = "duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
-const fadeMotion = "transition-opacity duration-200 ease-out motion-reduce:transition-none";
-
 /**
- * One surface morphs between the pill and the full composer. The content stays laid out at full
- * size and bottom-anchored, so the form keeps the expanded height while only the pill is visible.
+ * One surface switches between the pill and the full composer, instantly and without animation.
+ * The content stays laid out at full size and bottom-anchored, so the form keeps the expanded
+ * height while only the pill is visible.
  */
 export function composerMorphClassNames({
   collapsed,
@@ -72,28 +70,19 @@ export function composerMorphClassNames({
   collapsed: boolean;
   compact?: boolean;
 }) {
-  const hiddenOrFadeIn = collapsed ? "opacity-0" : "delay-75 motion-reduce:delay-0";
+  const fullContent = collapsed ? "opacity-0" : "";
   return {
     form: "flex flex-col justify-end",
-    frame: cn(
-      "min-h-0 [interpolate-size:allow-keywords] transition-[height,border-radius,background-color,border-color]",
-      morphMotion,
-      collapsed && cn(composerPillStyles.shape, "rounded-[1.75rem]"),
-    ),
+    frame: cn("min-h-0", collapsed && cn(composerPillStyles.shape, "rounded-[1.75rem]")),
     surface: cn(
-      "flex h-full flex-col justify-end transition-[border-radius,background-color,border-color,box-shadow]",
-      morphMotion,
+      "flex h-full flex-col justify-end",
       collapsed && "relative overflow-hidden rounded-[calc(1.75rem-1px)]",
     ),
     content: "shrink-0",
-    body: cn(fadeMotion, hiddenOrFadeIn),
+    body: fullContent,
     // Centres the bottom-anchored footer row in the pill without changing its laid-out height.
-    footer: cn(
-      "transition-transform",
-      morphMotion,
-      collapsed && (compact ? "sm:-translate-y-0.5" : "translate-y-0.5"),
-    ),
-    footerLeading: cn(fadeMotion, hiddenOrFadeIn),
+    footer: cn(collapsed && (compact ? "sm:-translate-y-0.5" : "translate-y-0.5")),
+    footerLeading: fullContent,
   };
 }
 

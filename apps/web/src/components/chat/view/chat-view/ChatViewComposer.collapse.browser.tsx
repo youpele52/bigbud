@@ -172,7 +172,7 @@ const frameRect = () =>
   page.getByTestId("composer-surface").element().parentElement!.getBoundingClientRect();
 const twoFrames = () =>
   new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-/** Waits for the morph transition to settle on the reserved composer height. */
+/** Waits for the pill or full composer to render at the reserved composer height. */
 const settled = (collapsed: boolean) =>
   vi.waitFor(() => {
     const height = frameRect().height;
