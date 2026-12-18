@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
+import { systemPreferences } from "electron";
 
 export type VoiceTargetAvailability = "automatic" | "copy";
 
@@ -19,9 +20,21 @@ export function getVoiceTargetAvailability(
   return exists(targetPath) ? "automatic" : "copy";
 }
 
-const MAX_TARGET_INSERT_BYTES = 64 * 1024;
+export function currentVoiceTargetAvailability(targetPath: string): VoiceTargetAvailability {
+  if (process.platform === "darwin" && !systemPreferences.isTrustedAccessibilityClient(false)) {
+    return "copy";
+  }
+  return getVoiceTargetAvailability(process.platform, targetPath);
+}
 
-export function captureTarget(binary: string, onLost: () => void, onSecure: () => void) {
+const MAX_TARGET_INSERT_BYTES = 64 * 1024;
+export type VoiceDelivery = "posted" | "uncertain" | "restore-failed" | "lost";
+
+export function captureTarget(
+  binary: string,
+  onLost: () => void,
+  onSecure: (clipboardWarning?: boolean) => void,
+) {
   const child = spawn(binary, [], {
     stdio: ["pipe", "pipe", "ignore"],
     env:
@@ -46,37 +59,55 @@ export function captureTarget(binary: string, onLost: () => void, onSecure: () =
   });
   let ready = false,
     finished = false;
-  let deliver: ((success: boolean) => void) | undefined;
-  const finish = (inserted = false) => {
+  let deliver: ((result: VoiceDelivery) => void) | undefined;
+  let reap: ReturnType<typeof setTimeout> | undefined;
+  const finish = (result: VoiceDelivery = deliver ? "uncertain" : "lost") => {
     if (finished) return;
     finished = true;
     signal("unavailable");
     clearTimeout(timer);
     if (ready) onLost();
     ready = false;
-    deliver?.(inserted);
-    child.kill();
+    deliver?.(result);
+    if (!deliver) child.kill();
+    else {
+      // EOF cancels a pending paste but lets an in-flight clipboard restore finish.
+      child.stdin.end();
+      reap = setTimeout(() => child.kill(), 3500);
+      reap.unref();
+    }
   };
-  let timer = setTimeout(() => finish(), 1200);
+  // Electron waits two seconds before exposing a cold accessibility tree on macOS.
+  let timer = setTimeout(() => finish(), process.platform === "darwin" ? 3500 : 1200);
   const lines = createInterface({ input: child.stdout });
   lines.on("line", (line) => {
+    if (line === "secure-restore-failed" && !finished) {
+      onSecure(true);
+      finish();
+      return;
+    }
     if (line === "secure" && !finished) {
       signal("secure");
       if (ready) onSecure();
       finish();
       return;
     }
-    if (line === "ready-v1" && !finished) {
+    if (line === "ready-v2" && !finished) {
       if (ready) return;
       signal("ready");
       clearTimeout(timer);
       ready = true;
       return;
     }
-    finish(line === "inserted");
+    if (deliver && (line === "posted" || line === "restore-failed" || line === "lost"))
+      finish(line);
+    else finish();
   });
   child.once("error", () => finish());
-  child.once("close", () => finish());
+  child.once("close", () => {
+    finish();
+    clearTimeout(reap);
+  });
   child.stdin.on("error", () => finish());
   child.stdout.on("error", () => finish());
   return {
@@ -84,7 +115,7 @@ export function captureTarget(binary: string, onLost: () => void, onSecure: () =
     ready: () => ready,
     close: () => finish(),
     insert: (text: string) =>
-      new Promise<boolean>((resolve) => {
+      new Promise<VoiceDelivery>((resolve) => {
         if (
           !ready ||
           finished ||
@@ -92,16 +123,16 @@ export function captureTarget(binary: string, onLost: () => void, onSecure: () =
           Buffer.byteLength(text, "utf8") === 0 ||
           Buffer.byteLength(text, "utf8") > MAX_TARGET_INSERT_BYTES
         ) {
-          resolve(false);
+          resolve("lost");
           return;
         }
         deliver = resolve;
-        timer = setTimeout(() => finish(), 1500);
+        timer = setTimeout(() => finish(), 5000);
         const payload = Buffer.from(text, "utf8");
         const frame = Buffer.allocUnsafe(4 + payload.length);
         frame.writeUInt32BE(payload.length);
         payload.copy(frame, 4);
-        child.stdin.end(frame);
+        child.stdin.write(frame);
       }),
   };
 }

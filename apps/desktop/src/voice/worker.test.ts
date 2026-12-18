@@ -5,9 +5,12 @@ import { afterEach, expect, it, vi } from "vitest";
 import { encodeVoiceFrame, maxVoiceFrameBytes, VoiceFrames } from "./protocol";
 import { VoiceWorker } from "./worker";
 
+const memory = vi.hoisted(() => vi.fn((_bytes?: number) => true));
+vi.mock("./worker.memory", () => ({ hasVoiceMemory: memory }));
 const spawn = vi.hoisted(() => vi.fn());
 vi.mock("node:child_process", () => ({ spawn }));
 afterEach(() => {
+  memory.mockReset();
   spawn.mockReset();
   vi.useRealTimers();
 });
@@ -119,6 +122,63 @@ it("rejects incompatible handshakes before dispatch", async () => {
   first.child.emit("close");
 });
 
+it.each([true, false])(
+  "only preloads with negotiated support (%s) and sufficient headroom",
+  async (supported) => {
+    vi.useFakeTimers();
+    const { worker } = fixture();
+    worker.preload("whisper", 500);
+    expect(spawn).not.toHaveBeenCalled();
+    const process = childProcess();
+    const pending = worker.send({ type: "scan" });
+    process.ready("epoch", [
+      "scan",
+      "verify",
+      "dictation",
+      "cleanup",
+      "hold-lease",
+      ...(supported ? ["preload"] : []),
+    ]);
+    await pending;
+    memory.mockReturnValue(false);
+    worker.preload("whisper", 500);
+    await Promise.resolve();
+    expect(process.requests).toHaveLength(2);
+    memory.mockReturnValue(true);
+    worker.preload("whisper", 500);
+    await Promise.resolve();
+    if (supported) {
+      expect(memory).toHaveBeenCalledWith(500);
+      expect(process.requests.at(-1)).toEqual({ type: "preload", model: "whisper" });
+    }
+    await vi.advanceTimersByTimeAsync(15 * 60_000);
+    expect(process.requests.at(-1)?.type).toBe(supported ? "unload" : "scan");
+    worker.close();
+    process.child.emit("close");
+  },
+);
+
+it("evicts idle weights on memory pressure but never interrupts active capture", async () => {
+  vi.useFakeTimers();
+  const { worker } = fixture();
+  const process = childProcess();
+  const start = worker.send({ type: "start", id: "one" });
+  process.ready("epoch");
+  await start;
+  process.emit({ type: "final", id: "one", epoch: "epoch", sequence: 1 });
+  memory.mockReturnValue(false);
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(process.requests.at(-1)?.type).toBe("unload");
+  await worker.send({ type: "start", id: "two" });
+  await vi.advanceTimersByTimeAsync(15 * 60_000);
+  expect(process.requests.at(-1)?.type).toBe("start");
+  process.emit({ type: "cancelled", id: "two", epoch: "epoch", sequence: 2 });
+  await Promise.resolve();
+  expect(process.requests.at(-1)?.type).toBe("unload");
+  worker.close();
+  process.child.emit("close");
+});
+
 it("does not unload a warm model during a subsequent recording", async () => {
   vi.useFakeTimers();
   const { worker } = fixture();
@@ -128,10 +188,12 @@ it("does not unload a warm model during a subsequent recording", async () => {
   await start;
   process.emit({ type: "final", id: "one", epoch: "epoch", sequence: 1, text: "done" });
   await worker.send({ type: "start", id: "two" });
-  await vi.advanceTimersByTimeAsync(61000);
+  await vi.advanceTimersByTimeAsync(15 * 60_000 + 1);
   expect(process.requests.map((r) => r.type)).toEqual(["hello", "start", "start"]);
   process.emit({ type: "cancelled", id: "two", epoch: "epoch", sequence: 2 });
-  await vi.advanceTimersByTimeAsync(60000);
+  await vi.advanceTimersByTimeAsync(15 * 60_000 - 1);
+  expect(process.requests.at(-1)?.type).toBe("start");
+  await vi.advanceTimersByTimeAsync(1);
   expect(process.requests.at(-1)?.type).toBe("unload");
   worker.close();
   process.child.emit("close");
@@ -154,11 +216,11 @@ it("does not arm idle unload for a stale terminal after a new recording starts",
     message: "previous recording failed late",
   });
   expect(receive).toHaveBeenCalledWith(expect.objectContaining({ type: "error", id: "one" }));
-  await vi.advanceTimersByTimeAsync(60_001);
+  await vi.advanceTimersByTimeAsync(15 * 60_000 + 1);
   expect(process.requests.map((request) => request.type)).toEqual(["hello", "start", "start"]);
 
   process.emit({ type: "final", id: "two", epoch: "epoch", sequence: 2, text: "done" });
-  await vi.advanceTimersByTimeAsync(60_000);
+  await vi.advanceTimersByTimeAsync(15 * 60_000);
   expect(process.requests.at(-1)?.type).toBe("unload");
   worker.close();
   process.child.emit("close");
@@ -173,7 +235,7 @@ it("does not let an idle unload from an old process close or message its replace
   await startPrevious;
   previous.emit({ type: "final", id: "one", epoch: "old", sequence: 1, text: "done" });
 
-  vi.advanceTimersByTime(60_000);
+  vi.advanceTimersByTime(15 * 60_000);
   worker.close();
   const replacement = childProcess();
   const startReplacement = worker.send({ type: "start", id: "two" });

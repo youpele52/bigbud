@@ -138,14 +138,17 @@ export function runDevRunnerWithInput(input: DevRunnerCliInput) {
       });
     }
     if (!input.dryRun && input.mode === "dev:desktop") {
-      yield* cargoBuild(["build", "--locked", "--release", "--package", "bigbud-voice"], {
-        building: "voice service",
-        failed: "voice service",
-      });
+      const { voiceBuildTargets, voiceNativeBuildArgs, voiceTargetArgs } = yield* Effect.promise(
+        () => import("./lib/desktop-artifact/voice.ts"),
+      );
+      yield* cargoBuild(
+        ["build", "--locked", "--release", "--package", "bigbud-voice", ...voiceBuildTargets],
+        {
+          building: "voice service",
+          failed: "voice service",
+        },
+      );
       if (process.platform === "linux" || process.platform === "win32") {
-        const { voiceNativeBuildArgs } = yield* Effect.promise(
-          () => import("./lib/desktop-artifact/voice.ts"),
-        );
         for (const args of voiceNativeBuildArgs("target/release")) {
           const build = yield* ChildProcess.make("cmake", args, { stderr: "inherit" });
           if ((yield* build.exitCode) !== 0)
@@ -153,9 +156,6 @@ export function runDevRunnerWithInput(input: DevRunnerCliInput) {
         }
       }
       if (process.platform === "darwin") {
-        const { voiceTargetArgs } = yield* Effect.promise(
-          () => import("./lib/desktop-artifact/voice.ts"),
-        );
         for (const helper of ["target", "speech"] as const) {
           const build = yield* ChildProcess.make(
             "swiftc",

@@ -18,6 +18,18 @@ message Envelope {
 // (including skipped markup); done reports the final byte length. Stop closes
 // the worker. Requests with unknown pack or speaker sources are rejected.
 
+// Audio capability "preload": best-effort, no microphone, no recording session.
+// Only discovered local models qualify. Success emits "preloaded"; unload invalidates pending work.
+message ModelPreload {
+  string type = 1; // "preload" request or "preloaded" event
+  string model = 2; // catalog id, never a path
+}
+
+// The separate native target does not use Envelope. After ready-v2 it accepts one
+// big-endian uint32 byte count (1..65536) and UTF-8 text. Closing stdin cancels.
+// Terminal lines: posted, uncertain, restore-failed, secure-restore-failed,
+// secure, lost or unavailable. The secure restore warning contains no transcript.
+
 // Shortcut mode:
 // bind -> bound/rejected -> commit/rollback; arm-local -> local-armed/rejected.
 // observe requests proof for a local down; unbind releases the registration.

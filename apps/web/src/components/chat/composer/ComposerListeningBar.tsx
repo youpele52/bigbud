@@ -36,7 +36,7 @@ export function ComposerListeningBar({
         : "Listening";
   return (
     <div data-composer-voice-control className="flex min-w-0 items-center gap-2">
-      {waveform && id && status === "listening" ? <WaveformBars id={id} /> : null}
+      {waveform && id && (status === "listening" || warmingUp) ? <WaveformBars id={id} /> : null}
       {cleaning && id ? (
         <Button
           type="button"

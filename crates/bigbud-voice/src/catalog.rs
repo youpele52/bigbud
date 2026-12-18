@@ -1,7 +1,9 @@
 #[path = "catalog.discovery.rs"]
 pub mod discovery;
 
-use sha2::{Digest, Sha256};
+#[path = "catalog.sha256.rs"]
+mod sha256;
+use std::fmt::Write;
 use std::io::{self, Read};
 use std::path::Path;
 
@@ -35,7 +37,7 @@ fn identify(
     if !catalog.iter().any(|entry| entry.bytes == bytes) {
         return Err(VerificationError::Unsupported);
     }
-    let mut hash = Sha256::new();
+    let mut hash = sha256::Hash::new()?;
     let mut buffer = vec![0; 128 * 1024];
     let mut remaining = bytes;
     while remaining > 0 {
@@ -43,13 +45,16 @@ fn identify(
         if n == 0 || n as u64 > remaining {
             return Err(VerificationError::Integrity);
         }
-        hash.update(buffer.get(..n).ok_or(VerificationError::Integrity)?);
+        hash.update(buffer.get(..n).ok_or(VerificationError::Integrity)?)?;
         remaining -= n as u64;
     }
     if reader.read(&mut [0])? != 0 {
         return Err(VerificationError::Integrity);
     }
-    let sha256 = format!("{:x}", hash.finalize());
+    let mut sha256 = String::with_capacity(64);
+    for byte in hash.finish()? {
+        write!(sha256, "{byte:02x}").map_err(io::Error::other)?;
+    }
     catalog
         .iter()
         .find(|entry| entry.bytes == bytes && entry.sha256 == sha256)

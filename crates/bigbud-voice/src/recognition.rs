@@ -23,6 +23,8 @@ pub enum RecognitionError {
     Verification(#[from] crate::catalog::VerificationError),
     #[error("Incompatible model for this runtime or operation")]
     Incompatible,
+    #[error("Model load was superseded")]
+    Superseded,
 }
 
 fn load_verified(
@@ -30,16 +32,13 @@ fn load_verified(
     backend: Backend,
     detector: bool,
     expected: Option<&str>,
+    epoch: Option<u64>,
 ) -> Result<Model, RecognitionError> {
     let stamp = cache::identity(path).ok_or(RecognitionError::Incompatible)?;
-    let warm = !detector && backend == Backend::Auto && expected.is_some();
-    if warm
-        && let Some(id) = expected
-        && let Some(model) = cache::get(&stamp, id)
-    {
-        return Ok(model);
-    }
     let entry = crate::catalog::verify(path)?;
+    if let Some(epoch) = epoch {
+        cache::check_generation(epoch)?;
+    }
     if cache::identity(path).as_ref() != Some(&stamp) {
         return Err(RecognitionError::Incompatible);
     }
@@ -62,9 +61,6 @@ fn load_verified(
     if cache::identity(path).as_ref() != Some(&stamp) {
         return Err(RecognitionError::Incompatible);
     }
-    if warm {
-        cache::retain(stamp, entry.id, &model);
-    }
     Ok(model)
 }
 
@@ -79,7 +75,7 @@ pub struct Detector(VadSession);
 
 impl Detector {
     pub fn load(path: &Path) -> Result<Self, RecognitionError> {
-        let model = load_verified(path, Backend::Cpu, true, Some("speech-detector"))?;
+        let model = load_verified(path, Backend::Cpu, true, Some("speech-detector"), None)?;
         Ok(Self(model.vad_session()?))
     }
 
@@ -106,7 +102,10 @@ impl Recognizer {
         backend: Backend,
         expected: Option<&str>,
     ) -> Result<Self, RecognitionError> {
-        let model = load_verified(path, backend, false, expected)?;
+        Self::from_model(load_verified(path, backend, false, expected, None)?)
+    }
+
+    pub(crate) fn from_model(model: Model) -> Result<Self, RecognitionError> {
         Ok(Self {
             session: model.session()?,
             variant: model.variant(),

@@ -11,6 +11,13 @@ import { getRouter } from "./config/router";
 import { BackendScopeGate } from "./components/remote-backend/BackendScopeGate";
 import { bootstrapBackendScope } from "./rpc/backendScope";
 
+// Local dictation has no use for the old API key. Retire only the notice, without reading credentials.
+try {
+  window.localStorage.removeItem("bigbud:stt-migration-dismissed:v1");
+} catch {
+  // Storage may be disabled for this origin.
+}
+
 // Electron loads the app from a file-backed shell, so hash history avoids path resolution issues.
 const history = isElectron ? createHashHistory() : createBrowserHistory();
 

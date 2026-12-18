@@ -29,6 +29,9 @@ fn handshake_catalog_missing_model_and_eof() {
             .write_all(&(encoded.len() as u32).to_le_bytes())
             .unwrap();
         input.write_all(&encoded).unwrap();
+        if value["type"] == "preload" {
+            return Value::Null;
+        }
         let mut size = [0; 4];
         output.read_exact(&mut size).unwrap();
         let length = u32::from_le_bytes(size);
@@ -51,7 +54,8 @@ fn handshake_catalog_missing_model_and_eof() {
         hello
             .get("capabilities")
             .and_then(Value::as_array)
-            .is_some_and(|capabilities| capabilities.contains(&json!("hold-lease")))
+            .is_some_and(|capabilities| capabilities.contains(&json!("hold-lease"))
+                && capabilities.contains(&json!("preload")))
     );
     let catalog = request(
         json!({"type":"scan","language":"en","roots":[],"totalRam":17179869184_u64,"freeRam":1024,"freeDisk":0,"preferLive":true}),
@@ -90,6 +94,9 @@ fn handshake_catalog_missing_model_and_eof() {
     assert_eq!(ranked.first(), catalog.get("recommended"));
     assert!(!ranked.contains(&json!("fluid-speech-pro")));
     assert!(!ranked.contains(&json!("speech-detector")));
+    for model in ["whisper", "apple-speech", "speech-detector", "../unknown"] {
+        request(json!({"type":"preload", "model":model}));
+    }
     let nigerian = request(json!({"type":"scan","language":"en-NG","roots":[]}));
     assert_eq!(nigerian["recommended"], "tok234-mini");
     assert_eq!(nigerian["ranked"][1], "tok234");

@@ -88,7 +88,9 @@ export function createVoiceConfigurator(deps: Dependencies) {
       !next.enabled ||
       next.paused ||
       next.dictationEnabled === false ||
-      next.model !== before.model
+      next.model !== before.model ||
+      next.language !== before.language ||
+      (before.preloadModel && !next.preloadModel)
     )
       deps.worker.unload();
     state.error = null;
@@ -98,7 +100,18 @@ export function createVoiceConfigurator(deps: Dependencies) {
         state.recommended = null;
       }
       void deps.library.scan().catch(() => undefined);
-    } else if (next.model !== before.model) deps.library.recommend();
+    } else {
+      if (next.model !== before.model) deps.library.recommend();
+      if (
+        next.model !== before.model ||
+        next.enabled !== before.enabled ||
+        next.paused !== before.paused ||
+        next.dictationEnabled !== before.dictationEnabled ||
+        next.preloadModel !== before.preloadModel
+      ) {
+        deps.library.preload();
+      }
+    }
     deps.publish();
   };
 }

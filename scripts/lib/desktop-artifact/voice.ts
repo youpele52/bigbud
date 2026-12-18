@@ -68,7 +68,7 @@ export const stageVoice = Effect.fn("stageVoice")(function* (input: {
       ChildProcess.make(cmd, args, { cwd: input.repoRoot, ...commandOutputOptions(input.verbose) }),
     );
   const binaries = [binaryName];
-  if (!input.skipBuild) yield* run("cargo", plan.cargoArgs);
+  if (!input.skipBuild) yield* run("cargo", [...plan.cargoArgs, ...voiceBuildTargets]);
   if (input.platform === "mac") {
     for (const helper of ["target", "speech"] as const) {
       const name = `bigbud-voice-${helper}`;
@@ -124,6 +124,8 @@ export const stageVoice = Effect.fn("stageVoice")(function* (input: {
       message: "Unexpected files staged alongside voice executables",
     });
 });
+export const voiceBuildTargets = ["--bin", "bigbud-voice", "--example", "voice_delivery"];
+
 export function voiceNativeBuildArgs(output: string) {
   const build = join(output, "voice-target-build");
   return [
@@ -137,9 +139,15 @@ export function voiceTargetArgs(arch: string, output: string, helper: "speech" |
     "-O",
     "-target",
     `${arch === "arm64" ? "arm64" : "x86_64"}-apple-macosx12.0`,
-    helper === "target"
-      ? "apps/desktop/native/voiceTarget.swift"
-      : "apps/desktop/native/voiceSpeech.swift",
+    ...(helper === "target"
+      ? [
+          "-import-objc-header",
+          "apps/desktop/native/voiceDelivery.h",
+          "apps/desktop/native/voiceTarget.swift",
+          "apps/desktop/native/voiceTarget.pasteboard.swift",
+          join(dirname(output), "examples", "libvoice_delivery.a"),
+        ]
+      : ["apps/desktop/native/voiceSpeech.swift"]),
     "-o",
     output,
   ];

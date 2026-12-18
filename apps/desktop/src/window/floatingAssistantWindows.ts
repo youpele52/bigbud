@@ -46,7 +46,13 @@ export class FloatingAssistantWindows {
 
   ensureMascot(): Promise<BrowserWindow> {
     const existing = this.deps.registry.get("mascot");
-    if (existing) return Promise.resolve(existing);
+    if (existing) {
+      if (this.deps.preferences.get().mascotVisible && !this.deps.registry.isOpen(existing)) {
+        this.deps.registry.setFloatingOpen("mascot", true);
+        if (!this.screenshots.isCapturing) existing.showInactive();
+      }
+      return Promise.resolve(existing);
+    }
     if (!this.#mascotCreation) {
       this.#mascotCreation = Promise.resolve(this.createMascot()).finally(() => {
         this.#mascotCreation = null;
@@ -59,6 +65,7 @@ export class FloatingAssistantWindows {
     const existing = this.deps.registry.get("compact-chat");
     if (existing) {
       if (this.screenshots.isCapturing) return existing;
+      this.deps.registry.setFloatingOpen("compact-chat", true);
       if (existing.isMinimized()) existing.restore();
       reassertFloatingAssistantAlwaysOnTop(existing);
       existing.show();
@@ -78,6 +85,7 @@ export class FloatingAssistantWindows {
   hideMascot(): void {
     this.deps.preferences.update({ mascotVisible: false });
     this.deps.registry.get("mascot")?.hide();
+    this.deps.registry.setFloatingOpen("mascot", false);
   }
 
   beginMascotDrag(point: unknown): boolean {
@@ -100,6 +108,7 @@ export class FloatingAssistantWindows {
 
   hideCompactChat(): void {
     this.deps.registry.get("compact-chat")?.hide();
+    this.deps.registry.setFloatingOpen("compact-chat", false);
   }
 
   disable(): void {
@@ -156,6 +165,8 @@ export class FloatingAssistantWindows {
     bindFloatingAssistantAlwaysOnTop(window);
     window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     this.deps.registry.register("mascot", window);
+    if (!this.deps.preferences.get().mascotVisible)
+      this.deps.registry.setFloatingOpen("mascot", false);
     window.on("moved", () => {
       this.scheduleMascotBoundsSave(window);
     });
@@ -266,7 +277,7 @@ export class FloatingAssistantWindows {
       window.webContents.on("render-process-gone", () => this.computerUse.reset());
     }
     window.once("ready-to-show", () => {
-      if (this.screenshots.isCapturing) return;
+      if (this.screenshots.isCapturing || !this.deps.registry.isOpen(window)) return;
       if (role === "mascot") window.showInactive();
       else window.show();
     });

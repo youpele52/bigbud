@@ -73,6 +73,56 @@ afterEach(() => {
 });
 
 describe("voice indicator", () => {
+  it("prepares a hidden window that can be discarded without flashing", async () => {
+    const window = createWindow();
+    electron.BrowserWindow.mockImplementation(function () {
+      return window;
+    });
+    const indicator = new Indicator();
+    await indicator.prepare(vi.fn(), vi.fn());
+    expect(electron.BrowserWindow).toHaveBeenCalledWith(expect.objectContaining({ show: false }));
+    expect(window.loadURL).toHaveBeenCalledOnce();
+    indicator.close();
+    expect(window.destroy).toHaveBeenCalledOnce();
+    expect(window.showInactive).not.toHaveBeenCalled();
+  });
+
+  it.each(["copy", "cancel", "expiry"])(
+    "keeps recovery nonmodal and private until %s",
+    async (action) => {
+      vi.useFakeTimers();
+      const window = createWindow();
+      electron.BrowserWindow.mockImplementation(function () {
+        return window;
+      });
+      const indicator = new Indicator();
+      const stop = vi.fn(),
+        cancel = vi.fn();
+      await indicator.prepare(stop, cancel);
+      indicator.show();
+      const navigate = window.webContents.on.mock.calls.find(
+        ([key]) => key === "will-navigate",
+      )![1];
+      const click = (key: string) => navigate({ preventDefault: vi.fn() }, `voice-control:${key}`);
+      click("copy");
+      indicator.recover("private text", "lost");
+      expect(electron.dialog.showMessageBox).not.toHaveBeenCalled();
+      expect(electron.clipboard.writeText).not.toHaveBeenCalled();
+      const script = window.webContents.executeJavaScript.mock.calls.at(-1)?.[0];
+      expect(script).toContain("Dictation ready to copy");
+      expect(script).not.toContain("private text");
+      if (action === "expiry") await vi.advanceTimersByTimeAsync(60_000);
+      else click(action);
+      click("copy");
+      expect(window.destroy).toHaveBeenCalledOnce();
+      expect(electron.clipboard.writeText.mock.calls).toEqual(
+        action === "copy" ? [["private text"]] : [],
+      );
+      expect(stop).not.toHaveBeenCalled();
+      expect(cancel).not.toHaveBeenCalled();
+    },
+  );
+
   it("keeps capture duration inclusive of recording warmup", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(10_000));
@@ -81,7 +131,8 @@ describe("voice indicator", () => {
       return window;
     });
     const indicator = new Indicator();
-    await indicator.open(vi.fn(), vi.fn());
+    await indicator.prepare(vi.fn(), vi.fn());
+    indicator.show();
 
     indicator.update("Recording · warming up…");
     vi.setSystemTime(new Date(70_000));
@@ -101,7 +152,8 @@ describe("voice indicator", () => {
       return window;
     });
     const indicator = new Indicator();
-    await indicator.open(vi.fn(), vi.fn());
+    await indicator.prepare(vi.fn(), vi.fn());
+    indicator.show();
 
     expect(electron.BrowserWindow).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -132,7 +184,8 @@ describe("voice indicator", () => {
       return window;
     });
     const indicator = new Indicator();
-    await indicator.open(vi.fn(), vi.fn());
+    await indicator.prepare(vi.fn(), vi.fn());
+    indicator.show();
     expect(electron.BrowserWindow).toHaveBeenCalledWith(
       expect.objectContaining({ x: -300, y: 56, width: 300 }),
     );
@@ -148,7 +201,8 @@ describe("voice indicator", () => {
       return window;
     });
     const indicator = new Indicator();
-    await indicator.open(vi.fn(), vi.fn());
+    await indicator.prepare(vi.fn(), vi.fn());
+    indicator.show();
     indicator.meter(1.5);
     indicator.meter(0.5);
     indicator.meter(Number.NaN);
@@ -172,7 +226,8 @@ describe("voice indicator", () => {
       return window;
     });
     const indicator = new Indicator();
-    await indicator.open(vi.fn(), vi.fn());
+    await indicator.prepare(vi.fn(), vi.fn());
+    indicator.show();
 
     indicator.text("private preview");
     indicator.text("");
@@ -197,7 +252,8 @@ describe("voice indicator", () => {
       return window;
     });
     const indicator = new Indicator();
-    await indicator.open(vi.fn(), vi.fn());
+    await indicator.prepare(vi.fn(), vi.fn());
+    indicator.show();
 
     indicator.update("Processing…");
     indicator.update("Listening");

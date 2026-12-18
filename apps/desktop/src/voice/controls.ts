@@ -12,10 +12,9 @@ export class VoiceControls {
     private setup: () => void,
     private quit: () => void,
   ) {}
-  get background() {
-    return this.tray !== null;
-  }
+  private closed = false;
   updateTray(p: VoicePreferences) {
+    if (this.closed) return;
     if (!p.enabled || p.dictationEnabled === false || !p.global) {
       this.tray?.destroy();
       this.tray = null;
@@ -76,6 +75,7 @@ export class VoiceControls {
     }
   }
   close() {
+    this.closed = true;
     this.recording(false);
     this.tray?.destroy();
     this.tray = null;

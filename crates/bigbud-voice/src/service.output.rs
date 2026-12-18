@@ -55,7 +55,11 @@ pub(super) fn write_event(output: &Output, event: Value) {
     let _sent = output.0.send(Pending::Event(event, None));
 }
 
-pub(super) fn try_write_lease_event(output: &Output, event: Value, cancel: &CancelToken) -> bool {
+pub(super) fn try_write_cancellable_event(
+    output: &Output,
+    event: Value,
+    cancel: &CancelToken,
+) -> bool {
     match output
         .0
         .try_send(Pending::Event(event, Some(cancel.clone())))
@@ -208,7 +212,7 @@ mod tests {
         write_event(&output, json!({"type":"blocker"}));
         entered_rx.recv_timeout(Duration::from_secs(1)).unwrap();
         let cancel = CancelToken::new();
-        assert!(try_write_lease_event(
+        assert!(try_write_cancellable_event(
             &output,
             json!({"type":"hold-challenge","id":"session","holdId":"hold","challenge":1}),
             &cancel,

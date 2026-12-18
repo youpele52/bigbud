@@ -18,7 +18,6 @@ use std::thread;
 use std::time::{Duration, Instant};
 use transcribe_cpp::{CancelToken, RunOptions};
 
-const CHUNK_SAMPLES: usize = 8_000;
 const MAX_DURATION: Duration = Duration::from_secs(300);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -53,9 +52,21 @@ impl ControlMonitor {
         cancel: CancelToken,
         stream: std::sync::Arc<std::sync::Mutex<Option<cpal::Stream>>>,
         failed: std::sync::Arc<std::sync::atomic::AtomicBool>,
+        meter: std::sync::Arc<level::Meter>,
     ) -> Self {
         let join = thread::spawn(move || {
-            while let Ok(command) = receiver.recv() {
+            loop {
+                let command = match receiver.recv_timeout(Duration::from_millis(100)) {
+                    Ok(command) => command,
+                    Err(RecvTimeoutError::Disconnected) => break,
+                    Err(RecvTimeoutError::Timeout) => {
+                        if !cancel.is_cancelled() {
+                            let _queued = meter.tick();
+                        }
+                        continue;
+                    }
+                };
+                meter.stop();
                 match command {
                     Control::Stop => stop_requested.store(true, Ordering::Release),
                     Control::Cancel => {
@@ -129,6 +140,7 @@ pub(super) fn spawn(
         let stop_requested = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let stream = std::sync::Arc::new(std::sync::Mutex::new(None));
         let monitor_failed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let meter = std::sync::Arc::new(level::Meter::new(output.clone(), id.clone()));
         let monitor = ControlMonitor::start(
             control_rx,
             worker_shutdown,
@@ -136,10 +148,12 @@ pub(super) fn spawn(
             worker_cancel.clone(),
             std::sync::Arc::clone(&stream),
             std::sync::Arc::clone(&monitor_failed),
+            meter.clone(),
         );
         let result = record(
             &output,
             &id,
+            &meter,
             model,
             &detector_path,
             &language,
@@ -180,6 +194,7 @@ pub(super) fn spawn(
 fn record(
     output: &Output,
     id: &str,
+    meter: &level::Meter,
     model: Source,
     detector_path: &std::path::Path,
     language: &str,
@@ -207,6 +222,7 @@ fn record(
     let capture = audio::start(device)?;
     let crate::audio::Capture {
         stream,
+        level,
         chunks,
         overflowed,
         failed,
@@ -223,7 +239,7 @@ fn record(
         return Ok(String::new());
     }
     let started = Instant::now();
-    write_event(output, json!({"type":"capture-ready","id":id}));
+    let metering = meter.start(level);
     // Capture is already filling a bounded queue while the weights are verified and loaded.
     let mut recognizer = model.load_preferred(cancel)?;
     if cancel.is_cancelled() {
@@ -237,8 +253,9 @@ fn record(
         language: hint,
         ..RunOptions::default()
     };
+    let (frame_samples, stream_options) = model.stream_config(want_live);
     let mut live = if want_live && !stop_requested.load(Ordering::Acquire) {
-        recognizer.preview(&run_options, cancel)
+        recognizer.preview(&run_options, &stream_options, cancel)
     } else {
         None
     };
@@ -247,10 +264,9 @@ fn record(
         json!({"type":"listening","id":id,"live":live.is_some()}),
     );
     let mut audio = Vec::with_capacity(recognition::SAMPLE_RATE * 30);
-    let mut pending = Vec::with_capacity(CHUNK_SAMPLES);
+    let mut pending = Vec::with_capacity(frame_samples);
     let mut speech_window = Vec::with_capacity(recognition::SAMPLE_RATE);
     let mut detected_speech = false;
-    let mut last_level = Instant::now();
     while !stop_requested.load(Ordering::Acquire)
         && !cancel.is_cancelled()
         && started.elapsed() < MAX_DURATION
@@ -269,15 +285,8 @@ fn record(
             Err(RecvTimeoutError::Disconnected) => return Err(SessionError::CaptureLost),
         };
         append_audio(&mut audio, &mut pending, &chunk, recognition::MAX_SAMPLES)?;
-        while pending.len() >= CHUNK_SAMPLES {
-            let frame = pending.drain(..CHUNK_SAMPLES).collect::<Vec<_>>();
-            if last_level.elapsed() >= Duration::from_millis(100) {
-                write_event(
-                    output,
-                    json!({"type":"level","id":id,"level":level::rms_level(&frame)}),
-                );
-                last_level = Instant::now();
-            }
+        while pending.len() >= frame_samples {
+            let frame = pending.drain(..frame_samples).collect::<Vec<_>>();
             speech_window.extend_from_slice(&frame);
             if speech_window.len() >= recognition::SAMPLE_RATE {
                 detected_speech |= detector.has_speech(&speech_window)?;
@@ -312,6 +321,7 @@ fn record(
             }
         }
     }
+    drop(metering);
     close_stream(stream_handle, monitor_failed);
     if monitor_failed.load(Ordering::Acquire)
         || overflowed.load(Ordering::Acquire)
@@ -338,7 +348,7 @@ fn record(
         }
     }
     if let Some(stream) = live.as_mut() {
-        for frame in pending.chunks(CHUNK_SAMPLES) {
+        for frame in pending.chunks(frame_samples) {
             if cancel.is_cancelled() {
                 return Ok(String::new());
             }

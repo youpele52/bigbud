@@ -1,4 +1,4 @@
-import { getVoiceTargetAvailability, getVoiceTargetPath } from "./target";
+import { currentVoiceTargetAvailability, getVoiceTargetPath } from "./target";
 import { homedir } from "node:os";
 import { join, parse } from "node:path";
 import {
@@ -48,10 +48,7 @@ export function registerVoice(
   const roles = voiceRoles;
   function refreshPermission() {
     state.microphone = microphoneStatus();
-    state.externalDelivery =
-      process.platform === "darwin" && !systemPreferences.isTrustedAccessibilityClient(false)
-        ? "copy"
-        : getVoiceTargetAvailability(process.platform, target);
+    state.externalDelivery = currentVoiceTargetAvailability(target);
   }
   function publish() {
     if (closing) return;
@@ -69,6 +66,8 @@ export function registerVoice(
   function receive(event: Record<string, unknown>) {
     if (closing) return;
     switch (event.type) {
+      case "preloaded":
+        break;
       case "catalog":
         library.catalog(event.models, event.ranked, event.measured, event.language);
         break;
@@ -313,12 +312,14 @@ export function registerVoice(
   observeVoiceWindows(registry, sessions, shortcuts, playback, () => closing);
   const suspend = () => {
     playback.suspend(true);
+    library.suspend(true);
     gestures.cancel();
     sessions.cancel();
     shortcuts.suspend();
   };
   const resume = () => {
     playback.suspend(false);
+    library.suspend(false);
     if (!closing && !state.settingsReadOnly) void shortcuts.resume().catch(() => undefined);
   };
   powerMonitor.on("suspend", suspend);
@@ -336,8 +337,8 @@ export function registerVoice(
   if (state.preferences.enabled && state.preferences.model)
     void library.scan().catch(() => undefined);
   return {
-    background: () => controls.background,
     close() {
+      if (closing) return;
       closing = true;
       playback.close();
       shortcuts.close();

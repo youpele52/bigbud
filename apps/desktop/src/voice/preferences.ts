@@ -30,6 +30,7 @@ export const defaults: VoicePreferences = {
   model: null,
   device: null,
   preferLive: false,
+  preloadModel: false,
   previewMain: true,
   previewFloaty: true,
   previewExternal: false,
@@ -263,6 +264,7 @@ export class VoiceSettings {
       activation: _activation,
       activationAcknowledged: _acknowledged,
       dictationEnabled: _dictationEnabled,
+      preloadModel: _preloadModel,
       ...preferences
     } = this.preferences;
     const exportPath = join(this.directory, "voice.json.v1-disabled");
@@ -310,11 +312,12 @@ export class VoiceSettings {
     const recoveryDirectory = join(this.directory, "voice-recovery");
     mkdirSync(recoveryDirectory, { mode: 0o700 });
     writeFileSync(join(recoveryDirectory, "original.bin"), source, { flag: "wx", mode: 0o600 });
+    const { preloadModel: _preloadModel, ...recoveryDefaults } = defaults;
     writeFileSync(
       join(recoveryDirectory, "voice.json"),
       JSON.stringify({
         version: 2,
-        preferences: { ...defaults, enabled: false },
+        preferences: { ...recoveryDefaults, enabled: false },
         roots: [],
         forgotten: [],
       }),

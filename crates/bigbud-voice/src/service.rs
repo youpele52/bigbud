@@ -6,6 +6,8 @@ mod engine;
 mod hold;
 #[path = "service.lease.rs"]
 mod lease;
+#[path = "service.preload.rs"]
+mod preload;
 #[path = "service.recommendation.rs"]
 mod recommendation;
 #[path = "service.session.rs"]
@@ -47,6 +49,7 @@ struct State {
 }
 
 struct Service {
+    preloader: Option<preload::Preloader>,
     output: Output,
     state: State,
 }
@@ -78,6 +81,7 @@ enum CommandError {
 impl Service {
     fn new(output: Output) -> Self {
         Self {
+            preloader: None,
             output,
             state: State {
                 root: None,
@@ -117,6 +121,10 @@ impl Service {
                 Ok(())
             }
             "scan" => self.scan(&value),
+            "preload" => {
+                self.preload(&value);
+                Ok(())
+            }
             "unload" => {
                 crate::recognition::cache::release();
                 Ok(())
@@ -155,7 +163,7 @@ impl Service {
         self.state.root = Some(root);
         write_event(
             &self.output,
-            json!({"type":"ready","version":1,"maxBytes":crate::protocol::MAX_FRAME_BYTES,"capabilities":["scan","verify","dictation","cleanup","hold-lease"]}),
+            json!({"type":"ready","version":1,"maxBytes":crate::protocol::MAX_FRAME_BYTES,"capabilities":["scan","verify","dictation","cleanup","hold-lease","preload"]}),
         );
         Ok(())
     }
@@ -344,14 +352,6 @@ impl Service {
         self.state.found.remove(artifact.id);
         write_event(&self.output, json!({"type":"removed","model":id}));
         Ok(())
-    }
-
-    pub fn shutdown(&mut self) {
-        if let Some(active) = self.state.active.take() {
-            active.cancel.cancel();
-            let _sent = active.sender.send(session::Control::Cancel);
-            let _joined = active.join.join();
-        }
     }
 
     fn artifact_path(

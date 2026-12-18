@@ -47,6 +47,48 @@ function fixture() {
   return { state, models, library };
 }
 
+it("preloads only the chosen verified local model while enabled and idle", () => {
+  const { state, models, library } = fixture();
+  const worker = { preload: vi.fn(), unload: vi.fn() };
+  Object.assign(library, { worker });
+  Object.assign(state.preferences, { enabled: true, model: "live", dictationEnabled: true });
+  models[1]!.installed = true;
+  library.catalog(models, ["batch", "live"], null, "en");
+  expect(worker.preload).not.toHaveBeenCalled();
+  state.preferences.preloadModel = true;
+  library.catalog(models, ["batch", "live"], null, "en");
+  expect(worker.preload).toHaveBeenCalledExactlyOnceWith("live", 100);
+  worker.preload.mockClear();
+  library.suspend(true);
+  expect(worker.unload).toHaveBeenCalledOnce();
+  library.preload();
+  library.suspend(false);
+  const ready = state.preferences;
+  for (const patch of [
+    { paused: true },
+    { enabled: false },
+    { dictationEnabled: false },
+    { model: "apple-speech" },
+    { model: "batch" },
+  ]) {
+    state.preferences = { ...ready, ...patch };
+    library.preload();
+  }
+  state.preferences = ready;
+  state.status = "listening";
+  library.preload();
+  state.status = "idle";
+  library.catalog(models, ["batch"], null, "en");
+  library.catalog(
+    models.filter((m) => m.id !== "speech-detector"),
+    ["live"],
+    null,
+    "en",
+  );
+  expect(worker.preload).not.toHaveBeenCalled();
+  library.close();
+});
+
 it("distinguishes provisional matches from benchmarks without changing selection", () => {
   const { state, models, library } = fixture();
   library.catalog(models, ["batch", "live"], null, "en");

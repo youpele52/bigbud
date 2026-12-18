@@ -1,9 +1,11 @@
-use crate::recognition::{LiveRecognition, RecognitionError, Recognizer};
+use crate::recognition::{LiveRecognition, RecognitionError, Recognizer, cache};
 use std::path::PathBuf;
-use transcribe_cpp::{Backend, CancelToken, RunOptions, StreamOptions};
+use transcribe_cpp::{
+    Backend, CancelToken, ParakeetBufferedStreamOptions, RunOptions, StreamExtension, StreamOptions,
+};
 
 pub(super) enum Source {
-    Local(PathBuf, &'static str),
+    Local(PathBuf, &'static str, u64),
     #[cfg(target_os = "macos")]
     Apple,
 }
@@ -29,15 +31,32 @@ impl Source {
             .ok_or(super::CommandError::UnknownModel)?;
         service
             .artifact_path(root, artifact)
-            .map(|path| Self::Local(path, artifact.id))
+            .map(|path| Self::Local(path, artifact.id, cache::generation()))
     }
     pub(super) fn language_hint(&self, language: &str) -> Option<String> {
         match self {
-            Self::Local(_, id) => crate::catalog::discovery::language_hint(id, language),
+            Self::Local(_, id, _) => crate::catalog::discovery::language_hint(id, language),
             #[cfg(target_os = "macos")]
             Self::Apple => Some(language.to_owned()),
         }
     }
+    pub(super) fn stream_config(&self, live: bool) -> (usize, StreamOptions) {
+        let mut options = StreamOptions::default();
+        if live && matches!(self, Self::Local(_, "parakeet-unified-english", _)) {
+            // Preserve the model's 1040 ms stride; less lookahead avoids extra decoder passes.
+            options.family = Some(StreamExtension::ParakeetBuffered(
+                ParakeetBufferedStreamOptions {
+                    left_ms: None,
+                    chunk_ms: None,
+                    right_ms: Some(560),
+                },
+            ));
+            (crate::recognition::SAMPLE_RATE / 10, options)
+        } else {
+            (crate::recognition::SAMPLE_RATE / 2, options)
+        }
+    }
+
     pub(super) fn load_preferred(&self, cancel: &CancelToken) -> Result<Engine, RecognitionError> {
         match self.load(Backend::Auto) {
             Err(RecognitionError::Engine(_)) if !cancel.is_cancelled() => self.load(Backend::Cpu),
@@ -46,7 +65,12 @@ impl Source {
     }
     pub(super) fn load(&self, backend: Backend) -> Result<Engine, RecognitionError> {
         match self {
-            Self::Local(path, id) => {
+            Self::Local(path, id, epoch) if backend == Backend::Auto => {
+                cache::load(path, id, *epoch)
+                    .and_then(Recognizer::from_model)
+                    .map(Engine::Local)
+            }
+            Self::Local(path, id, _) => {
                 Recognizer::load_expected(path, backend, Some(id)).map(Engine::Local)
             }
             #[cfg(target_os = "macos")]
@@ -59,12 +83,11 @@ impl Engine {
     pub(super) fn preview(
         &mut self,
         options: &RunOptions,
+        stream: &StreamOptions,
         cancel: &CancelToken,
     ) -> Option<LiveRecognition<'_>> {
         match self {
-            Self::Local(engine) if engine.streaming => engine
-                .start(options, &StreamOptions::default(), cancel)
-                .ok(),
+            Self::Local(engine) if engine.streaming => engine.start(options, stream, cancel).ok(),
             _ => None,
         }
     }
@@ -175,4 +198,32 @@ fn apple(pcm: &[f32], language: &str, cancel: &CancelToken) -> std::io::Result<S
             .join()
             .map_err(|_| Error::other("Speech output failed"))?
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shorter_lookahead_only_for_live_unified_english() {
+        let model = Source::Local(PathBuf::new(), "parakeet-unified-english", 0);
+        let (samples, stream) = model.stream_config(true);
+        assert_eq!(samples, 1600);
+        assert!(matches!(
+            stream.family,
+            Some(StreamExtension::ParakeetBuffered(
+                ParakeetBufferedStreamOptions {
+                    left_ms: None,
+                    chunk_ms: None,
+                    right_ms: Some(560),
+                    ..
+                }
+            ))
+        ));
+        let other = Source::Local(PathBuf::new(), "tok234-mini", 0);
+        for (samples, options) in [other.stream_config(true), model.stream_config(false)] {
+            assert_eq!(samples, 8000);
+            assert!(options.family.is_none());
+        }
+    }
 }

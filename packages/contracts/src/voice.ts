@@ -64,6 +64,7 @@ export interface VoicePreferences {
   model: string | null;
   device: string | null;
   preferLive?: boolean;
+  preloadModel?: boolean;
   previewMain: boolean;
   previewFloaty: boolean;
   previewExternal: boolean;

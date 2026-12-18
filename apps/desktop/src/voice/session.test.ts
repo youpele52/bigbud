@@ -5,10 +5,40 @@ import { defaults, initialState } from "./preferences";
 import type { VoiceWorker } from "./worker";
 import { VoiceSessions } from "./session";
 const getMediaAccessStatus = vi.hoisted(() => vi.fn(() => "granted"));
+const external = vi.hoisted(() => ({
+  prepare: vi.fn(async () => {}),
+  show: vi.fn(),
+  recover: vi.fn(),
+  notify: vi.fn(),
+  close: vi.fn(),
+  captureTarget: vi.fn(),
+}));
+vi.mock("./indicator", () => ({
+  Indicator: class {
+    prepare = external.prepare;
+    show = external.show;
+    recover = external.recover;
+    text = vi.fn();
+    update = vi.fn();
+    close = external.close;
+  },
+}));
+vi.mock("./target", () => ({
+  currentVoiceTargetAvailability: () => "automatic",
+  captureTarget: external.captureTarget,
+}));
 vi.mock("electron", () => ({
   systemPreferences: { getMediaAccessStatus },
   BrowserWindow: { getFocusedWindow: () => null },
-  Notification: { isSupported: () => false },
+  Notification: class {
+    static isSupported() {
+      return true;
+    }
+    constructor(private options: object) {}
+    show() {
+      external.notify(this.options);
+    }
+  },
 }));
 function fixture(silence?: () => Promise<void>) {
   const state = initialState({ ...defaults, enabled: true, model: "whisper" });
@@ -79,6 +109,111 @@ describe("voice sessions", () => {
       expect(worker.send).not.toHaveBeenCalled();
     },
   );
+  it.each(["secure", "ready", "cancelled"])(
+    "prepares the indicator while checking an external target: %s",
+    async (result) => {
+      const { sessions, state, worker } = fixture();
+      let complete!: (result: string) => void;
+      const captured = new Promise<string>((resolve) => {
+        complete = resolve;
+      });
+      external.prepare.mockClear();
+      external.show.mockClear();
+      external.close.mockClear();
+      external.captureTarget.mockReturnValueOnce({ captured, close: vi.fn() });
+      const start = sessions.start(null, "external");
+      expect(external.prepare).toHaveBeenCalledOnce();
+      expect(external.show).not.toHaveBeenCalled();
+      expect(worker.send).not.toHaveBeenCalled();
+      if (result === "cancelled") sessions.cancel();
+      complete(result === "secure" ? "secure" : "ready");
+      await start;
+      if (result === "ready") {
+        expect(external.show).toHaveBeenCalledBefore(worker.send);
+        expect(worker.send).toHaveBeenCalledOnce();
+        sessions.cancel();
+      } else {
+        expect(external.show).not.toHaveBeenCalled();
+        expect(worker.send).not.toHaveBeenCalled();
+      }
+      expect(external.close).toHaveBeenCalledOnce();
+      expect(state.status).toBe("idle");
+    },
+  );
+  it.each(["secure", "restore-failed", "after-close"])(
+    "never offers a secure transcript: %s",
+    async (reason) => {
+      const { sessions, state } = fixture();
+      external.notify.mockClear();
+      external.recover.mockClear();
+      let secure!: (warn: boolean) => void;
+      external.captureTarget.mockImplementationOnce((_binary, _lost, onSecure) => {
+        secure = onSecure;
+        return {
+          captured: Promise.resolve("ready"),
+          close: vi.fn(),
+          insert: async () => {
+            if (reason === "after-close") sessions.cancel();
+            secure(reason !== "secure");
+            return "uncertain";
+          },
+        };
+      });
+      await sessions.start(null, "protected");
+      sessions.handle({ type: "final", id: "protected", text: "private words" });
+      await Promise.resolve();
+      expect(state.status).toBe("idle");
+      expect(external.recover).not.toHaveBeenCalled();
+      expect(external.notify.mock.calls).toEqual(
+        reason === "restore-failed"
+          ? [[{ title: "bigbud voice", body: "Check your clipboard" }]]
+          : [],
+      );
+    },
+  );
+  it.each(["posted", "uncertain", "lost", "restore-failed"])(
+    "settles external dictation once: %s",
+    async (result) => {
+      const { sessions, state } = fixture();
+      const insert = vi.fn(async () => result);
+      external.close.mockClear();
+      external.recover.mockClear();
+      external.captureTarget.mockReturnValueOnce({
+        captured: Promise.resolve("ready"),
+        insert,
+        close: vi.fn(),
+      });
+      await sessions.start(null, "once");
+      const final = { type: "final", id: "once", text: "test transcript" };
+      sessions.handle(final);
+      sessions.handle(final);
+      await vi.waitFor(() => expect(state.status).toBe("idle"));
+      expect(insert).toHaveBeenCalledExactlyOnceWith(final.text);
+      if (result === "posted") {
+        expect(external.close).toHaveBeenCalledOnce();
+        expect(external.recover).not.toHaveBeenCalled();
+      } else {
+        expect(external.recover).toHaveBeenCalledExactlyOnceWith(final.text, result);
+        expect(external.close).not.toHaveBeenCalled();
+        sessions.cancel();
+        expect(external.close).toHaveBeenCalledOnce();
+      }
+    },
+  );
+  it("forwards levels while warming but not before capture or after stop", async () => {
+    const { sessions, owner, deliver } = fixture();
+    await sessions.start(owner, "warm");
+    const level = { type: "level", id: "warm", level: 0.5 };
+    sessions.handle(level);
+    expect(deliver).not.toHaveBeenCalled();
+    sessions.handle({ type: "capture-ready", id: "warm" });
+    sessions.handle(level);
+    expect(deliver).toHaveBeenCalledExactlyOnceWith("voice:event", level);
+    sessions.stop();
+    sessions.handle(level);
+    expect(deliver).toHaveBeenCalledOnce();
+    sessions.cancel();
+  });
   it("rejects dictation when only readback is enabled", async () => {
     const { sessions, state, owner, worker } = fixture();
     state.preferences.dictationEnabled = false;

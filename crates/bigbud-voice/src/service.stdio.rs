@@ -2,6 +2,19 @@ use super::{Output, Service, write_event};
 use crate::protocol::{MAX_FRAME_BYTES, read_envelope};
 use serde_json::{Value, json};
 
+impl Service {
+    fn shutdown(&mut self) {
+        if let Some(active) = self.state.active.take() {
+            active.cancel.cancel();
+            let _sent = active.sender.send(super::session::Control::Cancel);
+            let _joined = active.join.join();
+        }
+        if let Some(preloader) = self.preloader.take() {
+            preloader.shutdown();
+        }
+    }
+}
+
 pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
     let output = Output::new(std::io::stdout());
     let mut service = Service::new(output);

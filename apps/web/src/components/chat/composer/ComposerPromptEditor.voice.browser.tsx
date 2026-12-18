@@ -142,6 +142,29 @@ describe("ComposerPromptEditor dictation transaction", () => {
     await expect.element(editor).toHaveTextContent("edited draft");
   });
 
+  it("shows microphone levels while the recognizer is still warming up", async () => {
+    const screen = await render(<VoiceComposerHarness />);
+    await screen.getByRole("button", { name: "Set up or start bigbud voice" }).click();
+    const start = command.mock.calls.find(
+      ([cmd]) => (cmd as { type: string }).type === "start",
+    )?.[0] as { id: string };
+    const state = {
+      ...readyVoiceState,
+      status: "starting" as const,
+      sessionId: start.id,
+      warmingUp: true,
+    };
+    useVoiceStore.setState({ state });
+    emitVoiceEvent({ type: "state", state });
+    await expect.element(screen.getByText("Recording · warming up…")).toBeVisible();
+    const lastBar = document.querySelector<HTMLElement>(".composer-voice-wave > span:last-child");
+    await vi.waitFor(() => {
+      emitVoiceEvent({ type: "level", id: start.id, level: 0.5 });
+      expect(lastBar?.style.transform).toBe("scaleY(1)");
+    });
+    await screen.getByRole("button", { name: "Cancel dictation" }).click();
+  });
+
   it("shows only the active session’s microphone level and restores the draft on cancel", async () => {
     const screen = await render(<VoiceComposerHarness />);
     const editor = screen.getByTestId("composer-editor").element();

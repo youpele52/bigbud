@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import { encodeVoiceFrame, maxVoiceFrameBytes, VoiceFrames } from "./protocol";
+import { encodeVoiceFrame, maxVoiceFrameBytes, preloadRequest, VoiceFrames } from "./protocol";
+import { hasVoiceMemory } from "./worker.memory";
 
 export class VoiceWorker {
   private child: ChildProcess | null = null;
@@ -8,10 +9,12 @@ export class VoiceWorker {
   private rejectStart: ((reason: Error) => void) | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private idle: ReturnType<typeof setTimeout> | undefined;
+  private pressure: ReturnType<typeof setInterval> | undefined;
+  private supportsPreload = false;
   private activeRecordingId: string | undefined;
   private termination: Promise<void> | null = null;
   unload() {
-    clearTimeout(this.idle);
+    this.clearIdle();
     const child = this.child;
     if (child)
       void this.send({ type: "unload" }).catch(() => {
@@ -25,7 +28,27 @@ export class VoiceWorker {
     private failed: (message: string) => void,
     private mode: "audio" | "shortcuts" | "tts" = "audio",
   ) {}
+  private clearIdle() {
+    clearTimeout(this.idle);
+    clearInterval(this.pressure);
+  }
+  private retainWhileIdle() {
+    this.clearIdle();
+    if (!hasVoiceMemory()) return this.unload();
+    this.idle = setTimeout(() => this.unload(), 15 * 60_000);
+    this.idle.unref();
+    this.pressure = setInterval(() => {
+      if (!hasVoiceMemory()) this.unload();
+    }, 15_000);
+    this.pressure.unref();
+  }
+  preload(model: string, bytes: number) {
+    if (!this.child || !this.supportsPreload || this.activeRecordingId || !hasVoiceMemory(bytes))
+      return;
+    void this.send(preloadRequest(model)).catch(() => undefined);
+  }
   private launch() {
+    this.supportsPreload = false;
     mkdirSync(this.root, { recursive: true, mode: 0o700 });
     const env: NodeJS.ProcessEnv = {};
     for (const key of [
@@ -109,6 +132,8 @@ export class VoiceWorker {
               )
                 throw new Error("Voice protocol mismatch");
               clearTimeout(this.timer);
+              this.supportsPreload =
+                this.mode === "audio" && Array.isArray(supported) && supported.includes("preload");
               ready = true;
               this.rejectStart = undefined;
               resolve();
@@ -120,9 +145,7 @@ export class VoiceWorker {
               event.id === this.activeRecordingId
             ) {
               this.activeRecordingId = undefined;
-              clearTimeout(this.idle);
-              this.idle = setTimeout(() => this.unload(), 60_000);
-              this.idle.unref();
+              this.retainWhileIdle();
             }
             this.event(event);
           });
@@ -150,15 +173,17 @@ export class VoiceWorker {
     if (child.stdin.writableLength + frame.length > maxVoiceFrameBytes + 4)
       throw new Error("Voice busy");
     if ("type" in message && message.type === "start") {
-      clearTimeout(this.idle);
+      this.clearIdle();
       this.activeRecordingId =
         "id" in message && typeof message.id === "string" ? message.id : undefined;
     }
     child.stdin.write(frame);
+    if ("type" in message && message.type === "preload" && !this.activeRecordingId)
+      this.retainWhileIdle();
   }
   terminate(): Promise<void> {
     if (this.termination) return this.termination;
-    clearTimeout(this.idle);
+    this.clearIdle();
     clearTimeout(this.timer);
     this.rejectStart?.(new Error("Voice worker terminated"));
     this.rejectStart = undefined;
@@ -195,7 +220,7 @@ export class VoiceWorker {
     return termination;
   }
   close() {
-    clearTimeout(this.idle);
+    this.clearIdle();
     clearTimeout(this.timer);
     this.rejectStart?.(new Error("Voice helper unavailable"));
     this.rejectStart = undefined;

@@ -1,4 +1,4 @@
-use super::output::{Output, try_write_lease_event};
+use super::output::{Output, try_write_cancellable_event};
 use serde_json::json;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -77,7 +77,7 @@ impl HoldLease {
                         && !emitter_cancel.is_cancelled()
                         && !emitter_lease.0.stopped.load(Ordering::Acquire)
                     {
-                        let _queued = try_write_lease_event(
+                        let _queued = try_write_cancellable_event(
                             &output,
                             json!({
                                 "type":"hold-challenge",

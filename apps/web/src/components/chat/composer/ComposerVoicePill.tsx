@@ -158,7 +158,9 @@ export function ComposerVoicePill({
             <em className="text-white/70">{preview.tentative}</em>
           </span>
         ) : null}
-        {waveform ? <Waveform sessionId={sessionId} status={status} /> : null}
+        {waveform ? (
+          <Waveform sessionId={sessionId} status={warming ? "listening" : status} />
+        ) : null}
       </div>
       {cleaning && sessionId ? (
         <button className="text-xs hover:underline" type="button" onClick={onOriginal}>

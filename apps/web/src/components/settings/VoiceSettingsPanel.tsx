@@ -82,7 +82,7 @@ export function VoiceSettingsPanel() {
         />
         <SettingsRow
           title="Availability"
-          description="Choose whether the shortcut works only in bigbud or across other desktop apps. External insertion may be copy-only on some systems."
+          description="Choose where the shortcut works. In other apps, dictation may briefly use the clipboard. Clipboard managers may save the text."
           control={
             <Select
               value={state?.preferences.global ? "system" : "in-app"}
@@ -253,6 +253,21 @@ export function VoiceSettingsPanel() {
       </SettingsSection>
 
       <SettingsSection title="Speech models">
+        <SettingsRow
+          title="Preload speech model"
+          description="Prepare the selected local model for faster dictation at launch and when you enable dictation or switch models. This uses extra memory but leaves the microphone off."
+          control={
+            <Switch
+              tone="success"
+              checked={state?.preferences.preloadModel ?? false}
+              disabled={state?.status !== "idle" || state.settingsReadOnly}
+              onCheckedChange={(preloadModel) =>
+                void runVoiceCommand({ type: "configure", preferences: { preloadModel } })
+              }
+              aria-label="Preload speech model"
+            />
+          }
+        />
         <SettingsRow
           title="Installed and available models"
           description="Choose a compatible model on this computer or download one. Apple Speech is managed by macOS. Speech detection is shared across models."

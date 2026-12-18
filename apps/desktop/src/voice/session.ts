@@ -4,8 +4,8 @@ import { microphoneStatus } from "./microphone";
 import type { VoiceState, VoiceEvent } from "@bigbud/contracts/voice";
 import type { VoiceWorker } from "./worker";
 import type { VoiceCleanup } from "./cleanup";
-import { Indicator, offerCopy } from "./indicator";
-import { captureTarget } from "./target";
+import { Indicator } from "./indicator";
+import { captureTarget, currentVoiceTargetAvailability } from "./target";
 
 export function sendVoice(owner: WebContents, event: VoiceEvent) {
   if (!owner.isDestroyed()) owner.send("voice:event", event);
@@ -106,6 +106,7 @@ export class VoiceSessions {
       if (!practice) this.setup();
       return;
     }
+    if (!owner) this.state.externalDelivery = currentVoiceTargetAvailability(this.targetPath);
     const preview = owner
       ? practice || (compact ? p.previewFloaty : p.previewMain)
       : p.previewExternal;
@@ -125,6 +126,7 @@ export class VoiceSessions {
       },
     };
     this.discard?.();
+    this.discard = undefined;
     this.active = session;
     this.state.status = "starting";
     this.state.sessionId = id;
@@ -144,18 +146,32 @@ export class VoiceSessions {
         const indicator = new Indicator();
         session.indicator = indicator;
         if (this.state.externalDelivery === "automatic" && !BrowserWindow.getFocusedWindow()) {
-          session.target = captureTarget(this.targetPath, () => indicator.text(""), cancel);
-          const captured = await session.target.captured;
-          if (this.active !== session) return;
-          if (captured === "secure") {
-            this.clear();
-            return;
-          }
+          session.target = captureTarget(
+            this.targetPath,
+            () => indicator.text(""),
+            (clipboardWarning) => {
+              if (this.active !== session) return;
+              cancel();
+              if (clipboardWarning && Notification.isSupported())
+                new Notification({
+                  title: "bigbud voice",
+                  body: "Check your clipboard",
+                }).show();
+            },
+          );
         }
-        await indicator.open(
-          () => (this.state.cleaning ? this.cleanup?.original() : this.stop()),
-          cancel,
-        );
+        await Promise.all([
+          session.target?.captured.then((result) => {
+            if (result === "secure") cancel();
+          }),
+          indicator.prepare(
+            () => (this.state.cleaning ? this.cleanup?.original() : this.stop()),
+            cancel,
+          ),
+        ]);
+        if (this.active !== session) return;
+        if (gesture && !gesture.valid()) return this.cancel();
+        indicator.show();
       }
       if (this.active !== session) return;
       this.escape(true);
@@ -303,6 +319,7 @@ export class VoiceSessions {
       this.publish();
     } else if (
       e.type === "level" &&
+      (this.state.warmingUp || this.state.status === "listening") &&
       typeof e.level === "number" &&
       this.state.preferences.waveform
     ) {
@@ -360,12 +377,17 @@ export class VoiceSessions {
     }
   }
   private async finishExternal(s: Session, text: string) {
-    if (!s.indicator) return;
-    s.indicator.close();
-    delete s.indicator;
-    const inserted = await s.target?.insert(text);
+    const indicator = s.indicator;
+    if (!indicator) return;
+    indicator.text("");
+    indicator.update("Inserting…");
+    const result = await s.target?.insert(text);
     if (this.active !== s) return;
+    if (result !== "posted") {
+      delete s.indicator;
+      indicator.recover(text, result ?? "lost");
+      this.discard = () => indicator.close();
+    }
     this.clear();
-    if (!inserted) this.discard = offerCopy(text);
   }
 }

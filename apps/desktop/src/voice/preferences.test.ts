@@ -22,6 +22,32 @@ it("preserves Nigerian English on first setup and reloads all forgotten recogniz
   }
 });
 
+it("only preloads after explicit opt-in and persists the setting across launches", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "voice-preferences-"));
+  try {
+    const settings = new VoiceSettings(directory, "en");
+    expect(settings.preferences.preloadModel).toBe(false);
+    await writeFile(
+      settings.file,
+      JSON.stringify({
+        version: 3,
+        preferences: { enabled: true, activation: "hold", model: "whisper" },
+        readback: defaultReadback,
+      }),
+    );
+    const existing = new VoiceSettings(directory, "en");
+    expect(existing.preferences.preloadModel).toBe(false);
+    expect(() => parsePreferences({ preloadModel: "yes" })).toThrow();
+    existing.save({ ...existing.preferences, ...parsePreferences({ preloadModel: true }) });
+    const restored = new VoiceSettings(directory, "en");
+    expect(restored.preferences.preloadModel).toBe(true);
+    restored.save({ ...restored.preferences, preloadModel: false });
+    expect(new VoiceSettings(directory, "en").preferences.preloadModel).toBe(false);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 it("defaults missing activation to hold without rewriting the legacy file", async () => {
   const directory = await mkdtemp(join(tmpdir(), "voice-preferences-"));
   try {
@@ -165,12 +191,15 @@ it.each([
     const recoveryDirectory = join(directory, "voice-recovery");
     expect(await readFile(sourcePath, "utf8")).toBe(original);
     expect(await readFile(join(recoveryDirectory, "original.bin"), "utf8")).toBe(original);
-    expect(JSON.parse(await readFile(join(recoveryDirectory, "voice.json"), "utf8"))).toEqual({
-      version: 2,
-      preferences: defaults,
-      roots: [],
-      forgotten: [],
-    });
+    const { preloadModel: _preloadModel, ...recoveryDefaults } = defaults;
+    expect(JSON.parse(await readFile(join(recoveryDirectory, "voice.json"), "utf8"))).toStrictEqual(
+      {
+        version: 2,
+        preferences: recoveryDefaults,
+        roots: [],
+        forgotten: [],
+      },
+    );
     expect((await stat(recoveryDirectory)).mode & 0o777).toBe(0o700);
     expect((await stat(join(recoveryDirectory, "original.bin"))).mode & 0o777).toBe(0o600);
     expect((await stat(join(recoveryDirectory, "voice.json"))).mode & 0o777).toBe(0o600);
@@ -277,6 +306,7 @@ it("exports an exclusive disabled v1-compatible sibling", async () => {
     settings.preferences = {
       ...defaults,
       enabled: true,
+      preloadModel: true,
       activation: "toggle",
       activationAcknowledged: true,
     };
@@ -285,6 +315,7 @@ it("exports an exclusive disabled v1-compatible sibling", async () => {
     const {
       activation: _activation,
       dictationEnabled: _dictationEnabled,
+      preloadModel: _preloadModel,
       ...v1Defaults
     } = defaults;
     expect(JSON.parse(await readFile(exportedPath, "utf8"))).toEqual({

@@ -64,7 +64,7 @@ export function FloatingAssistantSettingsSection() {
     <SettingsSection title="Floating assistant">
       <SettingsRow
         title="Enable floating assistant"
-        description="Keeps bigbud running after the main window closes. Quit bigbud stops active local work."
+        description="An open floating chat or mascot keeps bigbud running after the main window closes. Quit bigbud stops active local work."
         control={
           <Switch
             tone="success"

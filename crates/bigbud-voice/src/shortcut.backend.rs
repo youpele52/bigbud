@@ -148,8 +148,11 @@ fn windows_key_code(key: &str) -> Option<u16> {
 }
 
 #[cfg(target_os = "macos")]
+#[path = "shortcut.backend.carbon.rs"]
+mod carbon;
+
+#[cfg(target_os = "macos")]
 mod macos {
-    use std::ffi::c_void;
 
     #[link(name = "ApplicationServices", kind = "framework")]
     unsafe extern "C" {
@@ -162,17 +165,6 @@ mod macos {
         let session_down = unsafe { CGEventSourceKeyState(0, key_code) };
         let hid_down = unsafe { CGEventSourceKeyState(1, key_code) };
         Some(session_down && hid_down)
-    }
-
-    #[link(name = "CoreFoundation", kind = "framework")]
-    unsafe extern "C" {
-        fn CFRunLoopRunInMode(mode: *const c_void, seconds: f64, return_after_source: bool) -> i32;
-        static kCFRunLoopDefaultMode: *const c_void;
-    }
-
-    pub(super) fn pump_main_run_loop() {
-        // SAFETY: called only on the process main thread with a bounded 10ms run-loop slice.
-        let _ = unsafe { CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, true) };
     }
 }
 
@@ -244,7 +236,7 @@ mod windows {
 
 pub(super) fn pump_platform_loop() {
     #[cfg(target_os = "macos")]
-    macos::pump_main_run_loop();
+    carbon::pump_main_run_loop();
     #[cfg(target_os = "windows")]
     windows::pump_messages();
 }

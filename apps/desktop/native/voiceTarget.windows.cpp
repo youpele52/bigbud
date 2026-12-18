@@ -1,18 +1,16 @@
 #define WIN32_LEAN_AND_MEAN
+#include "voiceDelivery.h"
+#include <initguid.h>
+#include <uiautomationclient.h>
 #include <windows.h>
 
-#include <initguid.h>
+#include <algorithm>
+#include <cstring>
+#include <memory>
+#include <new>
+#include <vector>
 
-#include <stdio.h>
-#include <uiautomationclient.h>
-
-static bool secure = false;
-static int report(const char *status) {
-  puts(secure ? "secure" : status);
-  fflush(stdout);
-  return 0;
-}
-
+namespace {
 template <typename T> struct Ref {
   T *value = nullptr;
   Ref() = default;
@@ -24,151 +22,369 @@ template <typename T> struct Ref {
   }
   T *operator->() const { return value; }
 };
+
+struct ClipboardItem {
+  UINT format;
+  HANDLE data;
+};
 struct Target {
   HWND window = nullptr;
-  HWND edit = nullptr;
+  DWORD pid = 0;
   Ref<IUIAutomationElement> field;
-  Ref<IUIAutomationTextRange> range;
-  bool capture(IUIAutomation *uia) {
-    window = GetForegroundWindow();
-    if (!window || FAILED(uia->GetFocusedElement(&field.value)) || !field.value)
-      return false;
-    BOOL password = TRUE, focused = FALSE, enabled = FALSE;
-    if (FAILED(field->get_CurrentIsPassword(&password)))
-      return false;
-    if (password) {
-      secure = true;
-      return false;
-    }
-    CONTROLTYPEID type = 0;
-    if (FAILED(field->get_CurrentControlType(&type)) ||
-        type != UIA_EditControlTypeId ||
-        FAILED(field->get_CurrentHasKeyboardFocus(&focused)) || !focused ||
-        FAILED(field->get_CurrentIsEnabled(&enabled)) || !enabled)
-      return false;
-    int owner = 0;
-    DWORD pid = 0;
-    if (!GetWindowThreadProcessId(window, &pid) ||
-        FAILED(field->get_CurrentProcessId(&owner)) ||
-        static_cast<DWORD>(owner) != pid)
-      return false;
-    UIA_HWND native = nullptr;
-    if (FAILED(field->get_CurrentNativeWindowHandle(&native)) || !native)
-      return false;
-    edit = static_cast<HWND>(native);
-    DWORD editPid = 0;
-    if (!IsWindow(edit) || !GetWindowThreadProcessId(edit, &editPid) ||
-        editPid != pid)
-      return false;
-    GUITHREADINFO info = {};
-    info.cbSize = sizeof(info);
-    wchar_t kind[64] = {};
-    if (!GetGUIThreadInfo(GetWindowThreadProcessId(window, nullptr), &info) ||
-        info.hwndFocus != edit || GetAncestor(edit, GA_ROOT) != window ||
-        !GetClassNameW(edit, kind, 64) ||
-        (lstrcmpiW(kind, L"Edit") && lstrcmpiW(kind, L"RichEdit20W") &&
-         lstrcmpiW(kind, L"RichEdit50W")) ||
-        (GetWindowLongPtrW(edit, GWL_STYLE) & (ES_PASSWORD | ES_READONLY)))
-      return false;
-    Ref<IUIAutomationValuePattern> value;
-    BOOL readonly = TRUE;
-    if (FAILED(field->GetCurrentPatternAs(
-            UIA_ValuePatternId, IID_IUIAutomationValuePattern,
-            reinterpret_cast<void **>(&value.value))) ||
-        !value.value || FAILED(value->get_CurrentIsReadOnly(&readonly)) ||
-        readonly)
-      return false;
-    Ref<IUIAutomationTextPattern> text;
-    Ref<IUIAutomationTextRangeArray> selections;
-    int size = 0;
-    return SUCCEEDED(field->GetCurrentPatternAs(
-               UIA_TextPatternId, IID_IUIAutomationTextPattern,
-               reinterpret_cast<void **>(&text.value))) &&
-           text.value && SUCCEEDED(text->GetSelection(&selections.value)) &&
-           selections.value && SUCCEEDED(selections->get_Length(&size)) &&
-           size == 1 && SUCCEEDED(selections->GetElement(0, &range.value)) &&
-           range.value && window == GetForegroundWindow();
-  }
-  bool matches(IUIAutomation *uia) {
-    Target next;
-    BOOL same = FALSE, unchanged = FALSE;
-    return next.capture(uia) && next.window == window && next.edit == edit &&
-           SUCCEEDED(
-               uia->CompareElements(field.value, next.field.value, &same)) &&
-           same && SUCCEEDED(range->Compare(next.range.value, &unchanged)) &&
-           unchanged;
-  }
 };
-static int run() {
-  Ref<IUIAutomation> uia;
+
+Target target;
+Ref<IUIAutomation> automation;
+HWND clipboardWindow = nullptr;
+std::vector<ClipboardItem> backup;
+DWORD stagedSequence = 0;
+DWORD originalSequence = 0;
+bool snapshotReady = false;
+bool clipboardStaged = false;
+bool posted = false;
+bool restored = false;
+bool secure = false;
+
+#include "voiceTarget.windows.clipboard.h"
+
+bool secure_field(IUIAutomationElement *element) {
+  BOOL password = TRUE;
+  if (FAILED(element->get_CurrentIsPassword(&password)) || password) {
+    secure = true;
+    return true;
+  }
+  VARIANT state;
+  VariantInit(&state);
+  const HRESULT result = element->GetCurrentPropertyValue(
+      UIA_LegacyIAccessibleStatePropertyId, &state);
+  secure = SUCCEEDED(result) && (state.vt == VT_I4 || state.vt == VT_UI4) &&
+           (state.ulVal & STATE_SYSTEM_PROTECTED) != 0;
+  VariantClear(&state);
+  return secure;
+}
+
+bool inspect_field(IUIAutomationElement *element) {
+  if (!element || secure_field(element))
+    return false;
+  CONTROLTYPEID type = 0;
+  BOOL focused = FALSE, enabled = FALSE;
+  if (FAILED(element->get_CurrentControlType(&type)) ||
+      (type != UIA_EditControlTypeId && type != UIA_DocumentControlTypeId) ||
+      FAILED(element->get_CurrentHasKeyboardFocus(&focused)) || !focused ||
+      FAILED(element->get_CurrentIsEnabled(&enabled)) || !enabled)
+    return false;
+
+  VARIANT readonly;
+  VariantInit(&readonly);
+  const HRESULT propertyResult = element->GetCurrentPropertyValue(
+      UIA_ValueIsReadOnlyPropertyId, &readonly);
+  bool canEdit = SUCCEEDED(propertyResult) && readonly.vt == VT_BOOL &&
+                 readonly.boolVal == VARIANT_FALSE;
+  VariantClear(&readonly);
+  return canEdit;
+}
+
+bool foreground_bound() {
+  DWORD pid = 0;
+  return target.window && IsWindow(target.window) &&
+         GetForegroundWindow() == target.window &&
+         GetWindowThreadProcessId(target.window, &pid) && pid == target.pid;
+}
+
+bool current_field() {
+  if (!automation.value || !foreground_bound())
+    return false;
+  Ref<IUIAutomationElement> field;
+  if (FAILED(automation->GetFocusedElement(&field.value)) || !field.value ||
+      !inspect_field(field.value))
+    return false;
+  int owner = 0;
+  if (FAILED(field->get_CurrentProcessId(&owner)) || owner < 0 ||
+      static_cast<DWORD>(owner) != target.pid)
+    return false;
+  BOOL same = FALSE;
+  return target.field.value &&
+         SUCCEEDED(automation->CompareElements(target.field.value, field.value,
+                                               &same)) &&
+         same && GetForegroundWindow() == target.window;
+}
+
+void release_automation() {
+  if (target.field.value) {
+    target.field.value->Release();
+    target.field.value = nullptr;
+  }
+  if (automation.value) {
+    automation.value->Release();
+    automation.value = nullptr;
+  }
+  target.window = nullptr;
+  target.pid = 0;
+}
+
+bool modifiers_up() {
+  const int keys[] = {VK_CONTROL, VK_LCONTROL, VK_RCONTROL, VK_SHIFT,
+                      VK_LSHIFT,  VK_RSHIFT,   VK_MENU,     VK_LMENU,
+                      VK_RMENU,   VK_LWIN,     VK_RWIN};
+  for (int key : keys)
+    if (GetAsyncKeyState(key) & 0x8000)
+      return false;
+  return true;
+}
+
+bool bind_foreground() {
+  target.window = GetForegroundWindow();
+  if (!target.window || !GetWindowThreadProcessId(target.window, &target.pid) ||
+      !target.pid)
+    return false;
   if (FAILED(CoCreateInstance(CLSID_CUIAutomation, nullptr,
                               CLSCTX_INPROC_SERVER, IID_IUIAutomation,
-                              reinterpret_cast<void **>(&uia.value))) ||
-      !uia.value)
-    return report("unavailable");
-  Target target;
-  if (!target.capture(uia.value))
-    return report("unavailable");
-  report("ready-v1");
+                              reinterpret_cast<void **>(&automation.value))) ||
+      !automation.value)
+    return false;
+  Ref<IUIAutomationElement> field;
+  if (FAILED(automation->GetFocusedElement(&field.value)) || !field.value)
+    return false;
+  if (secure_field(field.value))
+    return false;
+  int owner = 0;
+  if (FAILED(field->get_CurrentProcessId(&owner)) || owner < 0 ||
+      static_cast<DWORD>(owner) != target.pid || !inspect_field(field.value))
+    return false;
+  target.field.value = field.value;
+  field.value = nullptr;
+  return true;
+}
+
+} // namespace
+
+extern "C" int32_t voice_capture(void) {
+  release_automation();
+  secure = false;
+  if (bind_foreground())
+    return 1;
+  const int32_t result = secure ? -1 : 0;
+  release_automation();
+  return result;
+}
+
+extern "C" int32_t voice_watch(void) {
+  secure = false;
+  if (!automation.value || !target.window || !foreground_bound())
+    return 0;
+  Ref<IUIAutomationElement> field;
+  if (FAILED(automation->GetFocusedElement(&field.value)) || !field.value)
+    return 0;
+  return secure_field(field.value) ? -1 : 1;
+}
+
+extern "C" int32_t voice_wait_input(uint32_t ms) {
   HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
-  char bytes[65541];
-  DWORD used = 0;
+  if (input == INVALID_HANDLE_VALUE || !input)
+    return -1;
+  const ULONGLONG start = GetTickCount64();
   for (;;) {
     DWORD available = 0;
-    if (!PeekNamedPipe(input, nullptr, 0, nullptr, &available, nullptr)) {
-      if (GetLastError() == ERROR_BROKEN_PIPE)
-        break;
-      return report("lost");
-    }
-    if (!target.matches(uia.value))
-      return report("lost");
-    if (!available) {
-      Sleep(120);
-      continue;
-    }
-    if (available > sizeof(bytes) - used)
-      return report("lost");
-    DWORD received = 0;
-    if (!ReadFile(input, bytes + used, available, &received, nullptr) ||
-        !received)
-      return report("lost");
-    used += received;
+    if (!PeekNamedPipe(input, nullptr, 0, nullptr, &available, nullptr))
+      return -1;
+    if (available)
+      return 1;
+    const ULONGLONG elapsed = GetTickCount64() - start;
+    if (elapsed >= ms)
+      return 0;
+    const DWORD pause =
+        static_cast<DWORD>(std::min<ULONGLONG>(10, ms - elapsed));
+    Sleep(pause);
   }
-  if (used < 4)
-    return report("lost");
-  const DWORD payloadSize =
-      (static_cast<DWORD>(static_cast<unsigned char>(bytes[0])) << 24) |
-      (static_cast<DWORD>(static_cast<unsigned char>(bytes[1])) << 16) |
-      (static_cast<DWORD>(static_cast<unsigned char>(bytes[2])) << 8) |
-      static_cast<unsigned char>(bytes[3]);
-  if (!payloadSize || payloadSize > 65536 || used != payloadSize + 4)
-    return report("lost");
-  wchar_t text[4096];
-  const int size =
-      MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes + 4,
-                          static_cast<int>(payloadSize), text, 4096);
-  if (size <= 0)
-    return report("lost");
-  if (size >= 4096)
-    return report("lost");
-  for (int i = 0; i < size; i++)
-    if (text[i] < 32 || text[i] == 127)
-      return report("lost");
-  text[size] = 0;
-  if (!target.matches(uia.value))
-    return report("lost");
-  DWORD_PTR result = 0;
-  return report(SendMessageTimeoutW(target.edit, EM_REPLACESEL, TRUE,
-                                    reinterpret_cast<LPARAM>(text),
-                                    SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT, 500,
-                                    &result)
-                    ? "inserted"
-                    : "uncertain");
 }
+
+extern "C" int32_t voice_check(void) {
+  secure = false;
+  if (!current_field())
+    return secure ? -1 : 0;
+  return modifiers_up() ? 1 : -2;
+}
+
+extern "C" int32_t voice_stage(const uint8_t *bytes, size_t length) {
+  secure = false;
+  if (snapshotReady || clipboardStaged || !bytes || length == 0 ||
+      length > 65536 || !current_field() || !modifiers_up())
+    return secure ? -1 : 0;
+  if (std::memchr(bytes, 0, length))
+    return 0;
+  const int wideLength = MultiByteToWideChar(
+      CP_UTF8, MB_ERR_INVALID_CHARS, reinterpret_cast<const char *>(bytes),
+      static_cast<int>(length), nullptr, 0);
+  if (wideLength <= 0)
+    return 0;
+  std::unique_ptr<wchar_t[]> text(
+      new (std::nothrow) wchar_t[static_cast<size_t>(wideLength) + 1]);
+  if (!text || MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+                                   reinterpret_cast<const char *>(bytes),
+                                   static_cast<int>(length), text.get(),
+                                   wideLength) != wideLength)
+    return 0;
+  text[wideLength] = L'\0';
+  const size_t payloadBytes =
+      (static_cast<size_t>(wideLength) + 1) * sizeof(wchar_t);
+  HGLOBAL payload = GlobalAlloc(GMEM_MOVEABLE, payloadBytes);
+  auto *destination =
+      payload ? static_cast<wchar_t *>(GlobalLock(payload)) : nullptr;
+  if (!destination) {
+    if (payload)
+      GlobalFree(payload);
+    return 0;
+  }
+  std::memcpy(destination, text.get(), payloadBytes);
+  GlobalUnlock(payload);
+
+  ClipboardItem pending[3] = {
+      {CF_UNICODETEXT, payload}, {0, nullptr}, {0, nullptr}};
+  const UINT historyFormat =
+      RegisterClipboardFormatW(L"CanIncludeInClipboardHistory");
+  const UINT cloudFormat =
+      RegisterClipboardFormatW(L"CanUploadToCloudClipboard");
+  size_t pendingCount = 1;
+  if (historyFormat) {
+    pending[pendingCount] = {historyFormat, create_history_marker()};
+    if (!pending[pendingCount++].data) {
+      for (const auto &item : pending)
+        discard_data(item.format, item.data);
+      return 0;
+    }
+  }
+  if (cloudFormat) {
+    pending[pendingCount] = {cloudFormat, create_history_marker()};
+    if (!pending[pendingCount++].data) {
+      for (const auto &item : pending)
+        discard_data(item.format, item.data);
+      return 0;
+    }
+  }
+
+  create_clipboard_window();
+  if (!clipboardWindow || !snapshot_clipboard()) {
+    for (const auto &item : pending)
+      discard_data(item.format, item.data);
+    return 0;
+  }
+  secure = false;
+  if (!current_field()) {
+    for (const auto &item : pending)
+      discard_data(item.format, item.data);
+    return secure ? -1 : 0;
+  }
+  if (!modifiers_up() || voice_wait_input(0) < 0 ||
+      !OpenClipboard(clipboardWindow)) {
+    for (const auto &item : pending)
+      discard_data(item.format, item.data);
+    return 0;
+  }
+  const bool clipboardUnchanged =
+      GetClipboardSequenceNumber() == originalSequence;
+  if (!clipboardUnchanged || voice_wait_input(0) < 0) {
+    CloseClipboard();
+    for (const auto &item : pending)
+      discard_data(item.format, item.data);
+    return 0;
+  }
+
+  bool ok = EmptyClipboard() != FALSE;
+  for (size_t i = 0; ok && i < pendingCount; ++i) {
+    ok = SetClipboardData(pending[i].format, pending[i].data) != nullptr;
+    if (ok)
+      pending[i].data = nullptr;
+  }
+  CloseClipboard();
+  for (const auto &item : pending)
+    discard_data(item.format, item.data);
+  stagedSequence = GetClipboardSequenceNumber();
+  clipboardStaged = GetClipboardOwner() == clipboardWindow;
+  posted = false;
+  restored = false;
+  return ok && clipboardStaged ? 1 : 0;
+}
+
+extern "C" int32_t voice_post(void) {
+  secure = false;
+  if (posted)
+    return 0;
+  if (!current_field())
+    return secure ? -1 : 0;
+  if (!modifiers_up() || !clipboard_owned() || voice_wait_input(0) < 0)
+    return 0;
+  INPUT events[4] = {};
+  events[0].type = INPUT_KEYBOARD;
+  events[0].ki.wVk = VK_CONTROL;
+  events[1].type = INPUT_KEYBOARD;
+  events[1].ki.wVk = 'V';
+  events[2] = events[1];
+  events[2].ki.dwFlags = KEYEVENTF_KEYUP;
+  events[3] = events[0];
+  events[3].ki.dwFlags = KEYEVENTF_KEYUP;
+  posted = true;
+  if (SendInput(4, events, sizeof(INPUT)) != 4) {
+    INPUT release[2] = {};
+    release[0].type = INPUT_KEYBOARD;
+    release[0].ki.wVk = 'V';
+    release[0].ki.dwFlags = KEYEVENTF_KEYUP;
+    release[1].type = INPUT_KEYBOARD;
+    release[1].ki.wVk = VK_CONTROL;
+    release[1].ki.dwFlags = KEYEVENTF_KEYUP;
+    SendInput(2, release, sizeof(INPUT));
+    return 0;
+  }
+  return 1;
+}
+
+extern "C" int32_t voice_restore(void) {
+  release_automation();
+  if (restored || !snapshotReady)
+    return 1;
+  if (!clipboard_owned()) {
+    discard_snapshot();
+    restored = true;
+    return 1;
+  }
+  bool opened = false;
+  for (int attempt = 0; attempt < 10 && !opened; ++attempt) {
+    opened = OpenClipboard(clipboardWindow) != FALSE;
+    if (!opened)
+      Sleep(10);
+  }
+  if (!opened)
+    return 0;
+  if (GetClipboardOwner() != clipboardWindow ||
+      GetClipboardSequenceNumber() != stagedSequence) {
+    CloseClipboard();
+    discard_snapshot();
+    restored = true;
+    return 1;
+  }
+  bool ok = EmptyClipboard() != FALSE;
+  for (auto &item : backup) {
+    if (!ok)
+      break;
+    ok = SetClipboardData(item.format, item.data) != nullptr;
+    if (ok)
+      item.data = nullptr;
+  }
+  CloseClipboard();
+  if (ok) {
+    restored = true;
+    clipboardStaged = false;
+    discard_snapshot();
+  }
+  return ok ? 1 : 0;
+}
+
 int main() {
   if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)))
-    return report("unavailable");
-  int result = run();
+    return 1;
+  const int32_t result = voice_delivery_run();
+  const int32_t restoreResult = voice_restore();
+  (void)restoreResult;
+  release_automation();
   CoUninitialize();
   return result;
 }

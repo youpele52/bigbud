@@ -17,7 +17,7 @@ import { describe, expect, it } from "vitest";
 import { nativeReleaseBuildPlan } from "../native-release-build.ts";
 import { findDesktopWorkspaceAgentTarget } from "../workspace-agent-target.ts";
 import { BuildArch, BuildPlatform, desktopArtifactCliRuntimeLayer } from "./shared.ts";
-import { stageVoice } from "./voice.ts";
+import { stageVoice, voiceBuildTargets, voiceTargetArgs } from "./voice.ts";
 
 function nativeBinary(platform: typeof BuildPlatform.Type, arch: typeof BuildArch.Type) {
   const bytes = Buffer.alloc(platform === "win" ? 128 : 64);
@@ -96,6 +96,15 @@ function withTempRoot<Args extends unknown[]>(run: (root: string, ...args: Args)
 }
 
 describe("desktop voice staging", () => {
+  it("links the matching Rust delivery archive only into the paste helper", () => {
+    expect(voiceBuildTargets).toEqual(["--bin", "bigbud-voice", "--example", "voice_delivery"]);
+    const dir = join("target", "x86_64-apple-darwin", "release");
+    const archive = join(dir, "examples", "libvoice_delivery.a");
+    expect(voiceTargetArgs("x64", join(dir, "bigbud-voice-target"), "target")).toContain(archive);
+    expect(voiceTargetArgs("x64", join(dir, "bigbud-voice-speech"), "speech")).not.toContain(
+      archive,
+    );
+  });
   it.each([
     ["linux", "x64"],
     ["win", "x64"],

@@ -1,14 +1,40 @@
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{Sample, SampleFormat, SizedSample, Stream, StreamConfig};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 
 const AUDIO_QUEUE_CHUNKS: usize = 4096;
 const MAX_CALLBACK_SAMPLES: usize = 32_768;
 
+#[derive(Clone, Default)]
+pub(crate) struct CaptureLevel(Arc<AtomicU32>);
+
+impl CaptureLevel {
+    pub(crate) fn observe(&self, samples: &[f32]) {
+        if samples.is_empty() {
+            return;
+        }
+        let power =
+            samples.iter().map(|sample| sample * sample).sum::<f32>() / samples.len() as f32;
+        if power.is_finite() {
+            // Nonnegative float bits sort as integers. Reserve zero for no new audio.
+            self.0
+                .fetch_max(power.min(1.0).to_bits() + 1, Ordering::Relaxed);
+        }
+    }
+
+    pub(crate) fn take(&self) -> Option<f32> {
+        self.0
+            .swap(0, Ordering::Relaxed)
+            .checked_sub(1)
+            .map(|bits| f32::from_bits(bits).sqrt())
+    }
+}
+
 pub struct Capture {
     pub stream: Stream,
+    pub level: CaptureLevel,
     pub chunks: Receiver<Vec<f32>>,
     pub overflowed: Arc<AtomicBool>,
     pub failed: Arc<AtomicBool>,
@@ -52,7 +78,9 @@ pub fn start(device_name: Option<&str>) -> Result<Capture, AudioError> {
     let (sender, chunks) = mpsc::sync_channel(AUDIO_QUEUE_CHUNKS);
     let overflowed = Arc::new(AtomicBool::new(false));
     let failed = Arc::new(AtomicBool::new(false));
+    let level = CaptureLevel::default();
     let sink = AudioSink {
+        level: level.clone(),
         sender,
         overflowed: overflowed.clone(),
         failed: failed.clone(),
@@ -73,6 +101,7 @@ pub fn start(device_name: Option<&str>) -> Result<Capture, AudioError> {
     stream.play().map_err(|_| AudioError::Backend)?;
     Ok(Capture {
         stream,
+        level,
         chunks,
         overflowed,
         failed,
@@ -95,6 +124,7 @@ fn select_device(host: &cpal::Host, requested: Option<&str>) -> Result<cpal::Dev
 }
 
 struct AudioSink {
+    level: CaptureLevel,
     sender: SyncSender<Vec<f32>>,
     overflowed: Arc<AtomicBool>,
     failed: Arc<AtomicBool>,
@@ -119,7 +149,8 @@ impl AudioSink {
                         let normalized = block
                             .iter()
                             .map(|sample| sample.to_sample::<f32>())
-                            .collect();
+                            .collect::<Vec<_>>();
+                        self.level.observe(&normalized);
                         match self.sender.try_send(normalized) {
                             Ok(()) => {}
                             Err(TrySendError::Full(_)) => {

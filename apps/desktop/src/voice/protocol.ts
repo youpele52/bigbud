@@ -1,6 +1,9 @@
 import { TextDecoder } from "node:util";
 
 export const maxVoiceFrameBytes = 1024 * 1024;
+export function preloadRequest(model: string) {
+  return { type: "preload", model } as const;
+}
 const decoder = new TextDecoder("utf-8", { fatal: true });
 export function encodeVoiceFrame(message: object): Buffer {
   const json = Buffer.from(JSON.stringify(message));

@@ -1,4 +1,5 @@
-import { BrowserWindow, clipboard, dialog, screen } from "electron";
+import { BrowserWindow, clipboard, screen } from "electron";
+import type { VoiceDelivery } from "./target";
 
 const barCount = 40;
 const html = `<!doctype html><meta charset="utf-8">
@@ -31,6 +32,8 @@ i{height:24px;min-width:2px;flex:1;background:currentColor;border-radius:2px;tra
 export class Indicator {
   private window: BrowserWindow | null = null;
   private timer: ReturnType<typeof setInterval> | undefined;
+  private recovery: string | undefined;
+  private expires: ReturnType<typeof setTimeout> | undefined;
   private started = 0;
   private status = "Starting…";
   private preview = "";
@@ -38,7 +41,7 @@ export class Indicator {
   private peak = 0;
   private rendering = false;
   private renderPending = false;
-  async open(stop: () => void, cancel: () => void) {
+  async prepare(stop: () => void, cancel: () => void) {
     const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
     const width = Math.min(340, area.width);
     const win = new BrowserWindow({
@@ -64,15 +67,34 @@ export class Indicator {
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     win.webContents.on("will-navigate", (event, url) => {
       event.preventDefault();
+      if (this.window !== win) return;
+      if (this.recovery !== undefined) {
+        if (url === "voice-control:copy") {
+          try {
+            clipboard.writeText(this.recovery);
+          } catch {
+            this.update("Copy failed. Try again.");
+            return;
+          }
+        } else if (url !== "voice-control:cancel") return;
+        this.close();
+        return;
+      }
       if (url === "voice-control:stop") stop();
       if (url === "voice-control:cancel") cancel();
     });
-    win.on("closed", () => {
-      if (this.window === win) cancel();
-    });
-    win.webContents.on("render-process-gone", cancel);
+    const lost = () => {
+      if (this.window !== win) return;
+      if (this.recovery !== undefined) this.close();
+      else cancel();
+    };
+    win.on("closed", lost);
+    win.webContents.on("render-process-gone", lost);
     await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
-    if (win.isDestroyed()) throw new Error("Voice indicator unavailable");
+  }
+  show() {
+    const win = this.window;
+    if (!win || win.isDestroyed()) throw new Error("Voice indicator unavailable");
     win.showInactive();
     if (!win.isVisible()) throw new Error("Voice indicator not visible");
     this.timer = setInterval(() => {
@@ -97,6 +119,19 @@ export class Indicator {
     this.preview = text.slice(-100);
     this.render();
   }
+  recover(text: string, reason: Exclude<VoiceDelivery, "posted">) {
+    clearInterval(this.timer);
+    this.preview = "";
+    this.recovery = text;
+    this.expires = setTimeout(() => this.close(), 60_000);
+    this.update(
+      reason === "restore-failed"
+        ? "Check your clipboard"
+        : reason === "uncertain"
+          ? "Check if text was pasted"
+          : "Dictation ready to copy",
+    );
+  }
   private render() {
     const win = this.window;
     if (!win || win.isDestroyed()) return;
@@ -110,7 +145,8 @@ export class Indicator {
         ? `Listening ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`
         : this.status;
     const cleaning = this.status === "Cleaning up…";
-    const action = cleaning ? "Use original" : "Stop dictation and insert text";
+    const recovery = this.recovery !== undefined;
+    const action = recovery ? "Copy" : cleaning ? "Use original" : "Stop dictation and insert text";
     this.rendering = true;
     void win.webContents
       .executeJavaScript(
@@ -119,7 +155,14 @@ export class Indicator {
           const action=${JSON.stringify(action)};
           if (stop.title!==action) {
             stop.title=stop.ariaLabel=action;
-            stop.textContent=${JSON.stringify(cleaning ? action : "")};
+            stop.textContent=${JSON.stringify(cleaning || recovery ? action : "")};
+            if (${recovery}) {
+              stop.href='voice-control:copy';
+              const dismiss=document.querySelector('main > a');
+              dismiss.title=dismiss.ariaLabel='Dismiss dictation';
+              document.querySelector('aside').style.display='none';
+              document.querySelector('span').style.color='#fbbf24';
+            }
           }
           const status=document.querySelector('span');
           const label=${JSON.stringify(label)};
@@ -145,29 +188,10 @@ export class Indicator {
   }
   close() {
     clearInterval(this.timer);
+    clearTimeout(this.expires);
+    this.recovery = undefined;
     const win = this.window;
     this.window = null;
-    win?.destroy();
+    if (win && !win.isDestroyed()) win.destroy();
   }
-}
-
-export function offerCopy(text: string) {
-  const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), 60_000);
-  void dialog
-    .showMessageBox({
-      message: "Dictation ready",
-      detail:
-        "The original field could not be verified. Copy the text and paste it where you want it.",
-      buttons: ["Copy", "Discard"],
-      defaultId: 1,
-      cancelId: 1,
-      signal: abort.signal,
-    })
-    .then(({ response }) => {
-      if (!abort.signal.aborted && response === 0) clipboard.writeText(text);
-    })
-    .catch(() => undefined)
-    .finally(() => clearTimeout(timer));
-  return () => abort.abort();
 }

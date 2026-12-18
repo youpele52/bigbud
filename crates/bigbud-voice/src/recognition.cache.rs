@@ -1,5 +1,6 @@
+use super::RecognitionError;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, MutexGuard};
 use std::time::SystemTime;
 use transcribe_cpp::Model;
 
@@ -33,32 +34,105 @@ pub(crate) fn identity(path: &Path) -> Option<Identity> {
 }
 
 // Retain weights only. Audio, inference sessions and their cancellation state are never shared.
-static WARM: Mutex<Option<(Identity, String, Model)>> = Mutex::new(None);
-pub(super) fn get(stamp: &Identity, id: &str) -> Option<Model> {
-    let mut slot = WARM.lock().ok()?;
-    if let Some((saved, name, model)) = &*slot
+struct Cache {
+    generation: u64,
+    weights: Option<(Identity, String, Model)>,
+}
+static WARM: Mutex<Cache> = Mutex::new(Cache {
+    generation: 0,
+    weights: None,
+});
+static LOADING: Mutex<()> = Mutex::new(());
+
+pub(crate) fn generation() -> u64 {
+    WARM.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .generation
+}
+
+fn current(epoch: u64) -> Result<MutexGuard<'static, Cache>, RecognitionError> {
+    let slot = WARM.lock().map_err(|_| RecognitionError::Incompatible)?;
+    if slot.generation != epoch {
+        return Err(RecognitionError::Superseded);
+    }
+    Ok(slot)
+}
+
+// Only the inference and preload threads wait here. Unload must never block the control loop.
+pub(crate) fn load(path: &Path, id: &str, epoch: u64) -> Result<Model, RecognitionError> {
+    let _loading = LOADING.lock().map_err(|_| RecognitionError::Incompatible)?;
+    check_generation(epoch)?;
+    let stamp = identity(path).ok_or(RecognitionError::Incompatible)?;
+    if let Some(model) = get(&stamp, id, epoch)? {
+        return Ok(model);
+    }
+    let model = super::load_verified(
+        path,
+        transcribe_cpp::Backend::Auto,
+        false,
+        Some(id),
+        Some(epoch),
+    )?;
+    if identity(path).as_ref() != Some(&stamp) {
+        return Err(RecognitionError::Incompatible);
+    }
+    current(epoch)?.weights = Some((stamp, id.to_owned(), model.clone()));
+    Ok(model)
+}
+
+pub(super) fn check_generation(epoch: u64) -> Result<(), RecognitionError> {
+    current(epoch).map(drop)
+}
+
+fn get(stamp: &Identity, id: &str, epoch: u64) -> Result<Option<Model>, RecognitionError> {
+    let mut slot = current(epoch)?;
+    if let Some((saved, name, model)) = &slot.weights
         && saved == stamp
         && name == id
     {
-        return Some(model.clone());
+        return Ok(Some(model.clone()));
     }
-    *slot = None;
-    None
+    let previous = slot.weights.take();
+    drop(slot);
+    drop(previous);
+    Ok(None)
 }
-pub(super) fn retain(stamp: Identity, id: &str, model: &Model) {
-    if let Ok(mut slot) = WARM.lock() {
-        *slot = Some((stamp, id.to_owned(), model.clone()));
-    }
-}
+
 pub(crate) fn release() {
-    if let Ok(mut slot) = WARM.lock() {
-        *slot = None;
-    }
+    let previous = {
+        let mut slot = WARM
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        slot.generation = slot.generation.wrapping_add(1);
+        slot.weights.take()
+    };
+    drop(previous);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn unload_supersedes_even_queued_preloads_before_file_access() {
+        let previous = generation();
+        release();
+        assert!(matches!(
+            load(Path::new("missing"), "unknown", previous),
+            Err(RecognitionError::Superseded)
+        ));
+    }
+
+    #[test]
+    fn unload_between_stat_and_cache_lookup_supersedes_the_lookup() {
+        let epoch = generation();
+        let stamp = identity(&std::env::current_exe().unwrap()).unwrap();
+        release();
+        assert!(matches!(
+            get(&stamp, "whisper", epoch),
+            Err(RecognitionError::Superseded)
+        ));
+    }
+
     #[test]
     fn changes_invalidate_a_stamp() {
         let file = std::env::temp_dir().join(format!("voice-identity-{}", std::process::id()));

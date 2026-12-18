@@ -87,7 +87,9 @@ let desktopProtocolRegistered = false;
 let desktopLogSink: QueuedLogSink | null = null;
 let backendLogSink: QueuedLogSink | null = null;
 let restoreStdIoCapture: (() => void) | null = null;
-const windowRegistry = new DesktopWindowRegistry();
+const windowRegistry = new DesktopWindowRegistry(() => {
+  if (!isQuitting) appQuitActions.quit("last-window-closed");
+});
 const systemMonitor = new SystemMonitorBridge(app.isPackaged, getDesktopMonitorRoots);
 let desktopPreferences: DesktopPreferencesStore;
 let floatingAssistantWindows: FloatingAssistantWindows;
@@ -279,6 +281,8 @@ function openMainWindow(threadId?: string): BrowserWindow {
   return window;
 }
 
+// Stop listening before the asynchronous update and backend quit handshake.
+app.once("before-quit", () => voice?.close());
 registerQuitTeardownAppHandlers(app, quitTeardown);
 
 app
@@ -384,16 +388,7 @@ app
     handleFatalStartupError("whenReady", error);
   });
 
-app.on("window-all-closed", () => {
-  if (
-    process.platform !== "darwin" &&
-    !isQuitting &&
-    !voice?.background() &&
-    !desktopPreferences.get().floatingAssistantEnabled
-  ) {
-    app.quit();
-  }
-});
+app.on("window-all-closed", () => windowRegistry.checkForExit());
 
 // A signal to Electron main (dev launcher, service manager, OS) quits without a quit hint.
 registerDesktopShutdownSignals(prepareForAppQuit, () => app.quit());

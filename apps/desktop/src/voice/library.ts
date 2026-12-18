@@ -84,6 +84,33 @@ export class VoiceLibrary {
       })
       .catch(() => undefined);
   }
+  private suspended = false;
+  suspend(value: boolean) {
+    this.suspended = value;
+    if (value) this.worker.unload();
+  }
+  preload() {
+    const { preferences: p, status, models, scanning, settingsReadOnly } = this.state;
+    if (
+      this.closed ||
+      this.suspended ||
+      settingsReadOnly ||
+      scanning ||
+      status !== "idle" ||
+      !p.preloadModel ||
+      !p.enabled ||
+      p.paused ||
+      p.dictationEnabled === false ||
+      !p.model ||
+      p.model === "apple-speech" ||
+      p.model === "speech-detector"
+    )
+      return;
+    const selected = models.find((m) => m.id === p.model && m.installed && m.compatible !== false);
+    if (selected && models.some((m) => m.id === "speech-detector" && m.installed)) {
+      this.worker.preload(selected.id, selected.bytes);
+    }
+  }
   async scan() {
     if (this.closed) return;
     if (this.state.scanning) {
@@ -162,7 +189,7 @@ export class VoiceLibrary {
     if (this.rescan) {
       this.rescan = false;
       void this.scan().catch(() => undefined);
-    }
+    } else this.preload();
   }
   verified(id: unknown) {
     const verification = this.verification;

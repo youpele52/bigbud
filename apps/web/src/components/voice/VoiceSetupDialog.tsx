@@ -162,7 +162,7 @@ export function VoiceSetupDialog() {
                   <p className="mt-1 text-xs text-muted-foreground">
                     {state.externalDelivery === "copy"
                       ? "System-wide dictation is copy-only on this system; no text is pasted automatically. "
-                      : "Automatic insertion is available in supported fields. Unsupported fields, including some browser editors, require explicit Copy and paste. "}
+                      : "Dictation may briefly use the clipboard to paste into other apps. Clipboard managers may save the text. If automatic paste is unavailable, choose Copy in the voice pill."}
                     External insertion permission is separate from microphone access.
                   </p>
                   <Button
