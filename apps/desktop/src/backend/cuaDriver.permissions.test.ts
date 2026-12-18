@@ -8,6 +8,7 @@ import { callCuaDriverTool } from "./cuaDriver.mcpClient";
 import {
   checkComputerUsePermissions,
   missingComputerUsePermissionsStatus,
+  cuaDriverAccessState,
   pendingHostAccessibilityPermissionsStatus,
 } from "./cuaDriver.permissions";
 
@@ -190,6 +191,7 @@ describe("pendingHostAccessibilityPermissionsStatus", () => {
       runtimeAvailable: true,
       granted: false,
       pendingHostAccessibilityApproval: true,
+      accessState: "pending",
       message:
         "Enable Accessibility for the current bigbud desktop app in System Settings, then return and check access again.",
       permissions: [{ name: "accessibility", granted: false }],
@@ -210,5 +212,22 @@ describe("missingComputerUsePermissionsStatus", () => {
       message: "Install runtime first.",
       permissions: [],
     });
+  });
+});
+
+describe("cuaDriverAccessState", () => {
+  const base = { runtimeAvailable: true, granted: false, message: null, permissions: [] };
+  it("only reports granted for a complete all-granted read", () => {
+    expect(
+      cuaDriverAccessState({ ...base, granted: true, permissions: [{ name: "a", granted: true }] }),
+    ).toBe("granted");
+    expect(cuaDriverAccessState({ ...base, granted: true })).toBe("unknown");
+    expect(cuaDriverAccessState({ ...base, permissions: [{ name: "a", granted: false }] })).toBe(
+      "access-needed",
+    );
+    expect(cuaDriverAccessState({ ...base, runtimeAvailable: false })).toBe("unavailable");
+    expect(cuaDriverAccessState({ ...base, pendingHostAccessibilityApproval: true })).toBe(
+      "pending",
+    );
   });
 });

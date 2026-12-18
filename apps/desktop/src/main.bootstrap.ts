@@ -34,6 +34,8 @@ import {
   requestCuaDriverPermissionsAfterHostPreflight,
 } from "./backend/cuaDriver.lifecycle";
 import { requestHostAccessibilityPermission } from "./backend/cuaHostPermissions";
+import { installCuaDriverGuarded } from "./backend/cuaDriver.guardedInstall";
+import { showDesktopConfirmDialog } from "./window/confirmDialog";
 import {
   configureAutoUpdater,
   checkForUpdates,
@@ -253,8 +255,22 @@ export async function bootstrapDesktop(options: BootstrapDesktopOptions): Promis
         lifecycle: cuaDriverLifecycle,
         requestPermissions: () => requestComputerUsePermissions(baseDir),
       }),
-    installComputerUseRuntime: () =>
-      installComputerUseRuntime(baseDir, cuaDriverHostBundleId, cuaDriverLifecycle.refresh),
+    installComputerUseRuntime: (request) =>
+      installCuaDriverGuarded(request, {
+        getStatus: () => getComputerUseRuntimeStatus(baseDir),
+        install: (precheck) =>
+          installComputerUseRuntime(
+            baseDir,
+            cuaDriverHostBundleId,
+            cuaDriverLifecycle.refresh,
+            precheck,
+          ),
+        confirmUpdate: (message) => showDesktopConfirmDialog(message, getMainWindow()),
+      }),
+    isComputerUseAccessRequestEligible: async () => {
+      const status = await getComputerUseRuntimeStatus(baseDir);
+      return status.available && !status.repairRequired && Boolean(status.runtimeId);
+    },
     runComputerUseDoctor: () => runComputerUseDoctor(baseDir),
     getTailscaleRemoteAccessStatus: mobileRemoteAccess.getTailscaleRemoteAccessStatus,
     enableTailscaleRemoteAccess: mobileRemoteAccess.enableTailscaleRemoteAccess,

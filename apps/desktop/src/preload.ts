@@ -290,7 +290,9 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   getComputerUsePermissionsStatus: () =>
     ipcRenderer.invoke(GET_COMPUTER_USE_PERMISSIONS_STATUS_CHANNEL),
   requestComputerUsePermissions: () => ipcRenderer.invoke(REQUEST_COMPUTER_USE_PERMISSIONS_CHANNEL),
-  installComputerUseRuntime: () => ipcRenderer.invoke(INSTALL_COMPUTER_USE_RUNTIME_CHANNEL),
+  // Forwards only the optional guarded request; the desktop parses and rechecks it.
+  installComputerUseRuntime: (request?: unknown) =>
+    ipcRenderer.invoke(INSTALL_COMPUTER_USE_RUNTIME_CHANNEL, request),
   ...(isCommandLineToolOffered(process.platform)
     ? {
         installCommandLineTool: () => ipcRenderer.invoke(desktopIpcChannels.installCommandLineTool),

@@ -54,13 +54,19 @@ function status(base: string, health: Health): DesktopComputerUseRuntimeStatus {
   } as unknown as DesktopComputerUseRuntimeStatus;
 }
 
-function handOff(base: string, health: Health[], refresh = vi.fn(async () => undefined)) {
+function handOff(
+  base: string,
+  health: Health[],
+  refresh = vi.fn(async () => undefined),
+  precheck?: () => Promise<string | null>,
+) {
   const getStatus = vi.fn(async () => status(base, health.shift() ?? "ready"));
   const result = installAndHandOffManagedRuntime({
     baseDir: base,
     hostBundleId: "host",
     getStatus,
     refresh,
+    ...(precheck ? { precheck } : {}),
     inUsePaths: () => [String(readPointers(base).active?.binaryPath)],
     steps: fakeSteps(base, "0.76.3"),
   });
@@ -79,7 +85,7 @@ describe("install hand-off", () => {
     const baseline = seedBaseline(base);
     const { result, refresh } = handOff(base, ["ready"]);
 
-    await expect(result).resolves.toMatchObject({ ok: true });
+    await expect(result).resolves.toMatchObject({ ok: true, outcome: "applied" });
     expect(refresh).toHaveBeenCalledTimes(1);
     const pointers = readPointers(base);
     expect(pointers.active).toMatchObject({ runtimeVersion: "0.76.3" });
@@ -103,7 +109,7 @@ describe("install hand-off", () => {
       const { result, refresh } = handOff(base, [health, "ready"]);
 
       const outcome = await result;
-      expect(outcome.ok).toBe(false);
+      expect(outcome).toMatchObject({ ok: false, outcome: "rolled-back" });
       expect(outcome.status.message).toContain(`daemon ${health}`);
       expect(outcome.status.message).toContain("previous runtime was restored.");
       expect(refresh).toHaveBeenCalledTimes(2);
@@ -126,6 +132,31 @@ describe("install hand-off", () => {
     });
     expect(readPointers(base).active).toEqual(baseline);
     expect(pointersAreValid(base)).toBe(true);
+  });
+
+  it("changes nothing when the selection moved before the lock was taken", async () => {
+    const base = makeBase();
+    const baseline = seedBaseline(base);
+    const { result, refresh } = handOff(base, ["ready"], undefined, async () => "changed");
+
+    await expect(result).resolves.toMatchObject({
+      ok: false,
+      outcome: "unchanged",
+      status: { message: "changed" },
+    });
+    expect(refresh).not.toHaveBeenCalled();
+    expect(readPointers(base)).toEqual({ active: baseline, previous: null, transaction: false });
+    expect(FS.existsSync(resolveManagedPaths(base).lockPath)).toBe(false);
+  });
+
+  it("never lets a guarded request join another operation's install", async () => {
+    const base = makeBase();
+    seedBaseline(base);
+    const first = handOff(base, ["ready"]);
+    const second = handOff(base, ["ready"], undefined, async () => null);
+    await expect(second.result).resolves.toMatchObject({ ok: false, outcome: "unchanged" });
+    await expect(first.result).resolves.toMatchObject({ ok: true, outcome: "applied" });
+    expect(second.refresh).not.toHaveBeenCalled();
   });
 
   it("coalesces concurrent requests in one process", async () => {

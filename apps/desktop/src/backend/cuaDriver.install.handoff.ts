@@ -24,6 +24,11 @@ export interface ManagedInstallHandOff {
   /** Binaries a running process still uses; their generations survive cleanup. */
   readonly inUsePaths: () => string[];
   readonly steps?: ManagedInstallSteps;
+  /**
+   * Re-checked under the install lock, immediately before acting: a non-null message means the
+   * selection changed since the request was guarded, and nothing is changed.
+   */
+  readonly precheck?: () => Promise<string | null>;
 }
 
 let installPromise: Promise<DesktopComputerUseInstallResult> | null = null;
@@ -55,9 +60,10 @@ function handOffSucceeded(
 async function failed(
   input: ManagedInstallHandOff,
   message: string,
+  outcome: "failed" | "rolled-back" | "unchanged" = "failed",
 ): Promise<DesktopComputerUseInstallResult> {
   const status = await input.getStatus();
-  return { ok: false, status: { ...status, message } };
+  return { ok: false, outcome, status: { ...status, message } };
 }
 
 async function installUnderLock(
@@ -79,7 +85,7 @@ async function installUnderLock(
     const status = await input.getStatus();
     if (handOffSucceeded(status, staged.transaction.nextActive.binaryPath, input.inUsePaths())) {
       confirmInstallTransaction(input.baseDir, input.inUsePaths());
-      return { ok: true, status };
+      return { ok: true, outcome: "applied", status };
     }
     handOffError = status.lastError ?? status.message ?? "the runtime health check failed";
   } catch (error) {
@@ -100,6 +106,7 @@ async function installUnderLock(
       (restored
         ? `the previous runtime was restored${restoreError ? ` but did not restart (${restoreError}).` : "."}`
         : `the previous runtime could not be restored (${restoreError}).`),
+    restored && restoreError === null ? "rolled-back" : "failed",
   );
 }
 
@@ -110,10 +117,12 @@ async function installExclusive(
   try {
     release = acquireInstallLock(resolveManagedPaths(input.baseDir).lockPath);
   } catch (error) {
-    if (error instanceof InstallLockBusyError) return failed(input, error.message);
+    if (error instanceof InstallLockBusyError) return failed(input, error.message, "unchanged");
     throw error;
   }
   try {
+    const stale = await input.precheck?.();
+    if (stale) return await failed(input, stale, "unchanged");
     return await installUnderLock(input);
   } finally {
     release();
@@ -128,7 +137,13 @@ async function installExclusive(
 export function installAndHandOffManagedRuntime(
   input: ManagedInstallHandOff,
 ): Promise<DesktopComputerUseInstallResult> {
-  if (installPromise) return installPromise;
+  if (installPromise) {
+    // A guarded request never joins another operation's install: it did not confirm that work.
+    if (input.precheck) {
+      return failed(input, "Another Computer Use driver operation is in progress.", "unchanged");
+    }
+    return installPromise;
+  }
   const request = installExclusive(input).finally(() => {
     if (installPromise === request) installPromise = null;
   });

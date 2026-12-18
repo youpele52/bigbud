@@ -435,6 +435,10 @@
       "types": "./src/cua-driver/cursorTheme.ts",
       "import": "./src/cua-driver/cursorTheme.ts"
     },
+    "./cua-driver/settingsDecision": {
+      "types": "./src/cua-driver/settingsDecision.ts",
+      "import": "./src/cua-driver/settingsDecision.ts"
+    },
     "./computer-use/protocol.codec": {
       "types": "./src/computer-use/protocol.codec.ts",
       "import": "./src/computer-use/protocol.codec.ts"

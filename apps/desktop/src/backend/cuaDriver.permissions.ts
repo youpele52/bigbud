@@ -1,4 +1,5 @@
 import type {
+  DesktopComputerUseAccessState,
   DesktopComputerUsePermissionItem,
   DesktopComputerUsePermissionSource,
   DesktopComputerUsePermissionsStatus,
@@ -141,6 +142,7 @@ export function pendingHostAccessibilityPermissionsStatus(
     runtimeAvailable: true,
     granted: false,
     pendingHostAccessibilityApproval: true,
+    accessState: "pending",
     message:
       "Enable Accessibility for the current bigbud desktop app in System Settings, then return and check access again.",
     permissions: [{ name: "accessibility", granted: false }],
@@ -161,4 +163,17 @@ export function missingComputerUsePermissionsStatus(
     message,
     permissions: [],
   };
+}
+
+/**
+ * Access as the UI may rely on it: only a complete, all-granted read is `granted`. An empty or
+ * failed read is `unknown`, never a grant.
+ */
+export function cuaDriverAccessState(
+  status: DesktopComputerUsePermissionsStatus,
+): DesktopComputerUseAccessState {
+  if (status.pendingHostAccessibilityApproval) return "pending";
+  if (!status.runtimeAvailable) return "unavailable";
+  if (status.permissions.length === 0) return "unknown";
+  return allGranted(status.permissions) && status.granted ? "granted" : "access-needed";
 }

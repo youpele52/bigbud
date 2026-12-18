@@ -43,15 +43,21 @@ export interface CuaDriverDaemonStatus {
   readonly repairRequired: boolean;
   /** A retiring daemon was lost and no replacement has been activated. */
   readonly retired?: boolean;
-  /** Runtime generation of the daemon the backend may use; `null` when none is activated. */
-  readonly incarnation?: number | null;
+  /** Generation and PID of the daemon the backend may use; `null` when none is activated. */
+  readonly incarnation?: string | null;
   readonly hostBundleId?: string | null;
 }
 
-function daemonIncarnation(state: DaemonState): number | null {
-  if (!state.activated || state.retired || state.stopping) return null;
+/**
+ * Identity of the live daemon process the backend may use: its runtime generation plus PID, so
+ * a same-endpoint respawn of a reviewed release rotates it too. `null` when none is activated.
+ */
+function daemonIncarnation(state: DaemonState): string | null {
+  if (!state.activated || state.retired || state.stopping || !state.child?.pid) return null;
   const generation = Number(state.environment.BIGBUD_CUA_RUNTIME_GENERATION);
-  return Number.isSafeInteger(generation) && generation > 0 ? generation : null;
+  return Number.isSafeInteger(generation) && generation > 0
+    ? `${generation}.${state.child.pid}`
+    : null;
 }
 
 export function cuaDriverDaemonStatusOf(state: DaemonState | null): CuaDriverDaemonStatus {
