@@ -16,6 +16,7 @@ import { ProviderRegistry } from "../provider/Services/ProviderRegistry.ts";
 import { TerminalManager } from "../terminal/Services/Manager.ts";
 import { RemoteAgentUpdateCoordinator } from "../remote-agent/remoteAgentUpdate.coordinator.ts";
 import { RuntimeMaintenanceGate } from "../command-admission/RuntimeMaintenanceGate.ts";
+import { resolveDesktopMaintenanceBinary } from "./nativePaths.ts";
 import { nativeWorker } from "../delivery/native.ts";
 import { maintenanceEvents } from "./events.ts";
 import { maintenancePolicy } from "./policy.ts";
@@ -40,9 +41,9 @@ export const MaintenanceLive = Layer.effectDiscard(
     const desktop = desktopTransport();
     const delivery = yield* DeliveryRuntime;
     const backend = yield* BackendInstance;
-    const maintenance = nativeWorker("bigbud-maintenance");
+    const maintenance = nativeWorker("bigbud-maintenance", resolveDesktopMaintenanceBinary);
     // A slow package transaction must not be killed by an unrelated short probe timeout.
-    const installer = nativeWorker("bigbud-maintenance");
+    const installer = nativeWorker("bigbud-maintenance", resolveDesktopMaintenanceBinary);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const release = async () => {
       clearTimeout(timer);

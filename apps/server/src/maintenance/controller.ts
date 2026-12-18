@@ -22,6 +22,7 @@ import {
   type Installation,
 } from "./inventory.ts";
 import { allowed, cancelDownload, enqueue, getSelected, notice } from "./operations.ts";
+import { NativeWorkerUnavailable } from "../delivery/native.ts";
 import type { DeliveryRuntimeShape } from "../delivery/live.ts";
 import { maintenanceOwner } from "./events.ts";
 import { incidentCommand } from "./repairs.ts";
@@ -135,8 +136,11 @@ export function controller(
           warning = "Some remote agents could not be checked. Maintenance will try again.";
         }
       }
-    } catch {
-      warning = "Maintenance is temporarily unavailable. No unverified updates will run.";
+    } catch (error) {
+      warning =
+        error instanceof NativeWorkerUnavailable
+          ? "The maintenance helper is missing or could not be verified. Restart bigbud after rebuilding or reinstalling it."
+          : "Maintenance is temporarily unavailable. No unverified updates will run.";
     } finally {
       lastRun = Date.now();
       scheduled = false;

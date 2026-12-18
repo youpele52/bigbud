@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   resolveMaintenanceBinary,
-  standaloneServerWorkerAllowed,
+  distributionWorkerAllowed,
   verifyPackagedMaintenanceBinary,
 } from "./nativePaths.ts";
 
@@ -34,9 +34,14 @@ afterEach(async () => {
 });
 
 describe("resolveMaintenanceBinary", () => {
-  it("keeps standalone mutation authority disabled while allowing the delivery worker", () => {
-    expect(standaloneServerWorkerAllowed("bigbud-delivery")).toBe(true);
-    expect(standaloneServerWorkerAllowed("bigbud-maintenance")).toBe(false);
+  it("requires desktop ownership, development mode and active IPC for a dist maintenance worker", () => {
+    expect(distributionWorkerAllowed("bigbud-maintenance", true, "0", true)).toBe(true);
+    expect(distributionWorkerAllowed("bigbud-maintenance", false, "0", true)).toBe(false);
+    expect(distributionWorkerAllowed("bigbud-maintenance", true, undefined, true)).toBe(false);
+    expect(distributionWorkerAllowed("bigbud-maintenance", true, "1", true)).toBe(false);
+    expect(distributionWorkerAllowed("bigbud-maintenance", true, "0", false)).toBe(false);
+    expect(distributionWorkerAllowed("bigbud-maintenance", false, undefined, false)).toBe(false);
+    expect(distributionWorkerAllowed("bigbud-delivery", false, undefined, false)).toBe(true);
   });
 
   it("returns null for a missing packaged sidecar without searching PATH", async () => {

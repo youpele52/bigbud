@@ -40,8 +40,13 @@ function standaloneBinaryPath(
   return join(serverDir, "dist", directory, "bin", binaryFileName(name, platform));
 }
 
-export function standaloneServerWorkerAllowed(name: MaintenanceBinaryName): boolean {
-  return name === "bigbud-delivery";
+export function distributionWorkerAllowed(
+  name: MaintenanceBinaryName,
+  desktopOwner: boolean,
+  packaged: string | undefined,
+  connected: boolean,
+): boolean {
+  return name === "bigbud-delivery" || (desktopOwner && packaged === "0" && connected);
 }
 
 async function isExecutableFile(path: string, platform: NodeJS.Platform): Promise<boolean> {
@@ -156,8 +161,20 @@ export async function verifyPackagedMaintenanceBinary(
  * Resolves only bigbud's staged desktop sidecar or the repository's Cargo debug
  * output. It does not consult PATH, cwd, environment-provided paths, or projects.
  */
-export async function resolveMaintenanceBinary(
+export function resolveMaintenanceBinary(name: MaintenanceBinaryName): Promise<string | null> {
+  return resolveBinary(name, false);
+}
+
+// Only the desktop layer admits this resolver after checking server mode and inherited IPC.
+export function resolveDesktopMaintenanceBinary(
   name: MaintenanceBinaryName,
+): Promise<string | null> {
+  return resolveBinary(name, true);
+}
+
+async function resolveBinary(
+  name: MaintenanceBinaryName,
+  desktopOwner: boolean,
 ): Promise<string | null> {
   const platform = process.platform;
   const fileName = binaryFileName(name, platform);
@@ -175,8 +192,16 @@ export async function resolveMaintenanceBinary(
   }
 
   if (basename(moduleDirectory) === "dist") {
-    // The standalone npm package can dispatch durable delivery work, but never run the installer.
-    if (!standaloneServerWorkerAllowed(name)) return null;
+    // Desktop development and standalone npm both launch dist/bin.mjs.
+    if (
+      !distributionWorkerAllowed(
+        name,
+        desktopOwner,
+        process.env.BIGBUD_DESKTOP_PACKAGED,
+        process.connected === true && typeof process.send === "function",
+      )
+    )
+      return null;
     const distributionPath = standaloneBinaryPath(serverDir, name, platform);
     if (
       (await isExecutableFile(distributionPath, platform)) &&

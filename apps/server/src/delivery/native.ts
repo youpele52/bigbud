@@ -17,6 +17,8 @@ import {
   type WorkerEnvelope,
 } from "./workerProtocol.ts";
 
+export class NativeWorkerUnavailable extends Error {}
+
 type WorkerName = "bigbud-maintenance" | "bigbud-delivery";
 export type NativeRequest = (input: Record<string, unknown>) => Promise<unknown>;
 const capabilities: Record<WorkerName, WorkerCapability> = {
@@ -47,7 +49,7 @@ export function nativeWorker(name: WorkerName, resolve = resolveMaintenanceBinar
   async function start() {
     const path = await resolve(name);
     if (!path || closed || generation >= Number.MAX_SAFE_INTEGER)
-      throw new Error("Native service unavailable");
+      throw new NativeWorkerUnavailable("Native service unavailable");
     generation += 1;
     const currentGeneration = generation;
     const proc = spawn(
