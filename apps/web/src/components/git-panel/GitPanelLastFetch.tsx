@@ -30,8 +30,5 @@ export function useFetchPresentation(
   // Background refresh is best-effort. Don't keep an old successful observation highlighted as current.
   const age = Date.now() - timestamp;
   if (age < 0 || age >= 60_000) return { tone: "normal", caption: fallback };
-  return {
-    tone: "synced",
-    caption: `Up to date · ${relative === "just now" ? relative : `${relative} ago`}`,
-  };
+  return { tone: "synced", caption: fallback };
 }

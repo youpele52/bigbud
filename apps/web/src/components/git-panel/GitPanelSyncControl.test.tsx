@@ -63,7 +63,7 @@ describe("GitPanelSyncControl", () => {
       "Last fetch",
     );
     expect(markup(status({ lastFetchAt: new Date().toISOString() }))).toContain(
-      "Up to date · just now",
+      "Last fetch just now",
     );
     const output = markup(
       status({ aheadCount: 47, lastFetchAt: new Date(Date.now() - 10_000).toISOString() }),
@@ -77,7 +77,9 @@ describe("GitPanelSyncControl", () => {
 
   it("mutes a recently synced branch without disabling manual fetch", () => {
     const output = markup(status({ lastFetchAt: new Date(Date.now() - 10_000).toISOString() }));
-    expect(output).toContain("Up to date · 10s ago");
+    expect(output).toContain("Last fetch 10s");
+    expect(output).not.toContain("Up to date");
+    expect(output).not.toContain("10s ago");
     expect(output).toContain('aria-label="Fetch"');
     expect(output).toContain("text-muted-foreground hover:text-foreground");
     expect(output).not.toContain("disabled=");
@@ -95,11 +97,10 @@ describe("GitPanelSyncControl", () => {
       { lastFetchAt: "invalid" },
     ]) {
       const output = markup(status({ lastFetchAt, ...overrides }));
-      expect(output).not.toContain("Up to date");
       expect(output).not.toContain("text-muted-foreground hover:text-foreground");
     }
     expect(markup(status())).toContain("Last fetch unknown");
-    expect(markup(status({ lastFetchAt }), "offline")).not.toContain("Up to date");
+    expect(markup(status({ lastFetchAt }), "offline")).not.toContain("Last fetch");
   });
 
   it("shows Fetch when there are no directional commits", () => {
