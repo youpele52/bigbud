@@ -13,7 +13,7 @@ import type {
 } from "@bigbud/contracts/orchestration/orchestration.turnFailure.ts";
 import { Cause, Effect, Schema } from "effect";
 
-import { ProviderAdapterValidationError } from "../../provider/Errors.ts";
+import { ProviderAdapterValidationError, ProviderValidationError } from "../../provider/Errors.ts";
 import type { ProviderServiceShape } from "../../provider/Services/ProviderService.ts";
 import { OrchestrationCommandInvariantError, type OrchestrationDispatchError } from "../Errors.ts";
 import {
@@ -102,6 +102,7 @@ function queueTurnStart(input: {
     ...(message.originSegments ? { originSegments: message.originSegments } : {}),
     // The message is already in the transcript; the flush redelivers it under the same ID.
     redeliverSentMessage: true,
+    expectedStartSequence: event.sequence,
     ...(input.pendingInteractionGate
       ? { pendingInteractionGate: input.pendingInteractionGate }
       : {}),
@@ -112,21 +113,38 @@ function queueTurnStart(input: {
 
 /**
  * The projection still says `starting` after a busy refusal. When the provider reports the turn
- * that refused us, mark the thread running so its settlement flushes the re-queued message. With
- * no live turn there is nothing to wait for; periodic reconciliation settles it instead of a
- * forced flush that could loop on repeated busy refusals.
+ * that refused us, mark the thread running so its settlement flushes the re-queued message.
+ * If it finished during parking, restore readiness and let the normal queue policy decide.
  */
-const markProviderTurnRunning = Effect.fn("markProviderTurnRunning")(function* (input: {
+const reconcileParkedStart = Effect.fn("reconcileParkedStart")(function* (input: {
+  readonly messageId: MessageId;
   readonly orchestrationEngine: OrchestrationEngineShape;
   readonly providerService: Pick<ProviderServiceShape, "listSessions">;
   readonly threadId: ThreadId;
+  readonly blockedByLiveTurn: boolean;
 }) {
   const liveSession = (yield* input.providerService.listSessions()).find(
     (session) => session.threadId === input.threadId,
   );
-  if (!liveSession?.activeTurnId) return;
+  if (!liveSession?.activeTurnId && !input.blockedByLiveTurn && liveSession?.status !== "ready")
+    return;
   const thread = yield* getOrchestrationThread(input.orchestrationEngine, input.threadId);
-  if (!thread) return;
+  if (
+    !thread ||
+    thread.pendingTurnStart != null ||
+    !thread.queuedPrompts?.some((prompt) => prompt.id === input.messageId && prompt.alreadySent)
+  )
+    return;
+  if (
+    liveSession &&
+    (liveSession.provider !== thread.session?.providerName ||
+      (liveSession.sessionEpoch !== undefined &&
+        liveSession.sessionEpoch !== (thread.session.sessionEpoch ?? 0)))
+  )
+    return;
+  // The blocking turn can finish between refusal and durable parking. Reconcile idle too
+  // so a finish that raced the park cannot leave the new message stranded in 'starting'.
+  if (input.blockedByLiveTurn && thread.session?.status !== "starting") return;
   const reconciliation = buildThreadReconciliationCommand({
     thread,
     liveSession,
@@ -161,8 +179,11 @@ export function makeHandleTurnStartFailure(input: {
         ? error.turnStartRefusal?.gate
         : undefined;
     const remoteTarget = describeRemoteTargetTurnStartFailure(failure.cause);
+    // Never requeue based on provider error text: it may have arrived after submission.
+    const blockedByLiveTurn =
+      Schema.is(ProviderValidationError)(error) && error.blockedByLiveTurn === true;
     if (
-      pendingInteractionGate === undefined ||
+      (pendingInteractionGate === undefined && !blockedByLiveTurn) ||
       !canQueueTurnStart({ event: failure.event, message: failure.message })
     ) {
       const threadId = failure.event.payload.threadId;
@@ -224,10 +245,12 @@ export function makeHandleTurnStartFailure(input: {
       Effect.flatMap((queued) =>
         queued === false || input.providerService === undefined
           ? Effect.void
-          : markProviderTurnRunning({
+          : reconcileParkedStart({
+              messageId: failure.message.id,
               orchestrationEngine: input.orchestrationEngine,
               providerService: input.providerService,
               threadId: failure.event.payload.threadId,
+              blockedByLiveTurn,
             }).pipe(
               Effect.catchCause((syncCause) =>
                 Effect.logWarning("failed to sync the busy provider turn after queueing", {

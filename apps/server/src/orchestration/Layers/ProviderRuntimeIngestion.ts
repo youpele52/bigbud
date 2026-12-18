@@ -259,6 +259,20 @@ const make = Effect.fn("make")(function* () {
           )
             return [];
           const liveSession = sessionsByThreadId.get(thread.id);
+          // Keep the actionable failure visible on idle sessions. Only a different, live
+          // execution should replace it; never revive the failed turn from a stale snapshot.
+          if (
+            thread.session?.status === "error" &&
+            thread.session.reason === "provider-turn-start" &&
+            !thread.pendingInterruptFlushIntent &&
+            !thread.pendingTurnControlOperation &&
+            (liveSession?.status !== "running" ||
+              !liveSession.activeTurnId ||
+              liveSession.activeTurnId === thread.latestTurn?.turnId ||
+              liveSession.provider !== thread.session.providerName ||
+              liveSession.sessionEpoch !== (thread.session.sessionEpoch ?? 0))
+          )
+            return [];
           if (liveSession !== undefined) {
             periodicReconciliationState.missingSessionObservedAt.delete(thread.id);
           } else if (thread.session !== null && thread.session !== undefined) {

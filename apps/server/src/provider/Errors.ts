@@ -15,6 +15,8 @@ export class ProviderAdapterValidationError extends Schema.TaggedErrorClass<Prov
     issue: Schema.String,
     /** Turn-start failure class when the adapter knows it (see TurnStartFailureClass). */
     failureClass: Schema.optional(TurnStartFailureClass),
+    /** Adapter proof that this prompt never crossed its submission boundary. */
+    notSubmitted: Schema.optional(Schema.Literal(true)),
     /** Set only at a guard that refuses the turn before any provider send. */
     turnStartRefusal: Schema.optional(
       Schema.Struct({
@@ -75,6 +77,8 @@ export class ProviderAdapterRequestError extends Schema.TaggedErrorClass<Provide
     provider: Schema.String,
     method: Schema.String,
     detail: Schema.String,
+    /** Adapter proof that this prompt never crossed its submission boundary. */
+    notSubmitted: Schema.optional(Schema.Literal(true)),
     /** Turn-start failure class when the adapter knows it (see TurnStartFailureClass). */
     failureClass: Schema.optional(TurnStartFailureClass),
     cause: Schema.optional(Schema.Defect),
@@ -112,6 +116,8 @@ export class ProviderValidationError extends Schema.TaggedErrorClass<ProviderVal
   {
     operation: Schema.String,
     issue: Schema.String,
+    /** Only the reactor's pre-dispatch guard may park behind a confirmed live turn. */
+    blockedByLiveTurn: Schema.optional(Schema.Literal(true)),
     cause: Schema.optional(Schema.Defect),
   },
 ) {

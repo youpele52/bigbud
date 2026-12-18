@@ -198,14 +198,17 @@ export function projectThreadTurnStartFailed(
             lastError: payload.detail,
             updatedAt: payload.createdAt,
           };
-      const latestTurn = thread.latestTurn
-        ? {
-            ...thread.latestTurn,
-            state: "error" as const,
-            startedAt: thread.latestTurn.startedAt ?? payload.createdAt,
-            completedAt: thread.latestTurn.completedAt ?? payload.createdAt,
-          }
-        : null;
+      const latestTurn =
+        payload.unboundRequestAt || thread.latestTurn?.terminalOutcome
+          ? thread.latestTurn
+          : thread.latestTurn
+            ? {
+                ...thread.latestTurn,
+                state: "error" as const,
+                startedAt: thread.latestTurn.startedAt ?? payload.createdAt,
+                completedAt: thread.latestTurn.completedAt ?? payload.createdAt,
+              }
+            : null;
 
       return {
         ...nextBase,

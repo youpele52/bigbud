@@ -39,6 +39,7 @@ export interface SessionOpServices {
     readonly session: OrchestrationSession;
     readonly createdAt: string;
     readonly expectedSessionEpoch?: number;
+    readonly expectedActiveTurnId?: import("@bigbud/contracts").TurnId;
     readonly advanceSessionEpoch?: boolean;
   }) => Effect.Effect<void, OrchestrationDispatchError>;
   readonly assertRuntimeStartAllowed: (

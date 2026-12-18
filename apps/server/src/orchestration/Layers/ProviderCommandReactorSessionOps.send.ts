@@ -23,8 +23,8 @@ import { prepareResourceContext } from "./ProviderCommandReactorSessionOps.resou
 import { getSystemResources } from "../../orchestration-tools/ThreadSystemResourcesTool.ts";
 import { rolloverProviderSessionAtHighWater } from "./ProviderCommandReactorSessionOps.recovery.ts";
 import type { ensureSessionForThread } from "./ProviderCommandReactorSessionOps.ts";
+import { checkTurnAdmission } from "./ProviderCommandReactorSessionOps.admission.ts";
 import {
-  ongoingProviderWorkError,
   capturedModelSelectionError,
   type ResolvedTurnExecutionSettings,
 } from "./ProviderCommandReactorSessionOps.settings.ts";
@@ -57,8 +57,8 @@ export const sendTurnAttempt = (
       },
   ) {
     const { providerService, setThreadSession, threadModelSelections, resolveThread } = services;
-    const thread = yield* resolveThread(input.threadId);
-    if (!thread) {
+    const requestedThread = yield* resolveThread(input.threadId);
+    if (!requestedThread) {
       return;
     }
     const bootstrapThread =
@@ -72,10 +72,10 @@ export const sendTurnAttempt = (
           detail: `Bootstrap source thread '${input.bootstrapSourceThreadId}' does not exist.`,
         });
       }
-      if (bootstrapThread.projectId !== thread.projectId) {
+      if (bootstrapThread.projectId !== requestedThread.projectId) {
         return yield* new OrchestrationCommandInvariantError({
           commandType: "thread.turn.start",
-          detail: `Bootstrap source thread '${input.bootstrapSourceThreadId}' must belong to project '${thread.projectId}'.`,
+          detail: `Bootstrap source thread '${input.bootstrapSourceThreadId}' must belong to project '${requestedThread.projectId}'.`,
         });
       }
     }
@@ -85,8 +85,10 @@ export const sendTurnAttempt = (
       .pipe(
         Effect.map((sessions) => sessions.find((session) => session.threadId === input.threadId)),
       );
-    const ongoingWorkError = ongoingProviderWorkError(thread, activeSession);
-    if (ongoingWorkError) return yield* ongoingWorkError;
+    const admission = yield* checkTurnAdmission(services, requestedThread, activeSession);
+    if (!admission) return;
+    const thread = admission.thread;
+    activeSession = admission.activeSession;
 
     const { dispatchWorkspace, workspaceChanged, workspaceNotice } =
       yield* prepareTurnWorkspaceDispatch({

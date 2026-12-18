@@ -336,7 +336,7 @@ export function makeThreadsProjector(
         }
         yield* projectionThreadRepository.upsert({
           ...existingRow.value,
-          latestTurnId: null,
+          latestTurnId: event.payload.unboundRequestAt ? existingRow.value.latestTurnId : null,
           updatedAt: event.payload.createdAt,
         });
         return;

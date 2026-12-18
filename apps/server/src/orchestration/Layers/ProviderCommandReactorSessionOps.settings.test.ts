@@ -207,6 +207,43 @@ describe("captured provider execution settings", () => {
     });
   });
 
+  it("reconciles the exact stale running turn and sends only the current request once", async () => {
+    const h = makeSettingsHarness();
+    await Effect.runPromise(ensureSessionForThread(h.services)(threadId, createdAt));
+    const activeTurnId = TurnId.makeUnsafe("old-turn");
+    h.updateThread({ session: { ...h.thread.session!, status: "running", activeTurnId } });
+    await Effect.runPromise(
+      sendTurnForThread(h.services)({ threadId, createdAt, messageText: "only this request" }),
+    );
+    expect(h.setThreadSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        expectedActiveTurnId: activeTurnId,
+        expectedSessionEpoch: 1,
+        session: expect.objectContaining({ status: "ready", activeTurnId: null }),
+      }),
+    );
+    expect(h.sendTurn).toHaveBeenCalledTimes(1);
+    expect(h.stopSession).not.toHaveBeenCalled();
+    expect(h.startSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not heal from a stale idle snapshot or another session epoch", async () => {
+    const h = makeSettingsHarness();
+    await Effect.runPromise(ensureSessionForThread(h.services)(threadId, createdAt));
+    h.updateThread({
+      session: { ...h.thread.session!, status: "running", activeTurnId: TurnId.makeUnsafe("live") },
+    });
+    const live = h.activeSession!;
+    for (const patch of [{ sessionEpoch: 0 }, { updatedAt: "2025-01-01T00:00:00.000Z" }]) {
+      h.setActiveSession({ ...live, ...patch });
+      await expect(Effect.runPromise(sendTurnForThread(h.services)(turnInput))).rejects.toThrow(
+        /ongoing/,
+      );
+    }
+    expect(h.sendTurn).not.toHaveBeenCalled();
+    expect(h.stopSession).not.toHaveBeenCalled();
+  });
+
   it("does not stop ongoing provider work or send another turn", async () => {
     const h = makeSettingsHarness();
     await Effect.runPromise(ensureSessionForThread(h.services)(threadId, createdAt));

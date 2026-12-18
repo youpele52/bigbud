@@ -28,6 +28,7 @@ export const makeClaudeEventRuntime = Effect.fn("ClaudeAdapter.makeEventRuntime"
 ) {
   const queue = yield* makeProviderAdapterEventQueue<{
     readonly event: ProviderRuntimeEvent;
+    readonly admitted?: Deferred.Deferred<boolean>;
     readonly settlement?: NonNullable<ReturnType<typeof claudeInteractionPublication>>;
   }>();
   const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
@@ -56,22 +57,32 @@ export const makeClaudeEventRuntime = Effect.fn("ClaudeAdapter.makeEventRuntime"
     makeEventStamp,
     nowIso,
     offerRuntimeEvent,
+    // Reserve ordering before the SDK can respond, without publishing an unaccepted prompt.
+    reserveTurnStart: (
+      event: Extract<ProviderRuntimeEvent, { type: "turn.started" }>,
+      admitted: Deferred.Deferred<boolean>,
+    ) => Queue.offer(queue, { event, admitted }),
     shutdown: Queue.shutdown(queue),
     // Accept the event into the queue immediately, but release it downstream only after the
     // callback has finalized its decision and removed the live guard. The take frees capacity
     // before waiting, so the publishing callback can finish even when the queue was full.
     stream: Stream.fromQueue(queue).pipe(
-      Stream.mapEffect(({ event, settlement }): Effect.Effect<ProviderRuntimeEvent> => {
-        if (!settlement) return Effect.succeed(event);
-        return Deferred.await(settlement.completion).pipe(
-          Effect.map(() => {
-            if (!settlement.isStillBlocking()) return event;
-            // A callback defect must not stall the stream or certify a still-live guard.
-            const { requestGeneration: _, ...unconfirmed } = event;
-            return unconfirmed;
-          }),
-        );
-      }),
+      Stream.mapEffect(
+        ({ event, admitted, settlement }): Effect.Effect<ProviderRuntimeEvent | undefined> => {
+          if (admitted)
+            return Deferred.await(admitted).pipe(Effect.map((ok) => (ok ? event : undefined)));
+          if (!settlement) return Effect.succeed(event);
+          return Deferred.await(settlement.completion).pipe(
+            Effect.map(() => {
+              if (!settlement.isStillBlocking()) return event;
+              // A callback defect must not stall the stream or certify a still-live guard.
+              const { requestGeneration: _, ...unconfirmed } = event;
+              return unconfirmed;
+            }),
+          );
+        },
+      ),
+      Stream.filter((event) => event !== undefined),
     ),
   };
 });

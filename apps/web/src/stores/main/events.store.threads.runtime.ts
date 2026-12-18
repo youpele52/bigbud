@@ -259,8 +259,10 @@ export function applyThreadRuntimeEvent(
             }
           : {}),
         latestTurn:
-          thread.latestTurn === null
-            ? null
+          thread.latestTurn === null ||
+          event.payload.unboundRequestAt ||
+          thread.latestTurn.terminalOutcome
+            ? thread.latestTurn
             : buildLatestTurn({
                 previous: thread.latestTurn,
                 turnId: thread.latestTurn.turnId,

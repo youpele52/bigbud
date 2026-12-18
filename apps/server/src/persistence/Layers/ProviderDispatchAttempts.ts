@@ -138,6 +138,18 @@ const make = Effect.gen(function* () {
         ),
       );
 
+  const releaseUnsubmitted: ProviderDispatchAttemptRepositoryShape["releaseUnsubmitted"] = (
+    attempt,
+  ) =>
+    sql`UPDATE provider_dispatch_attempts SET state = 'prepared', may_have_been_sent_at = NULL
+      WHERE attempt_id = ${attempt.attemptId} AND thread_id = ${attempt.threadId}
+        AND message_id = ${attempt.messageId} AND intent_revision = ${attempt.intentRevision}
+        AND prepared_at = ${attempt.preparedAt} AND payload_digest = ${attempt.payloadDigest}
+        AND state = 'may-have-been-sent' AND turn_id IS NULL AND acknowledged_at IS NULL`.pipe(
+      Effect.asVoid,
+      fail("releaseUnsubmitted"),
+    );
+
   const latestForIntent: ProviderDispatchAttemptRepositoryShape["latestForIntent"] = (input) =>
     sql<AttemptRow>`SELECT ${columns} FROM provider_dispatch_attempts
       WHERE thread_id = ${input.threadId} AND message_id = ${input.messageId}
@@ -149,6 +161,7 @@ const make = Effect.gen(function* () {
   return {
     markMayHaveBeenSent,
     acknowledgeWith,
+    releaseUnsubmitted,
     latestForIntent,
   } satisfies ProviderDispatchAttemptRepositoryShape;
 });

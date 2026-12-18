@@ -198,6 +198,12 @@ export const decideThreadQueueCommand = Effect.fn("decideThreadQueueCommand")(fu
   const canAutoDispatch = canAutoDispatchQueuedPrompts(thread);
 
   if (command.type === "thread.message.submit") {
+    if (
+      command.expectedStartSequence !== undefined &&
+      (thread.pendingTurnStart?.requestedSequence !== command.expectedStartSequence ||
+        thread.pendingTurnStart.messageId !== command.message.messageId)
+    )
+      return [];
     const queuedPrompts = thread.queuedPrompts ?? [];
     const existing = queuedPrompts.find((prompt) => prompt.id === command.message.messageId);
     if (existing) {

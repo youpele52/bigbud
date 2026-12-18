@@ -58,6 +58,10 @@ export interface ProviderDispatchAttemptRepositoryShape {
     },
     alongside: Effect.Effect<void, E, R>,
   ) => Effect.Effect<void, E | PersistenceSqlError, R>;
+  /** Only the adapter that proved non-submission may release its own open claim. */
+  readonly releaseUnsubmitted: (
+    attempt: ProviderDispatchAttempt,
+  ) => Effect.Effect<void, PersistenceSqlError>;
   readonly latestForIntent: (input: {
     readonly threadId: ThreadId;
     readonly messageId: MessageId;

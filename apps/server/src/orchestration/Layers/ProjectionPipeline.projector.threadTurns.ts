@@ -46,6 +46,33 @@ export function makeThreadTurnsProjector(
         return;
       }
 
+      case "thread.prompt-queued": {
+        // A pre-dispatch refusal parks the same message. Do not bind its pending row to the
+        // previous live turn when the reactor restores the running session.
+        const { threadId, prompt } = event.payload;
+        if (prompt.alreadySent) {
+          const pending = yield* projectionTurnRepository.getPendingTurnStartByThreadId({
+            threadId,
+          });
+          if (Option.isSome(pending) && pending.value.messageId === prompt.id) {
+            yield* projectionTurnRepository.deletePendingTurnStartByThreadId({ threadId });
+          }
+        }
+        return;
+      }
+
+      case "thread.turn-start-failed": {
+        const { messageId } = event.payload;
+        if (messageId !== undefined) {
+          yield* projectionTurnRepository.failTurnStart({
+            ...event.payload,
+            messageId,
+            createdAt: event.payload.unboundRequestAt ?? event.payload.createdAt,
+          });
+        }
+        return;
+      }
+
       case "thread.session-set": {
         const turnId = event.payload.session.activeTurnId;
         if (turnId === null || event.payload.session.status !== "running") {

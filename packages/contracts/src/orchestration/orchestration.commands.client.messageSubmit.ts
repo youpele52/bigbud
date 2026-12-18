@@ -49,6 +49,8 @@ export const ThreadMessageSubmitCommand = Schema.Struct({
    * refused it as busy. The client command schema intentionally omits this field.
    */
   redeliverSentMessage: Schema.optional(Schema.Boolean),
+  /** Server-only fence: a superseded request cannot park behind a different turn. */
+  expectedStartSequence: Schema.optional(Schema.Int),
   /** Server-only; never accepted on the client submission schema. */
   pendingInteractionGate: Schema.optional(PendingInteractionGate),
   delivery: Schema.Literals(["auto", "queue"]).pipe(

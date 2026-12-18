@@ -101,6 +101,13 @@ const ThreadSessionSetCommand = Schema.Struct({
   threadId: ThreadId,
   session: OrchestrationSession,
   expectedActiveTurnId: Schema.optional(TurnId),
+  /** Reconciliation of a failed or parked start must never replace a more recent request. */
+  expectedUnboundSession: Schema.optional(
+    Schema.Struct({
+      status: Schema.Literals(["error", "starting"]),
+      updatedAt: IsoDateTime,
+    }),
+  ),
   expectedSessionEpoch: Schema.optional(NonNegativeInt),
   advanceSessionEpoch: Schema.optional(Schema.Boolean),
   createdAt: IsoDateTime,
@@ -130,6 +137,7 @@ const ThreadTurnStartFailedCommand = Schema.Struct({
   context: Schema.Literals(["message-validation", "provider-session-start", "provider-turn-start"]),
   detail: TrimmedNonEmptyString.check(Schema.isMaxLength(2_000)),
   failureClass: Schema.optional(TurnStartFailureClass),
+  expectedStartSequence: Schema.optional(NonNegativeInt),
   messageId: Schema.optional(MessageId),
   createdAt: IsoDateTime,
 });

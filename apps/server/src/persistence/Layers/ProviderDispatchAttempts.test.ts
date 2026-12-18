@@ -70,6 +70,36 @@ it.layer(layer)("provider dispatch attempt acknowledgement", (it) => {
     }),
   );
 
+  it.effect(
+    "releases only the matching unsubmitted attempt, never a later send or acknowledgement",
+    () =>
+      Effect.gen(function* () {
+        const threadId = ThreadId.makeUnsafe("release-attempt");
+        const { attempts, attempt, ack, probe } = yield* seedAttempt(threadId);
+        const current = attempts
+          .latestForIntent({ threadId, messageId })
+          .pipe(Effect.map(Option.getOrThrow));
+        yield* attempts.releaseUnsubmitted(attempt);
+        yield* attempts.releaseUnsubmitted(attempt);
+        assert.strictEqual((yield* current).state, "prepared");
+        assert.isNull((yield* current).mayHaveBeenSentAt);
+        const next = Option.getOrThrow(
+          yield* attempts.markMayHaveBeenSent({
+            threadId,
+            messageId,
+            provider: "codex",
+            payloadDigest: "d",
+            at: at(2),
+          }),
+        );
+        yield* attempts.releaseUnsubmitted(attempt);
+        assert.strictEqual((yield* current).state, "may-have-been-sent");
+        yield* attempts.acknowledgeWith(ack(next.attemptId), probe);
+        yield* attempts.releaseUnsubmitted(next);
+        assert.strictEqual((yield* current).state, "provider-acknowledged");
+      }),
+  );
+
   it.effect("acknowledges only an attempt that may have been sent, and only once", () =>
     Effect.gen(function* () {
       const threadId = ThreadId.makeUnsafe("ack-once");

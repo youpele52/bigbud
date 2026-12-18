@@ -6,7 +6,7 @@ import { provenBeforeDispatch } from "../../orchestration/Layers/ProviderCommand
 import { isResendableTurnStartFailure } from "../../orchestration/Layers/ProviderCommandReactorSessionOps.recovery.dispatch.ts";
 import { classifyTurnStartFailure } from "../../orchestration/Layers/ProviderTurnFailureClassification.ts";
 import { PersistenceSqlError } from "../../persistence/Errors.ts";
-import { ProviderDispatchAttemptPersistenceError } from "../Errors.ts";
+import { ProviderAdapterRequestError, ProviderDispatchAttemptPersistenceError } from "../Errors.ts";
 import type {
   ProviderDispatchAttempt,
   ProviderDispatchAttemptRepositoryShape,
@@ -20,12 +20,19 @@ const threadId = ThreadId.makeUnsafe("send-thread");
 const messageId = MessageId.makeUnsafe("send-message");
 const turnId = TurnId.makeUnsafe("send-turn");
 
-function makeHarness(options: { readonly failMark?: boolean; readonly markDetail?: string } = {}) {
+function makeHarness(
+  options: {
+    readonly failMark?: boolean;
+    readonly markDetail?: string;
+    readonly refusal?: ProviderAdapterRequestError;
+  } = {},
+) {
   const calls: string[] = [];
   const adapter = {
     provider: "codex" as const,
     sendTurn: vi.fn(() => {
       calls.push("adapter.sendTurn");
+      if (options.refusal) return Effect.fail(options.refusal);
       return Effect.succeed({ threadId, turnId });
     }),
     listSessions: () => Effect.succeed([]),
@@ -60,6 +67,10 @@ function makeHarness(options: { readonly failMark?: boolean; readonly markDetail
     },
     acknowledgeWith: (_input, alongside) =>
       alongside.pipe(Effect.tap(() => Effect.sync(() => calls.push("acknowledged")))),
+    releaseUnsubmitted: () =>
+      Effect.sync(() => {
+        calls.push("release");
+      }),
     latestForIntent: () => Effect.succeed(Option.none()),
   };
   const liveness = {
@@ -113,6 +124,29 @@ describe("ProviderService.sendTurn dispatch attempts", () => {
     expect(classifyTurnStartFailure(error, phase)).not.toBe("unsafe-to-replay");
     expect(isResendableTurnStartFailure(error, phase)).toBe(true);
   });
+
+  it.each([true, false])(
+    "releases only an explicit pre-submission refusal (proof: %s)",
+    async (proof) => {
+      const refusal = new ProviderAdapterRequestError({
+        provider: "codex",
+        method: "turn/start",
+        detail: "failure",
+        ...(proof ? { notSubmitted: true as const } : {}),
+      });
+      const { sendTurn, calls } = makeHarness({ refusal });
+      const error = await Effect.runPromise(
+        Effect.flip(sendTurn({ threadId, requestMessageId: messageId, input: "next" })),
+      );
+      expect(error).toBe(refusal);
+      expect(provenBeforeDispatch(error, { dispatched: true })).toBe(proof);
+      expect(calls).toEqual([
+        "markMayHaveBeenSent",
+        "adapter.sendTurn",
+        ...(proof ? ["release"] : []),
+      ]);
+    },
+  );
 
   it("does not track sends without a request message", async () => {
     const { sendTurn, calls } = makeHarness();

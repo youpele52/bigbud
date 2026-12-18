@@ -154,6 +154,8 @@ export interface ClaudeSessionContext {
   readonly inFlightTools: Map<number, ToolInFlight>;
   readonly taskState: ClaudeTaskState;
   lastPlanFingerprint: string | undefined;
+  /** Exclusive preparation, not a running turn and never visible to the SDK. */
+  preparingTurn?: { cancelled: boolean } | undefined;
   turnState: ClaudeTurnState | undefined;
   /** The turn that ended last; a native prompt suggestion binds to it (Phase 7). */
   lastSettledTurn?: { readonly turnId: TurnId; readonly completed: boolean } | undefined;

@@ -5,6 +5,7 @@ import { Effect, Layer, Option, Schema, Struct } from "effect";
 import { UsageAttribution } from "@bigbud/contracts/orchestration/providerRuntime.usage";
 
 import { toPersistenceDecodeError, toPersistenceSqlError } from "../Errors.ts";
+import { makeFailTurnStart } from "./ProjectionTurns.failedStart.ts";
 import {
   ClearCheckpointTurnConflictInput,
   DeleteProjectionTurnsByThreadInput,
@@ -377,6 +378,7 @@ const makeProjectionTurnRepository = Effect.gen(function* () {
     upsertByTurnId,
     replacePendingTurnStart,
     getPendingTurnStartByThreadId,
+    failTurnStart: makeFailTurnStart(sql),
     deletePendingTurnStartByThreadId,
     listByThreadId,
     getByTurnId,

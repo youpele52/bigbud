@@ -27,6 +27,21 @@ describe("turn start watchdog", () => {
     expect(select(gated("a"), 1_000 + PENDING_TURN_START_TIMEOUT_MS)).toHaveLength(1);
   });
 
+  it("ages a redelivered message from the new request rather than the old one", () => {
+    const firstSeenAt = new Map<string, number>();
+    const model = gated("repeat");
+    const select = (requestedSequence: number, nowMs: number) =>
+      selectStalePendingTurnStarts({
+        threads: [
+          { ...model, pendingTurnStart: { ...model.pendingTurnStart!, requestedSequence } },
+        ],
+        firstSeenAt,
+        nowMs,
+      });
+    select(1, 0);
+    expect(select(2, PENDING_TURN_START_TIMEOUT_MS)).toEqual([]);
+  });
+
   it("restarts the clock for a new start and forgets cleared gates", () => {
     const firstSeenAt = new Map<string, number>();
     selectStalePendingTurnStarts({ threads: [gated("a")], firstSeenAt, nowMs: 0 });

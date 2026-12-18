@@ -39,6 +39,7 @@ export type TurnStartFailureInput = {
   readonly createdAt: string;
   readonly messageId?: MessageId;
   readonly activityId?: EventId;
+  readonly expectedStartSequence?: number | undefined;
   /** Activity-payload only (`thread.turn.start.failed` stays unchanged on the wire). */
   readonly remoteTarget?: TurnStartRemoteTargetFailure;
 };
@@ -80,6 +81,9 @@ export function makeProviderFailureHandlers(orchestrationEngine: OrchestrationEn
       context: input.context,
       detail: normalizeTurnStartFailureDetail(input.detail),
       failureClass: input.failureClass,
+      ...(input.expectedStartSequence !== undefined
+        ? { expectedStartSequence: input.expectedStartSequence }
+        : {}),
       ...(input.messageId !== undefined ? { messageId: input.messageId } : {}),
       createdAt: input.createdAt,
     });

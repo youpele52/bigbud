@@ -89,6 +89,11 @@ export function selectPeriodicReconciliationThreads(
       ) {
         return true;
       }
+      // A refused start can mask a different live turn. Recheck only on a dirty/audit signal,
+      // not on every pass; a failed attachment with an idle provider needs no polling.
+      if (thread.session?.status === "error" && thread.session.reason === "provider-turn-start") {
+        return thread.pendingTurnStart == null && state.dirtyThreadIds.has(thread.id);
+      }
       if (thread.session?.status !== "running") return false;
       if (state.dirtyThreadIds.has(thread.id)) return true;
       const updatedAt = Date.parse(thread.session.updatedAt);

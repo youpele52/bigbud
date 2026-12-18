@@ -56,5 +56,11 @@ export function provenBeforeDispatch(error: unknown, phase: TurnStartDispatchPha
     return true;
   // The dispatch record could not be written, so the adapter send was never invoked.
   if (Schema.is(ProviderDispatchAttemptPersistenceError)(error)) return true;
+  if (
+    (Schema.is(ProviderAdapterValidationError)(error) ||
+      Schema.is(ProviderAdapterRequestError)(error)) &&
+    error.notSubmitted
+  )
+    return true;
   return adapterMarkedSessionDead(error);
 }

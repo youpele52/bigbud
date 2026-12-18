@@ -67,6 +67,23 @@ describe("selectPeriodicReconciliationThreads", () => {
     expect(selectPeriodicReconciliationThreads([stale], state, observedAt)).toEqual([stale]);
   });
 
+  it("rechecks an errored start once per dirty signal without scanning every failed session", () => {
+    const state = makePeriodicReconciliationState();
+    const thread = runningThread("orphan");
+    const failed = {
+      ...thread,
+      session: {
+        ...thread.session!,
+        status: "error" as const,
+        activeTurnId: null,
+        reason: "provider-turn-start",
+      },
+    };
+    state.dirtyThreadIds.add(failed.id);
+    expect(selectPeriodicReconciliationThreads([failed], state)).toEqual([failed]);
+    expect(selectPeriodicReconciliationThreads([failed], state)).toEqual([]);
+  });
+
   it("does not schedule a reconciliation settled by the deleting-parent fence again", () => {
     const state = makePeriodicReconciliationState();
     const thread = runningThread("terminal-deleting-parent");
