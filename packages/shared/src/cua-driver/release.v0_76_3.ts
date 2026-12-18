@@ -13,10 +13,13 @@ import type { CuaDriverReleaseArtifact, CuaDriverReleaseTable } from "./release.
  *
  * Archive hashes agree across the release API asset digests, `SHA256SUMS`
  * (sha256 `70f1dd8f…6e5854`), `checksums.txt` and `release-manifest.json`
- * (rechecked 2026-12-18). The `SHA256SUMS` Sigstore signature verifies against
- * its leaf certificate for `cd-rust-cua-driver.yml@refs/tags/cua-driver-rs-v0.76.3`
- * at the source commit below; the Fulcio chain and Rekor timestamp are still
- * production-gate checks.
+ * (rechecked 2026-12-18). `cosign verify-blob` (v3.1.7) passes on 2026-12-18 for
+ * `SHA256SUMS` and all five archives below: Fulcio chain to the Sigstore trust
+ * root, Rekor inclusion (integrated 2026-12-15), issuer
+ * `token.actions.githubusercontent.com`, identity
+ * `cd-rust-cua-driver.yml@refs/tags/cua-driver-rs-v0.76.3`, repository
+ * `trycua/cua` and workflow SHA equal to the source commit below. A wrong
+ * identity or altered bytes fail verification.
  */
 export const CUA_DRIVER_0_76_3_SOURCE = "c41cbc0c629bcf7eafea959a6ed4919b9717eecf";
 

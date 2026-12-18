@@ -110,6 +110,8 @@ Known Rust-only limits in this build (typed refusals, never a TypeScript fallbac
 
 Build the Rust delivery and maintenance workers before testing [Maintenance](./MAINTENANCE.md) in desktop development. `BIGBUD_MAINTENANCE_NATIVE_TEST=1 bun run --cwd apps/server vitest run src/delivery/dispatcher.integration.test.ts` exercises both locally built workers against disposable SQLite state; it does not install updates.
 
+Cua Driver recovery qualification (macOS, opt-in): `BIGBUD_TEST_CUA_NATIVE_BASE=<disposable base> bun run --cwd apps/server vitest run src/computer-use/Layers/CuaDriver.recovery.native.test.ts` runs the real server driver against real 0.76.3 daemons. The base must hold an installed, checksum-verified 0.76.3 managed runtime (`runtime/cua-driver/active.json`); the test only calls `check_permissions` without a prompt, and is skipped without the variable.
+
 ### Optional mobile artifact producer
 
 `bun run package:mobile-components --help` lists the required inputs. This build-time producer takes an already-built gateway executable and static mobile asset directory, then creates separate signed gateway and asset artifacts plus `manifest.json` in a fresh output directory. It does not build binaries, download tools, install components, publish a release, or enable mobile access on a host. Use the existing artifact/CAS lifecycle for eventual installation; each host still needs separate mobile consent.
