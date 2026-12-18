@@ -14,7 +14,10 @@ import {
   checkComputerUsePermissions,
   missingComputerUsePermissionsStatus,
 } from "./cuaDriver.permissions";
-import { installManagedComputerUseRuntime } from "./cuaDriver.install";
+import {
+  installAndHandOffManagedRuntime,
+  recoverManagedInstallAtStartup,
+} from "./cuaDriver.install.handoff";
 import {
   getCuaDriverDaemonEnvironment,
   getCuaDriverDaemonStatus,
@@ -72,7 +75,7 @@ export async function getComputerUseRuntimeStatus(
       binaryPath: runtime.binaryPath,
       policyPath: runtime.policyPath,
       expectedVersion: runtime.verifiedVersion,
-      stateHome: resolvePrivateStateHome(baseDir),
+      stateHome: resolvePrivateStateHome(baseDir, runtime.verifiedVersion),
     });
   } catch (error) {
     compatibilityError = error instanceof Error ? error.message : String(error);
@@ -139,22 +142,45 @@ export function resolveComputerUseRuntimeEnv(baseDir: string): NodeJS.ProcessEnv
   };
 }
 
+/**
+ * Explicit install or repair. A bundled runtime is never replaced; it is refreshed and judged
+ * by its post-refresh status, never by the request succeeding. A managed runtime is staged,
+ * validated, switched and handed off, rolling back to the prior pointers on failure.
+ */
 export async function installComputerUseRuntime(
   baseDir: string,
   hostBundleId: string,
+  refresh: () => Promise<void>,
 ): Promise<DesktopComputerUseInstallResult> {
-  const currentStatus = await getComputerUseRuntimeStatus(baseDir);
+  const getStatus = () => getComputerUseRuntimeStatus(baseDir);
+  const currentStatus = await getStatus();
   if (currentStatus.available && currentStatus.source === "bundled") {
-    return {
-      ok: true,
-      status: currentStatus,
-    };
+    await refresh();
+    const status = await getStatus();
+    return { ok: !status.repairRequired, status };
   }
-  return installManagedComputerUseRuntime({
+  return installAndHandOffManagedRuntime({
     baseDir,
-    getStatus: () => getComputerUseRuntimeStatus(baseDir),
     hostBundleId,
+    getStatus,
+    refresh,
+    inUsePaths: () => {
+      const binaryPath = getCuaDriverDaemonStatus().binaryPath;
+      return binaryPath ? [binaryPath] : [];
+    },
   });
+}
+
+/** Resolve an interrupted install before the backend (and its daemon) first starts. */
+export function recoverComputerUseInstall(baseDir: string): void {
+  try {
+    recoverManagedInstallAtStartup(baseDir);
+  } catch (error) {
+    console.error(
+      "[computer-use] Install recovery failed; runtime selection validates anyway.",
+      error,
+    );
+  }
 }
 
 export async function runComputerUseDoctor(

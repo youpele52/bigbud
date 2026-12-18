@@ -209,7 +209,7 @@ export async function startCuaDriverDaemon(
     if (!runtime.binaryPath) return {};
     const key = cuaDriverRuntimeKey(baseDir, runtime.binaryPath, runtime.policyPath);
     setCuaDriverStartupFailure(key, null);
-    const stateHome = resolvePrivateStateHome(baseDir);
+    const stateHome = resolvePrivateStateHome(baseDir, runtime.verifiedVersion);
     const compatibility = await inspectCuaDriverCompatibility(
       runtime.binaryPath,
       runtime.policyPath ?? undefined,

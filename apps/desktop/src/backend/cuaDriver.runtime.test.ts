@@ -7,7 +7,10 @@ import {
   CUA_DRIVER_POLICY_SHA256,
   CUA_DRIVER_POLICY_VERSION,
 } from "@bigbud/shared/cua-driver/policy";
-import { cuaDriverReleaseProfile } from "@bigbud/shared/cua-driver/policyProfile";
+import {
+  cuaDriverReleaseProfile,
+  findCuaDriverReleaseProfile,
+} from "@bigbud/shared/cua-driver/policyProfile";
 import { CUA_DRIVER_VERSION, type CuaDriverKnownVersion } from "@bigbud/shared/cua-driver/release";
 
 vi.mock("electron", () => ({ app: { isPackaged: false } }));
@@ -37,7 +40,11 @@ function generation(
     policy?: { version: string; sha256: string; release: CuaDriverKnownVersion };
   } = {},
 ) {
-  const paths = resolveManagedVersionPaths(base, name);
+  const named = [options.pointerVersion, options.manifestVersion].find(
+    (version): version is CuaDriverKnownVersion =>
+      version !== undefined && findCuaDriverReleaseProfile(version) !== null,
+  );
+  const paths = resolveManagedVersionPaths(base, name, named ?? CUA_DRIVER_VERSION);
   FS.mkdirSync(Path.dirname(paths.binaryPath), { recursive: true });
   FS.writeFileSync(paths.binaryPath, "binary");
   writeManagedPolicy(paths.policyPath, options.policy?.release);
@@ -163,6 +170,7 @@ describe("version-aware runtime selection", () => {
     const base = baseDir();
     const candidate = generation(base, "c", {
       pointerVersion: "0.76.3",
+      manifestVersion: "0.76.3",
       policy: { version: v2.version, sha256: v2.sha256, release: "0.76.3" },
     });
     point(base, "activePath", candidate.pointer);
@@ -181,6 +189,74 @@ describe("version-aware runtime selection", () => {
         policy: { version: v2.version, sha256: v2.sha256, release: "0.76.3" },
       }).pointer,
     );
+    expect(resolveComputerUseRuntime(base).source).toBe("missing");
+  });
+});
+
+describe("managed pointer integrity", () => {
+  it("rejects a generation outside the versions directory", () => {
+    const base = baseDir();
+    const outside = baseDir();
+    const stray = generation(outside, "x", { pointerVersion: CUA_DRIVER_VERSION });
+    point(base, "activePath", stray.pointer);
+    FS.mkdirSync(resolveManagedPaths(base).versionsDir, { recursive: true });
+    expect(resolveComputerUseRuntime(base).source).toBe("missing");
+  });
+
+  it.skipIf(process.platform === "win32")("rejects a binary that escapes its generation", () => {
+    const base = baseDir();
+    const active = generation(base, "a", { pointerVersion: CUA_DRIVER_VERSION });
+    const escaped = Path.join(baseDir(), "cua-driver");
+    FS.writeFileSync(escaped, "binary");
+    FS.rmSync(active.binaryPath);
+    FS.symlinkSync(escaped, active.binaryPath);
+    point(base, "activePath", active.pointer);
+    expect(resolveComputerUseRuntime(base).source).toBe("missing");
+  });
+
+  it("rejects a pointer whose install manifest records another version", () => {
+    const base = baseDir();
+    const active = generation(base, "a", {
+      pointerVersion: CUA_DRIVER_VERSION,
+      manifestVersion: OTHER_VERSION,
+    });
+    point(base, "activePath", active.pointer);
+    expect(resolveComputerUseRuntime(base).source).toBe("missing");
+  });
+
+  it("rejects a known version recorded under another release's directory", () => {
+    const v2 = cuaDriverReleaseProfile("0.76.3").policy;
+    const base = baseDir();
+    const active = generation(base, "a", {
+      pointerVersion: CUA_DRIVER_VERSION,
+      policy: { version: v2.version, sha256: v2.sha256, release: "0.76.3" },
+    });
+    // A 0.38.0 directory relabelled as the candidate must not gain the candidate profile.
+    point(base, "activePath", { ...active.pointer, runtimeVersion: "0.76.3" });
+    expect(resolveComputerUseRuntime(base).source).toBe("missing");
+  });
+
+  it("ignores a corrupt pointer file and falls back to the previous generation", () => {
+    const base = baseDir();
+    const previous = generation(base, "p", { pointerVersion: CUA_DRIVER_VERSION });
+    point(base, "previousPath", previous.pointer);
+    FS.writeFileSync(resolveManagedPaths(base).activePath, "{not json");
+    expect(resolveComputerUseRuntime(base).binaryPath).toBe(previous.binaryPath);
+  });
+
+  it("requires a matching install manifest for a non-reviewed release", () => {
+    const v2 = cuaDriverReleaseProfile("0.76.3").policy;
+    const policy = { version: v2.version, sha256: v2.sha256, release: "0.76.3" as const };
+    const base = baseDir();
+    // Pointer metadata alone never grants the candidate profile.
+    point(base, "activePath", generation(base, "a", { pointerVersion: "0.76.3", policy }).pointer);
+    expect(resolveComputerUseRuntime(base).source).toBe("missing");
+    const recorded = generation(base, "b", { pointerVersion: "0.76.3", policy });
+    FS.writeFileSync(
+      Path.join(String(recorded.pointer.versionPath), "install-manifest.json"),
+      JSON.stringify({ runtimeVersion: "0.76.3", policySha256: CUA_DRIVER_POLICY_SHA256 }),
+    );
+    point(base, "activePath", recorded.pointer);
     expect(resolveComputerUseRuntime(base).source).toBe("missing");
   });
 });

@@ -381,7 +381,7 @@ describe("cua-driver daemon shutdown", () => {
     const daemon = await import("./cuaDriver.daemon");
     const environment = await daemon.startCuaDriverDaemon("/base", "host-id");
     const expected = { BIGBUD_CUA_STATE_HOME: "/managed/home" };
-    expect(mocks.resolvePrivateStateHome).toHaveBeenCalledWith("/base");
+    expect(mocks.resolvePrivateStateHome).toHaveBeenCalledWith("/base", undefined);
     // Daemon spawn, `status` polling and the health MCP call all carry it.
     for (const call of mocks.makeChildEnvironment.mock.calls) {
       expect(call[1]).toMatchObject(expected);

@@ -24,6 +24,7 @@ import {
   getComputerUsePermissionsStatus,
   getComputerUseRuntimeStatus,
   installComputerUseRuntime,
+  recoverComputerUseInstall,
   requestComputerUsePermissions,
   runComputerUseDoctor,
 } from "./backend/cuaDriver";
@@ -252,13 +253,8 @@ export async function bootstrapDesktop(options: BootstrapDesktopOptions): Promis
         lifecycle: cuaDriverLifecycle,
         requestPermissions: () => requestComputerUsePermissions(baseDir),
       }),
-    installComputerUseRuntime: async () => {
-      const result = await installComputerUseRuntime(baseDir, cuaDriverHostBundleId);
-      if (!result.ok) return result;
-      await cuaDriverLifecycle.refresh();
-      const status = await getComputerUseRuntimeStatus(baseDir);
-      return { ok: !status.repairRequired, status };
-    },
+    installComputerUseRuntime: () =>
+      installComputerUseRuntime(baseDir, cuaDriverHostBundleId, cuaDriverLifecycle.refresh),
     runComputerUseDoctor: () => runComputerUseDoctor(baseDir),
     getTailscaleRemoteAccessStatus: mobileRemoteAccess.getTailscaleRemoteAccessStatus,
     enableTailscaleRemoteAccess: mobileRemoteAccess.enableTailscaleRemoteAccess,
@@ -347,6 +343,7 @@ export async function bootstrapDesktop(options: BootstrapDesktopOptions): Promis
       error,
     ),
   );
+  recoverComputerUseInstall(baseDir);
   await startBackend();
   logHeader("bootstrap backend start requested");
 }

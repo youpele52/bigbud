@@ -61,6 +61,7 @@ vi.mock("./backend/cuaDriver", () => ({
   getComputerUsePermissionsStatus: vi.fn(),
   getComputerUseRuntimeStatus: vi.fn(),
   installComputerUseRuntime: vi.fn(),
+  recoverComputerUseInstall: vi.fn(),
   requestComputerUsePermissions: vi.fn(),
   runComputerUseDoctor: vi.fn(),
 }));
