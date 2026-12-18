@@ -38,6 +38,11 @@ import { buildClaudeSessionRolloutOptions } from "./Adapter.session.rollout.ts";
 import { makeClaudeTaskState } from "./Adapter.tasks.ts";
 import type { ClaudeRequestLedger } from "./Adapter.requestLedger.ts";
 import { makeLogNativeSdkMessage } from "./Adapter.session.log.ts";
+import {
+  forkMcpDeliveryProbe,
+  interruptMcpDeliveryOnError,
+  joinMcpDelivery,
+} from "./Adapter.session.mcpDelivery.ts";
 import { initializeClaudeMcpLifecycle } from "./Adapter.session.mcp.ts";
 import type { SessionStartDeps } from "./Adapter.session.types.ts";
 import { deleteClaudeSessionIfCurrent } from "./Adapter.events.ts";
@@ -162,10 +167,13 @@ export const makeStartSession = (deps: SessionStartDeps) => {
         : undefined,
       useLegacyExecutionTargetForProviderRuntime: false,
     });
-    const probe = deps.probeMcpDelivery;
-    const delivery = probe
-      ? yield* Effect.promise(() => probe(claudeBinaryPath, harness?.environment))
-      : undefined;
+    // Overlap the CLI version probe with bridge setup; each failed setup step interrupts it.
+    const deliveryFiber = yield* forkMcpDeliveryProbe(
+      deps.probeMcpDelivery,
+      claudeBinaryPath,
+      harness?.environment,
+    );
+    const stopDeliveryOnError = interruptMcpDeliveryOnError(deliveryFiber);
     const orchestrationBridge = yield* Effect.tryPromise({
       try: () =>
         prepareThreadOrchestrationMcpBridge({
@@ -182,7 +190,7 @@ export const makeStartSession = (deps: SessionStartDeps) => {
           detail: toMessage(cause, "Failed to prepare Claude thread orchestration bridge."),
           cause,
         }),
-    });
+    }).pipe(stopDeliveryOnError);
     const remoteWorkspaceBridge =
       isLocalProviderRuntimeTarget(executionContext.providerRuntimeTarget) &&
       isRemoteWorkspaceTarget(executionContext.workspaceTarget)
@@ -204,6 +212,7 @@ export const makeStartSession = (deps: SessionStartDeps) => {
             Effect.tapError(() =>
               Effect.promise(() => orchestrationBridge.cleanup()).pipe(Effect.ignore),
             ),
+            stopDeliveryOnError,
           )
         : undefined;
     const orchestrationConfig = buildClaudeSessionOrchestrationConfig(orchestrationBridge);
@@ -238,6 +247,7 @@ export const makeStartSession = (deps: SessionStartDeps) => {
       onElicitation,
       ...rolloutOptions,
     });
+    const delivery = yield* joinMcpDelivery(deliveryFiber, cleanupBridge);
     if (delivery) queryOptions.mcpServersDelivery = delivery;
     const protectedSettings = yield* Effect.tryPromise({
       try: () => materializeClaudeQuerySettings(queryOptions),

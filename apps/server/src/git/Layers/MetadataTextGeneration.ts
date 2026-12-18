@@ -70,7 +70,7 @@ export const runMetadataGenerationAttempt = Effect.fn("runMetadataGenerationAtte
       "This auxiliary runner does not support the captured execution target.",
     );
   if (
-    !["codex", "claudeAgent", "cursor", "cliProxy", "opencode", "opencodeV2", "copilot"].includes(
+    !["codex", "claudeAgent", "cursor", "cliProxy", "opencodeV2", "copilot"].includes(
       snapshot.selection.provider,
     )
   )

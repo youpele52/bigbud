@@ -3,15 +3,28 @@ import { promisify } from "node:util";
 
 const exec = promisify(execFile);
 
+export type ClaudeMcpDelivery = "initialize" | "argv";
+
+/**
+ * Chooses how the selected Claude CLI receives MCP servers; tests may inject a fake.
+ * `signal` aborts when session start no longer needs the answer.
+ */
+export type ClaudeMcpDeliveryProbe = (
+  binary: string,
+  environment?: Readonly<Record<string, string | undefined>>,
+  signal?: AbortSignal,
+) => Promise<ClaudeMcpDelivery>;
+
 export async function claudeMcpDelivery(
   binary: string,
   environment: Readonly<Record<string, string | undefined>> = process.env,
+  signal?: AbortSignal,
   probe: (
     command: string,
     args: string[],
     options: ExecFileOptionsWithStringEncoding,
   ) => Promise<{ stdout: string }> = exec,
-): Promise<"initialize" | "argv"> {
+): Promise<ClaudeMcpDelivery> {
   // Probe the selected CLI, not an earlier installation at the same path. Never pass model credentials.
   try {
     const result = await probe(binary, ["--version"], {
@@ -19,6 +32,7 @@ export async function claudeMcpDelivery(
       timeout: 3000,
       maxBuffer: 4096,
       windowsHide: true,
+      ...(signal ? { signal } : {}),
       env: {
         PATH: environment.PATH,
         HOME: environment.HOME,

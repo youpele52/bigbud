@@ -70,7 +70,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
   });
 
   const startSession: ClaudeAdapterShape["startSession"] = makeStartSession({
-    ...(!options?.createQuery ? { probeMcpDelivery: claudeMcpDelivery } : {}),
+    ...(options?.probeMcpDelivery
+      ? { probeMcpDelivery: options.probeMcpDelivery }
+      : !options?.createQuery
+        ? { probeMcpDelivery: claudeMcpDelivery }
+        : {}),
     ...(options?.remoteWorkspaceReadinessProbe
       ? { remoteWorkspaceReadinessProbe: options.remoteWorkspaceReadinessProbe }
       : {}),

@@ -17,6 +17,7 @@ export function makeHarness(config?: {
   readonly serverSettings?: Parameters<typeof ServerSettingsService.layerTest>[0];
   /** A resolved alternate harness (as CLIProxy uses) disables provider subagents. */
   readonly resolveHarness?: ClaudeAdapterLiveOptions["resolveHarness"];
+  readonly probeMcpDelivery?: ClaudeAdapterLiveOptions["probeMcpDelivery"];
 }) {
   const query = new FakeClaudeQuery();
   let createInput:
@@ -31,6 +32,7 @@ export function makeHarness(config?: {
       config?.remoteWorkspaceReadinessProbe ??
       (async () => ({ os: "linux", architecture: "x86_64" })),
     ...(config?.resolveHarness ? { resolveHarness: config.resolveHarness } : {}),
+    ...(config?.probeMcpDelivery ? { probeMcpDelivery: config.probeMcpDelivery } : {}),
     createQuery: (input) => {
       createInput = input;
       return query;

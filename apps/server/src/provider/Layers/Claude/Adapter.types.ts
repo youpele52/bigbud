@@ -33,6 +33,7 @@ import type { McpServerStatusEntry } from "@bigbud/contracts";
 import type { ClaudeInterruptReceipt, ClaudeQueryRuntime } from "./Adapter.sdk.ts";
 import type { ClaudeTaskState } from "./Adapter.tasks.ts";
 import type { ClaudeRequestLedger } from "./Adapter.requestLedger.ts";
+import type { ClaudeMcpDeliveryProbe } from "./Adapter.mcpDelivery.ts";
 
 export type { ClaudeQueryRuntime } from "./Adapter.sdk.ts";
 
@@ -195,6 +196,8 @@ export interface ClaudeAdapterLiveOptions {
     readonly prompt: AsyncIterable<SDKUserMessage>;
     readonly options: ClaudeQueryOptions;
   }) => ClaudeQueryRuntime;
+  /** Defaults to the real `claude --version` probe only when `createQuery` is not injected. */
+  readonly probeMcpDelivery?: ClaudeMcpDeliveryProbe;
   readonly nativeEventLogPath?: string;
   readonly nativeEventLogger?: EventNdjsonLogger;
 }

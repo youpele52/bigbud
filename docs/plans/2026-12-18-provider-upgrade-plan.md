@@ -1,6 +1,6 @@
 # Provider integration upgrade
 
-Status: Local implementation verified 2026-12-18 after two plan review/fix rounds, two implementation review/fix rounds and independent acceptance review. Target: a retained `provider-upgrade` worktree from local `dev`. No publishing. This plan supersedes the earlier suggestion to keep updating the legacy SDK. Remove `@opencode-ai/sdk` including `/v2`, not access to historic conversations.
+Status: Local implementation verified 2026-12-18 after two plan review/fix rounds, two implementation review/fix rounds and independent acceptance review. Target: a retained `provider-upgrade` worktree from local `dev`. No publishing. This plan supersedes the earlier suggestion to keep updating the legacy SDK. Remove `@opencode-ai/sdk` including `/v2`, not access to historic conversations. Update 2026-12-18: committed to local `dev` as `0e93e1d655`; the `provider-upgrade` worktree and branch were removed afterwards. Post-commit review fixes are recorded under [Post-commit review fixes](#post-commit-review-fixes).
 
 ## Phase 0 — Baseline and entry gates
 
@@ -45,7 +45,7 @@ After checks pass, run two sequential review-fixer rounds against all phases. Re
 
 ## Local acceptance evidence
 
-Base `72bd19b84c` on `provider-upgrade`. The 23 copied files were independently checked against their original hashes. The change is uncommitted. No global binaries, production credentials or daemon databases were modified. No workspace-wide checks were run.
+Base `72bd19b84c` on `provider-upgrade`. The 23 copied files were independently checked against their original hashes. The change is uncommitted. (Update: it was later committed to `dev` as `0e93e1d655` and the worktree removed.) No global binaries, production credentials or daemon databases were modified. No workspace-wide checks were run.
 
 The first server check used a compiler cache from before `bun run --cwd apps/server prepare`. The prepared compiler passed with a fresh build-info file and with the standard package command. The first implementation review caught a missing permission confirmation and a stale CLI version cache; the second review found no additional defects. Codex 0.179.0 changed no required request shape used here. The added escalation case verifies separate approvals, not a local CLI upgrade.
 
@@ -53,7 +53,7 @@ The 116-file selection below passed 821 tests. A further five files passed 24 qu
 
 ### Reproduction commands
 
-Run in the retained worktree, with a separate empty `CHECK_TMP` directory for fresh build-info files. The scoped Oxc commands were run on explicit upgrade paths, excluding the copied baseline, generated lockfiles, third-party notices and data fixtures.
+Run in the retained worktree (now removed; run from `dev` at or after `0e93e1d655`) with a separate empty `CHECK_TMP` directory for fresh build-info files. The scoped Oxc commands were run on explicit upgrade paths, excluding the copied baseline, generated lockfiles, third-party notices and data fixtures.
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
@@ -74,6 +74,9 @@ bun run --cwd apps/server vitest run src/codex/codexAppServerManager.interaction
   src/git/Layers/OpencodeV2TextGeneration.test.ts \
   src/git/Layers/OpencodeV2TextGeneration.uncertainty.test.ts \
   src/git/Layers/RoutingTextGeneration.metadata.test.ts \
+  src/git/Layers/RoutingTextGeneration.opencodeLegacy.test.ts \
+  src/git/Layers/RoutingTextGeneration.opencodeV2.metadata.test.ts \
+  src/git/Layers/RoutingTextGeneration.opencodeV2.recovery.test.ts \
   src/git/Layers/RoutingTextGeneration.policy.test.ts \
   src/git/Layers/RoutingTextGeneration.sdk.metadata.test.ts \
   src/orchestration-tools/PiOrchestrationBridge.template.question.test.ts \
@@ -103,6 +106,7 @@ bun run --cwd apps/server vitest run src/codex/codexAppServerManager.interaction
   src/provider/Layers/Claude/Adapter.sdk.test.ts \
   src/provider/Layers/Claude/Adapter.sdk.upgrade.test.ts \
   src/provider/Layers/Claude/Adapter.session.mcp.test.ts \
+  src/provider/Layers/Claude/Adapter.session.mcpDelivery.test.ts \
   src/provider/Layers/Claude/Adapter.session.options.test.ts \
   src/provider/Layers/Claude/Adapter.session.permissions.test.ts \
   src/provider/Layers/Claude/Adapter.session.traits.test.ts \
@@ -188,3 +192,20 @@ for target in x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu; do
   bun run remote-backend-graph --target "$target" --dist apps/server/dist --output "$CHECK_TMP/$target" --list-loader-sites
 done
 ```
+
+## Post-commit review fixes
+
+Round 1 of the review of `0e93e1d655`, applied uncommitted on `dev`:
+
+- Restored the OpenCode Markdown agent system prompt hash in `DiscoveryRegistry.ts`; OpenCode V2 native agent source matching depends on it.
+- Removed the four deleted legacy OpenCode test files from `.config/test-file-length-baseline.json`.
+- Claude: the MCP delivery probe is injectable separately from `createQuery`, and `Adapter.session.mcpDelivery.test.ts` checks `argv` for old, unknown and failed probes, `initialize` for 2.1.326+, and remote workspace sessions. The probe now runs alongside bridge setup and is joined before the query options are finalised; no version cache was added.
+- Added `RoutingTextGeneration.opencodeLegacy.test.ts`: historical `opencode` selections fail title and summary generation and never reach OpenCode V2.
+- Pointed removed legacy file links in the provider integration checklist at `e5a3147c28` and updated the remote backend handoff inventory to the current bundle.
+
+Round 2, also uncommitted on `dev`:
+
+- Restored the two OpenCode V2 routing tests that `0e93e1d655` deleted as legacy, renamed `RoutingTextGeneration.opencodeV2.metadata.test.ts` (metadata fence success, rejected fence with no `/generate` and outcome `unavailable`, lost response as `uncertain`) and `RoutingTextGeneration.opencodeV2.recovery.test.ts` (V2 dispatch uncertainty survives a coordinator restart without a new attempt, budget renewal or commit). Their only legacy links, the `opencodeServerManager` argument and its type import, were removed. They stay out of the generated parallel unit list and run in the serial project, as before.
+- `MetadataTextGeneration.ts` no longer qualifies `opencode` for exact metadata dispatch, so a historical selection with stale enabled settings is refused at the qualification gate (`unavailable`, "This provider has not qualified exact metadata dispatch."), before the fence or any generator; `RoutingTextGeneration.opencodeLegacy.test.ts` covers it.
+- Claude: a failed bridge setup step now interrupts the forked MCP delivery probe (`Adapter.session.mcpDelivery.ts`), and the probe receives the interruption `AbortSignal`, which `claudeMcpDelivery` passes to the `--version` subprocess. Tests cover a rejecting probe (start fails, the orchestration bridge is cleaned up) and a pending probe aborted when remote workspace bridge setup fails.
+- Corrected the handoff note on `standardwebhooks` (still in the graph at 1.4.2 through `@anthropic-ai/sdk`, with its own `LICENSE`), stated which graph the component table describes, and marked the 39 `bundled` and 127 `package` counts as from the 17 November build (no local notices data to recount them from).

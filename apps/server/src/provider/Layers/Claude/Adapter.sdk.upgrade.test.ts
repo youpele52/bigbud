@@ -9,14 +9,14 @@ import { sdkTaskNotificationFixture } from "./Adapter.sdk.fixtures.ts";
 it("rechecks the same executable after upgrade, downgrade and failed probes", async () => {
   let version = "2.1.325";
   const probe = async () => ({ stdout: version, stderr: "" });
-  const check = () => claudeMcpDelivery("same-path", {}, probe);
+  const check = () => claudeMcpDelivery("same-path", {}, undefined, probe);
   assert.equal(await check(), "argv");
   version = "2.1.326 (Claude Code)";
   assert.equal(await check(), "initialize");
   version = "2.1.310";
   assert.equal(await check(), "argv");
   assert.equal(
-    await claudeMcpDelivery("missing", {}, async () => {
+    await claudeMcpDelivery("missing", {}, undefined, async () => {
       throw new Error("missing");
     }),
     "argv",
