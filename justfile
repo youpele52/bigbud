@@ -381,6 +381,10 @@ install-frozen *args:
 server-test-file +args:
     bun run --cwd apps/server vitest run "$@"
 
+# Downloads and executes the native Cua Driver; each run needs explicit approval.
+verify-cua-driver-contract +args:
+    bun run verify:cua-driver-contract "$@"
+
 # Shared presentation package
 ui-typecheck *args:
     bun run --cwd packages/ui typecheck "$@"

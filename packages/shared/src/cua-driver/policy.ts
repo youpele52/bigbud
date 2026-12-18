@@ -32,13 +32,24 @@ export const CUA_DRIVER_DENIED_TOOLS = [
   "escalate",
 ] as const;
 
-export const CUA_DRIVER_POLICY_YAML = `allow:
+/** Canonical policy bytes: allow then deny, LF endings, final newline. */
+export function renderCuaDriverPolicyYaml(
+  allow: ReadonlyArray<string>,
+  deny: ReadonlyArray<string>,
+): string {
+  return `allow:
   tools:
-${CUA_DRIVER_REQUIRED_TOOLS.map((tool) => `    - ${tool}`).join("\n")}
+${allow.map((tool) => `    - ${tool}`).join("\n")}
 deny:
   tools:
-${CUA_DRIVER_DENIED_TOOLS.map((tool) => `    - ${tool}`).join("\n")}
+${deny.map((tool) => `    - ${tool}`).join("\n")}
 `;
+}
+
+export const CUA_DRIVER_POLICY_YAML = renderCuaDriverPolicyYaml(
+  CUA_DRIVER_REQUIRED_TOOLS,
+  CUA_DRIVER_DENIED_TOOLS,
+);
 
 export const CUA_DRIVER_POLICY_SHA256 =
   "520983778cb0b26ca1c909cc71c50852b54c0c5b10add02ec21b6002026be12b";

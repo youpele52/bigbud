@@ -10,12 +10,15 @@ import {
 } from "./cursorTheme";
 
 describe("cua-driver cursor theme", () => {
-  it("honours installed themes for 0.38.0 only", () => {
+  it("honours installed themes for 0.38.0 and the 0.76.3 candidate only", () => {
     expect(cuaDriverHonoursCursorTheme("0.38.0")).toBe(true);
+    expect(cuaDriverHonoursCursorTheme("0.76.3")).toBe(true);
     expect(cuaDriverHonoursCursorTheme("0.9.1")).toBe(false);
     expect(cuaDriverHonoursCursorTheme(null)).toBe(false);
     expect(cuaDriverHonoursCursorTheme(undefined)).toBe(false);
     expect(cuaDriverHonoursCursorTheme("0.38.1")).toBe(false); // unlisted: decided when pinned
+    expect(cuaDriverHonoursCursorTheme("0.76.4")).toBe(false);
+    expect(cuaDriverHonoursCursorTheme("toString")).toBe(false);
   });
 
   it("keeps the theme store inside the private state home", () => {

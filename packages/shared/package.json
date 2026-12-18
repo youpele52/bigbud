@@ -415,6 +415,18 @@
       "types": "./src/cua-driver/policy.ts",
       "import": "./src/cua-driver/policy.ts"
     },
+    "./cua-driver/policyProfile": {
+      "types": "./src/cua-driver/policyProfile.ts",
+      "import": "./src/cua-driver/policyProfile.ts"
+    },
+    "./cua-driver/policyProbe": {
+      "types": "./src/cua-driver/policyProbe.ts",
+      "import": "./src/cua-driver/policyProbe.ts"
+    },
+    "./cua-driver/runtimeProfile": {
+      "types": "./src/cua-driver/runtimeProfile.ts",
+      "import": "./src/cua-driver/runtimeProfile.ts"
+    },
     "./cua-driver/cursorTheme": {
       "types": "./src/cua-driver/cursorTheme.ts",
       "import": "./src/cua-driver/cursorTheme.ts"

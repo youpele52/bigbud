@@ -18,7 +18,8 @@ const argumentsByTool: Record<string, Record<string, Schema>> = {
   health_report: {},
   check_permissions: { prompt: { type: "boolean" } },
   list_apps: {},
-  list_windows: {},
+  // The candidate foreground accessibility summary sends it (0.38.0 also declares it).
+  list_windows: { on_screen_only: { type: "boolean" } },
   get_accessibility_tree: {},
   get_window_state: target,
   launch_app: { name: string },
@@ -114,11 +115,51 @@ export function validateCuaDriverMcpProtocol(result: unknown): void {
   }
 }
 
+export interface CuaDriverMcpToolExpectation {
+  /** The profile's allowlist: each must be advertised exactly once with a compatible schema. */
+  readonly requiredTools: ReadonlyArray<string>;
+  /**
+   * Reject any other advertised tool. Only for releases PROVEN to hide
+   * non-allowlisted tools; whether 0.76.3 does is an open Phase 6 check, so
+   * production callers pass `false` until live schemas confirm it.
+   */
+  readonly exclusive: boolean;
+}
+
+const LEGACY_EXPECTATION: CuaDriverMcpToolExpectation = {
+  requiredTools: CUA_DRIVER_REQUIRED_TOOLS,
+  exclusive: false,
+};
+
 /** Validate unfamiliar releases without executing any desktop action. Additive optional fields are safe. */
-export function validateCuaDriverMcpTools(result: unknown): void {
+export function validateCuaDriverMcpTools(
+  result: unknown,
+  expectation: CuaDriverMcpToolExpectation = LEGACY_EXPECTATION,
+): void {
   const tools = record(result).tools;
   if (!Array.isArray(tools)) throw new Error("cua-driver returned no MCP tools.");
-  for (const name of CUA_DRIVER_REQUIRED_TOOLS) {
+  const names = tools.map((tool) => {
+    const name = record(tool).name;
+    if (typeof name !== "string" || !name) throw new Error("cua-driver returned an unnamed tool.");
+    return name;
+  });
+  const seen = new Set<string>();
+  for (const name of names) {
+    if (seen.has(name)) throw new Error(`cua-driver advertised tool ${name} more than once.`);
+    seen.add(name);
+  }
+  if (expectation.exclusive) {
+    const allowed = new Set<string>(expectation.requiredTools);
+    const unexpected = names.filter((name) => !allowed.has(name));
+    if (unexpected.length > 0) {
+      throw new Error(`cua-driver advertised tools outside the policy: ${unexpected.join(", ")}.`);
+    }
+  }
+  for (const name of expectation.requiredTools) {
+    if (!Object.hasOwn(requiredByTool, name) || !Object.hasOwn(argumentsByTool, name)) {
+      throw new Error(`cua-driver profile requires ${name} without a reviewed argument map.`);
+    }
+    const tool = name as keyof typeof requiredByTool;
     try {
       const matches = tools.filter((tool) => record(tool).name === name);
       if (matches.length !== 1) throw new Error("missing or duplicate tool");
@@ -137,10 +178,10 @@ export function validateCuaDriverMcpTools(result: unknown): void {
       )
         throw new Error("unsupported additionalProperties");
       const required = schema.required ?? [];
-      if (!Array.isArray(required) || !required.every((key) => requiredByTool[name].includes(key)))
+      if (!Array.isArray(required) || !required.every((key) => requiredByTool[tool].includes(key)))
         throw new Error("new required arguments");
       const properties = record(schema.properties);
-      for (const [key, expected] of Object.entries({ ...argumentsByTool[name], session: string })) {
+      for (const [key, expected] of Object.entries({ ...argumentsByTool[tool], session: string })) {
         if (!accepts(record(properties[key]), expected))
           throw new Error(`incompatible argument ${key}`);
       }

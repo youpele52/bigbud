@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
 import {
-  CUA_DRIVER_RELEASE_TAG,
   CUA_DRIVER_REPOSITORY,
-  resolveCuaDriverReleaseArtifact,
+  CUA_DRIVER_VERSION,
+  selectCuaDriverRelease,
 } from "@bigbud/shared/cua-driver/release";
 import { CUA_DRIVER_POLICY_YAML } from "@bigbud/shared/cua-driver/policy";
 import { Effect, FileSystem, Path } from "effect";
@@ -20,9 +20,17 @@ import {
 import { shellOptionForPlatform } from "./platform.ts";
 import { downloadGitHubReleaseAsset, gitHubReleaseAssetUrl } from "../github-release-asset.ts";
 
-function resolveArchive(platform: typeof BuildPlatform.Type, arch: typeof BuildArch.Type) {
+/** Packages always stage the static pin; the version, tag and archive come from one selection. */
+export function resolvePackagedCuaDriverRelease(
+  platform: typeof BuildPlatform.Type,
+  arch: typeof BuildArch.Type,
+) {
   const runtimePlatform = platform === "mac" ? "darwin" : platform === "win" ? "win32" : "linux";
-  return resolveCuaDriverReleaseArtifact(runtimePlatform, arch === "universal" ? "arm64" : arch);
+  return selectCuaDriverRelease(
+    CUA_DRIVER_VERSION,
+    runtimePlatform,
+    arch === "universal" ? "arm64" : arch,
+  );
 }
 
 const verifySha256 = Effect.fn("verifyCuaDriverSha256")(function* (
@@ -48,13 +56,14 @@ export const stagePackagedCuaDriverRuntime = Effect.fn("stagePackagedCuaDriverRu
   }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const archive = resolveArchive(input.platform, input.arch);
+    const release = resolvePackagedCuaDriverRelease(input.platform, input.arch);
+    const archive = release.artifact;
     const downloadDir = path.join(input.stageRoot, "cua-driver-download");
     const extractDir = path.join(downloadDir, "extract");
     const archivePath = path.join(downloadDir, archive.archiveName);
     const assetRef = {
       repository: CUA_DRIVER_REPOSITORY,
-      tag: CUA_DRIVER_RELEASE_TAG,
+      tag: release.tag,
       assetName: archive.archiveName,
     };
 

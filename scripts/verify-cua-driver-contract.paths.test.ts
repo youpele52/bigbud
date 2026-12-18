@@ -5,7 +5,7 @@ import { CUA_DRIVER_VERSION } from "@bigbud/shared/cua-driver/release";
 import {
   cuaDriverContractFixtureDir,
   cuaDriverContractReadme,
-  cuaDriverContractReadmeTarget,
+  cuaDriverContractRecordDir,
 } from "./verify-cua-driver-contract.paths.ts";
 
 describe("verify-cua-driver-contract fixture paths", () => {
@@ -18,20 +18,29 @@ describe("verify-cua-driver-contract fixture paths", () => {
     );
   });
 
-  it("names the captured version in the README", () => {
-    expect(cuaDriverContractReadme("0.38.0", "darwin", "arm64")).toMatch(
-      /^# cua-driver 0\.38\.0 contract\n\nCaptured by .* on darwin\/arm64\./,
+  it("compares and records only under <version>/<platform>-<arch>", () => {
+    expect(cuaDriverContractRecordDir("/repo", "0.38.0", "darwin", "arm64")).toBe(
+      "/repo/scripts/fixtures/cua-driver/0.38.0/darwin-arm64",
+    );
+    expect(cuaDriverContractRecordDir("/repo", "0.9.1", "linux", "x64")).toBe(
+      "/repo/scripts/fixtures/cua-driver/0.9.1/linux-x64",
     );
   });
 
-  it("never overwrites an existing fixture README (the 0.38.0 provenance record)", () => {
-    const existing = new Set(["/repo/scripts/fixtures/cua-driver/0.38.0/README.md"]);
-    const exists = (path: string) => existing.has(path);
-    expect(cuaDriverContractReadmeTarget("/repo/scripts/fixtures/cua-driver/0.38.0", exists)).toBe(
-      null,
+  it.each([
+    ["../0.38.0", "darwin", "arm64"],
+    ["0.38.0", "..", "arm64"],
+    ["0.38.0", "darwin", "arm64/.."],
+    ["", "darwin", "arm64"],
+  ])("rejects path segments that could escape the folder: %s %s %s", (version, platform, arch) => {
+    expect(() => cuaDriverContractRecordDir("/repo", version, platform, arch)).toThrow(
+      /Invalid fixture path segment/,
     );
-    expect(cuaDriverContractReadmeTarget("/repo/scripts/fixtures/cua-driver/0.9.1", exists)).toBe(
-      "/repo/scripts/fixtures/cua-driver/0.9.1/README.md",
+  });
+
+  it("names the captured version, target and record command in the README", () => {
+    expect(cuaDriverContractReadme("0.38.0", "darwin", "arm64")).toMatch(
+      /^# cua-driver 0\.38\.0 contract \(darwin-arm64\)\n\nCaptured by `bun run scripts\/verify-cua-driver-contract\.ts --version 0\.38\.0 --record` on darwin\/arm64\./,
     );
   });
 });

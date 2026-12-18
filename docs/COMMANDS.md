@@ -314,6 +314,7 @@ local experiments.
 | ---------------------------------------------- | ------------------------------------------- |
 | `bun run smoke:desktop-supervisor`             | `just smoke-desktop-supervisor`             |
 | `bun run verify:packaged-desktop-supervisor`   | `just verify-packaged-desktop-supervisor`   |
+| `bun run verify:cua-driver-contract`           | `just verify-cua-driver-contract`           |
 | `bun run dist:desktop:artifact`                | `just dist-desktop-artifact`                |
 | `bun run dist:desktop:dmg`                     | `just dist-desktop-dmg`                     |
 | `bun run dist:desktop:dmg:arm64`               | `just dist-desktop-dmg-arm64`               |
@@ -594,6 +595,15 @@ These are additional invocation patterns, not extra named package scripts. Recip
 | Format one file                       | `bun run fmt apps/web/src/example.ts`                           | `just fmt apps/web/src/example.ts`                |
 
 Test paths above are placeholders. Web browser tests require the configured Playwright browser to be installed. Never pass an empty intended file list to the formatter: it can expand the scope to the whole repository.
+
+### Cua Driver contract harness
+
+`bun run verify:cua-driver-contract --version <0.9.1|0.38.0|0.76.3>` or `just verify-cua-driver-contract --version <version>` **downloads and executes the native Cua Driver** for that release on this host. Agents need explicit approval for every run. `--version` is required and must be a known release; it selects that release's shared policy profile (v1 for 0.9.1/0.38.0, v2 for the 0.76.3 candidate). It runs the Driver with private state in a disposable 0700 directory. Both the daemon and the MCP proxy are stopped and joined before that directory is removed.
+
+- Default (compare-only): the run compares its sanitised captures with `scripts/fixtures/cua-driver/<version>/<platform>-<arch>/` and prints `OK`, `MISMATCH` or `MISSING BASELINE` for each file. It writes nothing to the repository and exits 1 on any mismatch or missing baseline.
+- `--record`: creates those files in that folder only. The run fails before downloading if any target file already exists, and it never overwrites the historical files directly under `scripts/fixtures/cua-driver/<version>/`.
+
+The harness never calls `get_session_state` and checks that `start_session` and `end_session` return non-error results. It sends the production no-target `kill_app` policy probe (arguments `{}`) and accepts only the exact explicit-denial text. Synthetic tests: `bun run --cwd scripts vitest run verify-cua-driver-contract` (no Driver is started).
 
 ## Maintaining this reference
 
