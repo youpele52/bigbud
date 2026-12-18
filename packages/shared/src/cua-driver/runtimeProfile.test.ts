@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { cuaDriverReleaseProfile } from "./policyProfile.ts";
 import {
   CUA_DRIVER_RELEASE_PROFILE_KEY,
+  assertCuaDriverLaunchEnvironment,
   assertCuaDriverPolicyDigest,
   cuaDriverRuntimeProfileEnvironment,
   cuaDriverRuntimeProfileFromEnvironment,
@@ -141,5 +142,32 @@ describe("runtime profile environment", () => {
     expect(() =>
       cuaDriverRuntimeProfileFromEnvironment({ [CUA_DRIVER_RELEASE_PROFILE_KEY]: value }),
     ).toThrow("is not supported");
+  });
+});
+
+describe("desktop-managed launch environment", () => {
+  const managed = { BIGBUD_CUA_DESKTOP_MANAGED: "1" };
+
+  it("leaves a standalone server's environment alone", () => {
+    expect(() => assertCuaDriverLaunchEnvironment({})).not.toThrow();
+  });
+
+  it("requires both the verified driver and its private endpoint", () => {
+    expect(() => assertCuaDriverLaunchEnvironment(managed)).toThrow(
+      "desktop runtime is not running",
+    );
+    expect(() =>
+      assertCuaDriverLaunchEnvironment({ ...managed, BIGBUD_CUA_DRIVER_PATH: "/cua" }),
+    ).toThrow("desktop runtime is not running");
+    expect(() =>
+      assertCuaDriverLaunchEnvironment({ ...managed, BIGBUD_CUA_ENDPOINT: "/run/cua.sock" }),
+    ).toThrow("desktop runtime is not running");
+    expect(() =>
+      assertCuaDriverLaunchEnvironment({
+        ...managed,
+        BIGBUD_CUA_DRIVER_PATH: "/cua",
+        BIGBUD_CUA_ENDPOINT: " /run/cua.sock ",
+      }),
+    ).not.toThrow();
   });
 });

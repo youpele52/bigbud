@@ -57,4 +57,16 @@ describe("server CuaDriver release profile", () => {
       expect(calls()).toEqual([]);
     });
   });
+
+  it("fails closed when a desktop-managed launch carries no verified daemon", async () => {
+    // The desktop marks every backend it launches; with its daemon down the env names no
+    // endpoint, and the server must not fall back to a bare `cua-driver mcp` from PATH.
+    await withFakeDriver({ BIGBUD_CUA_DESKTOP_MANAGED: "1" }, async (driver, calls) => {
+      expect(driver.allowedTools?.size).toBe(0);
+      await expect(Effect.runPromise(driver.callTool("list_apps", {}))).rejects.toThrow(
+        "desktop runtime is not running",
+      );
+      expect(calls()).toEqual([]);
+    });
+  });
 });

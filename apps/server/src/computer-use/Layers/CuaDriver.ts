@@ -7,6 +7,9 @@ import {
   cuaDriverMcpArguments,
 } from "@bigbud/shared/cua-driver/invocation";
 import {
+  CUA_DRIVER_RETIRED_MESSAGE,
+  assertCuaDriverLaunchEnvironment,
+  cuaDriverRetiresOnLoss,
   cuaDriverRuntimeProfileFromEnvironment,
   type CuaDriverRuntimeProfile,
 } from "@bigbud/shared/cua-driver/runtimeProfile";
@@ -79,13 +82,15 @@ function cuaDriverSocketPath(): string | undefined {
 }
 
 /**
- * The profile the desktop selected from verified runtime identity. An unrecognised value leaves
- * computer use unavailable (no tools allowed, every call fails) rather than guessing.
+ * The profile the desktop selected from verified runtime identity. An unrecognised value, or a
+ * desktop-managed launch without a verified daemon, leaves computer use unavailable (no tools
+ * allowed, every call fails before any spawn) rather than guessing or using PATH.
  */
 function readRuntimeProfile():
   | { readonly profile: CuaDriverRuntimeProfile; readonly error: null }
   | { readonly profile: null; readonly error: string } {
   try {
+    assertCuaDriverLaunchEnvironment(process.env);
     return { profile: cuaDriverRuntimeProfileFromEnvironment(process.env), error: null };
   } catch (error) {
     return { profile: null, error: error instanceof Error ? error.message : String(error) };
@@ -226,6 +231,12 @@ export function makeCuaDriver(): CuaDriverShape {
     }
   }
 
+  /** Under a candidate release the stopped daemon is retired, so later calls fail at once. */
+  function retiresOnLoss(): boolean {
+    const { profile } = readRuntimeProfile();
+    return profile !== null && cuaDriverRetiresOnLoss(profile);
+  }
+
   function resetProxy(): void {
     if (isSessionAlive(session)) stopChild(session.child);
     session = null;
@@ -242,14 +253,21 @@ export function makeCuaDriver(): CuaDriverShape {
   /**
    * A Stop has already halted all input, so a daemon that does not come back in time must not
    * block later work: unlike an uncertain action, it leaves `unavailableReason` alone, and calls
-   * work again as soon as the desktop supervisor has the daemon back.
+   * work again as soon as the desktop supervisor has the daemon back. A candidate release's
+   * daemon is never brought back, so later calls fail at once until a clean restart.
    */
   function resetDaemonAfterStop(socketPath: string, reason: string): Promise<void> {
     daemonReset ??= (async () => {
       resetProxy();
+      const retiring = retiresOnLoss();
       try {
-        await resetCuaDriverDaemon({ command: resolveCuaDriverCommand(), socketPath, reason });
-        unavailableReason = null;
+        await resetCuaDriverDaemon({
+          command: resolveCuaDriverCommand(),
+          socketPath,
+          reason,
+          awaitRestart: !retiring,
+        });
+        unavailableReason = retiring ? CUA_DRIVER_RETIRED_MESSAGE : null;
       } catch (cause) {
         throw new Error(STOP_RESET_FAILED_MESSAGE, { cause });
       }
@@ -266,13 +284,15 @@ export function makeCuaDriver(): CuaDriverShape {
       unavailableReason = `Computer Use is unavailable after an uncertain action: ${reason}`;
       throw new Error(unavailableReason);
     }
+    const retiring = retiresOnLoss();
     try {
       await resetCuaDriverDaemon({
         command: resolveCuaDriverCommand(),
         socketPath,
         reason,
+        awaitRestart: !retiring,
       });
-      unavailableReason = null;
+      unavailableReason = retiring ? CUA_DRIVER_RETIRED_MESSAGE : null;
     } catch (error) {
       unavailableReason = error instanceof Error ? error.message : String(error);
       throw error;

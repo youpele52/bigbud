@@ -9,10 +9,19 @@ import {
   cuaDriverEmbeddedEnvironment,
   cuaDriverServeArguments,
 } from "@bigbud/shared/cua-driver/invocation";
+import { CUA_DRIVER_RETIRED_MESSAGE } from "@bigbud/shared/cua-driver/runtimeProfile";
 
 import { prepareCuaCursorTheme } from "./cuaDriver.cursorTheme";
 import { inspectCuaDriverCompatibility } from "./cuaDriver.compatibility";
-import { cuaDriverDaemonProfileEnvironment } from "./cuaDriver.daemon.profile";
+import {
+  cuaDriverDaemonProfileEnvironment,
+  cuaDriverDaemonRetiresOnLoss,
+} from "./cuaDriver.daemon.profile";
+import {
+  cuaDriverDaemonStatusOf,
+  type CuaDriverDaemonStatus,
+  type DaemonState,
+} from "./cuaDriver.daemon.state";
 import { validateCuaDriverPolicyEnforcement } from "./cuaDriver.policyProbe";
 import { cuaDriverRuntimeKey, setCuaDriverStartupFailure } from "./cuaDriver.startupFailure";
 import { resolveComputerUseRuntime } from "./cuaDriver.runtime";
@@ -20,44 +29,17 @@ import { stopChildProcessTreeAndWait } from "./backendShutdown";
 import { removeStaleDaemonSocket } from "./cuaDriver.daemon.endpoint";
 import { resolvePrivateEndpoint } from "./cuaDriver.daemon.paths";
 import { parseCuaDriverHealthReport, type CuaDriverHealthReport } from "./cuaDriver.health";
-import { callCuaDriverTool, stopCuaDriverMcpClientAndWait } from "./cuaDriver.mcpClient";
+import {
+  callCuaDriverTool,
+  stopCuaDriverMcpClient,
+  stopCuaDriverMcpClientAndWait,
+} from "./cuaDriver.mcpClient";
 import { resolvePrivateStateHome } from "./cuaDriver.paths";
 import { runCommand } from "./cuaDriver.process";
 import { isInstalledProcessQuiescing } from "./installedProcessQuiescence";
 
 const STARTUP_TIMEOUT_MS = 10_000;
 const RESTART_BACKOFF_MAX_MS = 10_000;
-
-interface DaemonState {
-  readonly baseDir: string;
-  readonly binaryPath: string;
-  readonly endpoint: string;
-  /** Private run directory holding the socket (Unix) and the PID file. */
-  readonly runDir: string;
-  /** `--pid-file` inside `runDir`; `null` when the Driver version does not honour it. */
-  readonly pidFile: string | null;
-  /** Installed `--cursor-theme` id; `null` keeps the Driver's default cursor. */
-  readonly cursorTheme: string | null;
-  readonly hostBundleId: string;
-  readonly environment: NodeJS.ProcessEnv;
-  child: ChildProcess.ChildProcess | null;
-  restartAttempt: number;
-  restartTimer: ReturnType<typeof setTimeout> | null;
-  stopping: boolean;
-  reachable: boolean;
-  ready: boolean;
-  validated: boolean;
-  lastError: string | null;
-  healthReport: CuaDriverHealthReport | null;
-}
-
-export interface CuaDriverDaemonStatus {
-  readonly state: "stopped" | "starting" | "ready" | "restarting" | "degraded";
-  readonly binaryPath: string | null;
-  readonly lastError: string | null;
-  readonly healthSummary: string | null;
-  readonly repairRequired: boolean;
-}
 
 let daemonState: DaemonState | null = null;
 let startPromise: Promise<NodeJS.ProcessEnv> | null = null;
@@ -104,6 +86,10 @@ function spawnDaemon(state: DaemonState): void {
     console.error(
       `[desktop] cua-driver daemon exited (code=${code ?? "null"}, signal=${signal ?? "null"})${detail ? `: ${detail}` : ""}`,
     );
+    if (state.retireOnLoss) {
+      retireDaemon(state);
+      return;
+    }
     const delayMs = Math.min(500 * 2 ** state.restartAttempt, RESTART_BACKOFF_MAX_MS);
     state.restartAttempt += 1;
     state.restartTimer = setTimeout(() => {
@@ -125,6 +111,17 @@ function spawnDaemon(state: DaemonState): void {
     }, delayMs);
     state.restartTimer.unref();
   });
+}
+
+/**
+ * Restart-only fallback: the endpoint is never reused, the desktop proxy is stopped so no
+ * cached session can dispatch, and the backend keeps failing calls against the dead endpoint
+ * until a clean restart allocates a fresh endpoint and generation.
+ */
+function retireDaemon(state: DaemonState): void {
+  state.retired = true;
+  state.lastError = `${CUA_DRIVER_RETIRED_MESSAGE} (${state.lastError})`;
+  stopCuaDriverMcpClient();
 }
 
 function applyHealthReport(state: DaemonState, report: CuaDriverHealthReport): void {
@@ -168,7 +165,8 @@ async function readDaemonHealth(
 
 async function waitUntilReady(state: DaemonState): Promise<CuaDriverHealthReport | null> {
   const deadline = Date.now() + STARTUP_TIMEOUT_MS;
-  while (!state.stopping && Date.now() < deadline) {
+  // A retired daemon never comes back, so there is nothing left to wait for.
+  while (!state.stopping && !state.retired && Date.now() < deadline) {
     if (state.child?.exitCode === null && state.child.signalCode === null) {
       try {
         const status = await runCommand(
@@ -239,6 +237,8 @@ export async function startCuaDriverDaemon(
       cursorTheme: prepareCuaCursorTheme(stateHome, compatibility.honoursCursorTheme),
       hostBundleId,
       environment,
+      retireOnLoss: cuaDriverDaemonRetiresOnLoss(compatibility),
+      retired: false,
       child: null,
       restartAttempt: 0,
       restartTimer: null,
@@ -275,61 +275,7 @@ export async function startCuaDriverDaemon(
 }
 
 export function getCuaDriverDaemonStatus(): CuaDriverDaemonStatus {
-  const state = daemonState;
-  if (!state) {
-    return {
-      state: "stopped",
-      binaryPath: null,
-      lastError: null,
-      healthSummary: null,
-      repairRequired: true,
-    };
-  }
-  const healthSummary = state.healthReport?.overall ?? null;
-  const repairRequired = state.healthReport?.repairRequired ?? true;
-  if (state.stopping) {
-    return {
-      state: "stopped",
-      binaryPath: state.binaryPath,
-      lastError: state.lastError,
-      healthSummary,
-      repairRequired,
-    };
-  }
-  if (state.ready && state.child) {
-    return {
-      state: "ready",
-      binaryPath: state.binaryPath,
-      lastError: null,
-      healthSummary,
-      repairRequired: false,
-    };
-  }
-  if (state.reachable && state.child) {
-    return {
-      state: "degraded",
-      binaryPath: state.binaryPath,
-      lastError: state.lastError,
-      healthSummary,
-      repairRequired,
-    };
-  }
-  if (state.restartTimer) {
-    return {
-      state: "restarting",
-      binaryPath: state.binaryPath,
-      lastError: state.lastError,
-      healthSummary,
-      repairRequired: true,
-    };
-  }
-  return {
-    state: state.child ? "starting" : "degraded",
-    binaryPath: state.binaryPath,
-    lastError: state.lastError,
-    healthSummary,
-    repairRequired: true,
-  };
+  return cuaDriverDaemonStatusOf(daemonState);
 }
 
 export function getCuaDriverDaemonEnvironment(): NodeJS.ProcessEnv | undefined {

@@ -1,7 +1,18 @@
 import { desktopMobileGatewayEnvironment } from "./mobileGatewayOwner";
 import { resolveDesktopSshOwnerBinary } from "./backendEnv.sshOwner";
 import { backendChildEnv } from "../logging/logging";
-import { CUA_DRIVER_RELEASE_PROFILE_KEY } from "@bigbud/shared/cua-driver/runtimeProfile";
+import {
+  CUA_DRIVER_DESKTOP_MANAGED_KEY,
+  CUA_DRIVER_RELEASE_PROFILE_KEY,
+} from "@bigbud/shared/cua-driver/runtimeProfile";
+
+const DESKTOP_OWNED_CUA_KEYS = [
+  CUA_DRIVER_RELEASE_PROFILE_KEY,
+  CUA_DRIVER_DESKTOP_MANAGED_KEY,
+  "BIGBUD_CUA_DRIVER_PATH",
+  "BIGBUD_CUA_ENDPOINT",
+  "BIGBUD_CUA_DRIVER_SOCKET",
+] as const;
 
 export function withBackendNodeOptions(
   env: NodeJS.ProcessEnv,
@@ -29,10 +40,11 @@ export function buildBackendChildEnvironment(input: {
   readonly isPackaged: boolean;
   readonly backendMaxOldSpaceMb: number | null;
 }): NodeJS.ProcessEnv {
-  // Only the desktop's verified runtime may name a Driver release profile: an inherited value
-  // would bind the server to a profile the running daemon was never verified against.
+  // Only the desktop's verified runtime may name a Driver, endpoint or release profile: an
+  // inherited value would bind the server to a daemon or profile that was never verified (or,
+  // with the daemon down, let a desktop-managed backend reach some other driver).
   const inherited = backendChildEnv();
-  delete inherited[CUA_DRIVER_RELEASE_PROFILE_KEY];
+  for (const key of DESKTOP_OWNED_CUA_KEYS) delete inherited[key];
   const environment = withBackendNodeOptions(
     {
       ...inherited,

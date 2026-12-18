@@ -14,6 +14,29 @@ import {
 export const CUA_DRIVER_RELEASE_PROFILE_KEY = "BIGBUD_CUA_RELEASE_PROFILE";
 
 /**
+ * Set by the desktop on every backend it launches with a managed Driver daemon. Such a backend
+ * reaches the Driver only through the daemon the desktop verified: if the launch environment
+ * names no driver or endpoint (daemon failed, retired or not started), computer use is
+ * unavailable rather than falling through to a bare `cua-driver mcp` from PATH. A standalone
+ * server (no key) keeps its existing behaviour.
+ */
+export const CUA_DRIVER_DESKTOP_MANAGED_KEY = "BIGBUD_CUA_DESKTOP_MANAGED";
+
+/** Throws when a desktop-managed launch environment carries no verified daemon. */
+export function assertCuaDriverLaunchEnvironment(
+  environment: Readonly<Record<string, string | undefined>>,
+): void {
+  if (environment[CUA_DRIVER_DESKTOP_MANAGED_KEY] !== "1") return;
+  const endpoint =
+    environment.BIGBUD_CUA_ENDPOINT?.trim() || environment.BIGBUD_CUA_DRIVER_SOCKET?.trim();
+  if (!environment.BIGBUD_CUA_DRIVER_PATH?.trim() || !endpoint) {
+    throw new Error(
+      "Computer Use is unavailable because the desktop runtime is not running. Use Repair in Settings or restart bigbud.",
+    );
+  }
+}
+
+/**
  * Releases reviewed against native evidence (live MCP schemas and CLI). Every
  * other release, including the 0.76.3 candidate, is validated strictly at each
  * handshake and has its CLI probed.
@@ -135,3 +158,16 @@ export function cuaDriverRuntimeProfileFromEnvironment(
     ? Object.freeze({ ...profile, strictMcp: true })
     : profile;
 }
+
+/**
+ * A verified release outside the reviewed set (0.76.3) may have proxies that silently
+ * reconnect to a replacement daemon (trycua/cua#9472). Until a private hand-off channel exists,
+ * its daemon is never respawned once it exits, whether it crashed or a Stop or uncertain action
+ * stopped it: the endpoint is retired and computer use stays unavailable until a clean restart.
+ */
+export function cuaDriverRetiresOnLoss(profile: CuaDriverRuntimeProfile): boolean {
+  return profile.release !== null && !CUA_DRIVER_REVIEWED_VERSIONS.has(profile.release.version);
+}
+
+export const CUA_DRIVER_RETIRED_MESSAGE =
+  "Computer Use stopped and this driver release is not restarted automatically. Use Repair in Settings or restart bigbud to resume.";

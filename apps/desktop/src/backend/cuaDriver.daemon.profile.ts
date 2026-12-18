@@ -1,4 +1,7 @@
-import { cuaDriverRuntimeProfileEnvironment } from "@bigbud/shared/cua-driver/runtimeProfile";
+import {
+  cuaDriverRetiresOnLoss,
+  cuaDriverRuntimeProfileEnvironment,
+} from "@bigbud/shared/cua-driver/runtimeProfile";
 
 import type { CuaDriverCompatibility } from "./cuaDriver.compatibility";
 
@@ -14,4 +17,9 @@ export function cuaDriverDaemonProfileEnvironment(
     ...(compatibility.profile.strictMcp ? { BIGBUD_CUA_VALIDATE_MCP: "1" } : {}),
     ...cuaDriverRuntimeProfileEnvironment(compatibility.profile),
   };
+}
+
+/** See `cuaDriverRetiresOnLoss`: a candidate daemon is never respawned after it exits. */
+export function cuaDriverDaemonRetiresOnLoss(compatibility: CuaDriverCompatibility): boolean {
+  return cuaDriverRetiresOnLoss(compatibility.profile);
 }

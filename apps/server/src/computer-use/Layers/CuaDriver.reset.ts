@@ -8,6 +8,8 @@ export async function resetCuaDriverDaemon(input: {
   readonly command: string;
   readonly socketPath: string;
   readonly reason: string;
+  /** `false` for a release whose daemon is never respawned: stop it and return. */
+  readonly awaitRestart?: boolean;
 }): Promise<void> {
   await runProcess(input.command, ["stop", "--socket", input.socketPath], {
     allowNonZeroExit: true,
@@ -15,6 +17,7 @@ export async function resetCuaDriverDaemon(input: {
     outputMode: "truncate",
     env: makeCuaDriverChildEnvironment(process.env),
   });
+  if (input.awaitRestart === false) return;
   const deadline = Date.now() + RESET_TIMEOUT_MS;
   while (Date.now() < deadline) {
     const status = await runProcess(input.command, ["status", "--socket", input.socketPath], {

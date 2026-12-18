@@ -23,7 +23,10 @@ describe("resolveComputerUseRuntimeEnv", () => {
 
     expect(mocks.startDaemon).toHaveBeenCalledTimes(1);
     expect(mocks.startDaemon).toHaveBeenCalledWith("/base", "ai.bigbud.desktop");
-    expect(env).toEqual({ BIGBUD_CUA_DRIVER_PATH: "/cua/bin/cua-driver" });
+    expect(env).toEqual({
+      BIGBUD_CUA_DESKTOP_MANAGED: "1",
+      BIGBUD_CUA_DRIVER_PATH: "/cua/bin/cua-driver",
+    });
   });
 
   it("never starts the legacy daemon when the supervised v2 profile is selected", async () => {
@@ -40,7 +43,10 @@ describe("resolveComputerUseRuntimeEnv", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     mocks.startDaemon.mockRejectedValueOnce(new Error("boom"));
 
-    await expect(resolveComputerUseRuntimeEnv("/base", "ai.bigbud.desktop")).resolves.toEqual({});
+    // Marked desktop-managed, so the backend never falls through to a PATH driver.
+    await expect(resolveComputerUseRuntimeEnv("/base", "ai.bigbud.desktop")).resolves.toEqual({
+      BIGBUD_CUA_DESKTOP_MANAGED: "1",
+    });
     error.mockRestore();
   });
 });
