@@ -42,7 +42,6 @@ export const SETTINGS_NAV_ITEMS: ReadonlyArray<{
   { label: "Remote", to: "/settings/remote", icon: SmartphoneIcon },
   { label: "Notifications", to: "/settings/notifications", icon: BellIcon },
   { label: "Keybindings", to: "/settings/keybindings", icon: KeyboardIcon },
-  { label: "Archive", to: "/settings/archived", icon: ArchiveIcon },
   {
     label: "Maintenance",
     to: "/settings/maintenance",
@@ -50,6 +49,7 @@ export const SETTINGS_NAV_ITEMS: ReadonlyArray<{
     desktopOnly: true,
     desktopCapability: "maintenance",
   },
+  { label: "Archive", to: "/settings/archived", icon: ArchiveIcon },
   { label: "About", to: "/settings/about", icon: InfoIcon },
 ];
 
@@ -164,7 +164,6 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
     to: "/settings/remote",
     hash: SETTINGS_ANCHORS.remoteBackend,
   },
-  { label: "Archived threads", section: "Archive", to: "/settings/archived" },
   {
     label: "Maintenance",
     section: "Maintenance",
@@ -236,6 +235,7 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
     desktopOnly: true,
     desktopCapability: "maintenance",
   },
+  { label: "Archived threads", section: "Archive", to: "/settings/archived" },
   { label: "About", section: "About", to: "/settings/about" },
   { label: "Version", section: "About", to: "/settings/about" },
   { label: "Changelog", section: "About", to: "/settings/about" },
