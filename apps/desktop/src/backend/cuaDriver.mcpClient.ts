@@ -1,10 +1,5 @@
-import * as ChildProcess from "node:child_process";
-import { makeCuaDriverChildEnvironment } from "@bigbud/shared/cua-driver/childEnvironment";
-import {
-  cuaDriverEmbeddedEnvironment,
-  cuaDriverMcpArguments,
-} from "@bigbud/shared/cua-driver/invocation";
-import { CUA_DRIVER_REQUIRED_TOOLS } from "@bigbud/shared/cua-driver/policy";
+import type * as ChildProcess from "node:child_process";
+import { cuaDriverRuntimeProfileFromEnvironment } from "@bigbud/shared/cua-driver/runtimeProfile";
 import {
   validateCuaDriverMcpProtocol,
   validateCuaDriverMcpTools,
@@ -13,15 +8,20 @@ import {
 import {
   assertCuaDriverMcpStartAllowed,
   stopCuaDriverMcpProcess,
+  stopCuaDriverMcpProcessAndWait,
   stopCuaDriverMcpProcesses,
   stopCuaDriverMcpProcessesAndWait,
-  trackCuaDriverMcpChild,
 } from "./cuaDriver.mcpProcess";
-
-const JSONRPC_VERSION = "2.0";
-const MCP_PROTOCOL_VERSION = "2025-06-18";
-const CUA_DRIVER_REQUEST_TIMEOUT_MS = 15 * 60_000;
-const CUA_DRIVER_MAX_MESSAGE_BYTES = 25 * 1024 * 1024;
+import {
+  CUA_DRIVER_REQUEST_TIMEOUT_MS,
+  JSONRPC_VERSION,
+  MCP_PROTOCOL_VERSION,
+  createMcpChild,
+  parseToolNames,
+  requestResponse,
+  unwrapToolResult,
+  writeMessage,
+} from "./cuaDriver.mcpClient.transport";
 
 interface CuaDriverMcpOptions {
   readonly socketPath?: string;
@@ -36,121 +36,10 @@ interface CuaDriverMcpOptions {
   readonly allowUnadvertisedTool?: boolean;
 }
 
-function parseToolNames(result: unknown): ReadonlySet<string> {
-  if (!result || typeof result !== "object") return new Set();
-  const tools = (result as Record<string, unknown>).tools;
-  if (!Array.isArray(tools)) return new Set();
-  return new Set(
-    tools.flatMap((tool) =>
-      tool && typeof tool === "object" && typeof tool.name === "string" ? [tool.name] : [],
-    ),
-  );
-}
-
-function writeMessage(
-  child: ChildProcess.ChildProcessWithoutNullStreams,
-  message: unknown,
-): Promise<void> {
-  const body = JSON.stringify(message);
-  return new Promise((resolve, reject) => {
-    child.stdin.write(`${body}\n`, (error) => {
-      if (error) {
-        reject(error);
-        return;
-      }
-      resolve();
-    });
-  });
-}
-
-async function requestResponse(
-  child: ChildProcess.ChildProcessWithoutNullStreams,
-  id: number,
-  method: string,
-  params?: Record<string, unknown>,
-  timeoutMs = CUA_DRIVER_REQUEST_TIMEOUT_MS,
-): Promise<unknown> {
-  return await new Promise((resolve, reject) => {
-    let buffer = Buffer.alloc(0);
-    const timeout = setTimeout(() => {
-      cleanup();
-      reject(new Error(`cua-driver MCP request '${method}' timed out.`));
-    }, timeoutMs);
-
-    const cleanup = () => {
-      clearTimeout(timeout);
-      child.stdout.removeListener("data", onData);
-      child.removeListener("error", onError);
-      child.removeListener("exit", onClosed);
-    };
-
-    const onError = (error: Error) => {
-      cleanup();
-      reject(error);
-    };
-
-    const onClosed = (...details: ReadonlyArray<unknown>) => {
-      cleanup();
-      reject(new Error(`cua-driver MCP transport closed (${details.join(", ") || "no details"}).`));
-    };
-
-    const onData = (chunk: Buffer) => {
-      buffer = Buffer.concat([buffer, chunk]);
-      if (buffer.length > CUA_DRIVER_MAX_MESSAGE_BYTES) {
-        cleanup();
-        reject(new Error("cua-driver MCP response exceeded the maximum size."));
-        return;
-      }
-      for (;;) {
-        const lineEnd = buffer.indexOf("\n");
-        if (lineEnd === -1) {
-          return;
-        }
-        const body = buffer.slice(0, lineEnd).toString("utf8").trim();
-        buffer = buffer.slice(lineEnd + 1);
-        if (!body) continue;
-        let message: Record<string, unknown>;
-        try {
-          message = JSON.parse(body) as Record<string, unknown>;
-        } catch (error) {
-          cleanup();
-          reject(error);
-          return;
-        }
-        if (message.id !== id) {
-          continue;
-        }
-        cleanup();
-        if (message.error && typeof message.error === "object") {
-          const errorRecord = message.error as Record<string, unknown>;
-          reject(
-            new Error(
-              typeof errorRecord.message === "string"
-                ? errorRecord.message
-                : "cua-driver returned an MCP error.",
-            ),
-          );
-          return;
-        }
-        resolve(message.result);
-        return;
-      }
-    };
-
-    child.stdout.on("data", onData);
-    child.once("error", onError);
-    child.once("exit", onClosed);
-    void writeMessage(child, {
-      jsonrpc: JSONRPC_VERSION,
-      id,
-      method,
-      ...(params ? { params } : {}),
-    }).catch(onError);
-  });
-}
-
 interface PersistentMcpSession {
   readonly strictCompatibility: boolean;
+  /** The selected release profile's allowlist (policy v1 for unverified runtimes). */
+  readonly requiredTools: ReadonlyArray<string>;
   readonly key: string;
   readonly child: ChildProcess.ChildProcessWithoutNullStreams;
   availableTools: ReadonlySet<string> | null;
@@ -174,45 +63,19 @@ export function stopCuaDriverMcpClientAndWait(timeoutMs = 5_000): Promise<void> 
   return stopCuaDriverMcpProcessesAndWait(timeoutMs);
 }
 
-function readEmbeddedHostBundleId(environment: NodeJS.ProcessEnv): string {
-  const hostBundleId =
-    environment.BIGBUD_CUA_HOST_BUNDLE_ID?.trim() ?? environment.CUA_DRIVER_HOST_BUNDLE_ID?.trim();
-  if (!hostBundleId) {
-    throw new Error("Embedded cua-driver MCP requires the Electron host bundle ID.");
-  }
-  return hostBundleId;
-}
-
-function createMcpChild(
-  binaryPath: string,
-  socketPath: string | undefined,
-  environment: NodeJS.ProcessEnv,
-): ChildProcess.ChildProcessWithoutNullStreams {
-  const hostBundleId = socketPath ? readEmbeddedHostBundleId(environment) : undefined;
-  const child = trackCuaDriverMcpChild(
-    ChildProcess.spawn(
-      binaryPath,
-      socketPath ? [...cuaDriverMcpArguments(socketPath, hostBundleId!)] : ["mcp"],
-      {
-        env: makeCuaDriverChildEnvironment(
-          environment,
-          socketPath ? cuaDriverEmbeddedEnvironment(socketPath, hostBundleId!) : {},
-        ),
-        stdio: ["pipe", "pipe", "pipe"],
-        shell: false,
-      },
-    ),
-  );
-  child.stderr.on("data", () => {});
-  return child;
-}
-
 function getPersistentSession(
   binaryPath: string,
   socketPath: string,
   environment: NodeJS.ProcessEnv,
 ): PersistentMcpSession {
-  const key = `${binaryPath}\0${socketPath}`;
+  // Profile and generation are part of the key: a replaced runtime never reuses a proxy.
+  const profile = cuaDriverRuntimeProfileFromEnvironment(environment);
+  const key = [
+    binaryPath,
+    socketPath,
+    profile.release?.version ?? "unverified",
+    environment.BIGBUD_CUA_RUNTIME_GENERATION ?? "",
+  ].join("\0");
   if (
     persistentSession?.key === key &&
     persistentSession.child.exitCode === null &&
@@ -222,7 +85,8 @@ function getPersistentSession(
   }
   if (persistentSession) stopSession(persistentSession);
   persistentSession = {
-    strictCompatibility: environment.BIGBUD_CUA_VALIDATE_MCP === "1",
+    strictCompatibility: profile.strictMcp,
+    requiredTools: profile.policy.requiredTools,
     key,
     child: createMcpChild(binaryPath, socketPath, environment),
     availableTools: null,
@@ -263,7 +127,9 @@ async function initializeSession(
     undefined,
     Math.max(1, deadline - Date.now()),
   );
-  if (session.strictCompatibility) validateCuaDriverMcpTools(tools);
+  if (session.strictCompatibility) {
+    validateCuaDriverMcpTools(tools, { requiredTools: session.requiredTools, exclusive: false });
+  }
   session.availableTools = parseToolNames(tools);
   return session.availableTools;
 }
@@ -271,32 +137,16 @@ async function initializeSession(
 function validateAvailableTool(
   availableTools: ReadonlySet<string>,
   toolName: string,
-  allowUnadvertisedTool = false,
+  allowUnadvertisedTool: boolean | undefined,
+  requiredTools: ReadonlyArray<string>,
 ): void {
-  const missingTools = CUA_DRIVER_REQUIRED_TOOLS.filter((name) => !availableTools.has(name));
+  const missingTools = requiredTools.filter((name) => !availableTools.has(name));
   if (missingTools.length > 0) {
     throw new Error(`cua-driver is missing required tools: ${missingTools.join(", ")}.`);
   }
   if (!allowUnadvertisedTool && !availableTools.has(toolName)) {
     throw new Error(`cua-driver did not advertise tool '${toolName}'.`);
   }
-}
-
-function unwrapToolResult(result: unknown): unknown {
-  if (
-    !result ||
-    typeof result !== "object" ||
-    (result as Record<string, unknown>).isError !== true
-  ) {
-    return result;
-  }
-  const content = (result as Record<string, unknown>).content;
-  const message = Array.isArray(content)
-    ? content.find((entry): entry is { text: string } =>
-        Boolean(entry && typeof entry === "object" && typeof entry.text === "string"),
-      )?.text
-    : undefined;
-  throw new Error(message ?? "cua-driver reported an MCP tool error.");
 }
 
 async function callPersistentSessionTool(
@@ -318,6 +168,7 @@ async function callPersistentSessionTool(
       await initializeSession(session, timeoutMs),
       toolName,
       allowUnadvertisedTool,
+      session.requiredTools,
     );
     const requestId = session.nextRequestId++;
     return unwrapToolResult(
@@ -374,7 +225,12 @@ export async function callCuaDriverTool(
       method: "notifications/initialized",
     });
     const availableTools = parseToolNames(await requestResponse(child, 2, "tools/list"));
-    validateAvailableTool(availableTools, toolName, options.allowUnadvertisedTool);
+    validateAvailableTool(
+      availableTools,
+      toolName,
+      options.allowUnadvertisedTool,
+      cuaDriverRuntimeProfileFromEnvironment(environment).policy.requiredTools,
+    );
     const result = await requestResponse(child, 3, "tools/call", {
       name: toolName,
       arguments: args,
@@ -383,4 +239,51 @@ export async function callCuaDriverTool(
   } finally {
     stopCuaDriverMcpProcess(child);
   }
+}
+
+/**
+ * A client owned by one caller and never stored as the shared desktop session,
+ * so opening it cannot evict the live proxy (managed activation probes a
+ * throwaway endpoint with it). The caller must `stopAndWait` on every exit.
+ */
+export interface CuaDriverDisposableMcpSession {
+  readonly call: (
+    toolName: string,
+    args: Record<string, unknown>,
+    options: { readonly timeoutMs: number; readonly allowUnadvertisedTool?: boolean },
+  ) => Promise<unknown>;
+  readonly stopAndWait: (timeoutMs: number) => Promise<void>;
+}
+
+export function openDisposableCuaDriverMcpSession(
+  binaryPath: string,
+  socketPath: string,
+  environment: NodeJS.ProcessEnv,
+  /** The staged release's profile; strict validates protocol and schemas even for known releases. */
+  expectation: { readonly requiredTools: ReadonlyArray<string>; readonly strict: boolean } = {
+    requiredTools: cuaDriverRuntimeProfileFromEnvironment(environment).policy.requiredTools,
+    strict: cuaDriverRuntimeProfileFromEnvironment(environment).strictMcp,
+  },
+): CuaDriverDisposableMcpSession {
+  assertCuaDriverMcpStartAllowed();
+  const session: PersistentMcpSession = {
+    strictCompatibility: expectation.strict,
+    requiredTools: expectation.requiredTools,
+    key: `disposable\0${binaryPath}\0${socketPath}`,
+    child: createMcpChild(binaryPath, socketPath, environment),
+    availableTools: null,
+    nextRequestId: 1,
+    queue: Promise.resolve(),
+  };
+  return {
+    call: (toolName, args, options) =>
+      callPersistentSessionTool(
+        session,
+        toolName,
+        args,
+        options.timeoutMs,
+        options.allowUnadvertisedTool,
+      ),
+    stopAndWait: (timeoutMs) => stopCuaDriverMcpProcessAndWait(session.child, timeoutMs),
+  };
 }

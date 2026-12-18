@@ -2,21 +2,53 @@ import {
   makeCuaDriverChildEnvironment,
   cuaDriverStateEnvironment,
 } from "@bigbud/shared/cua-driver/childEnvironment";
+import { cuaDriverHonoursCursorTheme } from "@bigbud/shared/cua-driver/cursorTheme";
 import { cuaDriverHonoursPidFile } from "@bigbud/shared/cua-driver/invocation";
+import {
+  CUA_DRIVER_REVIEWED_VERSIONS,
+  type CuaDriverRuntimeProfile,
+} from "@bigbud/shared/cua-driver/runtimeProfile";
 
-import { validateCuaDriverRuntime } from "./cuaDriver.manifest";
+import { verifyCuaDriverRuntime } from "./cuaDriver.identity";
 import { runCommand } from "./cuaDriver.process";
 
-/** Probe unfamiliar releases instead of inferring CLI capabilities from their version. */
+export interface CuaDriverCompatibility {
+  readonly version: string;
+  readonly honoursPidFile: boolean;
+  /** Cosmetic: when false the Driver keeps its default cursor. */
+  readonly honoursCursorTheme: boolean;
+  /** Release profile selected from verified identity; decides policy and tool inventory. */
+  readonly profile: CuaDriverRuntimeProfile;
+}
+
+/**
+ * Probe unfamiliar releases instead of inferring CLI capabilities from their version.
+ * Only `CUA_DRIVER_REVIEWED_VERSIONS` use the reviewed tables; everything else, including a
+ * binary that merely reports the 0.76.3 candidate's version, is probed.
+ * `expectedVersion` comes from install metadata (bundled pin or managed pointer), never
+ * from the binary; `null` keeps the runtime on the strict legacy path.
+ */
 export async function inspectCuaDriverCompatibility(
   binaryPath: string,
   policyPath: string | undefined,
   stateHome: string,
-): Promise<{ version: string; honoursPidFile: boolean }> {
-  const manifest = await validateCuaDriverRuntime(binaryPath, policyPath, stateHome, 2_000);
+  expectedVersion: string | null = null,
+): Promise<CuaDriverCompatibility> {
+  const { manifest, profile } = await verifyCuaDriverRuntime({
+    binaryPath,
+    policyPath: policyPath ?? null,
+    expectedVersion,
+    stateHome,
+    timeoutMs: 2_000,
+  });
   const version = manifest.binary_version;
-  if (version === "0.9.1" || version === "0.38.0") {
-    return { version, honoursPidFile: cuaDriverHonoursPidFile(version) };
+  if (CUA_DRIVER_REVIEWED_VERSIONS.has(version)) {
+    return {
+      version,
+      honoursPidFile: cuaDriverHonoursPidFile(version),
+      honoursCursorTheme: cuaDriverHonoursCursorTheme(version),
+      profile,
+    };
   }
   const result = await runCommand(
     binaryPath,
@@ -32,5 +64,6 @@ export async function inspectCuaDriverCompatibility(
     if (!flags.has(flag))
       throw new Error(`cua-driver does not advertise required serve flag ${flag}.`);
   }
-  return { version, honoursPidFile: true };
+  // Unreviewed releases keep the default cursor until native evidence exists (cosmetic only).
+  return { version, honoursPidFile: true, honoursCursorTheme: false, profile };
 }

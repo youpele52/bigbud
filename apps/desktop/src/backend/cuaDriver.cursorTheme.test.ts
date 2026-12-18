@@ -28,15 +28,15 @@ afterEach(() => {
 });
 
 describe("prepareCuaCursorTheme", () => {
-  it.each([["0.9.1"], [null]])("keeps the Driver default for version %s", (version) => {
+  it("keeps the Driver default when the runtime does not honour themes", () => {
     const stateHome = makeStateHome();
-    expect(prepareCuaCursorTheme(stateHome, version)).toBeNull();
+    expect(prepareCuaCursorTheme(stateHome, false)).toBeNull();
     expect(FS.existsSync(cuaDriverCursorThemePath(stateHome))).toBe(false);
   });
 
   it("installs the compiled theme privately and returns its id", () => {
     const stateHome = makeStateHome();
-    expect(prepareCuaCursorTheme(stateHome, "0.38.0")).toBe(CUA_CURSOR_THEME_ID);
+    expect(prepareCuaCursorTheme(stateHome, true)).toBe(CUA_CURSOR_THEME_ID);
     const target = cuaDriverCursorThemePath(stateHome);
     expect(FS.readFileSync(target).equals(artifact)).toBe(true);
     if (process.platform !== "win32") {
@@ -48,10 +48,10 @@ describe("prepareCuaCursorTheme", () => {
 
   it("leaves an identical installed theme untouched", () => {
     const stateHome = makeStateHome();
-    prepareCuaCursorTheme(stateHome, "0.38.0");
+    prepareCuaCursorTheme(stateHome, true);
     const target = cuaDriverCursorThemePath(stateHome);
     const before = FS.statSync(target);
-    expect(prepareCuaCursorTheme(stateHome, "0.38.0")).toBe(CUA_CURSOR_THEME_ID);
+    expect(prepareCuaCursorTheme(stateHome, true)).toBe(CUA_CURSOR_THEME_ID);
     expect(FS.statSync(target).ino).toBe(before.ino);
   });
 
@@ -60,7 +60,7 @@ describe("prepareCuaCursorTheme", () => {
     const target = cuaDriverCursorThemePath(stateHome);
     FS.mkdirSync(Path.dirname(target), { recursive: true });
     FS.writeFileSync(target, "stale");
-    expect(prepareCuaCursorTheme(stateHome, "0.38.0")).toBe(CUA_CURSOR_THEME_ID);
+    expect(prepareCuaCursorTheme(stateHome, true)).toBe(CUA_CURSOR_THEME_ID);
     expect(FS.readFileSync(target).equals(artifact)).toBe(true);
 
     if (process.platform === "win32") return;
@@ -68,7 +68,7 @@ describe("prepareCuaCursorTheme", () => {
     FS.writeFileSync(elsewhere, artifact);
     FS.rmSync(target);
     FS.symlinkSync(elsewhere, target);
-    expect(prepareCuaCursorTheme(stateHome, "0.38.0")).toBe(CUA_CURSOR_THEME_ID);
+    expect(prepareCuaCursorTheme(stateHome, true)).toBe(CUA_CURSOR_THEME_ID);
     expect(FS.lstatSync(target).isSymbolicLink()).toBe(false);
     expect(FS.readFileSync(target).equals(artifact)).toBe(true);
   });
@@ -78,7 +78,7 @@ describe("prepareCuaCursorTheme", () => {
     // A file where the store directory belongs makes every write fail.
     FS.writeFileSync(Path.dirname(cuaDriverCursorThemePath(stateHome)), "");
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(prepareCuaCursorTheme(stateHome, "0.38.0")).toBeNull();
+    expect(prepareCuaCursorTheme(stateHome, true)).toBeNull();
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("cursor theme unavailable"));
   });
 });

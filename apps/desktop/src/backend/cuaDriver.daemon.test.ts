@@ -3,6 +3,9 @@ import * as Path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { CuaDriverCompatibility } from "./cuaDriver.compatibility";
+import { compatibilityFor, runtimeFor } from "./cuaDriver.compatibility.testSupport";
+
 const mocks = vi.hoisted(() => ({
   chmodSync: vi.fn(),
   mkdirSync: vi.fn(),
@@ -16,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   spawn: vi.fn(),
   stopMcpClient: vi.fn(),
   removeStaleSocket: vi.fn((): "absent" | "removed" | "blocked" => "absent"),
-  prepareCursorTheme: vi.fn((_stateHome: string, _version: string | null): string | null => null),
+  prepareCursorTheme: vi.fn((_stateHome: string, _honoured: boolean): string | null => null),
   runDirCount: 0,
 }));
 
@@ -67,12 +70,11 @@ vi.mock("./cuaDriver.cursorTheme", () => ({
 vi.mock("./cuaDriver.runtime", () => ({
   resolveComputerUseRuntime: mocks.resolveRuntime,
 }));
-vi.mock("./cuaDriver.compatibility", () => ({
-  inspectCuaDriverCompatibility: vi.fn(async () => ({
-    version: mocks.resolveRuntime().version,
-    honoursPidFile: mocks.resolveRuntime().version === "0.38.0",
-  })),
-}));
+vi.mock("./cuaDriver.compatibility", async () => {
+  const { compatibilityFor } = await import("./cuaDriver.compatibility.testSupport");
+  const inspect = vi.fn(async () => compatibilityFor(mocks.resolveRuntime().version));
+  return { inspectCuaDriverCompatibility: inspect };
+});
 vi.mock("./cuaDriver.mcpClient", () => ({
   callCuaDriverTool: vi.fn(async (_path: string, tool: string) => {
     if (tool === "kill_app")
@@ -156,7 +158,7 @@ describe("cua-driver daemon shutdown", () => {
     vi.mocked(inspectCuaDriverCompatibility).mockImplementationOnce(
       () =>
         new Promise((resolve) =>
-          setTimeout(() => resolve({ version: "0.39.0", honoursPidFile: true }), 13_000),
+          setTimeout(() => resolve(compatibilityFor("0.39.0", { honoursPidFile: true })), 13_000),
         ),
     );
     const backend = await import("./backendRuntimeEnv");
@@ -194,7 +196,7 @@ describe("cua-driver daemon shutdown", () => {
 
   it("does not spawn after shutdown during compatibility inspection", async () => {
     const { inspectCuaDriverCompatibility } = await import("./cuaDriver.compatibility");
-    let complete!: (value: { version: string; honoursPidFile: boolean }) => void;
+    let complete!: (value: CuaDriverCompatibility) => void;
     vi.mocked(inspectCuaDriverCompatibility).mockImplementationOnce(
       () =>
         new Promise((resolve) => {
@@ -204,7 +206,7 @@ describe("cua-driver daemon shutdown", () => {
     const daemon = await import("./cuaDriver.daemon");
     const start = daemon.startCuaDriverDaemon("/base", "host-id");
     await daemon.stopCuaDriverDaemonAndWait();
-    complete({ version: "0.39.0", honoursPidFile: true });
+    complete(compatibilityFor("0.39.0", { honoursPidFile: true }));
     await expect(start).resolves.toEqual({});
     expect(mocks.spawn).not.toHaveBeenCalled();
   });
@@ -356,7 +358,7 @@ describe("cua-driver daemon shutdown", () => {
     mocks.resolveRuntime.mockReturnValue({ binaryPath: "/cua-driver", version: "0.38.0" });
     mocks.prepareCursorTheme.mockReturnValue("ai.bigbud.agent-cursor");
     await loadStartedDaemon();
-    expect(mocks.prepareCursorTheme).toHaveBeenCalledWith("/managed/home", "0.38.0");
+    expect(mocks.prepareCursorTheme).toHaveBeenCalledWith("/managed/home", true);
     expect(mocks.serveArguments).toHaveBeenCalledWith(
       expect.any(String),
       "host-id",
@@ -368,16 +370,17 @@ describe("cua-driver daemon shutdown", () => {
     ["0.9.1 (parses but ignores the flag)", "0.9.1"],
     ["an unknown version", null],
   ])("keeps the serve argv unchanged for %s", async (_label, version) => {
-    mocks.resolveRuntime.mockReturnValue({ binaryPath: "/cua-driver", version });
+    mocks.resolveRuntime.mockReturnValue(runtimeFor(version));
     await loadStartedDaemon();
     expect(mocks.serveArguments).toHaveBeenCalledWith(expect.any(String), "host-id", {});
+    const { inspectCuaDriverCompatibility: inspect } = await import("./cuaDriver.compatibility");
+    expect(inspect).toHaveBeenCalledWith("/cua-driver", undefined, "/managed/home", version);
   });
 
   it("runs the daemon and its helpers with the private state home and forwards it", async () => {
     const daemon = await import("./cuaDriver.daemon");
     const environment = await daemon.startCuaDriverDaemon("/base", "host-id");
-    const stateHome = "/managed/home";
-    const expected = { BIGBUD_CUA_STATE_HOME: stateHome };
+    const expected = { BIGBUD_CUA_STATE_HOME: "/managed/home" };
     expect(mocks.resolvePrivateStateHome).toHaveBeenCalledWith("/base");
     // Daemon spawn, `status` polling and the health MCP call all carry it.
     for (const call of mocks.makeChildEnvironment.mock.calls) {

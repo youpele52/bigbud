@@ -1,7 +1,7 @@
 import * as FS from "node:fs";
 import * as Path from "node:path";
 
-import { CUA_DRIVER_VERSION } from "@bigbud/shared/cua-driver/release";
+import { CUA_DRIVER_VERSION, type CuaDriverKnownVersion } from "@bigbud/shared/cua-driver/release";
 
 export function binaryName(): string {
   return process.platform === "win32" ? "cua-driver.exe" : "cua-driver";
@@ -37,9 +37,11 @@ export function resolvePrivateStateHome(baseDir: string): string {
   return homeDir;
 }
 
+/** `version` names the generation directory; it defaults to the static pin. */
 export function resolveManagedVersionPaths(
   baseDir: string,
   generation = "current",
+  version: CuaDriverKnownVersion = CUA_DRIVER_VERSION,
 ): {
   readonly rootDir: string;
   readonly binDir: string;
@@ -52,7 +54,7 @@ export function resolveManagedVersionPaths(
   const platform = process.platform === "win32" ? "win32" : process.platform;
   const rootDir = Path.join(
     managed.versionsDir,
-    `${CUA_DRIVER_VERSION}-${platform}-${process.arch}-${generation}`,
+    `${version}-${platform}-${process.arch}-${generation}`,
   );
   const binDir = Path.join(rootDir, "bin");
   return {

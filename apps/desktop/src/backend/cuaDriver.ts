@@ -1,8 +1,8 @@
-import type { CuaDriverManifest } from "@bigbud/shared/cua-driver/manifest";
 import {
   CUA_DRIVER_POLICY_SHA256,
   CUA_DRIVER_POLICY_VERSION,
 } from "@bigbud/shared/cua-driver/policy";
+import { findCuaDriverReleaseProfile } from "@bigbud/shared/cua-driver/policyProfile";
 import { CUA_DRIVER_VERSION } from "@bigbud/shared/cua-driver/release";
 import type {
   DesktopComputerUseInstallResult,
@@ -22,7 +22,7 @@ import {
 } from "./cuaDriver.daemon";
 import { resolvePrivateStateHome } from "./cuaDriver.paths";
 import { resolveComputerUseRuntime } from "./cuaDriver.runtime";
-import { validateCuaDriverRuntime } from "./cuaDriver.manifest";
+import { verifyCuaDriverRuntime, type VerifiedCuaDriverRuntime } from "./cuaDriver.identity";
 import { cuaDriverRuntimeKey, getCuaDriverStartupFailure } from "./cuaDriver.startupFailure";
 
 function missingStatus(): DesktopComputerUseRuntimeStatus {
@@ -63,19 +63,26 @@ export async function getComputerUseRuntimeStatus(
     return missingStatus();
   }
 
-  let manifest: CuaDriverManifest | null = null;
+  let verified: VerifiedCuaDriverRuntime | null = null;
   let compatibilityError = getCuaDriverStartupFailure(
     cuaDriverRuntimeKey(baseDir, runtime.binaryPath, runtime.policyPath),
   );
   try {
-    manifest = await validateCuaDriverRuntime(
-      runtime.binaryPath,
-      runtime.policyPath ?? undefined,
-      resolvePrivateStateHome(baseDir),
-    );
+    verified = await verifyCuaDriverRuntime({
+      binaryPath: runtime.binaryPath,
+      policyPath: runtime.policyPath,
+      expectedVersion: runtime.verifiedVersion,
+      stateHome: resolvePrivateStateHome(baseDir),
+    });
   } catch (error) {
     compatibilityError = error instanceof Error ? error.message : String(error);
   }
+  const manifest = verified?.manifest ?? null;
+  const expectedPolicy = (runtime.verifiedVersion &&
+    findCuaDriverReleaseProfile(runtime.verifiedVersion)?.policy) || {
+    version: CUA_DRIVER_POLICY_VERSION,
+    sha256: CUA_DRIVER_POLICY_SHA256,
+  };
   const daemon = getCuaDriverDaemonStatus();
   const runtimeValidated =
     manifest !== null && runtime.policyPath !== null && compatibilityError === null;
@@ -103,8 +110,10 @@ export async function getComputerUseRuntimeStatus(
     version: manifest?.binary_version ?? runtime.version,
     expectedVersion: CUA_DRIVER_VERSION,
     manifestSchema: manifest?.schema_version ?? null,
-    policyVersion: runtime.policyPath ? CUA_DRIVER_POLICY_VERSION : null,
-    policySha256: runtime.policyPath ? CUA_DRIVER_POLICY_SHA256 : null,
+    // The policy whose digest runtime resolution already checked for this source: the named
+    // release's policy, else v1. Never the install default for another release.
+    policyVersion: runtime.policyPath ? (verified?.profile.policy ?? expectedPolicy).version : null,
+    policySha256: runtime.policyPath ? (verified?.profile.policy ?? expectedPolicy).sha256 : null,
     daemonState: daemon.state,
     platform: process.platform,
     architecture: process.arch,

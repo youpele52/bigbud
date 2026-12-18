@@ -12,6 +12,7 @@ import {
 
 import { prepareCuaCursorTheme } from "./cuaDriver.cursorTheme";
 import { inspectCuaDriverCompatibility } from "./cuaDriver.compatibility";
+import { cuaDriverDaemonProfileEnvironment } from "./cuaDriver.daemon.profile";
 import { validateCuaDriverPolicyEnforcement } from "./cuaDriver.policyProbe";
 import { cuaDriverRuntimeKey, setCuaDriverStartupFailure } from "./cuaDriver.startupFailure";
 import { resolveComputerUseRuntime } from "./cuaDriver.runtime";
@@ -213,6 +214,7 @@ export async function startCuaDriverDaemon(
       runtime.binaryPath,
       runtime.policyPath ?? undefined,
       stateHome,
+      runtime.verifiedVersion,
     ).catch((error: unknown) => {
       if (generation === startGeneration) setCuaDriverStartupFailure(key, String(error));
       throw error;
@@ -223,9 +225,7 @@ export async function startCuaDriverDaemon(
     const environment = {
       BIGBUD_CUA_DRIVER_PATH: runtime.binaryPath,
       BIGBUD_CUA_RUNTIME_GENERATION: String(runtimeGeneration),
-      ...(compatibility.version !== "0.9.1" && compatibility.version !== "0.38.0"
-        ? { BIGBUD_CUA_VALIDATE_MCP: "1" }
-        : {}),
+      ...cuaDriverDaemonProfileEnvironment(compatibility),
       ...(runtime.policyPath ? { CUA_DRIVER_POLICY_FILE: runtime.policyPath } : {}),
       ...cuaDriverStateEnvironment(stateHome),
       ...cuaDriverEmbeddedEnvironment(endpoint, hostBundleId),
@@ -236,7 +236,7 @@ export async function startCuaDriverDaemon(
       endpoint,
       runDir,
       pidFile: compatibility.honoursPidFile ? pidFile : null,
-      cursorTheme: prepareCuaCursorTheme(stateHome, compatibility.version),
+      cursorTheme: prepareCuaCursorTheme(stateHome, compatibility.honoursCursorTheme),
       hostBundleId,
       environment,
       child: null,

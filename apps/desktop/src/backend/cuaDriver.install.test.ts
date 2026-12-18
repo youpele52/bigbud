@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   activeRuntimePointer,
   cleanupUnreferencedVersions,
+  resolveManagedRelease,
   retainedPreviousPointer,
   writeManagedPolicy,
 } from "./cuaDriver.install";
@@ -35,6 +36,10 @@ describe("managed Computer Use install recovery", () => {
 
     writeManagedPolicy(versionPaths.policyPath);
 
+    expect(FS.readFileSync(versionPaths.policyPath, "utf8")).toBe(CUA_DRIVER_POLICY_YAML);
+    const candidatePaths = resolveManagedVersionPaths(baseDir, "candidate", "0.76.3");
+    writeManagedPolicy(candidatePaths.policyPath, "0.76.3");
+    expect(FS.readFileSync(candidatePaths.policyPath, "utf8")).not.toContain("get_session_state");
     expect(FS.readFileSync(versionPaths.policyPath, "utf8")).toBe(CUA_DRIVER_POLICY_YAML);
   });
 
@@ -65,6 +70,33 @@ describe("managed Computer Use install recovery", () => {
       binaryPath: versionPaths.binaryPath,
       runtimeVersion: CUA_DRIVER_VERSION,
     });
+  });
+
+  it("installs only the static pin by default and composes a candidate explicitly", () => {
+    const pinned = resolveManagedRelease();
+    expect(pinned.version).toBe("0.38.0");
+    expect(pinned.version).toBe(CUA_DRIVER_VERSION);
+    expect(pinned.tag).toBe("cua-driver-rs-v0.38.0");
+    expect(pinned.url).toContain("/cua-driver-rs-v0.38.0/cua-driver-rs-0.38.0-");
+    const candidate = resolveManagedRelease("0.76.3");
+    expect(candidate.tag).toBe("cua-driver-rs-v0.76.3");
+    expect(candidate.url).toContain("/cua-driver-rs-v0.76.3/cua-driver-rs-0.76.3-");
+    expect(candidate.artifact.appPath).toBeNull();
+    const versionPaths = resolveManagedVersionPaths("/base", "test", candidate.version);
+    // The candidate pointer pairs 0.76.3 with policy v2, never the pinned v1 digest.
+    expect(activeRuntimePointer(versionPaths, candidate.version)).toMatchObject({
+      runtimeVersion: "0.76.3",
+      policyVersion: "2",
+      policySha256: "3eeb0e0e899709c69a75abb7eff60bd3ab5f8ae1796c4262da12ae5e5136a036",
+    });
+    expect(activeRuntimePointer(versionPaths)).toMatchObject({
+      runtimeVersion: "0.38.0",
+      policyVersion: "1",
+      policySha256: "520983778cb0b26ca1c909cc71c50852b54c0c5b10add02ec21b6002026be12b",
+    });
+    expect(activeRuntimePointer(versionPaths)).toEqual(
+      activeRuntimePointer(versionPaths, CUA_DRIVER_VERSION),
+    );
   });
 
   it("keeps one retained generation per known version when reinstalling the pinned version", () => {

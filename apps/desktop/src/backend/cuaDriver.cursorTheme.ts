@@ -4,7 +4,6 @@ import * as FS from "node:fs";
 import {
   CUA_CURSOR_THEME_ID,
   cuaDriverCursorThemePath,
-  cuaDriverHonoursCursorTheme,
 } from "@bigbud/shared/cua-driver/cursorTheme";
 
 import { writeFileAtomically } from "./cuaDriver.atomicFile";
@@ -29,12 +28,15 @@ function isInstalled(target: string, bytes: Buffer): boolean {
  * `CUA_DRIVER_CURSOR_THEME_DIR`. Installing is the Driver's own atomic copy
  * of the compiled artifact, so no authoring sidecar is needed at runtime.
  *
+ * `honoured` comes from the runtime compatibility check (reviewed release
+ * table or the probed CLI), never from a reported version string alone.
+ *
  * Returns the id to pass as `serve --cursor-theme`, or `null` to keep the
  * Driver's default cursor: the theme is cosmetic and must never block Computer
  * Use from starting.
  */
-export function prepareCuaCursorTheme(stateHome: string, version: string | null): string | null {
-  if (!cuaDriverHonoursCursorTheme(version)) return null;
+export function prepareCuaCursorTheme(stateHome: string, honoured: boolean): string | null {
+  if (!honoured) return null;
   try {
     const bytes = Buffer.from(CUA_CURSOR_THEME_ARTIFACT_BASE64, "base64");
     const digest = Crypto.createHash("sha256").update(bytes).digest("hex");

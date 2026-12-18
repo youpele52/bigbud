@@ -2,7 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({ app: { isPackaged: false } }));
 vi.mock("./cuaDriver.runtime", () => ({ resolveComputerUseRuntime: vi.fn() }));
-vi.mock("./cuaDriver.manifest", () => ({ validateCuaDriverRuntime: vi.fn() }));
+vi.mock("./cuaDriver.manifest", async () => {
+  const { CUA_DRIVER_POLICY_SHA256 } = await import("@bigbud/shared/cua-driver/policy");
+  return {
+    validateCuaDriverRuntime: vi.fn(),
+    cuaDriverPolicyDigest: () => CUA_DRIVER_POLICY_SHA256,
+  };
+});
 vi.mock("./cuaDriver.paths", () => ({ resolvePrivateStateHome: vi.fn(() => "/state") }));
 vi.mock("./cuaDriver.daemon", () => ({
   getCuaDriverDaemonStatus: vi.fn(),
@@ -24,6 +30,7 @@ beforeEach(() => {
     binaryPath: "/driver",
     policyPath: "/policy",
     version: "0.39.0",
+    verifiedVersion: null,
   });
   vi.mocked(validateCuaDriverRuntime).mockResolvedValue({
     schema_version: "1",
@@ -73,6 +80,7 @@ describe("compatible runtime status", () => {
         binaryPath: "/driver",
         policyPath: "/policy",
         version: null,
+        verifiedVersion: null,
       });
       await expect(getComputerUseRuntimeStatus("/base")).resolves.toMatchObject({
         ready: true,
@@ -118,5 +126,41 @@ describe("compatible runtime status", () => {
       repairRequired: false,
     });
     await expect(getComputerUseRuntimeStatus("/base")).resolves.toMatchObject({ ready: false });
+  });
+
+  it("reports the verified release's matched policy, not the install default", async () => {
+    const { cuaDriverReleaseProfile } = await import("@bigbud/shared/cua-driver/policyProfile");
+    const manifestModule = await import("./cuaDriver.manifest");
+    const v2 = cuaDriverReleaseProfile("0.76.3").policy;
+    vi.spyOn(manifestModule, "cuaDriverPolicyDigest").mockReturnValue(v2.sha256);
+    vi.mocked(resolveComputerUseRuntime).mockReturnValue({
+      source: "managed",
+      binaryPath: "/driver",
+      policyPath: "/policy",
+      version: "0.76.3",
+      verifiedVersion: "0.76.3",
+    });
+    vi.mocked(validateCuaDriverRuntime).mockResolvedValue({
+      schema_version: "1",
+      binary_version: "0.76.3",
+      binary_path: "/driver",
+      mcp_invocation: { command: "/driver", args: ["mcp"] },
+    });
+    await expect(getComputerUseRuntimeStatus("/base")).resolves.toMatchObject({
+      ready: true,
+      policyVersion: "2",
+      policySha256: v2.sha256,
+    });
+    vi.mocked(validateCuaDriverRuntime).mockResolvedValue({
+      schema_version: "1",
+      binary_version: "0.38.0",
+      binary_path: "/driver",
+      mcp_invocation: { command: "/driver", args: ["mcp"] },
+    });
+    await expect(getComputerUseRuntimeStatus("/base")).resolves.toMatchObject({
+      ready: false,
+      state: "incompatible",
+      message: "Computer Use runtime reports version 0.38.0, expected 0.76.3.",
+    });
   });
 });

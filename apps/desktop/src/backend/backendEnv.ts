@@ -1,6 +1,7 @@
 import { desktopMobileGatewayEnvironment } from "./mobileGatewayOwner";
 import { resolveDesktopSshOwnerBinary } from "./backendEnv.sshOwner";
 import { backendChildEnv } from "../logging/logging";
+import { CUA_DRIVER_RELEASE_PROFILE_KEY } from "@bigbud/shared/cua-driver/runtimeProfile";
 
 export function withBackendNodeOptions(
   env: NodeJS.ProcessEnv,
@@ -28,9 +29,13 @@ export function buildBackendChildEnvironment(input: {
   readonly isPackaged: boolean;
   readonly backendMaxOldSpaceMb: number | null;
 }): NodeJS.ProcessEnv {
+  // Only the desktop's verified runtime may name a Driver release profile: an inherited value
+  // would bind the server to a profile the running daemon was never verified against.
+  const inherited = backendChildEnv();
+  delete inherited[CUA_DRIVER_RELEASE_PROFILE_KEY];
   const environment = withBackendNodeOptions(
     {
-      ...backendChildEnv(),
+      ...inherited,
       ...(input.packagedBundledSkillsDir
         ? { BIGBUD_BUNDLED_SKILLS_DIR: input.packagedBundledSkillsDir }
         : {}),

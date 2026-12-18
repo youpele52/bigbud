@@ -7,7 +7,8 @@ import {
   CUA_DRIVER_POLICY_SHA256,
   CUA_DRIVER_POLICY_VERSION,
 } from "@bigbud/shared/cua-driver/policy";
-import { CUA_DRIVER_VERSION } from "@bigbud/shared/cua-driver/release";
+import { cuaDriverReleaseProfile } from "@bigbud/shared/cua-driver/policyProfile";
+import { CUA_DRIVER_VERSION, type CuaDriverKnownVersion } from "@bigbud/shared/cua-driver/release";
 
 vi.mock("electron", () => ({ app: { isPackaged: false } }));
 
@@ -29,12 +30,17 @@ function baseDir(): string {
 function generation(
   base: string,
   name: string,
-  options: { pointerVersion?: string; manifestVersion?: string; policySha256?: string } = {},
+  options: {
+    pointerVersion?: string;
+    manifestVersion?: string;
+    policySha256?: string;
+    policy?: { version: string; sha256: string; release: CuaDriverKnownVersion };
+  } = {},
 ) {
   const paths = resolveManagedVersionPaths(base, name);
   FS.mkdirSync(Path.dirname(paths.binaryPath), { recursive: true });
   FS.writeFileSync(paths.binaryPath, "binary");
-  writeManagedPolicy(paths.policyPath);
+  writeManagedPolicy(paths.policyPath, options.policy?.release);
   if (options.manifestVersion) {
     FS.writeFileSync(
       paths.installManifestPath,
@@ -47,8 +53,8 @@ function generation(
       versionPath: paths.rootDir,
       binaryPath: paths.binaryPath,
       policyPath: paths.policyPath,
-      policyVersion: CUA_DRIVER_POLICY_VERSION,
-      policySha256: options.policySha256 ?? CUA_DRIVER_POLICY_SHA256,
+      policyVersion: options.policy?.version ?? CUA_DRIVER_POLICY_VERSION,
+      policySha256: options.policySha256 ?? options.policy?.sha256 ?? CUA_DRIVER_POLICY_SHA256,
       ...(options.pointerVersion ? { runtimeVersion: options.pointerVersion } : {}),
     },
   };
@@ -138,6 +144,43 @@ describe("version-aware runtime selection", () => {
       policySha256: "0".repeat(64),
     });
     point(base, "activePath", active.pointer);
+    expect(resolveComputerUseRuntime(base).source).toBe("missing");
+  });
+
+  it("names a supported release only, keeping other recorded versions on policy v1", () => {
+    const base = baseDir();
+    point(base, "activePath", generation(base, "a", { pointerVersion: OTHER_VERSION }).pointer);
+    expect(resolveComputerUseRuntime(base)).toMatchObject({
+      version: OTHER_VERSION,
+      verifiedVersion: null,
+    });
+    point(base, "activePath", generation(base, "b", { pointerVersion: "0.38.0" }).pointer);
+    expect(resolveComputerUseRuntime(base).verifiedVersion).toBe("0.38.0");
+  });
+
+  it("selects a candidate generation only with the candidate policy pair", () => {
+    const v2 = cuaDriverReleaseProfile("0.76.3").policy;
+    const base = baseDir();
+    const candidate = generation(base, "c", {
+      pointerVersion: "0.76.3",
+      policy: { version: v2.version, sha256: v2.sha256, release: "0.76.3" },
+    });
+    point(base, "activePath", candidate.pointer);
+    expect(resolveComputerUseRuntime(base)).toMatchObject({
+      binaryPath: candidate.binaryPath,
+      verifiedVersion: "0.76.3",
+    });
+    // The legacy policy under a candidate pointer is never accepted, nor the reverse.
+    point(base, "activePath", generation(base, "d", { pointerVersion: "0.76.3" }).pointer);
+    expect(resolveComputerUseRuntime(base).source).toBe("missing");
+    point(
+      base,
+      "activePath",
+      generation(base, "e", {
+        pointerVersion: "0.38.0",
+        policy: { version: v2.version, sha256: v2.sha256, release: "0.76.3" },
+      }).pointer,
+    );
     expect(resolveComputerUseRuntime(base).source).toBe("missing");
   });
 });

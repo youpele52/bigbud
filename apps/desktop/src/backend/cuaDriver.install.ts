@@ -4,15 +4,11 @@ import * as Path from "node:path";
 
 import {
   CUA_DRIVER_VERSION,
-  cuaDriverReleaseUrl,
-  resolveCuaDriverReleaseArtifact,
-  type CuaDriverReleaseArtifact,
+  selectCuaDriverRelease,
+  type CuaDriverKnownVersion,
+  type CuaDriverReleaseSelection,
 } from "@bigbud/shared/cua-driver/release";
-import {
-  CUA_DRIVER_POLICY_SHA256,
-  CUA_DRIVER_POLICY_VERSION,
-  CUA_DRIVER_POLICY_YAML,
-} from "@bigbud/shared/cua-driver/policy";
+import { cuaDriverReleaseProfile } from "@bigbud/shared/cua-driver/policyProfile";
 import type {
   DesktopComputerUseInstallResult,
   DesktopComputerUseRuntimeStatus,
@@ -26,7 +22,7 @@ import {
 import { writeFileAtomically } from "./cuaDriver.atomicFile";
 import { readPointerRuntimeVersion } from "./cuaDriver.runtime";
 import { validateCuaDriverActivation } from "./cuaDriver.activation";
-import { validateCuaDriverRuntime } from "./cuaDriver.manifest";
+import { verifyCuaDriverRuntime } from "./cuaDriver.identity";
 import { runCommand } from "./cuaDriver.process";
 
 const INSTALL_COMMAND_TIMEOUT_MS = 5 * 60_000;
@@ -48,8 +44,12 @@ function writeJsonAtomically(filePath: string, value: unknown): void {
   writeFileAtomically(filePath, JSON.stringify(value));
 }
 
-export function writeManagedPolicy(policyPath: string): void {
-  writeFileAtomically(policyPath, CUA_DRIVER_POLICY_YAML, 0o600);
+/** Writes the release's own policy bytes; defaults to the pinned release (v1 for 0.38.0). */
+export function writeManagedPolicy(
+  policyPath: string,
+  version: CuaDriverKnownVersion = CUA_DRIVER_VERSION,
+): void {
+  writeFileAtomically(policyPath, cuaDriverReleaseProfile(version).policy.yaml, 0o600);
 }
 
 function readPointer(pointerPath: string): Record<string, unknown> | null {
@@ -102,7 +102,10 @@ export function cleanupUnreferencedVersions(baseDir: string): void {
   }
 }
 
-function resolveManagedArtifact(): CuaDriverReleaseArtifact {
+/** Production installs only the static pin; tests pass another known version. */
+export function resolveManagedRelease(
+  version: CuaDriverKnownVersion = CUA_DRIVER_VERSION,
+): CuaDriverReleaseSelection {
   if (
     process.platform !== "darwin" &&
     process.platform !== "linux" &&
@@ -113,7 +116,7 @@ function resolveManagedArtifact(): CuaDriverReleaseArtifact {
   if (process.arch !== "arm64" && process.arch !== "x64") {
     throw new Error(`Unsupported Computer Use runtime architecture '${process.arch}'.`);
   }
-  return resolveCuaDriverReleaseArtifact(process.platform, process.arch);
+  return selectCuaDriverRelease(version, process.platform, process.arch);
 }
 
 function verifySha256(filePath: string, expected: string): void {
@@ -183,14 +186,15 @@ export function activeRuntimePointer(
     ReturnType<typeof resolveManagedVersionPaths>,
     "rootDir" | "binaryPath" | "policyPath"
   >,
+  runtimeVersion: CuaDriverKnownVersion = CUA_DRIVER_VERSION,
 ) {
   return {
     versionPath: versionPaths.rootDir,
     binaryPath: versionPaths.binaryPath,
     policyPath: versionPaths.policyPath,
-    policyVersion: CUA_DRIVER_POLICY_VERSION,
-    policySha256: CUA_DRIVER_POLICY_SHA256,
-    runtimeVersion: CUA_DRIVER_VERSION,
+    policyVersion: cuaDriverReleaseProfile(runtimeVersion).policy.version,
+    policySha256: cuaDriverReleaseProfile(runtimeVersion).policy.sha256,
+    runtimeVersion,
   };
 }
 
@@ -200,8 +204,13 @@ async function installManagedComputerUseRuntimeExclusive(input: {
   readonly hostBundleId: string;
 }): Promise<DesktopComputerUseInstallResult> {
   const managedPaths = resolveManagedPaths(input.baseDir);
-  const versionPaths = resolveManagedVersionPaths(input.baseDir, Crypto.randomUUID());
-  const artifact = resolveManagedArtifact();
+  const release = resolveManagedRelease();
+  const { artifact } = release;
+  const versionPaths = resolveManagedVersionPaths(
+    input.baseDir,
+    Crypto.randomUUID(),
+    release.version,
+  );
   const archivePath = Path.join(managedPaths.downloadDir, artifact.archiveName);
   const extractDir = Path.join(managedPaths.downloadDir, "extract");
   const stateHome = resolvePrivateStateHome(input.baseDir);
@@ -209,7 +218,7 @@ async function installManagedComputerUseRuntimeExclusive(input: {
   cleanupUnreferencedVersions(input.baseDir);
 
   try {
-    await downloadArtifact(cuaDriverReleaseUrl(artifact), archivePath);
+    await downloadArtifact(release.url, archivePath);
     verifySha256(archivePath, artifact.sha256);
     await extractArtifact(archivePath, extractDir);
     const binarySourcePath = Path.join(extractDir, ...artifact.binaryPath);
@@ -217,15 +226,15 @@ async function installManagedComputerUseRuntimeExclusive(input: {
       throw new Error(`Expected Computer Use runtime binary at ${binarySourcePath}.`);
     }
     installManagedBinary(binarySourcePath, versionPaths.binaryPath);
-    writeManagedPolicy(versionPaths.policyPath);
+    writeManagedPolicy(versionPaths.policyPath, release.version);
     writeJsonAtomically(versionPaths.installManifestPath, {
       schemaVersion: "1",
-      runtimeVersion: CUA_DRIVER_VERSION,
+      runtimeVersion: release.version,
       artifactSha256: artifact.sha256,
       binaryPath: versionPaths.binaryPath,
       policyPath: versionPaths.policyPath,
-      policyVersion: CUA_DRIVER_POLICY_VERSION,
-      policySha256: CUA_DRIVER_POLICY_SHA256,
+      policyVersion: cuaDriverReleaseProfile(release.version).policy.version,
+      policySha256: cuaDriverReleaseProfile(release.version).policy.sha256,
     });
     if (artifact.appPath) {
       const appSourcePath = Path.join(extractDir, ...artifact.appPath);
@@ -237,19 +246,28 @@ async function installManagedComputerUseRuntimeExclusive(input: {
         });
       }
     }
-    await validateCuaDriverRuntime(versionPaths.binaryPath, versionPaths.policyPath, stateHome);
+    await verifyCuaDriverRuntime({
+      binaryPath: versionPaths.binaryPath,
+      policyPath: versionPaths.policyPath,
+      expectedVersion: release.version,
+      stateHome,
+    });
     await validateCuaDriverActivation({
       binaryPath: versionPaths.binaryPath,
       policyPath: versionPaths.policyPath,
       hostBundleId: input.hostBundleId,
+      version: release.version,
     });
     const retainedPrevious = retainedPreviousPointer({
       active: readPointer(managedPaths.activePath),
       previous: readPointer(managedPaths.previousPath),
-      installingVersion: CUA_DRIVER_VERSION,
+      installingVersion: release.version,
     });
     if (retainedPrevious) writeJsonAtomically(managedPaths.previousPath, retainedPrevious);
-    writeJsonAtomically(managedPaths.activePath, activeRuntimePointer(versionPaths));
+    writeJsonAtomically(
+      managedPaths.activePath,
+      activeRuntimePointer(versionPaths, release.version),
+    );
     cleanupUnreferencedVersions(input.baseDir);
   } catch (error) {
     FS.rmSync(versionPaths.rootDir, { recursive: true, force: true });

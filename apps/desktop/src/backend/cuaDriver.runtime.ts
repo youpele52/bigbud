@@ -7,7 +7,11 @@ import {
   CUA_DRIVER_POLICY_VERSION,
   CUA_DRIVER_POLICY_YAML,
 } from "@bigbud/shared/cua-driver/policy";
-import { CUA_DRIVER_VERSION } from "@bigbud/shared/cua-driver/release";
+import {
+  cuaDriverReleaseProfile,
+  findCuaDriverReleaseProfile,
+} from "@bigbud/shared/cua-driver/policyProfile";
+import { CUA_DRIVER_VERSION, type CuaDriverKnownVersion } from "@bigbud/shared/cua-driver/release";
 import type { DesktopComputerUseRuntimeSource } from "@bigbud/contracts";
 
 import { writeFileAtomically } from "./cuaDriver.atomicFile";
@@ -57,7 +61,7 @@ function resolveBundledPolicyPath(): string | null {
     "bigbud.yaml",
   );
   try {
-    validateCuaDriverPolicy(policyPath);
+    validateCuaDriverPolicy(policyPath, cuaDriverReleaseProfile(CUA_DRIVER_VERSION).policy.sha256);
     return policyPath;
   } catch {
     return null;
@@ -81,6 +85,12 @@ export interface ResolvedComputerUseRuntime {
   readonly policyPath: string | null;
   /** Known Driver version (bundled, or recorded by the installer); `null` when unknown. */
   readonly version: string | null;
+  /**
+   * The supported release that install metadata names (the bundled pin or a managed pointer),
+   * which selects the release profile. `null` keeps the runtime on the strict policy v1 path,
+   * including a recorded version bigbud has no profile for.
+   */
+  readonly verifiedVersion: CuaDriverKnownVersion | null;
 }
 
 /**
@@ -102,28 +112,36 @@ export function readPointerRuntimeVersion(pointer: Record<string, unknown>): str
 }
 
 /**
- * Select by installation integrity, not release number. Manifest and live MCP
- * compatibility are checked before the selected runtime becomes ready.
+ * Select by installation integrity, not release number. The pointer's policy
+ * must be the exact pair its supported release allows; an unrecorded or
+ * unsupported release keeps policy v1, never a wider one. Manifest and live
+ * MCP compatibility are checked before the runtime becomes ready.
  */
 function readActivatedRuntime(pointerPath: string): ResolvedComputerUseRuntime | null {
   try {
     const active = JSON.parse(FS.readFileSync(pointerPath, "utf8")) as Record<string, unknown>;
     const runtimeVersion = readPointerRuntimeVersion(active);
+    const release = runtimeVersion === null ? null : findCuaDriverReleaseProfile(runtimeVersion);
+    const policy = release?.policy ?? {
+      version: CUA_DRIVER_POLICY_VERSION,
+      sha256: CUA_DRIVER_POLICY_SHA256,
+    };
     if (
       typeof active.binaryPath !== "string" ||
       typeof active.policyPath !== "string" ||
-      active.policyVersion !== CUA_DRIVER_POLICY_VERSION ||
-      active.policySha256 !== CUA_DRIVER_POLICY_SHA256 ||
+      active.policyVersion !== policy.version ||
+      active.policySha256 !== policy.sha256 ||
       !FS.existsSync(active.binaryPath)
     ) {
       return null;
     }
-    validateCuaDriverPolicy(active.policyPath);
+    validateCuaDriverPolicy(active.policyPath, policy.sha256);
     return {
       source: "managed",
       binaryPath: active.binaryPath,
       policyPath: active.policyPath,
       version: runtimeVersion,
+      verifiedVersion: release?.version ?? null,
     };
   } catch {
     return null;
@@ -183,6 +201,7 @@ export function resolveComputerUseRuntime(baseDir: string): ResolvedComputerUseR
       binaryPath: bundledBinaryPath,
       policyPath: bundledPolicyPath,
       version: CUA_DRIVER_VERSION,
+      verifiedVersion: CUA_DRIVER_VERSION,
     };
   }
 
@@ -197,6 +216,7 @@ export function resolveComputerUseRuntime(baseDir: string): ResolvedComputerUseR
       binaryPath: managedPaths.legacyBinaryPath,
       policyPath: ensureCanonicalPolicy(managedPaths.policyPath),
       version: null,
+      verifiedVersion: null,
     };
   }
 
@@ -207,8 +227,15 @@ export function resolveComputerUseRuntime(baseDir: string): ResolvedComputerUseR
       binaryPath: systemBinaryPath,
       policyPath: ensureCanonicalPolicy(managedPaths.policyPath),
       version: null,
+      verifiedVersion: null,
     };
   }
 
-  return { source: "missing", binaryPath: null, policyPath: null, version: null };
+  return {
+    source: "missing",
+    binaryPath: null,
+    policyPath: null,
+    version: null,
+    verifiedVersion: null,
+  };
 }
