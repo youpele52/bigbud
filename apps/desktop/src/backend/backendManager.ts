@@ -47,6 +47,7 @@ import {
 import { resolveBackendStartWhenAllowed } from "./backendStartGuard";
 import { attachBackendChildLifecycle } from "./backendManager.child";
 import { attachCleanupChannelToBackend } from "./backendCleanupChannel.child";
+import * as CuaRecovery from "./backendManager.cuaRecovery";
 import { captureBackendStderr, logBackendOutputPipeErrors } from "./backendManager.output";
 import { createBackendManagerLoggers } from "./backendManager.logs";
 import {
@@ -207,9 +208,10 @@ export async function startBackend(): Promise<void> {
           backendMaxOldSpaceMb: _deps.backendMaxOldSpaceMb,
         }),
       }),
-      stdio: captureBackendLogs
-        ? ["ignore", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe", "ipc"]
-        : ["ignore", "inherit", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe", "pipe", "ipc"],
+      stdio: CuaRecovery.backendStdio(
+        captureBackendLogs,
+        CuaRecovery.wantsCuaRecoveryChannel(computerUseRuntimeEnv),
+      ),
     });
   } catch (error) {
     clearTransferGrantKey();
@@ -231,6 +233,7 @@ export async function startBackend(): Promise<void> {
     `generation=${startupGeneration} pid=${child.pid ?? "unknown"} launcher=${backendLauncherPath} entry=${backendEntry}`,
   );
   attachCleanupChannelToBackend(child);
+  const cuaRecoveryFd = CuaRecovery.attachCuaRecoveryChannelToBackend(child);
   const cleanupStream = (child.stdio as ReadonlyArray<unknown>)[8];
   logBackendOutputPipeErrors(child, startupGeneration, logBackendLifecycle, swallowPipeError);
   const statusStream = child.stdio[4];
@@ -280,6 +283,7 @@ export async function startBackend(): Promise<void> {
         startReason: consumeBackendStartReason(),
         lifecycleHintFd: hintStream ? BACKEND_LIFECYCLE_HINT_STDIO_INDEX : null,
         cleanupFd: cleanupStream ? 8 : null,
+        cuaRecoveryFd,
         ownershipHandoff: process.platform === "darwin" || process.platform === "linux",
       }),
     );

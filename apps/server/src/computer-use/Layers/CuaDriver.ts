@@ -1,22 +1,8 @@
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-
 import { Effect, Layer, Semaphore } from "effect";
-import { makeCuaDriverChildEnvironment } from "@bigbud/shared/cua-driver/childEnvironment";
-import {
-  cuaDriverEmbeddedEnvironment,
-  cuaDriverMcpArguments,
-} from "@bigbud/shared/cua-driver/invocation";
 import {
   CUA_DRIVER_RETIRED_MESSAGE,
-  assertCuaDriverLaunchEnvironment,
   cuaDriverRetiresOnLoss,
-  cuaDriverRuntimeProfileFromEnvironment,
-  type CuaDriverRuntimeProfile,
 } from "@bigbud/shared/cua-driver/runtimeProfile";
-import {
-  validateCuaDriverMcpProtocol,
-  validateCuaDriverMcpTools,
-} from "@bigbud/shared/cua-driver/mcpCompatibility";
 
 import {
   CuaDriver,
@@ -24,23 +10,32 @@ import {
   type CuaDriverCallResult,
   type CuaDriverShape,
 } from "../Services/CuaDriver.ts";
-import { parseAvailableTools, toCallResult } from "./CuaDriver.results.ts";
-import { requestResponse, stderrTails, writeMessage } from "./CuaDriver.framing.ts";
+import { toCallResult } from "./CuaDriver.results.ts";
+import { requestResponse } from "./CuaDriver.framing.ts";
 import { makeCuaDriverCallQueue } from "./CuaDriver.queue.ts";
 import { resetCuaDriverDaemon } from "./CuaDriver.reset.ts";
 import {
   COMPUTER_USE_STOPPED_BY_USER_MESSAGE,
   ComputerUseAdmission,
 } from "../computerUseAdmission.ts";
+import { formatCuaDriverHealthReport, type CuaDriverSession } from "./CuaDriver.runtime.ts";
 import {
-  formatCuaDriverHealthReport,
-  requireCuaDriverEmbeddedHostBundleId,
-  type CuaDriverSession,
-} from "./CuaDriver.runtime.ts";
+  createSession,
+  createSessionFor,
+  isSessionAlive,
+  launchCuaDriverSocketPath,
+  readRuntimeProfile,
+  resolveCuaDriverCommand,
+  settleSessionWithin,
+  stopChild,
+} from "./CuaDriver.session.ts";
+import {
+  CUA_DRIVER_RECOVERING_MESSAGE,
+  desktopCuaRecovery,
+  type CuaRecoveryAccess,
+} from "./CuaDriver.recovery.ts";
+import type { CuaRecoveryHandler } from "./CuaDriver.recoveryLink.ts";
 
-const JSONRPC_VERSION = "2.0";
-const MCP_PROTOCOL_VERSION = "2025-06-18";
-const CUA_DRIVER_STDERR_TAIL_BYTES = 4 * 1024;
 const MUTATING_TOOLS = new Set([
   "launch_app",
   "bring_to_front",
@@ -51,10 +46,8 @@ const MUTATING_TOOLS = new Set([
   "press_key",
   "hotkey",
 ]);
-
-function resolveCuaDriverCommand(): string {
-  return process.env.BIGBUD_CUA_DRIVER_PATH?.trim() || "cua-driver";
-}
+/** Longer than the desktop's whole hand-off budget, so its own failure is reported first. */
+const CUA_RECOVERY_WAIT_MS = 25_000;
 
 function toDriverError(cause: unknown, fallback: string): CuaDriverError {
   if (cause instanceof CuaDriverError) {
@@ -64,113 +57,6 @@ function toDriverError(cause: unknown, fallback: string): CuaDriverError {
     return new CuaDriverError({ message: cause.message, cause });
   }
   return new CuaDriverError({ message: fallback, cause });
-}
-
-function stopChild(child: ChildProcessWithoutNullStreams): void {
-  if (child.exitCode !== null || child.signalCode !== null) {
-    return;
-  }
-  child.removeAllListeners();
-  child.stdin.removeAllListeners();
-  child.stdout.removeAllListeners();
-  child.stderr.removeAllListeners();
-  child.kill("SIGTERM");
-}
-
-function cuaDriverSocketPath(): string | undefined {
-  return process.env.BIGBUD_CUA_ENDPOINT?.trim() ?? process.env.BIGBUD_CUA_DRIVER_SOCKET?.trim();
-}
-
-/**
- * The profile the desktop selected from verified runtime identity. An unrecognised value, or a
- * desktop-managed launch without a verified daemon, leaves computer use unavailable (no tools
- * allowed, every call fails before any spawn) rather than guessing or using PATH.
- */
-function readRuntimeProfile():
-  | { readonly profile: CuaDriverRuntimeProfile; readonly error: null }
-  | { readonly profile: null; readonly error: string } {
-  try {
-    assertCuaDriverLaunchEnvironment(process.env);
-    return { profile: cuaDriverRuntimeProfileFromEnvironment(process.env), error: null };
-  } catch (error) {
-    return { profile: null, error: error instanceof Error ? error.message : String(error) };
-  }
-}
-
-async function createSession(profile: CuaDriverRuntimeProfile): Promise<CuaDriverSession> {
-  const socketPath = cuaDriverSocketPath();
-  const hostBundleId = socketPath ? requireCuaDriverEmbeddedHostBundleId(process.env) : undefined;
-  const child = spawn(
-    resolveCuaDriverCommand(),
-    socketPath ? [...cuaDriverMcpArguments(socketPath, hostBundleId!)] : ["mcp"],
-    {
-      env: makeCuaDriverChildEnvironment(
-        process.env,
-        socketPath ? cuaDriverEmbeddedEnvironment(socketPath, hostBundleId!) : {},
-      ),
-      stdio: ["pipe", "pipe", "pipe"],
-      shell: false,
-    },
-  );
-  stderrTails.set(child, "");
-  child.stderr.on("data", (chunk: Buffer | string) => {
-    stderrTails.set(
-      child,
-      `${stderrTails.get(child) ?? ""}${chunk.toString()}`.slice(-CUA_DRIVER_STDERR_TAIL_BYTES),
-    );
-  });
-  try {
-    const initialized = await requestResponse(child, 1, "initialize", {
-      protocolVersion: MCP_PROTOCOL_VERSION,
-      capabilities: {},
-      clientInfo: { name: "bigbud", version: "1.0.0" },
-    });
-    if (profile.strictMcp) validateCuaDriverMcpProtocol(initialized);
-    await writeMessage(child, {
-      jsonrpc: JSONRPC_VERSION,
-      method: "notifications/initialized",
-    });
-    const tools = await requestResponse(child, 2, "tools/list");
-    if (profile.strictMcp) {
-      validateCuaDriverMcpTools(tools, {
-        requiredTools: profile.policy.requiredTools,
-        exclusive: profile.exclusiveMcp,
-      });
-    }
-    const availableTools = parseAvailableTools(tools);
-    const missingTools = profile.policy.requiredTools.filter((name) => !availableTools.has(name));
-    if (missingTools.length > 0) {
-      throw new Error(`cua-driver is missing required tools: ${missingTools.join(", ")}.`);
-    }
-    return { child, availableTools, nextId: 3 };
-  } catch (error) {
-    stopChild(child);
-    throw error;
-  }
-}
-
-function isSessionAlive(session: CuaDriverSession | null): session is CuaDriverSession {
-  return session !== null && session.child.exitCode === null && session.child.signalCode === null;
-}
-
-/** A session created for halted work is never used: its child is stopped once it exists. */
-async function createSessionFor(
-  profile: CuaDriverRuntimeProfile,
-  calls: ReturnType<typeof makeCuaDriverCallQueue>,
-  isCurrent: () => boolean,
-): Promise<CuaDriverSession> {
-  const pending = createSession(profile);
-  try {
-    const created = await calls.abortable(pending);
-    if (!isCurrent()) throw new Error(COMPUTER_USE_STOPPED_BY_USER_MESSAGE);
-    return created;
-  } catch (error) {
-    void pending.then(
-      (created) => stopChild(created.child),
-      () => undefined,
-    );
-    throw error;
-  }
 }
 
 const STOP_RESET_FAILED_MESSAGE =
@@ -185,36 +71,52 @@ const requireCurrentAdmission = Effect.gen(function* () {
   return admission;
 });
 
-export function makeCuaDriver(): CuaDriverShape {
+export function makeCuaDriver(
+  options: { readonly recovery?: CuaRecoveryAccess } = {},
+): CuaDriverShape {
+  const recovery = options.recovery ?? desktopCuaRecovery;
   let session: CuaDriverSession | null = null;
   let unavailableReason: string | null = null;
   let daemonReset: Promise<void> | null = null;
   let stopInFlight: Promise<void> | null = null;
+  /** Replacement endpoint the recovery channel validated and Electron activated. */
+  let endpointOverride: string | null = null;
+  /** Operation epoch: bumped on every retirement and generation switch. */
+  let epoch = 0;
   const calls = makeCuaDriverCallQueue();
   const operationSemaphore = Effect.runSync(Semaphore.make(1));
+  const cuaDriverSocketPath = () => endpointOverride ?? launchCuaDriverSocketPath();
 
   async function callToolViaSession(
     name: string,
     args: Record<string, unknown>,
     isCurrent: () => boolean,
   ): Promise<CuaDriverCallResult> {
+    const startedEpoch = epoch;
     const runtimeProfile = readRuntimeProfile();
     if (runtimeProfile.error !== null) throw new Error(runtimeProfile.error);
     if (unavailableReason) throw new Error(unavailableReason);
+    const current = () => isCurrent() && epoch === startedEpoch;
     if (!isSessionAlive(session)) {
-      session = await createSessionFor(runtimeProfile.profile, calls, isCurrent);
+      session = await createSessionFor(
+        runtimeProfile.profile,
+        cuaDriverSocketPath(),
+        calls,
+        current,
+      );
     }
     if (!session.availableTools.has(name)) {
       throw new Error(`cua-driver did not advertise tool '${name}'.`);
     }
     if (!isCurrent()) throw new Error(COMPUTER_USE_STOPPED_BY_USER_MESSAGE);
+    if (!current()) throw new Error(unavailableReason ?? CUA_DRIVER_RECOVERING_MESSAGE);
     const id = session.nextId;
     session.nextId += 1;
+    let result: unknown;
     try {
-      const result = await calls.abortable(
+      result = await calls.abortable(
         requestResponse(session.child, id, "tools/call", { name, arguments: args }),
       );
-      return toCallResult(result);
     } catch (error) {
       if (isSessionAlive(session)) {
         stopChild(session.child);
@@ -229,9 +131,11 @@ export function makeCuaDriver(): CuaDriverShape {
       }
       throw error;
     }
+    // A reply that settles after its generation retired is never reported as current work.
+    if (epoch !== startedEpoch) throw new Error(unavailableReason ?? CUA_DRIVER_RECOVERING_MESSAGE);
+    return toCallResult(result);
   }
 
-  /** Under a candidate release the stopped daemon is retired, so later calls fail at once. */
   function retiresOnLoss(): boolean {
     const { profile } = readRuntimeProfile();
     return profile !== null && cuaDriverRetiresOnLoss(profile);
@@ -240,6 +144,81 @@ export function makeCuaDriver(): CuaDriverShape {
   function resetProxy(): void {
     if (isSessionAlive(session)) stopChild(session.child);
     session = null;
+  }
+
+  /**
+   * Driven by the private recovery channel. Retirement rejects old work (a Stop already halted
+   * its own), a replacement is verified on a throwaway proxy outside the action queue, and new
+   * work is admitted only after Electron activates the acknowledged incarnation.
+   */
+  /** Retirements Electron announced; a failed reset never undoes one it did not cause. */
+  let retirements = 0;
+  const recoveryHandler: CuaRecoveryHandler = {
+    retired: () => {
+      retirements += 1;
+      epoch += 1;
+      if (!stopInFlight) calls.halt(new Error(CUA_DRIVER_RECOVERING_MESSAGE));
+      resetProxy();
+      unavailableReason = CUA_DRIVER_RECOVERING_MESSAGE;
+    },
+    verify: async (endpoint, timeoutMs) => {
+      const { profile } = readRuntimeProfile();
+      if (!profile || !cuaDriverRetiresOnLoss(profile))
+        throw new Error("Computer Use recovery is not available for this driver release.");
+      const verified = await settleSessionWithin(createSession(profile, endpoint), timeoutMs);
+      stopChild(verified.child);
+    },
+    activated: (endpoint) => {
+      endpointOverride = endpoint;
+      epoch += 1;
+      resetProxy();
+      unavailableReason = null;
+    },
+    failed: () => {
+      epoch += 1;
+      resetProxy();
+      unavailableReason = CUA_DRIVER_RETIRED_MESSAGE;
+    },
+  };
+  recovery.setHandler(recoveryHandler);
+
+  /**
+   * Stops the daemon at `socketPath`. A reviewed release waits for its same-endpoint restart.
+   * A candidate release is retired: with the private channel the replacement is awaited (bounded)
+   * and admitted only after activation; without it, or if the hand-off fails, later calls fail
+   * with the retired message until a clean restart.
+   */
+  async function stopDaemonAndRecover(socketPath: string, reason: string): Promise<void> {
+    const retiring = retiresOnLoss();
+    const handOff = retiring && recovery.isAttached();
+    const after = recovery.activeIncarnation();
+    const previousReason = unavailableReason;
+    const retirementsBefore = retirements;
+    if (handOff) {
+      epoch += 1;
+      unavailableReason = CUA_DRIVER_RECOVERING_MESSAGE;
+    }
+    try {
+      await resetCuaDriverDaemon({
+        command: resolveCuaDriverCommand(),
+        socketPath,
+        reason,
+        awaitRestart: !retiring,
+      });
+    } catch (error) {
+      // Keep a retirement Electron announced meanwhile: the old daemon is gone either way.
+      if (
+        handOff &&
+        retirements === retirementsBefore &&
+        unavailableReason === CUA_DRIVER_RECOVERING_MESSAGE
+      )
+        unavailableReason = previousReason;
+      throw error;
+    }
+    if (!retiring) unavailableReason = null;
+    else if (!handOff) unavailableReason = CUA_DRIVER_RETIRED_MESSAGE;
+    else if (!(await recovery.waitForActivation(after, CUA_RECOVERY_WAIT_MS)))
+      unavailableReason = CUA_DRIVER_RETIRED_MESSAGE;
   }
 
   /** Concurrent resets (an interrupted tool and a user Stop) share one daemon restart. */
@@ -253,21 +232,13 @@ export function makeCuaDriver(): CuaDriverShape {
   /**
    * A Stop has already halted all input, so a daemon that does not come back in time must not
    * block later work: unlike an uncertain action, it leaves `unavailableReason` alone, and calls
-   * work again as soon as the desktop supervisor has the daemon back. A candidate release's
-   * daemon is never brought back, so later calls fail at once until a clean restart.
+   * work again as soon as the desktop supervisor has the daemon back.
    */
   function resetDaemonAfterStop(socketPath: string, reason: string): Promise<void> {
     daemonReset ??= (async () => {
       resetProxy();
-      const retiring = retiresOnLoss();
       try {
-        await resetCuaDriverDaemon({
-          command: resolveCuaDriverCommand(),
-          socketPath,
-          reason,
-          awaitRestart: !retiring,
-        });
-        unavailableReason = retiring ? CUA_DRIVER_RETIRED_MESSAGE : null;
+        await stopDaemonAndRecover(socketPath, reason);
       } catch (cause) {
         throw new Error(STOP_RESET_FAILED_MESSAGE, { cause });
       }
@@ -284,15 +255,8 @@ export function makeCuaDriver(): CuaDriverShape {
       unavailableReason = `Computer Use is unavailable after an uncertain action: ${reason}`;
       throw new Error(unavailableReason);
     }
-    const retiring = retiresOnLoss();
     try {
-      await resetCuaDriverDaemon({
-        command: resolveCuaDriverCommand(),
-        socketPath,
-        reason,
-        awaitRestart: !retiring,
-      });
-      unavailableReason = retiring ? CUA_DRIVER_RETIRED_MESSAGE : null;
+      await stopDaemonAndRecover(socketPath, reason);
     } catch (error) {
       unavailableReason = error instanceof Error ? error.message : String(error);
       throw error;
@@ -375,6 +339,7 @@ export function makeCuaDriver(): CuaDriverShape {
           catch: (cause) => toDriverError(cause, "Failed to read cua-driver health."),
         }),
       ),
+    generation: () => epoch,
     withExclusiveAccess: (effect) => operationSemaphore.withPermit(effect),
     resetProxy: Effect.sync(resetProxy),
     resetAfterUncertainAction,

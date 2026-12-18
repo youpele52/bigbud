@@ -104,6 +104,7 @@ import { RemoteTerminalAvailabilityLive } from "./remote-backend/terminalAvailab
 import { PtyAdapterLive } from "./server.pty.ts";
 import { TerminalActivityLive } from "./terminal/Layers/TerminalActivity.ts";
 import { DesktopVoiceCleanupChannelLive } from "./voice/cleanupChannel.ts";
+import { DesktopCuaRecoveryChannelLive } from "./computer-use/Layers/CuaDriver.recovery.ts";
 
 const configuredRemoteAgentLayers = makeConfiguredRemoteAgentLayers();
 const RemoteAgentLayerLive = configuredRemoteAgentLayers.services;
@@ -279,6 +280,7 @@ function localServerLayer(config: ServerConfigShape) {
     ThreadToolModelSourcesLive,
     RemoteAgentLocalControlLive,
     DesktopVoiceCleanupChannelLive,
+    DesktopCuaRecoveryChannelLive,
     MaintenanceLive.pipe(Layer.provide(RemoteBackendDeploymentLive)),
   );
 

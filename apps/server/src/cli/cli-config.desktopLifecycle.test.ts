@@ -69,4 +69,23 @@ it.layer(NodeServices.layer)("desktop bootstrap envelope lifecycle fields", (it)
       assert.isUndefined(oldDesktop.desktopLifecycleHintFd);
     }),
   );
+
+  it.effect("propagates the Cua recovery descriptor only when the desktop announces fd 10", () =>
+    Effect.gen(function* () {
+      const announced = yield* resolveWithEnvelope({ cuaRecoveryFd: 10 });
+      assert.strictEqual(announced.desktopCuaRecoveryFd, 10);
+      const silent = yield* resolveWithEnvelope({});
+      assert.isUndefined(silent.desktopCuaRecoveryFd);
+      const otherFd = yield* Effect.exit(resolveWithEnvelope({ cuaRecoveryFd: 8 }));
+      assert.strictEqual(otherFd._tag, "Failure");
+    }),
+  );
+
+  it.effect("rejects the Cua recovery descriptor outside desktop mode", () =>
+    Effect.gen(function* () {
+      const web = yield* Effect.exit(resolveWithEnvelope({ mode: "web", cuaRecoveryFd: 10 }));
+      assert.strictEqual(web._tag, "Failure");
+      assert.include(String(web), "Private Cua recovery descriptor is desktop-only.");
+    }),
+  );
 });

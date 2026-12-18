@@ -61,6 +61,7 @@ const BootstrapEnvelopeSchema = Schema.Struct({
   startReason: Schema.optional(DesktopBackendStartReason),
   lifecycleHintFd: Schema.optional(DesktopLifecycleHintFd),
   cleanupFd: Schema.optional(Schema.Literal(8)),
+  cuaRecoveryFd: Schema.optional(Schema.Literal(10)),
   ownershipHandoff: Schema.optional(Schema.Boolean),
   transferGrantKey: Schema.optional(Schema.String.check(Schema.isPattern(/^[0-9a-f]{64}$/))),
 });
@@ -128,6 +129,9 @@ export const resolveServerConfig = (
     const cleanupFd = Option.getOrUndefined(bootstrapEnvelope)?.cleanupFd;
     if (cleanupFd !== undefined && mode !== "desktop")
       return yield* Effect.fail(new Error("Private cleanup descriptor is desktop-only."));
+    const cuaRecoveryFd = Option.getOrUndefined(bootstrapEnvelope)?.cuaRecoveryFd;
+    if (cuaRecoveryFd !== undefined && mode !== "desktop")
+      return yield* Effect.fail(new Error("Private Cua recovery descriptor is desktop-only."));
 
     const authToken = Option.getOrUndefined(
       resolveOptionPrecedence(
@@ -337,5 +341,6 @@ export const resolveServerConfig = (
       logWebSocketEvents,
       ...desktopLifecycleFields(Option.getOrUndefined(bootstrapEnvelope), mode),
       ...(cleanupFd === undefined ? {} : { desktopCleanupFd: cleanupFd }),
+      ...(cuaRecoveryFd === undefined ? {} : { desktopCuaRecoveryFd: cuaRecoveryFd }),
     } satisfies ServerConfigShape;
   });

@@ -86,6 +86,8 @@ export interface ServerConfigShape extends ServerDerivedPaths {
   readonly desktopOwnershipHandoff?: boolean;
   /** Private inherited stdio channel to the locally owned Electron main process. */
   readonly desktopCleanupFd?: number;
+  /** Private inherited Cua recovery pipe to Electron main; desktop-only, never passed on. */
+  readonly desktopCuaRecoveryFd?: number;
   /** Fresh desktop-main HMAC key delivered only through the fd-3 bootstrap envelope. */
   readonly transferGrantKey?: string;
   /** Evidence captured before startup creates any directories; absence is uncertainty. */

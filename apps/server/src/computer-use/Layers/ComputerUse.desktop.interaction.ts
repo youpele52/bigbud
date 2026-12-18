@@ -14,11 +14,23 @@ import { toError } from "./ComputerUse.desktop.results.ts";
 const TARGET_TTL_MS = 30 * 60_000;
 const MAX_TARGETS = 256;
 
-/** Bounded per-service targets; eviction never permits a mutation to adopt another window. */
-export function createDesktopTargets() {
+/**
+ * Bounded per-service targets; eviction never permits a mutation to adopt another window. With
+ * `generation` (the driver's operation epoch), a retired or replaced daemon generation drops
+ * every retained target before the next read or write.
+ */
+export function createDesktopTargets(generation?: () => number) {
   const entries = new Map<ThreadId, { window: WindowRef; touchedAt: number }>();
+  let seenGeneration = generation?.() ?? 0;
+  const dropStale = () => {
+    const current = generation?.() ?? 0;
+    if (current === seenGeneration) return;
+    seenGeneration = current;
+    entries.clear();
+  };
   return {
     get(threadId: ThreadId): WindowRef | undefined {
+      dropStale();
       const entry = entries.get(threadId);
       if (!entry) return undefined;
       if (Date.now() - entry.touchedAt > TARGET_TTL_MS) {
@@ -28,6 +40,7 @@ export function createDesktopTargets() {
       return entry.window;
     },
     set(threadId: ThreadId, window: WindowRef): void {
+      dropStale();
       entries.delete(threadId);
       if (entries.size >= MAX_TARGETS) entries.delete(entries.keys().next().value!);
       entries.set(threadId, { window, touchedAt: Date.now() });

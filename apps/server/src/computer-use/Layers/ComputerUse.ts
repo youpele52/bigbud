@@ -33,7 +33,7 @@ export const ComputerUseLive = Layer.effect(
     const { openBrowser } = yield* Open;
     const sql = yield* SqlClient.SqlClient;
     const settingsService = yield* ServerSettingsService;
-    const targets = createDesktopTargets();
+    const targets = createDesktopTargets(cuaDriver.generation);
     const activeThreadActions = new Map<string, number>();
 
     const beginAction = (threadId: string) =>

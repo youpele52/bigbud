@@ -18,6 +18,12 @@ export interface DaemonState {
   readonly retireOnLoss: boolean;
   /** Set once a retiring daemon exited unexpectedly; only a clean restart clears it. */
   retired: boolean;
+  /**
+   * The backend may use this daemon's endpoint: a validated initial start or a replacement the
+   * server acknowledged and Electron activated. Only an activated retiring daemon is recovered
+   * through the private channel; a replacement that is still being validated never is.
+   */
+  activated: boolean;
   child: ChildProcess.ChildProcess | null;
   restartAttempt: number;
   restartTimer: ReturnType<typeof setTimeout> | null;
@@ -35,9 +41,32 @@ export interface CuaDriverDaemonStatus {
   readonly lastError: string | null;
   readonly healthSummary: string | null;
   readonly repairRequired: boolean;
+  /** A retiring daemon was lost and no replacement has been activated. */
+  readonly retired?: boolean;
+  /** Runtime generation of the daemon the backend may use; `null` when none is activated. */
+  readonly incarnation?: number | null;
+  readonly hostBundleId?: string | null;
+}
+
+function daemonIncarnation(state: DaemonState): number | null {
+  if (!state.activated || state.retired || state.stopping) return null;
+  const generation = Number(state.environment.BIGBUD_CUA_RUNTIME_GENERATION);
+  return Number.isSafeInteger(generation) && generation > 0 ? generation : null;
 }
 
 export function cuaDriverDaemonStatusOf(state: DaemonState | null): CuaDriverDaemonStatus {
+  const status = daemonStatusOf(state);
+  return state
+    ? {
+        ...status,
+        retired: state.retired,
+        incarnation: daemonIncarnation(state),
+        hostBundleId: state.hostBundleId,
+      }
+    : { ...status, retired: false, incarnation: null, hostBundleId: null };
+}
+
+function daemonStatusOf(state: DaemonState | null): CuaDriverDaemonStatus {
   if (!state) {
     return {
       state: "stopped",

@@ -427,6 +427,10 @@
       "types": "./src/cua-driver/runtimeProfile.ts",
       "import": "./src/cua-driver/runtimeProfile.ts"
     },
+    "./cua-driver/recoveryProtocol": {
+      "types": "./src/cua-driver/recoveryProtocol.ts",
+      "import": "./src/cua-driver/recoveryProtocol.ts"
+    },
     "./cua-driver/cursorTheme": {
       "types": "./src/cua-driver/cursorTheme.ts",
       "import": "./src/cua-driver/cursorTheme.ts"
