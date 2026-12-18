@@ -6,7 +6,10 @@ import {
   cuaDriverEmbeddedEnvironment,
   cuaDriverMcpArguments,
 } from "@bigbud/shared/cua-driver/invocation";
-import { CUA_DRIVER_REQUIRED_TOOLS } from "@bigbud/shared/cua-driver/policy";
+import {
+  cuaDriverRuntimeProfileFromEnvironment,
+  type CuaDriverRuntimeProfile,
+} from "@bigbud/shared/cua-driver/runtimeProfile";
 import {
   validateCuaDriverMcpProtocol,
   validateCuaDriverMcpTools,
@@ -75,7 +78,21 @@ function cuaDriverSocketPath(): string | undefined {
   return process.env.BIGBUD_CUA_ENDPOINT?.trim() ?? process.env.BIGBUD_CUA_DRIVER_SOCKET?.trim();
 }
 
-async function createSession(): Promise<CuaDriverSession> {
+/**
+ * The profile the desktop selected from verified runtime identity. An unrecognised value leaves
+ * computer use unavailable (no tools allowed, every call fails) rather than guessing.
+ */
+function readRuntimeProfile():
+  | { readonly profile: CuaDriverRuntimeProfile; readonly error: null }
+  | { readonly profile: null; readonly error: string } {
+  try {
+    return { profile: cuaDriverRuntimeProfileFromEnvironment(process.env), error: null };
+  } catch (error) {
+    return { profile: null, error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+async function createSession(profile: CuaDriverRuntimeProfile): Promise<CuaDriverSession> {
   const socketPath = cuaDriverSocketPath();
   const hostBundleId = socketPath ? requireCuaDriverEmbeddedHostBundleId(process.env) : undefined;
   const child = spawn(
@@ -103,15 +120,20 @@ async function createSession(): Promise<CuaDriverSession> {
       capabilities: {},
       clientInfo: { name: "bigbud", version: "1.0.0" },
     });
-    if (process.env.BIGBUD_CUA_VALIDATE_MCP === "1") validateCuaDriverMcpProtocol(initialized);
+    if (profile.strictMcp) validateCuaDriverMcpProtocol(initialized);
     await writeMessage(child, {
       jsonrpc: JSONRPC_VERSION,
       method: "notifications/initialized",
     });
     const tools = await requestResponse(child, 2, "tools/list");
-    if (process.env.BIGBUD_CUA_VALIDATE_MCP === "1") validateCuaDriverMcpTools(tools);
+    if (profile.strictMcp) {
+      validateCuaDriverMcpTools(tools, {
+        requiredTools: profile.policy.requiredTools,
+        exclusive: false,
+      });
+    }
     const availableTools = parseAvailableTools(tools);
-    const missingTools = CUA_DRIVER_REQUIRED_TOOLS.filter((name) => !availableTools.has(name));
+    const missingTools = profile.policy.requiredTools.filter((name) => !availableTools.has(name));
     if (missingTools.length > 0) {
       throw new Error(`cua-driver is missing required tools: ${missingTools.join(", ")}.`);
     }
@@ -128,10 +150,11 @@ function isSessionAlive(session: CuaDriverSession | null): session is CuaDriverS
 
 /** A session created for halted work is never used: its child is stopped once it exists. */
 async function createSessionFor(
+  profile: CuaDriverRuntimeProfile,
   calls: ReturnType<typeof makeCuaDriverCallQueue>,
   isCurrent: () => boolean,
 ): Promise<CuaDriverSession> {
-  const pending = createSession();
+  const pending = createSession(profile);
   try {
     const created = await calls.abortable(pending);
     if (!isCurrent()) throw new Error(COMPUTER_USE_STOPPED_BY_USER_MESSAGE);
@@ -170,9 +193,11 @@ export function makeCuaDriver(): CuaDriverShape {
     args: Record<string, unknown>,
     isCurrent: () => boolean,
   ): Promise<CuaDriverCallResult> {
+    const runtimeProfile = readRuntimeProfile();
+    if (runtimeProfile.error !== null) throw new Error(runtimeProfile.error);
     if (unavailableReason) throw new Error(unavailableReason);
     if (!isSessionAlive(session)) {
-      session = await createSessionFor(calls, isCurrent);
+      session = await createSessionFor(runtimeProfile.profile, calls, isCurrent);
     }
     if (!session.availableTools.has(name)) {
       throw new Error(`cua-driver did not advertise tool '${name}'.`);
@@ -283,6 +308,10 @@ export function makeCuaDriver(): CuaDriverShape {
     });
 
   return {
+    // Read when used, like the session itself: the backend env is fixed for one launch.
+    get allowedTools() {
+      return new Set(readRuntimeProfile().profile?.policy.requiredTools ?? []);
+    },
     callTool: (name, args) =>
       Effect.flatMap(requireCurrentAdmission, (admission) =>
         Effect.callback<CuaDriverCallResult, CuaDriverError>((resume) => {

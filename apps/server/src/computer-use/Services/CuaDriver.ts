@@ -17,6 +17,11 @@ export class CuaDriverError extends Data.TaggedError("CuaDriverError")<{
 }> {}
 
 export interface CuaDriverShape {
+  /**
+   * Driver tools the selected release profile's policy allows. Absent on drivers that predate
+   * release profiles, which serve the legacy (policy v1) tool set.
+   */
+  readonly allowedTools?: ReadonlySet<string>;
   readonly callTool: (
     name: string,
     args: Record<string, unknown>,
