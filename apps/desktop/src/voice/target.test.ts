@@ -68,6 +68,28 @@ it.runIf(process.platform === "darwin")(
   },
 );
 
+it.each(["unavailable", "permission"])("keeps the original capture failure: %s", async (reason) => {
+  const { target, stdout, child } = probe();
+  stdout.write(`${reason}\n`);
+  expect(await target.captured).toBe("unavailable");
+  expect(await target.insert("test")).toBe(reason);
+  expect(child.stdin.readableLength).toBe(0);
+});
+
+it.each(["modifiers", "permission", "clipboard", "blocked", "too-long"])(
+  "reports a pre-paste failure without retrying: %s",
+  async (reason) => {
+    const { target, stdout, child } = probe();
+    stdout.write("ready-v2\n");
+    await target.captured;
+    const result = target.insert("test");
+    stdout.write(`${reason}\n`);
+    expect(await result).toBe(reason);
+    expect(await target.insert("test")).toBe("lost");
+    child.emit("close");
+  },
+);
+
 it("refuses legacy helpers before activating capture", async () => {
   const { target, stdout, child } = probe();
   stdout.write("ready\n");
@@ -137,7 +159,7 @@ it("writes a length-prefixed UTF-8 frame and rejects oversized payloads", async 
   expect(await target.captured).toBe("ready");
   const chunks: Buffer[] = [];
   child.stdin.on("data", (chunk: Buffer) => chunks.push(chunk));
-  expect(await target.insert("x".repeat(64 * 1024 + 1))).toBe("lost");
+  expect(await target.insert("x".repeat(64 * 1024 + 1))).toBe("too-long");
   expect(Buffer.concat(chunks)).toHaveLength(0);
   const result = target.insert("café");
   expect(Buffer.concat(chunks).toString("hex")).toBe("00000005636166c3a9");

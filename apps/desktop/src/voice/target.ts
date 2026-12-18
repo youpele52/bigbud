@@ -28,7 +28,19 @@ export function currentVoiceTargetAvailability(targetPath: string): VoiceTargetA
 }
 
 const MAX_TARGET_INSERT_BYTES = 64 * 1024;
-export type VoiceDelivery = "posted" | "uncertain" | "restore-failed" | "lost";
+export type VoiceDelivery =
+  | "posted"
+  | "uncertain"
+  | "restore-failed"
+  | "lost"
+  | "unavailable"
+  | "permission"
+  | "modifiers"
+  | "clipboard"
+  | "blocked"
+  | "copy-only"
+  | "helper"
+  | "too-long";
 
 export function captureTarget(
   binary: string,
@@ -61,9 +73,11 @@ export function captureTarget(
     finished = false;
   let deliver: ((result: VoiceDelivery) => void) | undefined;
   let reap: ReturnType<typeof setTimeout> | undefined;
-  const finish = (result: VoiceDelivery = deliver ? "uncertain" : "lost") => {
+  let failure: VoiceDelivery = "lost";
+  const finish = (result: VoiceDelivery = deliver ? "uncertain" : ready ? "lost" : "helper") => {
     if (finished) return;
     finished = true;
+    if (!deliver) failure = result;
     signal("unavailable");
     clearTimeout(timer);
     if (ready) onLost();
@@ -99,7 +113,16 @@ export function captureTarget(
       ready = true;
       return;
     }
-    if (deliver && (line === "posted" || line === "restore-failed" || line === "lost"))
+    if (line === "unavailable" || line === "permission" || line === "lost") finish(line);
+    else if (
+      deliver &&
+      (line === "posted" ||
+        line === "restore-failed" ||
+        line === "too-long" ||
+        line === "clipboard" ||
+        line === "modifiers" ||
+        line === "blocked")
+    )
       finish(line);
     else finish();
   });
@@ -116,14 +139,12 @@ export function captureTarget(
     close: () => finish(),
     insert: (text: string) =>
       new Promise<VoiceDelivery>((resolve) => {
-        if (
-          !ready ||
-          finished ||
-          deliver ||
-          Buffer.byteLength(text, "utf8") === 0 ||
-          Buffer.byteLength(text, "utf8") > MAX_TARGET_INSERT_BYTES
-        ) {
-          resolve("lost");
+        if (!ready || finished || deliver || !text) {
+          resolve(failure);
+          return;
+        }
+        if (Buffer.byteLength(text, "utf8") > MAX_TARGET_INSERT_BYTES) {
+          resolve("too-long");
           return;
         }
         deliver = resolve;

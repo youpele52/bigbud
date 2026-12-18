@@ -2,6 +2,7 @@ import "../../../index.css";
 
 import { createRef, StrictMode, useRef, useState } from "react";
 import type { VoiceEvent, VoiceState } from "@bigbud/contracts/voice";
+import { VOICE_WARMING_LABEL } from "@bigbud/shared/voiceLevel";
 import { userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
@@ -156,7 +157,8 @@ describe("ComposerPromptEditor dictation transaction", () => {
     };
     useVoiceStore.setState({ state });
     emitVoiceEvent({ type: "state", state });
-    await expect.element(screen.getByText("Recording · warming up…")).toBeVisible();
+    await expect.element(screen.getByText(VOICE_WARMING_LABEL)).toBeVisible();
+    expect(document.querySelector(".composer-voice-wave")?.classList).toContain("text-warning");
     const lastBar = document.querySelector<HTMLElement>(".composer-voice-wave > span:last-child");
     await vi.waitFor(() => {
       emitVoiceEvent({ type: "level", id: start.id, level: 0.5 });

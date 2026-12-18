@@ -1,5 +1,6 @@
 import { CheckIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { VOICE_WARMING_LABEL, voiceLevelDisplay } from "@bigbud/shared/voiceLevel";
 import { useVoiceStore } from "../../../stores/voice/voice.store";
 import { runVoiceCommand } from "../../voice/voiceCommands";
 import { Button } from "../../ui/button";
@@ -29,14 +30,16 @@ export function ComposerListeningBar({
     ? "Cleaning up…"
     : status === "starting"
       ? warmingUp
-        ? "Recording · warming up…"
+        ? VOICE_WARMING_LABEL
         : "Starting"
       : status === "finalizing"
         ? "Transcribing after stop"
         : "Listening";
   return (
     <div data-composer-voice-control className="flex min-w-0 items-center gap-2">
-      {waveform && id && (status === "listening" || warmingUp) ? <WaveformBars id={id} /> : null}
+      {waveform && id && (status === "listening" || warmingUp) ? (
+        <WaveformBars id={id} warming={!!warmingUp} />
+      ) : null}
       {cleaning && id ? (
         <Button
           type="button"
@@ -89,25 +92,25 @@ export function ComposerListeningBar({
   );
 }
 
-function WaveformBars({ id }: { id: string }) {
+function WaveformBars({ id, warming }: { id: string; warming: boolean }) {
   const [levels, setLevels] = useState([0, 0, 0, 0, 0]);
   useEffect(
     () =>
       window.desktopBridge?.voice?.subscribe((event) => {
         if (event.type === "level" && event.id === id)
-          setLevels((previous) => [
-            ...previous.slice(1),
-            Math.min(1, Math.sqrt(Math.max(0, event.level)) * 2),
-          ]);
+          setLevels((previous) => [...previous.slice(1), voiceLevelDisplay(event.level)]);
       }),
     [id],
   );
   return (
-    <span className="flex shrink-0 items-center gap-[3px]" aria-hidden>
+    <span
+      className={`flex shrink-0 items-center gap-[3px] ${warming ? "text-warning" : "text-(--subagent)"}`}
+      aria-hidden
+    >
       {["oldest", "older", "middle", "recent", "latest"].map((slot, index) => (
         <span
           key={slot}
-          className="block w-[3px] rounded-full bg-blue-500 motion-safe:transition-[height]"
+          className="block w-[3px] rounded-full bg-current motion-safe:transition-[height]"
           style={{ height: 4 + (levels[index] ?? 0) * 14 }}
         />
       ))}

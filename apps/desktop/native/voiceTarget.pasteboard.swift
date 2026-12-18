@@ -1,5 +1,24 @@
 import AppKit
 
+/// Splits text for the key-event fallback on character boundaries; nil if it has Cc controls.
+func directTextChunks(_ text: String, size: Int = 16) -> [[UInt16]]? {
+  if text.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) {
+    return nil
+  }
+  var chunks: [[UInt16]] = []
+  var current: [UInt16] = []
+  for character in text {
+    let units = Array(character.utf16)
+    if !current.isEmpty && current.count + units.count > size {
+      chunks.append(current)
+      current = []
+    }
+    current += units
+  }
+  if !current.isEmpty { chunks.append(current) }
+  return chunks
+}
+
 private final class Transcript: NSObject, NSPasteboardItemDataProvider {
   let text: String
   private(set) var supplied = false
@@ -50,9 +69,16 @@ final class VoicePasteboard {
     return board.data(forType: marker) == token && board.changeCount == generation
   }
 
-  func stage(_ text: String, allowed: () -> Bool) -> Bool {
+  func stage(_ text: String, unavailable: () -> Void = {}, allowed: () -> Bool) -> Bool {
     let before = board.changeCount
-    guard generation == nil, let saved = snapshot() else { return false }
+    guard generation == nil else { return false }
+    guard let saved = snapshot() else {
+      // Only a failed snapshot, before any mutation or paste, can use text events instead.
+      if board.types?.contains(marker) != true, board.changeCount == before, allowed() {
+        unavailable()
+      }
+      return false
+    }
     let item = NSPasteboardItem()
     let source = Transcript(text)
     guard item.setData(token, forType: marker),

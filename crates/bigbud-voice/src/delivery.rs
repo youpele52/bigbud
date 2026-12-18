@@ -4,6 +4,11 @@ const MAX_BYTES: usize = 64 * 1024;
 const READY: i32 = 1;
 const SECURE: i32 = -1;
 const MODIFIERS: i32 = -2;
+const PERMISSION: i32 = -3;
+const CLIPBOARD: i32 = -4;
+const PARTIAL: i32 = -5;
+const BLOCKED: i32 = -6;
+const TOO_LONG: i32 = -7;
 
 trait Target {
     fn capture(&self) -> i32;
@@ -33,11 +38,17 @@ fn frame(mut input: impl Read) -> Option<String> {
 }
 
 fn deliver(target: &impl Target, text: &str) -> &'static str {
-    for attempt in 0..=45 {
+    // Hold ends when V is released, often before the user releases Option.
+    let started = std::time::Instant::now();
+    for attempt in 0..=150 {
         match target.check() {
             READY => break,
             SECURE => return "secure",
-            MODIFIERS if attempt < 45 && target.wait_input(10) == 0 => continue,
+            PERMISSION => return "permission",
+            MODIFIERS if attempt == 150 || started.elapsed().as_millis() >= 1500 => {
+                return "modifiers";
+            }
+            MODIFIERS if target.wait_input(10) == 0 => continue,
             _ => return "lost",
         }
     }
@@ -51,8 +62,8 @@ fn deliver(target: &impl Target, text: &str) -> &'static str {
     } else {
         match target.check() {
             READY if target.wait_input(0) == 0 => target.post(),
-            SECURE => SECURE,
-            _ => 0,
+            READY => 0,
+            failure => failure,
         }
     };
     let consumed = result == READY && target.settle();
@@ -65,10 +76,16 @@ fn deliver(target: &impl Target, text: &str) -> &'static str {
         "restore-failed"
     } else if consumed {
         "posted"
-    } else if result == READY {
-        "uncertain"
     } else {
-        "lost"
+        match result {
+            READY | PARTIAL => "uncertain",
+            MODIFIERS => "modifiers",
+            PERMISSION => "permission",
+            CLIPBOARD => "clipboard",
+            BLOCKED => "blocked",
+            TOO_LONG => "too-long",
+            _ => "lost",
+        }
     }
 }
 
@@ -76,6 +93,7 @@ fn run(target: &impl Target, input: impl Read, mut output: impl Write) -> &'stat
     match target.capture() {
         READY => (),
         SECURE => return "secure",
+        PERMISSION => return "permission",
         _ => return "unavailable",
     }
     if writeln!(output, "ready-v2")

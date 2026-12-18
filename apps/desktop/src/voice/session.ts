@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { BrowserWindow, Notification, type WebContents } from "electron";
 import { microphoneStatus } from "./microphone";
 import type { VoiceState, VoiceEvent } from "@bigbud/contracts/voice";
+import { VOICE_WARMING_LABEL } from "@bigbud/shared/voiceLevel";
 import type { VoiceWorker } from "./worker";
 import type { VoiceCleanup } from "./cleanup";
 import { Indicator } from "./indicator";
@@ -145,7 +146,8 @@ export class VoiceSessions {
       if (!owner) {
         const indicator = new Indicator();
         session.indicator = indicator;
-        if (this.state.externalDelivery === "automatic" && !BrowserWindow.getFocusedWindow()) {
+        const external = process.platform === "darwin" || !BrowserWindow.getFocusedWindow();
+        if (this.state.externalDelivery === "automatic" && external) {
           session.target = captureTarget(
             this.targetPath,
             () => indicator.text(""),
@@ -153,22 +155,20 @@ export class VoiceSessions {
               if (this.active !== session) return;
               cancel();
               if (clipboardWarning && Notification.isSupported())
-                new Notification({
-                  title: "bigbud voice",
-                  body: "Check your clipboard",
-                }).show();
+                new Notification({ title: "bigbud voice", body: "Check your clipboard" }).show();
             },
           );
         }
-        await Promise.all([
-          session.target?.captured.then((result) => {
-            if (result === "secure") cancel();
-          }),
-          indicator.prepare(
-            () => (this.state.cleaning ? this.cleanup?.original() : this.stop()),
-            cancel,
-          ),
-        ]);
+        const captured = session.target?.captured.then((result) => {
+          if (result === "secure") cancel();
+        });
+        // On macOS even creating a hidden overlay can affect the frontmost app.
+        if (process.platform === "darwin") {
+          await captured;
+          if (this.active !== session) return;
+        }
+        const stop = () => (this.state.cleaning ? this.cleanup?.original() : this.stop());
+        await Promise.all([captured, indicator.prepare(stop, cancel)]);
         if (this.active !== session) return;
         if (gesture && !gesture.valid()) return this.cancel();
         indicator.show();
@@ -301,7 +301,7 @@ export class VoiceSessions {
     if (e.type === "capture-ready" && this.state.status === "starting") {
       this.state.warmingUp = true;
       this.publish();
-      s.indicator?.update("Recording · warming up…");
+      s.indicator?.update(VOICE_WARMING_LABEL);
       return;
     }
     if (
@@ -385,7 +385,8 @@ export class VoiceSessions {
     if (this.active !== s) return;
     if (result !== "posted") {
       delete s.indicator;
-      indicator.recover(text, result ?? "lost");
+      const missing = this.state.externalDelivery === "copy" ? "copy-only" : "unavailable";
+      indicator.recover(text, result ?? missing);
       this.discard = () => indicator.close();
     }
     this.clear();

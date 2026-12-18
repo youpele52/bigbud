@@ -53,6 +53,23 @@ private enum PasteboardTest {
     precondition(paste.stage("first") { true })
     precondition(paste.restore())
     precondition(board.pasteboardItems?.isEmpty == true)
+    let promised = NSPasteboard.PasteboardType("example.file-promise")
+    precondition(board.setData(bytes, forType: promised))
+    let before = board.changeCount
+    var direct = false
+    precondition(!paste.stage("blocked", unavailable: { direct = true }, allowed: { false }))
+    precondition(!direct)
+    precondition(!paste.stage("type instead", unavailable: { direct = true }, allowed: { true }))
+    precondition(direct && board.changeCount == before && board.data(forType: promised) == bytes)
+    precondition(paste.restore())
+    precondition(board.changeCount == before)
+    let emoji = directTextChunks(String(repeating: "a", count: 15) + "😀b")!
+    precondition(emoji.map(\.count) == [15, 3])
+    precondition(String(utf16CodeUnits: emoji[1], count: 3) == "😀b")
+    precondition(directTextChunks(String(repeating: "x", count: 2048))!.count == 128)
+    let joined = String(repeating: "a", count: 15) + "👩\u{200D}💻 café"
+    precondition(directTextChunks(joined)!.map(\.count) == [15, 10])
+    precondition(directTextChunks("line\nbreak") == nil && directTextChunks("tab\there") == nil)
     print(
       "Private pasteboard: multi-item, binary, Unicode, cancellation, unread, ownership and empty passed"
     )

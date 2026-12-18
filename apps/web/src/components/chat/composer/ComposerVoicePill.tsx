@@ -8,6 +8,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { VOICE_WARMING_LABEL, voiceLevelDisplay } from "@bigbud/shared/voiceLevel";
 import type { ComposerVoiceStatus } from "./ComposerListeningBar";
 import "./ComposerVoicePill.css";
 
@@ -41,7 +42,11 @@ function Elapsed({ paused }: { paused: boolean }) {
 }
 
 const bars = Array.from({ length: 120 }, (_, i) => i);
-function Waveform({ sessionId, status }: Pick<Props, "sessionId" | "status">) {
+function Waveform({
+  sessionId,
+  status,
+  warming,
+}: Pick<Props, "sessionId" | "status"> & { warming?: boolean | undefined }) {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (status !== "listening" || !sessionId) return;
@@ -50,7 +55,7 @@ function Waveform({ sessionId, status }: Pick<Props, "sessionId" | "status">) {
       if (event.type !== "level" || event.id !== sessionId || !ref.current) return;
       const nodes = ref.current.children;
       levels.copyWithin(0, 1);
-      levels[levels.length - 1] = Math.min(1, Math.sqrt(Math.max(0, event.level)) * 2);
+      levels[levels.length - 1] = voiceLevelDisplay(event.level);
       for (let i = 0; i < nodes.length; i++) {
         const node = nodes.item(i) as HTMLElement;
         node.style.transform = `scaleY(${0.14 + 0.86 * levels[levels.length - nodes.length + i]!})`;
@@ -58,7 +63,12 @@ function Waveform({ sessionId, status }: Pick<Props, "sessionId" | "status">) {
     });
   }, [sessionId, status]);
   return (
-    <span className="composer-voice-wave" aria-hidden="true" ref={ref} data-status={status}>
+    <span
+      className={`composer-voice-wave${warming ? " text-warning" : ""}`}
+      aria-hidden="true"
+      ref={ref}
+      data-status={status}
+    >
       {bars.map((i) => (
         <span key={i} style={{ animationDelay: `-${(i * 137) % 1100}ms` }} />
       ))}
@@ -100,7 +110,7 @@ export function ComposerVoicePill({
     : cleaning
       ? "Cleaning up…"
       : warming
-        ? "Recording · warming up…"
+        ? VOICE_WARMING_LABEL
         : status === "starting"
           ? "Starting…"
           : status === "finalizing"
@@ -159,7 +169,11 @@ export function ComposerVoicePill({
           </span>
         ) : null}
         {waveform ? (
-          <Waveform sessionId={sessionId} status={warming ? "listening" : status} />
+          <Waveform
+            sessionId={sessionId}
+            status={warming ? "listening" : status}
+            warming={warming}
+          />
         ) : null}
       </div>
       {cleaning && sessionId ? (

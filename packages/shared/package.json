@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./voiceLevel": "./src/voiceLevel.ts",
     "./maintenance.result": "./src/maintenance.result.ts",
     "./maintenance.models": "./src/maintenance.models.ts",
     "./maintenance.stop": "./src/maintenance.stop.ts",

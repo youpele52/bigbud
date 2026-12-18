@@ -1,6 +1,22 @@
 import { BrowserWindow, clipboard, screen } from "electron";
+import { VOICE_WARMING_LABEL, voiceLevelDisplay } from "@bigbud/shared/voiceLevel";
 import type { VoiceDelivery } from "./target";
 
+const recoveryLabel: Record<Exclude<VoiceDelivery, "posted">, string> = {
+  "restore-failed": "Check your clipboard",
+  uncertain: "Check if text was pasted",
+  lost: "Original focus lost",
+  unavailable: "No text field detected",
+  permission: "Check Accessibility access",
+  modifiers: "Shortcut keys still held",
+  clipboard: "Clipboard unavailable",
+  blocked: "App blocked insertion",
+  "copy-only": "Auto-paste unavailable",
+  helper: "Paste helper unavailable",
+  "too-long": "Text too long to paste",
+};
+// The app's --warning token (amber-500); this standalone page cannot read app CSS.
+const amber = "oklch(76.9% 0.188 70.08)";
 const barCount = 40;
 const html = `<!doctype html><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline'">
@@ -63,7 +79,11 @@ export class Indicator {
     });
     this.window = win;
     if (process.platform === "darwin") win.setAlwaysOnTop(true, "screen-saver");
-    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    // Electron's default macOS process transformation can displace the editor during target capture.
+    win.setVisibleOnAllWorkspaces(true, {
+      visibleOnFullScreen: true,
+      ...(process.platform === "darwin" ? { skipTransformProcessType: true } : {}),
+    });
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     win.webContents.on("will-navigate", (event, url) => {
       event.preventDefault();
@@ -107,13 +127,13 @@ export class Indicator {
   }
   update(status: string) {
     this.status = status;
-    if (!this.started && (status === "Listening" || status.startsWith("Recording"))) {
+    if (!this.started && (status === "Listening" || status === VOICE_WARMING_LABEL)) {
       this.started = Date.now();
     }
     this.render();
   }
   meter(level: number) {
-    if (Number.isFinite(level)) this.peak = Math.min(1, Math.max(this.peak, level));
+    this.peak = Math.max(this.peak, voiceLevelDisplay(level));
   }
   text(text: string) {
     this.preview = text.slice(-100);
@@ -124,13 +144,7 @@ export class Indicator {
     this.preview = "";
     this.recovery = text;
     this.expires = setTimeout(() => this.close(), 60_000);
-    this.update(
-      reason === "restore-failed"
-        ? "Check your clipboard"
-        : reason === "uncertain"
-          ? "Check if text was pasted"
-          : "Dictation ready to copy",
-    );
+    this.update(recoveryLabel[reason]);
   }
   private render() {
     const win = this.window;
@@ -161,7 +175,7 @@ export class Indicator {
               const dismiss=document.querySelector('main > a');
               dismiss.title=dismiss.ariaLabel='Dismiss dictation';
               document.querySelector('aside').style.display='none';
-              document.querySelector('span').style.color='#fbbf24';
+              document.querySelector('span').style.color=${JSON.stringify(amber)};
             }
           }
           const status=document.querySelector('span');
@@ -173,6 +187,7 @@ export class Indicator {
             preview.textContent=text;
             preview.scrollLeft=preview.scrollWidth;
           }
+          document.querySelector('aside').style.color=${JSON.stringify(this.status === VOICE_WARMING_LABEL ? amber : "")};
           const levels=${JSON.stringify(this.levels)};
           document.querySelectorAll('i').forEach((bar,i)=>bar.style.transform='scaleY('+(0.14+0.86*levels[i])+')');
         }`,

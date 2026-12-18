@@ -28,7 +28,9 @@ message ModelPreload {
 // The separate native target does not use Envelope. After ready-v2 it accepts one
 // big-endian uint32 byte count (1..65536) and UTF-8 text. Closing stdin cancels.
 // Terminal lines: posted, uncertain, restore-failed, secure-restore-failed,
-// secure, lost or unavailable. The secure restore warning contains no transcript.
+// secure, lost, unavailable, modifiers, permission, clipboard, blocked or too-long.
+// macOS direct typing is limited to 2048 UTF-16 units when a snapshot is unsafe.
+// A partial insertion is uncertain and must never be replayed automatically.
 
 // Shortcut mode:
 // bind -> bound/rejected -> commit/rollback; arm-local -> local-armed/rejected.

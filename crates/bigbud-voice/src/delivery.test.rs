@@ -105,12 +105,21 @@ fn current_destination_gets_one_paste_after_modifier_release() {
     );
     test(
         Probe {
-            checks: RefCell::new([MODIFIERS; 46].into()),
+            checks: RefCell::new([MODIFIERS; 151].into()),
             ..Probe::default()
         },
-        "lost",
+        "modifiers",
         0,
         0,
+    );
+    test(
+        Probe {
+            checks: RefCell::new([MODIFIERS; 65].into()),
+            ..Probe::default()
+        },
+        "posted",
+        1,
+        1,
     );
 }
 #[test]
@@ -192,6 +201,45 @@ fn secure_or_lost_never_posts_and_rolls_back_if_needed() {
 }
 #[test]
 fn no_replay_or_skipped_restore_on_failure() {
+    test(
+        Probe {
+            capture: PERMISSION,
+            ..Probe::default()
+        },
+        "permission",
+        0,
+        0,
+    );
+    for (stage, reason) in [
+        (PERMISSION, "permission"),
+        (CLIPBOARD, "clipboard"),
+        (MODIFIERS, "modifiers"),
+    ] {
+        test(
+            Probe {
+                stage,
+                ..Probe::default()
+            },
+            reason,
+            1,
+            0,
+        );
+    }
+    for (post, reason) in [
+        (PARTIAL, "uncertain"),
+        (BLOCKED, "blocked"),
+        (TOO_LONG, "too-long"),
+    ] {
+        test(
+            Probe {
+                post,
+                ..Probe::default()
+            },
+            reason,
+            1,
+            1,
+        );
+    }
     test(
         Probe {
             stage: 0,

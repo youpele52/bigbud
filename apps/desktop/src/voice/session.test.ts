@@ -12,6 +12,7 @@ const external = vi.hoisted(() => ({
   notify: vi.fn(),
   close: vi.fn(),
   captureTarget: vi.fn(),
+  focusedWindow: vi.fn((): object | null => null),
 }));
 vi.mock("./indicator", () => ({
   Indicator: class {
@@ -29,7 +30,7 @@ vi.mock("./target", () => ({
 }));
 vi.mock("electron", () => ({
   systemPreferences: { getMediaAccessStatus },
-  BrowserWindow: { getFocusedWindow: () => null },
+  BrowserWindow: { getFocusedWindow: external.focusedWindow },
   Notification: class {
     static isSupported() {
       return true;
@@ -109,8 +110,28 @@ describe("voice sessions", () => {
       expect(worker.send).not.toHaveBeenCalled();
     },
   );
+  it.runIf(process.platform === "darwin")(
+    "lets the native helper verify the front app before preparing the pill even with stale Electron focus",
+    async () => {
+      const { sessions } = fixture();
+      external.focusedWindow.mockReturnValue({});
+      external.prepare.mockClear();
+      external.captureTarget.mockClear();
+      external.captureTarget.mockReturnValueOnce({
+        captured: Promise.resolve("ready"),
+        close: vi.fn(),
+      });
+      const start = sessions.start(null, "stale");
+      expect(external.captureTarget).toHaveBeenCalledOnce();
+      expect(external.prepare).not.toHaveBeenCalled();
+      await start;
+      expect(external.prepare).toHaveBeenCalledOnce();
+      sessions.cancel();
+      external.focusedWindow.mockReset();
+    },
+  );
   it.each(["secure", "ready", "cancelled"])(
-    "prepares the indicator while checking an external target: %s",
+    "guards external indicator preparation and capture: %s",
     async (result) => {
       const { sessions, state, worker } = fixture();
       let complete!: (result: string) => void;
@@ -122,7 +143,7 @@ describe("voice sessions", () => {
       external.close.mockClear();
       external.captureTarget.mockReturnValueOnce({ captured, close: vi.fn() });
       const start = sessions.start(null, "external");
-      expect(external.prepare).toHaveBeenCalledOnce();
+      expect(external.prepare).toHaveBeenCalledTimes(process.platform === "darwin" ? 0 : 1);
       expect(external.show).not.toHaveBeenCalled();
       expect(worker.send).not.toHaveBeenCalled();
       if (result === "cancelled") sessions.cancel();

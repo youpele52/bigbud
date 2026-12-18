@@ -8,7 +8,8 @@ extern "C" {
 
 int32_t voice_delivery_run(void);
 #ifndef __swift__
-// 1 ready, 0 unavailable, -1 secure, -2 held modifiers (check only).
+// 1 ready, 0 unavailable, -1 secure, -2 modifiers, -3 permission,
+// -4 clipboard unavailable, -5 partial delivery, -6 blocked, -7 too long.
 int32_t voice_capture(void);
 int32_t voice_watch(void);
 int32_t voice_wait_input(uint32_t ms);

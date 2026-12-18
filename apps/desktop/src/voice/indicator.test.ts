@@ -11,6 +11,7 @@ const electron = vi.hoisted(() => ({
 }));
 vi.mock("electron", () => electron);
 
+import { VOICE_WARMING_LABEL } from "@bigbud/shared/voiceLevel";
 import { Indicator } from "./indicator";
 
 interface MockWindow {
@@ -109,7 +110,7 @@ describe("voice indicator", () => {
       expect(electron.dialog.showMessageBox).not.toHaveBeenCalled();
       expect(electron.clipboard.writeText).not.toHaveBeenCalled();
       const script = window.webContents.executeJavaScript.mock.calls.at(-1)?.[0];
-      expect(script).toContain("Dictation ready to copy");
+      expect(script).toContain("Original focus lost");
       expect(script).not.toContain("private text");
       if (action === "expiry") await vi.advanceTimersByTimeAsync(60_000);
       else click(action);
@@ -134,7 +135,12 @@ describe("voice indicator", () => {
     await indicator.prepare(vi.fn(), vi.fn());
     indicator.show();
 
-    indicator.update("Recording · warming up…");
+    indicator.update(VOICE_WARMING_LABEL);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(window.webContents.executeJavaScript).toHaveBeenLastCalledWith(
+      expect.stringContaining(`style.color="oklch(76.9% 0.188 70.08)"`),
+    );
     vi.setSystemTime(new Date(70_000));
     indicator.update("Listening");
     await Promise.resolve();
@@ -142,6 +148,9 @@ describe("voice indicator", () => {
 
     expect(window.webContents.executeJavaScript).toHaveBeenLastCalledWith(
       expect.stringContaining("Listening 1:00"),
+    );
+    expect(window.webContents.executeJavaScript).toHaveBeenLastCalledWith(
+      expect.stringContaining(`style.color=""`),
     );
     indicator.close();
   });
@@ -168,6 +177,7 @@ describe("voice indicator", () => {
     expect(window.showInactive).toHaveBeenCalledOnce();
     expect(window.setVisibleOnAllWorkspaces).toHaveBeenCalledWith(true, {
       visibleOnFullScreen: true,
+      ...(process.platform === "darwin" ? { skipTransformProcessType: true } : {}),
     });
     if (process.platform === "darwin") {
       expect(window.setAlwaysOnTop).toHaveBeenCalledWith(true, "screen-saver");
@@ -210,7 +220,8 @@ describe("voice indicator", () => {
     expect(window.webContents.executeJavaScript).toHaveBeenLastCalledWith(
       expect.stringContaining(",0,1];"),
     );
-    indicator.meter(0.3);
+    // Quiet speech has a mean-square level near 0.02; it must still move the bars.
+    indicator.meter(0.0225);
     await vi.advanceTimersByTimeAsync(100);
     expect(window.webContents.executeJavaScript).toHaveBeenLastCalledWith(
       expect.stringContaining(",1,0.3];"),
