@@ -6,7 +6,7 @@ import {
   CUA_DRIVER_VERSION,
   selectCuaDriverRelease,
 } from "@bigbud/shared/cua-driver/release";
-import { CUA_DRIVER_POLICY_YAML } from "@bigbud/shared/cua-driver/policy";
+import { cuaDriverReleaseProfile } from "@bigbud/shared/cua-driver/policyProfile";
 import { Effect, FileSystem, Path } from "effect";
 import { ChildProcess } from "effect/unstable/process";
 
@@ -31,6 +31,16 @@ export function resolvePackagedCuaDriverRelease(
     runtimePlatform,
     arch === "universal" ? "arm64" : arch,
   );
+}
+
+/**
+ * The policy staged beside the packaged driver: always the one its release profile requires, so
+ * flipping the pin also flips the policy (a v2 release with the v1 file fails validation).
+ */
+export function packagedCuaDriverPolicyYaml(
+  release: ReturnType<typeof resolvePackagedCuaDriverRelease>,
+): string {
+  return cuaDriverReleaseProfile(release.version).policy.yaml;
 }
 
 const verifySha256 = Effect.fn("verifyCuaDriverSha256")(function* (
@@ -114,7 +124,10 @@ export const stagePackagedCuaDriverRuntime = Effect.fn("stagePackagedCuaDriverRu
     yield* fs.copyFile(binarySourcePath, path.join(targetBinDir, archive.binaryName));
     const targetPolicyDir = path.join(targetRootDir, "policy");
     yield* fs.makeDirectory(targetPolicyDir, { recursive: true });
-    yield* fs.writeFileString(path.join(targetPolicyDir, "bigbud.yaml"), CUA_DRIVER_POLICY_YAML);
+    yield* fs.writeFileString(
+      path.join(targetPolicyDir, "bigbud.yaml"),
+      packagedCuaDriverPolicyYaml(release),
+    );
 
     if (archive.appPath) {
       const appSourcePath = path.join(extractDir, ...archive.appPath);

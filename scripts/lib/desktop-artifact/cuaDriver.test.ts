@@ -1,7 +1,11 @@
+import { createHash } from "node:crypto";
+
+import { CUA_DRIVER_POLICY_YAML } from "@bigbud/shared/cua-driver/policy";
+import { cuaDriverReleaseProfile } from "@bigbud/shared/cua-driver/policyProfile";
 import { selectCuaDriverRelease } from "@bigbud/shared/cua-driver/release";
 import { describe, expect, it } from "vitest";
 
-import { resolvePackagedCuaDriverRelease } from "./cuaDriver.ts";
+import { packagedCuaDriverPolicyYaml, resolvePackagedCuaDriverRelease } from "./cuaDriver.ts";
 
 describe("resolvePackagedCuaDriverRelease", () => {
   it("stages the static 0.38.0 pin for every desktop build target", () => {
@@ -21,5 +25,22 @@ describe("resolvePackagedCuaDriverRelease", () => {
       expect(release.artifact.archiveName.startsWith("cua-driver-rs-0.38.0-")).toBe(true);
       expect(release.artifact.appPath).toBeNull();
     }
+  });
+});
+
+describe("packagedCuaDriverPolicyYaml", () => {
+  it("stages the policy whose digest the staged release's profile requires", () => {
+    for (const version of ["0.38.0", "0.76.3"] as const) {
+      const release = selectCuaDriverRelease(version, "darwin", "arm64");
+      const yaml = packagedCuaDriverPolicyYaml(release);
+      const digest = createHash("sha256").update(yaml).digest("hex");
+      expect(digest).toBe(cuaDriverReleaseProfile(version).policy.sha256);
+    }
+  });
+
+  it("keeps the v1 policy for the current pin", () => {
+    expect(packagedCuaDriverPolicyYaml(resolvePackagedCuaDriverRelease("mac", "arm64"))).toBe(
+      CUA_DRIVER_POLICY_YAML,
+    );
   });
 });
