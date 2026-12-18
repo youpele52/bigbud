@@ -45,6 +45,7 @@ export function ChatViewMainComposer(props: {
       >
         <ChatViewComposer
           {...props}
+          collapsible
           onOpenSideChat={() => {
             void openSideChat(activeThread);
           }}

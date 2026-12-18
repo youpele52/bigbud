@@ -5,7 +5,6 @@ import { cn } from "~/lib/utils";
 
 import { ContextWindowMeter } from "../../common/ContextWindowMeter";
 import { ComposerAttachmentMenu } from "../../composer/ComposerAttachmentMenu";
-import { ComposerFooterLeading } from "../../composer/ComposerFooterLeading";
 import {
   ComposerListeningBar,
   type ComposerVoiceStatus,
@@ -13,7 +12,6 @@ import {
 import { ComposerMicButton, type ComposerMicButtonHandle } from "../../composer/ComposerMicButton";
 import { useComposerVoiceTarget } from "../../composer/useComposerVoiceTarget";
 import { ComposerVoiceFrame } from "../../composer/ComposerVoiceFrame";
-import { ComposerPendingApprovalActions } from "../../composer/ComposerPendingApprovalActions";
 import { ComposerPrimaryActions } from "../../composer/ComposerPrimaryActions";
 import { ComposerPromptEditor } from "../../composer/ComposerPromptEditor";
 import { ComposerReadDialog } from "../../composer/ComposerReadDialog";
@@ -24,6 +22,11 @@ import { deriveVisiblePromptSuggestion } from "../../../../logic/promptSuggestio
 import { describeThreadBackgroundWork } from "../ChatView.subagents.logic";
 
 import { useChatViewComposerActions } from "./ChatViewComposer.actions";
+import { useChatViewComposerCollapse } from "./ChatViewComposer.collapse";
+import { chatComposerPlaceholder } from "./ChatViewComposer.placeholder";
+import { ChatViewComposerApprovalActions } from "./ChatViewComposerApprovalActions";
+import { ChatViewComposerExpandTarget } from "./ChatViewComposerCollapsedPill";
+import { ChatViewComposerFooterLeading } from "./ChatViewComposerFooterLeading";
 import { ChatViewComposerHeader } from "./ChatViewComposerHeader";
 import { ChatViewComposerMenuLayer } from "./ChatViewComposerMenuLayer";
 import { useChatViewComposerSyntheticMenu } from "./ChatViewComposer.syntheticMenu";
@@ -36,6 +39,7 @@ import { type ChatViewThreadDerivedState } from "./chat-view-thread-derived.hook
 interface ChatViewComposerProps {
   base: ChatViewBaseState;
   className?: string;
+  collapsible?: boolean | undefined;
   compact?: boolean | undefined;
   composer: ChatViewComposerDerivedState;
   thread: ChatViewThreadDerivedState;
@@ -49,6 +53,7 @@ interface ChatViewComposerProps {
 export function ChatViewComposer({
   base,
   className,
+  collapsible = false,
   compact = false,
   composer,
   thread,
@@ -122,18 +127,36 @@ export function ChatViewComposer({
     activeProjectCwd: base.activeProjectCwd,
     insertMention,
   });
+  const collapse = useChatViewComposerCollapse({
+    base,
+    thread,
+    interactions,
+    turnActive: !isDefaultComposerState,
+    voiceActive: isRecording,
+    menuOpen: syntheticMenuKind !== null,
+    collapsible,
+    compact,
+  });
+  const { collapsed, morph } = collapse;
+  const placeholder = chatComposerPlaceholder({
+    shellMode: base.composerDraft.shellMode,
+    hasPendingRequest,
+    planFeedback: thread.showPlanFollowUpPrompt && Boolean(thread.activeProposedPlan),
+    disconnected: thread.phase === "disconnected",
+  });
 
   const handoffAvailable = base.isServerThread;
   return (
     <form
       ref={base.composerFormRef}
       onSubmit={interactions.onSend}
-      className={cn("mx-auto w-full min-w-0 max-w-[52rem]", className)}
+      className={cn("mx-auto w-full min-w-0 max-w-[52rem]", morph?.form, className)}
       data-chat-composer-form="true"
       onDragEnter={interactions.onComposerDragEnter}
       onDragOver={interactions.onComposerDragOver}
       onDragLeave={interactions.onComposerDragLeave}
       onDrop={interactions.onComposerDrop}
+      {...collapse.formHandlers}
     >
       <ComposerVoiceFrame
         threadId={inlineVoice ? undefined : base.threadId}
@@ -145,6 +168,7 @@ export function ChatViewComposer({
         className={cn(
           composerSurfaceStyles.frame,
           composer.composerProviderState.composerFrameClassName,
+          morph?.frame,
         )}
       >
         <div
@@ -155,90 +179,72 @@ export function ChatViewComposer({
               ? composerSurfaceStyles.surfaceDragOver
               : composerSurfaceStyles.surfaceDefaultBorder,
             composer.composerProviderState.composerSurfaceClassName,
+            morph?.surface,
           )}
         >
-          <ChatViewComposerHeader
-            threadId={base.threadId}
-            thread={thread}
-            interactions={interactions}
-            compact={compact}
-          />
-
-          <div
-            className={cn(
-              composerSurfaceStyles.input.shell,
-              compact
-                ? composerSurfaceStyles.input.compact
-                : thread.hasComposerHeader
-                  ? composerSurfaceStyles.input.withHeader
-                  : composerSurfaceStyles.input.withoutHeader,
-            )}
-          >
-            <ChatViewComposerMenuLayer
-              syntheticMenuKind={syntheticMenuKind}
-              syntheticMenuRef={syntheticMenuRef}
-              syntheticMenuItems={syntheticMenuItems}
-              syntheticMenuHighlightId={syntheticMenuHighlightId}
-              syntheticMenuSearch={syntheticMenuSearch}
-              composer={composer}
-              interactions={interactions}
-              resolvedTheme={base.resolvedTheme}
-              disabled={false}
-              onSyntheticMenuHighlight={onSyntheticMenuHighlight}
-              onSyntheticMenuSelect={onSyntheticMenuSelect}
-              onSyntheticMenuSearchChange={onSyntheticMenuSearchChange}
-              onOpenDiscoveryItemSourcePath={onOpenDiscoveryItemSourcePath}
-            />
-
-            <ChatViewComposerPreviews
-              base={base}
-              composer={composer}
-              thread={thread}
-              onOpenReplySource={onOpenReplySource}
-            />
-
-            <ComposerPromptEditor
-              ref={base.composerEditorRef}
-              value={base.prompt}
-              cursor={base.composerCursor}
-              terminalContexts={base.composerTerminalContexts}
-              discoveredSkills={composer.discoveredSkills}
-              onRemoveTerminalContext={base.removeComposerTerminalContextFromDraft}
-              onChange={interactions.composerCommandHandlers.onPromptChange}
-              onCommandKeyDown={interactions.composerCommandHandlers.onComposerCommandKey}
-              onPaste={interactions.onComposerPaste}
-              onFocusChange={voiceTarget.onFocusChange}
-              promptSuggestion={promptSuggestion}
-              placeholder={
-                base.composerDraft.shellMode
-                  ? "Enter shell command"
-                  : hasPendingRequest
-                    ? "Write a chat message to queue"
-                    : thread.showPlanFollowUpPrompt && thread.activeProposedPlan
-                      ? "Add feedback to refine the plan, or leave this blank to implement it"
-                      : thread.phase === "disconnected"
-                        ? "What are we working on?"
-                        : "Ask anything, @tag files/folders, or use / to show available commands"
-              }
-              disabled={base.isConnecting}
-              {...(compact ? { className: "min-h-9 max-h-20 leading-5", compact: true } : {})}
-            />
-          </div>
-
-          {thread.activePendingApproval ? (
-            <div className="flex items-center justify-end gap-2 px-2.5 pb-2.5 sm:px-3 sm:pb-3">
-              <ComposerPendingApprovalActions
-                requestId={thread.activePendingApproval.requestId}
-                isResponding={runtime.turnActions.respondingRequestIds.includes(
-                  thread.activePendingApproval.requestId,
-                )}
-                sessionApprovalAvailable={thread.activePendingApproval.sessionApprovalAvailable}
-                sessionApprovalLabel={thread.activePendingApproval.sessionApprovalLabel}
-                onRespondToApproval={runtime.turnActions.onRespondToApproval}
+          <div ref={collapse.contentRef} className={morph?.content}>
+            <div className={morph?.body}>
+              <ChatViewComposerHeader
+                threadId={base.threadId}
+                thread={thread}
+                interactions={interactions}
+                compact={compact}
               />
+
+              <div
+                className={cn(
+                  composerSurfaceStyles.input.shell,
+                  compact
+                    ? composerSurfaceStyles.input.compact
+                    : thread.hasComposerHeader
+                      ? composerSurfaceStyles.input.withHeader
+                      : composerSurfaceStyles.input.withoutHeader,
+                )}
+                onFocus={collapse.onEditorFocus}
+              >
+                <ChatViewComposerMenuLayer
+                  syntheticMenuKind={syntheticMenuKind}
+                  syntheticMenuRef={syntheticMenuRef}
+                  syntheticMenuItems={syntheticMenuItems}
+                  syntheticMenuHighlightId={syntheticMenuHighlightId}
+                  syntheticMenuSearch={syntheticMenuSearch}
+                  composer={composer}
+                  interactions={interactions}
+                  resolvedTheme={base.resolvedTheme}
+                  disabled={false}
+                  onSyntheticMenuHighlight={onSyntheticMenuHighlight}
+                  onSyntheticMenuSelect={onSyntheticMenuSelect}
+                  onSyntheticMenuSearchChange={onSyntheticMenuSearchChange}
+                  onOpenDiscoveryItemSourcePath={onOpenDiscoveryItemSourcePath}
+                />
+
+                <ChatViewComposerPreviews
+                  base={base}
+                  composer={composer}
+                  thread={thread}
+                  onOpenReplySource={onOpenReplySource}
+                />
+
+                <ComposerPromptEditor
+                  ref={base.composerEditorRef}
+                  value={base.prompt}
+                  cursor={base.composerCursor}
+                  terminalContexts={base.composerTerminalContexts}
+                  discoveredSkills={composer.discoveredSkills}
+                  onRemoveTerminalContext={base.removeComposerTerminalContextFromDraft}
+                  onChange={interactions.composerCommandHandlers.onPromptChange}
+                  onCommandKeyDown={interactions.composerCommandHandlers.onComposerCommandKey}
+                  onPaste={interactions.onComposerPaste}
+                  onFocusChange={voiceTarget.onFocusChange}
+                  promptSuggestion={promptSuggestion}
+                  placeholder={placeholder}
+                  disabled={base.isConnecting}
+                  {...(compact ? { className: "min-h-9 max-h-20 leading-5", compact: true } : {})}
+                />
+              </div>
+
+              <ChatViewComposerApprovalActions thread={thread} runtime={runtime} />
             </div>
-          ) : null}
-          {
             <div
               data-chat-composer-footer="true"
               data-chat-composer-footer-compact={
@@ -249,37 +255,21 @@ export function ChatViewComposer({
                 runtime.scrollBehavior.isComposerFooterCompact
                   ? composerSurfaceStyles.footer.compactGap
                   : composerSurfaceStyles.footer.defaultGap,
+                morph?.footer,
               )}
             >
-              <ComposerFooterLeading
-                selectedProvider={composer.selectedProvider}
-                selectedModelForPickerWithCustomFallback={
-                  composer.selectedModelForPickerWithCustomFallback
-                }
-                lockedProvider={composer.lockedProvider}
-                modelSelectionLocked={composer.modelSelectionLocked}
-                providerStatuses={composer.providerStatuses}
-                workspaceExecutionTargetId={
-                  base.activeProject?.workspaceExecutionTargetId ??
-                  base.activeProject?.executionTargetId
-                }
-                modelOptionsByProvider={composer.modelOptionsByProvider}
-                composerProviderState={composer.composerProviderState}
-                hasThreadStarted={composer.hasThreadStarted}
-                planCardOpen={base.planCardOpen}
-                planCardLabel={thread.planCardLabel}
-                interactionMode={base.interactionMode}
-                runtimeMode={base.runtimeMode}
+              <ChatViewComposerFooterLeading
+                base={base}
+                composer={composer}
+                thread={thread}
+                runtime={runtime}
+                interactions={interactions}
                 compact={compact}
-                providerTraitsMenuContent={interactions.providerTraitsMenuContent}
+                collapsed={collapsed}
+                placeholder={placeholder}
+                morphClassName={morph?.footerLeading}
                 onOpenOrchestra={onOpenOrchestra}
                 onOpenSideChat={onOpenSideChat}
-                sideChatDisabled={!base.isServerThread}
-                onProviderModelSelect={interactions.onProviderModelSelect}
-                onProviderUnlock={() => base.setProviderUnlocked(true)}
-                onToggleInteractionMode={runtime.toggleInteractionMode}
-                onTogglePlanCard={runtime.togglePlanCard}
-                onRuntimeModeChange={runtime.handleRuntimeModeChange}
               />
               <div
                 data-chat-composer-actions="right"
@@ -287,6 +277,7 @@ export function ChatViewComposer({
                   runtime.scrollBehavior.isComposerPrimaryActionsCompact ? "true" : "false"
                 }
                 className="flex shrink-0 flex-nowrap items-center justify-end gap-2"
+                inert={collapsed}
               >
                 {isRecording ? (
                   inlineVoice && (
@@ -300,7 +291,7 @@ export function ChatViewComposer({
                   )
                 ) : (
                   <>
-                    {thread.activeContextWindow ? (
+                    {thread.activeContextWindow && !collapsed ? (
                       <ContextWindowMeter
                         threadId={base.threadId}
                         usage={thread.activeContextWindow}
@@ -350,6 +341,7 @@ export function ChatViewComposer({
                   />
                 </span>
                 {!isRecording &&
+                  !collapsed &&
                   !micReplacesSend &&
                   (!hasPendingRequest || interactions.canQueueChat) && (
                     <ComposerPrimaryActions
@@ -381,7 +373,8 @@ export function ChatViewComposer({
                   )}
               </div>
             </div>
-          }
+          </div>
+          {collapsed ? <ChatViewComposerExpandTarget onExpand={collapse.expand} /> : null}
         </div>
       </ComposerVoiceFrame>
       <ComposerReadDialog

@@ -9,7 +9,9 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { VOICE_WARMING_LABEL, voiceLevelDisplay } from "@bigbud/shared/voiceLevel";
+import { cn } from "~/lib/utils";
 import type { ComposerVoiceStatus } from "./ComposerListeningBar";
+import { composerPillStyles } from "./ComposerSurface.styles";
 import "./ComposerVoicePill.css";
 
 type Status = ComposerVoiceStatus | "paused" | "speaking";
@@ -121,7 +123,11 @@ export function ComposerVoicePill({
     <div
       ref={pill}
       tabIndex={-1}
-      className="@container flex h-14 w-full min-w-0 items-center gap-2 rounded-full border border-white/15 bg-neutral-900 px-2.5 text-sm text-white shadow-sm outline-none"
+      className={cn(
+        "@container w-full min-w-0 border border-white/15 bg-neutral-900 text-sm text-white shadow-sm outline-none",
+        composerPillStyles.shape,
+        composerPillStyles.row,
+      )}
       onPointerDown={(event) => event.preventDefault()}
       onFocusCapture={(event) => {
         stopWasFocused.current = (event.target as HTMLElement) === stopButton.current;
