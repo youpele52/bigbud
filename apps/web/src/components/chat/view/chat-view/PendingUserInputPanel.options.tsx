@@ -17,7 +17,7 @@ interface PendingUserInputOptionsProps {
 }
 
 const ROW_CLASS_NAME =
-  "flex w-full cursor-pointer select-text items-start gap-2.5 rounded-xl border border-border bg-background px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring";
+  "relative flex w-full cursor-pointer select-text items-start gap-2.5 rounded-xl border border-border bg-card px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring";
 const ROW_SELECTED_CLASS_NAME = "border-primary bg-primary/8 hover:bg-primary/12";
 
 /** Radio dot or checkbox square; the native input stays screen-reader only inside the label. */

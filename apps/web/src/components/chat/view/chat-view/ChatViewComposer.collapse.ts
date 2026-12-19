@@ -28,7 +28,6 @@ export interface ComposerCollapseInput {
   hasReplyTarget: boolean;
   shellMode: boolean;
   pendingApproval: boolean;
-  pendingUserInput: boolean;
   planFollowUp: boolean;
   queuedPromptCount: number;
   /** A running turn, background work, or queueing replaces the default footer actions. */
@@ -39,6 +38,19 @@ export interface ComposerCollapseInput {
   menuOpen: boolean;
 }
 
+/**
+ * A turn paused only for the user's answer to a question does not keep the composer open: the
+ * question is a chat card, so the composer may collapse. Background work still keeps it open.
+ */
+export function isComposerTurnActiveForCollapse(input: {
+  defaultComposerState: boolean;
+  questionPending: boolean;
+  hasBackgroundWork: boolean;
+}): boolean {
+  if (input.defaultComposerState) return false;
+  return !input.questionPending || input.hasBackgroundWork;
+}
+
 export function shouldCollapseComposer(input: ComposerCollapseInput): boolean {
   return (
     !input.engaged &&
@@ -47,7 +59,6 @@ export function shouldCollapseComposer(input: ComposerCollapseInput): boolean {
     !input.hasReplyTarget &&
     !input.shellMode &&
     !input.pendingApproval &&
-    !input.pendingUserInput &&
     !input.planFollowUp &&
     input.queuedPromptCount === 0 &&
     !input.turnActive &&
@@ -218,8 +229,6 @@ export function useChatViewComposerCollapse(input: {
       hasReplyTarget: Boolean(base.composerDraft.replyTarget),
       shellMode: base.composerDraft.shellMode,
       pendingApproval: thread.isComposerApprovalState,
-      pendingUserInput:
-        thread.isOpencodePendingUserInputMode || thread.activePendingUserInput !== null,
       planFollowUp: thread.showPlanFollowUpPrompt,
       queuedPromptCount: interactions.promptQueue.queuedPrompts.length,
       turnActive: input.turnActive,

@@ -101,15 +101,17 @@ export function PendingUserInputPanel({
       headerClassName={CARD_HEADER_CLASS_NAME}
       header={
         <>
-          <Badge variant="outline" size="sm" className="rounded-full px-2 text-xs font-normal">
-            {pendingUserInputAttentionLabel}
-          </Badge>
           <span>Question</span>
-          <PendingUserInputNav
-            model={model}
-            disabled={disabled}
-            onSelectQuestion={onSelectQuestion}
-          />
+          <span className="ml-auto flex items-center gap-2">
+            <PendingUserInputNav
+              model={model}
+              disabled={disabled}
+              onSelectQuestion={onSelectQuestion}
+            />
+            <Badge variant="outline" size="sm" className="rounded-full px-2 text-xs font-normal">
+              {pendingUserInputAttentionLabel}
+            </Badge>
+          </span>
         </>
       }
     >
@@ -146,7 +148,7 @@ export function PendingUserInputPanel({
             aria-label="Answer text"
             placeholder={pendingUserInputAnswerPlaceholder(question)}
             rows={2}
-            className="mt-2.5 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
+            className="mt-2.5 w-full rounded-xl border border-border bg-card px-3 py-2 text-sm"
             value={progress.customAnswer}
             disabled={disabled}
             onChange={(event) => onChangeCustomAnswer(question.id, event.target.value)}

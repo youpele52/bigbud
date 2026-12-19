@@ -78,6 +78,10 @@ it("titles the card Question with composer curves, hides the agent heading, and 
   await expect.element(first).toBeInTheDocument();
   await page.getByText("Subagents here", { exact: true }).click();
   await expect.element(first).toBeChecked();
+  // The screen-reader-only input must stay inside its row, or focusing it scrolls an outer
+  // overflow-hidden app container and shifts the whole window.
+  const input = first.element() as HTMLInputElement;
+  expect(input.offsetParent).toBe(input.closest("label"));
   await page.getByRole("textbox", { name: "Answer text" }).fill("two rounds");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect.element(page.getByText("2 of 2")).toBeVisible();

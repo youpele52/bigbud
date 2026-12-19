@@ -22,7 +22,10 @@ import { deriveVisiblePromptSuggestion } from "../../../../logic/promptSuggestio
 import { describeThreadBackgroundWork } from "../ChatView.subagents.logic";
 
 import { useChatViewComposerActions } from "./ChatViewComposer.actions";
-import { useChatViewComposerCollapse } from "./ChatViewComposer.collapse";
+import {
+  isComposerTurnActiveForCollapse,
+  useChatViewComposerCollapse,
+} from "./ChatViewComposer.collapse";
 import { chatComposerPlaceholder } from "./ChatViewComposer.placeholder";
 import { ChatViewComposerApprovalActions } from "./ChatViewComposerApprovalActions";
 import { ChatViewComposerExpandTarget } from "./ChatViewComposerCollapsedPill";
@@ -131,7 +134,11 @@ export function ChatViewComposer({
     base,
     thread,
     interactions,
-    turnActive: !isDefaultComposerState,
+    turnActive: isComposerTurnActiveForCollapse({
+      defaultComposerState: isDefaultComposerState,
+      questionPending: thread.isOpencodePendingUserInputMode,
+      hasBackgroundWork: backgroundWork.hasBackgroundWork,
+    }),
     voiceActive: isRecording,
     menuOpen: syntheticMenuKind !== null,
     collapsible,

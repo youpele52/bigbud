@@ -33,7 +33,7 @@ Every chat surface shows the same Question card; the composer never shows questi
 | Automations (`ThreadComposerSurface`, no timeline) | Directly above the composer, max 50vh with scroll                               |
 
 Unchanged: mobile web UI, contracts and server, answer submission and draft state,
-`ChatViewComposer.collapse.ts`, `HtmlRenderFrame` look. `@bigbud/ui` presentation is unchanged
+`HtmlRenderFrame` look. `@bigbud/ui` presentation is unchanged
 except that the shared `pendingUserInputComposerHint` gained an optional copy argument; its
 default keeps the message-box wording that mobile web uses.
 
@@ -61,8 +61,10 @@ default keeps the message-box wording that mobile web uses.
    without pulling a scrolled-up reader down.
 9. Composer while a question is pending: it only queues chat ("Write a chat message to queue"),
    keeps unrelated annotations visible, and `composerFooterHasWideActions` no longer counts
-   pending questions. It still refuses to collapse while a question is pending (unchanged; open
-   product question).
+   pending questions. It may collapse while a question is pending (user decision): the question
+   no longer keeps it open, and a turn that only waits for the answer does not count as active
+   (`isComposerTurnActiveForCollapse`); background work, approvals, plan follow-ups, drafts and
+   queued messages still keep it expanded.
 
 ## Acceptance criteria
 

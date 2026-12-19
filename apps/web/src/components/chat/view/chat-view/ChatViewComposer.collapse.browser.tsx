@@ -48,7 +48,6 @@ function CollapseHarness() {
       hasReplyTarget: false,
       shellMode: false,
       pendingApproval: false,
-      pendingUserInput: false,
       planFollowUp: false,
       queuedPromptCount: 0,
       turnActive: false,
