@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { encodeVoiceFrame, maxVoiceFrameBytes, preloadRequest, VoiceFrames } from "./protocol";
 import { hasVoiceMemory } from "./worker.memory";
+import { createVoiceStage, recoverVoiceStages } from "./worker.staging";
 
 export class VoiceWorker {
   private child: ChildProcess | null = null;
@@ -27,7 +28,11 @@ export class VoiceWorker {
     private event: (value: Record<string, unknown>) => void,
     private failed: (message: string) => void,
     private mode: "audio" | "shortcuts" | "tts" = "audio",
-  ) {}
+    private packRoot?: string,
+    private external?: import("./pack.external").PackLocations,
+  ) {
+    if (mode === "tts" && packRoot) void recoverVoiceStages(packRoot).catch(() => undefined);
+  }
   private clearIdle() {
     clearTimeout(this.idle);
     clearInterval(this.pressure);
@@ -65,6 +70,11 @@ export class VoiceWorker {
       "LANG",
     ])
       if (process.env[key]) env[key] = process.env[key];
+    if (this.mode === "tts" && this.packRoot) {
+      env.BIGBUD_TTS_PACK_ROOT = this.packRoot;
+      if (this.external?.kokoro) env.BIGBUD_TTS_EXTERNAL_KOKORO = this.external.kokoro;
+      if (this.external?.kitten) env.BIGBUD_TTS_EXTERNAL_KITTEN = this.external.kitten;
+    }
     if (this.mode === "shortcuts") {
       for (const key of [
         "DISPLAY",
@@ -76,16 +86,29 @@ export class VoiceWorker {
         if (process.env[key]) env[key] = process.env[key];
       }
     }
-    const child = spawn(
-      this.binary,
-      this.mode === "shortcuts" ? ["--shortcuts"] : this.mode === "tts" ? ["--tts"] : [],
-      {
+    const stage =
+      this.mode === "tts" && this.packRoot ? createVoiceStage(this.packRoot) : undefined;
+    // Empty is intentionally invalid: no fallback to process temp for neural loads.
+    if (this.mode === "tts" && this.packRoot) env.BIGBUD_TTS_STAGE_ROOT = stage?.path ?? "";
+    const args = this.mode === "shortcuts" ? ["--shortcuts"] : this.mode === "tts" ? ["--tts"] : [];
+    const start = () =>
+      spawn(this.binary, args, {
         stdio: ["pipe", "pipe", "ignore"],
         env,
         windowsHide: true,
         cwd: this.root,
-      },
-    );
+      });
+    let child: ReturnType<typeof start>;
+    try {
+      child = start();
+    } catch (error) {
+      void stage?.close();
+      throw error;
+    }
+    if (stage) {
+      stage.record(child.pid);
+      child.once("close", () => void stage.close());
+    }
     this.child = child;
     const frames = new VoiceFrames();
     let ready = false;

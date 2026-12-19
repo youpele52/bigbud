@@ -42,49 +42,6 @@ fn eligible(voice: &AVSpeechSynthesisVoice) -> bool {
         && !traits.contains(AVSpeechSynthesisVoiceTraits::IsNoveltyVoice)
 }
 
-#[derive(Debug, PartialEq, Eq)]
-struct VoiceCandidate {
-    id: String,
-    language: String,
-    system_index: usize,
-}
-
-fn select_voice_index(
-    candidates: &[VoiceCandidate],
-    preferred_id: Option<&str>,
-    requested_language: &str,
-) -> Option<usize> {
-    preferred_id
-        .and_then(|id| candidates.iter().position(|candidate| candidate.id == id))
-        .or_else(|| {
-            candidates
-                .iter()
-                .position(|candidate| candidate.language.eq_ignore_ascii_case(requested_language))
-        })
-        .or_else(|| {
-            let requested_base = requested_language
-                .split(['-', '_'])
-                .next()?
-                .to_ascii_lowercase();
-            candidates.iter().position(|candidate| {
-                candidate
-                    .language
-                    .split(['-', '_'])
-                    .next()
-                    .is_some_and(|base| base.eq_ignore_ascii_case(&requested_base))
-            })
-        })
-}
-
-fn apple_preferred_voice(
-    language_code: &str,
-) -> Option<objc2::rc::Retained<AVSpeechSynthesisVoice>> {
-    let language_code = NSString::from_str(language_code);
-    // SAFETY: The language code is a valid, owned BCP-47 string; the returned
-    // voice is retained and only inspected on this calling thread.
-    unsafe { AVSpeechSynthesisVoice::voiceWithLanguage(Some(&language_code)) }
-}
-
 pub(super) fn voices() -> Vec<Value> {
     let available = system_voices();
     let mut result = Vec::with_capacity(available.count());
@@ -103,7 +60,7 @@ pub(super) fn voices() -> Vec<Value> {
 
 pub(super) fn speak(
     voice_id: Option<&str>,
-    requested_language: &str,
+    _language: &str,
     text: &str,
     rate: f32,
 ) -> Result<(), String> {
@@ -111,34 +68,11 @@ pub(super) fn speak(
         return Err("Speech text is empty or invalid".to_owned());
     }
     let available = system_voices();
-    let selected = match voice_id {
-        Some(id) => (0..available.count())
-            .map(|index| available.objectAtIndex(index))
-            .find(|voice| eligible(voice) && identifier(voice) == id)
-            .ok_or_else(|| "Requested installed Apple voice is unavailable".to_owned())?,
-        None => {
-            let candidates: Vec<_> = (0..available.count())
-                .filter_map(|system_index| {
-                    let voice = available.objectAtIndex(system_index);
-                    eligible(&voice).then(|| VoiceCandidate {
-                        id: identifier(&voice),
-                        language: language(&voice),
-                        system_index,
-                    })
-                })
-                .collect();
-            let preferred_id = apple_preferred_voice(requested_language)
-                .as_deref()
-                .map(identifier);
-            let selected_index =
-                select_voice_index(&candidates, preferred_id.as_deref(), requested_language)
-                    .ok_or_else(|| "No matching installed Apple voice".to_owned())?;
-            let selected_candidate = candidates
-                .get(selected_index)
-                .ok_or_else(|| "No matching installed Apple voice".to_owned())?;
-            available.objectAtIndex(selected_candidate.system_index)
-        }
-    };
+    let id = voice_id.ok_or("Missing resolved Apple voice")?;
+    let selected = (0..available.count())
+        .map(|index| available.objectAtIndex(index))
+        .find(|voice| eligible(voice) && identifier(voice) == id)
+        .ok_or("Requested installed Apple voice is unavailable")?;
 
     let utterance = {
         // SAFETY: `text` is valid UTF-8 copied into an owned NSString, and the

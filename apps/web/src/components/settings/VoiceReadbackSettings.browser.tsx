@@ -1,8 +1,15 @@
 import "../../index.css";
 
 import type { VoiceState } from "@bigbud/contracts/voice";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
+import { userEvent } from "vitest/browser";
 
 import { VoiceReadbackSettings } from "./VoiceReadbackSettings";
 
@@ -62,6 +69,115 @@ describe("VoiceReadbackSettings", () => {
     delete window.desktopBridge;
   });
 
+  it("shows a resolved default voice without changing the saved selection", async () => {
+    const readback = { ...state().readback!, defaultVoiceId: "local:en-US-samantha" };
+    const view = await render(<VoiceReadbackSettings state={state({ readback })} />);
+    await expect
+      .element(view.getByRole("combobox", { name: "Readback voice" }))
+      .toHaveTextContent("System default · Samantha (en-US)");
+    expect(command).not.toHaveBeenCalled();
+  });
+
+  it("selects a downloaded speaker by keyboard in a narrow settings panel", async () => {
+    const prefs = state().readback!;
+    const readback = {
+      ...prefs,
+      voices: [
+        ...prefs.voices,
+        { id: "neural:kokoro:0", name: "Kokoro INT8 · 1", language: "en-US" },
+      ],
+      packs: [
+        {
+          id: "kokoro" as const,
+          name: "Kokoro INT8",
+          installed: true,
+          external: true,
+          license: "Apache-2.0 model",
+          speakers: 54,
+          bytes: 148361525,
+          recommended: true,
+        },
+      ],
+    };
+    const view = await render(
+      <div style={{ width: 340 }}>
+        <VoiceReadbackSettings state={state({ readback })} />
+      </div>,
+    );
+    expect(view.getByText(/Local folder/)).toBeVisible();
+    expect(view.getByRole("button", { name: "Remove Kokoro INT8" }).query()).toBeNull();
+    const select = view.getByRole("combobox", { name: "Readback voice" });
+    const bounds = select.element().getBoundingClientRect();
+    const panel = view.container.firstElementChild!.getBoundingClientRect();
+    expect(bounds.right).toBeLessThanOrEqual(panel.right);
+    await select.click();
+    await userEvent.keyboard("{End}{Enter}");
+    await expect.poll(() => command.mock.calls.length).toBe(1);
+    expect(command).toHaveBeenCalledWith({
+      type: "readback-configure",
+      preferences: { voice: "neural:kokoro:0" },
+    });
+  });
+
+  it("shows the sample sentence and lets the keyboard adjust the playback multiplier", async () => {
+    const view = await render(<VoiceReadbackSettings state={state()} />);
+    expect(view.getByText(/This is how bigbud will read your chat replies/)).toBeVisible();
+    expect(view.getByText("1×")).toBeVisible();
+    const slider = view.getByRole("slider", { name: "Speaking rate" });
+    (slider.element() as HTMLInputElement).focus();
+    await userEvent.keyboard("{Home}");
+    await vi.waitFor(() =>
+      expect(command).toHaveBeenCalledWith({
+        type: "readback-configure",
+        preferences: { rate: 0.5 },
+      }),
+    );
+    await view.rerender(
+      <VoiceReadbackSettings state={state({ readback: { ...state().readback!, rate: 0.5 } })} />,
+    );
+    await expect.element(slider).toHaveAttribute("aria-valuetext", "0.5×");
+    expect(view.getByText("0.5×")).toBeVisible();
+  });
+  it("preserves quick keyboard steps across delayed saves and accepts a pointer adjustment", async () => {
+    let releaseFirst!: () => void;
+    let releaseLast!: () => void;
+    command.mockImplementationOnce(
+      () =>
+        new Promise<undefined>((resolve) => {
+          releaseFirst = () => resolve(undefined);
+        }),
+    );
+    command.mockImplementationOnce(
+      () =>
+        new Promise<undefined>((resolve) => {
+          releaseLast = () => resolve(undefined);
+        }),
+    );
+    const view = await render(<VoiceReadbackSettings state={state()} />);
+    const slider = view.getByRole("slider", { name: "Speaking rate" });
+    (slider.element() as HTMLInputElement).focus();
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    expect(command.mock.calls.map(([cmd]) => cmd)).toEqual(
+      [1.1, 1.2].map((rate) => ({ type: "readback-configure", preferences: { rate } })),
+    );
+    releaseFirst();
+    await view.rerender(
+      <VoiceReadbackSettings state={state({ readback: { ...state().readback!, rate: 1.1 } })} />,
+    );
+    await expect.element(slider).toHaveAttribute("aria-valuetext", "1.2×");
+    releaseLast();
+    await view.rerender(
+      <VoiceReadbackSettings state={state({ readback: { ...state().readback!, rate: 1.2 } })} />,
+    );
+    const track = view.container.querySelector<HTMLElement>("[data-speaking-rate-track]")!;
+    await userEvent.click(track, {
+      position: { x: track.clientWidth - 1, y: track.clientHeight / 2 },
+    });
+    expect(command).toHaveBeenLastCalledWith({
+      type: "readback-configure",
+      preferences: { rate: 2 },
+    });
+  });
   it("keeps Full prose defaults and uses only discovered native voices", async () => {
     const view = await render(<VoiceReadbackSettings state={state()} />);
 
@@ -94,6 +210,33 @@ describe("VoiceReadbackSettings", () => {
       type: "readback-configure",
       preferences: { enabled: false, acknowledged: true },
     });
+  });
+
+  it("does not preview a different voice when an explicit choice disappears", async () => {
+    const readback = { ...state().readback!, voice: "missing" };
+    const view = await render(<VoiceReadbackSettings state={state({ readback })} />);
+    expect(view.getByText(/Selected voice unavailable/)).toBeVisible();
+    expect(view.getByRole("button", { name: "Preview voice" })).toBeDisabled();
+    await view.getByRole("button", { name: "Refresh voices" }).click();
+    expect(command).toHaveBeenCalledExactlyOnceWith({ type: "readback-scan" });
+  });
+
+  it("links to the exact model setting and distinguishes summary generation from playback", async () => {
+    const profile = state({
+      readback: { ...state().readback!, mode: "summary", status: "summarizing", job: "active" },
+    });
+    const router = createRouter({
+      routeTree: createRootRoute({ component: () => <VoiceReadbackSettings state={profile} /> }),
+      history: createMemoryHistory({ initialEntries: ["/"] }),
+    });
+    const view = await render(<RouterProvider router={router} />);
+    await expect
+      .element(view.getByRole("link", { name: "Text generation settings" }))
+      .toHaveAttribute("href", "/settings/ai#text-generation-model");
+    expect(view.getByText("Generating summary…")).toBeVisible();
+    expect(view.getByRole("button", { name: "Refresh voices" })).toBeDisabled();
+    await view.getByRole("button", { name: "Stop playback" }).click();
+    expect(command).toHaveBeenCalledExactlyOnceWith({ type: "readback-stop", job: "active" });
   });
 
   it("shows a migration choice without enabling playback implicitly", async () => {

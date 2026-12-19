@@ -1,5 +1,8 @@
 use serde_json::{Value, json};
 
+#[path = "platform.resolution.rs"]
+mod resolution;
+
 pub(super) const MAX_TEXT_BYTES: usize = 64 * 1024;
 
 pub(super) struct SpeakRequest {
@@ -16,15 +19,46 @@ pub(super) struct SpeakRequest {
 }
 
 pub(super) enum Request {
-    Voices,
+    RuntimeProbe,
+    Voices(Option<String>),
     Speak(SpeakRequest),
 }
 
 pub(super) fn parse(value: &Value) -> Result<Request, Option<String>> {
     match value.get("type").and_then(Value::as_str) {
-        Some("voices") => Ok(Request::Voices),
+        Some("runtime-probe") if value.as_object().is_some_and(|fields| fields.len() == 1) => {
+            Ok(Request::RuntimeProbe)
+        }
+        Some("voices") => match value.get("language") {
+            None => Ok(Request::Voices(None)),
+            Some(Value::String(language)) if valid_language(language) => {
+                Ok(Request::Voices(Some(language.clone())))
+            }
+            _ => Err(None),
+        },
         Some("speak") => parse_speak(value).map(Request::Speak),
         _ => Err(None),
+    }
+}
+
+fn valid_language(language: &str) -> bool {
+    language.len() <= 128
+        && language
+            .split(['-', '_'])
+            .all(|part| !part.is_empty() && part.bytes().all(|c| c.is_ascii_alphanumeric()))
+}
+
+pub(super) fn inventory(language: Option<&str>) -> Value {
+    let mut voices = super::platform::voices();
+    let resolved = language.map(|locale| resolution::resolve(&voices, locale));
+    for voice in &mut voices {
+        if let Some(fields) = voice.as_object_mut() {
+            let _internal = fields.remove("preferred");
+        }
+    }
+    match resolved {
+        Some(id) => json!({"type":"voices", "voices":voices, "defaultVoiceId":id}),
+        None => json!({"type":"voices", "voices":voices}),
     }
 }
 
@@ -61,9 +95,7 @@ fn parse_speak(value: &Value) -> Result<SpeakRequest, Option<String>> {
     let language = value
         .get("language")
         .and_then(Value::as_str)
-        .filter(|language| {
-            !language.is_empty() && language.len() <= 128 && !language.contains('\0')
-        })
+        .filter(|language| valid_language(language))
         .ok_or(Some(id.clone()))?
         .to_owned();
     let rate = value
@@ -75,8 +107,7 @@ fn parse_speak(value: &Value) -> Result<SpeakRequest, Option<String>> {
     let include_paths = boolean(value, "includePaths").ok_or(Some(id.clone()))?;
     let include_urls = boolean(value, "includeUrls").ok_or(Some(id.clone()))?;
 
-    // Neural packs and speaker selection are deliberately unsupported until
-    // their runtime and assets have been approved.
+    // Only the validated voice ID can select a pack. Never accept renderer paths.
     if value.get("pack").is_some() || value.get("speaker").is_some() {
         return Err(Some(id));
     }
@@ -112,7 +143,11 @@ fn valid_uuid(value: &str) -> bool {
     })
 }
 
-pub(super) fn response(request: SpeakRequest) -> Value {
+pub(super) fn response(
+    request: SpeakRequest,
+    flush: bool,
+    playback: &mut super::platform::Playback,
+) -> Value {
     let SpeakRequest {
         id,
         text,
@@ -129,6 +164,7 @@ pub(super) fn response(request: SpeakRequest) -> Value {
         &text,
         offset,
         finished,
+        flush,
         include_code,
         include_paths,
         include_urls,
@@ -145,7 +181,12 @@ pub(super) fn response(request: SpeakRequest) -> Value {
             if phrase.trim().is_empty() {
                 return json!({"type":"spoken","id":id,"offset":next_offset});
             }
-            let result = super::platform::speak(voice.as_deref(), &language, &phrase, rate);
+            let Some(selected) =
+                voice.or_else(|| resolution::resolve(&super::platform::voices(), &language))
+            else {
+                return error(Some(&id));
+            };
+            let result = playback.speak(Some(&selected), &language, &phrase, rate);
             match result {
                 Ok(()) => json!({"type":"spoken","id":id,"offset":next_offset}),
                 Err(_) => error(Some(&id)),
@@ -158,5 +199,42 @@ pub(super) fn error(id: Option<&str>) -> Value {
     match id {
         Some(id) => json!({"type":"error","id":id,"message":"speech request unavailable"}),
         None => json!({"type":"error","message":"speech request unavailable"}),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn accepts_only_path_free_runtime_probes() {
+        assert!(matches!(
+            parse(&json!({"type":"runtime-probe"})),
+            Ok(Request::RuntimeProbe)
+        ));
+        for key in ["root", "packRoot", "path", "runtime", "model", "voice"] {
+            assert!(parse(&json!({"type":"runtime-probe",(key):"untrusted"})).is_err());
+        }
+    }
+
+    #[test]
+    fn accepts_legacy_inventory_and_checks_language_before_native_lookup() {
+        assert!(matches!(
+            parse(&json!({"type":"voices"})),
+            Ok(Request::Voices(None))
+        ));
+        assert!(
+            matches!(parse(&json!({"type":"voices","language":"en_NG"})), Ok(Request::Voices(Some(locale))) if locale == "en_NG")
+        );
+        for invalid in [
+            json!(null),
+            json!(false),
+            json!(""),
+            json!("en--GB"),
+            json!("en\0"),
+            json!("a".repeat(129)),
+        ] {
+            assert!(parse(&json!({"type":"voices","language":invalid})).is_err());
+        }
     }
 }

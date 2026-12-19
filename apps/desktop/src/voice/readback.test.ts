@@ -1,48 +1,5 @@
-import type { WebContents } from "electron";
-import { describe, expect, it, vi } from "vitest";
-import { defaults, initialState, type VoiceSettings } from "./preferences";
-import { defaultReadback } from "./preferences.readback";
-import { VoiceReadback } from "./readback";
-import type { TtsPhraseInput } from "./ttsWorker";
-
-const input = {
-  type: "readback",
-  threadId: "a",
-  turnId: "t",
-  sessionEpoch: 1,
-  revision: 1,
-  job: "j",
-  text: "Café.",
-  final: false,
-} as const;
-function fixture(summary = false) {
-  const state = initialState({ ...defaults, enabled: true, dictationEnabled: false });
-  const settings = {
-    readback: { ...defaultReadback, acknowledged: true, mode: summary ? "summary" : "full" },
-    save: vi.fn(),
-  } as unknown as VoiceSettings;
-  const worker = {
-    voices: vi.fn(async () => [{ id: "sys", name: "System", language: "en" }]),
-    phrase: vi.fn(
-      async (
-        p: TtsPhraseInput,
-      ): Promise<{ type: "spoken" | "waiting" | "done"; offset: number }> => ({
-        type: "spoken",
-        offset: Buffer.byteLength(p.text),
-      }),
-    ),
-    stop: vi.fn(async () => {}),
-    close: vi.fn(),
-  };
-  const generate = vi.fn(async (_text: string, _signal: AbortSignal) => "A recap.");
-  const owner = { isFocused: () => true, isDestroyed: () => false } as WebContents;
-  const controller = new VoiceReadback(state, settings, worker, vi.fn(), generate);
-  const send = (cmd: Parameters<VoiceReadback["command"]>[1]) =>
-    controller.command(owner, cmd, () => true, true);
-  return { state, worker, settings, controller, owner, generate, send };
-}
-const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
-
+import { describe, expect, it } from "vitest";
+import { fixture, input, tick } from "./readback.fixture";
 describe("desktop chat readback", () => {
   it("speaks only new bytes, ignores out-of-order events and does not summarize Full", async () => {
     const { worker, send, state, generate } = fixture();
@@ -87,6 +44,7 @@ describe("desktop chat readback", () => {
     );
     await send({
       type: "readback-begin",
+      backendId: "local",
       job: input.job,
       threadId: input.threadId,
       turnId: input.turnId,
@@ -97,6 +55,7 @@ describe("desktop chat readback", () => {
     await send({ type: "readback-configure", preferences: { mode: "summary" } });
     await send({
       type: "readback-begin",
+      backendId: "local",
       job: input.job,
       threadId: input.threadId,
       turnId: input.turnId,
@@ -116,6 +75,7 @@ describe("desktop chat readback", () => {
     const { worker, send, generate } = fixture(true);
     await send({
       type: "readback-begin",
+      backendId: "local",
       job: input.job,
       threadId: input.threadId,
       turnId: input.turnId,
@@ -134,6 +94,7 @@ describe("desktop chat readback", () => {
     await send({ type: "readback-stop", job: input.job });
     await send({
       type: "readback-begin",
+      backendId: "local",
       job: input.job,
       threadId: input.threadId,
       turnId: input.turnId,
@@ -320,4 +281,87 @@ describe("desktop chat readback", () => {
     expect(worker.phrase.mock.calls[1]?.[0].offset).toBe(6);
     expect(state.readback?.status).toBe("idle");
   });
+});
+
+it.each([true, false])(
+  "rejects unregistered automatic input even without mode (summary %s)",
+  async (summary) => {
+    const { controller, owner, worker, generate } = fixture(summary);
+    await controller.command(owner, { ...input, final: true }, () => true, true);
+    await tick();
+    expect(worker.phrase).not.toHaveBeenCalled();
+    expect(generate).not.toHaveBeenCalled();
+  },
+);
+
+it("binds automatic input to its original lease, job, backend and turn", async () => {
+  const { controller, owner, worker, generate } = fixture(true);
+  let valid = true;
+  await controller.command(owner, { ...input, type: "readback-begin" }, () => valid, true);
+  for (const patch of [
+    { job: "other" },
+    { turnId: "other" },
+    { backendId: "other" },
+    { sessionEpoch: 2 },
+    { threadId: "other" },
+  ]) {
+    await controller.command(owner, { ...input, ...patch, final: true }, () => true, true);
+    await tick();
+  }
+  valid = false;
+  await controller.command(owner, { ...input, final: true }, () => true, true);
+  await controller.command(
+    owner,
+    { ...input, type: "readback-begin", job: "again" },
+    () => true,
+    true,
+  );
+  await controller.command(owner, { ...input, job: "again", final: true }, () => true, true);
+  await tick();
+  expect(worker.phrase).not.toHaveBeenCalled();
+  expect(generate).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["remote", "https://localhost/"],
+  ["local", "https://localhost/?backend=remote"],
+] as const)("refuses summaries for %s on %s", async (backendId, url) => {
+  const { owner, send, state, generate, worker } = fixture(true);
+  owner.getURL = () => url;
+  await send({ ...input, backendId, final: true });
+  await tick();
+  expect(state.readback?.error).toMatch(/Summary unavailable/);
+  expect(worker.phrase).not.toHaveBeenCalled();
+  expect(generate).not.toHaveBeenCalled();
+});
+
+it("refreshes idle voices on device and language changes but not during capture or playback", async () => {
+  const { controller, state, worker, send } = fixture();
+  await controller.refreshVoices();
+  controller.sync();
+  expect(worker.voices).toHaveBeenCalledOnce();
+  state.preferences = { ...state.preferences, language: "fr" };
+  controller.sync();
+  await tick();
+  expect(worker.voices).toHaveBeenLastCalledWith("fr", expect.any(Function));
+  state.status = "starting";
+  await controller.refreshVoices();
+  expect(worker.voices).toHaveBeenCalledTimes(2);
+  state.status = "idle";
+  worker.voices.mockResolvedValue([{ id: "fr", name: "System", language: "fr" }]);
+  await send(input);
+  await tick();
+  expect(state.readback?.status).toBe("speaking");
+  await controller.refreshVoices();
+  expect(worker.voices).toHaveBeenCalledTimes(3);
+});
+
+it("does not generate a summary without a matching system voice", async () => {
+  const { state, worker, send, generate } = fixture(true);
+  worker.voices.mockResolvedValue([{ id: "other", name: "System", language: "fr" }]);
+  await send({ ...input, final: true });
+  await tick();
+  expect(state.readback?.error).toMatch(/Summary unavailable/);
+  expect(generate).not.toHaveBeenCalled();
+  expect(worker.phrase).not.toHaveBeenCalled();
 });

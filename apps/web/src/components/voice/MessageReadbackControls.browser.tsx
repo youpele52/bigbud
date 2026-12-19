@@ -8,7 +8,14 @@ import { render } from "vitest-browser-react";
 import { useStore } from "../../stores/main";
 import { useVoiceStore } from "../../stores/voice/voice.store";
 import { TimelineThreadIdContext } from "../chat/messages/MessagesTimeline.truncatedMessage";
+import { usePlaybackFeedback } from "./voiceReadback.playback";
 import { MessageReadbackControls } from "./MessageReadbackControls";
+
+// Vitest itself hosts this component in an iframe. Exercise ownership separately in unit tests.
+vi.mock(import("./voiceReadback.source"), async (original) => ({
+  ...(await original()),
+  foregroundOwner: () => true,
+}));
 
 const command = vi.fn(async (_command: unknown) => undefined);
 const threadId = "thread-readback" as ThreadId;
@@ -98,12 +105,22 @@ describe("MessageReadbackControls", () => {
         {
           id: threadId,
           session: { sessionEpoch: 7 },
+          messages: [
+            {
+              id: "reply-two",
+              turnId: "turn-two",
+              role: "assistant",
+              text: "Second reply",
+              streaming: false,
+            },
+          ],
         } as never,
       ],
     });
   });
 
   afterEach(() => {
+    usePlaybackFeedback.setState({ value: null });
     delete window.desktopBridge;
     useVoiceStore.setState({ state: null });
     useStore.setState({ threads: [] });
@@ -139,6 +156,26 @@ describe("MessageReadbackControls", () => {
     }
   });
 
+  it("offers replay for truncated replies and Stop while the first page loads", async () => {
+    usePlaybackFeedback.setState({
+      value: { threadId, turnId: "turn-large", pendingJob: "loading" },
+    });
+    const view = await renderControls(
+      <MessageReadbackControls
+        message={{ id: "large", turnId: "turn-large", text: "preview", textTruncated: true }}
+      />,
+    );
+    try {
+      await expect
+        .element(view.getByRole("button", { name: "Replay assistant message" }))
+        .toBeVisible();
+      await view.getByRole("button", { name: "Stop assistant playback" }).click();
+      expect(command).toHaveBeenCalledWith({ type: "readback-stop", job: "loading" });
+    } finally {
+      await view.unmount();
+    }
+  });
+
   it("does not offer replay in Summary mode", async () => {
     useVoiceStore.getState().setState(voiceState({ mode: "summary" }));
     const view = await renderControls(controls({ id: "reply", turnId: "turn-one", text: "Reply" }));
@@ -152,6 +189,32 @@ describe("MessageReadbackControls", () => {
     }
   });
 
+  it("keeps pending and active replay controls on one message within a turn", async () => {
+    const turnId = "turn-visible";
+    usePlaybackFeedback.setState({
+      value: { threadId, turnId, replayMessageId: "first", pendingJob: "loading" },
+    });
+    const view = await renderControls(
+      <>
+        {controls({ id: "first", turnId, text: "First" })}
+        {controls({ id: "second", turnId, text: "Second" })}
+      </>,
+    );
+    const stop = (id: string) =>
+      view.getByTestId(id).getByRole("button", { name: "Stop assistant playback" });
+    await expect.element(stop("first")).toBeVisible();
+    expect(stop("second").query()).toBeNull();
+    usePlaybackFeedback.setState({ value: null });
+    const state = voiceState({ status: "speaking" });
+    useVoiceStore
+      .getState()
+      .setState({ ...state, readback: { ...state.readback!, replayMessageId: "first" } });
+    await expect
+      .element(view.getByTestId("first").getByRole("button", { name: "Pause assistant playback" }))
+      .toBeVisible();
+    expect(stop("second").query()).toBeNull();
+  });
+
   it("routes pause and stop only to the matching live job", async () => {
     useVoiceStore.getState().setState(voiceState({ status: "speaking" }));
     const view = await renderControls(
@@ -161,6 +224,10 @@ describe("MessageReadbackControls", () => {
       </>,
     );
     try {
+      const group = view
+        .getByTestId("matching-reply")
+        .getByRole("group", { name: "Assistant playback" });
+      expect(group.element().querySelectorAll("button")).toHaveLength(3);
       await expect
         .element(
           view.getByTestId("other-reply").getByRole("button", { name: "Pause assistant playback" }),

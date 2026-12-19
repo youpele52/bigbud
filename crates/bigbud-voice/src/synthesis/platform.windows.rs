@@ -31,19 +31,6 @@ impl Drop for Apartment {
     }
 }
 
-fn matches_language(voice: &VoiceInformation, language: &str) -> bool {
-    voice.Language().is_ok_and(|voice_language| {
-        let voice_language = voice_language.to_string();
-        voice_language.eq_ignore_ascii_case(language)
-            || voice_language.split(['-', '_']).next().is_some_and(|base| {
-                language
-                    .split(['-', '_'])
-                    .next()
-                    .is_some_and(|requested| base.eq_ignore_ascii_case(requested))
-            })
-    })
-}
-
 pub(super) fn voices() -> Vec<Value> {
     let Ok(_apartment) = Apartment::initialize() else {
         return Vec::new();
@@ -51,11 +38,19 @@ pub(super) fn voices() -> Vec<Value> {
     let Ok(installed) = SpeechSynthesizer::AllVoices() else {
         return Vec::new();
     };
-    (0..installed.Size().unwrap_or_default())
+    let preferred = SpeechSynthesizer::DefaultVoice()
+        .ok()
+        .and_then(|v| v.Id().ok());
+    let Ok(count) = installed.Size() else {
+        return Vec::new();
+    };
+    (0..count)
         .filter_map(|index| installed.GetAt(index).ok())
         .filter_map(|voice| {
+            let id = voice.Id().ok()?;
             Some(json!({
-                "id": voice.Id().ok()?.to_string(),
+                "preferred": preferred.as_ref() == Some(&id),
+                "id": id.to_string(),
                 "name": voice.DisplayName().ok()?.to_string(),
                 "language": voice.Language().ok()?.to_string(),
             }))
@@ -65,7 +60,7 @@ pub(super) fn voices() -> Vec<Value> {
 
 pub(super) fn speak(
     voice_id: Option<&str>,
-    language: &str,
+    _language: &str,
     text: &str,
     rate: f32,
 ) -> Result<(), String> {
@@ -75,34 +70,11 @@ pub(super) fn speak(
     let _apartment = Apartment::initialize()?;
     let synthesizer = SpeechSynthesizer::new().map_err(|error| error.to_string())?;
     let installed = SpeechSynthesizer::AllVoices().map_err(|error| error.to_string())?;
-    let installed_voices = (0..installed.Size().map_err(|error| error.to_string())?)
+    let id = voice_id.ok_or("Missing resolved Windows voice")?;
+    let voice = (0..installed.Size().map_err(|error| error.to_string())?)
         .filter_map(|index| installed.GetAt(index).ok())
-        .collect::<Vec<_>>();
-    let voice = match voice_id {
-        Some(id) => installed_voices
-            .into_iter()
-            .find(|candidate| candidate.Id().is_ok_and(|value| value.to_string() == id)),
-        None => SpeechSynthesizer::DefaultVoice()
-            .ok()
-            .filter(|candidate| matches_language(candidate, language))
-            .or_else(|| {
-                installed_voices
-                    .iter()
-                    .find(|candidate| {
-                        candidate
-                            .Language()
-                            .is_ok_and(|value| value.to_string().eq_ignore_ascii_case(language))
-                    })
-                    .cloned()
-            })
-            .or_else(|| {
-                installed_voices
-                    .iter()
-                    .find(|candidate| matches_language(candidate, language))
-                    .cloned()
-            }),
-    }
-    .ok_or_else(|| "No matching installed speech voice".to_owned())?;
+        .find(|candidate| candidate.Id().is_ok_and(|value| value.to_string() == id))
+        .ok_or("No matching installed speech voice")?;
     synthesizer
         .SetVoice(&voice)
         .map_err(|error| error.to_string())?;

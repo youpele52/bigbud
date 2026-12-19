@@ -55,30 +55,14 @@ pub(super) fn voices() -> Vec<Value> {
 
 pub(super) fn speak(
     voice: Option<&str>,
-    language: &str,
+    _language: &str,
     text: &str,
     rate: f32,
 ) -> Result<(), String> {
     let available = voices();
-    let selected = match voice {
-        Some(id) => available.iter().find(|v| v["id"] == id),
-        None => available
-            .iter()
-            .find(|v| {
-                v["language"]
-                    .as_str()
-                    .is_some_and(|s| s.eq_ignore_ascii_case(language))
-            })
-            .or_else(|| {
-                available.iter().find(|v| {
-                    v["language"]
-                        .as_str()
-                        .is_some_and(|s| s.split('-').next() == language.split('-').next())
-                })
-            }),
-    }
-    .and_then(|v| v["id"].as_str())
-    .ok_or("Installed voice unavailable")?;
+    let selected = voice
+        .filter(|id| available.iter().any(|v| v["id"] == *id))
+        .ok_or("Installed voice unavailable")?;
     let speed = (175.0 * rate).round().clamp(80.0, 450.0) as u16;
     let mut child = engine()
         .args(["--stdin", "-v", selected, "-s", &speed.to_string()])

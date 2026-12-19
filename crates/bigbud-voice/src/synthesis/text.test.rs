@@ -1,4 +1,13 @@
-use super::next_phrase;
+fn next_phrase(
+    text: &str,
+    offset: usize,
+    finished: bool,
+    code: bool,
+    paths: bool,
+    urls: bool,
+) -> Option<(String, usize)> {
+    super::next_phrase(text, offset, finished, false, code, paths, urls)
+}
 
 fn next(text: &str, offset: usize, finished: bool) -> Option<(String, usize)> {
     next_phrase(text, offset, finished, false, false, false)
@@ -142,4 +151,67 @@ fn invalid_or_incomplete_offsets_wait_without_panicking() {
     assert_eq!(next("é", 1, true), None);
     assert_eq!(next("text", 5, true), None);
     assert_eq!(next("A partial", 0, false), None);
+}
+
+#[test]
+fn timeout_flushes_only_stable_words_and_waits_for_markdown_and_decimals() {
+    let timed = |text| super::next_phrase(text, 0, false, true, false, false, false);
+    assert_eq!(timed("Still typing wor").unwrap().0, "Still typing");
+    assert_eq!(timed("Still typing ").unwrap().0, "Still typing");
+    assert_eq!(timed("Dr. Sm"), None);
+    assert_eq!(timed("3."), None);
+    assert_eq!(timed("[Secret label. over"), None);
+    assert_eq!(timed("![Secret label. image]"), None);
+    assert_eq!(timed("3.14 units. Next").unwrap().0, "3.14 units.");
+}
+
+#[test]
+fn hard_limit_keeps_clusters_and_source_offsets_intact() {
+    for cluster in ["e\u{301}", "👨‍👩‍👧‍👦", "🇳🇬", "👍🏽", "✌️", "क्‍ष"]
+    {
+        let prefix = "a".repeat(255);
+        let text = format!("{prefix}{cluster}rest");
+        let (first, offset) = next(&text, 0, true).unwrap();
+        assert!(offset <= prefix.len());
+        let (second, end) = next(&text, offset, true).unwrap();
+        assert_eq!(end, text.len());
+        assert_eq!(first + &second, text);
+    }
+}
+
+#[test]
+fn long_runs_of_combining_marks_and_joined_emoji_make_progress_at_cluster_edges() {
+    for cluster in ["e\u{301}", "👨‍👩‍👧‍👦", "👍🏽"] {
+        let source = cluster.repeat(300);
+        let (phrase, offset) = next(&source, 0, true).unwrap();
+        assert!(!phrase.is_empty());
+        assert!(phrase.chars().count() <= 256);
+        assert_eq!(offset % cluster.len(), 0);
+    }
+}
+
+#[test]
+fn link_labels_respect_independent_readback_filters() {
+    let source = "Read [the guide](https://hidden.example) [https://private.example](https://hidden.example) [/private/doc](file:///doc) [`token`](https://hidden.example) now.";
+    for (code, paths, urls, expected) in [
+        (false, false, false, "Read the guide now."),
+        (true, false, false, "Read the guide token now."),
+        (false, true, false, "Read the guide /private/doc now."),
+        (
+            false,
+            false,
+            true,
+            "Read the guide https://private.example now.",
+        ),
+    ] {
+        let (phrase, offset) = next_phrase(source, 0, true, code, paths, urls).unwrap();
+        assert_eq!(phrase, expected);
+        assert_eq!(offset, source.len());
+    }
+    assert_eq!(
+        next("Visit HTTPS://private.example now.", 0, true)
+            .unwrap()
+            .0,
+        "Visit now."
+    );
 }

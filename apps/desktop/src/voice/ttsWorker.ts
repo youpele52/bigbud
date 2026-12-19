@@ -1,3 +1,4 @@
+import type { PackLocations } from "./pack.external";
 import { VoiceWorker } from "./worker";
 
 export type TtsPhraseInput = {
@@ -24,6 +25,21 @@ type Pending = {
 const requestTimeoutMs = 30_000;
 const idleTimeoutMs = 60_000;
 const maxInputBytes = 65_536;
+
+const base = (value: string) => value.toLowerCase().split(/[-_]/, 1)[0];
+
+// null means there is no safe default; undefined leaves ordering to an older helper.
+export function nativeDefault(
+  voices: { id: string; language: string }[],
+  language: string,
+  resolved: string | null | undefined,
+) {
+  const requested = base(language);
+  const matches = voices.filter((v) => base(v.language) === requested);
+  if (!matches.length) return null;
+  if (resolved === undefined) return matches.length === 1 ? matches[0]?.id : undefined;
+  return matches.some((v) => v.id === resolved) ? resolved : null;
+}
 
 function validOffset(text: string, offset: number) {
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > Buffer.byteLength(text)) return false;
@@ -60,21 +76,38 @@ export class TtsWorker {
   private generation = 0;
   private closed = false;
 
-  constructor(binary: string, root: string) {
+  private selection?: { language: string; id: string | null | undefined } | undefined;
+
+  constructor(binary: string, root: string, packRoot?: string, external?: PackLocations) {
     this.worker = new VoiceWorker(
       binary,
       root,
       (event) => this.receive(event),
       (message) => this.rejectPending(message),
       "tts",
+      packRoot,
+      external,
     );
   }
 
-  async voices(): Promise<Array<{ id: string; name: string; language: string }>> {
-    const result = await this.request<Array<{ id: string; name: string; language: string }>>(
-      { type: "voices" },
-      "voices",
-    );
+  // Never run the executable-library probe in an active speech process.
+  static async probeRuntime(binary: string, root: string, packRoot: string) {
+    const probe = new TtsWorker(binary, root, packRoot);
+    try {
+      return (await probe.request<boolean>({ type: "runtime-probe" }, "runtime-probe")) === true;
+    } catch {
+      return false;
+    } finally {
+      probe.close();
+    }
+  }
+
+  async voices(language?: string, resolved?: (id: string | null) => void) {
+    if (language !== undefined) this.selection = { language, id: null };
+    const { voices: result, defaultVoiceId } = await this.request<{
+      voices: Array<{ id: string; name: string; language: string }>;
+      defaultVoiceId?: unknown;
+    }>(language === undefined ? { type: "voices" } : { type: "voices", language }, "voices");
     if (
       !Array.isArray(result) ||
       result.some(
@@ -82,6 +115,7 @@ export class TtsWorker {
           !voice ||
           typeof voice.id !== "string" ||
           !voice.id ||
+          voice.id.startsWith("neural:") ||
           typeof voice.name !== "string" ||
           !voice.name ||
           typeof voice.language !== "string" ||
@@ -89,17 +123,36 @@ export class TtsWorker {
       )
     )
       throw new Error("Invalid TTS voices response");
+    if (defaultVoiceId !== undefined) {
+      if (
+        defaultVoiceId !== null &&
+        (typeof defaultVoiceId !== "string" || !result.some((v) => v.id === defaultVoiceId))
+      )
+        throw new Error("Invalid TTS default voice");
+      resolved?.(defaultVoiceId);
+    }
+    if (language !== undefined) {
+      this.selection = { language, id: nativeDefault(result, language, defaultVoiceId) };
+    }
     return result;
   }
 
   async phrase(input: TtsPhraseInput): Promise<PhraseResult> {
     validatePhrase(input);
+    // Bind automatic playback to the inventory shown for this job. A legacy
+    // helper with several candidates still owns its own native ordering.
+    if (input.voice === null && this.selection) {
+      if (this.selection.language !== input.language || this.selection.id === null)
+        throw new Error("No matching system voice");
+      if (this.selection.id) input = { ...input, voice: this.selection.id };
+    }
     return this.request<PhraseResult>(
       { type: "speak", ...input },
       `phrase:${input.id}`,
       input.offset,
       Buffer.byteLength(input.text),
       input.text,
+      input.voice?.startsWith("neural:") ? 100_000 : requestTimeoutMs,
     );
   }
 
@@ -109,6 +162,7 @@ export class TtsWorker {
     minOffset = 0,
     maxOffset = Number.MAX_SAFE_INTEGER,
     text?: string,
+    timeoutMs = requestTimeoutMs,
   ): Promise<T> {
     if (this.closed) throw new Error("TTS worker is closed");
     const generation = this.generation;
@@ -126,7 +180,7 @@ export class TtsWorker {
     const timer = setTimeout(() => {
       this.rejectPendingFor(key, "TTS request timed out");
       void this.stop().catch(() => {});
-    }, requestTimeoutMs);
+    }, timeoutMs);
     this.pending.set(key, {
       resolve: resolveRequest as (value: unknown) => void,
       reject: rejectRequest,
@@ -138,6 +192,7 @@ export class TtsWorker {
     void this.worker
       .send(message, () => generation === this.generation && !this.closed && !this.stopping)
       .catch((error: unknown) => {
+        if (this.pending.get(key)?.timer !== timer) return;
         this.rejectPendingFor(
           key,
           error instanceof Error ? error.message : "TTS worker unavailable",
@@ -148,8 +203,17 @@ export class TtsWorker {
 
   private receive(event: Record<string, unknown>) {
     if (this.stopping) return;
+    if (event.type === "runtime-probe") {
+      this.resolvePending("runtime-probe", event.available === true);
+      return;
+    }
     if (event.type === "voices") {
-      this.resolvePending("voices", event.voices);
+      this.resolvePending("voices", event);
+      return;
+    }
+    if (event.type === "error" && event.id === undefined) {
+      this.rejectPendingFor("runtime-probe", "Voice runtime unavailable");
+      this.rejectPendingFor("voices", "TTS inventory unavailable");
       return;
     }
     if (typeof event.id !== "string") return;

@@ -16,8 +16,8 @@ import { initialState, validId, VoiceSettings } from "./preferences";
 import { createVoiceConfigurator } from "./desktop.configure";
 import { VoiceWorker } from "./worker";
 import { microphoneStatus, requestMicrophoneAccess } from "./microphone";
-import { TtsWorker } from "./ttsWorker";
-import { VoiceReadback, isReadbackCommand } from "./readback";
+import { createDesktopReadback } from "./desktop.readback";
+import { isReadbackCommand } from "./readback.input";
 import { observeVoiceWindows } from "./desktop.events";
 import { VoiceLibrary } from "./library";
 import { updateStorage } from "./storage";
@@ -54,7 +54,8 @@ export function registerVoice(
     if (closing) return;
     for (const role of roles) {
       const win = registry.get(role);
-      if (win) sendVoice(win.webContents, { type: "state", state });
+      if (win)
+        sendVoice(win.webContents, { type: "state", state: playback.stateFor(win.webContents) });
     }
     controls.refresh(state);
   }
@@ -94,7 +95,15 @@ export function registerVoice(
     }
   }
   const binary = join(bin, process.platform === "win32" ? "bigbud-voice.exe" : "bigbud-voice");
-  const playback = new VoiceReadback(state, settings, new TtsWorker(binary, root), publish);
+  const { playback, packs, handleReadback } = createDesktopReadback({
+    binary,
+    root,
+    directory,
+    state,
+    settings,
+    publish,
+    packaged: app.isPackaged,
+  });
   const worker = new VoiceWorker(binary, root, receive, (message) => {
     state.models = [];
     library.fail(message);
@@ -176,7 +185,7 @@ export function registerVoice(
       return settings.exportRecovery();
     if (state.settingsReadOnly && cmd.type !== "setup")
       throw new Error("Voice settings are read-only.");
-    if (isReadbackCommand(cmd)) return playback.command(sender, cmd, valid, !compact);
+    if (isReadbackCommand(cmd)) return handleReadback(sender, cmd, valid, current, compact);
     if (cmd.type === "focus") {
       if (cmd.owner === null) sessions.focus.delete(sender.id);
       else if (typeof cmd.owner === "string" && cmd.owner.length <= 150)
@@ -227,6 +236,8 @@ export function registerVoice(
         return shortcuts.interact(cmd.type, cmd.active, current);
       case "export-disabled-v1":
         if (!current()) throw new Error("Focus voice settings before exporting.");
+        await playback.stop();
+        if (!current()) throw new Error("Focus voice settings before exporting.");
         return settings.exportDisabledV1();
       case "shortcut-retry":
         return shortcuts.configure(state.preferences, () => {}, current, true);
@@ -244,6 +255,7 @@ export function registerVoice(
         publish();
         return;
       case "scan":
+        void packs?.ready();
         refreshPermission();
         return library.scan();
       case "devices":
@@ -259,7 +271,13 @@ export function registerVoice(
           throw new Error("Choose a dedicated local model folder.");
         const roots = [...new Set([...settings.roots, path])];
         if (roots.length > 16) throw new Error("Too many model folders.");
-        settings.save(state.preferences, roots);
+        if (!current()) throw new Error("Focus voice settings.");
+        const save = () => {
+          if (!current()) throw new Error("Focus voice settings.");
+          settings.save(state.preferences, roots);
+        };
+        if (packs) await packs.rescan(save);
+        else save();
         return library.scan();
       }
       case "storage": {
@@ -268,7 +286,9 @@ export function registerVoice(
           typeof cmd.key !== "string"
         )
           throw new Error("Invalid storage request");
-        await updateStorage(root, settings, state, cmd.action, cmd.key);
+        const change = () => updateStorage(root, settings, state, cmd.action, cmd.key);
+        if (cmd.action === "forget-folder" && packs) await packs.rescan(change);
+        else await change();
         worker.unload();
         return library.scan();
       }
@@ -299,7 +319,7 @@ export function registerVoice(
         pendingSetup = false;
         sendVoice(sender, { type: "setup" });
       }
-      return state;
+      return playback.stateFor(sender);
     },
     async (sender, cmd, valid) => {
       try {
@@ -310,24 +330,25 @@ export function registerVoice(
     },
   );
   observeVoiceWindows(registry, sessions, shortcuts, playback, () => closing);
-  const suspend = () => {
-    playback.suspend(true);
+  const suspend = (reason: "sleep" | "lock") => {
+    playback.suspend(true, reason);
     library.suspend(true);
     gestures.cancel();
     sessions.cancel();
     shortcuts.suspend();
   };
-  const resume = () => {
-    playback.suspend(false);
+  const resume = (reason: "sleep" | "lock" = "sleep") => {
+    playback.suspend(false, reason);
     library.suspend(false);
     if (!closing && !state.settingsReadOnly) void shortcuts.resume().catch(() => undefined);
   };
-  powerMonitor.on("suspend", suspend);
-  powerMonitor.on("lock-screen", suspend);
-  powerMonitor.on("resume", resume);
-  powerMonitor.on("unlock-screen", resume);
+  powerMonitor.on("suspend", () => suspend("sleep"));
+  powerMonitor.on("lock-screen", () => suspend("lock"));
+  powerMonitor.on("resume", () => resume());
+  powerMonitor.on("unlock-screen", () => resume("lock"));
   app.on("browser-window-focus", () => {
     refreshPermission();
+    if (!packs?.mutating) void playback.refreshVoices();
     publish();
   });
   refreshPermission();
@@ -340,6 +361,7 @@ export function registerVoice(
     close() {
       if (closing) return;
       closing = true;
+      packs?.close();
       playback.close();
       shortcuts.close();
       sessions.cancel();

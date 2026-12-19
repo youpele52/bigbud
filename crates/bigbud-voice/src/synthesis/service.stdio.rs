@@ -5,7 +5,7 @@ use std::{
     io,
     sync::mpsc::{self, SyncSender},
     thread,
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 const INPUT_CAPACITY: usize = 4;
@@ -18,6 +18,8 @@ enum Input {
 struct State {
     epoch: String,
     sequence: u64,
+    waiting: Option<(usize, Instant)>,
+    playback: super::platform::Playback,
 }
 
 pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
@@ -37,6 +39,8 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut state = State {
         epoch: create_epoch()?,
         sequence: 0,
+        waiting: None,
+        playback: super::platform::Playback::default(),
     };
     let mut output = io::stdout().lock();
     write_message(
@@ -51,10 +55,13 @@ pub(super) fn run() -> Result<(), Box<dyn std::error::Error>> {
         .name("bigbud-tts-stdin".to_owned())
         .spawn(move || read_inputs(io::stdin(), sender))?;
     loop {
-        match receiver.recv() {
+        match receiver.recv_timeout(Duration::from_secs(60)) {
             Ok(Input::Command(value)) => handle(&mut state, &mut output, value)?,
             Ok(Input::Failed) => write_message(&mut state, &mut output, request::error(None))?,
-            Err(_) => break,
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                state.playback = super::platform::Playback::default()
+            }
         }
     }
     let _joined = reader_thread.join();
@@ -91,12 +98,31 @@ fn handle(
     value: Value,
 ) -> Result<(), Box<dyn std::error::Error>> {
     match request::parse(&value) {
-        Ok(Request::Voices) => write_message(
+        Ok(Request::RuntimeProbe) => write_message(
             state,
             output,
-            json!({"type":"voices","voices":super::platform::voices()}),
+            json!({"type":"runtime-probe","available":super::platform::runtime_available()}),
         ),
-        Ok(Request::Speak(speak)) => write_message(state, output, request::response(speak)),
+        Ok(Request::Voices(language)) => {
+            write_message(state, output, request::inventory(language.as_deref()))
+        }
+        Ok(Request::Speak(speak)) => {
+            // One playback cursor per helper. Desktop retries a waiting cursor
+            // even when the stream stalls; new deltas do not reset its age.
+            let offset = speak.offset;
+            let since = state
+                .waiting
+                .filter(|(cursor, _)| *cursor == offset)
+                .map_or_else(Instant::now, |(_, since)| since);
+            let response = request::response(
+                speak,
+                since.elapsed() >= Duration::from_millis(500),
+                &mut state.playback,
+            );
+            state.waiting = (response.get("type").and_then(Value::as_str) == Some("waiting"))
+                .then_some((offset, since));
+            write_message(state, output, response)
+        }
         Err(id) => write_message(state, output, request::error(id.as_deref())),
     }
 }

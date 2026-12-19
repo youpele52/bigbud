@@ -1,18 +1,34 @@
-import type { ReadbackCommand } from "@bigbud/contracts/voice";
+import { VOICE_PREVIEW_SENTENCE } from "@bigbud/shared/voiceReadback";
+import type { ReadbackCommand, ReadbackPreferences } from "@bigbud/contracts/voice";
+
+export function isReadbackCommand(cmd: { type: string }): cmd is ReadbackCommand {
+  return (
+    typeof cmd.type === "string" && (cmd.type === "readback" || cmd.type.startsWith("readback-"))
+  );
+}
 
 export type ReadbackUpdate = Extract<ReadbackCommand, { type: "readback" }>;
 
-export function readbackTurnKey(input: { threadId: string; sessionEpoch: number; turnId: string }) {
-  return JSON.stringify([input.threadId, input.sessionEpoch, input.turnId]);
+export function readbackTurnKey(input: {
+  threadId: string;
+  sessionEpoch: number;
+  turnId: string;
+  backendId?: string;
+}) {
+  return JSON.stringify([input.backendId, input.threadId, input.sessionEpoch, input.turnId]);
 }
 
 export function checkReadbackIdentity(input: {
   job: string;
+  backendId?: string;
   threadId: string;
   turnId: string;
   sessionEpoch: number;
 }) {
   if (
+    typeof input.backendId !== "string" ||
+    !input.backendId ||
+    input.backendId.length > 1024 ||
     !Number.isSafeInteger(input.sessionEpoch) ||
     input.sessionEpoch < 0 ||
     ![input.job, input.threadId, input.turnId].every(
@@ -31,7 +47,38 @@ export function checkReadbackUpdate(input: ReadbackUpdate) {
     typeof input.text !== "string" ||
     Buffer.byteLength(input.text) > 65536 ||
     (input.mode !== undefined && input.mode !== "full" && input.mode !== "summary") ||
-    (input.replay !== undefined && (typeof input.replay !== "boolean" || !input.final))
+    (input.replay !== undefined && typeof input.replay !== "boolean") ||
+    typeof input.messageId !== "string" ||
+    !input.messageId ||
+    input.messageId.length > 256 ||
+    input.sequence === undefined ||
+    !Number.isSafeInteger(input.sequence) ||
+    input.sequence < 0 ||
+    (input.sourceOffset !== undefined &&
+      (!Number.isSafeInteger(input.sourceOffset) || input.sourceOffset < 0))
   )
     throw new Error("Invalid readback request.");
+}
+
+export function previewInput(id: string): ReadbackUpdate {
+  return {
+    type: "readback",
+    backendId: "local",
+    messageId: id,
+    sequence: 0,
+    job: id,
+    threadId: id,
+    turnId: id,
+    sessionEpoch: 0,
+    revision: 1,
+    final: true,
+    text: VOICE_PREVIEW_SENTENCE,
+  };
+}
+
+// Mode applies to the next turn; rate is sampled at each phrase boundary.
+export function playbackSettingsChanged(previous: ReadbackPreferences, next: ReadbackPreferences) {
+  return (Object.keys(next) as (keyof ReadbackPreferences)[]).some(
+    (key) => key !== "mode" && key !== "rate" && next[key] !== previous[key],
+  );
 }

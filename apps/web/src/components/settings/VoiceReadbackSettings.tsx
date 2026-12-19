@@ -1,10 +1,14 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import type { ReadbackPreferences, VoiceState } from "@bigbud/contracts/voice";
 
+import { VOICE_PREVIEW_SENTENCE } from "@bigbud/shared/voiceReadback";
+import { SpeakingRateSlider } from "../voice/SpeakingRate";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
+import { VoicePackSettings } from "./VoicePackSettings";
 import { runVoiceCommand } from "../voice/voiceCommands";
 
 export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
@@ -14,15 +18,41 @@ export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
   const selectedVoice = readback?.voice ?? "system-default";
   const busy = readback?.status !== undefined && readback.status !== "idle";
   const activeJob = readback?.job;
+  const missingVoice = Boolean(readback?.voice && !voices.some(({ id }) => id === readback.voice));
+  const defaultVoice = voices.find(({ id }) => id === readback?.defaultVoiceId);
+  const voiceOptions = [
+    {
+      value: "system-default",
+      label: defaultVoice
+        ? `System default · ${defaultVoice.name} (${defaultVoice.language})`
+        : "System default",
+    },
+    ...voices.map(({ id, name, language }) => ({ value: id, label: `${name} (${language})` })),
+  ];
+  const inventory = missingVoice
+    ? "Selected voice unavailable. Refresh voices or choose another voice."
+    : (readback?.error ??
+      (voices.length === 1
+        ? "1 local voice available"
+        : voices.length
+          ? `${voices.length} local voices available`
+          : "No local voices found"));
+  const status = {
+    summarizing: "Generating summary…",
+    paused: "Playback paused",
+    speaking: "Reading aloud",
+    idle: inventory,
+  }[readback?.status ?? "idle"];
   const ready =
     state?.preferences.enabled &&
     !state.preferences.paused &&
     readback?.enabled &&
     readback.acknowledged &&
     !state.settingsReadOnly;
+  const hasSystemVoices = voices.some((v) => !v.id.startsWith("neural:"));
   useEffect(() => {
-    if (ready && !voices.length) void runVoiceCommand({ type: "readback-scan" });
-  }, [ready, voices.length]);
+    if (ready && !hasSystemVoices) void runVoiceCommand({ type: "readback-scan" });
+  }, [ready, hasSystemVoices]);
 
   const configure = (preferences: Partial<ReadbackPreferences>) =>
     void runVoiceCommand({ type: "readback-configure", preferences });
@@ -52,7 +82,7 @@ export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
       ) : null}
       <SettingsRow
         title="Read assistant replies"
-        description="Use a local system voice for new assistant replies. This does not read past messages or require microphone access."
+        description="Use a local voice for new assistant replies. This does not read past messages or require microphone access."
         control={
           <Switch
             tone="success"
@@ -91,8 +121,15 @@ export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
         {readback?.mode === "summary" ? (
           <div className="mt-3 space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
             <p className="text-xs text-muted-foreground">
-              Summary requires a verified local Ollama model configured through Codex. If it is
-              unavailable, the original reply stays silent.
+              A local Ollama model configured through Codex generates each summary. If it is
+              unavailable, the original reply stays silent.{" "}
+              <Link
+                to="/settings/ai"
+                hash="text-generation-model"
+                className="underline underline-offset-4"
+              >
+                Text generation settings
+              </Link>
             </p>
             <button
               type="button"
@@ -104,9 +141,9 @@ export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
             </button>
             {disclosureOpen ? (
               <p className="text-xs text-muted-foreground">
-                Choose the model in Settings → AI → Text generation model. Only the completed
-                assistant reply is sent for a local recap. No cloud fallback or additional
-                confirmation.
+                Only the completed assistant reply is sent for a local recap. No cloud fallback or
+                additional confirmation. Generated summaries can miss details; the written reply
+                stays unchanged.
               </p>
             ) : null}
           </div>
@@ -114,23 +151,27 @@ export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
       </SettingsRow>
       <SettingsRow
         title="Voice"
-        description="Choose an installed system voice. Preview plays a fixed sample locally; no chat text is used."
+        description="Choose an installed voice. Preview plays a fixed sample locally; no chat text is used."
         control={
           <Select
+            items={voiceOptions}
             value={selectedVoice}
             onValueChange={(value) =>
               configure({ voice: value === "system-default" ? null : value })
             }
-            disabled={!readback?.enabled || voices.length === 0}
+            disabled={
+              !readback?.enabled ||
+              (!missingVoice && voices.length === 0) ||
+              state?.settingsReadOnly
+            }
           >
             <SelectTrigger variant="muted-outline" className="w-56" aria-label="Readback voice">
-              <SelectValue />
+              <SelectValue>{missingVoice ? "Voice unavailable" : undefined}</SelectValue>
             </SelectTrigger>
             <SelectPopup>
-              <SelectItem value="system-default">System default</SelectItem>
-              {voices.map((voice) => (
-                <SelectItem key={voice.id} value={voice.id}>
-                  {voice.name} ({voice.language})
+              {voiceOptions.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label}
                 </SelectItem>
               ))}
             </SelectPopup>
@@ -141,15 +182,33 @@ export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
           <Button
             size="xs"
             variant="outline"
-            disabled={!readback?.enabled || readback.status === "speaking"}
+            disabled={!readback?.enabled || busy || state?.settingsReadOnly}
             onClick={() => void runVoiceCommand({ type: "readback-scan" })}
           >
             Refresh voices
           </Button>
+          <span className="text-xs text-muted-foreground" role="status">
+            {status}
+          </span>
+        </div>
+      </SettingsRow>
+      <SettingsRow
+        title="Speaking rate"
+        description="Adjust how fast the selected voice reads. Changes apply from the next phrase."
+        control={
+          <div className="w-56 max-w-full">
+            <SpeakingRateSlider rate={readback?.rate ?? 1} disabled={!ready} />
+          </div>
+        }
+      >
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <p className="text-xs text-muted-foreground">“{VOICE_PREVIEW_SENTENCE}”</p>
           <Button
             size="xs"
             variant="outline"
-            disabled={!ready || busy || voices.length === 0 || state?.status !== "idle"}
+            disabled={
+              !ready || busy || missingVoice || voices.length === 0 || state?.status !== "idle"
+            }
             onClick={() => void runVoiceCommand({ type: "readback-preview" })}
           >
             Preview voice
@@ -163,30 +222,9 @@ export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
               Stop playback
             </Button>
           ) : null}
-          <span className="text-xs text-muted-foreground" role="status">
-            {readback?.error ??
-              (voices.length
-                ? `${voices.length} system voices available`
-                : "No system voices found")}
-          </span>
         </div>
       </SettingsRow>
-      <SettingsRow
-        title="Speaking rate"
-        description="Adjust playback speed for the selected system voice."
-        control={
-          <input
-            type="range"
-            min="0.5"
-            max="2"
-            step="0.1"
-            value={readback?.rate ?? 1}
-            onChange={(event) => configure({ rate: Number(event.currentTarget.value) })}
-            disabled={!readback?.enabled}
-            aria-label="Speaking rate"
-          />
-        }
-      />
+      <VoicePackSettings state={state} />
       <SettingsRow
         title="Reading options"
         description="Full response is friendly prose by default. These optional content types are off unless you turn them on."

@@ -21,19 +21,51 @@ export interface ReadbackPreferences {
   includePaths: boolean;
   includeUrls: boolean;
 }
+export type VoicePackId = "kokoro" | "kitten";
+export interface VoicePack {
+  id: VoicePackId;
+  name: string;
+  bytes: number;
+  installed: boolean;
+  external?: boolean;
+  runtimeOnly?: boolean;
+  damaged?: boolean;
+  partial?: boolean;
+  recommended: boolean;
+  speakers: number;
+  license: string;
+}
 export interface ReadbackState extends ReadbackPreferences {
+  runtimeRemovable?: boolean;
+  packs?: VoicePack[];
+  packDownload?: { id: VoicePackId; received: number; total: number };
+  packError?: string | null;
+  defaultVoiceId?: string;
+  /** Absolute UTF-8 cursor acknowledged by the current playback job. */
+  spokenBytes?: number;
   voices: { id: string; name: string; language: string }[];
   status: "idle" | "speaking" | "summarizing" | "paused";
   job?: string;
+  replayMessageId?: string;
   threadId?: string;
   turnId?: string;
   error?: string | null;
 }
+export type VoicePackCommand =
+  | { type: "readback-pack-refresh" }
+  | { type: "readback-pack-clear-runtime" }
+  | {
+      type: "readback-pack-install" | "readback-pack-remove" | "readback-pack-cancel";
+      pack: VoicePackId;
+    };
 export type ReadbackCommand =
+  | VoicePackCommand
+  | { type: "readback-rate"; job: string; rate: number }
   | { type: "readback-configure"; preferences: Partial<ReadbackPreferences> }
   | { type: "readback-scan" | "readback-preview" }
   | {
       type: "readback-begin";
+      backendId?: string;
       job: string;
       threadId: string;
       turnId: string;
@@ -42,6 +74,11 @@ export type ReadbackCommand =
   | { type: "readback-stop" | "readback-pause" | "readback-resume"; job: string }
   | {
       type: "readback";
+      backendId?: string;
+      messageId?: string;
+      sequence?: number;
+      /** Absolute UTF-8 start of this bounded text window. */
+      sourceOffset?: number;
       job: string;
       threadId: string;
       turnId: string;

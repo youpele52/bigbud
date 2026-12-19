@@ -33,7 +33,16 @@ export function VoiceBridgeCoordinator() {
   useEffect(() => {
     if (!canUseLocalVoiceInRenderer()) return;
     const unsubscribe = setVoiceReadbackObserver(observeVoiceReadbackEvents);
-    const stopOnDeviceChange = () => stopVoiceReadback();
+    const stopOnDeviceChange = () => {
+      stopVoiceReadback();
+      if (
+        canOpenVoiceSettings() &&
+        document.hasFocus() &&
+        allowed(useVoiceStore.getState().state)
+      ) {
+        void window.desktopBridge?.voice?.command({ type: "readback-scan" }).catch(() => undefined);
+      }
+    };
     navigator.mediaDevices?.addEventListener?.("devicechange", stopOnDeviceChange);
     const stopWhenUnfocused = () => {
       if (document.hidden || !document.hasFocus()) stopVoiceReadback();

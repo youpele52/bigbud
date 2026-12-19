@@ -109,6 +109,7 @@ describe("desktop voice staging", () => {
     ["linux", "x64"],
     ["win", "x64"],
     ["mac", "arm64"],
+    ["mac", "x64"],
   ] as const)(
     "stages exactly the expected %s %s executable files",
     withTempRoot(async (root, platform, arch) => {
@@ -124,6 +125,15 @@ describe("desktop voice staging", () => {
         if (platform !== "win") expect(statSync(path).mode & 0o111).not.toBe(0);
         expect(readFileSync(path)).toEqual(readFileSync(join(sourceDir, name)));
       }
+    }),
+  );
+
+  it(
+    "rejects neural assets outside bin",
+    withTempRoot(async (root) => {
+      const { stageServerDir } = fixture(root);
+      mkdirSync(join(stageServerDir, "voice", "packs"), { recursive: true });
+      await expect(stage(root)).rejects.toThrow(/Unexpected files in voice staging root/);
     }),
   );
 

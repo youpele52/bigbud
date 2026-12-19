@@ -17,7 +17,12 @@ function channelFixture(handlers: CleanupChannelHandlers) {
     await vi.waitFor(() => expect(replies.length).toBeGreaterThan(0));
     return JSON.parse(replies.shift()!) as Record<string, unknown>;
   };
-  return { close, reply, send, socket };
+  const register = async () => {
+    const binding = "a".repeat(64);
+    send({ operation: "summary-begin", requestId: "begin", binding });
+    return { binding, ticket: (await reply()).value };
+  };
+  return { close, reply, send, socket, register };
 }
 
 afterEach(() => vi.useRealTimers());
@@ -28,6 +33,7 @@ describe("private voice cleanup channel dispatch", () => {
     const fixture = channelFixture({
       getDestination: async () => null,
       requestCleanup,
+      summaryEpoch: () => 0,
       requestSummary: vi.fn(),
     });
     fixture.send({ requestId: "dest", operation: "destination" });
@@ -45,6 +51,7 @@ describe("private voice cleanup channel dispatch", () => {
     const fixture = channelFixture({
       getDestination: async () => ({ label: "test", fingerprint: "a".repeat(64) }),
       requestCleanup,
+      summaryEpoch: () => 0,
       requestSummary: vi.fn(),
     });
     fixture.send({
@@ -77,6 +84,7 @@ describe("private voice cleanup channel dispatch", () => {
     const fixture = channelFixture({
       getDestination: async () => null,
       requestCleanup,
+      summaryEpoch: () => 0,
       requestSummary: vi.fn(),
     });
     fixture.send({
@@ -103,6 +111,7 @@ describe("private voice cleanup channel dispatch", () => {
     const fixture = channelFixture({
       getDestination: async () => null,
       requestCleanup,
+      summaryEpoch: () => 0,
       requestSummary: vi.fn(),
     });
     fixture.send({
@@ -117,24 +126,118 @@ describe("private voice cleanup channel dispatch", () => {
     expect(captured?.aborted).toBe(true);
   });
 
+  it("does not let delayed registration replace a newer ticket", async () => {
+    const selected = { label: "test", fingerprint: "b".repeat(64) };
+    let finish!: (value: typeof selected) => void;
+    const delayed = new Promise<typeof selected>((resolve) => {
+      finish = resolve;
+    });
+    const getDestination = vi
+      .fn(async (_signal?: AbortSignal) => selected)
+      .mockReturnValueOnce(delayed);
+    const fixture = channelFixture({
+      getDestination,
+      requestCleanup: vi.fn(),
+      summaryEpoch: () => 0,
+      requestSummary: async () => "Result.",
+    });
+    fixture.send({ operation: "summary-begin", requestId: "old", binding: "a".repeat(64) });
+    const lease = await fixture.register();
+    expect(getDestination.mock.calls[0]![0]?.aborted).toBe(true);
+    finish(selected);
+    expect(await fixture.reply()).toEqual({ requestId: "old", ok: false });
+    fixture.send({ operation: "summary", requestId: "new", text: "reply", ...lease });
+    expect(await fixture.reply()).toMatchObject({ requestId: "new", ok: true });
+    fixture.close();
+  });
   it("dispatches only bounded summary text and validates its plain-text result", async () => {
     const requestSummary = vi.fn(async () => "A short result.");
     const fixture = channelFixture({
-      getDestination: async () => null,
+      getDestination: async () => ({ label: "test", fingerprint: "b".repeat(64) }),
       requestCleanup: vi.fn(),
+      summaryEpoch: () => 0,
       requestSummary,
     });
     const text = "x".repeat(32 * 1024);
-    fixture.send({ requestId: "summary", operation: "summary", text, workspace: "/ignored" });
+    fixture.send({
+      ...(await fixture.register()),
+      requestId: "summary",
+      operation: "summary",
+      text,
+      workspace: "/ignored",
+    });
     await expect(fixture.reply()).resolves.toEqual({
       requestId: "summary",
       ok: true,
       value: "A short result.",
     });
-    expect(requestSummary).toHaveBeenCalledWith(text, expect.any(AbortSignal));
-    fixture.send({ requestId: "oversized", operation: "summary", text: `${text}x` });
+    expect(requestSummary).toHaveBeenCalledWith(text, expect.any(AbortSignal), "b".repeat(64));
+    fixture.send({
+      ...(await fixture.register()),
+      requestId: "oversized",
+      operation: "summary",
+      text: `${text}x`,
+    });
     await expect(fixture.reply()).resolves.toMatchObject({ requestId: "oversized", ok: false });
     expect(requestSummary).toHaveBeenCalledOnce();
+    fixture.close();
+  });
+  it("rejects missing, mismatched, stale and already consumed summary tickets", async () => {
+    let epoch = 0;
+    const requestSummary = vi.fn(async () => "Result.");
+    const fixture = channelFixture({
+      getDestination: async () => ({ label: "test", fingerprint: "b".repeat(64) }),
+      requestCleanup: vi.fn(),
+      requestSummary,
+      summaryEpoch: () => epoch,
+    });
+    const attempt = async (lease: object, ok = false) => {
+      fixture.send({ requestId: "attempt", operation: "summary", text: "reply", ...lease });
+      await expect(fixture.reply()).resolves.toMatchObject({ ok });
+    };
+    await attempt({});
+    const stale = await fixture.register();
+    await attempt({ ...stale, binding: "b".repeat(64) });
+    epoch++;
+    await attempt(stale);
+    const live = await fixture.register();
+    await attempt(live, true);
+    await attempt(live);
+    expect(requestSummary).toHaveBeenCalledOnce();
+    fixture.close();
+  });
+  it("holds one summary slot through cancellation and drops a late adapter result", async () => {
+    let finish!: (value: string) => void;
+    const requestSummary = vi.fn(
+      (_text: string, _signal: AbortSignal) =>
+        new Promise<string>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const fixture = channelFixture({
+      getDestination: async () => ({ label: "test", fingerprint: "b".repeat(64) }),
+      requestCleanup: vi.fn(),
+      summaryEpoch: () => 0,
+      requestSummary,
+    });
+    fixture.send({
+      ...(await fixture.register()),
+      requestId: "first",
+      operation: "summary",
+      text: "reply",
+    });
+    fixture.send({ requestId: "stop", operation: "cancel", targetRequestId: "first" });
+    fixture.send({
+      ...(await fixture.register()),
+      requestId: "second",
+      operation: "summary",
+      text: "reply",
+    });
+    await expect(fixture.reply()).resolves.toEqual({ requestId: "second", ok: false });
+    expect(requestSummary).toHaveBeenCalledOnce();
+    expect(requestSummary.mock.calls[0]![1].aborted).toBe(true);
+    finish("Too late");
+    await expect(fixture.reply()).resolves.toEqual({ requestId: "first", ok: false });
     fixture.close();
   });
 });

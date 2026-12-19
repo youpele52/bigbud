@@ -1,3 +1,4 @@
+import { SPEAKING_RATE } from "@bigbud/shared/voiceReadback";
 import type { ReadbackPreferences } from "@bigbud/contracts/voice";
 
 export const defaultReadback: ReadbackPreferences = {
@@ -51,8 +52,8 @@ export function parseReadbackPreferences(patch: unknown): Partial<ReadbackPrefer
       key === "rate" &&
       typeof value === "number" &&
       Number.isFinite(value) &&
-      value >= 0.5 &&
-      value <= 2
+      value >= SPEAKING_RATE.min &&
+      value <= SPEAKING_RATE.max
     )
       continue;
     throw new Error("Unsupported readback preference");

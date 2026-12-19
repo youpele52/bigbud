@@ -11,9 +11,15 @@ message Envelope {
 
 // --shortcuts and --tts are independent process modes. Hello/ready negotiate
 // version 1 and the frame cap. Every response includes epoch and monotonic sequence.
-// TTS commands are {type:"voices"} or {type:"speak", id, text, offset,
+// TTS commands are {type:"voices", language?} or {type:"speak", id, text, offset,
 // final, voice, language, rate, includeCode, includePaths, includeUrls}.
-// TTS uses installed voices. The 64 KiB text is cumulative; offset counts
+// {type:"runtime-probe"} checks the pinned local runtime only, returning
+// {type:"runtime-probe",available:boolean} without loading weights or audio.
+// Inventory with language returns nullable defaultVoiceId. An absent field
+// indicates an older helper; null means no eligible matching system default.
+// A neural:<pack>:<index> voice requires a supported platform and local
+// verified assets. Paths never come from the request. The 64 KiB window is
+// cumulative until the desktop evicts acknowledged bytes; offset counts
 // UTF-8 bytes consumed. Waiting has no offset; spoken advances one phrase
 // (including skipped markup); done reports the final byte length. Stop closes
 // the worker. Requests with unknown pack or speaker sources are rejected.

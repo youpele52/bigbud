@@ -1,7 +1,7 @@
 import { MessageId } from "@bigbud/contracts";
 import type { ReadbackState, VoiceState } from "@bigbud/contracts/voice";
 import { expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { useVoiceStore } from "~/stores/voice/voice.store";
 import { useComposerDraftStore } from "~/stores/composer";
 import { createChatViewBrowserTestContext } from "./context";
@@ -67,6 +67,16 @@ it.each(["main", "compact-chat"] as const)(
       expect(editor.getClientRects().length).toBe(0);
       expect(editor.isConnected).toBe(true);
       const button = (name: string) => page.getByRole("button", { name, exact: true });
+      await button("Speaking rate: 1.2×").click();
+      const slider = page.getByRole("slider", { name: "Speaking rate" });
+      await expect.element(slider).toHaveAttribute("aria-valuetext", "1.2×");
+      (slider.element() as HTMLInputElement).focus();
+      await userEvent.keyboard("{End}");
+      await vi.waitFor(() =>
+        expect(command).toHaveBeenCalledWith({ type: "readback-rate", job: "reply", rate: 2 }),
+      );
+      await userEvent.keyboard("{Escape}");
+      await expect.element(slider).not.toBeInTheDocument();
       await button("Pause assistant playback").click();
       expect(command).toHaveBeenCalledWith({ type: "readback-pause", job: "reply" });
       playback("paused");

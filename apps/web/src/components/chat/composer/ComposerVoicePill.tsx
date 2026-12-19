@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { VOICE_WARMING_LABEL, voiceLevelDisplay } from "@bigbud/shared/voiceLevel";
+import { SpeakingRatePopover } from "../../voice/SpeakingRate";
 import { cn } from "~/lib/utils";
 import type { ComposerVoiceStatus } from "./ComposerListeningBar";
 import { composerPillStyles } from "./ComposerSurface.styles";
@@ -22,6 +23,7 @@ interface Props {
   warming: boolean;
   cleaning: boolean;
   preview: { stable: string; tentative: string } | null;
+  playbackJob: string | undefined;
   rate: number;
   onStop: () => void;
   onCancel: () => void;
@@ -87,6 +89,7 @@ export function ComposerVoicePill({
   warming,
   cleaning,
   preview,
+  playbackJob,
   rate,
   onCancel,
   onStop,
@@ -191,7 +194,7 @@ export function ComposerVoicePill({
       )}
       {playback ? (
         <>
-          <span className="hidden text-xs text-white/80 @xs:block">{rate}×</span>
+          {playbackJob ? <SpeakingRatePopover job={playbackJob} rate={rate} /> : null}
           <button
             type="button"
             className={button}

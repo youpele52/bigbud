@@ -34,6 +34,8 @@ function fixture() {
     config: 'model_provider = "ollama"',
     digest: "a".repeat(64),
     remote: false,
+    context: 4096,
+    reason: "stop",
     answer: '{"dropIds":[0]}',
   };
   const chat = vi.fn();
@@ -44,7 +46,10 @@ function fixture() {
         return Response.json({ models: [{ name: "fixture:latest", digest: runtime.digest }] });
       case "http://127.0.0.1:11434/api/show":
         return Response.json({
-          model_info: {},
+          model_info: {
+            "general.architecture": "fixture",
+            "fixture.context_length": runtime.context,
+          },
           capabilities: ["completion"],
           ...(runtime.remote ? { remote_host: "cloud" } : {}),
         });
@@ -53,6 +58,7 @@ function fixture() {
         return Response.json({
           model: "fixture:latest",
           done: true,
+          done_reason: runtime.reason,
           message: { content: runtime.answer },
         });
       default:
@@ -125,7 +131,13 @@ describe("stateless voice cleanup", () => {
         return Response.json({ models: [{ name: "fixture:latest", digest: runtime.digest }] });
       if (String(url).endsWith("/api/show")) {
         runtime.config = 'model_provider = "openai"';
-        return Response.json({ model_info: {}, capabilities: ["completion"] });
+        return Response.json({
+          model_info: {
+            "general.architecture": "fixture",
+            "fixture.context_length": runtime.context,
+          },
+          capabilities: ["completion"],
+        });
       }
       throw new Error("Unexpected request");
     });
@@ -191,53 +203,151 @@ describe("stateless voice cleanup", () => {
     expect(request).not.toHaveBeenCalled();
     adapter.close();
   });
+  it("rejects a same-tag replacement while registration waits for model details", async () => {
+    const { adapter, request, runtime } = fixture();
+    const respond = request.getMockImplementation()!;
+    request.mockImplementation(async (url, options) => {
+      const response = await respond(url, options);
+      if (url.endsWith("/api/show")) runtime.digest = "b".repeat(64);
+      return response;
+    });
+    expect(await adapter.getDestination(new AbortController().signal)).toBeNull();
+    adapter.close();
+  });
+  it.each(["digest", "config"] as const)(
+    "pins %s from registration through the result",
+    async (key) => {
+      const { adapter, runtime, chat } = fixture();
+      const signal = new AbortController().signal;
+      const { fingerprint } = (await adapter.getDestination(signal))!;
+      const original = runtime[key];
+      const replace = () => {
+        runtime[key] = key === "digest" ? "b".repeat(64) : `${original}\n`;
+      };
+      replace();
+      await expect(adapter.requestSummary("reply", signal, fingerprint)).rejects.toThrow();
+      expect(chat).not.toHaveBeenCalled();
+      runtime[key] = original;
+      runtime.answer = "Late reply.";
+      chat.mockImplementationOnce(replace);
+      await expect(adapter.requestSummary("reply", signal, fingerprint)).rejects.toThrow();
+      expect(chat).toHaveBeenCalledOnce();
+      adapter.close();
+    },
+  );
   it("generates a bounded plain-text summary only through verified local Ollama", async () => {
     const { adapter, runtime, request, chat } = fixture();
+    const { fingerprint } = (await adapter.getDestination(new AbortController().signal))!;
     runtime.answer = "The change is ready, with one caveat.";
-    await expect(adapter.requestSummary("Final reply", new AbortController().signal)).resolves.toBe(
-      runtime.answer,
-    );
+    await expect(
+      adapter.requestSummary("Final reply", new AbortController().signal, fingerprint),
+    ).resolves.toBe(runtime.answer);
     const body = chat.mock.calls[0]![0];
     expect(body).toMatchObject({ model: "fixture:latest", stream: false });
     expect(body.tools).toBeUndefined();
     expect(body.messages[1].content).toBe(JSON.stringify({ reply: "Final reply" }));
     expect(body.messages[0].content).toContain("1–3 short, friendly sentences");
     await expect(
-      adapter.requestSummary("x".repeat(32 * 1024 + 1), new AbortController().signal),
+      adapter.requestSummary("x".repeat(32 * 1024 + 1), new AbortController().signal, fingerprint),
     ).rejects.toThrow();
-    expect(request).toHaveBeenCalledTimes(5);
+    expect(request).toHaveBeenCalledTimes(13);
+    expect(body.truncate).toBe(false);
+    expect(body.options.num_ctx).toBeLessThanOrEqual(runtime.context);
     adapter.close();
   });
 
   it("rejects remote routing, stale identity and oversized summary output", async () => {
     const { adapter, snapshots, settings, runtime, request, chat } = fixture();
+    const { fingerprint } = (await adapter.getDestination(new AbortController().signal))!;
     runtime.answer = "x".repeat(601);
-    await expect(adapter.requestSummary("reply", new AbortController().signal)).rejects.toThrow();
+    await expect(
+      adapter.requestSummary("reply", new AbortController().signal, fingerprint),
+    ).rejects.toThrow();
     expect(chat).toHaveBeenCalledOnce();
     runtime.answer = "answer";
     runtime.remote = true;
-    await expect(adapter.requestSummary("reply", new AbortController().signal)).rejects.toThrow();
+    await expect(
+      adapter.requestSummary("reply", new AbortController().signal, fingerprint),
+    ).rejects.toThrow();
     expect(chat).toHaveBeenCalledOnce();
     runtime.remote = false;
     request.mockImplementation(async (url) => {
       if (String(url).endsWith("/api/tags"))
         return Response.json({ models: [{ name: "fixture:latest", digest: runtime.digest }] });
       if (String(url).endsWith("/api/show"))
-        return Response.json({ model_info: {}, capabilities: ["completion"] });
+        return Response.json({
+          model_info: {
+            "general.architecture": "fixture",
+            "fixture.context_length": runtime.context,
+          },
+          capabilities: ["completion"],
+        });
       if (String(url).endsWith("/api/chat")) {
         snapshots.accept({ ...settings, textGenerationModelSelection: null });
         return Response.json({
           model: "fixture:latest",
           done: true,
+          done_reason: runtime.reason,
           message: { content: "late result" },
         });
       }
       throw new Error("Unexpected request");
     });
-    await expect(adapter.requestSummary("reply", new AbortController().signal)).rejects.toThrow();
+    await expect(
+      adapter.requestSummary("reply", new AbortController().signal, fingerprint),
+    ).rejects.toThrow();
     adapter.close();
   });
 
+  it("fails closed on unknown or insufficient context including escaped input and reserves", async () => {
+    const { adapter, runtime, chat } = fixture();
+    const { fingerprint } = (await adapter.getDestination(new AbortController().signal))!;
+    for (const context of [0, -1, 1234.5, 2048]) {
+      runtime.context = context;
+      await expect(
+        adapter.requestSummary('"'.repeat(800), new AbortController().signal, fingerprint),
+      ).rejects.toThrow();
+    }
+    expect(chat).not.toHaveBeenCalled();
+    adapter.close();
+  });
+  it("does not send reply text if the tag moves during preflight", async () => {
+    const { adapter, runtime, request, chat } = fixture();
+    const { fingerprint } = (await adapter.getDestination(new AbortController().signal))!;
+    request.mockImplementationOnce(async () =>
+      Response.json({ models: [{ name: "fixture:latest", digest: "b".repeat(64) }] }),
+    );
+    runtime.answer = "Unexpected";
+    await expect(
+      adapter.requestSummary("reply", new AbortController().signal, fingerprint),
+    ).rejects.toThrow();
+    expect(chat).not.toHaveBeenCalled();
+    adapter.close();
+  });
+  it("rejects concurrent generation and discards late results after cancellation", async () => {
+    const { adapter, runtime, chat } = fixture();
+    const { fingerprint } = (await adapter.getDestination(new AbortController().signal))!;
+    runtime.answer = "Too late";
+    const owner = new AbortController();
+    chat.mockImplementationOnce(() => owner.abort());
+    const first = adapter.requestSummary("reply", owner.signal, fingerprint);
+    await expect(adapter.requestSummary("other", owner.signal, fingerprint)).rejects.toThrow();
+    await expect(first).rejects.toThrow();
+    expect(chat).toHaveBeenCalledOnce();
+    adapter.close();
+  });
+  it("rejects truncated or formatted summaries", async () => {
+    const { adapter, runtime } = fixture();
+    const { fingerprint } = (await adapter.getDestination(new AbortController().signal))!;
+    for (const answer of ["**formatted**", "<script>", "```code```", "partial"]) {
+      runtime.answer = answer;
+      runtime.reason = answer === "partial" ? "length" : "stop";
+      await expect(
+        adapter.requestSummary("reply", new AbortController().signal, fingerprint),
+      ).rejects.toThrow();
+    }
+    adapter.close();
+  });
   it.each([
     '{"dropIds":[999]}',
     '{"dropIds":[0,0]}',

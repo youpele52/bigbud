@@ -37,6 +37,14 @@ fn identify(
     if !catalog.iter().any(|entry| entry.bytes == bytes) {
         return Err(VerificationError::Unsupported);
     }
+    let sha256 = digest(&mut reader, bytes)?;
+    catalog
+        .iter()
+        .find(|entry| entry.bytes == bytes && entry.sha256 == sha256)
+        .ok_or(VerificationError::Integrity)
+}
+
+pub(crate) fn digest(mut reader: impl Read, bytes: u64) -> Result<String, VerificationError> {
     let mut hash = sha256::Hash::new()?;
     let mut buffer = vec![0; 128 * 1024];
     let mut remaining = bytes;
@@ -55,10 +63,7 @@ fn identify(
     for byte in hash.finish()? {
         write!(sha256, "{byte:02x}").map_err(io::Error::other)?;
     }
-    catalog
-        .iter()
-        .find(|entry| entry.bytes == bytes && entry.sha256 == sha256)
-        .ok_or(VerificationError::Integrity)
+    Ok(sha256)
 }
 
 pub fn verify(path: &Path) -> Result<&'static Artifact, VerificationError> {

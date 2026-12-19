@@ -191,3 +191,116 @@ it("rejects cancellation when process exit is not confirmed", async () => {
   child.child.emit("close");
   await expect(worker.stop()).resolves.toBeUndefined();
 });
+
+it("keeps a slow neural phrase alive past the native voice deadline", async () => {
+  vi.useFakeTimers();
+  const worker = new TtsWorker("voice-helper", tmpdir(), "/test-only/private-packs");
+  const child = processFixture();
+  const pending = worker.phrase({ ...textInput, voice: "neural:kokoro:0" });
+  child.ready();
+  await vi.advanceTimersByTimeAsync(31000);
+  expect(spawn.mock.calls[0]?.[2].env.BIGBUD_TTS_PACK_ROOT).toBe("/test-only/private-packs");
+  expect(child.child.kill).not.toHaveBeenCalled();
+  child.emit({
+    type: "spoken",
+    id: textInput.id,
+    offset: Buffer.byteLength(textInput.text),
+    epoch: "epoch",
+    sequence: 1,
+  });
+  await expect(pending).resolves.toMatchObject({ type: "spoken" });
+  worker.close();
+  child.child.emit("close", 0);
+});
+
+it("pins the helper's resolved voice rather than enumeration order", async () => {
+  const worker = new TtsWorker("voice-helper", tmpdir());
+  const child = processFixture();
+  const resolved = vi.fn();
+  const list = worker.voices("en-US", resolved);
+  child.ready();
+  await Promise.resolve();
+  expect(child.requests[1]).toEqual({ type: "voices", language: "en-US" });
+  const voices = ["one", "two"].map((id) => ({ id, name: id, language: "en_US" }));
+  child.emit({ type: "voices", voices, defaultVoiceId: "two", epoch: "epoch", sequence: 1 });
+  await list;
+  expect(resolved).toHaveBeenCalledWith("two");
+  await expect(worker.phrase({ ...textInput, language: "fr" })).rejects.toThrow("No matching");
+  const phrase = worker.phrase(textInput);
+  await Promise.resolve();
+  expect(child.requests[2]).toMatchObject({ voice: "two" });
+  child.emit({ type: "spoken", id: textInput.id, offset: 14, epoch: "epoch", sequence: 2 });
+  await phrase;
+  worker.close();
+  child.child.emit("exit", 0);
+});
+
+it.each([null, "foreign"])(
+  "does not silently substitute a voice for %s",
+  async (defaultVoiceId) => {
+    const worker = new TtsWorker("voice-helper", tmpdir());
+    const child = processFixture();
+    const list = worker.voices("en-US");
+    child.ready();
+    await Promise.resolve();
+    child.emit({
+      type: "voices",
+      voices: [
+        { id: "foreign", name: "Foreign", language: "fr" },
+        { id: "one", name: "One", language: "en-US" },
+      ],
+      defaultVoiceId,
+      epoch: "epoch",
+      sequence: 1,
+    });
+    await list;
+    await expect(worker.phrase(textInput)).rejects.toThrow("No matching");
+    expect(child.requests).toHaveLength(2);
+    const phrase = worker.phrase({ ...textInput, voice: "neural:kitten:0" });
+    await Promise.resolve();
+    expect(child.requests[2]).toMatchObject({ voice: "neural:kitten:0" });
+    child.emit({ type: "spoken", id: textInput.id, offset: 14, epoch: "epoch", sequence: 2 });
+    await phrase;
+    worker.close();
+    child.child.emit("exit", 0);
+  },
+);
+
+it("fails closed after a malformed rescan and recovers with an older helper", async () => {
+  const worker = new TtsWorker("voice-helper", tmpdir());
+  const child = processFixture();
+  const list = worker.voices("en-US");
+  child.ready();
+  await Promise.resolve();
+  const voices = [{ id: "local", name: "Local", language: "en-US" }];
+  child.emit({ type: "voices", voices, defaultVoiceId: "gone", epoch: "epoch", sequence: 1 });
+  await expect(list).rejects.toThrow("Invalid TTS default voice");
+  await expect(worker.phrase(textInput)).rejects.toThrow("No matching");
+  const retry = worker.voices("en-US");
+  await Promise.resolve();
+  child.emit({ type: "voices", voices, epoch: "epoch", sequence: 2 });
+  await retry;
+  const phrase = worker.phrase(textInput);
+  await Promise.resolve();
+  expect(child.requests[3]).toMatchObject({ voice: "local" });
+  child.emit({ type: "spoken", id: textInput.id, offset: 14, epoch: "epoch", sequence: 3 });
+  await phrase;
+  worker.close();
+  child.child.emit("exit", 0);
+});
+
+it.each([
+  [true, true],
+  [false, false],
+  ["true", false],
+] as const)("requires a positive runtime probe response: %s", async (available, expected) => {
+  const child = processFixture();
+  const pending = TtsWorker.probeRuntime("voice-helper", tmpdir(), tmpdir());
+  child.ready();
+  await Promise.resolve();
+  expect(child.requests[1]).toEqual({ type: "runtime-probe" });
+  child.emit({ type: "runtime-probe", available, epoch: "epoch", sequence: 1 });
+  expect(await pending).toBe(expected);
+  expect(child.child.kill).toHaveBeenCalled();
+  child.child.emit("close", 0);
+});

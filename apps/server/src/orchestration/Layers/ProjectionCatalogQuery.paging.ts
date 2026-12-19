@@ -117,7 +117,9 @@ export function makeDetailPagingQueries(sql: SqlClient.SqlClient): ProjectionDet
       return readTextChunk({ ...input, limit }).pipe(
         Effect.map(
           Option.map((row) => {
-            const end = input.offset + row.text.length;
+            // SQLite substr and length count code points, not JS UTF-16 units.
+            // Every nonterminal page contains exactly the clamped limit.
+            const end = input.offset + limit;
             return {
               threadId: input.threadId,
               messageId: input.messageId,

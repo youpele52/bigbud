@@ -15,11 +15,81 @@ pub(super) fn voices() -> Vec<serde_json::Value> {
     implementation::voices()
 }
 
-pub(super) fn speak(
-    voice: Option<&str>,
-    language: &str,
-    text: &str,
-    rate: f32,
-) -> Result<(), String> {
-    implementation::speak(voice, language, text, rate)
+pub(super) fn runtime_available() -> bool {
+    #[cfg(any(
+        all(target_os = "macos", target_arch = "aarch64"),
+        all(
+            target_arch = "x86_64",
+            any(target_os = "macos", target_os = "linux", target_os = "windows")
+        )
+    ))]
+    {
+        super::neural::runtime_available()
+    }
+    #[cfg(not(any(
+        all(target_os = "macos", target_arch = "aarch64"),
+        all(
+            target_arch = "x86_64",
+            any(target_os = "macos", target_os = "linux", target_os = "windows")
+        )
+    )))]
+    {
+        false
+    }
+}
+
+#[derive(Default)]
+pub(super) struct Playback {
+    #[cfg(any(
+        all(target_os = "macos", target_arch = "aarch64"),
+        all(
+            target_arch = "x86_64",
+            any(target_os = "macos", target_os = "linux", target_os = "windows")
+        )
+    ))]
+    neural: Option<super::neural::Model>,
+}
+
+impl Playback {
+    pub(super) fn speak(
+        &mut self,
+        voice: Option<&str>,
+        language: &str,
+        text: &str,
+        rate: f32,
+    ) -> Result<(), String> {
+        if let Some(id) = voice.and_then(|id| id.strip_prefix("neural:")) {
+            #[cfg(any(
+                all(target_os = "macos", target_arch = "aarch64"),
+                all(
+                    target_arch = "x86_64",
+                    any(target_os = "macos", target_os = "linux", target_os = "windows")
+                )
+            ))]
+            return super::neural::speak(&mut self.neural, id, text, rate)
+                .map_err(|_| "Neural speech unavailable".to_owned());
+            #[cfg(not(any(
+                all(target_os = "macos", target_arch = "aarch64"),
+                all(
+                    target_arch = "x86_64",
+                    any(target_os = "macos", target_os = "linux", target_os = "windows")
+                )
+            )))]
+            {
+                let _unsupported = id;
+                return Err("Neural speech unavailable".to_owned());
+            }
+        }
+        #[cfg(any(
+            all(target_os = "macos", target_arch = "aarch64"),
+            all(
+                target_arch = "x86_64",
+                any(target_os = "macos", target_os = "linux", target_os = "windows")
+            )
+        ))]
+        {
+            self.neural = None;
+        }
+        implementation::speak(voice, language, text, rate)
+    }
 }

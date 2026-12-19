@@ -1,8 +1,12 @@
 import { lstat, mkdir, open, statfs, unlink } from "node:fs/promises";
 import { constants } from "node:fs";
 import type { VoiceModel } from "@bigbud/contracts/voice";
+import { runtimeArchive } from "./pack.manifest";
 import { validId } from "./preferences";
 import { downloadReserve, partialPath } from "./storage";
+
+export const kittenLexiconUrl =
+  "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt";
 
 export interface Artifact extends VoiceModel {
   revision: string;
@@ -41,9 +45,16 @@ export function trustedUrl(url: URL) {
       url.hostname.endsWith(".hf.co"))
   );
 }
-async function request(url: URL, offset: number, signal: AbortSignal) {
+async function request(url: URL, offset: number, signal: AbortSignal, github: boolean) {
   for (let redirect = 0; redirect < 6; redirect++) {
-    if (!trustedUrl(url)) throw new Error("Untrusted speech download host");
+    signal.throwIfAborted();
+    const trusted = github
+      ? redirect === 0 ||
+        (url.origin === "https://release-assets.githubusercontent.com" &&
+          !url.username &&
+          !url.password)
+      : trustedUrl(url);
+    if (!trusted) throw new Error("Untrusted speech download host");
     const res = await fetch(url, {
       headers: { "accept-encoding": "identity", ...(offset ? { range: `bytes=${offset}-` } : {}) },
       redirect: "manual",
@@ -67,7 +78,25 @@ export async function download(
 ) {
   if (!isArtifact(a)) throw new Error("Unknown voice model");
   await mkdir(root, { recursive: true, mode: 0o700 });
-  const file = partialPath(root, a);
+  const url = new URL(`https://huggingface.co/${a.repository}/resolve/${a.revision}/${a.filename}`);
+  return transferPartial(root, partialPath(root, a), a.bytes, url, signal, progress);
+}
+
+// The caller pins the initial asset. STT always constructs its own Hugging Face URL.
+export async function transferPartial(
+  root: string,
+  file: string,
+  bytes: number,
+  url: URL,
+  signal: AbortSignal,
+  progress: (received: number) => void,
+) {
+  const github =
+    url.origin === "https://github.com" &&
+    !url.username &&
+    !url.password &&
+    (url.href === kittenLexiconUrl || url.href === runtimeArchive.url);
+  signal.throwIfAborted();
   const before = await lstat(file).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== "ENOENT") throw error;
     return null;
@@ -91,28 +120,33 @@ export async function download(
     )
       throw new Error("Invalid download file");
     let offset = stat.size;
-    if (offset > a.bytes) {
+    if (offset > bytes) {
       await handle.truncate(0);
       offset = 0;
     }
     const disk = await statfs(root);
-    if (offset < a.bytes && disk.bavail * disk.bsize < a.bytes - offset + downloadReserve)
+    if (offset < bytes && disk.bavail * disk.bsize < bytes - offset + downloadReserve)
       throw new Error("Insufficient disk space for speech model");
-    if (offset < a.bytes) {
-      const url = new URL(
-        `https://huggingface.co/${a.repository}/resolve/${a.revision}/${a.filename}`,
-      );
-      const response = await request(url, offset, signal);
+    if (offset < bytes) {
+      const response = await request(url, offset, signal, github);
       if (response.status === 200 && offset) {
-        await handle.truncate(0);
-        offset = 0;
+        try {
+          await handle.truncate(0);
+          offset = 0;
+          const remaining = await statfs(root);
+          if (remaining.bavail * remaining.bsize < bytes + downloadReserve)
+            throw new Error("Insufficient disk space for speech model");
+        } catch (error) {
+          await response.body?.cancel();
+          throw error;
+        }
       }
       if (
         !response.body ||
         !(
           response.status === 200 ||
           (response.status === 206 &&
-            response.headers.get("content-range") === `bytes ${offset}-${a.bytes - 1}/${a.bytes}`)
+            response.headers.get("content-range") === `bytes ${offset}-${bytes - 1}/${bytes}`)
         )
       ) {
         await response.body?.cancel();
@@ -125,7 +159,7 @@ export async function download(
           const { value, done } = await reader.read();
           if (done) break;
           signal.throwIfAborted();
-          if (offset + value.length > a.bytes) {
+          if (offset + value.length > bytes) {
             corrupt = stat;
             throw new Error("Model exceeds expected size");
           }
@@ -150,7 +184,7 @@ export async function download(
         await reader.cancel().catch(() => undefined);
       }
     }
-    if (offset !== a.bytes) throw new Error("Incomplete voice download");
+    if (offset !== bytes) throw new Error("Incomplete voice download");
     signal.throwIfAborted();
     await handle.sync();
     progress(offset);

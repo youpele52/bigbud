@@ -118,6 +118,8 @@ export const stageVoice = Effect.fn("stageVoice")(function* (input: {
       catch: (cause) => new BuildScriptError({ message: "Invalid staged voice binary", cause }),
     });
   }
+  if ((yield* fs.readDirectory(voiceDirectory)).some((name) => name !== "bin"))
+    return yield* new BuildScriptError({ message: "Unexpected files in voice staging root" });
   const staged = yield* fs.readDirectory(destination);
   if (staged.some((name) => !binaries.includes(name)))
     return yield* new BuildScriptError({

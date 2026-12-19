@@ -152,6 +152,32 @@ layer("ProjectionCatalogQuery size-bounded pages", (it) => {
     }),
   );
 
+  it.effect("advances message offsets in SQLite code points across astral characters", () =>
+    Effect.gen(function* () {
+      yield* seed;
+      const query = yield* ProjectionCatalogQuery;
+      const sql = yield* SqlClient.SqlClient;
+      const messageId = MessageId.make("unicode-message");
+      const text = "a\u{1F43E}b\u{1F680}c";
+      yield* sql`
+        INSERT INTO projection_thread_messages (
+          message_id, thread_id, role, text, is_streaming, created_at, updated_at
+        ) VALUES (${messageId}, ${threadId}, 'assistant', ${text}, 0, '2026-01-03', '2026-01-03')
+      `;
+      let joined = "";
+      for (const offset of [0, 2, 4]) {
+        const page = Option.getOrThrow(
+          yield* query.getMessageTextChunk({ threadId, messageId, offset, limit: 2 }),
+        );
+        assert.equal(page.textLength, 5);
+        assert.equal(page.nextOffset, offset === 4 ? null : offset + 2);
+        joined += page.text;
+      }
+      yield* sql`DELETE FROM projection_thread_messages WHERE message_id = ${messageId}`;
+      assert.equal(joined, text);
+    }),
+  );
+
   it.effect("truncates oversized activity payloads in getTurnActivities", () =>
     Effect.gen(function* () {
       yield* seed;

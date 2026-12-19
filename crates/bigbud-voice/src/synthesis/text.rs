@@ -1,7 +1,11 @@
+#[path = "text.boundary.rs"]
+mod boundary;
+
 pub(super) fn next_phrase(
     text: &str,
     offset: usize,
     finished: bool,
+    flush: bool,
     include_code: bool,
     include_paths: bool,
     include_urls: bool,
@@ -38,17 +42,21 @@ pub(super) fn next_phrase(
         text,
         content_start.min(line_end),
         line_end,
+        finished || complete,
         include_code,
         include_paths,
         include_urls,
     );
-    let phrase_end = phrase_boundary(&chars, finished || complete);
+    let phrase_end = boundary::phrase_boundary(&chars, finished || complete, flush);
     let Some(end_index) = phrase_end else {
         if complete || finished {
             return Some((String::new(), next_line.unwrap_or(text.len())));
         }
         return None;
     };
+    if end_index == 0 {
+        return Some((String::new(), offset));
+    }
     let end_offset = chars.get(end_index.checked_sub(1)?)?.1;
     let phrase = chars
         .get(..end_index)?
@@ -56,9 +64,6 @@ pub(super) fn next_phrase(
         .map(|(character, _)| character)
         .collect::<String>();
     let phrase = normalize(&phrase);
-    if phrase.is_empty() {
-        return Some((String::new(), next_line.unwrap_or(text.len())));
-    }
     Some((phrase, end_offset))
 }
 
@@ -134,10 +139,16 @@ fn markdown_prefix_len(line: &str) -> usize {
     if line.starts_with("> ") {
         return 2;
     }
-    if bytes.first().is_some_and(u8::is_ascii_digit)
-        && let Some(dot) = line.find(". ")
+    let digits = bytes
+        .iter()
+        .take_while(|byte| byte.is_ascii_digit())
+        .count();
+    if digits > 0
+        && bytes
+            .get(digits..)
+            .is_some_and(|suffix| suffix.starts_with(b". "))
     {
-        return dot + 2;
+        return digits + 2;
     }
     if line.starts_with("- ") || line.starts_with("* ") || line.starts_with("+ ") {
         return 2;
@@ -149,15 +160,22 @@ fn visible_chars(
     text: &str,
     start: usize,
     end: usize,
+    ready: bool,
     include_code: bool,
     include_paths: bool,
     include_urls: bool,
 ) -> Vec<(char, usize)> {
     let mut visible = Vec::new();
     let mut index = start;
-    while index < end {
+    while index < end && visible.len() <= boundary::LIMIT {
         let rest = text.get(index..end).unwrap_or_default();
         if rest.is_empty() {
+            break;
+        }
+        if !ready
+            && (rest.starts_with("![") || rest.starts_with('['))
+            && rest.find(']').is_none_or(|close| close + 1 == rest.len())
+        {
             break;
         }
         if rest.starts_with("![")
@@ -185,7 +203,22 @@ fn visible_chars(
             {
                 if let Some(link_end) = balanced_link_end(text, after, end) {
                     let label = text.get(index + 1..index + close).unwrap_or_default();
-                    push_with_end(&mut visible, label, link_end);
+                    // A label can itself display a URL, a path or inline code.
+                    // It ends at the first closing bracket, so this pass cannot
+                    // descend into another link. Keep the entire link atomic.
+                    visible.extend(
+                        visible_chars(
+                            label,
+                            0,
+                            label.len(),
+                            true,
+                            include_code,
+                            include_paths,
+                            include_urls,
+                        )
+                        .into_iter()
+                        .map(|(ch, _)| (ch, link_end)),
+                    );
                     index = link_end;
                     continue;
                 }
@@ -206,13 +239,15 @@ fn visible_chars(
                 index = after;
                 continue;
             }
-            if !include_code {
-                break;
-            }
-            index += ticks;
-            continue;
+            break;
         }
-        if rest.starts_with("http://") || rest.starts_with("https://") {
+        if rest
+            .get(..7)
+            .is_some_and(|s| s.eq_ignore_ascii_case("http://"))
+            || rest
+                .get(..8)
+                .is_some_and(|s| s.eq_ignore_ascii_case("https://"))
+        {
             let stop = rest.find(char::is_whitespace).unwrap_or(rest.len());
             let raw = rest.get(..stop).unwrap_or_default();
             let (url, punctuation) = split_trailing_punctuation(raw);
@@ -272,8 +307,11 @@ fn is_path_start(text: &str, index: usize, end: usize) -> bool {
             .get(..index)
             .and_then(|prefix| prefix.chars().next_back())
             .is_some_and(char::is_whitespace);
+    if !boundary {
+        return false;
+    }
     let token = value.split_whitespace().next().unwrap_or("");
-    let path_like = character == '/'
+    character == '/'
         || token.starts_with("./")
         || token.starts_with("../")
         || token.starts_with("~/")
@@ -282,8 +320,7 @@ fn is_path_start(text: &str, index: usize, end: usize) -> bool {
             && token
                 .rsplit('/')
                 .next()
-                .is_some_and(|name| name.contains('.')));
-    boundary && path_like
+                .is_some_and(|name| name.contains('.')))
 }
 
 fn push_plain(output: &mut Vec<(char, usize)>, value: &str, start: usize) {
@@ -307,60 +344,6 @@ fn split_trailing_punctuation(value: &str) -> (&str, &str) {
         .get(..split)
         .zip(value.get(split..))
         .unwrap_or((value, ""))
-}
-
-fn phrase_boundary(chars: &[(char, usize)], ready: bool) -> Option<usize> {
-    if chars.is_empty() {
-        return None;
-    }
-    let mut last_space = None;
-    let mut count = 0;
-    for (index, (character, _)) in chars.iter().enumerate() {
-        count += 1;
-        if character.is_whitespace() {
-            last_space = Some(index + 1);
-        }
-        if matches!(character, '.' | '!' | '?' | '。' | '！' | '？')
-            && chars
-                .get(index + 1)
-                .is_none_or(|next| next.0.is_whitespace())
-            && !is_abbreviation(chars, index)
-        {
-            let mut end = index + 1;
-            while chars.get(end).is_some_and(|next| next.0.is_whitespace()) {
-                end += 1;
-            }
-            return Some(end);
-        }
-        if count >= 256 {
-            return last_space.filter(|end| *end > 1).or(Some(index + 1));
-        }
-    }
-    ready.then_some(chars.len())
-}
-
-fn is_abbreviation(chars: &[(char, usize)], period: usize) -> bool {
-    let before = chars.get(..period).unwrap_or(&[]);
-    let start = before
-        .iter()
-        .rposition(|(character, _)| character.is_whitespace())
-        .map_or(0, |index| index + 1);
-    let token_chars = chars.get(start..=period).unwrap_or(&[]);
-    let token = token_chars
-        .iter()
-        .map(|(character, _)| character.to_ascii_lowercase())
-        .collect::<String>();
-    [
-        "mr.", "mrs.", "ms.", "dr.", "prof.", "sr.", "jr.", "st.", "vs.", "etc.", "e.g.", "i.e.",
-        "no.",
-    ]
-    .contains(&token.as_str())
-        || token.len() == 2
-            && token.ends_with('.')
-            && token
-                .as_bytes()
-                .first()
-                .is_some_and(u8::is_ascii_alphabetic)
 }
 
 fn normalize(value: &str) -> String {

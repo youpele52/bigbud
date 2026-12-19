@@ -13,6 +13,7 @@ type Reply =
   | { readonly requestId: string; readonly ok: true; readonly value: unknown }
   | { readonly requestId: string; readonly ok: false };
 interface Pending {
+  readonly summary: boolean;
   readonly resolve: (value: unknown) => void;
   readonly reject: (error: Error) => void;
   readonly signal?: AbortSignal;
@@ -23,6 +24,7 @@ interface Pending {
 let channel: Duplex | null = null;
 let carry = "";
 let generation = 0;
+export const backendCleanupGeneration = () => generation;
 const pending = new Map<string, Pending>();
 
 function sendCancel(stream: Duplex, targetRequestId: string): void {
@@ -63,6 +65,7 @@ export function attachBackendCleanupChannel(stream: Duplex): () => void {
         detachBackendCleanupChannel();
         return;
       }
+      end = carry.indexOf("\n");
       try {
         const reply: unknown = JSON.parse(line);
         if (!reply || typeof reply !== "object") continue;
@@ -78,12 +81,12 @@ export function attachBackendCleanupChannel(stream: Duplex): () => void {
       } catch {
         // Malformed private-channel messages are discarded without logging their contents.
       }
-      end = carry.indexOf("\n");
     }
   };
   const onClose = () => {
     if (channel === stream && generation === attachedGeneration) detachBackendCleanupChannel();
   };
+  stream.setEncoding("utf8");
   stream.on("data", onData);
   stream.once("close", onClose);
   stream.once("end", onClose);
@@ -101,14 +104,17 @@ export function detachBackendCleanupChannel(): void {
 }
 
 export function requestBackendCleanupChannel(
-  operation: "destination" | "cleanup" | "summary",
+  operation: "destination" | "cleanup" | "summary-begin" | "summary",
   payload: Record<string, unknown>,
   signal?: AbortSignal,
 ): Promise<unknown> {
   const stream = channel;
   if (!stream || stream.destroyed || signal?.aborted)
     return Promise.reject(new Error("Private cleanup channel unavailable"));
-  if (pending.size >= MAX_OUTSTANDING)
+  if (
+    pending.size >= MAX_OUTSTANDING ||
+    (operation === "summary" && Array.from(pending.values()).some((request) => request.summary))
+  )
     return Promise.reject(new Error("Private cleanup request capacity reached"));
   const requestId = randomUUID();
   const body = JSON.stringify({ requestId, operation, ...payload });
@@ -131,6 +137,7 @@ export function requestBackendCleanupChannel(
           : REQUEST_TIMEOUT_MS,
     );
     const request: Pending = {
+      summary: operation === "summary",
       resolve,
       reject,
       timer,

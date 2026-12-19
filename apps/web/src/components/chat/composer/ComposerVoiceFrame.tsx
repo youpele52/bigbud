@@ -94,6 +94,7 @@ export function ComposerVoiceFrame({
             sessionId={sessionId ?? null}
             cleaning={Boolean(cleaning)}
             warming={Boolean(warming)}
+            playbackJob={job}
             rate={playback?.rate ?? 1}
             onCancel={recording ? onCancel : () => stopVoiceReadback(job)}
             onStop={recording ? onStop : () => stopVoiceReadback(job)}

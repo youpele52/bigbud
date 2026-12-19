@@ -1,3 +1,5 @@
+import { isPlainSummary } from "./summary.ts";
+import { randomUUID } from "node:crypto";
 import { Socket } from "node:net";
 import { Buffer } from "node:buffer";
 import { Effect, Layer } from "effect";
@@ -25,9 +27,16 @@ export interface CleanupRequest {
 }
 
 export interface CleanupChannelHandlers {
-  readonly getDestination: () => Promise<{ label: string; fingerprint: string } | null>;
+  readonly getDestination: (
+    signal?: AbortSignal,
+  ) => Promise<{ label: string; fingerprint: string } | null>;
   readonly requestCleanup: (input: CleanupRequest, signal: AbortSignal) => Promise<number[]>;
-  readonly requestSummary: (text: string, signal: AbortSignal) => Promise<string>;
+  readonly summaryEpoch: () => number;
+  readonly requestSummary: (
+    text: string,
+    signal: AbortSignal,
+    fingerprint: string,
+  ) => Promise<string>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -81,7 +90,9 @@ function makeRequest(value: unknown): Record<string, unknown> | null {
     !isRecord(value) ||
     typeof value.requestId !== "string" ||
     value.requestId.length > 64 ||
-    !["destination", "cleanup", "summary", "cancel"].includes(String(value.operation))
+    !["destination", "cleanup", "summary-begin", "summary", "cancel"].includes(
+      String(value.operation),
+    )
   )
     return null;
   return value;
@@ -92,6 +103,9 @@ export function serveCleanupChannel(socket: Socket, handlers: CleanupChannelHand
   const active = new Map<string, AbortController>();
   let buffered = Buffer.alloc(0);
   let closed = false;
+  let summarizing: AbortController | undefined;
+  let registering: AbortController | undefined;
+  let lease: { fingerprint: string; binding: string; ticket: string; epoch: number } | undefined;
   const send = (frame: string) => {
     if (!closed && !socket.destroyed) socket.write(frame);
   };
@@ -122,9 +136,45 @@ export function serveCleanupChannel(socket: Socket, handlers: CleanupChannelHand
       }
       return;
     }
+    if (request.operation === "summary-begin") {
+      if (typeof request.binding !== "string" || !/^[a-f0-9]{64}$/.test(request.binding))
+        return send(response(id, false));
+      summarizing?.abort();
+      registering?.abort();
+      lease = undefined;
+      const controller = new AbortController();
+      registering = controller;
+      active.set(id, controller);
+      try {
+        const epoch = handlers.summaryEpoch();
+        const selected = await handlers.getDestination(controller.signal);
+        if (!selected || controller.signal.aborted || epoch !== handlers.summaryEpoch())
+          return send(response(id, false));
+        lease = {
+          binding: request.binding,
+          ticket: randomUUID(),
+          epoch,
+          fingerprint: selected.fingerprint,
+        };
+        send(response(id, true, lease.ticket));
+      } catch {
+        send(response(id, false));
+      } finally {
+        if (registering === controller) registering = undefined;
+        active.delete(id);
+      }
+      return;
+    }
     if (request.operation === "summary") {
+      const registered = lease;
       if (
+        !registered ||
+        request.binding !== registered.binding ||
+        request.ticket !== registered.ticket ||
+        registered.epoch !== handlers.summaryEpoch() ||
+        summarizing ||
         typeof request.text !== "string" ||
+        !request.text.trim() ||
         Buffer.byteLength(request.text, "utf8") > MAX_SUMMARY_INPUT_BYTES
       ) {
         send(response(id, false));
@@ -133,12 +183,17 @@ export function serveCleanupChannel(socket: Socket, handlers: CleanupChannelHand
       const controller = new AbortController();
       active.set(id, controller);
       try {
-        const summary = await handlers.requestSummary(request.text, controller.signal);
+        lease = undefined;
+        summarizing = controller;
+        const summary = await handlers.requestSummary(
+          request.text,
+          controller.signal,
+          registered.fingerprint,
+        );
         if (
           controller.signal.aborted ||
-          typeof summary !== "string" ||
-          summary.trim().length === 0 ||
-          Array.from(summary).length > 600 ||
+          registered.epoch !== handlers.summaryEpoch() ||
+          !isPlainSummary(summary) ||
           Buffer.byteLength(summary, "utf8") > MAX_RESPONSE_BYTES - 256
         )
           send(response(id, false));
@@ -146,6 +201,7 @@ export function serveCleanupChannel(socket: Socket, handlers: CleanupChannelHand
       } catch {
         send(response(id, false));
       } finally {
+        summarizing = undefined;
         active.delete(id);
       }
       return;
