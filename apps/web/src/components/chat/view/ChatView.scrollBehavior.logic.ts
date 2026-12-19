@@ -11,6 +11,8 @@ interface UseScrollBehaviorInput {
   composerFooterHasWideActions: boolean;
   latestUserMessageId: MessageId | null;
   messageCount: number;
+  /** `requestId:questionIndex` of the pending question card at the timeline end, else null. */
+  pendingQuestionKey: string | null;
   phase: string;
   composerFormRef: React.RefObject<HTMLFormElement | null>;
   shouldUseCompactComposerFooter: (width: number, options: { hasWideActions: boolean }) => boolean;
@@ -57,6 +59,7 @@ export function useScrollBehavior({
   composerFooterHasWideActions,
   latestUserMessageId,
   messageCount,
+  pendingQuestionKey,
   phase,
   composerFormRef,
   shouldUseCompactComposerFooter,
@@ -333,11 +336,13 @@ export function useScrollBehavior({
     shouldUseCompactComposerPrimaryActions,
   ]);
 
+  // The pending question card sits after the timeline entries, so a new card or question also sticks.
   useEffect(() => {
     void messageCount;
+    void pendingQuestionKey;
     if (!shouldAutoScrollRef.current) return;
     scheduleStickToBottom();
-  }, [messageCount, scheduleStickToBottom]);
+  }, [messageCount, pendingQuestionKey, scheduleStickToBottom]);
 
   useEffect(() => {
     if (phase !== "running") return;

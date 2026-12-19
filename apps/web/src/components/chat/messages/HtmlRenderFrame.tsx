@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { HtmlRenderInput } from "@bigbud/contracts/orchestration/htmlRender.ts";
 import { openLinkFromClick } from "~/lib/openLink";
+import { ChatInlineCard } from "../common/ChatInlineCard";
 import { HTML_RENDER_THEME_PROPERTIES } from "./HtmlRenderFrame.document";
 import { buildHtmlRenderGuard } from "./HtmlRenderFrame.guard";
 import { HTML_RENDER_LINK_INTERVAL_MS, resolveHtmlRenderLink } from "./HtmlRenderFrame.links";
@@ -60,11 +61,7 @@ export function HtmlRenderFrame({ content }: { content: HtmlRenderInput }) {
     };
   }, []);
   return (
-    <section
-      className="overflow-hidden rounded-lg border border-border bg-card"
-      aria-label={content.title}
-    >
-      <div className="border-b border-border px-4 py-2 text-sm font-medium">{content.title}</div>
+    <ChatInlineCard header={content.title} aria-label={content.title}>
       <iframe
         ref={frame}
         title={content.title}
@@ -75,6 +72,6 @@ export function HtmlRenderFrame({ content }: { content: HtmlRenderInput }) {
         className="block w-full border-0"
         style={{ height }}
       />
-    </section>
+    </ChatInlineCard>
   );
 }

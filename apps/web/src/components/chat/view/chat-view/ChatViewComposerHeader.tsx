@@ -4,13 +4,12 @@ import { ComposerPlanFollowUpBanner } from "../../composer/ComposerPlanFollowUpB
 import { ChatViewHeldPromptQueue } from "./ChatViewHeldPromptQueue";
 import type { ChatViewInteractionsState } from "./chat-view-interactions.hooks";
 import type { ChatViewThreadDerivedState } from "./chat-view-thread-derived.hooks";
-import { PendingUserInputPanel } from "./PendingUserInputPanel";
 
 interface ChatViewComposerHeaderProps {
   threadId: string;
   thread: ChatViewThreadDerivedState;
   interactions: ChatViewInteractionsState;
-  /** The compact composer shows only a pending question, as before it showed no header at all. */
+  /** The compact composer shows no header. */
   compact?: boolean;
 }
 
@@ -23,30 +22,8 @@ export function ChatViewComposerHeader({
   interactions,
   compact = false,
 }: ChatViewComposerHeaderProps) {
-  const banner = !compact && (thread.activePendingApproval || thread.showPlanFollowUpPrompt);
-  const pendingQuestion =
-    thread.activePendingUserInput && thread.activePendingProgress ? (
-      <div className={cn(SLOT, !banner && SLOT_TOP)}>
-        <PendingUserInputPanel
-          pendingUserInput={thread.activePendingUserInput}
-          progress={thread.activePendingProgress}
-          compact={compact}
-          disabled={interactions.pendingAnswerDisabled ?? false}
-          canSubmit={interactions.pendingAction?.isComplete ?? false}
-          onSubmit={interactions.onSubmitPendingAnswer}
-          onChangeCustomAnswer={
-            interactions.pendingUserInputHandlers.onChangeActivePendingUserInputCustomAnswer
-          }
-          onToggleOption={
-            interactions.pendingUserInputHandlers.onToggleActivePendingUserInputOption
-          }
-          onSelectQuestion={
-            interactions.pendingUserInputHandlers.setActivePendingUserInputQuestionIndex
-          }
-        />
-      </div>
-    ) : null;
-  if (compact) return pendingQuestion;
+  // Pending questions render as a chat card (`ChatViewPendingQuestionCard`), never in here.
+  if (compact) return null;
   return (
     <>
       {thread.activePendingApproval ? (
@@ -64,7 +41,6 @@ export function ChatViewComposerHeader({
           threadId={threadId}
         />
       ) : null}
-      {pendingQuestion}
       <ChatViewHeldPromptQueue
         key={threadId}
         threadId={threadId}

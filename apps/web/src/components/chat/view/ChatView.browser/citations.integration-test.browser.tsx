@@ -16,7 +16,7 @@ const ctx = createChatViewBrowserTestContext();
 ctx.registerLifecycleHooks();
 
 it.each(["word", "phrase", "whole-line"] as const)(
-  "shows a cited question %s in the real pending-answer composer",
+  "shows a cited question %s in the real pending-question card",
   async (mode) => {
     const mounted = await ctx.mountChatView({
       viewport: WIDE_FOOTER_VIEWPORT,
@@ -26,15 +26,15 @@ it.each(["word", "phrase", "whole-line"] as const)(
       await waitForElement(
         () =>
           document.querySelector<HTMLElement>(
-            '[data-testid="composer-editor"][aria-placeholder="Add context, or just send your selection"]',
+            "[data-pending-question-card] [data-pending-user-input-panel]",
           ),
-        "Expected the pending-answer composer",
+        "Expected the pending-question card",
       );
       useComposerDraftStore.getState().addAnnotation(THREAD_ID, {
         id: "hidden-code-annotation",
         kind: "code",
         intent: "context",
-        comment: "Do not show unrelated attachments while answering",
+        comment: "Queued with chat, not with the answer",
         createdAt: "2026-10-30T00:00:00.000Z",
         file: { cwd: "/repo/project", relativePath: "example.ts" },
         selection: { text: "const value = 1;", startLine: 1, endLine: 1 },
@@ -42,6 +42,24 @@ it.each(["word", "phrase", "whole-line"] as const)(
       const question = page
         .getByText("What should this change cover?", { exact: true })
         .element() as HTMLElement;
+      const scroller = document.querySelector<HTMLElement>(
+        "[data-chat-cite-scope]:not([data-pending-user-input-panel])",
+      )!;
+      const inView = () => {
+        const rect = question.getBoundingClientRect();
+        const viewport = scroller.getBoundingClientRect();
+        return rect.top >= viewport.top - 1 && rect.bottom <= viewport.bottom + 1;
+      };
+      // Native pointer selection needs the card settled at the bottom, not mid-scroll.
+      let lastTop = Number.NaN;
+      await expect
+        .poll(() => {
+          const top = question.getBoundingClientRect().top;
+          const settled = top === lastTop && inView();
+          lastTop = top;
+          return settled;
+        })
+        .toBe(true);
       const selectedText = mode === "word" ? "What" : question.textContent!;
       if (mode === "whole-line") {
         const bounds = question.getBoundingClientRect();
@@ -71,7 +89,16 @@ it.each(["word", "phrase", "whole-line"] as const)(
         .poll(() => form.querySelector('[aria-label="Citations"]')?.textContent)
         .toContain(selectedText);
       await expect.element(page.getByRole("button", { name: "Remove citation 1" })).toBeVisible();
-      expect(form.querySelector('[aria-label="Show 1 annotation"]')).toBeNull();
+      // The composer queues chat while a question is pending, so its own attachments stay shown.
+      expect(form.querySelector('[aria-label="Show 1 annotation"]')).not.toBeNull();
+      // The card is its own cite scope; jumping to it from the top must still bring it on screen.
+      scroller.scrollTop = 0;
+      scroller.dispatchEvent(new Event("scroll"));
+      await expect
+        .poll(() => question.getBoundingClientRect().top)
+        .toBeGreaterThan(scroller.getBoundingClientRect().bottom);
+      await page.getByRole("button", { name: "Go to citation from Question:" }).click();
+      await expect.poll(inView).toBe(true);
       expect(
         useComposerDraftStore.getState().draftsByThreadId[THREAD_ID]?.annotations,
       ).toMatchObject([

@@ -32,15 +32,13 @@ function renderQuestion(request = parityQuestion) {
 describe("current desktop/mobile pending question presentation", () => {
   it("shares the attention label, title and truthful composer guidance", () => {
     const { desktop, mobile } = renderQuestion();
-    for (const text of [
-      "Needs you",
-      "Branch",
-      "Which branch should be used?",
-      "Add context in the message box, or just send your selection.",
-    ]) {
+    for (const text of ["Needs you", "Branch", "Which branch should be used?"]) {
       expect(desktop).toContain(text);
       expect(mobile).toContain(text);
     }
+    // Desktop answers in the question card's own box; mobile answers in the message box.
+    expect(desktop).toContain("Add context in the answer box, or just submit your selection.");
+    expect(mobile).toContain("Add context in the message box, or just send your selection.");
     expect(mobile).not.toContain("uppercase");
     expect(mobile).toContain("min-h-11");
     expect(mobile).toContain('role="radiogroup"');
@@ -52,9 +50,8 @@ describe("current desktop/mobile pending question presentation", () => {
       questions: [{ ...parityQuestion.questions[0]!, options: [] }],
     };
     const { desktop, mobile } = renderQuestion(request);
-    const hint = "Type your answer in the message box and send.";
-    expect(desktop).toContain(hint);
-    expect(mobile).toContain(hint);
+    expect(desktop).toContain("Type your answer in the answer box.");
+    expect(mobile).toContain("Type your answer in the message box and send.");
     expect(mobile).not.toContain('role="radiogroup"');
   });
 });

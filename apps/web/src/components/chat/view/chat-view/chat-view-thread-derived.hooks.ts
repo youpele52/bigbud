@@ -266,12 +266,12 @@ export function useChatViewThreadDerivedState(base: ChatViewBaseState) {
   }
   const workingVerb = workingVerbRef.current ?? randomSpinnerVerb();
   const isComposerApprovalState = activePendingApproval !== null;
+  // Pending questions render as a chat card, not in the composer header.
   const hasComposerHeader =
-    isComposerApprovalState ||
-    isOpencodePendingUserInputMode ||
-    (showPlanFollowUpPrompt && activeProposedPlan !== null);
-  // Plan follow-up and per-question Next/Submit labels need the compact footer on narrow widths.
-  const composerFooterHasWideActions = showPlanFollowUpPrompt || activePendingProgress !== null;
+    isComposerApprovalState || (showPlanFollowUpPrompt && activeProposedPlan !== null);
+  // Plan follow-up labels need the compact footer on narrow widths; pending questions answer in
+  // their own card, so they add no composer actions.
+  const composerFooterHasWideActions = showPlanFollowUpPrompt;
 
   const completionSummary = useMemo(() => {
     if (!latestTurnSettled) return null;

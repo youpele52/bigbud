@@ -348,6 +348,9 @@ export function useChatViewRuntime({ base, thread, composer, timeline }: ChatVie
     composerFooterHasWideActions: thread.composerFooterHasWideActions,
     latestUserMessageId,
     messageCount: timeline.timelineEntries.length,
+    pendingQuestionKey: thread.activePendingProgress
+      ? `${thread.activePendingUserInput?.requestId}:${thread.activePendingProgress.questionIndex}`
+      : null,
     phase: thread.phase,
     composerFormRef: base.composerFormRef,
     shouldUseCompactComposerFooter,

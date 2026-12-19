@@ -21,18 +21,38 @@ export function describePendingUserInputQuestion(input: {
   };
 }
 
-export function pendingUserInputComposerHint(input: {
-  readonly hasOptions: boolean;
-  readonly acceptsContext: boolean;
-  readonly singleChoiceAsksForMultiple: boolean;
-}): string | null {
-  if (!input.hasOptions) return "Type your answer in the message box and send.";
+/** Where a hint points the user: the shared composer (default) or a card's own answer box. */
+export interface PendingUserInputHintCopy {
+  readonly freeText: string;
+  readonly nameOthers: string;
+  readonly addContext: string;
+}
+
+export const pendingUserInputMessageBoxHintCopy: PendingUserInputHintCopy = {
+  freeText: "Type your answer in the message box and send.",
+  nameOthers: "Name any others in the message box.",
+  addContext: "Add context in the message box, or just send your selection.",
+};
+
+export const pendingUserInputAnswerBoxHintCopy: PendingUserInputHintCopy = {
+  freeText: "Type your answer in the answer box.",
+  nameOthers: "Name any others in the answer box.",
+  addContext: "Add context in the answer box, or just submit your selection.",
+};
+
+export function pendingUserInputComposerHint(
+  input: {
+    readonly hasOptions: boolean;
+    readonly acceptsContext: boolean;
+    readonly singleChoiceAsksForMultiple: boolean;
+  },
+  copy: PendingUserInputHintCopy = pendingUserInputMessageBoxHintCopy,
+): string | null {
+  if (!input.hasOptions) return copy.freeText;
   if (input.singleChoiceAsksForMultiple) {
     return input.acceptsContext
-      ? "Only one option can be picked here. Name any others in the message box."
+      ? `Only one option can be picked here. ${copy.nameOthers}`
       : "Only one option can be picked here.";
   }
-  return input.acceptsContext
-    ? "Add context in the message box, or just send your selection."
-    : null;
+  return input.acceptsContext ? copy.addContext : null;
 }

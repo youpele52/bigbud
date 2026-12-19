@@ -64,7 +64,7 @@ export function CitationBrowserHarness({
           focusMessageId={focusedId}
         />
       </div>
-      {/* Pending questions render in the composer panel, as in ChatView. */}
+      {/* Pending questions render as the chat card, as in ChatView. */}
       {pendingUserInputs?.[0] ? (
         <PendingQuestionHarness key={pendingUserInputs[0].requestId} input={pendingUserInputs[0]} />
       ) : null}

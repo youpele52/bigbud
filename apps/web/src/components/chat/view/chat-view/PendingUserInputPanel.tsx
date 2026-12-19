@@ -3,27 +3,25 @@ import {
   pendingUserInputAttentionLabel,
   pendingUserInputPresentationStyles,
 } from "@bigbud/ui/pendingUserInputPresentation";
-import { PendingUserInputChoice } from "@bigbud/ui/pendingUserInputChoice";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
 
-import { cn } from "~/lib/utils";
 import type { PendingUserInput } from "../../../../logic/session/session.logic";
-import { visibleUserInputOptionDescription } from "../../../../logic/user-input/option.logic";
 import type { PendingUserInputProgress } from "../../../../logic/user-input/pending.logic";
 import { Badge } from "../../../ui/badge";
-import { Button, buttonVariants } from "../../../ui/button";
+import { Button } from "../../../ui/button";
+import { ChatInlineCard } from "../../common/ChatInlineCard";
 import { useChatCitationActions } from "../../common/ChatCitation.context";
 import { UserInputFieldHint } from "../../messages/UserInputFieldHint";
 import {
   derivePendingUserInputPanelModel,
-  pendingUserInputComposerPlaceholder,
+  pendingUserInputAnswerPlaceholder,
 } from "./PendingUserInputPanel.logic";
+import { PendingUserInputNav } from "./PendingUserInputPanel.nav";
+import { PendingUserInputOptions } from "./PendingUserInputPanel.options";
 
 interface PendingUserInputPanelProps {
   pendingUserInput: Pick<PendingUserInput, "requestId" | "questions">;
   progress: PendingUserInputProgress;
-  compact?: boolean;
   disabled?: boolean;
   canSubmit?: boolean;
   onSubmit?: (() => void) | undefined;
@@ -36,8 +34,13 @@ interface PendingUserInputPanelProps {
   onSelectQuestion: (questionIndex: number) => void;
 }
 
-/** Brings a cited pending question on screen, then lets the citation highlight run. */
+/**
+ * Brings a cited pending question on screen, then lets the citation highlight run. The card is its
+ * own cite scope, so the highlight cannot scroll the chat to it. The reveal is instant: a smooth
+ * scroll across the virtualized timeline is cancelled by the virtualizer's measurement scrolls.
+ */
 function useQuestionCitationFocus(
+  cardRef: RefObject<HTMLElement | null>,
   requestId: string,
   questions: PendingUserInputPanelProps["pendingUserInput"]["questions"],
   activeQuestionId: string | undefined,
@@ -55,15 +58,23 @@ function useQuestionCitationFocus(
       return;
     }
     handled.current = focus.token;
+    cardRef.current?.scrollIntoView({ block: "nearest" });
     actions.onQuestionFocused(focus.token);
-  }, [actions, activeQuestionId, focus, onSelectQuestion, questions, requestId]);
+  }, [actions, activeQuestionId, cardRef, focus, onSelectQuestion, questions, requestId]);
 }
 
-/** A pending question docked above the composer; answer text is separate from chat. */
+const QUESTION_TEXT = "whitespace-pre-wrap break-words text-sm text-foreground";
+
+const CARD_HEADER_CLASS_NAME =
+  "flex min-h-6 items-center gap-2 border-border/65 bg-muted/20 py-2.5";
+
+/**
+ * A pending question as a chat card titled "Question", with the composer's curves. The agent's
+ * own heading is never shown; answer text is separate from chat.
+ */
 export function PendingUserInputPanel({
   pendingUserInput,
   progress,
-  compact = false,
   disabled = false,
   canSubmit = false,
   onSubmit,
@@ -76,116 +87,77 @@ export function PendingUserInputPanel({
     () => derivePendingUserInputPanelModel({ questions, progress }),
     [questions, progress],
   );
-  useQuestionCitationFocus(requestId, questions, model?.question.id, onSelectQuestion);
+  const cardRef = useRef<HTMLElement>(null);
+  useQuestionCitationFocus(cardRef, requestId, questions, model?.question.id, onSelectQuestion);
   if (!model) return null;
   const { question } = model;
   return (
-    <section
+    <ChatInlineCard
+      ref={cardRef}
       data-chat-cite-scope
       data-pending-user-input-panel
       aria-label="Question from the agent"
-      className={cn("min-w-0", compact ? "px-3 py-2" : "px-4 py-3")}
-    >
-      <div data-chat-cite-request-id={requestId}>
-        <div className="mb-1.5 flex min-h-6 items-center gap-2">
-          <Badge variant="outline" size="sm" className="text-xs font-normal">
+      className="min-w-0 rounded-(--card-surface-radius)"
+      headerClassName={CARD_HEADER_CLASS_NAME}
+      header={
+        <>
+          <Badge variant="outline" size="sm" className="rounded-full px-2 text-xs font-normal">
             {pendingUserInputAttentionLabel}
           </Badge>
-          {model.counterLabel ? (
-            <>
-              <span className="text-xs text-muted-foreground" aria-live="polite">
-                {model.counterLabel}
-              </span>
-              <span className="ml-auto flex items-center gap-0.5">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label="Previous question"
-                  disabled={disabled || !model.canGoPrevious}
-                  onClick={() => onSelectQuestion(model.questionIndex - 1)}
-                >
-                  <ChevronLeftIcon />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label="Next question"
-                  disabled={disabled || !model.canGoNext}
-                  onClick={() => onSelectQuestion(model.questionIndex + 1)}
-                >
-                  <ChevronRightIcon />
-                </Button>
-              </span>
-            </>
-          ) : null}
-        </div>
+          <span>Question</span>
+          <PendingUserInputNav
+            model={model}
+            disabled={disabled}
+            onSelectQuestion={onSelectQuestion}
+          />
+        </>
+      }
+    >
+      <div data-chat-cite-request-id={requestId} className="px-4 pt-3 pb-3.5">
         <div key={question.id} data-chat-cite-question-id={question.id}>
           <UserInputFieldHint question={question} />
           <div data-chat-cite-content data-chat-cite-region="prompt">
-            <p data-chat-cite-region="header" className={pendingUserInputPresentationStyles.title}>
+            {/* Hidden, not removed, so citation offsets match answered history. Without a
+                distinct detail it is the question itself, so it reads like one. */}
+            <p
+              data-chat-cite-region="header"
+              hidden={Boolean(model.detail)}
+              className={model.detail ? pendingUserInputPresentationStyles.title : QUESTION_TEXT}
+            >
               {model.title}
             </p>
             {model.detail ? (
-              <p
-                data-chat-cite-region="question"
-                className={pendingUserInputPresentationStyles.detail}
-              >
+              <p data-chat-cite-region="question" className={QUESTION_TEXT}>
                 {model.detail}
               </p>
             ) : null}
             {model.options.length > 0 ? (
-              <div
-                data-chat-cite-region="options"
-                role={model.multiple ? "group" : "radiogroup"}
-                aria-label={model.title}
-                className="mt-2 flex flex-wrap gap-1.5"
-              >
-                {model.options.map(({ key, option, optionIndex, selected }) => (
-                  <PendingUserInputChoice
-                    key={key}
-                    type={model.multiple ? "checkbox" : "radio"}
-                    name={`pending-${requestId}-${question.id}`}
-                    checked={selected}
-                    disabled={disabled}
-                    onToggle={() => onToggleOption(question.id, option, optionIndex)}
-                    className={cn(
-                      buttonVariants({ variant: selected ? "default" : "outline", size: "sm" }),
-                      "h-auto max-w-full select-text whitespace-normal rounded-full py-1 text-left text-sm sm:h-auto",
-                      "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-                      disabled && "pointer-events-none opacity-64",
-                    )}
-                  >
-                    <span>{option.label}</span>
-                    {visibleUserInputOptionDescription(option) ? (
-                      <span className="text-xs font-normal opacity-75">
-                        {" "}
-                        — {visibleUserInputOptionDescription(option)}
-                      </span>
-                    ) : null}
-                  </PendingUserInputChoice>
-                ))}
-              </div>
+              <PendingUserInputOptions
+                model={model}
+                requestId={requestId}
+                disabled={disabled}
+                onToggleOption={onToggleOption}
+              />
             ) : null}
           </div>
         </div>
         {onChangeCustomAnswer ? (
           <textarea
             aria-label="Answer text"
-            placeholder={pendingUserInputComposerPlaceholder(question)}
+            placeholder={pendingUserInputAnswerPlaceholder(question)}
             rows={2}
-            className="mt-2 w-full rounded-md border border-border bg-background px-2 py-1 text-sm"
+            className="mt-2.5 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"
             value={progress.customAnswer}
             disabled={disabled}
             onChange={(event) => onChangeCustomAnswer(question.id, event.target.value)}
           />
         ) : null}
         {onSubmit ? (
-          <div className="mt-2 flex justify-end">
+          <div className="mt-2.5 flex justify-end">
             <Button
               type="button"
               size="sm"
+              className="rounded-full px-3.5"
               disabled={disabled || (progress.isLastQuestion ? !canSubmit : !progress.canAdvance)}
               onClick={
                 progress.isLastQuestion ? onSubmit : () => onSelectQuestion(model.questionIndex + 1)
@@ -204,6 +176,6 @@ export function PendingUserInputPanel({
           </p>
         ) : null}
       </div>
-    </section>
+    </ChatInlineCard>
   );
 }

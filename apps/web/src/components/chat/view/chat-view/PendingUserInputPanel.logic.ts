@@ -5,6 +5,7 @@ import {
 } from "@bigbud/shared/providerUserInput";
 import {
   describePendingUserInputQuestion,
+  pendingUserInputAnswerBoxHintCopy,
   pendingUserInputComposerHint,
 } from "@bigbud/ui/pendingUserInputPresentation";
 
@@ -36,27 +37,23 @@ export interface PendingUserInputPanelModel {
   readonly options: ReadonlyArray<PendingUserInputPanelOption>;
   readonly canGoPrevious: boolean;
   readonly canGoNext: boolean;
-  /** One line on what the composer adds; null when the question cannot take extra context. */
+  /** One line on what the answer box adds; null when the question cannot take extra context. */
   readonly hint: string | null;
   /** Typed text that this question cannot carry alongside the chosen option. */
   readonly textIgnored: boolean;
 }
 
-/** Composer placeholder while a question is pending; only promises context where it is sent. */
-export function pendingUserInputComposerPlaceholder(
+/**
+ * Placeholder for the card's answer box; only promises context where it is sent. The composer
+ * queues chat while a question is pending, so this copy never points at it.
+ */
+export function pendingUserInputAnswerPlaceholder(
   question: UserInputQuestion | null | undefined,
 ): string {
-  return !question || question.options.length === 0 || pendingUserInputAcceptsContext(question)
-    ? "Add context, or just send your selection"
+  if (!question || question.options.length === 0) return "Type your answer";
+  return pendingUserInputAcceptsContext(question)
+    ? "Add context (optional)"
     : "Pick an option, or type an answer instead";
-}
-
-function composerHint(question: UserInputQuestion): string | null {
-  return pendingUserInputComposerHint({
-    hasOptions: question.options.length > 0,
-    acceptsContext: pendingUserInputAcceptsContext(question),
-    singleChoiceAsksForMultiple: singleChoiceQuestionAsksForMultiple(question),
-  });
 }
 
 export function derivePendingUserInputPanelModel(input: {
@@ -91,7 +88,14 @@ export function derivePendingUserInputPanelModel(input: {
     })),
     canGoPrevious: index > 0,
     canGoNext: index < count - 1,
-    hint: composerHint(question),
+    hint: pendingUserInputComposerHint(
+      {
+        hasOptions: question.options.length > 0,
+        acceptsContext: pendingUserInputAcceptsContext(question),
+        singleChoiceAsksForMultiple: singleChoiceQuestionAsksForMultiple(question),
+      },
+      pendingUserInputAnswerBoxHintCopy,
+    ),
     // Custom-allowed multiselect fields send typed text as JSON entries, so it is not dropped.
     textIgnored:
       !pendingUserInputAcceptsContext(question) &&
@@ -101,7 +105,7 @@ export function derivePendingUserInputPanelModel(input: {
   };
 }
 
-/** Next/Submit state for the composer's primary action; present whenever a question is pending. */
+/** Feeds the question card's Continue/Submit state; present whenever a question is pending. */
 export function derivePendingComposerAction(input: {
   readonly progress: PendingUserInputProgress | null;
   readonly isResponding: boolean;

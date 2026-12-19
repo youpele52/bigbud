@@ -4,7 +4,7 @@ import {
   type ThreadId,
 } from "@bigbud/contracts";
 import { MessageCirclePlus, MinusIcon, XIcon } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 
 import { MessagesTimeline } from "~/components/chat/messages/MessagesTimeline";
 import type { MarkdownAnchorClick } from "~/components/common/BaseMarkdown";
@@ -16,6 +16,7 @@ import {
 } from "~/components/chat/common/threadActivityIndicator";
 import { useChatFloatingPanelLayer } from "~/components/chat/common/chatFloatingPanel.order";
 import { ChatViewComposer } from "~/components/chat/view/chat-view/ChatViewComposer";
+import { ChatViewPendingQuestionCard } from "~/components/chat/view/chat-view/ChatViewPendingQuestionCard";
 import {
   ThreadComposerSurface,
   type ThreadComposerSurfaceContext,
@@ -88,9 +89,18 @@ export function CompactThreadConversation({
 }) {
   const [scrollContainer, setScrollContainer] = useState<HTMLDivElement | null>(null);
   const [timelineContent, setTimelineContent] = useState<HTMLDivElement | null>(null);
+  const timelineEntries = context.timeline.timelineEntries;
+  const pendingRequestId = context.thread.activePendingUserInput?.requestId;
+  const pendingQuestionIndex = context.thread.activePendingProgress?.questionIndex;
+  // The observed timeline box is h-full, so its size misses the question card appearing or
+  // moving to the next question; key the stick-to-bottom on those changes too.
+  const contentVersion = useMemo(
+    () => [timelineEntries, pendingRequestId, pendingQuestionIndex],
+    [timelineEntries, pendingRequestId, pendingQuestionIndex],
+  );
   const { onScroll, scrollToBottom, showScrollToBottom } = useSideChatAutoScroll({
     contentElement: timelineContent,
-    contentVersion: context.timeline.timelineEntries,
+    contentVersion,
     isWorking: context.thread.isWorking,
     scrollContainer,
   });
@@ -146,6 +156,11 @@ export function CompactThreadConversation({
               onMarkdownAnchorClick={onMarkdownAnchorClick}
               workspaceExecutionTargetId={workspaceExecutionTargetId}
               serverThreadId={context.base.isServerThread ? context.base.activeThread!.id : null}
+            />
+            <ChatViewPendingQuestionCard
+              thread={context.thread}
+              interactions={context.interactions}
+              className="pt-2 pb-3"
             />
           </div>
         </div>

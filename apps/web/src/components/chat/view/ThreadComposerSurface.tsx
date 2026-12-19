@@ -11,6 +11,7 @@ import { useChatViewRuntime } from "./chat-view/chat-view-runtime.hooks";
 import { useChatViewThreadDerivedState } from "./chat-view/chat-view-thread-derived.hooks";
 import { useChatViewTimelineState } from "./chat-view/chat-view-timeline.hooks";
 import { ChatViewComposer } from "./chat-view/ChatViewComposer";
+import { ChatViewPendingQuestionCard } from "./chat-view/ChatViewPendingQuestionCard";
 
 export interface ThreadComposerSurfaceContext {
   base: ReturnType<typeof useChatViewBaseState>;
@@ -81,16 +82,24 @@ export function ThreadComposerSurface({
     return children({ base, composer, interactions, runtime, thread, timeline });
   }
 
+  // No timeline on this surface: the pending question card sits directly above the composer.
   return (
-    <ChatViewComposer
-      base={base}
-      {...(className !== undefined ? { className } : {})}
-      composer={composer}
-      thread={thread}
-      runtime={runtime}
-      interactions={interactions}
-      onOpenOrchestra={() => undefined}
-      onOpenReplySource={() => undefined}
-    />
+    <>
+      <ChatViewPendingQuestionCard
+        thread={thread}
+        interactions={interactions}
+        className="mx-auto max-h-[50vh] w-full max-w-[52rem] overflow-y-auto pb-2"
+      />
+      <ChatViewComposer
+        base={base}
+        {...(className !== undefined ? { className } : {})}
+        composer={composer}
+        thread={thread}
+        runtime={runtime}
+        interactions={interactions}
+        onOpenOrchestra={() => undefined}
+        onOpenReplySource={() => undefined}
+      />
+    </>
   );
 }
