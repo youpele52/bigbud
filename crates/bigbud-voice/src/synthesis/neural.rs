@@ -2,6 +2,8 @@ use std::{env, path::PathBuf};
 
 #[path = "neural.ffi.rs"]
 mod ffi;
+#[path = "neural.lexicon.rs"]
+mod lexicon;
 #[path = "neural.output.rs"]
 mod output;
 
@@ -79,8 +81,7 @@ fn render(
         *cache = Some(Model { root, pack, engine });
     }
     let model = cache.as_ref().ok_or(Unavailable)?;
-    let audio = model.engine.generate(text, speaker, speed)?;
-    output::play(audio.samples()?)
+    model.engine.synthesize(text, speaker, speed, output::play)
 }
 
 pub(super) fn runtime_available() -> bool {
@@ -126,16 +127,19 @@ mod tests {
             eprintln!("{pack:?} load {:?}", start.elapsed());
             for run in 0..3 {
                 let begin = std::time::Instant::now();
-                let audio = engine
-                    .generate("The server is ready.", 0, 1.0)
+                let mut count = 0;
+                engine
+                    .synthesize("The server is ready.", 0, 1.0, |samples| {
+                        count += samples.len();
+                        Ok(())
+                    })
                     .expect("synthetic speech");
-                let samples = audio.samples().expect("finite non-silent 24 kHz samples");
-                assert!(samples.iter().any(|sample| sample.abs() > 0.00001));
+                assert!(count > 0);
                 let elapsed = begin.elapsed();
-                let factor = elapsed.as_secs_f64() * 24000.0 / samples.len() as f64;
+                let factor = elapsed.as_secs_f64() * 24000.0 / count as f64;
                 eprintln!(
                     "{pack:?} run {run}: {} mono samples at 24 kHz, {elapsed:?}, real-time factor {factor:.3}",
-                    samples.len()
+                    count
                 );
             }
         }

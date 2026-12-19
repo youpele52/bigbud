@@ -18,18 +18,14 @@ fn safe_cut(left: char, right: char) -> bool {
 pub(super) fn phrase_boundary(chars: &[(char, usize)], ready: bool, flush: bool) -> Option<usize> {
     let mut space = None;
     let mut cut = None;
-    for (index, &(ch, offset)) in chars.iter().take(LIMIT).enumerate() {
+    for (index, &(ch, _)) in chars.iter().take(LIMIT).enumerate() {
         let end = index + 1;
-        let Some(&(next, next_offset)) = chars.get(end) else {
+        let Some(&(next, _)) = chars.get(end) else {
             if ready {
                 return Some(end);
             }
             break;
         };
-        // A rendered link label or inline code span shares a source offset.
-        if offset == next_offset {
-            continue;
-        }
         if next.is_whitespace()
             && !ch.is_whitespace()
             && (ch != '.' || !is_abbreviation(chars, index))

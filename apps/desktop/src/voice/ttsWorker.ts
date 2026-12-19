@@ -24,6 +24,8 @@ type Pending = {
   text?: string;
 };
 const requestTimeoutMs = 30_000;
+// Native playback allows 120 seconds; inventory deadlines must not cut off slow speech.
+const phraseTimeoutMs = 125_000;
 const idleTimeoutMs = 60_000;
 const maxInputBytes = 65_536;
 
@@ -154,7 +156,7 @@ export class TtsWorker {
       input.offset,
       Buffer.byteLength(input.text),
       input.text,
-      input.voice?.startsWith("neural:") ? 100_000 : requestTimeoutMs,
+      phraseTimeoutMs,
     );
   }
 

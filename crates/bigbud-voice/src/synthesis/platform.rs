@@ -90,6 +90,17 @@ impl Playback {
         {
             self.neural = None;
         }
+        let expanded;
+        let text = if language
+            .split(['-', '_'])
+            .next()
+            .is_some_and(|lang| lang.eq_ignore_ascii_case("en"))
+        {
+            expanded = super::pronunciation::expand(text);
+            expanded.as_ref()
+        } else {
+            text
+        };
         implementation::speak(voice, language, text, rate)
     }
 }

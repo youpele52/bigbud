@@ -15,6 +15,7 @@ mod neural;
 ))]
 mod pack;
 mod platform;
+mod pronunciation;
 mod service;
 mod text;
 

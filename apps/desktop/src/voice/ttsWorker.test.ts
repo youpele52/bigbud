@@ -193,26 +193,29 @@ it("rejects cancellation when process exit is not confirmed", async () => {
   await expect(worker.stop()).resolves.toBeUndefined();
 });
 
-it("keeps a slow neural phrase alive past the native voice deadline", async () => {
-  vi.useFakeTimers();
-  const worker = new TtsWorker("voice-helper", tmpdir(), "/test-only/private-packs");
-  const child = processFixture();
-  const pending = worker.phrase({ ...textInput, voice: "neural:kokoro:0" });
-  child.ready();
-  await vi.advanceTimersByTimeAsync(31000);
-  expect(spawn.mock.calls[0]?.[2].env.BIGBUD_TTS_PACK_ROOT).toBe("/test-only/private-packs");
-  expect(child.child.kill).not.toHaveBeenCalled();
-  child.emit({
-    type: "spoken",
-    id: textInput.id,
-    offset: Buffer.byteLength(textInput.text),
-    epoch: "epoch",
-    sequence: 1,
-  });
-  await expect(pending).resolves.toMatchObject({ type: "spoken" });
-  worker.close();
-  child.child.emit("close", 0);
-});
+it.each([null, "neural:kokoro:0"])(
+  "keeps a slow phrase alive past the inventory deadline (%s)",
+  async (voice) => {
+    vi.useFakeTimers();
+    const worker = new TtsWorker("voice-helper", tmpdir(), "/test-only/private-packs");
+    const child = processFixture();
+    const pending = worker.phrase({ ...textInput, voice });
+    child.ready();
+    await vi.advanceTimersByTimeAsync(31000);
+    expect(spawn.mock.calls[0]?.[2].env.BIGBUD_TTS_PACK_ROOT).toBe("/test-only/private-packs");
+    expect(child.child.kill).not.toHaveBeenCalled();
+    child.emit({
+      type: "spoken",
+      id: textInput.id,
+      offset: Buffer.byteLength(textInput.text),
+      epoch: "epoch",
+      sequence: 1,
+    });
+    await expect(pending).resolves.toMatchObject({ type: "spoken" });
+    worker.close();
+    child.child.emit("close", 0);
+  },
+);
 
 it("pins the helper's resolved voice rather than enumeration order", async () => {
   const worker = new TtsWorker("voice-helper", tmpdir());

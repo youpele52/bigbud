@@ -1,3 +1,6 @@
+#[path = "text.edges.test.rs"]
+mod edges;
+
 use super::ReadingOptions;
 fn next_phrase(
     text: &str,
@@ -23,6 +26,99 @@ fn next_phrase(
 
 fn next(text: &str, offset: usize, finished: bool) -> Option<(String, usize)> {
     next_phrase(text, offset, finished, false, false, false)
+}
+
+fn read_all(text: &str, inline: bool, stream: bool) -> String {
+    let mut offset = 0;
+    let mut spoken = Vec::new();
+    let options = ReadingOptions {
+        inline,
+        ..ReadingOptions::default()
+    };
+    for end in text
+        .char_indices()
+        .map(|(i, _)| i)
+        .filter(|_| stream)
+        .chain([text.len()])
+    {
+        let prefix = text.get(..end).unwrap();
+        while let Some((phrase, after)) =
+            super::next_phrase(prefix, offset, end == text.len(), stream, options)
+        {
+            assert!(after > offset && prefix.is_char_boundary(after));
+            assert!(phrase.chars().count() <= 256);
+            offset = after;
+            if !phrase.is_empty() {
+                spoken.push(phrase);
+            }
+        }
+    }
+    assert_eq!(offset, text.len());
+    spoken.join(" ")
+}
+
+#[test]
+fn distinguishes_prose_from_noise_and_hidden_gaps() {
+    let text = "index this and and that or or but but.\n2026. A year.\nindex abc123..deadbeef 100644\n1. A list.";
+    assert_eq!(
+        read_all(text, false, false),
+        "index this and and that or or but but. 2026. A year. A list."
+    );
+    assert_eq!(
+        read_all(
+            "and `x` and and or /tmp/a or but https://secret but.",
+            false,
+            false
+        ),
+        "and and or but."
+    );
+}
+
+#[test]
+fn unfinished_markup_recovers_prose_without_exposing_targets() {
+    let text = "Read [guide](https://hidden now.\nTry [this](ordinary prose.\nA `broken /tmp/private and https://hidden still speaks.";
+    for stream in [false, true] {
+        assert_eq!(
+            read_all(text, false, stream),
+            "Read guide now. Try this ordinary prose. A broken and still speaks."
+        );
+    }
+    assert_eq!(next("Look `again.\n\n", 0, false).unwrap().0, "Look again.");
+}
+
+#[test]
+fn exact_tick_runs_and_multiline_spans_are_not_fences() {
+    assert_eq!(next("`secret\nmore. words", 0, false), None);
+    let text = "```secret `` more``` Visible.\nBefore `secret\nstill hidden. More` after.\nDone.";
+    for stream in [false, true] {
+        assert_eq!(
+            read_all(text, false, stream),
+            "Visible. Before after. Done."
+        );
+        assert_eq!(
+            read_all(text, true, stream),
+            "secret `` more Visible. Before secret still hidden. More after. Done."
+        );
+    }
+}
+
+#[test]
+fn long_spans_resume_with_source_offsets_and_filters() {
+    let words = "café 東京 ".repeat(45);
+    let visible = format!("{words}again {words}done");
+    let label =
+        format!("[{words}`secret` again /private/a {words}https://secret done](https://target(x))");
+    let code = format!("`{words}again\n/private/a {words}https://secret done`");
+    for stream in [false, true] {
+        assert_eq!(read_all(&label, false, stream), visible);
+        assert_eq!(read_all(&code, true, stream), visible);
+        assert_eq!(read_all(&code, false, stream), "");
+    }
+    let run = "é".repeat(600);
+    assert_eq!(
+        read_all(&format!("[{run}](hidden)"), false, false).replace(' ', ""),
+        run
+    );
 }
 
 #[test]

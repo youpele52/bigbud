@@ -148,6 +148,40 @@ it("translates an outstanding phrase offset after a rolling page eviction", asyn
   expect(state.readback?.spokenBytes).toBe(96000);
 });
 
+it("does not turn completed inline backticks into a block when paging", async () => {
+  const { worker, send } = fixture();
+  const first = "x".repeat(63000) + "\n```inline``` and more.\n";
+  await send({ ...input, text: first });
+  await tick();
+  const text = "Readable prose. ".repeat(300);
+  await send({ ...input, revision: 2, sourceOffset: Buffer.byteLength(first), text });
+  await tick();
+  expect(worker.phrase.mock.calls.at(-1)?.[0]).toMatchObject({ offset: 0, text });
+});
+
+it("retains the open label when eviction cuts through a Markdown link", async () => {
+  const { worker, send } = fixture();
+  const consumed = "x".repeat(63000) + "\n[Ready.";
+  const tail = " More](private-secret) Done.";
+  const first = consumed + tail;
+  worker.phrase
+    .mockResolvedValueOnce({ type: "spoken", offset: Buffer.byteLength(consumed) })
+    .mockResolvedValue({ type: "waiting", offset: 0 });
+  await send({ ...input, text: first });
+  await tick();
+  await send({
+    ...input,
+    revision: 2,
+    sourceOffset: Buffer.byteLength(first),
+    text: "prose ".repeat(900),
+  });
+  await tick();
+  const request = worker.phrase.mock.calls.at(-1)![0];
+  expect(request.text.slice(0, request.offset)).toContain("[");
+  expect(request.text.slice(request.offset)).toMatch(/^ More\]\(private-secret\)/);
+  await send({ type: "readback-stop", job: input.job });
+});
+
 it("retains an open code fence while evicting spoken history", async () => {
   const { worker, send } = fixture();
   const first = "x".repeat(63992) + "\n```js\n";

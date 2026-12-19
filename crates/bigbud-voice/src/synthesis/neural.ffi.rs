@@ -1,6 +1,6 @@
 //! 64-bit desktop ABI from sherpa-onnx v2.0.4, sherpa-onnx/c-api/c-api.h.
 //! Unused model configs are zeroed, 8-byte aligned storage of their C sizes.
-use super::{Pack, Result, Unavailable};
+use super::{Pack, Result, Unavailable, lexicon::Lexicon};
 use std::{
     ffi::{CStr, CString, c_char, c_void},
     mem::{offset_of, size_of},
@@ -58,8 +58,12 @@ struct Generation {
     silence_scale: f32,
     speed: f32,
     sid: i32,
-    // All reference audio/text, extra options, phonemes and tokens disabled.
-    unused: [u64; 11],
+    // No reference audio, reference text, step override or extra options.
+    unused: [u64; 5],
+    phonemes: *const i32,
+    lengths: *const i32,
+    sentences: i32,
+    unused_tokens: [u64; 3],
 }
 
 #[repr(C)]
@@ -76,6 +80,8 @@ const _: () = {
     assert!(offset_of!(Config, kitten) == 192);
     assert!(offset_of!(Config, rule_fsts) == 424);
     assert!(size_of::<Generation>() == 104);
+    assert!(offset_of!(Generation, phonemes) == 56);
+    assert!(offset_of!(Generation, sentences) == 72);
     assert!(size_of::<Generated>() == 16);
 };
 
@@ -115,6 +121,7 @@ macro_rules! bind {
 pub(super) struct Engine {
     handle: Handle,
     runtime: Runtime,
+    lexicon: Lexicon,
 }
 
 pub(super) struct Runtime {
@@ -180,7 +187,7 @@ impl Engine {
         let model = path_string(&directory.join("model.int8.onnx"))?;
         let voices = path_string(&directory.join("voices.bin"))?;
         let tokens = path_string(&directory.join("tokens.txt"))?;
-        let lexicon = path_string(&directory.join("lexicon.txt"))?;
+        let lexicon = Lexicon::load(directory)?;
         let mut config = Config {
             threads: 2,
             provider: c"cpu".as_ptr(),
@@ -194,7 +201,6 @@ impl Engine {
                     model: model.as_ptr(),
                     voices: voices.as_ptr(),
                     tokens: tokens.as_ptr(),
-                    lexicon: lexicon.as_ptr(),
                     length_scale: 1.0,
                     ..Kokoro::default()
                 }
@@ -204,7 +210,6 @@ impl Engine {
                     model: model.as_ptr(),
                     voices: voices.as_ptr(),
                     tokens: tokens.as_ptr(),
-                    lexicon: lexicon.as_ptr(),
                     length_scale: 1.0,
                     ..Kitten::default()
                 }
@@ -216,7 +221,11 @@ impl Engine {
         if handle.is_null() {
             return Err(Unavailable);
         }
-        let engine = Self { handle, runtime };
+        let engine = Self {
+            handle,
+            runtime,
+            lexicon,
+        };
         // SAFETY: The engine owns a non-null, live instance from this image.
         if unsafe { (engine.runtime.speakers)(handle) } != pack.speakers() {
             return Err(Unavailable);
@@ -224,18 +233,37 @@ impl Engine {
         Ok(engine)
     }
 
-    pub(super) fn generate(&self, text: &str, sid: i32, speed: f32) -> Result<Audio<'_>> {
-        let text = CString::new(text).map_err(|_| Unavailable)?;
+    pub(super) fn synthesize(
+        &self,
+        text: &str,
+        sid: i32,
+        speed: f32,
+        mut consume: impl FnMut(&[f32]) -> Result<()>,
+    ) -> Result<()> {
+        let phones = self.lexicon.encode(text)?;
+        for part in super::lexicon::chunks(&phones) {
+            let audio = self.generate(part, sid, speed)?;
+            consume(audio.samples()?)?;
+        }
+        Ok(())
+    }
+
+    fn generate(&self, phones: &[i32], sid: i32, speed: f32) -> Result<Audio<'_>> {
+        let length = i32::try_from(phones.len()).map_err(|_| Unavailable)?;
         let config = Generation {
             silence_scale: 1.0,
             speed,
             sid,
+            phonemes: phones.as_ptr(),
+            lengths: &length,
+            sentences: 1,
             ..Generation::default()
         };
-        // SAFETY: All inputs live for the synchronous call. No callback is
+        // SAFETY: The contiguous codepoints and one matching length remain live
+        // for the synchronous call. Text is empty to avoid double conversion. No callback is
         // installed; only the final returned PCM is ever played.
         let raw = unsafe {
-            (self.runtime.generate)(self.handle, text.as_ptr(), &config, None, ptr::null_mut())
+            (self.runtime.generate)(self.handle, c"".as_ptr(), &config, None, ptr::null_mut())
         };
         if raw.is_null() {
             return Err(Unavailable);
