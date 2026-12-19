@@ -1,3 +1,5 @@
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
+import { formatClock } from "~/utils/timestamp/timestamp.utils";
 import type { MonitorMetric, MonitorSnapshot } from "@bigbud/contracts/system-monitor/types";
 
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
@@ -8,6 +10,7 @@ function value(metric: MonitorMetric | undefined, format: (number: number) => st
 }
 
 export function ResourceHostExtras({ snapshot }: { snapshot: MonitorSnapshot | null }) {
+  const timestampFormat = useTimestampFormat();
   return (
     <Card className="gap-2 py-4">
       <CardHeader className="px-4">
@@ -17,7 +20,9 @@ export function ResourceHostExtras({ snapshot }: { snapshot: MonitorSnapshot | n
         <p>Kernel: {snapshot?.kernelVersion || "unavailable"}</p>
         <p>
           Booted:{" "}
-          {value(snapshot?.bootTimeSeconds, (seconds) => new Date(seconds * 1000).toLocaleString())}
+          {value(snapshot?.bootTimeSeconds, (seconds) =>
+            formatClock(seconds * 1000, timestampFormat, "date-time"),
+          )}
         </p>
         <p>Physical cores: {value(snapshot?.physicalCores, String)}</p>
         <p>CPU: {snapshot?.cpuBrand || "unavailable"}</p>

@@ -147,7 +147,7 @@ export function GeneralSettingsSection() {
 
         <SettingsRow
           title="Time format"
-          description="System default follows your browser or OS clock preference."
+          description="System default follows your browser or OS clock preference. If unavailable, it uses 12-hour time."
           resetAction={
             settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat ? (
               <SettingResetButton

@@ -1,3 +1,4 @@
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
@@ -37,6 +38,7 @@ import { reconnectServerConfig } from "../rpc/serverConfigRecovery";
 const FORCED_WS_RECONNECT_DEBOUNCE_MS = 5_000;
 
 export function WebSocketConnectionCoordinator() {
+  const timestampFormat = useTimestampFormat();
   const status = useWsConnectionStatus();
   useServerConfigRecoveryNotice(status);
   const delivery = useOrchestrationDeliveryLifecycle();
@@ -54,7 +56,10 @@ export function WebSocketConnectionCoordinator() {
   const stallExplanation = useServerStallExplanation((stall) => {
     const recoveredArgs = recoveredToastArgsRef.current;
     if (toastIdRef.current && toastResetTimerRef.current !== null && recoveredArgs) {
-      toastManager.update(toastIdRef.current, buildRecoveredToast(...recoveredArgs, stall));
+      toastManager.update(
+        toastIdRef.current,
+        buildRecoveredToast(...recoveredArgs, timestampFormat, stall),
+      );
       return;
     }
     toastManager.add(buildServerStallExplanationToast(stall));
@@ -217,7 +222,12 @@ export function WebSocketConnectionCoordinator() {
         reconnectedAt: status.connectedAt,
       });
       recoveredToastArgsRef.current = [previousDisconnectedAt, status.connectedAt];
-      const successToast = buildRecoveredToast(previousDisconnectedAt, status.connectedAt, stall);
+      const successToast = buildRecoveredToast(
+        previousDisconnectedAt,
+        status.connectedAt,
+        timestampFormat,
+        stall,
+      );
 
       if (toastIdRef.current) {
         toastManager.update(toastIdRef.current, successToast);
@@ -234,7 +244,7 @@ export function WebSocketConnectionCoordinator() {
 
     previousUiStateRef.current = uiState;
     previousDisconnectedAtRef.current = status.disconnectedAt;
-  }, [nowMs, stallExplanation, status]);
+  }, [nowMs, stallExplanation, status, timestampFormat]);
 
   useEffect(() => {
     return () => {

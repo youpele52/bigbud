@@ -1,6 +1,10 @@
-import type { ServerUsageRange } from "@bigbud/contracts/server/usage.ts";
+import { useMemo } from "react";
 
-import { formatHumanReadableDate } from "~/utils/timestamp";
+import type { ServerUsageRange } from "@bigbud/contracts/server/usage.ts";
+import type { TimestampFormat } from "@bigbud/contracts/settings";
+import { deviceTimeZone } from "@bigbud/shared/clock";
+
+import { formatHumanReadableDate, resolveHour12 } from "~/utils/timestamp/timestamp.utils";
 
 function formatCompactNumber(value: number) {
   return new Intl.NumberFormat(undefined, {
@@ -14,23 +18,31 @@ function formatSharePercent(share: number) {
   return `${(share * 100).toFixed(1)}%`;
 }
 
-function formatBucketAxisLabel(value: string, range: ServerUsageRange) {
-  const date = new Date(value);
-  if (range === "24h") {
-    return new Intl.DateTimeFormat(undefined, { hour: "numeric" }).format(date);
-  }
-  if (range === "all") {
-    return new Intl.DateTimeFormat(undefined, { month: "short", year: "2-digit" }).format(date);
-  }
-  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(date);
+function useBucketAxisLabel(range: ServerUsageRange, timestampFormat: TimestampFormat) {
+  const hour12 = range === "24h" ? resolveHour12(timestampFormat) : undefined;
+  const timeZone = deviceTimeZone();
+  return useMemo(() => {
+    const options: Intl.DateTimeFormatOptions =
+      range === "24h"
+        ? { hour: "numeric", hour12 }
+        : range === "all"
+          ? { month: "short", year: "2-digit" }
+          : { month: "short", day: "numeric" };
+    const formatter = new Intl.DateTimeFormat(undefined, { ...options, timeZone });
+    return (value: string) => formatter.format(new Date(value));
+  }, [range, hour12, timeZone]);
 }
 
-function formatBucketTooltipLabel(value: string, range: ServerUsageRange) {
-  if (range === "all") {
-    return formatHumanReadableDate(value, "month-year");
-  }
-
-  return formatHumanReadableDate(value, range === "24h" ? "date-time" : "date");
+function formatBucketTooltipLabel(
+  value: string,
+  range: ServerUsageRange,
+  timestampFormat: TimestampFormat,
+) {
+  return formatHumanReadableDate(
+    value,
+    range === "all" ? "month-year" : range === "24h" ? "date-time" : "date",
+    timestampFormat,
+  );
 }
 
 function usageBucketUnit(range: ServerUsageRange) {
@@ -38,8 +50,8 @@ function usageBucketUnit(range: ServerUsageRange) {
 }
 
 export {
-  formatBucketAxisLabel,
   formatBucketTooltipLabel,
+  useBucketAxisLabel,
   formatCompactNumber,
   formatSharePercent,
   usageBucketUnit,

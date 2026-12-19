@@ -226,6 +226,7 @@ export function useSidebarThreadActions({
         buildThreadContextMenuItems({
           thread,
           remoteItems,
+          timestampFormat: appSettings.timestampFormat,
           canEditRemoteWorkspace:
             project !== undefined &&
             isSshExecutionTargetId(resolveWorkspaceExecutionTargetId(project)),
@@ -298,6 +299,7 @@ export function useSidebarThreadActions({
     [
       cancelProjectRename,
       appSettings.confirmThreadArchive,
+      appSettings.timestampFormat,
       attemptArchiveThread,
       copyElevatorSummaryToClipboard,
       copyPathToClipboard,

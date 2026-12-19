@@ -1,3 +1,5 @@
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
+import { formatClock } from "~/utils/timestamp/timestamp.utils";
 import { ChevronDownIcon } from "lucide-react";
 import { openLinkFromClick } from "~/lib/openLink";
 import { cn } from "~/lib/utils";
@@ -29,11 +31,16 @@ const setupLinks = new Map([
   ["devin", "https://docs.devin.ai/cli/"],
   ["muse", "https://dev.meta.ai/docs/muse-code"],
 ]);
-function formatTimestamp(value: number | null): string {
-  return value === null ? "Not checked yet" : new Date(value).toLocaleString();
-}
 
-function ProgramDetails({ program }: { program: MaintenanceProgram }) {
+type FormatTimestamp = (value: number | null) => string;
+
+function ProgramDetails({
+  program,
+  formatTimestamp,
+}: {
+  program: MaintenanceProgram;
+  formatTimestamp: FormatTimestamp;
+}) {
   return (
     <dl className="grid gap-x-4 gap-y-1 text-xs text-muted-foreground sm:grid-cols-2">
       <div>
@@ -87,10 +94,12 @@ function ProgramDetails({ program }: { program: MaintenanceProgram }) {
 
 function ProgramRow({
   program,
+  formatTimestamp,
   snapshot,
   onSnapshot,
 }: {
   program: MaintenanceProgram;
+  formatTimestamp: FormatTimestamp;
   snapshot: MaintenanceSnapshot;
   onSnapshot: (snapshot: MaintenanceSnapshot) => void;
 }) {
@@ -284,7 +293,7 @@ function ProgramRow({
                 Auto-install is paused while automatic checks are off.
               </p>
             ) : null}
-            <ProgramDetails program={program} />
+            <ProgramDetails program={program} formatTimestamp={formatTimestamp} />
             {history.length > 0 ? (
               <div className="space-y-1 text-xs text-muted-foreground">
                 <h4 className="font-medium text-foreground">Recent history</h4>
@@ -315,6 +324,9 @@ export function MaintenanceProgramsSection({
   snapshot: MaintenanceSnapshot;
   onSnapshot: (snapshot: MaintenanceSnapshot) => void;
 }) {
+  const timestampFormat = useTimestampFormat();
+  const formatTimestamp = (value: number | null) =>
+    value === null ? "Not checked yet" : formatClock(value, timestampFormat, "date-time");
   return (
     <>
       {(["program", "managed", "missing"] as const).map((category) => {
@@ -334,6 +346,7 @@ export function MaintenanceProgramsSection({
             {programs.map((program) => (
               <ProgramRow
                 key={program.id}
+                formatTimestamp={formatTimestamp}
                 program={program}
                 snapshot={snapshot}
                 onSnapshot={onSnapshot}

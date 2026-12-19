@@ -1,3 +1,5 @@
+import { formatClock } from "@bigbud/shared/clock";
+import { useMobileTimestampFormat } from "../hooks/useMobileTimestampFormat";
 import {
   allowsMobileCredentialOrigin,
   currentMobileDeploymentPolicy,
@@ -60,6 +62,7 @@ function formatMobileBackendError(error: unknown): string {
 }
 
 export function MobilePair({ pairingId }: { pairingId: string }) {
+  const timestampFormat = useMobileTimestampFormat();
   const navigate = useNavigate();
   const hosts = useMobileHosts();
   const href = useRouterState({ select: (state) => state.location.href });
@@ -300,7 +303,9 @@ export function MobilePair({ pairingId }: { pairingId: string }) {
         ) : null}
         {statusQuery.data ? <MobileMuted>Scope: {statusQuery.data.scope}</MobileMuted> : null}
         {statusQuery.data ? (
-          <MobileMuted>Expires {new Date(statusQuery.data.expiresAt).toLocaleString()}</MobileMuted>
+          <MobileMuted>
+            Expires {formatClock(statusQuery.data.expiresAt, timestampFormat, "date-time")}
+          </MobileMuted>
         ) : null}
         {previousSession && backendBaseUrl && previousSession.backendBaseUrl !== backendBaseUrl ? (
           <p className="text-xs text-warning">

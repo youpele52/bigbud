@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./clock": "./src/clock.ts",
     "./voiceReadback": "./src/voiceReadback.ts",
     "./voiceLevel": "./src/voiceLevel.ts",
     "./maintenance.result": "./src/maintenance.result.ts",

@@ -1,3 +1,4 @@
+import type { TimestampFormat } from "@bigbud/contracts/core/settings.ts";
 import type { ContextMenuItem, ThreadId } from "@bigbud/contracts";
 import {
   THREAD_ORGANIZATION_STATES,
@@ -26,6 +27,7 @@ const SNOOZE_MENU_ID = "inyosira-snooze-menu";
 /** All snooze controls for one thread, including presets and the custom duration picker. */
 export function buildInyosiraSnoozeMenuItem(
   organization: ThreadOrganization | undefined,
+  timestampFormat: TimestampFormat = "locale",
 ): ContextMenuItem {
   const snooze = organization?.snooze ?? null;
   return {
@@ -36,7 +38,7 @@ export function buildInyosiraSnoozeMenuItem(
         ? [
             {
               id: SNOOZE_INFO_ID,
-              label: `Snoozed until ${formatSnoozeWakeTime(new Date(snooze.until))}`,
+              label: `Snoozed until ${formatSnoozeWakeTime(new Date(snooze.until), timestampFormat)}`,
               disabled: true,
             },
             { id: CANCEL_SNOOZE_ID, label: "Cancel snooze" },

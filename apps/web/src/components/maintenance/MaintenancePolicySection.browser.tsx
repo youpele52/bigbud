@@ -6,7 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
+import { formatClock } from "~/utils/timestamp/timestamp.utils";
 import { MaintenancePolicySection } from "./MaintenancePolicySection";
+
+vi.mock("~/hooks/useTimestampFormat", () => ({ useTimestampFormat: () => "12-hour" }));
 
 const snapshot: MaintenanceSnapshot = {
   revision: 4,
@@ -53,7 +56,11 @@ describe("maintenance schedule controls", () => {
     await expect
       .element(page.getByRole("combobox", { name: "Check frequency" }))
       .toMatchTextContent("3 days (default)");
-    await expect.element(page.getByText(/Europe\/London/u)).toBeVisible();
+    const start = formatClock(new Date(2000, 0, 15, 2), "12-hour", "minutes");
+    const end = formatClock(new Date(2000, 0, 15, 5), "12-hour", "minutes");
+    await expect
+      .element(page.getByText(/Europe\/London/u))
+      .toMatchTextContent(`from ${start} to ${end}`);
     await expect
       .element(page.getByRole("textbox", { name: "Maintenance window start" }))
       .toHaveValue("02:00");

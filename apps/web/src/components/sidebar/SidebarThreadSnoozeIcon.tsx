@@ -1,3 +1,4 @@
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
 import type { ThreadOrganizationSnooze } from "@bigbud/contracts/orchestration/orchestration.organization.ts";
 import { ClockIcon } from "lucide-react";
 
@@ -9,7 +10,12 @@ export function SidebarThreadSnoozeIcon({
   snooze: ThreadOrganizationSnooze | null | undefined;
 }) {
   if (!snooze) return null;
-  const label = `Snoozed until ${formatSnoozeWakeTime(new Date(snooze.until))}`;
+  return <SnoozeTime until={snooze.until} />;
+}
+
+function SnoozeTime({ until }: Pick<ThreadOrganizationSnooze, "until">) {
+  const timestampFormat = useTimestampFormat();
+  const label = `Snoozed until ${formatSnoozeWakeTime(new Date(until), timestampFormat)}`;
 
   return (
     <span

@@ -1,3 +1,5 @@
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
+import { formatClock } from "~/utils/timestamp/timestamp.utils";
 import { useState } from "react";
 import {
   mutateResourceAwareness,
@@ -17,6 +19,7 @@ const HEALTH_LABELS = {
 } as const;
 
 export function ResourceAwarenessSettings() {
+  const timestampFormat = useTimestampFormat();
   const { state, error } = useResourceAwareness();
   const [pending, setPending] = useState(false);
   if (typeof window === "undefined" || !window.desktopBridge?.resourceAwarenessGet) return null;
@@ -57,7 +60,7 @@ export function ResourceAwarenessSettings() {
         description="Temporarily stop resource alerts without changing your rules or stopping monitoring."
         status={
           state && state.preferences.snoozedUntilMs > Date.now()
-            ? `Snoozed until ${new Date(state.preferences.snoozedUntilMs).toLocaleTimeString()}`
+            ? `Snoozed until ${formatClock(state.preferences.snoozedUntilMs, timestampFormat, "time")}`
             : "Alerts are not snoozed"
         }
         control={

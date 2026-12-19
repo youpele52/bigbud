@@ -5,6 +5,8 @@ import type {
   MaintenanceSnapshot,
 } from "@bigbud/contracts/server/maintenance.ts";
 
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
+import { formatClock } from "~/utils/timestamp/timestamp.utils";
 import { Button } from "../ui/button";
 import { SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
@@ -69,6 +71,10 @@ export function MaintenancePolicySection({
     }
   };
   const policy = snapshot.policy;
+  const timestampFormat = useTimestampFormat();
+  // These are wall-clock minutes on the controlling machine, not instants to convert.
+  const windowTime = (minute: number) =>
+    formatClock(new Date(2000, 0, 15, 0, minute), timestampFormat, "minutes");
 
   return (
     <SettingsSection id="maintenance-schedule" title="Schedule">
@@ -121,7 +127,7 @@ export function MaintenancePolicySection({
       />
       <SettingsRow
         title="Download and install window"
-        description={`Automatic downloads and installs run within this local-time window on the controlling machine (${snapshot.timeZone}). Metadata checks can happen outside it.`}
+        description={`Automatic downloads and installs run from ${windowTime(policy.startMinute)} to ${windowTime(policy.endMinute)} on the controlling machine (${snapshot.timeZone}). Metadata checks can happen outside it.`}
         control={
           <div className="flex items-center gap-2">
             <label className="flex items-center gap-1 text-xs text-muted-foreground">

@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { UsageSubscriptionLimits } from "./UsageSubscriptionLimits";
 
+vi.mock("~/hooks/useTimestampFormat", () => ({ useTimestampFormat: () => "24-hour" }));
+
 const available: ServerProviderUsageLimits = {
   status: "available",
   source: "claude-agent-sdk",
@@ -138,7 +140,7 @@ describe("grouped subscription limits", () => {
           ]}
         />,
       ).replace(/<[^>]*>/g, "");
-      const expected = "October 21, 2026 at 7:00 PM CEST";
+      const expected = "October 21, 2026 at 19:00 CEST";
       expect(html).toContain(`Resets ${expected}`);
       expect(html).toContain(`Expires ${expected}`);
       expect(html).toContain(`Showing the last successful values from ${expected}.`);

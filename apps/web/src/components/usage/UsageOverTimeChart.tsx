@@ -3,11 +3,12 @@ import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, XAxis, YAxis }
 
 import type { ServerUsageRange } from "@bigbud/contracts/server/usage.ts";
 
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "../ui/chart";
 import { usageSourceLabel } from "./UsageAccounting.logic";
 import {
-  formatBucketAxisLabel,
   formatBucketTooltipLabel,
+  useBucketAxisLabel,
   formatCompactNumber,
   usageBucketUnit,
 } from "./UsagePage.format";
@@ -29,6 +30,8 @@ export function UsageOverTimeChart({
   readonly selected: string | null;
   readonly onSelect: (bucketStart: string | null) => void;
 }) {
+  const timestampFormat = useTimestampFormat();
+  const formatBucketAxisLabel = useBucketAxisLabel(range, timestampFormat);
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
       event.preventDefault();
@@ -62,7 +65,7 @@ export function UsageOverTimeChart({
               axisLine={false}
               dataKey="bucketStart"
               minTickGap={24}
-              tickFormatter={(value) => formatBucketAxisLabel(value, range)}
+              tickFormatter={formatBucketAxisLabel}
               tickLine={false}
             />
             <YAxis
@@ -80,7 +83,7 @@ export function UsageOverTimeChart({
                     // Zero-filled periods have no rows, so there is no source to report.
                     const source =
                       bucket && !bucket.empty ? usageSourceLabel(bucket.accounting) : "";
-                    return `${formatBucketTooltipLabel(value, range)}${source ? ` ${source}` : ""}`;
+                    return `${formatBucketTooltipLabel(value, range, timestampFormat)}${source ? ` ${source}` : ""}`;
                   }}
                 />
               }

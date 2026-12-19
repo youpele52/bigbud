@@ -1,3 +1,4 @@
+import type { TimestampFormat } from "@bigbud/contracts/core/settings.ts";
 import type { ContextMenuItem } from "@bigbud/contracts/server/ipc.ts";
 
 import type { RemoteTargetMenuItem } from "../../lib/remoteTargetMenu";
@@ -26,6 +27,7 @@ export function buildThreadContextMenuItems(input: {
     SidebarThreadSummary,
     "title" | "elevatorSummary" | "pinnedAt" | "organization"
   >;
+  readonly timestampFormat?: TimestampFormat;
   readonly remoteItems: readonly RemoteTargetMenuItem[];
   /** True only for a resolved SSH workspace project, matching the workspace menu. */
   readonly canEditRemoteWorkspace?: boolean;
@@ -36,7 +38,7 @@ export function buildThreadContextMenuItems(input: {
     { id: "generate-title", label: "Generate title" },
     { id: "branch", label: "Branch thread" },
     buildInyosiraMoveMenuItem(thread.organization),
-    buildInyosiraSnoozeMenuItem(thread.organization),
+    buildInyosiraSnoozeMenuItem(thread.organization, input.timestampFormat),
     {
       id: "favorite",
       label: (thread.pinnedAt ?? null) !== null ? "Unpin thread" : "Pin thread",

@@ -1,3 +1,4 @@
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
 import { requireActiveModelSelection } from "@bigbud/shared/providerLifecycle";
 import { CheckCircle2Icon, Clock3Icon, Loader2Icon, XCircleIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -36,6 +37,7 @@ export function MessagesTimelineAutomationRequest(props: {
   readonly streaming: boolean;
 }) {
   const { messageCreatedAt, messageId, request, requestPayload, streaming } = props;
+  const timestampFormat = useTimestampFormat();
   const allProjects = useStore((store) => store.projects);
   const sourceThread = useStore(
     (store) =>
@@ -142,7 +144,10 @@ export function MessagesTimelineAutomationRequest(props: {
           <AutomationRow label="Schedule" value={request.scheduleLabel} />
           <AutomationRow label="Timezone" value={request.timezone} />
           {request.runAt ? (
-            <AutomationRow label="Run at" value={formatAutomationDateTime(request.runAt)} />
+            <AutomationRow
+              label="Run at"
+              value={formatAutomationDateTime(request.runAt, timestampFormat)}
+            />
           ) : null}
         </tbody>
       </table>

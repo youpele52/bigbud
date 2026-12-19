@@ -1,3 +1,4 @@
+import type { TimestampFormat } from "@bigbud/contracts/settings";
 import type { ServerStalledPayload } from "@bigbud/contracts/server/connectionDiagnostics.ts";
 
 import { APP_SERVER_NAME } from "../config/branding";
@@ -21,9 +22,10 @@ export function describeReconnectingToast(status: WsConnectionStatus, nowMs: num
 export function describeRecoveredToast(
   previousDisconnectedAt: string | null,
   connectedAt: string | null,
+  timestampFormat: TimestampFormat,
 ): string {
-  const reconnectedAtLabel = formatConnectionMoment(connectedAt);
-  const disconnectedAtLabel = formatConnectionMoment(previousDisconnectedAt);
+  const reconnectedAtLabel = formatConnectionMoment(connectedAt, timestampFormat);
+  const disconnectedAtLabel = formatConnectionMoment(previousDisconnectedAt, timestampFormat);
 
   if (disconnectedAtLabel && reconnectedAtLabel) {
     return `Disconnected at ${disconnectedAtLabel} and reconnected at ${reconnectedAtLabel}.`;
@@ -80,9 +82,10 @@ export function buildOfflineToast() {
 export function buildRecoveredToast(
   previousDisconnectedAt: string | null,
   connectedAt: string | null,
+  timestampFormat: TimestampFormat,
   stall: ServerStalledPayload | null = null,
 ) {
-  const recovered = describeRecoveredToast(previousDisconnectedAt, connectedAt);
+  const recovered = describeRecoveredToast(previousDisconnectedAt, connectedAt, timestampFormat);
   return {
     description: stall ? `${describeServerStall(stall)} ${recovered}` : recovered,
     title: `Reconnected to ${APP_SERVER_NAME}`,

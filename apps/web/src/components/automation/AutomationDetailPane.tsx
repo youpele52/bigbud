@@ -1,3 +1,4 @@
+import { useTimestampFormat } from "~/hooks/useTimestampFormat";
 import { type ThreadId } from "@bigbud/contracts";
 import { type ReactNode } from "react";
 
@@ -46,6 +47,7 @@ export function AutomationDetailPane({
   runs,
   statusLabel,
 }: AutomationDetailPaneProps) {
+  const timestampFormat = useTimestampFormat();
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <div className="flex min-h-0 flex-1 flex-row overflow-hidden">
@@ -110,11 +112,11 @@ export function AutomationDetailPane({
                 />
                 <DetailRow
                   label="Next run"
-                  value={formatAutomationDateTime(automation.nextRunAt)}
+                  value={formatAutomationDateTime(automation.nextRunAt, timestampFormat)}
                 />
                 <DetailRow
                   label="Last ran"
-                  value={formatAutomationDateTime(runs[0]?.finishedAt ?? null)}
+                  value={formatAutomationDateTime(runs[0]?.finishedAt ?? null, timestampFormat)}
                 />
               </DetailCard>
 
@@ -140,7 +142,10 @@ export function AutomationDetailPane({
                         <div className="flex items-center justify-between gap-3">
                           <span className="truncate text-sm">{automation.title}</span>
                           <span className="shrink-0 text-xs text-muted-foreground">
-                            {formatAutomationDateTime(run.finishedAt ?? run.startedAt)}
+                            {formatAutomationDateTime(
+                              run.finishedAt ?? run.startedAt,
+                              timestampFormat,
+                            )}
                           </span>
                         </div>
                         <p className="mt-1 text-xs text-muted-foreground">

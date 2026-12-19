@@ -61,6 +61,22 @@ describe("Snooze submenu", () => {
     }
   });
 
+  it.each(["12-hour", "24-hour"] as const)("shows the wake time in %s format", (format) => {
+    const date = new Date(2026, 10, 2, 20, 15);
+    const menu = buildInyosiraSnoozeMenuItem(
+      {
+        state: "later",
+        revision: 1,
+        changedAt: null,
+        snooze: { id: "one", until: date.toISOString() },
+      },
+      format,
+    );
+    expect(menu.children?.[0]?.label).toBe(
+      `Snoozed until ${date.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit", hour12: format === "12-hour" })}`,
+    );
+  });
+
   it.each([false, true])("keeps menu IDs unique across all levels (snoozed=%s)", (snoozed) => {
     const organization = {
       state: "later" as const,
