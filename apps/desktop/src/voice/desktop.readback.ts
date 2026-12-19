@@ -65,8 +65,10 @@ export function createDesktopReadback({
     // Revoking automatic speech must not wait behind network or storage work.
     const disabling =
       cmd.type === "readback-configure" &&
-      cmd.preferences?.enabled === false &&
-      Object.keys(cmd.preferences).every((key) => key === "enabled" || key === "acknowledged");
+      ((cmd.preferences?.enabled === false &&
+        Object.keys(cmd.preferences).every((key) => key === "enabled" || key === "acknowledged")) ||
+        (cmd.preferences?.useChatModelFallback === false &&
+          Object.keys(cmd.preferences).length === 1));
     if (cmd.type !== "readback-stop" && !disabling) {
       if (state.readback?.voice?.startsWith("neural:")) await packs?.ready();
       if (packs?.mutating) throw new Error("Voice pack update in progress.");

@@ -1,14 +1,20 @@
 #[path = "text.boundary.rs"]
 mod boundary;
 
+#[derive(Clone, Copy, Default)]
+pub(super) struct ReadingOptions {
+    pub blocks: bool,
+    pub inline: bool,
+    pub paths: bool,
+    pub urls: bool,
+}
+
 pub(super) fn next_phrase(
     text: &str,
     offset: usize,
     finished: bool,
     flush: bool,
-    include_code: bool,
-    include_paths: bool,
-    include_urls: bool,
+    options: ReadingOptions,
 ) -> Option<(String, usize)> {
     if offset > text.len() || !text.is_char_boundary(offset) {
         return None;
@@ -25,7 +31,7 @@ pub(super) fn next_phrase(
         }
         return Some((String::new(), next_line.unwrap_or(text.len())));
     }
-    if in_code && !include_code || is_noise_line(trimmed) {
+    if in_code && !options.blocks || is_noise_line(trimmed) {
         if !complete && !finished {
             return None;
         }
@@ -43,9 +49,8 @@ pub(super) fn next_phrase(
         content_start.min(line_end),
         line_end,
         finished || complete,
-        include_code,
-        include_paths,
-        include_urls,
+        options,
+        in_code,
     );
     let phrase_end = boundary::phrase_boundary(&chars, finished || complete, flush);
     let Some(end_index) = phrase_end else {
@@ -161,9 +166,8 @@ fn visible_chars(
     start: usize,
     end: usize,
     ready: bool,
-    include_code: bool,
-    include_paths: bool,
-    include_urls: bool,
+    options: ReadingOptions,
+    literal: bool,
 ) -> Vec<(char, usize)> {
     let mut visible = Vec::new();
     let mut index = start;
@@ -172,13 +176,15 @@ fn visible_chars(
         if rest.is_empty() {
             break;
         }
-        if !ready
+        if !literal
+            && !ready
             && (rest.starts_with("![") || rest.starts_with('['))
             && rest.find(']').is_none_or(|close| close + 1 == rest.len())
         {
             break;
         }
-        if rest.starts_with("![")
+        if !literal
+            && rest.starts_with("![")
             && let Some(close) = rest.find(']')
         {
             let after = index + close + 1;
@@ -193,7 +199,8 @@ fn visible_chars(
                 break;
             }
         }
-        if rest.starts_with('[')
+        if !literal
+            && rest.starts_with('[')
             && let Some(close) = rest.find(']')
         {
             let after = index + close + 1;
@@ -206,35 +213,23 @@ fn visible_chars(
                     // A label can itself display a URL, a path or inline code.
                     // It ends at the first closing bracket, so this pass cannot
                     // descend into another link. Keep the entire link atomic.
-                    visible.extend(
-                        visible_chars(
-                            label,
-                            0,
-                            label.len(),
-                            true,
-                            include_code,
-                            include_paths,
-                            include_urls,
-                        )
-                        .into_iter()
-                        .map(|(ch, _)| (ch, link_end)),
-                    );
+                    push_span(&mut visible, label, link_end, options, false);
                     index = link_end;
                     continue;
                 }
                 break;
             }
         }
-        if rest.starts_with('`') {
+        if !literal && rest.starts_with('`') {
             let ticks = rest.bytes().take_while(|byte| *byte == b'`').count();
             let marker = "`".repeat(ticks);
             let inner_start = index + ticks;
             let code = text.get(inner_start..end).unwrap_or_default();
             if let Some(close) = code.find(&marker) {
                 let after = inner_start + close + ticks;
-                if include_code {
+                if options.inline {
                     let value = code.get(..close).unwrap_or_default();
-                    push_with_end(&mut visible, value, after);
+                    push_span(&mut visible, value, after, options, true);
                 }
                 index = after;
                 continue;
@@ -251,7 +246,7 @@ fn visible_chars(
             let stop = rest.find(char::is_whitespace).unwrap_or(rest.len());
             let raw = rest.get(..stop).unwrap_or_default();
             let (url, punctuation) = split_trailing_punctuation(raw);
-            if include_urls {
+            if options.urls {
                 push_plain(&mut visible, raw, index);
             } else {
                 push_plain(&mut visible, punctuation, index + url.len());
@@ -263,7 +258,7 @@ fn visible_chars(
             break;
         };
         let next = index + character.len_utf8();
-        if !include_paths && is_path_start(text, index, end) {
+        if !options.paths && is_path_start(text, index, end) {
             let stop = rest.find(char::is_whitespace).unwrap_or(rest.len());
             let path = rest.get(..stop).unwrap_or_default();
             let (path, punctuation) = split_trailing_punctuation(path);
@@ -272,7 +267,7 @@ fn visible_chars(
             index += stop.max(character.len_utf8());
             continue;
         }
-        if matches!(character, '*' | '_' | '~') {
+        if !literal && matches!(character, '*' | '_' | '~') {
             index = next;
             continue;
         }
@@ -329,8 +324,19 @@ fn push_plain(output: &mut Vec<(char, usize)>, value: &str, start: usize) {
     }
 }
 
-fn push_with_end(output: &mut Vec<(char, usize)>, value: &str, end: usize) {
-    output.extend(value.chars().map(|character| (character, end)));
+// Keep each span atomic so a later phrase never starts inside Markdown.
+// A long unbreakable span must not halt playback of the surrounding prose.
+fn push_span(
+    output: &mut Vec<(char, usize)>,
+    value: &str,
+    end: usize,
+    options: ReadingOptions,
+    literal: bool,
+) {
+    let span = visible_chars(value, 0, value.len(), true, options, literal);
+    if span.len() <= boundary::LIMIT {
+        output.extend(span.into_iter().map(|(ch, _)| (ch, end)));
+    }
 }
 
 fn split_trailing_punctuation(value: &str) -> (&str, &str) {

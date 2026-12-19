@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import type { ReadbackPreferences, VoiceState } from "@bigbud/contracts/voice";
 
-import { VOICE_PREVIEW_SENTENCE } from "@bigbud/shared/voiceReadback";
+import { DEFAULT_READBACK_MODE, VOICE_PREVIEW_SENTENCE } from "@bigbud/shared/voiceReadback";
 import { SpeakingRateSlider } from "../voice/SpeakingRate";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -12,7 +12,6 @@ import { VoicePackSettings } from "./VoicePackSettings";
 import { runVoiceCommand } from "../voice/voiceCommands";
 
 export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
-  const [disclosureOpen, setDisclosureOpen] = useState(false);
   const readback = state?.readback;
   const voices = readback?.voices ?? [];
   const selectedVoice = readback?.voice ?? "system-default";
@@ -64,7 +63,7 @@ export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
           <p className="text-sm font-medium">Review the new readback setting</p>
           <p className="text-xs text-muted-foreground">
             This update adds spoken replies to your existing dictation setup. Nothing will be read
-            aloud until you choose. Summary uses the configured local text-generation model only.
+            aloud until you choose.
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -99,10 +98,10 @@ export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
       />
       <SettingsRow
         title="Reading mode"
-        description="Full reads the reply’s prose as it arrives. Summary waits for the reply to finish and reads a short recap instead."
+        description="Summary is the default. It reads replies of 50 words or fewer directly and summarizes longer replies after they finish. Full reads the reply’s prose as it arrives."
         control={
           <Select
-            value={readback?.mode ?? "full"}
+            value={readback?.mode ?? DEFAULT_READBACK_MODE}
             onValueChange={(value) => {
               if (value === "full" || value === "summary") configure({ mode: value });
             }}
@@ -112,43 +111,35 @@ export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
               <SelectValue />
             </SelectTrigger>
             <SelectPopup>
-              <SelectItem value="full">Full response</SelectItem>
               <SelectItem value="summary">Summary</SelectItem>
+              <SelectItem value="full">Full response</SelectItem>
             </SelectPopup>
           </Select>
         }
-      >
-        {readback?.mode === "summary" ? (
-          <div className="mt-3 space-y-2 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
-            <p className="text-xs text-muted-foreground">
-              A local Ollama model configured through Codex generates each summary. If it is
-              unavailable, the original reply stays silent.{" "}
-              <Link
-                to="/settings/ai"
-                hash="text-generation-model"
-                className="underline underline-offset-4"
-              >
-                Text generation settings
-              </Link>
-            </p>
-            <button
-              type="button"
-              className="text-xs font-medium text-foreground underline-offset-4 hover:underline"
-              aria-expanded={disclosureOpen}
-              onClick={() => setDisclosureOpen((open) => !open)}
-            >
-              {disclosureOpen ? "Hide model details" : "Model and data details"}
-            </button>
-            {disclosureOpen ? (
-              <p className="text-xs text-muted-foreground">
-                Only the completed assistant reply is sent for a local recap. No cloud fallback or
-                additional confirmation. Generated summaries can miss details; the written reply
-                stays unchanged.
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-      </SettingsRow>
+      />
+      {readback && (readback.mode ?? DEFAULT_READBACK_MODE) === "summary" ? (
+        <SettingsRow
+          title="Use chat model as fallback"
+          description="If local summarization is unavailable, bigbud can send just the completed reply to the original chat provider. This may count toward usage limits or incur charges. Supports verified CLIProxy, local Ollama and direct Codex or Claude API-key connections, not subscription-only sessions."
+          control={
+            <Switch
+              tone="success"
+              checked={readback.useChatModelFallback ?? true}
+              disabled={state?.settingsReadOnly}
+              onCheckedChange={(checked) => configure({ useChatModelFallback: Boolean(checked) })}
+              aria-label="Use chat model as fallback"
+            />
+          }
+        >
+          <Link
+            to="/settings/ai"
+            hash="text-generation-model"
+            className="text-xs underline underline-offset-4"
+          >
+            Text generation settings
+          </Link>
+        </SettingsRow>
+      ) : null}
       <SettingsRow
         title="Voice"
         description="Choose an installed voice. Preview plays a fixed sample locally; no chat text is used."
@@ -227,24 +218,30 @@ export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
       <VoicePackSettings state={state} />
       <SettingsRow
         title="Reading options"
-        description="Full response is friendly prose by default. These optional content types are off unless you turn them on."
+        description="Inline code includes short commands, version numbers and names within a sentence. Code blocks are separate."
       >
-        <div className="mt-2 grid gap-2 sm:grid-cols-3">
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
           <ReadbackOption
-            label="Include code"
+            label="Include inline code"
+            checked={readback?.includeInlineCode ?? true}
+            onChange={(checked) => configure({ includeInlineCode: checked })}
+            disabled={!readback?.enabled}
+          />
+          <ReadbackOption
+            label="Include code blocks"
             checked={readback?.includeCode ?? false}
             onChange={(checked) => configure({ includeCode: checked })}
             disabled={!readback?.enabled}
           />
           <ReadbackOption
             label="Include paths"
-            checked={readback?.includePaths ?? false}
+            checked={readback?.includePaths ?? true}
             onChange={(checked) => configure({ includePaths: checked })}
             disabled={!readback?.enabled}
           />
           <ReadbackOption
             label="Include URLs"
-            checked={readback?.includeUrls ?? false}
+            checked={readback?.includeUrls ?? true}
             onChange={(checked) => configure({ includeUrls: checked })}
             disabled={!readback?.enabled}
           />

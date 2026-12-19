@@ -1,4 +1,5 @@
 import type { MessageId, OrchestrationEvent, ThreadId } from "@bigbud/contracts";
+import type { ReadbackState } from "@bigbud/contracts/voice";
 import { subscribeBackendScope } from "~/rpc/backendScope.state";
 import { useStore } from "~/stores/main";
 import { useVoiceStore } from "~/stores/voice/voice.store";
@@ -81,7 +82,7 @@ function start(
   if (!replay && !remember(backend, threadId, sessionEpoch, turnId)) return;
   if (active) cancel(active);
   const mode = allowedMode();
-  if (!mode || (replay && mode !== "full")) return;
+  if (!mode) return;
   const turn: LiveTurn = {
     threadId,
     turnId,
@@ -183,7 +184,7 @@ function apply(event: OrchestrationEvent, threadId: ThreadId | null) {
       event.type === "thread.message-sent" &&
       event.payload.role === "assistant" &&
       event.payload.turnId === turn.turnId &&
-      (!turn.replay || turn.ids.has(event.payload.messageId))
+      (!turn.replay || turn.mode === "summary" || turn.ids.has(event.payload.messageId))
     )
       cancel(turn, "Reply changed. Replay the updated reply.");
     return;
@@ -277,11 +278,33 @@ export function pauseVoiceReadback(job: string, action: "pause" | "resume") {
   );
 }
 
+export function canReadFailedSummary(
+  view: ReadbackState | undefined,
+  threadId: ThreadId,
+  turnId: string | null | undefined,
+  messageId: string,
+) {
+  return (
+    view?.mode === "summary" &&
+    view.status === "idle" &&
+    view.threadId === threadId &&
+    view.turnId === turnId &&
+    view.replayMessageId === messageId &&
+    view.summaryRecovery === true
+  );
+}
+
 export async function replayVoiceMessage(input: {
   threadId: ThreadId;
   messageId: string;
   turnId: string | null | undefined;
 }) {
+  const retry = canReadFailedSummary(
+    useVoiceStore.getState().state?.readback,
+    input.threadId,
+    input.turnId,
+    input.messageId,
+  );
   const thread = threadFor(input.threadId);
   const message = thread?.messages.find((entry) => entry.id === input.messageId);
   if (
@@ -291,13 +314,17 @@ export async function replayVoiceMessage(input: {
     message.streaming ||
     !input.turnId ||
     message.turnId !== input.turnId ||
-    allowedMode() !== "full"
+    allowedMode() !== (retry ? "summary" : "full")
   )
     return;
+  const messages = retry
+    ? thread.messages.filter((entry) => entry.role === "assistant" && entry.turnId === input.turnId)
+    : [message];
+  if (messages.some((entry) => entry.streaming) || messages.at(-1)?.id !== message.id) return;
   const turn = start(thread.id, input.turnId, thread.session?.sessionEpoch ?? 0, 0, true);
   if (turn) {
     turn.replayMessageId = message.id;
-    turn.ids.add(message.id);
-    await play(turn, [message], true, () => current(turn));
+    for (const entry of messages) turn.ids.add(entry.id);
+    await play(turn, messages, true, () => current(turn));
   }
 }

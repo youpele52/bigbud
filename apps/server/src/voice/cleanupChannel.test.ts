@@ -150,6 +150,45 @@ describe("private voice cleanup channel dispatch", () => {
     expect(await fixture.reply()).toMatchObject({ requestId: "new", ok: true });
     fixture.close();
   });
+  it("binds fallback approval at registration, even when the local provider is offline", async () => {
+    const requestSummary = vi.fn(async () => "Done.");
+    const fixture = channelFixture({
+      getDestination: async () => {
+        throw new Error("offline");
+      },
+      requestCleanup: vi.fn(),
+      summaryEpoch: () => 1,
+      requestSummary,
+    });
+    const fallback = { threadId: "thread", turnId: "turn", sessionEpoch: 5 };
+    const begin = { operation: "summary-begin", requestId: "begin", binding: "b".repeat(64) };
+    for (const invalid of [undefined, true, { ...fallback, sessionEpoch: -1 }]) {
+      fixture.send({ ...begin, fallback: invalid });
+      expect(await fixture.reply()).toMatchObject({ ok: false });
+    }
+    fixture.send({ ...begin, fallback });
+    const { value: ticket } = await fixture.reply();
+    const frame = {
+      operation: "summary",
+      requestId: "request",
+      binding: begin.binding,
+      ticket,
+      text: "The original answer.",
+      fallback: { ...fallback, turnId: "replacement" },
+    };
+    fixture.send(frame);
+    expect(await fixture.reply()).toMatchObject({ ok: true, value: "Done." });
+    expect(requestSummary).toHaveBeenCalledWith(
+      frame.text,
+      expect.any(AbortSignal),
+      null,
+      fallback,
+    );
+    fixture.send(frame);
+    expect(await fixture.reply()).toMatchObject({ ok: false });
+    expect(requestSummary).toHaveBeenCalledOnce();
+    fixture.close();
+  });
   it("dispatches only bounded summary text and validates its plain-text result", async () => {
     const requestSummary = vi.fn(async () => "A short result.");
     const fixture = channelFixture({
@@ -171,7 +210,12 @@ describe("private voice cleanup channel dispatch", () => {
       ok: true,
       value: "A short result.",
     });
-    expect(requestSummary).toHaveBeenCalledWith(text, expect.any(AbortSignal), "b".repeat(64));
+    expect(requestSummary).toHaveBeenCalledWith(
+      text,
+      expect.any(AbortSignal),
+      "b".repeat(64),
+      undefined,
+    );
     fixture.send({
       ...(await fixture.register()),
       requestId: "oversized",

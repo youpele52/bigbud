@@ -15,6 +15,36 @@ const lease = () => ({
 afterEach(() => detachBackendCleanupChannel());
 
 describe("private voice summary operation", () => {
+  it.each([true, false])(
+    "sends only an authorized turn identity (fallback=%s)",
+    async (useChatModelFallback) => {
+      const frames: unknown[] = [];
+      const pipe = new Duplex({
+        read() {},
+        write(chunk, _encoding, callback) {
+          const frame = JSON.parse(String(chunk));
+          frames.push(frame);
+          this.push(
+            `${JSON.stringify({ requestId: frame.requestId, ok: true, value: crypto.randomUUID() })}\n`,
+          );
+          callback();
+        },
+      });
+      attachBackendCleanupChannel(pipe);
+      const turn = { threadId: "thread", turnId: "turn", sessionEpoch: 3 };
+      const context = { ...turn, useChatModelFallback, model: "not-from-renderer" };
+      await beginVoiceSummary("turn-key", "job", new AbortController().signal, context);
+      expect(frames).toStrictEqual([
+        {
+          operation: "summary-begin",
+          binding: expect.any(String),
+          requestId: expect.any(String),
+          ...(useChatModelFallback ? { fallback: turn } : {}),
+        },
+      ]);
+      pipe.destroy();
+    },
+  );
   it("returns only the bounded response from its inherited local backend channel", async () => {
     const pipe = new Duplex({
       read() {},

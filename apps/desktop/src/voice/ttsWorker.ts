@@ -9,6 +9,7 @@ export type TtsPhraseInput = {
   voice: string | null;
   language: string;
   rate: number;
+  includeInlineCode: boolean;
   includeCode: boolean;
   includePaths: boolean;
   includeUrls: boolean;
@@ -61,6 +62,7 @@ function validatePhrase(input: TtsPhraseInput) {
     !input.language ||
     !Number.isFinite(input.rate) ||
     input.rate <= 0 ||
+    typeof input.includeInlineCode !== "boolean" ||
     typeof input.includeCode !== "boolean" ||
     typeof input.includePaths !== "boolean" ||
     typeof input.includeUrls !== "boolean"

@@ -72,6 +72,18 @@ function fixture() {
   });
   return { adapter, settings, runtime, snapshots, request, chat };
 }
+it("pins the local chat model independently of the configured summary selection without generating", async () => {
+  const { adapter, chat, runtime } = fixture();
+  const signal = new AbortController().signal;
+  const selection = { provider: "codex", model: "fixture" } as const;
+  const first = await adapter.captureLocalSummary(selection, signal);
+  expect(first).toMatch(/^[a-f0-9]{64}$/);
+  runtime.digest = "b".repeat(64);
+  expect(await adapter.captureLocalSummary(selection, signal)).not.toEqual(first);
+  expect(await adapter.captureLocalSummary({ ...selection, model: "other" }, signal)).toBeNull();
+  expect(chat).not.toHaveBeenCalled();
+  adapter.close();
+});
 describe("stateless voice cleanup", () => {
   it("limits requests to the explicit selection, never an agent session", async () => {
     const { adapter, chat } = fixture();

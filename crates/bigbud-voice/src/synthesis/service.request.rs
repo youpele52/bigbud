@@ -1,3 +1,4 @@
+use super::text::ReadingOptions;
 use serde_json::{Value, json};
 
 #[path = "platform.resolution.rs"]
@@ -13,9 +14,7 @@ pub(super) struct SpeakRequest {
     pub voice: Option<String>,
     pub language: String,
     pub rate: f32,
-    pub include_code: bool,
-    pub include_paths: bool,
-    pub include_urls: bool,
+    pub options: ReadingOptions,
 }
 
 pub(super) enum Request {
@@ -104,6 +103,10 @@ fn parse_speak(value: &Value) -> Result<SpeakRequest, Option<String>> {
         .filter(|rate| rate.is_finite() && (0.5..=2.0).contains(rate))
         .ok_or(Some(id.clone()))? as f32;
     let include_code = boolean(value, "includeCode").ok_or(Some(id.clone()))?;
+    let inline = match value.get("includeInlineCode") {
+        None => include_code,
+        Some(flag) => flag.as_bool().ok_or(Some(id.clone()))?,
+    };
     let include_paths = boolean(value, "includePaths").ok_or(Some(id.clone()))?;
     let include_urls = boolean(value, "includeUrls").ok_or(Some(id.clone()))?;
 
@@ -120,9 +123,12 @@ fn parse_speak(value: &Value) -> Result<SpeakRequest, Option<String>> {
         voice,
         language,
         rate,
-        include_code,
-        include_paths,
-        include_urls,
+        options: ReadingOptions {
+            blocks: include_code,
+            inline,
+            paths: include_paths,
+            urls: include_urls,
+        },
     })
 }
 
@@ -156,19 +162,9 @@ pub(super) fn response(
         voice,
         language,
         rate,
-        include_code,
-        include_paths,
-        include_urls,
+        options,
     } = request;
-    match super::text::next_phrase(
-        &text,
-        offset,
-        finished,
-        flush,
-        include_code,
-        include_paths,
-        include_urls,
-    ) {
+    match super::text::next_phrase(&text, offset, finished, flush, options) {
         None if finished => json!({"type":"done","id":id,"offset":text.len()}),
         None => json!({"type":"waiting","id":id}),
         Some((phrase, next_offset)) => {
@@ -205,6 +201,22 @@ pub(super) fn error(id: Option<&str>) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inline_code_is_independent_and_legacy_requests_keep_their_combined_flag() {
+        let mut frame = json!({"type":"speak", "id":"00000000-0000-4000-8000-000000000001", "text":"`main`", "offset":0,"final":true,"voice":null,"language":"en","rate":1,"includePaths":false,"includeUrls":false,"includeCode":false});
+        for blocks in [false, true] {
+            frame["includeCode"] = json!(blocks);
+            let legacy = parse_speak(&frame).unwrap();
+            assert_eq!(legacy.options.inline, blocks);
+        }
+        frame["includeInlineCode"] = json!(false);
+        let parsed = parse_speak(&frame).unwrap();
+        assert!(parsed.options.blocks);
+        assert!(!parsed.options.inline);
+        frame["includeInlineCode"] = json!("true");
+        assert!(parse_speak(&frame).is_err());
+    }
 
     #[test]
     fn accepts_only_path_free_runtime_probes() {

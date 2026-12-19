@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fixture, input, tick } from "./readback.fixture";
+const longReply = "word ".repeat(51);
 describe("desktop chat readback", () => {
   it("speaks only new bytes, ignores out-of-order events and does not summarize Full", async () => {
     const { worker, send, state, generate } = fixture();
@@ -14,9 +15,10 @@ describe("desktop chat readback", () => {
     await tick();
     expect(worker.phrase.mock.calls.map(([p]) => p.offset)).toEqual([0, 6]);
     expect(worker.phrase.mock.calls[0]?.[0]).toMatchObject({
+      includeInlineCode: true,
       includeCode: false,
-      includePaths: false,
-      includeUrls: false,
+      includePaths: true,
+      includeUrls: true,
     });
     expect(generate).not.toHaveBeenCalled();
     expect(state.readback?.status).toBe("idle");
@@ -26,9 +28,9 @@ describe("desktop chat readback", () => {
     await send(input);
     await tick();
     expect(generate).not.toHaveBeenCalled();
-    await send({ ...input, revision: 2, final: true });
+    await send({ ...input, text: longReply, revision: 2, final: true });
     await tick();
-    await send({ ...input, revision: 3, final: true });
+    await send({ ...input, text: longReply, revision: 3, final: true });
     await tick();
     expect(generate).toHaveBeenCalledOnce();
     expect(worker.phrase.mock.calls.map(([p]) => p.text)).toEqual(["A recap."]);
@@ -84,7 +86,7 @@ describe("desktop chat readback", () => {
     await send({ ...input, mode: "full" });
     expect(generate).not.toHaveBeenCalled();
     await send({ type: "readback-configure", preferences: { mode: "full" } });
-    await send({ ...input, mode: "summary", final: true });
+    await send({ ...input, text: longReply, mode: "summary", final: true });
     await tick();
     expect(generate).toHaveBeenCalledOnce();
     expect(worker.phrase.mock.calls.map(([phrase]) => phrase.text)).toEqual(["A recap."]);
@@ -107,7 +109,7 @@ describe("desktop chat readback", () => {
   it("does not fall back to reading the original if generation fails", async () => {
     const { worker, send, generate, state } = fixture(true);
     generate.mockRejectedValueOnce(new Error("unavailable"));
-    await send({ ...input, final: true });
+    await send({ ...input, text: longReply, final: true });
     await tick();
     expect(worker.phrase).not.toHaveBeenCalled();
     expect(state.readback?.error).toMatch(/Summary unavailable/);
@@ -121,7 +123,7 @@ describe("desktop chat readback", () => {
           finish = resolve;
         }),
     );
-    await send({ ...input, final: true });
+    await send({ ...input, text: longReply, final: true });
     await tick();
     await controller.stop(owner);
     expect(generate.mock.calls[0]?.[1].aborted).toBe(true);
@@ -359,7 +361,7 @@ it("refreshes idle voices on device and language changes but not during capture 
 it("does not generate a summary without a matching system voice", async () => {
   const { state, worker, send, generate } = fixture(true);
   worker.voices.mockResolvedValue([{ id: "other", name: "System", language: "fr" }]);
-  await send({ ...input, final: true });
+  await send({ ...input, text: longReply, final: true });
   await tick();
   expect(state.readback?.error).toMatch(/Summary unavailable/);
   expect(generate).not.toHaveBeenCalled();

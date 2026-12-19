@@ -1,3 +1,4 @@
+use super::ReadingOptions;
 fn next_phrase(
     text: &str,
     offset: usize,
@@ -6,7 +7,18 @@ fn next_phrase(
     paths: bool,
     urls: bool,
 ) -> Option<(String, usize)> {
-    super::next_phrase(text, offset, finished, false, code, paths, urls)
+    super::next_phrase(
+        text,
+        offset,
+        finished,
+        false,
+        ReadingOptions {
+            blocks: code,
+            inline: code,
+            paths,
+            urls,
+        },
+    )
 }
 
 fn next(text: &str, offset: usize, finished: bool) -> Option<(String, usize)> {
@@ -155,7 +167,7 @@ fn invalid_or_incomplete_offsets_wait_without_panicking() {
 
 #[test]
 fn timeout_flushes_only_stable_words_and_waits_for_markdown_and_decimals() {
-    let timed = |text| super::next_phrase(text, 0, false, true, false, false, false);
+    let timed = |text| super::next_phrase(text, 0, false, true, ReadingOptions::default());
     assert_eq!(timed("Still typing wor").unwrap().0, "Still typing");
     assert_eq!(timed("Still typing ").unwrap().0, "Still typing");
     assert_eq!(timed("Dr. Sm"), None);
@@ -214,4 +226,77 @@ fn link_labels_respect_independent_readback_filters() {
             .0,
         "Visit now."
     );
+}
+
+#[test]
+fn inline_commands_and_versions_do_not_enable_fenced_code() {
+    let options = ReadingOptions {
+        inline: true,
+        ..ReadingOptions::default()
+    };
+    let sample = "At `v0.1.2` on `main` run `hs doctor --assist` or `hs --dry-run`.";
+    let (phrase, end) = super::next_phrase(sample, 0, true, false, options).unwrap();
+    assert_eq!(
+        phrase,
+        "At v0.1.2 on main run hs doctor --assist or hs --dry-run."
+    );
+    assert_eq!(end, sample.len());
+    let block = "```sh\nhs doctor --assist\n```";
+    assert_eq!(
+        super::next_phrase(block, 6, true, false, options)
+            .unwrap()
+            .0,
+        ""
+    );
+    let blocks_only = ReadingOptions {
+        blocks: true,
+        ..ReadingOptions::default()
+    };
+    assert_eq!(
+        super::next_phrase(block, 6, true, false, blocks_only)
+            .unwrap()
+            .0,
+        "hs doctor --assist"
+    );
+    assert_eq!(
+        super::next_phrase("On `main` now.", 0, true, false, blocks_only)
+            .unwrap()
+            .0,
+        "On now."
+    );
+    assert_eq!(
+        super::next_phrase("`hs doctor --ass", 0, false, true, options),
+        None
+    );
+}
+
+#[test]
+fn inline_code_keeps_identifiers_and_honors_path_and_url_filters() {
+    let sample = "Try `user_name` with `cat /tmp/example` or `curl https://example.com` and [`v0.1.2`](https://example.com).";
+    for (paths, urls, expected) in [
+        (false, false, "Try user_name with cat or curl and v0.1.2."),
+        (
+            true,
+            false,
+            "Try user_name with cat /tmp/example or curl and v0.1.2.",
+        ),
+        (
+            false,
+            true,
+            "Try user_name with cat or curl https://example.com and v0.1.2.",
+        ),
+    ] {
+        let options = ReadingOptions {
+            inline: true,
+            paths,
+            urls,
+            blocks: false,
+        };
+        assert_eq!(
+            super::next_phrase(sample, 0, true, false, options)
+                .unwrap()
+                .0,
+            expected
+        );
+    }
 }

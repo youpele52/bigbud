@@ -5,6 +5,10 @@ import { Buffer } from "node:buffer";
 import { Effect, Layer } from "effect";
 import { ServerConfig } from "../startup/config.ts";
 import { ServerSettingsService } from "../ws/serverSettings.ts";
+import { ProviderRegistry } from "../provider/Services/ProviderRegistry.ts";
+import { bindVoiceDispatch } from "./summaryDispatch.ts";
+import { createSummaryGenerator } from "./summaryGenerate.ts";
+import { makeSummaryOriginResolver } from "./summaryOrigin.ts";
 import { createVoiceCleanupAdapter } from "./cleanupAdapter.ts";
 
 const MAX_FRAME_BYTES = 256 * 1024;
@@ -26,6 +30,24 @@ export interface CleanupRequest {
   readonly candidates: ReadonlyArray<CleanupCandidate>;
 }
 
+export interface SummaryTurn {
+  readonly threadId: string;
+  readonly turnId: string;
+  readonly sessionEpoch: number;
+}
+
+function isSummaryTurn(value: unknown): value is SummaryTurn {
+  return (
+    isRecord(value) &&
+    [value.threadId, value.turnId].every(
+      (id) => typeof id === "string" && id.length > 0 && id.length <= 256,
+    ) &&
+    typeof value.sessionEpoch === "number" &&
+    Number.isSafeInteger(value.sessionEpoch) &&
+    value.sessionEpoch >= 0
+  );
+}
+
 export interface CleanupChannelHandlers {
   readonly getDestination: (
     signal?: AbortSignal,
@@ -35,7 +57,8 @@ export interface CleanupChannelHandlers {
   readonly requestSummary: (
     text: string,
     signal: AbortSignal,
-    fingerprint: string,
+    fingerprint: string | null,
+    fallback?: SummaryTurn,
   ) => Promise<string>;
 }
 
@@ -105,7 +128,15 @@ export function serveCleanupChannel(socket: Socket, handlers: CleanupChannelHand
   let closed = false;
   let summarizing: AbortController | undefined;
   let registering: AbortController | undefined;
-  let lease: { fingerprint: string; binding: string; ticket: string; epoch: number } | undefined;
+  let lease:
+    | {
+        fingerprint: string | null;
+        fallback: SummaryTurn | undefined;
+        binding: string;
+        ticket: string;
+        epoch: number;
+      }
+    | undefined;
   const send = (frame: string) => {
     if (!closed && !socket.destroyed) socket.write(frame);
   };
@@ -139,6 +170,8 @@ export function serveCleanupChannel(socket: Socket, handlers: CleanupChannelHand
     if (request.operation === "summary-begin") {
       if (typeof request.binding !== "string" || !/^[a-f0-9]{64}$/.test(request.binding))
         return send(response(id, false));
+      const fallback = request.fallback;
+      if (fallback !== undefined && !isSummaryTurn(fallback)) return send(response(id, false));
       summarizing?.abort();
       registering?.abort();
       lease = undefined;
@@ -147,14 +180,19 @@ export function serveCleanupChannel(socket: Socket, handlers: CleanupChannelHand
       active.set(id, controller);
       try {
         const epoch = handlers.summaryEpoch();
-        const selected = await handlers.getDestination(controller.signal);
-        if (!selected || controller.signal.aborted || epoch !== handlers.summaryEpoch())
+        const selected = await handlers.getDestination(controller.signal).catch(() => null);
+        if (
+          (!selected && !fallback) ||
+          controller.signal.aborted ||
+          epoch !== handlers.summaryEpoch()
+        )
           return send(response(id, false));
         lease = {
           binding: request.binding,
           ticket: randomUUID(),
           epoch,
-          fingerprint: selected.fingerprint,
+          fingerprint: selected?.fingerprint ?? null,
+          fallback,
         };
         send(response(id, true, lease.ticket));
       } catch {
@@ -189,6 +227,7 @@ export function serveCleanupChannel(socket: Socket, handlers: CleanupChannelHand
           request.text,
           controller.signal,
           registered.fingerprint,
+          registered.fallback,
         );
         if (
           controller.signal.aborted ||
@@ -281,12 +320,25 @@ export const DesktopVoiceCleanupChannelLive = Layer.effectDiscard(
     }).pipe(Effect.catch(() => Effect.succeed(null)));
     if (!socket) return;
     const settings = yield* ServerSettingsService;
-    const adapter = createVoiceCleanupAdapter({ settings });
+    const registry = yield* ProviderRegistry;
+    const resolve = yield* makeSummaryOriginResolver;
+    const generate = createSummaryGenerator({
+      settings,
+      getProviders: () => Effect.runPromise(registry.getProviders),
+    });
+    const dispatch = bindVoiceDispatch(
+      settings,
+      resolve,
+      generate,
+      (selection, signal): Promise<string | null> => adapter.captureLocalSummary(selection, signal),
+    );
+    const adapter = createVoiceCleanupAdapter({ settings, fallback: dispatch.fallback });
     const close = serveCleanupChannel(socket, adapter);
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         close();
         adapter.close();
+        dispatch.close();
       }),
     );
   }),

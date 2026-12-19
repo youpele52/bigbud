@@ -1,3 +1,5 @@
+import type { ModelSelection } from "@bigbud/contracts/orchestration/orchestration.provider";
+import { routeVoiceSummary, type SummaryFallback } from "./summaryRoute.ts";
 import { isPlainSummary, summaryBody, summaryContext } from "./summary.ts";
 import { createHmac, randomBytes } from "node:crypto";
 import { homedir } from "node:os";
@@ -64,23 +66,25 @@ async function readJson(response: Response, limit: number) {
 }
 
 interface Services {
+  readonly fallback?: SummaryFallback;
   readonly settings: Pick<ServerSettingsShape, "currentSnapshot" | "onSnapshotChange">;
   readonly request?: (url: string, options: RequestInit) => Promise<Response>;
   readonly read?: (home: string) => Promise<string>;
 }
 export function createVoiceCleanupAdapter({
   settings,
+  fallback,
   request = fetch,
   read = readConfig,
-}: Services): CleanupChannelHandlers & { close: () => void } {
+}: Services): CleanupChannelHandlers & {
+  close: () => void;
+  captureLocalSummary: (selection: ModelSelection, signal: AbortSignal) => Promise<string | null>;
+} {
   let epoch = 0;
   let summary: AbortController | undefined;
   const currentIdentity = () => {
     const settingsNow = settings.currentSnapshot?.()?.settings;
-    return JSON.stringify([
-      settingsNow?.textGenerationModelSelection,
-      settingsNow?.providers.codex,
-    ]);
+    return JSON.stringify([settingsNow?.textGenerationModelSelection, settingsNow?.providers]);
   };
   let previous = currentIdentity();
   const syncIdentity = () => {
@@ -118,9 +122,9 @@ export function createVoiceCleanupAdapter({
       return null;
     return tag.digest;
   }
-  async function destination(signal: AbortSignal, verifyDigest = false) {
+  async function destination(signal: AbortSignal, verifyDigest = false, override?: ModelSelection) {
     const snapshot = settings.currentSnapshot?.()?.settings;
-    const selection = snapshot?.textGenerationModelSelection;
+    const selection = override ?? snapshot?.textGenerationModelSelection;
     const provider = snapshot?.providers.codex;
     if (
       !provider?.enabled ||
@@ -138,7 +142,10 @@ export function createVoiceCleanupAdapter({
       process.env.CODEX_OSS_PORT
     )
       return null;
-    const config = await read(home);
+    const config = await read(home).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return "";
+      throw error;
+    });
     if (!localOllama(config) || signal.aborted || !isCurrent(version)) return null;
     const model = selection.model.includes(":") ? selection.model : `${selection.model}:latest`;
     const digest = await modelDigest(model, signal, version);
@@ -184,7 +191,57 @@ export function createVoiceCleanupAdapter({
       version,
     };
   }
+  async function localSummary(
+    text: string,
+    bounded: AbortSignal,
+    fingerprint: string,
+    override?: ModelSelection,
+  ) {
+    const selected = await destination(bounded, true, override);
+    if (
+      !selected ||
+      selected.fingerprint !== fingerprint ||
+      bounded.aborted ||
+      !isCurrent(selected.version)
+    )
+      throw new Error("Local summary unavailable");
+    const body = summaryBody(selected.model, selected.context, text);
+    const matches = async () => {
+      if (bounded.aborted) return false;
+      const current = await destination(bounded, true, override);
+      return current?.fingerprint === fingerprint && current.context === selected.context;
+    };
+    if (!(await matches()) || bounded.aborted || !isCurrent(selected.version))
+      throw new Error("Local summary unavailable");
+    const reply = await readJson(
+      await request(`${endpoint}/api/chat`, {
+        method: "POST",
+        redirect: "error",
+        signal: bounded,
+        headers: { "Content-Type": "application/json" },
+        body,
+      }),
+      16 * 1024,
+    );
+    const content = reply?.message?.content;
+    if (
+      reply?.done !== true ||
+      reply.model !== selected.model ||
+      reply.message?.tool_calls ||
+      reply.done_reason !== "stop" ||
+      reply.error ||
+      !isPlainSummary(content)
+    )
+      throw new Error("Unexpected local summary response");
+    if (!(await matches()) || bounded.aborted || !isCurrent(selected.version))
+      throw new Error("Local summary unavailable");
+    return content.trim();
+  }
   return {
+    captureLocalSummary: async (selection, signal) => {
+      const selected = await destination(signal, true, selection);
+      return selected?.fingerprint ?? null;
+    },
     summaryEpoch: () => {
       syncIdentity();
       return epoch;
@@ -276,7 +333,7 @@ export function createVoiceCleanupAdapter({
         throw new Error("Cleanup consent expired");
       return result.dropIds as number[];
     },
-    requestSummary: async (text, signal, fingerprint) => {
+    requestSummary: async (text, signal, fingerprint, turn) => {
       if (
         summary ||
         signal.aborted ||
@@ -288,44 +345,20 @@ export function createVoiceCleanupAdapter({
       summary = new AbortController();
       try {
         const bounded = AbortSignal.any([signal, summary.signal, AbortSignal.timeout(15_000)]);
-        const selected = await destination(bounded, true);
-        if (
-          selected?.fingerprint !== fingerprint ||
-          bounded.aborted ||
-          !isCurrent(selected.version)
-        )
-          throw new Error("Local summary unavailable");
-        const body = summaryBody(selected.model, selected.context, text);
-        const matches = async () => {
-          if (bounded.aborted) return false;
-          const current = await destination(bounded, true);
-          return current?.fingerprint === fingerprint && current.context === selected.context;
-        };
-        if (!(await matches()) || bounded.aborted || !isCurrent(selected.version))
-          throw new Error("Local summary unavailable");
-        const reply = await readJson(
-          await request(`${endpoint}/api/chat`, {
-            method: "POST",
-            redirect: "error",
-            signal: bounded,
-            headers: { "Content-Type": "application/json" },
-            body,
-          }),
-          16 * 1024,
-        );
-        const content = reply?.message?.content;
-        if (
-          reply?.done !== true ||
-          reply.model !== selected.model ||
-          reply.message?.tool_calls ||
-          reply.done_reason !== "stop" ||
-          reply.error ||
-          !isPlainSummary(content)
-        )
-          throw new Error("Unexpected local summary response");
-        if (!(await matches()) || bounded.aborted || !isCurrent(selected.version))
-          throw new Error("Local summary unavailable");
-        return content.trim();
+        const snapshot = settings.currentSnapshot?.()?.settings;
+        return await routeVoiceSummary({
+          text,
+          signal: bounded,
+          fingerprint,
+          turn,
+          fallback,
+          settings: snapshot,
+          local: async (signal, pinned, override) => {
+            const identity = pinned ?? (await destination(signal, true, override))?.fingerprint;
+            if (!identity) return null;
+            return localSummary(text, signal, identity, override);
+          },
+        });
       } finally {
         summary = undefined;
       }

@@ -3,7 +3,12 @@ import { PauseIcon, PlayIcon, Volume2Icon, XIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { useVoiceStore } from "../../stores/voice/voice.store";
 import { TimelineThreadIdContext } from "../chat/messages/MessagesTimeline.truncatedMessage";
-import { pauseVoiceReadback, replayVoiceMessage, stopVoiceReadback } from "./voiceReadback";
+import {
+  canReadFailedSummary,
+  pauseVoiceReadback,
+  replayVoiceMessage,
+  stopVoiceReadback,
+} from "./voiceReadback";
 import { usePlaybackFeedback } from "./voiceReadback.playback";
 
 interface MessageReadback {
@@ -39,11 +44,12 @@ export function MessageReadbackControls({ message }: { message: MessageReadback 
   const job = feedback?.pendingJob ?? (active || paused ? readback.job : undefined);
   const error = feedback?.error ?? (matchesTurn ? readback.error : null);
 
+  const retry = canReadFailedSummary(readback, threadId, message.turnId, message.id);
   const canReplay =
-    readback.mode === "full" &&
+    (readback.mode === "full" || (retry && !job)) &&
     message.turnId &&
     !message.streaming &&
-    (message.textTruncated || message.text.trim());
+    (retry || message.textTruncated || message.text.trim());
   if (!job && !error && !canReplay) return null;
 
   return (
@@ -58,8 +64,8 @@ export function MessageReadbackControls({ message }: { message: MessageReadback 
           type="button"
           size="xs"
           variant="outline"
-          aria-label="Replay assistant message"
-          title="Replay this reply"
+          aria-label={retry ? "Read full response" : "Replay assistant message"}
+          title={retry ? "Read full response" : "Replay this reply"}
           onClick={() =>
             void replayVoiceMessage({
               threadId,
@@ -69,6 +75,7 @@ export function MessageReadbackControls({ message }: { message: MessageReadback 
           }
         >
           <Volume2Icon className="size-3" />
+          {retry ? "Read full response" : null}
         </Button>
       ) : null}
       {job ? (

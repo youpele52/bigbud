@@ -70,12 +70,13 @@ it("defaults missing activation to hold without rewriting the legacy file", asyn
       readback: {
         enabled: true,
         acknowledged: false,
-        mode: "full",
+        mode: "summary",
+        useChatModelFallback: true,
         voice: null,
         rate: 1,
         includeCode: false,
-        includePaths: false,
-        includeUrls: false,
+        includePaths: true,
+        includeUrls: true,
       },
       roots: ["/models"],
       forgotten: ["old-model"],
@@ -141,12 +142,13 @@ it("records explicit activation acknowledgement in the same v3 save", async () =
       readback: {
         enabled: true,
         acknowledged: false,
-        mode: "full",
+        mode: "summary",
+        useChatModelFallback: true,
         voice: null,
         rate: 1,
         includeCode: false,
-        includePaths: false,
-        includeUrls: false,
+        includePaths: true,
+        includeUrls: true,
       },
     });
     expect(settings.activationMigrationPending).toBe(false);
@@ -211,6 +213,20 @@ it.each([
   }
 });
 
+it("defaults older v3 summary settings to chat model fallback", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "voice-preferences-"));
+  try {
+    await writeFile(
+      join(directory, "voice.json"),
+      JSON.stringify({ version: 3, preferences: defaults, readback: { mode: "summary" } }),
+    );
+    const settings = new VoiceSettings(directory, "en");
+    expect(settings.readback).toMatchObject({ mode: "summary", useChatModelFallback: true });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 it("saves dictation and readback preferences atomically as v3", async () => {
   const directory = await mkdtemp(join(tmpdir(), "voice-preferences-"));
   try {
@@ -219,7 +235,8 @@ it("saves dictation and readback preferences atomically as v3", async () => {
       ...defaultReadback,
       enabled: false,
       acknowledged: true,
-      mode: "summary" as const,
+      mode: "full" as const,
+      useChatModelFallback: false,
     };
     settings.save({ ...defaults, dictationEnabled: false }, undefined, undefined, readback);
     const saved = JSON.parse(await readFile(settings.file, "utf8"));
@@ -237,6 +254,7 @@ it("saves dictation and readback preferences atomically as v3", async () => {
       mode: "summary",
       rate: 1.2,
     });
+    expect(() => parseReadbackPreferences({ useChatModelFallback: "false" })).toThrow();
     expect(() => parseReadbackPreferences({ mystery: true })).toThrow();
     expect(() => parseReadbackPreferences({ enabled: "yes" })).toThrow();
     expect(() => parseReadbackPreferences({ rate: 2.1 })).toThrow();

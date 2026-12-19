@@ -1,7 +1,9 @@
 import type { ReadbackState, VoiceState } from "@bigbud/contracts/voice";
-import type { SummaryLease } from "../backend/voiceSummary";
+import { randomUUID } from "node:crypto";
+import type { TtsWorker } from "./ttsWorker";
+import { localSummaryOwner, type SummaryLease } from "../backend/voiceSummary";
 import type { WebContents } from "electron";
-import { readbackTurnKey, type ReadbackUpdate } from "./readback.input";
+import { isShortReply, readbackTurnKey, type ReadbackUpdate } from "./readback.input";
 
 export type Job = {
   owner: WebContents;
@@ -18,6 +20,7 @@ export type Job = {
   running: boolean;
   rerun: boolean;
   summary: boolean;
+  recovering: boolean;
   abort: AbortController;
   lease: Promise<SummaryLease | null> | undefined;
   boundary?: { promise: Promise<void>; resolve: () => void } | undefined;
@@ -26,7 +29,7 @@ export type Job = {
 // Only the owning window may display controls for a live playback job.
 export function playbackStateFor(
   state: VoiceState,
-  job: Job | undefined,
+  job: Pick<Job, "owner"> | undefined,
   recipient: WebContents,
 ): VoiceState {
   if (!job || job.owner === recipient || !state.readback) return state;
@@ -36,6 +39,7 @@ export function playbackStateFor(
   delete readback.threadId;
   delete readback.turnId;
   delete readback.replayMessageId;
+  delete readback.summaryRecovery;
   delete readback.spokenBytes;
   return { ...state, readback };
 }
@@ -58,7 +62,7 @@ export function resetClause(job: Job) {
   job.retried = false;
 }
 
-export function phraseBoundary() {
+function phraseBoundary() {
   let resolveBoundary!: () => void;
   const boundary = {
     promise: new Promise<void>((resolve) => {
@@ -74,28 +78,24 @@ export type Turn = Pick<Job, "key" | "owner" | "valid" | "mode" | "abort" | "lea
 };
 
 export function createJob(
-  {
-    key,
-    mode,
-    owner,
-    valid,
-    input,
-    summary,
-  }: Pick<Job, "key" | "mode" | "owner" | "valid" | "input" | "summary">,
+  { key, mode, owner, valid, input }: Pick<Job, "key" | "mode" | "owner" | "valid" | "input">,
   registered?: Turn,
+  recovering = false,
 ): Job {
   return {
     key,
     turnKey: readbackTurnKey(input),
     mode,
     owner,
-    valid: () => valid() && (!registered || registered.valid()),
+    recovering,
+    valid: () =>
+      valid() && (!registered || registered.valid()) && (!recovering || localSummaryOwner(owner)),
     input,
     offset: 0,
     base: 0,
     running: false,
     rerun: false,
-    summary,
+    summary: registered?.mode === "summary" && !isShortReply(input),
     abort: registered?.abort ?? new AbortController(),
     lease: registered?.lease,
   };
@@ -114,6 +114,7 @@ export function remember(keys: Set<string>, key: string) {
 export function showPlayback(view: ReadbackState, { input, summary }: Job) {
   Object.assign(view, {
     job: input.job,
+    summaryRecovery: false,
     replayMessageId: input.replay ? input.messageId : undefined,
     spokenBytes: 0,
     threadId: input.threadId,
@@ -121,4 +122,93 @@ export function showPlayback(view: ReadbackState, { input, summary }: Job) {
     status: summary ? "summarizing" : "speaking",
     error: null,
   });
+}
+
+export type FailedSummary = Pick<Job, "owner" | "turnKey" | "valid"> & { paged: boolean };
+
+export function playbackError(view: ReadbackState, job: Job): FailedSummary | undefined {
+  if (!job.summary) {
+    view.error ??= "Readback unavailable. Check your local voice and audio output.";
+    return;
+  }
+  if (job.input.summaryOverflow) view.error = "Reply too long to summarize.";
+  view.error = `Summary unavailable. ${view.error ?? "Could not generate a summary."}`;
+  if (!job.input.messageId) return;
+  view.replayMessageId = job.input.messageId;
+  view.summaryRecovery = true;
+  return {
+    owner: job.owner,
+    valid: job.valid,
+    turnKey: job.turnKey,
+    paged: !!job.input.summaryOverflow,
+  };
+}
+
+export function canReplayFailure(
+  previous: Job | undefined,
+  failure: FailedSummary | undefined,
+  view: ReadbackState,
+  owner: WebContents,
+  input: ReadbackUpdate,
+) {
+  if (!localSummaryOwner(owner)) return false;
+  // Continuation pages are validated by applyRevision against the original
+  // owner, message, turn, and UTF-8 cursor; the initial grant is single-use.
+  if (previous?.input.replay && previous.input.job === input.job)
+    return previous.owner === owner && previous.recovering;
+  return (
+    failure?.owner === owner &&
+    failure.valid() &&
+    failure.turnKey === readbackTurnKey(input) &&
+    view.summaryRecovery === true &&
+    view.replayMessageId === input.messageId &&
+    (input.final || failure.paged) &&
+    !input.sourceOffset
+  );
+}
+
+export function checkPlaybackVoice({ voice, voices, error }: ReadbackState) {
+  if (!voices.length || (voice ? !voices.some((v) => v.id === voice) : error))
+    throw new Error("Voice unavailable");
+}
+
+export async function speakPhrase(
+  job: Job,
+  worker: Pick<TtsWorker, "phrase">,
+  view: ReadbackState,
+  language: string,
+  current: () => boolean,
+  publish: () => void,
+) {
+  const { input, base } = job;
+  const { voice, includeCode, includeUrls, includePaths } = view;
+  const boundary = phraseBoundary();
+  job.boundary = boundary;
+  try {
+    const response = await worker.phrase({
+      id: randomUUID(),
+      text: input.text,
+      offset: job.offset,
+      final: input.final,
+      voice,
+      rate: view.rate,
+      includeInlineCode: view.includeInlineCode ?? true,
+      includeCode,
+      includeUrls,
+      includePaths,
+      language,
+    });
+    if (response.type === "spoken") {
+      resetClause(job);
+      job.offset = base + response.offset - job.base;
+      if (current() && job.mode === "full") {
+        view.spokenBytes = base + response.offset;
+        publish();
+      }
+    }
+    return response;
+  } finally {
+    if (job.boundary === boundary) job.boundary = undefined;
+    boundary.resolve();
+  }
 }

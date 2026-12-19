@@ -15,20 +15,35 @@ export function localSummaryOwner(owner: WebContents) {
   }
 }
 
-// Only an opaque binding leaves main. The inherited channel pins the settings
-// epoch at registration, before any assistant text exists.
+// Pin the turn, fallback permission and settings epoch before any reply text arrives.
+// A renderer never names the destination model or supplies provider credentials.
 export async function beginVoiceSummary(
   turn: string,
   job: string,
   signal: AbortSignal,
+  turnContext?: {
+    threadId: string;
+    turnId: string;
+    sessionEpoch: number;
+    useChatModelFallback: boolean;
+  },
 ): Promise<SummaryLease | null> {
   const binding = createHash("sha256")
     .update(JSON.stringify([turn, job, randomUUID()]))
     .digest("hex");
   const generation = backendCleanupGeneration();
-  const ticket = await requestBackendCleanupChannel("summary-begin", { binding }, signal).catch(
-    () => null,
-  );
+  const fallback = turnContext?.useChatModelFallback
+    ? {
+        threadId: turnContext.threadId,
+        turnId: turnContext.turnId,
+        sessionEpoch: turnContext.sessionEpoch,
+      }
+    : undefined;
+  const ticket = await requestBackendCleanupChannel(
+    "summary-begin",
+    { binding, fallback },
+    signal,
+  ).catch(() => null);
   return !signal.aborted && typeof ticket === "string" && ticket.length === 36
     ? { binding, ticket, generation }
     : null;

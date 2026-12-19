@@ -2,6 +2,7 @@ import type { WebContents } from "electron";
 import { vi, type Mock } from "vitest";
 import { defaults, initialState, type VoiceSettings } from "./preferences";
 import { defaultReadback } from "./preferences.readback";
+import type { beginVoiceSummary } from "../backend/voiceSummary";
 import { VoiceReadback } from "./readback";
 import type { TtsPhraseInput, TtsWorker } from "./ttsWorker";
 
@@ -24,6 +25,7 @@ type Fixture = {
   controller: VoiceReadback;
   owner: WebContents;
   worker: { [K in "voices" | "phrase" | "stop" | "close"]: Mock<TtsWorker[K]> };
+  begin: Mock<typeof beginVoiceSummary>;
   generate: Mock<(text: string, signal: AbortSignal) => Promise<string>>;
   send: (cmd: Parameters<VoiceReadback["command"]>[1]) => Promise<void>;
 };
@@ -53,16 +55,17 @@ export function fixture(summary = false): Fixture {
     isFocused: () => true,
     isDestroyed: () => false,
   } as WebContents;
-  const controller = new VoiceReadback(state, settings, worker, vi.fn(), generate, async () => ({
+  const begin = vi.fn<typeof beginVoiceSummary>(async () => ({
     generation: 0,
     binding: "test",
     ticket: "test",
   }));
+  const controller = new VoiceReadback(state, settings, worker, vi.fn(), generate, begin);
   const send: Fixture["send"] = async (cmd) => {
     if (cmd.type === "readback" && !cmd.replay && cmd.revision === 1)
       await controller.command(owner, { ...cmd, type: "readback-begin" }, () => true, true);
     return controller.command(owner, cmd, () => true, true);
   };
-  return { state, worker, settings, controller, owner, generate, send };
+  return { state, worker, settings, controller, owner, begin, generate, send };
 }
 export const tick = () => new Promise<void>((resolve) => setImmediate(resolve));

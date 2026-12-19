@@ -43,6 +43,7 @@ const textInput = {
   voice: null,
   language: "en-US",
   rate: 1,
+  includeInlineCode: false,
   includeCode: true,
   includePaths: false,
   includeUrls: true,

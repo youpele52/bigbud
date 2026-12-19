@@ -176,6 +176,74 @@ describe("MessageReadbackControls", () => {
     }
   });
 
+  it("reads a failed summary only on explicit request for its message", async () => {
+    const state = voiceState({ mode: "summary" });
+    useVoiceStore.getState().setState({
+      ...state,
+      readback: {
+        ...state.readback!,
+        threadId,
+        turnId: "turn-two",
+        replayMessageId: "reply-two",
+        summaryRecovery: true,
+        error: "Summary unavailable.",
+      },
+    });
+    const view = await renderControls(
+      <>
+        {controls({ id: "reply-one", turnId: "turn-two", text: "Other" })}
+        {controls({ id: "reply-two", turnId: "turn-two", text: "Second reply" })}
+      </>,
+    );
+    try {
+      expect(command).not.toHaveBeenCalled();
+      await view.getByRole("button", { name: "Read full response" }).click();
+      expect(command).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "readback",
+          replay: true,
+          final: true,
+          messageId: "reply-two",
+          text: "Second reply",
+        }),
+      );
+      expect(useVoiceStore.getState().state?.readback?.mode).toBe("summary");
+    } finally {
+      await view.unmount();
+    }
+  });
+
+  it("offers recovery on an empty final message but only Stop while paging", async () => {
+    const state = voiceState({ mode: "summary" });
+    const turnId = "turn-large";
+    const replayMessageId = "last";
+    useVoiceStore.getState().setState({
+      ...state,
+      readback: {
+        ...state.readback!,
+        threadId,
+        turnId,
+        replayMessageId,
+        summaryRecovery: true,
+        error: null,
+      },
+    });
+    const view = await renderControls(controls({ id: replayMessageId, turnId, text: "" }));
+    try {
+      const retry = view.getByRole("button", { name: "Read full response" });
+      await expect.element(retry).toBeVisible();
+      usePlaybackFeedback.setState({
+        value: { threadId, turnId, replayMessageId, pendingJob: "loading" },
+      });
+      await expect.element(retry).not.toBeInTheDocument();
+      await expect
+        .element(view.getByRole("button", { name: "Stop assistant playback" }))
+        .toBeVisible();
+    } finally {
+      await view.unmount();
+    }
+  });
+
   it("does not offer replay in Summary mode", async () => {
     useVoiceStore.getState().setState(voiceState({ mode: "summary" }));
     const view = await renderControls(controls({ id: "reply", turnId: "turn-one", text: "Reply" }));

@@ -15,8 +15,10 @@ export interface ReadbackPreferences {
   enabled: boolean;
   acknowledged: boolean;
   mode: "full" | "summary";
+  useChatModelFallback?: boolean;
   voice: string | null;
   rate: number;
+  includeInlineCode?: boolean;
   includeCode: boolean;
   includePaths: boolean;
   includeUrls: boolean;
@@ -47,6 +49,7 @@ export interface ReadbackState extends ReadbackPreferences {
   status: "idle" | "speaking" | "summarizing" | "paused";
   job?: string;
   replayMessageId?: string;
+  summaryRecovery?: boolean;
   threadId?: string;
   turnId?: string;
   error?: string | null;
@@ -88,6 +91,8 @@ export type ReadbackCommand =
       final: boolean;
       mode?: "full" | "summary";
       replay?: boolean;
+      /** Final, content-free notice: the reply needs verified paging before explicit replay. */
+      summaryOverflow?: true;
     };
 export interface VoicePreferences {
   enabled: boolean;

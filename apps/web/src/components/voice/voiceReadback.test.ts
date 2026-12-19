@@ -110,6 +110,26 @@ describe("web voice live readback", () => {
     });
   });
 
+  it("never forwards a short truncated preview as a complete summary source", () => {
+    useVoiceStore.setState({ state: voiceState("summary") });
+    sessionEvent("running", turnId);
+    messageEvent({ text: "Preview", streaming: false });
+    settlement();
+    useStore.setState(({ threads }) => ({
+      threads: threads.map((thread) => ({
+        ...thread,
+        messages: thread.messages.map((message) => ({
+          ...message,
+          textTruncated: true,
+          textLength: 90000,
+        })),
+      })),
+    }));
+    vi.advanceTimersByTime(2000);
+    expect(contentCommands().map(([cmd]) => cmd.text)).toEqual([""]);
+    expect(contentCommands()[0]?.[0].summaryOverflow).toBe(true);
+  });
+
   it("waits for finalized visible messages when settlement is delivered first", () => {
     useVoiceStore.setState({ state: voiceState("summary") });
     sessionEvent("running", turnId);

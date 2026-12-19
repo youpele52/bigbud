@@ -1,3 +1,4 @@
+import { captureVoiceDispatch } from "../../voice/summaryDispatch.ts";
 import { DEFAULT_SERVER_SETTINGS } from "@bigbud/contracts";
 import {
   deriveDelegatedModelChoiceRecord,
@@ -266,6 +267,12 @@ export const sendTurnAttempt = (
         expected: dispatchWorkspace,
       });
     }
+    const pinSummary = captureVoiceDispatch(
+      services.serverSettingsService,
+      activeSession,
+      modelForTurn,
+      sessionBeforeTurn?.sessionEpoch ?? 0,
+    );
     if (input.dispatch) input.dispatch.dispatched = true;
     const turn = yield* providerService
       .sendTurn({
@@ -281,6 +288,7 @@ export const sendTurnAttempt = (
       })
       .pipe(Effect.provideService(ExactDelegatedAcpEffort, delegatedEffort));
 
+    pinSummary?.(turn.turnId);
     if (dispatchWorkspace && input.requestMessageId && services.lastDispatchedWorkspace) {
       yield* services.lastDispatchedWorkspace
         .record({

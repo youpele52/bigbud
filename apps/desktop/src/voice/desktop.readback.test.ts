@@ -87,6 +87,14 @@ it.runIf(supportedVoiceRuntime)(
       await expect(send({ enabled: false, voice: "neural:kokoro:0" })).rejects.toThrow(
         "in progress",
       );
+      await handleReadback(
+        owner,
+        { type: "readback-configure", preferences: { useChatModelFallback: false } },
+        valid,
+        valid,
+        false,
+      );
+      expect(new VoiceSettings(root, "en-US").readback.useChatModelFallback).toBe(false);
       await send({ enabled: false, acknowledged: true });
       expect(state.readback?.enabled).toBe(false);
       expect(new VoiceSettings(root, "en-US").readback.enabled).toBe(false);

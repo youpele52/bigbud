@@ -4,12 +4,16 @@ import type { ReadbackCommand, ReadbackState, VoiceState } from "@bigbud/contrac
 import { applyRevision } from "./readback.window";
 import {
   createJob,
+  canReplayFailure,
+  checkPlaybackVoice,
+  playbackError,
+  type FailedSummary,
   showPlayback,
   playbackStateFor,
   fenceKey,
   remember,
   type Turn,
-  phraseBoundary,
+  speakPhrase,
   resetClause,
   retryClause,
   type Job,
@@ -31,6 +35,7 @@ import {
 export class VoiceReadback {
   private readonly view: ReadbackState;
   private active?: Job | undefined;
+  private failure?: FailedSummary | undefined;
   private readonly retired = new Set<string>();
   private turn?: Turn | undefined;
   private readonly fencedJobs = new Set<string>();
@@ -54,7 +59,7 @@ export class VoiceReadback {
     );
   }
   stateFor(owner: WebContents) {
-    return playbackStateFor(this.state, this.active, owner);
+    return playbackStateFor(this.state, this.active ?? this.failure, owner);
   }
   private ready() {
     const p = this.state.preferences;
@@ -145,6 +150,12 @@ export class VoiceReadback {
     if (this.ready() && !this.active) await this.inventory.refresh(this.barrier);
   }
   sync() {
+    if (
+      this.view.useChatModelFallback !== false &&
+      this.settings.readback.useChatModelFallback === false &&
+      this.turn?.mode === "summary"
+    )
+      void this.stop();
     Object.assign(this.view, this.settings.readback);
     if (!this.ready()) void this.stop();
     else if (this.language !== this.state.preferences.language) {
@@ -192,6 +203,13 @@ export class VoiceReadback {
       if (this.turn?.key === key || this.retired.has(key)) return;
       if (this.turn?.owner === owner && this.turn.job === cmd.job) return;
       void this.stop();
+      if (this.failure) {
+        this.failure = undefined;
+        delete this.view.replayMessageId;
+        delete this.view.summaryRecovery;
+        this.view.error = null;
+        this.publish();
+      }
       const mode = this.view.mode;
       const abort = new AbortController();
       const local = () => cmd.backendId === "local" && localSummaryOwner(owner);
@@ -208,7 +226,15 @@ export class VoiceReadback {
         mode,
         abort,
         valid: () => valid() && (mode !== "summary" || local()),
-        lease: mode === "summary" ? this.beginSummary(key, cmd.job, abort.signal) : undefined,
+        lease:
+          mode === "summary"
+            ? this.beginSummary(key, cmd.job, abort.signal, {
+                threadId: cmd.threadId,
+                turnId: cmd.turnId,
+                sessionEpoch: cmd.sessionEpoch,
+                useChatModelFallback: this.view.useChatModelFallback !== false,
+              })
+            : undefined,
       };
       return;
     }
@@ -249,15 +275,17 @@ export class VoiceReadback {
       }
     }
     const previous = this.active;
-    const mode = registered?.mode ?? this.view.mode;
+    const recovering = !!input.replay && this.view.mode === "summary";
     if (
       input.replay &&
-      (mode !== "full" || input.mode !== undefined || this.turn?.job === input.job)
+      (input.mode !== undefined ||
+        this.turn?.job === input.job ||
+        (recovering && !canReplayFailure(previous, this.failure, this.view, owner, input)))
     )
       return;
+    const mode = registered?.mode ?? "full";
     if (input.mode !== undefined && input.mode !== mode) return;
-    const summary = !preview && mode === "summary";
-    if (summary && !input.final) return;
+    if (mode === "summary" && !input.final) return;
     if (this.retired.has(key)) return;
     if (previous?.key === key) {
       if (
@@ -278,9 +306,14 @@ export class VoiceReadback {
     }
     if (input.sourceOffset) throw new Error("Missing readback prefix.");
     if (!registered) void this.stop();
-    const job = createJob({ key, mode, owner, valid, input, summary }, registered);
+    this.failure = undefined;
+    const job = createJob({ key, mode, owner, valid, input }, registered, recovering);
     this.active = job;
     showPlayback(this.view, job);
+    if (input.summaryOverflow) {
+      this.failure = playbackError(this.view, job);
+      return this.retire();
+    }
     this.publish();
     this.pump(job);
   }
@@ -294,9 +327,7 @@ export class VoiceReadback {
     void this.play(job)
       .catch(() => {
         if (this.active !== job) return;
-        this.view.error = job.summary
-          ? `Summary unavailable. ${this.view.error ?? "Choose a verified local text generation model."}`
-          : (this.view.error ?? "Readback unavailable. Check your local voice and audio output.");
+        if (this.current(job)) this.failure = playbackError(this.view, job);
         void this.stop();
       })
       .finally(() => {
@@ -316,12 +347,7 @@ export class VoiceReadback {
       job.checkedVoice = true;
     }
     if (!this.current(job)) return;
-    const { voice, includeCode, includeUrls, includePaths } = this.view;
-    if (
-      !this.view.voices.length ||
-      (voice ? !this.view.voices.some((v) => v.id === voice) : this.view.error)
-    )
-      throw new Error("Voice unavailable");
+    checkPlaybackVoice(this.view);
     if (job.summary) {
       if (!job.input.text.trim() || Buffer.byteLength(job.input.text) > 32768)
         throw new Error("Summary unavailable");
@@ -338,39 +364,18 @@ export class VoiceReadback {
     while (this.current(job) && this.view.status === "speaking") {
       job.rerun = false;
       const input = job.input;
-      const base = job.base;
       if (job.offset === Buffer.byteLength(input.text)) {
         if (input.final) this.retire();
         return;
       }
-      const boundary = phraseBoundary();
-      job.boundary = boundary;
-      let response: Awaited<ReturnType<typeof this.worker.phrase>>;
-      try {
-        response = await this.worker.phrase({
-          id: randomUUID(),
-          text: input.text,
-          offset: job.offset,
-          final: input.final,
-          voice,
-          rate: this.view.rate,
-          includeCode,
-          includeUrls,
-          includePaths,
-          language: readbackLanguage(this.state.preferences.language),
-        });
-        if (response.type === "spoken") {
-          resetClause(job);
-          job.offset = base + response.offset - job.base;
-          if (this.current(job) && job.mode === "full") {
-            this.view.spokenBytes = base + response.offset;
-            this.publish();
-          }
-        }
-      } finally {
-        if (job.boundary === boundary) job.boundary = undefined;
-        boundary.resolve();
-      }
+      const response = await speakPhrase(
+        job,
+        this.worker,
+        this.view,
+        readbackLanguage(this.state.preferences.language),
+        () => this.current(job),
+        this.publish,
+      );
       if (!this.current(job)) return;
       if (response.type === "waiting") {
         if (input.final) throw new Error("Incomplete playback");

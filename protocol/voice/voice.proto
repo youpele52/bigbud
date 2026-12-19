@@ -12,7 +12,9 @@ message Envelope {
 // --shortcuts and --tts are independent process modes. Hello/ready negotiate
 // version 1 and the frame cap. Every response includes epoch and monotonic sequence.
 // TTS commands are {type:"voices", language?} or {type:"speak", id, text, offset,
-// final, voice, language, rate, includeCode, includePaths, includeUrls}.
+// final, voice, language, rate, includeCode, includeInlineCode?, includePaths, includeUrls}.
+// includeCode controls fenced blocks. Legacy requests omit includeInlineCode
+// and keep their original combined includeCode behavior.
 // {type:"runtime-probe"} checks the pinned local runtime only, returning
 // {type:"runtime-probe",available:boolean} without loading weights or audio.
 // Inventory with language returns nullable defaultVoiceId. An absent field

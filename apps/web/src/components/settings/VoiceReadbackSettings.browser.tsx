@@ -39,8 +39,8 @@ function state(overrides: Partial<VoiceState> = {}): VoiceState {
       voice: null,
       rate: 1,
       includeCode: false,
-      includePaths: false,
-      includeUrls: false,
+      includePaths: true,
+      includeUrls: true,
       voices: [{ id: "local:en-US-samantha", name: "Samantha", language: "en-US" }],
       status: "idle",
     },
@@ -178,14 +178,16 @@ describe("VoiceReadbackSettings", () => {
       preferences: { rate: 2 },
     });
   });
-  it("keeps Full prose defaults and uses only discovered native voices", async () => {
+  it("respects a saved Full selection and uses only discovered native voices", async () => {
     const view = await render(<VoiceReadbackSettings state={state()} />);
 
     expect(view.getByRole("combobox", { name: "Reading mode" })).toMatchTextContent("full");
     expect(view.getByRole("combobox", { name: "Readback voice" })).toBeVisible();
-    expect(view.getByRole("switch", { name: "Include code" })).not.toBeChecked();
-    expect(view.getByRole("switch", { name: "Include paths" })).not.toBeChecked();
-    expect(view.getByRole("switch", { name: "Include URLs" })).not.toBeChecked();
+    expect(view.getByRole("switch", { name: "Use chat model as fallback" }).query()).toBeNull();
+    expect(view.getByRole("switch", { name: "Include inline code" })).toBeChecked();
+    expect(view.getByRole("switch", { name: "Include code blocks" })).not.toBeChecked();
+    expect(view.getByRole("switch", { name: "Include paths" })).toBeChecked();
+    expect(view.getByRole("switch", { name: "Include URLs" })).toBeChecked();
     expect(command).not.toHaveBeenCalled();
 
     await view.getByRole("button", { name: "Preview voice" }).click();
@@ -200,7 +202,12 @@ describe("VoiceReadbackSettings", () => {
     await expect.poll(() => command.mock.calls.length).toBe(1);
     expect(command).toHaveBeenCalledWith({ type: "readback-scan" });
     await expect.element(view.getByRole("button", { name: "Preview voice" })).toBeDisabled();
-    await view.getByRole("switch", { name: "Include code" }).click();
+    await view.getByRole("switch", { name: "Include inline code" }).click();
+    expect(command).toHaveBeenLastCalledWith({
+      type: "readback-configure",
+      preferences: { includeInlineCode: false },
+    });
+    await view.getByRole("switch", { name: "Include code blocks" }).click();
     expect(command).toHaveBeenLastCalledWith({
       type: "readback-configure",
       preferences: { includeCode: true },
@@ -219,6 +226,30 @@ describe("VoiceReadbackSettings", () => {
     expect(view.getByRole("button", { name: "Preview voice" })).toBeDisabled();
     await view.getByRole("button", { name: "Refresh voices" }).click();
     expect(command).toHaveBeenCalledExactlyOnceWith({ type: "readback-scan" });
+  });
+
+  it.each([undefined, false])("configures Summary fallback from %s", async (saved) => {
+    const profile = state({
+      readback: {
+        ...state().readback!,
+        mode: "summary",
+        ...(saved === undefined ? {} : { useChatModelFallback: saved }),
+      },
+    });
+    const router = createRouter({
+      routeTree: createRootRoute({ component: () => <VoiceReadbackSettings state={profile} /> }),
+      history: createMemoryHistory({ initialEntries: ["/"] }),
+    });
+    const view = await render(<RouterProvider router={router} />);
+    const toggle = view.getByRole("switch", { name: "Use chat model as fallback" });
+    await expect.element(toggle).toHaveAttribute("aria-checked", String(saved ?? true));
+    expect(view.getByText(/50 words or fewer/)).toBeVisible();
+    expect(view.getByText(/provider.*usage limits/)).toBeVisible();
+    await toggle.click();
+    expect(command).toHaveBeenCalledExactlyOnceWith({
+      type: "readback-configure",
+      preferences: { useChatModelFallback: !(saved ?? true) },
+    });
   });
 
   it("links to the exact model setting and distinguishes summary generation from playback", async () => {

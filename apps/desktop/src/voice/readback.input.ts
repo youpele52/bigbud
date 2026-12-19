@@ -48,6 +48,13 @@ export function checkReadbackUpdate(input: ReadbackUpdate) {
     Buffer.byteLength(input.text) > 65536 ||
     (input.mode !== undefined && input.mode !== "full" && input.mode !== "summary") ||
     (input.replay !== undefined && typeof input.replay !== "boolean") ||
+    (input.summaryOverflow !== undefined &&
+      (input.summaryOverflow !== true ||
+        input.mode !== "summary" ||
+        input.replay ||
+        !input.final ||
+        input.text !== "" ||
+        input.sourceOffset)) ||
     typeof input.messageId !== "string" ||
     !input.messageId ||
     input.messageId.length > 256 ||
@@ -81,4 +88,17 @@ export function playbackSettingsChanged(previous: ReadbackPreferences, next: Rea
   return (Object.keys(next) as (keyof ReadbackPreferences)[]).some(
     (key) => key !== "mode" && key !== "rate" && next[key] !== previous[key],
   );
+}
+
+const words = new Intl.Segmenter(undefined, { granularity: "word" });
+
+// Only a complete, bounded source can bypass generation. Count word-like
+// segments rather than whitespace so unspaced languages use the same limit.
+export function isShortReply(input: ReadbackUpdate) {
+  if (!input.final || input.sourceOffset || !input.text.trim()) return false;
+  let count = 0;
+  for (const segment of words.segment(input.text)) {
+    if (segment.isWordLike && ++count > 50) return false;
+  }
+  return true;
 }

@@ -1,9 +1,10 @@
+import { visibleAssistantText } from "@bigbud/shared/voiceReadback";
 import { create } from "zustand";
 import type { ThreadId } from "@bigbud/contracts";
 import type { ReadbackCommand } from "@bigbud/contracts/voice";
 import type { ChatMessage } from "~/models/types";
 import { useVoiceStore } from "~/stores/voice/voice.store";
-import { bytes, replySource, visibleAssistantText, WINDOW_BYTES } from "./voiceReadback.source";
+import { bytes, replySource, WINDOW_BYTES } from "./voiceReadback.source";
 
 export interface Playback {
   threadId: ThreadId;
@@ -61,13 +62,21 @@ export function identity(turn: Playback) {
   return { job, threadId, turnId, sessionEpoch, backendId };
 }
 
-function send(turn: Playback, messageId: string, text: string, final: boolean, sourceOffset = 0) {
+function send(
+  turn: Playback,
+  messageId: string,
+  text: string,
+  final: boolean,
+  sourceOffset = 0,
+  summaryOverflow = false,
+) {
   if (turn.abort.signal.aborted) return;
   if (!turn.revision) usePlaybackFeedback.setState({ value: null });
   const update = {
     type: "readback" as const,
     ...identity(turn),
-    messageId,
+    messageId: turn.replayMessageId ?? messageId,
+    ...(summaryOverflow ? { summaryOverflow: true as const } : {}),
     sequence: turn.sequence,
     sourceOffset,
     revision: ++turn.revision,
@@ -169,7 +178,8 @@ export function play(
       }
     }
     if (!final) return;
-    if (turn.mode === "summary") return cancel(turn, "Reply too long to summarize.");
+    if (turn.mode === "summary" && !turn.replay)
+      return send(turn, messages.at(-1)!.id, "", true, 0, true);
     return pageReply(turn, messages, current);
   }
   return revise(turn, messages.at(-1)!.id, text, final);

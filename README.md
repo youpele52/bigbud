@@ -171,13 +171,17 @@ If direct insertion is unavailable, choose **Copy** and paste the result yoursel
 
 Cleanup is off by default. Offline rules can remove English hesitations and restarts. If your text generation model uses Codex with local Ollama, you can separately allow it to check possible repeats in final English text. Dictation in other apps requires separate consent. Audio never goes to the text model.
 
-**Reply readback (in development):** In desktop builds that include readback, activating bigbud voice can also turn on spoken replies. Review **Settings → Voice** before using it in a shared space. You can turn off readback independently of dictation. **Full** uses a local system voice; **Summary** requires a configured local text-generation model.
+**Reply readback (in development):** In desktop builds that include readback, activating bigbud voice can also turn on spoken replies. Review **Settings → Voice** before using it in a shared space. You can turn off readback independently of dictation. **Summary** is the default reading mode. It waits for each reply to finish and reads replies of 50 words or fewer directly. **Full** reads replies as they arrive. Your saved mode is preserved.
+
+Readback includes inline code, paths and URLs by default, but skips fenced code blocks. You can change each option separately under **Settings → Voice → Reading options**. Existing choices are preserved.
 
 Use **Preview voice** to hear a sample without sharing chat text or enabling the microphone. If your selected voice disappears, use **Refresh voices** or choose another installed voice. In **Full** mode you can replay a completed reply, including a long reply shown as a preview. If text that has already been spoken changes, playback stops so you can replay the corrected reply.
 
 In supported **development builds**, **Optional neural voice packs** offers Kokoro and the smaller Kitten Nano for English readback. The first download includes a shared runtime. Select **Use**, then pick a speaker under **Voice**. Downloading alone doesn’t switch voices. To remove an active pack, select another voice first. **Choose model folder** can also discover matching verified files in a local folder; bigbud never deletes these external files. Packaged builds continue to use system voices.
 
-For **Summary**, select a local Ollama model through Codex in **Settings → AI → Text generation model**. Only the completed assistant reply is used for the recap. If the reply is too long or the model is unavailable, bigbud won’t read the original aloud instead.
+For longer replies, **Summary** first tries the local Ollama model selected through Codex in **Settings → AI → Text generation model**. **Use chat model as fallback** is on by default. If local summarization is unavailable, bigbud can send the completed assistant reply (not your chat history) to the same provider and model that answered. This separate request can count toward usage limits or incur charges. Turn off fallback in **Settings → Voice** to keep summaries local.
+
+Fallback supports verified CLIProxy connections, local Ollama, and supported direct Codex or Claude API-key connections. Subscription-only sessions and remote provider runtimes aren’t supported. If bigbud can’t verify the route or generate a recap, choose **Read full response** to hear the reply instead. It won’t play the full long reply automatically.
 
 On macOS, allow microphone access when prompted. If you previously denied it, you can restore it in **System Settings → Privacy & Security → Microphone**.
 
