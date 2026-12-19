@@ -10,23 +10,12 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 - **[Run bigbud on your server](#run-bigbud-on-your-own-linux-server):** Keep chats, terminals, and agents running on your VPS or virtual machine, even when your laptop is away.
 - **[Find recent files and folders](#find-recent-files-and-folders-again):** Reopen recently visited files and folders from the Files panel.
 
-## v0.4.2 (9 December, 2026)
+## v0.4.3 (9 December, 2026)
 
 ### Switch Chats Between Worktrees
 
-- **Choose where a chat works:** Switch a chat between Git worktrees and branches. New messages and queued prompts use the selected checkout, while a turn already in progress stays with the checkout where it started.
-- **Keep Git changes with the right checkout:** Branch history, checkpoints, and rewind operations stay tied to the worktree where the work happened.
-
-### Drag and Drop Files Between Local and Remote Hosts
-
-- **Move files in either direction:** Drag files between remote workspaces and your Mac, including dropping remote files into Finder and local files into remote workspaces.
-- **See what was transferred:** Transfer history shows file sizes and paths, including the actual Finder destination if a file was renamed. Clear completed transfers from the panel without deleting the saved files.
-- **Keep transfers moving reliably:** Remote transfers better handle agent activity during file staging. If history needs updating after delivery, bigbud retries that update without copying the file again.
-
-### Sign In to SSH Hosts More Safely
-
-- **Verify the host before entering a password:** bigbud asks you to trust an SSH host key before it requests credentials.
-- **Get clearer sign-in prompts:** SSH password and verification dialogs are tidier, and new SSH connections handle workspace matching more reliably.
+- **Choose where a chat works next:** New messages and queued prompts use the selected checkout, while a turn already in progress stays with the checkout where it started.
+- **Keep Git changes with the right checkout:** Branch history, checkpoints, and rewind operations stay tied to the worktree where the work happened. If a worktree is removed, you can get the same chat sending again without starting over.
 
 ### Review Usage From Local History
 
@@ -35,7 +24,23 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 
 ### Find Recent Files and Folders Again
 
-- **Return to files you recently opened:** Use the Files panel to revisit recent files and folders. Recent folders are remembered per project, including their original location.
+- **Return to recent files and folders from the Files panel:** Open your recent list even when no file is open. Recent folders are remembered per project, including their original location.
+
+### See Where Your Transfers Landed
+
+- **See what was transferred:** Transfer history shows file sizes and paths, including the actual Finder destination if a file was renamed. Clear completed transfers from the panel without deleting the saved files.
+- **Keep transfers moving reliably:** Remote transfers better handle agent activity while preparing files. If a copy to Finder succeeds but its history entry fails to save, you can retry the update without copying the file again.
+
+## v0.4.2 (5 December, 2026)
+
+### Smoother Drag and Drop on Mac
+
+- **Use the same drag in Finder and bigbud:** Drag a remote file from the Files panel to Finder to download it, or into the chat to attach it. If Finder dragging is unavailable, you can still drag the file within bigbud.
+
+### Sign In to SSH Hosts More Safely
+
+- **Verify the host before entering a password:** bigbud asks you to trust an SSH host key before it requests credentials.
+- **Get clearer sign-in prompts:** SSH password and verification dialogs are tidier, and new SSH connections handle workspace matching more reliably.
 
 ## v0.4.1 (4 December, 2026)
 
