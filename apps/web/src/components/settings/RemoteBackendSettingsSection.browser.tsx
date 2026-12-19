@@ -115,7 +115,7 @@ describe("Settings → Remote backend", () => {
       enableBoot: true,
     });
     const status = page.getByRole("status");
-    await expect.element(status).toHaveTextContent("starts when the server boots");
+    await expect.element(status).toMatchTextContent("starts when the server boots");
     await expect.element(status).toHaveClass(/text-success-foreground/);
     await expect
       .element(page.getByText("Installed · starts when the server boots · 1 workspace"))
@@ -131,7 +131,7 @@ describe("Settings → Remote backend", () => {
     await render(<RemoteBackendSettingsSection platform={MAC} />);
     await page.getByRole("button", { name: "Install", exact: true }).click();
     const alert = page.getByRole("alert");
-    await expect.element(alert).toHaveTextContent("Install the remote agent on it first.");
+    await expect.element(alert).toMatchTextContent("Install the remote agent on it first.");
     await expect.element(alert).toHaveClass(/text-destructive-foreground/);
   });
 
@@ -156,14 +156,14 @@ describe("Settings → Remote backend", () => {
     useRemoteAccessStore.setState({ disconnectedExecutionTargetIds: { [OFFLINE]: true } });
     await render(<RemoteBackendSettingsSection platform={MAC} />);
     const connected = page.getByTestId("remote-backend-host");
-    await expect.element(connected.nth(0)).toHaveTextContent("healthy");
-    await expect.element(connected.nth(1)).toHaveTextContent("second");
+    await expect.element(connected.nth(0)).toMatchTextContent("healthy");
+    await expect.element(connected.nth(1)).toMatchTextContent("second");
     expect(connected.elements()).toHaveLength(2);
     const group = page.getByTestId("disconnected-hosts");
     await expect.element(group).not.toHaveAttribute("open");
     await page.getByText("Show 1 disconnected host", { exact: true }).click();
     const offline = group.getByTestId("disconnected-host");
-    await expect.element(offline).toHaveTextContent("offline");
+    await expect.element(offline).toMatchTextContent("offline");
     expect(offline.getByRole("button").elements()).toHaveLength(1);
     expect(group.getByRole("checkbox").elements()).toHaveLength(0);
     expect(group.getByText(/Install remote backend/u).elements()).toHaveLength(0);
@@ -200,7 +200,7 @@ describe("Settings → Remote backend", () => {
   it("keeps the boot choice inside the Install row, left of the button", async () => {
     await render(<RemoteBackendSettingsSection platform={MAC} />);
     const row = page.getByTestId("remote-backend-host").getByTestId("settings-action-row");
-    await expect.element(row).toHaveTextContent(/Installs bigbud in ~\/.bigbud\/backend/u);
+    await expect.element(row).toMatchTextContent(/Installs bigbud in ~\/.bigbud\/backend/u);
     await expect.element(row.getByText("Start when the server boots")).toBeVisible();
     const element = row.element();
     expect(element.className).not.toMatch(/border-t/u);

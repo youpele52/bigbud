@@ -247,7 +247,7 @@ it("does not offer empty paging controls when an authoritative total exhausts an
   const screen = await render(<SidebarInyosiraSection shared={shared} />);
   await expect
     .element(screen.getByRole("button", { name: /^Present / }))
-    .toHaveTextContent("Present(4)");
+    .toMatchTextContent("Present(4)");
   await expect.element(screen.getByText(PAGING_CONTROL)).not.toBeInTheDocument();
 });
 
@@ -258,7 +258,7 @@ it.each([4, 6])(
     const screen = await render(<SidebarInyosiraSection shared={shared} />);
     await expect
       .element(screen.getByRole("button", { name: /^Present / }))
-      .toHaveTextContent(`Present(${previousTotal})`);
+      .toMatchTextContent(`Present(${previousTotal})`);
     let resolveCount!: (page: { totalCount: number }) => void;
     fixtures.requestCount.mockImplementation(({ state }) =>
       state === "present"
@@ -283,7 +283,7 @@ it.each([4, 6])(
     resolveCount({ totalCount: 12 });
     await expect
       .element(screen.getByRole("button", { name: /^Present / }))
-      .toHaveTextContent("Present(12)");
+      .toMatchTextContent("Present(12)");
     await screen.getByText("Show 4 more").click();
     await expect.element(screen.getByText("Show 4 more")).toBeVisible();
     await screen.getByText("Show less").click();

@@ -92,10 +92,10 @@ describe("remote file tree recovery", () => {
     const originalFile = file.element();
     void ref.current!.loadDirectory("docs", { force: true });
     await advance();
-    await expect.element(page.getByRole("status")).toHaveTextContent("Reconnecting to workspace…");
+    await expect.element(page.getByRole("status")).toMatchTextContent("Reconnecting to workspace…");
     await expect.element(file).toBeVisible();
     expect(file.element()).toBe(originalFile);
-    await expect.element(page.getByLabelText("Preview")).toHaveTextContent("docs/readme.md");
+    await expect.element(page.getByLabelText("Preview")).toMatchTextContent("docs/readme.md");
     expect(document.querySelector('[role="alert"]')).toBeNull();
     const logo = document.querySelector('[role="status"] svg');
     expect(logo?.getAttribute("class")).toContain("motion-reduce:animate-none");
@@ -128,7 +128,7 @@ describe("remote file tree recovery", () => {
     await expect.element(page.getByRole("alert")).toBeVisible();
     await expect.element(page.getByRole("button", { name: "docs" })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "readme.md" })).toBeVisible();
-    await expect.element(page.getByLabelText("Preview")).toHaveTextContent("docs/readme.md");
+    await expect.element(page.getByLabelText("Preview")).toMatchTextContent("docs/readme.md");
   });
 
   it("recovers when initial loading is triggered by an effect under StrictMode", async () => {
@@ -157,7 +157,7 @@ describe("remote file tree recovery", () => {
     await render(<Harness ref={ref} />);
     void ref.current!.loadDirectory("");
     await advance(29_999);
-    await expect.element(page.getByRole("status")).toHaveTextContent("Reconnecting to workspace…");
+    await expect.element(page.getByRole("status")).toMatchTextContent("Reconnecting to workspace…");
     expect(document.querySelector('[role="alert"]')).toBeNull();
     expect(document.body.textContent).not.toContain("session request failed");
     await advance(1);
@@ -233,7 +233,7 @@ describe("remote file tree recovery", () => {
     await advance();
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent("Check this workspace’s SSH authentication");
+      .toMatchTextContent("Check this workspace’s SSH authentication");
     await advance(30_000);
     expect(mocks.listDirectory).toHaveBeenCalledOnce();
   });

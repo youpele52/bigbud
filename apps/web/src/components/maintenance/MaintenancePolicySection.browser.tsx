@@ -52,7 +52,7 @@ describe("maintenance schedule controls", () => {
       .toBeVisible();
     await expect
       .element(page.getByRole("combobox", { name: "Check frequency" }))
-      .toHaveTextContent("3 days (default)");
+      .toMatchTextContent("3 days (default)");
     await expect.element(page.getByText(/Europe\/London/u)).toBeVisible();
     await expect
       .element(page.getByRole("textbox", { name: "Maintenance window start" }))
@@ -82,7 +82,7 @@ describe("maintenance schedule controls", () => {
 
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent("start and end times must be different");
+      .toMatchTextContent("start and end times must be different");
     expect(maintenance).not.toHaveBeenCalled();
   });
 });

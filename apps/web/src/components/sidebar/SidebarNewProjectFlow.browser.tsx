@@ -61,7 +61,7 @@ describe("SidebarNewProjectFlow", () => {
       .toHaveAttribute("placeholder", "Choose a folder");
     await expect
       .element(page.getByRole("dialog"))
-      .not.toHaveTextContent("Give your project a name and optionally choose a folder.");
+      .not.toMatchTextContent("Give your project a name and optionally choose a folder.");
     expect(page.getByRole("dialog").element().textContent).not.toMatch(/managed|storage|server/iu);
     const folderControl = page
       .getByLabelText("Folder (optional)")
@@ -136,7 +136,7 @@ describe("SidebarNewProjectFlow", () => {
   it("shows creation errors and allows Escape cancellation", async () => {
     const harness = mount({ error: "Unable to create project" });
     await using _ = await harness.result;
-    await expect.element(page.getByRole("alert")).toHaveTextContent("Unable to create project");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("Unable to create project");
     await userEvent.keyboard("{Escape}");
     expect(harness.onCancel).toHaveBeenCalledOnce();
   });

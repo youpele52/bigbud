@@ -45,7 +45,7 @@ describe("SshHostTrustDialog", () => {
     await setup({ target: TARGET });
     await expect
       .element(page.getByTestId("ssh-target-line"))
-      .toHaveTextContent("deck@1.2.3.4:2222");
+      .toMatchTextContent("deck@1.2.3.4:2222");
     const header = page.getByRole("heading").element().parentElement!;
     expect(header.textContent).not.toContain("ssh:");
     expect(document.querySelector('[data-testid="ssh-error-details"]')).toBeNull();

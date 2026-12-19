@@ -93,7 +93,7 @@ describe("Remote workspace dialog — Advanced", () => {
     await expect.element(page.getByText("Authentication", { exact: true })).toBeVisible();
     await trigger.click();
     const bigbud = page.getByRole("group", { name: "Where bigbud runs" });
-    await expect.element(bigbud.getByRole("button").first()).toHaveTextContent("On this computer");
+    await expect.element(bigbud.getByRole("button").first()).toMatchTextContent("On this computer");
     await expect
       .element(bigbud.getByRole("button").first())
       .toHaveAttribute("aria-pressed", "true");
@@ -133,7 +133,7 @@ describe("Remote workspace dialog — Advanced", () => {
       enableBoot: false,
     });
     const status = page.getByRole("status");
-    await expect.element(status).toHaveTextContent("Installing the remote backend");
+    await expect.element(status).toMatchTextContent("Installing the remote backend");
     await expect.element(status).toHaveClass(/text-info-foreground/);
   });
 

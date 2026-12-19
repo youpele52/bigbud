@@ -144,7 +144,7 @@ it("reports a failed create without opening anything", async () => {
   try {
     await userEvent.click(page.getByRole("button", { name: /^Codex CLI/ }));
     await userEvent.click(page.getByRole("button", { name: /^Create / }));
-    await expect.element(page.getByRole("alert")).toHaveTextContent("Failed to write");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("Failed to write");
     expect(mocks.openFile).not.toHaveBeenCalled();
   } finally {
     await screen.unmount();

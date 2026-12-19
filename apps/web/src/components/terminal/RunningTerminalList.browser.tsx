@@ -84,7 +84,7 @@ it("disables actions while busy and offers refresh only when asked", async () =>
     await expect.element(page.getByRole("button", { name: "Open app" })).toBeDisabled();
     await expect
       .element(page.getByRole("button", { name: "Open app" }))
-      .toHaveTextContent("This pane");
+      .toMatchTextContent("This pane");
     await expect.element(page.getByRole("button", { name: "Stop terminal" })).toBeDisabled();
     await expect.element(page.getByRole("button", { name: "Refresh terminals" })).toBeDisabled();
     expect(page.getByRole("button", { name: /Close idle/ }).query()).toBeNull();

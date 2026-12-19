@@ -65,7 +65,7 @@ describe("VoiceReadbackSettings", () => {
   it("keeps Full prose defaults and uses only discovered native voices", async () => {
     const view = await render(<VoiceReadbackSettings state={state()} />);
 
-    expect(view.getByRole("combobox", { name: "Reading mode" })).toHaveTextContent("full");
+    expect(view.getByRole("combobox", { name: "Reading mode" })).toMatchTextContent("full");
     expect(view.getByRole("combobox", { name: "Readback voice" })).toBeVisible();
     expect(view.getByRole("switch", { name: "Include code" })).not.toBeChecked();
     expect(view.getByRole("switch", { name: "Include paths" })).not.toBeChecked();

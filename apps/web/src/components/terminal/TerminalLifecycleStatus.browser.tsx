@@ -75,7 +75,7 @@ it("shows Closing without removing the output and keeps failed close recoverable
   });
   await expect
     .element(screen.getByRole("alert"))
-    .toHaveTextContent("Shutdown could not be confirmed");
+    .toMatchTextContent("Shutdown could not be confirmed");
   await screen.getByRole("button", { name: "Retry close" }).click();
   expect(retryClose).toHaveBeenCalledOnce();
   expect(retryRestart).not.toHaveBeenCalled();

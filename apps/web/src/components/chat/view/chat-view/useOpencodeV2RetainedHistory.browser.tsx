@@ -16,7 +16,7 @@ function RetainedHistoryHarness({ threadId }: { threadId?: ThreadId }) {
 it("handles an absent thread and projects local read-only history without refreshing native setup", async () => {
   const screen = await render(<RetainedHistoryHarness />);
   try {
-    await expect.element(screen.getByRole("status")).toHaveTextContent("No retained warning");
+    await expect.element(screen.getByRole("status")).toMatchTextContent("No retained warning");
     expect(mocks.get).not.toHaveBeenCalled();
     mocks.get.mockResolvedValue({
       status: "incompatible-history",
@@ -26,14 +26,14 @@ it("handles an absent thread and projects local read-only history without refres
     await screen.rerender(<RetainedHistoryHarness threadId={threadId} />);
     await expect
       .element(screen.getByRole("status"))
-      .toHaveTextContent("Original isolated history is read-only.");
+      .toMatchTextContent("Original isolated history is read-only.");
     expect(mocks.get).toHaveBeenCalledExactlyOnceWith({
       threadId,
       directory: "/workspace",
       refresh: false,
     });
     await screen.rerender(<RetainedHistoryHarness />);
-    await expect.element(screen.getByRole("status")).toHaveTextContent("No retained warning");
+    await expect.element(screen.getByRole("status")).toMatchTextContent("No retained warning");
   } finally {
     await screen.unmount();
     mocks.get.mockReset();

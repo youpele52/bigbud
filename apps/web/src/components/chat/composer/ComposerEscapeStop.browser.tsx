@@ -81,15 +81,15 @@ async function renderMain(input: Parameters<typeof stopActions>[0], extra?: Reac
 it("stops on a quick double Escape and announces the hint after the first press", async () => {
   const onInterrupt = vi.fn();
   await renderMain({ onInterrupt });
-  await expect.element(page.getByRole("status")).toHaveTextContent("");
+  await expect.element(page.getByRole("status")).toMatchTextContent("");
   await userEvent.keyboard("{Escape}");
   await expect.element(visualHint()).toBeVisible();
-  await expect.element(page.getByRole("status")).toHaveTextContent("Press Esc again to stop");
+  await expect.element(page.getByRole("status")).toMatchTextContent("Press Esc again to stop");
   expect(onInterrupt).not.toHaveBeenCalled();
   await userEvent.keyboard("{Escape}");
   await vi.waitFor(() => expect(onInterrupt).toHaveBeenCalledOnce());
   await expect.element(visualHint()).not.toBeInTheDocument();
-  await expect.element(page.getByRole("status")).toHaveTextContent("");
+  await expect.element(page.getByRole("status")).toMatchTextContent("");
 });
 
 it("does nothing on a single Escape and hides the hint after the window", async () => {

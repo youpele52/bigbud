@@ -52,7 +52,7 @@ it.each([null, "opencodeV2"] as const)(
       if (lockedProvider === "opencodeV2") {
         await expect
           .element(page.getByRole("status"))
-          .toHaveTextContent("Provider cannot run on this computer for a remote workspace");
+          .toMatchTextContent("Provider cannot run on this computer for a remote workspace");
       } else {
         await expect
           .element(
@@ -101,7 +101,7 @@ it.each([null, "opencodeV2"] as const)(
     try {
       await page.getByRole("button").click();
       if (lockedProvider === "opencodeV2") {
-        await expect.element(page.getByRole("status")).toHaveTextContent(message);
+        await expect.element(page.getByRole("status")).toMatchTextContent(message);
       } else {
         await expect
           .element(page.getByRole("menuitem", { name: /OpenCode No native models/ }))

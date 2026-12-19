@@ -314,7 +314,7 @@ describe("ComposerMicButton local voice bridge", () => {
     emit({ type: "final", id: startCommand.id, text: "Final text" });
 
     expect(onInsertFinal).not.toHaveBeenCalled();
-    await expect.element(screen.getByRole("alert")).toHaveTextContent("Final text");
+    await expect.element(screen.getByRole("alert")).toMatchTextContent("Final text");
   });
 
   it("keeps previews out of the editor and inserts only the matching final result", async () => {

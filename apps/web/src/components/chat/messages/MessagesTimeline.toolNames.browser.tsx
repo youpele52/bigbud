@@ -84,7 +84,7 @@ it("uses the same friendly name for subagent activity, steps and latest-tool det
   );
   await expect
     .element(page.getByRole("region", { name: "Latest tool" }))
-    .toHaveTextContent("Latest toolbigbud renamer");
+    .toMatchTextContent("Latest toolbigbud renamer");
   await expect
     .element(page.getByText("bigbud renamer", { exact: true }))
     .toHaveAttribute("title", raw);

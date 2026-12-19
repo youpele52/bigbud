@@ -102,7 +102,7 @@ describe("RemoteTargetDialogsHost (sidebar not mounted, e.g. mobile)", () => {
     await expect
       .element(page.getByRole("heading", { name: "Sign in to Remote box" }))
       .toBeVisible();
-    await expect.element(page.getByTestId("ssh-target-line")).toHaveTextContent("root@ice-2-kg");
+    await expect.element(page.getByTestId("ssh-target-line")).toMatchTextContent("root@ice-2-kg");
     await expect.element(page.getByText("The server is asking for your password.")).toBeVisible();
     await expect.element(page.getByLabelText("Password", { exact: true })).toBeVisible();
     await expect

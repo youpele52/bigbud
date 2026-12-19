@@ -182,7 +182,7 @@ describe("Copilot runtime setup and downloads", () => {
     try {
       await page.getByRole("button", { name: "Set up later", exact: true }).click();
       await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
-      await expect.element(page.getByRole("alert")).toHaveTextContent("Could not remember");
+      await expect.element(page.getByRole("alert")).toMatchTextContent("Could not remember");
       await client.invalidateQueries({ queryKey: copilotRuntimeQueryKey });
       await vi.waitFor(() => expect(state.onboarding).toBe(false));
       await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();

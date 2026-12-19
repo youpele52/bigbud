@@ -82,7 +82,7 @@ describe("remote backend runtime update", () => {
     await mount();
     await expect
       .element(page.getByTestId("remote-update-unavailable"))
-      .toHaveTextContent("Not available on this backend");
+      .toMatchTextContent("Not available on this backend");
     expect(rpc.getRemoteRuntimeUpdateStatus).not.toHaveBeenCalled();
   });
 
@@ -107,8 +107,8 @@ describe("remote backend runtime update", () => {
     );
     await expect.element(page.getByText("Update deferred", { exact: true })).toBeVisible();
     const reasons = page.getByRole("list", { name: "Blocking work" });
-    await expect.element(reasons).toHaveTextContent("1 running turn");
-    await expect.element(reasons).toHaveTextContent("1 pending approval");
+    await expect.element(reasons).toMatchTextContent("1 running turn");
+    await expect.element(reasons).toMatchTextContent("1 pending approval");
     expect(
       document.querySelector('[data-update-state="deferred"]')?.getAttribute("data-status"),
     ).toBe("warning");
@@ -136,8 +136,8 @@ describe("remote backend runtime update", () => {
       expect.objectContaining({ version: "0.9.0", interrupt: true }),
     );
     const work = page.getByRole("list", { name: "Affected work" });
-    await expect.element(work).toHaveTextContent(TURN.label);
-    await expect.element(work).toHaveTextContent(APPROVAL.label);
+    await expect.element(work).toMatchTextContent(TURN.label);
+    await expect.element(work).toMatchTextContent(APPROVAL.label);
     expect(rpc.consentRemoteRuntimeUpdateInterruption).not.toHaveBeenCalled();
 
     await page
@@ -162,7 +162,7 @@ describe("remote backend runtime update", () => {
     await page.getByRole("button", { name: "Interrupt and update" }).click();
     await expect
       .element(page.getByRole("list", { name: "Affected work" }))
-      .toHaveTextContent(TURN.label);
+      .toMatchTextContent(TURN.label);
     expect(rpc.requestRemoteRuntimeUpdate).not.toHaveBeenCalled();
 
     rpc.getRemoteRuntimeUpdateStatus.mockResolvedValue(
@@ -173,7 +173,7 @@ describe("remote backend runtime update", () => {
     await expect.element(dialog.getByText(/running work changed/)).toBeVisible();
     await expect
       .element(page.getByRole("list", { name: "Affected work" }))
-      .toHaveTextContent(APPROVAL.label);
+      .toMatchTextContent(APPROVAL.label);
     await new Promise((resolve) => setTimeout(resolve, 150));
     expect(rpc.consentRemoteRuntimeUpdateInterruption).toHaveBeenCalledTimes(1);
 

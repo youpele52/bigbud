@@ -112,12 +112,12 @@ describe("ComposerPromptEditor dictation transaction", () => {
     const snapshot = editorRef.current!.readDictationSnapshot();
 
     expect(editorRef.current!.insertDictationAtSnapshot(" spoken", snapshot)).toBe(true);
-    await expect.element(editor).toHaveTextContent("before spoken after");
+    await expect.element(editor).toMatchTextContent("before spoken after");
     await editor.click();
     await userEvent.keyboard(
       /mac/i.test(navigator.platform) ? "{Meta>}z{/Meta}" : "{Control>}z{/Control}",
     );
-    await expect.element(editor, { timeout: 2500 }).toHaveTextContent("before after");
+    await expect.element(editor, { timeout: 2500 }).toMatchTextContent("before after");
   });
 
   it("rejects a stale snapshot after the draft changes", async () => {
@@ -140,7 +140,7 @@ describe("ComposerPromptEditor dictation transaction", () => {
     await editor.fill("edited draft");
 
     expect(editorRef.current!.insertDictationAtSnapshot("late words", snapshot)).toBe(false);
-    await expect.element(editor).toHaveTextContent("edited draft");
+    await expect.element(editor).toMatchTextContent("edited draft");
   });
 
   it("shows microphone levels while the recognizer is still warming up", async () => {
@@ -209,7 +209,7 @@ describe("ComposerPromptEditor dictation transaction", () => {
     emitVoiceEvent({ type: "partial", id: start.id, stable: " spoken", tentative: "" });
     await screen.getByRole("button", { name: "Stop dictation and insert text" }).click();
     emitVoiceEvent({ type: "final", id: start.id, text: " spoken" });
-    await expect.element(editor).toHaveTextContent("draft spoken");
+    await expect.element(editor).toMatchTextContent("draft spoken");
     await expect.element(editor).toBeVisible();
     await expect.element(editor).toHaveFocus();
     await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
@@ -228,7 +228,7 @@ describe("ComposerPromptEditor dictation transaction", () => {
     expect(command).toHaveBeenCalledWith({ type: "stop", id: start.id });
 
     emitVoiceEvent({ type: "final", id: start.id, text: "spoken" });
-    await expect.element(editor).toHaveTextContent("draftspoken");
+    await expect.element(editor).toMatchTextContent("draftspoken");
     await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -259,7 +259,7 @@ describe("ComposerPromptEditor dictation transaction", () => {
     );
     emitVoiceEvent({ type: "final", id: start.id, text: "spoken" });
 
-    await expect.element(editor).toHaveTextContent("draftspoken");
+    await expect.element(editor).toMatchTextContent("draftspoken");
     await vi.waitFor(() => expect(document.activeElement).toBe(editor.element()));
     await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
   });
@@ -297,7 +297,7 @@ describe("ComposerPromptEditor dictation transaction", () => {
     );
     emitVoiceEvent({ type: "final", id: start.id, text: "spoken" });
 
-    await expect.element(editor).toHaveTextContent("draftspoken");
+    await expect.element(editor).toMatchTextContent("draftspoken");
     await vi.waitFor(() => expect(document.activeElement).toBe(editor.element()));
     await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
   });
@@ -317,7 +317,7 @@ describe("ComposerPromptEditor dictation transaction", () => {
     expect(command).toHaveBeenCalledWith({ type: "use-original", id: start.id });
 
     emitVoiceEvent({ type: "final", id: start.id, text: "original" });
-    await expect.element(editor).toHaveTextContent("draftoriginal");
+    await expect.element(editor).toMatchTextContent("draftoriginal");
   });
 
   it("inserts into the clicked composer when its editor was initially unfocused", async () => {
@@ -330,7 +330,7 @@ describe("ComposerPromptEditor dictation transaction", () => {
     )?.[0] as { id: string };
 
     emitVoiceEvent({ type: "final", id: start.id, text: "spoken" });
-    await expect.element(editor).toHaveTextContent("draftspoken");
+    await expect.element(editor).toMatchTextContent("draftspoken");
   });
 
   it("does not steal focus from another control during external finalization", async () => {
@@ -353,8 +353,8 @@ describe("ComposerPromptEditor dictation transaction", () => {
       expect(document.activeElement).toBe(elsewhere);
 
       emitVoiceEvent({ type: "final", id: start.id, text: "spoken" });
-      await expect.element(editor).toHaveTextContent("draft");
-      await expect.element(screen.getByRole("alert")).toHaveTextContent("spoken");
+      await expect.element(editor).toMatchTextContent("draft");
+      await expect.element(screen.getByRole("alert")).toMatchTextContent("spoken");
       expect(document.activeElement).toBe(elsewhere);
     } finally {
       elsewhere.remove();
@@ -378,7 +378,7 @@ describe("ComposerPromptEditor dictation transaction", () => {
       .not.toBeInTheDocument();
     emitVoiceEvent({ type: "partial", id: start.id, stable: "stale", tentative: " preview" });
     emitVoiceEvent({ type: "final", id: start.id, text: "spoken" });
-    await expect.element(screen.getByRole("alert")).toHaveTextContent("spoken");
-    await expect.element(editor).toHaveTextContent("draft");
+    await expect.element(screen.getByRole("alert")).toMatchTextContent("spoken");
+    await expect.element(editor).toMatchTextContent("draft");
   });
 });

@@ -128,7 +128,7 @@ describe("maintenance notifications", () => {
   it("presents the incident before offering Resolve now or Never mind", async () => {
     await page.viewport(332, 720);
     await mount();
-    await expect.element(page.getByRole("alert")).toHaveTextContent("OpenCode could not update");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("OpenCode could not update");
     await expect.element(page.getByRole("button", { name: "Never mind" })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Resolve now" })).toBeVisible();
     await expect

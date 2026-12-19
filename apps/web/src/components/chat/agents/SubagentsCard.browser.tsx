@@ -90,7 +90,7 @@ describe("SubagentsCard", () => {
       expect(statusDot("stale")?.dataset.agentWorkingBlob).toBeUndefined();
       await expect
         .element(page.getByTitle(/claude-sonnet-4-5-20250929/))
-        .toHaveTextContent(/· high$/);
+        .toMatchTextContent(/· high$/);
       // Live elapsed time follows the shared clock; terminal rows freeze at endedAt.
       expect(document.body.textContent).toContain("· 2m");
       expect(document.body.textContent).toContain("· 42s");

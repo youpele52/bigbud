@@ -154,7 +154,7 @@ describe("per-pane shell picker", () => {
     const p = props();
     const screen = await render(<TerminalProfilePicker {...p} />);
     await page.getByRole("button", { name: "Terminal actions" }).click();
-    await expect.element(page.getByRole("status")).toHaveTextContent("Remote inventory denied");
+    await expect.element(page.getByRole("status")).toMatchTextContent("Remote inventory denied");
     await expect.element(page.getByRole("menuitem", { name: "Change shell" })).toBeDisabled();
     await page.getByRole("menuitem", { name: "New terminal", exact: true }).click();
     await expect.element(page.getByRole("menuitem", { name: "Default login shell" })).toBeVisible();
@@ -184,7 +184,7 @@ describe("per-pane shell picker", () => {
     });
     const screen = await render(<TerminalProfilePicker {...props()} />);
     await page.getByRole("button", { name: "Terminal actions" }).click();
-    await expect.element(page.getByRole("status")).toHaveTextContent("host changed");
+    await expect.element(page.getByRole("status")).toMatchTextContent("host changed");
     await expect.element(page.getByText("zsh · ssh", { exact: true })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Terminal actions" })).toBeVisible();
     await expect.element(page.getByRole("menuitem", { name: "Change shell" })).toBeDisabled();
@@ -357,7 +357,7 @@ it("shows the configured find shortcut instead of assuming the default", async (
     await open();
     await expect
       .element(page.getByRole("menuitem", { name: "Search", exact: true }))
-      .toHaveTextContent("Alt+F");
+      .toMatchTextContent("Alt+F");
   } finally {
     await screen.unmount();
   }

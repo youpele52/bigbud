@@ -17,14 +17,16 @@ const mocks = vi.hoisted(() => ({
   newChat: vi.fn(async () => undefined),
   navigate: vi.fn(async () => undefined),
   providers: [] as ServerProvider[],
+  // Vitest 5 browser mocks expose only the real module's exports, so the store travels here.
+  settingsStore: null as UseBoundStore<StoreApi<UnifiedSettings>> | null,
 }));
 
 vi.mock("../../hooks/useSettings", async () => {
   const { create } = await import("zustand");
   const contracts = await import("@bigbud/contracts/settings");
   const settingsStore = create<UnifiedSettings>(() => ({ ...contracts.DEFAULT_UNIFIED_SETTINGS }));
+  mocks.settingsStore = settingsStore;
   return {
-    settingsStore,
     useSettings: (selector?: (settings: UnifiedSettings) => unknown) =>
       settingsStore((settings) => (selector ? selector(settings) : settings)),
     useUpdateSettings: () => ({
@@ -53,7 +55,6 @@ vi.mock("@tanstack/react-router", async (original) => ({
   useNavigate: () => mocks.navigate,
 }));
 
-import * as settingsModule from "../../hooks/useSettings";
 import { useSettings } from "../../hooks/useSettings";
 import { useStore } from "../../stores/main/main.store";
 import { useWelcomeTourStore } from "../../stores/ui/welcomeTour.store";
@@ -61,9 +62,7 @@ import { ChatGreetingHarness } from "../chat/common/ChatGreeting.browser.harness
 import { WelcomeTourDialog } from "./WelcomeTourDialog";
 import { useFirstLaunchWelcomeTour } from "./WelcomeTourDialog.firstLaunch";
 
-const settingsStore = (
-  settingsModule as unknown as { settingsStore: UseBoundStore<StoreApi<UnifiedSettings>> }
-).settingsStore;
+const settingsStore = mocks.settingsStore!;
 const landing = ThreadId.makeUnsafe("welcome-landing");
 
 function FirstLaunch() {

@@ -76,7 +76,7 @@ it("recovers and retains a local draft's omitted project before exposing its com
   const page = deferredProjectPage();
   orchestration.getStartupProjectCatalog.mockImplementation(() => page.promise);
   const screen = await render(<ChatThreadRouteView />);
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Loading chat project");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Loading chat project");
   await expect.element(screen.getByText("Draft composer")).not.toBeInTheDocument();
   expect(useStore.getState().projectDependencyRefCounts?.[otherProjectId]).toBe(1);
   expect(orchestration.getStartupProjectCatalog).toHaveBeenCalledWith(

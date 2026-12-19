@@ -70,7 +70,7 @@ describe("ProviderStatusBanner", () => {
       <ProviderStatusBanner status={provider({ message: "The first status message" })} />,
     );
 
-    await expect.element(page.getByRole("alert")).toHaveTextContent("The first status message");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("The first status message");
     await page.getByLabelText("Dismiss provider status").click();
     await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
 
@@ -83,6 +83,6 @@ describe("ProviderStatusBanner", () => {
         status={provider({ provider: "codex", message: "Independent provider" })}
       />,
     );
-    await expect.element(page.getByRole("alert")).toHaveTextContent("Independent provider");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("Independent provider");
   });
 });

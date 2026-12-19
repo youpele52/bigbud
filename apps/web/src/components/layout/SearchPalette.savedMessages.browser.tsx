@@ -261,7 +261,7 @@ describe("saved-message palette search", () => {
     await renderPalette({ focusOldMessage: true });
     await page.getByText("needle result 1").click();
 
-    await expect.element(page.getByTestId("focused-message")).toHaveTextContent(OLD_MESSAGE_ID);
+    await expect.element(page.getByTestId("focused-message")).toMatchTextContent(OLD_MESSAGE_ID);
     expect(getSelectedThreadDetail).toHaveBeenCalledWith({
       threadId: THREAD_ID,
       messageAnchorId: OLD_MESSAGE_ID,

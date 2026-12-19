@@ -48,11 +48,11 @@ describe("SidebarRemoteWorkspaceDialog — resolved owner host", () => {
 
     const selector = page.getByRole("button", { name: `SSH host: ${alias}` });
     await expect.element(selector).toBeVisible();
-    await expect.element(selector).toHaveTextContent("::1");
-    await expect.element(selector).toHaveTextContent("user picker");
-    await expect.element(selector).toHaveTextContent("port 2200");
-    await expect.element(selector).toHaveTextContent("via 1 hop");
-    await expect.element(selector).not.toHaveTextContent("workbench-trust");
-    await expect.element(selector).not.toHaveTextContent("IdentityFile");
+    await expect.element(selector).toMatchTextContent("::1");
+    await expect.element(selector).toMatchTextContent("user picker");
+    await expect.element(selector).toMatchTextContent("port 2200");
+    await expect.element(selector).toMatchTextContent("via 1 hop");
+    await expect.element(selector).not.toMatchTextContent("workbench-trust");
+    await expect.element(selector).not.toMatchTextContent("IdentityFile");
   });
 });

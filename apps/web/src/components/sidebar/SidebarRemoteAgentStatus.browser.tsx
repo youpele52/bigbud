@@ -44,7 +44,7 @@ describe("explicit remote admission outcome", () => {
 
     await expect
       .element(page.getByRole("status"))
-      .toHaveTextContent("Remote workspace is disconnected. Connect it to continue.");
+      .toMatchTextContent("Remote workspace is disconnected. Connect it to continue.");
     await expect.element(page.getByRole("button", { name: "Connect new session" })).toBeDisabled();
     expect(verifyExecutionTarget).not.toHaveBeenCalled();
   });
@@ -60,10 +60,10 @@ describe("explicit remote admission outcome", () => {
     await render(
       <SidebarRemoteAgentStatus executionTargetId="ssh:failed?transport=agent" cwd="/workspace" />,
     );
-    await expect.element(page.getByRole("alert")).toHaveTextContent("Agent handshake timed out");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("Agent handshake timed out");
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent("choose Direct SSH in Connection method to switch manually");
+      .toMatchTextContent("choose Direct SSH in Connection method to switch manually");
     expect(connectRemoteAgent).not.toHaveBeenCalled();
   });
 
@@ -85,9 +85,9 @@ describe("explicit remote admission outcome", () => {
     await render(<SidebarRemoteAgentStatus executionTargetId={target} cwd="/workspace" />);
 
     const versions = page.getByRole("region", { name: "Remote agent versions" });
-    await expect.element(versions).toHaveTextContent("Running now");
-    await expect.element(versions).toHaveTextContent("0.2.205");
-    await expect.element(page.getByRole("alert")).toHaveTextContent("SSH connection closed");
+    await expect.element(versions).toMatchTextContent("Running now");
+    await expect.element(versions).toMatchTextContent("0.2.205");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("SSH connection closed");
   });
 
   it("shows same-version fallback after admission and reload without connecting again", async () => {
@@ -137,8 +137,8 @@ describe("explicit remote admission outcome", () => {
     );
     await vi.waitFor(() => expect(verifyExecutionTarget).toHaveBeenCalledOnce());
     const versions = page.getByRole("region", { name: "Remote agent versions" });
-    await expect.element(versions).toHaveTextContent("Running now");
-    await expect.element(versions).toHaveTextContent("0.2.207");
+    await expect.element(versions).toMatchTextContent("Running now");
+    await expect.element(versions).toMatchTextContent("0.2.207");
     await page.getByRole("button", { name: "Connect new session" }).click();
     await expect
       .element(
@@ -201,7 +201,7 @@ describe("explicit remote admission outcome", () => {
     await expect.element(page.getByText("reply lost")).toBeVisible();
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent("choose Direct SSH in Connection method to switch manually");
+      .toMatchTextContent("choose Direct SSH in Connection method to switch manually");
     expect(connectRemoteAgent.mock.calls[0]?.[0].executionTargetId).toBe(target);
     const requestId = connectRemoteAgent.mock.calls[0]?.[0].requestId;
     expect(requestId).toMatch(/^[A-Za-z0-9-]{1,64}$/);
@@ -339,14 +339,14 @@ describe("explicit remote admission outcome", () => {
     const versions = page.getByRole("region", { name: "Remote agent versions" });
     await expect
       .element(versions)
-      .toHaveTextContent("Running now0.4.0-beta.5 (gnu build aaaaaaaaaaaa)");
+      .toMatchTextContent("Running now0.4.0-beta.5 (gnu build aaaaaaaaaaaa)");
     await expect
       .element(versions)
-      .toHaveTextContent("Downloaded update0.4.0-beta.5 (musl build bbbbbbbbbbbb)");
-    await expect.element(versions).toHaveTextContent("Backup versionNone");
+      .toMatchTextContent("Downloaded update0.4.0-beta.5 (musl build bbbbbbbbbbbb)");
+    await expect.element(versions).toMatchTextContent("Backup versionNone");
     await expect
       .element(versions)
-      .toHaveTextContent(
+      .toMatchTextContent(
         "Connect new session uses the newest verified agent. Running terminals stay on their version.",
       );
   });

@@ -224,7 +224,7 @@ describe("collapsed chat composer", () => {
 
     await userEvent.keyboard("hello");
     await page.getByRole("button", { name: "Elsewhere" }).click();
-    await expect.element(editor()).toHaveTextContent("hello");
+    await expect.element(editor()).toMatchTextContent("hello");
     await expect.element(footerLeading()).not.toHaveAttribute("inert");
     await expect.element(expandButton()).not.toBeInTheDocument();
 

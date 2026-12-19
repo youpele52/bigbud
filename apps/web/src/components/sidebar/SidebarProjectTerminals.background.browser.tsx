@@ -142,7 +142,7 @@ describe("sidebar running terminals with background shells", () => {
   it("counts background shells once on mount as a muted +N with a split tooltip", async () => {
     await renderBadge();
     await expect.element(badge()).toHaveAttribute("title", "1 open · 3 in background");
-    await expect.element(badge()).toHaveTextContent("1+3");
+    await expect.element(badge()).toMatchTextContent("1+3");
     await badge().hover();
     await badge().unhover();
     await badge().hover();
@@ -155,7 +155,7 @@ describe("sidebar running terminals with background shells", () => {
     await renderBadge();
     await expect.element(badge()).toHaveAccessibleName("4 terminals running in background in Proj");
     await expect.element(badge()).toHaveAttribute("title", "4 in background");
-    await expect.element(badge()).toHaveTextContent("4");
+    await expect.element(badge()).toMatchTextContent("4");
     expect(badge().element().textContent).not.toContain("+");
     await badge().click();
     await expect.element(page.getByText("In background (4)")).toBeVisible();

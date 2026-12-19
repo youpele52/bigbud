@@ -31,7 +31,7 @@ it("offers explicit Automatic without session, inventory, or a successful snapsh
   );
   await screen.getByRole("button", { name: "Terminal actions" }).click();
   // A discovery failure is a non-fatal notice (amber status), not a red alert.
-  await expect.element(screen.getByRole("status")).toHaveTextContent("No server session");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("No server session");
   await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
   await screen.getByRole("menuitem", { name: "Open Automatic terminal" }).click();
   expect(onNewTerminal).toHaveBeenCalledWith({
@@ -59,7 +59,7 @@ it("offers the default login shell under New terminal when discovery fails", asy
   await screen.getByRole("button", { name: "Terminal actions" }).click();
   await expect
     .element(screen.getByRole("status"))
-    .toHaveTextContent("Couldn't list the shells on dev-1 (the host did not answer in time).");
+    .toMatchTextContent("Couldn't list the shells on dev-1 (the host did not answer in time).");
   await expect.element(screen.getByText(/Refresh profiles and retry/)).not.toBeInTheDocument();
   const submenu = screen.getByRole("menuitem", { name: "New terminal", exact: true });
   await expect.element(submenu).toBeEnabled();

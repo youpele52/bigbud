@@ -66,7 +66,7 @@ describe("composer prompt suggestion", () => {
   it("accepts the suggestion with Tab", async () => {
     const { values, editor } = await setup();
     await userEvent.keyboard("{Tab}");
-    await expect.element(editor).toHaveTextContent(SUGGESTION);
+    await expect.element(editor).toMatchTextContent(SUGGESTION);
     expect(values.at(-1)).toBe(SUGGESTION);
   });
 

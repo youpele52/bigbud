@@ -186,7 +186,7 @@ describe("Usage page heading hierarchy", () => {
     fail(new Error("usage offline"));
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent("Showing last successful data.");
+      .toMatchTextContent("Showing last successful data.");
     await expect.element(page.getByText("100", { exact: true }).first()).toBeVisible();
   });
 
@@ -194,7 +194,7 @@ describe("Usage page heading hierarchy", () => {
     state.providers = [];
     getUsageSummary.mockRejectedValueOnce(new Error("usage offline"));
     mounted = await render(<UsagePage />);
-    await expect.element(page.getByRole("alert")).toHaveTextContent("usage offline");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("usage offline");
     expect(document.querySelector(".animate-pulse-slow")).toBeNull();
     getUsageSummary.mockResolvedValueOnce(summary);
     await page.getByRole("button", { name: "30d", exact: true }).click();
@@ -284,7 +284,7 @@ describe("Usage page heading hierarchy", () => {
     await expect.poll(() => document.querySelectorAll(".recharts-area").length).toBe(2);
     await expect
       .element(page.getByRole("list", { name: "Providers legend", exact: true }))
-      .toHaveTextContent("Codex");
+      .toMatchTextContent("Codex");
     // Only the token-types donut is drawn while providers and models show the trend.
     expect(document.querySelectorAll(".recharts-pie")).toHaveLength(1);
 
@@ -312,8 +312,8 @@ describe("Usage page heading hierarchy", () => {
     await userEvent.keyboard("{ArrowLeft}");
     const selected = page.getByRole("region", { name: "Selected period", exact: true });
     await expect.element(selected).toBeVisible();
-    await expect.element(selected).toHaveTextContent("Share of range100.0%");
-    await expect.element(selected).toHaveTextContent("Top providerCodex");
+    await expect.element(selected).toMatchTextContent("Share of range100.0%");
+    await expect.element(selected).toMatchTextContent("Top providerCodex");
     await userEvent.keyboard("{Escape}");
     await expect
       .element(page.getByRole("region", { name: "Token types", exact: true }))

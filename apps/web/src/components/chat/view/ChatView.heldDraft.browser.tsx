@@ -63,7 +63,7 @@ it("recovers the full stored submission once across an unknown outcome, and send
   await expect.element(recover).toBeDisabled();
   useComposerDraftStore.getState().setPrompt(threadId, "");
   await recover.click();
-  await expect.element(page.getByRole("alert")).toHaveTextContent("not yet known");
+  await expect.element(page.getByRole("alert")).toMatchTextContent("not yet known");
   expect(dispatchCommand).toHaveBeenCalledTimes(1);
   expect(dispatchCommand.mock.calls[0]?.[0]).toMatchObject({
     type: "thread.queued-prompt.claim",
@@ -82,7 +82,7 @@ it("recovers the full stored submission once across an unknown outcome, and send
 
   dispatchCommand.mockRejectedValueOnce(new Error("Disconnected after send"));
   await page.getByRole("button", { name: "Send recovered message" }).click();
-  await expect.element(page.getByRole("alert")).toHaveTextContent("not yet known");
+  await expect.element(page.getByRole("alert")).toMatchTextContent("not yet known");
   expect(dispatchCommand.mock.calls[2]?.[0]).toMatchObject({
     type: "thread.queued-prompt.recovered",
     action: "send",
@@ -114,7 +114,7 @@ it("does not dispatch a claim when the browser cannot guarantee a strict transac
   await page.getByRole("button", { name: "Recover queued prompt 1 to draft" }).click();
   await expect
     .element(page.getByRole("alert"))
-    .toHaveTextContent("Strict recovered draft storage is unavailable");
+    .toMatchTextContent("Strict recovered draft storage is unavailable");
   expect(spy).toHaveBeenCalledWith("held-drafts", "readwrite", { durability: "strict" });
   expect(dispatchCommand).not.toHaveBeenCalled();
   await view.unmount();

@@ -136,7 +136,7 @@ describe("terminal menu remote terminals", () => {
     await expect.element(page.getByRole("menuitem", { name: "Remote terminals" })).toBeVisible();
     await expect
       .element(page.getByRole("menuitem", { name: /Keep running in background/ }))
-      .toHaveTextContent("Closes this pane; the shell keeps running on the server.");
+      .toMatchTextContent("Closes this pane; the shell keeps running on the server.");
     expect(page.getByRole("button", { name: "Persistent remote terminals" }).query()).toBeNull();
     await mounted!.unmount();
     recordTerminalLaunch(
@@ -161,7 +161,7 @@ describe("terminal menu remote terminals", () => {
     await expect.element(page.getByText("4 live")).toBeVisible();
     await expect
       .element(page.getByRole("button", { name: "Open app" }))
-      .toHaveTextContent("This pane");
+      .toMatchTextContent("This pane");
     await expect.element(page.getByRole("button", { name: "Open jobs" })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Open Terminal" })).toBeVisible();
     await expect.element(page.getByText("/srv/api")).toBeVisible();

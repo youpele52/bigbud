@@ -167,7 +167,7 @@ it("keeps hidden drawers mounted while the route gate loads the next thread's pr
       projects: state.projects.filter((project) => project.id !== projectA),
     }));
     await screen.rerender(route(projectA, "a"));
-    await expect.element(screen.getByRole("status")).toHaveTextContent("Loading chat project");
+    await expect.element(screen.getByRole("status")).toMatchTextContent("Loading chat project");
     expect(screen.container.querySelectorAll(".xterm")).toHaveLength(2);
     expect(disposed).not.toHaveBeenCalled();
 

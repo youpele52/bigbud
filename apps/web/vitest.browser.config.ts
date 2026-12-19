@@ -36,6 +36,8 @@ export default mergeConfig(
         }),
         instances: [{ browser: "chromium" }],
         headless: true,
+        // Vitest 5 made text locators exact by default; the suite was written for substring matches.
+        locators: { exact: false },
       },
       testTimeout: 30_000,
       hookTimeout: 30_000,

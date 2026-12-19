@@ -26,7 +26,7 @@ it("explains a manual-recovery hold, blocks release, and lets the user remove it
     />,
   );
   await expect.element(page.getByText("Held: Original chat")).toBeVisible();
-  await expect.element(page.getByRole("status")).toHaveTextContent("was held before delivery");
+  await expect.element(page.getByRole("status")).toMatchTextContent("was held before delivery");
   await expect.element(page.getByRole("button", { name: "Stop & send" })).toBeDisabled();
   await expect.element(page.getByRole("button", { name: "Steer" })).not.toBeInTheDocument();
   await page.getByRole("button", { name: "Discard queued prompt 1" }).click();

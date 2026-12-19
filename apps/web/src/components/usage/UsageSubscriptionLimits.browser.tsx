@@ -80,12 +80,12 @@ describe("UsageSubscriptionLimits", () => {
     );
     const warning = page.getByRole("group", { name: "Subscription allowance warning" });
     await expect.element(warning).toHaveAttribute("data-status", "warning");
-    await expect.element(warning).toHaveTextContent("Subscription allowance nearly exhausted");
-    await expect.element(warning).toHaveTextContent("5-hour limit: 10% remaining");
-    await expect.element(warning).toHaveTextContent("7-day limit: 5% remaining");
-    await expect.element(warning).toHaveTextContent("Monthly limit: 6% remaining");
-    await expect.element(warning).not.toHaveTextContent("Rolling limit");
-    await expect.element(warning).not.toHaveTextContent("Muse Code");
+    await expect.element(warning).toMatchTextContent("Subscription allowance nearly exhausted");
+    await expect.element(warning).toMatchTextContent("5-hour limit: 10% remaining");
+    await expect.element(warning).toMatchTextContent("7-day limit: 5% remaining");
+    await expect.element(warning).toMatchTextContent("Monthly limit: 6% remaining");
+    await expect.element(warning).not.toMatchTextContent("Rolling limit");
+    await expect.element(warning).not.toMatchTextContent("Muse Code");
     await expect.element(page.getByText("Subscription limits may be out of date")).toBeVisible();
   });
 
@@ -133,7 +133,7 @@ describe("UsageSubscriptionLimits", () => {
     await refresh.click();
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent("Couldn’t refresh limits. Try again.");
+      .toMatchTextContent("Couldn’t refresh limits. Try again.");
     await expect.element(refresh).toBeEnabled();
     api.refreshUsageLimits.mockResolvedValueOnce({ providers: [], outcomes: [] });
     await refresh.click();
@@ -154,8 +154,8 @@ describe("UsageSubscriptionLimits", () => {
     await renderLimits(status("available"));
     await page.getByRole("button", { name: "Refresh subscription limits" }).click();
     const results = page.getByRole("list", { name: "Subscription refresh results" });
-    await expect.element(results).not.toHaveTextContent("Codex: Updated");
-    await expect.element(results).toHaveTextContent("Muse Code: Allowance unavailable");
+    await expect.element(results).not.toMatchTextContent("Codex: Updated");
+    await expect.element(results).toMatchTextContent("Muse Code: Allowance unavailable");
     const provider = page.getByRole("region", { name: "Claude subscription limits" }).element();
     expect(results.element().closest('[data-slot="card"]')).toBe(
       provider.closest('[data-slot="card"]'),
@@ -163,8 +163,8 @@ describe("UsageSubscriptionLimits", () => {
     expect(
       provider.compareDocumentPosition(results.element()) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    await expect.element(results).toHaveTextContent("Cursor: Cached values");
-    await expect.element(results).toHaveTextContent("Refresh timed out");
+    await expect.element(results).toMatchTextContent("Cursor: Cached values");
+    await expect.element(results).toMatchTextContent("Refresh timed out");
     await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -213,7 +213,7 @@ describe("UsageSubscriptionLimits", () => {
     const loader = page
       .getByRole("region", { name: "Claude subscription limits" })
       .getByRole("status");
-    await expect.element(loader).toHaveTextContent("Checking Claude subscription limits");
+    await expect.element(loader).toMatchTextContent("Checking Claude subscription limits");
     const bounds = loader.element().getBoundingClientRect();
     expect(bounds.height).toBeGreaterThanOrEqual(160);
     const logo = loader.element().querySelector(".animate-pulse-slow")!.getBoundingClientRect();

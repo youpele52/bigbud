@@ -175,7 +175,7 @@ describe("compact provider-only Usage", () => {
     const raw = page.getByText(/Observed counters, not added together/);
     await expect.element(raw).not.toBeVisible();
     await userEvent.click(page.getByText("Coverage details"));
-    await expect.element(raw).toHaveTextContent("input_tokens: 120, cached_tokens: 40");
+    await expect.element(raw).toMatchTextContent("input_tokens: 120, cached_tokens: 40");
     await expect.element(page.getByText(/only non-overlapping counters are added/)).toBeVisible();
     await userEvent.click(page.getByRole("button", { name: "Show bigbud usage" }));
     await expect.element(raw).not.toBeInTheDocument();
@@ -214,7 +214,7 @@ describe("compact provider-only Usage", () => {
       .toBeVisible();
     await expect
       .element(page.getByRole("region", { name: "Usage overview" }))
-      .not.toHaveTextContent("500");
+      .not.toMatchTextContent("500");
     await userEvent.click(page.getByText("Coverage details"));
     await expect
       .element(page.getByText("Choose All to include session totals without dated usage."))
@@ -255,7 +255,7 @@ describe("compact provider-only Usage", () => {
     expect(getSummary).toHaveBeenCalledExactlyOnceWith("24h", false);
     await expect
       .element(page.getByRole("region", { name: "Usage overview" }))
-      .not.toHaveTextContent("500");
+      .not.toMatchTextContent("500");
     await userEvent.click(page.getByRole("button", { name: "Show bigbud usage" }));
     await expect
       .element(

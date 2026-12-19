@@ -123,7 +123,7 @@ it.each(["floating", "sidebar"] as const)(
       await page.getByRole("button", { name: "New terminal target" }).click();
       await expect
         .element(page.getByLabelText("Active terminal target"))
-        .toHaveTextContent("Other · root (uid 0)");
+        .toMatchTextContent("Other · root (uid 0)");
       await page.getByRole("menuitem", { name: "WSL: Ubuntu dev" }).click();
       expect(useTerminalStateStore.getState().terminalWslDistributionByThreadId[threadId]).toBe(
         "Ubuntu dev",
@@ -137,10 +137,10 @@ it.each(["floating", "sidebar"] as const)(
       await page.getByRole("button", { name: "New terminal target" }).click();
       await expect
         .element(page.getByLabelText("Selected new terminal target"))
-        .toHaveTextContent("New: Ubuntu dev");
+        .toMatchTextContent("New: Ubuntu dev");
       await expect
         .element(page.getByLabelText("Active terminal target"))
-        .toHaveTextContent("Other · root (uid 0)");
+        .toMatchTextContent("Other · root (uid 0)");
       expect(mocks.open).not.toHaveBeenCalled();
       expect(mocks.dispatch).not.toHaveBeenCalled();
       await page.getByRole("menuitem", { name: "Chat workspace", exact: true }).click();
@@ -182,7 +182,7 @@ it("keeps a stale selection and reports unavailable discovery without selecting 
       .toBeInTheDocument();
     mocks.distributions.mockRejectedValue(new Error("WSL is unavailable"));
     await page.getByRole("button", { name: "New terminal target" }).click();
-    await expect.element(page.getByRole("alert")).toHaveTextContent("WSL is unavailable");
+    await expect.element(page.getByRole("alert")).toMatchTextContent("WSL is unavailable");
     expect(useTerminalStateStore.getState().terminalWslDistributionByThreadId[threadId]).toBe(
       "Missing",
     );

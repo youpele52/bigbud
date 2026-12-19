@@ -61,7 +61,7 @@ it.each([
       </QueryClientProvider>,
     );
     await page.getByRole("button", { name: label, exact: true }).click();
-    await expect.element(page.getByTestId("prompt")).toHaveTextContent(expectedPrompt.trim());
+    await expect.element(page.getByTestId("prompt")).toMatchTextContent(expectedPrompt.trim());
   },
 );
 

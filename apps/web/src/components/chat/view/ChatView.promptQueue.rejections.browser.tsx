@@ -106,7 +106,7 @@ describe("usePromptQueue command rejection", () => {
 
     await page.getByRole("button", { name: "Remove" }).click();
     await vi.waitFor(() => {
-      expect(page.getByRole("alert")).toHaveTextContent("Queue command rejected");
+      expect(page.getByRole("alert")).toMatchTextContent("Queue command rejected");
     });
     expect(document.querySelector("output")?.textContent).toBe("Projected prompt");
     await page.getByRole("button", { name: "Dismiss error" }).click();

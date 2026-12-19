@@ -196,7 +196,7 @@ it("waits for consent, verifies without hiding the update advice, and does not r
   const pending = deferredSetupReply<typeof ready>();
   mocks.get.mockReturnValue(pending.promise);
   const screen = await render(<SetupHarness consented={false} />);
-  await expect.element(screen.getByRole("alert")).toHaveTextContent(updateAdvice);
+  await expect.element(screen.getByRole("alert")).toMatchTextContent(updateAdvice);
   expect(mocks.get).not.toHaveBeenCalled();
   await screen.rerender(<SetupHarness />);
   await vi.waitFor(() =>
@@ -206,11 +206,11 @@ it("waits for consent, verifies without hiding the update advice, and does not r
       refresh: true,
     }),
   );
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Not verified");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Not verified");
   pending.resolve(ready);
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Runtime verified");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Runtime verified");
   // The advice is about the service version, so runtime verification never hides it.
-  await expect.element(screen.getByRole("alert")).toHaveTextContent(updateAdvice);
+  await expect.element(screen.getByRole("alert")).toMatchTextContent(updateAdvice);
   await screen.rerender(
     <SetupHarness status={{ ...provider, checkedAt: "2026-10-14T12:01:00Z" }} />,
   );
@@ -227,11 +227,11 @@ it("fences late results after switching chats or revoking trust", async () => {
   await screen.rerender(<SetupHarness thread="second-chat" />);
   await vi.waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(2));
   first.resolve(ready);
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Not verified");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Not verified");
   await screen.rerender(<SetupHarness thread="second-chat" consented={false} />);
   second.resolve(ready);
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Not verified");
-  await expect.element(screen.getByRole("alert")).toHaveTextContent(updateAdvice);
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Not verified");
+  await expect.element(screen.getByRole("alert")).toMatchTextContent(updateAdvice);
   await screen.unmount();
 });
 
@@ -243,10 +243,10 @@ it("rechecks after reconnect and preserves an actual setup error", async () => {
     severity: "error",
   });
   const screen = await render(<SetupHarness />);
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Runtime verified");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Runtime verified");
   mocks.connection = { ...mocks.connection, phase: "disconnected" };
   await screen.rerender(<SetupHarness />);
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Not verified");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Not verified");
   mocks.connection = { ...mocks.connection, phase: "connected", connectedAt: "second-connection" };
   await screen.rerender(<SetupHarness />);
   await expect.element(screen.getByText("Required bridge was denied.")).toBeInTheDocument();
@@ -263,7 +263,7 @@ it.each([
   mocks.get.mockResolvedValue({ ...ready, ...override });
   const screen = await render(<SetupHarness />);
   await vi.waitFor(() => expect(mocks.get).toHaveBeenCalledOnce());
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Not verified");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Not verified");
   await screen.unmount();
 });
 
@@ -276,7 +276,7 @@ it.each<Partial<ServerProvider>>([
   { auth: { status: "unauthenticated" } },
 ])("does not initiate native setup for an ineligible provider: %j", async (override) => {
   const screen = await render(<SetupHarness status={{ ...provider, ...override }} />);
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Not verified");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Not verified");
   expect(mocks.get).not.toHaveBeenCalled();
   await screen.unmount();
 });
@@ -286,11 +286,11 @@ it("invalidates an earlier successful check when the native version changes", as
   const later = deferredSetupReply<typeof ready>();
   mocks.get.mockReturnValueOnce(later.promise);
   const screen = await render(<SetupHarness />);
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Runtime verified");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Runtime verified");
   await screen.rerender(<SetupHarness status={{ ...provider, version: "2.0.29" }} />);
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Not verified");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Not verified");
   await vi.waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(2));
   later.resolve({ ...ready, nativeVersion: "2.0.29" });
-  await expect.element(screen.getByRole("status")).toHaveTextContent("Runtime verified");
+  await expect.element(screen.getByRole("status")).toMatchTextContent("Runtime verified");
   await screen.unmount();
 });

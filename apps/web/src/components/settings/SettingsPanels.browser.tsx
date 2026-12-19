@@ -215,7 +215,7 @@ describe("AiSettingsPanel defaults", () => {
     await renderAiSettingsPanel(true);
 
     const trigger = page.getByLabelText("Default agent browser", { exact: true });
-    await expect.element(trigger).toHaveTextContent("bigbud browser — Recommended");
+    await expect.element(trigger).toMatchTextContent("bigbud browser — Recommended");
     await expect
       .element(
         page.getByText(
@@ -228,11 +228,11 @@ describe("AiSettingsPanel defaults", () => {
     await page.getByText("System default browser", { exact: true }).click();
 
     expect(updateSettings).toHaveBeenCalledWith({ agentBrowserPreference: "system" });
-    await expect.element(trigger).toHaveTextContent("System default browser");
+    await expect.element(trigger).toMatchTextContent("System default browser");
 
     await page.getByLabelText("Reset default agent browser to default").click();
     expect(updateSettings).toHaveBeenLastCalledWith({ agentBrowserPreference: "bigbud" });
-    await expect.element(trigger).toHaveTextContent("bigbud browser — Recommended");
+    await expect.element(trigger).toMatchTextContent("bigbud browser — Recommended");
   });
 
   it("keeps browser settings out of AI settings", async () => {
