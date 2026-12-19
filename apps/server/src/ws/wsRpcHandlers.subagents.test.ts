@@ -7,7 +7,7 @@ import type { ProviderServiceShape } from "../provider/Services/ProviderService.
 import type { WsRpcContext } from "./wsRpcContext.ts";
 import { makeWsRpcSubagentHandlers } from "./wsRpcHandlers.subagents.ts";
 
-const input = { threadId: ThreadId.makeUnsafe("thread-ws-stop"), nativeTaskId: "task-a" };
+const input = { threadId: ThreadId.make("thread-ws-stop"), nativeTaskId: "task-a" };
 const contextWith = (stopSubagent: ProviderServiceShape["stopSubagent"]) =>
   ({ providerService: { stopSubagent } }) as unknown as WsRpcContext;
 

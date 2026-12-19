@@ -21,8 +21,8 @@ import { compareThreadActivities } from "../projectorThreadState.ts";
 export function titleFixture() {
   const now = "2026-10-17T00:00:00.000Z";
   let thread = {
-    id: ThreadId.makeUnsafe(`title-stage-${crypto.randomUUID()}`),
-    projectId: ProjectId.makeUnsafe("project"),
+    id: ThreadId.make(`title-stage-${crypto.randomUUID()}`),
+    projectId: ProjectId.make("project"),
     createdAt: now,
     title: "New thread",
     modelSelection: { provider: "codex", model: "selected-unproven" },
@@ -81,8 +81,8 @@ export function titleFixture() {
     modelSelection: requireActiveModelSelection(thread.modelSelection),
   });
   const addSuccess = (index: number, model = `actual-${index}`) => {
-    const turnId = TurnId.makeUnsafe(`turn-${index}`),
-      id = MessageId.makeUnsafe(`user-${index}`);
+    const turnId = TurnId.make(`turn-${index}`),
+      id = MessageId.make(`user-${index}`);
     thread = {
       ...thread,
       messages: [
@@ -100,7 +100,7 @@ export function titleFixture() {
       activities: [
         ...thread.activities,
         {
-          id: EventId.makeUnsafe(`binding-${index}`),
+          id: EventId.make(`binding-${index}`),
           kind: "text-generation.user-turn-bound",
           payload: { messageId: id },
           turnId,
@@ -109,7 +109,7 @@ export function titleFixture() {
           createdAt: now,
         },
         {
-          id: EventId.makeUnsafe(`success-${index}`),
+          id: EventId.make(`success-${index}`),
           kind: "text-generation.model-succeeded",
           payload: { provider: "claudeAgent", model, subProviderID: undefined },
           turnId,
@@ -127,7 +127,7 @@ export function titleFixture() {
         messages: [
           ...thread.messages,
           {
-            id: MessageId.makeUnsafe(`assistant:${crypto.randomUUID()}`),
+            id: MessageId.make(`assistant:${crypto.randomUUID()}`),
             role: "assistant",
             text,
             turnId: null,
@@ -156,7 +156,7 @@ export function titleFixture() {
     rename: (title: string) =>
       dispatch({
         type: "thread.meta.update",
-        commandId: CommandId.makeUnsafe("user:rename"),
+        commandId: CommandId.make("user:rename"),
         threadId: thread.id,
         title,
       }),

@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { resolveFullMessageText } from "./messageText.store";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
-const id = MessageId.makeUnsafe("message-1");
+const threadId = ThreadId.make("thread-1");
+const id = MessageId.make("message-1");
 
 describe("resolveFullMessageText", () => {
   it("returns the stored text without a request when it is complete", async () => {

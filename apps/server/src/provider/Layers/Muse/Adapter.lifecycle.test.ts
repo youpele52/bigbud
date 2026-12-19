@@ -158,7 +158,7 @@ function makeFakeHost() {
   };
 }
 
-const threadId = ThreadId.makeUnsafe("thread-muse-1");
+const threadId = ThreadId.make("thread-muse-1");
 
 function deps(
   fake: ReturnType<typeof makeFakeHost>,
@@ -378,7 +378,7 @@ describe("Muse adapter lifecycle", () => {
         const decide = fake.calls.find((call) => call.method === "approval/decide");
         expect(decide?.params.choiceId).toBe("allow_once");
         expect(decide?.params.requirementId).toEqual({ approvalId: "ap-1", sourceIndex: 0 });
-        expect(TurnId.makeUnsafe("x")).toBeTruthy();
+        expect(TurnId.make("x")).toBeTruthy();
       }),
     );
   });

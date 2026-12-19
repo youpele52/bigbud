@@ -13,10 +13,10 @@ describe("durable title ownership before generation", () => {
       await Effect.runPromise(
         harness.dispatch({
           type: "thread.activity.append",
-          commandId: CommandId.makeUnsafe(`owner:${source}`),
+          commandId: CommandId.make(`owner:${source}`),
           threadId: harness.thread.id,
           activity: {
-            id: EventId.makeUnsafe("owner"),
+            id: EventId.make("owner"),
             kind: TITLE_OWNERSHIP_ACTIVITY,
             tone: "info",
             summary: "Naming owner",

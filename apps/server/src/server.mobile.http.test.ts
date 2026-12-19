@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
-import { HttpClient, HttpServer } from "effect/unstable/http";
+import { HttpClient, HttpServer } from "effect/http";
 
 import {
   buildAppUnderTest,
@@ -8,14 +8,15 @@ import {
   serverHttpTestLayer,
   serverTestLayer,
 } from "./server.test.helpers.ts";
+import * as NetAddress from "effect/net/NetAddress";
 
 it.layer(serverTestLayer)("server router seam > mobile pairing http", (it) => {
   it.effect("binds the test server to the client's IPv4 loopback address", () =>
     Effect.gen(function* () {
       const server = yield* HttpServer.HttpServer;
-      assert.equal(server.address._tag, "TcpAddress");
-      if (server.address._tag === "TcpAddress") {
-        assert.equal(server.address.hostname, "127.0.0.1");
+      assert.equal(server.address._tag, "InetAddressV4");
+      if (server.address._tag === "InetAddressV4") {
+        assert.equal(NetAddress.formatHost(server.address), "127.0.0.1");
       }
     }).pipe(Effect.provide(serverHttpTestLayer)),
   );

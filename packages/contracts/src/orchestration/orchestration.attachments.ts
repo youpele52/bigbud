@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 import { NonNegativeInt, TrimmedNonEmptyString } from "../core/baseSchemas";
 import {
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
@@ -36,7 +36,7 @@ export const ChatFileAttachment = Schema.Struct({
    * to reference the file in prompt context rather than the internal attachmentsDir copy. */
   sourcePath: Schema.optional(TrimmedNonEmptyString.check(Schema.isMaxLength(4096))),
   entryKind: Schema.optional(Schema.Literals(["file", "directory"])).pipe(
-    Schema.withDecodingDefault(() => "file" as const),
+    Schema.withDecodingDefault(Effect.sync(() => "file" as const)),
   ),
 });
 export type ChatFileAttachment = typeof ChatFileAttachment.Type;
@@ -56,15 +56,17 @@ export const ChatThreadReferenceAttachment = Schema.Struct({
   type: Schema.Literal("thread"),
   id: ChatAttachmentId,
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(255)).pipe(
-    Schema.withDecodingDefault(() => "Thread reference"),
+    Schema.withDecodingDefault(Effect.sync(() => "Thread reference")),
   ),
   mimeType: Schema.Literal("application/x-bigbud-thread-reference").pipe(
-    Schema.withDecodingDefault(() => "application/x-bigbud-thread-reference"),
+    Schema.withDecodingDefault(Effect.sync(() => "application/x-bigbud-thread-reference")),
   ),
-  sizeBytes: Schema.Literal(0).pipe(Schema.withDecodingDefault(() => 0 as const)),
+  sizeBytes: Schema.Literal(0).pipe(Schema.withDecodingDefault(Effect.sync(() => 0 as const))),
   threadId: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
   title: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
-  watchForCompletion: Schema.optional(Schema.Boolean).pipe(Schema.withDecodingDefault(() => false)),
+  watchForCompletion: Schema.optional(Schema.Boolean).pipe(
+    Schema.withDecodingDefault(Effect.sync(() => false)),
+  ),
 });
 export type ChatThreadReferenceAttachment = typeof ChatThreadReferenceAttachment.Type;
 
@@ -124,7 +126,9 @@ export const UploadChatThreadReferenceAttachment = Schema.Struct({
   sizeBytes: Schema.Literal(0),
   threadId: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
   title: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
-  watchForCompletion: Schema.optional(Schema.Boolean).pipe(Schema.withDecodingDefault(() => false)),
+  watchForCompletion: Schema.optional(Schema.Boolean).pipe(
+    Schema.withDecodingDefault(Effect.sync(() => false)),
+  ),
 });
 export type UploadChatThreadReferenceAttachment = typeof UploadChatThreadReferenceAttachment.Type;
 

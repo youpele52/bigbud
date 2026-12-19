@@ -1,5 +1,5 @@
 import type { ProviderKind, ThreadId } from "@bigbud/contracts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect } from "effect";
 
 export interface ProviderStatusEntry {
@@ -14,7 +14,7 @@ export interface ProviderStatusCacheShape {
   readonly delete: (threadId: ThreadId) => Effect.Effect<void>;
 }
 
-export class ProviderStatusCache extends ServiceMap.Service<
+export class ProviderStatusCache extends Context.Service<
   ProviderStatusCache,
   ProviderStatusCacheShape
 >()("t3/provider/Services/ProviderStatusCache") {}

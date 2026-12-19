@@ -13,7 +13,7 @@ const modelSelection = {
 
 it("normal native form flow exposes typed fields, blocks invalid answers before mutation and posts exact typed answers once", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("typed-flow");
+    const threadId = ThreadId.make("typed-flow");
     http.autoComplete = false;
     await runtime.start({
       threadId,
@@ -24,7 +24,7 @@ it("normal native form flow exposes typed fields, blocks invalid answers before 
     await runtime.send({
       threadId,
       modelSelection,
-      requestMessageId: MessageId.makeUnsafe("typed"),
+      requestMessageId: MessageId.make("typed"),
       input: "synthetic",
     });
     const session = runtime.get(threadId);
@@ -86,7 +86,7 @@ it("normal native form flow exposes typed fields, blocks invalid answers before 
 
 it("an externally answered form closes with authoritative answers rather than fabricated cancellation", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("external-form");
+    const threadId = ThreadId.make("external-form");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -108,7 +108,7 @@ it("an externally answered form closes with authoritative answers rather than fa
     await expect(
       runtime.send({
         threadId,
-        requestMessageId: MessageId.makeUnsafe("pending-form"),
+        requestMessageId: MessageId.make("pending-form"),
         input: "chat",
       }),
     ).rejects.toMatchObject({
@@ -132,7 +132,7 @@ it("an externally answered form closes with authoritative answers rather than fa
 
 it("a failed canonical resolution sink retains interaction ownership for lossless repair", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("form-sink-failure");
+    const threadId = ThreadId.make("form-sink-failure");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -166,7 +166,7 @@ it("a failed canonical resolution sink retains interaction ownership for lossles
 
 it("native cancellation closes the canonical form once without pretending it was answered", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("cancel-form");
+    const threadId = ThreadId.make("cancel-form");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -198,7 +198,7 @@ it("native cancellation closes the canonical form once without pretending it was
 
 it("a form settled during namespace wait is not replied to again and does not quarantine an undispatched mutation", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("stale-form");
+    const threadId = ThreadId.make("stale-form");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -237,7 +237,7 @@ it("a form settled during namespace wait is not replied to again and does not qu
 it("a permission changed during namespace wait cannot use an approval for its previous resources", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
     Object.assign(runtime.options, { enableLocalTools: true });
-    const threadId = ThreadId.makeUnsafe("stale-permission");
+    const threadId = ThreadId.make("stale-permission");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -274,7 +274,7 @@ it("a permission changed during namespace wait cannot use an approval for its pr
 
 it("logical stop closes pending form UI without sending a form answer or allowing stale reply", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("stopped-form");
+    const threadId = ThreadId.make("stopped-form");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -303,7 +303,7 @@ it("logical stop closes pending form UI without sending a form answer or allowin
 
 it("lost accepted execution invalidates forms and approvals before reporting interrupted, not unconfirmed", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("lost-form");
+    const threadId = ThreadId.make("lost-form");
     http.autoComplete = false;
     await runtime.start({
       threadId,
@@ -314,7 +314,7 @@ it("lost accepted execution invalidates forms and approvals before reporting int
     await runtime.send({
       threadId,
       modelSelection,
-      requestMessageId: MessageId.makeUnsafe("lost"),
+      requestMessageId: MessageId.make("lost"),
       input: "synthetic",
     });
     const session = runtime.get(threadId);

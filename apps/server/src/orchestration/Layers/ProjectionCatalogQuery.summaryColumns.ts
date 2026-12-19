@@ -1,4 +1,4 @@
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { notificationSafetySql } from "./ProjectionCatalogQuery.notificationSafety.ts";
 import { threadOrganizationJsonSqlText } from "../../persistence/Layers/ProjectionThreads.organization.ts";

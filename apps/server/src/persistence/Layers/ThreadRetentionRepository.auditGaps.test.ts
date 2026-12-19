@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ThreadRetentionRepository } from "../Services/ThreadRetentionRepository.ts";
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
@@ -220,7 +220,7 @@ layer("ThreadRetentionRepository audit gaps", (it) => {
       yield* createSelectingRun("page-run");
       const repository = yield* ThreadRetentionRepository;
       const candidate = {
-        threadId: ThreadId.makeUnsafe("page-a"),
+        threadId: ThreadId.make("page-a"),
         lastActivityAt: OLD,
         deletionCommandId: "delete-page-a",
       };
@@ -239,11 +239,11 @@ layer("ThreadRetentionRepository audit gaps", (it) => {
       assert.deepEqual(
         yield* repository.insertSelectedPage({
           runId: "page-run",
-          candidates: [{ ...candidate, threadId: ThreadId.makeUnsafe("page-b") }],
+          candidates: [{ ...candidate, threadId: ThreadId.make("page-b") }],
           createdAt: NOW,
           expectedStatus: "selecting",
           expectedCursor: null,
-          nextCursor: { threadId: ThreadId.makeUnsafe("page-b"), lastActivityAt: OLD },
+          nextCursor: { threadId: ThreadId.make("page-b"), lastActivityAt: OLD },
         }),
         { applied: false, insertedCount: 0, outstandingBacklogCount: 1 },
       );

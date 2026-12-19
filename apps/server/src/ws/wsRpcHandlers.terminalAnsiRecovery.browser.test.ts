@@ -109,8 +109,8 @@ it.skipIf(process.platform === "win32").each(["sustained", "detached-query", "fa
             });
             yield* buildAppUnderTest({ layers: { terminalManager: manager } });
             const protocol = yield* Layer.build(wsRpcProtocolLayer(yield* getWsServerUrl("/ws")));
-            const client = yield* makeWsRpcClient.pipe(Effect.provideServices(protocol));
-            const run = Effect.runPromiseWith(yield* Effect.services());
+            const client = yield* makeWsRpcClient.pipe(Effect.provideContext(protocol));
+            const run = Effect.runPromiseWith(yield* Effect.context());
             const input = {
               threadId: "recovery-rpc",
               terminalId: "default",

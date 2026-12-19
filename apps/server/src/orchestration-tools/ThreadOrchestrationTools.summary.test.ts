@@ -17,7 +17,7 @@ import { decodeSetElevatorSummaryArguments } from "./threadSummaryTool.shared.ts
 
 const invocation = {
   invocationId: "summary-call",
-  sourceMessageId: MessageId.makeUnsafe("source"),
+  sourceMessageId: MessageId.make("source"),
 };
 
 it("accepts only summary arguments, never a cross-thread target", () => {
@@ -88,9 +88,9 @@ it("normalizes explicit summaries, replays the original frontier, rejects confli
       await runtime.runPromise(
         f.engine.dispatch({
           type: "thread.message.assistant.complete",
-          commandId: CommandId.makeUnsafe("later-message"),
+          commandId: CommandId.make("later-message"),
           threadId,
-          messageId: MessageId.makeUnsafe("later-message"),
+          messageId: MessageId.make("later-message"),
           text: "Later work",
           createdAt: initialTime,
         }),
@@ -120,7 +120,7 @@ it("normalizes explicit summaries, replays the original frontier, rejects confli
         runtime.runPromise(
           setElevatorSummaryViaOrchestration({
             orchestrationEngine: f.engine,
-            threadId: ThreadId.makeUnsafe("other"),
+            threadId: ThreadId.make("other"),
             summary: "No authority",
             ...invocation,
           }),

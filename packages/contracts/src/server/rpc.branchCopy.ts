@@ -1,4 +1,4 @@
-import * as Rpc from "effect/unstable/rpc/Rpc";
+import * as Rpc from "effect/rpc/Rpc";
 
 import { ORCHESTRATION_WS_METHODS } from "../constants/websocket.constant";
 import {

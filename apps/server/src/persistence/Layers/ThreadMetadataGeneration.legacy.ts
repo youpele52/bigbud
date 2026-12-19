@@ -3,7 +3,7 @@ import { OrchestrationThreadActivity } from "@bigbud/contracts/orchestration/orc
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { commandPayloadDigestMatches } from "../../orchestration/commandDigest.ts";
 import { textGenerationStatusPrefix } from "../../git/Layers/InternalTextGeneration.statusIdentity.ts";
@@ -91,7 +91,7 @@ function readEvidence(threadId: ThreadId, row: LegacyRow): LegacyMetadataEvidenc
     commandPayloadDigestMatches(
       {
         type: "thread.activity.append",
-        commandId: CommandId.makeUnsafe(row.commandId),
+        commandId: CommandId.make(row.commandId),
         threadId,
         createdAt: row.commandCreatedAt,
         activity: commandActivity!,
@@ -101,7 +101,7 @@ function readEvidence(threadId: ThreadId, row: LegacyRow): LegacyMetadataEvidenc
     commandPayloadDigestMatches(
       {
         type: "thread.activity.append",
-        commandId: CommandId.makeUnsafe(row.commandId),
+        commandId: CommandId.make(row.commandId),
         threadId,
         createdAt: row.commandCreatedAt,
         activity: canonical.value.activity,

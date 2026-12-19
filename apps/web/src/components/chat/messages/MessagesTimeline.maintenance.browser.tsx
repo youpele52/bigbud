@@ -8,7 +8,7 @@ import { createBaseTimelineProps } from "./MessagesTimeline.virtualization.test.
 it("shows the verified installer action but not private facts or mismatched summaries", async () => {
   const summary = maintenanceResultSummary("verified-resolved", "transaction.retried");
   const activity = {
-    id: EventId.makeUnsafe("maintenance-result:1"),
+    id: EventId.make("maintenance-result:1"),
     kind: "maintenance.result",
     tone: "info",
     summary,
@@ -29,12 +29,12 @@ it("shows the verified installer action but not private facts or mismatched summ
         activity,
         {
           ...activity,
-          id: EventId.makeUnsafe("maintenance-result:2"),
+          id: EventId.make("maintenance-result:2"),
           summary: "private diagnostic",
         },
         {
           ...activity,
-          id: EventId.makeUnsafe("maintenance-result:3"),
+          id: EventId.make("maintenance-result:3"),
           payload: { ...activity.payload, actionCode: "none" },
         },
       ]}

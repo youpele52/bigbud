@@ -16,8 +16,8 @@ import { createGreetingSelector } from "../../../utils/copy/greeting.logic";
 import { useStore } from "../../../stores/main/main.store";
 import { ChatGreetingHarness } from "./ChatGreeting.browser.harness";
 
-const first = ThreadId.makeUnsafe("greeting-first");
-const second = ThreadId.makeUnsafe("greeting-second");
+const first = ThreadId.make("greeting-first");
+const second = ThreadId.make("greeting-second");
 
 describe("greeting identity lifecycle", () => {
   const random = vi.fn(() => 0.5);

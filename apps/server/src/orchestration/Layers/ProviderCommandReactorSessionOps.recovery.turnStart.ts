@@ -83,7 +83,7 @@ export const withTurnStartRecovery = <A, E, R>(input: {
         commandId: serverCommandId("provider-session-recovery"),
         threadId,
         activity: {
-          id: EventId.makeUnsafe(crypto.randomUUID()),
+          id: EventId.make(crypto.randomUUID()),
           tone: outcome === "failed" ? "error" : "info",
           kind: PROVIDER_SESSION_RECOVERY_ACTIVITY_KIND,
           summary: RECOVERY_SUMMARIES[step][outcome],

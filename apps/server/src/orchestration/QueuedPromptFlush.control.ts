@@ -49,10 +49,10 @@ export function makeReservedQueuedPromptFlushCommand(input: {
     .digest("hex");
   return {
     type: "thread.queued-prompt.flush",
-    commandId: CommandId.makeUnsafe(`queue-flush:control-v2:${identity}`),
+    commandId: CommandId.make(`queue-flush:control-v2:${identity}`),
     threadId: thread.id,
     messageIds: operation.reservedPromptIds,
-    messageId: MessageId.makeUnsafe(`turn-control:${operation.operationId}`),
+    messageId: MessageId.make(`turn-control:${operation.operationId}`),
     promptVersions,
     acknowledged: true,
     ...(input.consumeOnly ? { consumeOnly: true } : {}),

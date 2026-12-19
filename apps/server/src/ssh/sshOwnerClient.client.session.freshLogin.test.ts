@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const snapshots = vi.hoisted(() => ({ fresh: vi.fn(), full: vi.fn() }));

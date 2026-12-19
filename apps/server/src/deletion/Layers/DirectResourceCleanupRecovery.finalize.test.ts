@@ -8,9 +8,9 @@ import { recoverPreparedCleanupFinalizes } from "./DirectResourceCleanupRecovery
 function candidate(operationId: string) {
   const command = {
     type: "thread.delete.finalize" as const,
-    commandId: CommandId.makeUnsafe(`finalize-${operationId}`),
-    threadId: ThreadId.makeUnsafe(`thread-${operationId}`),
-    threadIds: [ThreadId.makeUnsafe(`thread-${operationId}`)],
+    commandId: CommandId.make(`finalize-${operationId}`),
+    threadId: ThreadId.make(`thread-${operationId}`),
+    threadIds: [ThreadId.make(`thread-${operationId}`)],
     mode: "single" as const,
     createdAt: "2026-08-30T00:00:00.000Z",
   };

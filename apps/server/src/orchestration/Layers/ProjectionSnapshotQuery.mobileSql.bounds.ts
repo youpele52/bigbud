@@ -4,7 +4,7 @@ import {
   THREAD_DETAIL_TEXT_TRUNCATE_THRESHOLD,
 } from "@bigbud/contracts/orchestration/orchestration.detail.ts";
 import { Schema, Struct } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import {
   ProjectionThreadActivityDbRowSchema,

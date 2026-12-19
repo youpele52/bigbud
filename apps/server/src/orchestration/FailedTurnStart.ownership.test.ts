@@ -4,13 +4,13 @@ import { now, readModel, threadId } from "./deciderThreads.turn.queue.test.helpe
 import { apply, thread } from "./PendingTurnStart.test.helpers.ts";
 import { buildThreadReconciliationCommand } from "./Layers/ProviderRuntimeIngestion.reconcile.ts";
 
-const messageId = MessageId.makeUnsafe("same-message");
+const messageId = MessageId.make("same-message");
 const pendingTurnStart = { requestedAt: now, requestedSequence: 4, messageId };
 const failure = {
   type: "thread.turn.start.failed" as const,
   threadId,
   messageId,
-  commandId: CommandId.makeUnsafe("late-failure"),
+  commandId: CommandId.make("late-failure"),
   context: "provider-turn-start" as const,
   detail: "Did not start",
   createdAt: "2026-08-01T00:10:00.000Z",
@@ -24,7 +24,7 @@ describe("failed start ownership", () => {
       await apply(model, {
         type: "thread.message.submit",
         threadId,
-        commandId: CommandId.makeUnsafe("late-refusal"),
+        commandId: CommandId.make("late-refusal"),
         expectedStartSequence: 2,
         redeliverSentMessage: true,
         delivery: "queue",
@@ -36,12 +36,12 @@ describe("failed start ownership", () => {
 
   it("preserves the previous answer on an unbound start failure even when failure time differs", async () => {
     const previous = {
-      turnId: TurnId.makeUnsafe("previous"),
+      turnId: TurnId.make("previous"),
       state: "completed" as const,
       requestedAt: now,
       startedAt: now,
       completedAt: now,
-      assistantMessageId: MessageId.makeUnsafe("answer"),
+      assistantMessageId: MessageId.make("answer"),
     };
     const model = readModel({ pendingTurnStart, latestTurn: previous });
     const result = thread(await apply(model, { ...failure, expectedStartSequence: 4 }));
@@ -73,7 +73,7 @@ describe("failed start ownership", () => {
           createdAt: now,
           updatedAt: now,
           status: "running",
-          activeTurnId: TurnId.makeUnsafe("old"),
+          activeTurnId: TurnId.make("old"),
           sessionEpoch: 1,
         },
       });

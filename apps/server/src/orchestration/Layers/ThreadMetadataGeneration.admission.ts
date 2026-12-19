@@ -1,7 +1,7 @@
 import { CommandId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { TextGenerationError } from "@bigbud/contracts/workspace/git.errors.ts";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { makeWorktreeReservations } from "../../git/Layers/WorktreeReservations.ts";
 import { toPersistenceSqlError } from "../../persistence/Errors.ts";
@@ -107,7 +107,7 @@ export const makeMetadataDispatchAdmission = Effect.fn("makeMetadataDispatchAdmi
                 .assertAllows(
                   {
                     type: "thread.meta.update",
-                    commandId: CommandId.makeUnsafe(
+                    commandId: CommandId.make(
                       `server:metadata-admission:${metadataFingerprint([context.threadId, context.operation])}`,
                     ),
                     threadId: context.threadId,

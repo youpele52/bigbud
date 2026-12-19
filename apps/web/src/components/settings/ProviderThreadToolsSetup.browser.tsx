@@ -122,7 +122,7 @@ it("times out a stalled status request, retains the last result, and fences late
 it("infers Location without a chat-directory input, exposes config placement only, and opening settings writes nothing", async () => {
   mocks.get.mockResolvedValue(result);
   const change = vi.fn(async () => {});
-  const threadId = ThreadId.makeUnsafe("context-thread");
+  const threadId = ThreadId.make("context-thread");
   const screen = await render(
     <ProviderThreadToolsSetup consented enabled threadId={threadId} onConfigRootChange={change} />,
   );

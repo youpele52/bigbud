@@ -14,9 +14,9 @@ import {
   turnStartEvent,
 } from "./ThreadCoordinationConfirmation.test.helpers.ts";
 
-const caller = ThreadId.makeUnsafe("caller-a1");
+const caller = ThreadId.make("caller-a1");
 const target = "target-b1";
-const project = { id: ProjectId.makeUnsafe("project-b"), title: "Billing", targetIsRemote: false };
+const project = { id: ProjectId.make("project-b"), title: "Billing", targetIsRemote: false };
 
 const gate = (coordination: ThreadCoordinationDeps, referenced = target) =>
   Effect.runPromise(

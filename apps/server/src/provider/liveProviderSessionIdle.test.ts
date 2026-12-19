@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { isLiveProviderSessionIdle } from "./liveProviderSessionIdle.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-idle");
+const THREAD_ID = ThreadId.make("thread-idle");
 
 function session(overrides: Partial<ProviderSession> = {}): ProviderSession {
   return {
@@ -26,8 +26,6 @@ describe("isLiveProviderSessionIdle", () => {
     expect(isLiveProviderSessionIdle(undefined)).toBe(false);
     expect(isLiveProviderSessionIdle(session({ status: "running" }))).toBe(false);
     expect(isLiveProviderSessionIdle(session({ status: "connecting" }))).toBe(false);
-    expect(isLiveProviderSessionIdle(session({ activeTurnId: TurnId.makeUnsafe("turn-1") }))).toBe(
-      false,
-    );
+    expect(isLiveProviderSessionIdle(session({ activeTurnId: TurnId.make("turn-1") }))).toBe(false);
   });
 });

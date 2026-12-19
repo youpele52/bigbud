@@ -375,7 +375,7 @@ export async function startSession(
       }
     } else {
       ops.emitEvent({
-        id: EventId.makeUnsafe(randomUUID()),
+        id: EventId.make(randomUUID()),
         kind: "error",
         provider: "codex",
         threadId,

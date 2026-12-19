@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 // Disposable, event-derived projection metadata. Captured/restored with projection_threads.
 // Runtime policy/completion/receipt state remains outside projection baseline ownership.

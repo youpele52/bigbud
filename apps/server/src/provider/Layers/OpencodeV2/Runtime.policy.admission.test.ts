@@ -30,11 +30,11 @@ it(`SQLite local supervised admission cannot become Auto edits on settings-drive
       pollIntervalMs: 100000,
     };
     const runtime = new OpencodeV2Runtime(options);
-    const threadId = ThreadId.makeUnsafe("policy-owner-false"),
+    const threadId = ThreadId.make("policy-owner-false"),
       input = {
         threadId,
         modelSelection,
-        requestMessageId: MessageId.makeUnsafe("policy-message-false"),
+        requestMessageId: MessageId.make("policy-message-false"),
         input: "same exact action",
       };
     const start = (runtimeMode: "approval-required" | "auto-accept-edits") =>
@@ -75,7 +75,7 @@ it(`SQLite local supervised admission cannot become Auto edits on settings-drive
       const identity = {
         namespace: "foreground" as const,
         ownerThreadId: threadId,
-        requestMessageId: MessageId.makeUnsafe("legacy-policy-false"),
+        requestMessageId: MessageId.make("legacy-policy-false"),
       };
       const legacy = createHash("sha256")
         .update(
@@ -114,7 +114,7 @@ it("SQLite learning terminal replay uses the disabled effective policy; native-r
   await withV2RuntimeFixture(async ({ runtime, directory, http }) => {
     const review = makeV2LearningReview(runtime);
     const request = {
-      ownerThreadId: ThreadId.makeUnsafe("learning-policy-owner"),
+      ownerThreadId: ThreadId.make("learning-policy-owner"),
       jobId: "current-policy",
       cwd: directory,
       input: "same review",

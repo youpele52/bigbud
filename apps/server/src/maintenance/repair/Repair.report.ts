@@ -1,7 +1,7 @@
 import { maintenanceResultSummary as reportSummary } from "@bigbud/shared/maintenance.result";
 import { EventId } from "@bigbud/contracts/core/baseSchemas";
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { getOrchestrationThread } from "../../orchestration/Services/OrchestrationEngine.ts";
 import type { OrchestrationEngineShape } from "../../orchestration/Services/OrchestrationEngine.ts";
@@ -186,7 +186,7 @@ export const dispatchMaintenanceReportIntent = Effect.fn("dispatchMaintenanceRep
     return {
       delivered: true,
       outcome: intent.outcome,
-      eventId: EventId.makeUnsafe(event.eventId),
+      eventId: EventId.make(event.eventId),
     } as const;
   },
 );

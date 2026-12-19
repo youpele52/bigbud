@@ -23,8 +23,8 @@ describe("ProviderRuntimeIngestion pending interaction gate", () => {
     const harness = await createHarness();
     const threadId = asThreadId("thread-1");
     const createdAt = new Date().toISOString();
-    const messageId = MessageId.makeUnsafe("held-original");
-    const requestId = ApprovalRequestId.makeUnsafe("original-approval");
+    const messageId = MessageId.make("held-original");
+    const requestId = ApprovalRequestId.make("original-approval");
     const generation = "original-generation";
     const gate = {
       provider: "codex" as const,
@@ -36,7 +36,7 @@ describe("ProviderRuntimeIngestion pending interaction gate", () => {
       Effect.runPromise(harness.engine.dispatch(command));
     await dispatch({
       type: "thread.turn.start",
-      commandId: CommandId.makeUnsafe("original-start"),
+      commandId: CommandId.make("original-start"),
       threadId,
       message: { messageId, role: "user", text: "Held original", attachments: [] },
       interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -45,7 +45,7 @@ describe("ProviderRuntimeIngestion pending interaction gate", () => {
     });
     await dispatch({
       type: "thread.message.submit",
-      commandId: CommandId.makeUnsafe("park-original"),
+      commandId: CommandId.make("park-original"),
       threadId,
       message: { messageId, text: "Held original" },
       redeliverSentMessage: true,
@@ -55,7 +55,7 @@ describe("ProviderRuntimeIngestion pending interaction gate", () => {
     });
     await dispatch({
       type: "thread.session.set",
-      commandId: CommandId.makeUnsafe("replacement-session"),
+      commandId: CommandId.make("replacement-session"),
       threadId,
       advanceSessionEpoch: true,
       session: {

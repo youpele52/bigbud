@@ -1,6 +1,6 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { type EventId, TurnId } from "@bigbud/contracts";
-import { Effect, Random } from "effect";
+import { Effect } from "effect";
 
 import {
   asCanonicalTurnId,
@@ -28,6 +28,7 @@ import { taskCreateResultId } from "./Adapter.tasks.reducer.parse.ts";
 import type { TurnHandlers } from "./Adapter.stream.turn.ts";
 import { normalizeClaudeTokenUsage, claudeCanonicalUsage } from "./Adapter.usage.ts";
 import { makeTokenUsageAccounting } from "../ProviderUsageAccounting.ts";
+import { nextUUIDv4 } from "@bigbud/shared/Uuid";
 
 interface MessageSpecificHandlerDeps {
   readonly makeEventStamp: () => Effect.Effect<{
@@ -213,7 +214,7 @@ export const makeMessageSpecificHandlers = (deps: MessageSpecificHandlerDeps) =>
           provider: PROVIDER,
           createdAt: stamp.createdAt,
           threadId: context.session.threadId,
-          ...(task?.turnId ? { turnId: TurnId.makeUnsafe(task.turnId) } : {}),
+          ...(task?.turnId ? { turnId: TurnId.make(task.turnId) } : {}),
           payload: {
             toolUseId,
             ...(message.subagent_type ? { toolName: message.subagent_type } : {}),
@@ -229,7 +230,7 @@ export const makeMessageSpecificHandlers = (deps: MessageSpecificHandlerDeps) =>
     }
 
     if (!context.turnState) {
-      const turnId = TurnId.makeUnsafe(yield* Random.nextUUIDv4);
+      const turnId = TurnId.make(yield* nextUUIDv4);
       const startedAt = yield* nowIso;
       context.turnState = {
         turnId,

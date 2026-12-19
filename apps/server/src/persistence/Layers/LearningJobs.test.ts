@@ -1,7 +1,7 @@
 import { ThreadId, TurnId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { LearningJobRepository } from "../Services/LearningJobs.ts";
 import { LearningJobRepositoryLive } from "./LearningJobs.ts";
@@ -17,12 +17,12 @@ it.layer(layer)("LearningJobRepository", (it) => {
       const sql = yield* SqlClient.SqlClient;
       yield* insertProjectionThreadParent({
         sql,
-        threadId: ThreadId.makeUnsafe("thread-learning"),
+        threadId: ThreadId.make("thread-learning"),
       });
       const job = {
         jobId: "learning:thread:turn",
-        threadId: ThreadId.makeUnsafe("thread-learning"),
-        turnId: TurnId.makeUnsafe("turn-learning"),
+        threadId: ThreadId.make("thread-learning"),
+        turnId: TurnId.make("turn-learning"),
         provider: "codex" as const,
         model: "gpt-5",
         modelSelection: { provider: "codex" as const, model: "gpt-5" },
@@ -53,7 +53,7 @@ it.layer(layer)("LearningJobRepository", (it) => {
         yield* repository.createIfAbsent({
           ...job,
           jobId: "learning:thread:turn-next",
-          turnId: TurnId.makeUnsafe("turn-learning-next"),
+          turnId: TurnId.make("turn-learning-next"),
           memoryUserMessageCount: 30,
         }),
       );
@@ -71,7 +71,7 @@ it.layer(layer)("LearningJobRepository", (it) => {
       const now = "2026-07-11T10:00:00.000Z";
       yield* insertProjectionThreadParent({
         sql,
-        threadId: ThreadId.makeUnsafe("thread-learning-legacy"),
+        threadId: ThreadId.make("thread-learning-legacy"),
       });
       yield* sql`
         INSERT INTO learning_jobs (
@@ -97,13 +97,13 @@ it.layer(layer)("LearningJobRepository", (it) => {
   it.effect("ignores skill-only jobs when reading the latest memory review count", () =>
     Effect.gen(function* () {
       const repository = yield* LearningJobRepository;
-      const threadId = ThreadId.makeUnsafe("thread-skill-only");
+      const threadId = ThreadId.make("thread-skill-only");
       const sql = yield* SqlClient.SqlClient;
       yield* insertProjectionThreadParent({ sql, threadId });
       const job = {
         jobId: "learning:thread:turn-skill",
         threadId,
-        turnId: TurnId.makeUnsafe("turn-skill"),
+        turnId: TurnId.make("turn-skill"),
         provider: "codex" as const,
         model: "gpt-5",
         modelSelection: { provider: "codex" as const, model: "gpt-5" },

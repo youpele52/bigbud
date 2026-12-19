@@ -102,7 +102,7 @@ export function makeDispatchBootstrapThreadCommand(
     >,
   ): Effect.Effect<{ readonly sequence: number }, OrchestrationDispatchCommandError> {
     return Effect.gen(function* () {
-      const services = yield* Effect.services();
+      const services = yield* Effect.context();
       const runFork = Effect.runForkWith(services);
       const bootstrap = command.bootstrap;
       const { bootstrap: _bootstrap, ...finalTurnStartCommand } = command;

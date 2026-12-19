@@ -1,7 +1,7 @@
 import { MessageId, ProjectId, ThreadId, TurnId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ThreadDelegationRepository } from "../Services/ThreadDelegations.ts";
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
@@ -14,17 +14,17 @@ const layer = it.layer(
 
 const reservation = {
   delegationId: "delegation-1",
-  callerThreadId: ThreadId.makeUnsafe("caller-thread-1"),
-  sourceMessageId: MessageId.makeUnsafe("message-1"),
+  callerThreadId: ThreadId.make("caller-thread-1"),
+  sourceMessageId: MessageId.make("message-1"),
   invocationId: "invocation-1",
   parentDelegationId: null,
   rootDelegationId: "delegation-1",
   depth: 0,
   targetKind: "project",
-  targetProjectId: ProjectId.makeUnsafe("target-project-1"),
+  targetProjectId: ProjectId.make("target-project-1"),
   targetCanonicalWorkspace: "/workspace/target",
-  childThreadId: ThreadId.makeUnsafe("child-thread-1"),
-  childTurnId: TurnId.makeUnsafe("child-turn-1"),
+  childThreadId: ThreadId.make("child-thread-1"),
+  childTurnId: TurnId.make("child-turn-1"),
   createdProjectId: null,
   createdAt: "2026-07-29T00:00:00.000Z",
   updatedAt: "2026-07-29T00:00:00.000Z",
@@ -43,7 +43,7 @@ layer("ThreadDelegationRepository", (it) => {
       const existing = yield* repository.reserve({
         ...reservation,
         delegationId: "delegation-ignored",
-        childThreadId: ThreadId.makeUnsafe("child-thread-ignored"),
+        childThreadId: ThreadId.make("child-thread-ignored"),
       });
       assert.equal(created.state, "reserved");
       assert.equal(existing.delegationId, reservation.delegationId);
@@ -84,10 +84,10 @@ layer("ThreadDelegationRepository", (it) => {
       const sql = yield* SqlClient.SqlClient;
       const input = {
         ...reservation,
-        callerThreadId: ThreadId.makeUnsafe("competing-caller"),
+        callerThreadId: ThreadId.make("competing-caller"),
         delegationId: "competing-delegation",
         rootDelegationId: "competing-delegation",
-        childThreadId: ThreadId.makeUnsafe("competing-child"),
+        childThreadId: ThreadId.make("competing-child"),
       };
       yield* insertProjectionThreadParent({ sql, threadId: input.callerThreadId });
       yield* repository.reserve(input);

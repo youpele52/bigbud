@@ -1,6 +1,6 @@
 import { ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 /** Called only after canonical purge proof. Never infer ownership of orphan claims. */
 export function makeDeleteProvenReceipts(sql: SqlClient.SqlClient) {

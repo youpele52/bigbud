@@ -14,7 +14,7 @@ import type { ProviderServiceShape } from "../../provider/Services/ProviderServi
 import type { SessionOpServices } from "./ProviderCommandReactorSessionOps.types.ts";
 
 export const createdAt = "2026-09-11T00:00:00.000Z";
-export const threadId = ThreadId.makeUnsafe("captured-settings-thread");
+export const threadId = ThreadId.make("captured-settings-thread");
 
 export function makeSettingsHarness(provider: ProviderKind = "codex") {
   let thread = Schema.decodeUnknownSync(OrchestrationThread)({
@@ -57,7 +57,7 @@ export function makeSettingsHarness(provider: ProviderKind = "codex") {
   const startSession = vi.fn(start);
   const startSessionFresh = vi.fn(start);
   const sendTurn = vi.fn<ProviderServiceShape["sendTurn"]>(() =>
-    Effect.succeed({ threadId, turnId: TurnId.makeUnsafe("captured-turn") }),
+    Effect.succeed({ threadId, turnId: TurnId.make("captured-turn") }),
   );
   const stopSession = vi.fn<ProviderServiceShape["stopSession"]>(() =>
     Effect.sync(() => {

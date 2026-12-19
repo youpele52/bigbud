@@ -126,7 +126,7 @@ describe("codexThreadDynamicTools", () => {
       listThreads: (input) => {
         calls.push({ kind: "list_threads", ...input });
         return Effect.succeed({
-          projectId: ProjectId.makeUnsafe("project-1"),
+          projectId: ProjectId.make("project-1"),
           projectTitle: "Project one",
           status: input.status ?? "active",
           limit: 50,
@@ -164,8 +164,8 @@ describe("codexThreadDynamicTools", () => {
         return Effect.succeed({
           accepted: true as const,
           replayed: false as const,
-          childThreadId: ThreadId.makeUnsafe("child"),
-          childTurnId: TurnId.makeUnsafe("child-turn"),
+          childThreadId: ThreadId.make("child"),
+          childTurnId: TurnId.make("child-turn"),
           createSequence: 1,
           turnSequence: 2,
           watchForCompletion: input.watchForCompletion,
@@ -181,7 +181,7 @@ describe("codexThreadDynamicTools", () => {
     setThreadOrchestrationToolDispatcher(dispatcher);
 
     try {
-      const threadId = ThreadId.makeUnsafe("thread-codex-dynamic");
+      const threadId = ThreadId.make("thread-codex-dynamic");
       const handler = createCodexThreadOrchestrationDynamicToolHandler(threadId);
       const resources = await handler({
         namespace: "bigbud_orchestration",
@@ -280,7 +280,7 @@ describe("codexThreadDynamicTools", () => {
         {
           kind: "create_thread",
           callerThreadId: threadId,
-          sourceMessageId: MessageId.makeUnsafe("source-message"),
+          sourceMessageId: MessageId.make("source-message"),
           invocationId: "17",
           title: "Side chat",
           task: "Investigate this",
@@ -291,17 +291,17 @@ describe("codexThreadDynamicTools", () => {
           threadId,
           title: "Renamed",
           invocationId: "18",
-          sourceMessageId: MessageId.makeUnsafe("source-message"),
+          sourceMessageId: MessageId.make("source-message"),
         },
         {
           kind: "status",
           callerThreadId: threadId,
-          threadId: ThreadId.makeUnsafe("thread-other"),
+          threadId: ThreadId.make("thread-other"),
         },
         {
           kind: "send_message",
           callerThreadId: threadId,
-          threadId: ThreadId.makeUnsafe("thread-other"),
+          threadId: ThreadId.make("thread-other"),
           message: "Follow up",
           delivery: "queue",
           invocationId: "20",
@@ -313,7 +313,7 @@ describe("codexThreadDynamicTools", () => {
         {
           kind: "list_threads",
           callerThreadId: threadId,
-          projectId: ProjectId.makeUnsafe("project-other"),
+          projectId: ProjectId.make("project-other"),
           // An unrecognized status filter degrades to the default.
           status: "active",
           limit: 5,
@@ -322,7 +322,7 @@ describe("codexThreadDynamicTools", () => {
         {
           kind: "set_pinned",
           callerThreadId: threadId,
-          threadId: ThreadId.makeUnsafe("thread-pinned"),
+          threadId: ThreadId.make("thread-pinned"),
           pinned: true,
         },
         {

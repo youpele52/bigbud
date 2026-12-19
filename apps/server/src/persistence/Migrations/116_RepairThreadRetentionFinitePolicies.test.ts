@@ -2,7 +2,7 @@ import { describe } from "vitest";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as NodeSqliteClient from "../NodeSqliteClient.ts";
 import Migration116 from "./116_RepairThreadRetentionFinitePolicies.ts";

@@ -2,7 +2,7 @@ import { CommandId, EventId, ProjectId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Cause, Deferred, Effect, Fiber, Option } from "effect";
 import { TestClock } from "effect/testing";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { OrchestrationEventStore } from "../../persistence/Services/OrchestrationEventStore.ts";
 import { OrchestrationProjectionPipeline } from "../Services/ProjectionPipeline.ts";
@@ -20,14 +20,14 @@ import { BaseTestLayer } from "./ProjectionPipeline.test.helpers.ts";
 const appendProject = Effect.fn("appendCooldownProject")(function* (name: string) {
   const eventStore = yield* OrchestrationEventStore;
   const now = "2026-08-03T00:00:00.000Z";
-  const projectId = ProjectId.makeUnsafe(`cooldown-project-${name}`);
+  const projectId = ProjectId.make(`cooldown-project-${name}`);
   yield* eventStore.append({
     type: "project.created",
-    eventId: EventId.makeUnsafe(`cooldown-event-${name}`),
+    eventId: EventId.make(`cooldown-event-${name}`),
     aggregateKind: "project",
     aggregateId: projectId,
     occurredAt: now,
-    commandId: CommandId.makeUnsafe(`cooldown-command-${name}`),
+    commandId: CommandId.make(`cooldown-command-${name}`),
     causationEventId: null,
     correlationId: null,
     metadata: {},

@@ -7,12 +7,12 @@ import { TrimmedString } from "./baseSchemas";
 const MuseBinaryPath = TrimmedString.pipe(
   Schema.decodeTo(
     Schema.String,
-    SchemaTransformation.transformOrFail({
+    SchemaTransformation.transformEffect({
       decode: (value) => Effect.succeed(value || "muse"),
       encode: (value) => Effect.succeed(value),
     }),
   ),
-  Schema.withDecodingDefault(() => "muse"),
+  Schema.withDecodingDefault(Effect.sync(() => "muse")),
 );
 
 /**
@@ -21,7 +21,7 @@ const MuseBinaryPath = TrimmedString.pipe(
  * `muse` terminal flow and native settings remain authoritative.
  */
 export const MuseSettings = Schema.Struct({
-  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => false))),
   binaryPath: MuseBinaryPath,
 });
 export type MuseSettings = typeof MuseSettings.Type;

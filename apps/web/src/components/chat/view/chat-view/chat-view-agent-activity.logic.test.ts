@@ -8,7 +8,7 @@ import {
 
 function child(activityFresh: boolean): OrchestrationTask {
   return {
-    id: RuntimeTaskId.makeUnsafe("child"),
+    id: RuntimeTaskId.make("child"),
     kind: "providerSubagent",
     activityFresh,
     status: "inProgress",

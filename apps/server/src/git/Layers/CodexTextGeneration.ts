@@ -1,5 +1,5 @@
 import { Effect, FileSystem, Layer, Path } from "effect";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 import { TextGenerationError } from "@bigbud/contracts";
 import { sanitizeBranchFragment, sanitizeFeatureBranchName } from "@bigbud/shared/git";
 

@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import type { OrchestrationCommand, OrchestrationReadModel } from "@bigbud/contracts";
 import type { ProjectId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { afterEach, describe, expect, it } from "vitest";

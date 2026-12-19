@@ -10,8 +10,8 @@ import {
 } from "./ThreadOrchestrationToolDispatcher.ts";
 import { SET_ELEVATOR_SUMMARY_TOOL_PARAMETERS } from "./threadSummaryTool.shared.ts";
 
-const caller = ThreadId.makeUnsafe("summary-caller");
-const source = MessageId.makeUnsafe("summary-source");
+const caller = ThreadId.make("summary-caller");
+const source = MessageId.make("summary-source");
 const invalid = [
   { summary: "own", threadId: "foreign" },
   { summary: "own", targetThreadId: "foreign" },

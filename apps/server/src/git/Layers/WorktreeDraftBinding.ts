@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import type { WorktreeBinding } from "@bigbud/contracts/workspace/worktreeBinding.ts";
 import { captureWorktreePathIdentity } from "../../retention/worktreeRuntimeLease.ts";
 import { recordedWorktreePathsOverlap } from "../../deletion/Layers/ThreadDeletion.worktreePaths.ts";

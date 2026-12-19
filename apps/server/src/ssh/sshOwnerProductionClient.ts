@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import type { OpencodeV2ServiceBinding } from "./sshOwnerRemotePath.ts";
 import type { SshOwnerOpencodeV2ServiceRefusal } from "./sshOwnerProviderServices.ts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import type { SshOwnerClientOwner } from "./sshOwnerClient.client.session.types.ts";
 import type { SshOwnerArtifact } from "./sshOwnerProductionArtifact.ts";

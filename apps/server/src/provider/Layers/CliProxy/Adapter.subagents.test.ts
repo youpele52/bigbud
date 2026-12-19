@@ -13,7 +13,7 @@ import { CLAUDE_HARNESS_CAPABILITIES } from "../Claude/Adapter.types.ts";
 import { FakeClaudeQuery } from "../Claude/Adapter.test.helpers.query.ts";
 import { makeCliProxyAdapterLive } from "./Adapter.ts";
 
-const threadId = ThreadId.makeUnsafe("proxy-child-owner");
+const threadId = ThreadId.make("proxy-child-owner");
 
 function harness(failStart = false) {
   const query = new FakeClaudeQuery();
@@ -142,7 +142,7 @@ describe("CLIProxy shared Claude providerSubagent lifecycle", () => {
       assert.isDefined(request.requestId);
       yield* adapter.respondToRequest(
         threadId,
-        ApprovalRequestId.makeUnsafe(String(request.requestId)),
+        ApprovalRequestId.make(String(request.requestId)),
         "decline",
       );
       const decision = yield* Fiber.join(result);

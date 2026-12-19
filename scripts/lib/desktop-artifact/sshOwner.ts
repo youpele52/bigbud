@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import { Effect, FileSystem, Path } from "effect";
-import { ChildProcess } from "effect/unstable/process";
+import { ChildProcess } from "effect/process";
 
 import { nativeReleaseBuildPlan } from "../native-release-build.ts";
 import {

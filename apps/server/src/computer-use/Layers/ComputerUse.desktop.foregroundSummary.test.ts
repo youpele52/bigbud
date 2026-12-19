@@ -7,7 +7,7 @@ import type { CuaDriverShape } from "../Services/CuaDriver.ts";
 import { summarizeVisibleDesktop } from "./ComputerUse.desktop.foregroundSummary.ts";
 import { executeForegroundDesktopComputerUse } from "./ComputerUse.desktop.testHelpers.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-44444444-4444-4444-8444-444444444444");
+const THREAD_ID = ThreadId.make("thread-44444444-4444-4444-8444-444444444444");
 
 function window(id: number, pid: number, app: string, title: string, extra = {}) {
   return {

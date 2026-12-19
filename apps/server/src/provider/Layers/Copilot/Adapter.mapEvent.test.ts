@@ -7,9 +7,9 @@ import { BIGBUD_PLAN_TRACKING_TOOL_NAME } from "../../../orchestration-tools/thr
 import { mapEvent, type MapEventDeps } from "./Adapter.mapEvent.ts";
 import type { ActiveCopilotSession } from "./Adapter.types.ts";
 
-const eventId = (value: string) => EventId.makeUnsafe(value);
-const threadId = (value: string) => ThreadId.makeUnsafe(value);
-const turnId = (value: string) => TurnId.makeUnsafe(value);
+const eventId = (value: string) => EventId.make(value);
+const threadId = (value: string) => ThreadId.make(value);
+const turnId = (value: string) => TurnId.make(value);
 
 function makeDeps(): MapEventDeps {
   return {

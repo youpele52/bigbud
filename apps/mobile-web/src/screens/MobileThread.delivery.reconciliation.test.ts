@@ -9,8 +9,8 @@ describe("receipt reconciliation ownership during effect replay", () => {
   it("rechecks an interrupted read on the recreated owner and ignores its late old outcome", async () => {
     const command = {
       type: "thread.turn.interrupt" as const,
-      commandId: CommandId.makeUnsafe("original-receipt-command"),
-      threadId: ThreadId.makeUnsafe("receipt-thread"),
+      commandId: CommandId.make("original-receipt-command"),
+      threadId: ThreadId.make("receipt-thread"),
       createdAt: "2026-11-16T00:00:00.000Z",
     };
     const original = createMobileDeliveryOwner({

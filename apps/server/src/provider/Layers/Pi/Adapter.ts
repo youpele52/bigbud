@@ -7,7 +7,7 @@
  * @module PiAdapterLive
  */
 import { EventId, ThreadId, TurnId, type ProviderRuntimeEvent } from "@bigbud/contracts";
-import { Effect, Layer, Queue, Random, Stream } from "effect";
+import { Effect, Layer, Queue, Stream } from "effect";
 
 import { ServerConfig } from "../../../startup/config.ts";
 import { ServerSettingsService } from "../../../ws/serverSettings.ts";
@@ -26,12 +26,13 @@ import { eventBase } from "./Adapter.utils.ts";
 
 import { PROVIDER_SUBAGENT_CAPABILITIES } from "../../providerSubagents.capabilities.ts";
 import { makeProviderAdapterEventQueue } from "../../providerEventQueueBounds.ts";
+import { nextUUIDv4 } from "@bigbud/shared/Uuid";
 export type { PiAdapterLiveOptions } from "./Adapter.types.ts";
 
 export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options?: PiAdapterLiveOptions) {
   const serverConfig = yield* ServerConfig;
   const serverSettings = yield* ServerSettingsService;
-  const services = yield* Effect.services<never>();
+  const services = yield* Effect.context<never>();
   const runPromise = Effect.runPromiseWith(services);
 
   const nativeEventLogger =
@@ -44,7 +45,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options?: PiA
 
   const sessions = new Map<ThreadId, ActivePiSession>();
   const runtimeEventQueue = yield* makeProviderAdapterEventQueue<ProviderRuntimeEvent>();
-  const nextEventId = Effect.map(Random.nextUUIDv4, (id) => EventId.makeUnsafe(id));
+  const nextEventId = Effect.map(nextUUIDv4, (id) => EventId.make(id));
 
   const makeEventStamp = () =>
     Effect.all({

@@ -9,7 +9,7 @@ import { useTerminalCloseConfirmationStore } from "../../stores/terminal/termina
 import { useTerminalLivenessStore } from "../../stores/terminal/terminalLiveness.store";
 import { closeAllProjectTerminals } from "./SidebarProjectTerminals.actions";
 
-const thread = ThreadId.makeUnsafe("thread-1");
+const thread = ThreadId.make("thread-1");
 const targets = [
   { threadId: thread, terminalId: "a" },
   { threadId: thread, terminalId: "b" },

@@ -45,8 +45,8 @@ describe("production metadata composition", () => {
       const runtime = createRuntime(dbPath);
       try {
         const engine = await engineFor(runtime);
-        const threadId = ThreadId.makeUnsafe(`production-${operation}`);
-        for (const command of createCommands(ProjectId.makeUnsafe("production"), [threadId])) {
+        const threadId = ThreadId.make(`production-${operation}`);
+        for (const command of createCommands(ProjectId.make("production"), [threadId])) {
           await runtime.runPromise(
             engine.dispatch(
               command.type === "thread.create"
@@ -60,10 +60,10 @@ describe("production metadata composition", () => {
         await runtime.runPromise(
           engine.dispatch({
             type: "thread.turn.start",
-            commandId: CommandId.makeUnsafe("first-user"),
+            commandId: CommandId.make("first-user"),
             threadId,
             message: {
-              messageId: MessageId.makeUnsafe("first-user"),
+              messageId: MessageId.make("first-user"),
               role: "user",
               text: "Repair durable metadata recovery",
               attachments: [],
@@ -77,9 +77,9 @@ describe("production metadata composition", () => {
           await runtime.runPromise(
             engine.dispatch({
               type: "thread.message.assistant.complete",
-              commandId: CommandId.makeUnsafe(`assistant-${index}`),
+              commandId: CommandId.make(`assistant-${index}`),
               threadId,
-              messageId: MessageId.makeUnsafe(`assistant-${index}`),
+              messageId: MessageId.make(`assistant-${index}`),
               text: `Progress ${index}`,
               createdAt: new Date().toISOString(),
             }),
@@ -88,11 +88,11 @@ describe("production metadata composition", () => {
         await runtime.runPromise(
           engine.dispatch({
             type: "thread.activity.append",
-            commandId: CommandId.makeUnsafe("verified-model"),
+            commandId: CommandId.make("verified-model"),
             threadId,
             createdAt: new Date().toISOString(),
             activity: {
-              id: EventId.makeUnsafe("verified-model"),
+              id: EventId.make("verified-model"),
               kind: "text-generation.model-succeeded",
               tone: "info",
               turnId: null,
@@ -135,7 +135,7 @@ describe("production metadata composition", () => {
                   yield* engine
                     .dispatch({
                       type: "thread.meta.update",
-                      commandId: CommandId.makeUnsafe("concurrent-metadata-edit"),
+                      commandId: CommandId.make("concurrent-metadata-edit"),
                       threadId,
                       ...(operation === "title"
                         ? { title: "Keep the concurrent edit" }

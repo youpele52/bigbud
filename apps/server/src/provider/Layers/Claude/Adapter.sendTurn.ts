@@ -1,6 +1,6 @@
 import { type ProviderSendTurnInput, type ThreadId, TurnId } from "@bigbud/contracts";
 import { resolveApiModelId } from "@bigbud/shared/model";
-import { Deferred, Effect, Queue, Random } from "effect";
+import { Deferred, Effect, Queue } from "effect";
 
 import { canReadManagedProviderPaths } from "../../../attachments/providerAttachments.managed.ts";
 import {
@@ -18,6 +18,7 @@ import { isLiveClaudeSession } from "./Adapter.sessionLookup.ts";
 import type { StreamHandlers } from "./Adapter.stream.ts";
 import { PROVIDER, type ClaudeSessionContext } from "./Adapter.types.ts";
 import { toRequestError } from "./Adapter.utils.ts";
+import { nextUUIDv4 } from "@bigbud/shared/Uuid";
 
 interface SendTurnDeps {
   readonly sessions: ReadonlyMap<ThreadId, ClaudeSessionContext>;
@@ -147,7 +148,7 @@ export function makeClaudeSendTurn(deps: SendTurnDeps): ClaudeAdapterShape["send
           if (context.turnState?.synthetic) yield* deps.completeTurn(context, "completed");
 
           const model = yield* configureTurn(context, input, checkAdmission);
-          const turnId = TurnId.makeUnsafe(yield* Random.nextUUIDv4);
+          const turnId = TurnId.make(yield* nextUUIDv4);
           const stamp = yield* deps.events.makeEventStamp();
           const stale = checkAdmission();
           if (stale) return yield* stale;

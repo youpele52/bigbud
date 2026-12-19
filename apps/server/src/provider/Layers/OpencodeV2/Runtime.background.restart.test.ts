@@ -141,7 +141,7 @@ it.each(["queued", "delivered"] as const)(
         const next = {
           threadId,
           modelSelection,
-          requestMessageId: MessageId.makeUnsafe("post-crash-next"),
+          requestMessageId: MessageId.make("post-crash-next"),
           input: "next",
         };
         await expect(restarted.send(next)).rejects.toThrow();

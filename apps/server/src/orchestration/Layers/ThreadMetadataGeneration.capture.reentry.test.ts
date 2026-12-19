@@ -26,15 +26,15 @@ describe("durable metadata capture reentry", () => {
             change === "workspace"
               ? f.engine.dispatch({
                   type: "thread.meta.update",
-                  commandId: CommandId.makeUnsafe(`reentry-workspace-${index}`),
+                  commandId: CommandId.make(`reentry-workspace-${index}`),
                   threadId: captureThreadId,
                   branch: `workspace-${value}`,
                 })
               : f.engine.dispatch({
                   type: "thread.message.assistant.replace",
-                  commandId: CommandId.makeUnsafe(`reentry-source-${index}`),
+                  commandId: CommandId.make(`reentry-source-${index}`),
                   threadId: captureThreadId,
-                  messageId: MessageId.makeUnsafe("assistant-0"),
+                  messageId: MessageId.make("assistant-0"),
                   text: `Source ${value}`,
                   createdAt: f.now(),
                 });
@@ -95,7 +95,7 @@ describe("durable metadata capture reentry", () => {
         yield* f.service.step(middle.jobId);
         yield* f.engine.dispatch({
           type: "thread.meta.update",
-          commandId: CommandId.makeUnsafe("return-original-workspace"),
+          commandId: CommandId.make("return-original-workspace"),
           threadId: captureThreadId,
           branch: null,
         });

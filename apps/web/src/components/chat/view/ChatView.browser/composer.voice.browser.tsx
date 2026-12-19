@@ -21,7 +21,7 @@ it.each(["main", "compact-chat"] as const)(
     const mounted = await ctx.mountChatView({
       viewport: DEFAULT_VIEWPORT,
       snapshot: createSnapshotForTargetUser({
-        targetMessageId: MessageId.makeUnsafe("voice-target"),
+        targetMessageId: MessageId.make("voice-target"),
         targetText: "Explain the changes",
       }),
     });

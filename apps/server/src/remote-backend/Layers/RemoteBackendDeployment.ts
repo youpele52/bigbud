@@ -23,7 +23,7 @@ import { RemoteBackendManagement } from "../Services/RemoteBackendManagement.ts"
 const makeServices = Effect.fn("makeRemoteBackendDeploymentServices")(function* () {
   const repository = yield* RemoteBackendProfiles;
   const projects = yield* ProjectionProjectRepository;
-  const services = yield* Effect.services();
+  const services = yield* Effect.context();
   const run = Effect.runPromiseWith(services);
   const store: DeploymentProfileStore = {
     list: () => run(repository.list()),

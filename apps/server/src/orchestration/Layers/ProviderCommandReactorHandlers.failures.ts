@@ -56,7 +56,7 @@ export function makeProviderFailureHandlers(orchestrationEngine: OrchestrationEn
       commandId: serverCommandId("provider-failure-activity"),
       threadId: input.threadId,
       activity: {
-        id: input.activityId ?? EventId.makeUnsafe(crypto.randomUUID()),
+        id: input.activityId ?? EventId.make(crypto.randomUUID()),
         tone: "error",
         kind: input.kind,
         summary: input.summary,

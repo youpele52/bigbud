@@ -1,4 +1,4 @@
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect } from "effect";
 
 import type {
@@ -71,6 +71,6 @@ export interface TransferManagerShape {
   ) => Effect.Effect<void, TransferJournalError, RemoteAgentTransferProxy>;
 }
 
-export class TransferManager extends ServiceMap.Service<TransferManager, TransferManagerShape>()(
+export class TransferManager extends Context.Service<TransferManager, TransferManagerShape>()(
   "bigbud/transfer/TransferManager",
 ) {}

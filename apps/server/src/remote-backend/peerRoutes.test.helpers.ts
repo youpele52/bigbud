@@ -4,7 +4,7 @@ import { CommandId, ProjectId } from "@bigbud/contracts";
 import { PEER_CREDENTIAL_HEADERS } from "@bigbud/contracts/constants/remotePeer.constant.ts";
 import type { PeerGrant } from "@bigbud/contracts/server/remotePeer.ts";
 import { Effect, Exit, Layer, Scope } from "effect";
-import { HttpRouter } from "effect/unstable/http";
+import { HttpRouter } from "effect/http";
 
 import { createOrchestrationSystem } from "../orchestration/Layers/OrchestrationEngine.test.helpers.ts";
 import { OrchestrationEngineService } from "../orchestration/Services/OrchestrationEngine.ts";
@@ -83,8 +83,8 @@ export async function makePeerRouteFixture() {
   await system.run(
     system.engine.dispatch({
       type: "project.create",
-      commandId: CommandId.makeUnsafe("peer-project-create"),
-      projectId: ProjectId.makeUnsafe("peer-project"),
+      commandId: CommandId.make("peer-project-create"),
+      projectId: ProjectId.make("peer-project"),
       title: "Peer project",
       workspaceRoot: WORKSPACE,
       defaultModelSelection: { provider: "codex", model: "gpt-5-codex" },

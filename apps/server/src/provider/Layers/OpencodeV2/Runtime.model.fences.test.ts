@@ -5,7 +5,7 @@ import { deferred } from "./Test.fixtures.ts";
 import { Effect } from "effect";
 import { ProviderTurnAdmissionConflict } from "../../../persistence/Services/ProviderTurnAdmissions.ts";
 
-const threadId = ThreadId.makeUnsafe("switch-fences");
+const threadId = ThreadId.make("switch-fences");
 const modelSelection = {
   provider: "opencodeV2",
   subProviderID: "synthetic-provider",
@@ -50,7 +50,7 @@ for (const change of [
       const switching = runtime.send({
         threadId,
         modelSelection: { ...modelSelection, model: "second-model" },
-        requestMessageId: MessageId.makeUnsafe(`switch-${change}`),
+        requestMessageId: MessageId.make(`switch-${change}`),
         input: "must not dispatch",
       });
       const rejected = expect(switching).rejects.toThrow();
@@ -102,7 +102,7 @@ it("checks the exact owner synchronously at model dispatch without quarantining 
       runtime.send({
         threadId,
         modelSelection: { ...modelSelection, model: "second-model" },
-        requestMessageId: MessageId.makeUnsafe("dispatch-owner-fence"),
+        requestMessageId: MessageId.make("dispatch-owner-fence"),
         input: "must not dispatch",
       }),
     ).rejects.toThrow();

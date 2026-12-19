@@ -1,4 +1,4 @@
-import { Effect, Layer, Logger, References, ServiceMap } from "effect";
+import { Effect, Layer, Logger, References, Context } from "effect";
 import { afterEach, expect, it, vi } from "vitest";
 
 import {
@@ -18,11 +18,11 @@ const serverLayer = (messages: unknown[], level: "Debug" | "Error") =>
 const bindFrom = (layer: Layer.Layer<never>) =>
   Effect.runPromise(
     Effect.gen(function* () {
-      bindV2SettlementLogServices(yield* Effect.services());
+      bindV2SettlementLogServices(yield* Effect.context());
     }).pipe(Effect.provide(layer)),
   );
 
-afterEach(() => bindV2SettlementLogServices(ServiceMap.empty()));
+afterEach(() => bindV2SettlementLogServices(Context.empty()));
 
 it("routes settlement diagnostics through the bound server logger", async () => {
   const messages: unknown[] = [];

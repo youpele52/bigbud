@@ -8,14 +8,14 @@ import { render } from "vitest-browser-react";
 
 import { SidebarRenderedProjectItemThreadList } from "./SidebarRenderedProjectItem.thread-list";
 
-const projectId = ProjectId.makeUnsafe("project-counts");
+const projectId = ProjectId.make("project-counts");
 
 function SidebarThreadCountHarness() {
   const [expanded, setExpanded] = useState(false);
   // The first server page holds 4 threads, matching the 4-row preview.
   const [loadedCount, setLoadedCount] = useState(4);
   const loadedThreadIds = Array.from({ length: loadedCount }, (_, index) =>
-    ThreadId.makeUnsafe(`loaded-thread-${index + 1}`),
+    ThreadId.make(`loaded-thread-${index + 1}`),
   );
   return (
     <SidebarRenderedProjectItemThreadList

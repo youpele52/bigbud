@@ -10,12 +10,12 @@ import {
 } from "./ProviderCommandReactor.test.helpers.ts";
 import { settleActiveTurn } from "./ProviderCommandReactor.test.settleTurn.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
+const threadId = ThreadId.make("thread-1");
 const submit = (id: string) => ({
   type: "thread.message.submit" as const,
   delivery: "auto" as const,
   threadId,
-  commandId: CommandId.makeUnsafe(`submit-${id}`),
+  commandId: CommandId.make(`submit-${id}`),
   message: { messageId: asMessageId(id), text: id },
   createdAt: new Date().toISOString(),
 });
@@ -73,7 +73,7 @@ describe("provider admission recovery", () => {
           provider: "codex",
           runtimeMode: "approval-required",
           status: "running",
-          activeTurnId: TurnId.makeUnsafe("previous"),
+          activeTurnId: TurnId.make("previous"),
           sessionEpoch: 0,
           createdAt: now,
           updatedAt: now,

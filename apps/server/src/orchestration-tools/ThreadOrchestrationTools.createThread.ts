@@ -105,8 +105,8 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
 
     const identity = `${input.callerThreadId}\n${input.sourceMessageId}\n${invocationId}`;
     const delegationId = stableThreadToolId("delegation", identity);
-    const childThreadId = ThreadId.makeUnsafe(stableThreadToolId("thread", identity));
-    const childTurnId = TurnId.makeUnsafe(stableThreadToolId("turn", identity));
+    const childThreadId = ThreadId.make(stableThreadToolId("thread", identity));
+    const childTurnId = TurnId.make(stableThreadToolId("turn", identity));
     const now = new Date().toISOString();
     const existing = yield* input.threadDelegationRepository
       .getByInvocation({
@@ -228,7 +228,7 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
     const createResult = yield* input.orchestrationEngine
       .dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe(stableThreadToolId("command", `${identity}:create`)),
+        commandId: CommandId.make(stableThreadToolId("command", `${identity}:create`)),
         threadId: delegation.childThreadId,
         projectId: targetProjectId,
         title,
@@ -267,7 +267,7 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
         ? yield* input.orchestrationEngine
             .dispatch({
               type: "thread.turn.start",
-              commandId: CommandId.makeUnsafe(stableThreadToolId("command", `${identity}:turn`)),
+              commandId: CommandId.make(stableThreadToolId("command", `${identity}:turn`)),
               threadId: delegation.childThreadId,
               message: { ...prompt, role: "user", attachments: [] },
               modelSelection: selectedModel,

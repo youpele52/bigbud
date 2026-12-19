@@ -4,7 +4,7 @@ import { terminalViews } from "../terminal/activity/terminalViewRegistry.ts";
 import { releasePreviewPartsForOwner } from "../workspace/WorkspaceFilePreview.parts.ts";
 import { patchConnection } from "./wsRpcHandlers.workspace.upload.ts";
 import { WsRpcGroup } from "@bigbud/contracts";
-import { RpcServer } from "effect/unstable/rpc";
+import { RpcServer } from "effect/rpc";
 import { forgetSshMonitorCaller, sshMonitorCallerId } from "../ssh/sshMonitor.connections.ts";
 
 /** Consume each authoritative protocol close once, then forward it to Effect RPC's own cleanup. */

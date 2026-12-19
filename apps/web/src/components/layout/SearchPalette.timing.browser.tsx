@@ -45,7 +45,7 @@ import { makeThread } from "../../stores/main/main.store.test.helpers";
 import { useSearchStore } from "../../stores/ui";
 import { SearchPaletteDialogContent } from "./SearchPalette.content";
 
-const THREAD_ID = ThreadId.makeUnsafe("timing-thread");
+const THREAD_ID = ThreadId.make("timing-thread");
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const slowCalls = () => mocks.calls.filter((call) => !call.input.tiers.includes("currentProject"));
 

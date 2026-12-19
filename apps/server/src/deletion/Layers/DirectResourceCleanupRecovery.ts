@@ -1,5 +1,5 @@
 import { Effect, Layer, Schedule } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ProjectId, ThreadId } from "@bigbud/contracts";
 
 import { DirectResourceCleanupExecutor } from "../Services/DirectResourceCleanupExecutor.ts";
@@ -114,7 +114,7 @@ export const recoverDirectResourceCleanupOnce = Effect.fn(
       candidate.aggregateKind === "project"
         ? finalizeProjectCanonicalHistoryWithCoverage({
             sql,
-            projectId: ProjectId.makeUnsafe(candidate.aggregateId),
+            projectId: ProjectId.make(candidate.aggregateId),
             recordCheckpoint: repository.markCanonicalPruned(
               candidate.operationId,
               new Date().toISOString(),
@@ -123,7 +123,7 @@ export const recoverDirectResourceCleanupOnce = Effect.fn(
           })
         : finalizeThreadCanonicalHistoryWithCoverage({
             sql,
-            threadId: ThreadId.makeUnsafe(candidate.aggregateId),
+            threadId: ThreadId.make(candidate.aggregateId),
             recordCheckpoint: repository.markCanonicalPruned(
               candidate.operationId,
               new Date().toISOString(),

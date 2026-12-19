@@ -6,12 +6,12 @@ import { AutomationId } from "@bigbud/contracts";
 // Core Persistence Errors
 // ===============================
 
-export class PersistenceSqlError extends Schema.TaggedErrorClass<PersistenceSqlError>()(
+export class PersistenceSqlError extends Schema.TaggedError<PersistenceSqlError>()(
   "PersistenceSqlError",
   {
     operation: Schema.String,
     detail: Schema.String,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {
   override get message(): string {
@@ -19,12 +19,12 @@ export class PersistenceSqlError extends Schema.TaggedErrorClass<PersistenceSqlE
   }
 }
 
-export class PersistenceDecodeError extends Schema.TaggedErrorClass<PersistenceDecodeError>()(
+export class PersistenceDecodeError extends Schema.TaggedError<PersistenceDecodeError>()(
   "PersistenceDecodeError",
   {
     operation: Schema.String,
     issue: Schema.String,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {
   override get message(): string {
@@ -87,6 +87,18 @@ export function toPersistenceSqlError(operation: string) {
   };
 }
 
+/**
+ * Wraps a failure as a plain `Error` without losing what SQLite said. Effect 4.2 renders a
+ * `SqlError` with its summary only ("Failed to execute statement"); the native SQLite message
+ * sits under `reason.cause`, so it is appended when the summary does not already contain it.
+ */
+export function toErrorWithSqlCause(error: unknown): Error {
+  const summary = String(error);
+  const detail = persistenceCauseMessage(error).trim();
+  const message = detail === "" || summary.includes(detail) ? summary : `${summary}: ${detail}`;
+  return new Error(message, { cause: error });
+}
+
 export function toPersistenceDecodeError(operation: string) {
   return (error: Schema.SchemaError): PersistenceDecodeError =>
     new PersistenceDecodeError({
@@ -108,7 +120,7 @@ export function toPersistenceDecodeCauseError(operation: string) {
 export const isPersistenceError = (u: unknown) =>
   Schema.is(PersistenceSqlError)(u) || Schema.is(PersistenceDecodeError)(u);
 
-export class AutomationScheduleNotFoundError extends Schema.TaggedErrorClass<AutomationScheduleNotFoundError>()(
+export class AutomationScheduleNotFoundError extends Schema.TaggedError<AutomationScheduleNotFoundError>()(
   "AutomationScheduleNotFoundError",
   {
     automationId: AutomationId,
@@ -123,12 +135,12 @@ export class AutomationScheduleNotFoundError extends Schema.TaggedErrorClass<Aut
 // Provider Session Repository Errors
 // ===============================
 
-export class ProviderSessionRepositoryValidationError extends Schema.TaggedErrorClass<ProviderSessionRepositoryValidationError>()(
+export class ProviderSessionRepositoryValidationError extends Schema.TaggedError<ProviderSessionRepositoryValidationError>()(
   "ProviderSessionRepositoryValidationError",
   {
     operation: Schema.String,
     issue: Schema.String,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {
   override get message(): string {
@@ -136,12 +148,12 @@ export class ProviderSessionRepositoryValidationError extends Schema.TaggedError
   }
 }
 
-export class ProviderSessionRepositoryPersistenceError extends Schema.TaggedErrorClass<ProviderSessionRepositoryPersistenceError>()(
+export class ProviderSessionRepositoryPersistenceError extends Schema.TaggedError<ProviderSessionRepositoryPersistenceError>()(
   "ProviderSessionRepositoryPersistenceError",
   {
     operation: Schema.String,
     detail: Schema.String,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {
   override get message(): string {

@@ -33,8 +33,8 @@ export function dispatchOrganizationOperation(
     .dispatch(
       {
         type: "thread.organization.react",
-        commandId: CommandId.makeUnsafe(operation.operationId),
-        threadId: ThreadId.makeUnsafe(operation.threadId),
+        commandId: CommandId.make(operation.operationId),
+        threadId: ThreadId.make(operation.threadId),
         state: operation.destination,
         createdAt: new Date(operation.createdAtMs).toISOString(),
       },

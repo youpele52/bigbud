@@ -13,7 +13,7 @@
  */
 import type { DatabaseCompactionRun } from "@bigbud/contracts/server/databaseCompaction.ts";
 import { Cause, Effect, Option } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { RecoveredCompactionMarker } from "./DatabaseCompaction.marker.ts";
 import { readFileSizes, readPageStats } from "./DatabaseCompaction.stats.ts";

@@ -2,7 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ProjectId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Exit, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { EntityPurge } from "../Services/EntityPurge.ts";
 import { OrchestrationProjectionPipeline } from "../../orchestration/Services/ProjectionPipeline.ts";
@@ -32,9 +32,9 @@ it.layer(testLayer)("EntityPurge project ownership", (it) => {
     Effect.gen(function* () {
       const purge = yield* EntityPurge;
       const sql = yield* SqlClient.SqlClient;
-      const projectId = ProjectId.makeUnsafe("project-owner");
-      const otherProjectId = ProjectId.makeUnsafe("other-owner");
-      const threadId = ThreadId.makeUnsafe("owned-thread");
+      const projectId = ProjectId.make("project-owner");
+      const otherProjectId = ProjectId.make("other-owner");
+      const threadId = ThreadId.make("owned-thread");
       const now = "2026-09-13T00:00:00.000Z";
       yield* sql`
         INSERT INTO projection_projects (

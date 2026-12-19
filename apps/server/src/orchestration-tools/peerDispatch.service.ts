@@ -6,7 +6,7 @@
  * @module peerDispatch.service
  */
 import type { PeerDispatch, PeerError } from "@bigbud/contracts/server/remotePeer.ts";
-import { Duration, Effect, Fiber, ServiceMap } from "effect";
+import { Duration, Effect, Fiber, Context } from "effect";
 
 import { isTerminalPeerDispatchState } from "../peer-orchestration/peerDispatch.transition.ts";
 import { requestPeerCancel } from "./peerDispatch.cancel.ts";
@@ -41,7 +41,7 @@ export interface PeerDispatchServiceShape {
   readonly deps: PeerCoordinatorDeps;
 }
 
-export class PeerDispatchService extends ServiceMap.Service<
+export class PeerDispatchService extends Context.Service<
   PeerDispatchService,
   PeerDispatchServiceShape
 >()("bigbud/orchestration-tools/PeerDispatchService") {}

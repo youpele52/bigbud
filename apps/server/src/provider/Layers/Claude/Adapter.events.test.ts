@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { ClaudeSessionContext } from "./Adapter.types.ts";
 import { deleteClaudeSessionIfCurrent, makeClaudeEventRuntime } from "./Adapter.events.ts";
 
-function context(threadId: ReturnType<typeof ThreadId.makeUnsafe>, sessionEpoch: number) {
+function context(threadId: ReturnType<typeof ThreadId.make>, sessionEpoch: number) {
   return {
     sessionEpoch,
     session: { threadId },
@@ -14,7 +14,7 @@ function context(threadId: ReturnType<typeof ThreadId.makeUnsafe>, sessionEpoch:
 
 describe("Claude event provenance", () => {
   it("discards late events from a replaced context and stamps the replacement epoch", async () => {
-    const threadId = ThreadId.makeUnsafe("claude-overlap-event");
+    const threadId = ThreadId.make("claude-overlap-event");
     const oldContext = context(threadId, 1);
     const replacement = context(threadId, 2);
     const sessions = new Map([[threadId, replacement]]);
@@ -23,7 +23,7 @@ describe("Claude event provenance", () => {
     const runtime = await Effect.runPromise(makeClaudeEventRuntime(sessions));
     const event = {
       type: "session.exited" as const,
-      eventId: EventId.makeUnsafe("event"),
+      eventId: EventId.make("event"),
       provider: "claudeAgent" as const,
       createdAt: "2026-08-30T00:00:00.000Z",
       threadId,
@@ -35,7 +35,7 @@ describe("Claude event provenance", () => {
     await Effect.runPromise(
       runtime.offerRuntimeEvent(replacement, {
         ...event,
-        eventId: EventId.makeUnsafe("replacement"),
+        eventId: EventId.make("replacement"),
       }),
     );
     const received = await Effect.runPromise(Stream.runHead(runtime.stream));

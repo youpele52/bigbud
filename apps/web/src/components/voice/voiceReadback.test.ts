@@ -11,8 +11,8 @@ import {
   setVoiceReadbackObserver,
 } from "./voiceReadback";
 
-const threadId = ThreadId.makeUnsafe("voice-thread");
-let turnId = TurnId.makeUnsafe("voice-turn-0");
+const threadId = ThreadId.make("voice-thread");
+let turnId = TurnId.make("voice-turn-0");
 let clearObserver: (() => void) | undefined;
 let turnSequence = 0;
 const timestamp = "2026-12-14T00:00:00.000Z";
@@ -60,7 +60,7 @@ function sessionEvent(status: "running" | "ready", activeTurnId: TurnId | null) 
 function messageEvent(input: { text: string; streaming: boolean }) {
   const event = makeEvent("thread.message-sent", {
     threadId,
-    messageId: MessageId.makeUnsafe(`${turnId}-assistant-message`),
+    messageId: MessageId.make(`${turnId}-assistant-message`),
     role: "assistant",
     text: input.text,
     turnId,
@@ -88,7 +88,7 @@ describe("web voice live readback", () => {
   beforeEach(() => {
     clearObserver?.();
     vi.clearAllMocks();
-    turnId = TurnId.makeUnsafe(`voice-turn-${++turnSequence}`);
+    turnId = TurnId.make(`voice-turn-${++turnSequence}`);
     documentHasFocus.mockReturnValue(true);
     vi.stubGlobal("document", { hasFocus: documentHasFocus, hidden: false });
     vi.stubGlobal("window", {
@@ -177,7 +177,7 @@ describe("web voice live readback", () => {
       mode: "full",
     });
 
-    turnId = TurnId.makeUnsafe(`voice-turn-${++turnSequence}-summary`);
+    turnId = TurnId.make(`voice-turn-${++turnSequence}-summary`);
     sessionEvent("running", turnId);
     messageEvent({ text: "next summary reply", streaming: false });
     expect(beginCommands()).toHaveLength(2);
@@ -206,7 +206,7 @@ describe("web voice live readback", () => {
       mode: "summary",
     });
 
-    turnId = TurnId.makeUnsafe(`voice-turn-${++turnSequence}-full`);
+    turnId = TurnId.make(`voice-turn-${++turnSequence}-full`);
     sessionEvent("running", turnId);
     messageEvent({ text: "next full reply", streaming: true });
     expect(beginCommands()).toHaveLength(2);
@@ -222,7 +222,7 @@ describe("web voice live readback", () => {
     sessionEvent("running", turnId);
     const message = makeEvent("thread.message-sent", {
       threadId,
-      messageId: MessageId.makeUnsafe(`${turnId}-assistant-message`),
+      messageId: MessageId.make(`${turnId}-assistant-message`),
       role: "assistant",
       text: "history",
       turnId,

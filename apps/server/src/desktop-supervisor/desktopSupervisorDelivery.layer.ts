@@ -11,7 +11,7 @@ export const DesktopSupervisorDeliveryLive = Layer.effect(
   DesktopSupervisorDelivery,
   Effect.gen(function* () {
     const observer = yield* makeSupervisorSuspendedTimeObserver;
-    const runFork = Effect.runForkWith(yield* Effect.services<never>());
+    const runFork = Effect.runForkWith(yield* Effect.context<never>());
     return yield* Effect.acquireRelease(
       Effect.sync(() => {
         const coordinator = new DesktopSupervisorDeliveryCoordinator(

@@ -10,7 +10,7 @@ describe("removed provider sleep recovery", () => {
   it.each(["selection", "session"] as const)(
     "settles an old Kilo %s intent without restarting or rebinding it",
     async (identity) => {
-      const threadId = ThreadId.makeUnsafe("old-kilo");
+      const threadId = ThreadId.make("old-kilo");
       const thread = {
         id: threadId,
         modelSelection: {
@@ -32,7 +32,7 @@ describe("removed provider sleep recovery", () => {
       } as unknown as RecoveryContext;
       const intent = {
         threadId,
-        messageId: MessageId.makeUnsafe("old-prompt"),
+        messageId: MessageId.make("old-prompt"),
         provider: "kilocode",
         revision: 1,
         recoveryStatus: "awaiting-user",

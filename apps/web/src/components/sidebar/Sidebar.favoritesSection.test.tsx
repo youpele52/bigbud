@@ -140,10 +140,7 @@ describe("SidebarFavoritesSection", () => {
   });
 
   it("renders pinned thread rows when favorites exist", () => {
-    const orderedThreadIds = [
-      ThreadId.makeUnsafe("thread-1"),
-      ThreadId.makeUnsafe("thread-2"),
-    ] as const;
+    const orderedThreadIds = [ThreadId.make("thread-1"), ThreadId.make("thread-2")] as const;
     const html = renderFavoritesSection({
       renderedFavorites: orderedThreadIds.map((threadId) => ({
         threadId,
@@ -158,11 +155,11 @@ describe("SidebarFavoritesSection", () => {
 
   it("shows a see more row when pinned threads exceed the preview count", () => {
     const orderedThreadIds = [
-      ThreadId.makeUnsafe("thread-1"),
-      ThreadId.makeUnsafe("thread-2"),
-      ThreadId.makeUnsafe("thread-3"),
-      ThreadId.makeUnsafe("thread-4"),
-      ThreadId.makeUnsafe("thread-5"),
+      ThreadId.make("thread-1"),
+      ThreadId.make("thread-2"),
+      ThreadId.make("thread-3"),
+      ThreadId.make("thread-4"),
+      ThreadId.make("thread-5"),
     ] as const;
     const renderedFavorites = orderedThreadIds.map((threadId) => ({
       threadId,
@@ -179,11 +176,11 @@ describe("SidebarFavoritesSection", () => {
 
   it("shows all pinned threads and a show less row when expanded", () => {
     const orderedThreadIds = [
-      ThreadId.makeUnsafe("thread-1"),
-      ThreadId.makeUnsafe("thread-2"),
-      ThreadId.makeUnsafe("thread-3"),
-      ThreadId.makeUnsafe("thread-4"),
-      ThreadId.makeUnsafe("thread-5"),
+      ThreadId.make("thread-1"),
+      ThreadId.make("thread-2"),
+      ThreadId.make("thread-3"),
+      ThreadId.make("thread-4"),
+      ThreadId.make("thread-5"),
     ] as const;
     const renderedFavorites = orderedThreadIds.map((threadId) => ({
       threadId,
@@ -198,7 +195,7 @@ describe("SidebarFavoritesSection", () => {
 
   it("includes an active fifth pin once and adjusts the folded hidden count", () => {
     const orderedThreadIds = Array.from({ length: 6 }, (_, index) =>
-      ThreadId.makeUnsafe(`thread-${index + 1}`),
+      ThreadId.make(`thread-${index + 1}`),
     );
     const html = renderFavoritesSection({
       renderedFavorites: orderedThreadIds.map((threadId) => ({ threadId, orderedThreadIds })),

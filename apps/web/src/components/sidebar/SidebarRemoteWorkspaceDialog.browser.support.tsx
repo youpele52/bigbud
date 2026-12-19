@@ -70,7 +70,7 @@ import type { CreateProjectInput, CreateProjectResult } from "./Sidebar.projectA
 export type CreateProject = (input: CreateProjectInput) => Promise<CreateProjectResult>;
 
 export const project = {
-  id: ProjectId.makeUnsafe("project-1"),
+  id: ProjectId.make("project-1"),
   name: "Remote workspace",
   providerRuntimeExecutionTargetId: "local",
   workspaceExecutionTargetId: "ssh:host=old-host&user=alice&port=2222&auth=ssh-key",

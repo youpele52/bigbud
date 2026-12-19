@@ -2,7 +2,7 @@ import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ThreadRetentionRepository } from "../Services/ThreadRetentionRepository.ts";
 import {
@@ -41,7 +41,7 @@ layer("ThreadRetentionRepository claims", (it) => {
         runId: "run-claim",
         candidates: [
           {
-            threadId: ThreadId.makeUnsafe("claimed"),
+            threadId: ThreadId.make("claimed"),
             lastActivityAt: oldAt,
             deletionCommandId: "delete-claimed",
           },
@@ -49,12 +49,12 @@ layer("ThreadRetentionRepository claims", (it) => {
         createdAt: now,
         expectedStatus: "selecting",
         expectedCursor: null,
-        nextCursor: { threadId: ThreadId.makeUnsafe("claimed"), lastActivityAt: oldAt },
+        nextCursor: { threadId: ThreadId.make("claimed"), lastActivityAt: oldAt },
       });
       assert.deepEqual(
         yield* repository.recheckAndClaimItem({
           runId: "run-claim",
-          threadId: ThreadId.makeUnsafe("claimed"),
+          threadId: ThreadId.make("claimed"),
           expectedLastActivityAt: oldAt,
           cutoffAt,
           claimedAt: now,
@@ -112,7 +112,7 @@ layer("ThreadRetentionRepository claims", (it) => {
         runId: "run-changed",
         candidates: [
           {
-            threadId: ThreadId.makeUnsafe("changed"),
+            threadId: ThreadId.make("changed"),
             lastActivityAt: oldAt,
             deletionCommandId: "delete-changed",
           },
@@ -120,7 +120,7 @@ layer("ThreadRetentionRepository claims", (it) => {
         createdAt: now,
         expectedStatus: "selecting",
         expectedCursor: null,
-        nextCursor: { threadId: ThreadId.makeUnsafe("changed"), lastActivityAt: oldAt },
+        nextCursor: { threadId: ThreadId.make("changed"), lastActivityAt: oldAt },
       });
       const sql = yield* SqlClient.SqlClient;
       yield* sql`
@@ -131,7 +131,7 @@ layer("ThreadRetentionRepository claims", (it) => {
       assert.deepEqual(
         yield* repository.recheckAndClaimItem({
           runId: "run-changed",
-          threadId: ThreadId.makeUnsafe("changed"),
+          threadId: ThreadId.make("changed"),
           expectedLastActivityAt: oldAt,
           cutoffAt,
           claimedAt: now,

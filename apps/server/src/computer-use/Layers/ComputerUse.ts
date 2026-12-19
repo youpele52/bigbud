@@ -1,7 +1,7 @@
 import type { ComputerUseAction } from "@bigbud/contracts";
 import { resolveComputerUseSurface } from "@bigbud/shared/computer-use/surface";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { BrowserManager } from "../../browser/Services/BrowserManager.ts";
 import { Open } from "../../utils/open.ts";

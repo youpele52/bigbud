@@ -6,7 +6,7 @@
  *
  * @module PtyAdapter
  */
-import { Effect, Schema, ServiceMap } from "effect";
+import { Effect, Schema, Context } from "effect";
 import type { RemoteAgentShellLaunch } from "../../remote-agent/remoteAgentShellLaunch.ts";
 import type { ShellUnconfirmedLaunch } from "@bigbud/contracts/workspace/terminalShell.ts";
 import type { ShellLaunchIdentity } from "@bigbud/contracts/workspace/terminalShell.ts";
@@ -16,10 +16,10 @@ import type { OwnedPtyHostControls, OwnedPtyRuntime } from "./OwnedPtyRuntime.ts
 /**
  * PtyError - Error type for PTY adapter operations.
  */
-export class PtySpawnError extends Schema.TaggedErrorClass<PtySpawnError>()("PtySpawnError", {
+export class PtySpawnError extends Schema.TaggedError<PtySpawnError>()("PtySpawnError", {
   adapter: Schema.String,
   message: Schema.String,
-  cause: Schema.optional(Schema.Defect),
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 /** Loss of the exact native SSH owner channel; never evidence of child exit. */
@@ -286,6 +286,6 @@ export interface PtyAdapterShape {
 /**
  * PtyAdapter - Service tag for PTY process integration.
  */
-export class PtyAdapter extends ServiceMap.Service<PtyAdapter, PtyAdapterShape>()(
+export class PtyAdapter extends Context.Service<PtyAdapter, PtyAdapterShape>()(
   "t3/terminal/Services/PTY/PtyAdapter",
 ) {}

@@ -97,14 +97,14 @@ describe("mobile recovery controller", () => {
 
     controller.start();
     await settle();
-    const nextSelection = controller.selectThread(ThreadId.makeUnsafe("thread-2"));
+    const nextSelection = controller.selectThread(ThreadId.make("thread-2"));
     await settle();
     pending.get("attempt-2")?.(makeBaseline("attempt-2", 12, { status: "missing" }));
     await settle();
     stream.dispatch(makeFrame("attempt-2", { type: "caught-up", throughSequence: 12 }));
     expect(controller.getState()).toMatchObject({
       freshness: "current",
-      selectedThreadId: ThreadId.makeUnsafe("thread-2"),
+      selectedThreadId: ThreadId.make("thread-2"),
       selectedThreadStatus: "missing",
     });
     pending.get("attempt-1")?.(makeBaseline("attempt-1", 3));

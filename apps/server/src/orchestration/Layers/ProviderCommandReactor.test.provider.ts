@@ -41,8 +41,8 @@ export function makeReactorProvider(
       providerInput !== null &&
       "threadId" in providerInput &&
       typeof providerInput.threadId === "string"
-        ? ThreadId.makeUnsafe(providerInput.threadId)
-        : ThreadId.makeUnsafe(`thread-${sessionIndex}`);
+        ? ThreadId.make(providerInput.threadId)
+        : ThreadId.make(`thread-${sessionIndex}`);
     const session: ProviderSession = {
       provider: modelSelection.provider,
       status: "ready" as const,
@@ -76,9 +76,9 @@ export function makeReactorProvider(
   const sendTurn = vi.fn((sendInput: unknown) => {
     const threadId =
       typeof sendInput === "object" && sendInput !== null && "threadId" in sendInput
-        ? ThreadId.makeUnsafe(String(sendInput.threadId))
-        : ThreadId.makeUnsafe("thread-1");
-    const turnId = TurnId.makeUnsafe(`turn-${nextTurnIndex++}`);
+        ? ThreadId.make(String(sendInput.threadId))
+        : ThreadId.make("thread-1");
+    const turnId = TurnId.make(`turn-${nextTurnIndex++}`);
     const sessionIndex = runtimeSessions.findIndex((entry) => entry.threadId === threadId);
     const session = runtimeSessions[sessionIndex];
     recordedProviderCwds.push(session?.cwd);

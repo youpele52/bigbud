@@ -14,7 +14,7 @@ import {
 } from "../../../stores/composer";
 
 async function mountCodexPicker(props: { model?: string; options?: CodexModelOptions }) {
-  const threadId = ThreadId.makeUnsafe("thread-codex-traits");
+  const threadId = ThreadId.make("thread-codex-traits");
   const model = props.model ?? "gpt-5.4";
   const draftsByThreadId: Record<ThreadId, ComposerThreadDraftState> = {
     [threadId]: {
@@ -45,7 +45,7 @@ async function mountCodexPicker(props: { model?: string; options?: CodexModelOpt
     draftsByThreadId,
     draftThreadsByThreadId: {},
     projectDraftThreadIdByProjectId: {
-      [ProjectId.makeUnsafe("project-codex-traits")]: threadId,
+      [ProjectId.make("project-codex-traits")]: threadId,
     },
   });
   const host = document.createElement("div");

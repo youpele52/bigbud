@@ -2,7 +2,7 @@ import type { SystemSearchTierUpdate } from "@bigbud/contracts/search/systemSear
 import type { DeepPartial } from "@bigbud/shared/Struct";
 import type { ServerSettings } from "@bigbud/contracts";
 import { Effect, Fiber, Layer, Stream } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { describe, expect, it, vi } from "vitest";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";

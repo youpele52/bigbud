@@ -1,4 +1,4 @@
-import { Option, ServiceMap } from "effect";
+import { Option, Context } from "effect";
 import type { Effect } from "effect";
 
 import type { ProjectionRepositoryError } from "../Errors.ts";
@@ -72,7 +72,7 @@ export interface ProjectionBaselineRepositoryShape {
   ) => Effect.Effect<void, ProjectionRepositoryError>;
 }
 
-export class ProjectionBaselineRepository extends ServiceMap.Service<
+export class ProjectionBaselineRepository extends Context.Service<
   ProjectionBaselineRepository,
   ProjectionBaselineRepositoryShape
 >()("bigbud/persistence/Services/ProjectionBaselineRepository") {}

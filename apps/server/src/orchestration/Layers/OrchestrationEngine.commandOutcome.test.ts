@@ -21,11 +21,11 @@ function makeQuery(
 
 it.effect("returns a safe accepted command outcome from its durable receipt", () =>
   Effect.gen(function* () {
-    const commandId = CommandId.makeUnsafe("command-accepted");
+    const commandId = CommandId.make("command-accepted");
     const outcome = yield* makeQuery({
       commandId,
       aggregateKind: "project",
-      aggregateId: ProjectId.makeUnsafe("project-1"),
+      aggregateId: ProjectId.make("project-1"),
       acceptedAt: "2026-08-26T12:00:00.000Z",
       resultSequence: 11,
       status: "accepted",
@@ -38,7 +38,7 @@ it.effect("returns a safe accepted command outcome from its durable receipt", ()
     assert.deepStrictEqual(outcome, {
       commandId,
       aggregateKind: "project",
-      aggregateId: ProjectId.makeUnsafe("project-1"),
+      aggregateId: ProjectId.make("project-1"),
       acceptedAt: "2026-08-26T12:00:00.000Z",
       resultSequence: 11,
       status: "accepted",
@@ -51,11 +51,11 @@ it.effect("returns a safe accepted command outcome from its durable receipt", ()
 
 it.effect("returns a typed duplicate-create rejection without raw receipt details", () =>
   Effect.gen(function* () {
-    const commandId = CommandId.makeUnsafe("command-duplicate");
+    const commandId = CommandId.make("command-duplicate");
     const outcome = yield* makeQuery({
       commandId,
       aggregateKind: "project",
-      aggregateId: ProjectId.makeUnsafe("project-1"),
+      aggregateId: ProjectId.make("project-1"),
       acceptedAt: "2026-08-26T12:01:00.000Z",
       resultSequence: 11,
       status: "rejected",
@@ -68,7 +68,7 @@ it.effect("returns a typed duplicate-create rejection without raw receipt detail
     assert.deepStrictEqual(outcome, {
       commandId,
       aggregateKind: "project",
-      aggregateId: ProjectId.makeUnsafe("project-1"),
+      aggregateId: ProjectId.make("project-1"),
       rejectedAt: "2026-08-26T12:01:00.000Z",
       reason: "thread_already_exists",
       resultSequence: 11,
@@ -82,11 +82,11 @@ it.effect("returns a typed duplicate-create rejection without raw receipt detail
 
 it.effect("returns other for typed non-duplicate rejections", () =>
   Effect.gen(function* () {
-    const commandId = CommandId.makeUnsafe("command-other-rejection");
+    const commandId = CommandId.make("command-other-rejection");
     const outcome = yield* makeQuery({
       commandId,
       aggregateKind: "project",
-      aggregateId: ProjectId.makeUnsafe("project-1"),
+      aggregateId: ProjectId.make("project-1"),
       acceptedAt: "2026-08-26T12:02:00.000Z",
       resultSequence: 7,
       status: "rejected",
@@ -105,11 +105,11 @@ it.effect("returns other for typed non-duplicate rejections", () =>
 
 it.effect("classifies legacy rejected receipts without a typed reason as other", () =>
   Effect.gen(function* () {
-    const commandId = CommandId.makeUnsafe("command-legacy-rejection");
+    const commandId = CommandId.make("command-legacy-rejection");
     const outcome = yield* makeQuery({
       commandId,
       aggregateKind: "project",
-      aggregateId: ProjectId.makeUnsafe("project-1"),
+      aggregateId: ProjectId.make("project-1"),
       acceptedAt: "2026-08-26T12:03:00.000Z",
       resultSequence: 7,
       status: "rejected",
@@ -127,7 +127,7 @@ it.effect("classifies legacy rejected receipts without a typed reason as other",
 
 it.effect("returns unknown when no durable command receipt exists", () =>
   Effect.gen(function* () {
-    const commandId = CommandId.makeUnsafe("command-unknown");
+    const commandId = CommandId.make("command-unknown");
 
     assert.deepStrictEqual(yield* makeQuery(null)(commandId), {
       commandId,
@@ -140,11 +140,11 @@ it.effect("returns unknown when no durable command receipt exists", () =>
 
 it.effect("surfaces the user-facing guidance of a rejected project invariant", () =>
   Effect.gen(function* () {
-    const commandId = CommandId.makeUnsafe("command-project-invariant");
+    const commandId = CommandId.make("command-project-invariant");
     const outcome = yield* makeQuery({
       commandId,
       aggregateKind: "project",
-      aggregateId: ProjectId.makeUnsafe("project-1"),
+      aggregateId: ProjectId.make("project-1"),
       acceptedAt: "2026-08-26T12:02:00.000Z",
       resultSequence: 7,
       status: "rejected",
@@ -163,11 +163,11 @@ it.effect("surfaces the user-facing guidance of a rejected project invariant", (
 
 it.effect("keeps wrapped tool errors in project invariants private", () =>
   Effect.gen(function* () {
-    const commandId = CommandId.makeUnsafe("command-project-git-error");
+    const commandId = CommandId.make("command-project-git-error");
     const outcome = yield* makeQuery({
       commandId,
       aggregateKind: "project",
-      aggregateId: ProjectId.makeUnsafe("project-1"),
+      aggregateId: ProjectId.make("project-1"),
       acceptedAt: "2026-08-26T12:02:00.000Z",
       resultSequence: 7,
       status: "rejected",

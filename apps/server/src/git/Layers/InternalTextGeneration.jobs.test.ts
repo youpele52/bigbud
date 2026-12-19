@@ -10,7 +10,7 @@ import { MetadataCoordinatorError } from "../../orchestration/Layers/ThreadMetad
 
 function fixture() {
   const thread = {
-    id: ThreadId.makeUnsafe("fixture"),
+    id: ThreadId.make("fixture"),
     title: "Keep this title",
     elevatorSummary: "Keep this summary",
   };

@@ -6,9 +6,9 @@ import type { ProjectionKanbanRepositoryShape } from "../persistence/Services/Pr
 import type { ProjectionNoteRepositoryShape } from "../persistence/Services/ProjectionNotes.ts";
 import { AGENT_WORKSPACE_TOOL_NAMES, makeAgentWorkspaceTool } from "./AgentWorkspaceTools.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
-const projectId = ProjectId.makeUnsafe("project-1");
-const otherProjectId = ProjectId.makeUnsafe("project-2");
+const threadId = ThreadId.make("thread-1");
+const projectId = ProjectId.make("project-1");
+const otherProjectId = ProjectId.make("project-2");
 const readModel = () =>
   ({ threads: [{ id: threadId, projectId }] }) as unknown as OrchestrationReadModel;
 

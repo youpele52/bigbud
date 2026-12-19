@@ -6,8 +6,8 @@ import { makeThreadTasksProjector } from "./ProjectionPipeline.projector.tasks.t
 import { makeEvent } from "../projector.test.helpers.ts";
 import type { ProjectionThreadTask } from "../../persistence/Services/ProjectionThreadTasks.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
-const taskId = RuntimeTaskId.makeUnsafe("task-1");
+const threadId = ThreadId.make("thread-1");
+const taskId = RuntimeTaskId.make("task-1");
 const baseTask: ProjectionThreadTask["task"] = {
   id: taskId,
   status: "inProgress",

@@ -8,8 +8,8 @@ import { ProviderProvisioningSetupAuthority } from "@bigbud/contracts/server/rpc
 import { TransferPeerAuthority } from "@bigbud/contracts/transfer/rpc.transferAuthority.ts";
 import type { TransferAuthorizationError } from "@bigbud/contracts/transfer/rpc.transferAuthority.ts";
 import type { ProviderProvisioningError } from "@bigbud/contracts/server/providerProvisioning.ts";
-import { RpcSchema, RpcSerialization, RpcServer } from "effect/unstable/rpc";
-import type * as RpcMiddleware from "effect/unstable/rpc/RpcMiddleware";
+import { RpcSchema, RpcSerialization, RpcServer } from "effect/rpc";
+import type * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 import { BrowserUploadPeerAuthority } from "@bigbud/contracts/transfer/rpc.browserUploadAuthority.ts";
 import type { BrowserUploadAuthorizationError } from "@bigbud/contracts/transfer/rpc.browserUploadAuthority.ts";
 
@@ -137,6 +137,8 @@ export class BrowserWsRpcHarness {
       supportsAck: true,
       supportsTransferables: false,
       supportsSpanPropagation: true,
+      supportsNotifications: false,
+      codecFor: RpcSerialization.json.codecFor,
     });
     void Effect.runPromise(
       RpcServer.make(WsRpcGroup).pipe(

@@ -16,7 +16,7 @@ import {
   WsServerRequestRemoteRuntimeUpdateRpc,
 } from "./rpc.remoteBackendUpdate";
 import { WsOrganizationStatusRpc, WsOrganizationEngagementRpc } from "./rpc.organizationAutomation";
-import * as RpcGroup from "effect/unstable/rpc/RpcGroup";
+import * as RpcGroup from "effect/rpc/RpcGroup";
 import {
   WsWorktreeOperationsRpc,
   WsWorktreeRecoverRpc,

@@ -118,8 +118,8 @@ it.skipIf(!binaryPath)(
                 model: "synthetic-model",
               } as const;
               const inputs = Array.from({ length: 25 }, (_, index) => ({
-                threadId: ThreadId.makeUnsafe(`load-${index}`),
-                requestMessageId: MessageId.makeUnsafe(`load-${index}`),
+                threadId: ThreadId.make(`load-${index}`),
+                requestMessageId: MessageId.make(`load-${index}`),
                 modelSelection,
                 input: `synthetic parallel request ${index}`,
               }));

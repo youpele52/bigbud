@@ -181,7 +181,7 @@ it("a candidate that becomes busy after sweep selection is vetoed by the real se
     const runtime = createRuntime(dbPath, terminal);
     try {
       const engine = await engineFor(runtime);
-      for (const command of createCommands(ProjectId.makeUnsafe("terminal-sweep-race"), [
+      for (const command of createCommands(ProjectId.make("terminal-sweep-race"), [
         candidate.threadId,
       ])) {
         await runtime.runPromise(engine.dispatch(command));
@@ -214,7 +214,7 @@ it("a candidate that becomes busy after sweep selection is vetoed by the real se
       await runtime.runPromise(
         engine.dispatch({
           type: "thread.organization.move",
-          commandId: CommandId.makeUnsafe("manual-after-sweep-veto"),
+          commandId: CommandId.make("manual-after-sweep-veto"),
           threadId: candidate.threadId,
           state: "later",
           createdAt: new Date().toISOString(),

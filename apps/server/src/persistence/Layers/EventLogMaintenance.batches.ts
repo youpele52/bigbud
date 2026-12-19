@@ -11,7 +11,7 @@
  * @module EventLogMaintenance.batches
  */
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { type OrchestrationEventStoreError, toPersistenceSqlError } from "../Errors.ts";
 import { pruneEventIds, pruneGapRows } from "./EventLogMaintenance.ledgers.ts";

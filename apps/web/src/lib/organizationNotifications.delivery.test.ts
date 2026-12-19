@@ -18,7 +18,7 @@ const event = (
   from: ThreadOrganizationState = "present",
 ) => ({
   ...makeEvent("thread.organization-updated", {
-    threadId: ThreadId.makeUnsafe(threadId),
+    threadId: ThreadId.make(threadId),
     reason: "idle",
     source: "automatic",
     organization: { state, revision: 2, changedAt: null, snooze: null },

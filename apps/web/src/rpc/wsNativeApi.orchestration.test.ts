@@ -178,9 +178,9 @@ describe("wsNativeApi — orchestration", () => {
 
     const orchestrationEvent = {
       sequence: 1,
-      eventId: EventId.makeUnsafe("event-1"),
+      eventId: EventId.make("event-1"),
       aggregateKind: "project",
-      aggregateId: ProjectId.makeUnsafe("project-1"),
+      aggregateId: ProjectId.make("project-1"),
       occurredAt: "2026-02-24T00:00:00.000Z",
       commandId: null,
       causationEventId: null,
@@ -188,7 +188,7 @@ describe("wsNativeApi — orchestration", () => {
       metadata: {},
       type: "project.created",
       payload: {
-        projectId: ProjectId.makeUnsafe("project-1"),
+        projectId: ProjectId.make("project-1"),
         title: "Project",
         workspaceRoot: "/tmp/workspace",
         defaultModelSelection: {
@@ -223,8 +223,8 @@ describe("wsNativeApi — orchestration", () => {
     const api = createWsNativeApi();
     const command = {
       type: "project.create",
-      commandId: CommandId.makeUnsafe("cmd-1"),
-      projectId: ProjectId.makeUnsafe("project-1"),
+      commandId: CommandId.make("cmd-1"),
+      projectId: ProjectId.make("project-1"),
       title: "Project",
       workspaceRoot: "/tmp/project",
       defaultModelSelection: {
@@ -244,7 +244,7 @@ describe("wsNativeApi — orchestration", () => {
 
     const api = createWsNativeApi();
     await api.orchestration.getFullThreadDiff({
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      threadId: ThreadId.make("thread-1"),
       toTurnCount: 1,
     });
 
@@ -257,8 +257,8 @@ describe("wsNativeApi — orchestration", () => {
   it("forwards bounded catalog and selected-detail requests", async () => {
     const { createWsNativeApi } = await import("./wsNativeApi");
     const api = createWsNativeApi();
-    const projectId = ProjectId.makeUnsafe("project-1");
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const projectId = ProjectId.make("project-1");
+    const threadId = ThreadId.make("thread-1");
 
     await api.orchestration.getSidebarThreadCatalog();
     await api.orchestration.getStartupProjectCatalog({
@@ -307,10 +307,10 @@ describe("wsNativeApi — orchestration", () => {
   });
 
   it("returns authoritative thread ownership from the orchestration RPC", async () => {
-    const threadId = ThreadId.makeUnsafe("thread-owned");
+    const threadId = ThreadId.make("thread-owned");
     rpcClientMock.orchestration.getThreadOwnership.mockResolvedValue({
       threadId,
-      projectId: ProjectId.makeUnsafe("project-1"),
+      projectId: ProjectId.make("project-1"),
       status: "archived",
       serverEpoch: "server-1",
       canonicalRevision: 12,
@@ -323,7 +323,7 @@ describe("wsNativeApi — orchestration", () => {
   });
 
   it("returns durable command outcomes from the orchestration RPC", async () => {
-    const commandId = CommandId.makeUnsafe("command-outcome");
+    const commandId = CommandId.make("command-outcome");
     rpcClientMock.orchestration.getCommandOutcome.mockResolvedValue({
       commandId,
       status: "unknown",
@@ -343,7 +343,7 @@ describe("wsNativeApi — orchestration", () => {
   });
 
   it("returns unavailable instead of guessing absence when ownership lookup fails", async () => {
-    const threadId = ThreadId.makeUnsafe("thread-unavailable");
+    const threadId = ThreadId.make("thread-unavailable");
     rpcClientMock.orchestration.getThreadOwnership.mockRejectedValue(
       new Error("server disconnected"),
     );

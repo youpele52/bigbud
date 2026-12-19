@@ -2,7 +2,7 @@ import { LOCAL_EXECUTION_TARGET_ID, ProjectId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Deferred, Effect, Exit, FileSystem, Fiber, Layer, Option } from "effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProjectionKanbanRepository } from "../Services/ProjectionKanban.ts";
 import { ProjectionNoteRepository } from "../Services/ProjectionNotes.ts";
@@ -120,7 +120,7 @@ layer("Projection resource mutation races", (it) => {
       const kanban = yield* ProjectionKanbanRepository;
       const notes = yield* ProjectionNoteRepository;
       const config = yield* ServerConfig;
-      const projectId = ProjectId.makeUnsafe("race-project");
+      const projectId = ProjectId.make("race-project");
       const timestamp = "2026-09-13T00:00:00.000Z";
       writesBlocked.current = false;
       noteGate.current = undefined;

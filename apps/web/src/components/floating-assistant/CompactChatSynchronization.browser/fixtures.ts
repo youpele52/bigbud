@@ -18,8 +18,8 @@ import {
 import { makeEvent } from "~/stores/main/main.store.test.helpers";
 
 export const NOW = "2026-08-16T12:36:09.000Z";
-export const TURN_1 = TurnId.makeUnsafe("turn-compact-1");
-export const TURN_2 = TurnId.makeUnsafe("turn-main-2");
+export const TURN_1 = TurnId.make("turn-compact-1");
+export const TURN_2 = TurnId.make("turn-main-2");
 
 export function chatsProjectPage(sequence: number): GetStartupProjectCatalogResult {
   return {
@@ -83,7 +83,7 @@ export function threadDetail(threadId: ThreadId, sequence: number): GetSelectedT
     activityTurnId: TURN_1,
     messages: [
       {
-        id: MessageId.makeUnsafe("compact-user-1"),
+        id: MessageId.make("compact-user-1"),
         role: "user",
         text: "hi",
         attachments: [],
@@ -138,7 +138,7 @@ export function initialReplayEvents(threadId: ThreadId) {
       "thread.message-sent",
       {
         threadId,
-        messageId: MessageId.makeUnsafe("compact-user-1"),
+        messageId: MessageId.make("compact-user-1"),
         role: "user",
         text: "hi",
         turnId: TURN_1,

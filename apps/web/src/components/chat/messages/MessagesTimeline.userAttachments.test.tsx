@@ -42,7 +42,7 @@ describe("UserThreadReferenceChips", () => {
           name: "loliiiie",
           mimeType: "application/x-bigbud-thread-reference",
           sizeBytes: 0,
-          threadId: ThreadId.makeUnsafe("thread-loliiiie"),
+          threadId: ThreadId.make("thread-loliiiie"),
           title: "loliiiie",
         },
       ],
@@ -58,12 +58,12 @@ describe("UserThreadReferenceChips", () => {
 
     expect(navigateMock).toHaveBeenCalledWith({
       to: "/$threadId",
-      params: { threadId: ThreadId.makeUnsafe("thread-loliiiie") },
+      params: { threadId: ThreadId.make("thread-loliiiie") },
     });
   });
 
   it("restores a live Sidecar attachment instead of navigating to it", () => {
-    const sidecarThreadId = ThreadId.makeUnsafe("sidecar-thread");
+    const sidecarThreadId = ThreadId.make("sidecar-thread");
     const sidecar = makeThread({ id: sidecarThreadId, purpose: "side-chat" });
     useStore.setState({ ...makeState(sidecar), threads: [sidecar] });
     const element = UserThreadReferenceChips({

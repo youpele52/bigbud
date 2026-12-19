@@ -53,7 +53,7 @@ describe("Codex bounded stdio transport", () => {
         getBinding: () => Effect.succeed(Option.none()),
       } as unknown as ProviderSessionDirectoryShape;
       const lease = makeThreadOperations(directory);
-      const threadId = ThreadId.makeUnsafe("maintenance");
+      const threadId = ThreadId.make("maintenance");
       const queued = Promise.withResolvers<void>();
       const result = Effect.runPromise(
         lease(

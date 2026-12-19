@@ -1,5 +1,5 @@
 import { Effect, Layer, Schema } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { PeerGrant } from "@bigbud/contracts/server/remotePeer.ts";
 
 import { findPeerPermissionViolations } from "../../peer-orchestration/peerPermission.narrowing.ts";

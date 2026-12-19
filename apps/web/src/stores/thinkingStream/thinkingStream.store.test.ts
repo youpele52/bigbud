@@ -9,11 +9,11 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { useThinkingStreamStore } from "./thinkingStream.store";
 
-const threadId = ThreadId.makeUnsafe("thread-thinking-stream-test");
-const activityId = EventId.makeUnsafe(
+const threadId = ThreadId.make("thread-thinking-stream-test");
+const activityId = EventId.make(
   "thinking:thread-thinking-stream-test:turn:turn-1:item:item-1:reasoning_text",
 );
-const turnId = TurnId.makeUnsafe("turn-1");
+const turnId = TurnId.make("turn-1");
 
 function makeDelta(delta: string): ThinkingActivityDeltaEvent {
   return {
@@ -53,8 +53,8 @@ describe("thinkingStream store", () => {
   });
 
   it("clears thinking state for a deleted thread subtree", () => {
-    const descendantThreadId = ThreadId.makeUnsafe("thread-thinking-descendant");
-    const retainedThreadId = ThreadId.makeUnsafe("thread-thinking-retained");
+    const descendantThreadId = ThreadId.make("thread-thinking-descendant");
+    const retainedThreadId = ThreadId.make("thread-thinking-retained");
     useThinkingStreamStore.getState().applyThinkingDelta(makeDelta("root"));
     useThinkingStreamStore.getState().applyThinkingDelta({
       ...makeDelta("descendant"),
@@ -68,7 +68,7 @@ describe("thinkingStream store", () => {
     useThinkingStreamStore.getState().reconcilePersistedActivities([
       {
         type: "thread.deleted",
-        eventId: EventId.makeUnsafe("event-thread-deleted"),
+        eventId: EventId.make("event-thread-deleted"),
         sequence: 1,
         aggregateKind: "thread",
         aggregateId: threadId,

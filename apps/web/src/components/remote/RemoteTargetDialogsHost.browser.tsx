@@ -36,7 +36,7 @@ import { RemoteTargetDialogsHost } from "./RemoteTargetDialogsHost";
 
 const SSH = "ssh:host=ice-2-kg&user=root&auth=password";
 const project = {
-  id: ProjectId.makeUnsafe("project-dialogs-host"),
+  id: ProjectId.make("project-dialogs-host"),
   name: "Remote box",
   cwd: "/srv/app",
   workspaceExecutionTargetId: SSH,

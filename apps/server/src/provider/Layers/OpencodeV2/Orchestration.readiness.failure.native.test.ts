@@ -120,7 +120,7 @@ it.skipIf(!binary)(
               ),
               Effect.forkScoped,
             );
-            const threadId = ThreadId.makeUnsafe("retained-compatible-readiness");
+            const threadId = ThreadId.make("retained-compatible-readiness");
             const selection = {
               provider: "opencodeV2" as const,
               subProviderID: "bigbud-v2-fixture",
@@ -136,7 +136,7 @@ it.skipIf(!binary)(
             yield* adapter.sendTurn({
               threadId,
               input: "delegated_thread_provenance: establish disposable compatible history",
-              requestMessageId: MessageId.makeUnsafe("readiness-original"),
+              requestMessageId: MessageId.make("readiness-original"),
             });
             yield* Effect.promise(() =>
               expect
@@ -166,8 +166,8 @@ it.skipIf(!binary)(
               ] as const) {
                 defect = failure;
                 mutations.length = 0;
-                const failedThread = ThreadId.makeUnsafe(`failed-${phase}-${failure}`);
-                const requestMessageId = MessageId.makeUnsafe(`blocked-${failure}`);
+                const failedThread = ThreadId.make(`failed-${phase}-${failure}`);
+                const requestMessageId = MessageId.make(`blocked-${failure}`);
                 const result = yield* (
                   phase === "startup"
                     ? adapter

@@ -34,7 +34,7 @@ routing.layer("ProviderServiceLive routing", (it) => {
       assert.equal(routing.cliProxy.startSession.mock.calls.length, priorCliProxyStarts + 1);
       assert.equal(routing.codex.startSession.mock.calls.length, priorCodexStarts);
 
-      const requestMessageId = MessageId.makeUnsafe("provider-service-request-message");
+      const requestMessageId = MessageId.make("provider-service-request-message");
       yield* provider.sendTurn({
         threadId: session.threadId,
         requestMessageId,

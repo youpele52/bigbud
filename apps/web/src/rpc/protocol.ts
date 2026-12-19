@@ -1,15 +1,20 @@
 import { WsRpcGroup } from "@bigbud/contracts";
 import { Duration, Effect, Layer, Schedule } from "effect";
-import { RpcClient, RpcSerialization } from "effect/unstable/rpc";
-import * as Socket from "effect/unstable/socket/Socket";
+import { RpcClient, RpcSerialization } from "effect/rpc";
+import * as Socket from "effect/socket/Socket";
+import { nextRpcRequestId } from "@bigbud/shared/rpcRequestIds";
 
 import { APP_SERVER_NAME } from "../config/branding";
+import { browserWebSocketProtocols } from "./browserWebSocket";
 import { WsOptionalRpcTracker } from "./protocol.optionalRpc";
 import { localWsTransportScope, type WsTransportScope } from "./wsTransport.scope";
 import { WsReconnectBackoff } from "./wsReconnectPolicy";
 import { WS_OPEN_TIMEOUT_MS, WsUpgradeGate } from "./wsUpgradeGate";
 
-export const makeWsRpcProtocolClient = RpcClient.make(WsRpcGroup);
+// String ids keep older backends working; see @bigbud/shared/rpcRequestIds.
+export const makeWsRpcProtocolClient = RpcClient.make(WsRpcGroup, {
+  generateRequestId: nextRpcRequestId,
+});
 
 type RpcClientFactory = typeof makeWsRpcProtocolClient;
 export type WsRpcProtocolClient =
@@ -101,9 +106,9 @@ export function createWsRpcProtocolLayer(
   const optionalRpcs = new WsOptionalRpcTracker();
   const trackingWebSocketConstructorLayer = Layer.succeed(
     Socket.WebSocketConstructor,
-    (socketUrl, protocols) => {
+    (socketUrl, options) => {
       lifecycle.onAttempt(socketUrl);
-      const socket = new globalThis.WebSocket(socketUrl, protocols);
+      const socket = new globalThis.WebSocket(socketUrl, browserWebSocketProtocols(options));
       upgradeGate.track(socket);
 
       socket.addEventListener(
@@ -166,8 +171,8 @@ export function createWsRpcProtocolLayer(
       }),
       (protocol) => ({
         ...protocol,
-        run: (writeResponse) =>
-          protocol.run((response) => {
+        run: (clientId, writeResponse) =>
+          protocol.run(clientId, (response) => {
             if (response._tag === "Chunk" || response._tag === "Exit") {
               if (lifecycle.isActive()) scope.acknowledgeRpcRequest(response.requestId);
               if (response._tag === "Exit") optionalRpcs.settle(response.requestId);
@@ -202,12 +207,12 @@ export function createWsRpcProtocolLayer(
               Effect.tapCause(() => Effect.sync(() => lifecycle.onProtocolFailure())),
             );
           }),
-        send: (request, transferables) => {
+        send: (clientId, request, transferables) => {
           if (request._tag === "Request") {
             if (lifecycle.isActive()) scope.trackRpcRequestSent(request.id, request.tag);
           }
           optionalRpcs.trackSent(request);
-          return protocol.send(request, transferables);
+          return protocol.send(clientId, request, transferables);
         },
       }),
     ),

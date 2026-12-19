@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 // The profile database is the authority for one server. All keys are additionally
 // scoped to a producer/consumer namespace, never to a renderer connection ID.

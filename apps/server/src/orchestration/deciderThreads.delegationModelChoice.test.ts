@@ -128,7 +128,7 @@ describe("thread.delegation.model-choice.pick and expire", () => {
       held,
       await decide(held, {
         type: "thread.queued-prompt.remove",
-        commandId: CommandId.makeUnsafe("remove"),
+        commandId: CommandId.make("remove"),
         threadId: childId,
         messageId: heldMessageId,
         createdAt: now,
@@ -152,10 +152,10 @@ describe("user messages during a hold", () => {
     const held = await heldReadModel();
     const direct = await decide(held, {
       type: "thread.turn.start",
-      commandId: CommandId.makeUnsafe("user-start"),
+      commandId: CommandId.make("user-start"),
       threadId: childId,
       message: {
-        messageId: MessageId.makeUnsafe("user-1"),
+        messageId: MessageId.make("user-1"),
         role: "user",
         text: "also this",
         attachments: [],
@@ -168,9 +168,9 @@ describe("user messages during a hold", () => {
     const afterDirect = await apply(held, direct);
     const submit = await decide(afterDirect, {
       type: "thread.message.submit",
-      commandId: CommandId.makeUnsafe("user-submit"),
+      commandId: CommandId.make("user-submit"),
       threadId: childId,
-      message: { messageId: MessageId.makeUnsafe("user-2"), text: "and this" },
+      message: { messageId: MessageId.make("user-2"), text: "and this" },
       delivery: "auto",
       runtimeMode: "full-access",
       interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,

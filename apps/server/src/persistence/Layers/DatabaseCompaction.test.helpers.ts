@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { Effect, Layer, type Scope } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as NodeSqliteClient from "../NodeSqliteClient.ts";
 import type { DatabaseCompactionOptions } from "./DatabaseCompaction.ts";

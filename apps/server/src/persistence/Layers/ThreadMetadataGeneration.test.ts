@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import {
   ThreadMetadataGenerationRepository,
@@ -17,7 +17,7 @@ const layer = ThreadMetadataGenerationRepositoryLive.pipe(
 const at = (minute: number) => `2026-11-09T10:${String(minute).padStart(2, "0")}:00.000Z`;
 const jobInput = (id: string): Omit<MetadataGenerationJob, "revision" | "state"> => ({
   jobId: id,
-  threadId: ThreadId.makeUnsafe(id),
+  threadId: ThreadId.make(id),
   operation: "title",
   generationKey: "initial",
   configEpoch: "config-1",

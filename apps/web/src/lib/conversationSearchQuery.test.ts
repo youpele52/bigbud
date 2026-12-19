@@ -51,8 +51,8 @@ describe("conversation search query", () => {
       orchestration: { searchConversationMessages },
     } as unknown as ReturnType<typeof ensureNativeApi>);
     const context = {
-      currentThreadId: ThreadId.makeUnsafe("thread-1"),
-      currentProjectId: ProjectId.makeUnsafe("project-1"),
+      currentThreadId: ThreadId.make("thread-1"),
+      currentProjectId: ProjectId.make("project-1"),
     };
     const options = conversationSearchQueryOptions({ query: "ab", enabled: true, ...context });
     expect(options.enabled).toBe(true);

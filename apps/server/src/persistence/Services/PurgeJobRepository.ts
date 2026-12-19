@@ -1,6 +1,6 @@
 import { IsoDateTime, NonNegativeInt } from "@bigbud/contracts";
-import { Schema, ServiceMap } from "effect";
-import type { Effect, Option } from "effect";
+import { Effect, Schema, Context } from "effect";
+import type { Option } from "effect";
 
 import type { ProjectionRepositoryError } from "../Errors.ts";
 
@@ -34,14 +34,20 @@ export const PurgePathIdentity = Schema.Struct({
 export type PurgePathIdentity = typeof PurgePathIdentity.Type;
 
 export const PurgeResourceIdentity = Schema.Struct({
-  declaredPath: Schema.NullOr(Schema.String).pipe(Schema.withDecodingDefault(() => null)),
+  declaredPath: Schema.NullOr(Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.sync(() => null)),
+  ),
   canonicalPath: Schema.String,
   device: NonNegativeInt,
   inode: NonNegativeInt,
-  changedAtMs: Schema.NullOr(Schema.Number).pipe(Schema.withDecodingDefault(() => null)),
+  changedAtMs: Schema.NullOr(Schema.Number).pipe(
+    Schema.withDecodingDefault(Effect.sync(() => null)),
+  ),
   type: Schema.Literals(["file", "directory"]),
-  root: Schema.NullOr(PurgePathIdentity).pipe(Schema.withDecodingDefault(() => null)),
-  parent: Schema.NullOr(PurgePathIdentity).pipe(Schema.withDecodingDefault(() => null)),
+  root: Schema.NullOr(PurgePathIdentity).pipe(Schema.withDecodingDefault(Effect.sync(() => null))),
+  parent: Schema.NullOr(PurgePathIdentity).pipe(
+    Schema.withDecodingDefault(Effect.sync(() => null)),
+  ),
 });
 export type PurgeResourceIdentity = typeof PurgeResourceIdentity.Type;
 
@@ -56,10 +62,14 @@ export const PurgeResource = Schema.Struct({
     "managed-worktree",
   ]),
   relativePath: Schema.String,
-  identity: Schema.NullOr(PurgeResourceIdentity).pipe(Schema.withDecodingDefault(() => null)),
-  quarantineName: Schema.NullOr(Schema.String).pipe(Schema.withDecodingDefault(() => null)),
+  identity: Schema.NullOr(PurgeResourceIdentity).pipe(
+    Schema.withDecodingDefault(Effect.sync(() => null)),
+  ),
+  quarantineName: Schema.NullOr(Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.sync(() => null)),
+  ),
   action: Schema.Literals(["delete", "retain-shared"]).pipe(
-    Schema.withDecodingDefault(() => "delete" as const),
+    Schema.withDecodingDefault(Effect.sync(() => "delete" as const)),
   ),
 });
 export type PurgeResource = typeof PurgeResource.Type;
@@ -190,7 +200,7 @@ export interface PurgeJobRepositoryShape {
   ) => Effect.Effect<boolean, ProjectionRepositoryError>;
 }
 
-export class PurgeJobRepository extends ServiceMap.Service<
+export class PurgeJobRepository extends Context.Service<
   PurgeJobRepository,
   PurgeJobRepositoryShape
 >()("t3/persistence/Services/PurgeJobRepository") {}

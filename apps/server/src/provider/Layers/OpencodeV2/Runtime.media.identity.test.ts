@@ -40,8 +40,8 @@ it.skipIf(process.platform === "win32")(
       await expect(
         prepareV2Media(
           {
-            threadId: ThreadId.makeUnsafe("media"),
-            requestMessageId: MessageId.makeUnsafe("media"),
+            threadId: ThreadId.make("media"),
+            requestMessageId: MessageId.make("media"),
             input: "synthetic",
             attachments: [
               {

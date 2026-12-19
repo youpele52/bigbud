@@ -39,7 +39,7 @@ it("remote upload fallback never rereads desktop sourcePath and preserves native
     await writeFile(resolveAttachmentPath({ attachmentsDir: root, attachment: image })!, bytes);
     await writeFile(resolveAttachmentPath({ attachmentsDir: root, attachment: file })!, "context");
     const result = await prepareV2RemoteMedia(
-      { threadId: ThreadId.makeUnsafe("remote"), input: "read", attachments: [file, image] },
+      { threadId: ThreadId.make("remote"), input: "read", attachments: [file, image] },
       remote,
       root,
       { nativeImages: true, pathReachable: false, tools: true },
@@ -65,7 +65,7 @@ it("broker workspace document references resolve only on their bound target and 
     readBytes,
   } as unknown as V2RemoteFiles;
   const input = {
-    threadId: ThreadId.makeUnsafe("remote"),
+    threadId: ThreadId.make("remote"),
     input: "read",
     attachments: [
       {

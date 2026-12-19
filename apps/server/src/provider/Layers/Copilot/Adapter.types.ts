@@ -148,15 +148,15 @@ export function normalizeString(value: unknown): string | undefined {
 }
 
 export function toRuntimeItemId(value: string | undefined): RuntimeItemId | undefined {
-  return value ? RuntimeItemId.makeUnsafe(value) : undefined;
+  return value ? RuntimeItemId.make(value) : undefined;
 }
 
 export function toRuntimeRequestId(value: string | undefined): RuntimeRequestId | undefined {
-  return value ? RuntimeRequestId.makeUnsafe(value) : undefined;
+  return value ? RuntimeRequestId.make(value) : undefined;
 }
 
 export function toProviderItemId(value: string | undefined): ProviderItemId | undefined {
-  return value ? ProviderItemId.makeUnsafe(value) : undefined;
+  return value ? ProviderItemId.make(value) : undefined;
 }
 
 export function normalizeUsage(

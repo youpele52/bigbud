@@ -1,4 +1,4 @@
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type * as Effect from "effect/Effect";
 import type { PeerDelegateRequest } from "@bigbud/contracts/server/remotePeer.wire.ts";
 
@@ -19,7 +19,7 @@ export interface PeerDispatchRequestRepositoryShape {
   ) => Effect.Effect<PeerDelegateRequest | undefined, PersistenceSqlError | PersistenceDecodeError>;
 }
 
-export class PeerDispatchRequestRepository extends ServiceMap.Service<
+export class PeerDispatchRequestRepository extends Context.Service<
   PeerDispatchRequestRepository,
   PeerDispatchRequestRepositoryShape
 >()("bigbud/persistence/PeerDispatchRequestRepository") {}

@@ -4,7 +4,7 @@ import { TerminalManager } from "../../terminal/Services/Manager.ts";
 import { terminalWorkAllowsIdle } from "../../terminal/Layers/Manager.idleWork.ts";
 import { ServerSettingsService } from "../../ws/serverSettings.ts";
 import { idleRulesFor } from "../threadOrganization.idleRules.ts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { makeListIdleThreadCandidates } from "../../persistence/Layers/ProjectionThreads.idle.ts";
 
 /** Runs at the serialized decision boundary; never invokes process inspection. */

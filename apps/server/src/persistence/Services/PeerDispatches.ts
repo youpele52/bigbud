@@ -1,4 +1,4 @@
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type * as Effect from "effect/Effect";
 import type {
   PeerDispatch,
@@ -10,13 +10,13 @@ import type { PeerDispatchEvent } from "../../peer-orchestration/peerDispatch.tr
 import type { PersistenceDecodeError, PersistenceSqlError } from "../Errors.ts";
 
 /** A different request already owns this dispatch id, command id or request key. */
-export class PeerDispatchConflict extends Schema.TaggedErrorClass<PeerDispatchConflict>()(
+export class PeerDispatchConflict extends Schema.TaggedError<PeerDispatchConflict>()(
   "PeerDispatchConflict",
   { detail: Schema.String },
 ) {}
 
 /** The event is not legal from the dispatch's current state (or the dispatch is unknown). */
-export class PeerDispatchIllegalTransition extends Schema.TaggedErrorClass<PeerDispatchIllegalTransition>()(
+export class PeerDispatchIllegalTransition extends Schema.TaggedError<PeerDispatchIllegalTransition>()(
   "PeerDispatchIllegalTransition",
   { dispatchId: Schema.String, from: Schema.NullOr(Schema.String), event: Schema.String },
 ) {}
@@ -76,7 +76,7 @@ export interface PeerDispatchRepositoryShape {
   readonly recordSendRetry: (dispatchId: string, updatedAt: string) => Find;
 }
 
-export class PeerDispatchRepository extends ServiceMap.Service<
+export class PeerDispatchRepository extends Context.Service<
   PeerDispatchRepository,
   PeerDispatchRepositoryShape
 >()("bigbud/persistence/PeerDispatchRepository") {}

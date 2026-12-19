@@ -1,7 +1,7 @@
 import { MessageId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProjectionThreadMessageRepository } from "../Services/ProjectionThreadMessages.ts";
 import { ProjectionThreadMessageRepositoryLive } from "./ProjectionThreadMessages.ts";
@@ -17,8 +17,8 @@ layer("ProjectionThreadMessageRepository", (it) => {
     Effect.gen(function* () {
       const repository = yield* ProjectionThreadMessageRepository;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("thread-preserve-attachments");
-      const messageId = MessageId.makeUnsafe("message-preserve-attachments");
+      const threadId = ThreadId.make("thread-preserve-attachments");
+      const messageId = MessageId.make("message-preserve-attachments");
       const createdAt = "2026-02-28T19:00:00.000Z";
       const updatedAt = "2026-02-28T19:00:01.000Z";
       yield* insertProjectionThreadParent({ sql, threadId });
@@ -27,7 +27,7 @@ layer("ProjectionThreadMessageRepository", (it) => {
           kind: "crossThreadAgent" as const,
           actor: "agent" as const,
           text: "initial",
-          sourceThreads: [{ threadId: ThreadId.makeUnsafe("source-thread"), title: "Source" }],
+          sourceThreads: [{ threadId: ThreadId.make("source-thread"), title: "Source" }],
           verified: true,
         },
       ];
@@ -85,8 +85,8 @@ layer("ProjectionThreadMessageRepository", (it) => {
     Effect.gen(function* () {
       const repository = yield* ProjectionThreadMessageRepository;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("thread-clear-attachments");
-      const messageId = MessageId.makeUnsafe("message-clear-attachments");
+      const threadId = ThreadId.make("thread-clear-attachments");
+      const messageId = MessageId.make("message-clear-attachments");
       const createdAt = "2026-02-28T19:10:00.000Z";
       yield* insertProjectionThreadParent({ sql, threadId });
 
@@ -133,12 +133,12 @@ layer("ProjectionThreadMessageRepository", (it) => {
     Effect.gen(function* () {
       const repository = yield* ProjectionThreadMessageRepository;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("thread-preserve-reply");
-      const messageId = MessageId.makeUnsafe("message-preserve-reply");
+      const threadId = ThreadId.make("thread-preserve-reply");
+      const messageId = MessageId.make("message-preserve-reply");
       const createdAt = "2026-02-28T19:20:00.000Z";
       yield* insertProjectionThreadParent({ sql, threadId });
       const replyTo = {
-        messageId: MessageId.makeUnsafe("message-parent"),
+        messageId: MessageId.make("message-parent"),
         role: "assistant" as const,
         createdAt: "2026-02-28T19:19:00.000Z",
         excerpt: "Earlier answer",

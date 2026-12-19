@@ -43,10 +43,10 @@ afterEach(() => {
 it("keeps selections and visit markers apart for two authorities with identical IDs", () => {
   const a = bindMobileSessionAuthority(session(), "a".repeat(32));
   const b = bindMobileSessionAuthority(session(), "b".repeat(32));
-  const thread = ThreadId.makeUnsafe("same-thread");
+  const thread = ThreadId.make("same-thread");
   expect(writeMobileSelectedThread(a, thread)).toBe(true);
   expect(readMobileSelectedThread(b)).toBeNull();
-  expect(writeMobileSelectedThread(b, ThreadId.makeUnsafe("other-thread"))).toBe(true);
+  expect(writeMobileSelectedThread(b, ThreadId.make("other-thread"))).toBe(true);
   expect(readMobileSelectedThread(a)).toBe(thread);
   markThreadVisited(thread, "2026-11-16T00:00:00Z", a);
   expect(getThreadLastVisitedAt(thread, b)).toBeUndefined();
@@ -56,17 +56,17 @@ it("keeps selections and visit markers apart for two authorities with identical 
 });
 it("does not trust serialized identity fields or change legacy selection behavior", () => {
   const legacy = { ...session(), authorityId: "a".repeat(32) };
-  expect(writeMobileSelectedThread(legacy, ThreadId.makeUnsafe("thread"))).toBe(false);
+  expect(writeMobileSelectedThread(legacy, ThreadId.make("thread"))).toBe(false);
   expect(readMobileSelectedThread(legacy)).toBeNull();
   expect(values.size).toBe(0);
 });
 it("preserves existing selection when storage refuses a later update", () => {
   const a = bindMobileSessionAuthority(session(), "a".repeat(32));
-  writeMobileSelectedThread(a, ThreadId.makeUnsafe("original"));
+  writeMobileSelectedThread(a, ThreadId.make("original"));
   vi.spyOn(storage, "setItem").mockImplementation(() => {
     throw new Error("blocked");
   });
-  expect(writeMobileSelectedThread(a, ThreadId.makeUnsafe("replacement"))).toBe(false);
+  expect(writeMobileSelectedThread(a, ThreadId.make("replacement"))).toBe(false);
   expect(readMobileSelectedThread(a)).toBe("original");
 });
 it("clears only the replaced authority's real query cache when all wire IDs match", () => {
@@ -98,6 +98,6 @@ it("keeps optional visit metadata from crashing the conversation when storage is
   vi.spyOn(storage, "setItem").mockImplementation(() => {
     throw new Error("full");
   });
-  expect(() => getThreadLastVisitedAt(ThreadId.makeUnsafe("thread"), a)).not.toThrow();
-  expect(() => markThreadVisited(ThreadId.makeUnsafe("thread"), undefined, a)).not.toThrow();
+  expect(() => getThreadLastVisitedAt(ThreadId.make("thread"), a)).not.toThrow();
+  expect(() => markThreadVisited(ThreadId.make("thread"), undefined, a)).not.toThrow();
 });

@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 /** Additive metadata avoids rebuilding the potentially large receipt table or changing old claims. */
 export default Effect.gen(function* () {

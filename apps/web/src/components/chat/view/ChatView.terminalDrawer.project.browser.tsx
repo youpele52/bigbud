@@ -70,8 +70,8 @@ vi.mock("../../../stores/main", async (original) => {
   };
 });
 
-const projectA = ProjectId.makeUnsafe(projectIdByThread.a);
-const projectB = ProjectId.makeUnsafe(projectIdByThread.b);
+const projectA = ProjectId.make(projectIdByThread.a);
+const projectB = ProjectId.make(projectIdByThread.b);
 
 function lookup(projectId: ProjectId) {
   return {
@@ -94,7 +94,7 @@ beforeEach(() => {
   resetTerminalStore();
   vi.clearAllMocks();
   for (const id of ["a", "b"]) {
-    useTerminalStateStore.getState().setTerminalOpen(ThreadId.makeUnsafe(id), true);
+    useTerminalStateStore.getState().setTerminalOpen(ThreadId.make(id), true);
   }
   // Both projects are lookups only, as after a bounded bootstrap outside the first page.
   useStore.getState().mergeProjectCatalogPage(lookup(projectA));

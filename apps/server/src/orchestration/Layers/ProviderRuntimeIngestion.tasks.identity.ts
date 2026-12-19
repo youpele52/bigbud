@@ -10,7 +10,7 @@ export function scopedProviderSubagentId(input: {
   readonly sessionEpoch?: number;
   readonly nativeId: string;
 }) {
-  return RuntimeTaskId.makeUnsafe(
+  return RuntimeTaskId.make(
     `${input.threadId}:${input.sessionEpoch ?? "legacy"}:${input.nativeId}`,
   );
 }

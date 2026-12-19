@@ -186,7 +186,7 @@ export async function sendTurn(
       "turn/start response did not include a turn id.",
     );
   }
-  const turnId = TurnId.makeUnsafe(turnIdRaw);
+  const turnId = TurnId.make(turnIdRaw);
   context.ownedTurnId = turnId;
 
   context.effectiveModelSelection = modelSelection;

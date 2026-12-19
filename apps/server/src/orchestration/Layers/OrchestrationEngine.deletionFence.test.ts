@@ -19,15 +19,15 @@ describe("OrchestrationEngine deletion fence", () => {
   it("blocks the deleting thread while allowing existing descendants to continue", async () => {
     const system = await createOrchestrationSystem();
     const projectId = asProjectId("deletion-fence-project");
-    const rootThreadId = ThreadId.makeUnsafe("deletion-fence-root");
-    const childThreadId = ThreadId.makeUnsafe("deletion-fence-child");
+    const rootThreadId = ThreadId.make("deletion-fence-root");
+    const childThreadId = ThreadId.make("deletion-fence-child");
     const createdAt = now();
 
     try {
       await system.run(
         system.engine.dispatch({
           type: "project.create",
-          commandId: CommandId.makeUnsafe("create-deletion-fence-project"),
+          commandId: CommandId.make("create-deletion-fence-project"),
           projectId,
           title: "Deletion fence",
           workspaceRoot: "/tmp/deletion-fence",
@@ -38,7 +38,7 @@ describe("OrchestrationEngine deletion fence", () => {
       await system.run(
         system.engine.dispatch({
           type: "thread.create",
-          commandId: CommandId.makeUnsafe("create-deletion-fence-root"),
+          commandId: CommandId.make("create-deletion-fence-root"),
           threadId: rootThreadId,
           projectId,
           title: "Root",
@@ -52,7 +52,7 @@ describe("OrchestrationEngine deletion fence", () => {
       );
       const acceptedBeforeFence = {
         type: "thread.session.set" as const,
-        commandId: CommandId.makeUnsafe("accepted-before-deletion-fence"),
+        commandId: CommandId.make("accepted-before-deletion-fence"),
         threadId: rootThreadId,
         session: {
           threadId: rootThreadId,
@@ -69,7 +69,7 @@ describe("OrchestrationEngine deletion fence", () => {
       await system.run(
         system.engine.dispatch({
           type: "thread.create",
-          commandId: CommandId.makeUnsafe("create-deletion-fence-child"),
+          commandId: CommandId.make("create-deletion-fence-child"),
           threadId: childThreadId,
           projectId,
           title: "Child",
@@ -85,7 +85,7 @@ describe("OrchestrationEngine deletion fence", () => {
       await system.run(
         system.engine.dispatch({
           type: "thread.delete",
-          commandId: CommandId.makeUnsafe("delete-deletion-fence-root"),
+          commandId: CommandId.make("delete-deletion-fence-root"),
           threadId: rootThreadId,
         }),
       );
@@ -104,10 +104,10 @@ describe("OrchestrationEngine deletion fence", () => {
         system.run(
           system.engine.dispatch({
             type: "thread.turn.start",
-            commandId: CommandId.makeUnsafe("prompt-fenced-root"),
+            commandId: CommandId.make("prompt-fenced-root"),
             threadId: rootThreadId,
             message: {
-              messageId: MessageId.makeUnsafe("fenced-root-message"),
+              messageId: MessageId.make("fenced-root-message"),
               role: "user",
               text: "blocked",
               attachments: [],
@@ -119,14 +119,14 @@ describe("OrchestrationEngine deletion fence", () => {
         ),
       ).rejects.toThrow("being deleted");
       await expect(
-        system.run(system.engine.getCommandOutcome!(CommandId.makeUnsafe("prompt-fenced-root"))),
+        system.run(system.engine.getCommandOutcome!(CommandId.make("prompt-fenced-root"))),
       ).resolves.toMatchObject({ status: "rejected", reason: "other" });
       await expect(
         system.run(
           system.engine.dispatch({
             type: "thread.create",
-            commandId: CommandId.makeUnsafe("create-child-on-fenced-root"),
-            threadId: ThreadId.makeUnsafe("deletion-fence-late-child"),
+            commandId: CommandId.make("create-child-on-fenced-root"),
+            threadId: ThreadId.make("deletion-fence-late-child"),
             projectId,
             title: "Late child",
             modelSelection,
@@ -143,10 +143,10 @@ describe("OrchestrationEngine deletion fence", () => {
         system.run(
           system.engine.dispatch({
             type: "thread.turn.start",
-            commandId: CommandId.makeUnsafe("prompt-fenced-child"),
+            commandId: CommandId.make("prompt-fenced-child"),
             threadId: childThreadId,
             message: {
-              messageId: MessageId.makeUnsafe("fenced-child-message"),
+              messageId: MessageId.make("fenced-child-message"),
               role: "user",
               text: "blocked",
               attachments: [],
@@ -161,7 +161,7 @@ describe("OrchestrationEngine deletion fence", () => {
         system.run(
           system.engine.dispatch({
             type: "thread.session.set",
-            commandId: CommandId.makeUnsafe("start-fenced-child-runtime"),
+            commandId: CommandId.make("start-fenced-child-runtime"),
             threadId: childThreadId,
             session: {
               threadId: childThreadId,
@@ -180,7 +180,7 @@ describe("OrchestrationEngine deletion fence", () => {
       await system.run(
         system.engine.dispatch({
           type: "thread.delete.abort",
-          commandId: CommandId.makeUnsafe("abort-deletion-fence-root"),
+          commandId: CommandId.make("abort-deletion-fence-root"),
           threadId: rootThreadId,
           createdAt,
         }),
@@ -190,7 +190,7 @@ describe("OrchestrationEngine deletion fence", () => {
         system.run(
           system.engine.dispatch({
             type: "thread.session.set",
-            commandId: CommandId.makeUnsafe("start-child-after-delete-abort"),
+            commandId: CommandId.make("start-child-after-delete-abort"),
             threadId: childThreadId,
             session: {
               threadId: childThreadId,
@@ -211,7 +211,7 @@ describe("OrchestrationEngine deletion fence", () => {
   });
 
   it("upgrades a single fence before accepting retention for an already deleting thread", async () => {
-    const rootThreadId = ThreadId.makeUnsafe("retention-upgrade-root");
+    const rootThreadId = ThreadId.make("retention-upgrade-root");
     let mode: "single" | "subtree" = "single";
     const threadDeletion = {
       acquireFence: (_threadId: ThreadId, requestedMode = "subtree" as const) =>
@@ -242,7 +242,7 @@ describe("OrchestrationEngine deletion fence", () => {
       Effect.runPromise(
         fence.acquire({
           type: "thread.retention-delete",
-          commandId: CommandId.makeUnsafe("retention-upgrade-command"),
+          commandId: CommandId.make("retention-upgrade-command"),
           threadId: rootThreadId,
           runId: "retention-upgrade-run",
           expectedLastActivityAt: now(),

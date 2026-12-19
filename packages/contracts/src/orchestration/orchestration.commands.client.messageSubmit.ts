@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 import {
   CommandId,
@@ -54,7 +54,7 @@ export const ThreadMessageSubmitCommand = Schema.Struct({
   /** Server-only; never accepted on the client submission schema. */
   pendingInteractionGate: Schema.optional(PendingInteractionGate),
   delivery: Schema.Literals(["auto", "queue"]).pipe(
-    Schema.withDecodingDefault(() => "auto" as const),
+    Schema.withDecodingDefault(Effect.sync(() => "auto" as const)),
   ),
   createdAt: IsoDateTime,
 });
@@ -84,7 +84,7 @@ export const ClientThreadMessageSubmitCommand = Schema.Struct({
   sourceProposedPlan: Schema.optional(SourceProposedPlanReference),
   nextTurnWorkspace: Schema.optional(NextTurnWorkspace),
   delivery: Schema.Literals(["auto", "queue"]).pipe(
-    Schema.withDecodingDefault(() => "auto" as const),
+    Schema.withDecodingDefault(Effect.sync(() => "auto" as const)),
   ),
   createdAt: IsoDateTime,
 });

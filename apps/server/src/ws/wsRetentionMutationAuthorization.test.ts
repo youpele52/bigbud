@@ -1,7 +1,7 @@
 import { ThreadRetentionMutationAuthorization } from "@bigbud/contracts/server/rpc.retention.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Exit } from "effect";
-import { Headers } from "effect/unstable/http";
+import { Headers } from "effect/http";
 
 import {
   isTrustedRetentionMutationOrigin,

@@ -10,6 +10,7 @@ import {
 import { sshMonitorCallerId } from "../ssh/sshMonitor.connections.ts";
 import type { RemoteBackendRelayLeases } from "../remote-backend/clientRelay.leases.ts";
 import { isRemoteBackendClientPlatformSupported } from "../remote-backend/clientPlatform.ts";
+import type { WsRpcCallOptions } from "./wsRpcCallOptions.ts";
 
 export function makeWsRpcRemoteBackendRelayHandlers(input: {
   readonly leases: RemoteBackendRelayLeases;
@@ -53,20 +54,20 @@ export function makeWsRpcRemoteBackendRelayHandlers(input: {
   return {
     [WS_METHODS.serverListRemoteBackendRelayProfiles]: (
       _input: unknown,
-      options?: { readonly clientId: number },
-    ) => run(options?.clientId, (caller, signal) => input.leases.list(caller, signal)),
+      options?: WsRpcCallOptions,
+    ) => run(options?.client.id, (caller, signal) => input.leases.list(caller, signal)),
     [WS_METHODS.serverOpenRemoteBackendRelay]: (
       selected: RemoteBackendRelayOpenInput,
-      options?: { readonly clientId: number },
+      options?: WsRpcCallOptions,
     ) =>
-      run(options?.clientId, (caller, signal) =>
+      run(options?.client.id, (caller, signal) =>
         input.leases.open(caller, selected.profileId, signal, selected.requestId),
       ),
     [WS_METHODS.serverCloseRemoteBackendRelay]: (
       selected: RemoteBackendRelayCloseInput,
-      options?: { readonly clientId: number },
+      options?: WsRpcCallOptions,
     ) =>
-      run(options?.clientId, (caller) =>
+      run(options?.client.id, (caller) =>
         "leaseId" in selected
           ? input.leases.close(caller, selected.leaseId)
           : input.leases.cancel(caller, selected.requestId),

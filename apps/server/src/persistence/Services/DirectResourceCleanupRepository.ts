@@ -1,4 +1,4 @@
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect } from "effect";
 
 import type { DirectCleanupResource } from "../../deletion/Services/DirectResourceCleanupExecutor.ts";
@@ -255,7 +255,7 @@ export interface DirectResourceCleanupRepositoryShape {
   >;
 }
 
-export class DirectResourceCleanupRepository extends ServiceMap.Service<
+export class DirectResourceCleanupRepository extends Context.Service<
   DirectResourceCleanupRepository,
   DirectResourceCleanupRepositoryShape
 >()("bigbud/persistence/Services/DirectResourceCleanupRepository") {}

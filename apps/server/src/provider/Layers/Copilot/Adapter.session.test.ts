@@ -72,7 +72,7 @@ class FakeCopilotClient {
   }
 }
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-copilot-remote");
+const THREAD_ID = ThreadId.make("thread-copilot-remote");
 
 describe("CopilotAdapter remote workspace sessions", () => {
   it.effect("fails before creating Copilot when remote workspace readiness times out", () => {
@@ -321,8 +321,8 @@ describe("CopilotAdapter remote workspace sessions", () => {
         });
 
         const adapter = yield* CopilotAdapter;
-        const threadA = ThreadId.makeUnsafe("thread-copilot-audit-a");
-        const threadB = ThreadId.makeUnsafe("thread-copilot-audit-b");
+        const threadA = ThreadId.make("thread-copilot-audit-a");
+        const threadB = ThreadId.make("thread-copilot-audit-b");
         yield* adapter.startSession({
           threadId: threadA,
           provider: "copilot",

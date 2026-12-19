@@ -152,7 +152,7 @@ export class RuntimeActivityGovernor {
     const suppressed = (input.state.suppressedByCategory.get(input.category) ?? 0) + 1;
     input.state.suppressedByCategory.set(input.category, suppressed);
     return {
-      id: EventId.makeUnsafe(`activity-suppressed:${input.scopeKey}:${input.category}`),
+      id: EventId.make(`activity-suppressed:${input.scopeKey}:${input.category}`),
       createdAt: input.activity.createdAt,
       tone: "info",
       kind: "runtime.activity.suppressed",

@@ -9,7 +9,7 @@ import { PendingApprovalDialog } from "./PendingApprovalDialog";
 const runtimeEventToActivities = (event: ProviderRuntimeEvent) => {
   if (event.type !== "request.opened") throw new Error("expected approval");
   return approvalRuntimeEventToActivities(event, {
-    toApprovalRequestId: (value) => (value ? ApprovalRequestId.makeUnsafe(value) : undefined),
+    toApprovalRequestId: (value) => (value ? ApprovalRequestId.make(value) : undefined),
     requestKindFromCanonicalRequestType: () => "command",
     truncateDetail: (value) => value.slice(0, 180),
   });
@@ -34,9 +34,9 @@ it("actual event ingestion retains complete same-root commands/tasks through pen
     const content = JSON.stringify(intent, null, 2);
     const event = {
       provider: "opencodeV2",
-      eventId: EventId.makeUnsafe(`intent-${i}`),
-      threadId: ThreadId.makeUnsafe("parent"),
-      requestId: RuntimeRequestId.makeUnsafe(`request-${i}`),
+      eventId: EventId.make(`intent-${i}`),
+      threadId: ThreadId.make("parent"),
+      requestId: RuntimeRequestId.make(`request-${i}`),
       createdAt: "2026-10-01T00:00:00Z",
       type: "request.opened",
       payload: {
@@ -65,9 +65,9 @@ it("actual event ingestion retains complete same-root commands/tasks through pen
   const legacy = derivePendingApprovals(
     runtimeEventToActivities({
       provider: "opencodeV2",
-      eventId: EventId.makeUnsafe("legacy"),
-      threadId: ThreadId.makeUnsafe("parent"),
-      requestId: RuntimeRequestId.makeUnsafe("legacy"),
+      eventId: EventId.make("legacy"),
+      threadId: ThreadId.make("parent"),
+      requestId: RuntimeRequestId.make("legacy"),
       createdAt: "2026-10-01T00:00:00Z",
       type: "request.opened",
       payload: {

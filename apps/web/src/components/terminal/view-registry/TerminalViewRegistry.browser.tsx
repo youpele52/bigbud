@@ -87,7 +87,7 @@ function fakeClock() {
 }
 
 const props = (threadId: string, terminalId: string): TerminalViewportProps => ({
-  threadId: ThreadId.makeUnsafe(threadId),
+  threadId: ThreadId.make(threadId),
   terminalId,
   terminalLabel: terminalId,
   visible: true,

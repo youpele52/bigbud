@@ -14,7 +14,7 @@ import { compareCodexCliVersions, MINIMUM_CODEX_CLI_VERSION } from "./codexCliVe
 import { PROVIDER_SUBAGENT_CAPABILITIES } from "./providerSubagents.capabilities.ts";
 import { PROVIDER_SESSION_MODEL_SWITCH } from "./providerSessionModelSwitch.ts";
 import { Effect, Stream } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { normalizeModelSlug } from "@bigbud/shared/model";
 import { isWindowsCommandNotFound } from "../utils/processRunner";
 

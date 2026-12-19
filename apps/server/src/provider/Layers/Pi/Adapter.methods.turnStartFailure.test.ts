@@ -11,7 +11,7 @@ import type { ActivePiSession } from "./Adapter.types.ts";
 const EXITED = "Pi RPC process 'pi' exited (code=1, signal=null).";
 
 function harness(input: { readonly exitedBeforeDispatch: boolean }) {
-  const threadId = ThreadId.makeUnsafe("thread-pi-liveness");
+  const threadId = ThreadId.make("thread-pi-liveness");
   const child = { exitCode: input.exitedBeforeDispatch ? 1 : null, signalCode: null };
   const request = vi.fn(async () => {
     child.exitCode = 1; // The process is gone by the time the request fails.

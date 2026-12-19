@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { CommandId } from "@bigbud/contracts/core/baseSchemas.ts";
 import type { WorktreeSelection } from "@bigbud/contracts/workspace/worktrees.ts";
 import type { OrchestrationEngineShape } from "../../orchestration/Services/OrchestrationEngine.ts";
@@ -71,7 +71,7 @@ export function makeWorktreeSelection(input: {
       yield* engine.dispatch(
         {
           type: "thread.meta.update",
-          commandId: CommandId.makeUnsafe(request.commandId),
+          commandId: CommandId.make(request.commandId),
           threadId: request.threadId,
           worktreePath: nextPath,
           branch: entry.branch,

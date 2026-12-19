@@ -22,7 +22,7 @@ import {
   type ThreadBranchCopyStatus,
 } from "@bigbud/contracts/orchestration/orchestration.branchCopy.ts";
 import { Cause, Effect, Layer, Schema, Semaphore } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { toPersistenceSqlError } from "../../persistence/Errors.ts";
 import { OrchestrationEngineService } from "../Services/OrchestrationEngine.ts";

@@ -139,10 +139,10 @@ export const ServerTriggerAutomationResult = Schema.Struct({
 });
 export type ServerTriggerAutomationResult = typeof ServerTriggerAutomationResult.Type;
 
-export class ServerAutomationError extends Schema.TaggedErrorClass<ServerAutomationError>()(
+export class ServerAutomationError extends Schema.TaggedError<ServerAutomationError>()(
   "ServerAutomationError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}

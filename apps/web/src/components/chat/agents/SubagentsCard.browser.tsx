@@ -8,7 +8,7 @@ import { render } from "vitest-browser-react";
 import { SubagentsCard } from "./SubagentsCard";
 
 const agent = (id: string, overrides: Partial<OrchestrationTask> = {}): OrchestrationTask => ({
-  id: RuntimeTaskId.makeUnsafe(id),
+  id: RuntimeTaskId.make(id),
   kind: "providerSubagent",
   nativeId: id,
   activityFresh: true,
@@ -44,7 +44,7 @@ const agents: OrchestrationTask[] = [
       },
     ],
   }),
-  agent("child", { parentTaskId: RuntimeTaskId.makeUnsafe("root"), lastToolName: "Grep" }),
+  agent("child", { parentTaskId: RuntimeTaskId.make("root"), lastToolName: "Grep" }),
   agent("done", {
     status: "completed",
     resultSummary: "Found the regression in the reducer",

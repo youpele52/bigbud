@@ -261,7 +261,7 @@ export function makeProcessorHelpers(
 
       yield* orchestrationEngine.dispatch({
         type: "thread.proposed-plan.upsert",
-        commandId: CommandId.makeUnsafe(
+        commandId: CommandId.make(
           `provider:source-proposed-plan-implemented:${implementationThreadId}:${crypto.randomUUID()}`,
         ),
         threadId: sourceThread.id,

@@ -1,7 +1,7 @@
 import { EventId, ThreadId, TurnId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { runUsageContributionBackfill } from "../../orchestration/Layers/ProjectionPipeline.usageBackfill.ts";
 import { ProjectionThreadActivityRepositoryLive } from "./ProjectionThreadActivities.ts";
@@ -19,9 +19,9 @@ const contribution = (input: {
   readonly updatedAt: string;
 }) => ({
   contributionId: "codex:thread-1:turn:turn-1",
-  activityId: EventId.makeUnsafe("activity-" + input.usedTokens),
-  threadId: ThreadId.makeUnsafe("thread-1"),
-  turnId: TurnId.makeUnsafe("turn-1"),
+  activityId: EventId.make("activity-" + input.usedTokens),
+  threadId: ThreadId.make("thread-1"),
+  turnId: TurnId.make("turn-1"),
   provider: "codex",
   model: "gpt-5.6",
   interactionMode: "default" as const,
@@ -43,13 +43,13 @@ usageContributionLayer("Projection usage contributions", (it) => {
       const sql = yield* SqlClient.SqlClient;
       yield* insertProjectionThreadParent({
         sql,
-        threadId: ThreadId.makeUnsafe("thread-reverted"),
+        threadId: ThreadId.make("thread-reverted"),
       });
 
       yield* repository.upsert({
-        activityId: EventId.makeUnsafe("activity-reverted"),
-        threadId: ThreadId.makeUnsafe("thread-reverted"),
-        turnId: TurnId.makeUnsafe("turn-reverted"),
+        activityId: EventId.make("activity-reverted"),
+        threadId: ThreadId.make("thread-reverted"),
+        turnId: TurnId.make("turn-reverted"),
         tone: "info",
         kind: "context-window.updated",
         summary: "Context window updated",
@@ -64,13 +64,13 @@ usageContributionLayer("Projection usage contributions", (it) => {
           updatedAt: "2026-07-14T00:00:00.000Z",
         }),
         contributionId: "codex:thread-reverted:turn:turn-reverted",
-        activityId: EventId.makeUnsafe("activity-reverted"),
-        threadId: ThreadId.makeUnsafe("thread-reverted"),
-        turnId: TurnId.makeUnsafe("turn-reverted"),
+        activityId: EventId.make("activity-reverted"),
+        threadId: ThreadId.make("thread-reverted"),
+        turnId: TurnId.make("turn-reverted"),
       });
 
       yield* repository.deleteByThreadId({
-        threadId: ThreadId.makeUnsafe("thread-reverted"),
+        threadId: ThreadId.make("thread-reverted"),
       });
 
       const rows = yield* sql<{ count: number }>`
@@ -88,7 +88,7 @@ usageContributionLayer("Projection usage contributions", (it) => {
       const sql = yield* SqlClient.SqlClient;
       yield* insertProjectionThreadParent({
         sql,
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
       });
 
       yield* repository.upsertUsageContribution(
@@ -159,9 +159,9 @@ usageContributionLayer("Projection usage contributions", (it) => {
       `;
       yield* repository.upsertUsageContribution({
         contributionId: "codex:thread-backfill:turn:turn-backfill",
-        activityId: EventId.makeUnsafe("activity-live"),
-        threadId: ThreadId.makeUnsafe("thread-backfill"),
-        turnId: TurnId.makeUnsafe("turn-backfill"),
+        activityId: EventId.make("activity-live"),
+        threadId: ThreadId.make("thread-backfill"),
+        turnId: TurnId.make("turn-backfill"),
         provider: "codex",
         model: "gpt-5.6",
         interactionMode: "default",

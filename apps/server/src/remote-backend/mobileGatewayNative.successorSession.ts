@@ -119,7 +119,7 @@ const adoptWithPublication = Effect.fn("adoptNativeMobileSuccessorWithPublicatio
       );
       const serveUpstream = yield* makeMobileSuccessorUpstream(assertAllowed);
       const runOwner = Effect.runPromiseWith(
-        yield* Effect.services<
+        yield* Effect.context<
           RemoteAgentRuntimeOwners | RemoteBackendIdentityService | ServerSettingsService
         >(),
       );
@@ -222,7 +222,7 @@ export const runNativeMobileSuccessor = Effect.fn("runNativeMobileSuccessor")(fu
       : failed(settled.cause, true, "native-epoch-ended-unproven");
   }
   const run = Effect.runPromiseWith(
-    yield* Effect.services<Effect.Services<ReturnType<typeof adoptWithPublication>>>(),
+    yield* Effect.context<Effect.Services<ReturnType<typeof adoptWithPublication>>>(),
   );
   return yield* Effect.scoped(
     Effect.gen(function* () {

@@ -9,7 +9,7 @@
 import { BROWSER_PAGE_TEXT_MAX_CHARS, type ThreadId } from "@bigbud/contracts";
 import { Effect, Layer } from "effect";
 import * as Semaphore from "effect/Semaphore";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import {
   holdThreadLease,
   releaseThreadLease,

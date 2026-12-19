@@ -10,7 +10,7 @@ import {
   ResolvedKeybindingsConfig,
 } from "@bigbud/contracts";
 import { Mutable } from "effect/Types";
-import { Effect, Option, Predicate, Schema, SchemaIssue, SchemaTransformation } from "effect";
+import { Effect, Predicate, Schema, SchemaIssue, SchemaTransformation } from "effect";
 import {
   encodeShortcut,
   encodeWhenAst,
@@ -56,15 +56,12 @@ export function compileResolvedKeybindingsConfig(
 export const ResolvedKeybindingFromConfig = KeybindingRule.pipe(
   Schema.decodeTo(
     Schema.toType(ResolvedKeybindingRule),
-    SchemaTransformation.transformOrFail({
+    SchemaTransformation.transformEffect({
       decode: (rule) =>
         Effect.succeed(compileResolvedKeybindingRule(rule)).pipe(
           Effect.filterOrFail(
             Predicate.isNotNull,
-            () =>
-              new SchemaIssue.InvalidValue(Option.some(rule), {
-                title: "Invalid keybinding rule",
-              }),
+            () => new SchemaIssue.InvalidValue({ title: "Invalid keybinding rule" }, rule),
           ),
           Effect.map((resolved) => resolved),
         ),
@@ -74,9 +71,10 @@ export const ResolvedKeybindingFromConfig = KeybindingRule.pipe(
           const key = encodeShortcut(resolved.shortcut);
           if (!key) {
             return yield* Effect.fail(
-              new SchemaIssue.InvalidValue(Option.some(resolved), {
-                title: "Resolved shortcut cannot be encoded to key string",
-              }),
+              new SchemaIssue.InvalidValue(
+                { title: "Resolved shortcut cannot be encoded to key string" },
+                resolved,
+              ),
             );
           }
 

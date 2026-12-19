@@ -30,10 +30,10 @@ export const recordSubmittedUserTurn = (
       .dispatch({
         type: "thread.activity.append",
         threadId: input.threadId,
-        commandId: CommandId.makeUnsafe(`server:${id}`),
+        commandId: CommandId.make(`server:${id}`),
         createdAt: input.createdAt,
         activity: {
-          id: EventId.makeUnsafe(id),
+          id: EventId.make(id),
           kind: USER_TURN_BOUND,
           tone: "info",
           summary: "User turn submitted",

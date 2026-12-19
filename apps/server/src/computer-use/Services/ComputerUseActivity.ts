@@ -1,5 +1,5 @@
 import type { ThreadId, TurnId } from "@bigbud/contracts";
-import { Data, ServiceMap } from "effect";
+import { Data, Context } from "effect";
 import type { Effect, Stream } from "effect";
 
 export class ComputerUseStoppedError extends Data.TaggedError("ComputerUseStoppedError")<{
@@ -54,7 +54,7 @@ export interface ComputerUseActivityShape {
   readonly changes: Stream.Stream<ReadonlyArray<ComputerUseActivityEntry>>;
 }
 
-export class ComputerUseActivity extends ServiceMap.Service<
+export class ComputerUseActivity extends Context.Service<
   ComputerUseActivity,
   ComputerUseActivityShape
 >()("t3/computer-use/Services/ComputerUseActivity") {}

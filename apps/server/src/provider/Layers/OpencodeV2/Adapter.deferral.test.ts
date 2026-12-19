@@ -85,7 +85,7 @@ it.each(["completion", "revocation"] as const)(
               const start = Effect.runPromise(
                 Effect.exit(
                   adapter.startSession({
-                    threadId: ThreadId.makeUnsafe("normally-deferred-start"),
+                    threadId: ThreadId.make("normally-deferred-start"),
                     cwd: directory,
                     modelSelection: {
                       provider: "opencodeV2",

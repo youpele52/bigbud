@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({ shellProfiles: vi.fn() }));
 vi.mock("../../rpc/nativeApi", () => ({
   readNativeApi: () => ({ terminal: { shellProfiles: mocks.shellProfiles } }),
 }));
-const threadId = ThreadId.makeUnsafe("automatic-browser");
+const threadId = ThreadId.make("automatic-browser");
 const host = { kind: "ssh", hostId: "remote" } as const;
 afterEach(() => {
   forgetTerminalLaunch(threadId, "failed");

@@ -40,7 +40,7 @@ export class V2ThreadApprovals {
     });
     const event: Extract<ProviderRuntimeEvent, { type: "request.opened" }> = {
       ...runtimeEventBase(this.session, id),
-      requestId: RuntimeRequestId.makeUnsafe(id),
+      requestId: RuntimeRequestId.make(id),
       type: "request.opened",
       payload: {
         requestType: "command_execution_approval",
@@ -77,7 +77,7 @@ export class V2ThreadApprovals {
       this.session,
       {
         ...runtimeEventBase(this.session, `${id}:resolved`),
-        requestId: RuntimeRequestId.makeUnsafe(id),
+        requestId: RuntimeRequestId.make(id),
         type: "request.resolved",
         payload: { requestType: item.event.payload.requestType, decision },
       },

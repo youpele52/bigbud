@@ -10,11 +10,11 @@ import type { GetSidebarThreadCatalogResult } from "@bigbud/contracts/orchestrat
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useStore } from "../stores/main";
 import { loadMoreProjectThreadSummaries, runBoundedBootstrap } from "./-__root.bounded-bootstrap";
-const project1 = ProjectId.makeUnsafe("project-1");
-const project2 = ProjectId.makeUnsafe("project-2");
-const project3 = ProjectId.makeUnsafe("project-3");
-const chatsProject = ProjectId.makeUnsafe("__chats__");
-const selectedThread = ThreadId.makeUnsafe("thread-selected");
+const project1 = ProjectId.make("project-1");
+const project2 = ProjectId.make("project-2");
+const project3 = ProjectId.make("project-3");
+const chatsProject = ProjectId.make("__chats__");
+const selectedThread = ThreadId.make("thread-selected");
 function makeThreadSummary(id: ThreadId, projectId: ProjectId, pinnedAt: string | null = null) {
   return {
     id,
@@ -217,20 +217,20 @@ describe("bounded project catalog bootstrap", () => {
 
     const cursor = {
       updatedAt: "2026-07-29T00:00:00.000Z",
-      threadId: ThreadId.makeUnsafe("thread-cursor"),
+      threadId: ThreadId.make("thread-cursor"),
     };
     useStore.setState({ threadSummaryCursorByProjectId: { [project1]: cursor } });
     orchestration.getProjectThreadSummaries.mockResolvedValueOnce({
       projectionSequence: 12,
       projectId: project1,
-      threads: [makeThreadSummary(ThreadId.makeUnsafe("thread-next"), project1)],
+      threads: [makeThreadSummary(ThreadId.make("thread-next"), project1)],
     });
 
     await loadMoreProjectThreadSummaries({ api, projectId: project1 });
 
     expect(useStore.getState().projects[0]?.activeThreadCount).toBe(94);
     expect(useStore.getState().threadIdsByProjectId[project1]).toEqual([
-      ThreadId.makeUnsafe("thread-next"),
+      ThreadId.make("thread-next"),
     ]);
   });
 
@@ -261,8 +261,8 @@ describe("bounded project catalog bootstrap", () => {
 
   it("restores recent chats outside sampled projects and global pins outside project pages", async () => {
     const { api, orchestration } = makeApi();
-    const recentChat = ThreadId.makeUnsafe("persisted-chat");
-    const oldPin = ThreadId.makeUnsafe("old-project-pin");
+    const recentChat = ThreadId.make("persisted-chat");
+    const oldPin = ThreadId.make("old-project-pin");
     orchestration.getStartupProjectCatalog.mockResolvedValue({
       projectionSequence: 10,
       projects: [makeProject(project1, "Project 1"), makeProject(project2, "Project 2")],
@@ -271,7 +271,7 @@ describe("bounded project catalog bootstrap", () => {
     orchestration.getSidebarThreadCatalog.mockResolvedValue({
       projectionSequence: 10,
       threads: [
-        makeThreadSummary(recentChat, ProjectId.makeUnsafe("__chats__")),
+        makeThreadSummary(recentChat, ProjectId.make("__chats__")),
         makeThreadSummary(oldPin, project3, "2026-07-29T00:00:00.000Z"),
       ],
       recentThreadIds: [recentChat],
@@ -288,7 +288,7 @@ describe("bounded project catalog bootstrap", () => {
 
   it("preserves hydrated detail and unrelated summaries during replay-gap reconciliation", async () => {
     const { api, orchestration } = makeApi();
-    const unrelated = ThreadId.makeUnsafe("already-hydrated");
+    const unrelated = ThreadId.make("already-hydrated");
     const message = {
       id: "message-existing",
       role: "user" as const,
@@ -318,7 +318,7 @@ describe("bounded project catalog bootstrap", () => {
         ...useStore.getState().sidebarThreadsById,
         stale: {
           ...useStore.getState().sidebarThreadsById[unrelated]!,
-          id: ThreadId.makeUnsafe("stale"),
+          id: ThreadId.make("stale"),
         },
       },
     });
@@ -354,7 +354,7 @@ describe("bounded project catalog bootstrap", () => {
 
   it("restores a created and pinned thread in a fresh store, then reflects persisted unpin", async () => {
     const { api, orchestration } = makeApi();
-    const persisted = ThreadId.makeUnsafe("created-before-restart");
+    const persisted = ThreadId.make("created-before-restart");
     orchestration.getStartupProjectCatalog.mockResolvedValue({
       projectionSequence: 10,
       projects: [],
@@ -363,7 +363,7 @@ describe("bounded project catalog bootstrap", () => {
     orchestration.getSidebarThreadCatalog.mockResolvedValue({
       projectionSequence: 10,
       threads: [
-        makeThreadSummary(persisted, ProjectId.makeUnsafe("__chats__"), "2026-07-30T00:00:00.000Z"),
+        makeThreadSummary(persisted, ProjectId.make("__chats__"), "2026-07-30T00:00:00.000Z"),
       ],
       recentThreadIds: [persisted],
       pinnedThreadIds: [persisted],
@@ -390,7 +390,7 @@ describe("bounded project catalog bootstrap", () => {
 
     orchestration.getSidebarThreadCatalog.mockResolvedValue({
       projectionSequence: 11,
-      threads: [makeThreadSummary(persisted, ProjectId.makeUnsafe("__chats__"))],
+      threads: [makeThreadSummary(persisted, ProjectId.make("__chats__"))],
       recentThreadIds: [persisted],
       pinnedThreadIds: [],
     });

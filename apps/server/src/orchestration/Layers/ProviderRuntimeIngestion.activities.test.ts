@@ -25,7 +25,7 @@ describe("ProviderRuntimeIngestion", () => {
       provider: "codex",
       createdAt: now,
       threadId: asThreadId("thread-1"),
-      requestId: ApprovalRequestId.makeUnsafe("req-open"),
+      requestId: ApprovalRequestId.make("req-open"),
       payload: {
         requestType: "command_execution_approval",
         detail: "pwd",
@@ -39,7 +39,7 @@ describe("ProviderRuntimeIngestion", () => {
       provider: "codex",
       createdAt: now,
       threadId: asThreadId("thread-1"),
-      requestId: ApprovalRequestId.makeUnsafe("req-open"),
+      requestId: ApprovalRequestId.make("req-open"),
       payload: {
         requestType: "command_execution_approval",
         decision: "accept",
@@ -196,7 +196,7 @@ describe("ProviderRuntimeIngestion", () => {
       createdAt: now,
       threadId: asThreadId("thread-1"),
       turnId: asTurnId("turn-user-input"),
-      requestId: ApprovalRequestId.makeUnsafe("req-user-input-1"),
+      requestId: ApprovalRequestId.make("req-user-input-1"),
       payload: {
         questions: [
           {
@@ -221,7 +221,7 @@ describe("ProviderRuntimeIngestion", () => {
       createdAt: new Date().toISOString(),
       threadId: asThreadId("thread-1"),
       turnId: asTurnId("turn-user-input"),
-      requestId: ApprovalRequestId.makeUnsafe("req-user-input-1"),
+      requestId: ApprovalRequestId.make("req-user-input-1"),
       payload: {
         answers: {
           sandbox_mode: "workspace-write",

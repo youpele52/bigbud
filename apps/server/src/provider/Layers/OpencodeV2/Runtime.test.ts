@@ -6,13 +6,13 @@ import { withV2RuntimeFixture } from "./Runtime.fixture.ts";
 import { makeV2LearningReview } from "./Runtime.learning.ts";
 import { learningAdmissionIdentity } from "./Admission.identity.ts";
 
-const threadId = ThreadId.makeUnsafe("executing-thread");
+const threadId = ThreadId.make("executing-thread");
 const modelSelection = {
   provider: "opencodeV2",
   model: "synthetic-model",
   subProviderID: "synthetic-provider",
 } as const;
-const requestMessageId = MessageId.makeUnsafe("durable-message");
+const requestMessageId = MessageId.make("durable-message");
 const send = { threadId, requestMessageId, input: "synthetic prompt", modelSelection };
 
 describe("isolated real V2 execution wiring", () => {
@@ -75,7 +75,7 @@ describe("isolated real V2 execution wiring", () => {
       await runtime.reconcile(runtime.get(threadId));
       await expect(runtime.send(send)).rejects.toThrow();
       await expect(
-        runtime.send({ ...send, requestMessageId: MessageId.makeUnsafe("new") }),
+        runtime.send({ ...send, requestMessageId: MessageId.make("new") }),
       ).rejects.toThrow("unresolved");
       expect(http.calls.filter((call) => call.pathname.endsWith("/prompt"))).toHaveLength(1);
       expect(runtime.get(threadId).row?.state).toBe("dispatch-intent");

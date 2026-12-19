@@ -67,7 +67,7 @@ function SetupHarness({
       nativeServiceTrust: consented ? "managed-thread-tools-v2" : null,
     },
     directory: "/workspace",
-    threadId: ThreadId.makeUnsafe(thread),
+    threadId: ThreadId.make(thread),
     threadError: null,
   });
   return (

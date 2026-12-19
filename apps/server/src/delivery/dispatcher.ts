@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import type { SqlClient } from "effect/unstable/sql/SqlClient";
+import type { SqlClient } from "effect/sql/SqlClient";
 import { randomUUID } from "node:crypto";
 import type { NativeRequest } from "./native.ts";
 import type { Job } from "./store.ts";

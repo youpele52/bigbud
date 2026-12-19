@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { SubagentUpsertThrottle } from "./ProviderRuntimeIngestion.subagentThrottle.ts";
 
 const agent = (overrides: Partial<OrchestrationTask> = {}): OrchestrationTask => ({
-  id: RuntimeTaskId.makeUnsafe("thread-1:1:agent-1"),
+  id: RuntimeTaskId.make("thread-1:1:agent-1"),
   kind: "providerSubagent",
   nativeId: "agent-1",
   activityFresh: true,
@@ -71,7 +71,7 @@ describe("SubagentUpsertThrottle", () => {
   it("flushes every pending entry for a thread at a boundary and drops terminal tracking", () => {
     const throttle = new SubagentUpsertThrottle();
     const one = agent();
-    const two = agent({ id: RuntimeTaskId.makeUnsafe("thread-1:1:agent-2"), nativeId: "agent-2" });
+    const two = agent({ id: RuntimeTaskId.make("thread-1:1:agent-2"), nativeId: "agent-2" });
     throttle.decide({ threadId: "t", task: one, previous: undefined, nowMs: 0 });
     throttle.decide({ threadId: "t", task: two, previous: undefined, nowMs: 0 });
     throttle.decide({
@@ -115,7 +115,7 @@ describe("SubagentUpsertThrottle", () => {
     const throttle = new SubagentUpsertThrottle({ maxTasksPerThread: 2, maxThreads: 2 });
     const task = (index: number, summary?: string) =>
       agent({
-        id: RuntimeTaskId.makeUnsafe(`agent-${index}`),
+        id: RuntimeTaskId.make(`agent-${index}`),
         nativeId: `agent-${index}`,
         ...(summary ? { progressSummary: summary } : {}),
       });

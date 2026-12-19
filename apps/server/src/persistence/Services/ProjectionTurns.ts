@@ -18,7 +18,7 @@ import {
   TurnId,
 } from "@bigbud/contracts";
 import { TurnTerminalOutcome } from "@bigbud/contracts/orchestration/orchestration.turnSettled.ts";
-import { Option, Schema, ServiceMap } from "effect";
+import { Option, Schema, Context } from "effect";
 import { UsageAttribution } from "@bigbud/contracts/orchestration/providerRuntime.usage";
 import type { Effect } from "effect";
 
@@ -198,7 +198,7 @@ export interface ProjectionTurnRepositoryShape {
   ) => Effect.Effect<void, ProjectionRepositoryError>;
 }
 
-export class ProjectionTurnRepository extends ServiceMap.Service<
+export class ProjectionTurnRepository extends Context.Service<
   ProjectionTurnRepository,
   ProjectionTurnRepositoryShape
 >()("t3/persistence/Services/ProjectionTurns/ProjectionTurnRepository") {}

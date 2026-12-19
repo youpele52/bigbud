@@ -24,14 +24,14 @@ describe("resolveMostRecentThreadId", () => {
     const threadId = resolveMostRecentThreadId(
       [
         {
-          id: ThreadId.makeUnsafe("thread-old"),
+          id: ThreadId.make("thread-old"),
           createdAt: "2026-03-09T10:00:00.000Z",
           updatedAt: "2026-03-09T10:00:00.000Z",
           archivedAt: null,
           deletingAt: null,
         },
         {
-          id: ThreadId.makeUnsafe("thread-new"),
+          id: ThreadId.make("thread-new"),
           createdAt: "2026-03-09T10:05:00.000Z",
           updatedAt: "2026-03-09T11:00:00.000Z",
           archivedAt: null,
@@ -41,21 +41,21 @@ describe("resolveMostRecentThreadId", () => {
       "updated_at",
     );
 
-    expect(threadId).toBe(ThreadId.makeUnsafe("thread-new"));
+    expect(threadId).toBe(ThreadId.make("thread-new"));
   });
 
   it("ignores archived and deleting threads", () => {
     const threadId = resolveMostRecentThreadId(
       [
         {
-          id: ThreadId.makeUnsafe("thread-archived"),
+          id: ThreadId.make("thread-archived"),
           createdAt: "2026-03-09T12:00:00.000Z",
           updatedAt: "2026-03-09T12:00:00.000Z",
           archivedAt: "2026-03-09T12:00:00.000Z",
           deletingAt: null,
         },
         {
-          id: ThreadId.makeUnsafe("thread-active"),
+          id: ThreadId.make("thread-active"),
           createdAt: "2026-03-09T10:00:00.000Z",
           updatedAt: "2026-03-09T10:00:00.000Z",
           archivedAt: null,
@@ -65,14 +65,14 @@ describe("resolveMostRecentThreadId", () => {
       "updated_at",
     );
 
-    expect(threadId).toBe(ThreadId.makeUnsafe("thread-active"));
+    expect(threadId).toBe(ThreadId.make("thread-active"));
   });
 
   it("ignores Sidecar threads", () => {
     const threadId = resolveMostRecentThreadId(
       [
         {
-          id: ThreadId.makeUnsafe("sidecar"),
+          id: ThreadId.make("sidecar"),
           purpose: "side-chat" as const,
           createdAt: "2026-03-09T12:00:00.000Z",
           updatedAt: "2026-03-09T12:00:00.000Z",
@@ -80,7 +80,7 @@ describe("resolveMostRecentThreadId", () => {
           deletingAt: null,
         },
         {
-          id: ThreadId.makeUnsafe("thread-active"),
+          id: ThreadId.make("thread-active"),
           createdAt: "2026-03-09T10:00:00.000Z",
           updatedAt: "2026-03-09T10:00:00.000Z",
           archivedAt: null,
@@ -90,7 +90,7 @@ describe("resolveMostRecentThreadId", () => {
       "updated_at",
     );
 
-    expect(threadId).toBe(ThreadId.makeUnsafe("thread-active"));
+    expect(threadId).toBe(ThreadId.make("thread-active"));
   });
 });
 
@@ -103,7 +103,7 @@ describe("navigateToMostRecentThread", () => {
       sortOrder: "updated_at",
       threads: [
         {
-          id: ThreadId.makeUnsafe("thread-1"),
+          id: ThreadId.make("thread-1"),
           createdAt: "2026-03-09T10:00:00.000Z",
           updatedAt: "2026-03-09T10:00:00.000Z",
           archivedAt: null,
@@ -114,7 +114,7 @@ describe("navigateToMostRecentThread", () => {
 
     expect(navigate).toHaveBeenCalledWith({
       to: "/$threadId",
-      params: { threadId: ThreadId.makeUnsafe("thread-1") },
+      params: { threadId: ThreadId.make("thread-1") },
     });
   });
 

@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { HttpServerResponse } from "effect/unstable/http";
+import { HttpServerResponse } from "effect/http";
 import type { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import type { ThreadOrchestrationToolDispatcherShape } from "../orchestration-tools/ThreadOrchestrationToolDispatcher.ts";
 import { ThreadToolRequestError, type ThreadToolRequest } from "./http.threadTools.schema.ts";

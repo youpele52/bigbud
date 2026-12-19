@@ -38,7 +38,7 @@ const SSH = "ssh:host=vm&user=bbcred&port=42995&auth=password";
 const OWNER_PASSWORD_ERROR = `SSH password is required for ${SSH}. Re-enter it before using this target.`;
 const KEY = "/Users/me/.bigbud-keys/id_ed25519";
 const OWNER_PASSPHRASE_ERROR = `SSH key '${KEY}' requires a passphrase. Enter it to unlock this target.`;
-const PROJECT_ID = ProjectId.makeUnsafe("project-owner-credential");
+const PROJECT_ID = ProjectId.make("project-owner-credential");
 const FAILED_AT = "2026-11-20T10:00:00.000Z";
 const PASSWORD_PROMPT = {
   round: 1,
@@ -52,7 +52,7 @@ const PASSWORD_PROMPT = {
 
 function threadFailingWith(detail: string): Thread {
   return {
-    id: ThreadId.makeUnsafe("owner-credential-thread"),
+    id: ThreadId.make("owner-credential-thread"),
     projectId: PROJECT_ID,
     worktreePath: null,
     runtimeMode: "full-access",

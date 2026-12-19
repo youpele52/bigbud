@@ -1,7 +1,7 @@
 import { assert } from "@effect/vitest";
 import { assertFailure } from "@effect/vitest/utils";
 import { Effect, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProviderAdapterProcessError, ProviderValidationError } from "../Errors.ts";
 import { ProviderService } from "../Services/ProviderService.ts";

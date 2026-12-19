@@ -1,5 +1,5 @@
 import { Effect, Layer, Option, Ref, Schema } from "effect";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 
 import {
   TextGenerationError,

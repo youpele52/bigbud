@@ -158,7 +158,7 @@ export const startDelegatedFirstTurn = Effect.fn("startDelegatedFirstTurn")(func
     Effect.gen(function* () {
       yield* input.orchestrationEngine.dispatch({
         type: "thread.activity.append",
-        commandId: CommandId.makeUnsafe(
+        commandId: CommandId.make(
           stableThreadToolId("command", `${input.identity}:model-choice-resolved`),
         ),
         threadId: input.childThreadId,
@@ -167,7 +167,7 @@ export const startDelegatedFirstTurn = Effect.fn("startDelegatedFirstTurn")(func
       });
       return yield* input.orchestrationEngine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe(stableThreadToolId("command", `${input.identity}:turn`)),
+        commandId: CommandId.make(stableThreadToolId("command", `${input.identity}:turn`)),
         threadId: input.childThreadId,
         message: { ...input.prompt, role: "user", attachments: [] },
         modelSelection: resolved.used,
@@ -183,7 +183,7 @@ export const startDelegatedFirstTurn = Effect.fn("startDelegatedFirstTurn")(func
   return yield* input.orchestrationEngine
     .dispatch({
       type: "thread.delegation.model-choice.hold",
-      commandId: CommandId.makeUnsafe(
+      commandId: CommandId.make(
         stableThreadToolId("command", `${input.identity}:model-choice-hold`),
       ),
       threadId: input.childThreadId,
@@ -191,7 +191,7 @@ export const startDelegatedFirstTurn = Effect.fn("startDelegatedFirstTurn")(func
       runtimeMode: input.callerThread.runtimeMode,
       interactionMode: input.callerThread.interactionMode,
       requestedActivity: {
-        id: EventId.makeUnsafe(
+        id: EventId.make(
           stableThreadToolId("activity", `${input.identity}:model-choice-requested`),
         ),
         summary: "Choose a model for this delegated thread",
@@ -211,7 +211,7 @@ export const startDelegatedFirstTurn = Effect.fn("startDelegatedFirstTurn")(func
           Effect.andThen(
             input.orchestrationEngine.dispatch({
               type: "thread.delegation.model-choice.expire",
-              commandId: CommandId.makeUnsafe(
+              commandId: CommandId.make(
                 stableThreadToolId("command", `${input.identity}:model-choice-fallback`),
               ),
               threadId: input.childThreadId,

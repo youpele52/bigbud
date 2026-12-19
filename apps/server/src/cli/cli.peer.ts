@@ -11,8 +11,8 @@ import {
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as Command from "effect/unstable/cli/Command";
-import * as Flag from "effect/unstable/cli/Flag";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
 
 import {
   defaultAuthorizedKeysFile,
@@ -24,13 +24,17 @@ import {
 } from "./cli.peer.client.ts";
 
 const authority = () =>
-  Flag.string("authority").pipe(
+  Flag.String("authority").pipe(
     Flag.withSchema(RemoteBackendAuthorityId),
     Flag.withDescription("This worker account's backend authority id (32 lowercase hex)."),
   );
-const json = () => Flag.boolean("json").pipe(Flag.withDescription("Print the reply as JSON."));
+const json = () =>
+  Flag.Boolean("json").pipe(
+    Flag.withDescription("Print the reply as JSON."),
+    Flag.withDefault(false),
+  );
 const authorizedKeys = () =>
-  Flag.string("authorized-keys").pipe(
+  Flag.String("authorized-keys").pipe(
     Flag.optional,
     Flag.withDescription("authorized_keys file to edit (default ~/.ssh/authorized_keys)."),
   );
@@ -62,32 +66,32 @@ const failed = (error: unknown) =>
 
 const grant = Command.make("grant", {
   authorityId: authority(),
-  coordinator: Flag.string("coordinator").pipe(
+  coordinator: Flag.String("coordinator").pipe(
     Flag.withSchema(RemoteBackendAuthorityId),
     Flag.withDescription("The coordinator backend's authority id."),
   ),
-  publicKey: Flag.string("public-key").pipe(
+  publicKey: Flag.String("public-key").pipe(
     Flag.withDescription("Path to the coordinator's dedicated ssh-ed25519 public key file."),
   ),
-  workspace: Flag.string("workspace").pipe(
+  workspace: Flag.String("workspace").pipe(
     Flag.atLeast(1),
     Flag.withDescription("Absolute workspace root the coordinator may use (repeatable)."),
   ),
-  provider: Flag.string("provider").pipe(
+  provider: Flag.String("provider").pipe(
     Flag.atLeast(1),
     Flag.withDescription("Provider the coordinator may use (repeatable)."),
   ),
-  runtimeMode: Flag.choice("runtime-mode", RUNTIME_MODES).pipe(
+  runtimeMode: Flag.Literals("runtime-mode", RUNTIME_MODES).pipe(
     Flag.withDefault("approval-required"),
   ),
-  action: Flag.choice("action", PeerAction.literals).pipe(
+  action: Flag.Literals("action", PeerAction.literals).pipe(
     Flag.atLeast(0),
     Flag.withDescription("Allowed peer action (repeatable; default all four)."),
   ),
-  expiresDays: Flag.integer("expires-days").pipe(Flag.withDefault(30)),
+  expiresDays: Flag.Int("expires-days").pipe(Flag.withDefault(30)),
   authorizedKeys: authorizedKeys(),
-  node: Flag.string("node").pipe(Flag.optional),
-  helper: Flag.string("helper").pipe(Flag.optional),
+  node: Flag.String("node").pipe(Flag.optional),
+  helper: Flag.String("helper").pipe(Flag.optional),
   json: json(),
 }).pipe(
   Command.withDescription(
@@ -128,7 +132,7 @@ const grant = Command.make("grant", {
 
 const revoke = Command.make("revoke", {
   authorityId: authority(),
-  grantId: Flag.string("grant").pipe(Flag.withSchema(PeerGrantId)),
+  grantId: Flag.String("grant").pipe(Flag.withSchema(PeerGrantId)),
   authorizedKeys: authorizedKeys(),
   json: json(),
 }).pipe(

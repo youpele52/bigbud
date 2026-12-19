@@ -24,7 +24,7 @@ import { ThreadRemoteTargetNotice } from "./ThreadRemoteTargetNotice";
 const SSH = "ssh:host=ice-2-kg&user=root&auth=password";
 const PASSWORD_ERROR =
   "SSH password is required for root@ice-2-kg. Re-enter it before using this target.";
-const PROJECT_ID = ProjectId.makeUnsafe("project-remote-notice");
+const PROJECT_ID = ProjectId.make("project-remote-notice");
 const FAILED_AT = "2026-11-21T10:00:00.000Z";
 const project = {
   id: PROJECT_ID,
@@ -35,7 +35,7 @@ const project = {
   scripts: [],
 } as unknown as Project;
 const thread = {
-  id: ThreadId.makeUnsafe("remote-notice-thread"),
+  id: ThreadId.make("remote-notice-thread"),
   projectId: PROJECT_ID,
   worktreePath: null,
   runtimeMode: "full-access",

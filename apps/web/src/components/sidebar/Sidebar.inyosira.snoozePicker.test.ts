@@ -39,7 +39,7 @@ describe("parseSnoozeDuration", () => {
 });
 
 describe("Snooze submenu", () => {
-  const threadId = ThreadId.makeUnsafe("thread-picker");
+  const threadId = ThreadId.make("thread-picker");
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -124,7 +124,7 @@ describe("Snooze submenu", () => {
     expect(useInyosiraSnoozePickerStore.getState().threadId).toBe(threadId);
     useInyosiraSnoozePickerStore.getState().close();
     expect(await runInyosiraMenuAction(id, [])).toBe(false);
-    expect(await runInyosiraMenuAction(id, [threadId, ThreadId.makeUnsafe("other")])).toBe(false);
+    expect(await runInyosiraMenuAction(id, [threadId, ThreadId.make("other")])).toBe(false);
     expect(useInyosiraSnoozePickerStore.getState().threadId).toBe(null);
   });
 });

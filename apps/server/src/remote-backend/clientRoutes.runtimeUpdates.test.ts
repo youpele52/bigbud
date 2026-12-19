@@ -2,7 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { Effect, Layer, Schema } from "effect";
 import { RemoteBackendClientHandshake } from "@bigbud/contracts/server/remoteBackendClientHandshake.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { HttpRouter } from "effect/unstable/http";
+import { HttpRouter } from "effect/http";
 import { expect, it } from "vitest";
 
 import { ServerConfig } from "../startup/config.ts";

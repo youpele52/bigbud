@@ -1,7 +1,7 @@
 import { lstatSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { Effect, FileSystem } from "effect";
-import { ChildProcess } from "effect/unstable/process";
+import { ChildProcess } from "effect/process";
 import { nativeReleaseBuildPlan } from "../native-release-build.ts";
 import {
   assertWorkspaceAgentArtifactTarget,

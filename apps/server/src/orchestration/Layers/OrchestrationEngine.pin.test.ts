@@ -13,13 +13,13 @@ describe("OrchestrationEngine thread pins", () => {
   it("accepts repeated pin and unpin commands without appending duplicate events", async () => {
     const system = await createOrchestrationSystem();
     const { engine } = system;
-    const threadId = ThreadId.makeUnsafe("thread-pin-idempotent");
+    const threadId = ThreadId.make("thread-pin-idempotent");
     const createdAt = now();
 
     await system.run(
       engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("cmd-project-pin-create"),
+        commandId: CommandId.make("cmd-project-pin-create"),
         projectId: asProjectId("project-pin"),
         title: "Pin Project",
         workspaceRoot: "/tmp/project-pin",
@@ -30,7 +30,7 @@ describe("OrchestrationEngine thread pins", () => {
     await system.run(
       engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-thread-pin-create"),
+        commandId: CommandId.make("cmd-thread-pin-create"),
         threadId,
         projectId: asProjectId("project-pin"),
         title: "Pinned thread",
@@ -46,14 +46,14 @@ describe("OrchestrationEngine thread pins", () => {
     const pinResult = await system.run(
       engine.dispatch({
         type: "thread.pin",
-        commandId: CommandId.makeUnsafe("cmd-thread-pin"),
+        commandId: CommandId.make("cmd-thread-pin"),
         threadId,
       }),
     );
     const repeatedPinResult = await system.run(
       engine.dispatch({
         type: "thread.pin",
-        commandId: CommandId.makeUnsafe("cmd-thread-pin-repeat"),
+        commandId: CommandId.make("cmd-thread-pin-repeat"),
         threadId,
       }),
     );
@@ -62,14 +62,14 @@ describe("OrchestrationEngine thread pins", () => {
     const unpinResult = await system.run(
       engine.dispatch({
         type: "thread.unpin",
-        commandId: CommandId.makeUnsafe("cmd-thread-unpin"),
+        commandId: CommandId.make("cmd-thread-unpin"),
         threadId,
       }),
     );
     const repeatedUnpinResult = await system.run(
       engine.dispatch({
         type: "thread.unpin",
-        commandId: CommandId.makeUnsafe("cmd-thread-unpin-repeat"),
+        commandId: CommandId.make("cmd-thread-unpin-repeat"),
         threadId,
       }),
     );

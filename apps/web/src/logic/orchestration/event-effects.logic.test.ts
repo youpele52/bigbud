@@ -24,14 +24,14 @@ function makeEvent<T extends OrchestrationEvent["type"]>(
   const sequence = overrides.sequence ?? 1;
   return {
     sequence,
-    eventId: EventId.makeUnsafe(`event-${sequence}`),
+    eventId: EventId.make(`event-${sequence}`),
     aggregateKind: "thread",
     aggregateId:
       "threadId" in payload
         ? payload.threadId
         : "projectId" in payload
           ? payload.projectId
-          : ProjectId.makeUnsafe("project-1"),
+          : ProjectId.make("project-1"),
     occurredAt: "2026-02-27T00:00:00.000Z",
     commandId: null,
     causationEventId: null,
@@ -45,15 +45,15 @@ function makeEvent<T extends OrchestrationEvent["type"]>(
 
 describe("deriveOrchestrationBatchEffects", () => {
   it("targets draft promotion and terminal cleanup from thread lifecycle events", () => {
-    const createdThreadId = ThreadId.makeUnsafe("thread-created");
-    const deletedThreadId = ThreadId.makeUnsafe("thread-deleted");
-    const deletedDescendantThreadId = ThreadId.makeUnsafe("thread-deleted-descendant");
-    const archivedThreadId = ThreadId.makeUnsafe("thread-archived");
+    const createdThreadId = ThreadId.make("thread-created");
+    const deletedThreadId = ThreadId.make("thread-deleted");
+    const deletedDescendantThreadId = ThreadId.make("thread-deleted-descendant");
+    const archivedThreadId = ThreadId.make("thread-archived");
 
     const effects = deriveOrchestrationBatchEffects([
       makeEvent("thread.created", {
         threadId: createdThreadId,
-        projectId: ProjectId.makeUnsafe("project-1"),
+        projectId: ProjectId.make("project-1"),
         title: "Created thread",
         modelSelection: { provider: "codex", model: "gpt-5-codex" },
         runtimeMode: "full-access",
@@ -93,7 +93,7 @@ describe("deriveOrchestrationBatchEffects", () => {
   });
 
   it("keeps only the final lifecycle outcome for a thread within one batch", () => {
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
 
     const effects = deriveOrchestrationBatchEffects([
       makeEvent("thread.deleted", {
@@ -102,7 +102,7 @@ describe("deriveOrchestrationBatchEffects", () => {
       }),
       makeEvent("thread.created", {
         threadId,
-        projectId: ProjectId.makeUnsafe("project-1"),
+        projectId: ProjectId.make("project-1"),
         title: "Recreated thread",
         modelSelection: { provider: "codex", model: "gpt-5-codex" },
         runtimeMode: "full-access",
@@ -114,12 +114,12 @@ describe("deriveOrchestrationBatchEffects", () => {
       }),
       makeEvent("thread.turn-diff-completed", {
         threadId,
-        turnId: TurnId.makeUnsafe("turn-1"),
+        turnId: TurnId.make("turn-1"),
         checkpointTurnCount: 1,
-        checkpointRef: CheckpointRef.makeUnsafe("checkpoint-1"),
+        checkpointRef: CheckpointRef.make("checkpoint-1"),
         status: "ready",
         files: [],
-        assistantMessageId: MessageId.makeUnsafe("assistant-1"),
+        assistantMessageId: MessageId.make("assistant-1"),
         completedAt: "2026-02-27T00:00:03.000Z",
       }),
     ]);
@@ -134,7 +134,7 @@ describe("deriveOrchestrationBatchEffects", () => {
   });
 
   it("does not retain archive cleanup when a thread is unarchived later in the same batch", () => {
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
 
     const effects = deriveOrchestrationBatchEffects([
       makeEvent("thread.archived", {
@@ -157,7 +157,7 @@ describe("deriveOrchestrationBatchEffects", () => {
   });
 
   it("clears project-scoped drafts when a project is deleted", () => {
-    const projectId = ProjectId.makeUnsafe("project-1");
+    const projectId = ProjectId.make("project-1");
 
     const effects = deriveOrchestrationBatchEffects([
       makeEvent("project.deleted", {
@@ -175,7 +175,7 @@ describe("deriveOrchestrationBatchEffects", () => {
   });
 
   it("does not treat deletion-requested as a completed delete", () => {
-    const threadId = ThreadId.makeUnsafe("thread-deleting");
+    const threadId = ThreadId.make("thread-deleting");
     const effects = deriveOrchestrationBatchEffects([
       makeEvent("thread.deletion-requested", {
         threadId,
@@ -190,7 +190,7 @@ describe("deriveOrchestrationBatchEffects", () => {
   });
 
   it("treats a later deletion failure as a restore, not a completed delete", () => {
-    const threadId = ThreadId.makeUnsafe("thread-restored");
+    const threadId = ThreadId.make("thread-restored");
     const effects = deriveOrchestrationBatchEffects([
       makeEvent("thread.deletion-requested", {
         threadId,
@@ -210,7 +210,7 @@ describe("deriveOrchestrationBatchEffects", () => {
 
   it("summarizes restored threads after a failed deletion with the server's reason", () => {
     const failure = (id: string, reason?: string) => ({
-      threadId: ThreadId.makeUnsafe(id),
+      threadId: ThreadId.make(id),
       reason,
     });
     expect(getFailedThreadDeletionToast([])).toBeNull();
@@ -234,8 +234,8 @@ describe("deriveOrchestrationBatchEffects", () => {
   });
 
   it("shows one toast per batch and skips failures a Sidecar already explained", () => {
-    const sidecar = ThreadId.makeUnsafe("sidecar");
-    const other = ThreadId.makeUnsafe("other");
+    const sidecar = ThreadId.make("sidecar");
+    const other = ThreadId.make("other");
     const events = [
       makeEvent("thread.deletion-failed", {
         threadId: sidecar,

@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { describe, expect, it } from "vitest";
 
 import { seedActivity } from "../../persistence/Layers/ThreadMetadataGeneration.legacy.test-helpers.ts";

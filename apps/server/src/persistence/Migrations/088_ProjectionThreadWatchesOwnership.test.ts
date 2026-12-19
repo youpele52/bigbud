@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ThreadId } from "@bigbud/contracts";
 
 import { runMigrations } from "../Migrations.ts";
@@ -17,7 +17,7 @@ layer("088_ProjectionThreadWatchesOwnership", (it) => {
       for (const threadId of ["watcher", "watched", "keep"]) {
         yield* insertProjectionThreadParent({
           sql,
-          threadId: ThreadId.makeUnsafe(threadId),
+          threadId: ThreadId.make(threadId),
         });
       }
       yield* sql`

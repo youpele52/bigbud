@@ -3,7 +3,7 @@ import { ThreadId, MessageId } from "@bigbud/contracts";
 import { withV2RuntimeFixture } from "./Runtime.fixture.ts";
 import { deferred, fixtureEvent, flushMicrotasks } from "./Test.fixtures.ts";
 
-const threadId = ThreadId.makeUnsafe("review-boundaries");
+const threadId = ThreadId.make("review-boundaries");
 const modelSelection = {
   provider: "opencodeV2",
   model: "synthetic-model",
@@ -11,7 +11,7 @@ const modelSelection = {
 } as const;
 const input = {
   threadId,
-  requestMessageId: MessageId.makeUnsafe("review-input"),
+  requestMessageId: MessageId.make("review-input"),
   input: "synthetic input",
   modelSelection,
 };

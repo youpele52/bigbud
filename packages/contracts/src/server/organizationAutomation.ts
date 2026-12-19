@@ -18,7 +18,7 @@ export const OrganizationEngagementInput = Schema.Struct({
 });
 export type OrganizationEngagementInput = typeof OrganizationEngagementInput.Type;
 
-export class OrganizationAutomationError extends Schema.TaggedErrorClass<OrganizationAutomationError>()(
+export class OrganizationAutomationError extends Schema.TaggedError<OrganizationAutomationError>()(
   "OrganizationAutomationError",
   { message: Schema.String },
 ) {}

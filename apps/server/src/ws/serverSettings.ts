@@ -28,7 +28,7 @@ import {
   Ref,
   Schema,
   Scope,
-  ServiceMap,
+  Context,
   Stream,
   Cause,
 } from "effect";
@@ -90,7 +90,7 @@ export interface ServerSettingsShape extends ThreadRetentionSettingsOperations {
   readonly streamChanges: Stream.Stream<ServerSettings>;
 }
 
-export class ServerSettingsService extends ServiceMap.Service<
+export class ServerSettingsService extends Context.Service<
   ServerSettingsService,
   ServerSettingsShape
 >()("t3/serverSettings/ServerSettingsService") {

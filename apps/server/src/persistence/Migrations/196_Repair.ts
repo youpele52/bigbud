@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 /** Durable server-only state for Resolve now. Diagnostic text stays outside these tables. */
 export default Effect.gen(function* () {

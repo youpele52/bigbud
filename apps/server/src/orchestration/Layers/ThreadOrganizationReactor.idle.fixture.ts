@@ -129,7 +129,7 @@ export const startThreadIdleCleanup = Effect.fn("startThreadIdleCleanup")(functi
             yield* input.orchestrationEngine
               .dispatch({
                 type: "thread.organization.idle",
-                commandId: CommandId.makeUnsafe(
+                commandId: CommandId.make(
                   stableThreadToolId(
                     "inyosira-idle",
                     JSON.stringify([candidate.threadId, candidate.revision, createdAt]),

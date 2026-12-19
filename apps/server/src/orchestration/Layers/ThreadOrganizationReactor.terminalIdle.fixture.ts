@@ -18,7 +18,7 @@ export const terminalCandidate = (
   id: string,
   state: "present" | "later" = "present",
 ): IdleThreadCandidate => ({
-  threadId: ThreadId.makeUnsafe(id),
+  threadId: ThreadId.make(id),
   state,
   revision: 0,
   activityAt: new Date(-2 * DAY).toISOString(),

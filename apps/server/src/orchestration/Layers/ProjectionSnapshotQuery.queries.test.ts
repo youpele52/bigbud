@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProjectionSnapshotQuery } from "../Services/ProjectionSnapshotQuery.ts";
 import { asProjectId, projectionSnapshotLayer } from "./ProjectionSnapshotQuery.test.helpers.ts";
@@ -156,7 +156,7 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
         );
         assert.equal(firstThreadId._tag, "Some");
         if (firstThreadId._tag === "Some") {
-          assert.equal(firstThreadId.value, ThreadId.makeUnsafe("thread-first"));
+          assert.equal(firstThreadId.value, ThreadId.make("thread-first"));
         }
       }),
   );

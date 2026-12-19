@@ -66,7 +66,7 @@ describe("deriveWorkLogEntries", () => {
       makeActivity({ id: "no-turn", summary: "Checkpoint captured", tone: "info" }),
     ];
 
-    const entries = deriveWorkLogEntries(activities, TurnId.makeUnsafe("turn-2"));
+    const entries = deriveWorkLogEntries(activities, TurnId.make("turn-2"));
     expect(entries.map((entry) => entry.id)).toEqual(["turn-2"]);
   });
 
@@ -341,7 +341,7 @@ describe("deriveWorkLogEntries context window handling", () => {
           tone: "tool",
         }),
       ],
-      TurnId.makeUnsafe("turn-1"),
+      TurnId.make("turn-1"),
     );
 
     expect(entries).toHaveLength(1);
@@ -359,7 +359,7 @@ describe("deriveWorkLogEntries context window handling", () => {
           tone: "info",
         }),
       ],
-      TurnId.makeUnsafe("turn-1"),
+      TurnId.make("turn-1"),
     );
 
     expect(entries).toHaveLength(1);

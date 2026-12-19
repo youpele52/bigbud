@@ -5,7 +5,7 @@ import { backgroundInterval, backgroundContinuation } from "./Runtime.background
 
 it("recovers the same accepted admission after restart, retains all continuation output and interrupted outcome, then permits one new turn", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("background-restart");
+    const threadId = ThreadId.make("background-restart");
     const modelSelection = {
       provider: "opencodeV2" as const,
       subProviderID: "synthetic-provider",
@@ -32,7 +32,7 @@ it("recovers the same accepted admission after restart, retains all continuation
     await runtime.send({
       threadId,
       modelSelection,
-      requestMessageId: MessageId.makeUnsafe("original-background"),
+      requestMessageId: MessageId.make("original-background"),
       input: "original",
     });
     const nativeId = runtime.get(threadId).native.id;
@@ -75,7 +75,7 @@ it("recovers the same accepted admission after restart, retains all continuation
       await runtime.send({
         threadId,
         modelSelection,
-        requestMessageId: MessageId.makeUnsafe("new-after-background"),
+        requestMessageId: MessageId.make("new-after-background"),
         input: "new",
       });
       expect(http.calls.filter((call) => call.pathname.endsWith("/prompt"))).toHaveLength(2);
@@ -97,7 +97,7 @@ it.each([
   "foreign-shell",
 ] as const)("settles only owned background work with %s evidence", async (held) => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe(`background-${held}`);
+    const threadId = ThreadId.make(`background-${held}`);
     const modelSelection = {
       provider: "opencodeV2" as const,
       subProviderID: "synthetic-provider",
@@ -113,7 +113,7 @@ it.each([
     await runtime.send({
       threadId,
       modelSelection,
-      requestMessageId: MessageId.makeUnsafe("held-background"),
+      requestMessageId: MessageId.make("held-background"),
       input: "original",
     });
     const owner = runtime.get(threadId),

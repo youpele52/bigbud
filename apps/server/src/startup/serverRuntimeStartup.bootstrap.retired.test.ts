@@ -13,7 +13,7 @@ import { autoBootstrapWelcome } from "./serverRuntimeStartup.bootstrap.ts";
 
 it("does not bootstrap a replacement runtime for an existing removed-provider preference", async () => {
   const dispatch = vi.fn(() => Effect.succeed({ sequence: 1 }));
-  const projectId = ProjectId.makeUnsafe("old-kilo-project");
+  const projectId = ProjectId.make("old-kilo-project");
   const selection = { provider: "kilocode", model: "legacy-model" };
   const result = await Effect.runPromise(
     autoBootstrapWelcome.pipe(

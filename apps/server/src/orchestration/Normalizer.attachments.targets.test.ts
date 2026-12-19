@@ -27,12 +27,12 @@ it("hydrates only canonical local workspace references, never same-named remote 
   );
   const command = {
     type: "thread.message.submit",
-    commandId: CommandId.makeUnsafe("target-reference"),
-    threadId: ThreadId.makeUnsafe("target-thread"),
+    commandId: CommandId.make("target-reference"),
+    threadId: ThreadId.make("target-thread"),
     delivery: "auto",
     createdAt: "2026-10-09T00:00:00.000Z",
     message: {
-      messageId: MessageId.makeUnsafe("target-message"),
+      messageId: MessageId.make("target-message"),
       text: "read",
       attachments: [
         {
@@ -46,7 +46,7 @@ it("hydrates only canonical local workspace references, never same-named remote 
       ],
     },
   } satisfies ClientOrchestrationCommand;
-  const projectId = ProjectId.makeUnsafe("project");
+  const projectId = ProjectId.make("project");
   const bootstrap = {
     createThread: {
       projectId,

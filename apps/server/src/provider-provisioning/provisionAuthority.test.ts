@@ -4,10 +4,11 @@ import * as Path from "node:path";
 
 import { WS_METHODS } from "@bigbud/contracts/constants/websocket.constant.ts";
 import { WsRpcGroup } from "@bigbud/contracts";
+import { ProviderProvisioningError } from "@bigbud/contracts/server/providerProvisioning.ts";
 import { MobileWsRpcGroup } from "@bigbud/contracts/server/rpc.mobile";
 import { ProviderProvisioningSetupAuthority } from "@bigbud/contracts/server/rpc.providerProvisioning.ts";
-import { Effect, Exit } from "effect";
-import { Headers } from "effect/unstable/http";
+import { Cause, Effect, Exit, Option } from "effect";
+import { Headers } from "effect/http";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { provisionProvider } from "./provision.ts";
@@ -76,7 +77,11 @@ describe("provider provisioning authority", () => {
     const refused = provisionCopilotAs(authority, forged);
     const denied = await Effect.runPromise(refused.run);
     expect(Exit.isFailure(denied)).toBe(true);
-    expect(String(Exit.isFailure(denied) ? denied.cause : "")).toMatch(/unauthorized/);
+    const deniedError = Exit.isFailure(denied)
+      ? Cause.findErrorOption(denied.cause)
+      : Option.none();
+    expect(Option.getOrUndefined(deniedError)).toBeInstanceOf(ProviderProvisioningError);
+    expect(Option.getOrUndefined(deniedError)).toMatchObject({ code: "unauthorized" });
     expect(refused.fixture.install).not.toHaveBeenCalled();
     expect(refused.fixture.status).not.toHaveBeenCalled();
 

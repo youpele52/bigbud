@@ -1,4 +1,4 @@
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { claimRepair as claimRepairImpl } from "./Repair.claim.ts";
 import { loadRepairJob } from "./Repair.persistence.ts";

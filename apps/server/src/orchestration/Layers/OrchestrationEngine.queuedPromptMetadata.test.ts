@@ -17,7 +17,7 @@ import {
 } from "./OrchestrationEngine.test.runtime.ts";
 
 const now = "2026-08-01T00:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("thread-metadata-replay");
+const threadId = ThreadId.make("thread-metadata-replay");
 const settings = {
   modelSelection: {
     provider: "codex" as const,
@@ -30,9 +30,9 @@ const settings = {
 function queueCommand(id: string): OrchestrationCommand {
   return {
     type: "thread.message.submit",
-    commandId: CommandId.makeUnsafe(`queue-${id}`),
+    commandId: CommandId.make(`queue-${id}`),
     threadId,
-    message: { messageId: MessageId.makeUnsafe(id), text: id },
+    message: { messageId: MessageId.make(id), text: id },
     delivery: "queue",
     createdAt: now,
     ...(id === "legacy" ? {} : settings),
@@ -41,14 +41,14 @@ function queueCommand(id: string): OrchestrationCommand {
 const capturedPrompt = (id: string) => ({ id, text: id, createdAt: now, ...settings });
 const session = (suffix: string, active: boolean): OrchestrationCommand => ({
   type: "thread.session.set",
-  commandId: CommandId.makeUnsafe(`session-${suffix}`),
+  commandId: CommandId.make(`session-${suffix}`),
   threadId,
   session: {
     threadId,
     status: active ? "running" : "ready",
     providerName: "codex",
     runtimeMode: "full-access",
-    activeTurnId: active ? TurnId.makeUnsafe("old-turn") : null,
+    activeTurnId: active ? TurnId.make("old-turn") : null,
     lastError: null,
     updatedAt: now,
   },
@@ -62,25 +62,25 @@ describe("queued prompt metadata persistence", () => {
       try {
         const engine = await engineFor(first);
         const commands: OrchestrationCommand[] = [
-          ...createCommands(ProjectId.makeUnsafe("project-metadata"), [threadId]),
+          ...createCommands(ProjectId.make("project-metadata"), [threadId]),
           session("busy", true),
           ...["one", "two", "legacy"].map(queueCommand),
           {
             type: "thread.meta.update",
-            commandId: CommandId.makeUnsafe("drift-model"),
+            commandId: CommandId.make("drift-model"),
             threadId,
             modelSelection: { provider: "codex", model: "new-default-model" },
           },
           {
             type: "thread.runtime-mode.set",
-            commandId: CommandId.makeUnsafe("drift-runtime"),
+            commandId: CommandId.make("drift-runtime"),
             threadId,
             runtimeMode: "full-access",
             createdAt: now,
           },
           {
             type: "thread.interaction-mode.set",
-            commandId: CommandId.makeUnsafe("drift-interaction"),
+            commandId: CommandId.make("drift-interaction"),
             threadId,
             interactionMode: "default",
             createdAt: now,

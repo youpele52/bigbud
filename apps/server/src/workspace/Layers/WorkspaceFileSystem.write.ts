@@ -1,7 +1,7 @@
 import { writeFile as writeFileBytes } from "node:fs/promises";
 
 import { Effect, FileSystem, Path, Schema, Semaphore } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { withWorktreeAccess } from "../../git/Layers/WorktreeAccess.ts";
 import { resolveExecutionTargetId } from "@bigbud/contracts/core/baseSchemas.ts";
 

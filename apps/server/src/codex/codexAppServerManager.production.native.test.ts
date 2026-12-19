@@ -29,7 +29,7 @@ const enabled =
 const input = (target: LiveTarget, thread: string, homePath?: string) => {
   const id = target.descriptor.targetId;
   return {
-    threadId: ThreadId.makeUnsafe(thread),
+    threadId: ThreadId.make(thread),
     provider: "codex",
     providerRuntimeExecutionTargetId: id,
     workspaceExecutionTargetId: id,

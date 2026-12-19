@@ -1,8 +1,9 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { Command } from "effect/unstable/cli";
+import { Command } from "effect/cli";
 
+import { envConfigProviderLayer } from "@bigbud/shared/envConfigProvider";
 import { NetService } from "@bigbud/shared/Net";
 import { version } from "../package.json" with { type: "json" };
 import { registerServerLifecycleDiagnostics } from "./serverLifecycleDiagnostics.ts";
@@ -14,7 +15,8 @@ import { makeManagedServiceTeardown } from "./bin.serviceTeardown.ts";
 const CliRuntimeLayer = Layer.unwrap(
   Effect.promise(async () => {
     const NodeServices = await import("@effect/platform-node/NodeServices");
-    return Layer.mergeAll(NodeServices.layer, NetService.layer);
+    // Keep `NAME=""` as a set value (Effect 4.2 reads it as missing by default).
+    return Layer.mergeAll(NodeServices.layer, NetService.layer, envConfigProviderLayer());
   }),
 );
 

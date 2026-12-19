@@ -2,7 +2,7 @@ import { LOCAL_EXECUTION_TARGET_ID, ProjectId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Exit, FileSystem, Layer } from "effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProjectionKanbanRepository } from "../Services/ProjectionKanban.ts";
 import { ProjectionNoteRepository } from "../Services/ProjectionNotes.ts";
@@ -70,7 +70,7 @@ layer("Projection resource lifecycle", (it) => {
       const sql = yield* SqlClient.SqlClient;
       const kanban = yield* ProjectionKanbanRepository;
       const notes = yield* ProjectionNoteRepository;
-      const projectId = ProjectId.makeUnsafe("lifecycle-project");
+      const projectId = ProjectId.make("lifecycle-project");
       yield* sql`
         INSERT INTO projection_projects (
           project_id, title, execution_target_id, workspace_root, scripts_json, created_at, updated_at
@@ -174,7 +174,7 @@ layer("Projection resource lifecycle", (it) => {
           createdAt: "2026-09-03T00:00:00.000Z",
           updatedAt: "2026-09-03T00:00:00.000Z",
         });
-        const staleProject = ProjectId.makeUnsafe("stale-project");
+        const staleProject = ProjectId.make("stale-project");
         assert.isTrue(
           (yield* kanban.list({ projectId: staleProject, scope: "global" })).some(
             (entry) => entry.cardId === globalCard.cardId,
@@ -186,7 +186,7 @@ layer("Projection resource lifecycle", (it) => {
           ),
         );
 
-        const projectId = ProjectId.makeUnsafe("aborted-project");
+        const projectId = ProjectId.make("aborted-project");
         yield* sql`
         INSERT INTO projection_projects (
           project_id, title, execution_target_id, workspace_root, scripts_json, created_at, updated_at, deleting_at

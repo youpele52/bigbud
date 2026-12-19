@@ -2,7 +2,7 @@ import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import type { OrchestrationCommand, OrchestrationEvent } from "@bigbud/contracts";
 import type { ThreadOrganizationNativeOperation } from "@bigbud/contracts/orchestration/orchestration.organization.native.ts";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { makeThreadOrganizationOperations } from "../persistence/Layers/ThreadOrganizationOperations.ts";
 import { ServerSettingsService } from "../ws/serverSettings.ts";
 import { buildOrganizationFacts } from "./organizationFacts.build.ts";
@@ -120,7 +120,7 @@ export const makeOrganizationAcceptance = Effect.gen(function* () {
             ? ("idle" as const)
             : ("move" as const);
       const payload = {
-        threadId: ThreadId.makeUnsafe(operation.threadId),
+        threadId: ThreadId.make(operation.threadId),
         reason,
         source: "automatic" as const,
         organization: {

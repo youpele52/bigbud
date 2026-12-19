@@ -54,8 +54,8 @@ describe("ProviderCommandReactor busy turn recovery", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-busy-turn-follow-up"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-busy-turn-follow-up"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("busy-follow-up"),
           role: "user",
@@ -104,10 +104,10 @@ describe("ProviderCommandReactor busy turn recovery", () => {
       const harness = await createHarness({
         threadModelSelection: { provider, model: "fake-model" } as ModelSelection,
       });
-      const threadId = ThreadId.makeUnsafe("thread-1");
+      const threadId = ThreadId.make("thread-1");
       const messageId = asMessageId("recoverable-follow-up");
-      const approval = ApprovalRequestId.makeUnsafe("no-live-approval");
-      const question = ApprovalRequestId.makeUnsafe("no-live-question");
+      const approval = ApprovalRequestId.make("no-live-approval");
+      const question = ApprovalRequestId.make("no-live-question");
       const epoch = 1;
       const closure = (
         kind: string,
@@ -120,11 +120,11 @@ describe("ProviderCommandReactor busy turn recovery", () => {
         const createdAt = new Date().toISOString();
         return harness.engine.dispatch({
           type: "thread.activity.append",
-          commandId: CommandId.makeUnsafe(id),
+          commandId: CommandId.make(id),
           threadId,
           createdAt,
           activity: {
-            id: EventId.makeUnsafe(id),
+            id: EventId.make(id),
             kind,
             summary: kind,
             tone: "info",
@@ -168,7 +168,7 @@ describe("ProviderCommandReactor busy turn recovery", () => {
       await Effect.runPromise(
         harness.engine.dispatch({
           type: "thread.turn.start",
-          commandId: CommandId.makeUnsafe("cmd-no-live-turn"),
+          commandId: CommandId.make("cmd-no-live-turn"),
           threadId,
           message: { messageId, role: "user", text: "Keep this message", attachments: [] },
           interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
@@ -190,7 +190,7 @@ describe("ProviderCommandReactor busy turn recovery", () => {
         const manual = harness.engine.dispatch({
           type: "thread.queued-prompt.flush",
           threadId,
-          commandId: CommandId.makeUnsafe("manual-before-close"),
+          commandId: CommandId.make("manual-before-close"),
           messageIds: [messageId],
           messageId,
           userRelease: true,

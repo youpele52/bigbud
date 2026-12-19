@@ -8,7 +8,7 @@ import type { CursorSessionContext } from "./Adapter.helpers.ts";
 import { makeSendTurnEffect } from "./Adapter.sendTurn.ts";
 import { vi } from "vitest";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-cursor-send-turn");
+const THREAD_ID = ThreadId.make("thread-cursor-send-turn");
 const NOW = "2026-09-21T00:00:00.000Z";
 
 function makeContext(): CursorSessionContext {
@@ -43,7 +43,7 @@ function sendTurnDeps(ctx: CursorSessionContext, events: ProviderRuntimeEvent[])
     nowIso: Effect.succeed(NOW),
     makeEventStamp: () =>
       Effect.succeed({
-        eventId: EventId.makeUnsafe(`evt-${events.length + 1}`),
+        eventId: EventId.make(`evt-${events.length + 1}`),
         createdAt: NOW,
       }),
     offerRuntimeEvent: (event: ProviderRuntimeEvent) =>
@@ -58,7 +58,7 @@ describe("CursorAdapter sendTurn lifecycle", () => {
   it.effect.each([false, true])("refuses before the prompt wire call (late callback: %s)", (late) =>
     Effect.gen(function* () {
       const ctx = makeContext();
-      const requestId = ApprovalRequestId.makeUnsafe("observed-approval");
+      const requestId = ApprovalRequestId.make("observed-approval");
       const open = () =>
         ctx.pendingApprovals.set(requestId, { decision: Deferred.makeUnsafe(), kind: "command" });
       const events: ProviderRuntimeEvent[] = [];

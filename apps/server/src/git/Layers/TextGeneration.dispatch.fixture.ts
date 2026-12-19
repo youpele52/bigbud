@@ -30,7 +30,7 @@ export async function dispatchRaceFixture(
     http = makeTextGenerationHttpFixture();
   for (let index = 1; index <= 5; index++) state.addSuccess(index);
   state.appendAssistant("Implemented native routing; add focused regression coverage next.");
-  let turnId = TurnId.makeUnsafe("dispatch-race-turn");
+  let turnId = TurnId.make("dispatch-race-turn");
   if (mode === "fallback")
     await Effect.runPromise(
       state.dispatch({
@@ -39,7 +39,7 @@ export async function dispatchRaceFixture(
         commandId: "fixture:verified-native" as never,
         createdAt: state.thread.createdAt,
         activity: {
-          id: EventId.makeUnsafe("verified-native"),
+          id: EventId.make("verified-native"),
           kind: "text-generation.model-succeeded",
           payload: textGenerationSelection,
           tone: "info",
@@ -170,7 +170,7 @@ export async function dispatchRaceFixture(
     ) => finishers[index]?.(text),
     finishAll: () => finishers.forEach((finish) => finish("late result")),
     nextTurn: () => {
-      turnId = TurnId.makeUnsafe("dispatch-race-next-human-turn");
+      turnId = TurnId.make("dispatch-race-next-human-turn");
       state.addSuccess(6);
       state.appendAssistant("Finished the next human task.");
     },

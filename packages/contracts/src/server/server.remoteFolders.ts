@@ -26,7 +26,7 @@ export const ServerListRemoteFoldersResult = Schema.Struct({
 });
 export type ServerListRemoteFoldersResult = typeof ServerListRemoteFoldersResult.Type;
 
-export class ServerListRemoteFoldersError extends Schema.TaggedErrorClass<ServerListRemoteFoldersError>()(
+export class ServerListRemoteFoldersError extends Schema.TaggedError<ServerListRemoteFoldersError>()(
   "ServerListRemoteFoldersError",
   {
     message: TrimmedNonEmptyString,
@@ -48,6 +48,6 @@ export class ServerListRemoteFoldersError extends Schema.TaggedErrorClass<Server
     ),
     /** SSH reason and specifics; `message` itself is value-free. */
     ssh: Schema.optional(SshErrorInfo),
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}

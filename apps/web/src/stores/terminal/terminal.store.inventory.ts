@@ -39,7 +39,7 @@ function presentTerminalKeys(
 ): Set<string> {
   const present = new Set(
     inventory.sessions.map(({ threadId, terminalId }) =>
-      terminalEventBufferKey(ThreadId.makeUnsafe(threadId), terminalId),
+      terminalEventBufferKey(ThreadId.make(threadId), terminalId),
     ),
   );
   // A mounted stream/snapshot may already have observed a start after this inventory's boundary.
@@ -60,7 +60,7 @@ function pruneAbsentRestoredPanes(
 ): SurfaceStates {
   let next = byThreadId;
   for (const [id, terminal] of Object.entries(byThreadId)) {
-    const threadId = ThreadId.makeUnsafe(id);
+    const threadId = ThreadId.make(id);
     const absent = (terminal.restoredTerminalIds ?? []).filter(
       (terminalId) => !present.has(terminalEventBufferKey(threadId, terminalId)),
     );
@@ -99,7 +99,7 @@ export function pruneRestoredPanesForInventory(
     terminalStateByThreadId,
     panelTerminalStateByThreadId,
     ...removeTerminalProfileLaunches(state, (threadId, terminalId) =>
-      removed.has(terminalEventBufferKey(ThreadId.makeUnsafe(threadId), terminalId)),
+      removed.has(terminalEventBufferKey(ThreadId.make(threadId), terminalId)),
     ),
     ...removeTerminalLayouts(
       state,
@@ -125,7 +125,7 @@ export function reconcileTerminalInventory(
   const reconcileActivity = (byThreadId: SurfaceStates) => {
     let next = byThreadId;
     for (const [id, terminal] of Object.entries(byThreadId)) {
-      const threadId = ThreadId.makeUnsafe(id);
+      const threadId = ThreadId.make(id);
       const runningTerminalIds = terminal.runningTerminalIds.filter((terminalId) =>
         present.has(terminalEventBufferKey(threadId, terminalId)),
       );

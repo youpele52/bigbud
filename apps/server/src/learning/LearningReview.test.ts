@@ -11,8 +11,8 @@ function message(input: {
   readonly streaming?: boolean;
 }): OrchestrationMessage {
   return {
-    id: MessageId.makeUnsafe(input.id),
-    turnId: TurnId.makeUnsafe(input.turnId),
+    id: MessageId.make(input.id),
+    turnId: TurnId.make(input.turnId),
     role: input.role,
     text: input.text,
     streaming: input.streaming ?? false,

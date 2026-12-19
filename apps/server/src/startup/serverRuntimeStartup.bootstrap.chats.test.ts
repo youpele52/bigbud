@@ -1,6 +1,6 @@
 import { BUILT_IN_CHATS_PROJECT_ID } from "@bigbud/contracts";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { expect, it } from "vitest";
 
 import {

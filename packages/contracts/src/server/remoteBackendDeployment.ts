@@ -39,7 +39,7 @@ export const RemoteBackendSetupRefusalReason = Schema.Literals([
 ]);
 export type RemoteBackendSetupRefusalReason = typeof RemoteBackendSetupRefusalReason.Type;
 
-export class RemoteBackendDeploymentError extends Schema.TaggedErrorClass<RemoteBackendDeploymentError>()(
+export class RemoteBackendDeploymentError extends Schema.TaggedError<RemoteBackendDeploymentError>()(
   "RemoteBackendDeploymentError",
   {
     code: Schema.Literals([

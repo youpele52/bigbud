@@ -32,6 +32,7 @@ import {
 } from "./wsRpcHandlers.workspace.readPreview.ts";
 import type { WsRpcContext } from "./wsRpcContext";
 import { makeWorkspaceEntryWsRpcHandlers } from "./wsRpcHandlers.workspace.entries";
+import type { WsRpcCallOptions } from "./wsRpcCallOptions.ts";
 
 export function projectWriteFileError(
   cause: WorkspaceFileSystemError | WorkspacePathOutsideRootError,
@@ -150,14 +151,14 @@ export function makeWorkspaceWsRpcHandlers(
       ),
     [WS_METHODS.projectsReadFilePreview]: (
       input: Parameters<WsRpcContext["workspaceRuntime"]["files"]["readFilePreview"]>[0],
-      options?: { readonly clientId?: number },
+      options?: WsRpcCallOptions,
     ) =>
       observeRpcEffect(
         WS_METHODS.projectsReadFilePreview,
         context.workspaceRuntime.files.readFilePreview(input).pipe(
           // E4d: a text held for parts belongs to this connection only.
           Effect.map((result) =>
-            bindPreviewToConnection(result, patchConnection(options?.clientId)),
+            bindPreviewToConnection(result, patchConnection(options?.client.id)),
           ),
           Effect.mapError((cause) => {
             const message = Schema.is(WorkspacePathOutsideRootError)(cause)
@@ -170,11 +171,11 @@ export function makeWorkspaceWsRpcHandlers(
       ),
     [WS_METHODS.projectsReadFilePreviewPart]: (
       input: ProjectReadFilePreviewPartInput,
-      options?: { readonly clientId?: number },
+      options?: WsRpcCallOptions,
     ) =>
       observeRpcEffect(
         WS_METHODS.projectsReadFilePreviewPart,
-        readPreviewPart(input, patchConnection(options?.clientId)),
+        readPreviewPart(input, patchConnection(options?.client.id)),
         { "rpc.aggregate": "workspace" },
       ),
     [WS_METHODS.projectsAuthorizeFilePreview]: (input: ProjectFileStatInput) =>
@@ -193,11 +194,11 @@ export function makeWorkspaceWsRpcHandlers(
       }),
     [WS_METHODS.projectsWriteFile]: (
       input: Parameters<WsRpcContext["workspaceRuntime"]["files"]["writeFile"]>[0],
-      options?: { readonly clientId?: number },
+      options?: WsRpcCallOptions,
     ) =>
       observeRpcEffect(
         WS_METHODS.projectsWriteFile,
-        writePatchAware(input, patchConnection(options?.clientId), (value) =>
+        writePatchAware(input, patchConnection(options?.client.id), (value) =>
           context.workspaceRuntime.files
             .writeFile(value)
             .pipe(Effect.mapError(projectWriteFileError)),
@@ -206,20 +207,22 @@ export function makeWorkspaceWsRpcHandlers(
       ),
     [WS_METHODS.projectsWriteFileUpload]: (
       input: ProjectWriteFileUploadInput,
-      options?: { readonly clientId?: number },
+      options?: WsRpcCallOptions,
     ) =>
       observeRpcEffect(
         WS_METHODS.projectsWriteFileUpload,
-        receiveUploadPart(input, patchConnection(options?.clientId)),
+        receiveUploadPart(input, patchConnection(options?.client.id)),
         { "rpc.aggregate": "workspace" },
       ),
     [WS_METHODS.projectsWriteFileProgress]: (
       input: { readonly operationId: string },
-      options?: { readonly clientId?: number },
+      options?: WsRpcCallOptions,
     ) =>
       observeRpcEffect(
         WS_METHODS.projectsWriteFileProgress,
-        Effect.sync(() => readPatchProgress(input.operationId, patchConnection(options?.clientId))),
+        Effect.sync(() =>
+          readPatchProgress(input.operationId, patchConnection(options?.client.id)),
+        ),
         { "rpc.aggregate": "workspace" },
       ),
     [WS_METHODS.shellOpenInEditor]: (input: Parameters<WsRpcContext["open"]["openInEditor"]>[0]) =>

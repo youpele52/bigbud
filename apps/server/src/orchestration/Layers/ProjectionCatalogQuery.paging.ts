@@ -13,8 +13,8 @@ import {
 import { NonNegativeInt } from "@bigbud/contracts/core/baseSchemas.ts";
 import { Effect, Option, Schema } from "effect";
 import { clamp } from "effect/Number";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import type * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 
 import { toPersistenceSqlError, type ProjectionRepositoryError } from "../../persistence/Errors.ts";
 import { ThreadDetailActivityDbRow } from "./ProjectionCatalogQuery.schemas.ts";

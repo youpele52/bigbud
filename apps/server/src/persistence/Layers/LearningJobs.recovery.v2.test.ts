@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ThreadId, TurnId } from "@bigbud/contracts";
 import { LearningJobRepository } from "../Services/LearningJobs.ts";
 import { LearningJobRepositoryLive } from "./LearningJobs.ts";
@@ -15,13 +15,13 @@ it.layer(repositoryLayer)("V2 restart cleanup ownership", (it) => {
       Effect.gen(function* () {
         const jobs = yield* LearningJobRepository;
         const sql = yield* SqlClient.SqlClient;
-        const threadId = ThreadId.makeUnsafe(`v2-recovery-${state}`);
+        const threadId = ThreadId.make(`v2-recovery-${state}`);
         const jobId = `v2-recovery-${state}`;
         yield* insertProjectionThreadParent({ sql, threadId });
         yield* jobs.createIfAbsent({
           jobId,
           threadId,
-          turnId: TurnId.makeUnsafe(jobId),
+          turnId: TurnId.make(jobId),
           provider: "opencodeV2",
           model: "synthetic",
           modelSelection: {

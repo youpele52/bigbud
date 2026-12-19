@@ -1,5 +1,5 @@
 import { Cause, Effect, FileSystem, Option } from "effect";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 import {
   PROVIDER_KINDS,
   ServerHandoffJobError,
@@ -35,7 +35,7 @@ export interface ServerHandoffJobsShape {
 }
 
 export const makeServerHandoffJobs = Effect.gen(function* () {
-  const services = yield* Effect.services();
+  const services = yield* Effect.context();
   const runPromise = Effect.runPromiseWith(services);
   const deps: HandoffJobDeps = {
     commandSpawner: yield* ChildProcessSpawner.ChildProcessSpawner,

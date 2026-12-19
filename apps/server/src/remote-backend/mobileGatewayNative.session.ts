@@ -141,7 +141,7 @@ export const runNativeMobileGatewaySession = Effect.fn("runNativeMobileGatewaySe
       }).pipe(Effect.provideService(ServerConfig, selectedConfig));
       const client = managedNativeLeaseChannel(channel).client;
       const runOwner = Effect.runPromiseWith(
-        yield* Effect.services<
+        yield* Effect.context<
           RemoteAgentRuntimeOwners | RemoteBackendIdentityService | ServerSettingsService
         >(),
       );

@@ -172,7 +172,7 @@ export async function readCodexThreadHistory(
           ? new Date(turn.completedAt * 1000).toISOString()
           : undefined;
       turns.push({
-        id: TurnId.makeUnsafe(id),
+        id: TurnId.make(id),
         items,
         status: readString(turn, "status"),
         error: turn?.error,

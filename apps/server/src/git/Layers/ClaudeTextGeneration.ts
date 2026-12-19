@@ -1,6 +1,6 @@
 /** Structured text generation through the shared Claude CLI, including its CLIProxy harness. */
 import { Effect, Layer } from "effect";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 import { TextGenerationError, ThreadId } from "@bigbud/contracts";
 import { sanitizeBranchFragment, sanitizeFeatureBranchName } from "@bigbud/shared/git";
 import { type TextGenerationShape, TextGeneration } from "../Services/TextGeneration.ts";
@@ -119,7 +119,7 @@ const makeClaudeTextGeneration = Effect.gen(function* () {
   ) {
     if (input.modelSelection.provider !== "cliProxy") return undefined;
     return (yield* resolveCliProxyRuntimeConfig({
-      threadId: ThreadId.makeUnsafe(`internal-metadata:${crypto.randomUUID()}`),
+      threadId: ThreadId.make(`internal-metadata:${crypto.randomUUID()}`),
       provider: "cliProxy",
       modelSelection: input.modelSelection,
       cwd: input.cwd,

@@ -11,7 +11,7 @@ import {
   turnStartEvent,
 } from "./ThreadCoordinationConfirmation.test.helpers.ts";
 
-const caller = ThreadId.makeUnsafe("caller-a1");
+const caller = ThreadId.make("caller-a1");
 const target = "target-b1";
 const flushId = "queue-flush:v2:attempt";
 
@@ -187,7 +187,7 @@ describe("implicit approval from the user's own request", () => {
   });
 
   it("ignores another thread's events and assistant messages", () => {
-    const other = ThreadId.makeUnsafe("other-a2");
+    const other = ThreadId.make("other-a2");
     expect(match(userTurn(10, { threadId: other }))).toBe(false);
     expect(match(userTurn(10, { role: "assistant" }))).toBe(false);
   });

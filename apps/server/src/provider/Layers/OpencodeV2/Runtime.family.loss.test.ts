@@ -124,7 +124,7 @@ it("a current authenticated stopped/settled native barrier permits host-exit ret
 it("native host death retains detached-shell uncertainty, admission, guard, Stop and binding quarantine", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
     http.autoComplete = false;
-    const threadId = ThreadId.makeUnsafe("detached-shell-host-loss");
+    const threadId = ThreadId.make("detached-shell-host-loss");
     const modelSelection = {
       provider: "opencodeV2",
       subProviderID: "synthetic-provider",
@@ -141,7 +141,7 @@ it("native host death retains detached-shell uncertainty, admission, guard, Stop
       threadId,
       modelSelection,
       input: "scripted only",
-      requestMessageId: MessageId.makeUnsafe("shell-loss-admission"),
+      requestMessageId: MessageId.make("shell-loss-admission"),
     });
     const owner = runtime.get(threadId),
       row = owner.row!;

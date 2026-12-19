@@ -137,16 +137,24 @@ it("replays one exact canonical send after a second engine restart without a dup
     const second = createRuntime(dbPath);
     try {
       const resumed = await engineFor(second);
+      // Startup recovery flushes the durable queued prompt on its own; let it settle first so
+      // the replayed send is compared against a stable log instead of racing that flush.
+      const replay = async () => (await second.runPromise(resumed.readReplay(0))).events;
+      await vi.waitFor(async () =>
+        expect((await replay()).map((event) => event.type)).toContain(
+          "thread.queued-prompts-flushed",
+        ),
+      );
+      const recovered = await replay();
+      expect(recovered.slice(0, before.length)).toEqual(before);
       expect(
         await second.runPromise(
           sendThreadMessageViaOrchestration({ ...args, orchestrationEngine: resumed }),
         ),
       ).toEqual(accepted);
-      expect((await second.runPromise(resumed.readReplay(0))).events).toEqual(before);
-      expect(
-        (await second.runPromise(resumed.getReadModel())).threads.find((t) => t.id === targetId)
-          ?.queuedPrompts,
-      ).toHaveLength(1);
+      const after = await replay();
+      expect(after).toEqual(recovered);
+      expect(after.filter((event) => event.type === "thread.prompt-queued")).toHaveLength(1);
     } finally {
       await second.dispose();
     }
@@ -244,7 +252,7 @@ it.each(["deleted", "deleting", "archived", "missing"] as const)(
         orchestrationEngine: engine,
         threadDelegationRepository: repository,
         callerThreadId: callerId,
-        threadId: state === "missing" ? ThreadId.makeUnsafe("missing") : targetId,
+        threadId: state === "missing" ? ThreadId.make("missing") : targetId,
       };
       if (state === "archived")
         expect(await runtime.runPromise(getThreadStatusViaOrchestration(args))).toMatchObject({

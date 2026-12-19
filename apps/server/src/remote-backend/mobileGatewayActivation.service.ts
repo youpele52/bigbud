@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 import * as Data from "effect/Data";
 import {
   MobileActivationState,
@@ -28,7 +28,7 @@ export interface RemoteMobileGatewayActivationShape {
   /** Owner-only evidence-based settlement of ended native rows, then GC; `null` if unattached. */
   readonly resolve: Effect.Effect<MobileNativeResolveReport | null, MobileGatewayActivationError>;
 }
-export class RemoteMobileGatewayActivation extends ServiceMap.Service<
+export class RemoteMobileGatewayActivation extends Context.Service<
   RemoteMobileGatewayActivation,
   RemoteMobileGatewayActivationShape
 >()("bigbud/remote-backend/MobileGatewayActivation") {}

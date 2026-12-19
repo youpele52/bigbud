@@ -14,7 +14,7 @@ import {
   type ServerProviderUpdatedPayload,
   type ServerSettings,
 } from "@bigbud/contracts";
-import { Atom } from "effect/unstable/reactivity";
+import { Atom } from "effect/reactivity";
 import { useCallback, useRef } from "react";
 
 import type { WsRpcClient } from "./wsRpcClient";

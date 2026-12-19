@@ -30,7 +30,7 @@ import type { ThreadOrganization } from "@bigbud/contracts/orchestration/orchest
 import type * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 
 import type { ProjectionRepositoryError } from "../Errors.ts";
 
@@ -201,7 +201,7 @@ export interface ListPendingThreadSnoozesInput {
 /**
  * ProjectionThreadRepository - Service tag for thread projection persistence.
  */
-export class ProjectionThreadRepository extends ServiceMap.Service<
+export class ProjectionThreadRepository extends Context.Service<
   ProjectionThreadRepository,
   ProjectionThreadRepositoryShape
 >()("t3/persistence/Services/ProjectionThreads/ProjectionThreadRepository") {}

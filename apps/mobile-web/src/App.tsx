@@ -84,7 +84,7 @@ function AppFrameContent({
   const reportHostIssue = hostContext?.hosts.reportIssue;
   useLayoutEffect(() => {
     if (!session || !getMobileSessionAuthority(session) || !threadId || !ownsSelectedThread) return;
-    if (!writeMobileSelectedThread(session, ThreadId.makeUnsafe(threadId)))
+    if (!writeMobileSelectedThread(session, ThreadId.make(threadId)))
       reportHostIssue?.(
         "This thread could not be remembered. Your draft and current connection are preserved.",
       );
@@ -213,7 +213,7 @@ const mobileProjectThreadsRoute = createRoute({
   path: "/mobile/projects/$projectId",
   component: () => {
     const { projectId } = mobileProjectThreadsRoute.useParams();
-    return <MobileProjectThreads projectId={ProjectId.makeUnsafe(projectId)} />;
+    return <MobileProjectThreads projectId={ProjectId.make(projectId)} />;
   },
 });
 
@@ -237,7 +237,7 @@ const mobileThreadRoute = createRoute({
   path: "/mobile/thread/$threadId",
   component: () => {
     const { threadId } = mobileThreadRoute.useParams();
-    return <MobileThread key={threadId} threadId={ThreadId.makeUnsafe(threadId)} />;
+    return <MobileThread key={threadId} threadId={ThreadId.make(threadId)} />;
   },
 });
 
@@ -250,7 +250,7 @@ const mobileDiffRoute = createRoute({
   component: () => {
     const { threadId } = mobileDiffRoute.useParams();
     const { toTurnCount } = mobileDiffRoute.useSearch();
-    return <MobileDiff threadId={ThreadId.makeUnsafe(threadId)} toTurnCount={toTurnCount} />;
+    return <MobileDiff threadId={ThreadId.make(threadId)} toTurnCount={toTurnCount} />;
   },
 });
 

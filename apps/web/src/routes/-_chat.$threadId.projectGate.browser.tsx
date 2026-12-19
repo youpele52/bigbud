@@ -16,7 +16,7 @@ import {
   resetProjectGateStore,
 } from "../components/chat/view/ThreadProjectGate.test-helpers";
 
-const draftId = ThreadId.makeUnsafe("local-draft-project-gate");
+const draftId = ThreadId.make("local-draft-project-gate");
 const mocks = vi.hoisted(() => ({ api: undefined as NativeApi | undefined, navigate: vi.fn() }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),

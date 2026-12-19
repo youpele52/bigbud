@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 import { ThreadId } from "../core/baseSchemas";
+import * as Effect from "effect/Effect";
 
 const Directory = Schema.String.check(
   Schema.isMinLength(1),
@@ -10,7 +11,7 @@ export const ServerOpencodeV2ThreadToolsSetupRequest = Schema.Struct({
   operation: Schema.optionalKey(Schema.Literal("setup")),
   directory: Schema.optionalKey(Directory),
   threadId: Schema.optionalKey(ThreadId),
-  refresh: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
+  refresh: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => false))),
 });
 const Handle = Schema.String.check(Schema.isPattern(/^[a-f0-9]{32}$/));
 export const ServerOpencodeV2ThreadToolsSetupStatusInput = Schema.Struct({

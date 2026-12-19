@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import * as Effect from "effect/Effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { withRebootRecoveryFixture } from "./RebootRecovery.fixture.ts";
 import { prepareV2RebootRecovery } from "./RebootRecovery.ts";
 import { recoverV2RebootForSetup } from "./RebootRecovery.setup.ts";

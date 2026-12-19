@@ -51,7 +51,7 @@ export async function observeV2OwnedFamily(
       if (!event.payload.activityFresh) continue;
       const stale: TaskEvent = {
         ...event,
-        eventId: EventId.makeUnsafe(`v2:owned-stale:${id}:${randomUUID()}`),
+        eventId: EventId.make(`v2:owned-stale:${id}:${randomUUID()}`),
         createdAt: new Date().toISOString(),
         payload: {
           ...event.payload,
@@ -137,12 +137,12 @@ async function reconcileV2OwnedFamily(
         provider: "opencodeV2",
         threadId: owner.threadId,
         sessionEpoch: owner.epoch,
-        eventId: EventId.makeUnsafe(`v2:owned:${child.taskId}:${owner.epoch}:${randomUUID()}`),
+        eventId: EventId.make(`v2:owned:${child.taskId}:${owner.epoch}:${randomUUID()}`),
         createdAt: new Date().toISOString(),
       },
       {
         ...mapped,
-        taskId: RuntimeTaskId.makeUnsafe(child.taskId),
+        taskId: RuntimeTaskId.make(child.taskId),
         nativeId: child.id,
         status: terminal ? mapped.status : active[child.id] ? "inProgress" : "pending",
         activityFresh: Boolean(active[child.id]),
@@ -161,9 +161,9 @@ async function reconcileV2OwnedFamily(
         parentToolUseId: child.callId,
         depth: child.depth,
         ...(parent
-          ? { parentTaskId: RuntimeTaskId.makeUnsafe(parent.taskId), parentAgentId: parent.id }
+          ? { parentTaskId: RuntimeTaskId.make(parent.taskId), parentAgentId: parent.id }
           : {}),
-        ...(child.turnId ? { turnId: TurnId.makeUnsafe(child.turnId) } : {}),
+        ...(child.turnId ? { turnId: TurnId.make(child.turnId) } : {}),
         ...(text ? (terminal ? { resultSummary: text } : { progressSummary: text }) : {}),
         freshness: {
           sessionEpoch: String(owner.epoch),

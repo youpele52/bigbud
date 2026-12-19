@@ -1,5 +1,5 @@
 import type { OrchestrationThread, ThreadId } from "@bigbud/contracts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 
 /**
  * Read-model residency bounds (F-B4). The engine read model starts with the operational window
@@ -37,7 +37,7 @@ export const DEFAULT_READ_MODEL_RESIDENCY_BOUNDS: ReadModelResidencyBounds = {
 };
 
 /** Residency bounds and clock for the engine; tests tighten the bounds and drive the clock. */
-export const ReadModelResidencyConfig = ServiceMap.Reference<{
+export const ReadModelResidencyConfig = Context.Reference<{
   readonly bounds: ReadModelResidencyBounds;
   readonly nowMs: () => number;
 }>("bigbud/orchestration/ReadModelResidencyConfig", {

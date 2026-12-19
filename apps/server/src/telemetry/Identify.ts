@@ -1,5 +1,6 @@
-import { Effect, FileSystem, Random } from "effect";
+import { Effect, FileSystem } from "effect";
 import { ServerConfig } from "../startup/config";
+import { nextUUIDv4 } from "@bigbud/shared/Uuid";
 
 /** Returns the persisted random installation identifier, creating it when needed. */
 export const getTelemetryIdentifier = Effect.gen(function* () {
@@ -8,7 +9,7 @@ export const getTelemetryIdentifier = Effect.gen(function* () {
   return yield* fileSystem.readFileString(anonymousIdPath).pipe(
     Effect.catch(() =>
       Effect.gen(function* () {
-        const randomId = yield* Random.nextUUIDv4;
+        const randomId = yield* nextUUIDv4;
         yield* fileSystem.writeFileString(anonymousIdPath, randomId);
         return randomId;
       }),

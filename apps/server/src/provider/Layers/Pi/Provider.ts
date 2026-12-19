@@ -1,7 +1,8 @@
 import type { PiSettings, ServerProvider } from "@bigbud/contracts";
 import { ServerSettingsError } from "@bigbud/contracts";
 import { Effect, Equal, FileSystem, Layer, Option, Path, Result, Stream } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { toShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
 
 import { makeManagedServerProvider } from "../../makeManagedServerProvider";
 import { makeProviderEffortCacheDecorator } from "../../providerEffortCache.ts";
@@ -26,7 +27,7 @@ import {
   type PiRpcSessionState,
   type PiRpcSlashCommand,
 } from "./RpcProcess.ts";
-import { quoteWindowsPiShellCommand, resolvePiInvocation, shouldUseWindowsPiShell } from "./Cli.ts";
+import { resolvePiInvocation, shouldUseWindowsPiShell, stripWindowsShellQuotes } from "./Cli.ts";
 import { toMessage } from "./Adapter.utils.ts";
 import {
   buildPiModels,
@@ -43,14 +44,13 @@ const runPiCommand = Effect.fn("runPiCommand")(function* (
   args: ReadonlyArray<string>,
 ) {
   const invocation = resolvePiInvocation(binaryPath);
-  const useWindowsShell = shouldUseWindowsPiShell(invocation.command);
-  const command = ChildProcess.make(
-    useWindowsShell ? quoteWindowsPiShellCommand(invocation.command) : invocation.command,
+  // Effect 4.2 rejects shell + args, so a Windows shim gets one escaped cmd.exe command line.
+  const launch = toShellSafeCommand(
+    stripWindowsShellQuotes(invocation.command),
     [...invocation.args, ...args],
-    {
-      shell: useWindowsShell,
-    },
+    shouldUseWindowsPiShell(invocation.command),
   );
+  const command = ChildProcess.make(launch.command, launch.args, { shell: launch.shell });
   return yield* spawnAndCollect(invocation.command, command);
 });
 

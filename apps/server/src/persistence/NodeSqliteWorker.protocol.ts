@@ -14,7 +14,19 @@ export interface NodeSqliteWorkerOpenOptions {
 }
 
 /** How the worker runs one statement. Mirrors the `Connection` methods of the Effect SQL client. */
-export type NodeSqliteWorkerExecuteMode = "rows" | "raw" | "values" | "unprepared";
+/** `valuesUnprepared` returns value arrays from a fresh, uncached statement (Effect 4.2). */
+export type NodeSqliteWorkerExecuteMode =
+  | "rows"
+  | "raw"
+  | "values"
+  | "unprepared"
+  | "valuesUnprepared";
+
+export const isUnpreparedMode = (mode: NodeSqliteWorkerExecuteMode): boolean =>
+  mode === "unprepared" || mode === "valuesUnprepared";
+
+export const isValuesMode = (mode: NodeSqliteWorkerExecuteMode): boolean =>
+  mode === "values" || mode === "valuesUnprepared";
 
 export type NodeSqliteWorkerRequest =
   | {

@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { ProjectionCatalogQuery } from "../Services/ProjectionCatalogQuery.ts";
 import { ProjectionCatalogQueryLive } from "./ProjectionCatalogQuery.ts";
@@ -49,7 +49,7 @@ layer("selected thread question history", (it) => {
       ('tool', 'history-thread', 'current-turn', 'tool', 'tool.completed', 'Done', '{}', 2, '2026-10-24T10:05:00.000Z')`;
 
         const first = yield* query.getSelectedThreadDetail({
-          threadId: ThreadId.makeUnsafe("history-thread"),
+          threadId: ThreadId.make("history-thread"),
           messageLimit: 1,
           activityLimit: 1,
         });
@@ -58,7 +58,7 @@ layer("selected thread question history", (it) => {
           ["tool"],
         );
         const older = yield* query.getSelectedThreadDetail({
-          threadId: ThreadId.makeUnsafe("history-thread"),
+          threadId: ThreadId.make("history-thread"),
           messageLimit: 1,
           activityLimit: 1,
           messageCursor: first.messageWindow.nextCursor!,
@@ -73,7 +73,7 @@ layer("selected thread question history", (it) => {
         });
 
         const reload = yield* query.getSelectedThreadDetail({
-          threadId: ThreadId.makeUnsafe("history-thread"),
+          threadId: ThreadId.make("history-thread"),
           activityLimit: 1,
         });
         assert.equal(reload.activities.length, 3);
@@ -85,7 +85,7 @@ layer("selected thread question history", (it) => {
     ) VALUES ('closed-again', 'history-thread', 'old-turn', 'info', 'user-input.resolved', 'Closed',
       '{"requestId":"request-1","answers":{}}', 3, '2026-10-24T10:03:00.000Z')`;
         const closedAgain = yield* query.getSelectedThreadDetail({
-          threadId: ThreadId.makeUnsafe("history-thread"),
+          threadId: ThreadId.make("history-thread"),
           activityLimit: 1,
         });
         assert.equal(
@@ -97,7 +97,7 @@ layer("selected thread question history", (it) => {
         ) VALUES ('failed', 'history-thread', 'old-turn', 'error', 'provider.user-input.respond.failed', 'Failed',
           '{"requestId":"request-1"}', 4, '2026-10-24T10:03:00.000Z')`;
         const failed = yield* query.getSelectedThreadDetail({
-          threadId: ThreadId.makeUnsafe("history-thread"),
+          threadId: ThreadId.make("history-thread"),
           activityLimit: 1,
         });
         assert.equal(

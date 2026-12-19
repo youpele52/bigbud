@@ -6,7 +6,7 @@ import {
 import * as nodeFs from "node:fs/promises";
 
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 /** True only when the PID certainly no longer exists (`ESRCH`); permission errors count as alive. */
 export function isDefinitelyTerminated(pid: number): boolean {

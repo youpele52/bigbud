@@ -11,7 +11,7 @@ it("retired isolated and unknown retained cursors stay read-only before acquisit
     const shared = new OpencodeV2Runtime(sharedV2FixtureOptions(runtime, http));
     try {
       for (const connectionMode of ["isolated", undefined]) {
-        const threadId = ThreadId.makeUnsafe(`retained-${connectionMode ?? "unknown"}`);
+        const threadId = ThreadId.make(`retained-${connectionMode ?? "unknown"}`);
         const cursor = {
           provider: "opencodeV2",
           nativeSessionId: "original-native",
@@ -52,7 +52,7 @@ it("retained shared lost-create evidence blocks isolated acquisition without cur
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
     const shared = new OpencodeV2Runtime(sharedV2FixtureOptions(runtime, http));
     const input = {
-      threadId: ThreadId.makeUnsafe("shared-intent-isolated"),
+      threadId: ThreadId.make("shared-intent-isolated"),
       cwd: directory,
       runtimeMode: "approval-required" as const,
       modelSelection: {
@@ -79,7 +79,7 @@ it("retained shared lost-create evidence blocks isolated acquisition without cur
           await Effect.runPromise(runtime.options.sharedBindings!.find(input.threadId)),
         ),
       ).toBe(retained);
-      await runtime.start({ ...input, threadId: ThreadId.makeUnsafe("fresh-isolated") });
+      await runtime.start({ ...input, threadId: ThreadId.make("fresh-isolated") });
       expect(
         http.calls.filter((call) => call.method === "POST" && call.pathname === "/api/session"),
       ).toHaveLength(2);

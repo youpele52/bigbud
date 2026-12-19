@@ -50,13 +50,13 @@ export const SshKeyboardInteractiveFailure = Schema.Literals([
   "unavailable",
 ]);
 
-export class ServerSshKeyboardInteractiveError extends Schema.TaggedErrorClass<ServerSshKeyboardInteractiveError>()(
+export class ServerSshKeyboardInteractiveError extends Schema.TaggedError<ServerSshKeyboardInteractiveError>()(
   "ServerSshKeyboardInteractiveError",
   {
     message: TrimmedNonEmptyString,
     reason: SshKeyboardInteractiveFailure,
     /** The SSH failure's typed reason and details (a host-key challenge to approve first). */
     ssh: Schema.optional(SshErrorInfo),
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}

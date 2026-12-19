@@ -13,10 +13,10 @@ function harness() {
   const context = {
     session: {
       provider: "codex",
-      threadId: ThreadId.makeUnsafe("bigbud-thread"),
+      threadId: ThreadId.make("bigbud-thread"),
       sessionEpoch: 1,
       status: "running",
-      activeTurnId: TurnId.makeUnsafe("parent-turn"),
+      activeTurnId: TurnId.make("parent-turn"),
       resumeCursor: { threadId: PARENT },
     },
     collabReceiverTurns: new Map(),

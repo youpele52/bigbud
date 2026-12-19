@@ -30,7 +30,7 @@ export const coordinatorTestLayer = ThreadMetadataGenerationRepositoryLive.pipe(
 export const initialTime = "2026-11-09T10:00:00.000Z";
 export const capturedTitle = (): MetadataTitleContext => ({
   version: 1,
-  threadId: ThreadId.makeUnsafe("coordinator"),
+  threadId: ThreadId.make("coordinator"),
   operation: "title",
   expectedRevision: 0,
   configEpoch: "epoch-1",
@@ -54,7 +54,7 @@ export const capturedTitle = (): MetadataTitleContext => ({
     mode: "auxiliary",
   },
   workspace: {
-    projectId: ProjectId.makeUnsafe("project"),
+    projectId: ProjectId.make("project"),
     worktreePath: null,
     branch: null,
     executionTarget: "local",
@@ -68,7 +68,7 @@ export const capturedTitle = (): MetadataTitleContext => ({
 });
 
 export function makeCoordinatorFixture(repository: ThreadMetadataGenerationRepositoryShape) {
-  const threadId = ThreadId.makeUnsafe(`coordinator-${randomUUID()}`);
+  const threadId = ThreadId.make(`coordinator-${randomUUID()}`);
   const control = {
     at: initialTime,
     outcome: "failed" as

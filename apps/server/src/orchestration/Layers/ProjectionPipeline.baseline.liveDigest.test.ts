@@ -3,7 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { Effect, Exit, FileSystem, Layer, ManagedRuntime, Path } from "effect";
 import { TestClock } from "effect/testing";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ComputerUse } from "../../computer-use/Services/ComputerUse.ts";
 import { isPersistenceError, toPersistenceSqlError } from "../../persistence/Errors.ts";
@@ -70,7 +70,7 @@ const startProjectCascade = async (runtime: Runtime, projectId: ProjectId) => {
   await run(
     engine.dispatch({
       type: "project.create",
-      commandId: CommandId.makeUnsafe(`${projectId}-create`),
+      commandId: CommandId.make(`${projectId}-create`),
       projectId,
       title: "Cascade",
       workspaceRoot: `/tmp/${projectId}`,
@@ -85,8 +85,8 @@ const startProjectCascade = async (runtime: Runtime, projectId: ProjectId) => {
     await run(
       engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe(`${projectId}-create-${id}`),
-        threadId: ThreadId.makeUnsafe(`${projectId}-${id}`),
+        commandId: CommandId.make(`${projectId}-create-${id}`),
+        threadId: ThreadId.make(`${projectId}-${id}`),
         projectId,
         title: id,
         modelSelection,
@@ -97,7 +97,7 @@ const startProjectCascade = async (runtime: Runtime, projectId: ProjectId) => {
         ...(parent
           ? {
               parentThread: {
-                threadId: ThreadId.makeUnsafe(`${projectId}-${parent}`),
+                threadId: ThreadId.make(`${projectId}-${parent}`),
                 projectId,
                 title: parent,
               },
@@ -110,7 +110,7 @@ const startProjectCascade = async (runtime: Runtime, projectId: ProjectId) => {
   await run(
     engine.dispatch({
       type: "project.delete",
-      commandId: CommandId.makeUnsafe(`${projectId}-delete`),
+      commandId: CommandId.make(`${projectId}-delete`),
       projectId,
     }),
   );
@@ -121,14 +121,14 @@ it("verifies a cascade's intermediate baseline while the project delete lands, w
   const runtime = makeRuntime();
   const run = runWith(runtime);
   try {
-    const projectId = ProjectId.makeUnsafe("live-digest");
+    const projectId = ProjectId.make("live-digest");
     const engine = await startProjectCascade(runtime, projectId);
     const threadDeleted = await run(
       engine.dispatch({
         type: "thread.delete.finalize",
-        commandId: CommandId.makeUnsafe("live-digest-finalize-parent"),
-        threadId: ThreadId.makeUnsafe("live-digest-parent"),
-        threadIds: ["live-digest-parent", "live-digest-child"].map((id) => ThreadId.makeUnsafe(id)),
+        commandId: CommandId.make("live-digest-finalize-parent"),
+        threadId: ThreadId.make("live-digest-parent"),
+        threadIds: ["live-digest-parent", "live-digest-child"].map((id) => ThreadId.make(id)),
         mode: "subtree",
         origin: "project-cascade",
         createdAt: at,
@@ -136,7 +136,7 @@ it("verifies a cascade's intermediate baseline while the project delete lands, w
     );
     const finalizeProject = engine.dispatch({
       type: "project.delete.finalize",
-      commandId: CommandId.makeUnsafe("live-digest-finalize-project"),
+      commandId: CommandId.make("live-digest-finalize-project"),
       projectId,
       createdAt: at,
     });
@@ -217,7 +217,7 @@ it("rejects a candidate the replay does not reproduce, even when live projection
   const runtime = makeRuntime();
   const run = runWith(runtime);
   try {
-    const projectId = ProjectId.makeUnsafe("tampered");
+    const projectId = ProjectId.make("tampered");
     const engine = await run(Effect.service(OrchestrationEngineService));
     const pipeline = await run(Effect.service(OrchestrationProjectionPipeline));
     const sql = await run(Effect.service(SqlClient.SqlClient));
@@ -225,7 +225,7 @@ it("rejects a candidate the replay does not reproduce, even when live projection
       await run(
         engine.dispatch({
           type: "project.create",
-          commandId: CommandId.makeUnsafe("tampered-create"),
+          commandId: CommandId.make("tampered-create"),
           projectId,
           title: "Tampered",
           workspaceRoot: "/tmp/tampered",

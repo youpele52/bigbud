@@ -164,7 +164,7 @@ it.live("reverts to an earlier checkpoint and trims checkpoint projections + git
 
         yield* harness.engine.dispatch({
           type: "thread.checkpoint.revert",
-          commandId: CommandId.makeUnsafe("cmd-checkpoint-revert"),
+          commandId: CommandId.make("cmd-checkpoint-revert"),
           threadId: THREAD_ID,
           turnCount: 1,
           createdAt: nowIso(),
@@ -228,7 +228,7 @@ it.live(
 
         yield* harness.engine.dispatch({
           type: "thread.checkpoint.revert",
-          commandId: CommandId.makeUnsafe("cmd-checkpoint-revert-no-session"),
+          commandId: CommandId.make("cmd-checkpoint-revert-no-session"),
           threadId: THREAD_ID,
           turnCount: 0,
           createdAt: nowIso(),

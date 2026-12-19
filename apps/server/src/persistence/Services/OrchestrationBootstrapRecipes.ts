@@ -1,5 +1,5 @@
 import { CommandId, IsoDateTime, ProjectId } from "@bigbud/contracts/core/baseSchemas.ts";
-import { Option, Schema, ServiceMap } from "effect";
+import { Option, Schema, Context } from "effect";
 import type { Effect } from "effect";
 
 import type { OrchestrationCommandReceiptRepositoryError } from "../Errors.ts";
@@ -61,7 +61,7 @@ export interface OrchestrationBootstrapRecipeRepositoryShape {
   >;
 }
 
-export class OrchestrationBootstrapRecipeRepository extends ServiceMap.Service<
+export class OrchestrationBootstrapRecipeRepository extends Context.Service<
   OrchestrationBootstrapRecipeRepository,
   OrchestrationBootstrapRecipeRepositoryShape
 >()("bigbud/persistence/Services/OrchestrationBootstrapRecipes") {}

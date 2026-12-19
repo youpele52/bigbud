@@ -14,12 +14,12 @@ import {
   offerForgetRemoteShell,
 } from "./threadDeletionRemoteShell";
 
-const threadId = ThreadId.makeUnsafe("blocked-thread");
+const threadId = ThreadId.make("blocked-thread");
 
 function deletionFailed(payload: Record<string, unknown>): OrchestrationEvent {
   return {
     sequence: 1,
-    eventId: EventId.makeUnsafe("deletion-failed"),
+    eventId: EventId.make("deletion-failed"),
     aggregateKind: "thread",
     aggregateId: threadId,
     occurredAt: "2026-11-21T00:00:00.000Z",

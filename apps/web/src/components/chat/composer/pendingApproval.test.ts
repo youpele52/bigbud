@@ -7,7 +7,7 @@ describe("describePendingApproval", () => {
   it("explains that a learning skill patch requires explicit approval", () => {
     expect(
       describePendingApproval({
-        requestId: ApprovalRequestId.makeUnsafe("learning-skill:proposal-1"),
+        requestId: ApprovalRequestId.make("learning-skill:proposal-1"),
         requestKind: "file-change",
         createdAt: "2026-07-11T00:00:00.000Z",
         detail: "patch",

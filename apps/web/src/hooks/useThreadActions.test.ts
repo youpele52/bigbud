@@ -63,7 +63,7 @@ vi.mock("../components/chat/view/ChatView.logic", () => ({
 
 vi.mock("../lib/utils", () => ({
   newCommandId: () => "command-1",
-  newThreadId: () => ThreadId.makeUnsafe("new-thread"),
+  newThreadId: () => ThreadId.make("new-thread"),
 }));
 
 import { buildBranchThreadTitle, useThreadActions } from "./useThreadActions";
@@ -109,12 +109,12 @@ describe("useThreadActions", () => {
     mockState.waitForThreadDeletionToSettle.mockResolvedValue("deleted");
     mockState.threads = [
       makeThread({
-        id: ThreadId.makeUnsafe("thread-1"),
+        id: ThreadId.make("thread-1"),
         createdAt: "2026-03-09T10:00:00.000Z",
         worktreePath: "/repo/worktrees/thread-1",
       }),
       makeThread({
-        id: ThreadId.makeUnsafe("thread-2"),
+        id: ThreadId.make("thread-2"),
         createdAt: "2026-03-09T10:05:00.000Z",
       }),
     ];
@@ -130,16 +130,16 @@ describe("useThreadActions", () => {
 
     renderToStaticMarkup(createElement(ThreadActionsCapture));
 
-    await actions!.deleteThread(ThreadId.makeUnsafe("thread-1"));
+    await actions!.deleteThread(ThreadId.make("thread-1"));
 
     expect(mockState.dispatchCommand).toHaveBeenCalledWith({
       type: "thread.delete",
       commandId: "command-1",
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      threadId: ThreadId.make("thread-1"),
     });
     expect(mockState.navigate).toHaveBeenCalledWith({
       to: "/$threadId",
-      params: { threadId: ThreadId.makeUnsafe("thread-2") },
+      params: { threadId: ThreadId.make("thread-2") },
       replace: true,
     });
     expect(mockState.confirm).not.toHaveBeenCalled();
@@ -158,7 +158,7 @@ describe("useThreadActions", () => {
 
     mockState.waitForThreadDeletionToSettle.mockResolvedValue("aborted");
 
-    await actions!.deleteThread(ThreadId.makeUnsafe("thread-1"));
+    await actions!.deleteThread(ThreadId.make("thread-1"));
 
     expect(mockState.dispatchCommand).toHaveBeenCalled();
     expect(mockState.navigate).not.toHaveBeenCalled();

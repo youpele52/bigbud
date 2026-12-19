@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { createDesktopTargets } from "./ComputerUse.desktop.interaction.ts";
 
-const THREAD = ThreadId.makeUnsafe("thread-44444444-4444-4444-8444-444444444444");
+const THREAD = ThreadId.make("thread-44444444-4444-4444-8444-444444444444");
 const WINDOW = { pid: 321, window_id: 9, app_name: "Notes" } as never;
 
 describe("createDesktopTargets", () => {

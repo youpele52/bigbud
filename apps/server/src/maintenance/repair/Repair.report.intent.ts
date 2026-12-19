@@ -140,7 +140,6 @@ export const persistReportIntent = (
   );
 
 export const reportCommandId = (intent: MaintenanceReportIntent) =>
-  CommandId.makeUnsafe(intent.commandId);
+  CommandId.make(intent.commandId);
 
-export const reportThreadId = (intent: MaintenanceReportIntent) =>
-  ThreadId.makeUnsafe(intent.threadId);
+export const reportThreadId = (intent: MaintenanceReportIntent) => ThreadId.make(intent.threadId);

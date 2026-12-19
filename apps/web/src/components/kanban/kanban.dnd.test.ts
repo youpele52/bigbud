@@ -99,7 +99,7 @@ describe("kanban.dnd", () => {
       },
     } as unknown as React.DragEvent<HTMLElement>;
 
-    const cardId = KanbanCardId.makeUnsafe("kanban/global/task-1.md");
+    const cardId = KanbanCardId.make("kanban/global/task-1.md");
     prepareKanbanCardDragStart(event, {
       cardId,
       title: "What does feel like",

@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect, Exit, Fiber, Layer, Option, Stream } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { vi } from "vitest";
 
 const writeStartupStatus = vi.hoisted(() => vi.fn());

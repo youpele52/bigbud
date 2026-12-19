@@ -13,7 +13,7 @@ function harness() {
     stopping: false,
     pendingApprovals: new Map(),
     pendingUserInputs: new Map(),
-    collabReceiverTurns: new Map([["child", TurnId.makeUnsafe("parent-turn")]]),
+    collabReceiverTurns: new Map([["child", TurnId.make("parent-turn")]]),
     collabChildTurns: new Map(),
   } as unknown as CodexSessionContext;
   const emitEvent = vi.fn();
@@ -99,7 +99,7 @@ describe("Codex native interaction identity", () => {
     const { context, emitEvent } = harness();
     context.session = {
       ...context.session,
-      activeTurnId: TurnId.makeUnsafe("newer"),
+      activeTurnId: TurnId.make("newer"),
       resumeCursor: { threadId: "parent" },
     };
     const updateSession = vi.fn();

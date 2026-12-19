@@ -18,22 +18,22 @@ import type { OrchestrationIntegrationHarness } from "./OrchestrationEngineHarne
 
 export type { OrchestrationIntegrationHarness } from "./OrchestrationEngineHarness.integration.ts";
 
-export const PROJECT_ID = ProjectId.makeUnsafe("project-1");
-export const THREAD_ID = ThreadId.makeUnsafe("thread-1");
+export const PROJECT_ID = ProjectId.make("project-1");
+export const THREAD_ID = ThreadId.make("thread-1");
 export const FIXTURE_TURN_ID = "fixture-turn";
-export const APPROVAL_REQUEST_ID = ApprovalRequestId.makeUnsafe("req-approval-1");
+export const APPROVAL_REQUEST_ID = ApprovalRequestId.make("req-approval-1");
 
-export const asMessageId = (value: string): MessageId => MessageId.makeUnsafe(value);
-export const asProjectId = (value: string): ProjectId => ProjectId.makeUnsafe(value);
-export const asEventId = (value: string): EventId => EventId.makeUnsafe(value);
+export const asMessageId = (value: string): MessageId => MessageId.make(value);
+export const asProjectId = (value: string): ProjectId => ProjectId.make(value);
+export const asEventId = (value: string): EventId => EventId.make(value);
 export const asApprovalRequestId = (value: string): ApprovalRequestId =>
-  ApprovalRequestId.makeUnsafe(value);
+  ApprovalRequestId.make(value);
 
 export function nowIso() {
   return new Date().toISOString();
 }
 
-export class IntegrationWaitTimeoutError extends Schema.TaggedErrorClass<IntegrationWaitTimeoutError>()(
+export class IntegrationWaitTimeoutError extends Schema.TaggedError<IntegrationWaitTimeoutError>()(
   "IntegrationWaitTimeoutError",
   {
     description: Schema.String,
@@ -89,7 +89,7 @@ export const seedProjectAndThread = (harness: OrchestrationIntegrationHarness) =
 
     yield* harness.engine.dispatch({
       type: "project.create",
-      commandId: CommandId.makeUnsafe("cmd-project-create"),
+      commandId: CommandId.make("cmd-project-create"),
       projectId: PROJECT_ID,
       title: "Integration Project",
       workspaceRoot: harness.workspaceDir,
@@ -102,7 +102,7 @@ export const seedProjectAndThread = (harness: OrchestrationIntegrationHarness) =
 
     yield* harness.engine.dispatch({
       type: "thread.create",
-      commandId: CommandId.makeUnsafe("cmd-thread-create"),
+      commandId: CommandId.make("cmd-thread-create"),
       threadId: THREAD_ID,
       projectId: PROJECT_ID,
       title: "Integration Thread",
@@ -127,7 +127,7 @@ export const startTurn = (input: {
 }) =>
   input.harness.engine.dispatch({
     type: "thread.turn.start",
-    commandId: CommandId.makeUnsafe(input.commandId),
+    commandId: CommandId.make(input.commandId),
     threadId: THREAD_ID,
     message: {
       messageId: asMessageId(input.messageId),

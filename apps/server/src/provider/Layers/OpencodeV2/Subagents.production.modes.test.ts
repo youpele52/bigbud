@@ -33,7 +33,7 @@ it.each(["approval-required", "auto-accept-edits", "full-access"] as const)(
         nativeSubagents: { stateDirectory: state, prepare: factory.prepare },
       });
       try {
-        const id = ThreadId.makeUnsafe(`unqualified-${mode}`);
+        const id = ThreadId.make(`unqualified-${mode}`);
         await runtime.start({
           threadId: id,
           cwd: directory,

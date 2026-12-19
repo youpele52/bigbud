@@ -1,6 +1,6 @@
 import { OrchestrationCheckpointFile } from "@bigbud/contracts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 import { Effect, Layer, Option, Schema, Struct } from "effect";
 import { UsageAttribution } from "@bigbud/contracts/orchestration/providerRuntime.usage";
 

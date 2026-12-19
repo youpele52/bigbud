@@ -17,7 +17,7 @@ import { ChatViewComposerHeader } from "./ChatViewComposerHeader";
 import { PendingAnswerFlowHarness } from "./PendingUserInputPanel.browser-helpers";
 
 const request: PendingUserInput = {
-  requestId: ApprovalRequestId.makeUnsafe("panel-request"),
+  requestId: ApprovalRequestId.make("panel-request"),
   createdAt: "2026-11-13T00:00:00.000Z",
   questions: [
     {

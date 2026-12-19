@@ -7,11 +7,11 @@ import type { OrchestrationEngineShape } from "../orchestration/Services/Orchest
 import type { ThreadDelegationRepositoryShape } from "../persistence/Services/ThreadDelegations.ts";
 import { requestedPayload } from "../orchestration/deciderThreads.delegationModelChoice.test.helpers.ts";
 
-const callerThreadId = ThreadId.makeUnsafe("caller-thread");
-const childThreadId = ThreadId.makeUnsafe("child-thread");
-const unrelatedThreadId = ThreadId.makeUnsafe("unrelated-thread");
-const callerProjectId = ProjectId.makeUnsafe("caller-project");
-const otherProjectId = ProjectId.makeUnsafe("other-project");
+const callerThreadId = ThreadId.make("caller-thread");
+const childThreadId = ThreadId.make("child-thread");
+const unrelatedThreadId = ThreadId.make("unrelated-thread");
+const callerProjectId = ProjectId.make("caller-project");
+const otherProjectId = ProjectId.make("other-project");
 
 const makeThread = (id: ThreadId, projectId: ProjectId, overrides = {}) => ({
   id,

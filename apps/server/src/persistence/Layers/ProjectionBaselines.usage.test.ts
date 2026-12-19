@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { it as effectIt, assert } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas";
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
 import { ProjectionBaselineRepositoryLive } from "./ProjectionBaselines.ts";
@@ -52,7 +52,7 @@ effectIt.layer(ProjectionBaselineRepositoryLive.pipe(Layer.provideMerge(SqlitePe
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
         const baselines = yield* ProjectionBaselineRepository;
-        const threadId = ThreadId.makeUnsafe("usage-baseline");
+        const threadId = ThreadId.make("usage-baseline");
         yield* insertProjectionThreadParent({ sql, threadId });
         const state = JSON.stringify({
           nativeThreadId: "native",

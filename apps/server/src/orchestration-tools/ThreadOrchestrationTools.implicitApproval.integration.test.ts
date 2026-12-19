@@ -28,10 +28,10 @@ const userSubmit = (input: {
 }) =>
   ({
     type: "thread.message.submit",
-    commandId: CommandId.makeUnsafe(`client-${input.id}`),
+    commandId: CommandId.make(`client-${input.id}`),
     threadId: callerId,
     message: {
-      messageId: MessageId.makeUnsafe(input.id),
+      messageId: MessageId.make(input.id),
       text: "tell the attached thread to say hi 5 times",
       attachments: input.attach ? [threadAttachment(input.attach, "Target")] : [],
     },

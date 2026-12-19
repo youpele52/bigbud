@@ -29,19 +29,19 @@ import { makeWsRpcTransportLockBindings } from "../server.routes.ts";
 import { makeDispatchBootstrapThreadCommand } from "./wsBootstrap.ts";
 import { makeBootstrapCommandLock, type BootstrapCommandLock } from "./wsBootstrap.lock.ts";
 
-const projectId = ProjectId.makeUnsafe("project-bootstrap-physical");
-const threadId = ThreadId.makeUnsafe("thread-bootstrap-physical");
-const parentCommandId = CommandId.makeUnsafe("cmd-bootstrap-physical");
+const projectId = ProjectId.make("project-bootstrap-physical");
+const threadId = ThreadId.make("thread-bootstrap-physical");
+const parentCommandId = CommandId.make("cmd-bootstrap-physical");
 const branch = "bigbud/bootstrap-physical";
 
-const childCommandId = (tag: string) => CommandId.makeUnsafe(`server:${parentCommandId}:${tag}`);
+const childCommandId = (tag: string) => CommandId.make(`server:${parentCommandId}:${tag}`);
 
 const bootstrapCommand = (projectCwd: string, baseBranch: string) => ({
   type: "thread.turn.start" as const,
   commandId: parentCommandId,
   threadId,
   message: {
-    messageId: MessageId.makeUnsafe("msg-bootstrap-physical"),
+    messageId: MessageId.make("msg-bootstrap-physical"),
     role: "user" as const,
     text: "hello",
     attachments: [],
@@ -77,7 +77,7 @@ const existingBranchBootstrapCommand = (projectCwd: string, baseBranch: string) 
 
 const projectCommand = (projectCwd: string): OrchestrationCommand => ({
   type: "project.create",
-  commandId: CommandId.makeUnsafe("cmd-project-bootstrap-physical"),
+  commandId: CommandId.make("cmd-project-bootstrap-physical"),
   projectId,
   title: "Physical recovery",
   workspaceRoot: projectCwd,
@@ -150,7 +150,7 @@ it.layer(TestLayer)("bootstrap physical retry recovery", (it) => {
         { runForThread: () => Effect.succeed({ status: "no-script" as const }) },
         () => Effect.void,
         () => Effect.succeed({ sequence: 0 }),
-        (commandId, tag) => CommandId.makeUnsafe(`server:${commandId}:${tag}`),
+        (commandId, tag) => CommandId.make(`server:${commandId}:${tag}`),
         lock,
         input.worktreePath
           ? () => ({

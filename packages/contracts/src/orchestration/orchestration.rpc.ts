@@ -1,6 +1,6 @@
 import { QueueDecisionReason } from "./orchestration.queueDecision";
 import { SshErrorInfo } from "../server/server.sshErrorDetails";
-import { Option, Schema, SchemaIssue, Struct } from "effect";
+import { Schema, SchemaIssue, Struct } from "effect";
 import {
   CheckpointRef,
   AutomationId,
@@ -105,9 +105,10 @@ export const TurnCountRange = Schema.Struct({
   Schema.makeFilter(
     (input) =>
       input.fromTurnCount <= input.toTurnCount ||
-      new SchemaIssue.InvalidValue(Option.some(input.fromTurnCount), {
-        message: "fromTurnCount must be less than or equal to toTurnCount",
-      }),
+      new SchemaIssue.InvalidValue(
+        { message: "fromTurnCount must be less than or equal to toTurnCount" },
+        input.fromTurnCount,
+      ),
     { identifier: "OrchestrationTurnDiffRange" },
   ),
 );
@@ -264,59 +265,59 @@ export const OrchestrationRpcSchemas = {
   },
 } as const;
 
-export class OrchestrationGetStartupProjectCatalogError extends Schema.TaggedErrorClass<OrchestrationGetStartupProjectCatalogError>()(
+export class OrchestrationGetStartupProjectCatalogError extends Schema.TaggedError<OrchestrationGetStartupProjectCatalogError>()(
   "OrchestrationGetStartupProjectCatalogError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
-export class OrchestrationGetSidebarThreadCatalogError extends Schema.TaggedErrorClass<OrchestrationGetSidebarThreadCatalogError>()(
+export class OrchestrationGetSidebarThreadCatalogError extends Schema.TaggedError<OrchestrationGetSidebarThreadCatalogError>()(
   "OrchestrationGetSidebarThreadCatalogError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
-export class OrchestrationGetProjectThreadSummariesError extends Schema.TaggedErrorClass<OrchestrationGetProjectThreadSummariesError>()(
+export class OrchestrationGetProjectThreadSummariesError extends Schema.TaggedError<OrchestrationGetProjectThreadSummariesError>()(
   "OrchestrationGetProjectThreadSummariesError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
-export class OrchestrationGetSelectedThreadDetailError extends Schema.TaggedErrorClass<OrchestrationGetSelectedThreadDetailError>()(
+export class OrchestrationGetSelectedThreadDetailError extends Schema.TaggedError<OrchestrationGetSelectedThreadDetailError>()(
   "OrchestrationGetSelectedThreadDetailError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
-export class OrchestrationGetThreadOwnershipError extends Schema.TaggedErrorClass<OrchestrationGetThreadOwnershipError>()(
+export class OrchestrationGetThreadOwnershipError extends Schema.TaggedError<OrchestrationGetThreadOwnershipError>()(
   "OrchestrationGetThreadOwnershipError",
   {
     message: TrimmedNonEmptyString,
   },
 ) {}
 
-export class OrchestrationGetCommandOutcomeError extends Schema.TaggedErrorClass<OrchestrationGetCommandOutcomeError>()(
+export class OrchestrationGetCommandOutcomeError extends Schema.TaggedError<OrchestrationGetCommandOutcomeError>()(
   "OrchestrationGetCommandOutcomeError",
   { message: TrimmedNonEmptyString },
 ) {}
 
-export class OrchestrationGetSnapshotError extends Schema.TaggedErrorClass<OrchestrationGetSnapshotError>()(
+export class OrchestrationGetSnapshotError extends Schema.TaggedError<OrchestrationGetSnapshotError>()(
   "OrchestrationGetSnapshotError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
-export class OrchestrationDispatchCommandError extends Schema.TaggedErrorClass<OrchestrationDispatchCommandError>()(
+export class OrchestrationDispatchCommandError extends Schema.TaggedError<OrchestrationDispatchCommandError>()(
   "OrchestrationDispatchCommandError",
   {
     message: TrimmedNonEmptyString,
@@ -339,38 +340,38 @@ export class OrchestrationDispatchCommandError extends Schema.TaggedErrorClass<O
     automationId: Schema.optional(AutomationId),
     /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
     ssh: Schema.optional(SshErrorInfo),
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
-export class OrchestrationGetTurnDiffError extends Schema.TaggedErrorClass<OrchestrationGetTurnDiffError>()(
+export class OrchestrationGetTurnDiffError extends Schema.TaggedError<OrchestrationGetTurnDiffError>()(
   "OrchestrationGetTurnDiffError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
-export class OrchestrationGetFullThreadDiffError extends Schema.TaggedErrorClass<OrchestrationGetFullThreadDiffError>()(
+export class OrchestrationGetFullThreadDiffError extends Schema.TaggedError<OrchestrationGetFullThreadDiffError>()(
   "OrchestrationGetFullThreadDiffError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
-export class OrchestrationGetMobileThreadError extends Schema.TaggedErrorClass<OrchestrationGetMobileThreadError>()(
+export class OrchestrationGetMobileThreadError extends Schema.TaggedError<OrchestrationGetMobileThreadError>()(
   "OrchestrationGetMobileThreadError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
-export class OrchestrationReplayEventsError extends Schema.TaggedErrorClass<OrchestrationReplayEventsError>()(
+export class OrchestrationReplayEventsError extends Schema.TaggedError<OrchestrationReplayEventsError>()(
   "OrchestrationReplayEventsError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}

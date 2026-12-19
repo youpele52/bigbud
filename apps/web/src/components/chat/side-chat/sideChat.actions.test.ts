@@ -30,12 +30,12 @@ import {
   toggleSideChat,
 } from "./sideChat.actions";
 
-const mainThreadId = ThreadId.makeUnsafe("main-thread");
-const sidecarThreadId = ThreadId.makeUnsafe("sidecar-thread");
+const mainThreadId = ThreadId.make("main-thread");
+const sidecarThreadId = ThreadId.make("sidecar-thread");
 
 function sidecarMessage() {
   return {
-    id: MessageId.makeUnsafe("sidecar-message"),
+    id: MessageId.make("sidecar-message"),
     role: "assistant" as const,
     text: "Useful context",
     turnId: null,
@@ -51,7 +51,7 @@ function lifecycleEvent(
 ): OrchestrationEvent {
   return {
     sequence: 1,
-    eventId: EventId.makeUnsafe(`event-${type}`),
+    eventId: EventId.make(`event-${type}`),
     aggregateKind: "thread",
     aggregateId: sidecarThreadId,
     occurredAt: "2026-07-12T20:00:00.000Z",
@@ -219,7 +219,7 @@ describe("attachSidecarToComposer", () => {
   });
 
   it("closes a Sidecar when it is a deleted descendant", () => {
-    const rootThreadId = ThreadId.makeUnsafe("root-thread");
+    const rootThreadId = ThreadId.make("root-thread");
     useSideChatStore.getState().show(sidecarThreadId);
     useSideChatStore.getState().beginClose(sidecarThreadId, "2026-07-12T20:00:00.000Z");
 
@@ -340,7 +340,7 @@ describe("attachSidecarToComposer", () => {
       activities: [
         ...sidecar.activities,
         {
-          id: EventId.makeUnsafe("sidecar-delete-failed"),
+          id: EventId.make("sidecar-delete-failed"),
           kind: "thread.delete.failed",
           summary: "Thread deletion failed",
           tone: "error" as const,

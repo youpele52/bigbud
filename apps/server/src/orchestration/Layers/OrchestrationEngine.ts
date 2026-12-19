@@ -1,5 +1,5 @@
 import type { OrchestrationReadModel, ThreadId } from "@bigbud/contracts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { makeWorktreeReservations } from "../../git/Layers/WorktreeReservations.ts";
 import { assertWorkspaceCommandAdmission } from "../ProjectWorkspace.engineTransition.ts";
 import { reconcileProjectWorkspaceStartup } from "../ProjectWorkspace.nativeStartup.ts";

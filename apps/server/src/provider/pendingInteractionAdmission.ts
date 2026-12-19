@@ -22,7 +22,7 @@ export function refusePendingInteractions(input: {
   if (!input.approvals?.size && !input.userInputs?.size) return;
   const requests = (entries: ReadonlyMap<string, object> | undefined) =>
     [...(entries ?? [])].map(([id, owner]) => ({
-      requestId: ApprovalRequestId.makeUnsafe(id),
+      requestId: ApprovalRequestId.make(id),
       generation:
         input.generationFor?.(id, owner) ??
         (input.nativeRequestIds ? interactionGeneration(owner) : id),

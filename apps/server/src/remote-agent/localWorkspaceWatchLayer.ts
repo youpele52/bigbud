@@ -1,7 +1,10 @@
 import { Effect, Layer } from "effect";
 
 import { isLocalExecutionTarget } from "../executionTargets.ts";
-import { WorkspaceFileSystem } from "../workspace/Services/WorkspaceFileSystem.ts";
+import {
+  WorkspaceFileSystem,
+  WorkspaceFileSystemError,
+} from "../workspace/Services/WorkspaceFileSystem.ts";
 import { WorkspacePaths } from "../workspace/Services/WorkspacePaths.ts";
 import { LocalWorkspaceAgent } from "../workspace-runtime/Services/LocalWorkspaceAgent.ts";
 import { WorkspaceWatch } from "../workspace-runtime/Services/WorkspaceWatch.ts";
@@ -18,7 +21,19 @@ export function makeLocalWorkspaceWatchLayer() {
         watchDirectory: (input: Parameters<typeof local.watchDirectory>[0]) =>
           isLocalExecutionTarget(input.executionTargetId)
             ? Effect.gen(function* () {
-                const cwd = yield* workspacePaths.normalizeWorkspaceRoot(input.cwd);
+                // Root failures were untyped leaks before Effect 4.2's literal error tags; they
+                // now reach the client as the watch RPC's declared filesystem error.
+                const cwd = yield* workspacePaths.normalizeWorkspaceRoot(input.cwd).pipe(
+                  Effect.mapError(
+                    (cause) =>
+                      new WorkspaceFileSystemError({
+                        cwd: input.cwd,
+                        operation: "workspaceWatch.normalizeWorkspaceRoot",
+                        detail: cause.message,
+                        cause,
+                      }),
+                  ),
+                );
                 const relativePath = input.relativePath
                   ? (yield* workspacePaths.resolveRelativePathWithinRoot({
                       workspaceRoot: cwd,

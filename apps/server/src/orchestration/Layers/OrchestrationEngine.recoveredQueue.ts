@@ -7,7 +7,7 @@ import {
 } from "@bigbud/contracts";
 import { OrchestrationQueuedPrompt } from "@bigbud/contracts/orchestration/orchestration.thread.ts";
 import { Effect, Schema } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { requireThread } from "../commandInvariants.ts";
 import { requireActiveOpencodeIntegration } from "../decider.opencodePolicy.ts";
 import { withThreadTitleOwnership } from "../deciderThreads.titleOwnership.ts";
@@ -55,7 +55,7 @@ export const decideRecoveredQueueCommand = Effect.fn("decideRecoveredQueueComman
   if (thread.archivedAt != null) return yield* queueDecisionError("queue_unavailable");
   const { alreadySent: _, pendingInteractionGate: __, ...content } = stored;
   const createdAt = nowIso();
-  const prompt = { ...content, id: MessageId.makeUnsafe(randomUUID()), createdAt };
+  const prompt = { ...content, id: MessageId.make(randomUUID()), createdAt };
   const start = queuedPromptToTurnStartCommand({
     prompt,
     thread,

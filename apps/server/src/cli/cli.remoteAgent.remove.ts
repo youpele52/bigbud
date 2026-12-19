@@ -1,5 +1,5 @@
 import { Option } from "effect";
-import { Command, Flag } from "effect/unstable/cli";
+import { Command, Flag } from "effect/cli";
 
 import { sendRemoteAgentControlRequest } from "../remote-agent/remoteAgentLocalControl.client.ts";
 import { REMOTE_AGENT_CLI_EXIT } from "../remote-agent/remoteAgentLocalControl.protocol.ts";
@@ -56,15 +56,15 @@ export function describeRemoval(
 
 export const removeCommand = Command.make("remove", {
   target: targetArgument,
-  switchToDirectSsh: Flag.boolean("switch-to-direct-ssh").pipe(
+  switchToDirectSsh: Flag.Boolean("switch-to-direct-ssh").pipe(
     Flag.withDescription("Move this host's workspaces to Direct SSH after removal (the default)."),
     Flag.optional,
   ),
-  keepTransport: Flag.boolean("keep-transport").pipe(
+  keepTransport: Flag.Boolean("keep-transport").pipe(
     Flag.withDescription("Leave this host's workspaces on the remote agent transport."),
     Flag.optional,
   ),
-  yes: Flag.boolean("yes").pipe(
+  yes: Flag.Boolean("yes").pipe(
     Flag.withDescription("Confirm removal without asking."),
     Flag.optional,
   ),

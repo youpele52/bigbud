@@ -14,7 +14,7 @@ vi.mock("../../rpc/nativeApi", () => ({
   }),
 }));
 vi.mock("../ui/toast", () => ({ toastManager: { add: mocks.toast } }));
-const threadId = ThreadId.makeUnsafe("explicit-title");
+const threadId = ThreadId.make("explicit-title");
 
 beforeEach(() => {
   vi.resetAllMocks();

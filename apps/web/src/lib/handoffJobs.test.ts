@@ -123,7 +123,7 @@ describe("handoffJobs", () => {
 
     await expect(
       startHandoffJob({
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
         focus: "Continue in a fresh branch",
       }),
     ).resolves.toEqual({

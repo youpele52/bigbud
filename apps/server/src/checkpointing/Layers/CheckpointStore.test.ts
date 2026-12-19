@@ -97,7 +97,7 @@ it.layer(TestLayer)("CheckpointStoreLive", (it) => {
         const tmp = yield* makeTmpDir();
         yield* initRepoWithCommit(tmp);
         const checkpointStore = yield* CheckpointStore;
-        const threadId = ThreadId.makeUnsafe("thread-checkpoint-legacy");
+        const threadId = ThreadId.make("thread-checkpoint-legacy");
         const currentCheckpointRef = checkpointRefForThreadTurn(threadId, 0);
         const legacyCheckpointRef = legacyCheckpointRefForThreadTurn(threadId, 0);
 
@@ -126,7 +126,7 @@ it.layer(TestLayer)("CheckpointStoreLive", (it) => {
         const tmp = yield* makeTmpDir();
         yield* initRepoWithCommit(tmp);
         const checkpointStore = yield* CheckpointStore;
-        const threadId = ThreadId.makeUnsafe("thread-checkpoint-message");
+        const threadId = ThreadId.make("thread-checkpoint-message");
         const checkpointRef = checkpointRefForThreadTurn(threadId, 0);
 
         yield* checkpointStore.captureCheckpoint({
@@ -146,7 +146,7 @@ it.layer(TestLayer)("CheckpointStoreLive", (it) => {
         const tmp = yield* makeTmpDir();
         yield* initRepoWithCommit(tmp);
         const checkpointStore = yield* CheckpointStore;
-        const threadId = ThreadId.makeUnsafe("thread-checkpoint-store");
+        const threadId = ThreadId.make("thread-checkpoint-store");
         const fromCheckpointRef = checkpointRefForThreadTurn(threadId, 0);
         const toCheckpointRef = checkpointRefForThreadTurn(threadId, 1);
 
@@ -182,7 +182,7 @@ it.layer(TestLayer)("CheckpointStoreLive", (it) => {
         const result = yield* Effect.exit(
           checkpointStore.capturePathCheckpoint({
             cwd: tmp,
-            checkpointRef: checkpointRefForThreadTurn(ThreadId.makeUnsafe("unsafe-path"), 1),
+            checkpointRef: checkpointRefForThreadTurn(ThreadId.make("unsafe-path"), 1),
             path: "../outside",
           }),
         );
@@ -200,7 +200,7 @@ it.layer(TestLayer)("CheckpointStoreLive", (it) => {
         yield* git(tmp, ["add", "."]);
         yield* git(tmp, ["commit", "-m", "add files"]);
         const checkpointStore = yield* CheckpointStore;
-        const checkpointRef = checkpointRefForThreadTurn(ThreadId.makeUnsafe("path-only"), 1);
+        const checkpointRef = checkpointRefForThreadTurn(ThreadId.make("path-only"), 1);
 
         yield* writeTextFile(path.join(tmp, "target.txt"), "checkpoint target\n");
         yield* checkpointStore.capturePathCheckpoint({
@@ -233,7 +233,7 @@ it.layer(TestLayer)("CheckpointStoreLive", (it) => {
       const tmp = yield* makeTmpDir();
       yield* initRepoWithCommit(tmp);
       const checkpointStore = yield* CheckpointStore;
-      const threadId = ThreadId.makeUnsafe("thread-ref-retention");
+      const threadId = ThreadId.make("thread-ref-retention");
       const refs = [
         checkpointRefForThreadTurn(threadId, 1),
         legacyCheckpointRefForThreadTurn(threadId, 2),

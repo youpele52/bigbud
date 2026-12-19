@@ -13,11 +13,11 @@ import { Deferred, Effect, PubSub, Stream } from "effect";
 import type { PromptSuggestionGenerationInput } from "../../git/Services/TextGeneration.ts";
 import { startPromptSuggestionReactor } from "./PromptSuggestionReactor.ts";
 
-const THREAD = ThreadId.makeUnsafe("thread-1");
-const TURN = TurnId.makeUnsafe("turn-2");
+const THREAD = ThreadId.make("thread-1");
+const TURN = TurnId.make("turn-2");
 const at = (second: number) => `2026-10-16T10:00:${String(second).padStart(2, "0")}.000Z`;
 const message = (id: string, role: "user" | "assistant", text: string, second: number) => ({
-  id: MessageId.makeUnsafe(id),
+  id: MessageId.make(id),
   role,
   text,
   turnId: null,

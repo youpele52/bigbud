@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 // Authoritative TS runtime state, NOT disposable projections. Baseline restore,
 // compaction and projection rebuild must never clear or restore these tables.

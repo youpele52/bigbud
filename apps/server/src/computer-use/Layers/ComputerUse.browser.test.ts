@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { BrowserManagerShape } from "../../browser/Services/BrowserManager.ts";
 import { executeBrowserComputerUse } from "./ComputerUse.browser.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-11111111-1111-4111-8111-111111111111");
+const THREAD_ID = ThreadId.make("thread-11111111-1111-4111-8111-111111111111");
 
 function makeBrowser(overrides: Partial<BrowserManagerShape> = {}): BrowserManagerShape {
   const page = {

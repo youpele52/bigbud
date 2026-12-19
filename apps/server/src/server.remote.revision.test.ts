@@ -83,7 +83,7 @@ it.layer(serverTestLayer)("remote backend > client revisions", (it) => {
       const compatibleUrl = yield* remoteWsUrl();
       const outcome = yield* withWsRpcClient(compatibleUrl, (client) =>
         client[ORCHESTRATION_WS_METHODS.getCommandOutcome]({
-          commandId: CommandId.makeUnsafe("cmd-never-sent"),
+          commandId: CommandId.make("cmd-never-sent"),
         }),
       );
       assert.include(outcome, { status: "unknown" });

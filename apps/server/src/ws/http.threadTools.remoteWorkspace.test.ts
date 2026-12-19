@@ -11,8 +11,8 @@ vi.mock("../tool-transport/toolTransport.ts", async (importOriginal) => {
   return { ...actual, runToolCommand: vi.fn() };
 });
 
-const threadId = ThreadId.makeUnsafe("thread-remote-workspace");
-const projectId = ProjectId.makeUnsafe("project-remote-workspace");
+const threadId = ThreadId.make("thread-remote-workspace");
+const projectId = ProjectId.make("project-remote-workspace");
 
 function engineLayer(input: {
   readonly executionTargetId: string;

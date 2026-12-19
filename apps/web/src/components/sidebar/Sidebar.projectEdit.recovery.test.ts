@@ -32,10 +32,10 @@ vi.mock("../../lib/orchestrationCommandRecovery", async (original) => ({
   ...(await original<typeof import("../../lib/orchestrationCommandRecovery")>()),
   dispatchClaimedCommand: state.dispatch,
 }));
-const projectId = ProjectId.makeUnsafe("retained-project");
+const projectId = ProjectId.make("retained-project");
 const command: ClientOrchestrationCommand = {
   type: "project.reconfigure",
-  commandId: CommandId.makeUnsafe("original-request"),
+  commandId: CommandId.make("original-request"),
   projectId,
   title: "Keep provider choices",
   workspaceRoot: "/destination",

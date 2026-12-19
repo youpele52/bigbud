@@ -15,7 +15,7 @@ describe("ProviderCommandReactor queued prompt settlement", () => {
   it("settles an interrupt and flushes the queued prefix exactly once", async () => {
     const harness = await createHarness();
     const now = new Date().toISOString();
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     const turnId = asTurnId("turn-send-now");
     const runtimeSession = await Effect.runPromise(
       harness.startSession(undefined, { threadId, runtimeMode: "approval-required" }),
@@ -41,7 +41,7 @@ describe("ProviderCommandReactor queued prompt settlement", () => {
   it("repairs a projected running turn when its provider session is missing", async () => {
     const harness = await createHarness();
     const now = new Date().toISOString();
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     const turnId = asTurnId("turn-missing-runtime");
 
     await seedRunningThread(harness, threadId, turnId, now, "missing-runtime");
@@ -70,7 +70,7 @@ describe("ProviderCommandReactor queued prompt settlement", () => {
   it("retains the queue when the provider rejects interruption", async () => {
     const harness = await createHarness({ interruptTurnFailure: "provider still owns the turn" });
     const now = new Date().toISOString();
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     const turnId = asTurnId("turn-interrupt-failed");
     const runtimeSession = await Effect.runPromise(
       harness.startSession(undefined, { threadId, runtimeMode: "approval-required" }),
@@ -104,7 +104,7 @@ describe("ProviderCommandReactor queued prompt settlement", () => {
   it("does not flush while an interrupt is only acknowledged and the provider remains active", async () => {
     const harness = await createHarness({ interruptTurnLeavesSessionActive: true });
     const now = new Date().toISOString();
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     const turnId = asTurnId("turn-delayed-settlement");
     const runtimeSession = await Effect.runPromise(
       harness.startSession(undefined, { threadId, runtimeMode: "approval-required" }),
@@ -145,7 +145,7 @@ async function seedRunningThread(
   await Effect.runPromise(
     harness.engine.dispatch({
       type: "thread.session.set",
-      commandId: CommandId.makeUnsafe(`cmd-session-set-${suffix}`),
+      commandId: CommandId.make(`cmd-session-set-${suffix}`),
       threadId,
       session: {
         threadId,
@@ -172,9 +172,9 @@ async function queuePrompt(
   await Effect.runPromise(
     harness.engine.dispatch({
       type: "thread.message.submit",
-      commandId: CommandId.makeUnsafe(`cmd-queue-${suffix}`),
+      commandId: CommandId.make(`cmd-queue-${suffix}`),
       threadId,
-      message: { messageId: MessageId.makeUnsafe(messageId), text },
+      message: { messageId: MessageId.make(messageId), text },
       delivery: "queue",
       createdAt,
     }),
@@ -192,10 +192,10 @@ async function interruptAndFlush(
   await Effect.runPromise(
     harness.engine.dispatch({
       type: "thread.turn.interrupt",
-      commandId: CommandId.makeUnsafe(`cmd-interrupt-${suffix}`),
+      commandId: CommandId.make(`cmd-interrupt-${suffix}`),
       threadId,
       turnId,
-      queuedPromptIdsAfterSettlement: [MessageId.makeUnsafe(messageId)],
+      queuedPromptIdsAfterSettlement: [MessageId.make(messageId)],
       createdAt,
     }),
   );

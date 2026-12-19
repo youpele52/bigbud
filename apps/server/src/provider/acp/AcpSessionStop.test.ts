@@ -27,7 +27,7 @@ const harness = (options: {
       ),
     );
     const session: AcpStoppableSession = {
-      threadId: ThreadId.makeUnsafe("thread-acp-stop"),
+      threadId: ThreadId.make("thread-acp-stop"),
       sessionEpoch: 3,
       scope,
       ...(options.bridgeCleanup ? { orchestrationBridgeCleanup: options.bridgeCleanup } : {}),
@@ -42,7 +42,7 @@ const harness = (options: {
       settlePending: () => Effect.sync(() => timeline.push("pending:settled")),
       offerRuntimeEvent: (event) => Effect.sync(() => events.push(event)),
       makeEventStamp: () =>
-        Effect.succeed({ eventId: EventId.makeUnsafe("event-1"), createdAt: "2026-10-22" }),
+        Effect.succeed({ eventId: EventId.make("event-1"), createdAt: "2026-10-22" }),
     });
     return { session, sessions, events, timeline, stop };
   });

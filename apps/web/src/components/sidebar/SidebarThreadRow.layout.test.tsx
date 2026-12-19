@@ -100,7 +100,7 @@ vi.mock("../ui/tooltip", () => ({
   },
 }));
 
-const threadId = ThreadId.makeUnsafe("thread");
+const threadId = ThreadId.make("thread");
 const props: SidebarThreadRowProps = {
   threadId,
   orderedProjectThreadIds: [threadId],

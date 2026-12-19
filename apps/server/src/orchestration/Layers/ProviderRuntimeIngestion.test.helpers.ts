@@ -48,12 +48,12 @@ import { ProviderRuntimeIngestionLive } from "./ProviderRuntimeIngestion.ts";
 const cleanupTasks = new Set<() => Promise<void>>();
 const trackedDirs = new Set<string>();
 
-export const asProjectId = (value: string): ProjectId => ProjectId.makeUnsafe(value);
-export const asItemId = (value: string): ProviderItemId => ProviderItemId.makeUnsafe(value);
-export const asEventId = (value: string): EventId => EventId.makeUnsafe(value);
-export const asMessageId = (value: string): MessageId => MessageId.makeUnsafe(value);
-export const asThreadId = (value: string): ThreadId => ThreadId.makeUnsafe(value);
-export const asTurnId = (value: string): TurnId => TurnId.makeUnsafe(value);
+export const asProjectId = (value: string): ProjectId => ProjectId.make(value);
+export const asItemId = (value: string): ProviderItemId => ProviderItemId.make(value);
+export const asEventId = (value: string): EventId => EventId.make(value);
+export const asMessageId = (value: string): MessageId => MessageId.make(value);
+export const asThreadId = (value: string): ThreadId => ThreadId.make(value);
+export const asTurnId = (value: string): TurnId => TurnId.make(value);
 
 export type ProviderRuntimeTestReadModel = OrchestrationReadModel;
 export type ProviderRuntimeTestThread = ProviderRuntimeTestReadModel["threads"][number];
@@ -248,7 +248,7 @@ export async function createHarness(options?: {
   await Effect.runPromise(
     engine.dispatch({
       type: "project.create",
-      commandId: CommandId.makeUnsafe("cmd-provider-project-create"),
+      commandId: CommandId.make("cmd-provider-project-create"),
       projectId: asProjectId("project-1"),
       title: "Provider Project",
       workspaceRoot,
@@ -262,8 +262,8 @@ export async function createHarness(options?: {
   await Effect.runPromise(
     engine.dispatch({
       type: "thread.create",
-      commandId: CommandId.makeUnsafe("cmd-thread-create"),
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      commandId: CommandId.make("cmd-thread-create"),
+      threadId: ThreadId.make("thread-1"),
       projectId: asProjectId("project-1"),
       title: "Thread",
       modelSelection: {
@@ -280,10 +280,10 @@ export async function createHarness(options?: {
   await Effect.runPromise(
     engine.dispatch({
       type: "thread.session.set",
-      commandId: CommandId.makeUnsafe("cmd-session-seed"),
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      commandId: CommandId.make("cmd-session-seed"),
+      threadId: ThreadId.make("thread-1"),
       session: {
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
         status: "ready",
         providerName,
         runtimeMode: "approval-required",
@@ -299,7 +299,7 @@ export async function createHarness(options?: {
     provider: providerName,
     status: "ready",
     runtimeMode: "approval-required",
-    threadId: ThreadId.makeUnsafe("thread-1"),
+    threadId: ThreadId.make("thread-1"),
     createdAt,
     updatedAt: createdAt,
   });

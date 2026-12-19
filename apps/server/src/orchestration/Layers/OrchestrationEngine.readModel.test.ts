@@ -17,7 +17,7 @@ describe("OrchestrationEngine", () => {
     await system.run(
       engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("cmd-project-1-create"),
+        commandId: CommandId.make("cmd-project-1-create"),
         projectId: asProjectId("project-1"),
         title: "Project 1",
         workspaceRoot: "/tmp/project-1",
@@ -31,8 +31,8 @@ describe("OrchestrationEngine", () => {
     await system.run(
       engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-thread-1-create"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-thread-1-create"),
+        threadId: ThreadId.make("thread-1"),
         projectId: asProjectId("project-1"),
         title: "Thread",
         modelSelection: {
@@ -49,8 +49,8 @@ describe("OrchestrationEngine", () => {
     await system.run(
       engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-1"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-1"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("msg-1"),
           role: "user",
@@ -77,7 +77,7 @@ describe("OrchestrationEngine", () => {
     await system.run(
       engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("cmd-project-archive-create"),
+        commandId: CommandId.make("cmd-project-archive-create"),
         projectId: asProjectId("project-archive"),
         title: "Project Archive",
         workspaceRoot: "/tmp/project-archive",
@@ -91,8 +91,8 @@ describe("OrchestrationEngine", () => {
     await system.run(
       engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-thread-archive-create"),
-        threadId: ThreadId.makeUnsafe("thread-archive"),
+        commandId: CommandId.make("cmd-thread-archive-create"),
+        threadId: ThreadId.make("thread-archive"),
         projectId: asProjectId("project-archive"),
         title: "Archive me",
         modelSelection: {
@@ -110,8 +110,8 @@ describe("OrchestrationEngine", () => {
     await system.run(
       engine.dispatch({
         type: "thread.archive",
-        commandId: CommandId.makeUnsafe("cmd-thread-archive"),
-        threadId: ThreadId.makeUnsafe("thread-archive"),
+        commandId: CommandId.make("cmd-thread-archive"),
+        threadId: ThreadId.make("thread-archive"),
       }),
     );
     expect(
@@ -123,8 +123,8 @@ describe("OrchestrationEngine", () => {
     await system.run(
       engine.dispatch({
         type: "thread.unarchive",
-        commandId: CommandId.makeUnsafe("cmd-thread-unarchive"),
-        threadId: ThreadId.makeUnsafe("thread-archive"),
+        commandId: CommandId.make("cmd-thread-unarchive"),
+        threadId: ThreadId.make("thread-archive"),
       }),
     );
     expect(

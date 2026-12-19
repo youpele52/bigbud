@@ -9,7 +9,7 @@ import { toastManager } from "../../ui/toast";
 import { SubagentsCard } from "./SubagentsCard";
 
 const agent = (id: string, overrides: Partial<OrchestrationTask> = {}): OrchestrationTask => ({
-  id: RuntimeTaskId.makeUnsafe(`claudeAgent:thread:1:${id}`),
+  id: RuntimeTaskId.make(`claudeAgent:thread:1:${id}`),
   kind: "providerSubagent",
   nativeId: id,
   activityFresh: true,

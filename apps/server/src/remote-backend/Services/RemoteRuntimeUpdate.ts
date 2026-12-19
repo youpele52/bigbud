@@ -1,4 +1,4 @@
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 import type {
   RemoteRuntimeUpdateAffectedWork,
@@ -94,7 +94,7 @@ export interface RemoteRuntimeUpdateShape {
 }
 
 /** The serialized remote runtime update operation (M3 WP-4C). Remote backends only. */
-export class RemoteRuntimeUpdate extends ServiceMap.Service<
+export class RemoteRuntimeUpdate extends Context.Service<
   RemoteRuntimeUpdate,
   RemoteRuntimeUpdateShape
 >()("bigbud/remote-backend/RemoteRuntimeUpdate") {}

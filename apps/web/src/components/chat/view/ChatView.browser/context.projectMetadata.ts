@@ -18,7 +18,7 @@ export async function publishProjectMetadata(input: {
     input.writeSnapshot({ ...snapshot, snapshotSequence: sequence });
     input.emitEvent({
       sequence,
-      eventId: EventId.makeUnsafe(`project-settings-${project.id}-${sequence}`),
+      eventId: EventId.make(`project-settings-${project.id}-${sequence}`),
       aggregateKind: "project",
       aggregateId: project.id,
       occurredAt: project.updatedAt,

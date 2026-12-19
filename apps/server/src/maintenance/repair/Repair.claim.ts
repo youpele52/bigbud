@@ -4,7 +4,7 @@ import { MessageId, ThreadId, TurnId } from "@bigbud/contracts/core/baseSchemas"
 import { ModelSelection } from "@bigbud/contracts/orchestration/orchestration.provider.ts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import {
   isLocalRepairExecutionTargets,
@@ -21,7 +21,7 @@ const hashId = (kind: string, value: string) =>
 const parseOrigin = (origin: string | null): ThreadId | null => {
   if (origin === null) return null;
   if (origin.length === 0 || origin.length > 256) throw new Error("Invalid repair origin.");
-  return ThreadId.makeUnsafe(origin);
+  return ThreadId.make(origin);
 };
 
 export const claimRepair = Effect.fn("claimRepair")(function* (
@@ -124,13 +124,13 @@ export const claimRepair = Effect.fn("claimRepair")(function* (
         : null;
   const now = new Date();
   const deadlineAt = new Date(now.getTime() + 30 * 60 * 1000).toISOString();
-  const childId = ThreadId.makeUnsafe(`maintenance-repair-${hashId("child", incidentId)}`);
+  const childId = ThreadId.make(`maintenance-repair-${hashId("child", incidentId)}`);
   const childProjectId = "maintenance-repair-private-v1";
-  const initialMessageId = MessageId.makeUnsafe(
+  const initialMessageId = MessageId.make(
     `maintenance-repair-message-${hashId("message", incidentId)}`,
   );
   const createCommandId = `server:maintenance:create:${hashId("create", incidentId)}`;
-  const turnId = TurnId.makeUnsafe(`maintenance-repair-turn-${hashId("turn", incidentId)}`);
+  const turnId = TurnId.make(`maintenance-repair-turn-${hashId("turn", incidentId)}`);
   const turnCommandId = `server:maintenance:turn:${hashId("turn-command", incidentId)}`;
   const digest = createHash("sha256")
     .update(incident.evidence ?? "unavailable")

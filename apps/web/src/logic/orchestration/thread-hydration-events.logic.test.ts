@@ -19,7 +19,7 @@ function titleEvent(threadId: ThreadId, sequence: number, title: string) {
 describe("thread hydration event buffer", () => {
   it("releases a higher-sequence event after the detail response", () => {
     const buffer = createThreadHydrationEventBuffer();
-    const threadId = ThreadId.makeUnsafe("thread-a");
+    const threadId = ThreadId.make("thread-a");
     const token = buffer.begin(threadId);
     const event = titleEvent(threadId, 12, "New title");
 
@@ -29,7 +29,7 @@ describe("thread hydration event buffer", () => {
 
   it("discards duplicate events already covered by the response projection", () => {
     const buffer = createThreadHydrationEventBuffer();
-    const threadId = ThreadId.makeUnsafe("thread-a");
+    const threadId = ThreadId.make("thread-a");
     const token = buffer.begin(threadId);
     buffer.bufferEvent(titleEvent(threadId, 12, "Covered title"));
     buffer.bufferEvent(titleEvent(threadId, 12, "Duplicate title"));
@@ -39,8 +39,8 @@ describe("thread hydration event buffer", () => {
 
   it("isolates route-switch buffers and ignores superseded responses", () => {
     const buffer = createThreadHydrationEventBuffer();
-    const threadA = ThreadId.makeUnsafe("thread-a");
-    const threadB = ThreadId.makeUnsafe("thread-b");
+    const threadA = ThreadId.make("thread-a");
+    const threadB = ThreadId.make("thread-b");
     const tokenA = buffer.begin(threadA);
     const tokenB = buffer.begin(threadB);
     const eventA = titleEvent(threadA, 20, "A title");
@@ -59,8 +59,8 @@ describe("thread hydration event buffer", () => {
 
   it("buffers a deleted subtree for every actively hydrated descendant", () => {
     const buffer = createThreadHydrationEventBuffer();
-    const rootThreadId = ThreadId.makeUnsafe("thread-root");
-    const descendantThreadId = ThreadId.makeUnsafe("thread-descendant");
+    const rootThreadId = ThreadId.make("thread-root");
+    const descendantThreadId = ThreadId.make("thread-descendant");
     const rootToken = buffer.begin(rootThreadId);
     const descendantToken = buffer.begin(descendantThreadId);
     const event = makeEvent(

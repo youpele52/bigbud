@@ -10,7 +10,7 @@ import {
 } from "@bigbud/contracts/orchestration/orchestration.detail.paging.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { ProjectionCatalogQuery } from "../Services/ProjectionCatalogQuery.ts";
@@ -21,7 +21,7 @@ const layer = it.layer(
   ProjectionCatalogQueryLive.pipe(Layer.provideMerge(SqlitePersistenceMemory)),
 );
 
-const threadId = ThreadId.makeUnsafe("budget-thread");
+const threadId = ThreadId.make("budget-thread");
 const KB = 1024;
 
 /** Idempotent: the layer (and its in-memory database) is shared by every test below. */
@@ -90,7 +90,7 @@ layer("ProjectionCatalogQuery size-bounded pages", (it) => {
       );
       assert.isAtMost(pageText, THREAD_DETAIL_PAGE_TEXT_BUDGET);
       assert.isTrue(first.messageWindow.hasOlder);
-      assert.equal(first.messageWindow.nextCursor?.messageId, MessageId.makeUnsafe("message-3"));
+      assert.equal(first.messageWindow.nextCursor?.messageId, MessageId.make("message-3"));
       const huge = first.messages[0]!;
       assert.equal(huge.text.length, THREAD_DETAIL_TEXT_PREVIEW_LENGTH);
       assert.isTrue(huge.textTruncated);
@@ -115,7 +115,7 @@ layer("ProjectionCatalogQuery size-bounded pages", (it) => {
     Effect.gen(function* () {
       yield* seed;
       const query = yield* ProjectionCatalogQuery;
-      const messageId = MessageId.makeUnsafe("message-1");
+      const messageId = MessageId.make("message-1");
       let text = "";
       let offset: number | null = 0;
       let calls = 0;
@@ -145,7 +145,7 @@ layer("ProjectionCatalogQuery size-bounded pages", (it) => {
       assert.equal(Option.getOrThrow(clamped).text.length, MESSAGE_TEXT_CHUNK_MAX_LENGTH);
       const missing = yield* query.getMessageTextChunk({
         threadId,
-        messageId: MessageId.makeUnsafe("message-missing"),
+        messageId: MessageId.make("message-missing"),
         offset: 0,
       });
       assert.isTrue(Option.isNone(missing));
@@ -158,7 +158,7 @@ layer("ProjectionCatalogQuery size-bounded pages", (it) => {
       const query = yield* ProjectionCatalogQuery;
       const result = yield* query.getTurnActivities({
         threadId,
-        turnId: TurnId.makeUnsafe("turn-old"),
+        turnId: TurnId.make("turn-old"),
         limit: 1,
       });
       // Newest `limit` activities, oldest first.
@@ -170,7 +170,7 @@ layer("ProjectionCatalogQuery size-bounded pages", (it) => {
 
       const all = yield* query.getTurnActivities({
         threadId,
-        turnId: TurnId.makeUnsafe("turn-old"),
+        turnId: TurnId.make("turn-old"),
       });
       const huge = all.activities.find((activity) => activity.id === "activity-huge")!;
       assert.deepEqual(huge.payload, {});

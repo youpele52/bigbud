@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
-import * as HttpIncomingMessage from "effect/unstable/http/HttpIncomingMessage";
-import * as HttpServerRequest from "effect/unstable/http/HttpServerRequest";
+import * as ByteSize from "effect/ByteSize";
+import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
 
 /**
  * Bounded strict JSON body of an owner-socket request. Query, fragment, non-JSON content type,
@@ -20,7 +20,7 @@ export const readMobileOwnerJson = <A>(maxBytes: number, decode: (value: unknown
     )
       return null;
     return yield* request.text.pipe(
-      Effect.provideService(HttpIncomingMessage.MaxBodySize, FileSystem.Size(maxBytes)),
+      Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(maxBytes)),
       Effect.timeout("5 seconds"),
       Effect.flatMap((text) =>
         Effect.try({

@@ -10,9 +10,9 @@
  * Also adds the latest_user_message_at column to projection_threads if it does
  * not yet exist, then backfills it from projection_thread_messages.
  */
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Effect from "effect/Effect";
-import type { SqlError } from "effect/unstable/sql/SqlError";
+import type { SqlError } from "effect/sql/SqlError";
 
 /** Swallows only "duplicate column" errors; re-raises everything else. */
 const ignoreDuplicateColumn = (err: SqlError) =>

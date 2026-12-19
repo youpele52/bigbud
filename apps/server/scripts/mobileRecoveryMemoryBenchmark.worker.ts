@@ -25,7 +25,7 @@ type MutableRecoverySummary = {
 function projectCreate(projectId: ProjectId): OrchestrationCommand {
   return {
     type: "project.create",
-    commandId: CommandId.makeUnsafe("mobile-memory-create"),
+    commandId: CommandId.make("mobile-memory-create"),
     projectId,
     title: "Mobile recovery memory fixture",
     workspaceRoot: "/tmp/mobile-recovery-memory-fixture",
@@ -42,7 +42,7 @@ function projectUpdate(
 ): OrchestrationCommand {
   return {
     type: "project.meta.update",
-    commandId: CommandId.makeUnsafe(`mobile-memory-${phase}-${index}`),
+    commandId: CommandId.make(`mobile-memory-${phase}-${index}`),
     projectId,
     title: `fixture-${index}-${"x".repeat(payloadBytes)}`,
   } as OrchestrationCommand;
@@ -267,7 +267,7 @@ async function runRecovery(system: OrchestrationSystem, projectId: ProjectId, sc
 
 export async function runWorker(scenario: Scenario): Promise<BenchmarkResult> {
   const system = await createOrchestrationSystem();
-  const projectId = ProjectId.makeUnsafe(`mobile-memory-${scenario.name}`);
+  const projectId = ProjectId.make(`mobile-memory-${scenario.name}`);
   let sampler: ReturnType<typeof makeMemorySampler> | undefined;
   try {
     await system.run(system.engine.dispatch(projectCreate(projectId)));

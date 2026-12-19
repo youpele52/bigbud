@@ -1,5 +1,6 @@
 import { CheckpointRef, GitCommandError } from "@bigbud/contracts";
-import { Effect, Encoding } from "effect";
+import { Effect } from "effect";
+import * as Base64Url from "effect/encoding/Base64Url";
 
 import type { GitCoreShape } from "../../git/Services/GitCore.ts";
 import { CheckpointInvariantError } from "../Errors.ts";
@@ -19,7 +20,7 @@ export function makeCheckpointRefOps(
     "listThreadCheckpointRefs",
   )(function* (input) {
     const identity = input.identity ?? (yield* identityOps.captureRepositoryIdentity(input.cwd));
-    const encodedThreadId = Encoding.encodeBase64Url(input.threadId);
+    const encodedThreadId = Base64Url.encode(input.threadId);
     const prefixes = [
       `${CHECKPOINT_REFS_PREFIX}/${encodedThreadId}/`,
       `${LEGACY_CHECKPOINT_REFS_PREFIX}/${encodedThreadId}/`,
@@ -44,7 +45,7 @@ export function makeCheckpointRefOps(
             detail: "Git returned a checkpoint ref outside the requested thread prefix.",
           });
         }
-        refs.add(CheckpointRef.makeUnsafe(ref));
+        refs.add(CheckpointRef.make(ref));
       }
     }
     return [...refs].toSorted();

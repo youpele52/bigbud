@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ThreadId, MessageId } from "@bigbud/contracts/core/baseSchemas";
 import { runMigrations } from "../Migrations.ts";
 import * as NodeSqliteClient from "../NodeSqliteClient.ts";
@@ -17,7 +17,7 @@ it.effect(
       yield* migration;
       const binding = {
         provider: "opencodeV2",
-        threadId: ThreadId.makeUnsafe("thread"),
+        threadId: ThreadId.make("thread"),
         nativeSessionId: "native",
         storageIdentity: "storage",
         location: "/a",
@@ -81,7 +81,7 @@ it.effect(
       const historical = yield* journal.find({
         namespace: "foreground",
         ownerThreadId: binding.threadId,
-        requestMessageId: MessageId.makeUnsafe("message"),
+        requestMessageId: MessageId.make("message"),
       });
       assert.deepEqual(historical?.binding, binding);
       assert.equal(historical?.fingerprint, "original-fingerprint");

@@ -5,7 +5,7 @@
  * @module peerSocket
  */
 import { Effect, Layer } from "effect";
-import { HttpRouter } from "effect/unstable/http";
+import { HttpRouter } from "effect/http";
 
 import { PeerChildStarterLive } from "../peer-orchestration/peerWorker.starter.layer.ts";
 import { PeerChildRepositoryLive } from "../persistence/Layers/PeerChildren.ts";
@@ -57,7 +57,7 @@ export const RemotePeerSocketLive = Layer.unwrap(
       ),
     );
     const serving = serveIsolatedRemoteRoutes(
-      remotePeerRoutesLayer.pipe(HttpRouter.provideRequest(Layer.succeedServices(repositories))),
+      remotePeerRoutesLayer.pipe(HttpRouter.provideRequest(Layer.succeedContext(repositories))),
     ).pipe(Layer.provide(remoteUnixHttpServerLive(socket.bindPath)));
     return Layer.effectDiscard(socketOperation(socket.seal)).pipe(Layer.provideMerge(serving));
   }),

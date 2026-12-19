@@ -2,7 +2,7 @@
  * Remote agent connections `search.query` may use. Search only uses links that are already up:
  * it never dials, installs or reconnects a remote just to search (plan §4).
  */
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 
 import type { RemoteAgentConnection } from "../../remote-agent/remoteAgentConnection.ts";
 
@@ -13,7 +13,7 @@ export interface SearchAgentConnectionsShape {
   readonly isManagedAgentTarget: (executionTargetId: string) => boolean;
 }
 
-export class SearchAgentConnections extends ServiceMap.Service<
+export class SearchAgentConnections extends Context.Service<
   SearchAgentConnections,
   SearchAgentConnectionsShape
 >()("bigbud/search/Services/SearchAgentConnections") {}

@@ -7,7 +7,7 @@ import { requirePiSession } from "./Adapter.methods.session.ts";
 describe("Pi session lookup before dispatch", () => {
   it("a missing session fails session-dead (nothing written)", () => {
     const error = Effect.runSync(
-      Effect.flip(requirePiSession(new Map(), ThreadId.makeUnsafe("thread-pi"))),
+      Effect.flip(requirePiSession(new Map(), ThreadId.make("thread-pi"))),
     );
     expect(error).toMatchObject({
       _tag: "ProviderAdapterSessionNotFoundError",

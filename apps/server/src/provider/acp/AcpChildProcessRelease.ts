@@ -1,16 +1,17 @@
 /**
  * Bounded teardown for ACP agent processes (Cursor `agent acp`, Devin).
  *
- * Effect's Node spawner (4.0.0-beta.43) applies `forceKillAfter` only to delivering the first
- * signal, then waits for the exit without limit, so an agent that ignores SIGTERM stalls its
- * session's scope close and with it provider stop-all. This release escalates to SIGKILL itself.
+ * Effect's Node spawner before 4.2 applied `forceKillAfter` only to delivering the first signal,
+ * then waited for the exit without limit, so an agent that ignores SIGTERM stalled its session's
+ * scope close and with it provider stop-all. Effect 4.2 escalates the leader itself, but this
+ * release keeps its own bounded SIGKILL so group members that outlive the leader are ended too.
  * Signals go to the agent's process group (the spawner defaults to `detached: true` on POSIX), so
  * Cursor's `worker-server` grandchild is included; Windows uses `taskkill /T /F`.
  *
  * @module AcpChildProcessRelease
  */
 import { Clock, Duration, Effect, Fiber, Scope } from "effect";
-import type { ChildProcessSpawner } from "effect/unstable/process";
+import type { ChildProcessSpawner } from "effect/process";
 
 import { processGroupAlive, signalProcessGroup } from "../../utils/processGroup.ts";
 

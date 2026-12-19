@@ -1,7 +1,7 @@
 import { CommandId, MessageId, ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { expect } from "vitest";
 
 import { ServerSettingsService } from "../../ws/serverSettings.ts";
@@ -21,7 +21,7 @@ import { metadataSummaryAdapter } from "./ThreadMetadataGeneration.summary.ts";
 import { loadMetadataContext } from "./ThreadMetadataGeneration.modelBinding.ts";
 import { createCommands, createRuntime, engineFor } from "./OrchestrationEngine.test.runtime.ts";
 
-export const threadId = ThreadId.makeUnsafe("metadata-atomic");
+export const threadId = ThreadId.make("metadata-atomic");
 type Runtime = ReturnType<typeof createRuntime>;
 export const setupMetadataThread = async (
   runtime: Runtime,
@@ -29,7 +29,7 @@ export const setupMetadataThread = async (
   lateModel = false,
 ) => {
   const engine = await engineFor(runtime);
-  for (const command of createCommands(ProjectId.makeUnsafe("metadata-project"), [threadId])) {
+  for (const command of createCommands(ProjectId.make("metadata-project"), [threadId])) {
     await runtime.runPromise(
       engine.dispatch(
         command.type === "project.create"
@@ -43,9 +43,9 @@ export const setupMetadataThread = async (
   await runtime.runPromise(
     engine.dispatch({
       type: "thread.message.assistant.complete",
-      commandId: CommandId.makeUnsafe("source"),
+      commandId: CommandId.make("source"),
       threadId,
-      messageId: MessageId.makeUnsafe("source"),
+      messageId: MessageId.make("source"),
       text: "Repair atomic metadata persistence",
       createdAt: initialTime,
     }),

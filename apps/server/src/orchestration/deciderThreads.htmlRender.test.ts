@@ -6,16 +6,16 @@ import { expect, it } from "vitest";
 import { decideThreadActivityAppendCommand } from "./deciderThreads.turn.start.ts";
 
 it("fences an HTML publication if its originating turn settles or changes before dispatch", async () => {
-  const threadId = ThreadId.makeUnsafe("html-thread");
-  const turnId = TurnId.makeUnsafe("originating-turn");
+  const threadId = ThreadId.make("html-thread");
+  const turnId = TurnId.make("originating-turn");
   const createdAt = "2026-11-04T10:00:00.000Z";
   const command = {
     type: "thread.activity.append" as const,
-    commandId: CommandId.makeUnsafe("render-command"),
+    commandId: CommandId.make("render-command"),
     threadId,
     createdAt,
     activity: {
-      id: EventId.makeUnsafe("html-1"),
+      id: EventId.make("html-1"),
       kind: HTML_RENDER_ACTIVITY_KIND,
       tone: "info" as const,
       summary: "Chart",
@@ -25,7 +25,7 @@ it("fences an HTML publication if its originating turn settles or changes before
     },
   };
   for (const latestTurn of [
-    { turnId: TurnId.makeUnsafe("replacement-turn"), completedAt: null },
+    { turnId: TurnId.make("replacement-turn"), completedAt: null },
     { turnId, completedAt: createdAt },
   ]) {
     const readModel = {

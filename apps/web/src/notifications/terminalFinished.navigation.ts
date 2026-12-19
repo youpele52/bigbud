@@ -20,7 +20,7 @@ export function terminalFinishedPaneTarget(
 
 interface TerminalFinishedNavigationActions {
   readonly viewLiveTerminalGeneration: (
-    threadId: ReturnType<typeof ThreadId.makeUnsafe>,
+    threadId: ReturnType<typeof ThreadId.make>,
     terminalId: string,
     generation: string,
   ) => boolean;
@@ -32,7 +32,7 @@ export async function navigateToTerminalFinished(input: {
   readonly target?: TerminalFinishedPaneTarget;
   readonly navigate: (threadId: string) => Promise<unknown>;
   readonly readSnapshot?: (
-    threadId: ReturnType<typeof ThreadId.makeUnsafe>,
+    threadId: ReturnType<typeof ThreadId.make>,
     terminalId: string,
   ) => Promise<TerminalSessionSnapshot | null>;
   readonly hydrateSnapshot?: (snapshot: TerminalSessionSnapshot) => void;
@@ -41,7 +41,7 @@ export async function navigateToTerminalFinished(input: {
   await input.navigate(input.threadId);
   if (!input.target) return false;
 
-  const threadId = ThreadId.makeUnsafe(input.threadId);
+  const threadId = ThreadId.make(input.threadId);
   const { readSnapshot, target } = input;
   if (readSnapshot) {
     const snapshot = await Promise.resolve()

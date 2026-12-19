@@ -1,7 +1,7 @@
 import type { MessageId, ThreadId, TurnId } from "@bigbud/contracts/core/baseSchemas";
 import type { ModelSelection } from "@bigbud/contracts/orchestration/orchestration.provider.ts";
 import type { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { OrchestrationEngineShape } from "../../orchestration/Services/OrchestrationEngine.ts";
 import type { ProviderServiceShape } from "../../provider/Services/ProviderService.ts";

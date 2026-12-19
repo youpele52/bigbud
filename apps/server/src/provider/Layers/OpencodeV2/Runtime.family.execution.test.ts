@@ -28,7 +28,7 @@ it("enrolls and restricts children before native prompt, persists nested lineage
       storageIdentity: owner.storageIdentity,
     });
     expect(recovered.children).toEqual(owner.family!.children);
-    const taskId = RuntimeTaskId.makeUnsafe(recovered.children[0]!.taskId);
+    const taskId = RuntimeTaskId.make(recovered.children[0]!.taskId);
     for (const sessionEpoch of [0, 9])
       expect(
         resolveRuntimeTaskIdentity({

@@ -49,8 +49,8 @@ function registerAskQuestionHandler(deps: CursorExtensionRegistrationDeps) {
   return deps.acp.handleExtRequest("cursor/ask_question", CursorAskQuestionRequest, (params) =>
     Effect.gen(function* () {
       yield* logNative(deps, deps.threadId, "cursor/ask_question", params);
-      const requestId = ApprovalRequestId.makeUnsafe(crypto.randomUUID());
-      const runtimeRequestId = RuntimeRequestId.makeUnsafe(requestId);
+      const requestId = ApprovalRequestId.make(crypto.randomUUID());
+      const runtimeRequestId = RuntimeRequestId.make(requestId);
       const resolution = yield* Deferred.make<CursorUserInputResolution>();
       deps.pendingUserInputs.set(requestId, { resolution });
 

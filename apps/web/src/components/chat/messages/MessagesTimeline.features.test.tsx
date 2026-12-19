@@ -70,11 +70,11 @@ describe("MessagesTimeline message features", () => {
             kind: "message",
             createdAt: "2026-03-17T19:12:28.000Z",
             message: {
-              id: MessageId.makeUnsafe("message-reply-1"),
+              id: MessageId.make("message-reply-1"),
               role: "user",
               text: "following up",
               replyTo: {
-                messageId: MessageId.makeUnsafe("message-parent-1"),
+                messageId: MessageId.make("message-parent-1"),
                 role: "assistant",
                 createdAt: "2026-03-17T19:10:00.000Z",
                 excerpt: "Earlier answer",
@@ -112,8 +112,8 @@ describe("MessagesTimeline message features", () => {
   });
 
   it("renders per-turn changed-files expansion state from props", async () => {
-    const assistantMessageId = MessageId.makeUnsafe("message-diff-1");
-    const turnId = TurnId.makeUnsafe("turn-diff-1");
+    const assistantMessageId = MessageId.make("message-diff-1");
+    const turnId = TurnId.make("turn-diff-1");
     const markup = renderToStaticMarkup(
       <MessagesTimeline
         isWorking={false}
@@ -186,7 +186,7 @@ describe("MessagesTimeline message features", () => {
             kind: "message",
             createdAt: "2026-03-17T19:12:28.000Z",
             message: {
-              id: MessageId.makeUnsafe("assistant-copy-1"),
+              id: MessageId.make("assistant-copy-1"),
               role: "assistant",
               text: "Copied answer",
               createdAt: "2026-03-17T19:12:28.000Z",
@@ -236,7 +236,7 @@ describe("MessagesTimeline message features", () => {
             kind: "message",
             createdAt: "2026-06-16T20:39:00.000Z",
             message: {
-              id: MessageId.makeUnsafe("assistant-automation-1"),
+              id: MessageId.make("assistant-automation-1"),
               role: "assistant",
               text: [
                 "I have enough information. Here's your automation request:",
@@ -282,7 +282,7 @@ describe("MessagesTimeline message features", () => {
 
   it("renders a safe maintenance result independently of collapsed tool groups", async () => {
     const activity: OrchestrationThreadActivity = {
-      id: EventId.makeUnsafe("maintenance-result:result-1"),
+      id: EventId.make("maintenance-result:result-1"),
       kind: "maintenance.result",
       tone: "info",
       summary: "Repair completed and health was verified.",
@@ -359,7 +359,7 @@ describe("MessagesTimeline message features", () => {
             kind: "message",
             createdAt: "2026-03-17T19:12:28.000Z",
             message: {
-              id: MessageId.makeUnsafe("assistant-shell-1"),
+              id: MessageId.make("assistant-shell-1"),
               role: "assistant",
               text: "$ ls\n\nAntworten\nDone\nKorrektur",
               turnId: null,

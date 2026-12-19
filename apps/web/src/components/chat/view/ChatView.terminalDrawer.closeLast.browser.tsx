@@ -72,7 +72,7 @@ const frames = () =>
 it("closing the last pane removes the drawer body and spawns no terminal", async () => {
   resetTerminalStore();
   vi.clearAllMocks();
-  const threadId = ThreadId.makeUnsafe("a");
+  const threadId = ThreadId.make("a");
   useTerminalStateStore.getState().newTerminal(threadId, "only");
   const screen = await render(<TerminalDrawerSwitchFixture />);
   try {

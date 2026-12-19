@@ -152,7 +152,7 @@ it("holds X to close the snapshot across APIs and hidden threads, not new arriva
       timeout: 0,
       onClose: hiddenClosed,
       onRemove: hiddenRemoved,
-      data: { threadId: ThreadId.makeUnsafe("other") },
+      data: { threadId: ThreadId.make("other") },
     });
     const queuedClosed = vi.fn();
     for (let i = 0; i < 8; i++) {
@@ -276,7 +276,7 @@ it("does not let hidden-thread notifications consume visible stack slots", async
       toastManager.add({
         title: `Hidden ${i}`,
         timeout: 0,
-        data: { threadId: ThreadId.makeUnsafe("other") },
+        data: { threadId: ThreadId.make("other") },
       });
     await expect.element(screen.getByText("Visible card")).toBeVisible();
     const card = activeCards()[0]!;

@@ -8,7 +8,7 @@ import {
   type OrchestrationCommand,
 } from "@bigbud/contracts";
 import { Effect, Stream } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { describe, expect, it, vi } from "vitest";
 import { makeQueuedPromptFlushCommand } from "../QueuedPromptFlush.logic.ts";
 import {
@@ -19,12 +19,12 @@ import {
 } from "./OrchestrationEngine.test.runtime.ts";
 
 const at = "2026-10-28T12:00:00.000Z";
-const projectId = ProjectId.makeUnsafe("queue-attempt-project");
-const threadId = ThreadId.makeUnsafe("queue-attempt-thread");
-const promptId = MessageId.makeUnsafe("queued");
+const projectId = ProjectId.make("queue-attempt-project");
+const threadId = ThreadId.make("queue-attempt-thread");
+const promptId = MessageId.make("queued");
 const queue: OrchestrationCommand = {
   type: "thread.message.submit",
-  commandId: CommandId.makeUnsafe("queue"),
+  commandId: CommandId.make("queue"),
   threadId,
   message: { messageId: promptId, text: "Please continue" },
   delivery: "queue",
@@ -32,10 +32,10 @@ const queue: OrchestrationCommand = {
 };
 const approval = (resolved: boolean): OrchestrationCommand => ({
   type: "thread.activity.append",
-  commandId: CommandId.makeUnsafe(`approval-${resolved}`),
+  commandId: CommandId.make(`approval-${resolved}`),
   threadId,
   activity: {
-    id: EventId.makeUnsafe(`approval-${resolved}`),
+    id: EventId.make(`approval-${resolved}`),
     kind: resolved ? "approval.resolved" : "approval.requested",
     tone: "info",
     summary: "Approval",
@@ -162,10 +162,10 @@ describe("durable queue attempts", () => {
       const runtime = createRuntime(dbPath);
       const release: OrchestrationCommand = {
         type: "thread.queued-prompt.flush",
-        commandId: CommandId.makeUnsafe("manual-release"),
+        commandId: CommandId.make("manual-release"),
         threadId,
         messageIds: [promptId],
-        messageId: MessageId.makeUnsafe("manual-message"),
+        messageId: MessageId.make("manual-message"),
         userRelease: true,
         expectedTurnId: null,
         expectedSessionEpoch: 0,
@@ -185,7 +185,7 @@ describe("durable queue attempts", () => {
         sequence = first.sequence;
         await expect(
           runtime.runPromise(
-            engine.dispatch({ ...release, commandId: CommandId.makeUnsafe("second-client") }),
+            engine.dispatch({ ...release, commandId: CommandId.make("second-client") }),
           ),
         ).rejects.toMatchObject({ code: "queue_stale_selection" });
         const events = Array.from(
@@ -214,7 +214,7 @@ describe("durable queue attempts", () => {
       try {
         const engine = await engineFor(runtime);
         const operation = {
-          operationId: CommandId.makeUnsafe("owned"),
+          operationId: CommandId.make("owned"),
           action: "interrupt-and-continue" as const,
           strategy: "interrupt-continue" as const,
           state: "waiting-for-settlement" as const,
@@ -229,7 +229,7 @@ describe("durable queue attempts", () => {
         await runtime.runPromise(
           engine.dispatch({
             type: "thread.turn-control.set",
-            commandId: CommandId.makeUnsafe("reserve"),
+            commandId: CommandId.make("reserve"),
             threadId,
             operation,
             createdAt: at,

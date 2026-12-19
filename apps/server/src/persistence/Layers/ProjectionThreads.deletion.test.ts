@@ -2,7 +2,7 @@ import { LOCAL_EXECUTION_TARGET_ID, ProjectId, ThreadId } from "@bigbud/contract
 import { assert, it } from "@effect/vitest";
 import { Effect, Exit, Layer } from "effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
 import { ProjectionThreadRepositoryLive } from "./ProjectionThreads.ts";
@@ -45,9 +45,9 @@ layer("Projection thread deletion", (it) => {
     Effect.gen(function* () {
       const threads = yield* ProjectionThreadRepository;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("project-cascade-thread");
-      const scheduledThreadId = ThreadId.makeUnsafe("project-cascade-scheduled-thread");
-      const projectId = ProjectId.makeUnsafe("project-cascade-project");
+      const threadId = ThreadId.make("project-cascade-thread");
+      const scheduledThreadId = ThreadId.make("project-cascade-scheduled-thread");
+      const projectId = ProjectId.make("project-cascade-project");
       yield* threads.upsert(makeThread(threadId, projectId));
       yield* threads.upsert(makeThread(scheduledThreadId, projectId));
       yield* sql`

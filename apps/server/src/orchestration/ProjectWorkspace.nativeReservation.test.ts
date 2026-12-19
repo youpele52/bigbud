@@ -8,7 +8,7 @@ import { ProviderTurnAdmissionsLive } from "../persistence/Layers/ProviderTurnAd
 import { ProviderTurnAdmissions } from "../persistence/Services/ProviderTurnAdmissions.ts";
 import { MuseSessionBindingsLive } from "../persistence/Layers/MuseSessionBindings.ts";
 import { MuseSessionBindings } from "../persistence/Services/MuseSessionBindings.ts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { runMigrations } from "../persistence/Migrations.ts";
 import * as NodeSqliteClient from "../persistence/NodeSqliteClient.ts";
 import migration from "../persistence/Migrations/147_ProjectWorkspaceNativeTransitions.ts";
@@ -305,7 +305,7 @@ it.effect(
       const museBindings = yield* Effect.gen(function* () {
         return yield* MuseSessionBindings;
       }).pipe(Effect.provide(MuseSessionBindingsLive));
-      const threadId = ThreadId.makeUnsafe("thread-muse");
+      const threadId = ThreadId.make("thread-muse");
       assert.isUndefined(yield* admissions.latestBound(threadId));
       assert.deepEqual(yield* admissions.listBound(threadId, 10), []);
       assert.deepEqual(yield* admissions.listBoundPage({ threadId, limit: 10 }), []);
@@ -313,7 +313,7 @@ it.effect(
         yield* admissions.find({
           namespace: "foreground",
           ownerThreadId: threadId,
-          requestMessageId: MessageId.makeUnsafe("muse-original"),
+          requestMessageId: MessageId.make("muse-original"),
         }),
       );
       assert.isTrue(yield* museBindings.isArchived!(threadId, "muse-original"));

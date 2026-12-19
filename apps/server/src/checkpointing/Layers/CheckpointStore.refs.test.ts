@@ -33,7 +33,7 @@ it.effect("fails verification when git cannot prove ref absence", () =>
     const exit = yield* Effect.exit(
       refs.verifyCheckpointRefsAbsent({
         cwd: "/repo",
-        checkpointRefs: [CheckpointRef.makeUnsafe("refs/bigbud/checkpoints/dGhyZWFk/1")],
+        checkpointRefs: [CheckpointRef.make("refs/bigbud/checkpoints/dGhyZWFk/1")],
         identity,
       }),
     );

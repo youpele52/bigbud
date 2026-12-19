@@ -6,10 +6,10 @@ import { VisibleBrowserControl } from "../Services/VisibleBrowserControl.ts";
 import { VisibleBrowserControlLive } from "./VisibleBrowserControl.ts";
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-visible-browser");
-const OTHER_THREAD_ID = ThreadId.makeUnsafe("thread-visible-browser-other");
-const TURN_ID = TurnId.makeUnsafe("turn-visible-browser");
-const NEXT_TURN_ID = TurnId.makeUnsafe("turn-visible-browser-next");
+const THREAD_ID = ThreadId.make("thread-visible-browser");
+const OTHER_THREAD_ID = ThreadId.make("thread-visible-browser-other");
+const TURN_ID = TurnId.make("turn-visible-browser");
+const NEXT_TURN_ID = TurnId.make("turn-visible-browser-next");
 const RENDERER_ID = "renderer-visible-browser" as const;
 const visibleBrowserLayer = VisibleBrowserControlLive.pipe(
   Layer.provideMerge(SqlitePersistenceMemory),

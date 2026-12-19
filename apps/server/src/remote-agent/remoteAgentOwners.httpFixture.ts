@@ -11,7 +11,7 @@ export function runRestartFixtureTool(
 ) {
   return Effect.runPromise(
     runRemoteWorkspaceProcess({
-      callerThreadId: ThreadId.makeUnsafe("fixture-thread"),
+      callerThreadId: ThreadId.make("fixture-thread"),
       request: {
         remoteInvocationId: invocationId,
         remoteCommand: command,

@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect, Exit, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ThreadId } from "@bigbud/contracts";
 import { ProviderTurnAdmissions } from "../Services/ProviderTurnAdmissions.ts";
 import { ProviderTurnAdmissionsLive } from "./ProviderTurnAdmissions.ts";
@@ -19,7 +19,7 @@ const layer = Layer.mergeAll(ProviderTurnAdmissionsLive, ThreadRetentionReposito
 const seed = Effect.fn("seedAdmissionDeletion")(function* (id: string) {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`INSERT OR IGNORE INTO projection_projects (project_id, title, scripts_json, created_at, updated_at) VALUES ('fixture-project', 'Fixture', '[]', ${old}, ${old})`;
-  const threadId = ThreadId.makeUnsafe(id);
+  const threadId = ThreadId.make(id);
   yield* insertProjectionThreadParent({ sql, threadId, createdAt: old });
   return {
     ...admissionFixture(id),

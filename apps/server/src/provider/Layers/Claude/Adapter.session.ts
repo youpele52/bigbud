@@ -7,7 +7,7 @@ import {
   type ProviderSessionStartInput,
   type ProviderUserInputAnswers,
 } from "@bigbud/contracts";
-import { Cause, Effect, Queue, Random, Ref, Stream } from "effect";
+import { Cause, Effect, Queue, Ref, Stream } from "effect";
 
 import { isLocalProviderRuntimeTarget } from "../../../provider-runtime/providerRuntimeTarget.ts";
 import { isRemoteWorkspaceTarget } from "../../../workspace-target/workspaceTarget.ts";
@@ -46,6 +46,7 @@ import {
 import { initializeClaudeMcpLifecycle } from "./Adapter.session.mcp.ts";
 import type { SessionStartDeps } from "./Adapter.session.types.ts";
 import { deleteClaudeSessionIfCurrent } from "./Adapter.events.ts";
+import { nextUUIDv4 } from "@bigbud/shared/Uuid";
 
 /** Initialize a new provider session and start the SDK stream fiber. */
 export const makeStartSession = (deps: SessionStartDeps) => {
@@ -94,11 +95,10 @@ export const makeStartSession = (deps: SessionStartDeps) => {
     const existingResumeSessionId = validResumeState?.resume;
 
     const threadId = input.threadId;
-    const newSessionId =
-      existingResumeSessionId === undefined ? yield* Random.nextUUIDv4 : undefined;
+    const newSessionId = existingResumeSessionId === undefined ? yield* nextUUIDv4 : undefined;
     const sessionId = existingResumeSessionId ?? newSessionId;
 
-    const effectServices = yield* Effect.services();
+    const effectServices = yield* Effect.context();
     const runFork = Effect.runForkWith(effectServices);
     const runPromise = Effect.runPromiseWith(effectServices);
 

@@ -18,7 +18,7 @@ describe("OrchestrationEngine", () => {
     await system.run(
       engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("cmd-project-cascade-create"),
+        commandId: CommandId.make("cmd-project-cascade-create"),
         projectId: asProjectId("project-cascade"),
         title: "Cascade Project",
         workspaceRoot: "/tmp/project-cascade",
@@ -32,8 +32,8 @@ describe("OrchestrationEngine", () => {
     await system.run(
       engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-thread-cascade-1-create"),
-        threadId: ThreadId.makeUnsafe("thread-cascade-1"),
+        commandId: CommandId.make("cmd-thread-cascade-1-create"),
+        threadId: ThreadId.make("thread-cascade-1"),
         projectId: asProjectId("project-cascade"),
         title: "Cascade Thread 1",
         modelSelection: {
@@ -50,8 +50,8 @@ describe("OrchestrationEngine", () => {
     await system.run(
       engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-thread-cascade-2-create"),
-        threadId: ThreadId.makeUnsafe("thread-cascade-2"),
+        commandId: CommandId.make("cmd-thread-cascade-2-create"),
+        threadId: ThreadId.make("thread-cascade-2"),
         projectId: asProjectId("project-cascade"),
         title: "Cascade Thread 2",
         modelSelection: {
@@ -63,7 +63,7 @@ describe("OrchestrationEngine", () => {
         branch: null,
         worktreePath: null,
         parentThread: {
-          threadId: ThreadId.makeUnsafe("thread-cascade-1"),
+          threadId: ThreadId.make("thread-cascade-1"),
           projectId: asProjectId("project-cascade"),
           title: "Cascade Thread 1",
         },
@@ -74,20 +74,20 @@ describe("OrchestrationEngine", () => {
     await system.run(
       engine.dispatch({
         type: "thread.delete",
-        commandId: CommandId.makeUnsafe("cmd-thread-cascade-single-delete"),
-        threadId: ThreadId.makeUnsafe("thread-cascade-1"),
+        commandId: CommandId.make("cmd-thread-cascade-single-delete"),
+        threadId: ThreadId.make("thread-cascade-1"),
       }),
     );
     expect(
       await system.run(
-        engine.threadDeletion!.isFenceRoot(ThreadId.makeUnsafe("thread-cascade-1"), "subtree"),
+        engine.threadDeletion!.isFenceRoot(ThreadId.make("thread-cascade-1"), "subtree"),
       ),
     ).toBe(false);
 
     await system.run(
       engine.dispatch({
         type: "project.delete",
-        commandId: CommandId.makeUnsafe("cmd-project-cascade-delete"),
+        commandId: CommandId.make("cmd-project-cascade-delete"),
         projectId: asProjectId("project-cascade"),
       }),
     );
@@ -118,24 +118,24 @@ describe("OrchestrationEngine", () => {
     ).toEqual([undefined, "project-cascade", "project-cascade"]);
     expect(
       await system.run(
-        engine.threadDeletion!.isFenceRoot(ThreadId.makeUnsafe("thread-cascade-1"), "subtree"),
+        engine.threadDeletion!.isFenceRoot(ThreadId.make("thread-cascade-1"), "subtree"),
       ),
     ).toBe(true);
     expect(
       await system.run(
         engine.threadDeletion!.isFenced({
-          threadId: ThreadId.makeUnsafe("thread-cascade-2"),
+          threadId: ThreadId.make("thread-cascade-2"),
           readModel: await system.run(engine.getReadModel()),
         }),
       ),
     ).toBe(true);
     await system.run(
-      engine.threadDeletion!.releaseFence(ThreadId.makeUnsafe("thread-cascade-1"), "subtree"),
+      engine.threadDeletion!.releaseFence(ThreadId.make("thread-cascade-1"), "subtree"),
     );
     expect(
       await system.run(
         engine.threadDeletion!.isFenced({
-          threadId: ThreadId.makeUnsafe("thread-cascade-2"),
+          threadId: ThreadId.make("thread-cascade-2"),
           readModel: await system.run(engine.getReadModel()),
         }),
       ),
@@ -151,11 +151,11 @@ describe("OrchestrationEngine", () => {
         ?.deletedAt,
     ).toBeNull();
     expect(
-      readModel.threads.find((thread) => thread.id === ThreadId.makeUnsafe("thread-cascade-1"))
+      readModel.threads.find((thread) => thread.id === ThreadId.make("thread-cascade-1"))
         ?.deletingAt,
     ).not.toBeNull();
     expect(
-      readModel.threads.find((thread) => thread.id === ThreadId.makeUnsafe("thread-cascade-2"))
+      readModel.threads.find((thread) => thread.id === ThreadId.make("thread-cascade-2"))
         ?.deletingAt,
     ).not.toBeNull();
 

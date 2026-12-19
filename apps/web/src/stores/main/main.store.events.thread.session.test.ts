@@ -8,7 +8,7 @@ describe("incremental orchestration updates", () => {
   it("applies replay batches in sequence and updates session state", () => {
     const thread = makeThread({
       latestTurn: {
-        turnId: TurnId.makeUnsafe("turn-1"),
+        turnId: TurnId.make("turn-1"),
         state: "running",
         requestedAt: "2026-02-27T00:00:00.000Z",
         startedAt: "2026-02-27T00:00:00.000Z",
@@ -28,7 +28,7 @@ describe("incremental orchestration updates", () => {
             status: "running",
             providerName: "codex",
             runtimeMode: "full-access",
-            activeTurnId: TurnId.makeUnsafe("turn-1"),
+            activeTurnId: TurnId.make("turn-1"),
             sessionEpoch: 0,
             reason: "context.compacting",
             lastError: null,
@@ -41,10 +41,10 @@ describe("incremental orchestration updates", () => {
         "thread.message-sent",
         {
           threadId: thread.id,
-          messageId: MessageId.makeUnsafe("assistant-1"),
+          messageId: MessageId.make("assistant-1"),
           role: "assistant",
           text: "done",
-          turnId: TurnId.makeUnsafe("turn-1"),
+          turnId: TurnId.make("turn-1"),
           streaming: false,
           createdAt: "2026-02-27T00:00:03.000Z",
           updatedAt: "2026-02-27T00:00:03.000Z",
@@ -88,7 +88,7 @@ describe("incremental orchestration updates", () => {
     const state = makeState(
       makeThread({
         latestTurn: {
-          turnId: TurnId.makeUnsafe("turn-2"),
+          turnId: TurnId.make("turn-2"),
           state: "running",
           requestedAt: "2026-02-27T00:00:02.000Z",
           startedAt: "2026-02-27T00:00:03.000Z",
@@ -101,13 +101,13 @@ describe("incremental orchestration updates", () => {
     const next = applyOrchestrationEvent(
       state,
       makeEvent("thread.turn-diff-completed", {
-        threadId: ThreadId.makeUnsafe("thread-1"),
-        turnId: TurnId.makeUnsafe("turn-1"),
+        threadId: ThreadId.make("thread-1"),
+        turnId: TurnId.make("turn-1"),
         checkpointTurnCount: 1,
-        checkpointRef: CheckpointRef.makeUnsafe("checkpoint-1"),
+        checkpointRef: CheckpointRef.make("checkpoint-1"),
         status: "ready",
         files: [],
-        assistantMessageId: MessageId.makeUnsafe("assistant-1"),
+        assistantMessageId: MessageId.make("assistant-1"),
         completedAt: "2026-02-27T00:00:04.000Z",
       }),
     );
@@ -121,28 +121,28 @@ describe("incremental orchestration updates", () => {
       makeThread({
         messages: [
           {
-            id: MessageId.makeUnsafe("user-1"),
+            id: MessageId.make("user-1"),
             role: "user",
             text: "first",
-            turnId: TurnId.makeUnsafe("turn-1"),
+            turnId: TurnId.make("turn-1"),
             createdAt: "2026-02-27T00:00:00.000Z",
             completedAt: "2026-02-27T00:00:00.000Z",
             streaming: false,
           },
           {
-            id: MessageId.makeUnsafe("assistant-1"),
+            id: MessageId.make("assistant-1"),
             role: "assistant",
             text: "first reply",
-            turnId: TurnId.makeUnsafe("turn-1"),
+            turnId: TurnId.make("turn-1"),
             createdAt: "2026-02-27T00:00:01.000Z",
             completedAt: "2026-02-27T00:00:01.000Z",
             streaming: false,
           },
           {
-            id: MessageId.makeUnsafe("user-2"),
+            id: MessageId.make("user-2"),
             role: "user",
             text: "second",
-            turnId: TurnId.makeUnsafe("turn-2"),
+            turnId: TurnId.make("turn-2"),
             createdAt: "2026-02-27T00:00:02.000Z",
             completedAt: "2026-02-27T00:00:02.000Z",
             streaming: false,
@@ -151,7 +151,7 @@ describe("incremental orchestration updates", () => {
         proposedPlans: [
           {
             id: "plan-1",
-            turnId: TurnId.makeUnsafe("turn-1"),
+            turnId: TurnId.make("turn-1"),
             planMarkdown: "plan 1",
             implementedAt: null,
             implementationThreadId: null,
@@ -160,7 +160,7 @@ describe("incremental orchestration updates", () => {
           },
           {
             id: "plan-2",
-            turnId: TurnId.makeUnsafe("turn-2"),
+            turnId: TurnId.make("turn-2"),
             planMarkdown: "plan 2",
             implementedAt: null,
             implementationThreadId: null,
@@ -170,39 +170,39 @@ describe("incremental orchestration updates", () => {
         ],
         activities: [
           {
-            id: EventId.makeUnsafe("activity-1"),
+            id: EventId.make("activity-1"),
             tone: "info",
             kind: "step",
             summary: "one",
             payload: {},
-            turnId: TurnId.makeUnsafe("turn-1"),
+            turnId: TurnId.make("turn-1"),
             createdAt: "2026-02-27T00:00:00.000Z",
           },
           {
-            id: EventId.makeUnsafe("activity-2"),
+            id: EventId.make("activity-2"),
             tone: "info",
             kind: "step",
             summary: "two",
             payload: {},
-            turnId: TurnId.makeUnsafe("turn-2"),
+            turnId: TurnId.make("turn-2"),
             createdAt: "2026-02-27T00:00:02.000Z",
           },
         ],
         turnDiffSummaries: [
           {
-            turnId: TurnId.makeUnsafe("turn-1"),
+            turnId: TurnId.make("turn-1"),
             completedAt: "2026-02-27T00:00:01.000Z",
             status: "ready",
             checkpointTurnCount: 1,
-            checkpointRef: CheckpointRef.makeUnsafe("ref-1"),
+            checkpointRef: CheckpointRef.make("ref-1"),
             files: [],
           },
           {
-            turnId: TurnId.makeUnsafe("turn-2"),
+            turnId: TurnId.make("turn-2"),
             completedAt: "2026-02-27T00:00:03.000Z",
             status: "ready",
             checkpointTurnCount: 2,
-            checkpointRef: CheckpointRef.makeUnsafe("ref-2"),
+            checkpointRef: CheckpointRef.make("ref-2"),
             files: [],
           },
         ],
@@ -212,7 +212,7 @@ describe("incremental orchestration updates", () => {
     const next = applyOrchestrationEvent(
       state,
       makeEvent("thread.reverted", {
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
         turnCount: 1,
       }),
     );
@@ -223,46 +223,46 @@ describe("incremental orchestration updates", () => {
     ]);
     expect(next.threads[0]?.proposedPlans.map((plan) => plan.id)).toEqual(["plan-1"]);
     expect(next.threads[0]?.activities.map((activity) => activity.id)).toEqual([
-      EventId.makeUnsafe("activity-1"),
+      EventId.make("activity-1"),
     ]);
     expect(next.threads[0]?.turnDiffSummaries.map((summary) => summary.turnId)).toEqual([
-      TurnId.makeUnsafe("turn-1"),
+      TurnId.make("turn-1"),
     ]);
   });
 
   it("clears pending source proposed plans after revert before a new session-set event", () => {
     const thread = makeThread({
       latestTurn: {
-        turnId: TurnId.makeUnsafe("turn-2"),
+        turnId: TurnId.make("turn-2"),
         state: "completed",
         requestedAt: "2026-02-27T00:00:02.000Z",
         startedAt: "2026-02-27T00:00:02.000Z",
         completedAt: "2026-02-27T00:00:03.000Z",
-        assistantMessageId: MessageId.makeUnsafe("assistant-2"),
+        assistantMessageId: MessageId.make("assistant-2"),
         sourceProposedPlan: {
-          threadId: ThreadId.makeUnsafe("thread-source"),
+          threadId: ThreadId.make("thread-source"),
           planId: "plan-2" as never,
         },
       },
       pendingSourceProposedPlan: {
-        threadId: ThreadId.makeUnsafe("thread-source"),
+        threadId: ThreadId.make("thread-source"),
         planId: "plan-2" as never,
       },
       turnDiffSummaries: [
         {
-          turnId: TurnId.makeUnsafe("turn-1"),
+          turnId: TurnId.make("turn-1"),
           completedAt: "2026-02-27T00:00:01.000Z",
           status: "ready",
           checkpointTurnCount: 1,
-          checkpointRef: CheckpointRef.makeUnsafe("ref-1"),
+          checkpointRef: CheckpointRef.make("ref-1"),
           files: [],
         },
         {
-          turnId: TurnId.makeUnsafe("turn-2"),
+          turnId: TurnId.make("turn-2"),
           completedAt: "2026-02-27T00:00:03.000Z",
           status: "ready",
           checkpointTurnCount: 2,
-          checkpointRef: CheckpointRef.makeUnsafe("ref-2"),
+          checkpointRef: CheckpointRef.make("ref-2"),
           files: [],
         },
       ],
@@ -286,7 +286,7 @@ describe("incremental orchestration updates", () => {
           status: "running",
           providerName: "codex",
           runtimeMode: "full-access",
-          activeTurnId: TurnId.makeUnsafe("turn-3"),
+          activeTurnId: TurnId.make("turn-3"),
           sessionEpoch: 0,
           reason: "context.compacting",
           lastError: null,
@@ -296,7 +296,7 @@ describe("incremental orchestration updates", () => {
     );
 
     expect(next.threads[0]?.latestTurn).toMatchObject({
-      turnId: TurnId.makeUnsafe("turn-3"),
+      turnId: TurnId.make("turn-3"),
       state: "running",
     });
     expect(next.threads[0]?.session?.reason).toBe("context.compacting");
@@ -306,21 +306,21 @@ describe("incremental orchestration updates", () => {
   it("does not overwrite completedAt when a stale thread.session-set arrives after thread.turn.completed", () => {
     const thread = makeThread({
       latestTurn: {
-        turnId: TurnId.makeUnsafe("turn-1"),
+        turnId: TurnId.make("turn-1"),
         state: "completed",
         terminalOutcome: "completed",
         requestedAt: "2026-02-27T00:00:00.000Z",
         startedAt: "2026-02-27T00:00:00.000Z",
         completedAt: "2026-02-27T00:00:02.000Z",
-        assistantMessageId: MessageId.makeUnsafe("assistant-1"),
+        assistantMessageId: MessageId.make("assistant-1"),
       },
       turnDiffSummaries: [
         {
-          turnId: TurnId.makeUnsafe("turn-1"),
+          turnId: TurnId.make("turn-1"),
           completedAt: "2026-02-27T00:00:02.000Z",
           status: "ready",
           checkpointTurnCount: 1,
-          checkpointRef: CheckpointRef.makeUnsafe("ref-1"),
+          checkpointRef: CheckpointRef.make("ref-1"),
           files: [],
         },
       ],
@@ -336,7 +336,7 @@ describe("incremental orchestration updates", () => {
           status: "running",
           providerName: "codex",
           runtimeMode: "full-access",
-          activeTurnId: TurnId.makeUnsafe("turn-1"),
+          activeTurnId: TurnId.make("turn-1"),
           sessionEpoch: 0,
           reason: null,
           lastError: null,
@@ -346,10 +346,10 @@ describe("incremental orchestration updates", () => {
     );
 
     expect(next.threads[0]?.latestTurn).toMatchObject({
-      turnId: TurnId.makeUnsafe("turn-1"),
+      turnId: TurnId.make("turn-1"),
       state: "completed",
       completedAt: "2026-02-27T00:00:02.000Z",
-      assistantMessageId: MessageId.makeUnsafe("assistant-1"),
+      assistantMessageId: MessageId.make("assistant-1"),
     });
     expect(next.threads[0]?.session?.status).toBe("ready");
     expect(next.threads[0]?.session?.orchestrationStatus).toBe("ready");

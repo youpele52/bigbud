@@ -46,7 +46,7 @@ for (const history of ["missing", "wrong-owner"] as const) {
         return fetch(request, init);
       });
       const input = {
-        threadId: ThreadId.makeUnsafe(`native-negative-${history}`),
+        threadId: ThreadId.make(`native-negative-${history}`),
         cwd: fixture.workspace,
         runtimeMode: "approval-required" as const,
         modelSelection: {
@@ -90,7 +90,7 @@ for (const history of ["missing", "wrong-owner"] as const) {
             const saved = await first.start(input);
             await first.send({
               threadId: input.threadId,
-              requestMessageId: MessageId.makeUnsafe("negative-native-turn"),
+              requestMessageId: MessageId.make("negative-native-turn"),
               input: "Synthetic qualification only",
             });
             await expect

@@ -1,7 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import { AutomationId, ProjectId, ThreadId } from "@bigbud/contracts";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { AutomationScheduleRepositoryLive } from "../Layers/AutomationScheduleRepository.ts";
 import { AutomationScheduleRepository } from "../Services/AutomationScheduleRepository.ts";
@@ -100,13 +100,13 @@ layer("033_AutomationSchedulesBackfillColumns", (it) => {
       yield* runMigrations({ toMigrationInclusive: 33 });
 
       const schedules = yield* repository.listByProject({
-        projectId: ProjectId.makeUnsafe("project-legacy-1"),
+        projectId: ProjectId.make("project-legacy-1"),
       });
       assert.deepStrictEqual(schedules, [
         {
-          automationId: AutomationId.makeUnsafe("auto-legacy-1"),
-          projectId: ProjectId.makeUnsafe("project-legacy-1"),
-          targetThreadId: ThreadId.makeUnsafe("thread-legacy-1"),
+          automationId: AutomationId.make("auto-legacy-1"),
+          projectId: ProjectId.make("project-legacy-1"),
+          targetThreadId: ThreadId.make("thread-legacy-1"),
           title: "Legacy automation",
           prompt: "Run later",
           scheduleKind: "custom",

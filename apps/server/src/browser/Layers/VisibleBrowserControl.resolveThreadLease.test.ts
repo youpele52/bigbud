@@ -1,16 +1,16 @@
 import { ThreadId, TurnId, type VisibleBrowserCommand } from "@bigbud/contracts";
 import { Effect, Fiber, Layer, Queue, Stream } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { describe, expect, it } from "vitest";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { VisibleBrowserControl } from "../Services/VisibleBrowserControl.ts";
 import { VisibleBrowserControlLive } from "./VisibleBrowserControl.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("visible-browser-resolve-thread");
-const OTHER_THREAD_ID = ThreadId.makeUnsafe("visible-browser-resolve-other-thread");
-const UNOWNED_THREAD_ID = ThreadId.makeUnsafe("visible-browser-resolve-unowned-thread");
-const TURN_ID = TurnId.makeUnsafe("visible-browser-resolve-turn");
+const THREAD_ID = ThreadId.make("visible-browser-resolve-thread");
+const OTHER_THREAD_ID = ThreadId.make("visible-browser-resolve-other-thread");
+const UNOWNED_THREAD_ID = ThreadId.make("visible-browser-resolve-unowned-thread");
+const TURN_ID = TurnId.make("visible-browser-resolve-turn");
 const RENDERER_ID = "visible-browser-resolve-renderer" as const;
 const layer = VisibleBrowserControlLive.pipe(Layer.provideMerge(SqlitePersistenceMemory));
 

@@ -14,7 +14,7 @@
  */
 import os from "node:os";
 
-import { Effect, Layer, ServiceMap } from "effect";
+import { Effect, Layer, Context } from "effect";
 import { SSH_HOST_PHRASE } from "@bigbud/contracts/constants/sshHost.constant.ts";
 import { machineIdentity } from "@bigbud/shared/machineIdentity";
 import {
@@ -126,10 +126,9 @@ export interface WorkspaceModeGateShape {
   readonly forget: (executionTargetId: string) => void;
 }
 
-export class WorkspaceModeGate extends ServiceMap.Service<
-  WorkspaceModeGate,
-  WorkspaceModeGateShape
->()("bigbud/remote-backend/WorkspaceModeGate") {}
+export class WorkspaceModeGate extends Context.Service<WorkspaceModeGate, WorkspaceModeGateShape>()(
+  "bigbud/remote-backend/WorkspaceModeGate",
+) {}
 
 export function makeWorkspaceModeGate(options: WorkspaceModeGateOptions): WorkspaceModeGateShape {
   const ttl = options.cacheTtlMs ?? 5 * 60_000;

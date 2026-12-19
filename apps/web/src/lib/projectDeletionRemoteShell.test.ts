@@ -16,13 +16,13 @@ import {
   projectRemoteShellBlockedToast,
 } from "./projectDeletionRemoteShell";
 
-const projectId = ProjectId.makeUnsafe("remote-workspace");
+const projectId = ProjectId.make("remote-workspace");
 const owners = { hosts: ["dev@box.example"], count: 2, legacyCount: 2, threadCount: 1 };
 
 function projectDeletionFailed(): OrchestrationEvent {
   return {
     sequence: 2,
-    eventId: EventId.makeUnsafe("project-deletion-failed"),
+    eventId: EventId.make("project-deletion-failed"),
     aggregateKind: "project",
     aggregateId: projectId,
     occurredAt: "2026-11-28T00:00:00.000Z",

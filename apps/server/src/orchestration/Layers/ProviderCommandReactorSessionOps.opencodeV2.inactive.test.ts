@@ -14,10 +14,10 @@ vi.mock("./ProviderCommandReactorSessionOps.threadContext.ts", async (importOrig
 }));
 
 const message = (id: string, role: "user" | "assistant", text: string) => ({
-  id: MessageId.makeUnsafe(id),
+  id: MessageId.make(id),
   role,
   text,
-  turnId: TurnId.makeUnsafe("turn-earlier"),
+  turnId: TurnId.make("turn-earlier"),
   streaming: false,
   createdAt,
   updatedAt: createdAt,
@@ -47,7 +47,7 @@ it("restarts an inactive OpenCode V2 thread from its binding without a transcrip
       threadId,
       createdAt,
       messageText: "next question",
-      requestMessageId: MessageId.makeUnsafe("user-2"),
+      requestMessageId: MessageId.make("user-2"),
       modelSelection: { provider: "opencodeV2", subProviderID: "opencode", model: "new-model" },
     }),
   );
@@ -89,7 +89,7 @@ it("seeds a forked OpenCode V2 thread from its copied transcript", async () => {
       threadId,
       createdAt,
       messageText: "next question",
-      requestMessageId: MessageId.makeUnsafe("user-2"),
+      requestMessageId: MessageId.make("user-2"),
       modelSelection: { provider: "opencodeV2", subProviderID: "opencode", model: "old-model" },
     }),
   );

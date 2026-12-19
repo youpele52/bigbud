@@ -19,7 +19,7 @@ import {
   type PeerGrantOwnerRefusalCode,
 } from "@bigbud/contracts/server/remotePeer.wire.ts";
 import { Effect, Layer, Schema } from "effect";
-import { HttpRouter, HttpServerResponse } from "effect/unstable/http";
+import { HttpRouter, HttpServerResponse } from "effect/http";
 
 import {
   ensureOrchestrationWorkspaceProjects,
@@ -120,6 +120,6 @@ export const peerGrantOwnerRoute = HttpRouter.add(
 export const peerGrantOwnerRouteLayer = Layer.unwrap(
   Effect.gen(function* () {
     const repository = yield* Layer.build(PeerGrantRepositoryLive);
-    return peerGrantOwnerRoute.pipe(HttpRouter.provideRequest(Layer.succeedServices(repository)));
+    return peerGrantOwnerRoute.pipe(HttpRouter.provideRequest(Layer.succeedContext(repository)));
   }),
 );

@@ -124,5 +124,5 @@ export async function readFirstPromptMessage(
   return next.value;
 }
 
-export const THREAD_ID = ThreadId.makeUnsafe("thread-claude-1");
-export const RESUME_THREAD_ID = ThreadId.makeUnsafe("thread-claude-resume");
+export const THREAD_ID = ThreadId.make("thread-claude-1");
+export const RESUME_THREAD_ID = ThreadId.make("thread-claude-resume");

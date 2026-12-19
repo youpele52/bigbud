@@ -1,7 +1,7 @@
 import { ProjectId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { ProjectionCatalogQuery } from "../Services/ProjectionCatalogQuery.ts";
@@ -40,7 +40,7 @@ layer("pending questions in thread catalogs", (it) => {
         const catalogs = yield* Effect.all([
           query.getSidebarThreadCatalog(),
           query.getProjectThreadSummaries({
-            projectId: ProjectId.makeUnsafe("__chats__"),
+            projectId: ProjectId.make("__chats__"),
             limit: 20,
           }),
         ]);

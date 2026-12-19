@@ -6,7 +6,7 @@ import type {
   WsConnectionDiagnosticsReport,
   WsConnectionDiagnosticsReportEntry,
 } from "@bigbud/contracts/server/connectionDiagnostics.ts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect } from "effect";
 
 export interface DeliverySessionEndedInput {
@@ -44,7 +44,7 @@ export interface ConnectionDiagnosticsShape {
   readonly isServerShuttingDown: () => boolean;
 }
 
-export class ConnectionDiagnostics extends ServiceMap.Service<
+export class ConnectionDiagnostics extends Context.Service<
   ConnectionDiagnostics,
   ConnectionDiagnosticsShape
 >()("bigbud/connection-diagnostics/Services/ConnectionDiagnostics") {}

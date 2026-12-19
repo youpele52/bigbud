@@ -11,7 +11,7 @@ import {
 } from "./composerProviderRegistry";
 import { COMPOSER_DRAFT_STORAGE_KEY, useComposerDraftStore } from "../../../stores/composer";
 
-const threadId = ThreadId.makeUnsafe("cliproxy-effort");
+const threadId = ThreadId.make("cliproxy-effort");
 const models: ServerProviderModel[] = [
   {
     slug: "gpt-6-astra",

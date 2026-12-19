@@ -21,7 +21,7 @@ import type { ClaudeSessionContext } from "./Adapter.types.ts";
 import { resultErrorsText, isInterruptedResult } from "./Adapter.utils.ts";
 
 export function asRuntimeItemId(value: string): RuntimeItemId {
-  return RuntimeItemId.makeUnsafe(value);
+  return RuntimeItemId.make(value);
 }
 
 export function turnStatusFromResult(result: SDKResultMessage): ProviderRuntimeTurnStatus {
@@ -63,13 +63,13 @@ export function nativeProviderRefs(
 ): NonNullable<ProviderRuntimeEvent["providerRefs"]> {
   return {
     ...(options?.providerItemId
-      ? { providerItemId: ProviderItemId.makeUnsafe(options.providerItemId) }
+      ? { providerItemId: ProviderItemId.make(options.providerItemId) }
       : {}),
     ...(options?.providerRequestId
-      ? { providerRequestId: ProviderRequestId.makeUnsafe(options.providerRequestId) }
+      ? { providerRequestId: ProviderRequestId.make(options.providerRequestId) }
       : {}),
     ...(options?.providerAgentId
-      ? { providerAgentId: ProviderAgentId.makeUnsafe(options.providerAgentId) }
+      ? { providerAgentId: ProviderAgentId.make(options.providerAgentId) }
       : {}),
   };
 }

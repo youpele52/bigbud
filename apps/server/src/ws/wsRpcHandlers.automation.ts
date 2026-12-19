@@ -108,7 +108,7 @@ export function makeWsRpcAutomationHandlers(context: WsRpcContext) {
               .dispatchNormalizedCommand(
                 {
                   type: "thread.meta.update",
-                  commandId: CommandId.makeUnsafe(
+                  commandId: CommandId.make(
                     `server:automation-thread-title:${crypto.randomUUID()}`,
                   ),
                   threadId: current.value.targetThreadId,
@@ -214,7 +214,7 @@ export function makeWsRpcAutomationHandlers(context: WsRpcContext) {
             yield* context.dispatchNormalizedCommand(
               {
                 type: "thread.delete",
-                commandId: CommandId.makeUnsafe(
+                commandId: CommandId.make(
                   `server:automation-owned-thread-delete:${crypto.randomUUID()}`,
                 ),
                 threadId: current.value.targetThreadId,

@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { ProjectionCatalogQuery } from "../Services/ProjectionCatalogQuery.ts";
 import { ProjectionCatalogQueryLive } from "./ProjectionCatalogQuery.ts";
@@ -31,13 +31,13 @@ it.layer(ProjectionCatalogQueryLive.pipe(Layer.provideMerge(SqlitePersistenceMem
       activity_id, thread_id, turn_id, tone, kind, summary, payload_json, sequence, created_at
     ) VALUES ('render', 'html-thread', 'old', 'info', 'html.render.published', 'Chart', ${JSON.stringify(payload)}, 1, '2026-11-04T10:01:00.000Z')`;
           const first = yield* query.getSelectedThreadDetail({
-            threadId: ThreadId.makeUnsafe("html-thread"),
+            threadId: ThreadId.make("html-thread"),
             messageLimit: 1,
             activityLimit: 1,
           });
           assert.equal(first.activities.length, 0);
           const older = yield* query.getSelectedThreadDetail({
-            threadId: ThreadId.makeUnsafe("html-thread"),
+            threadId: ThreadId.make("html-thread"),
             messageLimit: 1,
             activityLimit: 1,
             messageCursor: first.messageWindow.nextCursor!,
@@ -45,7 +45,7 @@ it.layer(ProjectionCatalogQueryLive.pipe(Layer.provideMerge(SqlitePersistenceMem
           assert.equal(older.activities.length, 1);
           assert.deepEqual(older.activities[0]?.payload, payload);
           const reload = yield* query.getSelectedThreadDetail({
-            threadId: ThreadId.makeUnsafe("html-thread"),
+            threadId: ThreadId.make("html-thread"),
             activityLimit: 1,
           });
           assert.deepEqual(reload.activities, older.activities);

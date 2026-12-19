@@ -93,10 +93,10 @@ export function makeQueuedPromptFlushCommand(input: {
   const createdAt = thread.updatedAt ?? promptsById.get(messageIds[0]!)!.createdAt;
   return {
     type: "thread.queued-prompt.flush",
-    commandId: CommandId.makeUnsafe(`${QUEUE_FLUSH_COMMAND_PREFIX}v2:${attempt}`),
+    commandId: CommandId.make(`${QUEUE_FLUSH_COMMAND_PREFIX}v2:${attempt}`),
     threadId: thread.id,
     messageIds,
-    messageId: MessageId.makeUnsafe(`queue-message:${digest}`),
+    messageId: MessageId.make(`queue-message:${digest}`),
     promptVersions: messageIds.map((id) => {
       const prompt = promptsById.get(id)!;
       return { id, createdAt: prompt.createdAt, alreadySent: prompt.alreadySent === true };

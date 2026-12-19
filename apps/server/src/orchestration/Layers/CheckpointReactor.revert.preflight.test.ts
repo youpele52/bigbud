@@ -27,12 +27,12 @@ describe("exact filesystem checkpoint preflight", () => {
     "refuses an unavailable exact filesystem boundary before native mutation: %j",
     async ({ turnCount, replaceRepository }) => {
       const h = await createHarness({ seedFilesystemCheckpoints: replaceRepository });
-      const threadId = ThreadId.makeUnsafe("thread-1");
+      const threadId = ThreadId.make("thread-1");
       const at = new Date().toISOString();
       await Effect.runPromise(
         h.engine.dispatch({
           type: "thread.session.set",
-          commandId: CommandId.makeUnsafe("session"),
+          commandId: CommandId.make("session"),
           threadId,
           session: {
             threadId,
@@ -50,7 +50,7 @@ describe("exact filesystem checkpoint preflight", () => {
         await Effect.runPromise(
           h.engine.dispatch({
             type: "thread.turn.diff.complete",
-            commandId: CommandId.makeUnsafe(`checkpoint-${count}`),
+            commandId: CommandId.make(`checkpoint-${count}`),
             threadId,
             turnId: asTurnId(`turn-${count}`),
             checkpointRef: checkpointRefForThreadTurn(threadId, count),
@@ -77,7 +77,7 @@ describe("exact filesystem checkpoint preflight", () => {
       await Effect.runPromise(
         h.engine.dispatch({
           type: "thread.checkpoint.revert",
-          commandId: CommandId.makeUnsafe("revert"),
+          commandId: CommandId.make("revert"),
           threadId,
           turnCount,
           createdAt: at,
@@ -105,7 +105,7 @@ describe("exact filesystem checkpoint preflight", () => {
 
   it("refuses a checkpoint from another workspace before restoring files or native history", async () => {
     const h = await createHarness({ seedFilesystemCheckpoints: false });
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     const feature = createGitRepository();
     trackTempDir(feature);
     const checkpointRef = workspaceCheckpointRefForThreadTurn(threadId, feature, 1);
@@ -114,7 +114,7 @@ describe("exact filesystem checkpoint preflight", () => {
     await Effect.runPromise(
       h.engine.dispatch({
         type: "thread.turn.diff.complete",
-        commandId: CommandId.makeUnsafe("feature-checkpoint"),
+        commandId: CommandId.make("feature-checkpoint"),
         threadId,
         turnId: asTurnId("feature-turn"),
         checkpointRef,
@@ -129,7 +129,7 @@ describe("exact filesystem checkpoint preflight", () => {
     await Effect.runPromise(
       h.engine.dispatch({
         type: "thread.checkpoint.revert",
-        commandId: CommandId.makeUnsafe("cross-worktree-revert"),
+        commandId: CommandId.make("cross-worktree-revert"),
         threadId,
         turnCount: 1,
         createdAt: at,

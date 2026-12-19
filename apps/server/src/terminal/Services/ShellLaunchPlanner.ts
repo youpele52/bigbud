@@ -1,6 +1,6 @@
 import type { ShellSelection } from "@bigbud/contracts/workspace/terminalShell.ts";
 import type * as Effect from "effect/Effect";
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 import type {
   ResolvedShellProfileLaunch,
   ShellProfileResolutionError,
@@ -22,7 +22,7 @@ export interface ShellLaunchPlannerShape {
   >;
 }
 
-export class ShellLaunchPlanner extends ServiceMap.Service<
+export class ShellLaunchPlanner extends Context.Service<
   ShellLaunchPlanner,
   ShellLaunchPlannerShape
 >()("bigbud/terminal/ShellLaunchPlanner") {}

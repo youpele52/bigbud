@@ -12,7 +12,7 @@ it("never schedules managed-policy auto approval in full-access mode", async () 
   const pendingApprovals = new Map<string, PendingApprovalRequest>();
   const opened: unknown[] = [];
   const config = buildSessionConfig({
-    threadId: ThreadId.makeUnsafe("managed"),
+    threadId: ThreadId.make("managed"),
     runtimeMode: "full-access",
     pendingApprovals,
     pendingUserInputs: new Map(),

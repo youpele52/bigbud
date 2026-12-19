@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import type { ThreadId } from "@bigbud/contracts/core/baseSchemas";
 import { ProviderTurnAdmissionConflict } from "../Services/ProviderTurnAdmissions.ts";
 import { toPersistenceSqlError } from "../Errors.ts";

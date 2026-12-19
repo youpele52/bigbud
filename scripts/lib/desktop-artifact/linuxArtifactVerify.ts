@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 
 import { BIGBUD_LINUX_EXECUTABLE_NAME } from "@bigbud/shared/platform";
 import { Effect, FileSystem, Path } from "effect";
-import { ChildProcess } from "effect/unstable/process";
+import { ChildProcess } from "effect/process";
 
 import { assertBundledSkillsDirectory } from "./bundledSkills.ts";
 import { findDesktopWorkspaceAgentTarget } from "../workspace-agent-target.ts";
@@ -78,11 +78,10 @@ export const extractAppImage = Effect.fn("extractAppImage")(function* (
   yield* Effect.log(`[desktop-artifact] Extracting AppImage: ${appImagePath}`);
 
   yield* runCommand(
-    ChildProcess.make({
+    ChildProcess.make(appImagePath, ["--appimage-extract"], {
       cwd: tempDir,
       ...commandOutputOptions(verbose),
-      shell: true,
-    })`${appImagePath} --appimage-extract`,
+    }),
   );
 
   const squashfsRoot = path.join(tempDir, "squashfs-root");
@@ -168,10 +167,11 @@ export const smokeTestLinuxAppImage = Effect.fn("smokeTestLinuxAppImage")(functi
   yield* Effect.log(`[desktop-artifact] Smoke testing AppImage: ${appImagePath}`);
 
   yield* runCommand(
-    ChildProcess.make({
-      ...commandOutputOptions(verbose),
-      shell: true,
-    })`${appImagePath} --appimage-extract-and-run --no-sandbox --version`,
+    ChildProcess.make(
+      appImagePath,
+      ["--appimage-extract-and-run", "--no-sandbox", "--version"],
+      commandOutputOptions(verbose),
+    ),
   );
 
   yield* Effect.log("[desktop-artifact] AppImage smoke test passed.");

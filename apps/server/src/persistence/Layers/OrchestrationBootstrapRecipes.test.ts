@@ -1,7 +1,7 @@
 import { CommandId, ProjectId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Option, Schema } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import {
   OrchestrationBootstrapRecipe,
@@ -11,10 +11,10 @@ import { OrchestrationBootstrapRecipeRepositoryLive } from "./OrchestrationBoots
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
 
 const legacyRecipe = {
-  parentCommandId: CommandId.makeUnsafe("cmd-bootstrap-recipe"),
+  parentCommandId: CommandId.make("cmd-bootstrap-recipe"),
   recipeVersion: "bootstrap-worktree/v1" as const,
   executionTargetId: "local",
-  projectId: ProjectId.makeUnsafe("project-bootstrap-recipe"),
+  projectId: ProjectId.make("project-bootstrap-recipe"),
   projectCwd: "/repo/project",
   baseBranch: "main",
   requestedBranch: null,
@@ -23,7 +23,7 @@ const legacyRecipe = {
 };
 const submissionRecipe = {
   ...legacyRecipe,
-  parentCommandId: CommandId.makeUnsafe("cmd-bootstrap-submission"),
+  parentCommandId: CommandId.make("cmd-bootstrap-submission"),
   recipeVersion: "bootstrap-submission/v1" as const,
   originalPayloadDigestVersion: "command-digest/v1",
   originalPayloadDigest: "original-payload-digest",
@@ -107,14 +107,14 @@ layer("OrchestrationBootstrapRecipeRepository", (it) => {
         const repository = yield* OrchestrationBootstrapRecipeRepository;
         const recipe = {
           ...submissionRecipe,
-          parentCommandId: CommandId.makeUnsafe("cmd-bootstrap-submission-conflicts"),
+          parentCommandId: CommandId.make("cmd-bootstrap-submission-conflicts"),
         };
         yield* repository.claimOrInspect(recipe);
         const conflicts: OrchestrationBootstrapRecipe[] = [
           { ...recipe, originalPayloadDigestVersion: "command-digest/v2" },
           { ...recipe, originalPayloadDigest: "different-payload-digest" },
           { ...recipe, executionTargetId: "remote-target" },
-          { ...recipe, projectId: ProjectId.makeUnsafe("other-project") },
+          { ...recipe, projectId: ProjectId.make("other-project") },
           { ...recipe, projectCwd: "/different/project" },
           { ...recipe, baseBranch: "different-branch" },
           { ...recipe, requestedBranch: "requested-branch" },
@@ -133,7 +133,7 @@ layer("OrchestrationBootstrapRecipeRepository", (it) => {
         );
         const legacy = {
           ...legacyRecipe,
-          parentCommandId: CommandId.makeUnsafe("cmd-bootstrap-legacy-variant-conflict"),
+          parentCommandId: CommandId.make("cmd-bootstrap-legacy-variant-conflict"),
         };
         yield* repository.claimOrInspect(legacy);
         assert.deepStrictEqual(
@@ -151,7 +151,7 @@ layer("OrchestrationBootstrapRecipeRepository", (it) => {
       const repository = yield* OrchestrationBootstrapRecipeRepository;
       const recipe = {
         ...submissionRecipe,
-        parentCommandId: CommandId.makeUnsafe("cmd-bootstrap-create-only"),
+        parentCommandId: CommandId.make("cmd-bootstrap-create-only"),
         executionTargetId: null,
         projectId: null,
         projectCwd: null,
@@ -173,7 +173,7 @@ layer("OrchestrationBootstrapRecipeRepository", (it) => {
         { status: "conflict", recipe },
       );
       assert.deepStrictEqual(
-        yield* repository.getByParentCommandId(CommandId.makeUnsafe("unknown-parent-command")),
+        yield* repository.getByParentCommandId(CommandId.make("unknown-parent-command")),
         Option.none(),
       );
     }),

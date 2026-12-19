@@ -1,4 +1,4 @@
-import { Layer, ServiceMap } from "effect";
+import { Layer, Context } from "effect";
 
 import { activateRemoteAgentFresh } from "./remoteAgentActivation.ts";
 import {
@@ -12,7 +12,7 @@ import { remoteAgentOwners } from "./remoteAgentOwners.ts";
 import type { RemoteAgentUpdateCoordinatorShape } from "./remoteAgentUpdate.coordinator.ts";
 
 /** One operation registry per backend, shared by the local CLI socket and agent tools. */
-export class RemoteAgentInstallOperationsService extends ServiceMap.Service<
+export class RemoteAgentInstallOperationsService extends Context.Service<
   RemoteAgentInstallOperationsService,
   RemoteAgentInstallOperations
 >()("bigbud/remote-agent/RemoteAgentInstallOperations") {}

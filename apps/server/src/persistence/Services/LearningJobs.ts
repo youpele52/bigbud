@@ -1,8 +1,7 @@
 import { ModelSelection, ProviderKind } from "@bigbud/contracts";
 import { IsoDateTime, ThreadId, TrimmedNonEmptyString, TurnId } from "@bigbud/contracts";
-import { Schema, ServiceMap } from "effect";
+import { Effect, Schema, Context } from "effect";
 import type { OrchestrationMessage } from "@bigbud/contracts/orchestration/orchestration.thread.ts";
-import type { Effect } from "effect";
 import type { LearningMemoryDocuments } from "./LearningJobs.memory.ts";
 import type { MemoryScope } from "../../learning/Services/MemoryStore.ts";
 
@@ -25,9 +24,11 @@ export const LearningJob = Schema.Struct({
   model: TrimmedNonEmptyString,
   modelSelection: ModelSelection,
   memoryUserMessageCount: Schema.NullOr(Schema.Number),
-  attemptCount: Schema.Number.pipe(Schema.withDecodingDefault(() => 0)),
-  nextAttemptAt: Schema.NullOr(IsoDateTime).pipe(Schema.withDecodingDefault(() => null)),
-  outcome: Schema.NullOr(Schema.String).pipe(Schema.withDecodingDefault(() => null)),
+  attemptCount: Schema.Number.pipe(Schema.withDecodingDefault(Effect.sync(() => 0))),
+  nextAttemptAt: Schema.NullOr(IsoDateTime).pipe(
+    Schema.withDecodingDefault(Effect.sync(() => null)),
+  ),
+  outcome: Schema.NullOr(Schema.String).pipe(Schema.withDecodingDefault(Effect.sync(() => null))),
   state: LearningJobState,
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
@@ -130,7 +131,7 @@ export interface LearningJobRepositoryShape {
   ) => Effect.Effect<void, PersistenceSqlError | PersistenceDecodeError>;
 }
 
-export class LearningJobRepository extends ServiceMap.Service<
+export class LearningJobRepository extends Context.Service<
   LearningJobRepository,
   LearningJobRepositoryShape
 >()("t3/persistence/Services/LearningJobs/LearningJobRepository") {}

@@ -18,8 +18,8 @@ import {
 } from "@bigbud/contracts/server/mobile.recovery";
 import { MobileWsRpcGroup } from "@bigbud/contracts/server/rpc.mobile";
 import { Effect, Layer, Option, Schema, Stream } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
-import { RpcSerialization, RpcServer } from "effect/unstable/rpc";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { RpcSerialization, RpcServer } from "effect/rpc";
 
 import { readBoundedMobileSnapshot, readBoundedMobileThread } from "./ws.mobile.bounded.ts";
 import { rejectWithoutMobileGatewayCredential } from "../mobile/mobileGatewayCredential";

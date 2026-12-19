@@ -1,7 +1,7 @@
 import { RuntimeTaskId, ThreadId } from "@bigbud/contracts";
 import { assert } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ORCHESTRATION_PROJECTOR_NAMES } from "./ProjectionPipeline.ts";
 import { ProjectionSnapshotQuery } from "../Services/ProjectionSnapshotQuery.ts";
@@ -266,7 +266,7 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
       ]);
       assert.deepEqual(snapshot.threads, [
         {
-          id: ThreadId.makeUnsafe("thread-1"),
+          id: ThreadId.make("thread-1"),
           projectId: asProjectId("project-1"),
           title: "Thread 1",
           elevatorSummary: "Thread 1",
@@ -291,7 +291,7 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
             completedAt: "2026-02-24T00:00:08.000Z",
             assistantMessageId: asMessageId("message-1"),
             sourceProposedPlan: {
-              threadId: ThreadId.makeUnsafe("thread-1"),
+              threadId: ThreadId.make("thread-1"),
               planId: "plan-1",
             },
           },
@@ -318,7 +318,7 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
               turnId: asTurnId("turn-1"),
               planMarkdown: "# Ship it",
               implementedAt: "2026-02-24T00:00:05.500Z",
-              implementationThreadId: ThreadId.makeUnsafe("thread-2"),
+              implementationThreadId: ThreadId.make("thread-2"),
               createdAt: "2026-02-24T00:00:05.000Z",
               updatedAt: "2026-02-24T00:00:05.500Z",
             },
@@ -339,7 +339,7 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
           queueHold: false,
           tasks: [
             {
-              id: RuntimeTaskId.makeUnsafe("task-1"),
+              id: RuntimeTaskId.make("task-1"),
               status: "inProgress",
               subject: "Durable task",
               source: "observed",
@@ -376,7 +376,7 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
           ],
           watchingThreads: [],
           session: {
-            threadId: ThreadId.makeUnsafe("thread-1"),
+            threadId: ThreadId.make("thread-1"),
             status: "running",
             providerName: "codex",
             runtimeMode: "approval-required",

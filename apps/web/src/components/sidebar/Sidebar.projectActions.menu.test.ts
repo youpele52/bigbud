@@ -5,7 +5,7 @@ import type { Project } from "../../models/types";
 
 function project(target: string): Project {
   return {
-    id: ProjectId.makeUnsafe("project-1"),
+    id: ProjectId.make("project-1"),
     name: "Remote",
     cwd: "/workspace",
     workspaceExecutionTargetId: target as NonNullable<Project["workspaceExecutionTargetId"]>,

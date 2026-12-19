@@ -1,7 +1,7 @@
 import { IsoDateTime } from "@bigbud/contracts";
 import { Effect, Schema } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import type * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 import {
   EFFECTIVE_USAGE_CTE,
   EFFECTIVE_USAGE_DAYS_CTE,

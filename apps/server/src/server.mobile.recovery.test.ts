@@ -3,7 +3,7 @@ import { MOBILE_RECOVERY_WS_METHODS } from "@bigbud/contracts/server/mobile.reco
 import { MobileWsRpcGroup } from "@bigbud/contracts/server/rpc.mobile";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import { RpcClient, RpcSerialization } from "effect/unstable/rpc";
+import { RpcClient, RpcSerialization } from "effect/rpc";
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
 
 import {
@@ -76,7 +76,7 @@ it.layer(serverTestLayer)("mobile command outcome seam", (it) => {
       const response = yield* Effect.scoped(
         withClient(yield* getWsServerUrl("/mobile-ws?token=token-1"), (client) =>
           client[MOBILE_RECOVERY_WS_METHODS.getCommandOutcome]({
-            commandId: CommandId.makeUnsafe("command-1"),
+            commandId: CommandId.make("command-1"),
             threadId: defaultThreadId,
           }),
         ),
@@ -111,7 +111,7 @@ it.layer(serverTestLayer)("mobile command outcome seam", (it) => {
       const response = yield* Effect.scoped(
         withClient(yield* getWsServerUrl("/mobile-ws?token=token-1"), (client) =>
           client[MOBILE_RECOVERY_WS_METHODS.getCommandOutcome]({
-            commandId: CommandId.makeUnsafe("command-2"),
+            commandId: CommandId.make("command-2"),
             threadId: defaultThreadId,
           }),
         ),

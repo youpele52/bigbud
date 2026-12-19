@@ -86,7 +86,7 @@ export function handleServerNotification(
             ? pending.requestKind
             : undefined;
         callbacks.emitEvent({
-          id: EventId.makeUnsafe(randomUUID()),
+          id: EventId.make(randomUUID()),
           kind: "notification",
           provider: "codex",
           threadId: context.session.threadId,
@@ -158,7 +158,7 @@ export function handleServerNotification(
       : undefined;
 
   callbacks.emitEvent({
-    id: EventId.makeUnsafe(randomUUID()),
+    id: EventId.make(randomUUID()),
     kind: "notification",
     provider: "codex",
     threadId: context.session.threadId,

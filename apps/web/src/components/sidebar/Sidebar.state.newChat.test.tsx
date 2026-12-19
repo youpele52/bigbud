@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { useHandleNewThread } from "../../hooks/useHandleNewThread";
 
 const selected = vi.hoisted(() => ({
-  projectId: null as ReturnType<typeof ProjectId.makeUnsafe> | null,
+  projectId: null as ReturnType<typeof ProjectId.make> | null,
 }));
 
 vi.mock("../../stores/ui", () => ({
@@ -15,7 +15,7 @@ vi.mock("../../stores/ui", () => ({
 
 import { useSidebarNewChatActions } from "./Sidebar.state.newChat";
 
-const projectId = ProjectId.makeUnsafe("sidebar-project");
+const projectId = ProjectId.make("sidebar-project");
 
 function renderActions(activeThread?: ReturnType<typeof useHandleNewThread>["activeThread"]) {
   const handleNewThread = vi.fn(async () => {});

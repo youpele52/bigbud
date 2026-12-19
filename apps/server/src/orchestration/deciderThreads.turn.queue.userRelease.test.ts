@@ -5,13 +5,13 @@ import { describe, expect, it } from "vitest";
 import { decideThreadQueueCommand } from "./deciderThreads.turn.queue.ts";
 import { now, readModel, threadId } from "./deciderThreads.turn.queue.test.helpers.ts";
 
-const held = { id: MessageId.makeUnsafe("held"), text: "held message", createdAt: now };
+const held = { id: MessageId.make("held"), text: "held message", createdAt: now };
 const flush = (userRelease?: boolean) => ({
   type: "thread.queued-prompt.flush" as const,
-  commandId: CommandId.makeUnsafe(`flush-${String(userRelease)}`),
+  commandId: CommandId.make(`flush-${String(userRelease)}`),
   threadId,
   messageIds: [held.id],
-  messageId: MessageId.makeUnsafe("released"),
+  messageId: MessageId.make("released"),
   ...(userRelease !== undefined ? { userRelease } : {}),
   createdAt: now,
 });
@@ -42,7 +42,7 @@ describe("Send now releases a held queue (queueHold: the user sends)", () => {
     const stopped = {
       queueHold: true,
       session: {
-        threadId: ThreadId.makeUnsafe("thread-queue"),
+        threadId: ThreadId.make("thread-queue"),
         status: "stopped",
         providerName: "codex",
         runtimeMode: "full-access",
@@ -67,7 +67,7 @@ describe("Send now releases a held queue (queueHold: the user sends)", () => {
     const reserved = {
       queueHold: true,
       pendingTurnControlOperation: {
-        operationId: CommandId.makeUnsafe("control"),
+        operationId: CommandId.make("control"),
         action: "steer",
         reservedPromptIds: [held.id],
         sessionEpoch: 0,

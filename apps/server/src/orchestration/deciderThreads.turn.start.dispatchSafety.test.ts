@@ -15,7 +15,7 @@ import { projectEvent } from "./projector.ts";
 import { makeEvent } from "./projector.test.helpers.ts";
 
 const now = "2026-08-18T00:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("dispatch-safety-thread");
+const threadId = ThreadId.make("dispatch-safety-thread");
 
 function readModel(): OrchestrationReadModel {
   return {
@@ -25,7 +25,7 @@ function readModel(): OrchestrationReadModel {
     threads: [
       {
         id: threadId,
-        projectId: ProjectId.makeUnsafe("dispatch-safety-project"),
+        projectId: ProjectId.make("dispatch-safety-project"),
         title: "Dispatch safety",
         elevatorSummary: null,
         elevatorSummaryMessageCount: 0,
@@ -57,10 +57,10 @@ function readModel(): OrchestrationReadModel {
 function command(commandId: string, messageId: string) {
   return {
     type: "thread.turn.start" as const,
-    commandId: CommandId.makeUnsafe(commandId),
+    commandId: CommandId.make(commandId),
     threadId,
     message: {
-      messageId: MessageId.makeUnsafe(messageId),
+      messageId: MessageId.make(messageId),
       role: "user" as const,
       text: "hello",
       attachments: [],

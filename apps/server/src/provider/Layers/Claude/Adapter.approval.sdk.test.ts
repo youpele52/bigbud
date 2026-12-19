@@ -55,7 +55,7 @@ describe("Claude SDK approval callbacks", () => {
         if (opened._tag !== "Some") throw new Error("Expected request.opened");
         const request = requireRequest(opened.value);
         assert.isDefined(request.requestId);
-        const requestId = ApprovalRequestId.makeUnsafe(String(request.requestId));
+        const requestId = ApprovalRequestId.make(String(request.requestId));
         const failure = yield* Effect.flip(
           adapter.sendTurn({
             threadId: session.threadId,
@@ -138,13 +138,13 @@ describe("Claude SDK approval callbacks", () => {
       if (opened._tag !== "Some") return;
       const request = requireRequest(opened.value);
       assert.deepEqual(request.providerRefs, {
-        providerItemId: ProviderItemId.makeUnsafe(`tool-${toolName}`),
+        providerItemId: ProviderItemId.make(`tool-${toolName}`),
         providerRequestId: `request-${toolName}`,
         providerAgentId: "agent-mcp",
       });
       yield* adapter.respondToRequest(
         session.threadId,
-        ApprovalRequestId.makeUnsafe(String(request.requestId)),
+        ApprovalRequestId.make(String(request.requestId)),
         "acceptForSession",
       );
       const resolved = yield* Stream.runHead(adapter.streamEvents);
@@ -214,7 +214,7 @@ describe("Claude SDK approval callbacks", () => {
         const request = requireRequest(opened.value);
         assert.equal(request.payload.requestType, "dynamic_tool_call");
         assert.deepEqual(request.providerRefs, {
-          providerItemId: ProviderItemId.makeUnsafe(
+          providerItemId: ProviderItemId.make(
             `tool-agent-${background ? "background" : "foreground"}`,
           ),
           providerRequestId: `request-agent-${background ? "background" : "foreground"}`,
@@ -222,7 +222,7 @@ describe("Claude SDK approval callbacks", () => {
         });
         yield* adapter.respondToRequest(
           session.threadId,
-          ApprovalRequestId.makeUnsafe(String(request.requestId)),
+          ApprovalRequestId.make(String(request.requestId)),
           decision,
         );
         const resolved = yield* Stream.runHead(adapter.streamEvents);

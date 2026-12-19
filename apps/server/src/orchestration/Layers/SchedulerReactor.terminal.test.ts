@@ -12,7 +12,7 @@ import {
 } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 
 import { AutomationScheduleRepositoryLive } from "../../persistence/Layers/AutomationScheduleRepository.ts";
@@ -47,15 +47,15 @@ terminalTestLayer("SchedulerReactor terminal handling", (it) => {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
       const projectionTurnRepository = yield* ProjectionTurnRepository;
-      const automationId = AutomationId.makeUnsafe("auto-terminal");
-      const threadId = ThreadId.makeUnsafe("thread-terminal");
-      const messageId = MessageId.makeUnsafe("msg-terminal");
-      const turnId = TurnId.makeUnsafe("turn-terminal");
-      const eventId = EventId.makeUnsafe("event-terminal");
+      const automationId = AutomationId.make("auto-terminal");
+      const threadId = ThreadId.make("thread-terminal");
+      const messageId = MessageId.make("msg-terminal");
+      const turnId = TurnId.make("turn-terminal");
+      const eventId = EventId.make("event-terminal");
 
       yield* repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-terminal"),
+        projectId: ProjectId.make("project-terminal"),
         targetThreadId: threadId,
         title: "Terminal test",
         prompt: "Run",
@@ -68,17 +68,17 @@ terminalTestLayer("SchedulerReactor terminal handling", (it) => {
       });
 
       yield* repository.recordRunStarted({
-        runId: AutomationRunId.makeUnsafe("run-terminal"),
+        runId: AutomationRunId.make("run-terminal"),
         automationId,
         threadId,
         messageId,
-        commandId: CommandId.makeUnsafe("cmd-terminal"),
+        commandId: CommandId.make("cmd-terminal"),
         triggerKind: "scheduled",
         scheduledFor: "2026-06-16T10:00:00.000Z",
         startedAt: "2026-06-16T10:00:00.000Z",
       });
       yield* repository.recordRunDispatched({
-        runId: AutomationRunId.makeUnsafe("run-terminal"),
+        runId: AutomationRunId.make("run-terminal"),
         dispatchedAt: "2026-06-16T10:00:01.000Z",
       });
 
@@ -94,7 +94,7 @@ terminalTestLayer("SchedulerReactor terminal handling", (it) => {
         startedAt: "2026-06-16T10:00:01.000Z",
         completedAt: "2026-06-16T10:05:00.000Z",
         checkpointTurnCount: 1,
-        checkpointRef: CheckpointRef.makeUnsafe("refs/checkpoint/1"),
+        checkpointRef: CheckpointRef.make("refs/checkpoint/1"),
         checkpointStatus: "ready",
         checkpointFiles: [],
       });
@@ -111,14 +111,14 @@ terminalTestLayer("SchedulerReactor terminal handling", (it) => {
           occurredAt: "2026-06-16T10:05:00.000Z",
           commandId: null,
           causationEventId: null,
-          correlationId: CorrelationId.makeUnsafe("cmd-terminal"),
+          correlationId: CorrelationId.make("cmd-terminal"),
           metadata: {},
           type: "thread.turn-diff-completed",
           payload: {
             threadId,
             turnId,
             checkpointTurnCount: 1,
-            checkpointRef: CheckpointRef.makeUnsafe("refs/checkpoint/1"),
+            checkpointRef: CheckpointRef.make("refs/checkpoint/1"),
             status: "ready",
             files: [],
             assistantMessageId: null,
@@ -137,13 +137,13 @@ terminalTestLayer("SchedulerReactor terminal handling", (it) => {
     Effect.gen(function* () {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
-      const automationId = AutomationId.makeUnsafe("auto-once");
-      const threadId = ThreadId.makeUnsafe("thread-once");
-      const runId = AutomationRunId.makeUnsafe("run-once");
+      const automationId = AutomationId.make("auto-once");
+      const threadId = ThreadId.make("thread-once");
+      const runId = AutomationRunId.make("run-once");
 
       yield* repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-once"),
+        projectId: ProjectId.make("project-once"),
         targetThreadId: threadId,
         title: "Once",
         prompt: "Run once",
@@ -159,8 +159,8 @@ terminalTestLayer("SchedulerReactor terminal handling", (it) => {
         runId,
         automationId,
         threadId,
-        messageId: MessageId.makeUnsafe("msg-once"),
-        commandId: CommandId.makeUnsafe("cmd-once"),
+        messageId: MessageId.make("msg-once"),
+        commandId: CommandId.make("cmd-once"),
         triggerKind: "scheduled",
         scheduledFor: "2026-06-16T10:00:00.000Z",
         startedAt: "2026-06-16T10:00:00.000Z",
@@ -172,7 +172,7 @@ terminalTestLayer("SchedulerReactor terminal handling", (it) => {
         run: runs[0]!,
         scheduleKind: "once",
         success: true,
-        providerTerminalEventId: EventId.makeUnsafe("event-once"),
+        providerTerminalEventId: EventId.make("event-once"),
       });
 
       const schedule = yield* repository.getById({ automationId });

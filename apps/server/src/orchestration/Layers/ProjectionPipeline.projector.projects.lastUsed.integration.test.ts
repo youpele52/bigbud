@@ -1,7 +1,7 @@
 import { CommandId, EventId, MessageId, ProjectId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { insertProjectionThreadParent } from "../../persistence/Layers/ProjectionThread.test.helpers.ts";
 import { OrchestrationEventStore } from "../../persistence/Services/OrchestrationEventStore.ts";
@@ -16,8 +16,8 @@ layer("project last-used projection", (it) => {
       const eventStore = yield* OrchestrationEventStore;
       const pipeline = yield* OrchestrationProjectionPipeline;
       const sql = yield* SqlClient.SqlClient;
-      const projectId = ProjectId.makeUnsafe("project-last-used");
-      const threadId = ThreadId.makeUnsafe("thread-last-used");
+      const projectId = ProjectId.make("project-last-used");
+      const threadId = ThreadId.make("thread-last-used");
       const createdAt = "2026-01-01T00:00:00.000Z";
       const usedAt = "2026-01-03T00:00:00.000Z";
 
@@ -25,11 +25,11 @@ layer("project last-used projection", (it) => {
 
       yield* eventStore.append({
         type: "project.created",
-        eventId: EventId.makeUnsafe("event-project-created"),
+        eventId: EventId.make("event-project-created"),
         aggregateKind: "project",
         aggregateId: projectId,
         occurredAt: createdAt,
-        commandId: CommandId.makeUnsafe("command-project-created"),
+        commandId: CommandId.make("command-project-created"),
         causationEventId: null,
         correlationId: null,
         metadata: {},
@@ -45,11 +45,11 @@ layer("project last-used projection", (it) => {
       });
       yield* eventStore.append({
         type: "thread.created",
-        eventId: EventId.makeUnsafe("event-thread-created"),
+        eventId: EventId.make("event-thread-created"),
         aggregateKind: "thread",
         aggregateId: threadId,
         occurredAt: createdAt,
-        commandId: CommandId.makeUnsafe("command-thread-created"),
+        commandId: CommandId.make("command-thread-created"),
         causationEventId: null,
         correlationId: null,
         metadata: {},
@@ -68,17 +68,17 @@ layer("project last-used projection", (it) => {
       });
       yield* eventStore.append({
         type: "thread.message-sent",
-        eventId: EventId.makeUnsafe("event-message-sent"),
+        eventId: EventId.make("event-message-sent"),
         aggregateKind: "thread",
         aggregateId: threadId,
         occurredAt: usedAt,
-        commandId: CommandId.makeUnsafe("command-message-sent"),
+        commandId: CommandId.make("command-message-sent"),
         causationEventId: null,
         correlationId: null,
         metadata: {},
         payload: {
           threadId,
-          messageId: MessageId.makeUnsafe("message-last-used"),
+          messageId: MessageId.make("message-last-used"),
           role: "user",
           text: "hello",
           turnId: null,
@@ -104,8 +104,8 @@ layer("project last-used projection", (it) => {
       const eventStore = yield* OrchestrationEventStore;
       const pipeline = yield* OrchestrationProjectionPipeline;
       const sql = yield* SqlClient.SqlClient;
-      const projectId = ProjectId.makeUnsafe("project-last-used-restart");
-      const threadId = ThreadId.makeUnsafe("thread-last-used-restart");
+      const projectId = ProjectId.make("project-last-used-restart");
+      const threadId = ThreadId.make("thread-last-used-restart");
       const createdAt = "2026-01-01T00:00:00.000Z";
       const usedAt = "2026-01-03T00:00:00.000Z";
 
@@ -113,11 +113,11 @@ layer("project last-used projection", (it) => {
 
       const projectCreated = yield* eventStore.append({
         type: "project.created",
-        eventId: EventId.makeUnsafe("event-project-created-restart"),
+        eventId: EventId.make("event-project-created-restart"),
         aggregateKind: "project",
         aggregateId: projectId,
         occurredAt: createdAt,
-        commandId: CommandId.makeUnsafe("command-project-created-restart"),
+        commandId: CommandId.make("command-project-created-restart"),
         causationEventId: null,
         correlationId: null,
         metadata: {},
@@ -134,11 +134,11 @@ layer("project last-used projection", (it) => {
       yield* pipeline.projectEvent(projectCreated);
       yield* eventStore.append({
         type: "thread.created",
-        eventId: EventId.makeUnsafe("event-thread-created-restart"),
+        eventId: EventId.make("event-thread-created-restart"),
         aggregateKind: "thread",
         aggregateId: threadId,
         occurredAt: createdAt,
-        commandId: CommandId.makeUnsafe("command-thread-created-restart"),
+        commandId: CommandId.make("command-thread-created-restart"),
         causationEventId: null,
         correlationId: null,
         metadata: {},
@@ -157,17 +157,17 @@ layer("project last-used projection", (it) => {
       });
       const messageSent = yield* eventStore.append({
         type: "thread.message-sent",
-        eventId: EventId.makeUnsafe("event-message-sent-restart"),
+        eventId: EventId.make("event-message-sent-restart"),
         aggregateKind: "thread",
         aggregateId: threadId,
         occurredAt: usedAt,
-        commandId: CommandId.makeUnsafe("command-message-sent-restart"),
+        commandId: CommandId.make("command-message-sent-restart"),
         causationEventId: null,
         correlationId: null,
         metadata: {},
         payload: {
           threadId,
-          messageId: MessageId.makeUnsafe("message-last-used-restart"),
+          messageId: MessageId.make("message-last-used-restart"),
           role: "user",
           text: "hello",
           turnId: null,

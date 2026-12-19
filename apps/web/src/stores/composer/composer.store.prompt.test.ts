@@ -5,7 +5,7 @@ import { useComposerDraftStore } from "./composer.store";
 import { resetComposerDraftStore } from "./composer.store.test.utils";
 
 describe("composer prompt actions", () => {
-  const threadId = ThreadId.makeUnsafe("thread-prompt");
+  const threadId = ThreadId.make("thread-prompt");
 
   beforeEach(() => {
     resetComposerDraftStore();

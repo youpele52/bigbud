@@ -9,7 +9,7 @@ import {
 } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
@@ -39,13 +39,13 @@ repositoryTestLayer("AutomationScheduleRepository", (it) => {
     Effect.gen(function* () {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
-      const automationId = AutomationId.makeUnsafe("auto-1");
-      const threadId = ThreadId.makeUnsafe("thread-1");
+      const automationId = AutomationId.make("auto-1");
+      const threadId = ThreadId.make("thread-1");
       yield* ensureTargetThread(threadId);
 
       yield* repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-1"),
+        projectId: ProjectId.make("project-1"),
         targetThreadId: threadId,
         title: "Daily summary",
         prompt: "Summarize yesterday's work",
@@ -69,12 +69,12 @@ repositoryTestLayer("AutomationScheduleRepository", (it) => {
     Effect.gen(function* () {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
-      const projectId = ProjectId.makeUnsafe("project-2");
-      const threadId = ThreadId.makeUnsafe("thread-2");
+      const projectId = ProjectId.make("project-2");
+      const threadId = ThreadId.make("thread-2");
       yield* ensureTargetThread(threadId);
 
       yield* repository.create({
-        automationId: AutomationId.makeUnsafe("auto-2a"),
+        automationId: AutomationId.make("auto-2a"),
         projectId,
         targetThreadId: threadId,
         title: "A",
@@ -88,7 +88,7 @@ repositoryTestLayer("AutomationScheduleRepository", (it) => {
       });
 
       yield* repository.create({
-        automationId: AutomationId.makeUnsafe("auto-2b"),
+        automationId: AutomationId.make("auto-2b"),
         projectId,
         targetThreadId: threadId,
         title: "B",
@@ -102,7 +102,7 @@ repositoryTestLayer("AutomationScheduleRepository", (it) => {
       });
 
       yield* repository.delete({
-        automationId: AutomationId.makeUnsafe("auto-2b"),
+        automationId: AutomationId.make("auto-2b"),
         deletedAt: "2026-06-16T00:00:00.000Z",
         updatedAt: "2026-06-16T00:00:00.000Z",
       });
@@ -117,13 +117,13 @@ repositoryTestLayer("AutomationScheduleRepository", (it) => {
     Effect.gen(function* () {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
-      const projectA = ProjectId.makeUnsafe("project-a");
-      const projectB = ProjectId.makeUnsafe("project-b");
-      const threadId = ThreadId.makeUnsafe("thread-all");
+      const projectA = ProjectId.make("project-a");
+      const projectB = ProjectId.make("project-b");
+      const threadId = ThreadId.make("thread-all");
       yield* ensureTargetThread(threadId);
 
       yield* repository.create({
-        automationId: AutomationId.makeUnsafe("auto-all-a"),
+        automationId: AutomationId.make("auto-all-a"),
         projectId: projectA,
         targetThreadId: threadId,
         title: "A",
@@ -137,7 +137,7 @@ repositoryTestLayer("AutomationScheduleRepository", (it) => {
       });
 
       yield* repository.create({
-        automationId: AutomationId.makeUnsafe("auto-all-b"),
+        automationId: AutomationId.make("auto-all-b"),
         projectId: projectB,
         targetThreadId: threadId,
         title: "B",
@@ -151,7 +151,7 @@ repositoryTestLayer("AutomationScheduleRepository", (it) => {
       });
 
       yield* repository.delete({
-        automationId: AutomationId.makeUnsafe("auto-all-b"),
+        automationId: AutomationId.make("auto-all-b"),
         deletedAt: "2026-06-16T00:00:00.000Z",
         updatedAt: "2026-06-16T00:00:00.000Z",
       });
@@ -167,7 +167,7 @@ repositoryTestLayer("AutomationScheduleRepository", (it) => {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("thread-null-project");
+      const threadId = ThreadId.make("thread-null-project");
       yield* insertProjectionThreadParent({
         sql,
         threadId,
@@ -195,7 +195,7 @@ repositoryTestLayer("AutomationScheduleRepository", (it) => {
           updated_at
         )
         VALUES (
-          ${AutomationId.makeUnsafe("auto-null-project")},
+          ${AutomationId.make("auto-null-project")},
           NULL,
           ${threadId},
           'Legacy automation',
@@ -226,13 +226,13 @@ repositoryTestLayer("AutomationScheduleRepository", (it) => {
     Effect.gen(function* () {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
-      const automationId = AutomationId.makeUnsafe("auto-3");
-      const threadId = ThreadId.makeUnsafe("thread-3");
+      const automationId = AutomationId.make("auto-3");
+      const threadId = ThreadId.make("thread-3");
       yield* ensureTargetThread(threadId);
 
       yield* repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-3"),
+        projectId: ProjectId.make("project-3"),
         targetThreadId: threadId,
         title: "Due",
         prompt: "Run now",
@@ -279,11 +279,11 @@ repositoryTestLayer("AutomationScheduleRepository", (it) => {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
 
-      yield* ensureTargetThread(ThreadId.makeUnsafe("thread-paused"));
+      yield* ensureTargetThread(ThreadId.make("thread-paused"));
       yield* repository.create({
-        automationId: AutomationId.makeUnsafe("auto-paused"),
-        projectId: ProjectId.makeUnsafe("project-paused"),
-        targetThreadId: ThreadId.makeUnsafe("thread-paused"),
+        automationId: AutomationId.make("auto-paused"),
+        projectId: ProjectId.make("project-paused"),
+        targetThreadId: ThreadId.make("thread-paused"),
         title: "Paused",
         prompt: "Run later",
         scheduleKind: "custom",
@@ -294,16 +294,16 @@ repositoryTestLayer("AutomationScheduleRepository", (it) => {
         nextRunAt: "2026-06-16T10:00:00.000Z",
       });
       yield* repository.pause({
-        automationId: AutomationId.makeUnsafe("auto-paused"),
+        automationId: AutomationId.make("auto-paused"),
         pausedAt: "2026-06-16T09:00:00.000Z",
         updatedAt: "2026-06-16T09:00:00.000Z",
       });
 
-      yield* ensureTargetThread(ThreadId.makeUnsafe("thread-deleted"));
+      yield* ensureTargetThread(ThreadId.make("thread-deleted"));
       yield* repository.create({
-        automationId: AutomationId.makeUnsafe("auto-deleted"),
-        projectId: ProjectId.makeUnsafe("project-deleted"),
-        targetThreadId: ThreadId.makeUnsafe("thread-deleted"),
+        automationId: AutomationId.make("auto-deleted"),
+        projectId: ProjectId.make("project-deleted"),
+        targetThreadId: ThreadId.make("thread-deleted"),
         title: "Deleted",
         prompt: "Never run",
         scheduleKind: "custom",
@@ -314,7 +314,7 @@ repositoryTestLayer("AutomationScheduleRepository", (it) => {
         nextRunAt: "2026-06-16T10:00:00.000Z",
       });
       yield* repository.delete({
-        automationId: AutomationId.makeUnsafe("auto-deleted"),
+        automationId: AutomationId.make("auto-deleted"),
         deletedAt: "2026-06-16T09:00:00.000Z",
         updatedAt: "2026-06-16T09:00:00.000Z",
       });
@@ -332,13 +332,13 @@ repositoryTestLayer("AutomationScheduleRepository", (it) => {
     Effect.gen(function* () {
       yield* clearAutomationTables;
       const repository = yield* AutomationScheduleRepository;
-      const automationId = AutomationId.makeUnsafe("auto-4");
-      const threadId = ThreadId.makeUnsafe("thread-4");
+      const automationId = AutomationId.make("auto-4");
+      const threadId = ThreadId.make("thread-4");
       yield* ensureTargetThread(threadId);
 
       yield* repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-4"),
+        projectId: ProjectId.make("project-4"),
         targetThreadId: threadId,
         title: "Run history",
         prompt: "Test",
@@ -351,18 +351,18 @@ repositoryTestLayer("AutomationScheduleRepository", (it) => {
       });
 
       yield* repository.recordRunStarted({
-        runId: AutomationRunId.makeUnsafe("run-1"),
+        runId: AutomationRunId.make("run-1"),
         automationId,
         threadId,
-        messageId: MessageId.makeUnsafe("msg-1"),
-        commandId: CommandId.makeUnsafe("cmd-1"),
+        messageId: MessageId.make("msg-1"),
+        commandId: CommandId.make("cmd-1"),
         triggerKind: "scheduled",
         scheduledFor: "2026-06-16T10:00:00.000Z",
         startedAt: "2026-06-16T10:00:00.000Z",
       });
 
       yield* repository.recordRunFinished({
-        runId: AutomationRunId.makeUnsafe("run-1"),
+        runId: AutomationRunId.make("run-1"),
         finishedAt: "2026-06-16T10:01:00.000Z",
       });
 

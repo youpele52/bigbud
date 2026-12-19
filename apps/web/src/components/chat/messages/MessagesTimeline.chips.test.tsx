@@ -68,7 +68,7 @@ describe("MessagesTimeline inline chips", () => {
             kind: "message",
             createdAt: "2026-03-17T19:12:28.000Z",
             message: {
-              id: MessageId.makeUnsafe("message-2"),
+              id: MessageId.make("message-2"),
               role: "user",
               text: [
                 "yoo what's @terminal-1:1-5 mean",
@@ -124,7 +124,7 @@ describe("MessagesTimeline inline chips", () => {
             kind: "message",
             createdAt: "2026-03-17T19:12:28.000Z",
             message: {
-              id: MessageId.makeUnsafe("message-agent-1"),
+              id: MessageId.make("message-agent-1"),
               role: "user",
               text: "summarise this @agent::systematic-debugging-assistant",
               createdAt: "2026-03-17T19:12:28.000Z",
@@ -173,7 +173,7 @@ describe("MessagesTimeline inline chips", () => {
             kind: "message",
             createdAt: "2026-03-17T19:12:28.000Z",
             message: {
-              id: MessageId.makeUnsafe("message-skill-1"),
+              id: MessageId.make("message-skill-1"),
               role: "user",
               text: "use @skill::review",
               createdAt: "2026-03-17T19:12:28.000Z",
@@ -221,7 +221,7 @@ describe("MessagesTimeline inline chips", () => {
             kind: "message",
             createdAt: "2026-03-17T19:12:28.000Z",
             message: {
-              id: MessageId.makeUnsafe("message-agent-source-1"),
+              id: MessageId.make("message-agent-source-1"),
               role: "user",
               text: [
                 "@agent::git-commit-and-push commit only the code you touched",
@@ -275,7 +275,7 @@ describe("MessagesTimeline inline chips", () => {
             kind: "message",
             createdAt: "2026-03-17T19:12:28.000Z",
             message: {
-              id: MessageId.makeUnsafe("message-agent-source-ambiguous-1"),
+              id: MessageId.make("message-agent-source-ambiguous-1"),
               role: "user",
               text: [
                 "@agent::review check this change",
@@ -332,7 +332,7 @@ describe("MessagesTimeline inline chips", () => {
             kind: "message",
             createdAt: "2026-03-17T19:12:28.000Z",
             message: {
-              id: MessageId.makeUnsafe("message-folder-1"),
+              id: MessageId.make("message-folder-1"),
               role: "user",
               text: "inspect @release",
               createdAt: "2026-03-17T19:12:28.000Z",

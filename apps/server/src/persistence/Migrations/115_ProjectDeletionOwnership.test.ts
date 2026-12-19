@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { runMigrations } from "../Migrations.ts";
 import * as NodeSqliteClient from "../NodeSqliteClient.ts";
@@ -54,7 +54,7 @@ it.layer(NodeSqliteClient.layerMemory())("115_ProjectDeletionOwnership", (it) =>
       ]) {
         yield* insertProjectionThreadParent({
           sql,
-          threadId: ThreadId.makeUnsafe(id!),
+          threadId: ThreadId.make(id!),
           projectId: project!,
         });
       }

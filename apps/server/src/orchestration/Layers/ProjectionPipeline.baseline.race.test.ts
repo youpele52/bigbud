@@ -3,7 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { Effect, Exit, Layer, ManagedRuntime, Option } from "effect";
 import { TestClock } from "effect/testing";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ComputerUse } from "../../computer-use/Services/ComputerUse.ts";
 import { OrchestrationCommandReceiptRepositoryLive } from "../../persistence/Layers/OrchestrationCommandReceipts.ts";
@@ -55,11 +55,11 @@ it("covers a project cascade when verify-only and compacting baseline requests o
     const pipeline = await run(Effect.service(OrchestrationProjectionPipeline));
     const sql = await run(Effect.service(SqlClient.SqlClient));
     const verifyOnly = pipeline.ensureVerifiedBaselineThroughWithoutCompaction!;
-    const projectId = ProjectId.makeUnsafe("race-project");
+    const projectId = ProjectId.make("race-project");
     await run(
       engine.dispatch({
         type: "project.create",
-        commandId: CommandId.makeUnsafe("race-project-create"),
+        commandId: CommandId.make("race-project-create"),
         projectId,
         title: "Race",
         workspaceRoot: "/tmp/bigbud-baseline-race",
@@ -71,8 +71,8 @@ it("covers a project cascade when verify-only and compacting baseline requests o
       run(
         engine.dispatch({
           type: "thread.create",
-          commandId: CommandId.makeUnsafe(`race-create-${id}`),
-          threadId: ThreadId.makeUnsafe(id),
+          commandId: CommandId.make(`race-create-${id}`),
+          threadId: ThreadId.make(id),
           projectId,
           title: id,
           modelSelection,
@@ -81,7 +81,7 @@ it("covers a project cascade when verify-only and compacting baseline requests o
           branch: null,
           worktreePath: null,
           ...(parent
-            ? { parentThread: { threadId: ThreadId.makeUnsafe(parent), projectId, title: parent } }
+            ? { parentThread: { threadId: ThreadId.make(parent), projectId, title: parent } }
             : {}),
           createdAt: at,
         }),
@@ -92,7 +92,7 @@ it("covers a project cascade when verify-only and compacting baseline requests o
     await run(
       engine.dispatch({
         type: "project.delete",
-        commandId: CommandId.makeUnsafe("race-project-delete"),
+        commandId: CommandId.make("race-project-delete"),
         projectId,
       }),
     );
@@ -100,9 +100,9 @@ it("covers a project cascade when verify-only and compacting baseline requests o
       run(
         engine.dispatch({
           type: "thread.delete.finalize",
-          commandId: CommandId.makeUnsafe(`race-finalize-${id}`),
-          threadId: ThreadId.makeUnsafe(id),
-          threadIds: threadIds.map((threadId) => ThreadId.makeUnsafe(threadId)),
+          commandId: CommandId.make(`race-finalize-${id}`),
+          threadId: ThreadId.make(id),
+          threadIds: threadIds.map((threadId) => ThreadId.make(threadId)),
           mode: "subtree",
           origin: "project-cascade",
           createdAt: at,
@@ -132,7 +132,7 @@ it("covers a project cascade when verify-only and compacting baseline requests o
     const project = await run(
       engine.dispatch({
         type: "project.delete.finalize",
-        commandId: CommandId.makeUnsafe("race-project-finalize"),
+        commandId: CommandId.make("race-project-finalize"),
         projectId,
         createdAt: at,
       }),

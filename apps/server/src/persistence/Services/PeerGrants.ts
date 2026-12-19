@@ -1,11 +1,11 @@
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type * as Effect from "effect/Effect";
 import type { PeerGrant } from "@bigbud/contracts/server/remotePeer.ts";
 
 import type { PersistenceDecodeError, PersistenceSqlError } from "../Errors.ts";
 
 /** The grant would exceed the worker's local permission ceiling. */
-export class PeerGrantExceedsCeiling extends Schema.TaggedErrorClass<PeerGrantExceedsCeiling>()(
+export class PeerGrantExceedsCeiling extends Schema.TaggedError<PeerGrantExceedsCeiling>()(
   "PeerGrantExceedsCeiling",
   { detail: Schema.String },
 ) {}
@@ -41,7 +41,7 @@ export interface PeerGrantRepositoryShape {
   readonly revoke: (grantId: string, revokedAt: string) => Find;
 }
 
-export class PeerGrantRepository extends ServiceMap.Service<
+export class PeerGrantRepository extends Context.Service<
   PeerGrantRepository,
   PeerGrantRepositoryShape
 >()("bigbud/persistence/PeerGrantRepository") {}

@@ -68,7 +68,7 @@ describe("MessagesTimeline branch button", () => {
             kind: "message",
             createdAt: "2026-03-17T19:12:28.000Z",
             message: {
-              id: MessageId.makeUnsafe("user-branch-1"),
+              id: MessageId.make("user-branch-1"),
               role: "user",
               text: "Branch from my message",
               createdAt: "2026-03-17T19:12:28.000Z",
@@ -115,7 +115,7 @@ describe("MessagesTimeline branch button", () => {
             kind: "message",
             createdAt: "2026-03-17T19:12:28.000Z",
             message: {
-              id: MessageId.makeUnsafe("assistant-branch-1"),
+              id: MessageId.make("assistant-branch-1"),
               role: "assistant",
               text: "Branch from my reply",
               createdAt: "2026-03-17T19:12:28.000Z",
@@ -163,7 +163,7 @@ describe("MessagesTimeline branch button", () => {
             kind: "message",
             createdAt: "2026-03-17T19:12:28.000Z",
             message: {
-              id: MessageId.makeUnsafe("no-branch-1"),
+              id: MessageId.make("no-branch-1"),
               role: "assistant",
               text: "No branch here",
               createdAt: "2026-03-17T19:12:28.000Z",

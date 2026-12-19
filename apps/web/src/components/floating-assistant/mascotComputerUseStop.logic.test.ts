@@ -12,7 +12,7 @@ import {
   startMascotComputerUseStopBridge,
 } from "./mascotComputerUseStop.logic";
 
-const THREAD = ThreadId.makeUnsafe("thread-mascot-stop");
+const THREAD = ThreadId.make("thread-mascot-stop");
 const active: ComputerUseActivitySnapshot = {
   active: true,
   turns: [

@@ -13,7 +13,7 @@ export const TerminalWslDistributions = Schema.Struct({
 });
 export type TerminalWslDistributions = typeof TerminalWslDistributions.Type;
 
-export class TerminalWslDiscoveryError extends Schema.TaggedErrorClass<TerminalWslDiscoveryError>()(
+export class TerminalWslDiscoveryError extends Schema.TaggedError<TerminalWslDiscoveryError>()(
   "TerminalWslDiscoveryError",
   { message: Schema.String },
 ) {}

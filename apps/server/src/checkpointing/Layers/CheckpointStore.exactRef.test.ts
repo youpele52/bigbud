@@ -11,7 +11,7 @@ describe("exact checkpoint ref qualification", () => {
   registerCheckpointReactorTestCleanup();
   it("does not qualify a missing exact ref using a compatibility alias", async () => {
     const h = await createHarness({ seedFilesystemCheckpoints: false });
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
     const current = checkpointRefForThreadTurn(threadId, 0);
     const legacy = legacyCheckpointRefForThreadTurn(threadId, 0);
     await Effect.runPromise(

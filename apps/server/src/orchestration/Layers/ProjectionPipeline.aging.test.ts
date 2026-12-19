@@ -2,7 +2,7 @@ import { CommandId, EventId, ProjectId, ThreadId } from "@bigbud/contracts/core/
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { OrchestrationEventStore } from "../../persistence/Services/OrchestrationEventStore.ts";
 import { ProjectionBaselineRepository } from "../../persistence/Services/ProjectionBaselines.ts";
 import { OrchestrationProjectionPipeline } from "../Services/ProjectionPipeline.ts";
@@ -19,8 +19,8 @@ import { insertProjectionThreadParent } from "../../persistence/Layers/Projectio
 const layer = it.layer(Layer.fresh(makeProjectionPipelinePrefixedTestLayer("bigbud-aging-test-")));
 const OLD = "2026-10-01T00:00:00.000Z";
 const RECENT = "2026-11-05T00:00:00.000Z";
-const projectId = ProjectId.makeUnsafe("aging-project");
-const threadId = ThreadId.makeUnsafe("aging-thread");
+const projectId = ProjectId.make("aging-project");
+const threadId = ThreadId.make("aging-thread");
 
 layer("source-aware aging replay", (it) => {
   it.effect(
@@ -37,11 +37,11 @@ layer("source-aware aging replay", (it) => {
           aggregateId: ProjectId | ThreadId,
           at = OLD,
         ) => ({
-          eventId: EventId.makeUnsafe(id),
+          eventId: EventId.make(id),
           aggregateKind: kind,
           aggregateId,
           occurredAt: at,
-          commandId: CommandId.makeUnsafe(id),
+          commandId: CommandId.make(id),
           causationEventId: null,
           correlationId: null,
           metadata: {},
@@ -181,7 +181,7 @@ layer("source-aware aging replay", (it) => {
     Effect.gen(function* () {
       const baselines = yield* ProjectionBaselineRepository;
       const sql = yield* SqlClient.SqlClient;
-      const legacyId = ThreadId.makeUnsafe("legacy-aging-thread");
+      const legacyId = ThreadId.make("legacy-aging-thread");
       yield* insertProjectionThreadParent({ sql, threadId: legacyId, createdAt: OLD });
       yield* makeSetThreadOrganization(sql)({
         threadId: legacyId,

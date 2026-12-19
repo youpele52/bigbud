@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import {
   BASELINE_PAYLOAD_PAGE_ROWS,

@@ -18,11 +18,11 @@ const helpers = {
 
 const stateEvent = (state: "reset" | "idle"): ProviderRuntimeEvent => ({
   type: "thread.state.changed",
-  eventId: EventId.makeUnsafe(`event-${state}`),
+  eventId: EventId.make(`event-${state}`),
   provider: "claudeAgent",
   createdAt: "2026-10-16T00:00:00.000Z",
-  threadId: ThreadId.makeUnsafe("thread-1"),
-  turnId: TurnId.makeUnsafe("turn-1"),
+  threadId: ThreadId.make("thread-1"),
+  turnId: TurnId.make("turn-1"),
   payload: { state, detail: { trigger: "clear", newConversationId: "conv-2" } },
 });
 
@@ -45,10 +45,10 @@ describe("runtime warning severity", () => {
   it("uses the red error tone only for error-severity warnings", () => {
     const warning = (severity?: "error"): ProviderRuntimeEvent => ({
       type: "runtime.warning",
-      eventId: EventId.makeUnsafe(`warning-${severity ?? "default"}`),
+      eventId: EventId.make(`warning-${severity ?? "default"}`),
       provider: "claudeAgent",
       createdAt: "2026-10-16T00:00:00.000Z",
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      threadId: ThreadId.make("thread-1"),
       payload: { message: "Claude usage limit reached.", ...(severity ? { severity } : {}) },
     });
     expect(runtimeEventToActivitiesFromHelpers(warning("error"), helpers)[0]?.tone).toBe("error");

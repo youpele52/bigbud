@@ -1,7 +1,7 @@
 import type { ServerConfig, ServerConfigStreamEvent } from "@bigbud/contracts/server/server";
 import type { ServerLifecycleWelcomePayload } from "@bigbud/contracts/server/server.lifecycle.ts";
 import type { ServerStalledPayload } from "@bigbud/contracts/server/connectionDiagnostics.ts";
-import { RpcClientError } from "effect/unstable/rpc/RpcClientError";
+import { RpcClientError } from "effect/rpc/RpcClientError";
 import { Cause, Duration, Schema } from "effect";
 
 import type { WsRpcClient } from "./wsRpcClient.types";

@@ -76,11 +76,11 @@ it("forwards ABI 6 model and effort over native tools and HTTP through queued re
       ) =>
         dispatch({
           type: "thread.activity.append",
-          commandId: CommandId.makeUnsafe(`fixture:${kind}`),
+          commandId: CommandId.make(`fixture:${kind}`),
           threadId,
           createdAt,
           activity: {
-            id: EventId.makeUnsafe(`fixture:${kind}`),
+            id: EventId.make(`fixture:${kind}`),
             kind,
             tone: "info",
             summary: kind,

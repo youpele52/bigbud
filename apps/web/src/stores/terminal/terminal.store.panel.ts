@@ -138,7 +138,7 @@ export function applyTerminalEventToState(
     !recordTerminalLaunch(event.snapshot)
   )
     return state;
-  const threadId = ThreadId.makeUnsafe(event.threadId);
+  const threadId = ThreadId.make(event.threadId);
   let nextTerminalStateByThreadId = state.terminalStateByThreadId;
   let nextPanelTerminalStateByThreadId = state.panelTerminalStateByThreadId;
   const identity = applyTerminalAgentEvent(state, event);

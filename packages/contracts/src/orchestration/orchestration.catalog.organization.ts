@@ -29,10 +29,10 @@ export const GetOrganizationThreadSummariesResult = Schema.Struct({
 });
 export type GetOrganizationThreadSummariesResult = typeof GetOrganizationThreadSummariesResult.Type;
 
-export class OrchestrationGetOrganizationThreadSummariesError extends Schema.TaggedErrorClass<OrchestrationGetOrganizationThreadSummariesError>()(
+export class OrchestrationGetOrganizationThreadSummariesError extends Schema.TaggedError<OrchestrationGetOrganizationThreadSummariesError>()(
   "OrchestrationGetOrganizationThreadSummariesError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}

@@ -33,7 +33,7 @@ it("copies every message of a thread with more than 200 messages, in order", asy
   const done = await h.waitForCopy("branch-large");
 
   assert.deepEqual(done, {
-    branchThreadId: ThreadId.makeUnsafe("branch-large"),
+    branchThreadId: ThreadId.make("branch-large"),
     state: "completed",
     copiedMessages: 230,
     totalMessages: 230,
@@ -70,7 +70,7 @@ it("branches from a middle message with a message over 256 KB copied in full", a
           : { index },
     ),
     // Same timestamp as message 5: the tie keeps its order in the branch.
-    { index: 50, id: MessageId.makeUnsafe("source-00005-b"), createdAt: at(6) },
+    { index: 50, id: MessageId.make("source-00005-b"), createdAt: at(6) },
   ]);
   const copy = await h.copyOf();
 
@@ -124,9 +124,9 @@ it("resumes an interrupted copy without duplicating messages", async () => {
     `,
   );
   await h.sql((db) => db`DELETE FROM orchestration_command_receipts`);
-  await h.run(copy.runJob(ThreadId.makeUnsafe("branch-resume")));
+  await h.run(copy.runJob(ThreadId.make("branch-resume")));
 
-  const status = await h.run(copy.status(ThreadId.makeUnsafe("branch-resume")));
+  const status = await h.run(copy.status(ThreadId.make("branch-resume")));
   assert.equal(status?.state, "completed", status?.error ?? "");
   const copied = await h.branchMessages("branch-resume");
   assert.equal(copied.length, 60);
@@ -144,14 +144,14 @@ it("keeps a completed branch when its source is deleted", async () => {
   await h.run(
     engine.dispatch({
       type: "thread.delete",
-      commandId: CommandId.makeUnsafe("delete-source"),
+      commandId: CommandId.make("delete-source"),
       threadId: SOURCE,
     }),
   );
   await h.run(
     engine.dispatch({
       type: "thread.delete.finalize",
-      commandId: CommandId.makeUnsafe("finalize-source"),
+      commandId: CommandId.make("finalize-source"),
       threadId: SOURCE,
       mode: "single",
       createdAt: at(200_000),
@@ -191,9 +191,9 @@ it("fails visibly when the source is deleted before the copy finishes", async ()
   await h.sql(
     (db) => db`UPDATE projection_threads SET deleting_at = ${at(1)} WHERE thread_id = ${SOURCE}`,
   );
-  await h.run(copy.runJob(ThreadId.makeUnsafe("branch-orphaned")));
+  await h.run(copy.runJob(ThreadId.make("branch-orphaned")));
 
-  const status = await h.run(copy.status(ThreadId.makeUnsafe("branch-orphaned")));
+  const status = await h.run(copy.status(ThreadId.make("branch-orphaned")));
   assert.equal(status?.state, "failed");
   assert.match(status?.error ?? "", /deleted before the copy finished/);
   const titles = await h.sql(
@@ -217,7 +217,7 @@ it("rejects a branch point that is still streaming or unknown", async () => {
     );
   assert.match(streaming ?? "", /Wait for the message to finish/);
   const unknown = await h
-    .run(copy.start(h.branchInput("branch-unknown", MessageId.makeUnsafe("missing"))))
+    .run(copy.start(h.branchInput("branch-unknown", MessageId.make("missing"))))
     .then(
       () => null,
       (error: { readonly message: string }) => error.message,

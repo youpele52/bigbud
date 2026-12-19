@@ -15,7 +15,7 @@ export function dismissUnconfirmedTerminalPane(threadId: string, terminalId: str
   if (generation && operation.expectedGeneration && generation !== operation.expectedGeneration)
     return;
   useTerminalStateStore.setState((state) =>
-    dismissTerminalPaneInState(state, ThreadId.makeUnsafe(threadId), terminalId),
+    dismissTerminalPaneInState(state, ThreadId.make(threadId), terminalId),
   );
   finishTerminalLifecycle(threadId, terminalId, operation);
 }

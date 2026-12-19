@@ -20,8 +20,8 @@ function citation(
     intent: "context",
     createdAt: "2026-10-29T22:00:00.000Z",
     source: {
-      threadId: ThreadId.makeUnsafe("thread-source"),
-      messageId: MessageId.makeUnsafe("message-" + role),
+      threadId: ThreadId.make("thread-source"),
+      messageId: MessageId.make("message-" + role),
       role,
     },
     selection: { text, startOffset: 4, endOffset: 4 + text.length },
@@ -36,8 +36,8 @@ describe("chat citations in annotation prompts", () => {
         ...citation("Dark — Dark"),
         source: {
           kind: "question",
-          threadId: ThreadId.makeUnsafe("thread-source"),
-          requestId: ApprovalRequestId.makeUnsafe("theme-request"),
+          threadId: ThreadId.make("thread-source"),
+          requestId: ApprovalRequestId.make("theme-request"),
           questionId: "theme",
           region,
         },

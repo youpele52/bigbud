@@ -15,8 +15,8 @@ import {
 } from "../../git/Layers/InternalTextGeneration.success.ts";
 import type { OrchestrationEngineShape } from "../Services/OrchestrationEngine.ts";
 
-const threadId = ThreadId.makeUnsafe("fixture");
-const turnId = TurnId.makeUnsafe("turn-1");
+const threadId = ThreadId.make("fixture");
+const turnId = TurnId.make("turn-1");
 const thread = {
   id: threadId,
   modelSelection: {
@@ -36,7 +36,7 @@ const session = {
 const event = (type: "turn.started" | "turn.completed", state = "completed") =>
   ({
     type,
-    eventId: EventId.makeUnsafe(`${type}:${state}`),
+    eventId: EventId.make(`${type}:${state}`),
     provider: "codex",
     threadId,
     turnId,
@@ -99,7 +99,7 @@ describe("successful internal generation model evidence", () => {
     await Effect.runPromise(
       record(event("turn.completed"), thread, {
         ...session,
-        activeTurnId: TurnId.makeUnsafe("next-turn"),
+        activeTurnId: TurnId.make("next-turn"),
         model: "next-model",
       }),
     );
@@ -121,7 +121,7 @@ describe("successful internal generation model evidence", () => {
         completed,
         {
           ...thread,
-          latestTurn: { turnId: TurnId.makeUnsafe("next-turn") },
+          latestTurn: { turnId: TurnId.make("next-turn") },
         } as OrchestrationThread,
         session,
       ),

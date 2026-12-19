@@ -16,7 +16,7 @@ describe("provider conversation reset in the work log", () => {
           tone: "info",
         }),
       ],
-      TurnId.makeUnsafe("turn-1"),
+      TurnId.make("turn-1"),
     );
     expect(entries).toHaveLength(1);
     expect(entries[0]?.label).toBe("Provider conversation cleared");

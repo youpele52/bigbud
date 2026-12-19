@@ -6,9 +6,9 @@ import {
   resolveProjectDraftOwnership,
 } from "./useHandleNewThread.ownership";
 
-const projectId = ProjectId.makeUnsafe("project-1");
-const threadId = ThreadId.makeUnsafe("thread-poisoned");
-const nextThreadId = ThreadId.makeUnsafe("thread-fresh");
+const projectId = ProjectId.make("project-1");
+const threadId = ThreadId.make("thread-poisoned");
+const nextThreadId = ThreadId.make("thread-fresh");
 const draft = {
   threadId,
   projectId,

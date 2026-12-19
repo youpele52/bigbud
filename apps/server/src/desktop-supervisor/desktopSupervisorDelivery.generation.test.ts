@@ -221,7 +221,7 @@ describe("DesktopSupervisorDeliveryCoordinator generation routing", () => {
     expect(replacementBatch.consumerGeneration).toBe(2);
     await expect(first.take()).resolves.toBeNull();
     await expect(
-      first.offer({ ...event, sequence: 2, eventId: EventId.makeUnsafe("event-2") }),
+      first.offer({ ...event, sequence: 2, eventId: EventId.make("event-2") }),
     ).resolves.toBe(false);
     await vi.waitFor(() => expect(rust.attach).toHaveBeenCalledTimes(2));
     expect(attachedGeneration).toBe(2);
@@ -243,7 +243,7 @@ describe("DesktopSupervisorDeliveryCoordinator generation routing", () => {
     const nextEvent = {
       ...event,
       sequence: 2,
-      eventId: EventId.makeUnsafe("event-2"),
+      eventId: EventId.make("event-2"),
     };
     await expect(first.offer(nextEvent)).resolves.toBe(false);
     await expect(replacement.offer(nextEvent)).resolves.toBe(true);

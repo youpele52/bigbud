@@ -127,11 +127,11 @@ it.skipIf(!binary || !version)(
         subProviderID: model.providerID,
         model: model.id,
       } as const;
-      const threadId = ThreadId.makeUnsafe("shared-app-qualified");
+      const threadId = ThreadId.make("shared-app-qualified");
       const turn = {
         threadId,
         modelSelection: selection,
-        requestMessageId: MessageId.makeUnsafe("shared-app-qualified-request"),
+        requestMessageId: MessageId.make("shared-app-qualified-request"),
         input: "delegated_thread_provenance: synthetic application qualification",
         attachments: [attachment],
       };

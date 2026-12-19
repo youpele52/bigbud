@@ -12,7 +12,7 @@ import {
 const serverNow = Date.parse("2026-11-05T12:00:10.000Z");
 const move = (sequence: number, state: ThreadOrganizationState = "later", at = serverNow) => ({
   ...makeEvent("thread.organization-updated", {
-    threadId: ThreadId.makeUnsafe(`thread-${sequence}`),
+    threadId: ThreadId.make(`thread-${sequence}`),
     reason: "idle",
     source: "automatic",
     organization: { state, revision: 2, changedAt: null, snooze: null },

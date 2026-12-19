@@ -5,8 +5,8 @@ import { useStore } from "../stores/main";
 import { useUiStateStore } from "../stores/ui/ui.store";
 import { loadAllProjectCatalog, loadMoreProjectCatalog } from "./-__root.bounded-bootstrap";
 
-const project1 = ProjectId.makeUnsafe("project-1");
-const project2 = ProjectId.makeUnsafe("project-2");
+const project1 = ProjectId.make("project-1");
+const project2 = ProjectId.make("project-2");
 const cursor1 = { lastUsedAt: "2026-08-10T00:00:00.000Z", projectId: project1 };
 const cursor2 = { lastUsedAt: "2026-08-09T00:00:00.000Z", projectId: project2 };
 

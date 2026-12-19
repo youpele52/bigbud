@@ -33,7 +33,7 @@ export function makeLogNativeSdkMessage(nativeEventLogger: EventNdjsonLogger | u
             ? { providerThreadId: message.session_id }
             : {}),
           ...(context.turnState ? { turnId: asCanonicalTurnId(context.turnState.turnId) } : {}),
-          ...(itemId ? { itemId: ProviderItemId.makeUnsafe(itemId) } : {}),
+          ...(itemId ? { itemId: ProviderItemId.make(itemId) } : {}),
           payload: claudeSdkDiagnostic(message),
         },
       },

@@ -144,8 +144,8 @@ it("opens only absolute http and https links from rendered visuals", () => {
 
 it("retains historical renders despite latest-turn filtering and separates them from work accordions", () => {
   const activity = {
-    id: EventId.makeUnsafe("render-1"),
-    turnId: TurnId.makeUnsafe("old"),
+    id: EventId.make("render-1"),
+    turnId: TurnId.make("old"),
     kind: HTML_RENDER_ACTIVITY_KIND,
     tone: "info" as const,
     summary: content.title,
@@ -153,7 +153,7 @@ it("retains historical renders despite latest-turn filtering and separates them 
     createdAt: "2026-11-04T10:00:00.000Z",
   };
   expect(retainUserInputHistoryActivities([activity], 0)).toEqual([activity]);
-  const entries = deriveVisibleWorkLogEntries([activity], TurnId.makeUnsafe("new"));
+  const entries = deriveVisibleWorkLogEntries([activity], TurnId.make("new"));
   expect(entries).toHaveLength(1);
   const rows = deriveMessagesTimelineRows({
     timelineEntries: deriveTimelineEntries([], [], entries),

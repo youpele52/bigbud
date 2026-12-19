@@ -53,10 +53,10 @@ function getServerConfig() {
 function makeTurnStartCommand(attachments: UploadChatAttachment[]): ClientOrchestrationCommand {
   return {
     type: "thread.turn.start",
-    commandId: CommandId.makeUnsafe("cmd-turn"),
-    threadId: ThreadId.makeUnsafe("thread-1"),
+    commandId: CommandId.make("cmd-turn"),
+    threadId: ThreadId.make("thread-1"),
     message: {
-      messageId: MessageId.makeUnsafe("msg-1"),
+      messageId: MessageId.make("msg-1"),
       role: "user",
       text: "hello",
       attachments,
@@ -70,10 +70,10 @@ function makeTurnStartCommand(attachments: UploadChatAttachment[]): ClientOrches
 function makeMessageSubmitCommand(attachments: UploadChatAttachment[]): ClientOrchestrationCommand {
   return {
     type: "thread.message.submit",
-    commandId: CommandId.makeUnsafe("cmd-message-submit"),
-    threadId: ThreadId.makeUnsafe("thread-1"),
+    commandId: CommandId.make("cmd-message-submit"),
+    threadId: ThreadId.make("thread-1"),
     message: {
-      messageId: MessageId.makeUnsafe("msg-submit"),
+      messageId: MessageId.make("msg-submit"),
       text: "follow up",
       attachments,
     },
@@ -101,7 +101,7 @@ describe("normalizeDispatchCommand", () => {
   it("preserves the payload digest of legacy submissions without attachments", async () => {
     const command = {
       ...makeMessageSubmitCommand([]),
-      message: { messageId: MessageId.makeUnsafe("legacy"), text: "continue" },
+      message: { messageId: MessageId.make("legacy"), text: "continue" },
     } as Extract<ClientOrchestrationCommand, { type: "thread.message.submit" }>;
     expect(calculateCommandPayloadDigest(await runNormalize(command))).toEqual(
       calculateCommandPayloadDigest(command),
@@ -111,8 +111,8 @@ describe("normalizeDispatchCommand", () => {
   it("normalizes local project workspace roots through WorkspacePaths", async () => {
     const normalized = await runNormalize({
       type: "project.create",
-      commandId: CommandId.makeUnsafe("cmd-project-create-local"),
-      projectId: ProjectId.makeUnsafe("project-local"),
+      commandId: CommandId.make("cmd-project-create-local"),
+      projectId: ProjectId.make("project-local"),
       title: "Local Project",
       workspaceRoot: "~",
       defaultModelSelection: null,
@@ -157,8 +157,8 @@ describe("normalizeDispatchCommand", () => {
   it("preserves remote project workspace roots without local filesystem normalization", async () => {
     const normalized = await runNormalize({
       type: "project.create",
-      commandId: CommandId.makeUnsafe("cmd-project-create-remote"),
-      projectId: ProjectId.makeUnsafe("project-remote"),
+      commandId: CommandId.make("cmd-project-create-remote"),
+      projectId: ProjectId.make("project-remote"),
       title: "Remote Project",
       executionTargetId: "ssh:devbox",
       workspaceRoot: "~/workspace/bigbud  ",
@@ -181,8 +181,8 @@ describe("normalizeDispatchCommand", () => {
     ] as const) {
       const normalized = await runNormalize({
         type: "project.create",
-        commandId: CommandId.makeUnsafe(`cmd-project-create-${expected}`),
-        projectId: ProjectId.makeUnsafe("project-remote-slash"),
+        commandId: CommandId.make(`cmd-project-create-${expected}`),
+        projectId: ProjectId.make("project-remote-slash"),
         title: "Remote Project",
         executionTargetId: "ssh:devbox",
         workspaceRoot,
@@ -196,8 +196,8 @@ describe("normalizeDispatchCommand", () => {
   it("preserves explicit remote workspace updates", async () => {
     const normalized = await runNormalize({
       type: "project.meta.update",
-      commandId: CommandId.makeUnsafe("cmd-project-update-remote"),
-      projectId: ProjectId.makeUnsafe("project-remote"),
+      commandId: CommandId.make("cmd-project-update-remote"),
+      projectId: ProjectId.make("project-remote"),
       executionTargetId: "ssh:devbox",
       workspaceRoot: "~/workspace/renamed  ",
     });
@@ -212,8 +212,8 @@ describe("normalizeDispatchCommand", () => {
   it("preserves remote workspace roots while reconfiguring a project", async () => {
     const normalized = await runNormalize({
       type: "project.reconfigure",
-      commandId: CommandId.makeUnsafe("cmd-project-reconfigure-remote"),
-      projectId: ProjectId.makeUnsafe("project-remote"),
+      commandId: CommandId.make("cmd-project-reconfigure-remote"),
+      projectId: ProjectId.make("project-remote"),
       title: "Remote Project",
       providerRuntimeExecutionTargetId: "ssh:devbox",
       workspaceExecutionTargetId: "ssh:devbox",

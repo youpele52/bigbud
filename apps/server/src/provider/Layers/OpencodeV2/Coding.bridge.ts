@@ -231,7 +231,7 @@ export class V2CodingBridge {
         : path.join(owner.files.root, relative);
       const event: ProviderRuntimeEvent = {
         ...runtimeEventBase(owner.session, id),
-        requestId: RuntimeRequestId.makeUnsafe(id),
+        requestId: RuntimeRequestId.make(id),
         type: "request.opened",
         payload: {
           requestType: execution
@@ -318,7 +318,7 @@ export class V2CodingBridge {
     if (pending.event.type !== "request.opened") throw new Error("V2 coding request type invalid.");
     await runtime.emit(session, {
       ...runtimeEventBase(session, `${id}:resolved`),
-      requestId: RuntimeRequestId.makeUnsafe(id),
+      requestId: RuntimeRequestId.make(id),
       type: "request.resolved",
       payload: { requestType: pending.event.payload.requestType, decision },
     });

@@ -1,5 +1,5 @@
-import { Effect, Layer, Redacted, ServiceMap, Stream } from "effect";
-import { HttpRouter } from "effect/unstable/http";
+import { Effect, Layer, Redacted, Context, Stream } from "effect";
+import { HttpRouter } from "effect/http";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -77,11 +77,11 @@ async function makeApp(mode: "client" | "mobile") {
     Layer.succeed(ProjectionProjectRepository, projects as never),
     Layer.succeed(RemoteAgentTransferProxy, proxy as never),
   );
-  const requestContext = ServiceMap.make(TransferManager, manager as never).pipe(
-    ServiceMap.add(WorkspaceRuntime, runtime as never),
-    ServiceMap.add(ProjectionProjectRepository, projects as never),
-    ServiceMap.add(RemoteAgentTransferProxy, proxy as never),
-    ServiceMap.add(ServerConfig, config as never),
+  const requestContext = Context.make(TransferManager, manager as never).pipe(
+    Context.add(WorkspaceRuntime, runtime as never),
+    Context.add(ProjectionProjectRepository, projects as never),
+    Context.add(RemoteAgentTransferProxy, proxy as never),
+    Context.add(ServerConfig, config as never),
   );
   const authorization =
     mode === "client" ? remoteClientAuthorizationLive : remoteMobileAuthorizationLive;

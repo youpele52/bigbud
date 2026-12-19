@@ -121,7 +121,7 @@ export function makeTaskSystemHandler(deps: {
           ...base,
           type: "task.started",
           payload: {
-            taskId: RuntimeTaskId.makeUnsafe(task.taskId),
+            taskId: RuntimeTaskId.make(task.taskId),
             description: task.description,
             ...(task.taskType ? { taskType: task.taskType } : {}),
           },
@@ -144,7 +144,7 @@ export function makeTaskSystemHandler(deps: {
           ...base,
           type: "task.progress",
           payload: {
-            taskId: RuntimeTaskId.makeUnsafe(task.taskId),
+            taskId: RuntimeTaskId.make(task.taskId),
             description: task.description,
             ...(task.summary ? { summary: task.summary } : {}),
             ...(task.usage ? { usage: task.usage } : {}),
@@ -174,7 +174,7 @@ export function makeTaskSystemHandler(deps: {
           ...base,
           type: "task.completed",
           payload: {
-            taskId: RuntimeTaskId.makeUnsafe(task.taskId),
+            taskId: RuntimeTaskId.make(task.taskId),
             status: task.status,
             summary: task.summary,
             ...(task.usage ? { usage: task.usage } : {}),

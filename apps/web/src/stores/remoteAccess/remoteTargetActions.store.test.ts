@@ -57,7 +57,7 @@ import { isReconnectPending, useRemoteTargetActionsStore } from "./remoteTargetA
 const SSH = "ssh:host=ice-2-kg&user=root&auth=password";
 const project = (id: string, target: string) =>
   ({
-    id: ProjectId.makeUnsafe(id),
+    id: ProjectId.make(id),
     name: id,
     cwd: "/srv/app",
     workspaceExecutionTargetId: target,

@@ -20,7 +20,7 @@ vi.mock("../../rpc/nativeApi", () => ({
   readNativeApi: () => ({ terminal: { shellProfiles: mocks.shellProfiles } }),
 }));
 vi.mock("../ui/toast.manager", () => ({ toastManager: { add: vi.fn() } }));
-const threadId = ThreadId.makeUnsafe("profile-browser");
+const threadId = ThreadId.make("profile-browser");
 const host = { kind: "ssh", hostId: "ssh:browser" } as const;
 const snapshot: TerminalSessionSnapshot = {
   threadId,

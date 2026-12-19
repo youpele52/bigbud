@@ -14,7 +14,7 @@ import { FakeClaudeQuery } from "./Adapter.test.helpers.query.ts";
 export const makeApprovalTestHarness = Effect.fn("makeApprovalTestHarness")(function* (
   publish?: (event: UnstampedProviderRuntimeEvent) => Effect.Effect<void>,
 ) {
-  const services = yield* Effect.services();
+  const services = yield* Effect.context();
   const context: ClaudeSessionContext = {
     session: {
       threadId: THREAD_ID,
@@ -74,7 +74,7 @@ export const makeApprovalTestHarness = Effect.fn("makeApprovalTestHarness")(func
   const handlers = makeApprovalHandlers({
     makeEventStamp: () =>
       Effect.sync(() => ({
-        eventId: EventId.makeUnsafe(`event-${stamp++}`),
+        eventId: EventId.make(`event-${stamp++}`),
         createdAt: "2026-10-08T00:00:00Z",
       })),
     offerRuntimeEvent: (_context, event) =>

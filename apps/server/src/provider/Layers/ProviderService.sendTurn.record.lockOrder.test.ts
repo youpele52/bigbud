@@ -40,7 +40,7 @@ const layer = Layer.mergeAll(
 ).pipe(Layer.provideMerge(SqlitePersistenceMemory));
 
 const at = "2026-11-19T08:00:00.000Z";
-const messageId = MessageId.makeUnsafe("lock-order-message");
+const messageId = MessageId.make("lock-order-message");
 
 it.layer(layer)("recordAcceptedSendTurn lock order", (it) => {
   it.effect(
@@ -50,8 +50,8 @@ it.layer(layer)("recordAcceptedSendTurn lock order", (it) => {
         const directory = yield* ProviderSessionDirectory;
         const intents = yield* ThreadRecoveryIntentRepository;
         const attempts = yield* ProviderDispatchAttemptRepository;
-        const sendingThread = ThreadId.makeUnsafe("lock-order-sending");
-        const startingThread = ThreadId.makeUnsafe("lock-order-starting");
+        const sendingThread = ThreadId.make("lock-order-sending");
+        const startingThread = ThreadId.make("lock-order-starting");
         yield* intents.recordAccepted({
           threadId: sendingThread,
           messageId,
@@ -86,7 +86,7 @@ it.layer(layer)("recordAcceptedSendTurn lock order", (it) => {
           directory,
           liveness: Option.none(),
           threadId: sendingThread,
-          turnId: TurnId.makeUnsafe("lock-order-turn"),
+          turnId: TurnId.make("lock-order-turn"),
           sessionEpoch: 1,
           acknowledge: (writes) =>
             attempts.acknowledgeWith(
@@ -94,7 +94,7 @@ it.layer(layer)("recordAcceptedSendTurn lock order", (it) => {
                 attemptId: attempt.attemptId,
                 threadId: sendingThread,
                 messageId,
-                turnId: TurnId.makeUnsafe("lock-order-turn"),
+                turnId: TurnId.make("lock-order-turn"),
                 provider: "codex",
                 at,
               },

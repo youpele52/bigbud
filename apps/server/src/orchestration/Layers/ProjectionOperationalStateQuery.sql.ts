@@ -3,8 +3,8 @@ import {
   DELEGATION_MODEL_CHOICE_RESOLVED_ACTIVITY_KIND,
 } from "@bigbud/contracts/orchestration/orchestration.delegationModelChoice";
 import { Schema } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import type * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 
 import {
   ProjectionLatestTurnDbRowSchema,

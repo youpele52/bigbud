@@ -1,7 +1,7 @@
 import { Effect, FileSystem, Option, Layer } from "effect";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { GitCommandError } from "@bigbud/contracts";
 import { ServerThreadRetentionError } from "@bigbud/contracts/server/threadRetention.ts";
 

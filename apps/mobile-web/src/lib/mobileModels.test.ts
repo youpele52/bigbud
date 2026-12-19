@@ -135,7 +135,7 @@ describe("mobileModels", () => {
   });
 
   it("prefers the thread worktree over the project workspace root", () => {
-    const projectId = ProjectId.makeUnsafe("project-1");
+    const projectId = ProjectId.make("project-1");
     const thread = {
       id: "thread-1",
       projectId,
@@ -156,7 +156,7 @@ describe("mobileModels", () => {
   });
 
   it("returns only built-in chat threads for the chats screen", () => {
-    const projectId = ProjectId.makeUnsafe("project-1");
+    const projectId = ProjectId.make("project-1");
     const snapshot = {
       snapshotSequence: 1,
       updatedAt: "2026-06-24T12:00:00.000Z",

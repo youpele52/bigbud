@@ -82,7 +82,7 @@ export const decideForkPendingCarry = Effect.fn("decideForkPendingCarry")(functi
       commandId: command.commandId,
       threadId: fork.id,
       message: {
-        messageId: MessageId.makeUnsafe(forkEntityId("message", fork.id, pending.id)),
+        messageId: MessageId.make(forkEntityId("message", fork.id, pending.id)),
         role: "user",
         text: pending.text,
         attachments: pending.attachments ?? [],
@@ -104,7 +104,7 @@ export const decideForkPendingCarry = Effect.fn("decideForkPendingCarry")(functi
     payload: {
       threadId: source.id,
       activity: {
-        id: EventId.makeUnsafe(
+        id: EventId.make(
           forkEntityId("activity", fork.id, `${THREAD_FORKED_ACTIVITY_KIND}:${pending.id}`),
         ),
         tone: "info",

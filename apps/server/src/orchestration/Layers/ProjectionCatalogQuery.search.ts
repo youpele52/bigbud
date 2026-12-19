@@ -10,8 +10,8 @@ import {
 import { countUnicodeCodePoints } from "@bigbud/shared/String";
 import { Effect, Schema } from "effect";
 import { clamp } from "effect/Number";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 
 import type { ProjectionCatalogQueryShape } from "../Services/ProjectionCatalogQuery.ts";
 import { orchestrationSequenceFrontierSql } from "../../persistence/OrchestrationSequenceFrontier.ts";

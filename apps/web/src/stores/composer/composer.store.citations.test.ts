@@ -7,14 +7,14 @@ import { normalizePersistedDraftsByThreadId } from "./normalizers.store";
 import { partializeComposerDraftStoreState, toHydratedThreadDraft } from "./persistence.store";
 import type { ComposerChatCitationAttachment } from "./types.annotation.store";
 
-const threadId = ThreadId.makeUnsafe("thread-citation");
+const threadId = ThreadId.make("thread-citation");
 const quote: ComposerChatCitationAttachment = {
   id: "quote-1",
   kind: "chat",
   comment: "",
   intent: "context",
   createdAt: "2026-10-29T22:00:00.000Z",
-  source: { threadId, messageId: MessageId.makeUnsafe("message-source"), role: "assistant" },
+  source: { threadId, messageId: MessageId.make("message-source"), role: "assistant" },
   selection: { text: "  exactly this phrase\n", startOffset: 10, endOffset: 32 },
 };
 
@@ -36,7 +36,7 @@ describe("composer chat citations", () => {
     expect(draft.annotations).toHaveLength(2);
     expect(draft.annotations[0]).toEqual(quote);
     expect(
-      useComposerDraftStore.getState().draftsByThreadId[ThreadId.makeUnsafe("another-thread")],
+      useComposerDraftStore.getState().draftsByThreadId[ThreadId.make("another-thread")],
     ).toBeUndefined();
   });
 
@@ -57,7 +57,7 @@ describe("composer chat citations", () => {
       source: {
         kind: "question",
         threadId,
-        requestId: ApprovalRequestId.makeUnsafe("theme-request"),
+        requestId: ApprovalRequestId.make("theme-request"),
         questionId: "theme",
         region: "question",
       },

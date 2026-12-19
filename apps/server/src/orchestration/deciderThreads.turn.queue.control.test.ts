@@ -15,10 +15,10 @@ import {
 
 const flush = {
   type: "thread.queued-prompt.flush" as const,
-  commandId: CommandId.makeUnsafe("flush"),
+  commandId: CommandId.make("flush"),
   threadId,
   messageIds: [prompt("one").id],
-  messageId: MessageId.makeUnsafe("combined"),
+  messageId: MessageId.make("combined"),
   controlOperationId: operation().operationId,
   acknowledged: true,
   consumeOnly: true,
@@ -36,7 +36,7 @@ describe("queued control prefix ownership", () => {
             action === "steer"
               ? {
                   type: "thread.turn.steer",
-                  commandId: CommandId.makeUnsafe("steer"),
+                  commandId: CommandId.make("steer"),
                   threadId,
                   turnId,
                   queuedPromptIds: ids,
@@ -44,7 +44,7 @@ describe("queued control prefix ownership", () => {
                 }
               : {
                   type: "thread.turn.interrupt",
-                  commandId: CommandId.makeUnsafe("interrupt"),
+                  commandId: CommandId.make("interrupt"),
                   threadId,
                   turnId,
                   queuedPromptIdsAfterSettlement: ids,
@@ -131,9 +131,9 @@ describe("queued control prefix ownership", () => {
         decideThreadQueueCommand({
           command: {
             type: "thread.message.submit",
-            commandId: CommandId.makeUnsafe("six"),
+            commandId: CommandId.make("six"),
             threadId,
-            message: { messageId: MessageId.makeUnsafe("six"), text: "six" },
+            message: { messageId: MessageId.make("six"), text: "six" },
             delivery: "auto",
             createdAt: now,
           },

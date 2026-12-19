@@ -12,7 +12,7 @@ import type { SessionOpServices } from "./ProviderCommandReactorSessionOps.types
 
 function makeMessage(id: string, role: "user" | "assistant" | "system") {
   return {
-    id: MessageId.makeUnsafe(id),
+    id: MessageId.make(id),
     role,
     text: `${role} message`,
     turnId: null,
@@ -156,14 +156,14 @@ describe("ProviderCommandReactorHandlers.elevatorSummary", () => {
   it("does not replace the title-based default summary when durable admission fails", async () => {
     await Effect.runPromise(
       Effect.gen(function* () {
-        const threadId = ThreadId.makeUnsafe("thread-1");
+        const threadId = ThreadId.make("thread-1");
         const dispatch = vi.fn(() => Effect.void);
         const thread = {
           ...makeThread({
             messageRoles: ["user", "assistant", "user", "assistant", "user"],
           }),
           id: threadId,
-          projectId: ProjectId.makeUnsafe("project-1"),
+          projectId: ProjectId.make("project-1"),
           title: "Tooltip missing",
           elevatorSummary: "Tooltip missing",
           modelSelection: {

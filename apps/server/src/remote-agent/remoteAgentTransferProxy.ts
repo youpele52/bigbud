@@ -1,4 +1,4 @@
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 
 import type { RemoteAgentConnection } from "./remoteAgentConnection.ts";
 import type { RemoteAgentHello } from "./remoteAgentProtocol.ts";
@@ -13,7 +13,7 @@ export interface RemoteAgentTransferProxyShape {
   readonly openDedicated: (executionTargetId: string) => Promise<DedicatedRemoteAgentTransferProxy>;
 }
 
-export class RemoteAgentTransferProxy extends ServiceMap.Service<
+export class RemoteAgentTransferProxy extends Context.Service<
   RemoteAgentTransferProxy,
   RemoteAgentTransferProxyShape
 >()("bigbud/remote-agent/RemoteAgentTransferProxy") {}

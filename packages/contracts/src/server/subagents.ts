@@ -9,10 +9,10 @@ export const ProviderStopSubagentInput = Schema.Struct({
 });
 export type ProviderStopSubagentInput = typeof ProviderStopSubagentInput.Type;
 
-export class ProviderStopSubagentError extends Schema.TaggedErrorClass<ProviderStopSubagentError>()(
+export class ProviderStopSubagentError extends Schema.TaggedError<ProviderStopSubagentError>()(
   "ProviderStopSubagentError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}

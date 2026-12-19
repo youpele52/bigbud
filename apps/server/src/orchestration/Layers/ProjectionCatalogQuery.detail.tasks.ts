@@ -1,8 +1,8 @@
 import type { OrchestrationTask } from "@bigbud/contracts/orchestration/orchestration.thread.ts";
 import { compareTaskOrder } from "@bigbud/shared/providerRuntime";
 import { Schema } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import type * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 
 import { ThreadDetailTaskDbRow } from "./ProjectionCatalogQuery.schemas.ts";
 import { demotePersistedTaskActivity } from "./ProviderRuntimeIngestion.tasks.identity.ts";

@@ -32,8 +32,8 @@ vi.mock("./GitPanelChanges", () => ({ GitPanelChanges: () => <div>Loaded changes
 vi.mock("./GitPanelHistory", () => ({ GitPanelHistory: () => <div>Loaded history</div> }));
 import { GitPanelContent } from "./GitPanel";
 
-const projectId = ProjectId.makeUnsafe("project");
-const threadId = ThreadId.makeUnsafe("panel-thread");
+const projectId = ProjectId.make("project");
+const threadId = ThreadId.make("panel-thread");
 const status = {
   isRepo: true,
   branch: "main",
@@ -271,7 +271,7 @@ it("keeps the repository picker for an unresolved thread through a status error"
     const screen = await render(
       <QueryClientProvider client={client}>
         <div style={{ width: 900, height: 600 }}>
-          <GitPanelContent activeThreadId={ThreadId.makeUnsafe("unresolved")} />
+          <GitPanelContent activeThreadId={ThreadId.make("unresolved")} />
         </div>
       </QueryClientProvider>,
     );

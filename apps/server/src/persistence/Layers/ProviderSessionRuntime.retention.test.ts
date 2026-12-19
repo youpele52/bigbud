@@ -1,7 +1,7 @@
 import { ExecutionTargetId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProviderSessionRuntimeRepository } from "../Services/ProviderSessionRuntime.ts";
 import { ProviderSessionRuntimeRepositoryLive } from "./ProviderSessionRuntime.ts";
@@ -12,7 +12,7 @@ const layer = ProviderSessionRuntimeRepositoryLive.pipe(
   Layer.provideMerge(SqlitePersistenceMemory),
 );
 const NOW = "2026-08-04T00:00:00.000Z";
-const local = ExecutionTargetId.makeUnsafe("local");
+const local = ExecutionTargetId.make("local");
 
 function runtime(
   threadId: ThreadId,
@@ -23,7 +23,7 @@ function runtime(
     status?: "running" | "stopped";
   },
 ) {
-  const target = input?.remote ? ExecutionTargetId.makeUnsafe("ssh:test") : local;
+  const target = input?.remote ? ExecutionTargetId.make("ssh:test") : local;
   return {
     threadId,
     providerName: "codex",
@@ -44,7 +44,7 @@ it.layer(layer)("provider retention runtime leases", (it) => {
     Effect.gen(function* () {
       const repository = yield* ProviderSessionRuntimeRepository;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("provider-tombstone-thread");
+      const threadId = ThreadId.make("provider-tombstone-thread");
       yield* sql`
         INSERT INTO orchestration_deletion_markers (
           entity_kind, entity_id, deletion_sequence, deleted_at
@@ -62,7 +62,7 @@ it.layer(layer)("provider retention runtime leases", (it) => {
     Effect.gen(function* () {
       const repository = yield* ProviderSessionRuntimeRepository;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("provider-durable-lease-thread");
+      const threadId = ThreadId.make("provider-durable-lease-thread");
       yield* insertProjectionThreadParent({ sql, threadId });
       yield* repository.upsert(runtime(threadId));
       assert.deepEqual(
@@ -85,10 +85,10 @@ it.layer(layer)("provider retention runtime leases", (it) => {
     Effect.gen(function* () {
       const repository = yield* ProviderSessionRuntimeRepository;
       const sql = yield* SqlClient.SqlClient;
-      const missing = ThreadId.makeUnsafe("provider-missing-cwd-thread");
+      const missing = ThreadId.make("provider-missing-cwd-thread");
       yield* insertProjectionThreadParent({ sql, threadId: missing });
       yield* repository.upsert(runtime(missing, { cwd: null }));
-      const remote = ThreadId.makeUnsafe("provider-remote-thread");
+      const remote = ThreadId.make("provider-remote-thread");
       yield* repository.upsert(runtime(remote, { remote: true, cwd: "/remote/workspace" }));
       const leases = yield* sql<{ count: number }>`
         SELECT COUNT(*) AS count FROM worktree_runtime_leases WHERE thread_id = ${remote}
@@ -100,9 +100,9 @@ it.layer(layer)("provider retention runtime leases", (it) => {
   it.effect("bounds hot reconciliation reads to active or recent runtimes", () =>
     Effect.gen(function* () {
       const repository = yield* ProviderSessionRuntimeRepository;
-      const oldStopped = ThreadId.makeUnsafe("provider-old-stopped");
-      const recentStopped = ThreadId.makeUnsafe("provider-recent-stopped");
-      const oldRunning = ThreadId.makeUnsafe("provider-old-running");
+      const oldStopped = ThreadId.make("provider-old-stopped");
+      const recentStopped = ThreadId.make("provider-recent-stopped");
+      const oldRunning = ThreadId.make("provider-old-running");
       yield* repository.upsert(
         runtime(oldStopped, { status: "stopped", lastSeenAt: "2025-01-01T00:00:00.000Z" }),
       );
@@ -127,9 +127,9 @@ it.layer(layer)("provider retention runtime leases", (it) => {
   it.effect("pages the safety audit with a stable last-seen cursor", () =>
     Effect.gen(function* () {
       const repository = yield* ProviderSessionRuntimeRepository;
-      const first = ThreadId.makeUnsafe("provider-audit-first");
-      const second = ThreadId.makeUnsafe("provider-audit-second");
-      const third = ThreadId.makeUnsafe("provider-audit-third");
+      const first = ThreadId.make("provider-audit-first");
+      const second = ThreadId.make("provider-audit-second");
+      const third = ThreadId.make("provider-audit-third");
       yield* repository.upsert(
         runtime(first, { status: "stopped", lastSeenAt: "2099-01-01T00:00:00.000Z" }),
       );

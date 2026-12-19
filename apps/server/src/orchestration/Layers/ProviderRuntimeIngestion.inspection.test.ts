@@ -38,7 +38,7 @@ describe("inspection final-item reconciliation", () => {
       sessionEpoch: 0,
       eventId: asEventId("final-exact"),
       type: "item.completed",
-      itemId: RuntimeItemId.makeUnsafe("original"),
+      itemId: RuntimeItemId.make("original"),
       payload: {
         itemType: "assistant_message",
         status: "completed",
@@ -76,7 +76,7 @@ describe("inspection final-item reconciliation", () => {
       sessionEpoch: 4,
       eventId: asEventId("stale-final"),
       type: "item.completed",
-      itemId: RuntimeItemId.makeUnsafe("stale"),
+      itemId: RuntimeItemId.make("stale"),
       payload: { itemType: "assistant_message", detail: "must not appear" },
     };
     expect(await Effect.runPromise(h.reconcileInspection([event]))).toBe(false);

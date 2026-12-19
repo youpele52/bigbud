@@ -39,8 +39,8 @@ vi.mock("../../../../rpc/nativeApi", async (importOriginal) => ({
 }));
 vi.mock("../../../ui/toast", () => ({ toastManager: { add: vi.fn() } }));
 
-const a = ThreadId.makeUnsafe("read-dialog-a");
-const b = ThreadId.makeUnsafe("read-dialog-b");
+const a = ThreadId.make("read-dialog-a");
+const b = ThreadId.make("read-dialog-b");
 const send = vi.fn();
 const store = useComposerDraftStore.getState;
 const result: ServerReadDocumentUrlResult = {

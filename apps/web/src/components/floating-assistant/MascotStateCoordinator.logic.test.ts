@@ -19,9 +19,9 @@ import { makeEvent } from "~/stores/main/main.store.test.helpers";
 import { startMascotOrchestrationSync } from "./MascotStateCoordinator.logic";
 
 const NOW = "2026-08-16T12:00:00.000Z";
-const THREAD_ID = ThreadId.makeUnsafe("mascot-thread");
-const OTHER_THREAD_ID = ThreadId.makeUnsafe("other-running-thread");
-const TURN_ID = TurnId.makeUnsafe("mascot-turn");
+const THREAD_ID = ThreadId.make("mascot-thread");
+const OTHER_THREAD_ID = ThreadId.make("other-running-thread");
+const TURN_ID = TurnId.make("mascot-turn");
 
 function emptyCatalog(sequence: number): GetStartupProjectCatalogResult {
   return {

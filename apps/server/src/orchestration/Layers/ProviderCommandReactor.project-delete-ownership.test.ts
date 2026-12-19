@@ -15,13 +15,13 @@ describe("ProviderCommandReactor project deletion ownership", () => {
   it("fails before a child cascade can remove a shared schedule or conversation", async () => {
     const harness = await createHarness();
     const projectId = asProjectId("project-1");
-    const childThreadId = ThreadId.makeUnsafe("project-delete-owned-child");
+    const childThreadId = ThreadId.make("project-delete-owned-child");
     const now = new Date().toISOString();
 
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-project-delete-owned-child"),
+        commandId: CommandId.make("cmd-project-delete-owned-child"),
         threadId: childThreadId,
         projectId,
         title: "Owned child",
@@ -31,7 +31,7 @@ describe("ProviderCommandReactor project deletion ownership", () => {
         branch: null,
         worktreePath: null,
         parentThread: {
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          threadId: ThreadId.make("thread-1"),
           projectId,
           title: "New thread",
         },
@@ -62,7 +62,7 @@ describe("ProviderCommandReactor project deletion ownership", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "project.delete",
-        commandId: CommandId.makeUnsafe("cmd-project-delete-shared-child"),
+        commandId: CommandId.make("cmd-project-delete-shared-child"),
         projectId,
       }),
     );
@@ -79,7 +79,7 @@ describe("ProviderCommandReactor project deletion ownership", () => {
       deletedAt: null,
     });
     expect(model.threads.map((thread) => thread.id)).toEqual(
-      expect.arrayContaining([ThreadId.makeUnsafe("thread-1"), childThreadId]),
+      expect.arrayContaining([ThreadId.make("thread-1"), childThreadId]),
     );
     expect(
       await Effect.runPromise(

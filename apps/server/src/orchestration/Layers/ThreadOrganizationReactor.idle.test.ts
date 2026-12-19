@@ -18,7 +18,7 @@ import {
   startThreadIdleCleanup,
 } from "./ThreadOrganizationReactor.idle.fixture.ts";
 
-const threadA = ThreadId.makeUnsafe("thread-a");
+const threadA = ThreadId.make("thread-a");
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 const off: ServerSettings = {
@@ -258,7 +258,7 @@ it.effect("does not let a full batch of terminal-busy threads starve overdue Lat
         yield* harness(DEFAULT_SERVER_SETTINGS);
       const busy = Array.from({ length: 50 }, (_, index) => ({
         ...candidate("later"),
-        threadId: ThreadId.makeUnsafe(`busy-${index}`),
+        threadId: ThreadId.make(`busy-${index}`),
         activityAt: new Date(-2 * DAY).toISOString(),
       }));
       yield* Ref.set(

@@ -5,7 +5,7 @@
  */
 import { ProjectId, ThreadId } from "@bigbud/contracts";
 import { Effect } from "effect";
-import { HttpServerResponse } from "effect/unstable/http";
+import { HttpServerResponse } from "effect/http";
 
 import type { ThreadOrchestrationToolDispatcherShape } from "../orchestration-tools/ThreadOrchestrationToolDispatcher.ts";
 import { boundV2ModelList } from "../provider/Layers/OpencodeV2/Orchestration.implementation.v6.ts";
@@ -49,7 +49,7 @@ export const handleGetThreadStatusAction = Effect.fn("handleGetThreadStatusActio
   const status = yield* input.dispatcher
     .getStatus({
       callerThreadId: input.callerThreadId,
-      threadId: ThreadId.makeUnsafe(targetThreadId),
+      threadId: ThreadId.make(targetThreadId),
     })
     .pipe(Effect.mapError(toRequestError("Failed to read thread status.")));
   return yield* HttpServerResponse.json({ ok: true, status });
@@ -68,7 +68,7 @@ export const handleListThreadsAction = Effect.fn("handleListThreadsAction")(func
   const projectId = input.body.projectId?.trim() ?? "";
   const result = yield* listThreads({
     callerThreadId: input.callerThreadId,
-    ...(projectId.length > 0 ? { projectId: ProjectId.makeUnsafe(projectId) } : {}),
+    ...(projectId.length > 0 ? { projectId: ProjectId.make(projectId) } : {}),
     ...(input.body.status !== undefined ? { status: input.body.status } : {}),
     ...(input.body.limit !== undefined ? { limit: input.body.limit } : {}),
     includeExcerpt: input.body.includeExcerpt === true,

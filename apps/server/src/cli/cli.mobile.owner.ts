@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import * as Command from "effect/unstable/cli/Command";
-import * as Flag from "effect/unstable/cli/Flag";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
 import { RemoteBackendAuthorityId } from "@bigbud/contracts/server/remoteBackendHandshake.ts";
 import {
   activateMobileOwner,
@@ -21,11 +21,15 @@ import {
 } from "./cli.mobile.owner.format.ts";
 
 const authority = () =>
-  Flag.string("authority").pipe(
+  Flag.String("authority").pipe(
     Flag.withSchema(RemoteBackendAuthorityId),
     Flag.withDescription("This account's backend authority id (32 lowercase hex)."),
   );
-const json = () => Flag.boolean("json").pipe(Flag.withDescription("Print the reply as JSON."));
+const json = () =>
+  Flag.Boolean("json").pipe(
+    Flag.withDescription("Print the reply as JSON."),
+    Flag.withDefault(false),
+  );
 const run = <A>(
   asJson: boolean,
   request: () => Promise<MobileOwnerReply<A>>,
@@ -39,8 +43,9 @@ const started = (status: string) => status === "accepted" || status === "selecte
 
 const enable = Command.make("enable", {
   authorityId: authority(),
-  confirmConsent: Flag.boolean("confirm-consent").pipe(
+  confirmConsent: Flag.Boolean("confirm-consent").pipe(
     Flag.withDescription("Required: grant durable mobile consent for this account's backend."),
+    Flag.withDefault(false),
   ),
   json: json(),
 }).pipe(
@@ -75,10 +80,10 @@ const notStarted: Record<string, string> = {
 };
 const activate = Command.make("activate", {
   authorityId: authority(),
-  externalOrigin: Flag.string("origin").pipe(
+  externalOrigin: Flag.String("origin").pipe(
     Flag.withDescription("Canonical HTTPS origin the gateway is reached at, without a path."),
   ),
-  port: Flag.integer("port").pipe(
+  port: Flag.Int("port").pipe(
     Flag.withSchema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 }))),
     Flag.withDescription("Fixed loopback port for the native gateway."),
   ),
@@ -127,10 +132,11 @@ const status = Command.make("status", { authorityId: authority(), json: json() }
 
 const repair = Command.make("repair", {
   authorityId: authority(),
-  resolve: Flag.boolean("resolve").pipe(
+  resolve: Flag.Boolean("resolve").pipe(
     Flag.withDescription(
       "First settle gateway rows whose native supervisor provably ended (prior boot or settled exit).",
     ),
+    Flag.withDefault(false),
   ),
   json: json(),
 }).pipe(

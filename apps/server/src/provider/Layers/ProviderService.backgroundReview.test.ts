@@ -1,5 +1,5 @@
 import { TestClock } from "effect/testing";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { assert } from "@effect/vitest";
 import { Effect, Fiber, Option, Ref, Stream } from "effect";
 import type { ProviderKind } from "@bigbud/contracts/orchestration/orchestration.provider.ts";

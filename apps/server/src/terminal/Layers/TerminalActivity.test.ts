@@ -1,7 +1,7 @@
 import type { TerminalWorkActivity } from "@bigbud/contracts/workspace/terminal.activity.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { readOrganizationRawFacts } from "../../thread-organization/organizationFacts.query.ts";

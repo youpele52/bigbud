@@ -57,7 +57,7 @@ export function registerApprovedTerminalHandlers(context: ApprovedTerminalContex
           if (!sessionId) throw internal(new Error("ACP session is not bound."));
           const cwd = request.cwd ? context.resolveCwd(request.cwd) : context.workspaceRoot;
           const issued = context.producer.issue({
-            requestId: ApprovalRequestId.makeUnsafe(randomUUID()),
+            requestId: ApprovalRequestId.make(randomUUID()),
             threadId: context.threadId as never,
             sessionEpoch: context.sessionEpoch,
             acpSessionId: sessionId,

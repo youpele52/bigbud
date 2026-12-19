@@ -49,7 +49,7 @@ describe("deriveVisibleWorkLogEntries", () => {
       }),
     ];
 
-    const entries = deriveVisibleWorkLogEntries(activities, TurnId.makeUnsafe("turn-2"));
+    const entries = deriveVisibleWorkLogEntries(activities, TurnId.make("turn-2"));
 
     expect(entries.map((entry) => entry.id)).toEqual([
       "thinking-turn-1",
@@ -90,7 +90,7 @@ describe("deriveVisibleWorkLogEntries", () => {
       }),
     ];
 
-    const entries = deriveVisibleWorkLogEntries(activities, TurnId.makeUnsafe("turn-2"), {
+    const entries = deriveVisibleWorkLogEntries(activities, TurnId.make("turn-2"), {
       includeThinking: false,
     });
 
@@ -104,7 +104,7 @@ describe("deriveTimelineEntries", () => {
     const entries = deriveTimelineEntries(
       [
         {
-          id: MessageId.makeUnsafe("message-1"),
+          id: MessageId.make("message-1"),
           role: "assistant",
           text: "hello",
           createdAt: "2026-02-23T00:00:01.000Z",
@@ -114,7 +114,7 @@ describe("deriveTimelineEntries", () => {
       [
         {
           id: "plan:thread-1:turn:turn-1",
-          turnId: TurnId.makeUnsafe("turn-1"),
+          turnId: TurnId.make("turn-1"),
           planMarkdown: "# Ship it",
           implementedAt: null,
           implementationThreadId: null,
@@ -148,14 +148,14 @@ describe("deriveTimelineEntries", () => {
     const entries = deriveTimelineEntries(
       [
         {
-          id: MessageId.makeUnsafe("user-message"),
+          id: MessageId.make("user-message"),
           role: "user",
           text: "hello",
           createdAt,
           streaming: false,
         },
         {
-          id: MessageId.makeUnsafe("assistant-message"),
+          id: MessageId.make("assistant-message"),
           role: "assistant",
           text: "hi",
           createdAt,
@@ -191,14 +191,14 @@ describe("deriveTimelineEntries", () => {
     const entries = deriveTimelineEntries(
       [
         {
-          id: MessageId.makeUnsafe("assistant-earlier"),
+          id: MessageId.make("assistant-earlier"),
           role: "assistant",
           text: "progress update",
           createdAt: "2026-02-23T00:00:01.000Z",
           streaming: false,
         },
         {
-          id: MessageId.makeUnsafe("assistant-final"),
+          id: MessageId.make("assistant-final"),
           role: "assistant",
           text: "final answer",
           createdAt: "2026-02-23T00:00:01.000Z",
@@ -211,7 +211,7 @@ describe("deriveTimelineEntries", () => {
 
     expect(
       deriveCompletionDividerBeforeEntryId(entries, {
-        assistantMessageId: MessageId.makeUnsafe("assistant-final"),
+        assistantMessageId: MessageId.make("assistant-final"),
         startedAt: "2026-02-23T00:00:00.000Z",
         completedAt: "2026-02-23T00:00:02.000Z",
       }),

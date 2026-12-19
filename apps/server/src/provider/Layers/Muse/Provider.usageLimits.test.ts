@@ -154,7 +154,7 @@ describe("Muse usage observations", () => {
   it("records usage/changed from a session host even before session state exists", () => {
     const observations = new MuseUsageObservations();
     const callbacks = makeMuseHostCallbacks({
-      threadId: ThreadId.makeUnsafe("thread-usage"),
+      threadId: ThreadId.make("thread-usage"),
       admissions: undefined,
       getState: () => undefined,
       emit: () => undefined,

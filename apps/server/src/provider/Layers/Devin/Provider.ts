@@ -11,7 +11,7 @@ import {
   Result,
   Stream,
 } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 
 import {
   buildServerProvider,
@@ -56,6 +56,7 @@ export {
   discoverDevinModelCapabilitiesViaAcp,
   discoverDevinModelsViaAcp,
 } from "./Provider.discovery.ts";
+import { makeShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
 export { getDevinFallbackModels } from "./Provider.shared.ts";
 
 function buildInitialDevinProviderSnapshot(devinSettings: DevinSettings): ServerProvider {
@@ -100,9 +101,7 @@ const runDevinCommand = (args: ReadonlyArray<string>) =>
       Effect.flatMap((service) => service.getSettings),
       Effect.map((settings) => settings.providers.devin),
     );
-    const command = ChildProcess.make(devinSettings.binaryPath, [...args], {
-      shell: process.platform === "win32",
-    });
+    const command = makeShellSafeCommand(devinSettings.binaryPath, [...args], {});
 
     const child = yield* spawner.spawn(command);
     const [stdout, stderr, exitCode] = yield* Effect.all(

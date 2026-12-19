@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProjectionTurnRepositoryLive } from "../../persistence/Layers/ProjectionTurns.ts";
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
@@ -11,7 +11,7 @@ import { makeEvent } from "../projector.test.helpers.ts";
 import { makeThreadTurnsProjector } from "./ProjectionPipeline.projector.threadTurns.ts";
 
 const DATE = "2026-09-01T12:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("revert-usage-thread");
+const threadId = ThreadId.make("revert-usage-thread");
 
 /** Turn rows as migration 157 leaves them, plus one recorded by a turn request. */
 const TURNS = [

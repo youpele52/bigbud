@@ -1,7 +1,7 @@
 import { CommandId } from "@bigbud/contracts";
 import { Effect, Schema } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import type * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 
 import { toPersistenceDecodeError } from "../Errors.ts";
 import type { OrchestrationEventStoreShape } from "../Services/OrchestrationEventStore.ts";

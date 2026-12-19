@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { persistComputerUseScreenshot } from "./ThreadComputerUseTools.activity.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-11111111-1111-4111-8111-111111111111");
+const THREAD_ID = ThreadId.make("thread-11111111-1111-4111-8111-111111111111");
 const screenshot = {
   mimeType: "image/png",
   dataBase64: Buffer.from("png-bytes").toString("base64"),

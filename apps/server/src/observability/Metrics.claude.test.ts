@@ -43,10 +43,10 @@ describe("Claude modernization metrics", () => {
   it("maps retained runtime events without native payload dimensions", () => {
     const event = {
       type: "mcp.status.updated",
-      eventId: EventId.makeUnsafe("event-1"),
+      eventId: EventId.make("event-1"),
       provider: "claudeAgent",
       createdAt: "2026-07-26T00:00:00.000Z",
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      threadId: ThreadId.make("thread-1"),
       payload: { status: [{ name: "docs", status: "connected" }] },
       raw: {
         source: "claude.sdk.message",

@@ -15,7 +15,7 @@ const selection = {
   subProviderID: "synthetic-provider",
   model: "synthetic-model",
 } as const;
-const threadId = ThreadId.makeUnsafe("attachments");
+const threadId = ThreadId.make("attachments");
 const attachment = {
   type: "file",
   id: "snapshot",
@@ -40,7 +40,7 @@ it("restores path-first context from managed bytes and replays after source/snap
     });
     const input = {
       threadId,
-      requestMessageId: MessageId.makeUnsafe("document"),
+      requestMessageId: MessageId.make("document"),
       input: `START${"x".repeat(119_980)}TAIL`,
       modelSelection: selection,
       attachments: [attachment],
@@ -93,7 +93,7 @@ it("preparation rejects unreadable/invalid snapshots before model mutation/journ
       cwd: directory,
       runtimeMode: "approval-required",
     });
-    const requestMessageId = MessageId.makeUnsafe("missing");
+    const requestMessageId = MessageId.make("missing");
     await expect(
       runtime.send({
         threadId,
@@ -161,7 +161,7 @@ it("delivers native image paths to image-capable models and OCR only to known vi
       });
       await runtime.send({
         threadId,
-        requestMessageId: MessageId.makeUnsafe("vision"),
+        requestMessageId: MessageId.make("vision"),
         input: "inspect",
         modelSelection: selection,
         attachments: [image],
@@ -175,7 +175,7 @@ it("delivers native image paths to image-capable models and OCR only to known vi
       Object.assign(http.models[0]!.capabilities, { input: ["text"] });
       await runtime.send({
         threadId,
-        requestMessageId: MessageId.makeUnsafe("visionless"),
+        requestMessageId: MessageId.make("visionless"),
         input: "read",
         modelSelection: selection,
         attachments: [image],
@@ -202,7 +202,7 @@ it("preserves historical empty remote reference text-only fingerprints without s
     Object.assign(runtime.get(threadId), { resources: { media, cleanup: async () => {} } });
     const input = {
       threadId,
-      requestMessageId: MessageId.makeUnsafe("legacy"),
+      requestMessageId: MessageId.make("legacy"),
       input: "text works",
       modelSelection: selection,
     };

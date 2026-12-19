@@ -8,7 +8,7 @@ import {
 import { makeTerminalContext } from "./composer.store.test.utils";
 
 describe("composerDraftStore terminal contexts", () => {
-  const threadId = ThreadId.makeUnsafe("thread-dedupe");
+  const threadId = ThreadId.make("thread-dedupe");
 
   beforeEach(() => {
     useComposerDraftStore.setState({

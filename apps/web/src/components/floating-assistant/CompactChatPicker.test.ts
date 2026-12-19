@@ -32,12 +32,12 @@ function makeSummary(
 describe("compact chat picker thread lists", () => {
   it("sorts sidebar recents by recency instead of catalog id order", () => {
     const older = makeSummary({
-      id: ThreadId.makeUnsafe("older"),
+      id: ThreadId.make("older"),
       title: "Fix CI",
       latestUserMessageAt: "2026-08-19T00:01:00.000Z",
     });
     const newest = makeSummary({
-      id: ThreadId.makeUnsafe("newest"),
+      id: ThreadId.make("newest"),
       title: "Conversation kickoff",
       latestUserMessageAt: "2026-08-19T00:02:00.000Z",
     });
@@ -56,7 +56,7 @@ describe("compact chat picker thread lists", () => {
 
   it("clears the completed marker after the thread is read", () => {
     const thread = makeSummary({
-      id: ThreadId.makeUnsafe("completed"),
+      id: ThreadId.make("completed"),
       title: "Latest AI stock news",
       latestTurn: {
         turnId: "turn-1" as never,

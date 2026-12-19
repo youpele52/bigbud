@@ -7,9 +7,9 @@ import { mapPiSubagentResults } from "./Adapter.stream.subagents.ts";
 import { handleToolExecutionEnd } from "./Adapter.stream.handlers.ts";
 
 const session = {
-  threadId: ThreadId.makeUnsafe("thread-1"),
+  threadId: ThreadId.make("thread-1"),
   sessionEpoch: 2,
-  activeTurnId: TurnId.makeUnsafe("turn-1"),
+  activeTurnId: TurnId.make("turn-1"),
 } as ActivePiSession;
 const result = (agent: string, task: string, exitCode: number) => ({
   agent,
@@ -129,7 +129,7 @@ describe("Pi extension subagent mapping", () => {
             emitted.push(...events);
           }),
         session: live,
-        stamp: { eventId: EventId.makeUnsafe("event-1"), createdAt: "2026-09-28T00:00:00.000Z" },
+        stamp: { eventId: EventId.make("event-1"), createdAt: "2026-09-28T00:00:00.000Z" },
         raw: { source: "pi.rpc.event", payload: { details: { secret: "child transcript" } } },
         message: {
           toolCallId: "call-4",

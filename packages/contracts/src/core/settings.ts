@@ -113,55 +113,63 @@ const ContextWindowWarningThreshold = Schema.Int.check(
 
 export const ClientSettingsSchema = Schema.Struct({
   browserSearchEngine: Schema.Literals(BROWSER_SEARCH_ENGINES).pipe(
-    Schema.withDecodingDefault(() => DEFAULT_BROWSER_SEARCH_ENGINE),
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_BROWSER_SEARCH_ENGINE)),
   ),
   browserTabLimit: Schema.Int.check(
     Schema.isGreaterThanOrEqualTo(BROWSER_TAB_LIMIT_MIN),
     Schema.isLessThanOrEqualTo(BROWSER_TAB_LIMIT_MAX),
-  ).pipe(Schema.withDecodingDefault(() => DEFAULT_BROWSER_TAB_LIMIT)),
-  openWebLinksInApp: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
-  confirmThreadArchive: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
-  confirmThreadDelete: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
-  diffWordWrap: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
+  ).pipe(Schema.withDecodingDefault(Effect.sync(() => DEFAULT_BROWSER_TAB_LIMIT))),
+  openWebLinksInApp: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => true))),
+  confirmThreadArchive: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => false))),
+  confirmThreadDelete: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => true))),
+  diffWordWrap: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => false))),
   sidebarProjectSortOrder: SidebarProjectSortOrder.pipe(
-    Schema.withDecodingDefault(() => DEFAULT_SIDEBAR_PROJECT_SORT_ORDER),
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_SIDEBAR_PROJECT_SORT_ORDER)),
   ),
   sidebarThreadSortOrder: SidebarThreadSortOrder.pipe(
-    Schema.withDecodingDefault(() => DEFAULT_SIDEBAR_THREAD_SORT_ORDER),
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_SIDEBAR_THREAD_SORT_ORDER)),
   ),
   sidebarChatsSortOrder: SidebarThreadSortOrder.pipe(
-    Schema.withDecodingDefault(() => DEFAULT_SIDEBAR_THREAD_SORT_ORDER),
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_SIDEBAR_THREAD_SORT_ORDER)),
   ),
-  timestampFormat: TimestampFormat.pipe(Schema.withDecodingDefault(() => DEFAULT_TIMESTAMP_FORMAT)),
+  timestampFormat: TimestampFormat.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_TIMESTAMP_FORMAT)),
+  ),
   terminalFontFamily: TerminalFontFamily.pipe(
     Schema.withDecodingDefault(
-      () => "jetbrains-mono-nerd-font" as const satisfies TerminalFontFamily,
+      Effect.sync(() => "jetbrains-mono-nerd-font" as const satisfies TerminalFontFamily),
     ),
   ),
   windowMaterial: DesktopWindowMaterial.pipe(
-    Schema.withDecodingDefault(() => "automatic" as const satisfies DesktopWindowMaterial),
+    Schema.withDecodingDefault(
+      Effect.sync(() => "automatic" as const satisfies DesktopWindowMaterial),
+    ),
   ),
-  terminalFontSize: TerminalFontSize.pipe(Schema.withDecodingDefault(() => 12)),
+  terminalFontSize: TerminalFontSize.pipe(Schema.withDecodingDefault(Effect.sync(() => 12))),
   terminalGpuAcceleration: TerminalGpuAcceleration.pipe(
-    Schema.withDecodingDefault(() => "auto" as const),
+    Schema.withDecodingDefault(Effect.sync(() => "auto" as const)),
   ),
   // Terminal theme names per app appearance. "bigbud" is the app-derived theme; unknown names
   // resolve to it at runtime so the built-in catalog can evolve without a schema migration.
-  terminalThemeDark: Schema.String.pipe(Schema.withDecodingDefault(() => "bigbud")),
-  terminalThemeLight: Schema.String.pipe(Schema.withDecodingDefault(() => "bigbud")),
+  terminalThemeDark: Schema.String.pipe(Schema.withDecodingDefault(Effect.sync(() => "bigbud"))),
+  terminalThemeLight: Schema.String.pipe(Schema.withDecodingDefault(Effect.sync(() => "bigbud"))),
   ...TerminalInteractionSettingsFields,
   contextWindowWarningThresholdTokens: ContextWindowWarningThreshold.pipe(
-    Schema.withDecodingDefault(() => DEFAULT_CONTEXT_WINDOW_WARNING_THRESHOLD),
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_CONTEXT_WINDOW_WARNING_THRESHOLD)),
   ),
-  enableTaskCompletionToasts: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
+  enableTaskCompletionToasts: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => true)),
+  ),
   enableSystemTaskCompletionNotifications: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(() => true),
+    Schema.withDecodingDefault(Effect.sync(() => true)),
   ),
   fileAccessPermissionLevel: FileAccessPermissionLevel.pipe(
-    Schema.withDecodingDefault(() => "none" as const),
+    Schema.withDecodingDefault(Effect.sync(() => "none" as const)),
   ),
-  hasSeenFileAccessPrompt: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
-  hasSeenWelcomeTour: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
+  hasSeenFileAccessPrompt: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => false)),
+  ),
+  hasSeenWelcomeTour: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => false))),
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 
@@ -173,150 +181,174 @@ const makeBinaryPathSetting = (fallback: string) =>
   TrimmedString.pipe(
     Schema.decodeTo(
       Schema.String,
-      SchemaTransformation.transformOrFail({
+      SchemaTransformation.transformEffect({
         decode: (value) => Effect.succeed(value || fallback),
         encode: (value) => Effect.succeed(value),
       }),
     ),
-    Schema.withDecodingDefault(() => fallback),
+    Schema.withDecodingDefault(Effect.sync(() => fallback)),
   );
 
 export const CodexSettings = Schema.Struct({
-  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => true))),
   binaryPath: makeBinaryPathSetting("codex"),
-  homePath: TrimmedString.pipe(Schema.withDecodingDefault(() => "")),
-  customModels: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(() => [])),
+  homePath: TrimmedString.pipe(Schema.withDecodingDefault(Effect.sync(() => ""))),
+  customModels: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.sync(() => []))),
 });
 export type CodexSettings = typeof CodexSettings.Type;
 
 export const ClaudeRolloutSettings = Schema.Struct({
-  modernTaskExposure: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
-  boundedHookProgress: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
-  forwardedSubagentText: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
-  mcpControls: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
-  fileCheckpointRewind: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
-  nativeFork: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
+  modernTaskExposure: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => true))),
+  boundedHookProgress: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => true))),
+  forwardedSubagentText: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => false))),
+  mcpControls: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => true))),
+  fileCheckpointRewind: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => false))),
+  nativeFork: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => false))),
 });
 export type ClaudeRolloutSettings = typeof ClaudeRolloutSettings.Type;
 
 export const ClaudeSettings = Schema.Struct({
-  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => true))),
   binaryPath: makeBinaryPathSetting("claude"),
-  customModels: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(() => [])),
-  rollout: ClaudeRolloutSettings.pipe(Schema.withDecodingDefault(() => ({}))),
-  maxSubagentSpawnDepth: ClaudeSubagentCap.pipe(Schema.withDecodingDefault(() => null)),
-  maxConcurrentSubagents: ClaudeSubagentCap.pipe(Schema.withDecodingDefault(() => null)),
+  customModels: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.sync(() => []))),
+  rollout: ClaudeRolloutSettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
+  maxSubagentSpawnDepth: ClaudeSubagentCap.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => null)),
+  ),
+  maxConcurrentSubagents: ClaudeSubagentCap.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => null)),
+  ),
 });
 export type ClaudeSettings = typeof ClaudeSettings.Type;
 
 export const CliProxySettings = Schema.Struct({
-  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
-  configPath: TrimmedString.pipe(Schema.withDecodingDefault(() => "")),
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => true))),
+  configPath: TrimmedString.pipe(Schema.withDecodingDefault(Effect.sync(() => ""))),
 });
 export type CliProxySettings = typeof CliProxySettings.Type;
 
 export const CopilotSettings = Schema.Struct({
-  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => true))),
   binaryPath: makeBinaryPathSetting("copilot"),
-  customModels: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(() => [])),
+  customModels: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.sync(() => []))),
 });
 export type CopilotSettings = typeof CopilotSettings.Type;
 
 export const OpencodeSettings = Schema.Struct({
-  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => false))),
   binaryPath: makeBinaryPathSetting("opencode"),
-  customModels: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(() => [])),
+  customModels: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.sync(() => []))),
 });
 export type OpencodeSettings = typeof OpencodeSettings.Type;
 
 export const PiSettings = Schema.Struct({
-  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => true))),
   binaryPath: makeBinaryPathSetting("pi"),
-  customModels: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(() => [])),
+  customModels: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.sync(() => []))),
 });
 export type PiSettings = typeof PiSettings.Type;
 
 export const CursorSettings = Schema.Struct({
-  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => true))),
   binaryPath: makeBinaryPathSetting("agent"),
-  apiEndpoint: TrimmedString.pipe(Schema.withDecodingDefault(() => "")),
-  customModels: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(() => [])),
+  apiEndpoint: TrimmedString.pipe(Schema.withDecodingDefault(Effect.sync(() => ""))),
+  customModels: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.sync(() => []))),
 });
 export type CursorSettings = typeof CursorSettings.Type;
 
 export const DevinSettings = Schema.Struct({
-  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => true))),
   binaryPath: makeBinaryPathSetting("devin"),
-  customModels: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(() => [])),
+  customModels: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.sync(() => []))),
 });
 export type DevinSettings = typeof DevinSettings.Type;
 
 export const ObservabilitySettings = Schema.Struct({
-  otlpTracesUrl: TrimmedString.pipe(Schema.withDecodingDefault(() => "")),
-  otlpMetricsUrl: TrimmedString.pipe(Schema.withDecodingDefault(() => "")),
+  otlpTracesUrl: TrimmedString.pipe(Schema.withDecodingDefault(Effect.sync(() => ""))),
+  otlpMetricsUrl: TrimmedString.pipe(Schema.withDecodingDefault(Effect.sync(() => ""))),
 });
 export type ObservabilitySettings = typeof ObservabilitySettings.Type;
 
 export const MobileRemoteControlSettings = Schema.Struct({
-  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => false))),
 });
 export type MobileRemoteControlSettings = typeof MobileRemoteControlSettings.Type;
 
 export const ServerSettings = Schema.Struct({
-  greetingName: GreetingName.pipe(Schema.withDecodingDefault(() => "")),
-  enableAssistantStreaming: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
-  enableThinkingStreaming: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
-  /** Show the provider's suggested next prompt after a settled turn (Phase 7). */
-  promptSuggestions: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
-  /** Generate one with the thread's model when the provider has none (an extra model call). */
-  generatedPromptSuggestions: Schema.Boolean.pipe(Schema.withDecodingDefault(() => true)),
-  defaultThreadEnvMode: ThreadEnvMode.pipe(
-    Schema.withDecodingDefault(() => "local" as const satisfies ThreadEnvMode),
+  greetingName: GreetingName.pipe(Schema.withDecodingDefault(Effect.sync(() => ""))),
+  enableAssistantStreaming: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => true)),
   ),
-  defaultChatCwd: TrimmedString.pipe(Schema.withDecodingDefault(() => DEFAULT_CHAT_CWD)),
+  enableThinkingStreaming: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => true))),
+  /** Show the provider's suggested next prompt after a settled turn (Phase 7). */
+  promptSuggestions: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => true))),
+  /** Generate one with the thread's model when the provider has none (an extra model call). */
+  generatedPromptSuggestions: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => true)),
+  ),
+  defaultThreadEnvMode: ThreadEnvMode.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => "local" as const satisfies ThreadEnvMode)),
+  ),
+  defaultChatCwd: TrimmedString.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_CHAT_CWD)),
+  ),
   terminalShells: TerminalShellSettings.pipe(
-    Schema.withDecodingDefault(() => ({ ...DEFAULT_TERMINAL_SHELL_SETTINGS, hostDefaults: {} })),
+    Schema.withDecodingDefault(
+      Effect.sync(() => ({ ...DEFAULT_TERMINAL_SHELL_SETTINGS, hostDefaults: {} })),
+    ),
   ),
   textGenerationModelSelection: Schema.NullOr(ModelSelection).pipe(
-    Schema.withDecodingDefault(() => null),
+    Schema.withDecodingDefault(Effect.sync(() => null)),
   ),
 
   // Provider specific settings
   providers: Schema.Struct({
-    codex: CodexSettings.pipe(Schema.withDecodingDefault(() => ({}))),
-    claudeAgent: ClaudeSettings.pipe(Schema.withDecodingDefault(() => ({}))),
-    cliProxy: CliProxySettings.pipe(Schema.withDecodingDefault(() => ({}))),
-    copilot: CopilotSettings.pipe(Schema.withDecodingDefault(() => ({}))),
-    opencode: OpencodeSettings.pipe(Schema.withDecodingDefault(() => ({}))),
-    opencodeV2: OpencodeV2DevelopmentSettings.pipe(Schema.withDecodingDefault(() => ({}))),
-    pi: PiSettings.pipe(Schema.withDecodingDefault(() => ({}))),
-    cursor: CursorSettings.pipe(Schema.withDecodingDefault(() => ({}))),
-    devin: DevinSettings.pipe(Schema.withDecodingDefault(() => ({}))),
-    muse: MuseSettings.pipe(Schema.withDecodingDefault(() => ({}))),
-  }).pipe(Schema.withDecodingDefault(() => ({}))),
-  observability: ObservabilitySettings.pipe(Schema.withDecodingDefault(() => ({}))),
-  mobileRemoteControl: MobileRemoteControlSettings.pipe(Schema.withDecodingDefault(() => ({}))),
+    codex: CodexSettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
+    claudeAgent: ClaudeSettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
+    cliProxy: CliProxySettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
+    copilot: CopilotSettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
+    opencode: OpencodeSettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
+    opencodeV2: OpencodeV2DevelopmentSettings.pipe(
+      Schema.withDecodingDefault(Effect.sync(() => ({}))),
+    ),
+    pi: PiSettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
+    cursor: CursorSettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
+    devin: DevinSettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
+    muse: MuseSettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
+  }).pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
+  observability: ObservabilitySettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
+  mobileRemoteControl: MobileRemoteControlSettings.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => ({}))),
+  ),
   threadRetentionPolicy: ThreadRetentionPolicy.pipe(
-    Schema.withDecodingDefault(() => "never" as const),
+    Schema.withDecodingDefault(Effect.sync(() => "never" as const)),
   ),
   agentBrowserPreference: AgentBrowserPreference.pipe(
-    Schema.withDecodingDefault(() => "bigbud" as const satisfies AgentBrowserPreference),
+    Schema.withDecodingDefault(
+      Effect.sync(() => "bigbud" as const satisfies AgentBrowserPreference),
+    ),
   ),
-  computerUseEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
+  computerUseEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => false))),
   computerUseDeliveryMode: ComputerUseDeliveryMode.pipe(
-    Schema.withDecodingDefault(() => "background" as const),
+    Schema.withDecodingDefault(Effect.sync(() => "background" as const)),
   ),
-  hasSeenComputerUsePrompt: Schema.Boolean.pipe(Schema.withDecodingDefault(() => false)),
+  hasSeenComputerUsePrompt: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => false)),
+  ),
   computerUseCheckInIntervalMs: ComputerUseCheckInIntervalMs.pipe(
-    Schema.withDecodingDefault(() => DEFAULT_COMPUTER_USE_CHECK_IN_INTERVAL_MS),
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_COMPUTER_USE_CHECK_IN_INTERVAL_MS)),
   ),
   computerUseActionTimeoutMs: ComputerUseActionTimeoutMs.pipe(
-    Schema.withDecodingDefault(() => DEFAULT_COMPUTER_USE_ACTION_TIMEOUT_MS),
+    Schema.withDecodingDefault(Effect.sync(() => DEFAULT_COMPUTER_USE_ACTION_TIMEOUT_MS)),
   ),
   /** Server-side so delegation can honor it with no client connected (OD1). */
-  hiddenComposerProviders: SettingsHiddenProviders.pipe(Schema.withDecodingDefault(() => [])),
+  hiddenComposerProviders: SettingsHiddenProviders.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => [])),
+  ),
   delegatedThreadModelChoice: DelegatedThreadModelChoice.pipe(
-    Schema.withDecodingDefault(() => "agent" as const satisfies DelegatedThreadModelChoice),
+    Schema.withDecodingDefault(
+      Effect.sync(() => "agent" as const satisfies DelegatedThreadModelChoice),
+    ),
   ),
   ...InyosiraIdleSettingsFields,
   ...TerminalActivitySettingsFields,
@@ -328,12 +360,12 @@ export type ServerSettings = typeof ServerSettings.Type;
 
 export const DEFAULT_SERVER_SETTINGS: ServerSettings = Schema.decodeSync(ServerSettings)({});
 
-export class ServerSettingsError extends Schema.TaggedErrorClass<ServerSettingsError>()(
+export class ServerSettingsError extends Schema.TaggedError<ServerSettingsError>()(
   "ServerSettingsError",
   {
     settingsPath: Schema.String,
     detail: Schema.String,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {
   override get message(): string {

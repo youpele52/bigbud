@@ -1,4 +1,4 @@
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type * as Effect from "effect/Effect";
 
 import type { PersistenceDecodeError, PersistenceSqlError } from "../Errors.ts";
@@ -24,7 +24,7 @@ export const MuseSessionBinding = Schema.Struct({
 });
 export type MuseSessionBinding = typeof MuseSessionBinding.Type;
 
-export class MuseSessionBindingConflict extends Schema.TaggedErrorClass<MuseSessionBindingConflict>()(
+export class MuseSessionBindingConflict extends Schema.TaggedError<MuseSessionBindingConflict>()(
   "MuseSessionBindingConflict",
   { detail: Schema.String },
 ) {}
@@ -54,7 +54,7 @@ export interface MuseSessionBindingsShape {
   ) => Effect.Effect<MuseSessionBinding, MuseSessionBindingError>;
 }
 
-export class MuseSessionBindings extends ServiceMap.Service<
+export class MuseSessionBindings extends Context.Service<
   MuseSessionBindings,
   MuseSessionBindingsShape
 >()("bigbud/persistence/MuseSessionBindings") {}

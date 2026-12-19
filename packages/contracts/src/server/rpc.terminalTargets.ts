@@ -1,4 +1,4 @@
-import * as Rpc from "effect/unstable/rpc/Rpc";
+import * as Rpc from "effect/rpc/Rpc";
 import * as Schema from "effect/Schema";
 import { WS_METHODS } from "../constants/websocket.constant";
 import { TerminalWslDistributions, TerminalWslDiscoveryError } from "../workspace/terminal.wsl";

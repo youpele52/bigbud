@@ -158,7 +158,7 @@ export const makeApprovalHandlers = (deps: ApprovalHandlerDeps) => {
     // Ordinary bypass/acceptEdits calls are already approved by the SDK. A
     // callback is an explicit ask, including policy and protected-path asks.
     const suggestions = claudeSessionPermissionSuggestions(callbackOptions);
-    const requestId = ApprovalRequestId.makeUnsafe(callbackOptions.requestId);
+    const requestId = ApprovalRequestId.make(callbackOptions.requestId);
     const ledgerEntry = requestLedger.get(requestId);
     if (ledgerEntry?.kind === "approval" && ledgerEntry.state === "resolved") {
       if (ledgerEntry.result) return ledgerEntry.result;

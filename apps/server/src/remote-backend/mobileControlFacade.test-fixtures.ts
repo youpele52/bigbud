@@ -2,7 +2,7 @@ import { generateKeyPairSync } from "node:crypto";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 import { ServerConfig } from "../startup/config.ts";
 import { BackendInstance, type BackendInstanceShape } from "../startup/backendInstance.ts";
 import { buildTestServerConfig } from "../server.test.app.config.ts";
@@ -104,7 +104,7 @@ export function mobileFacadeFixture(
     const layer = RemoteMobileControlFacadeLive.pipe(Layer.provide(services));
     const build = Effect.gen(function* () {
       const context = yield* Layer.build(layer);
-      return ServiceMap.get(context, MobileRemoteControl);
+      return Context.get(context, MobileRemoteControl);
     });
     const mobile = yield* build;
     return {

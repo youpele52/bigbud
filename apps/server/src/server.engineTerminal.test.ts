@@ -1,5 +1,5 @@
 import { CommandId, ThreadId } from "@bigbud/contracts";
-import { Effect, Layer, ServiceMap } from "effect";
+import { Effect, Layer, Context } from "effect";
 import { describe, expect, it } from "vitest";
 import { makeTerminalIdleGuard } from "./orchestration/Layers/OrchestrationEngine.terminalIdle.ts";
 import { TerminalManager, type TerminalManagerShape } from "./terminal/Services/Manager.ts";
@@ -8,8 +8,8 @@ import { withEngineTerminal } from "./server.engineTerminal.ts";
 
 const command = {
   type: "thread.organization.idle" as const,
-  commandId: CommandId.makeUnsafe("legacy-terminal-guard"),
-  threadId: ThreadId.makeUnsafe("guard-thread"),
+  commandId: CommandId.make("legacy-terminal-guard"),
+  threadId: ThreadId.make("guard-thread"),
   expectedRevision: 0,
   fromState: "present" as const,
   destination: "done" as const,
@@ -29,7 +29,7 @@ const terminalStub = (
   close: () => Effect.void,
   subscribe: () => Effect.succeed(() => {}),
 });
-class Guard extends ServiceMap.Service<
+class Guard extends Context.Service<
   Guard,
   Effect.Success<ReturnType<typeof makeTerminalIdleGuard>>
 >()("test/engineGuard") {}

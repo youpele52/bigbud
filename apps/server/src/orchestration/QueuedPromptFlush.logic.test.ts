@@ -6,10 +6,10 @@ import {
   makeQueuedPromptFlushCommand,
 } from "./QueuedPromptFlush.logic.ts";
 
-const threadId = ThreadId.makeUnsafe("thread");
+const threadId = ThreadId.make("thread");
 const trigger = {
   type: "thread.session.set" as const,
-  commandId: CommandId.makeUnsafe("session"),
+  commandId: CommandId.make("session"),
   threadId,
   session: {
     threadId,
@@ -28,10 +28,8 @@ const model = (overrides = {}) =>
     threads: [
       {
         id: threadId,
-        projectId: ProjectId.makeUnsafe("project"),
-        queuedPrompts: [
-          { id: MessageId.makeUnsafe("one"), text: "one", createdAt: trigger.createdAt },
-        ],
+        projectId: ProjectId.make("project"),
+        queuedPrompts: [{ id: MessageId.make("one"), text: "one", createdAt: trigger.createdAt }],
         session: null,
         title: "Thread",
         archivedAt: null,
@@ -65,8 +63,8 @@ describe("makeLifecycleQueuedPromptFlushCommand", () => {
     const removal = {
       type: "thread.queued-prompt.remove" as const,
       threadId,
-      messageId: MessageId.makeUnsafe("removed"),
-      commandId: CommandId.makeUnsafe("remove"),
+      messageId: MessageId.make("removed"),
+      commandId: CommandId.make("remove"),
       createdAt: trigger.createdAt,
     };
     const flush = (readModel: ReturnType<typeof model>) =>
@@ -167,8 +165,8 @@ describe("makeLifecycleQueuedPromptFlushCommand", () => {
       threadId,
       readModel: model({
         queuedPrompts: [
-          { id: MessageId.makeUnsafe("one"), text: "one", createdAt: trigger.createdAt },
-          { id: MessageId.makeUnsafe("two"), text: "two", createdAt: trigger.createdAt },
+          { id: MessageId.make("one"), text: "one", createdAt: trigger.createdAt },
+          { id: MessageId.make("two"), text: "two", createdAt: trigger.createdAt },
         ],
       }),
       createdAt: trigger.createdAt,
@@ -188,7 +186,7 @@ describe("makeLifecycleQueuedPromptFlushCommand", () => {
   it("selects only compatible FIFO settings, including explicitness", () => {
     const prompts = [
       {
-        id: MessageId.makeUnsafe("one"),
+        id: MessageId.make("one"),
         text: "one",
         createdAt: trigger.createdAt,
         modelSelection: {
@@ -198,7 +196,7 @@ describe("makeLifecycleQueuedPromptFlushCommand", () => {
         },
       },
       {
-        id: MessageId.makeUnsafe("two"),
+        id: MessageId.make("two"),
         text: "two",
         createdAt: trigger.createdAt,
         modelSelection: {
@@ -207,7 +205,7 @@ describe("makeLifecycleQueuedPromptFlushCommand", () => {
           provider: "codex",
         },
       },
-      { id: MessageId.makeUnsafe("three"), text: "three", createdAt: trigger.createdAt },
+      { id: MessageId.make("three"), text: "three", createdAt: trigger.createdAt },
     ];
     expect(
       makeQueuedPromptFlushCommand({
@@ -270,7 +268,7 @@ describe("makeLifecycleQueuedPromptFlushCommand", () => {
   });
 
   it("changes the command ID when a busy-refused prompt is queued again", () => {
-    const one = MessageId.makeUnsafe("one");
+    const one = MessageId.make("one");
     const requeued = (createdAt: string) =>
       makeQueuedPromptFlushCommand({
         threadId,

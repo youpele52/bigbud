@@ -27,7 +27,7 @@ vi.mock("../../../rpc/serverState", async (importOriginal) => ({
 }));
 
 const input: PendingUserInput = {
-  requestId: ApprovalRequestId.makeUnsafe("theme-request"),
+  requestId: ApprovalRequestId.make("theme-request"),
   createdAt: "2026-03-17T19:12:28.000Z",
   questions: [
     {

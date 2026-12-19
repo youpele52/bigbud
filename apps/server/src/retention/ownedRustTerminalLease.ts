@@ -1,5 +1,5 @@
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
-import type { Fragment } from "effect/unstable/sql/Statement";
+import type * as SqlClient from "effect/sql/SqlClient";
+import type { Fragment } from "effect/sql/Statement";
 
 export function retainedRustTerminalOwnerKey(row: {
   readonly leaseId: string;

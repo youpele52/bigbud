@@ -1,4 +1,4 @@
-import { Data, ServiceMap } from "effect";
+import { Data, Context } from "effect";
 import type { Effect } from "effect";
 
 export interface CuaDriverCallResult {
@@ -44,6 +44,6 @@ export interface CuaDriverShape {
   readonly dispose: Effect.Effect<void, never>;
 }
 
-export class CuaDriver extends ServiceMap.Service<CuaDriver, CuaDriverShape>()(
+export class CuaDriver extends Context.Service<CuaDriver, CuaDriverShape>()(
   "t3/computer-use/Services/CuaDriver",
 ) {}

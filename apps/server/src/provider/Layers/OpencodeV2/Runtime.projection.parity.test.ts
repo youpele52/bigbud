@@ -4,7 +4,7 @@ import { withV2RuntimeFixture } from "./Runtime.fixture.ts";
 
 it("projects tools and provisional usage while assistant generation is active, then repairs final output exactly once", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-    const threadId = ThreadId.makeUnsafe("projection-parity");
+    const threadId = ThreadId.make("projection-parity");
     const modelSelection = {
       provider: "opencodeV2",
       subProviderID: "synthetic-provider",
@@ -19,7 +19,7 @@ it("projects tools and provisional usage while assistant generation is active, t
     });
     await runtime.send({
       threadId,
-      requestMessageId: MessageId.makeUnsafe("projection-parity-input"),
+      requestMessageId: MessageId.make("projection-parity-input"),
       modelSelection,
       input: "synthetic",
     });

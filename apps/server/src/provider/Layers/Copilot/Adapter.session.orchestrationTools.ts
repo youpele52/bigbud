@@ -62,7 +62,7 @@ export function createCopilotOrchestrationToolSurface(input: {
           threadId,
           summary,
           invocationId,
-          sourceMessageId: MessageId.makeUnsafe(invocationId),
+          sourceMessageId: MessageId.make(invocationId),
         }) ?? Effect.fail(new Error("Thread summary tools are not ready.")),
       ),
     renameThread: (title, targetThreadId, invocationId) =>
@@ -71,10 +71,10 @@ export function createCopilotOrchestrationToolSurface(input: {
           threadId,
           title,
           ...(targetThreadId !== undefined
-            ? { targetThreadId: ThreadId.makeUnsafe(targetThreadId.trim()) }
+            ? { targetThreadId: ThreadId.make(targetThreadId.trim()) }
             : {}),
           ...(invocationId !== undefined
-            ? { invocationId, sourceMessageId: MessageId.makeUnsafe(invocationId) }
+            ? { invocationId, sourceMessageId: MessageId.make(invocationId) }
             : {}),
         }),
       ),
@@ -85,7 +85,7 @@ export function createCopilotOrchestrationToolSurface(input: {
       asRecord(
         dispatcher.getStatus({
           callerThreadId: threadId,
-          threadId: ThreadId.makeUnsafe(targetThreadId),
+          threadId: ThreadId.make(targetThreadId),
         }),
       ),
     listPinnedThreads: () => asRecord(dispatcher.listPinned({ callerThreadId: threadId })),
@@ -100,9 +100,7 @@ export function createCopilotOrchestrationToolSurface(input: {
             asRecord(
               listThreadsDispatch({
                 callerThreadId: threadId,
-                ...(listInput.projectId
-                  ? { projectId: ProjectId.makeUnsafe(listInput.projectId) }
-                  : {}),
+                ...(listInput.projectId ? { projectId: ProjectId.make(listInput.projectId) } : {}),
                 status: listInput.status,
                 ...(listInput.limit !== undefined ? { limit: listInput.limit } : {}),
                 includeExcerpt: listInput.includeExcerpt,
@@ -114,7 +112,7 @@ export function createCopilotOrchestrationToolSurface(input: {
       asRecord(
         dispatcher.setPinned({
           callerThreadId: threadId,
-          threadId: ThreadId.makeUnsafe(targetThreadId),
+          threadId: ThreadId.make(targetThreadId),
           pinned,
         }),
       ),
@@ -134,11 +132,11 @@ export function createCopilotOrchestrationToolSurface(input: {
       asRecord(
         dispatcher.createThread?.({
           callerThreadId: threadId,
-          sourceMessageId: MessageId.makeUnsafe(sourceMessageId),
+          sourceMessageId: MessageId.make(sourceMessageId),
           invocationId,
           title,
           task,
-          ...(projectId ? { projectId: ProjectId.makeUnsafe(projectId) } : {}),
+          ...(projectId ? { projectId: ProjectId.make(projectId) } : {}),
           watchForCompletion,
           ...(modelSelection !== undefined ? { modelSelection } : {}),
         }) ?? Effect.fail(new Error("Thread creation is not ready.")),
@@ -158,7 +156,7 @@ export function createCopilotOrchestrationToolSurface(input: {
       asRecord(
         dispatcher.sendMessage?.({
           callerThreadId: threadId,
-          threadId: ThreadId.makeUnsafe(targetThreadId),
+          threadId: ThreadId.make(targetThreadId),
           message,
           delivery,
           invocationId,

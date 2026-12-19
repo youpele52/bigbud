@@ -15,15 +15,15 @@ it("keeps uncertain intents and terminal anti-replay evidence after SQLite close
   const filename = path.join(root, "fixture.sqlite");
   const input = {
     namespace: "learning" as const,
-    ownerThreadId: ThreadId.makeUnsafe("owner"),
-    requestMessageId: MessageId.makeUnsafe("job-message"),
+    ownerThreadId: ThreadId.make("owner"),
+    requestMessageId: MessageId.make("job-message"),
     fingerprint: "digest",
     nativeAdmissionId: "msg_fixture",
-    turnId: TurnId.makeUnsafe("canonical-turn"),
+    turnId: TurnId.make("canonical-turn"),
     createdAt: "2026-09-30T00:00:00.000Z",
     binding: {
       provider: "opencodeV2",
-      threadId: ThreadId.makeUnsafe("isolated-review"),
+      threadId: ThreadId.make("isolated-review"),
       nativeSessionId: "ses_fixture",
       location: "/synthetic",
       runtimeTargetId: "local",
@@ -75,14 +75,14 @@ it.each(["muse", "opencodeV2"] as const)(
   async (provider) => {
     const root = await mkdtemp(path.join(os.tmpdir(), "bigbud-local-refusal-"));
     const filename = path.join(root, "fixture.sqlite");
-    const threadId = ThreadId.makeUnsafe("foreground");
+    const threadId = ThreadId.make("foreground");
     const input = {
       namespace: "foreground" as const,
       ownerThreadId: threadId,
-      requestMessageId: MessageId.makeUnsafe("same-message"),
+      requestMessageId: MessageId.make("same-message"),
       fingerprint: "digest",
       nativeAdmissionId: "native-id",
-      turnId: TurnId.makeUnsafe("canonical-turn"),
+      turnId: TurnId.make("canonical-turn"),
       createdAt: "2026-11-23T00:00:00.000Z",
       binding: {
         provider,

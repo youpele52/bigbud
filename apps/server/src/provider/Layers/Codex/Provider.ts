@@ -1,6 +1,6 @@
 import type { CodexSettings, ServerProviderSkill } from "@bigbud/contracts";
 import { Effect, Equal, FileSystem, Layer, Option, Path, Result, Stream } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 
 import {
   buildServerProvider,
@@ -40,6 +40,7 @@ export {
   readCodexConfigModelProvider,
   hasCustomModelProvider,
 } from "./Provider.auth";
+import { makeShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
 
 const PROVIDER = "codex" as const;
 
@@ -72,8 +73,7 @@ const runCodexCommand = Effect.fn("runCodexCommand")(function* (args: ReadonlyAr
   const codexSettings = yield* settingsService.getSettings.pipe(
     Effect.map((settings) => settings.providers.codex),
   );
-  const command = ChildProcess.make(codexSettings.binaryPath, [...args], {
-    shell: process.platform === "win32",
+  const command = makeShellSafeCommand(codexSettings.binaryPath, [...args], {
     env: {
       ...process.env,
       ...(codexSettings.homePath ? { CODEX_HOME: codexSettings.homePath } : {}),

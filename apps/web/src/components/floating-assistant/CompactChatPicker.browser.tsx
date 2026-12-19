@@ -31,15 +31,15 @@ vi.mock("../../hooks/useSettings", () => ({
 
 import { CompactChatPicker } from "./CompactChatPicker";
 
-const local = { id: ProjectId.makeUnsafe("p-local"), name: "Local repo", cwd: "/repo" } as Project;
+const local = { id: ProjectId.make("p-local"), name: "Local repo", cwd: "/repo" } as Project;
 const up = {
-  id: ProjectId.makeUnsafe("p-up"),
+  id: ProjectId.make("p-up"),
   name: "Up box",
   cwd: "/a",
   workspaceExecutionTargetId: "ssh:up",
 } as Project;
 const down = {
-  id: ProjectId.makeUnsafe("p-down"),
+  id: ProjectId.make("p-down"),
   name: "Down box",
   cwd: "/b",
   workspaceExecutionTargetId: "ssh:down",
@@ -88,7 +88,7 @@ describe("CompactChatPicker workspace kind icons", () => {
     async (scope) => {
       const projects = Array.from({ length: 6 }, (_, index) => ({
         ...local,
-        id: ProjectId.makeUnsafe(`base-${index}`),
+        id: ProjectId.make(`base-${index}`),
         name: `Base ${index}`,
       }));
       useStore.setState({
@@ -102,7 +102,7 @@ describe("CompactChatPicker workspace kind icons", () => {
             ...projects,
             {
               ...local,
-              id: ProjectId.makeUnsafe(`new-${selectedScope}`),
+              id: ProjectId.make(`new-${selectedScope}`),
               name: `New ${selectedScope}`,
             },
           ],
@@ -131,7 +131,7 @@ describe("CompactChatPicker workspace kind icons", () => {
   it("exposes already loaded projects beyond the six-item preview", async () => {
     const projects = Array.from({ length: 8 }, (_, index) => ({
       ...local,
-      id: ProjectId.makeUnsafe(`preview-${index}`),
+      id: ProjectId.make(`preview-${index}`),
       name: `Preview ${index}`,
     }));
     useStore.setState({ projects });

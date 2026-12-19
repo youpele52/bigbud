@@ -128,7 +128,7 @@ export function handleServerRequest(
     (request.method === "item/tool/call" && context.dynamicToolCallHandler);
   if (!supported) {
     callbacks.emitEvent({
-      id: EventId.makeUnsafe(randomUUID()),
+      id: EventId.make(randomUUID()),
       kind: "notification",
       provider: "codex",
       threadId: context.session.threadId,
@@ -165,7 +165,7 @@ export function handleServerRequest(
   }
   let requestId: ApprovalRequestId | undefined;
   if (requestKind) {
-    requestId = ApprovalRequestId.makeUnsafe(randomUUID());
+    requestId = ApprovalRequestId.make(randomUUID());
     context.pendingApprovals.set(requestId, {
       requestId,
       jsonRpcId: request.id,
@@ -184,7 +184,7 @@ export function handleServerRequest(
   }
 
   if (request.method === "item/tool/requestUserInput") {
-    requestId = ApprovalRequestId.makeUnsafe(randomUUID());
+    requestId = ApprovalRequestId.make(randomUUID());
     context.pendingUserInputs.set(requestId, {
       requestId,
       jsonRpcId: request.id,
@@ -196,7 +196,7 @@ export function handleServerRequest(
   }
 
   callbacks.emitEvent({
-    id: EventId.makeUnsafe(randomUUID()),
+    id: EventId.make(randomUUID()),
     kind: requestId ? "request" : "notification",
     provider: "codex",
     threadId: context.session.threadId,

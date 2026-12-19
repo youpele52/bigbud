@@ -65,7 +65,7 @@ export const updateClaudeTaskPlan = Effect.fn("updateClaudeTaskPlan")(function* 
       threadId: deps.context.session.threadId,
       ...(turnId ? { turnId } : {}),
       payload: {
-        taskId: RuntimeTaskId.makeUnsafe(taskId),
+        taskId: RuntimeTaskId.make(taskId),
         source: removalSource,
         freshness: {
           sessionEpoch: deps.context.taskState.sessionEpoch,

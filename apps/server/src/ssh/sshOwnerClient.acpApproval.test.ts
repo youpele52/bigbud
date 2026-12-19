@@ -20,7 +20,7 @@ const workspaceRoot = "/tmp/bigbud-workspace";
 const cwd = `${workspaceRoot}/src`;
 const identity = {
   requestId: "approval-1" as never,
-  threadId: ThreadId.makeUnsafe("thread-acp"),
+  threadId: ThreadId.make("thread-acp"),
   sessionEpoch: 2,
   acpSessionId: "acp-session",
 };

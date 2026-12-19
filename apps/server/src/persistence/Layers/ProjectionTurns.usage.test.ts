@@ -1,7 +1,7 @@
 import { ThreadId, MessageId, TurnId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ProjectionTurnRepositoryLive } from "./ProjectionTurns.ts";
 import { ProjectionTurnRepository } from "../Services/ProjectionTurns.ts";
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
@@ -14,7 +14,7 @@ it.layer(ProjectionTurnRepositoryLive.pipe(Layer.provideMerge(SqlitePersistenceM
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
         const repository = yield* ProjectionTurnRepository;
-        const threadId = ThreadId.makeUnsafe("frozen-attribution");
+        const threadId = ThreadId.make("frozen-attribution");
         yield* insertProjectionThreadParent({ sql, threadId });
         const usageAttribution = {
           provider: "codex",
@@ -23,7 +23,7 @@ it.layer(ProjectionTurnRepositoryLive.pipe(Layer.provideMerge(SqlitePersistenceM
         };
         yield* repository.replacePendingTurnStart({
           threadId,
-          messageId: MessageId.makeUnsafe("prompt"),
+          messageId: MessageId.make("prompt"),
           requestedAt: "2026-10-01T00:00:00.000Z",
           sourceProposedPlanThreadId: null,
           sourceProposedPlanId: null,
@@ -35,7 +35,7 @@ it.layer(ProjectionTurnRepositoryLive.pipe(Layer.provideMerge(SqlitePersistenceM
         assert.deepEqual(pending.value.usageAttribution, usageAttribution);
         const turn = {
           threadId,
-          turnId: TurnId.makeUnsafe("turn"),
+          turnId: TurnId.make("turn"),
           pendingMessageId: pending.value.messageId,
           sourceProposedPlanThreadId: null,
           sourceProposedPlanId: null,
@@ -65,7 +65,7 @@ it.layer(ProjectionTurnRepositoryLive.pipe(Layer.provideMerge(SqlitePersistenceM
         }
         yield* repository.replacePendingTurnStart({
           threadId,
-          messageId: MessageId.makeUnsafe("legacy-prompt"),
+          messageId: MessageId.make("legacy-prompt"),
           requestedAt: "2026-10-02T00:00:00.000Z",
           sourceProposedPlanThreadId: null,
           sourceProposedPlanId: null,

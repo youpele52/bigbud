@@ -5,13 +5,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import { makePrepareCommandState } from "./OrchestrationEngine.prepareCommandState.ts";
 
-const threadId = ThreadId.makeUnsafe("target");
-const sourceId = ThreadId.makeUnsafe("source");
+const threadId = ThreadId.make("target");
+const sourceId = ThreadId.make("source");
 const command = {
   type: "thread.message.submit",
-  commandId: CommandId.makeUnsafe("submit"),
+  commandId: CommandId.make("submit"),
   threadId,
-  message: { messageId: MessageId.makeUnsafe("message"), text: "continue" },
+  message: { messageId: MessageId.make("message"), text: "continue" },
   delivery: "auto",
   createdAt: "2026-09-11T00:00:00.000Z",
 } satisfies OrchestrationCommand;
@@ -28,7 +28,7 @@ describe("prepare message submission state", () => {
     await Effect.runPromise(
       makePrepareCommandState({ threadStateHydrator: { load } })({
         ...command,
-        message: { ...command.message, replyToMessageId: MessageId.makeUnsafe("reply") },
+        message: { ...command.message, replyToMessageId: MessageId.make("reply") },
       }),
     );
     expect(load.mock.calls).toEqual([[threadId, "history"]]);
@@ -64,7 +64,7 @@ describe("prepare message submission state", () => {
     await Effect.runPromise(
       makePrepareCommandState({ threadStateHydrator: { load } })({
         ...command,
-        message: { ...command.message, replyToMessageId: MessageId.makeUnsafe("reply") },
+        message: { ...command.message, replyToMessageId: MessageId.make("reply") },
         sourceProposedPlan: { threadId, planId: "plan" },
       }),
     );
@@ -80,7 +80,7 @@ describe("prepare message submission state", () => {
     await Effect.runPromise(
       makePrepareCommandState({ threadStateHydrator: { load } })({
         type,
-        commandId: CommandId.makeUnsafe("resolve"),
+        commandId: CommandId.make("resolve"),
         threadId,
         choiceId: "choice",
         createdAt: "2026-10-15T00:00:00.000Z",

@@ -19,7 +19,7 @@ it("old resize completions cannot clear or replay the replacement view's pending
   const hook = await renderHook(() =>
     useTerminalResizeRequest({
       terminalRef,
-      threadId: ThreadId.makeUnsafe("synthetic"),
+      threadId: ThreadId.make("synthetic"),
       terminalId: "synthetic",
     }),
   );

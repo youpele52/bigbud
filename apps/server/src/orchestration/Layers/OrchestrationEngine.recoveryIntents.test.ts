@@ -41,9 +41,9 @@ function createRuntime(dbPath: string) {
 function send(threadId: ThreadId, id: string): OrchestrationCommand {
   return {
     type: "thread.turn.start",
-    commandId: CommandId.makeUnsafe(`cmd-send-${threadId}-${id}`),
+    commandId: CommandId.make(`cmd-send-${threadId}-${id}`),
     threadId,
-    message: { messageId: MessageId.makeUnsafe(id), role: "user", text: id, attachments: [] },
+    message: { messageId: MessageId.make(id), role: "user", text: id, attachments: [] },
     runtimeMode: "full-access",
     interactionMode: "default",
     createdAt,
@@ -54,10 +54,10 @@ function sleepContinuation(threadId: ThreadId, id: string): OrchestrationCommand
   const text = "Continue after sleep";
   return {
     type: "thread.turn.start",
-    commandId: CommandId.makeUnsafe(`cmd-continue-${threadId}-${id}`),
+    commandId: CommandId.make(`cmd-continue-${threadId}-${id}`),
     threadId,
     message: {
-      messageId: MessageId.makeUnsafe(id),
+      messageId: MessageId.make(id),
       role: "user",
       text,
       attachments: [],
@@ -75,7 +75,7 @@ function sleepContinuation(threadId: ThreadId, id: string): OrchestrationCommand
 const seedContinuing = (threadId: ThreadId, originalId: string, continuationId: string) =>
   Effect.gen(function* () {
     const repository = yield* ThreadRecoveryIntentRepository;
-    const original = MessageId.makeUnsafe(originalId);
+    const original = MessageId.make(originalId);
     yield* repository.recordAccepted({
       threadId,
       messageId: original,
@@ -87,13 +87,13 @@ const seedContinuing = (threadId: ThreadId, originalId: string, continuationId: 
       expectedRevision: 0,
       patch: {
         recoveryStatus: "continuing",
-        continuationMessageId: MessageId.makeUnsafe(continuationId),
+        continuationMessageId: MessageId.make(continuationId),
       },
       at: createdAt,
     });
     yield* repository.recordAccepted({
       threadId,
-      messageId: MessageId.makeUnsafe(continuationId),
+      messageId: MessageId.make(continuationId),
       provider: "codex",
       createdAt,
       detail: { continuationOf: original },
@@ -103,9 +103,9 @@ const seedContinuing = (threadId: ThreadId, originalId: string, continuationId: 
 describe("OrchestrationEngine recovery intents", () => {
   it("records an intent with the turn start, and a user Stop revokes it", () =>
     withDatabase("bigbud-recovery-intents-", async (dbPath) => {
-      const projectId = ProjectId.makeUnsafe("project-recovery-intents");
-      const interrupted = ThreadId.makeUnsafe("thread-interrupted");
-      const stopped = ThreadId.makeUnsafe("thread-stopped");
+      const projectId = ProjectId.make("project-recovery-intents");
+      const interrupted = ThreadId.make("thread-interrupted");
+      const stopped = ThreadId.make("thread-stopped");
       const runtime = createRuntime(dbPath);
       const engine = await runtime.runPromise(Effect.service(OrchestrationEngineService));
       for (const command of [
@@ -120,7 +120,7 @@ describe("OrchestrationEngine recovery intents", () => {
           Effect.gen(function* () {
             const repository = yield* ThreadRecoveryIntentRepository;
             return Option.getOrThrow(
-              yield* repository.get({ threadId, messageId: MessageId.makeUnsafe(id) }),
+              yield* repository.get({ threadId, messageId: MessageId.make(id) }),
             );
           }),
         );
@@ -131,7 +131,7 @@ describe("OrchestrationEngine recovery intents", () => {
       await runtime.runPromise(
         engine.dispatch({
           type: "thread.turn.interrupt",
-          commandId: CommandId.makeUnsafe("cmd-interrupt"),
+          commandId: CommandId.make("cmd-interrupt"),
           threadId: interrupted,
           createdAt,
         }),
@@ -139,7 +139,7 @@ describe("OrchestrationEngine recovery intents", () => {
       await runtime.runPromise(
         engine.dispatch({
           type: "thread.session.stop",
-          commandId: CommandId.makeUnsafe("cmd-stop"),
+          commandId: CommandId.make("cmd-stop"),
           threadId: stopped,
           createdAt,
         }),
@@ -151,15 +151,15 @@ describe("OrchestrationEngine recovery intents", () => {
 
   it("persists the recovery notice across a restart and records a user's resolve", () =>
     withDatabase("bigbud-recovery-notice-", async (dbPath) => {
-      const projectId = ProjectId.makeUnsafe("project-recovery-notice");
-      const threadId = ThreadId.makeUnsafe("thread-recovery-notice");
+      const projectId = ProjectId.make("project-recovery-notice");
+      const threadId = ThreadId.make("thread-recovery-notice");
       const recovery = {
         status: "awaiting-user" as const,
         reason: "tool-in-flight" as const,
         toolSummary: "Run tests",
         attempt: 0,
         provider: "codex" as const,
-        messageId: MessageId.makeUnsafe("first"),
+        messageId: MessageId.make("first"),
         updatedAt: createdAt,
       };
       const first = createRuntime(dbPath);
@@ -169,7 +169,7 @@ describe("OrchestrationEngine recovery intents", () => {
         send(threadId, "first"),
         {
           type: "thread.recovery.set" as const,
-          commandId: CommandId.makeUnsafe("cmd-recovery-set"),
+          commandId: CommandId.make("cmd-recovery-set"),
           threadId,
           recovery,
           createdAt,
@@ -189,20 +189,20 @@ describe("OrchestrationEngine recovery intents", () => {
       await second.runPromise(
         secondEngine.dispatch({
           type: "thread.recovery.resolve",
-          commandId: CommandId.makeUnsafe("cmd-resolve-stale"),
+          commandId: CommandId.make("cmd-resolve-stale"),
           threadId,
           action: "continue",
-          messageId: MessageId.makeUnsafe("older"),
+          messageId: MessageId.make("older"),
           createdAt,
         }),
       );
       await second.runPromise(
         secondEngine.dispatch({
           type: "thread.recovery.resolve",
-          commandId: CommandId.makeUnsafe("cmd-resolve"),
+          commandId: CommandId.make("cmd-resolve"),
           threadId,
           action: "dismiss",
-          messageId: MessageId.makeUnsafe("first"),
+          messageId: MessageId.make("first"),
           createdAt,
         }),
       );
@@ -224,10 +224,10 @@ describe("OrchestrationEngine recovery intents", () => {
 
   it("refuses a sleep continuation the user overtook, and never queues it behind them", () =>
     withDatabase("bigbud-recovery-continuation-fence-", async (dbPath) => {
-      const projectId = ProjectId.makeUnsafe("project-continuation-fence");
-      const wanted = ThreadId.makeUnsafe("thread-continuation-wanted");
-      const overtaken = ThreadId.makeUnsafe("thread-continuation-overtaken");
-      const busy = ThreadId.makeUnsafe("thread-continuation-busy");
+      const projectId = ProjectId.make("project-continuation-fence");
+      const wanted = ThreadId.make("thread-continuation-wanted");
+      const overtaken = ThreadId.make("thread-continuation-overtaken");
+      const busy = ThreadId.make("thread-continuation-busy");
       const runtime = createRuntime(dbPath);
       const engine = await runtime.runPromise(Effect.service(OrchestrationEngineService));
       for (const command of createCommands(projectId, [wanted, overtaken, busy])) {
@@ -270,7 +270,7 @@ describe("OrchestrationEngine recovery intents", () => {
           const repository = yield* ThreadRecoveryIntentRepository;
           return yield* repository.get({
             threadId: busy,
-            messageId: MessageId.makeUnsafe("user-message"),
+            messageId: MessageId.make("user-message"),
           });
         }),
       );

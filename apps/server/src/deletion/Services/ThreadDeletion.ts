@@ -4,8 +4,8 @@ import type {
   ProjectId,
   ThreadId,
 } from "@bigbud/contracts";
-import { Data, Effect, Layer, Option, Ref, ServiceMap } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import { Data, Effect, Layer, Option, Ref, Context } from "effect";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import type { DiscoveredThreadDeletionFiles } from "../Layers/ThreadDeletion.files.ts";
 import type { RetainedTerminalHistory } from "../Layers/TerminalHistoryRetention.ts";
@@ -186,7 +186,7 @@ export interface ThreadDeletionShape {
   >;
 }
 
-export class ThreadDeletion extends ServiceMap.Service<ThreadDeletion, ThreadDeletionShape>()(
+export class ThreadDeletion extends Context.Service<ThreadDeletion, ThreadDeletionShape>()(
   "t3/deletion/Services/ThreadDeletion",
 ) {}
 

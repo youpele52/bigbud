@@ -77,9 +77,9 @@ export function observeNotificationSafety(
       next.latestTurn &&
       (activity.turnId === next.latestTurn.turnId ||
         (activity.turnId == null && activity.createdAt >= next.latestTurn.requestedAt)) &&
-      !childThreadIds.includes(ThreadId.makeUnsafe(childId))
+      !childThreadIds.includes(ThreadId.make(childId))
     ) {
-      const threadId = ThreadId.makeUnsafe(childId);
+      const threadId = ThreadId.make(childId);
       childThreadIds = [...childThreadIds, threadId].slice(0, 100);
       // Only the submitted request's native acceptance can resolve this link.
       const requestId = (activity.payload as { requestMessageId?: unknown } | null)
@@ -90,7 +90,7 @@ export function observeNotificationSafety(
           threadId,
           turnId: null,
           sessionEpoch: null,
-          requestMessageId: typeof requestId === "string" ? MessageId.makeUnsafe(requestId) : null,
+          requestMessageId: typeof requestId === "string" ? MessageId.make(requestId) : null,
         },
       ].slice(0, 100);
     }

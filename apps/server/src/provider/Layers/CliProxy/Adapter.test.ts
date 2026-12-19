@@ -133,7 +133,7 @@ adapterLayer("CliProxyAdapterLive", (it) => {
   it.effect("exposes the complete remote workspace toolset through Claude", () =>
     Effect.gen(function* () {
       const adapter = yield* CliProxyAdapter;
-      const threadId = ThreadId.makeUnsafe("thread-cli-proxy-remote-tools");
+      const threadId = ThreadId.make("thread-cli-proxy-remote-tools");
       yield* adapter.startSession({
         threadId,
         provider: "cliProxy",
@@ -268,7 +268,7 @@ adapterLayer("CliProxyAdapterLive", (it) => {
   it.effect("keeps two normal turns on one persistent delegated query", () =>
     Effect.gen(function* () {
       const adapter = yield* CliProxyAdapter;
-      const threadId = ThreadId.makeUnsafe("thread-cli-proxy-two-turns");
+      const threadId = ThreadId.make("thread-cli-proxy-two-turns");
       const beforeQueries = createQuery.mock.calls.length;
       const session = yield* adapter.startSession({
         threadId,
@@ -329,7 +329,7 @@ adapterLayer("CliProxyAdapterLive", (it) => {
   it.effect("drops delegated session ownership before starting a fresh recovery query", () =>
     Effect.gen(function* () {
       const adapter = yield* CliProxyAdapter;
-      const threadId = ThreadId.makeUnsafe("thread-cli-proxy-exit-recovery");
+      const threadId = ThreadId.make("thread-cli-proxy-exit-recovery");
       yield* adapter.startSession({
         threadId,
         provider: "cliProxy",

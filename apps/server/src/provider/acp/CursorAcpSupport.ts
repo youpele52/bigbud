@@ -1,7 +1,7 @@
 import type { CursorSettings } from "@bigbud/contracts/core/settings.ts";
 import type { CursorModelOptions } from "@bigbud/contracts/core/model.ts";
 import { Effect, Layer, Scope } from "effect";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 import type * as EffectAcpErrors from "effect-acp/errors";
 
 import {

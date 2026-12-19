@@ -33,10 +33,10 @@ export const ServerGetHandoffJobInput = Schema.Struct({
 });
 export type ServerGetHandoffJobInput = typeof ServerGetHandoffJobInput.Type;
 
-export class ServerHandoffJobError extends Schema.TaggedErrorClass<ServerHandoffJobError>()(
+export class ServerHandoffJobError extends Schema.TaggedError<ServerHandoffJobError>()(
   "ServerHandoffJobError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}

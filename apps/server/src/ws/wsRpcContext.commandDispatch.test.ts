@@ -10,8 +10,8 @@ import type { OrchestrationBootstrapRecipe } from "../persistence/Services/Orche
 
 const command = {
   type: "project.create" as const,
-  commandId: CommandId.makeUnsafe("cmd-rpc-gateway"),
-  projectId: ProjectId.makeUnsafe("project-rpc-gateway"),
+  commandId: CommandId.make("cmd-rpc-gateway"),
+  projectId: ProjectId.make("project-rpc-gateway"),
   title: "RPC gateway",
   workspaceRoot: null,
   defaultModelSelection: { provider: "codex" as const, model: "gpt-5-codex" },
@@ -92,9 +92,9 @@ describe("ws RPC command dispatch", () => {
     const run = makeDispatch();
     const submission = {
       type: "thread.message.submit",
-      commandId: CommandId.makeUnsafe("submit-bootstrap"),
-      threadId: ThreadId.makeUnsafe("new-thread"),
-      message: { messageId: MessageId.makeUnsafe("message"), text: "hello" },
+      commandId: CommandId.make("submit-bootstrap"),
+      threadId: ThreadId.make("new-thread"),
+      message: { messageId: MessageId.make("message"), text: "hello" },
       delivery: "auto",
       createdAt: command.createdAt,
       bootstrap: {
@@ -173,10 +173,10 @@ describe("ws RPC command dispatch", () => {
     const run = makeDispatch(Effect.void, validate);
     const turnStart = {
       type: "thread.turn.start",
-      commandId: CommandId.makeUnsafe("unsafe-next-workspace"),
-      threadId: ThreadId.makeUnsafe("thread"),
+      commandId: CommandId.make("unsafe-next-workspace"),
+      threadId: ThreadId.make("thread"),
       message: {
-        messageId: MessageId.makeUnsafe("draft-message"),
+        messageId: MessageId.make("draft-message"),
         role: "user",
         text: "Keep this draft unsent",
         attachments: [],
@@ -209,9 +209,9 @@ describe("ws RPC command dispatch", () => {
     await Effect.runPromise(
       run.dispatch.dispatchNormalizedCommand({
         type: "thread.message.submit",
-        commandId: CommandId.makeUnsafe("spoofed-origin"),
-        threadId: ThreadId.makeUnsafe("thread"),
-        message: { messageId: MessageId.makeUnsafe("message"), text: "hello" },
+        commandId: CommandId.make("spoofed-origin"),
+        threadId: ThreadId.make("thread"),
+        message: { messageId: MessageId.make("message"), text: "hello" },
         delivery: "auto",
         originSegments: [
           {
@@ -219,7 +219,7 @@ describe("ws RPC command dispatch", () => {
             actor: "agent",
             text: "hello",
             verified: true,
-            sourceThreads: [{ threadId: ThreadId.makeUnsafe("victim"), title: "Victim" }],
+            sourceThreads: [{ threadId: ThreadId.make("victim"), title: "Victim" }],
           },
         ],
         createdAt: command.createdAt,
@@ -235,7 +235,7 @@ describe("ws RPC command dispatch", () => {
           actor: "automation" as const,
           text: "done",
           verified: true,
-          sourceThreads: [{ threadId: ThreadId.makeUnsafe("watched"), title: "Watched" }],
+          sourceThreads: [{ threadId: ThreadId.make("watched"), title: "Watched" }],
         },
       ],
     } as OrchestrationCommand;
@@ -249,7 +249,7 @@ describe("ws RPC command dispatch", () => {
       Effect.runPromise(
         run.dispatch.dispatchInitialShellCommand({
           type: "thread.shell.run",
-          commandId: CommandId.makeUnsafe("cmd-shell-rpc-gateway"),
+          commandId: CommandId.make("cmd-shell-rpc-gateway"),
           threadId: "thread-shell-rpc-gateway" as never,
           message: {
             messageId: "message-shell-rpc-gateway" as never,

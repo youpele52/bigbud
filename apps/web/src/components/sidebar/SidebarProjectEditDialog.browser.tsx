@@ -44,11 +44,11 @@ describe("SidebarProjectEditDialog folder selection", () => {
   });
 
   it("reopens a retained edit, shows native status and observes success without a new save", async () => {
-    retainProjectEdit(ProjectId.makeUnsafe("project-1"), {
+    retainProjectEdit(ProjectId.make("project-1"), {
       command: {
         type: "project.reconfigure",
-        commandId: CommandId.makeUnsafe("retained-edit"),
-        projectId: ProjectId.makeUnsafe("project-1"),
+        commandId: CommandId.make("retained-edit"),
+        projectId: ProjectId.make("project-1"),
         title: "Project",
         workspaceRoot: "/tmp/destination",
         expectedUpdatedAt: "2026-11-05T12:00:00.000Z",

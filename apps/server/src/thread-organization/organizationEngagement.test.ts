@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import {
   forgetOrganizationEngagementCaller,
   organizationEngagedUntil,

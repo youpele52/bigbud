@@ -7,7 +7,7 @@ import { render } from "vitest-browser-react";
 import { renderProviderTraitsPicker, getComposerProviderState } from "./composerProviderRegistry";
 import { COMPOSER_DRAFT_STORAGE_KEY, useComposerDraftStore } from "../../../stores/composer";
 
-const threadId = ThreadId.makeUnsafe("v2-effort");
+const threadId = ThreadId.make("v2-effort");
 const models: ServerProviderModel[] = [
   {
     slug: "same-model",

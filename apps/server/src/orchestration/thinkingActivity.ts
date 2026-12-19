@@ -53,7 +53,7 @@ export function thinkingActivityIdFromRuntimeEvent(input: {
 }): EventId {
   const turnSegment = input.turnId ?? "none";
   const itemSegment = input.itemId ?? "none";
-  return EventId.makeUnsafe(
+  return EventId.make(
     `thinking:${input.threadId}:turn:${turnSegment}:item:${itemSegment}:${input.streamKind}`,
   );
 }

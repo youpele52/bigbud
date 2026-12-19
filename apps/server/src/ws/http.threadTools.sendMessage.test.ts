@@ -10,7 +10,7 @@ import { buildAppUnderTest, getHttpServerUrl, serverTestLayer } from "../server.
 import { serverHttpTestLayer } from "../server.test.http.ts";
 import { deriveServerPaths } from "../startup/config.ts";
 
-const callerThreadId = ThreadId.makeUnsafe("thread-http-send-caller");
+const callerThreadId = ThreadId.make("thread-http-send-caller");
 const token = "thread-http-send-token";
 
 describe("thread orchestration send route", () => {
@@ -32,7 +32,7 @@ describe("thread orchestration send route", () => {
             return Effect.succeed(
               confirmationRequiredResult({
                 code: "BB-TESTCODE",
-                projectId: ProjectId.makeUnsafe("project-b"),
+                projectId: ProjectId.make("project-b"),
                 projectTitle: "B",
                 targetIsRemote: true,
               }),
@@ -76,7 +76,7 @@ describe("thread orchestration send route", () => {
         assert.equal(success.status, 200);
         expect(sendMessage).toHaveBeenCalledWith({
           callerThreadId,
-          threadId: ThreadId.makeUnsafe("thread-same-project"),
+          threadId: ThreadId.make("thread-same-project"),
           message: "Follow up",
           delivery: "auto",
           invocationId: "send-call-1",

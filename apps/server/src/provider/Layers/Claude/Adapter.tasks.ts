@@ -113,7 +113,7 @@ export function claudeTaskRuntimeUpdates(
     .filter((task) => !task.legacyMember && (!selected || selected.has(task.id)))
     .toSorted(compareTaskOrder)
     .map((task) => ({
-      taskId: RuntimeTaskId.makeUnsafe(task.id),
+      taskId: RuntimeTaskId.make(task.id),
       kind: isClaudeProviderSubagent(task, options.providerSubagentsSupported)
         ? ("providerSubagent" as const)
         : ("task" as const),
@@ -128,18 +128,16 @@ export function claudeTaskRuntimeUpdates(
       ...(task.agentId ? { agentId: task.agentId } : {}),
       ...(task.parentAgentId ? { parentAgentId: task.parentAgentId } : {}),
       ...(task.parentToolUseId ? { parentToolUseId: task.parentToolUseId } : {}),
-      ...(task.parentTaskId ? { parentTaskId: RuntimeTaskId.makeUnsafe(task.parentTaskId) } : {}),
+      ...(task.parentTaskId ? { parentTaskId: RuntimeTaskId.make(task.parentTaskId) } : {}),
       ...(task.subagentType ? { subagentType: task.subagentType } : {}),
       ...(task.backgroundMember || task.background ? { background: true } : {}),
-      ...(task.blockedBy
-        ? { blockedBy: task.blockedBy.map((id) => RuntimeTaskId.makeUnsafe(id)) }
-        : {}),
+      ...(task.blockedBy ? { blockedBy: task.blockedBy.map((id) => RuntimeTaskId.make(id)) } : {}),
       ...(task.progressSummary ? { progressSummary: task.progressSummary } : {}),
       ...(task.lastToolName ? { lastToolName: task.lastToolName } : {}),
       ...(task.usage !== undefined ? { usage: task.usage } : {}),
       ...(task.terminalReason ? { terminalReason: task.terminalReason } : {}),
       ...subagentPayload(task, options),
-      ...(task.turnId ? { turnId: TurnId.makeUnsafe(task.turnId) } : {}),
+      ...(task.turnId ? { turnId: TurnId.make(task.turnId) } : {}),
       order: task.order,
       membership: {
         taskList: task.taskListMember,

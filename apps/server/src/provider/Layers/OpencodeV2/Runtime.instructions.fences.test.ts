@@ -6,7 +6,7 @@ import { deferred } from "./Test.fixtures.ts";
 it("instruction verification cannot clear quarantine after losing the owner during readback", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
     Object.assign(runtime.options, { enableLocalTools: true });
-    const threadId = ThreadId.makeUnsafe("instruction-readback-fence");
+    const threadId = ThreadId.make("instruction-readback-fence");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -32,7 +32,7 @@ it("instruction verification cannot clear quarantine after losing the owner duri
       });
     const pending = runtime.send({
       threadId,
-      requestMessageId: MessageId.makeUnsafe("instruction-readback"),
+      requestMessageId: MessageId.make("instruction-readback"),
       input: "held",
     });
     const rejected = expect(pending).rejects.toThrow();

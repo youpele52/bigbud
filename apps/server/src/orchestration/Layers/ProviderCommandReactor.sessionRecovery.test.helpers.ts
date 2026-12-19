@@ -16,7 +16,7 @@ import {
 import { settleActiveTurn } from "./ProviderCommandReactor.test.settleTurn.ts";
 
 export type Harness = Awaited<ReturnType<typeof createHarness>>;
-export const THREAD = ThreadId.makeUnsafe("thread-1");
+export const THREAD = ThreadId.make("thread-1");
 /** The adapter proves the session was dead before dispatch, so recovery may resend. */
 export const sessionDead = () =>
   Effect.fail(
@@ -33,7 +33,7 @@ export async function completeFirstTurn(harness: Harness) {
   await Effect.runPromise(
     harness.engine.dispatch({
       type: "thread.message.assistant.delta",
-      commandId: CommandId.makeUnsafe("cmd-assistant-first-delta"),
+      commandId: CommandId.make("cmd-assistant-first-delta"),
       threadId: THREAD,
       messageId: asMessageId("assistant-first"),
       turnId: asTurnId("turn-1"),
@@ -44,7 +44,7 @@ export async function completeFirstTurn(harness: Harness) {
   await Effect.runPromise(
     harness.engine.dispatch({
       type: "thread.message.assistant.complete",
-      commandId: CommandId.makeUnsafe("cmd-assistant-first"),
+      commandId: CommandId.make("cmd-assistant-first"),
       threadId: THREAD,
       messageId: asMessageId("assistant-first"),
       turnId: asTurnId("turn-1"),
@@ -55,6 +55,22 @@ export async function completeFirstTurn(harness: Harness) {
     harness.engine,
     "cmd-first-settled",
     new Date(Date.now() + 600).toISOString(),
+  );
+  // Session readiness alone never settles the turn; native settlement is a separate command.
+  const settledAt = new Date(Date.now() + 700).toISOString();
+  const readModel = await Effect.runPromise(harness.engine.getReadModel());
+  const thread = readModel.threads.find((entry) => entry.id === THREAD);
+  await Effect.runPromise(
+    harness.engine.dispatch({
+      type: "thread.turn.settle",
+      commandId: CommandId.make("cmd-first-turn-settled"),
+      threadId: THREAD,
+      turnId: asTurnId("turn-1"),
+      sessionEpoch: thread?.session?.sessionEpoch ?? 0,
+      outcome: "completed",
+      completedAt: settledAt,
+      createdAt: settledAt,
+    }),
   );
 }
 
@@ -67,7 +83,7 @@ export function dispatchTurn(
   return Effect.runPromise(
     harness.engine.dispatch({
       type: "thread.turn.start",
-      commandId: CommandId.makeUnsafe(`cmd-turn-${id}`),
+      commandId: CommandId.make(`cmd-turn-${id}`),
       threadId: THREAD,
       message: { messageId: asMessageId(`user-${id}`), role: "user", text, attachments },
       interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,

@@ -29,8 +29,8 @@ function setup(outcome: FakeShellOutcome, pollsBeforeExit = 1) {
 
 const command = (cwd: string): AcpOwnerCommand => ({
   approval: {
-    requestId: ApprovalRequestId.makeUnsafe("r"),
-    threadId: ThreadId.makeUnsafe("t"),
+    requestId: ApprovalRequestId.make("r"),
+    threadId: ThreadId.make("t"),
     sessionEpoch: 0,
     acpSessionId: "s",
     toolCallId: "c",
@@ -96,8 +96,8 @@ it("U21: an approved non-pwd command runs as its own ACP shell lease with exact 
     env: Array<{ name: string; value: string }> = [],
   ) => {
     const issued = producer.issue({
-      requestId: ApprovalRequestId.makeUnsafe("r"),
-      threadId: ThreadId.makeUnsafe("t"),
+      requestId: ApprovalRequestId.make("r"),
+      threadId: ThreadId.make("t"),
       sessionEpoch: 0,
       acpSessionId: "s",
       cwd: "/srv/work",

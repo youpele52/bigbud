@@ -1,4 +1,4 @@
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Duration } from "effect";
 
 /**
@@ -44,6 +44,6 @@ export interface SchedulerConfigShape {
 /**
  * SchedulerConfig - Service tag for scheduler configuration.
  */
-export class SchedulerConfig extends ServiceMap.Service<SchedulerConfig, SchedulerConfigShape>()(
+export class SchedulerConfig extends Context.Service<SchedulerConfig, SchedulerConfigShape>()(
   "t3/orchestration/Services/SchedulerConfig/SchedulerConfig",
 ) {}

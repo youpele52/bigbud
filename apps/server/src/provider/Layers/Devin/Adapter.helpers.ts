@@ -34,7 +34,7 @@ import {
   Stream,
   SynchronizedRef,
 } from "effect";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 import type * as EffectAcpSchema from "effect-acp/schema";
 
 import { resolveAttachmentPath } from "../../../attachments/attachmentStore.ts";
@@ -110,7 +110,7 @@ export interface DevinSessionContext {
 }
 
 export interface DevinEventStamp {
-  readonly eventId: ReturnType<typeof EventId.makeUnsafe>;
+  readonly eventId: ReturnType<typeof EventId.make>;
   readonly createdAt: string;
 }
 

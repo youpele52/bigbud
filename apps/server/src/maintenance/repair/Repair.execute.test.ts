@@ -6,7 +6,7 @@ import {
   TurnId,
 } from "@bigbud/contracts/core/baseSchemas";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import * as NodeSqliteClient from "../../persistence/NodeSqliteClient.ts";
 import Migration0195 from "../../persistence/Migrations/195_MaintenanceDelivery.ts";
@@ -118,11 +118,11 @@ it.effect(
           executionTargetId: LOCAL_EXECUTION_TARGET_ID,
         },
         originThreadId: null,
-        childId: ThreadId.makeUnsafe("repair-unit-child"),
+        childId: ThreadId.make("repair-unit-child"),
         childProjectId: "repair-unit-project",
-        initialMessageId: MessageId.makeUnsafe("repair-unit-message"),
+        initialMessageId: MessageId.make("repair-unit-message"),
         createCommandId: "server:maintenance:create:unit",
-        turnId: TurnId.makeUnsafe("repair-unit-turn"),
+        turnId: TurnId.make("repair-unit-turn"),
         turnCommandId: "server:maintenance:turn:unit",
         safeSummary: "Maintenance repair",
         evidenceDigest: "evidence-digest",

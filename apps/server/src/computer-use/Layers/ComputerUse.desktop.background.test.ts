@@ -9,8 +9,8 @@ import {
   type DesktopInteraction,
 } from "./ComputerUse.desktop.interaction.ts";
 
-const THREAD = ThreadId.makeUnsafe("background-thread");
-const OTHER_THREAD = ThreadId.makeUnsafe("other-background-thread");
+const THREAD = ThreadId.make("background-thread");
+const OTHER_THREAD = ThreadId.make("other-background-thread");
 const NOTES = {
   pid: 10,
   window_id: 1,

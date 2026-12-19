@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { makeMuseAdapterShape } from "./Adapter.ts";
 import type { MuseHostFactory, MuseNotification, MuseTransport } from "./Client.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-muse-view");
+const threadId = ThreadId.make("thread-muse-view");
 
 /**
  * A host whose turns stay open until the test emits their notifications,

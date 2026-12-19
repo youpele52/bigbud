@@ -31,9 +31,9 @@ export const ServerProbeRemoteHostProvidersResult = Schema.Struct({
 });
 export type ServerProbeRemoteHostProvidersResult = typeof ServerProbeRemoteHostProvidersResult.Type;
 
-export class ServerProbeRemoteHostProvidersError extends Schema.TaggedErrorClass<ServerProbeRemoteHostProvidersError>()(
+export class ServerProbeRemoteHostProvidersError extends Schema.TaggedError<ServerProbeRemoteHostProvidersError>()(
   "ServerProbeRemoteHostProvidersError",
-  { message: TrimmedNonEmptyString, cause: Schema.optional(Schema.Defect) },
+  { message: TrimmedNonEmptyString, cause: Schema.optional(Schema.Defect()) },
 ) {}
 
 export interface RemoteHostProvidersNativeApi {

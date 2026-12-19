@@ -1,7 +1,7 @@
 import { Data } from "effect";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { TransferSnapshot as TransferSnapshotSchema } from "@bigbud/contracts/transfer/transfer.schema.ts";
 import type { TransferSnapshot } from "@bigbud/contracts/transfer/transfer.schema.ts";

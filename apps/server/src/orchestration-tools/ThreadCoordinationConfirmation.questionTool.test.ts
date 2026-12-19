@@ -9,7 +9,7 @@ import { makeTestCoordination } from "./ThreadCoordinationConfirmation.test.help
 
 const challenge = {
   code: "BB-7Q4KM2XZ",
-  projectId: ProjectId.makeUnsafe("project-b"),
+  projectId: ProjectId.make("project-b"),
   projectTitle: "Billing",
   targetIsRemote: false,
 };
@@ -94,7 +94,7 @@ describe("requireCrossProjectConfirmation with a caller provider", () => {
       Effect.runPromise(
         requireCrossProjectConfirmation({
           coordination,
-          callerThreadId: ThreadId.makeUnsafe("caller-codex"),
+          callerThreadId: ThreadId.make("caller-codex"),
           callerProvider: "codex",
           project: { id: challenge.projectId, title: "Billing", targetIsRemote: false },
         }),

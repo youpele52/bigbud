@@ -12,8 +12,8 @@ import {
   segment,
 } from "./ThreadCoordinationConfirmation.test.helpers.ts";
 
-const caller = ThreadId.makeUnsafe("caller-a1");
-const other = ThreadId.makeUnsafe("other-a2");
+const caller = ThreadId.make("caller-a1");
+const other = ThreadId.make("other-a2");
 const challenge = { code: "BB-7Q4KM2XZ", projectTitle: "Billing", streamSequenceFloor: 10 };
 const question = threadCoordinationQuestion({ ...challenge, targetIsRemote: true });
 

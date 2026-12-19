@@ -125,11 +125,11 @@ export function readResumeThreadId(input: {
 export function toTurnId(
   value: string | undefined,
 ): import("@bigbud/contracts").TurnId | undefined {
-  return brandIfNonEmpty(value, TurnId.makeUnsafe);
+  return brandIfNonEmpty(value, TurnId.make);
 }
 
 export function toProviderItemId(
   value: string | undefined,
 ): import("@bigbud/contracts").ProviderItemId | undefined {
-  return brandIfNonEmpty(value, ProviderItemId.makeUnsafe);
+  return brandIfNonEmpty(value, ProviderItemId.make);
 }

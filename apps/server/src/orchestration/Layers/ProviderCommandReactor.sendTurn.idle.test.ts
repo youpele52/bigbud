@@ -24,17 +24,17 @@ describe("ProviderCommandReactor blocking send admission", () => {
     harness.sendTurn.mockImplementation(() => {
       sendCount += 1;
       return Effect.succeed({
-        threadId: ThreadId.makeUnsafe("thread-1"),
-        turnId: TurnId.makeUnsafe(`turn-blocking-${sendCount}`),
+        threadId: ThreadId.make("thread-1"),
+        turnId: TurnId.make(`turn-blocking-${sendCount}`),
       });
     });
     const now = new Date().toISOString();
-    const threadId = ThreadId.makeUnsafe("thread-1");
+    const threadId = ThreadId.make("thread-1");
 
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.message.submit",
-        commandId: CommandId.makeUnsafe("cmd-blocking-first"),
+        commandId: CommandId.make("cmd-blocking-first"),
         threadId,
         message: {
           messageId: asMessageId("user-message-blocking-1"),
@@ -64,7 +64,7 @@ describe("ProviderCommandReactor blocking send admission", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.message.submit",
-        commandId: CommandId.makeUnsafe("cmd-blocking-follow-up"),
+        commandId: CommandId.make("cmd-blocking-follow-up"),
         threadId,
         message: {
           messageId: asMessageId("user-message-blocking-2"),

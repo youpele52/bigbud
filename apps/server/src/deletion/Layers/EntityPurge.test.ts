@@ -2,7 +2,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ProjectId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { EntityPurge } from "../Services/EntityPurge.ts";
 import { OrchestrationProjectionPipeline } from "../../orchestration/Services/ProjectionPipeline.ts";
@@ -82,8 +82,8 @@ it.layer(testLayer)("EntityPurge", (it) => {
       const sql = yield* SqlClient.SqlClient;
       const fs = yield* FileSystem.FileSystem;
       const config = yield* ServerConfig;
-      const projectId = ProjectId.makeUnsafe("project-thread-purge");
-      const threadId = ThreadId.makeUnsafe("thread-purge");
+      const projectId = ProjectId.make("project-thread-purge");
+      const threadId = ThreadId.make("thread-purge");
       const workspaceRoot = yield* fs.makeTempDirectoryScoped({ prefix: "user-workspace-" });
       const workspaceSentinel = `${workspaceRoot}/keep.txt`;
       const worktreePath = `${config.worktreesDir}/thread-purge`;
@@ -149,8 +149,8 @@ it.layer(testLayer)("EntityPurge", (it) => {
       const sql = yield* SqlClient.SqlClient;
       const fs = yield* FileSystem.FileSystem;
       const config = yield* ServerConfig;
-      const projectId = ProjectId.makeUnsafe("project-legacy-purge");
-      const threadId = ThreadId.makeUnsafe("thread-legacy-purge");
+      const projectId = ProjectId.make("project-legacy-purge");
+      const threadId = ThreadId.make("thread-legacy-purge");
       const workspaceRoot = yield* fs.makeTempDirectoryScoped({ prefix: "legacy-workspace-" });
       const workspaceSentinel = `${workspaceRoot}/keep.txt`;
       yield* fs.writeFileString(workspaceSentinel, "keep");
@@ -234,8 +234,8 @@ it.layer(testLayer)("EntityPurge", (it) => {
     Effect.gen(function* () {
       const purge = yield* EntityPurge;
       const sql = yield* SqlClient.SqlClient;
-      const projectId = ProjectId.makeUnsafe("project-resume-purge");
-      const threadId = ThreadId.makeUnsafe("thread-resume-purge");
+      const projectId = ProjectId.make("project-resume-purge");
+      const threadId = ThreadId.make("thread-resume-purge");
       yield* seedProjectAndThread({
         projectId,
         threadId,
@@ -294,8 +294,8 @@ it.layer(testLayer)("EntityPurge", (it) => {
     Effect.gen(function* () {
       const purge = yield* EntityPurge;
       const sql = yield* SqlClient.SqlClient;
-      const projectId = ProjectId.makeUnsafe("project-proof-purge");
-      const threadId = ThreadId.makeUnsafe("thread-proof-purge");
+      const projectId = ProjectId.make("project-proof-purge");
+      const threadId = ThreadId.make("thread-proof-purge");
       const now = "2026-07-30T00:00:00.000Z";
       yield* seedProjectAndThread({
         projectId,

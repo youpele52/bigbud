@@ -55,7 +55,7 @@ export function extractActivityRequestId(payload: unknown): ApprovalRequestId | 
     return null;
   }
   const requestId = (payload as Record<string, unknown>).requestId;
-  return typeof requestId === "string" ? ApprovalRequestId.makeUnsafe(requestId) : null;
+  return typeof requestId === "string" ? ApprovalRequestId.make(requestId) : null;
 }
 
 export function retainProjectionMessagesAfterRevert(

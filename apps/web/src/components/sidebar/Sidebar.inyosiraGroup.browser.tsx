@@ -61,7 +61,7 @@ vi.mock("./SidebarThreadRow", () => ({
 
 const original = useInyosiraStore.getState();
 const originalSummaries = useStore.getState().sidebarThreadsById;
-const cursor = { updatedAt: "2026-11-03T12:00:00.000Z", threadId: ThreadId.makeUnsafe("cursor") };
+const cursor = { updatedAt: "2026-11-03T12:00:00.000Z", threadId: ThreadId.make("cursor") };
 const shared = {
   routeThreadId: null,
   threadJumpLabelById: new Map(),
@@ -71,14 +71,12 @@ const shared = {
 
 function seed(state: ThreadOrganizationState, loaded: number, total = loaded) {
   fixtures.total[state] = total;
-  const ids = Array.from({ length: loaded }, (_, index) =>
-    ThreadId.makeUnsafe(`${state}-${index}`),
-  );
+  const ids = Array.from({ length: loaded }, (_, index) => ThreadId.make(`${state}-${index}`));
   const summaries = { ...useStore.getState().sidebarThreadsById };
   for (const [index, id] of ids.entries()) {
     summaries[id] = {
       id,
-      projectId: ProjectId.makeUnsafe("project"),
+      projectId: ProjectId.make("project"),
       title: id,
       interactionMode: "default",
       session: null,

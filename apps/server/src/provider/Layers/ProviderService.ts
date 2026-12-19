@@ -8,7 +8,7 @@ import {
   type ThreadId,
 } from "@bigbud/contracts";
 import { Effect, Layer, PubSub } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import {
   providerMetricAttributes,

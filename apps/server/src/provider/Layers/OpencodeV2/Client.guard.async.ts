@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { Effect, Option, ServiceMap } from "effect";
+import { Effect, Option, Context } from "effect";
 
 /**
  * V2 request authority, caller fences and settlement marks live in AsyncLocalStorage, but
@@ -13,7 +13,7 @@ export function captureV2AsyncContext(): <T>(run: () => T) => T {
 }
 
 /** Fiber-local carrier for the starting caller's async context; it survives Effect scheduling. */
-export class V2CallerAsyncContext extends ServiceMap.Service<
+export class V2CallerAsyncContext extends Context.Service<
   V2CallerAsyncContext,
   { readonly enter: <T>(run: () => T) => T }
 >()("bigbud/OpencodeV2/V2CallerAsyncContext") {}

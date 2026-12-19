@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import type * as Scope from "effect/Scope";
-import * as ServiceMap from "effect/ServiceMap";
+import * as Context from "effect/Context";
 
 import { assertSshTargetConnected } from "../ssh/sshTargetDisconnects.ts";
 import { isSshTargetDisconnected } from "../ssh/sshTargetDisconnects.ts";
@@ -85,7 +85,7 @@ export interface RemoteAgentUpdateCoordinatorShape {
   ) => Promise<RemoteAgentAdmissionPreparation>;
 }
 
-export class RemoteAgentUpdateCoordinator extends ServiceMap.Service<
+export class RemoteAgentUpdateCoordinator extends Context.Service<
   RemoteAgentUpdateCoordinator,
   RemoteAgentUpdateCoordinatorShape
 >()("bigbud/remote-agent/RemoteAgentUpdateCoordinator") {}

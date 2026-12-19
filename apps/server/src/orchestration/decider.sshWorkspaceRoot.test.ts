@@ -14,7 +14,7 @@ const create = (workspaceRoot: string, workspaceExecutionTargetId: string) => {
       decideOrchestrationCommand({
         command: {
           type: "project.create",
-          commandId: CommandId.makeUnsafe(`cmd-${workspaceRoot}`),
+          commandId: CommandId.make(`cmd-${workspaceRoot}`),
           projectId: asProjectId("project-root"),
           title: "Root",
           workspaceRoot,
@@ -49,7 +49,7 @@ describe("SSH workspace root admission in the decider", () => {
         decideOrchestrationCommand({
           command: {
             type: "project.create",
-            commandId: CommandId.makeUnsafe(`cmd-ok-${target}-${root}`),
+            commandId: CommandId.make(`cmd-ok-${target}-${root}`),
             projectId: asProjectId(`project-${target}`),
             title: "Ok",
             workspaceRoot: root,
@@ -74,9 +74,9 @@ describe("SSH workspace root admission in the decider", () => {
         aggregateId: asProjectId("project-ssh"),
         type: "project.created",
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-ssh-root"),
+        commandId: CommandId.make("cmd-ssh-root"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-ssh-root"),
+        correlationId: CommandId.make("cmd-ssh-root"),
         metadata: {},
         payload: {
           projectId: asProjectId("project-ssh"),
@@ -100,7 +100,7 @@ describe("SSH workspace root admission in the decider", () => {
           decideOrchestrationCommand({
             command: {
               type: "project.meta.update",
-              commandId: CommandId.makeUnsafe(`cmd-meta-${workspaceRoot}`),
+              commandId: CommandId.make(`cmd-meta-${workspaceRoot}`),
               projectId: asProjectId("project-ssh"),
               workspaceRoot,
             } as never,

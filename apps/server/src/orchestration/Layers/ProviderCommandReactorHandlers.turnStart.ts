@@ -71,7 +71,7 @@ function queueTurnStart(input: {
     );
   return orchestrationEngine.dispatch({
     type: "thread.message.submit",
-    commandId: CommandId.makeUnsafe(`server:provider-turn-start-queued:${event.eventId}`),
+    commandId: CommandId.make(`server:provider-turn-start-queued:${event.eventId}`),
     threadId: event.payload.threadId,
     message: {
       messageId: message.id,
@@ -187,7 +187,7 @@ export function makeHandleTurnStartFailure(input: {
       !canQueueTurnStart({ event: failure.event, message: failure.message })
     ) {
       const threadId = failure.event.payload.threadId;
-      const activityId = EventId.makeUnsafe(`turn-start-failed:${failure.event.eventId}`);
+      const activityId = EventId.make(`turn-start-failed:${failure.event.eventId}`);
       const recorded = input.recordTurnStartFailure({
         threadId,
         context: "provider-turn-start",

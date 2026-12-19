@@ -46,10 +46,10 @@ function makeRecipeRepository(): OrchestrationBootstrapRecipeRepositoryShape {
 
 const baseCommand = {
   type: "thread.turn.start" as const,
-  commandId: CommandId.makeUnsafe("cmd-bootstrap-recipe-parent"),
-  threadId: ThreadId.makeUnsafe("thread-bootstrap-recipe"),
+  commandId: CommandId.make("cmd-bootstrap-recipe-parent"),
+  threadId: ThreadId.make("thread-bootstrap-recipe"),
   message: {
-    messageId: MessageId.makeUnsafe("msg-bootstrap-recipe"),
+    messageId: MessageId.make("msg-bootstrap-recipe"),
     role: "user" as const,
     text: "hello",
     attachments: [],
@@ -59,7 +59,7 @@ const baseCommand = {
   createdAt: "2026-08-27T00:00:00.000Z",
   bootstrap: {
     createThread: {
-      projectId: ProjectId.makeUnsafe("project-bootstrap-recipe"),
+      projectId: ProjectId.make("project-bootstrap-recipe"),
       title: "Thread",
       modelSelection: { provider: "codex" as const, model: "gpt-5-codex" },
       runtimeMode: "approval-required" as const,
@@ -91,7 +91,7 @@ describe("dispatchBootstrapThreadCommand recipes", () => {
       { runForThread: () => Effect.succeed({ status: "no-script" as const }) },
       () => Effect.void,
       () => Effect.succeed({ sequence: 0 }),
-      (commandId, tag) => CommandId.makeUnsafe(`server:${commandId}:${tag}`),
+      (commandId, tag) => CommandId.make(`server:${commandId}:${tag}`),
       withoutBootstrapLock,
       () => ({
         path: "/worktrees/owned",
@@ -123,7 +123,7 @@ describe("dispatchBootstrapThreadCommand recipes", () => {
       { runForThread: () => Effect.succeed({ status: "no-script" as const }) },
       () => Effect.void,
       () => Effect.succeed({ sequence: 0 }),
-      (commandId, tag) => CommandId.makeUnsafe(`server:${commandId}:${tag}`),
+      (commandId, tag) => CommandId.make(`server:${commandId}:${tag}`),
       withoutBootstrapLock,
       () => ({
         path: "/worktrees/owned",
@@ -174,7 +174,7 @@ describe("dispatchBootstrapThreadCommand recipes", () => {
       { runForThread: () => Effect.succeed({ status: "no-script" as const }) },
       () => Effect.void,
       () => Effect.succeed({ sequence: 0 }),
-      (commandId, tag) => CommandId.makeUnsafe(`server:${commandId}:${tag}`),
+      (commandId, tag) => CommandId.make(`server:${commandId}:${tag}`),
       withoutBootstrapLock,
       () => null,
       repository,
@@ -236,7 +236,7 @@ describe("dispatchBootstrapThreadCommand recipes", () => {
       { runForThread: () => Effect.succeed({ status: "no-script" as const }) },
       () => Effect.void,
       () => Effect.succeed({ sequence: 0 }),
-      (commandId, tag) => CommandId.makeUnsafe(`server:${commandId}:${tag}`),
+      (commandId, tag) => CommandId.make(`server:${commandId}:${tag}`),
       withoutBootstrapLock,
       () => null,
       repository,
@@ -288,7 +288,7 @@ describe("dispatchBootstrapThreadCommand recipes", () => {
       { runForThread: () => Effect.succeed({ status: "no-script" as const }) },
       () => Effect.void,
       () => Effect.succeed({ sequence: 0 }),
-      (commandId, tag) => CommandId.makeUnsafe(`server:${commandId}:${tag}`),
+      (commandId, tag) => CommandId.make(`server:${commandId}:${tag}`),
       withoutBootstrapLock,
       () => null,
       makeRecipeRepository(),

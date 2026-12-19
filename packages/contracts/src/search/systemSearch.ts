@@ -134,10 +134,10 @@ export const SystemSearchTierUpdate = Schema.Struct({
 });
 export type SystemSearchTierUpdate = typeof SystemSearchTierUpdate.Type;
 
-export class SystemSearchError extends Schema.TaggedErrorClass<SystemSearchError>()(
+export class SystemSearchError extends Schema.TaggedError<SystemSearchError>()(
   "SystemSearchError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}

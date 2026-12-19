@@ -11,7 +11,7 @@ const session: ProviderSession = {
   provider: "codex",
   status: "running",
   runtimeMode: "full-access",
-  threadId: ThreadId.makeUnsafe("healthy-provider-thread"),
+  threadId: ThreadId.make("healthy-provider-thread"),
   createdAt: "2026-08-13T00:00:00.000Z",
   updatedAt: "2026-08-13T00:00:00.000Z",
 };
@@ -34,7 +34,7 @@ describe("provider reconciliation discovery", () => {
         Effect.fail(
           new ProviderAdapterSessionNotFoundError({
             provider: "claudeAgent",
-            threadId: ThreadId.makeUnsafe("failed-listing"),
+            threadId: ThreadId.make("failed-listing"),
           }),
         ),
     } as unknown as ProviderAdapterShape<ProviderAdapterSessionNotFoundError>;
@@ -57,7 +57,7 @@ describe("provider reconciliation discovery", () => {
     const bulkDirectory = {
       listThreadIds: () => {
         listThreadIdsCalls += 1;
-        return Effect.succeed([ThreadId.makeUnsafe("historical-thread")]);
+        return Effect.succeed([ThreadId.make("historical-thread")]);
       },
       getBinding: () => {
         getBindingCalls += 1;
@@ -66,7 +66,7 @@ describe("provider reconciliation discovery", () => {
       listBindings: () =>
         Effect.succeed([
           {
-            threadId: ThreadId.makeUnsafe("historical-thread"),
+            threadId: ThreadId.make("historical-thread"),
             provider: "codex" as const,
             runtimeMode: "full-access" as const,
           },

@@ -1,6 +1,6 @@
 import { DEFAULT_SERVER_SETTINGS, type OrchestrationReadModel } from "@bigbud/contracts";
 import { Effect, Layer, Option, Stream } from "effect";
-import { HttpRouter } from "effect/unstable/http";
+import { HttpRouter } from "effect/http";
 
 import { CheckpointDiffQuery } from "./checkpointing/Services/CheckpointDiffQuery.ts";
 import {

@@ -1,5 +1,5 @@
 import { Effect, FileSystem, Layer, Path, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { resolveExecutionTargetId } from "@bigbud/contracts";
 import { open, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";

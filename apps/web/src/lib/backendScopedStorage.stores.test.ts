@@ -13,7 +13,7 @@ import {
 } from "./backendScopedStorage.test.helpers";
 import type { BackendStorageIdentity } from "./backendScopedStorage";
 
-const THREAD = ThreadId.makeUnsafe("thread-same-id");
+const THREAD = ThreadId.make("thread-same-id");
 const DRAFTS_KEY = "bigbud:composer-drafts:v1";
 const UI_KEY = "bigbud:ui-state:v1";
 

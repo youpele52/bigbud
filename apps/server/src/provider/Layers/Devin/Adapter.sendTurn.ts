@@ -43,7 +43,7 @@ export function makeSendTurnEffect(
 ) {
   return Effect.gen(function* () {
     const ctx = yield* deps.requireSession(input.threadId);
-    const turnId = TurnId.makeUnsafe(crypto.randomUUID());
+    const turnId = TurnId.make(crypto.randomUUID());
     const turnModelSelection =
       input.modelSelection?.provider === "devin" ? input.modelSelection : undefined;
     const model = turnModelSelection?.model ?? ctx.session.model;

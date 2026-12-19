@@ -1,5 +1,5 @@
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { isRemoteAgentExecutionTarget } from "../../remote-agent/remoteAgentDefault.ts";
 import { makeRemoteAgentMaintenance } from "../../remote-agent/remoteAgentInstall.maintenance.ts";
 import { composeProductionInstalledStartups } from "../../remote-agent/remoteAgentComposition.installedStartup.production.ts";
@@ -27,7 +27,7 @@ export const makeRemoteAgentRuntimeBindings = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const reservations = yield* makeRemoteAgentRuntimeReservations;
   yield* sql`PRAGMA synchronous = FULL`;
-  const run = Effect.runPromiseWith(yield* Effect.services<SqlClient.SqlClient>());
+  const run = Effect.runPromiseWith(yield* Effect.context<SqlClient.SqlClient>());
   const read = async (key: string) => {
     const rows = await run(
       sql<{
@@ -182,7 +182,7 @@ export const RemoteAgentRuntimeOwnersLive = Layer.effect(
 
 export const makeRemoteAgentRestartStore = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
-  const run = Effect.runPromiseWith(yield* Effect.services<SqlClient.SqlClient>());
+  const run = Effect.runPromiseWith(yield* Effect.context<SqlClient.SqlClient>());
   const decode = (row: {
     request_id: string;
     project_id: string;

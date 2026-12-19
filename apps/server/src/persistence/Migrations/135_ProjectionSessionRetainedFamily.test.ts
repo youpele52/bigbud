@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas";
 import { runMigrations } from "../Migrations.ts";
 import * as NodeSqliteClient from "../NodeSqliteClient.ts";
@@ -13,7 +13,7 @@ it.effect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* runMigrations({ toMigrationInclusive: 134 });
-      const threadId = ThreadId.makeUnsafe("legacy-retained-family");
+      const threadId = ThreadId.make("legacy-retained-family");
       yield* insertProjectionThreadParent({ sql, threadId });
       yield* sql`INSERT INTO projection_thread_sessions (thread_id, status, provider_name, runtime_mode, active_turn_id, last_error, updated_at)
     VALUES (${threadId}, 'ready', 'opencodeV2', 'full-access', NULL, NULL, '2026-10-21T00:00:00.000Z')`;

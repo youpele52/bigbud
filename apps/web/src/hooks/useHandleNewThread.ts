@@ -83,7 +83,7 @@ export function useHandleNewThread() {
   const { beginRemoteExecutionTargetAccessCheck } = useRemoteExecutionAccessGate();
   const routeThreadId = useParams({
     strict: false,
-    select: (params) => (params.threadId ? ThreadId.makeUnsafe(params.threadId) : null),
+    select: (params) => (params.threadId ? ThreadId.make(params.threadId) : null),
   });
   const activeThread = useThreadById(routeThreadId);
   const activeDraftThread = useComposerDraftStore((store) =>

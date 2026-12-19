@@ -174,7 +174,7 @@ export const decideThreadForkCommand = Effect.fn("decideThreadForkCommand")(func
     event("thread.activity-appended", {
       threadId: forkId,
       activity: {
-        id: EventId.makeUnsafe(forkEntityId("activity", forkId, THREAD_FORK_ORIGIN_ACTIVITY_KIND)),
+        id: EventId.make(forkEntityId("activity", forkId, THREAD_FORK_ORIGIN_ACTIVITY_KIND)),
         tone: "info",
         kind: THREAD_FORK_ORIGIN_ACTIVITY_KIND,
         summary: `Continued from ${source.title}`,
@@ -186,7 +186,7 @@ export const decideThreadForkCommand = Effect.fn("decideThreadForkCommand")(func
   ];
 
   if (pending !== undefined) {
-    const messageId = MessageId.makeUnsafe(forkEntityId("message", forkId, pending.id));
+    const messageId = MessageId.make(forkEntityId("message", forkId, pending.id));
     const attachments = pending.attachments ?? [];
     if (pendingDelivery === "sent") {
       const sent = event("thread.message-sent", {
@@ -236,7 +236,7 @@ export const decideThreadForkCommand = Effect.fn("decideThreadForkCommand")(func
       {
         threadId: source.id,
         activity: {
-          id: EventId.makeUnsafe(forkEntityId("activity", forkId, THREAD_FORKED_ACTIVITY_KIND)),
+          id: EventId.make(forkEntityId("activity", forkId, THREAD_FORKED_ACTIVITY_KIND)),
           tone: "info",
           kind: THREAD_FORKED_ACTIVITY_KIND,
           summary: "Continued in a new thread",

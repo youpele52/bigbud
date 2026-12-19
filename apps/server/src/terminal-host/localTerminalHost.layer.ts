@@ -68,7 +68,7 @@ export const makeLocalTerminalHostPtyLive = <E, R>(
       const config = yield* ServerConfig;
       const inProcess = yield* PtyAdapter;
       const owners = yield* RemoteAgentRuntimeOwners;
-      const services = yield* Effect.services<never>();
+      const services = yield* Effect.context<never>();
       const log = (message: string, detail?: Record<string, unknown>) =>
         Effect.runForkWith(services)(
           Effect.logWarning(message, detail ?? {}).pipe(

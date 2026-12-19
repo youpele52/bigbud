@@ -6,7 +6,7 @@ import {
 } from "@bigbud/contracts/core/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { getOrchestrationThread } from "../../orchestration/Services/OrchestrationEngine.ts";
 import type { OrchestrationEngineShape } from "../../orchestration/Services/OrchestrationEngine.ts";
@@ -81,10 +81,10 @@ const ensurePrivateChild = Effect.fn("ensurePrivateRepairChild")(function* (inpu
   const { job } = input;
   yield* requireRepairing(input.sql, job.repairJobId);
   const createdAt = creationTime(job.deadlineAt);
-  const projectId = ProjectId.makeUnsafe(job.childProjectId);
+  const projectId = ProjectId.make(job.childProjectId);
   yield* input.engine.dispatch({
     type: "project.create",
-    commandId: CommandId.makeUnsafe("server:maintenance:project:create:private-v1"),
+    commandId: CommandId.make("server:maintenance:project:create:private-v1"),
     projectId,
     title: "Maintenance",
     workspaceRoot: null,
@@ -94,7 +94,7 @@ const ensurePrivateChild = Effect.fn("ensurePrivateRepairChild")(function* (inpu
   yield* requireRepairing(input.sql, job.repairJobId);
   yield* input.engine.dispatch({
     type: "thread.create",
-    commandId: CommandId.makeUnsafe(job.createCommandId),
+    commandId: CommandId.make(job.createCommandId),
     threadId: job.childId,
     projectId,
     title: job.safeSummary,
@@ -133,12 +133,12 @@ const ensurePrivateChild = Effect.fn("ensurePrivateRepairChild")(function* (inpu
         return yield* Effect.fail(new Error("Repair incident changed before child link."));
     }),
   );
-  const activityId = EventId.makeUnsafe(
+  const activityId = EventId.make(
     `maintenance-start:${stableRepairId("started", job.repairJobId)}`,
   );
   yield* input.engine.dispatch({
     type: "thread.activity.append",
-    commandId: CommandId.makeUnsafe(
+    commandId: CommandId.make(
       `server:maintenance:status:${stableRepairId("started-command", job.repairJobId)}`,
     ),
     threadId: job.childId,

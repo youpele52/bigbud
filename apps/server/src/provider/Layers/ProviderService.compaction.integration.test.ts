@@ -46,7 +46,7 @@ function exercise(target: 1 | 2) {
     const directory = yield* ProviderSessionDirectory;
     const test = codexReliabilityHarness();
     let context = test.context;
-    const threadId = ThreadId.makeUnsafe(`compact-resume-rewind-${target}`);
+    const threadId = ThreadId.make(`compact-resume-rewind-${target}`);
     context.session = { ...context.session, threadId };
     context.collabReceiverTurns = new Map();
     test.state.turns[0]!.items = [{ type: "userMessage", id: "u1" }];
@@ -164,9 +164,9 @@ function exercise(target: 1 | 2) {
       sessionEpoch: 3,
       currentTurnCount: 3,
       targetTurnCount: target,
-      expectedTurnIds: [TurnId.makeUnsafe("t1"), TurnId.makeUnsafe("t2"), TurnId.makeUnsafe("t3")],
-      retainedTurnId: TurnId.makeUnsafe(target === 1 ? "t1" : "t2"),
-      firstRemovedTurnId: TurnId.makeUnsafe(target === 1 ? "t2" : "t3"),
+      expectedTurnIds: [TurnId.make("t1"), TurnId.make("t2"), TurnId.make("t3")],
+      retainedTurnId: TurnId.make(target === 1 ? "t1" : "t2"),
+      firstRemovedTurnId: TurnId.make(target === 1 ? "t2" : "t3"),
     };
     const rewind = makeRewindConversation(registry, directory);
     const completed: string[] = [];
@@ -185,7 +185,7 @@ function exercise(target: 1 | 2) {
     assert.deepEqual(preparedInputs[0]?.maintenanceTurns, { manual: "compact-item" });
     assert.deepEqual(
       (markerAtMutation as ProviderPreparedRewind).nativeTurnIds,
-      ["t1", "t2", "manual", "t3"].map((id) => TurnId.makeUnsafe(id)),
+      ["t1", "t2", "manual", "t3"].map((id) => TurnId.make(id)),
     );
     assert.deepEqual(
       test.state.turns.map((turn) => turn.id),

@@ -1,7 +1,7 @@
 import { ProjectId, ThreadId, TurnId } from "@bigbud/contracts/core/baseSchemas";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Exit } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { LearningJobRepository } from "../persistence/Services/LearningJobs.ts";
 import { LearningJobRepositoryLive } from "../persistence/Layers/LearningJobs.ts";
 import { SqlitePersistenceMemory } from "../persistence/Layers/Sqlite.ts";
@@ -16,7 +16,7 @@ const documents: LearningMemoryDocuments = {
   global: { scope: "global", projectId: null, content: "", updatedAt: now },
   project: {
     scope: "project",
-    projectId: ProjectId.makeUnsafe("durable-project"),
+    projectId: ProjectId.make("durable-project"),
     content: "",
     updatedAt: now,
   },
@@ -25,12 +25,12 @@ const layer = LearningJobRepositoryLive.pipe(Layer.provideMerge(SqlitePersistenc
 const setup = Effect.fn("durableLearningTest.setup")(function* (id: string) {
   const sql = yield* SqlClient.SqlClient;
   const jobs = yield* LearningJobRepository;
-  const threadId = ThreadId.makeUnsafe(id);
+  const threadId = ThreadId.make(id);
   yield* insertProjectionThreadParent({ sql, threadId });
   yield* jobs.createIfAbsent({
     jobId: id,
     threadId,
-    turnId: TurnId.makeUnsafe(id),
+    turnId: TurnId.make(id),
     provider: "opencodeV2",
     model: "synthetic-model",
     modelSelection: {

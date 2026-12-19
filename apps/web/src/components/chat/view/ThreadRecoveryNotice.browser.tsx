@@ -159,7 +159,7 @@ describe("ThreadRecoveryNotice", () => {
       <ThreadRecoveryNotice
         thread={{
           ...thread,
-          activities: [{ ...thread.activities[0]!, id: EventId.makeUnsafe("new-failure") }],
+          activities: [{ ...thread.activities[0]!, id: EventId.make("new-failure") }],
         }}
       />,
     );

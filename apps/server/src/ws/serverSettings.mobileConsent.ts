@@ -1,4 +1,4 @@
-import { Effect, Option, ServiceMap } from "effect";
+import { Effect, Option, Context } from "effect";
 import { ServerSettingsError, type ServerSettings } from "@bigbud/contracts/settings";
 
 export interface MobileSettingsConsentGuard {
@@ -6,7 +6,7 @@ export interface MobileSettingsConsentGuard {
 }
 
 /** Remote host policy, supplied before settings start; never enables durable consent. */
-export class ServerSettingsMobileConsentGuard extends ServiceMap.Service<
+export class ServerSettingsMobileConsentGuard extends Context.Service<
   ServerSettingsMobileConsentGuard,
   MobileSettingsConsentGuard
 >()("bigbud/serverSettings/MobileConsentGuard") {}

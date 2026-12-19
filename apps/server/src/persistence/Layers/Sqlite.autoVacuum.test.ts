@@ -1,13 +1,13 @@
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { withDatabase } from "./DatabaseCompaction.test.helpers.ts";
 import { execute } from "./DatabaseCompaction.vacuum.ts";
 import { enableIncrementalAutoVacuumOnFreshDatabase } from "./Sqlite.autoVacuum.ts";
 
 const pragma = (name: string) =>
-  Effect.flatMap(SqlClient.SqlClient.asEffect(), (sql) =>
+  Effect.flatMap(SqlClient.SqlClient, (sql) =>
     sql.unsafe<Record<string, number>>(`PRAGMA ${name}`),
   ).pipe(Effect.map((rows) => Number(Object.values(rows[0] ?? {})[0] ?? 0)));
 

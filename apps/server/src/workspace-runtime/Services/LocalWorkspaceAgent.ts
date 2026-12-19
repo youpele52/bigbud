@@ -2,7 +2,7 @@
  * The one local `bigbud-remote-agent --ephemeral` process the server runs for local workspaces.
  * Watch and search share it, so search never spawns a second agent.
  */
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 
 import type { RemoteAgentConnection } from "../../remote-agent/remoteAgentConnection.ts";
 import type { RemoteAgentWorkspaceClient } from "../../remote-agent/remoteAgentWorkspaceClient.ts";
@@ -13,7 +13,7 @@ export interface LocalWorkspaceAgentShape {
   readonly getWorkspaceClient: () => Promise<RemoteAgentWorkspaceClient>;
 }
 
-export class LocalWorkspaceAgent extends ServiceMap.Service<
+export class LocalWorkspaceAgent extends Context.Service<
   LocalWorkspaceAgent,
   LocalWorkspaceAgentShape
 >()("bigbud/workspace-runtime/Services/LocalWorkspaceAgent") {}

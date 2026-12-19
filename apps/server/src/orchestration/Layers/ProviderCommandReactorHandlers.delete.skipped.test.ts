@@ -13,7 +13,7 @@ import {
   waitFor,
 } from "./ProviderCommandReactor.test.helpers.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
+const threadId = ThreadId.make("thread-1");
 
 const captureLogs = (messages: Array<string>) =>
   Logger.layer(
@@ -43,7 +43,7 @@ describe("skipped_active thread deletion", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.delete",
-        commandId: CommandId.makeUnsafe("cmd-thread-delete-active"),
+        commandId: CommandId.make("cmd-thread-delete-active"),
         threadId,
       }),
     );

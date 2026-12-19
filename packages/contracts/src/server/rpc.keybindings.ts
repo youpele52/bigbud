@@ -2,7 +2,7 @@ import { KeybindingsConfigError } from "./keybindings";
 import { WsServerUpsertKeybindingRpc } from "./rpc.core";
 import { ServerEditableKeybindings, ServerEditKeybindingsInput } from "./server.keybindings";
 import { WS_METHODS } from "../constants/websocket.constant";
-import * as Rpc from "effect/unstable/rpc/Rpc";
+import * as Rpc from "effect/rpc/Rpc";
 import * as Schema from "effect/Schema";
 
 export const WsServerGetEditableKeybindingsRpc = Rpc.make(WS_METHODS.serverGetEditableKeybindings, {

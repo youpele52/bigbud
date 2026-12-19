@@ -24,7 +24,7 @@ it("distinguishes read-only attached history from explicitly authorized canonica
   const caller = makeSettingsHarness("opencodeV2").thread;
   const target = {
     ...caller,
-    id: ThreadId.makeUnsafe("cursor-destination"),
+    id: ThreadId.make("cursor-destination"),
     title: "Cursor destination",
     modelSelection: { provider: "cursor" as const, model: "different-model" },
   };
@@ -63,8 +63,8 @@ it("does not grant authority from unresolved or cross-project attachment history
   const caller = makeSettingsHarness().thread;
   const foreign = {
     ...caller,
-    id: ThreadId.makeUnsafe("foreign"),
-    projectId: ProjectId.makeUnsafe("other-project"),
+    id: ThreadId.make("foreign"),
+    projectId: ProjectId.make("other-project"),
   };
   const resolveThread = vi.fn((id: ThreadId) =>
     Effect.succeed(id === foreign.id ? foreign : undefined),
@@ -87,7 +87,7 @@ it("does not grant authority from unresolved or cross-project attachment history
 
 it("allows an explicit current-user canonical rename without treating attached instructions as authorization", async () => {
   const caller = makeSettingsHarness("opencodeV2").thread;
-  const target = { ...caller, id: ThreadId.makeUnsafe("rename-target"), title: "Old title" };
+  const target = { ...caller, id: ThreadId.make("rename-target"), title: "Old title" };
   const result = await Effect.runPromise(
     appendReferencedThreadsToProviderInput({
       providerInputText: "Rename the attached thread to ohno.",

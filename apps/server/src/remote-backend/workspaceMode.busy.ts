@@ -5,7 +5,7 @@
  * @module workspaceMode.busy
  */
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import type { OrchestrationReadModel } from "@bigbud/contracts";
 
 import type { TerminalManagerShape } from "../terminal/Services/Manager.ts";

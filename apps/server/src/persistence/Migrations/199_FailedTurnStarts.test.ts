@@ -1,7 +1,7 @@
 import { MessageId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { makeThreadTurnsProjector } from "../../orchestration/Layers/ProjectionPipeline.projector.threadTurns.ts";
 import { makeEvent } from "../../orchestration/projector.test.helpers.ts";
 import { insertProjectionThreadParent } from "../Layers/ProjectionThread.test.helpers.ts";
@@ -18,7 +18,7 @@ it.layer(layer)("failed turn starts", (it) => {
   it.effect("repairs historical orphan and failed retry once, not accepted or unrelated work", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("old-image");
+      const threadId = ThreadId.make("old-image");
       yield* insertProjectionThreadParent({ sql, threadId });
       for (const id of ["original", "retry", "assistant", "other", "accepted", "newer"]) {
         const pending = id === "retry" || id === "newer";
@@ -60,11 +60,11 @@ it.layer(layer)("failed turn starts", (it) => {
   );
   it.effect("removes a failed start's placeholder without clearing a newer request", () =>
     Effect.gen(function* () {
-      const threadId = ThreadId.makeUnsafe("new-image");
+      const threadId = ThreadId.make("new-image");
       yield* insertProjectionThreadParent({ sql: yield* SqlClient.SqlClient, threadId });
       const repository = yield* ProjectionTurnRepository;
       const projector = makeThreadTurnsProjector({ projectionTurnRepository: repository });
-      const messageId = MessageId.makeUnsafe("message");
+      const messageId = MessageId.make("message");
       yield* repository.replacePendingTurnStart({
         threadId,
         messageId,

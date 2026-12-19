@@ -11,7 +11,7 @@ it("reports failed legacy adoption and material conflicts without native replace
     const options = sharedV2FixtureOptions(fixture, http);
     const canonicalDirectory = await realpath(directory);
     const input = {
-      threadId: ThreadId.makeUnsafe("legacy-adoption-diagnostics"),
+      threadId: ThreadId.make("legacy-adoption-diagnostics"),
       cwd: directory,
       runtimeMode: "approval-required" as const,
       modelSelection: {
@@ -73,7 +73,7 @@ it("reports failed legacy adoption and material conflicts without native replace
           expect(http.calls.some((call) => call.pathname.endsWith("/prompt"))).toBe(false);
           const fresh = yield* adapter.startSession({
             ...input,
-            threadId: ThreadId.makeUnsafe("genuinely-new-binding"),
+            threadId: ThreadId.make("genuinely-new-binding"),
           });
           expect(fresh.status).toBe("ready");
           expect(creates()).toBe(1);

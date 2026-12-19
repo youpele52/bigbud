@@ -49,7 +49,7 @@ it.each([
       const h = makeSettingsHarness("opencodeV2");
       const projectId =
         scenario === "project" || scenario === "worktree"
-          ? ProjectId.makeUnsafe("project")
+          ? ProjectId.make("project")
           : BUILT_IN_CHATS_PROJECT_ID;
       h.updateThread({
         projectId,

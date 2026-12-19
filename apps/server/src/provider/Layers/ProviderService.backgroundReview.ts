@@ -42,8 +42,7 @@ export function makeBackgroundReviews(
         request.modelSelection.provider === "opencodeV2"
           ? learningAdmissionIdentity(request.ownerThreadId, request.jobId)
           : undefined;
-      const threadId =
-        durableReview?.threadId ?? ThreadId.makeUnsafe(`${prefix}${crypto.randomUUID()}`);
+      const threadId = durableReview?.threadId ?? ThreadId.make(`${prefix}${crypto.randomUUID()}`);
       const fail = (detail: string) =>
         toValidationError("ProviderService.runBackgroundReview", detail);
       if (isRetiredProvider(request.modelSelection.provider)) {

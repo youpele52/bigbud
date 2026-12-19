@@ -61,7 +61,7 @@ export function appendTerminalEventEntry(
   nextTerminalEventId: number,
   event: TerminalEvent,
 ) {
-  const key = terminalEventBufferKey(ThreadId.makeUnsafe(event.threadId), event.terminalId);
+  const key = terminalEventBufferKey(ThreadId.make(event.threadId), event.terminalId);
   const currentEntries = terminalEventEntriesByKey[key] ?? EMPTY_TERMINAL_EVENT_ENTRIES;
   const nextEntry: TerminalEventEntry = {
     id: nextTerminalEventId,

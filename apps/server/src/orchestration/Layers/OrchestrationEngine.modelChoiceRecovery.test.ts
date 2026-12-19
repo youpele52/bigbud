@@ -24,9 +24,9 @@ import {
 
 const userQueued: OrchestrationCommand = {
   type: "thread.message.submit",
-  commandId: CommandId.makeUnsafe("cmd-user-queued"),
+  commandId: CommandId.make("cmd-user-queued"),
   threadId: childId,
-  message: { messageId: MessageId.makeUnsafe("user-follow-up"), text: "User follow-up" },
+  message: { messageId: MessageId.make("user-follow-up"), text: "User follow-up" },
   delivery: "queue",
   createdAt: "2026-10-15T10:00:02.000Z",
 };
@@ -37,7 +37,7 @@ describe("delegated model choice across a server restart (H1)", () => {
       const first = createRuntime(dbPath);
       const firstEngine = await engineFor(first);
       for (const command of [
-        ...createCommands(ProjectId.makeUnsafe("project-hold"), [childId]),
+        ...createCommands(ProjectId.make("project-hold"), [childId]),
         holdCommand(),
         userQueued,
       ]) {
@@ -54,7 +54,7 @@ describe("delegated model choice across a server restart (H1)", () => {
         engine.dispatch({
           ...sweepExpire,
           resolvedBy: "restart-sweep",
-          commandId: CommandId.makeUnsafe("model-choice-sweep:restart"),
+          commandId: CommandId.make("model-choice-sweep:restart"),
         }),
       );
       const events = await second.runPromise(

@@ -1,7 +1,7 @@
 import { DEFAULT_SERVER_SETTINGS } from "@bigbud/contracts/core/settings.ts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
-import * as ChildProcessSpawner from "effect/unstable/process/ChildProcessSpawner";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeTestSettings } from "../../ws/serverSettings.testing.ts";
 import { makeMetadataExecutionIdentity } from "./ThreadMetadataGeneration.executionIdentity.ts";

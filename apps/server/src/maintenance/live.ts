@@ -6,7 +6,7 @@ import { DeliveryRuntime } from "../delivery/live.ts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ServerConfig } from "../startup/config.ts";
 import { ServerRuntimeStartup } from "../startup/serverRuntimeStartup.ts";
 import { OrchestrationEngineService } from "../orchestration/Services/OrchestrationEngine.ts";

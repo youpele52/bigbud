@@ -2,7 +2,7 @@ import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProjectionThreadRepository } from "../Services/ProjectionThreads.ts";
 import { ThreadRetentionRepository } from "../Services/ThreadRetentionRepository.ts";
@@ -58,7 +58,7 @@ layer("ThreadRetentionRepository", (it) => {
       `;
       const repository = yield* ThreadRetentionRepository;
       assert.deepEqual(yield* repository.selectNextPage({ cutoffAt, limit: 10 }), [
-        { threadId: ThreadId.makeUnsafe("purge-backlog-independent"), lastActivityAt: oldAt },
+        { threadId: ThreadId.make("purge-backlog-independent"), lastActivityAt: oldAt },
       ]);
     }),
   );
@@ -167,20 +167,20 @@ layer("ThreadRetentionRepository", (it) => {
       yield* seedThread("monotonic", cutoffAt);
       const threads = yield* ProjectionThreadRepository;
       yield* threads.touchActivity({
-        threadId: ThreadId.makeUnsafe("monotonic"),
+        threadId: ThreadId.make("monotonic"),
         occurredAt: oldAt,
       });
       assert.equal(
-        Option.getOrThrow(yield* threads.getById({ threadId: ThreadId.makeUnsafe("monotonic") }))
+        Option.getOrThrow(yield* threads.getById({ threadId: ThreadId.make("monotonic") }))
           .lastActivityAt,
         cutoffAt,
       );
       yield* threads.touchActivity({
-        threadId: ThreadId.makeUnsafe("monotonic"),
+        threadId: ThreadId.make("monotonic"),
         occurredAt: now,
       });
       assert.equal(
-        Option.getOrThrow(yield* threads.getById({ threadId: ThreadId.makeUnsafe("monotonic") }))
+        Option.getOrThrow(yield* threads.getById({ threadId: ThreadId.make("monotonic") }))
           .lastActivityAt,
         now,
       );

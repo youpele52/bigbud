@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { OrchestrationCommandInvariantError } from "./Errors.ts";
 import {
   activeProviderWorkspaceAdmissions,
@@ -117,7 +117,7 @@ export function inventoryProjectWorkspaceNative(
       if (owner.provider === "opencodeV2") {
         const location = yield* effectiveProviderWorkspaceLocation(sql, {
           provider: owner.provider,
-          threadId: ThreadId.makeUnsafe(owner.threadId),
+          threadId: ThreadId.make(owner.threadId),
           nativeSessionId: owner.nativeSessionId,
           storageIdentity: owner.storageIdentity,
           location: String(value.location),

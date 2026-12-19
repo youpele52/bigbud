@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { decodeJsonResult } from "@bigbud/shared/schemaJson";
 import { Effect, Result } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { toPersistenceSqlError } from "../../persistence/Errors.ts";
 import { purgeManifestDigest } from "../../persistence/PurgeManifest.ts";
@@ -189,7 +189,7 @@ export const runLegacyPurgeManifestRecovery = Effect.fn("runLegacyPurgeManifestR
           if (
             candidate.resource.kind === "attachment" &&
             (yield* claims.attachmentIsShared(
-              ThreadId.makeUnsafe(candidate.job.entityId),
+              ThreadId.make(candidate.job.entityId),
               candidate.resource,
             ))
           ) {

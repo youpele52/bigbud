@@ -125,8 +125,8 @@ describe("thread terminal title observation", () => {
     await Effect.runPromise(
       makePrepareCommandState({ threadStateHydrator: { load } })({
         type: "thread.meta.update",
-        commandId: CommandId.makeUnsafe(`${TERMINAL_TITLE_COMMAND_PREFIX}test`),
-        threadId: ThreadId.makeUnsafe("thread"),
+        commandId: CommandId.make(`${TERMINAL_TITLE_COMMAND_PREFIX}test`),
+        threadId: ThreadId.make("thread"),
         title: "Fix terminal lifecycle",
       }),
     );

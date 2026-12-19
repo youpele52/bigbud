@@ -151,7 +151,7 @@ it.skipIf(!binary || !version)(
                 threadId,
                 createdAt,
                 messageText: "delegated_thread_provenance: first synthetic routed turn",
-                requestMessageId: MessageId.makeUnsafe("application-model-first"),
+                requestMessageId: MessageId.make("application-model-first"),
                 modelSelection: selection,
               });
               yield* Effect.promise(() =>
@@ -180,7 +180,7 @@ it.skipIf(!binary || !version)(
                 threadId,
                 createdAt,
                 messageText: "delegated_thread_provenance: second synthetic routed turn",
-                requestMessageId: MessageId.makeUnsafe("application-model-second"),
+                requestMessageId: MessageId.make("application-model-second"),
                 modelSelection: {
                   provider: "opencodeV2",
                   subProviderID: "bigbud-v2-fixture-next",

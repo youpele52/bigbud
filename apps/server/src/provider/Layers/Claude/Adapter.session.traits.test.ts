@@ -31,7 +31,7 @@ describe("applyClaudeRuntimeTraits effort validation", () => {
       currentThinking: undefined,
       currentUltracode: false,
     } as unknown as ClaudeSessionContext;
-    const threadId = ThreadId.makeUnsafe("claude-future-effort");
+    const threadId = ThreadId.make("claude-future-effort");
     const applyEffort = (effort: string) =>
       Effect.runPromise(
         applyClaudeRuntimeTraits({

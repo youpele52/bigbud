@@ -82,7 +82,7 @@ for (const mode of ["approval-required", "auto-accept-edits", "full-access"] as 
                 ),
                 Effect.forkScoped,
               );
-              const threadId = ThreadId.makeUnsafe(`native-access-${mode}`),
+              const threadId = ThreadId.make(`native-access-${mode}`),
                 modelSelection = {
                   provider: "opencodeV2",
                   subProviderID: "bigbud-v2-fixture",
@@ -97,7 +97,7 @@ for (const mode of ["approval-required", "auto-accept-edits", "full-access"] as 
               yield* adapter.sendTurn({
                 threadId,
                 modelSelection,
-                requestMessageId: MessageId.makeUnsafe(`mode-${mode}`),
+                requestMessageId: MessageId.make(`mode-${mode}`),
                 input: "synthetic action",
               });
               if (mode === "approval-required") {
@@ -114,7 +114,7 @@ for (const mode of ["approval-required", "auto-accept-edits", "full-access"] as 
                 expect(opened.payload.executionIntent?.content).toContain("printf");
                 yield* adapter.respondToRequest(
                   threadId,
-                  ApprovalRequestId.makeUnsafe(opened.requestId!),
+                  ApprovalRequestId.make(opened.requestId!),
                   "accept",
                 );
               }

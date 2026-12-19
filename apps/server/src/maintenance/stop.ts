@@ -1,7 +1,7 @@
 import { fingerprint } from "./inventory.ts";
 import { maintenancePolicy } from "./policy.ts";
 import * as Effect from "effect/Effect";
-import type { SqlClient } from "effect/unstable/sql/SqlClient";
+import type { SqlClient } from "effect/sql/SqlClient";
 import { maintenanceOwner } from "./events.ts";
 
 export const stopMessage =

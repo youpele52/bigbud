@@ -26,14 +26,14 @@ function eventThreadIds(event: OrchestrationEvent): readonly ThreadId[] {
   if ("threadId" in event.payload && typeof event.payload.threadId === "string") {
     return [event.payload.threadId];
   }
-  return event.aggregateKind === "thread" ? [ThreadId.makeUnsafe(event.aggregateId)] : [];
+  return event.aggregateKind === "thread" ? [ThreadId.make(event.aggregateId)] : [];
 }
 
 function eventThreadId(event: OrchestrationEvent): ThreadId | null {
   if ("threadId" in event.payload && typeof event.payload.threadId === "string") {
     return event.payload.threadId;
   }
-  return event.aggregateKind === "thread" ? ThreadId.makeUnsafe(event.aggregateId) : null;
+  return event.aggregateKind === "thread" ? ThreadId.make(event.aggregateId) : null;
 }
 
 export function createThreadHydrationEventBuffer(): ThreadHydrationEventBuffer {

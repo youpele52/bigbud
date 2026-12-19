@@ -27,7 +27,7 @@ export function findOfferedOption(
 }
 
 export function resolvedActivityId(choiceId: string): EventId {
-  return EventId.makeUnsafe(`${choiceId}:resolved`);
+  return EventId.make(`${choiceId}:resolved`);
 }
 
 export function resolutionSummary(payload: DelegationModelChoiceResolved): string {

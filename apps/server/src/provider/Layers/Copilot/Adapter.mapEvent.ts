@@ -49,7 +49,7 @@ export const mapEvent = (
 
     switch (event.type) {
       case "assistant.turn_start": {
-        const eventTurnId = TurnId.makeUnsafe(event.data.turnId);
+        const eventTurnId = TurnId.make(event.data.turnId);
         return [
           {
             ...eventBase({

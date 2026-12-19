@@ -5,7 +5,7 @@
  * remain a separate WorkspaceWatch capability because their lossy
  * replay and rescan semantics differ from bounded file reads.
  */
-import { Effect, ServiceMap } from "effect";
+import { Effect, Context } from "effect";
 
 import type {
   ProjectListDirectoryInput,
@@ -80,6 +80,6 @@ export const workspaceFilesFromExistingServices = (input: {
   listDirectory: input.entries.listDirectory,
 });
 
-export class WorkspaceFiles extends ServiceMap.Service<WorkspaceFiles, WorkspaceFilesShape>()(
+export class WorkspaceFiles extends Context.Service<WorkspaceFiles, WorkspaceFilesShape>()(
   "bigbud/workspace-runtime/Services/WorkspaceFiles",
 ) {}

@@ -50,7 +50,7 @@ export function makeMaintenanceResultActivity(input: {
   ) {
     throw new Error("Maintenance result contains unapproved display data.");
   }
-  const id = EventId.makeUnsafe(`maintenance-result:${input.resultId}`);
+  const id = EventId.make(`maintenance-result:${input.resultId}`);
   const unsigned = {
     incidentId: input.incidentId,
     resultId: input.resultId,
@@ -130,5 +130,5 @@ export function validateMaintenanceResultPayload(input: {
 }
 
 export function repairThreadId(value: string): ThreadId {
-  return ThreadId.makeUnsafe(value);
+  return ThreadId.make(value);
 }

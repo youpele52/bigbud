@@ -1,7 +1,7 @@
 import { EventId, ThreadId, TurnId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { ProjectionThreadActivityRepositoryLive } from "./ProjectionThreadActivities.ts";
 import { ProjectionThreadActivityRepository } from "../Services/ProjectionThreadActivities.ts";
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
@@ -20,7 +20,7 @@ it.layer(ProjectionThreadActivityRepositoryLive.pipe(Layer.provideMerge(SqlitePe
           Effect.gen(function* () {
             const sql = yield* SqlClient.SqlClient;
             const repository = yield* ProjectionThreadActivityRepository;
-            const threadId = ThreadId.makeUnsafe(`baseline-only-${last}`);
+            const threadId = ThreadId.make(`baseline-only-${last}`);
             const prompt = `prompt-${last}`;
             yield* insertProjectionThreadParent({ sql, threadId });
             yield* sql`INSERT INTO projection_turns (thread_id, turn_id, pending_message_id, state, requested_at, started_at, checkpoint_files_json)
@@ -37,9 +37,9 @@ it.layer(ProjectionThreadActivityRepositoryLive.pipe(Layer.provideMerge(SqlitePe
               })!;
             const row = {
               contributionId: `codex:${threadId}:turn:turn`,
-              activityId: EventId.makeUnsafe(`usage-${last}`),
+              activityId: EventId.make(`usage-${last}`),
               threadId,
-              turnId: TurnId.makeUnsafe("turn"),
+              turnId: TurnId.make("turn"),
               provider: "codex",
               model: "model",
               interactionMode: "default" as const,

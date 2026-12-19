@@ -46,7 +46,7 @@ describe("gate G2a: OpenCode V2 fresh-session replay", () => {
     const start = (sessionEpoch: number) =>
       resolveV2RuntimeBinding(options, {
         provider: "opencodeV2",
-        threadId: ThreadId.makeUnsafe("thread-g2a"),
+        threadId: ThreadId.make("thread-g2a"),
         cwd,
         runtimeMode: "full-access",
         sessionEpoch,

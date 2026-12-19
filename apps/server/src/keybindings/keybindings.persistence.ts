@@ -13,8 +13,8 @@ import { hasKeybindingsRecoveryFile, writeSafeConfigEffect } from "./keybindings
 
 const RawKeybindingsEntries = fromLenientJson(Schema.Array(Schema.Unknown));
 const KeybindingsConfigJson = Schema.fromJsonString(KeybindingsConfig);
-const PrettyJsonString = SchemaGetter.parseJson<string>().compose(
-  SchemaGetter.stringifyJson({ space: 2 }),
+const PrettyJsonString = SchemaGetter.parseJson<string>().pipe(
+  SchemaGetter.compose(SchemaGetter.stringifyJson({ space: 2 })),
 );
 const KeybindingsConfigPrettyJson = KeybindingsConfigJson.pipe(
   Schema.encode({

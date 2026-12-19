@@ -1,5 +1,5 @@
 import { type MobileRemoteControlScope } from "@bigbud/contracts/server/mobile";
-import { Effect, ServiceMap } from "effect";
+import { Effect, Context } from "effect";
 
 export interface MobileRemotePairingPublic {
   readonly pairingId: string;
@@ -60,7 +60,7 @@ export interface MobileRemoteControlShape {
   ) => Effect.Effect<MobileRemoteSessionEndReason>;
 }
 
-export class MobileRemoteControl extends ServiceMap.Service<
+export class MobileRemoteControl extends Context.Service<
   MobileRemoteControl,
   MobileRemoteControlShape
 >()("bigbud/mobile/Services/MobileRemoteControl") {}

@@ -75,7 +75,7 @@ describe("terminals other clients start", () => {
   });
 
   it("never opens another thread's drawer", () => {
-    const other = ThreadId.makeUnsafe("thread-other");
+    const other = ThreadId.make("thread-other");
     store().applyTerminalEvent({
       ...makeStartedTerminalEvent("remote-3"),
       threadId: other,

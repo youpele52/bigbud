@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as ServiceMap from "effect/ServiceMap";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as Context from "effect/Context";
+import * as SqlClient from "effect/sql/SqlClient";
 import { createDispatcher, type DeliveryHandler } from "./dispatcher.ts";
 import { nativeWorker } from "./native.ts";
 
@@ -14,7 +14,7 @@ export interface DeliveryRuntimeShape {
     canPump: () => boolean,
   ) => () => Promise<void>;
 }
-export class DeliveryRuntime extends ServiceMap.Service<DeliveryRuntime, DeliveryRuntimeShape>()(
+export class DeliveryRuntime extends Context.Service<DeliveryRuntime, DeliveryRuntimeShape>()(
   "bigbud/delivery/Runtime",
 ) {}
 

@@ -57,7 +57,7 @@ it.skipIf(!binary)(
             yield* Effect.promise(async () => {
               try {
                 const start = {
-                  threadId: ThreadId.makeUnsafe("native-permission-policy"),
+                  threadId: ThreadId.make("native-permission-policy"),
                   cwd: fixture.workspace,
                   runtimeMode: "approval-required" as const,
                   modelSelection: {
@@ -121,7 +121,7 @@ it.skipIf(!binary)(
                 };
                 await runtime.send({
                   threadId: start.threadId,
-                  requestMessageId: MessageId.makeUnsafe("seed-native-grant"),
+                  requestMessageId: MessageId.make("seed-native-grant"),
                   input: "seed disposable native grant",
                 });
                 await expect
@@ -152,7 +152,7 @@ it.skipIf(!binary)(
                 // A saved shell allow is redundant under Full access, not a reason to reject the project.
                 const full = {
                   ...start,
-                  threadId: ThreadId.makeUnsafe("native-full-saved"),
+                  threadId: ThreadId.make("native-full-saved"),
                   runtimeMode: "full-access" as const,
                 };
                 await runtime.start(full);
@@ -198,7 +198,7 @@ it.skipIf(!binary)(
                 await expect(
                   runtime.send({
                     threadId: start.threadId,
-                    requestMessageId: MessageId.makeUnsafe("blocked-saved-grants"),
+                    requestMessageId: MessageId.make("blocked-saved-grants"),
                     input: "must not dispatch",
                   }),
                 ).rejects.toThrow("saved native approvals");

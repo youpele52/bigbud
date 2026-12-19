@@ -12,7 +12,7 @@ const modelSelection = {
   subProviderID: "synthetic-provider",
   model: "synthetic-model",
 } as const;
-const ownerThreadId = ThreadId.makeUnsafe("learning-race-owner");
+const ownerThreadId = ThreadId.make("learning-race-owner");
 
 it("late cleanup of a cancelled installed attempt cannot remove a successor owning the same durable thread", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {

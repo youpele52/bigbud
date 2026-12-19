@@ -5,7 +5,7 @@ import * as nodePath from "node:path";
 import type { CursorSettings, ModelCapabilities, ServerProviderModel } from "@bigbud/contracts";
 import { Cause } from "effect";
 import { Effect, Layer } from "effect";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 
 import { AcpSessionRuntime } from "../../acp/AcpSessionRuntime.ts";
 import { buildCursorAcpSpawnInput } from "../../acp/CursorAcpSupport.ts";

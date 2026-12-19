@@ -42,7 +42,7 @@ function createSchedule(
       now: new Date(),
     });
     return yield* context.automationScheduleRepository.create({
-      automationId: AutomationId.makeUnsafe(crypto.randomUUID()),
+      automationId: AutomationId.make(crypto.randomUUID()),
       ...input,
       timezone,
       runAt: input.runAt ?? null,
@@ -79,9 +79,7 @@ export function makeWsRpcAutomationCreateHandlers(context: WsRpcContext) {
             .dispatchNormalizedCommand(
               {
                 type: "thread.meta.update",
-                commandId: CommandId.makeUnsafe(
-                  `server:automation-thread-title:${crypto.randomUUID()}`,
-                ),
+                commandId: CommandId.make(`server:automation-thread-title:${crypto.randomUUID()}`),
                 threadId: input.targetThreadId,
                 title: input.title,
               },
@@ -101,14 +99,12 @@ export function makeWsRpcAutomationCreateHandlers(context: WsRpcContext) {
       observeRpcEffect(
         WS_METHODS.serverCreateOwnedAutomation,
         Effect.gen(function* () {
-          const threadId = ThreadId.makeUnsafe(crypto.randomUUID());
+          const threadId = ThreadId.make(crypto.randomUUID());
           const createdAt = new Date().toISOString();
           yield* context.dispatchNormalizedCommand(
             {
               type: "thread.create",
-              commandId: CommandId.makeUnsafe(
-                `server:automation-thread-create:${crypto.randomUUID()}`,
-              ),
+              commandId: CommandId.make(`server:automation-thread-create:${crypto.randomUUID()}`),
               threadId,
               projectId: input.projectId,
               title: input.title,
@@ -138,7 +134,7 @@ export function makeWsRpcAutomationCreateHandlers(context: WsRpcContext) {
                 .dispatchNormalizedCommand(
                   {
                     type: "thread.delete",
-                    commandId: CommandId.makeUnsafe(
+                    commandId: CommandId.make(
                       `server:automation-thread-create-compensation:${crypto.randomUUID()}`,
                     ),
                     threadId,

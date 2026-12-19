@@ -1,4 +1,4 @@
-import { Effect, Layer, Semaphore, ServiceMap, SynchronizedRef } from "effect";
+import { Effect, Layer, Semaphore, Context, SynchronizedRef } from "effect";
 
 type LockEntry = {
   readonly semaphore: Semaphore.Semaphore;
@@ -10,7 +10,7 @@ export type BootstrapCommandLock = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
 ) => Effect.Effect<A, E, R>;
 
-export class BootstrapCommandLockService extends ServiceMap.Service<
+export class BootstrapCommandLockService extends Context.Service<
   BootstrapCommandLockService,
   BootstrapCommandLock
 >()("bigbud/BootstrapCommandLock") {}

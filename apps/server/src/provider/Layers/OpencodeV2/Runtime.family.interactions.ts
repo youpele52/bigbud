@@ -183,7 +183,7 @@ export async function closeV2FamilyInteractions(
       eventId: `v2:child-stop:${id}` as ProviderRuntimeEvent["eventId"],
       createdAt: new Date().toISOString(),
       sessionEpoch: owner.epoch,
-      requestId: RuntimeRequestId.makeUnsafe(id),
+      requestId: RuntimeRequestId.make(id),
       ...(target.kind === "permission"
         ? {
             type: "request.resolved",
@@ -212,8 +212,8 @@ function attributeV2ChildInteraction(
 ): ProviderRuntimeEvent {
   // Child requests are not root turn liveness, even when the main turn is still open.
   const { turnId: _turn, ...nativeBase } = event;
-  const base = { ...nativeBase, eventId: EventId.makeUnsafe(`${event.eventId}:${id}`) };
-  const requestId = RuntimeRequestId.makeUnsafe(id);
+  const base = { ...nativeBase, eventId: EventId.make(`${event.eventId}:${id}`) };
+  const requestId = RuntimeRequestId.make(id);
   if (event.type === "request.opened")
     return {
       ...base,

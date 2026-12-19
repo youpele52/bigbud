@@ -9,8 +9,8 @@ import { makeHandleStdoutEvent } from "./Adapter.stream.ts";
 import type { ActivePiSession, PiSyntheticEventFn } from "./Adapter.types.ts";
 import { asEventId, createProviderServiceHarness } from "./Adapter.stream.test.helpers.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-pi-missing-agent-end");
-const TURN_ID = TurnId.makeUnsafe("turn-pi-missing-agent-end");
+const THREAD_ID = ThreadId.make("thread-pi-missing-agent-end");
+const TURN_ID = TurnId.make("turn-pi-missing-agent-end");
 const CREATED_AT = "2026-08-11T00:00:00.000Z";
 
 function deferred<T>() {

@@ -252,7 +252,7 @@ it.each(["success", "failure"] as const)(
     mocks.api = api;
     const first = deferredProjectPage();
     const second = deferredProjectPage();
-    const nextId = ProjectId.makeUnsafe("next-project");
+    const nextId = ProjectId.make("next-project");
     orchestration.getStartupProjectCatalog.mockImplementation(({ priorityProjectId }) =>
       priorityProjectId === chatsId ? first.promise : second.promise,
     );
@@ -283,7 +283,7 @@ it("keeps the previous route subtree mounted, hidden and inert while the next pr
   const { api, orchestration } = createProjectGateApi();
   mocks.api = api;
   await runBoundedBootstrap({ api, selectedThreadId: recentId, disposed: () => false });
-  const nextId = ProjectId.makeUnsafe("next-project");
+  const nextId = ProjectId.make("next-project");
   const pending = deferredProjectPage();
   const original = orchestration.getStartupProjectCatalog.getMockImplementation()!;
   orchestration.getStartupProjectCatalog.mockImplementation((input) =>

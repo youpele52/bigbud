@@ -30,7 +30,7 @@ export const setElevatorSummaryViaOrchestration = Effect.fn("setElevatorSummaryV
     if (!thread || thread.deletedAt !== null)
       return yield* Effect.fail(new Error("Caller thread was not found."));
     if (thread.deletingAt) return yield* Effect.fail(new Error("Caller thread is being deleted."));
-    const commandId = CommandId.makeUnsafe(
+    const commandId = CommandId.make(
       stableThreadToolId(
         "command",
         JSON.stringify([

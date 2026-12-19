@@ -1,6 +1,6 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { Layer } from "effect";
-import { FetchHttpClient, HttpServer } from "effect/unstable/http";
+import { FetchHttpClient, HttpServer } from "effect/http";
 import * as Http from "node:http";
 
 // Match getHttpServerUrl and the test client's IPv4 loopback address. On macOS,

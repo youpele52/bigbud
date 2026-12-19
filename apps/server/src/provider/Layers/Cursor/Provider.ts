@@ -11,7 +11,7 @@ import {
   Result,
   Stream,
 } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 
 import {
   buildServerProvider,
@@ -53,6 +53,7 @@ export {
   resolveCursorAcpBaseModelId,
   resolveCursorAcpConfigUpdates,
 } from "./Provider.config.ts";
+import { makeShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
 export { buildCursorProviderSnapshot, parseCursorAboutOutput } from "./Provider.about.ts";
 export { discoverCursorModelsViaAcp } from "./Provider.discovery.ts";
 export { discoverCursorModelCapabilitiesViaAcp } from "./Provider.discovery.ts";
@@ -101,9 +102,7 @@ const runCursorCommand = (args: ReadonlyArray<string>) =>
       Effect.flatMap((service) => service.getSettings),
       Effect.map((settings) => settings.providers.cursor),
     );
-    const command = ChildProcess.make(cursorSettings.binaryPath, [...args], {
-      shell: process.platform === "win32",
-    });
+    const command = makeShellSafeCommand(cursorSettings.binaryPath, [...args], {});
 
     const child = yield* spawner.spawn(command);
     const [stdout, stderr, exitCode] = yield* Effect.all(

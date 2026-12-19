@@ -52,7 +52,7 @@ export const SearchConversationMessagesResult = Schema.Struct({
 });
 export type SearchConversationMessagesResult = typeof SearchConversationMessagesResult.Type;
 
-export class OrchestrationSearchConversationMessagesError extends Schema.TaggedErrorClass<OrchestrationSearchConversationMessagesError>()(
+export class OrchestrationSearchConversationMessagesError extends Schema.TaggedError<OrchestrationSearchConversationMessagesError>()(
   "OrchestrationSearchConversationMessagesError",
-  { message: Schema.String, cause: Schema.optional(Schema.Defect) },
+  { message: Schema.String, cause: Schema.optional(Schema.Defect()) },
 ) {}

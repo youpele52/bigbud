@@ -5,7 +5,7 @@ import { attributedSegments } from "./deciderThreads.turn.queue.ts";
 
 function prompt(text: string, source?: string): OrchestrationQueuedPrompt {
   return {
-    id: MessageId.makeUnsafe(text),
+    id: MessageId.make(text),
     text,
     createdAt: "2026-09-28T12:00:00.000Z",
     ...(source
@@ -15,7 +15,7 @@ function prompt(text: string, source?: string): OrchestrationQueuedPrompt {
               kind: "crossThreadAgent",
               actor: "agent",
               text,
-              sourceThreads: [{ threadId: ThreadId.makeUnsafe(source), title: source }],
+              sourceThreads: [{ threadId: ThreadId.make(source), title: source }],
               verified: true,
             },
           ],

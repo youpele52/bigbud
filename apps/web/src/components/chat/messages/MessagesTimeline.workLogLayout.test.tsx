@@ -30,7 +30,7 @@ describe("MessagesTimeline work log layout", () => {
             kind: "message",
             createdAt: "2026-03-17T19:12:29.000Z",
             message: {
-              id: MessageId.makeUnsafe("assistant-anchor-1"),
+              id: MessageId.make("assistant-anchor-1"),
               role: "assistant",
               text: "anchor",
               createdAt: "2026-03-17T19:12:29.000Z",

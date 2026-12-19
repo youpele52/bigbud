@@ -16,7 +16,7 @@ import {
   IsoDateTime,
 } from "@bigbud/contracts";
 import { MessageOriginSegment } from "@bigbud/contracts/orchestration/orchestration.messageOrigin.ts";
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import type { Option } from "effect";
 import type { Effect } from "effect";
 
@@ -92,7 +92,7 @@ export interface ProjectionThreadMessageRepositoryShape {
 /**
  * ProjectionThreadMessageRepository - Service tag for message projection persistence.
  */
-export class ProjectionThreadMessageRepository extends ServiceMap.Service<
+export class ProjectionThreadMessageRepository extends Context.Service<
   ProjectionThreadMessageRepository,
   ProjectionThreadMessageRepositoryShape
 >()("t3/persistence/Services/ProjectionThreadMessages/ProjectionThreadMessageRepository") {}

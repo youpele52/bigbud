@@ -226,16 +226,16 @@ describe("serverState", () => {
       payload: {
         cwd: "/tmp/workspace",
         projectName: "t3-code",
-        bootstrapProjectId: ProjectId.makeUnsafe("project-1"),
-        bootstrapThreadId: ThreadId.makeUnsafe("thread-1"),
+        bootstrapProjectId: ProjectId.make("project-1"),
+        bootstrapThreadId: ThreadId.make("thread-1"),
       },
     });
 
     expect(listener).toHaveBeenCalledWith({
       cwd: "/tmp/workspace",
       projectName: "t3-code",
-      bootstrapProjectId: ProjectId.makeUnsafe("project-1"),
-      bootstrapThreadId: ThreadId.makeUnsafe("thread-1"),
+      bootstrapProjectId: ProjectId.make("project-1"),
+      bootstrapThreadId: ThreadId.make("thread-1"),
     });
 
     const lateListener = vi.fn();
@@ -243,8 +243,8 @@ describe("serverState", () => {
     expect(lateListener).toHaveBeenCalledWith({
       cwd: "/tmp/workspace",
       projectName: "t3-code",
-      bootstrapProjectId: ProjectId.makeUnsafe("project-1"),
-      bootstrapThreadId: ThreadId.makeUnsafe("thread-1"),
+      bootstrapProjectId: ProjectId.make("project-1"),
+      bootstrapThreadId: ThreadId.make("thread-1"),
     });
 
     unsubscribeLate();

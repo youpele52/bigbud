@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { ProjectionOperationalStateQuery } from "../Services/ProjectionOperationalStateQuery.ts";
@@ -74,9 +74,7 @@ layer("operational state keeps unresolved delegated model choices (H1)", (it) =>
       const resolved = startup.threads.find((thread) => thread.id === "thread-resolved");
       assert.equal(resolved?.activities.length, 0);
 
-      const operational = yield* query.getThreadOperationalState(
-        ThreadId.makeUnsafe("thread-held"),
-      );
+      const operational = yield* query.getThreadOperationalState(ThreadId.make("thread-held"));
       assert(Option.isSome(operational));
       const activities = operational.value.threads[0]!.activities;
       assert.equal(activities.length, 101);

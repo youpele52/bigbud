@@ -24,7 +24,7 @@ it("missing platform file helper does not block an owned native session or silen
       codingBridge: coding,
       enableLocalTools: true,
     });
-    const threadId = ThreadId.makeUnsafe("platform-no-helper");
+    const threadId = ThreadId.make("platform-no-helper");
     try {
       await runtime.start({
         threadId,
@@ -37,7 +37,7 @@ it("missing platform file helper does not block an owned native session or silen
       expect(v2PermissionEffect(owner.toolPolicy!, "shell", "echo supervised")).toBe("ask");
       await runtime.send({
         threadId,
-        requestMessageId: MessageId.makeUnsafe("no-helper"),
+        requestMessageId: MessageId.make("no-helper"),
         input: "synthetic",
       });
       await expect(
@@ -110,7 +110,7 @@ it("auto edits mutate only bounded canonical files without approval; commands st
       enableLocalTools: true,
       codingBridge: coding,
     });
-    const threadId = ThreadId.makeUnsafe("auto-edits");
+    const threadId = ThreadId.make("auto-edits");
     try {
       await runtime.start({
         threadId,
@@ -121,7 +121,7 @@ it("auto edits mutate only bounded canonical files without approval; commands st
       await runtime.send({
         threadId,
         modelSelection: selection,
-        requestMessageId: MessageId.makeUnsafe("auto-edits"),
+        requestMessageId: MessageId.make("auto-edits"),
         input: "synthetic",
       });
       const owner = runtime.get(threadId),

@@ -4,7 +4,7 @@
  * @module threadRetention.test.helpers
  */
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 export const RETENTION_TEST_PROJECT_ID = "retention-test-project";
 

@@ -15,7 +15,7 @@ const ADAPTERS = [
 ] as const;
 
 function harness(provider: "cursor" | "devin", alive: boolean) {
-  const threadId = ThreadId.makeUnsafe(`thread-${provider}-liveness`);
+  const threadId = ThreadId.make(`thread-${provider}-liveness`);
   const acp = {
     ...createFakeAcpSessionRuntime(),
     isAlive: Effect.succeed(alive),
@@ -49,7 +49,7 @@ function harness(provider: "cursor" | "devin", alive: boolean) {
     attachmentsDir: "/tmp",
     nowIso: Effect.succeed(NOW),
     makeEventStamp: () =>
-      Effect.succeed({ eventId: EventId.makeUnsafe(`evt-${events.length + 1}`), createdAt: NOW }),
+      Effect.succeed({ eventId: EventId.make(`evt-${events.length + 1}`), createdAt: NOW }),
     offerRuntimeEvent: (event: ProviderRuntimeEvent) => Effect.sync(() => void events.push(event)),
     requireSession: () => Effect.succeed(ctx),
   };

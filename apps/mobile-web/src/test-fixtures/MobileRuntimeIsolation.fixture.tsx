@@ -44,7 +44,7 @@ function RuntimeProbe() {
   );
   const composition = useMobileThreadState({
     identity,
-    threadId: ThreadId.makeUnsafe("fixture-thread"),
+    threadId: ThreadId.make("fixture-thread"),
   });
   const { delivery } = useMobileThreadDelivery({
     identity,
@@ -93,8 +93,8 @@ function RuntimeProbe() {
           void delivery.submit({
             command: {
               type: "thread.turn.interrupt",
-              commandId: CommandId.makeUnsafe("held-runtime-command"),
-              threadId: ThreadId.makeUnsafe("fixture-thread"),
+              commandId: CommandId.make("held-runtime-command"),
+              threadId: ThreadId.make("fixture-thread"),
               createdAt: new Date().toISOString(),
             },
             submittedRevision: 1,

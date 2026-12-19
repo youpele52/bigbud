@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { captureWorktreePathIdentity } from "../../retention/worktreeRuntimeLease.ts";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import type { OrchestrationCommand } from "@bigbud/contracts/orchestration/orchestration.commands.ts";
 import { OrchestrationCommandInvariantError } from "../../orchestration/Errors.ts";
 import { recordedWorktreePathsOverlap } from "../../deletion/Layers/ThreadDeletion.worktreePaths.ts";

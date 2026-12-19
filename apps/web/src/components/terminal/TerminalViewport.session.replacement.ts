@@ -15,7 +15,7 @@ export function mountTerminalRecoveryReplacement(input: {
   if (snapshot.terminalId === requestedTerminalId) return false;
   if (snapshot.recoveryReplacement?.originalTerminalId !== requestedTerminalId)
     throw new Error("The terminal server returned an unexpected replacement pane.");
-  const threadId = ThreadId.makeUnsafe(snapshot.threadId);
+  const threadId = ThreadId.make(snapshot.threadId);
   recordTerminalLaunch(snapshot);
   const store = useTerminalStateStore.getState();
   store.setTerminalRecoveryReplacement(threadId, snapshot.terminalId, snapshot.recoveryReplacement);

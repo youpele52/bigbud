@@ -52,7 +52,7 @@ export const makeRemoteAgentMaintenance = Effect.gen(function* () {
         ),
       ),
   });
-  const runFork = Effect.runForkWith(yield* Effect.services());
+  const runFork = Effect.runForkWith(yield* Effect.context());
   const enqueue = (target: string) => {
     if (queued.size >= 128 && !queued.has(target)) return;
     queued.add(target);

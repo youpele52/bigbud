@@ -65,6 +65,7 @@ import {
   SNOOZE_THREAD_TOOL_PARAMETERS,
 } from "./threadOrganizationTool.shared.ts";
 import type { ThreadOrganizationToolName } from "./threadOrganizationTool.run.ts";
+import { CALLER_INPUT_PARSE_OPTIONS } from "@bigbud/shared/callerInputParseOptions";
 
 function createCopilotOrganizationTools(
   organizeThread: (
@@ -131,7 +132,7 @@ export function createCopilotThreadOrchestrationTools(
     readonly browser: (action: BrowserActionType) => Promise<Record<string, unknown>>;
   },
 ): ReadonlyArray<Tool<{ title?: string; threadId?: string } & Record<string, unknown>>> {
-  const decodeBrowserAction = Schema.decodeUnknownSync(BrowserAction);
+  const decodeBrowserAction = Schema.decodeUnknownSync(BrowserAction, CALLER_INPUT_PARSE_OPTIONS);
   return [
     {
       name: "render_html",

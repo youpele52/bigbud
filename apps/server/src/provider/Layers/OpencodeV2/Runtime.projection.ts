@@ -68,7 +68,7 @@ export function runtimeEventBase(session: V2RuntimeSession, id: string, created 
     threadId: session.threadId,
     sessionEpoch: session.epoch,
     ...(session.row ? { turnId: session.row.turnId } : {}),
-    eventId: EventId.makeUnsafe(`v2:${session.native.id}:${id}`),
+    eventId: EventId.make(`v2:${session.native.id}:${id}`),
     createdAt: new Date(created).toISOString(),
   };
 }
@@ -189,7 +189,7 @@ export function projectionEvents(
     if (usage) events.push(usage);
     for (const part of message.content) {
       if (part.type !== "tool") continue;
-      const itemId = RuntimeItemId.makeUnsafe(`${message.id}:tool:${part.id}`);
+      const itemId = RuntimeItemId.make(`${message.id}:tool:${part.id}`);
       const completed = part.state.status === "completed" || part.state.status === "error";
       const signature = createHash("sha256").update(JSON.stringify(part.state)).digest("hex");
       const started = runtimeEventBase(session, `tool-start:${message.id}:${part.id}`);
@@ -241,7 +241,7 @@ export function projectionEvents(
       if (text && text.length <= 2000000 && !message.retry)
         events.push({
           ...runtimeEventBase(session, `failed-final:${message.id}`),
-          itemId: RuntimeItemId.makeUnsafe(message.id),
+          itemId: RuntimeItemId.make(message.id),
           type: "item.completed",
           payload: { itemType: "assistant_message", status: "failed", detail: text },
         });
@@ -253,7 +253,7 @@ export function projectionEvents(
     if (reasoning && !message.retry)
       events.push({
         ...runtimeEventBase(session, `reasoning:${message.id}`),
-        itemId: RuntimeItemId.makeUnsafe(`${message.id}:reasoning`),
+        itemId: RuntimeItemId.make(`${message.id}:reasoning`),
         type: "item.completed",
         payload: { itemType: "reasoning", status: "completed", detail: reasoning },
       });

@@ -54,7 +54,7 @@ async function renderSentMessage(
           kind: "message",
           createdAt: "2026-10-20T12:00:00Z",
           message: {
-            id: MessageId.makeUnsafe("message"),
+            id: MessageId.make("message"),
             role: "user",
             text,
             attachments,

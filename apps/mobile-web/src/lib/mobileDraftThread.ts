@@ -35,7 +35,7 @@ export function createMobileDraftThread(
   modelSelection: ModelSelection | null = null,
 ): MobileDraftThread {
   return {
-    threadId: ThreadId.makeUnsafe(crypto.randomUUID()),
+    threadId: ThreadId.make(crypto.randomUUID()),
     projectId,
     createdAt: new Date().toISOString(),
     branch: null,
@@ -54,7 +54,7 @@ function withNewThread(
   const next = update(
     existing ??
       createMobileComposerDraft({
-        threadId: ThreadId.makeUnsafe(identity.threadId),
+        threadId: ThreadId.make(identity.threadId),
       }),
   );
   return writeMobileComposerDraft(identity, next).ok;

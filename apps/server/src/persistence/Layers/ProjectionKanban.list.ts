@@ -1,5 +1,5 @@
 import { Effect, Option, type FileSystem, type Path } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import type { ProjectId } from "@bigbud/contracts/core/baseSchemas.ts";
 
 import type { ProjectionRepositoryError } from "../Errors.ts";

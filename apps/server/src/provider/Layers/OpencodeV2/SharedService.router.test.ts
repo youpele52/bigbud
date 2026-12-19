@@ -58,7 +58,7 @@ it.each([false, true])(
         profileIssuer: async () => issuer,
       };
       const input = {
-        threadId: ThreadId.makeUnsafe("bounded-start"),
+        threadId: ThreadId.make("bounded-start"),
         cwd: directory,
         runtimeMode: "approval-required" as const,
         modelSelection,
@@ -109,7 +109,7 @@ it.each([false, true])(
 it("retained overlong dispatch intent is never rederived, fetched, recreated or replayed", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
     const options = { ...sharedV2FixtureOptions(runtime, http), profileIssuer: async () => issuer };
-    const threadId = ThreadId.makeUnsafe("retained-overlong");
+    const threadId = ThreadId.make("retained-overlong");
     const reserved = await Effect.runPromise(
       options.sharedBindings!.reserve({
         threadId,

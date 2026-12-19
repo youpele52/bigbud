@@ -41,7 +41,7 @@ requestLayer("CodexAdapterLive request events", (it) => {
         threadId: asThreadId("thread-1"),
         createdAt: new Date().toISOString(),
         method: "serverRequest/resolved",
-        requestId: ApprovalRequestId.makeUnsafe("req-1"),
+        requestId: ApprovalRequestId.make("req-1"),
         payload: {
           request: {
             method: "item/commandExecution/requestApproval",
@@ -77,7 +77,7 @@ requestLayer("CodexAdapterLive request events", (it) => {
         threadId: asThreadId("thread-1"),
         createdAt: new Date().toISOString(),
         method: "serverRequest/resolved",
-        requestId: ApprovalRequestId.makeUnsafe("req-file-read-1"),
+        requestId: ApprovalRequestId.make("req-file-read-1"),
         payload: {
           request: {
             method: "item/fileRead/requestApproval",
@@ -153,7 +153,7 @@ requestLayer("CodexAdapterLive request events", (it) => {
           threadId: asThreadId("thread-1"),
           createdAt: new Date().toISOString(),
           method: "item/tool/requestUserInput",
-          requestId: ApprovalRequestId.makeUnsafe("req-user-input-1"),
+          requestId: ApprovalRequestId.make("req-user-input-1"),
           payload: {
             questions: [
               {
@@ -178,7 +178,7 @@ requestLayer("CodexAdapterLive request events", (it) => {
           threadId: asThreadId("thread-1"),
           createdAt: new Date().toISOString(),
           method: "item/tool/requestUserInput/answered",
-          requestId: ApprovalRequestId.makeUnsafe("req-user-input-1"),
+          requestId: ApprovalRequestId.make("req-user-input-1"),
           payload: {
             answers: {
               sandbox_mode: {

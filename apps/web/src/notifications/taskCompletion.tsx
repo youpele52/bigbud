@@ -54,7 +54,7 @@ export function showCompletionToast(
     title,
     description: body,
     data: {
-      threadId: ThreadId.makeUnsafe(candidate.threadId),
+      threadId: ThreadId.make(candidate.threadId),
       hideOnActiveThread: true,
     },
     actionProps: {

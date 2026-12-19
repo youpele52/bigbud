@@ -11,7 +11,7 @@ let sequence = 0;
 const createdAt = "2026-10-22T10:00:00.000Z";
 
 const base = (threadId: ThreadId, turnId: TurnId | null, at = createdAt) => ({
-  eventId: EventId.makeUnsafe(`runtime-event-${(sequence += 1)}`),
+  eventId: EventId.make(`runtime-event-${(sequence += 1)}`),
   provider: "claudeAgent" as const,
   threadId,
   createdAt: at,
@@ -60,7 +60,7 @@ export const toolItem = (
 ): ProviderRuntimeEvent =>
   ({
     ...base(threadId, turnId),
-    ...(itemId ? { itemId: RuntimeItemId.makeUnsafe(itemId) } : {}),
+    ...(itemId ? { itemId: RuntimeItemId.make(itemId) } : {}),
     type,
     payload: { itemType: "command_execution", title },
   }) as ProviderRuntimeEvent;
@@ -80,7 +80,7 @@ export function toolActivity(input: {
   readonly createdAt?: string;
 }): OrchestrationThreadActivity {
   return {
-    id: EventId.makeUnsafe(`activity-${(sequence += 1)}`),
+    id: EventId.make(`activity-${(sequence += 1)}`),
     tone: "tool",
     kind: input.kind,
     summary: input.kind === "tool.started" ? `${input.title} started` : input.title,

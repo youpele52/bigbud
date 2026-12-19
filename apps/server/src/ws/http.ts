@@ -1,4 +1,3 @@
-import Mime from "@effect/platform-node/Mime";
 import { Data, Effect, FileSystem, Layer, Option } from "effect";
 import {
   HttpClient,
@@ -7,8 +6,8 @@ import {
   HttpRouter,
   HttpServerRequest,
   HttpServerResponse,
-} from "effect/unstable/http";
-import { OtlpTracer } from "effect/unstable/observability";
+} from "effect/http";
+import { OtlpTracer } from "effect/observability";
 
 import {
   ATTACHMENTS_ROUTE_PREFIX,
@@ -27,6 +26,7 @@ export {
   workspaceFilePreviewRouteLayer,
   workspacePdfViewerRouteLayer,
 } from "./http.workspace.ts";
+import { contentTypeForPath } from "./http.contentType.ts";
 
 const PROJECT_FAVICON_CACHE_CONTROL = "public, max-age=3600";
 const FALLBACK_PROJECT_FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#6b728080" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-fallback="project-favicon"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z"/></svg>`;
@@ -79,7 +79,7 @@ export const attachmentsRouteLayer = HttpRouter.add(
       fileSize: Number(fileInfo.size),
       headers: {
         "Cache-Control": "public, max-age=31536000, immutable",
-        "Content-Type": Mime.getType(filePath) ?? "application/octet-stream",
+        "Content-Type": contentTypeForPath(filePath),
       },
     });
   }),

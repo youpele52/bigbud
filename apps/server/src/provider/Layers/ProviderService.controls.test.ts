@@ -15,7 +15,7 @@ import { CODEX_REWIND_KEY } from "../Services/ProviderRewind.ts";
 import { INSPECTION_TERMINAL_KEY } from "../Services/ProviderInspectionTerminal.ts";
 
 const input = {
-  threadId: ThreadId.makeUnsafe("chat"),
+  threadId: ThreadId.make("chat"),
   sessionEpoch: 2,
   action: "compact" as const,
 };

@@ -2,7 +2,7 @@
 import { MobileWsRpcGroup } from "@bigbud/contracts/server/rpc.mobile";
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import { Effect, Layer } from "effect";
-import { RpcClient, RpcSerialization } from "effect/unstable/rpc";
+import { RpcClient, RpcSerialization } from "effect/rpc";
 
 import { wsRpcOpenRetrySchedule } from "./server.test.helpers.ts";
 

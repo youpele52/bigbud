@@ -180,7 +180,7 @@ describe("compact chat synchronization", () => {
       expect(
         getSelectedThreadDetail.mock.calls.every(([input]) => input.threadId === ownedThreadId),
       ).toBe(true);
-      expect(ownedThreadId).not.toBe(ThreadId.makeUnsafe("main-thread"));
+      expect(ownedThreadId).not.toBe(ThreadId.make("main-thread"));
       expect(listeners.size).toBe(1);
 
       const emit = (event: OrchestrationEvent) => {
@@ -205,7 +205,7 @@ describe("compact chat synchronization", () => {
           {
             threadId: ownedThreadId!,
             activity: {
-              id: EventId.makeUnsafe("search-1"),
+              id: EventId.make("search-1"),
               tone: "tool",
               kind: "web.search",
               summary: "Searched the web",
@@ -227,7 +227,7 @@ describe("compact chat synchronization", () => {
           "thread.message-sent",
           {
             threadId: ownedThreadId!,
-            messageId: MessageId.makeUnsafe("assistant-1"),
+            messageId: MessageId.make("assistant-1"),
             role: "assistant",
             text: "Hi! How can I help?",
             turnId: TURN_1,
@@ -252,7 +252,7 @@ describe("compact chat synchronization", () => {
           "thread.message-sent",
           {
             threadId: ownedThreadId!,
-            messageId: MessageId.makeUnsafe("main-user-2"),
+            messageId: MessageId.make("main-user-2"),
             role: "user",
             text: "whats new",
             turnId: TURN_2,
@@ -300,7 +300,7 @@ describe("compact chat synchronization", () => {
           {
             threadId: ownedThreadId!,
             activity: {
-              id: EventId.makeUnsafe("search-2"),
+              id: EventId.make("search-2"),
               tone: "tool",
               kind: "web.search",
               summary: "Searched release notes",
@@ -322,7 +322,7 @@ describe("compact chat synchronization", () => {
           "thread.message-sent",
           {
             threadId: ownedThreadId!,
-            messageId: MessageId.makeUnsafe("assistant-2"),
+            messageId: MessageId.make("assistant-2"),
             role: "assistant",
             text: "Here is what is new.",
             turnId: TURN_2,

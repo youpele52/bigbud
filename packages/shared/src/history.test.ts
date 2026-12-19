@@ -161,7 +161,7 @@ describe("buildBootstrapInput", () => {
           role: "user",
           text: "follow up",
           replyTo: {
-            messageId: MessageId.makeUnsafe("message-1"),
+            messageId: MessageId.make("message-1"),
             role: "assistant",
             createdAt: "2026-01-01T00:00:00.000Z",
             excerpt: "Earlier answer",

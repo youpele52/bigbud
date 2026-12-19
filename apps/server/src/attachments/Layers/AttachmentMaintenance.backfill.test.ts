@@ -5,7 +5,7 @@ import path from "node:path";
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { discoverThreadDeletionFiles } from "../../deletion/Layers/ThreadDeletion.files.ts";
 import { ServerConfig } from "../../startup/config.ts";
@@ -93,8 +93,8 @@ it.effect("records ownership for legacy referenced files so thread deletion can 
     assert.equal((yield* maintenance.runTick()).backfill.scanned, 0);
 
     const discovered = yield* discoverThreadDeletionFiles({
-      rootThreadId: ThreadId.makeUnsafe(THREAD_ID),
-      threadIds: [ThreadId.makeUnsafe(THREAD_ID)],
+      rootThreadId: ThreadId.make(THREAD_ID),
+      threadIds: [ThreadId.make(THREAD_ID)],
       retainedTerminalHistory: () => Effect.succeed(new Set<string>()),
     });
     assert.include(

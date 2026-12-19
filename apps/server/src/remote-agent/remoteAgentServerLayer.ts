@@ -1,4 +1,4 @@
-import { Layer, ServiceMap } from "effect";
+import { Layer, Context } from "effect";
 
 import { makeShellRunnerLayer } from "./remoteAgentServerLayer.shell.ts";
 import { makeSshOwnerGitLayer } from "../git/Layers/GitCore.ssh.selected.ts";
@@ -67,7 +67,7 @@ export interface RemoteAgentHealth {
   ) => Promise<RemoteAgentHealthResult>;
 }
 
-export class RemoteAgentHealthService extends ServiceMap.Service<
+export class RemoteAgentHealthService extends Context.Service<
   RemoteAgentHealthService,
   RemoteAgentHealth
 >()("bigbud/remote-agent/RemoteAgentHealth") {}
@@ -94,7 +94,7 @@ export interface RemoteAgentInstaller {
   ) => Promise<import("./remoteAgentInstall.remove.ts").RemoteAgentRemovalResult>;
 }
 
-export class RemoteAgentInstallerService extends ServiceMap.Service<
+export class RemoteAgentInstallerService extends Context.Service<
   RemoteAgentInstallerService,
   RemoteAgentInstaller
 >()("bigbud/remote-agent/RemoteAgentInstaller") {}

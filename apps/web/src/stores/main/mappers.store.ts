@@ -102,7 +102,7 @@ export function mapMessage(
         name: attachment.name,
         mimeType: attachment.mimeType,
         sizeBytes: attachment.sizeBytes,
-        threadId: ThreadId.makeUnsafe(attachment.threadId),
+        threadId: ThreadId.make(attachment.threadId),
         title: attachment.title,
         ...(attachment.watchForCompletion ? { watchForCompletion: true } : {}),
       };

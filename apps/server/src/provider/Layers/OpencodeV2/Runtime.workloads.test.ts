@@ -15,8 +15,8 @@ it("independent foreground/delegated text owners stop/reopen retained history wi
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
     const discovery = await runtime.options.manager.acquire(runtime.options.config);
     try {
-      const parent = ThreadId.makeUnsafe("workload-parent");
-      const child = ThreadId.makeUnsafe("workload-child");
+      const parent = ThreadId.make("workload-parent");
+      const child = ThreadId.make("workload-child");
       for (const threadId of [parent, child]) {
         await runtime.start({
           threadId,
@@ -27,7 +27,7 @@ it("independent foreground/delegated text owners stop/reopen retained history wi
         await runtime.send({
           threadId,
           modelSelection,
-          requestMessageId: MessageId.makeUnsafe(`message-${threadId}`),
+          requestMessageId: MessageId.make(`message-${threadId}`),
           input: "synthetic text",
         });
         await expect.poll(() => runtime.get(threadId).terminalDelivered).toBe(true);
@@ -68,7 +68,7 @@ it("deleted owner gate runs before acquiring a native session or returning a lea
       .mockImplementation(() =>
         Effect.fail(new ProviderTurnAdmissionConflict({ detail: "deleted owner" })),
       );
-    const threadId = ThreadId.makeUnsafe("deleted-workload-owner");
+    const threadId = ThreadId.make("deleted-workload-owner");
     await expect(
       runtime.start({ threadId, cwd: directory, modelSelection, runtimeMode: "approval-required" }),
     ).rejects.toThrow();

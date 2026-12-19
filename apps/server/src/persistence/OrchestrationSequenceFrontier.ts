@@ -1,4 +1,4 @@
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 /** The highest sequence represented by retained events, canonical gaps, or prefix retention. */
 export function orchestrationSequenceFrontierSql(sql: SqlClient.SqlClient) {

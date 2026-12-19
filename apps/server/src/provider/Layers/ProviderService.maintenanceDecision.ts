@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
 import { ModelSelection } from "@bigbud/contracts/orchestration/orchestration.provider.ts";
 import type { ProviderKind } from "@bigbud/contracts/orchestration/orchestration.provider.ts";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { ProviderAdapterValidationError } from "../Errors.ts";
 import type { ProviderAdapterRegistryShape } from "../Services/ProviderAdapterRegistry.ts";

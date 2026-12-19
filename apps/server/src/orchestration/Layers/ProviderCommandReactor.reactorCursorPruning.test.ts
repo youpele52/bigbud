@@ -24,8 +24,8 @@ import {
 } from "./ProviderCommandReactor.test.helpers.ts";
 
 const modelSelection = { provider: "codex", model: "gpt-5-codex" } as const;
-const deletedThreadId = ThreadId.makeUnsafe("thread-1");
-const keeperThreadId = ThreadId.makeUnsafe("thread-cursor-keeper");
+const deletedThreadId = ThreadId.make("thread-1");
+const keeperThreadId = ThreadId.make("thread-cursor-keeper");
 
 type Harness = Awaited<ReturnType<typeof createHarness>>;
 
@@ -78,7 +78,7 @@ async function startHeldReactor(harness: Harness) {
   await Effect.runPromise(
     harness.engine.dispatch({
       type: "thread.create",
-      commandId: CommandId.makeUnsafe("cmd-cursor-keeper-create"),
+      commandId: CommandId.make("cmd-cursor-keeper-create"),
       threadId: keeperThreadId,
       projectId: asProjectId("project-1"),
       title: "Keeper",
@@ -102,7 +102,7 @@ const deleteThread = (harness: Harness) =>
   Effect.runPromise(
     harness.engine.dispatch({
       type: "thread.delete",
-      commandId: CommandId.makeUnsafe("cmd-cursor-thread-delete"),
+      commandId: CommandId.make("cmd-cursor-thread-delete"),
       threadId: deletedThreadId,
     }),
   );
@@ -159,7 +159,7 @@ describe("thread deletion pruning vs. reactor replay cursors", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.meta.update",
-        commandId: CommandId.makeUnsafe("cmd-cursor-keeper-rename"),
+        commandId: CommandId.make("cmd-cursor-keeper-rename"),
         threadId: keeperThreadId,
         title: "Keeper renamed",
       }),

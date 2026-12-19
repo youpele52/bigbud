@@ -1,10 +1,10 @@
 import { Effect, Schema } from "effect";
 
-class CliProxyActivationEffectError extends Schema.TaggedErrorClass<CliProxyActivationEffectError>()(
+class CliProxyActivationEffectError extends Schema.TaggedError<CliProxyActivationEffectError>()(
   "CliProxyActivationEffectError",
   {
     detail: Schema.String,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {
   override get message(): string {

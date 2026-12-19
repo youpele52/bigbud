@@ -6,8 +6,8 @@ import os from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { Effect, Layer, ServiceMap } from "effect";
-import { HttpRouter, HttpServer, HttpServerResponse } from "effect/unstable/http";
+import { Effect, Layer, Context } from "effect";
+import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 
 import { assertSharedRemoteBootstrapLock } from "./clientSocket.lock.testHelpers.ts";
 import { prepareRemoteMobileSocket } from "./mobileSocket.ts";
@@ -18,6 +18,7 @@ import { RemoteCallbackHttpServerLive, remoteUnixHttpServerLive } from "../serve
 import { serveIsolatedRemoteRoutes } from "../server.remote.listener.ts";
 import { makeRemoteClientHandshakeRoute, remoteClientAuthorizationLive } from "./clientRoutes.ts";
 import { RemoteBackendIdentityService } from "./identity.service.ts";
+import * as NetAddress from "effect/net/NetAddress";
 
 let root: string;
 const held = async () => {};
@@ -66,7 +67,7 @@ describe.runIf(process.platform !== "win32")("private remote client socket", () 
   });
 
   it("isolates both live listener routers while retaining one shared issuer service", async () => {
-    class Issuer extends ServiceMap.Service<Issuer, { readonly id: number }>()("fixture/Issuer") {}
+    class Issuer extends Context.Service<Issuer, { readonly id: number }>()("fixture/Issuer") {}
     let issuerCreations = 0;
     let callbackPort = 0;
     const clientPath = join(root, "pair.sock");
@@ -95,7 +96,7 @@ describe.runIf(process.platform !== "win32")("private remote client socket", () 
     const callbackTransport = Layer.effectDiscard(
       Effect.gen(function* () {
         const server = yield* HttpServer.HttpServer;
-        if (server.address._tag !== "TcpAddress") throw new Error("Expected callback TCP");
+        if (!NetAddress.isInetAddress(server.address)) throw new Error("Expected callback TCP");
         callbackPort = server.address.port;
       }),
     ).pipe(Layer.provideMerge(RemoteCallbackHttpServerLive));
@@ -213,9 +214,9 @@ describe.runIf(process.platform !== "win32")("private remote client socket", () 
           return server.address;
         }).pipe(Effect.provide(RemoteCallbackHttpServerLive.pipe(Layer.provide(config)))),
       );
-      expect(address._tag).toBe("TcpAddress");
-      if (address._tag === "TcpAddress") {
-        expect(address.hostname).toBe("127.0.0.1");
+      expect(address._tag).toBe("InetAddressV4");
+      if (address._tag === "InetAddressV4") {
+        expect(NetAddress.formatHost(address)).toBe("127.0.0.1");
         expect(address.port).toBeGreaterThan(0);
       }
     }

@@ -26,7 +26,7 @@ afterEach(() => {
 it("renders bigbud renamer while copying the untouched provider identifier and preserving raw activity", async () => {
   const raw = "bigbud_thread_v1_rename_thread";
   const activity: OrchestrationThreadActivity = {
-    id: EventId.makeUnsafe("rename-tool"),
+    id: EventId.make("rename-tool"),
     kind: "tool.completed",
     tone: "tool",
     turnId: null,
@@ -55,7 +55,7 @@ it("renders bigbud renamer while copying the untouched provider identifier and p
 it("uses the same friendly name for subagent activity, steps and latest-tool details", async () => {
   const raw = "mcp__bigbud_orchestration__rename_thread";
   const agent: OrchestrationTask = {
-    id: RuntimeTaskId.makeUnsafe("agent"),
+    id: RuntimeTaskId.make("agent"),
     kind: "providerSubagent",
     nativeId: "agent",
     activityFresh: true,
@@ -137,7 +137,7 @@ it.each([
   "renders owned browser/computer variants with raw inspection and copy: $expected",
   async ({ summary, data, expected, raw }) => {
     const activity: OrchestrationThreadActivity = {
-      id: EventId.makeUnsafe("browser-display"),
+      id: EventId.make("browser-display"),
       kind: "tool.updated",
       tone: "tool",
       turnId: null,
@@ -158,7 +158,7 @@ it.each([
 
 it("does not relabel another MCP server's browser or infer ownership from prose", async () => {
   const activity: OrchestrationThreadActivity = {
-    id: EventId.makeUnsafe("external-browser"),
+    id: EventId.make("external-browser"),
     kind: "tool.updated",
     tone: "tool",
     turnId: null,

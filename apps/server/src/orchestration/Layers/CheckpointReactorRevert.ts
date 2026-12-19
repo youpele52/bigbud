@@ -3,6 +3,7 @@
  *
  * Extracted from CheckpointReactor.ts to keep that file under 500 lines.
  */
+import { sameWorkspacePath } from "../../checkpointing/sameWorkspacePath.ts";
 import { ThreadId, type OrchestrationCommand, type ProviderSession } from "@bigbud/contracts";
 import { Effect, Option } from "effect";
 
@@ -186,9 +187,13 @@ export function makeHandleRevertRequested(
     const defaultCwd =
       resolveThreadWorkspaceCwd({ thread, projects: readModel.projects }) ??
       sessionRuntime.value.cwd;
+    const sessionUsesDefaultWorkspace = yield* sameWorkspacePath(
+      sessionRuntime.value.cwd,
+      defaultCwd,
+    );
     const targetCheckpointRef =
       event.payload.turnCount === 0
-        ? sessionRuntime.value.cwd !== defaultCwd
+        ? !sessionUsesDefaultWorkspace
           ? workspaceCheckpointBaselineRef(thread.id, sessionRuntime.value.cwd)
           : checkpointRefForThreadTurn(event.payload.threadId, 0)
         : thread.checkpoints.find(
@@ -207,7 +212,7 @@ export function makeHandleRevertRequested(
 
     const targetMatchesActiveWorkspace = isWorkspaceCheckpointRef(targetCheckpointRef)
       ? isWorkspaceCheckpointRefForCwd(thread.id, sessionRuntime.value.cwd, targetCheckpointRef)
-      : sessionRuntime.value.cwd === defaultCwd;
+      : sessionUsesDefaultWorkspace;
     if (!targetMatchesActiveWorkspace) {
       yield* appendRevertFailureActivity({
         threadId: event.payload.threadId,

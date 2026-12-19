@@ -8,7 +8,7 @@ import { render } from "vitest-browser-react";
 import { SubagentRowDetails } from "./SubagentRow.details";
 
 const agent = (overrides: Partial<OrchestrationTask> = {}): OrchestrationTask => ({
-  id: RuntimeTaskId.makeUnsafe("agent"),
+  id: RuntimeTaskId.make("agent"),
   kind: "providerSubagent",
   nativeId: "agent",
   activityFresh: true,

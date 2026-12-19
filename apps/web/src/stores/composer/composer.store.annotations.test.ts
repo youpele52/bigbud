@@ -11,7 +11,7 @@ import {
 } from "./composer.store.test.utils";
 
 describe("composerDraftStore annotations", () => {
-  const threadId = ThreadId.makeUnsafe("thread-annotation");
+  const threadId = ThreadId.make("thread-annotation");
 
   beforeEach(() => {
     resetComposerDraftStore();

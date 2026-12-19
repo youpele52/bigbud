@@ -4,8 +4,8 @@ import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import type * as Scope from "effect/Scope";
-import type * as ChildProcessSpawner from "effect/unstable/process/ChildProcessSpawner";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import type {
   MetadataTextGenerationAttempt,
@@ -25,12 +25,12 @@ import { capturedTitle } from "./ThreadMetadataGeneration.coordinator.test-helpe
 import type { MetadataExecutionIdentity } from "./ThreadMetadataGeneration.executionIdentity.ts";
 import { makeThreadMetadataGeneration } from "./ThreadMetadataGeneration.ts";
 
-export const captureThreadId = ThreadId.makeUnsafe("capture-lifecycle");
+export const captureThreadId = ThreadId.make("capture-lifecycle");
 export const makeCaptureFixture = Effect.fn("makeCaptureFixture")(function* (
   engine: OrchestrationEngineShape,
   operation: "title" | "summary",
 ) {
-  for (const command of createCommands(ProjectId.makeUnsafe("capture-project"), [captureThreadId]))
+  for (const command of createCommands(ProjectId.make("capture-project"), [captureThreadId]))
     yield* engine.dispatch(
       command.type === "project.create"
         ? { ...command, workspaceRoot: "/tmp" }
@@ -40,10 +40,10 @@ export const makeCaptureFixture = Effect.fn("makeCaptureFixture")(function* (
     );
   yield* engine.dispatch({
     type: "thread.turn.start",
-    commandId: CommandId.makeUnsafe("capture-first-user"),
+    commandId: CommandId.make("capture-first-user"),
     threadId: captureThreadId,
     message: {
-      messageId: MessageId.makeUnsafe("first-user"),
+      messageId: MessageId.make("first-user"),
       role: "user",
       text: "Repair durable capture lifecycle",
       attachments: [],
@@ -55,9 +55,9 @@ export const makeCaptureFixture = Effect.fn("makeCaptureFixture")(function* (
   for (let index = 0; index < 4; index++)
     yield* engine.dispatch({
       type: "thread.message.assistant.complete",
-      commandId: CommandId.makeUnsafe(`capture-assistant-${index}`),
+      commandId: CommandId.make(`capture-assistant-${index}`),
       threadId: captureThreadId,
-      messageId: MessageId.makeUnsafe(`assistant-${index}`),
+      messageId: MessageId.make(`assistant-${index}`),
       text: `Progress ${index}`,
       createdAt: new Date().toISOString(),
     });
@@ -138,7 +138,7 @@ export const makeCaptureFixture = Effect.fn("makeCaptureFixture")(function* (
   const branch = (name: string) =>
     engine.dispatch({
       type: "thread.meta.update",
-      commandId: CommandId.makeUnsafe(`branch-${name}`),
+      commandId: CommandId.make(`branch-${name}`),
       threadId: captureThreadId,
       branch: name,
     });

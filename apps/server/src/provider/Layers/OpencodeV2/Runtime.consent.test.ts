@@ -9,7 +9,7 @@ import { runtimeEventBase } from "./Runtime.projection.ts";
 import { v2ReplyGuard } from "./Runtime.replies.ts";
 
 const input = {
-  threadId: ThreadId.makeUnsafe("consent-race"),
+  threadId: ThreadId.make("consent-race"),
   runtimeMode: "approval-required" as const,
   modelSelection: {
     provider: "opencodeV2" as const,
@@ -35,7 +35,7 @@ it("a send queued before revoke/regrant cannot use new consent and never writes 
     owner.operation = hold.promise;
     const pending = runtime.send({
       threadId: input.threadId,
-      requestMessageId: MessageId.makeUnsafe("queued-before-revoke"),
+      requestMessageId: MessageId.make("queued-before-revoke"),
       input: "never dispatch",
     });
     const rejected = expect(pending).rejects.toThrow("revision");

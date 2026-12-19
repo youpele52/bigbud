@@ -14,7 +14,7 @@
  */
 import type { ProviderRuntimeEvent } from "@bigbud/contracts";
 import { Cause, Effect, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProviderSessionRuntimeRepository } from "../../persistence/Services/ProviderSessionRuntime.ts";
 import type {

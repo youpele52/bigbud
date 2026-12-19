@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 // Migration 148 gained `last_changed_at` after some development databases had already applied
 // an earlier draft of it. Without the column every organization-age backfill page fails, threads

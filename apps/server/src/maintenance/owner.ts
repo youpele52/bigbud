@@ -1,5 +1,5 @@
 import type { RemoteBackendInventorySource } from "./managedBackend.ts";
-import type { SqlClient } from "effect/unstable/sql/SqlClient";
+import type { SqlClient } from "effect/sql/SqlClient";
 import type { OrchestrationEngineShape } from "../orchestration/Services/OrchestrationEngine.ts";
 import type { ProviderServiceShape } from "../provider/Services/ProviderService.ts";
 import type { ProviderRegistryShape } from "../provider/Services/ProviderRegistry.ts";

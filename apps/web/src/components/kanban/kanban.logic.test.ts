@@ -9,7 +9,7 @@ import {
 } from "./kanban.logic";
 
 const cardA = {
-  cardId: KanbanCardId.makeUnsafe("kanban/global/a.md"),
+  cardId: KanbanCardId.make("kanban/global/a.md"),
   projectId: null,
   title: "A",
   status: "backlog" as const,
@@ -20,14 +20,14 @@ const cardA = {
 
 const cardB = {
   ...cardA,
-  cardId: KanbanCardId.makeUnsafe("kanban/global/b.md"),
+  cardId: KanbanCardId.make("kanban/global/b.md"),
   title: "B",
   absolutePath: "/tmp/b.md",
 };
 
 const cardC = {
   ...cardA,
-  cardId: KanbanCardId.makeUnsafe("kanban/global/c.md"),
+  cardId: KanbanCardId.make("kanban/global/c.md"),
   title: "C",
   status: "todo" as const,
   absolutePath: "/tmp/c.md",

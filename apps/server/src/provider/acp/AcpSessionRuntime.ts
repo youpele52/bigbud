@@ -1,5 +1,5 @@
-import { Deferred, Effect, Layer, Option, Ref, Scope, ServiceMap, Stream } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/unstable/process";
+import { Deferred, Effect, Layer, Option, Ref, Scope, Context, Stream } from "effect";
+import { ChildProcessSpawner } from "effect/process";
 import * as EffectAcpClient from "effect-acp/client";
 import * as EffectAcpErrors from "effect-acp/errors";
 import type * as EffectAcpSchema from "effect-acp/schema";
@@ -25,6 +25,7 @@ import {
   type AcpAssistantSegmentState,
 } from "./AcpSessionRuntime.sessionUpdate.ts";
 import { makeProviderAdapterEventQueue } from "../providerEventQueueBounds.ts";
+import { makeShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
 
 export interface AcpSpawnInput {
   readonly command: string;
@@ -114,10 +115,9 @@ export interface AcpSessionRuntimeShape {
   ) => Effect.Effect<void, EffectAcpErrors.AcpError>;
 }
 
-export class AcpSessionRuntime extends ServiceMap.Service<
-  AcpSessionRuntime,
-  AcpSessionRuntimeShape
->()("bigcode/provider/acp/AcpSessionRuntime") {
+export class AcpSessionRuntime extends Context.Service<AcpSessionRuntime, AcpSessionRuntimeShape>()(
+  "bigcode/provider/acp/AcpSessionRuntime",
+) {
   static layer(
     options: AcpSessionRuntimeOptions,
   ): Layer.Layer<
@@ -160,10 +160,9 @@ const makeAcpSessionRuntime = (
 
     const child = yield* spawner
       .spawn(
-        ChildProcess.make(options.spawn.command, [...options.spawn.args], {
+        makeShellSafeCommand(options.spawn.command, [...options.spawn.args], {
           ...(options.spawn.cwd ? { cwd: options.spawn.cwd } : {}),
           ...(options.spawn.env ? { env: { ...process.env, ...options.spawn.env } } : {}),
-          shell: process.platform === "win32",
           // Keep the spawner's default `detached: true` so group kill reaches Cursor's worker.
           forceKillAfter: ACP_CHILD_FORCE_KILL_AFTER,
         }),

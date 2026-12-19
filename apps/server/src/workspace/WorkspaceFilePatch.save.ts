@@ -165,7 +165,7 @@ export const savePatch = Effect.fn("WorkspaceFilePatch.save")(function* (request
     }),
     (held) =>
       typeof held === "string"
-        ? error(held).asEffect()
+        ? Effect.fail(error(held))
         : Effect.tryPromise({
             try: (signal) =>
               runPatchSave(request.port(signal), {

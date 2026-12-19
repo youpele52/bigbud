@@ -20,7 +20,7 @@ describe("provider stop-all and recovery intents", () => {
         stopAll: () => Effect.sync(() => timeline.push("adapter:stop")),
       };
       const directory = {
-        listThreadIds: () => Effect.succeed([ThreadId.makeUnsafe("t")]),
+        listThreadIds: () => Effect.succeed([ThreadId.make("t")]),
         getProvider: () => Effect.succeed("codex"),
         upsert: () => Effect.void,
       } as unknown as ProviderSessionDirectoryShape;

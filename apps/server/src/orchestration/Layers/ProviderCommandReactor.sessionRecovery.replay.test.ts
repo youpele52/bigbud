@@ -43,7 +43,7 @@ describe("ProviderCommandReactor fresh-session transcript replay", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.message.assistant.delta",
-        commandId: CommandId.makeUnsafe("cmd-assistant-second-delta"),
+        commandId: CommandId.make("cmd-assistant-second-delta"),
         threadId: THREAD,
         messageId: asMessageId("assistant-second"),
         turnId: asTurnId("turn-1"),

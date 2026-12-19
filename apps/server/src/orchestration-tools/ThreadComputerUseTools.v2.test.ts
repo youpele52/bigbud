@@ -17,7 +17,7 @@ import {
   type SupervisedComputerUsePort,
 } from "./ThreadComputerUseTools.v2.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-33333333-3333-4333-8333-333333333333");
+const THREAD_ID = ThreadId.make("thread-33333333-3333-4333-8333-333333333333");
 
 function engine(
   runtimeMode: "approval-required" | "full-access",
@@ -30,7 +30,7 @@ function engine(
     threads: [
       {
         id: THREAD_ID,
-        projectId: ProjectId.makeUnsafe("project-1"),
+        projectId: ProjectId.make("project-1"),
         title: "t",
         elevatorSummary: "t",
         elevatorSummaryMessageCount: 0,

@@ -134,7 +134,7 @@ export function makeOrphanedPendingTurnStartCommand(input: {
   const session = thread.session;
   return {
     type: "thread.session.set",
-    commandId: CommandId.makeUnsafe(`server:orphaned-turn-start:${crypto.randomUUID()}`),
+    commandId: CommandId.make(`server:orphaned-turn-start:${crypto.randomUUID()}`),
     threadId: thread.id,
     session: {
       threadId: thread.id,

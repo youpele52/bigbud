@@ -8,7 +8,7 @@
  *
  * @module ProviderTurnSupervisor
  */
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect, Scope } from "effect";
 
 export interface ProviderTurnSupervisorShape {
@@ -18,7 +18,7 @@ export interface ProviderTurnSupervisorShape {
   readonly runPass: Effect.Effect<void>;
 }
 
-export class ProviderTurnSupervisor extends ServiceMap.Service<
+export class ProviderTurnSupervisor extends Context.Service<
   ProviderTurnSupervisor,
   ProviderTurnSupervisorShape
 >()("bigbud/orchestration/Services/ProviderTurnSupervisor") {}

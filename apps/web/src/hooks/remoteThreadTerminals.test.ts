@@ -13,7 +13,7 @@ import { useTerminalStateStore } from "../stores/terminal/terminal.store";
 import { resetTerminalStore } from "../stores/terminal/terminal.store.test.helpers";
 import { reconnectRemoteThreadTerminals } from "./remoteThreadTerminals";
 
-const threadId = ThreadId.makeUnsafe("remote-thread");
+const threadId = ThreadId.make("remote-thread");
 const target = { threadId, executionTargetId: "ssh:remote", cwd: "/work" };
 
 beforeEach(() => {

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { requireLiveAdapterSession } from "./providerSessionLookup.ts";
 
-const THREAD = ThreadId.makeUnsafe("thread-lookup");
+const THREAD = ThreadId.make("thread-lookup");
 
 describe("requireLiveAdapterSession", () => {
   it("returns a live session", () => {

@@ -12,7 +12,7 @@ import { recentId, resetProjectGateStore } from "../ThreadProjectGate.test-helpe
 import { PendingAnswerFlowHarness } from "./PendingUserInputPanel.browser-helpers";
 
 const request: PendingUserInput = {
-  requestId: ApprovalRequestId.makeUnsafe("card-request"),
+  requestId: ApprovalRequestId.make("card-request"),
   createdAt: "2026-12-19T00:00:00.000Z",
   questions: [
     {

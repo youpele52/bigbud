@@ -1,4 +1,4 @@
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 
 export const COMPUTER_USE_STOPPED_BY_USER_MESSAGE = "Computer use was stopped by the user.";
 
@@ -13,7 +13,7 @@ export interface ComputerUseAdmissionShape {
  * tool call, so an action that was admitted before a Stop (waiting on the lock, or between two
  * driver calls) never reaches the driver afterwards. Without an admission every call is current.
  */
-export const ComputerUseAdmission = ServiceMap.Reference<ComputerUseAdmissionShape>(
+export const ComputerUseAdmission = Context.Reference<ComputerUseAdmissionShape>(
   "t3/computer-use/ComputerUseAdmission",
   { defaultValue: () => ({ isCurrent: () => true }) },
 );

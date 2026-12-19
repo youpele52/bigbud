@@ -1,4 +1,4 @@
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 
 export type CliProxyLaunchStrategy = "homebrew" | "systemd-user" | "direct" | "none";
 
@@ -21,7 +21,6 @@ export interface CliProxyLifecycleShape {
   activate(input: { readonly configPath: string }): Promise<CliProxyActivationResult>;
 }
 
-export class CliProxyLifecycle extends ServiceMap.Service<
-  CliProxyLifecycle,
-  CliProxyLifecycleShape
->()("bigbud/provider/Services/CliProxyLifecycle") {}
+export class CliProxyLifecycle extends Context.Service<CliProxyLifecycle, CliProxyLifecycleShape>()(
+  "bigbud/provider/Services/CliProxyLifecycle",
+) {}

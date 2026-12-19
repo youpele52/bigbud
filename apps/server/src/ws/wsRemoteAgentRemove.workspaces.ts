@@ -60,7 +60,7 @@ export function buildDirectSshReconfigure(input: {
     input.directTarget as ProjectReconfigureCommand["workspaceExecutionTargetId"];
   return {
     type: "project.reconfigure",
-    commandId: CommandId.makeUnsafe(`server:remote-agent-remove:${randomUUID()}`),
+    commandId: CommandId.make(`server:remote-agent-remove:${randomUUID()}`),
     projectId: project.id,
     title: project.title,
     providerRuntimeExecutionTargetId:

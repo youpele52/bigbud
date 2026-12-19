@@ -10,10 +10,7 @@ import type {
   SshMonitorHealthOwner,
 } from "../ssh/sshMonitor.healthOwner.ts";
 import { makeProductionSshMonitorHealth } from "../ssh/sshMonitor.productionHealth.ts";
-
-export interface SshMonitorRpcOptions {
-  readonly clientId: number;
-}
+import type { WsRpcCallOptions } from "./wsRpcCallOptions.ts";
 
 export function makeSshMonitorHandlers(
   context: Pick<WsRpcContext, "projectionProjectRepository" | "monitorInstanceId">,
@@ -21,12 +18,12 @@ export function makeSshMonitorHandlers(
   owner: SshMonitorHealthOwner | SelectedSshMonitorHealth = makeProductionSshMonitorHealth(),
 ) {
   const projects = context.projectionProjectRepository;
-  const caller = (options?: SshMonitorRpcOptions) =>
-    sshMonitorCallerId(context.monitorInstanceId, options?.clientId);
+  const caller = (options?: WsRpcCallOptions) =>
+    sshMonitorCallerId(context.monitorInstanceId, options?.client.id);
   return {
     [WS_METHODS.serverSampleSshMonitor]: (
       input: { projectId: ProjectId },
-      options?: SshMonitorRpcOptions,
+      options?: WsRpcCallOptions,
     ) => {
       const callerId = caller(options);
       return observeRpcEffect(
@@ -37,7 +34,7 @@ export function makeSshMonitorHandlers(
         { "rpc.aggregate": "server" },
       );
     },
-    [WS_METHODS.serverListConnectedSshMonitors]: (_input: {}, options?: SshMonitorRpcOptions) => {
+    [WS_METHODS.serverListConnectedSshMonitors]: (_input: {}, options?: WsRpcCallOptions) => {
       const callerId = caller(options);
       return observeRpcEffect(
         WS_METHODS.serverListConnectedSshMonitors,

@@ -14,11 +14,11 @@ import { buildBoundedMobileThread } from "./mobileThread.bounded.ts";
 
 const KB = 1024;
 const AT = "2026-09-09T00:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("legacy-mobile-thread");
+const threadId = ThreadId.make("legacy-mobile-thread");
 
 const shell = {
   id: threadId,
-  projectId: ProjectId.makeUnsafe("legacy-mobile-project"),
+  projectId: ProjectId.make("legacy-mobile-project"),
   messages: [],
   proposedPlans: [],
   activities: [],
@@ -27,7 +27,7 @@ const shell = {
 
 function message(text: string, overrides: Partial<ThreadDetailMessage> = {}): ThreadDetailMessage {
   return {
-    id: MessageId.makeUnsafe(`legacy-${text.slice(0, 8)}`),
+    id: MessageId.make(`legacy-${text.slice(0, 8)}`),
     role: "assistant",
     text,
     attachments: [],
@@ -41,7 +41,7 @@ function message(text: string, overrides: Partial<ThreadDetailMessage> = {}): Th
 }
 
 const truncatedActivity: OrchestrationThreadActivity = {
-  id: EventId.makeUnsafe("legacy-activity"),
+  id: EventId.make("legacy-activity"),
   tone: "tool",
   kind: "tool.completed",
   summary: "Tool output",

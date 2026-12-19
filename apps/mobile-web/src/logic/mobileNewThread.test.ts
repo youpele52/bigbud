@@ -50,7 +50,7 @@ describe("mobileDraftThread", () => {
 
 describe("resolveMobileModelSelection", () => {
   it("uses the project default when one is configured", () => {
-    const projectId = ProjectId.makeUnsafe("project-1");
+    const projectId = ProjectId.make("project-1");
     expect(
       resolveMobileModelSelection({
         id: projectId,
@@ -67,7 +67,7 @@ describe("resolveMobileModelSelection", () => {
   });
 
   it("falls back to the first provider default when the project has no default", () => {
-    const projectId = ProjectId.makeUnsafe("project-1");
+    const projectId = ProjectId.make("project-1");
     const selection = resolveMobileModelSelection({
       id: projectId,
       title: "Demo",
@@ -87,7 +87,7 @@ describe("resolveMobileModelSelection", () => {
 
 describe("buildMobileCreateThreadBootstrap", () => {
   it("builds a create-thread bootstrap for a project", () => {
-    const projectId = ProjectId.makeUnsafe("project-1");
+    const projectId = ProjectId.make("project-1");
     const bootstrap = buildMobileCreateThreadBootstrap({
       project: {
         id: projectId,
@@ -118,7 +118,7 @@ describe("buildMobileCreateThreadBootstrap", () => {
   });
 
   it("uses an explicit modelSelection override when provided", () => {
-    const projectId = ProjectId.makeUnsafe("project-1");
+    const projectId = ProjectId.make("project-1");
     const bootstrap = buildMobileCreateThreadBootstrap({
       project: {
         id: projectId,

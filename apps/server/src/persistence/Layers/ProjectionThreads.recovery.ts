@@ -1,7 +1,7 @@
 import type { ThreadId } from "@bigbud/contracts";
 import type { ThreadRecovery } from "@bigbud/contracts/orchestration/orchestration.recovery.ts";
 import * as Effect from "effect/Effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { toPersistenceSqlError } from "../Errors.ts";
 

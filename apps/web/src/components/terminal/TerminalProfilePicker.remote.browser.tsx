@@ -34,7 +34,7 @@ vi.mock("../../rpc/nativeApi", () => ({
 }));
 vi.mock("../ui/toast.manager", () => ({ toastManager: { add: vi.fn() } }));
 
-const threadId = ThreadId.makeUnsafe("remote-menu-thread");
+const threadId = ThreadId.make("remote-menu-thread");
 const snapshot = (
   terminalId: string,
   extra: Partial<TerminalSessionSnapshot> = {},

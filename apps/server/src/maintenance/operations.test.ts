@@ -2,7 +2,7 @@ import { maintenanceHandlers } from "./dispatch.ts";
 import streams from "../persistence/Migrations/198_DeliveryStreams.ts";
 import { it, assert } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { layerMemory } from "../persistence/NodeSqliteClient.ts";
 import migrate from "../persistence/Migrations/195_MaintenanceDelivery.ts";
 import { nativeWorker } from "../delivery/native.ts";

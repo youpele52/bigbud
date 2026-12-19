@@ -159,7 +159,7 @@ describe("ClaudeAdapterLive", () => {
         return;
       }
       assert.deepEqual(requested.value.providerRefs, {
-        providerItemId: ProviderItemId.makeUnsafe("tool-use-1"),
+        providerItemId: ProviderItemId.make("tool-use-1"),
         providerRequestId: "sdk-request-tool-use-1",
       });
       const runtimeRequestId = requested.value.requestId;
@@ -173,7 +173,7 @@ describe("ClaudeAdapterLive", () => {
 
       yield* adapter.respondToRequest(
         session.threadId,
-        ApprovalRequestId.makeUnsafe(runtimeRequestId),
+        ApprovalRequestId.make(runtimeRequestId),
         "accept",
       );
 
@@ -189,13 +189,13 @@ describe("ClaudeAdapterLive", () => {
       assert.equal(resolved.value.requestId, requested.value.requestId);
       assert.equal(resolved.value.payload.decision, "accept");
       assert.deepEqual(resolved.value.providerRefs, {
-        providerItemId: ProviderItemId.makeUnsafe("tool-use-1"),
+        providerItemId: ProviderItemId.make("tool-use-1"),
         providerRequestId: "sdk-request-tool-use-1",
       });
 
       yield* adapter.respondToRequest(
         session.threadId,
-        ApprovalRequestId.makeUnsafe(runtimeRequestId),
+        ApprovalRequestId.make(runtimeRequestId),
         "accept",
       );
       const permissionResult = yield* Effect.promise(() => permissionPromise);
@@ -245,7 +245,7 @@ describe("ClaudeAdapterLive", () => {
 
       yield* adapter.respondToRequest(
         session.threadId,
-        ApprovalRequestId.makeUnsafe(String(agentRequested.value.requestId)),
+        ApprovalRequestId.make(String(agentRequested.value.requestId)),
         "accept",
       );
       yield* Stream.runHead(adapter.streamEvents);
@@ -270,7 +270,7 @@ describe("ClaudeAdapterLive", () => {
 
       yield* adapter.respondToRequest(
         session.threadId,
-        ApprovalRequestId.makeUnsafe(String(grepRequested.value.requestId)),
+        ApprovalRequestId.make(String(grepRequested.value.requestId)),
         "accept",
       );
       yield* Stream.runHead(adapter.streamEvents);

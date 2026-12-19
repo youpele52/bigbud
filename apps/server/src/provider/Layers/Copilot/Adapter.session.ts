@@ -129,7 +129,7 @@ export const makeSendTurn =
         userInputs: record.pendingUserInputs,
       });
       if (refusal) return yield* refusal;
-      const turnId = TurnId.makeUnsafe(`copilot-turn-${randomUUID()}`);
+      const turnId = TurnId.make(`copilot-turn-${randomUUID()}`);
       record.activeTurnId = turnId;
       record.planTrackingToolCallIds.clear();
       record.lastPlanFingerprint = undefined;

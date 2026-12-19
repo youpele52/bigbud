@@ -1,7 +1,7 @@
 import { EventId, MessageId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ProjectionThreadActivityRepository } from "../Services/ProjectionThreadActivities.ts";
 import { ProjectionThreadMessageRepository } from "../Services/ProjectionThreadMessages.ts";
@@ -25,10 +25,10 @@ it.layer(layer)("projection thread ownership", (it) => {
       const messages = yield* ProjectionThreadMessageRepository;
       const sessions = yield* ProjectionThreadSessionRepository;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("owned-thread");
+      const threadId = ThreadId.make("owned-thread");
       const now = "2026-08-18T00:00:00.000Z";
       const message = messages.upsert({
-        messageId: MessageId.makeUnsafe("owned-message"),
+        messageId: MessageId.make("owned-message"),
         threadId,
         turnId: null,
         role: "user",
@@ -38,7 +38,7 @@ it.layer(layer)("projection thread ownership", (it) => {
         updatedAt: now,
       });
       const activity = activities.upsert({
-        activityId: EventId.makeUnsafe("owned-activity"),
+        activityId: EventId.make("owned-activity"),
         threadId,
         turnId: null,
         tone: "info",

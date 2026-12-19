@@ -1,7 +1,7 @@
 import { EventId, MessageId, TurnId } from "@bigbud/contracts";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { REMOTE_SHELL_TOOL_LABEL } from "./ProviderTurnSupervisor.classify.logic.ts";
 import { SLEEP_CONTINUATION_TEXT, continuationFailed } from "./ProviderTurnSupervisor.continue.ts";
@@ -77,7 +77,7 @@ describe("sleep recovery coordinator", () => {
             attemptId: Option.getOrThrow(attempt).attemptId,
             threadId,
             messageId: continuationId,
-            turnId: TurnId.makeUnsafe("continuation-turn"),
+            turnId: TurnId.make("continuation-turn"),
             provider: "claudeAgent",
             at: new Date(h.nowMs()).toISOString(),
           },
@@ -99,7 +99,7 @@ describe("sleep recovery coordinator", () => {
         h.patchThread({
           activities: [
             {
-              id: EventId.makeUnsafe("tool"),
+              id: EventId.make("tool"),
               tone: "tool",
               kind: "tool.started",
               summary: "Run migrations started",
@@ -290,7 +290,7 @@ describe("sleep recovery coordinator", () => {
         // The user's own turn start supersedes the cut turn in the command transaction.
         yield* h.intents.settleSupersededByTurnStart({
           threadId,
-          messageId: MessageId.makeUnsafe("user-follow-up"),
+          messageId: MessageId.make("user-follow-up"),
           at: new Date(h.nowMs()).toISOString(),
         });
         yield* h.sleep.recordDesktopHint({

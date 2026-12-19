@@ -1,5 +1,5 @@
-import * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 import { ThreadId } from "@bigbud/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -253,7 +253,7 @@ const makeProjectionThreadRepository = Effect.gen(function* () {
         Effect.gen(function* () {
           if (origin === "project-cascade") {
             yield* projectDeletionSql.assertThreadDeletionSafeForThreads({
-              threadIds: (threadIds ?? [threadId]).map((id) => ThreadId.makeUnsafe(id)),
+              threadIds: (threadIds ?? [threadId]).map((id) => ThreadId.make(id)),
             });
           }
           yield* sql`

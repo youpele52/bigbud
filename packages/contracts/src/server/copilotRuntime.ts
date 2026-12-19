@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-export class CopilotRuntimeError extends Schema.TaggedErrorClass<CopilotRuntimeError>()(
+export class CopilotRuntimeError extends Schema.TaggedError<CopilotRuntimeError>()(
   "CopilotRuntimeError",
   { message: Schema.String },
 ) {}

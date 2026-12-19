@@ -8,6 +8,7 @@
 import { Schema } from "effect";
 
 import { TrimmedNonEmptyString } from "../core/baseSchemas";
+import { closedStruct } from "../core/closedSchemas";
 import {
   COMPUTER_USE_ACCESSIBILITY_MAX_DEPTH,
   COMPUTER_USE_APP_NAME_MAX_CHARS,
@@ -20,8 +21,6 @@ import {
 
 export const COMPUTER_USE_REF_MAX_CHARS = 128;
 export const COMPUTER_USE_V2_SCROLL_MAX = 100;
-/** Closed structs: unknown keys (e.g. `window_id`, typos) fail decoding. */
-const STRICT = { parseOptions: { onExcessProperty: "error" } } as const;
 
 const Ref = Schema.String.check(
   Schema.isNonEmpty(),
@@ -50,17 +49,17 @@ const delivery = {
 } as const;
 const captureAfter = { captureAfter: Schema.optional(Schema.Boolean) } as const;
 
-export const DesktopV2Capture = Schema.Struct({
+export const DesktopV2Capture = closedStruct({
   ...base,
   action: Schema.Literal("capture"),
   targetRef: Schema.optional(Ref),
-}).annotate(STRICT);
-export const DesktopV2GetPageInfo = Schema.Struct({
+});
+export const DesktopV2GetPageInfo = closedStruct({
   ...base,
   action: Schema.Literal("get_page_info"),
   targetRef: Schema.optional(Ref),
-}).annotate(STRICT);
-export const DesktopV2Click = Schema.Struct({
+});
+export const DesktopV2Click = closedStruct({
   ...base,
   ...delivery,
   ...captureAfter,
@@ -69,8 +68,8 @@ export const DesktopV2Click = Schema.Struct({
   x: Pixel,
   y: Pixel,
   button: Schema.optional(Schema.Literals(["left", "middle", "right"])),
-}).annotate(STRICT);
-export const DesktopV2Drag = Schema.Struct({
+});
+export const DesktopV2Drag = closedStruct({
   ...base,
   ...delivery,
   ...captureAfter,
@@ -80,8 +79,8 @@ export const DesktopV2Drag = Schema.Struct({
   startY: Pixel,
   endX: Pixel,
   endY: Pixel,
-}).annotate(STRICT);
-export const DesktopV2Scroll = Schema.Struct({
+});
+export const DesktopV2Scroll = closedStruct({
   ...base,
   ...delivery,
   ...captureAfter,
@@ -92,24 +91,24 @@ export const DesktopV2Scroll = Schema.Struct({
   deltaY: Schema.optional(ScrollDelta),
   x: Schema.optional(Pixel),
   y: Schema.optional(Pixel),
-}).annotate(STRICT);
-export const DesktopV2Type = Schema.Struct({
+});
+export const DesktopV2Type = closedStruct({
   ...base,
   ...delivery,
   ...captureAfter,
   action: Schema.Literal("type"),
   targetRef: Ref,
   text: Schema.String.check(Schema.isMaxLength(COMPUTER_USE_TEXT_MAX_CHARS)),
-}).annotate(STRICT);
-export const DesktopV2Key = Schema.Struct({
+});
+export const DesktopV2Key = closedStruct({
   ...base,
   ...delivery,
   ...captureAfter,
   action: Schema.Literal("key"),
   targetRef: Ref,
   key: TrimmedNonEmptyString.check(Schema.isMaxLength(COMPUTER_USE_KEY_MAX_CHARS)),
-}).annotate(STRICT);
-export const DesktopV2Wait = Schema.Struct({
+});
+export const DesktopV2Wait = closedStruct({
   ...base,
   ...captureAfter,
   action: Schema.Literal("wait"),
@@ -118,21 +117,21 @@ export const DesktopV2Wait = Schema.Struct({
     Schema.isGreaterThanOrEqualTo(1),
     Schema.isLessThanOrEqualTo(COMPUTER_USE_WAIT_DURATION_MS_MAX),
   ),
-}).annotate(STRICT);
+});
 const AppName = TrimmedNonEmptyString.check(Schema.isMaxLength(COMPUTER_USE_APP_NAME_MAX_CHARS));
-export const DesktopV2LaunchApp = Schema.Struct({
+export const DesktopV2LaunchApp = closedStruct({
   ...base,
   action: Schema.Literal("launch_app"),
   name: AppName,
   background: Schema.optional(Schema.Boolean),
-}).annotate(STRICT);
-export const DesktopV2FocusApp = Schema.Struct({
+});
+export const DesktopV2FocusApp = closedStruct({
   ...base,
   action: Schema.Literal("focus_app"),
   targetRef: Schema.optional(Ref),
   name: Schema.optional(AppName),
-}).annotate(STRICT);
-export const DesktopV2Navigate = Schema.Struct({
+});
+export const DesktopV2Navigate = closedStruct({
   ...base,
   ...captureAfter,
   action: Schema.Literal("navigate"),
@@ -141,16 +140,16 @@ export const DesktopV2Navigate = Schema.Struct({
     Schema.isPattern(/^https?:\/\//i),
   ),
   background: Schema.optional(Schema.Boolean),
-}).annotate(STRICT);
-export const DesktopV2ListApps = Schema.Struct({
+});
+export const DesktopV2ListApps = closedStruct({
   ...base,
   action: Schema.Literal("list_apps"),
-}).annotate(STRICT);
-export const DesktopV2ListWindows = Schema.Struct({
+});
+export const DesktopV2ListWindows = closedStruct({
   ...base,
   action: Schema.Literal("list_windows"),
-}).annotate(STRICT);
-export const DesktopV2AccessibilityTree = Schema.Struct({
+});
+export const DesktopV2AccessibilityTree = closedStruct({
   ...base,
   action: Schema.Literal("get_accessibility_tree"),
   targetRef: Schema.optional(Ref),
@@ -160,17 +159,17 @@ export const DesktopV2AccessibilityTree = Schema.Struct({
       Schema.isLessThanOrEqualTo(COMPUTER_USE_ACCESSIBILITY_MAX_DEPTH),
     ),
   ),
-}).annotate(STRICT);
+});
 /** Agent route is metadata-only and never prompts. */
-export const DesktopV2CheckPermissions = Schema.Struct({
+export const DesktopV2CheckPermissions = closedStruct({
   ...base,
   action: Schema.Literal("check_permissions"),
   prompt: Schema.optional(Schema.Literal(false)),
-}).annotate(STRICT);
-export const DesktopV2Doctor = Schema.Struct({
+});
+export const DesktopV2Doctor = closedStruct({
   ...base,
   action: Schema.Literal("doctor"),
-}).annotate(STRICT);
+});
 
 export const ComputerUseDesktopV2Action = Schema.Union([
   DesktopV2Capture,
@@ -224,7 +223,7 @@ export type ComputerUseV2ErrorCode = typeof ComputerUseV2ErrorCode.Type;
 export const ComputerUseV2Completion = Schema.Literals(["not_started", "completed", "unknown"]);
 export type ComputerUseV2Completion = typeof ComputerUseV2Completion.Type;
 
-export const ComputerUseDesktopV2Result = Schema.Struct({
+export const ComputerUseDesktopV2Result = closedStruct({
   schemaVersion: Schema.Literal(2),
   surface: Schema.Literal("desktop"),
   operationId: TrimmedNonEmptyString.check(Schema.isMaxLength(COMPUTER_USE_REF_MAX_CHARS)),
@@ -235,10 +234,10 @@ export const ComputerUseDesktopV2Result = Schema.Struct({
   delivery: Schema.optional(Delivery),
   /** Partial delivery keeps counts (e.g. scroll chunks delivered/requested). */
   partial: Schema.optional(
-    Schema.Struct({
+    closedStruct({
       delivered: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
       requested: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
-    }).annotate(STRICT),
+    }),
   ),
   refused: Schema.optional(Schema.Boolean),
   errorCode: Schema.optional(ComputerUseV2ErrorCode),
@@ -248,13 +247,11 @@ export const ComputerUseDesktopV2Result = Schema.Struct({
   verified: Schema.optional(Schema.Boolean),
   captureError: Schema.optional(ComputerUseV2ErrorCode),
   summary: TrimmedNonEmptyString,
-})
-  .check(
-    Schema.makeFilter(
-      (result) =>
-        (result.partial === undefined || result.partial.delivered <= result.partial.requested) &&
-        (result.refused !== true || result.completion === "not_started"),
-    ),
-  )
-  .annotate(STRICT);
+}).check(
+  Schema.makeFilter(
+    (result) =>
+      (result.partial === undefined || result.partial.delivered <= result.partial.requested) &&
+      (result.refused !== true || result.completion === "not_started"),
+  ),
+);
 export type ComputerUseDesktopV2Result = typeof ComputerUseDesktopV2Result.Type;

@@ -4,6 +4,7 @@ import {
   LOCAL_EXECUTION_TARGET_ID,
   TrimmedNonEmptyString,
 } from "../core/baseSchemas";
+import { closedRecord } from "../core/closedSchemas";
 import { DEFAULT_TERMINAL_ID } from "../constants/terminal.constant";
 import { SshErrorInfo } from "../server/server.sshErrorDetails";
 import { ProviderKind } from "../orchestration/orchestration.provider";
@@ -16,6 +17,7 @@ import {
   TerminalLimitError,
   TerminalScreenSource,
 } from "./terminal.limit";
+import * as Effect from "effect/Effect";
 
 export { DEFAULT_TERMINAL_ID, LOCAL_EXECUTION_TARGET_ID };
 
@@ -31,12 +33,12 @@ const TerminalEnvKeySchema = Schema.String.check(
   Schema.isPattern(/^[A-Za-z_][A-Za-z0-9_]*$/),
 ).check(Schema.isMaxLength(128));
 const TerminalEnvValueSchema = Schema.String.check(Schema.isMaxLength(8_192));
-const TerminalEnvSchema = Schema.Record(TerminalEnvKeySchema, TerminalEnvValueSchema).check(
+const TerminalEnvSchema = closedRecord(TerminalEnvKeySchema, TerminalEnvValueSchema).check(
   Schema.isMaxProperties(128),
 );
 
 const TerminalIdWithDefaultSchema = TerminalIdSchema.pipe(
-  Schema.withDecodingDefault(() => DEFAULT_TERMINAL_ID),
+  Schema.withDecodingDefault(Effect.sync(() => DEFAULT_TERMINAL_ID)),
 );
 
 export const TerminalThreadInput = Schema.Struct({
@@ -279,14 +281,11 @@ export const TerminalEvent = Schema.Union([
 ]);
 export type TerminalEvent = typeof TerminalEvent.Type;
 
-export class TerminalCwdError extends Schema.TaggedErrorClass<TerminalCwdError>()(
-  "TerminalCwdError",
-  {
-    cwd: Schema.String,
-    reason: Schema.Literals(["notFound", "notDirectory", "statFailed", "timedOut"]),
-    cause: Schema.optional(Schema.Defect),
-  },
-) {
+export class TerminalCwdError extends Schema.TaggedError<TerminalCwdError>()("TerminalCwdError", {
+  cwd: Schema.String,
+  reason: Schema.Literals(["notFound", "notDirectory", "statFailed", "timedOut"]),
+  cause: Schema.optional(Schema.Defect()),
+}) {
   override get message() {
     if (this.reason === "timedOut")
       return `Terminal folder resolution exceeded 10 seconds: ${this.cwd}`;
@@ -306,13 +305,13 @@ export class TerminalCwdError extends Schema.TaggedErrorClass<TerminalCwdError>(
   }
 }
 
-export class TerminalHistoryError extends Schema.TaggedErrorClass<TerminalHistoryError>()(
+export class TerminalHistoryError extends Schema.TaggedError<TerminalHistoryError>()(
   "TerminalHistoryError",
   {
     operation: Schema.Literals(["read", "truncate", "migrate"]),
     threadId: Schema.String,
     terminalId: Schema.String,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {
   override get message() {
@@ -328,7 +327,7 @@ export const TerminalRuntimeLeaseReason = Schema.Literals([
 ]);
 export type TerminalRuntimeLeaseReason = typeof TerminalRuntimeLeaseReason.Type;
 
-export class TerminalRuntimeLeaseError extends Schema.TaggedErrorClass<TerminalRuntimeLeaseError>()(
+export class TerminalRuntimeLeaseError extends Schema.TaggedError<TerminalRuntimeLeaseError>()(
   "TerminalRuntimeLeaseError",
   {
     cwd: Schema.String,
@@ -340,7 +339,7 @@ export class TerminalRuntimeLeaseError extends Schema.TaggedErrorClass<TerminalR
   }
 }
 
-export class TerminalSessionLookupError extends Schema.TaggedErrorClass<TerminalSessionLookupError>()(
+export class TerminalSessionLookupError extends Schema.TaggedError<TerminalSessionLookupError>()(
   "TerminalSessionLookupError",
   {
     threadId: Schema.String,
@@ -353,7 +352,7 @@ export class TerminalSessionLookupError extends Schema.TaggedErrorClass<Terminal
   }
 }
 
-export class TerminalNotRunningError extends Schema.TaggedErrorClass<TerminalNotRunningError>()(
+export class TerminalNotRunningError extends Schema.TaggedError<TerminalNotRunningError>()(
   "TerminalNotRunningError",
   {
     threadId: Schema.String,
@@ -365,7 +364,7 @@ export class TerminalNotRunningError extends Schema.TaggedErrorClass<TerminalNot
   }
 }
 
-export class TerminalExecutionTargetError extends Schema.TaggedErrorClass<TerminalExecutionTargetError>()(
+export class TerminalExecutionTargetError extends Schema.TaggedError<TerminalExecutionTargetError>()(
   "TerminalExecutionTargetError",
   {
     threadId: Schema.String,
@@ -378,7 +377,7 @@ export class TerminalExecutionTargetError extends Schema.TaggedErrorClass<Termin
     ),
     /** SSH reason and specifics when an SSH failure caused it; the message stays value-free. */
     ssh: Schema.optional(SshErrorInfo),
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {
   override get message() {

@@ -25,7 +25,7 @@ export const ServerListDisconnectedExecutionTargetsResult = Schema.Struct({
 export type ServerListDisconnectedExecutionTargetsResult =
   typeof ServerListDisconnectedExecutionTargetsResult.Type;
 
-export class ServerRemoteConnectionError extends Schema.TaggedErrorClass<ServerRemoteConnectionError>()(
+export class ServerRemoteConnectionError extends Schema.TaggedError<ServerRemoteConnectionError>()(
   "ServerRemoteConnectionError",
-  { message: TrimmedNonEmptyString, cause: Schema.optional(Schema.Defect) },
+  { message: TrimmedNonEmptyString, cause: Schema.optional(Schema.Defect()) },
 ) {}

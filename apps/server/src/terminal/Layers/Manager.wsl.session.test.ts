@@ -138,7 +138,7 @@ it.layer(NodeServices.layer, { excludeTestServices: true })("WSL terminal sessio
       Effect.gen(function* () {
         vi.mocked(resolveWslTerminalFolder).mockReturnValue(Effect.succeed(folder));
         const { manager, ptyAdapter } = yield* createManager();
-        const threadId = ThreadId.makeUnsafe("shell-in-wsl-chat");
+        const threadId = ThreadId.make("shell-in-wsl-chat");
         yield* manager.open(
           openInput({ threadId, executionTargetId: "wsl:Ubuntu%20dev", cwd: "C:\\project" }),
         );
@@ -170,16 +170,16 @@ it.layer(NodeServices.layer, { excludeTestServices: true })("WSL terminal sessio
           },
           serverSettings: { getSettings: Effect.succeed(DEFAULT_SERVER_SETTINGS) },
           threadShellRunner: { run, closeThread: () => Effect.void },
-          serverCommandId: (tag) => CommandId.makeUnsafe(`server:${tag}`),
+          serverCommandId: (tag) => CommandId.make(`server:${tag}`),
           toDispatchCommandError: (cause, fallbackMessage) =>
             new OrchestrationDispatchCommandError({ message: fallbackMessage, cause }),
         });
         yield* dispatch({
           type: "thread.shell.run",
-          commandId: CommandId.makeUnsafe("shell"),
+          commandId: CommandId.make("shell"),
           threadId,
           message: {
-            messageId: MessageId.makeUnsafe("message"),
+            messageId: MessageId.make("message"),
             role: "user",
             text: "!pwd",
             attachments: [],

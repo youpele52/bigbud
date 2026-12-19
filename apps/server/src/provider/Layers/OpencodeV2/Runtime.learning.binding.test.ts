@@ -42,7 +42,7 @@ for (const runtimeTarget of ["local", "ssh:synthetic-runtime"]) {
       };
       const owned = new OpencodeV2Runtime({ ...runtime.options, prepareSession });
       const request = {
-        ownerThreadId: ThreadId.makeUnsafe("prepared-learning-owner"),
+        ownerThreadId: ThreadId.make("prepared-learning-owner"),
         jobId: "prepared-job",
         cwd: "/remote/workspace",
         providerRuntimeExecutionTargetId: runtimeTarget,
@@ -83,7 +83,7 @@ for (const runtimeTarget of ["local", "ssh:synthetic-runtime"]) {
 it("terminal binding preparation receives cancellation without acquiring or admitting native work", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
     const request = {
-      ownerThreadId: ThreadId.makeUnsafe("cancelled-terminal-learning"),
+      ownerThreadId: ThreadId.make("cancelled-terminal-learning"),
       jobId: "cancelled-binding-job",
       cwd: directory,
       modelSelection: {

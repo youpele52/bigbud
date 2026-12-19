@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 
 import { assert, it } from "@effect/vitest";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { makeDatabaseCompaction } from "./DatabaseCompaction.ts";
 import { compactionMarkerPath } from "./DatabaseCompaction.marker.ts";

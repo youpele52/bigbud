@@ -4,7 +4,7 @@ import {
   MobilePairingStatus,
 } from "@bigbud/contracts/server/mobile";
 import { Effect, Layer, Option, Schema } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { rejectWithoutMobileGatewayCredential } from "../mobile/mobileGatewayCredential";
 import { MobileRemoteControl } from "../mobile/Services/MobileRemoteControl";

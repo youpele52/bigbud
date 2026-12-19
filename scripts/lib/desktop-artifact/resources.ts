@@ -1,6 +1,6 @@
 import { Effect, FileSystem, Path } from "effect";
 import { join } from "node:path";
-import { ChildProcess } from "effect/unstable/process";
+import { ChildProcess } from "effect/process";
 
 import type { DesktopReleaseIdentity } from "@bigbud/shared/desktopReleaseIdentity";
 import { findDesktopSshOwnerTarget, sshOwnerServerRelativePath } from "../packaged-ssh-owner.ts";

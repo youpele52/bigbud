@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer, Option, Stream } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { PersistenceSqlError } from "../../persistence/Errors.ts";
@@ -14,7 +14,7 @@ const layer = it.layer(
 );
 const oldAt = "2026-01-01T00:00:00.000Z";
 const cutoffAt = "2026-02-01T00:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("retention-proof-thread");
+const threadId = ThreadId.make("retention-proof-thread");
 
 layer("per-thread retention cleanup proof", (it) => {
   it.effect("recovers pending cleanup and an ambiguous DB-busy finalization", () =>

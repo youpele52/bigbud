@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
-import * as Command from "effect/unstable/cli/Command";
-import * as Flag from "effect/unstable/cli/Flag";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
 import { RemoteBackendAuthorityId } from "@bigbud/contracts/server/remoteBackendHandshake.ts";
 import { MobileRemoteControlScope } from "@bigbud/contracts/server/mobile";
 import { createMobileOwnerPairing } from "./cli.mobile.client.ts";
@@ -8,11 +8,11 @@ import { mobileInputsCommand } from "./cli.mobile.inputs.ts";
 import { mobileOwnerCommands } from "./cli.mobile.owner.ts";
 
 const pair = Command.make("pair", {
-  authorityId: Flag.string("authority").pipe(Flag.withSchema(RemoteBackendAuthorityId)),
-  backendOrigin: Flag.string("origin").pipe(
+  authorityId: Flag.String("authority").pipe(Flag.withSchema(RemoteBackendAuthorityId)),
+  backendOrigin: Flag.String("origin").pipe(
     Flag.withDescription("This host's private HTTPS origin, without path, query or credentials."),
   ),
-  scope: Flag.choice("scope", MobileRemoteControlScope.literals),
+  scope: Flag.Literals("scope", MobileRemoteControlScope.literals),
 }).pipe(
   Command.withDescription(
     "Create a short-lived pairing link through this account's authenticated backend owner socket.",

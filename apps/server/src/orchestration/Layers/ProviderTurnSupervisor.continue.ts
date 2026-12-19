@@ -46,7 +46,7 @@ export const SLEEP_CONTINUATION_TEXT =
 const isoAt = (ctx: RecoveryContext) => new Date(ctx.nowMs()).toISOString();
 
 const recoveryCommandId = (kind: string) =>
-  CommandId.makeUnsafe(`server:sleep-recovery:${kind}:${crypto.randomUUID()}`);
+  CommandId.make(`server:sleep-recovery:${kind}:${crypto.randomUUID()}`);
 
 /**
  * The thread from the read model, loaded on demand when it is not there. The startup window
@@ -274,7 +274,7 @@ export const sendContinuation = Effect.fn("sendContinuation")(function* (
   ) {
     return yield* settleIntent(ctx, intent);
   }
-  const continuationId = MessageId.makeUnsafe(crypto.randomUUID());
+  const continuationId = MessageId.make(crypto.randomUUID());
   const createdAt = isoAt(ctx);
   const attemptCount = options.userAuthorized ? intent.attemptCount : intent.attemptCount + 1;
   const continuing = yield* transitionIntent(ctx, intent, {

@@ -10,8 +10,8 @@ import {
 } from "./codexAppServerManager.pendingStarts.ts";
 import { recordEarlySpawnError } from "./codexAppServerManager.process.spawnError.ts";
 
-const threadA = ThreadId.makeUnsafe("thread-a");
-const threadB = ThreadId.makeUnsafe("thread-b");
+const threadA = ThreadId.make("thread-a");
+const threadB = ThreadId.make("thread-b");
 
 function fakeChild() {
   const kill = vi.fn(() => true);

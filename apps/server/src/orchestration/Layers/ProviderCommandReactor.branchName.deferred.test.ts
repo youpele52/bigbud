@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CommandId, EventId, ThreadId, DEFAULT_PROVIDER_INTERACTION_MODE } from "@bigbud/contracts";
 import { Deferred, Effect, Fiber } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isThreadTextGenerationJobActive } from "../../git/Layers/InternalTextGeneration.status.ts";
 import * as savedIdentity from "../../git/Layers/WorktreeSavedIdentity.ts";
@@ -20,7 +20,7 @@ import {
   waitFor,
 } from "./ProviderCommandReactor.test.helpers.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
+const threadId = ThreadId.make("thread-1");
 async function deferredBranch(startReactor = true) {
   const baseDir = makeTrackedTempDir("bigbud-deferred-branch-");
   const worktreePath = path.join(baseDir, "worktree");
@@ -39,7 +39,7 @@ async function deferredBranch(startReactor = true) {
   await Effect.runPromise(
     harness.engine.dispatch({
       type: "thread.meta.update",
-      commandId: CommandId.makeUnsafe("fixture:branch"),
+      commandId: CommandId.make("fixture:branch"),
       threadId,
       branch: "bigbud/1234abcd",
       worktreePath,
@@ -48,7 +48,7 @@ async function deferredBranch(startReactor = true) {
   await Effect.runPromise(
     harness.engine.dispatch({
       type: "thread.turn.start",
-      commandId: CommandId.makeUnsafe("fixture:send"),
+      commandId: CommandId.make("fixture:send"),
       threadId,
       message: {
         messageId: asMessageId("fixture:user"),
@@ -82,10 +82,10 @@ async function success(harness: Awaited<ReturnType<typeof createHarness>>, id: s
     harness.engine.dispatch({
       type: "thread.activity.append",
       threadId,
-      commandId: CommandId.makeUnsafe(id),
+      commandId: CommandId.make(id),
       createdAt,
       activity: {
-        id: EventId.makeUnsafe(id),
+        id: EventId.make(id),
         kind: "text-generation.model-succeeded",
         tone: "info",
         summary: "Verified success",
@@ -320,10 +320,10 @@ describe("deferred worktree branch generation", () => {
               yield* harness.engine.dispatch({
                 type: "thread.activity.append",
                 threadId,
-                commandId: CommandId.makeUnsafe("fixture:stale-workspace"),
+                commandId: CommandId.make("fixture:stale-workspace"),
                 createdAt,
                 activity: {
-                  id: EventId.makeUnsafe("fixture:stale-workspace"),
+                  id: EventId.make("fixture:stale-workspace"),
                   kind: "text-generation.deferred",
                   tone: "info",
                   summary: "Earlier workspace request",
@@ -345,7 +345,7 @@ describe("deferred worktree branch generation", () => {
             } else {
               yield* harness.engine.dispatch({
                 type: "thread.meta.update",
-                commandId: CommandId.makeUnsafe("fixture:changed"),
+                commandId: CommandId.make("fixture:changed"),
                 threadId,
                 branch: "user/custom-branch",
               });

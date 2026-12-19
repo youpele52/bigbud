@@ -43,11 +43,11 @@ export type RuntimeIngestionInput =
     };
 
 export function toTurnId(value: TurnId | string | undefined): TurnId | undefined {
-  return value === undefined ? undefined : TurnId.makeUnsafe(String(value));
+  return value === undefined ? undefined : TurnId.make(String(value));
 }
 
 export function toApprovalRequestId(value: string | undefined): ApprovalRequestId | undefined {
-  return value === undefined ? undefined : ApprovalRequestId.makeUnsafe(value);
+  return value === undefined ? undefined : ApprovalRequestId.make(value);
 }
 
 export function sameId(left: string | null | undefined, right: string | null | undefined): boolean {

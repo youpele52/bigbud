@@ -1,4 +1,4 @@
-import { Effect, Layer, ServiceMap } from "effect";
+import { Effect, Layer, Context } from "effect";
 import { lstat, readFile, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { TRANSFER_BROWSER_UPLOAD_MAX_BYTES } from "@bigbud/contracts/transfer/transfer.limits.ts";
@@ -49,7 +49,7 @@ export interface BrowserUploadRegistryShape {
   readonly reserveBegin: (size: number) => () => void;
 }
 
-export class BrowserUploadSessionRegistry extends ServiceMap.Service<
+export class BrowserUploadSessionRegistry extends Context.Service<
   BrowserUploadSessionRegistry,
   BrowserUploadRegistryShape
 >()("bigbud/transfer/BrowserUploadSessionRegistry") {}

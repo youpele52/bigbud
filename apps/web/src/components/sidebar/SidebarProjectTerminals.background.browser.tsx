@@ -34,10 +34,10 @@ vi.mock("../ui/toast.manager", async (importOriginal) => ({
   toastManager: { add: vi.fn() },
 }));
 
-const projectId = ProjectId.makeUnsafe("project-1");
-const main = ThreadId.makeUnsafe("thread-main");
-const side = ThreadId.makeUnsafe("thread-side");
-const elsewhere = ThreadId.makeUnsafe("thread-elsewhere");
+const projectId = ProjectId.make("project-1");
+const main = ThreadId.make("thread-main");
+const side = ThreadId.make("thread-side");
+const elsewhere = ThreadId.make("thread-elsewhere");
 const summary = (id: ThreadId, title: string, project = projectId) => ({
   id,
   projectId: project,
@@ -94,7 +94,7 @@ beforeEach(() => {
     sidebarThreadsById: {
       [main]: summary(main, "Main"),
       [side]: summary(side, "Side"),
-      [elsewhere]: summary(elsewhere, "Other", ProjectId.makeUnsafe("project-2")),
+      [elsewhere]: summary(elsewhere, "Other", ProjectId.make("project-2")),
     },
   } as never);
   useTerminalStateStore.setState({

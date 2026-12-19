@@ -19,7 +19,7 @@ import type { MobilePendingUserInput } from "../lib/mobileModels";
 import { createMobileThreadCommands } from "./MobileThread.commands";
 import { toPersistedDecision } from "./MobileThread.state";
 
-const threadId = ThreadId.makeUnsafe("thread-decisions");
+const threadId = ThreadId.make("thread-decisions");
 const identity = makeMobileComposerDraftIdentity({
   backendBaseUrl: "https://desk.example",
   sessionId: "session-1",

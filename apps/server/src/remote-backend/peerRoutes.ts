@@ -17,7 +17,7 @@ import {
   PeerFollowRequest,
 } from "@bigbud/contracts/server/remotePeer.wire.ts";
 import { Effect, Layer, Schema } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import { OrchestrationEngineService } from "../orchestration/Services/OrchestrationEngine.ts";
 import { peerWorkerDelegate } from "../peer-orchestration/peerWorker.delegate.ts";

@@ -140,7 +140,7 @@ export function copyForkMessages(
   const ids = new Map(
     messages.map((message) => [
       message.id,
-      MessageId.makeUnsafe(forkEntityId("message", forkThreadId, message.id)),
+      MessageId.make(forkEntityId("message", forkThreadId, message.id)),
     ]),
   );
   return messages.map((message) => {
@@ -173,7 +173,7 @@ export function copyForkActivities(
     .slice(-(THREAD_FORK_CAPS.activities - 1))
     .map(({ sequence: _sequence, ...activity }) =>
       Object.assign(activity, {
-        id: EventId.makeUnsafe(forkEntityId("activity", forkThreadId, activity.id)),
+        id: EventId.make(forkEntityId("activity", forkThreadId, activity.id)),
         turnId: null,
       }),
     );
@@ -201,10 +201,7 @@ export function copyForkTasks(
 ): ReadonlyArray<OrchestrationTask> {
   const tasks = (source.tasks ?? []).slice(-THREAD_FORK_CAPS.tasks);
   const ids = new Map(
-    tasks.map((task) => [
-      task.id,
-      RuntimeTaskId.makeUnsafe(forkEntityId("task", forkThreadId, task.id)),
-    ]),
+    tasks.map((task) => [task.id, RuntimeTaskId.make(forkEntityId("task", forkThreadId, task.id))]),
   );
   return tasks.map((task) => {
     const { parentTaskId, blockedBy, turnId: _turnId, ...rest } = task;

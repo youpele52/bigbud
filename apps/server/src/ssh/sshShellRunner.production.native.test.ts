@@ -120,8 +120,8 @@ it.skipIf(external === undefined)(
       const lease = await acp.runAcpCommand(
         {
           approval: {
-            requestId: ApprovalRequestId.makeUnsafe("r"),
-            threadId: ThreadId.makeUnsafe("t"),
+            requestId: ApprovalRequestId.make("r"),
+            threadId: ThreadId.make("t"),
             sessionEpoch: 0,
             acpSessionId: "s",
             toolCallId: "c",

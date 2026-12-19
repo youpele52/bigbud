@@ -7,7 +7,7 @@ import { suspendV2BorrowedOwner } from "./Runtime.transport.ts";
 it("suspends borrowed owners without cancelling native work or discarding admission/dedupe state", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
     http.autoComplete = false;
-    const threadId = ThreadId.makeUnsafe("borrowed-generation-loss");
+    const threadId = ThreadId.make("borrowed-generation-loss");
     const modelSelection = {
       provider: "opencodeV2",
       subProviderID: "synthetic-provider",
@@ -23,7 +23,7 @@ it("suspends borrowed owners without cancelling native work or discarding admiss
       threadId,
       modelSelection,
       input: "retained",
-      requestMessageId: MessageId.makeUnsafe("borrowed-admission"),
+      requestMessageId: MessageId.make("borrowed-admission"),
     });
     const owner = runtime.get(threadId);
     const row = owner.row!,

@@ -3,7 +3,7 @@ import { lstat, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 import { Effect, Exit, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { managedRelativePath } from "../deletion/Layers/EntityPurge.resources.ts";
 import { parseAttachmentIdFromRelativePath } from "./attachmentStore.ts";

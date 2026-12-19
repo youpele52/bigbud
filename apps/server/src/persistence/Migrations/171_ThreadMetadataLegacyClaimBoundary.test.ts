@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { TurnId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { calculateCommandPayloadDigest } from "../../orchestration/commandDigest.ts";
 import { runMigrations } from "../Migrations.ts";
@@ -56,7 +56,7 @@ it.effect(
         "text-generation.user-turn-bound",
         { messageId: "first-message" },
       );
-      const turnId = TurnId.makeUnsafe("first-turn");
+      const turnId = TurnId.make("first-turn");
       const activity = { ...binding.activity, turnId };
       const digest = calculateCommandPayloadDigest({ ...binding, activity });
       yield* sql`UPDATE orchestration_events SET payload_json = ${JSON.stringify({ threadId: fresh, activity })} WHERE command_id = ${binding.commandId}`;

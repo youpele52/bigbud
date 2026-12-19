@@ -61,7 +61,7 @@ it.each([
       });
       await expect(
         f.runtime.start({
-          threadId: ThreadId.makeUnsafe(`denied-${kind}`),
+          threadId: ThreadId.make(`denied-${kind}`),
           cwd: f.source.native.location.directory,
           runtimeMode: "full-access",
           modelSelection: {
@@ -103,7 +103,7 @@ it.each(["2.0.28", "2.0.29", "2.9.123"])(
           "runtime-create",
         )) as { ok: boolean; result: { childThreadId: string } };
         expect(created.ok).toBe(true);
-        const target = ThreadId.makeUnsafe(created.result.childThreadId);
+        const target = ThreadId.make(created.result.childThreadId);
         expect(
           await f.invoke(
             "send_thread_message",
@@ -171,7 +171,7 @@ it.each(["empty-top", "allow-top", "empty-legacy", "allow-legacy"] as const)(
         });
         await expect(
           f.runtime.start({
-            threadId: ThreadId.makeUnsafe(`stale-${kind}`),
+            threadId: ThreadId.make(`stale-${kind}`),
             cwd: f.source.native.location.directory,
             runtimeMode: "full-access",
             modelSelection: {

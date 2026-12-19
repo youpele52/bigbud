@@ -48,7 +48,7 @@ export function TerminalSessionFixture(input: {
     autoFocusRef,
     worktreePathRef,
     dropPathModeRef,
-    threadId: ThreadId.makeUnsafe("terminal-fixture"),
+    threadId: ThreadId.make("terminal-fixture"),
     visible: input.visible ?? true,
     terminalId: "synthetic",
     readTerminalLabel: () => "synthetic",

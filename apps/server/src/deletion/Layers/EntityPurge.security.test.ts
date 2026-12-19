@@ -1,7 +1,7 @@
 import { ProjectId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, FileSystem } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ServerConfig } from "../../startup/config.ts";
 import { EntityPurge } from "../Services/EntityPurge.ts";
@@ -21,9 +21,9 @@ it.layer(testLayer)("EntityPurge resource safety", (it) => {
       const sql = yield* SqlClient.SqlClient;
       const fs = yield* FileSystem.FileSystem;
       const config = yield* ServerConfig;
-      const projectId = ProjectId.makeUnsafe("security-shared-attachment");
-      const deletingId = ThreadId.makeUnsafe("security-deleting-attachment");
-      const retainedId = ThreadId.makeUnsafe("security-retained-attachment");
+      const projectId = ProjectId.make("security-shared-attachment");
+      const deletingId = ThreadId.make("security-deleting-attachment");
+      const retainedId = ThreadId.make("security-retained-attachment");
       const attachmentId = "security-shared-00000000-0000-4000-8000-000000000001";
       const attachmentPath = `${config.attachmentsDir}/${attachmentId}.png`;
       yield* fs.writeFileString(attachmentPath, "keep-me");
@@ -60,8 +60,8 @@ it.layer(testLayer)("EntityPurge resource safety", (it) => {
       const sql = yield* SqlClient.SqlClient;
       const fs = yield* FileSystem.FileSystem;
       const config = yield* ServerConfig;
-      const projectId = ProjectId.makeUnsafe("security-activity-attachment");
-      const threadId = ThreadId.makeUnsafe("security-activity-thread");
+      const projectId = ProjectId.make("security-activity-attachment");
+      const threadId = ThreadId.make("security-activity-thread");
       const attachmentId = "security-activity-00000000-0000-4000-8000-000000000001";
       const attachmentPath = `${config.attachmentsDir}/${attachmentId}.png`;
       yield* fs.writeFileString(attachmentPath, "delete");
@@ -87,9 +87,9 @@ it.layer(testLayer)("EntityPurge resource safety", (it) => {
       const purge = yield* EntityPurge;
       const fs = yield* FileSystem.FileSystem;
       const config = yield* ServerConfig;
-      const projectId = ProjectId.makeUnsafe("security-shared-worktree");
-      const firstId = ThreadId.makeUnsafe("security-worktree-first");
-      const secondId = ThreadId.makeUnsafe("security-worktree-second");
+      const projectId = ProjectId.make("security-shared-worktree");
+      const firstId = ThreadId.make("security-worktree-first");
+      const secondId = ThreadId.make("security-worktree-second");
       const worktreePath = `${config.worktreesDir}/shared-worktree`;
       yield* fs.makeDirectory(worktreePath, { recursive: true });
       yield* fs.writeFileString(`${worktreePath}/keep.txt`, "keep");
@@ -105,8 +105,8 @@ it.layer(testLayer)("EntityPurge resource safety", (it) => {
       const purge = yield* EntityPurge;
       const fs = yield* FileSystem.FileSystem;
       const config = yield* ServerConfig;
-      const projectId = ProjectId.makeUnsafe("security-symlink-worktree");
-      const threadId = ThreadId.makeUnsafe("security-symlink-thread");
+      const projectId = ProjectId.make("security-symlink-worktree");
+      const threadId = ThreadId.make("security-symlink-thread");
       const outside = yield* fs.makeTempDirectoryScoped({ prefix: "outside-worktree-" });
       const sentinel = `${outside}/keep.txt`;
       const worktreePath = `${config.worktreesDir}/symlink-worktree`;
@@ -126,8 +126,8 @@ it.layer(testLayer)("EntityPurge resource safety", (it) => {
       const purge = yield* EntityPurge;
       const fs = yield* FileSystem.FileSystem;
       const config = yield* ServerConfig;
-      const projectId = ProjectId.makeUnsafe("security-identity-change");
-      const threadId = ThreadId.makeUnsafe("security-identity-thread");
+      const projectId = ProjectId.make("security-identity-change");
+      const threadId = ThreadId.make("security-identity-thread");
       const worktreePath = `${config.worktreesDir}/identity-worktree`;
       yield* fs.makeDirectory(worktreePath, { recursive: true });
       yield* fs.writeFileString(`${worktreePath}/old.txt`, "old");
@@ -147,9 +147,9 @@ it.layer(testLayer)("EntityPurge resource safety", (it) => {
       const purge = yield* EntityPurge;
       const fs = yield* FileSystem.FileSystem;
       const config = yield* ServerConfig;
-      const projectId = ProjectId.makeUnsafe("security-provider-log");
-      const firstId = ThreadId.makeUnsafe("security-log!");
-      const secondId = ThreadId.makeUnsafe("security-log@");
+      const projectId = ProjectId.make("security-provider-log");
+      const firstId = ThreadId.make("security-log!");
+      const secondId = ThreadId.make("security-log@");
       const logPath = `${config.providerLogsDir}/security-log.log`;
       yield* fs.writeFileString(logPath, "keep");
       yield* seedThread({ projectId, threadId: firstId });
@@ -163,8 +163,8 @@ it.layer(testLayer)("EntityPurge resource safety", (it) => {
     Effect.gen(function* () {
       const purge = yield* EntityPurge;
       const sql = yield* SqlClient.SqlClient;
-      const projectId = ProjectId.makeUnsafe("security-complete-verification");
-      const threadId = ThreadId.makeUnsafe("security-complete-thread");
+      const projectId = ProjectId.make("security-complete-verification");
+      const threadId = ThreadId.make("security-complete-thread");
       yield* seedThread({ projectId, threadId });
       yield* sql`
         INSERT INTO automation_schedules (

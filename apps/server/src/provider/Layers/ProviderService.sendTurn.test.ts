@@ -16,9 +16,9 @@ import type { ProviderSessionDirectoryShape } from "../Services/ProviderSessionD
 import type { ResolveRoutableSession } from "./ProviderService.operations.ts";
 import { dispatchPayloadDigest, makeSendTurn } from "./ProviderService.sendTurn.ts";
 
-const threadId = ThreadId.makeUnsafe("send-thread");
-const messageId = MessageId.makeUnsafe("send-message");
-const turnId = TurnId.makeUnsafe("send-turn");
+const threadId = ThreadId.make("send-thread");
+const messageId = MessageId.make("send-message");
+const turnId = TurnId.make("send-turn");
 
 function makeHarness(
   options: {

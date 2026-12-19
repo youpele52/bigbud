@@ -7,8 +7,8 @@ import { makeEvent, makeState, makeThread } from "./main.store.test.helpers";
 const source = makeThread();
 const created = (forkOrigin?: unknown) =>
   makeEvent("thread.created", {
-    threadId: ThreadId.makeUnsafe("fork-1"),
-    projectId: ProjectId.makeUnsafe("project-1"),
+    threadId: ThreadId.make("fork-1"),
+    projectId: ProjectId.make("project-1"),
     title: "Thread",
     modelSelection: { provider: "codex", model: "gpt-5" },
     runtimeMode: "full-access",

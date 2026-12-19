@@ -16,7 +16,7 @@ it.layer(layer)("MemoryStore", (it) => {
   it.effect("writes user and project documents in separate scopes", () =>
     Effect.gen(function* () {
       const store = yield* MemoryStore;
-      const projectId = ProjectId.makeUnsafe("project-memory-test");
+      const projectId = ProjectId.make("project-memory-test");
 
       yield* store.write({ scope: "user", projectId: null, content: "User preference\n" });
       yield* store.write({ scope: "project", projectId, content: "Project fact\n" });

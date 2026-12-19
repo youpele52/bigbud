@@ -43,7 +43,7 @@ describe("mobile composer draft storage", () => {
 
   it("isolates records by normalized backend origin and session", () => {
     const draft = createMobileComposerDraft({
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      threadId: ThreadId.make("thread-1"),
       prompt: "Keep this draft",
     });
     expect(writeMobileComposerDraft(identity, draft).ok).toBe(true);
@@ -60,14 +60,14 @@ describe("mobile composer draft storage", () => {
   });
 
   it("decodes persisted queue rejection reasons after a reload", async () => {
-    const draft = createMobileComposerDraft({ threadId: ThreadId.makeUnsafe("queue-thread") });
+    const draft = createMobileComposerDraft({ threadId: ThreadId.make("queue-thread") });
     const queueIdentity = { ...identity, threadId: "queue-thread" };
     writeMobileComposerDraft(queueIdentity, {
       ...draft,
       submitted: {
         command: {
           type: "thread.turn.interrupt",
-          commandId: CommandId.makeUnsafe("queue-command"),
+          commandId: CommandId.make("queue-command"),
           threadId: draft.threadId,
           createdAt: draft.updatedAt,
         },
@@ -87,7 +87,7 @@ describe("mobile composer draft storage", () => {
   });
 
   it("quarantines malformed data without throwing", () => {
-    const draft = createMobileComposerDraft({ threadId: ThreadId.makeUnsafe("thread-1") });
+    const draft = createMobileComposerDraft({ threadId: ThreadId.make("thread-1") });
     writeMobileComposerDraft(identity, draft);
     const storedKey = Array.from(testStorage.values.keys())[0];
     testStorage.setItem(storedKey!, "{bad json");
@@ -97,7 +97,7 @@ describe("mobile composer draft storage", () => {
 
   it("keeps an in-memory draft when storage is denied or full", () => {
     const draft = createMobileComposerDraft({
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      threadId: ThreadId.make("thread-1"),
       prompt: "Do not lose this",
     });
     vi.stubGlobal("sessionStorage", {
@@ -129,8 +129,8 @@ describe("mobile composer draft storage", () => {
   it("clears a submitted record only when the draft revision still matches", () => {
     const command = {
       type: "thread.turn.start" as const,
-      commandId: CommandId.makeUnsafe("command-1"),
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      commandId: CommandId.make("command-1"),
+      threadId: ThreadId.make("thread-1"),
       createdAt: "2026-01-01T00:00:00.000Z",
       runtimeMode: "full-access",
       interactionMode: "plan",
@@ -144,7 +144,7 @@ describe("mobile composer draft storage", () => {
     } satisfies ClientOrchestrationCommand;
     const draft = {
       ...createMobileComposerDraft({
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
         prompt: "newer typing",
       }),
       revision: 3,
@@ -183,7 +183,7 @@ describe("mobile composer draft storage", () => {
 
   it("invalidates late writes after Forget while allowing a new owner to acquire a lease", () => {
     const draft = createMobileComposerDraft({
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      threadId: ThreadId.make("thread-1"),
       prompt: "private draft",
     });
     const lease = beginMobileComposerDraftLease(identity);

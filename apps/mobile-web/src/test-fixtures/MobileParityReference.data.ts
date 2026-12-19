@@ -8,7 +8,7 @@ import type { WorkLogEntry } from "@bigbud/shared/workLog";
 
 // Disposable data only: these fixtures never represent an installed/authenticated provider.
 export const parityApproval = {
-  requestId: ApprovalRequestId.makeUnsafe("parity-approval"),
+  requestId: ApprovalRequestId.make("parity-approval"),
   requestKind: "command" as const,
   createdAt: "2026-11-15T00:00:00.000Z",
   detail: "printf 'fixture only'",
@@ -26,7 +26,7 @@ export const parityQuestions: ReadonlyArray<UserInputQuestion> = [
   },
 ];
 export const parityQuestion = {
-  requestId: ApprovalRequestId.makeUnsafe("parity-question"),
+  requestId: ApprovalRequestId.make("parity-question"),
   createdAt: parityApproval.createdAt,
   questions: parityQuestions,
 };
@@ -43,7 +43,7 @@ export const parityWorkLog: ReadonlyArray<WorkLogEntry> = [
 export const parityMarkdown =
   "The **mobile client** keeps your draft while reconnecting.\n\n- Review the proposed change\n- Approve only when ready\n\n```ts\nconst ready = true;\n```";
 export const parityMessage = {
-  id: MessageId.makeUnsafe("parity-message"),
+  id: MessageId.make("parity-message"),
   role: "assistant" as const,
   text: parityMarkdown,
   streaming: false,

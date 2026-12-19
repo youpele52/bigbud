@@ -14,8 +14,8 @@ import {
   truncateDetail,
 } from "./ProviderRuntimeIngestion.helpers.ts";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
-const turnId = TurnId.makeUnsafe("turn-1");
+const threadId = ThreadId.make("thread-1");
+const turnId = TurnId.make("turn-1");
 const createdAt = "2026-07-26T00:00:00.000Z";
 
 const helpers = {
@@ -31,7 +31,7 @@ describe("toolingRuntimeEventToActivities", () => {
     const activities = toolingRuntimeEventToActivities(
       {
         type: "item.updated",
-        eventId: EventId.makeUnsafe("event-1"),
+        eventId: EventId.make("event-1"),
         provider: "claudeAgent",
         createdAt,
         threadId,
@@ -62,12 +62,12 @@ describe("toolingRuntimeEventToActivities", () => {
 
   it("keeps the runtime item ID on tool lifecycle activities so start and end pair up", () => {
     const base = {
-      eventId: EventId.makeUnsafe("event-tool"),
+      eventId: EventId.make("event-tool"),
       provider: "claudeAgent" as const,
       createdAt,
       threadId,
       turnId,
-      itemId: RuntimeItemId.makeUnsafe("item-7"),
+      itemId: RuntimeItemId.make("item-7"),
     };
     const started = toolingRuntimeEventToActivities(
       {
@@ -110,7 +110,7 @@ describe("toolingRuntimeEventToActivities", () => {
     const activities = toolingRuntimeEventToActivities(
       {
         type: "tool.summary",
-        eventId: EventId.makeUnsafe("summary-event-1"),
+        eventId: EventId.make("summary-event-1"),
         provider: "claudeAgent",
         createdAt,
         threadId,
@@ -137,7 +137,7 @@ describe("toolingRuntimeEventToActivities", () => {
     const activities = toolingRuntimeEventToActivities(
       {
         type: "mcp.status.updated",
-        eventId: EventId.makeUnsafe("mcp-event-1"),
+        eventId: EventId.make("mcp-event-1"),
         provider: "claudeAgent",
         createdAt,
         threadId,

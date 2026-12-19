@@ -13,9 +13,9 @@ import { prepareComposerPrompt } from "./ChatView.sendTurn.prepare";
 import type { UseOnSendInput } from "./ChatView.sendTurn.types";
 
 export const chatsId = BUILT_IN_CHATS_PROJECT_ID;
-export const otherProjectId = ProjectId.makeUnsafe("project-a");
-export const recentId = ThreadId.makeUnsafe("synthetic-recent");
-export const otherId = ThreadId.makeUnsafe("synthetic-restored");
+export const otherProjectId = ProjectId.make("project-a");
+export const recentId = ThreadId.make("synthetic-recent");
+export const otherId = ThreadId.make("synthetic-restored");
 const now = "2026-11-08T00:00:00.000Z";
 const modelSelection = { provider: "codex", model: "gpt-5.5" } as const;
 
@@ -40,7 +40,7 @@ function summary(id: ThreadId, projectId: ProjectId): ThreadSummary {
     pinnedAt: null,
     sessionStatus: "stopped",
     providerName: "codex",
-    activeTurnId: TurnId.makeUnsafe("completed-turn"),
+    activeTurnId: TurnId.make("completed-turn"),
     latestTurnState: "completed",
     isWatching: false,
     isWatched: false,
@@ -79,7 +79,7 @@ export const chatsPage: GetStartupProjectCatalogResult = {
 
 export function createProjectGateApi() {
   const summaries = [summary(recentId, chatsId), summary(otherId, otherProjectId)];
-  const projects = [otherProjectId, ProjectId.makeUnsafe("project-b"), chatsId].map(project);
+  const projects = [otherProjectId, ProjectId.make("project-b"), chatsId].map(project);
   const orchestration = {
     getSidebarThreadCatalog: vi.fn(async () => ({
       projectionSequence: 10,

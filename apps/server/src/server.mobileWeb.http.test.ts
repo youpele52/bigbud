@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { HttpClient } from "effect/unstable/http";
+import { HttpClient } from "effect/http";
 
 import { buildAppUnderTest, serverTestLayer } from "./server.test.helpers.ts";
 import { serverHttpTestLayer } from "./server.test.http.ts";

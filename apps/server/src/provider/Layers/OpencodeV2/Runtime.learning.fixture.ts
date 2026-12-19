@@ -6,7 +6,7 @@ import type { ServerConfigShape } from "../../../startup/config.ts";
 
 /** Disposable validation harness: use the existing parser/CAS workflow without persisting memory. */
 export function validateSyntheticV2Learning(result: string, threadId: ThreadId, directory: string) {
-  const projectId = ProjectId.makeUnsafe("synthetic-native-project");
+  const projectId = ProjectId.make("synthetic-native-project");
   return reviewAndUpdateMemory({
     jobId: "synthetic-validation",
     turnId: "synthetic-turn",

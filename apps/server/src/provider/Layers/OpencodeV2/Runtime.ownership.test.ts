@@ -17,7 +17,7 @@ for (const field of [
   it(`rejects shared-session ${field} changes before model, instructions or prompt mutation`, async () => {
     await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
       Object.assign(runtime.options, { enableLocalTools: true });
-      const threadId = ThreadId.makeUnsafe(`shared-owner-${field}`);
+      const threadId = ThreadId.make(`shared-owner-${field}`);
       await runtime.start({
         threadId,
         cwd: directory,
@@ -38,7 +38,7 @@ for (const field of [
         await expect(
           runtime.send({
             threadId,
-            requestMessageId: MessageId.makeUnsafe(`rejected-${field}`),
+            requestMessageId: MessageId.make(`rejected-${field}`),
             modelSelection: { ...selection, model: "second-model" },
             input: "must not be submitted",
           }),
@@ -55,7 +55,7 @@ for (const field of [
 
 it("does not interrupt a shared native session that no longer belongs to this thread", async () => {
   await withV2RuntimeFixture(async ({ runtime, http, directory }) => {
-    const threadId = ThreadId.makeUnsafe("shared-interrupt-owner");
+    const threadId = ThreadId.make("shared-interrupt-owner");
     await runtime.start({
       threadId,
       cwd: directory,

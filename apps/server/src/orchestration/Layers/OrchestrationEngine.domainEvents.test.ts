@@ -7,9 +7,9 @@ import { makeOrchestrationDomainEventDistribution } from "./OrchestrationEngine.
 function event(sequence: number): OrchestrationEvent {
   return {
     sequence,
-    eventId: EventId.makeUnsafe(`domain-event-${sequence}`),
+    eventId: EventId.make(`domain-event-${sequence}`),
     aggregateKind: "thread",
-    aggregateId: ThreadId.makeUnsafe("thread-domain-event-overflow"),
+    aggregateId: ThreadId.make("thread-domain-event-overflow"),
     occurredAt: "2026-08-27T00:00:00.000Z",
     commandId: null,
     causationEventId: null,
@@ -17,7 +17,7 @@ function event(sequence: number): OrchestrationEvent {
     metadata: {},
     type: "thread.archived",
     payload: {
-      threadId: ThreadId.makeUnsafe("thread-domain-event-overflow"),
+      threadId: ThreadId.make("thread-domain-event-overflow"),
       archivedAt: "2026-08-27T00:00:00.000Z",
       updatedAt: "2026-08-27T00:00:00.000Z",
     },

@@ -54,8 +54,8 @@ export const sendThreadMessageViaOrchestration = Effect.fn("sendThreadMessageVia
       return yield* Effect.fail(new Error(`Thread '${input.threadId}' is not available.`));
     }
     const identity = `${input.callerThreadId}\n${input.threadId}\n${input.invocationId}`;
-    const messageId = MessageId.makeUnsafe(stableThreadToolId("message", identity));
-    const commandId = CommandId.makeUnsafe(stableThreadToolId("command", identity));
+    const messageId = MessageId.make(stableThreadToolId("message", identity));
+    const commandId = CommandId.make(stableThreadToolId("command", identity));
     const readEventsByCommandId = input.orchestrationEngine.readEventsByCommandId;
     if (!readEventsByCommandId) {
       return yield* Effect.fail(new Error("Command event lookup is not available."));

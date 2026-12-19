@@ -41,7 +41,7 @@ it.each([false, true])(
     } as unknown as V2IsolatedRuntimeOptions;
     const created = {
       activation,
-      threadId: ThreadId.makeUnsafe("thread"),
+      threadId: ThreadId.make("thread"),
       storageIdentity: "storage",
       native: { id: "native", location: { directory: "/owned" } },
       lease: { process: { client: { session: { active: async () => ({}) } } } },

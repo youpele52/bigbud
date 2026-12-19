@@ -1,7 +1,7 @@
 import { ThreadId, TurnId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { LearningJobRepository } from "../Services/LearningJobs.ts";
 import { LearningJobRepositoryLive } from "./LearningJobs.ts";
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
@@ -12,8 +12,8 @@ const now = "2026-09-13T00:00:00.000Z";
 const later = "2026-09-13T00:01:00.000Z";
 const fixture = (id: string) => ({
   jobId: id,
-  threadId: ThreadId.makeUnsafe(id),
-  turnId: TurnId.makeUnsafe(id),
+  threadId: ThreadId.make(id),
+  turnId: TurnId.make(id),
   provider: "codex" as const,
   model: "gpt-5",
   modelSelection: { provider: "codex" as const, model: "gpt-5" },
@@ -91,7 +91,7 @@ it.layer(layer)("LearningJobRepository recovery", (it) => {
       Effect.gen(function* () {
         const repository = yield* LearningJobRepository;
         const sql = yield* SqlClient.SqlClient;
-        const threadId = ThreadId.makeUnsafe("messages");
+        const threadId = ThreadId.make("messages");
         yield* insertProjectionThreadParent({ sql, threadId });
         for (let i = 0; i < 130; i++) {
           const time = new Date(Date.parse(now) + i * 1000).toISOString();
@@ -102,14 +102,14 @@ it.layer(layer)("LearningJobRepository recovery", (it) => {
         assert.equal(yield* repository.countFinalizedUserMessages({ threadId }), 130);
         const messages = yield* repository.getReviewMessages({
           threadId,
-          turnId: TurnId.makeUnsafe("source"),
+          turnId: TurnId.make("source"),
         });
         assert.equal(messages.length, 100);
         assert.equal(messages[0]?.id, "message-20");
         assert.equal(messages.at(-1)?.id, "message-119");
         assert.equal(messages[0]?.text.length, 4000);
         assert.deepEqual(
-          yield* repository.getReviewMessages({ threadId, turnId: TurnId.makeUnsafe("absent") }),
+          yield* repository.getReviewMessages({ threadId, turnId: TurnId.make("absent") }),
           [],
         );
       }),
@@ -119,7 +119,7 @@ it.layer(layer)("LearningJobRepository recovery", (it) => {
     Effect.gen(function* () {
       const repository = yield* LearningJobRepository;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("long-turn");
+      const threadId = ThreadId.make("long-turn");
       yield* insertProjectionThreadParent({ sql, threadId });
       for (let i = 0; i < 105; i++) {
         const time = new Date(Date.parse(now) + i * 1000).toISOString();
@@ -129,7 +129,7 @@ it.layer(layer)("LearningJobRepository recovery", (it) => {
       }
       const messages = yield* repository.getReviewMessages({
         threadId,
-        turnId: TurnId.makeUnsafe("source"),
+        turnId: TurnId.make("source"),
       });
       assert.equal(messages.length, 100);
       assert.equal(messages[0]?.role, "user");
@@ -173,7 +173,7 @@ it.layer(layer)("LearningJobRepository recovery", (it) => {
       assert.isFalse(
         yield* repository.acquireLease({
           jobId: "missing",
-          threadId: ThreadId.makeUnsafe("missing"),
+          threadId: ThreadId.make("missing"),
         }),
       );
     }),

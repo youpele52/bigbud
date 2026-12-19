@@ -3,8 +3,8 @@ import { NetService } from "@bigbud/shared/Net";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as CliError from "effect/unstable/cli/CliError";
-import { Command } from "effect/unstable/cli";
+import * as CliError from "effect/cli/CliError";
+import { Command } from "effect/cli";
 
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -16,6 +16,19 @@ import { acquireStateDirLock } from "../startup/stateDirLock.ts";
 import { cli } from "./cli.ts";
 
 const CliRuntimeLayer = Layer.mergeAll(NodeServices.layer, NetService.layer);
+
+// effect/cli 4.2 reports every parse/validation failure as ShowHelp (help plus
+// the wrapped errors on stderr, exit code 1); unwrap the single cause.
+const expectSingleHelpError = (error: unknown) => {
+  if (!CliError.isCliError(error)) {
+    assert.fail(`Expected CliError, got ${String(error)}`);
+  }
+  if (error._tag !== "ShowHelp") {
+    assert.fail(`Expected ShowHelp, got ${error._tag}`);
+  }
+  assert.equal(error.errors.length, 1);
+  return error.errors[0]!;
+};
 
 it.layer(NodeServices.layer)("cli log-level parsing", (it) => {
   it.effect("accepts the built-in lowercase log-level flag values", () =>
@@ -31,14 +44,12 @@ it.layer(NodeServices.layer)("cli log-level parsing", (it) => {
         "Debug",
       ]).pipe(Effect.provide(CliRuntimeLayer), Effect.flip);
 
-      if (!CliError.isCliError(error)) {
-        assert.fail(`Expected CliError, got ${String(error)}`);
+      const cause = expectSingleHelpError(error);
+      if (cause._tag !== "InvalidValue") {
+        assert.fail(`Expected InvalidValue, got ${cause._tag}`);
       }
-      if (error._tag !== "InvalidValue") {
-        assert.fail(`Expected InvalidValue, got ${error._tag}`);
-      }
-      assert.equal(error.option, "log-level");
-      assert.equal(error.value, "Debug");
+      assert.equal(cause.option, "log-level");
+      assert.equal(cause.value, "Debug");
     }),
   );
 
@@ -62,19 +73,32 @@ it.layer(NodeServices.layer)("cli log-level parsing", (it) => {
   );
 
   it.effect("requires a cleanup limit", () =>
-    Command.runWith(cli, { version: "0.0.0" })(["canonical-thread-cleanup"]).pipe(
-      Effect.provide(CliRuntimeLayer),
-      Effect.flip,
-      Effect.tap((error) => Effect.sync(() => assert.match(String(error), /limit/))),
-    ),
+    Effect.gen(function* () {
+      const error = yield* Command.runWith(cli, { version: "0.0.0" })([
+        "canonical-thread-cleanup",
+      ]).pipe(Effect.provide(CliRuntimeLayer), Effect.flip);
+      const cause = expectSingleHelpError(error);
+      if (cause._tag !== "MissingOption") {
+        assert.fail(`Expected MissingOption, got ${cause._tag}`);
+      }
+      assert.equal(cause.option, "limit");
+    }),
   );
 
   it.effect("rejects a cleanup limit outside the bounded range", () =>
-    Command.runWith(cli, { version: "0.0.0" })(["canonical-thread-cleanup", "--limit", "51"]).pipe(
-      Effect.provide(CliRuntimeLayer),
-      Effect.flip,
-      Effect.tap((error) => Effect.sync(() => assert.match(String(error), /limit/))),
-    ),
+    Effect.gen(function* () {
+      const error = yield* Command.runWith(cli, { version: "0.0.0" })([
+        "canonical-thread-cleanup",
+        "--limit",
+        "51",
+      ]).pipe(Effect.provide(CliRuntimeLayer), Effect.flip);
+      const cause = expectSingleHelpError(error);
+      if (cause._tag !== "InvalidValue") {
+        assert.fail(`Expected InvalidValue, got ${cause._tag}`);
+      }
+      assert.equal(cause.option, "limit");
+      assert.equal(cause.value, "51");
+    }),
   );
 
   it.effect("requires server shutdown confirmation for legacy orphan recovery", () =>

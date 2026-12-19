@@ -1,5 +1,5 @@
 import { Effect, Fiber, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { expect, it, vi } from "vitest";
 import { LearningJobRepository } from "../../persistence/Services/LearningJobs.ts";
 import { LearningJobRepositoryLive } from "../../persistence/Layers/LearningJobs.ts";

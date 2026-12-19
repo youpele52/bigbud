@@ -32,8 +32,8 @@ for (const cancellation of ["interrupt", "stop", "loss", "disable"] as const) {
             if (!enabled) throw new Error("disabled");
           },
         });
-        const a = ThreadId.makeUnsafe("execution-a"),
-          b = ThreadId.makeUnsafe("execution-b");
+        const a = ThreadId.make("execution-a"),
+          b = ThreadId.make("execution-b");
         try {
           await runtime.start({
             threadId: a,
@@ -45,7 +45,7 @@ for (const cancellation of ["interrupt", "stop", "loss", "disable"] as const) {
             threadId: a,
             modelSelection: selection,
             input: "hold",
-            requestMessageId: MessageId.makeUnsafe("a"),
+            requestMessageId: MessageId.make("a"),
           });
           const owner = runtime.get(a);
           const rejectedOffset = events.length;
@@ -125,7 +125,7 @@ for (const cancellation of ["interrupt", "stop", "loss", "disable"] as const) {
           await Promise.all(
             Array.from({ length: 23 }, (_, index) =>
               runtime.start({
-                threadId: ThreadId.makeUnsafe(`peer-${index}`),
+                threadId: ThreadId.make(`peer-${index}`),
                 cwd: root,
                 modelSelection: selection,
                 runtimeMode: "approval-required",
@@ -137,7 +137,7 @@ for (const cancellation of ["interrupt", "stop", "loss", "disable"] as const) {
             threadId: b,
             modelSelection: selection,
             input: "independent",
-            requestMessageId: MessageId.makeUnsafe("b"),
+            requestMessageId: MessageId.make("b"),
           });
           const bCall = {
             ...call,

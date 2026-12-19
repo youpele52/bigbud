@@ -98,7 +98,7 @@ export const ProviderProvisionResult = Schema.Struct({
 });
 export type ProviderProvisionResult = typeof ProviderProvisionResult.Type;
 
-export class ProviderProvisioningError extends Schema.TaggedErrorClass<ProviderProvisioningError>()(
+export class ProviderProvisioningError extends Schema.TaggedError<ProviderProvisioningError>()(
   "ProviderProvisioningError",
   {
     code: Schema.Literals(["unauthorized", "failed"]),

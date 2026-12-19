@@ -1,13 +1,22 @@
 import { WsRpcGroup } from "@bigbud/contracts";
 import { Effect, Layer, ManagedRuntime } from "effect";
-import { AtomRpc } from "effect/unstable/reactivity";
+import { AtomRpc } from "effect/reactivity";
+import { RpcClient } from "effect/rpc";
+import { nextRpcRequestId } from "@bigbud/shared/rpcRequestIds";
 
 import { createWsRpcProtocolLayer } from "./protocol";
 
 export class WsRpcAtomClient extends AtomRpc.Service<WsRpcAtomClient>()("WsRpcAtomClient", {
   group: WsRpcGroup,
   protocol: Layer.suspend(() => createWsRpcProtocolLayer()),
+  generateRequestId: nextRpcRequestId,
 }) {}
+
+// Effect 4.2 keeps AtomRpc's layer private; rebuild the same one for imperative callers.
+const wsRpcAtomClientLayer = Layer.effect(
+  WsRpcAtomClient,
+  RpcClient.make(WsRpcGroup, { flatten: true, generateRequestId: nextRpcRequestId }),
+).pipe(Layer.provide(Layer.suspend(() => Layer.orDie(createWsRpcProtocolLayer()))));
 
 let sharedRuntime: ManagedRuntime.ManagedRuntime<WsRpcAtomClient, never> | null = null;
 
@@ -16,7 +25,7 @@ function getRuntime() {
     return sharedRuntime;
   }
 
-  sharedRuntime = ManagedRuntime.make(WsRpcAtomClient.layer);
+  sharedRuntime = ManagedRuntime.make(wsRpcAtomClientLayer);
   return sharedRuntime;
 }
 

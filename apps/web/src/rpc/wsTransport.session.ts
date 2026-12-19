@@ -1,6 +1,6 @@
 import { Effect, Exit, ManagedRuntime, Scope } from "effect";
 import { localWsTransportScope, type WsTransportScope } from "./wsTransport.scope";
-import type { RpcClient } from "effect/unstable/rpc";
+import type { RpcClient } from "effect/rpc";
 
 import {
   createWsRpcProtocolLayer,

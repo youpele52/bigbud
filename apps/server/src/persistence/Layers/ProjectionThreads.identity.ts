@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { captureWorktreePathIdentity } from "../../retention/worktreeRuntimeLease.ts";
 
 /** Ordinary metadata writes must not adopt a replacement folder or erase a missing checkout's identity. */

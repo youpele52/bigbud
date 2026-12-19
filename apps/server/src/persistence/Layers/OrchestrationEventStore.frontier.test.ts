@@ -1,7 +1,7 @@
 import { CommandId, EventId, ProjectId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { OrchestrationEventStore } from "../Services/OrchestrationEventStore.ts";
 import { ProjectionBaselineRepository } from "../Services/ProjectionBaselines.ts";
@@ -14,14 +14,14 @@ const eventStoreLayer = OrchestrationEventStoreLive.pipe(
 );
 
 function projectCreated(index: number, now: string) {
-  const projectId = ProjectId.makeUnsafe(`project-frontier-${index}`);
+  const projectId = ProjectId.make(`project-frontier-${index}`);
   return {
     type: "project.created" as const,
-    eventId: EventId.makeUnsafe(`event-frontier-${index}`),
+    eventId: EventId.make(`event-frontier-${index}`),
     aggregateKind: "project" as const,
     aggregateId: projectId,
     occurredAt: now,
-    commandId: CommandId.makeUnsafe(`command-frontier-${index}`),
+    commandId: CommandId.make(`command-frontier-${index}`),
     causationEventId: null,
     correlationId: null,
     metadata: {},

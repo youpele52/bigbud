@@ -1,4 +1,4 @@
-import type { SqlClient } from "effect/unstable/sql/SqlClient";
+import type { SqlClient } from "effect/sql/SqlClient";
 import { maintenanceOwner } from "./events.ts";
 
 // A repair may exclude itself from the idle check only while its brokered retry owns a live lease.

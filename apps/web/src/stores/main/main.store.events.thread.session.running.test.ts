@@ -9,19 +9,19 @@ describe("incremental running session updates", () => {
   it("preserves Pi multi-turn running session after assistant message completes", () => {
     const thread = makeThread({
       latestTurn: {
-        turnId: TurnId.makeUnsafe("turn-pi"),
+        turnId: TurnId.make("turn-pi"),
         state: "running",
         requestedAt: "2026-02-27T00:00:00.000Z",
         startedAt: "2026-02-27T00:00:00.000Z",
         completedAt: null,
-        assistantMessageId: MessageId.makeUnsafe("assistant-pi"),
+        assistantMessageId: MessageId.make("assistant-pi"),
       },
       messages: [
         {
-          id: MessageId.makeUnsafe("assistant-pi"),
+          id: MessageId.make("assistant-pi"),
           role: "assistant",
           text: "first pass done",
-          turnId: TurnId.makeUnsafe("turn-pi"),
+          turnId: TurnId.make("turn-pi"),
           createdAt: "2026-02-27T00:00:01.000Z",
           completedAt: "2026-02-27T00:00:01.000Z",
           streaming: false,
@@ -39,7 +39,7 @@ describe("incremental running session updates", () => {
           status: "running",
           providerName: "pi",
           runtimeMode: "full-access",
-          activeTurnId: TurnId.makeUnsafe("turn-pi"),
+          activeTurnId: TurnId.make("turn-pi"),
           sessionEpoch: 0,
           reason: "turn.completed.awaiting_agent_end",
           lastError: null,
@@ -50,12 +50,12 @@ describe("incremental running session updates", () => {
 
     expect(next.threads[0]?.session?.status).toBe("running");
     expect(next.threads[0]?.session?.orchestrationStatus).toBe("running");
-    expect(next.threads[0]?.session?.activeTurnId).toBe(TurnId.makeUnsafe("turn-pi"));
+    expect(next.threads[0]?.session?.activeTurnId).toBe(TurnId.make("turn-pi"));
     expect(next.threads[0]?.session?.reason).toBe("turn.completed.awaiting_agent_end");
   });
 
   it("does not normalize a newer session epoch using older native settlement proof", () => {
-    const turnId = TurnId.makeUnsafe("same-turn");
+    const turnId = TurnId.make("same-turn");
     const thread = makeThread({
       latestTurn: {
         turnId,
@@ -118,7 +118,7 @@ describe("incremental running session updates", () => {
 });
 
 describe("Stop stays available across a multi-message turn", () => {
-  const turnId = TurnId.makeUnsafe("turn-computer-use");
+  const turnId = TurnId.make("turn-computer-use");
   const sessionSet = (status: "running" | "ready", sequence: number) =>
     makeEvent(
       "thread.session-set",
@@ -143,7 +143,7 @@ describe("Stop stays available across a multi-message turn", () => {
       "thread.message-sent",
       {
         threadId: makeThread().id,
-        messageId: MessageId.makeUnsafe("assistant-commentary"),
+        messageId: MessageId.make("assistant-commentary"),
         role: "assistant",
         text: "I'll perform the desktop actions in order.",
         turnId,

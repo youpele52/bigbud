@@ -43,7 +43,7 @@ it.skipIf(!binary)(
             };
             yield* Effect.promise(async () => {
               const start = {
-                threadId: ThreadId.makeUnsafe("native-instruction-restart"),
+                threadId: ThreadId.make("native-instruction-restart"),
                 cwd: fixture.workspace,
                 modelSelection: {
                   provider: "opencodeV2" as const,
@@ -55,7 +55,7 @@ it.skipIf(!binary)(
               const original = {
                 threadId: start.threadId,
                 modelSelection: start.modelSelection,
-                requestMessageId: MessageId.makeUnsafe("native-instruction-first"),
+                requestMessageId: MessageId.make("native-instruction-first"),
                 input: "delegated_thread_provenance: synthetic instruction qualification",
               };
               const firstRuntime = await createRuntime();
@@ -105,7 +105,7 @@ it.skipIf(!binary)(
               });
               await restarted.send({
                 ...original,
-                requestMessageId: MessageId.makeUnsafe("native-instruction-next"),
+                requestMessageId: MessageId.make("native-instruction-next"),
                 input: `${original.input} next`,
               });
               await expect.poll(() => owner.terminalDelivered, { timeout: 15000 }).toBe(true);

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { MessageId, ProviderKind, ThreadId, TurnId } from "@bigbud/contracts";
 import { Effect, Layer, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { PersistenceSqlError, toPersistenceSqlError } from "../Errors.ts";
 import {

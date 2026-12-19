@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { makeCodexSubagentTracker } from "./Adapter.stream.subagents.ts";
 
 type TaskEvent = Extract<ProviderRuntimeEvent, { type: "task.updated" }>;
-const threadId = ThreadId.makeUnsafe("thread-codex");
+const threadId = ThreadId.make("thread-codex");
 let sequence = 0;
 
 /** Notifications as `codexAppServerManager` emits them; item shapes follow the
@@ -18,14 +18,14 @@ let sequence = 0;
 function notification(method: string, params: Record<string, unknown>): ProviderEvent {
   sequence += 1;
   return {
-    id: EventId.makeUnsafe(`evt-${sequence}`),
+    id: EventId.make(`evt-${sequence}`),
     kind: "notification",
     provider: "codex",
     threadId,
     sessionEpoch: 5,
     createdAt: `2026-10-16T00:00:${String(sequence % 60).padStart(2, "0")}.000Z`,
     method,
-    turnId: TurnId.makeUnsafe("turn-parent"),
+    turnId: TurnId.make("turn-parent"),
     payload: params,
   } as ProviderEvent;
 }
@@ -212,7 +212,7 @@ describe("Codex collab subagents", () => {
       tracker.map({
         ...collab("item/started", { prompt: "Recovered assignment" }),
         sessionEpoch: 6,
-        turnId: TurnId.makeUnsafe("recovered-parent-turn"),
+        turnId: TurnId.make("recovered-parent-turn"),
       }),
     );
     expect(fresh?.turnId).toBe("recovered-parent-turn");

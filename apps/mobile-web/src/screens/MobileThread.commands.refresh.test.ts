@@ -10,7 +10,7 @@ const lost = async () => {
   throw new Error("response lost");
 };
 
-const threadId = ThreadId.makeUnsafe("thread-refresh");
+const threadId = ThreadId.make("thread-refresh");
 
 function makeThread(): OrchestrationThread {
   return {

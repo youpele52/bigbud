@@ -1,7 +1,7 @@
 import { CommandId, EventId, ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { expect, it, vi } from "vitest";
 import { BackendInstance } from "../../startup/backendInstance.ts";
 import { organizationStatus } from "../../thread-organization/organizationStatus.ts";
@@ -22,8 +22,8 @@ it(
       const runtime = createRuntime(path);
       try {
         const engine = await engineFor(runtime);
-        const threadId = ThreadId.makeUnsafe("paused-thread");
-        for (const command of createCommands(ProjectId.makeUnsafe("paused-project"), [threadId]))
+        const threadId = ThreadId.make("paused-thread");
+        for (const command of createCommands(ProjectId.make("paused-project"), [threadId]))
           await runtime.runPromise(engine.dispatch(command));
         const fiber = runtime.runFork(
           Effect.scoped(
@@ -62,10 +62,10 @@ it(
           await runtime.runPromise(
             engine.dispatch({
               type: "thread.activity.append",
-              commandId: CommandId.makeUnsafe("paused-approval"),
+              commandId: CommandId.make("paused-approval"),
               threadId,
               activity: {
-                id: EventId.makeUnsafe("paused-event"),
+                id: EventId.make("paused-event"),
                 kind: "approval.requested",
                 tone: "approval",
                 summary: "Approval",
@@ -91,7 +91,7 @@ it(
           await runtime.runPromise(
             engine.dispatch({
               type: "thread.organization.move",
-              commandId: CommandId.makeUnsafe("manual-while-paused"),
+              commandId: CommandId.make("manual-while-paused"),
               threadId,
               state: "later",
               createdAt: at,

@@ -86,7 +86,7 @@ it("preserves the recovered toast visible-time budget across blur and thread unm
       timeout: 0,
       onClose: closed,
       // Raised to the 5s success duration by the shared policy.
-      data: { threadId: ThreadId.makeUnsafe("active"), dismissAfterVisibleMs: 1000 },
+      data: { threadId: ThreadId.make("active"), dismissAfterVisibleMs: 1000 },
     });
     await expect.element(screen.getByText("Reconnected")).toBeVisible();
     await vi.advanceTimersByTimeAsync(300);
@@ -136,7 +136,7 @@ it("still times out overflow and hidden-thread cards instead of restarting their
       timeout: 12_000,
       onClose: hiddenClosed,
       onRemove: hiddenRemoved,
-      data: { threadId: ThreadId.makeUnsafe("other") },
+      data: { threadId: ThreadId.make("other") },
     });
     await expect.element(screen.getByText("Persistent 4")).toBeVisible();
     const queued = screen

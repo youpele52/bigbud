@@ -193,7 +193,7 @@ export function createComposerAttachmentActions(
             continue;
           }
           removedReferences.push({
-            draftThreadId: ThreadId.makeUnsafe(threadId),
+            draftThreadId: ThreadId.make(threadId),
             files: removedFiles,
           });
           const removedFileIds = new Set(removedFiles.map((file) => file.id));

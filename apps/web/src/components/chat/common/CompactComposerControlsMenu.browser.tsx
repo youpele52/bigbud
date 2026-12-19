@@ -14,7 +14,7 @@ async function mountMenu(props?: {
   prompt?: string;
   showSideChat?: boolean;
 }) {
-  const threadId = ThreadId.makeUnsafe("thread-compact-menu");
+  const threadId = ThreadId.make("thread-compact-menu");
   const provider = props?.modelSelection?.provider ?? "claudeAgent";
   const draftsByThreadId = {} as ReturnType<
     typeof useComposerDraftStore.getState

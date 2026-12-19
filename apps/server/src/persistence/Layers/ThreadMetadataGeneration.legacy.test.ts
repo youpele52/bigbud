@@ -1,7 +1,7 @@
 import { EventId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
 import { makeLegacyMetadataEvidenceReader } from "./ThreadMetadataGeneration.legacy.ts";
@@ -46,7 +46,7 @@ it.layer(SqlitePersistenceMemory)("authoritative legacy metadata evidence", (it)
       const page = yield* read({ threadId });
       assert.deepEqual(
         new Set(page.evidence.map((e) => e.activity?.id)),
-        new Set([EventId.makeUnsafe(started), EventId.makeUnsafe(completed)]),
+        new Set([EventId.make(started), EventId.make(completed)]),
       );
       assert.isTrue(page.evidence.every((e) => e.witness === "accepted"));
       assert.isNull(page.nextKey);

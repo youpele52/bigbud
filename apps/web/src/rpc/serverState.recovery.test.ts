@@ -1,7 +1,7 @@
 import type { ServerConfigStreamEvent } from "@bigbud/contracts/server/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RpcClientError } from "effect/unstable/rpc/RpcClientError";
-import { SocketCloseError } from "effect/unstable/socket/Socket";
+import { RpcClientError } from "effect/rpc/RpcClientError";
+import { SocketCloseError } from "effect/socket/Socket";
 import { Cause, Duration } from "effect";
 
 import { getServerConfigReadiness, retryServerConfigSync } from "./serverConfigReadiness";

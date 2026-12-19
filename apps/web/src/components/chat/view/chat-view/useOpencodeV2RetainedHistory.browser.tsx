@@ -22,7 +22,7 @@ it("handles an absent thread and projects local read-only history without refres
       status: "incompatible-history",
       message: "Original isolated history is read-only.",
     });
-    const threadId = ThreadId.makeUnsafe("retained-history");
+    const threadId = ThreadId.make("retained-history");
     await screen.rerender(<RetainedHistoryHarness threadId={threadId} />);
     await expect
       .element(screen.getByRole("status"))

@@ -14,7 +14,7 @@ import {
 import { isThreadConfirmedIdleForDispatch } from "./ThreadDispatchSafety.logic.ts";
 
 const now = "2026-08-01T00:00:00.000Z";
-const pending = { messageId: MessageId.makeUnsafe("message-ab"), requestedAt: now };
+const pending = { messageId: MessageId.make("message-ab"), requestedAt: now };
 
 const event = (type: OrchestrationEvent["type"], payload: unknown) =>
   makeEvent({

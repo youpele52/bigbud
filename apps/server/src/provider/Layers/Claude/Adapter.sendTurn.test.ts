@@ -144,7 +144,7 @@ describe("Claude prompt admission", () => {
         if (change === "stopped") context.stopped = true;
         if (change === "replaced") sessions.set(THREAD_ID, replacement);
         if (change === "pending interaction") {
-          context.pendingApprovals.set(ApprovalRequestId.makeUnsafe("late"), {
+          context.pendingApprovals.set(ApprovalRequestId.make("late"), {
             requestType: "command_execution_approval",
             decision: Deferred.makeUnsafe(),
           });

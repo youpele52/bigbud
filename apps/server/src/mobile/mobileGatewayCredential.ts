@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
 import { Config, Effect, Option, Redacted } from "effect";
-import { HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
 /**
  * Shared secret between the Rust mobile gateway and this backend. The launcher
@@ -13,7 +13,7 @@ import { HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
 export const MOBILE_GATEWAY_CREDENTIAL_ENV = "BIGBUD_MOBILE_GATEWAY_UPSTREAM_CREDENTIAL";
 export const MOBILE_GATEWAY_CREDENTIAL_HEADER = "x-bigbud-mobile-gateway";
 
-const configuredMobileGatewayCredential = Config.redacted(MOBILE_GATEWAY_CREDENTIAL_ENV).pipe(
+const configuredMobileGatewayCredential = Config.Redacted(MOBILE_GATEWAY_CREDENTIAL_ENV).pipe(
   Config.option,
 );
 
@@ -36,7 +36,6 @@ export function matchesMobileGatewayCredential(
  */
 export const rejectWithoutMobileGatewayCredential = Effect.gen(function* () {
   const configured = yield* configuredMobileGatewayCredential
-    .asEffect()
     // A malformed value must not silently disable enforcement: fail closed.
     .pipe(Effect.orElseSucceed(() => Option.some(Redacted.make(""))));
   if (Option.isNone(configured)) return Option.none<HttpServerResponse.HttpServerResponse>();

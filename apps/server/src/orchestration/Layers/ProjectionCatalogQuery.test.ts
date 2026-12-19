@@ -1,7 +1,7 @@
 import { ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { ProjectionCatalogQuery } from "../Services/ProjectionCatalogQuery.ts";
@@ -48,7 +48,7 @@ layer("ProjectionCatalogQuery", (it) => {
       const prioritized = yield* query.getStartupProjectCatalog({
         scope: "local",
         limit: 2,
-        priorityProjectId: ProjectId.makeUnsafe("project-c"),
+        priorityProjectId: ProjectId.make("project-c"),
       });
       assert.deepEqual(
         prioritized.projects.map((project) => project.id),
@@ -115,7 +115,7 @@ layer("ProjectionCatalogQuery", (it) => {
        `;
 
       const result = yield* query.getProjectThreadSummaries({
-        projectId: ProjectId.makeUnsafe("project-a"),
+        projectId: ProjectId.make("project-a"),
         limit: 1,
       });
       assert.equal(result.threads.length, 1);
@@ -133,12 +133,12 @@ layer("ProjectionCatalogQuery", (it) => {
       assert.equal("messages" in (result.threads[0] ?? {}), false);
       assert.deepEqual(result.nextCursor, {
         updatedAt: "2026-01-03",
-        threadId: ThreadId.makeUnsafe("thread-a"),
+        threadId: ThreadId.make("thread-a"),
       });
 
       const prioritized = yield* query.getProjectThreadSummaries({
-        projectId: ProjectId.makeUnsafe("project-a"),
-        priorityThreadId: ThreadId.makeUnsafe("thread-b"),
+        projectId: ProjectId.make("project-a"),
+        priorityThreadId: ThreadId.make("thread-b"),
         limit: 1,
       });
       assert.equal(prioritized.threads[0]?.id, "thread-b");
@@ -231,7 +231,7 @@ layer("ProjectionCatalogQuery", (it) => {
       `;
 
       const result = yield* query.getProjectThreadSummaries({
-        projectId: ProjectId.makeUnsafe("project-a"),
+        projectId: ProjectId.make("project-a"),
       });
 
       assert.equal(result.threads[0]?.latestUserMessageAt, null);
@@ -281,8 +281,8 @@ layer("ProjectionCatalogQuery", (it) => {
 
       const result = yield* query.getSidebarThreadCatalog();
 
-      assert.equal(result.recentThreadIds.includes(ThreadId.makeUnsafe("chat-0")), true);
-      assert.equal(result.recentThreadIds.includes(ThreadId.makeUnsafe("chat-6")), true);
+      assert.equal(result.recentThreadIds.includes(ThreadId.make("chat-0")), true);
+      assert.equal(result.recentThreadIds.includes(ThreadId.make("chat-6")), true);
       assert.deepEqual(result.pinnedThreadIds.map(String), ["project-pin", "chat-0"]);
       assert.equal(result.threads.filter((thread) => thread.id === "chat-0").length, 1);
       assert.equal(

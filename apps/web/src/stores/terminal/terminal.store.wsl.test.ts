@@ -10,7 +10,7 @@ import {
   readTerminalLaunch,
 } from "../../lib/terminalLaunchBinding";
 
-const threadId = ThreadId.makeUnsafe("wsl-selection");
+const threadId = ThreadId.make("wsl-selection");
 afterEach(() => {
   useTerminalStateStore.getState().setTerminalWslDistribution(threadId, null);
   forgetTerminalLaunch(threadId, "manual");

@@ -14,7 +14,7 @@ vi.mock("../../stores/main", () => ({
 }));
 
 const original = useInyosiraStore.getState();
-const cursor = { updatedAt: "2026-11-03T12:00:00.000Z", threadId: ThreadId.makeUnsafe("cursor") };
+const cursor = { updatedAt: "2026-11-03T12:00:00.000Z", threadId: ThreadId.make("cursor") };
 
 function CatalogHarness() {
   const { pages, loadMore } = useInyosiraCatalog(true);

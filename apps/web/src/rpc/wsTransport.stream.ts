@@ -1,5 +1,5 @@
 import { Cause, Effect, Exit, ManagedRuntime, Stream } from "effect";
-import type { RpcClient } from "effect/unstable/rpc";
+import type { RpcClient } from "effect/rpc";
 
 import type { WsRpcProtocolClient } from "./protocol";
 import { markWsInboundActivity } from "./wsActivity";

@@ -32,8 +32,12 @@ export interface EditableKeybindingsSnapshot {
 const absentRevision = "absent";
 const KeybindingsConfigPrettyJson = Schema.fromJsonString(KeybindingsConfig).pipe(
   Schema.encode({
-    decode: SchemaGetter.parseJson<string>().compose(SchemaGetter.stringifyJson({ space: 2 })),
-    encode: SchemaGetter.parseJson<string>().compose(SchemaGetter.stringifyJson({ space: 2 })),
+    decode: SchemaGetter.parseJson<string>().pipe(
+      SchemaGetter.compose(SchemaGetter.stringifyJson({ space: 2 })),
+    ),
+    encode: SchemaGetter.parseJson<string>().pipe(
+      SchemaGetter.compose(SchemaGetter.stringifyJson({ space: 2 })),
+    ),
   }),
 );
 

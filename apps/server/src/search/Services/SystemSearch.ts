@@ -2,7 +2,7 @@
  * Mod+F workspace-wide search (`search.query`, system-wide search plan §4). UI-only: results are
  * never handed to thread tools, MCP bridges, provider adapters or automations.
  */
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Stream } from "effect";
 
 import type {
@@ -18,6 +18,6 @@ export interface SystemSearchShape {
   ) => Stream.Stream<SystemSearchTierUpdate, SystemSearchError>;
 }
 
-export class SystemSearch extends ServiceMap.Service<SystemSearch, SystemSearchShape>()(
+export class SystemSearch extends Context.Service<SystemSearch, SystemSearchShape>()(
   "bigbud/search/Services/SystemSearch",
 ) {}

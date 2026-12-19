@@ -5,7 +5,7 @@ import type {
 } from "@bigbud/contracts/orchestration/orchestration.catalog.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { ProjectionCatalogQuery } from "../Services/ProjectionCatalogQuery.ts";
@@ -16,7 +16,7 @@ const layer = it.layer(
   ProjectionCatalogQueryLive.pipe(Layer.provideMerge(SqlitePersistenceMemory)),
 );
 
-const projectId = ProjectId.makeUnsafe("sorted-project");
+const projectId = ProjectId.make("sorted-project");
 const THREAD_COUNT = 11;
 
 /** The web sidebar's order (`sortThreadsForSidebar`): sort key descending, then id descending. */
@@ -127,7 +127,7 @@ layer("ProjectionCatalogQuery display-ordered thread pages", (it) => {
       });
       assert.deepEqual(restarted.threads, fresh.threads);
 
-      const priority = ThreadId.makeUnsafe("sorted-00");
+      const priority = ThreadId.make("sorted-00");
       const withPriority = yield* query.getProjectThreadSummaries({
         projectId,
         limit: 4,

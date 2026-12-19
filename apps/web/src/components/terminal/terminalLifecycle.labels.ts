@@ -19,7 +19,7 @@ export function resolveTerminalNoticeNames(
   terminalId: string | undefined,
 ): TerminalNoticeNames {
   if (!threadId) return { label: "Terminal", thread: UNKNOWN_THREAD_TITLE };
-  const id = ThreadId.makeUnsafe(threadId);
+  const id = ThreadId.make(threadId);
   const title = useStore.getState().sidebarThreadsById[id]?.title?.trim();
   return {
     label: terminalId

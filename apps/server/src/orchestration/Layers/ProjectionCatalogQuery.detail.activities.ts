@@ -3,8 +3,8 @@ import { HTML_RENDER_ACTIVITY_KIND } from "@bigbud/contracts/orchestration/htmlR
 import { UserInputQuestion } from "@bigbud/contracts/orchestration/providerRuntime.payloads.ts";
 import type { OrchestrationThreadActivity } from "@bigbud/contracts/orchestration/orchestration.thread.ts";
 import { Effect, Schema } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import type * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 import { ThreadDetailActivityDbRow } from "./ProjectionCatalogQuery.schemas.ts";
 import {
   activityTruncationFields,
@@ -110,7 +110,7 @@ export function makeThreadDetailActivityReaders(sql: SqlClient.SqlClient) {
     const rows = yield* readHistoryRows(input);
     return rows.flatMap((row): OrchestrationThreadActivity[] => [
       {
-        id: EventId.makeUnsafe(`history-user-input:${row.requestId}`),
+        id: EventId.make(`history-user-input:${row.requestId}`),
         tone: "info",
         kind: "user-input.requested",
         summary: "User input requested",

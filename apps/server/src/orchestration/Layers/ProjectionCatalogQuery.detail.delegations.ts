@@ -1,8 +1,8 @@
 import { IsoDateTime, ProjectId, ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { Schema } from "effect";
 import { TurnTerminalOutcome } from "@bigbud/contracts/orchestration/orchestration.turnSettled.ts";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import type * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 
 const Request = Schema.Struct({ threadId: Schema.String, limit: Schema.Number });
 const Row = Schema.Struct({

@@ -78,9 +78,9 @@ describe("SchedulerReactor", () => {
 
     await runtime.runPromise(
       repository.create({
-        automationId: AutomationId.makeUnsafe("auto-reactor-1"),
-        projectId: ProjectId.makeUnsafe("project-reactor-1"),
-        targetThreadId: ThreadId.makeUnsafe("thread-reactor-1"),
+        automationId: AutomationId.make("auto-reactor-1"),
+        projectId: ProjectId.make("project-reactor-1"),
+        targetThreadId: ThreadId.make("thread-reactor-1"),
         title: "Reactor test",
         prompt: "Run from reactor",
         scheduleKind: "custom",
@@ -108,7 +108,7 @@ describe("SchedulerReactor", () => {
 
     const runs = await runtime.runPromise(
       repository.listRuns({
-        automationId: AutomationId.makeUnsafe("auto-reactor-1"),
+        automationId: AutomationId.make("auto-reactor-1"),
         limit: 10,
       }),
     );
@@ -156,13 +156,13 @@ describe("SchedulerReactor", () => {
     runtime = ManagedRuntime.make(testLayer);
     const repository = await runtime.runPromise(Effect.service(AutomationScheduleRepository));
     const reactor = await runtime.runPromise(Effect.service(SchedulerReactor));
-    const automationId = AutomationId.makeUnsafe("auto-dispatch-rollback");
+    const automationId = AutomationId.make("auto-dispatch-rollback");
 
     await runtime.runPromise(
       repository.create({
         automationId,
-        projectId: ProjectId.makeUnsafe("project-dispatch-rollback"),
-        targetThreadId: ThreadId.makeUnsafe("thread-dispatch-rollback"),
+        projectId: ProjectId.make("project-dispatch-rollback"),
+        targetThreadId: ThreadId.make("thread-dispatch-rollback"),
         title: "Rollback",
         prompt: "Should retry",
         scheduleKind: "custom",

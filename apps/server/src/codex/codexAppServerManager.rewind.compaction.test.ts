@@ -158,6 +158,6 @@ describe("exact native boundaries with durable manual compaction proofs", () => 
         test.ops,
       ),
     ).rejects.toThrow("boundary");
-    expect(TurnId.makeUnsafe("t1")).toBe(test.input.retainedTurnId);
+    expect(TurnId.make("t1")).toBe(test.input.retainedTurnId);
   });
 });

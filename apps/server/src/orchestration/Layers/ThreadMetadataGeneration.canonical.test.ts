@@ -1,7 +1,7 @@
 import { CommandId } from "@bigbud/contracts/core/baseSchemas.ts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { describe, expect, it, vi } from "vitest";
 
 import { ServerSettingsService } from "../../ws/serverSettings.ts";
@@ -64,7 +64,7 @@ describe("metadata canonical host operations", () => {
         await runtime.runPromise(
           f.engine.dispatch({
             type: "thread.meta.update",
-            commandId: CommandId.makeUnsafe("explicit-same-title"),
+            commandId: CommandId.make("explicit-same-title"),
             threadId,
             title: f.originalThread.title,
           }),

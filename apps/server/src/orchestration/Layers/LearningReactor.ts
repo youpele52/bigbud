@@ -173,10 +173,10 @@ const makeLearningReactor = Effect.gen(function* () {
           }
           yield* orchestrationEngine.dispatch({
             type: "thread.activity.append",
-            commandId: CommandId.makeUnsafe(`learning-skill-resolution:${proposalId}`),
+            commandId: CommandId.make(`learning-skill-resolution:${proposalId}`),
             threadId: event.payload.threadId,
             activity: {
-              id: EventId.makeUnsafe(crypto.randomUUID()),
+              id: EventId.make(crypto.randomUUID()),
               tone: "approval",
               kind: "approval.resolved",
               summary: "Skill improvement approval resolved",

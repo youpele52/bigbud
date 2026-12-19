@@ -13,8 +13,8 @@
  * @module DatabaseCompaction.steadyState
  */
 import { Cause, Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
-import type { Connection } from "effect/unstable/sql/SqlConnection";
+import type * as SqlClient from "effect/sql/SqlClient";
+import type { Connection } from "effect/sql/SqlConnection";
 
 import type {
   DatabaseSteadyStateStepInput,

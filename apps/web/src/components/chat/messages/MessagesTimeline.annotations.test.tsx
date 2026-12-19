@@ -91,7 +91,7 @@ describe("MessagesTimeline annotations", () => {
             kind: "message",
             createdAt: "2026-03-17T19:12:28.000Z",
             message: {
-              id: MessageId.makeUnsafe("message-annotation-1"),
+              id: MessageId.make("message-annotation-1"),
               role: "user",
               text: `Please inspect\n\n${annotation}\n\n---\n\n${annotation}`,
               createdAt: "2026-03-17T19:12:28.000Z",
@@ -164,7 +164,7 @@ describe("MessagesTimeline annotations", () => {
             kind: "message",
             createdAt: "2026-03-17T19:12:28.000Z",
             message: {
-              id: MessageId.makeUnsafe("message-code-annotation-1"),
+              id: MessageId.make("message-code-annotation-1"),
               role: "user",
               text: `Please inspect\n\n${annotation}`,
               createdAt: "2026-03-17T19:12:28.000Z",

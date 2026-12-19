@@ -51,9 +51,7 @@ it("forwards bounded arguments through Codex/Copilot and the canonical OpenCodeV
     getSystemResources,
     configureSystemResourceRules,
   } as unknown as ThreadOrchestrationToolDispatcherShape);
-  const codex = createCodexThreadOrchestrationDynamicToolHandler(
-    ThreadId.makeUnsafe("resource-parity"),
-  );
+  const codex = createCodexThreadOrchestrationDynamicToolHandler(ThreadId.make("resource-parity"));
   await codex({
     namespace: "bigbud_orchestration",
     tool: "get_system_resources",

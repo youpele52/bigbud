@@ -31,9 +31,9 @@ describe("offline draft workspace identity", () => {
         h.runtime.runPromise(
           h.engine.dispatch({
             type: "thread.create",
-            commandId: CommandId.makeUnsafe("stale-alias-create"),
-            threadId: ThreadId.makeUnsafe("offline-alias"),
-            projectId: ProjectId.makeUnsafe("project"),
+            commandId: CommandId.make("stale-alias-create"),
+            threadId: ThreadId.make("offline-alias"),
+            projectId: ProjectId.make("project"),
             title: "Offline",
             modelSelection: { provider: "codex", model: "test" },
             runtimeMode: "full-access",

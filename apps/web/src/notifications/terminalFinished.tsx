@@ -42,7 +42,7 @@ export function TerminalFinishedNotifications() {
       if (notified.has(key)) return;
       notified.add(key);
       if (notified.size > 256) notified.delete(notified.values().next().value!);
-      const threadId = ThreadId.makeUnsafe(item.threadId);
+      const threadId = ThreadId.make(item.threadId);
       const threadTitle = useStore.getState().sidebarThreadsById[item.threadId]?.title;
       const terminalState = useTerminalStateStore.getState();
       const paneLabel =
@@ -60,7 +60,7 @@ export function TerminalFinishedNotifications() {
           type: copy.type,
           title: copy.title,
           description: copy.body,
-          data: { threadId: ThreadId.makeUnsafe(item.threadId), hideOnActiveThread: false },
+          data: { threadId: ThreadId.make(item.threadId), hideOnActiveThread: false },
           actionProps: {
             children: "View",
             onClick: () => {

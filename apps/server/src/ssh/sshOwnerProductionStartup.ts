@@ -2,7 +2,7 @@ import { stat } from "node:fs/promises";
 
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import {
   commitLegacyRetirement,

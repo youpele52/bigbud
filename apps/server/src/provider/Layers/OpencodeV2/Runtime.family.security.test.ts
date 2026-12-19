@@ -17,7 +17,7 @@ it.each(["windows", "ENOSPC"])(
     await withV2RuntimeFixture(async ({ runtime, http, directory, expectRetainedClose }) => {
       const root = await realpath(runtime.options.config.profileRoot);
       Object.assign(runtime.options, { nativeSubagents: { stateDirectory: root } });
-      const threadId = ThreadId.makeUnsafe(`empty-family-${failure}`);
+      const threadId = ThreadId.make(`empty-family-${failure}`);
       await runtime.start({
         threadId,
         cwd: directory,
@@ -210,7 +210,7 @@ it("actual startup failure after guard attachment cancels the registered root be
       },
     });
     const start = runtime.start({
-      threadId: ThreadId.makeUnsafe("failed-start-guard"),
+      threadId: ThreadId.make("failed-start-guard"),
       cwd: directory,
       runtimeMode: "full-access",
       modelSelection: {

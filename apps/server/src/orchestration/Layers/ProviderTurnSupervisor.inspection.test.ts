@@ -25,7 +25,7 @@ function harness(fault?: "items" | "epoch" | "ownership" | "native" | "absent") 
   } as OrchestrationThread;
   let journal: InspectionTerminal | undefined;
   const terminal: ProviderRuntimeEvent = {
-    eventId: EventId.makeUnsafe("inspected-terminal"),
+    eventId: EventId.make("inspected-terminal"),
     type: "turn.completed",
     threadId,
     turnId,

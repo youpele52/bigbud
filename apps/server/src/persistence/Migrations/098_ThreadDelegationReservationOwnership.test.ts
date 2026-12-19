@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { runMigrations } from "../Migrations.ts";
 import * as NodeSqliteClient from "../NodeSqliteClient.ts";
@@ -14,7 +14,7 @@ layer("098_ThreadDelegationReservationOwnership", (it) => {
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* runMigrations({ toMigrationInclusive: 97 });
-      yield* insertProjectionThreadParent({ sql, threadId: ThreadId.makeUnsafe("caller") });
+      yield* insertProjectionThreadParent({ sql, threadId: ThreadId.make("caller") });
       yield* runMigrations();
       yield* sql`
         INSERT INTO thread_delegations (
@@ -30,7 +30,7 @@ layer("098_ThreadDelegationReservationOwnership", (it) => {
         { delegation_id: "pending" },
       ]);
 
-      yield* insertProjectionThreadParent({ sql, threadId: ThreadId.makeUnsafe("child") });
+      yield* insertProjectionThreadParent({ sql, threadId: ThreadId.make("child") });
       yield* sql`DELETE FROM projection_threads WHERE thread_id = 'child'`;
       assert.deepEqual(yield* sql`SELECT delegation_id FROM thread_delegations`, []);
       assert.deepEqual(yield* sql`PRAGMA foreign_key_check`, []);

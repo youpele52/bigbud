@@ -10,9 +10,9 @@ import {
 } from "./ThreadWatch.logic.ts";
 import { resolveThreadWorkflowStatus } from "./ThreadWorkflowStatus.logic.ts";
 
-const WATCHER_THREAD_ID = ThreadId.makeUnsafe("watcher-thread");
-const WATCHED_THREAD_ID = ThreadId.makeUnsafe("watched-thread");
-const MESSAGE_ID = MessageId.makeUnsafe("message-1");
+const WATCHER_THREAD_ID = ThreadId.make("watcher-thread");
+const WATCHED_THREAD_ID = ThreadId.make("watched-thread");
+const MESSAGE_ID = MessageId.make("message-1");
 
 function makeThread(overrides: Partial<OrchestrationThread> = {}): OrchestrationThread {
   return {
@@ -86,7 +86,7 @@ describe("ThreadWatch.logic", () => {
         name: "B",
         mimeType: "application/x-bigbud-thread-reference" as const,
         sizeBytes: 0 as const,
-        threadId: ThreadId.makeUnsafe("other-thread"),
+        threadId: ThreadId.make("other-thread"),
         title: "B",
         watchForCompletion: false,
       },
@@ -128,7 +128,7 @@ describe("ThreadWatch.logic", () => {
       {
         watcherThreadId: WATCHER_THREAD_ID,
         sourceMessageId: MESSAGE_ID,
-        watchedThreadId: ThreadId.makeUnsafe("watched-thread-2"),
+        watchedThreadId: ThreadId.make("watched-thread-2"),
       },
     ]);
 

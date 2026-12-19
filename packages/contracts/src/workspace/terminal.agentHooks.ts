@@ -21,7 +21,7 @@ export const TerminalAgentHookInstallStatus = Schema.Struct({
 });
 export type TerminalAgentHookInstallStatus = typeof TerminalAgentHookInstallStatus.Type;
 
-export class TerminalAgentHookInstallError extends Schema.TaggedErrorClass<TerminalAgentHookInstallError>()(
+export class TerminalAgentHookInstallError extends Schema.TaggedError<TerminalAgentHookInstallError>()(
   "TerminalAgentHookInstallError",
   { message: Schema.String },
 ) {}

@@ -7,7 +7,7 @@ const REMOTE = "ssh:host=box&transport=agent";
 const ALL_TIERS = ["currentProject", "otherProjectFiles", "remoteOutsideProjects"] as const;
 
 function project(id: string, root: string, executionTargetId = "local"): SearchProjectRoot {
-  return { projectId: ProjectId.makeUnsafe(id), title: `Project ${id}`, executionTargetId, root };
+  return { projectId: ProjectId.make(id), title: `Project ${id}`, executionTargetId, root };
 }
 
 const projects = [
@@ -21,7 +21,7 @@ describe("planSearchRoots", () => {
   it("puts the current project in T2 and every other project in T4, local first", () => {
     const plan = planSearchRoots({
       tiers: ALL_TIERS,
-      currentProjectId: ProjectId.makeUnsafe("current"),
+      currentProjectId: ProjectId.make("current"),
       currentWorktree: null,
       projects,
       worktrees: [],
@@ -41,10 +41,10 @@ describe("planSearchRoots", () => {
   it("uses the current thread's worktree for T2 and keeps the project folder in neither tier", () => {
     const plan = planSearchRoots({
       tiers: ALL_TIERS,
-      currentProjectId: ProjectId.makeUnsafe("current"),
+      currentProjectId: ProjectId.make("current"),
       currentWorktree: {
-        threadId: ThreadId.makeUnsafe("t1"),
-        projectId: ProjectId.makeUnsafe("current"),
+        threadId: ThreadId.make("t1"),
+        projectId: ProjectId.make("current"),
         executionTargetId: "local",
         root: "/worktrees/t1",
       },
@@ -66,8 +66,8 @@ describe("planSearchRoots", () => {
       projects,
       worktrees: [
         {
-          threadId: ThreadId.makeUnsafe("t2"),
-          projectId: ProjectId.makeUnsafe("remote-a"),
+          threadId: ThreadId.make("t2"),
+          projectId: ProjectId.make("remote-a"),
           executionTargetId: REMOTE,
           root: "/home/me/.bigbud/worktrees/t2",
         },
@@ -80,8 +80,8 @@ describe("planSearchRoots", () => {
 
   it("puts only remote registered folders outside every project in T6", () => {
     const worktree = (id: string, root: string, target = REMOTE) => ({
-      threadId: ThreadId.makeUnsafe(id),
-      projectId: ProjectId.makeUnsafe("remote-a"),
+      threadId: ThreadId.make(id),
+      projectId: ProjectId.make("remote-a"),
       executionTargetId: target,
       root,
     });
@@ -111,7 +111,7 @@ describe("planSearchRoots", () => {
   it("excludes the built-in Chats project and honours the requested tiers", () => {
     const plan = planSearchRoots({
       tiers: ["otherProjectFiles"],
-      currentProjectId: ProjectId.makeUnsafe("current"),
+      currentProjectId: ProjectId.make("current"),
       currentWorktree: null,
       projects: [...projects, project("__chats__", "/home/me")],
       worktrees: [],

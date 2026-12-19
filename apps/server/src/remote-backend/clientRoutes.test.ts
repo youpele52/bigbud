@@ -4,7 +4,7 @@ import {
   RemoteBackendClientHandshake,
 } from "@bigbud/contracts/server/remoteBackendClientHandshake.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { HttpRouter, HttpServerResponse } from "effect/unstable/http";
+import { HttpRouter, HttpServerResponse } from "effect/http";
 import { describe, expect, it } from "vitest";
 
 import { ServerConfig } from "../startup/config.ts";

@@ -12,10 +12,10 @@ import type { ThreadCoordinationDeps } from "./ThreadCoordinationConfirmation.ts
 import type { OrchestrationEngineShape } from "../orchestration/Services/OrchestrationEngine.ts";
 import type { ThreadDelegationRepositoryShape } from "../persistence/Services/ThreadDelegations.ts";
 
-const callerId = ThreadId.makeUnsafe("caller");
-const targetId = ThreadId.makeUnsafe("target");
-const projectId = ProjectId.makeUnsafe("project");
-const otherProject = ProjectId.makeUnsafe("other");
+const callerId = ThreadId.make("caller");
+const targetId = ThreadId.make("target");
+const projectId = ProjectId.make("project");
+const otherProject = ProjectId.make("other");
 const projects = [
   { id: projectId, title: "Project", deletedAt: null },
   { id: otherProject, title: "Other", workspaceExecutionTargetId: "ssh:box", deletedAt: null },
@@ -151,7 +151,7 @@ describe("sendThreadMessageViaOrchestration", () => {
     await expect(send(system({ targetOverrides: { deletedAt: "now" } }))).rejects.toThrow(
       "was not found",
     );
-    await expect(send(system(), { threadId: ThreadId.makeUnsafe("missing") })).rejects.toThrow(
+    await expect(send(system(), { threadId: ThreadId.make("missing") })).rejects.toThrow(
       "was not found",
     );
   });

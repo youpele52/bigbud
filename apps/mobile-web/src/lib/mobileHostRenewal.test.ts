@@ -86,13 +86,13 @@ const identity = (entry: MobileHostEntry, threadId = "renewal-thread") =>
   });
 function seed(thread = "renewal-thread") {
   const draft = createMobileComposerDraft({
-    threadId: ThreadId.makeUnsafe(thread),
+    threadId: ThreadId.make(thread),
     prompt: "Keep uncertain draft",
   });
   const submitted = {
     command: {
       type: "thread.turn.interrupt" as const,
-      commandId: CommandId.makeUnsafe("original-command"),
+      commandId: CommandId.make("original-command"),
       threadId: draft.threadId,
       createdAt: draft.updatedAt,
     },
@@ -238,7 +238,7 @@ it("explicit Forget follows completed same-pin receipts and leaves unrelated dra
   writeMobileComposerDraft(
     identity(foreign),
     createMobileComposerDraft({
-      threadId: ThreadId.makeUnsafe("renewal-thread"),
+      threadId: ThreadId.make("renewal-thread"),
       prompt: "Unrelated",
     }),
   );

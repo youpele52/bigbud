@@ -7,7 +7,7 @@ import * as Option from "effect/Option";
 import { ServerSettingsService } from "../../ws/serverSettings";
 import { localShellDefaultsEnabled } from "../../constants/terminalShells";
 import * as Layer from "effect/Layer";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { isLocalExecutionTarget } from "../../executionTargets.ts";
 import { ServerConfig } from "../../startup/config";

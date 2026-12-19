@@ -72,7 +72,7 @@ export function makePiAdapterMethods(deps: PiAdapterMethodDependencies) {
 
     if (session.pendingUserInputs.size > 0)
       return yield* holdUndispatchedInteraction(PROVIDER, session.sessionEpoch);
-    const turnId = TurnId.makeUnsafe(`pi-turn-${randomUUID()}`);
+    const turnId = TurnId.make(`pi-turn-${randomUUID()}`);
     session.lastPlanFingerprint = undefined;
     const queuedWhileRunning = session.activeTurnId !== undefined;
     if (queuedWhileRunning) {

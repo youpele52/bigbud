@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { runMigrations } from "../Migrations.ts";
 import * as NodeSqliteClient from "../NodeSqliteClient.ts";
@@ -16,10 +16,10 @@ layer("099_ParentDeletionUpdateGuard", (it) => {
       yield* runMigrations();
       yield* insertProjectionThreadParent({
         sql,
-        threadId: ThreadId.makeUnsafe("deleting-parent"),
+        threadId: ThreadId.make("deleting-parent"),
       });
-      yield* insertProjectionThreadParent({ sql, threadId: ThreadId.makeUnsafe("existing-child") });
-      yield* insertProjectionThreadParent({ sql, threadId: ThreadId.makeUnsafe("new-child") });
+      yield* insertProjectionThreadParent({ sql, threadId: ThreadId.make("existing-child") });
+      yield* insertProjectionThreadParent({ sql, threadId: ThreadId.make("new-child") });
       yield* sql`
         UPDATE projection_threads
         SET parent_thread_id = 'deleting-parent', parent_thread_title = 'Parent'

@@ -305,14 +305,14 @@ export async function withV2NativeGuardProduction(
         },
       },
     });
-    const threadId = ThreadId.makeUnsafe("native-guard-production-fixture");
+    const threadId = ThreadId.make("native-guard-production-fixture");
     try {
       await runtime.start({ threadId, cwd: directory, runtimeMode, modelSelection });
       const owner = runtime.get(threadId);
       const send = async (id: string) => {
         await runtime.send({
           threadId,
-          requestMessageId: MessageId.makeUnsafe(id),
+          requestMessageId: MessageId.make(id),
           modelSelection,
           input: `offline input ${id}`,
         });

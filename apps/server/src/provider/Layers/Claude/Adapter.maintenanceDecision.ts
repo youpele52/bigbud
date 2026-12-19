@@ -79,7 +79,7 @@ export function makeClaudeMaintenanceDecision(input: {
       });
     }
     const startInput: ProviderSessionStartInput = {
-      threadId: ThreadId.makeUnsafe(`maintenance-decision-${crypto.randomUUID()}`),
+      threadId: ThreadId.make(`maintenance-decision-${crypto.randomUUID()}`),
       provider: "claudeAgent",
       modelSelection: request.modelSelection,
       runtimeMode: "approval-required",

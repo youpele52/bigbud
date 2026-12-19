@@ -20,6 +20,7 @@ import { resolveDefaultChatCwd } from "../../ws/serverSettings.ts";
 import { mapProviderSessionStatusToOrchestrationStatus } from "./ProviderCommandReactorHelpers.ts";
 import { startProviderSession } from "./ProviderCommandReactorSessionOps.start.ts";
 import { assertActiveV2SessionLocation } from "./ProviderCommandReactorSessionOps.activeLocation.ts";
+import { canonicalLocalSessionCwd } from "./ProviderCommandReactorSessionOps.canonicalCwd.ts";
 import {
   ongoingProviderWorkError,
   capturedModelSelectionError,
@@ -93,7 +94,7 @@ export const ensureSessionForThread = (services: SessionOpServices) =>
     const serverSettings = yield* services.serverSettingsService.getSettings.pipe(
       Effect.catch(() => Effect.succeed(DEFAULT_SERVER_SETTINGS)),
     );
-    const effectiveCwd =
+    const requestedCwd =
       options?.workspaceCwd ??
       resolveThreadWorkspaceCwd({
         thread,
@@ -102,7 +103,7 @@ export const ensureSessionForThread = (services: SessionOpServices) =>
       }) ??
       (preferredProvider === "opencodeV2" ? undefined : resolveDefaultChatCwd(serverSettings));
     if (
-      !effectiveCwd ||
+      !requestedCwd ||
       (preferredProvider === "opencodeV2" &&
         !readModel.projects.some(
           (project) => project.id === thread.projectId && !project.deletedAt,
@@ -158,6 +159,14 @@ export const ensureSessionForThread = (services: SessionOpServices) =>
       });
 
     const activeSession = yield* resolveActiveSession(threadId);
+    // An explicit dispatch workspace is already canonical; thread defaults may be aliases.
+    const effectiveCwd =
+      options?.workspaceCwd !== undefined
+        ? requestedCwd
+        : yield* canonicalLocalSessionCwd(
+            requestedCwd,
+            resolveProviderSessionExecutionTargets(thread),
+          );
     yield* assertActiveV2SessionLocation(activeSession, effectiveCwd, {
       ...resolveProviderSessionExecutionTargets(thread),
       stateDir: services.serverConfig.stateDir,

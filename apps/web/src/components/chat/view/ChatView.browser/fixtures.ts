@@ -351,7 +351,7 @@ export function createThreadCreatedEvent(
 ): Extract<OrchestrationEvent, { type: "thread.created" }> {
   return {
     sequence,
-    eventId: EventId.makeUnsafe(`event-thread-created-${sequence}`),
+    eventId: EventId.make(`event-thread-created-${sequence}`),
     aggregateKind: "thread",
     aggregateId: threadId,
     occurredAt: NOW_ISO,

@@ -5,7 +5,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ThreadId, type OrchestrationThread } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { cleanupDeletedThreadTerminalHistory } from "../../orchestration/Layers/ProviderCommandReactorHandlers.delete.cleanup.ts";
 import { terminalManagerRetainedHistory } from "./TerminalHistoryRetention.ts";
@@ -37,7 +37,7 @@ const layer = it.layer(
   { excludeTestServices: true },
 );
 const now = "2026-11-22T00:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("thread-44444444-4444-4444-8444-444444444444");
+const threadId = ThreadId.make("thread-44444444-4444-4444-8444-444444444444");
 const thread = { id: threadId, projectId: "project", deletedAt: null } as OrchestrationThread;
 
 const setup = Effect.fn("test.setupThreadDeletionLogs")(function* (

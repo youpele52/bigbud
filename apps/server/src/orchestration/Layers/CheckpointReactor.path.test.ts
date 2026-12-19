@@ -23,8 +23,8 @@ describe("CheckpointReactor path checkpoints", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.path-checkpoint.capture",
-        commandId: CommandId.makeUnsafe("path-capture"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("path-capture"),
+        threadId: ThreadId.make("thread-1"),
         path: "target.txt",
         createdAt,
       }),
@@ -42,8 +42,8 @@ describe("CheckpointReactor path checkpoints", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.path-checkpoint.restore",
-        commandId: CommandId.makeUnsafe("path-restore"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("path-restore"),
+        threadId: ThreadId.make("thread-1"),
         path: "target.txt",
         createdAt: new Date().toISOString(),
       }),
@@ -58,7 +58,7 @@ describe("CheckpointReactor path checkpoints", () => {
     expect(Array.from(events)).not.toEqual(
       expect.arrayContaining([expect.objectContaining({ type: "thread.reverted" })]),
     );
-    expect(pathCheckpointRefForThreadPath(ThreadId.makeUnsafe("thread-1"), "target.txt")).toMatch(
+    expect(pathCheckpointRefForThreadPath(ThreadId.make("thread-1"), "target.txt")).toMatch(
       /^refs\/bigbud\/path-checkpoints\//,
     );
   });

@@ -44,10 +44,13 @@ const transportAfterBoundary = Effect.gen(function* () {
 const inCaller = <T>(transport: string, run: () => T) =>
   runV2RequestContext({ transport, permit, intent: "execute" }, run);
 
-it("loses request authority after a worker-style boundary when no caller context is carried", async () => {
+// Effect 4.2 restores a fiber's own AsyncLocalStorage context when another context wakes it
+// (Effect-TS/effect#8629), so even without the explicit carrier each caller keeps its authority.
+// The carrier below stays as defence in depth for bridges outside Effect's resume path.
+it("keeps each caller's request authority across a worker-style boundary", async () => {
   const observe = (transport: string) =>
     inCaller(transport, () => Effect.runPromise(transportAfterBoundary));
-  expect(await Promise.all([observe("first"), observe("second")])).toEqual([undefined, undefined]);
+  expect(await Promise.all([observe("first"), observe("second")])).toEqual(["first", "second"]);
 });
 
 it("re-enters each caller's request authority through the fiber-local caller context", async () => {

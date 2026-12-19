@@ -8,7 +8,7 @@ import { ProviderAdapterValidationError } from "../../Errors.ts";
 import type { DevinSessionContext } from "./Adapter.helpers.ts";
 import { makeSendTurnEffect } from "./Adapter.sendTurn.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-devin-send-turn");
+const THREAD_ID = ThreadId.make("thread-devin-send-turn");
 const NOW = "2026-09-21T00:00:00.000Z";
 
 function makeContext(): DevinSessionContext {
@@ -43,7 +43,7 @@ function sendTurnDeps(ctx: DevinSessionContext, events: ProviderRuntimeEvent[]) 
     nowIso: Effect.succeed(NOW),
     makeEventStamp: () =>
       Effect.succeed({
-        eventId: EventId.makeUnsafe(`evt-${events.length + 1}`),
+        eventId: EventId.make(`evt-${events.length + 1}`),
         createdAt: NOW,
       }),
     offerRuntimeEvent: (event: ProviderRuntimeEvent) =>
@@ -58,7 +58,7 @@ describe("DevinAdapter sendTurn lifecycle", () => {
   it.effect.each([false, true])("refuses before the prompt wire call (late callback: %s)", (late) =>
     Effect.gen(function* () {
       const ctx = makeContext();
-      const requestId = ApprovalRequestId.makeUnsafe("observed-approval");
+      const requestId = ApprovalRequestId.make("observed-approval");
       const open = () =>
         ctx.pendingApprovals.set(requestId, { decision: Deferred.makeUnsafe(), kind: "command" });
       const events: ProviderRuntimeEvent[] = [];

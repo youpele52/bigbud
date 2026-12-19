@@ -103,10 +103,10 @@ export const makeLearningJobProcessor = Effect.gen(function* () {
       if (proposal.status === "pending")
         yield* orchestrationEngine.dispatch({
           type: "thread.activity.append",
-          commandId: CommandId.makeUnsafe(`learning-skill-proposal:${proposalId}`),
+          commandId: CommandId.make(`learning-skill-proposal:${proposalId}`),
           threadId: job.threadId,
           activity: {
-            id: EventId.makeUnsafe(`learning-skill-proposal:${proposalId}`),
+            id: EventId.make(`learning-skill-proposal:${proposalId}`),
             tone: "approval",
             kind: "approval.requested",
             summary: "Skill improvement approval requested",

@@ -4,7 +4,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import type { OrchestrationEngineShape } from "../../orchestration/Services/OrchestrationEngine.ts";
 import { ProjectionProjectRepository } from "../../persistence/Services/ProjectionProjects.ts";
@@ -19,7 +19,7 @@ import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { ThreadRetentionRepositoryLive } from "../../persistence/Layers/ThreadRetentionRepository.ts";
 import { runDirectThreadRetention } from "./ThreadRetention.direct.ts";
 
-const projectId = ProjectId.makeUnsafe("retention-direct-sqlite-project");
+const projectId = ProjectId.make("retention-direct-sqlite-project");
 const oldAt = "2026-08-01T00:00:00.000Z";
 const cutoffAt = "2026-08-10T00:00:00.000Z";
 const now = "2026-08-18T00:00:00.000Z";
@@ -166,7 +166,7 @@ layer("direct retention with SQLite lifecycle triggers", (it) => {
       yield* resetData();
       const repository = yield* ThreadRetentionRepository;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("removed-after-selection");
+      const threadId = ThreadId.make("removed-after-selection");
       yield* seedThread(threadId);
       const run = yield* seedRun({
         runId: "removed-after-selection-run",
@@ -204,7 +204,7 @@ layer("direct retention with SQLite lifecycle triggers", (it) => {
       yield* resetData();
       const repository = yield* ThreadRetentionRepository;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("retention-direct-sqlite-success");
+      const threadId = ThreadId.make("retention-direct-sqlite-success");
       const deletionCommandId = "stable:retention:sqlite:success";
       yield* seedThread(threadId);
       const run = yield* seedRun({
@@ -270,7 +270,7 @@ layer("direct retention with SQLite lifecycle triggers", (it) => {
       yield* resetData();
       const repository = yield* ThreadRetentionRepository;
       const sql = yield* SqlClient.SqlClient;
-      const threadId = ThreadId.makeUnsafe("retention-direct-sqlite-stale");
+      const threadId = ThreadId.make("retention-direct-sqlite-stale");
       const deletionCommandId = "stable:retention:sqlite:stale";
       yield* seedThread(threadId);
       const run = yield* seedRun({

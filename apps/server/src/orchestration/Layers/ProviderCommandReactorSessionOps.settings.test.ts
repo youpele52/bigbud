@@ -145,7 +145,7 @@ describe("captured provider execution settings", () => {
 
   it("resolves legacy defaults once across context-limit recovery", async () => {
     const h = makeSettingsHarness();
-    const requestMessageId = MessageId.makeUnsafe("context-retry-message");
+    const requestMessageId = MessageId.make("context-retry-message");
     h.sendTurn.mockImplementationOnce(() =>
       Effect.sync(() => {
         h.updateThread({
@@ -210,7 +210,7 @@ describe("captured provider execution settings", () => {
   it("reconciles the exact stale running turn and sends only the current request once", async () => {
     const h = makeSettingsHarness();
     await Effect.runPromise(ensureSessionForThread(h.services)(threadId, createdAt));
-    const activeTurnId = TurnId.makeUnsafe("old-turn");
+    const activeTurnId = TurnId.make("old-turn");
     h.updateThread({ session: { ...h.thread.session!, status: "running", activeTurnId } });
     await Effect.runPromise(
       sendTurnForThread(h.services)({ threadId, createdAt, messageText: "only this request" }),
@@ -231,7 +231,7 @@ describe("captured provider execution settings", () => {
     const h = makeSettingsHarness();
     await Effect.runPromise(ensureSessionForThread(h.services)(threadId, createdAt));
     h.updateThread({
-      session: { ...h.thread.session!, status: "running", activeTurnId: TurnId.makeUnsafe("live") },
+      session: { ...h.thread.session!, status: "running", activeTurnId: TurnId.make("live") },
     });
     const live = h.activeSession!;
     for (const patch of [{ sessionEpoch: 0 }, { updatedAt: "2025-01-01T00:00:00.000Z" }]) {
@@ -250,7 +250,7 @@ describe("captured provider execution settings", () => {
     h.setActiveSession({
       ...h.activeSession!,
       status: "running",
-      activeTurnId: TurnId.makeUnsafe("unrelated-turn"),
+      activeTurnId: TurnId.make("unrelated-turn"),
     });
     await expect(Effect.runPromise(sendTurnForThread(h.services)(turnInput))).rejects.toThrow(
       /ongoing/,
@@ -297,7 +297,7 @@ describe("captured provider execution settings", () => {
       h.setActiveSession({
         ...h.activeSession!,
         status: "running",
-        activeTurnId: TurnId.makeUnsafe("unrelated-turn"),
+        activeTurnId: TurnId.make("unrelated-turn"),
       });
       const options =
         setting === "runtime"

@@ -19,13 +19,13 @@ const assignments: OrchestraAssignmentDraft[] = [
 describe("runOrchestra", () => {
   it("starts all assignments immediately in together mode", async () => {
     const createParentThread = vi.fn().mockResolvedValue({
-      threadId: ThreadId.makeUnsafe("parent-thread"),
+      threadId: ThreadId.make("parent-thread"),
       title: "Nocturne",
     });
     const createThread = vi
       .fn()
-      .mockResolvedValueOnce(ThreadId.makeUnsafe("thread-a"))
-      .mockResolvedValueOnce(ThreadId.makeUnsafe("thread-b"));
+      .mockResolvedValueOnce(ThreadId.make("thread-a"))
+      .mockResolvedValueOnce(ThreadId.make("thread-b"));
     const waitForThreadCompletion = vi.fn();
     const createHandoffSeedMessage = vi.fn();
 
@@ -39,11 +39,8 @@ describe("runOrchestra", () => {
       },
     );
 
-    expect(result.parentThreadId).toEqual(ThreadId.makeUnsafe("parent-thread"));
-    expect(result.threadIds).toEqual([
-      ThreadId.makeUnsafe("thread-a"),
-      ThreadId.makeUnsafe("thread-b"),
-    ]);
+    expect(result.parentThreadId).toEqual(ThreadId.make("parent-thread"));
+    expect(result.threadIds).toEqual([ThreadId.make("thread-a"), ThreadId.make("thread-b")]);
     expect(createParentThread).toHaveBeenCalledWith({
       assignments,
       mode: "together",
@@ -54,7 +51,7 @@ describe("runOrchestra", () => {
       assignment: assignments[0],
       index: 0,
       parentThread: {
-        threadId: ThreadId.makeUnsafe("parent-thread"),
+        threadId: ThreadId.make("parent-thread"),
         title: "Nocturne",
       },
     });
@@ -62,7 +59,7 @@ describe("runOrchestra", () => {
       assignment: assignments[1],
       index: 1,
       parentThread: {
-        threadId: ThreadId.makeUnsafe("parent-thread"),
+        threadId: ThreadId.make("parent-thread"),
         title: "Nocturne",
       },
     });
@@ -72,13 +69,13 @@ describe("runOrchestra", () => {
 
   it("waits for each thread and injects handoff seed messages in sequence mode", async () => {
     const createParentThread = vi.fn().mockResolvedValue({
-      threadId: ThreadId.makeUnsafe("parent-thread"),
+      threadId: ThreadId.make("parent-thread"),
       title: "Prelude",
     });
     const createThread = vi
       .fn()
-      .mockResolvedValueOnce(ThreadId.makeUnsafe("thread-a"))
-      .mockResolvedValueOnce(ThreadId.makeUnsafe("thread-b"));
+      .mockResolvedValueOnce(ThreadId.make("thread-a"))
+      .mockResolvedValueOnce(ThreadId.make("thread-b"));
     const waitForThreadCompletion = vi.fn().mockResolvedValue(undefined);
     const createHandoffSeedMessage = vi.fn().mockResolvedValue({
       id: "seed-1",
@@ -101,26 +98,23 @@ describe("runOrchestra", () => {
       },
     );
 
-    expect(result.parentThreadId).toEqual(ThreadId.makeUnsafe("parent-thread"));
-    expect(result.threadIds).toEqual([
-      ThreadId.makeUnsafe("thread-a"),
-      ThreadId.makeUnsafe("thread-b"),
-    ]);
+    expect(result.parentThreadId).toEqual(ThreadId.make("parent-thread"));
+    expect(result.threadIds).toEqual([ThreadId.make("thread-a"), ThreadId.make("thread-b")]);
     expect(createThread).toHaveBeenNthCalledWith(1, {
       assignment: assignments[0],
       index: 0,
       parentThread: {
-        threadId: ThreadId.makeUnsafe("parent-thread"),
+        threadId: ThreadId.make("parent-thread"),
         title: "Prelude",
       },
     });
-    expect(waitForThreadCompletion).toHaveBeenNthCalledWith(1, ThreadId.makeUnsafe("thread-a"));
-    expect(createHandoffSeedMessage).toHaveBeenCalledWith(ThreadId.makeUnsafe("thread-a"));
+    expect(waitForThreadCompletion).toHaveBeenNthCalledWith(1, ThreadId.make("thread-a"));
+    expect(createHandoffSeedMessage).toHaveBeenCalledWith(ThreadId.make("thread-a"));
     expect(createThread).toHaveBeenNthCalledWith(2, {
       assignment: assignments[1],
       index: 1,
       parentThread: {
-        threadId: ThreadId.makeUnsafe("parent-thread"),
+        threadId: ThreadId.make("parent-thread"),
         title: "Prelude",
       },
       seedMessages: [
@@ -136,6 +130,6 @@ describe("runOrchestra", () => {
         },
       ],
     });
-    expect(waitForThreadCompletion).toHaveBeenNthCalledWith(2, ThreadId.makeUnsafe("thread-b"));
+    expect(waitForThreadCompletion).toHaveBeenNthCalledWith(2, ThreadId.make("thread-b"));
   });
 });

@@ -35,7 +35,7 @@ import {
   TerminalWriteInput,
 } from "@bigbud/contracts";
 import { PtyProcess } from "./PTY";
-import { Effect, ServiceMap } from "effect";
+import { Effect, Context } from "effect";
 import type {
   TerminalShellProfileInventory,
   TerminalShellProfilesInput,
@@ -307,6 +307,6 @@ export interface TerminalManagerShape {
 /**
  * TerminalManager - Service tag for terminal session orchestration.
  */
-export class TerminalManager extends ServiceMap.Service<TerminalManager, TerminalManagerShape>()(
+export class TerminalManager extends Context.Service<TerminalManager, TerminalManagerShape>()(
   "t3/terminal/Services/Manager/TerminalManager",
 ) {}

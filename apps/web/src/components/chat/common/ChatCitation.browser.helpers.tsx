@@ -13,7 +13,7 @@ import { PendingQuestionHarness } from "../view/chat-view/PendingUserInputPanel.
 import { ChatCitationProvider } from "./ChatCitationProvider";
 import type { ChatMessage } from "../../../models/types";
 
-export const CITE_THREAD_ID = ThreadId.makeUnsafe("cite-browser-thread");
+export const CITE_THREAD_ID = ThreadId.make("cite-browser-thread");
 export const CITE_MESSAGES = [
   createMessage({
     id: "cite-user",
@@ -130,7 +130,7 @@ export function seedCitation(
     createdAt: "2026-10-29T12:00:00.000Z",
     source: {
       threadId: CITE_THREAD_ID,
-      messageId: MessageId.makeUnsafe(messageId),
+      messageId: MessageId.make(messageId),
       role: "assistant",
     },
     selection: { text, startOffset, endOffset: startOffset + text.length },

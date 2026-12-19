@@ -20,7 +20,7 @@ function root(rootId: string, tier: SearchRootEntry["tier"], target: string, pat
     tier,
     executionTargetId: target,
     root: path,
-    projectId: ProjectId.makeUnsafe(rootId),
+    projectId: ProjectId.make(rootId),
     label: rootId,
   } satisfies SearchRootEntry;
 }

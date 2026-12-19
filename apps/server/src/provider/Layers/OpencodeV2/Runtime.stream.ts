@@ -37,7 +37,7 @@ export async function consumeV2RuntimeEvent(
     session,
     {
       ...runtimeEventBase(session, event.id, event.created),
-      itemId: RuntimeItemId.makeUnsafe(
+      itemId: RuntimeItemId.make(
         event.type === "session.text.delta"
           ? event.data.assistantMessageID
           : `${event.data.assistantMessageID}:reasoning`,

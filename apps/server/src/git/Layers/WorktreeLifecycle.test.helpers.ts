@@ -4,7 +4,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Effect } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { CommandId, ThreadId, ProjectId } from "@bigbud/contracts/core/baseSchemas.ts";
 import {
   createRuntime,
@@ -91,11 +91,11 @@ export async function worktreeFixture() {
     engine,
     worktreesDir: path.join(root, "trees"),
   });
-  const projectId = ProjectId.makeUnsafe("project");
+  const projectId = ProjectId.make("project");
   await runtime.runPromise(
     engine.dispatch({
       type: "project.create",
-      commandId: CommandId.makeUnsafe("project-create"),
+      commandId: CommandId.make("project-create"),
       projectId,
       title: "Project",
       workspaceRoot: repo,
@@ -108,11 +108,11 @@ export async function worktreeFixture() {
     provider: "codex" | "opencodeV2" | "claudeAgent" | "pi" = "codex",
     worktreePath = worktree,
   ) => {
-    const threadId = ThreadId.makeUnsafe(name);
+    const threadId = ThreadId.make(name);
     await runtime.runPromise(
       engine.dispatch({
         type: "thread.create",
-        commandId: CommandId.makeUnsafe(`create-${name}`),
+        commandId: CommandId.make(`create-${name}`),
         projectId,
         threadId,
         title: name,

@@ -49,9 +49,7 @@ describe("delegated model choice after an ambiguous hold failure (review fix #2)
       withDatabase("bigbud-model-choice-hold-failure-", async (dbPath) => {
         const runtime = createRuntime(dbPath);
         const engine = await engineFor(runtime);
-        for (const command of createCommands(ProjectId.makeUnsafe("project-hold-failure"), [
-          childId,
-        ])) {
+        for (const command of createCommands(ProjectId.make("project-hold-failure"), [childId])) {
           await runtime.runPromise(engine.dispatch(command));
         }
         const start = () =>

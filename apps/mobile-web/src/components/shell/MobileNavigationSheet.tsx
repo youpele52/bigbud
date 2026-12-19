@@ -140,10 +140,10 @@ export function MobileNavigationSheet(props: MobileNavigationSheetProps) {
                 />
               ) : projectView ? (
                 <MobileProjectView
-                  projectId={ProjectId.makeUnsafe(projectView.projectId)}
+                  projectId={ProjectId.make(projectView.projectId)}
                   snapshot={snapshot}
                   onSelectThread={selectThread}
-                  onNewThread={() => startNewThread(ProjectId.makeUnsafe(projectView.projectId))}
+                  onNewThread={() => startNewThread(ProjectId.make(projectView.projectId))}
                 />
               ) : (
                 <MobileChatsView

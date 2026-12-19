@@ -8,7 +8,7 @@ import { ChatAttachment, OrchestrationMessageReply } from "@bigbud/contracts";
 import { MessageOriginSegment } from "@bigbud/contracts/orchestration/orchestration.messageOrigin.ts";
 import type { ThreadBranchCopyState } from "@bigbud/contracts/orchestration/orchestration.branchCopy.ts";
 import { Effect, Schema } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { ProjectionThreadMessage } from "../../persistence/Services/ProjectionThreadMessages.ts";
 

@@ -4,6 +4,7 @@ import { ConfigProvider, Effect, FileSystem, Layer, Option } from "effect";
 import { NetService } from "@bigbud/shared/Net";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { resolveServerConfig } from "./cli";
+import { openReadFdScoped } from "./cli-config.bootstrapFd.test.helpers.ts";
 
 it.layer(NodeServices.layer)("desktop bootstrap envelope lifecycle fields", (it) => {
   const resolveWithEnvelope = Effect.fn(function* (extra: Record<string, unknown>) {
@@ -15,7 +16,7 @@ it.layer(NodeServices.layer)("desktop bootstrap envelope lifecycle fields", (it)
     });
     const envelope = { mode: "desktop", port: 4888, t3Home: baseDir, noBrowser: true, ...extra };
     yield* fs.writeFileString(filePath, `${JSON.stringify(envelope)}\n`);
-    const { fd } = yield* fs.open(filePath, { flag: "r" });
+    const fd = yield* openReadFdScoped(filePath);
     return yield* resolveServerConfig(
       {
         mode: Option.none(),

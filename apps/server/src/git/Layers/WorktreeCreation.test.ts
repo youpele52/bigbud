@@ -13,7 +13,7 @@ describe("immediate physical worktree creation", () => {
       await h.runtime.runPromise(
         h.engine.dispatch({
           type: "thread.session.set",
-          commandId: CommandId.makeUnsafe("start"),
+          commandId: CommandId.make("start"),
           threadId,
           createdAt: now,
           session: {

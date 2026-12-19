@@ -1,5 +1,5 @@
 import { Effect, Layer, Option, Stream } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as Schema from "effect/Schema";
 
 import { WS_METHODS } from "@bigbud/contracts/constants/websocket.constant.ts";

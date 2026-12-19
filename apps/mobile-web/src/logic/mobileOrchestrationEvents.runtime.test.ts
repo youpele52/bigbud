@@ -10,8 +10,8 @@ import {
 import { applyMobileSession, applyMobileSettlement } from "./mobileOrchestrationEvents.runtime";
 import { buildThreadMessageLatestTurn } from "./mobileOrchestrationEvents.helpers";
 const now = "2026-11-12T02:00:00.000Z";
-const id = ThreadId.makeUnsafe("thread");
-const turnId = TurnId.makeUnsafe("turn");
+const id = ThreadId.make("thread");
+const turnId = TurnId.make("turn");
 function thread(): OrchestrationThread {
   return makeThread({
     id,
@@ -24,7 +24,7 @@ function thread(): OrchestrationThread {
       requestedAt: now,
       startedAt: now,
       completedAt: null,
-      assistantMessageId: MessageId.makeUnsafe("assistant"),
+      assistantMessageId: MessageId.make("assistant"),
       sourceProposedPlan: { threadId: id, planId: "plan" },
     },
   });
@@ -70,8 +70,8 @@ describe("mobile native turn settlement", () => {
     expect(applyMobileSettlement(next, settle("failed"))).toBe(next);
   });
   it.each([
-    { threadId: ThreadId.makeUnsafe("other") },
-    { turnId: TurnId.makeUnsafe("other") },
+    { threadId: ThreadId.make("other") },
+    { turnId: TurnId.make("other") },
     { sessionEpoch: 0 },
   ])("rejects foreign/stale settlement %j", (overrides) => {
     const before = thread();
@@ -86,7 +86,7 @@ describe("mobile native turn settlement", () => {
         payload: {
           role: "assistant",
           turnId,
-          messageId: MessageId.makeUnsafe("late"),
+          messageId: MessageId.make("late"),
           streaming,
           createdAt: now,
           updatedAt: now,

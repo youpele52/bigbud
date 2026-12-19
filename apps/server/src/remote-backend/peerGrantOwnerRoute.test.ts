@@ -1,7 +1,7 @@
 import { PEER_GRANT_OWNER_PATH } from "@bigbud/contracts/constants/remotePeer.constant.ts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, Layer } from "effect";
-import { HttpRouter } from "effect/unstable/http";
+import { HttpRouter } from "effect/http";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { WORKER_AUTHORITY } from "../peer-orchestration/peerFixtures.test.helpers.ts";

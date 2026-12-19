@@ -58,8 +58,8 @@ describe("ProviderCommandReactor — bundled agents", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-bundled-agent-expand"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-bundled-agent-expand"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("user-message-bundled-agent-expand"),
           role: "user",

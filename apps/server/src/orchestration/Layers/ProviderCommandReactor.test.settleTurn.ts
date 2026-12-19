@@ -21,12 +21,12 @@ export async function settleActiveTurn(
     readonly runtimeMode?: "approval-required" | "full-access";
   } = {},
 ): Promise<void> {
-  const threadId = ThreadId.makeUnsafe("thread-1");
+  const threadId = ThreadId.make("thread-1");
   liveSessionSettlers.get(engine)?.(threadId);
   await Effect.runPromise(
     engine.dispatch({
       type: "thread.session.set",
-      commandId: CommandId.makeUnsafe(commandId),
+      commandId: CommandId.make(commandId),
       threadId,
       session: {
         threadId,

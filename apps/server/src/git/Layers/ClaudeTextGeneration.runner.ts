@@ -1,5 +1,5 @@
 import { Effect, Option, Schema, Stream } from "effect";
-import { ChildProcess, ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 import { TextGenerationError, type ClaudeModelSelection } from "@bigbud/contracts";
 import {
   normalizeClaudeModelOptionsWithCapabilities,
@@ -14,6 +14,7 @@ import type {
   TextGenerationShape,
   MetadataTextGenerationAttempt,
 } from "../Services/TextGeneration.ts";
+import { makeShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
 
 const ClaudeOutputEnvelope = Schema.Struct({ structured_output: Schema.Unknown });
 
@@ -95,7 +96,7 @@ export function makeClaudeJsonRunner(
       const settingsArgument =
         lease?.options.settings ??
         (Object.keys(settings).length ? JSON.stringify(settings) : undefined);
-      const command = ChildProcess.make(
+      const command = makeShellSafeCommand(
         harness?.binaryPath || claudeSettings?.binaryPath || "claude",
         [
           "-p",
@@ -115,7 +116,6 @@ export function makeClaudeJsonRunner(
         ],
         {
           cwd,
-          shell: process.platform === "win32",
           ...(harness?.environment ? { env: { ...process.env, ...harness.environment } } : {}),
           stdin: { stream: Stream.encodeText(Stream.make(prompt)) },
         },

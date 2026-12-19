@@ -7,7 +7,7 @@ import type { ModelSelection, ServerDiscoveryCatalog, ServerSettings } from "@bi
 import { CommandId, DEFAULT_PROVIDER_INTERACTION_MODE, ThreadId } from "@bigbud/contracts";
 import { TextGenerationError } from "@bigbud/contracts";
 import { Effect, Exit, Layer, ManagedRuntime, Scope, Stream } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { afterEach, vi } from "vitest";
 
 import type { DeepPartial } from "@bigbud/shared/Struct";
@@ -333,7 +333,7 @@ export async function createHarness(input?: {
   await Effect.runPromise(
     engine.dispatch({
       type: "project.create",
-      commandId: CommandId.makeUnsafe("cmd-project-create"),
+      commandId: CommandId.make("cmd-project-create"),
       projectId: asProjectId("project-1"),
       title: "Provider Project",
       workspaceRoot: input?.workspaceRoot ?? baseDir,
@@ -344,8 +344,8 @@ export async function createHarness(input?: {
   await Effect.runPromise(
     engine.dispatch({
       type: "thread.create",
-      commandId: CommandId.makeUnsafe("cmd-thread-create"),
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      commandId: CommandId.make("cmd-thread-create"),
+      threadId: ThreadId.make("thread-1"),
       projectId: asProjectId("project-1"),
       title: "New thread",
       modelSelection,

@@ -18,7 +18,7 @@ import { asProjectId, createOrchestrationSystem, now } from "./OrchestrationEngi
 import { waitForProjectThreadsToSettle } from "./ProviderCommandReactorHandlers.project-delete.settle.ts";
 
 const projectId = asProjectId("project-d4-settle");
-const threadId = ThreadId.makeUnsafe("thread-d4-settle");
+const threadId = ThreadId.make("thread-d4-settle");
 const modelSelection = { provider: "codex", model: "gpt-5-codex" } as const;
 const NO_TIMER = Duration.seconds(60);
 const WAIT_TIMEOUT = Duration.seconds(3);
@@ -37,7 +37,7 @@ async function deletingProject(): Promise<System> {
   await system.run(
     system.engine.dispatch({
       type: "project.create",
-      commandId: CommandId.makeUnsafe("d4-project-create"),
+      commandId: CommandId.make("d4-project-create"),
       projectId,
       title: "D-4",
       workspaceRoot: "/tmp/project-d4-settle",
@@ -48,7 +48,7 @@ async function deletingProject(): Promise<System> {
   await system.run(
     system.engine.dispatch({
       type: "thread.create",
-      commandId: CommandId.makeUnsafe("d4-thread-create"),
+      commandId: CommandId.make("d4-thread-create"),
       threadId,
       projectId,
       title: "Cascaded",
@@ -63,7 +63,7 @@ async function deletingProject(): Promise<System> {
   await system.run(
     system.engine.dispatch({
       type: "thread.delete",
-      commandId: CommandId.makeUnsafe("d4-thread-delete"),
+      commandId: CommandId.make("d4-thread-delete"),
       threadId,
     }),
   );
@@ -84,7 +84,7 @@ function resolverCommittingInWindow(target: System) {
           yield* target.engine
             .dispatch({
               type: "thread.delete.finalize",
-              commandId: CommandId.makeUnsafe("d4-thread-finalize"),
+              commandId: CommandId.make("d4-thread-finalize"),
               threadId,
               createdAt: now(),
             })

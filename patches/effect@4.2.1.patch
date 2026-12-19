@@ -1,0 +1,211 @@
+diff --git a/dist/rpc/RpcClient.js b/dist/rpc/RpcClient.js
+index 2fdde7e..a659d15 100644
+--- a/dist/rpc/RpcClient.js
++++ b/dist/rpc/RpcClient.js
+@@ -65,6 +65,10 @@ export const makeNoSerialization = /*#__PURE__*/Effect.fnUntraced(function* (gro
+   const clearEntries = Effect.fnUntraced(function* (exit) {
+     // Resuming callers can synchronously start new requests.
+     const pending = Array.from(entries.values());
++    // bigbud: the server must also stop the detached requests. An Effect caller resumed with an
++    // interrupt sends its own Interrupt from `onInterrupt`; streams and defect exits do not.
++    const callersSendInterrupt = exit._tag === "Failure" && Cause.hasInterrupts(exit.cause);
++    const detached = Array.from(entries).filter(([, entry]) => entry._tag === "Queue" || !callersSendInterrupt);
+     entries.clear();
+     // Once detached, every entry must complete even if delivery is interrupted.
+     for (const entry of pending) {
+@@ -74,6 +78,11 @@ export const makeNoSerialization = /*#__PURE__*/Effect.fnUntraced(function* (gro
+         entry.resume(exit);
+       }
+     }
++    // bigbud: callers resume first; each Interrupt is bounded by sendInterrupt's 1s timeout.
++    yield* Effect.forEach(detached, ([id, entry]) => sendInterrupt(id, [], entry.context), {
++      concurrency: "unbounded",
++      discard: true
++    });
+   }, Effect.uninterruptible);
+   const traceFields = (fiber, clientSpan) => {
+     if (disableTracing || !fiber.cache.tracerEnabled || fiber.getRef(Tracer.DisablePropagation)) return undefined;
+@@ -341,7 +350,7 @@ export const make = /*#__PURE__*/Effect.fnUntraced(function* (group, options) {
+   // while it shuts down are not handed to a transport that is being torn down.
+   const closing = Deferred.makeUnsafe();
+   const interruptRequest = requestId => {
+-    if (!entries.has(requestId)) return Effect.void;
++    // bigbud: cancellation owns the wire request even after a terminal response cleared the entry.
+     entries.delete(requestId);
+     return send(clientId, {
+       _tag: "Interrupt",
+@@ -487,11 +496,19 @@ export const make = /*#__PURE__*/Effect.fnUntraced(function* (group, options) {
+           const exit = Exit.fail(message.error);
+           const requestIds = message.requestIds === undefined ? Array.from(entries.keys()) : message.requestIds.map(RequestId).filter(requestId => entries.has(requestId));
+           for (const requestId of requestIds) entries.delete(requestId);
+-          return Effect.forEach(requestIds, requestId => write({
++          // bigbud: after the callers get their exits, stop the server producers too. Each send is
++          // bounded like sendInterrupt, as a stalled transport must not hold this block forever.
++          return Effect.andThen(Effect.forEach(requestIds, requestId => write({
+             _tag: "Exit",
+             clientId: 0,
+             requestId,
+             exit: exit
++          })), Effect.forEach(requestIds, requestId => Effect.ignore(Effect.timeout(send(clientId, {
++            _tag: "Interrupt",
++            requestId
++          }), 1000)), {
++            concurrency: "unbounded",
++            discard: true
+           })).pipe(Effect.uninterruptible);
+         }
+       default:
+diff --git a/dist/rpc/RpcServer.js b/dist/rpc/RpcServer.js
+index c663422..973e2bd 100644
+--- a/dist/rpc/RpcServer.js
++++ b/dist/rpc/RpcServer.js
+@@ -36,6 +36,9 @@ import { constEof, constPong, RequestId, ResponseDefectEncoded } from "./RpcMess
+ import * as RpcSchema from "./RpcSchema.js";
+ import * as RpcSerialization from "./RpcSerialization.js";
+ import { withRun } from "./Utils.js";
++// bigbud: finalizers finish before the client sees the exit, and the exit is written even
++// when a finalizer fails; the finalizer failure is re-raised after the write.
++const closeThenWrite = (close, write) => Effect.flatMap(Effect.exit(close), closed => Effect.andThen(write, closed));
+ /**
+  * Creates an RPC server for an already-decoded message channel, running
+  * handlers for a group and sending decoded server responses through
+@@ -247,8 +250,10 @@ export const makeNoSerialization = /*#__PURE__*/Effect.fnUntraced(function* (gro
+           write = respond(exit);
+         }
+       } else if (writeFailure) {
+-        // onFromServer has already answered the client and reported the failure
+-        return Scope.closeUnsafe(scope, exit) ?? Effect.void;
++        // bigbud: the failed chunk was reported but not answered, so the exit is still sent.
++        const close = Scope.closeUnsafe(scope, exit);
++        write = respond(exit);
++        return close ? closeThenWrite(close, write) : write;
+       } else if (!disableFatalDefects &&
+       // a notification or a discarded call only ever fails itself
+       !isNotification && !isDiscard && Cause.hasDies(exit.cause) && !Cause.hasInterrupts(exit.cause)) {
+@@ -260,7 +265,7 @@ export const makeNoSerialization = /*#__PURE__*/Effect.fnUntraced(function* (gro
+       if (exit._tag === "Failure") {
+         reportCauseUnsafe(Fiber.getCurrent(), exit.cause);
+       }
+-      return close ? Effect.ensuring(write, close) : write;
++      return close ? closeThenWrite(close, write) : write;
+     });
+     if (opts?.onRequest) {
+       effect = opts.onRequest(effect, request);
+@@ -591,6 +596,9 @@ export const make = /*#__PURE__*/Effect.fnUntraced(function* (group, options) {
+       return Effect.failCause(defect);
+     })), value => send(client.id, responseEnvelope(requestId, tag, value), collector && collector.clearUnsafe()));
+     return Effect.catchCause(write, cause => {
++      // bigbud: a failed chunk fails its producer; the request exit is then written after the
++      // producer's finalizers (close before write), so the client never sees it while still active.
++      if (encodeFailed && tag === "Chunk") return Effect.failCause(cause);
+       client.schemas.delete(requestId);
+       // An encode failure ends the request with the defect, so the request
+       // span records it. Other failures stop the request as a cancellation.
+diff --git a/src/rpc/RpcClient.ts b/src/rpc/RpcClient.ts
+index 2dcdcd3..9e246da 100644
+--- a/src/rpc/RpcClient.ts
++++ b/src/rpc/RpcClient.ts
+@@ -292,6 +292,10 @@ export const makeNoSerialization: <Rpcs extends Rpc.Any, E, const Flatten extend
+   const clearEntries = Effect.fnUntraced(function*(exit: Exit.Exit<never>) {
+     // Resuming callers can synchronously start new requests.
+     const pending = Array.from(entries.values())
++    // bigbud: the server must also stop the detached requests. An Effect caller resumed with an
++    // interrupt sends its own Interrupt from `onInterrupt`; streams and defect exits do not.
++    const callersSendInterrupt = exit._tag === "Failure" && Cause.hasInterrupts(exit.cause)
++    const detached = Array.from(entries).filter(([, entry]) => entry._tag === "Queue" || !callersSendInterrupt)
+     entries.clear()
+     // Once detached, every entry must complete even if delivery is interrupted.
+     for (const entry of pending) {
+@@ -303,6 +307,11 @@ export const makeNoSerialization: <Rpcs extends Rpc.Any, E, const Flatten extend
+         entry.resume(exit)
+       }
+     }
++    // bigbud: callers resume first; each Interrupt is bounded by sendInterrupt's 1s timeout.
++    yield* Effect.forEach(detached, ([id, entry]) => sendInterrupt(id, [], entry.context), {
++      concurrency: "unbounded",
++      discard: true
++    })
+   }, Effect.uninterruptible)
+ 
+   const traceFields = (fiber: Fiber.Fiber<unknown, unknown>, clientSpan: Tracer.Span | undefined) => {
+@@ -681,7 +690,7 @@ export const make: <Rpcs extends Rpc.Any, const Flatten extends boolean = false>
+   const closing = Deferred.makeUnsafe<void>()
+ 
+   const interruptRequest = (requestId: RequestId): Effect.Effect<void, RpcClientError> => {
+-    if (!entries.has(requestId)) return Effect.void
++    // bigbud: cancellation owns the wire request even after a terminal response cleared the entry.
+     entries.delete(requestId)
+     return send(clientId, { _tag: "Interrupt", requestId }) as Effect.Effect<void, RpcClientError>
+   }
+@@ -815,9 +824,18 @@ export const make: <Rpcs extends Rpc.Any, const Flatten extends boolean = false>
+           ? Array.from(entries.keys())
+           : message.requestIds.map(RequestId).filter((requestId) => entries.has(requestId))
+         for (const requestId of requestIds) entries.delete(requestId)
+-        return Effect.forEach(
+-          requestIds,
+-          (requestId) => write({ _tag: "Exit", clientId: 0, requestId, exit: exit as any })
++        // bigbud: after the callers get their exits, stop the server producers too. Each send is
++        // bounded like sendInterrupt, as a stalled transport must not hold this block forever.
++        return Effect.andThen(
++          Effect.forEach(
++            requestIds,
++            (requestId) => write({ _tag: "Exit", clientId: 0, requestId, exit: exit as any })
++          ),
++          Effect.forEach(
++            requestIds,
++            (requestId) => Effect.ignore(Effect.timeout(send(clientId, { _tag: "Interrupt", requestId }), 1000)),
++            { concurrency: "unbounded", discard: true }
++          )
+         ).pipe(Effect.uninterruptible)
+       }
+       default: {
+diff --git a/src/rpc/RpcServer.ts b/src/rpc/RpcServer.ts
+index 6f409f7..2254266 100644
+--- a/src/rpc/RpcServer.ts
++++ b/src/rpc/RpcServer.ts
+@@ -81,6 +81,13 @@ export interface RpcServer<A extends Rpc.Any> {
+   readonly disconnect: (clientId: number) => Effect.Effect<void>
+ }
+ 
++// bigbud: finalizers finish before the client sees the exit, and the exit is written even
++// when a finalizer fails; the finalizer failure is re-raised after the write.
++const closeThenWrite = <E, R>(
++  close: Effect.Effect<void>,
++  write: Effect.Effect<void, E, R>
++): Effect.Effect<void, E, R> => Effect.flatMap(Effect.exit(close), (closed) => Effect.andThen(write, closed))
++
+ /**
+  * Creates an RPC server for an already-decoded message channel, running
+  * handlers for a group and sending decoded server responses through
+@@ -363,8 +370,10 @@ export const makeNoSerialization: <Rpcs extends Rpc.Any>(
+           write = respond(exit)
+         }
+       } else if (writeFailure) {
+-        // onFromServer has already answered the client and reported the failure
+-        return Scope.closeUnsafe(scope, exit) ?? Effect.void
++        // bigbud: the failed chunk was reported but not answered, so the exit is still sent.
++        const close = Scope.closeUnsafe(scope, exit)
++        write = respond(exit)
++        return close ? closeThenWrite(close, write) : write
+       } else if (
+         !disableFatalDefects &&
+         // a notification or a discarded call only ever fails itself
+@@ -381,7 +390,7 @@ export const makeNoSerialization: <Rpcs extends Rpc.Any>(
+       if (exit._tag === "Failure") {
+         reportCauseUnsafe(Fiber.getCurrent()!, exit.cause)
+       }
+-      return close ? Effect.ensuring(write, close) : write
++      return close ? closeThenWrite(close, write) : write
+     })
+     if (opts?.onRequest) {
+       effect = opts.onRequest(effect, request)
+@@ -909,6 +918,9 @@ export const make: <Rpcs extends Rpc.Any>(
+         (value) => send(client.id, responseEnvelope(requestId, tag, value), collector && collector.clearUnsafe())
+       )
+     return Effect.catchCause(write, (cause) => {
++      // bigbud: a failed chunk fails its producer; the request exit is then written after the
++      // producer's finalizers (close before write), so the client never sees it while still active.
++      if (encodeFailed && tag === "Chunk") return Effect.failCause(cause)
+       client.schemas.delete(requestId)
+       // An encode failure ends the request with the defect, so the request
+       // span records it. Other failures stop the request as a cancellation.

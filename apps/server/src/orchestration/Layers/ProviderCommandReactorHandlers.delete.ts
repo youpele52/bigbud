@@ -1,6 +1,6 @@
 import { CommandId } from "@bigbud/contracts";
 import { Effect, Option } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { BrowserManager } from "../../browser/Services/BrowserManager.ts";
 import { finalizeThreadCanonicalHistory } from "../../deletion/Layers/CanonicalThreadCleanup.ts";
 import {
@@ -169,7 +169,7 @@ export const makeProcessDeletionRequested = Effect.gen(function* () {
             });
             const operationId = `direct-cleanup:${event.eventId}`;
             preparedOperationId = operationId;
-            const finalizeCommandId = CommandId.makeUnsafe(
+            const finalizeCommandId = CommandId.make(
               `server:thread-delete-finalize:${event.eventId}`,
             );
             const proposedFinalizeCommand = {

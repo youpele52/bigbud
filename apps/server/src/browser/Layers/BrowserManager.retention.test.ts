@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { BrowserManager } from "../Services/BrowserManager.ts";
@@ -13,7 +13,7 @@ it.effect("atomically rejects a background browser context after deletion owners
   Effect.gen(function* () {
     const browser = yield* BrowserManager;
     const sql = yield* SqlClient.SqlClient;
-    const threadId = ThreadId.makeUnsafe("background-browser-deleting-thread");
+    const threadId = ThreadId.make("background-browser-deleting-thread");
     yield* sql`
       INSERT INTO orchestration_deletion_markers (
         entity_kind, entity_id, deletion_sequence, deleted_at

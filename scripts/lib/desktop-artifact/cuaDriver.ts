@@ -8,7 +8,7 @@ import {
 } from "@bigbud/shared/cua-driver/release";
 import { cuaDriverReleaseProfile } from "@bigbud/shared/cua-driver/policyProfile";
 import { Effect, FileSystem, Path } from "effect";
-import { ChildProcess } from "effect/unstable/process";
+import { ChildProcess } from "effect/process";
 
 import {
   BuildArch,
@@ -95,11 +95,16 @@ export const stagePackagedCuaDriverRuntime = Effect.fn("stagePackagedCuaDriverRu
 
     if (input.platform === "win") {
       yield* runCommand(
-        ChildProcess.make({
-          cwd: downloadDir,
-          ...commandOutputOptions(input.verbose),
-          shell: true,
-        })`powershell -NoProfile -Command "Expand-Archive -Path ${archive.archiveName} -DestinationPath extract -Force"`,
+        // PowerShell runs directly: Effect 4.2 shell templates cannot interpolate values.
+        ChildProcess.make(
+          "powershell",
+          [
+            "-NoProfile",
+            "-Command",
+            `Expand-Archive -LiteralPath '${archive.archiveName.replaceAll("'", "''")}' -DestinationPath extract -Force`,
+          ],
+          { cwd: downloadDir, ...commandOutputOptions(input.verbose) },
+        ),
       );
     } else {
       yield* runCommand(

@@ -10,10 +10,10 @@ import {
   useThinkingHarness,
   waitForThread,
 } from "./ProviderRuntimeIngestion.thinking.test.helpers.ts";
-const asItemId = (value: string) => RuntimeItemId.makeUnsafe(value);
-const asEventId = (value: string) => EventId.makeUnsafe(value);
-const asThreadId = (value: string) => ThreadId.makeUnsafe(value);
-const asTurnId = (value: string) => TurnId.makeUnsafe(value);
+const asItemId = (value: string) => RuntimeItemId.make(value);
+const asEventId = (value: string) => EventId.make(value);
+const asThreadId = (value: string) => ThreadId.make(value);
+const asTurnId = (value: string) => TurnId.make(value);
 type TestActivity = OrchestrationReadModel["threads"][number]["activities"][number];
 
 describe("ProviderRuntimeIngestion thinking", () => {
@@ -212,7 +212,7 @@ describe("ProviderRuntimeIngestion thinking", () => {
       threadId: asThreadId("thread-1"),
       turnId: asTurnId("turn-thinking-disabled-task-progress"),
       payload: {
-        taskId: RuntimeTaskId.makeUnsafe("task-thinking-disabled"),
+        taskId: RuntimeTaskId.make("task-thinking-disabled"),
         description: "This should not be shown as provider thinking.",
       },
     });

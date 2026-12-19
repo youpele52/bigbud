@@ -15,13 +15,13 @@ import {
   makeThinkingActivityDeltaStream,
 } from "./wsStreams.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-ws-streams-test");
-const TURN_ID = TurnId.makeUnsafe("turn-ws-streams-test");
+const THREAD_ID = ThreadId.make("thread-ws-streams-test");
+const TURN_ID = TurnId.make("turn-ws-streams-test");
 
 function makeEvent(sequence: number): OrchestrationEvent {
   return {
     sequence,
-    eventId: EventId.makeUnsafe(`event-${sequence}`),
+    eventId: EventId.make(`event-${sequence}`),
     aggregateKind: "thread",
     aggregateId: THREAD_ID,
     occurredAt: "2026-05-14T00:00:00.000Z",
@@ -101,7 +101,7 @@ function makeThinkingDeltaEvent(
   streamKind: "reasoning_text" | "reasoning_summary_text" = "reasoning_text",
 ): ProviderRuntimeEvent {
   return {
-    eventId: EventId.makeUnsafe(`evt-thinking-${delta}`),
+    eventId: EventId.make(`evt-thinking-${delta}`),
     provider: "copilot",
     threadId: THREAD_ID,
     turnId: TURN_ID,
@@ -114,7 +114,7 @@ function makeThinkingDeltaEvent(
 
 function makeTextDeltaEvent(delta: string): ProviderRuntimeEvent {
   return {
-    eventId: EventId.makeUnsafe(`evt-text-${delta}`),
+    eventId: EventId.make(`evt-text-${delta}`),
     provider: "copilot",
     threadId: THREAD_ID,
     turnId: TURN_ID,

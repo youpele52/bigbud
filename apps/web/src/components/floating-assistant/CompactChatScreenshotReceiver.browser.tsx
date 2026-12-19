@@ -13,7 +13,7 @@ import { composerStorageKey } from "~/stores/composer/storageKey.store";
 
 import { CompactChatScreenshotReceiver } from "./CompactChatScreenshotReceiver";
 
-const THREAD_ID = ThreadId.makeUnsafe("floating-thread");
+const THREAD_ID = ThreadId.make("floating-thread");
 const image: CompactChatScreenshot = {
   id: "desktop-capture-1",
   threadId: THREAD_ID,
@@ -175,7 +175,7 @@ describe("floating screenshot receiver", () => {
 
   it("does not redirect a claimed screenshot when a different conversation is selected", async () => {
     const bridge = setupBridge();
-    const other = ThreadId.makeUnsafe("other-thread");
+    const other = ThreadId.make("other-thread");
     const mounted = await render(<CompactChatScreenshotReceiver context={context(other)} />);
     try {
       await expect.element(page.getByText(/belongs to another floating chat/)).toBeInTheDocument();

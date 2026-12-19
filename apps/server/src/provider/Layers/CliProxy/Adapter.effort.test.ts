@@ -89,7 +89,7 @@ describe("CLIProxy native effort forwarding", () => {
           );
           yield* Effect.gen(function* () {
             const adapter = yield* CliProxyAdapter;
-            const threadId = ThreadId.makeUnsafe("cliproxy-effort");
+            const threadId = ThreadId.make("cliproxy-effort");
             const invalid = yield* adapter
               .startSession({
                 threadId,

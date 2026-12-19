@@ -21,7 +21,7 @@ import type { EventLogMaintenanceProgress } from "@bigbud/contracts/server/event
 import { Cause, type Duration, Effect, Layer, Option } from "effect";
 
 import { AttachmentMaintenance } from "../../attachments/Services/AttachmentMaintenance.ts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ConnectionDiagnostics } from "../../connection-diagnostics/Services/ConnectionDiagnostics.ts";
 import { DesktopSupervisorDelivery } from "../../desktop-supervisor/desktopSupervisorDelivery.ts";

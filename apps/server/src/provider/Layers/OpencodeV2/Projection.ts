@@ -54,8 +54,8 @@ export function authoritativeAssistantRepair(input: {
     threadId: admission.binding.threadId,
     turnId: admission.turnId,
     sessionEpoch: input.sessionEpoch,
-    itemId: RuntimeItemId.makeUnsafe(message.id),
-    eventId: EventId.makeUnsafe(`opencode-v2-final:${admission.turnId}:${message.id}`),
+    itemId: RuntimeItemId.make(message.id),
+    eventId: EventId.make(`opencode-v2-final:${admission.turnId}:${message.id}`),
     createdAt: new Date(message.time.completed!).toISOString(),
     payload: { itemType: "assistant_message", status: "completed", detail: text },
   };

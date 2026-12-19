@@ -63,7 +63,7 @@ import { WelcomeTourDialog } from "./WelcomeTourDialog";
 import { useFirstLaunchWelcomeTour } from "./WelcomeTourDialog.firstLaunch";
 
 const settingsStore = mocks.settingsStore!;
-const landing = ThreadId.makeUnsafe("welcome-landing");
+const landing = ThreadId.make("welcome-landing");
 
 function FirstLaunch() {
   const settings = useSettings();

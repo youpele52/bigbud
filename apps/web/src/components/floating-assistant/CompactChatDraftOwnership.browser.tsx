@@ -12,8 +12,8 @@ import { readOwnershipLedger } from "~/stores/ownership/ownershipLedger";
 import { OWNERSHIP_LEDGER_KEY } from "~/stores/ownership/ownershipLedger.storage";
 import { useCompactChatDraftOwnership } from "~/hooks/useCompactChatDraftOwnership";
 
-const threadId = ThreadId.makeUnsafe("fresh-compact");
-const projectId = ProjectId.makeUnsafe("compact-project");
+const threadId = ThreadId.make("fresh-compact");
+const projectId = ProjectId.make("compact-project");
 function Harness({ enabled = true }: { enabled?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const retry = useCompactChatDraftOwnership({

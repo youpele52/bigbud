@@ -7,7 +7,7 @@
  * The gate never interrupts anything itself. It counts public commands admitted since this
  * process started (`admitted`): an activation may roll back automatically only while that is 0.
  */
-import { Effect, Option, ServiceMap } from "effect";
+import { Effect, Option, Context } from "effect";
 
 import type { ServerRuntimeStartupShape } from "../startup/serverRuntimeStartup.ts";
 
@@ -30,7 +30,7 @@ export interface RuntimeMaintenanceGateShape {
   readonly onReopen: (hook: Effect.Effect<void>) => void;
 }
 
-export class RuntimeMaintenanceGate extends ServiceMap.Service<
+export class RuntimeMaintenanceGate extends Context.Service<
   RuntimeMaintenanceGate,
   RuntimeMaintenanceGateShape
 >()("bigbud/command-admission/RuntimeMaintenanceGate") {}

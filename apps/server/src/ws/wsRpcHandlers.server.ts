@@ -25,11 +25,7 @@ import { makeServerConfigUpdateStream } from "./wsStreams";
 import { resolveTextGenByProbeStatus } from "./wsSettingsResolver";
 import type { ServerOpencodeV2ThreadToolsSetupInput } from "@bigbud/contracts/server/server.opencodeV2ThreadToolsSetup";
 import { getOrchestrationThread } from "../orchestration/Services/OrchestrationEngine.ts";
-
-/** Identifies the WebSocket connection an RPC arrived on. */
-interface RpcCallOptions {
-  readonly clientId: number;
-}
+import type { WsRpcCallOptions } from "./wsRpcCallOptions.ts";
 
 export function makeServerWsRpcHandlers(context: WsRpcContext) {
   const pingTraceSampler = new PingTraceSampler();
@@ -42,8 +38,8 @@ export function makeServerWsRpcHandlers(context: WsRpcContext) {
         context.v2ThreadToolsSetup.get(input),
         { "rpc.aggregate": "server" },
       ),
-    [WS_METHODS.serverPing]: (_input: unknown, options?: RpcCallOptions) => {
-      const connection = options?.clientId ?? "unknown";
+    [WS_METHODS.serverPing]: (_input: unknown, options?: WsRpcCallOptions) => {
+      const connection = options?.client.id ?? "unknown";
       // The span only times the instant handler, so a duration rule would drop every
       // ping. A fixed sample per connection keeps ping cadence next to subscription
       // lifetimes; failed pings are kept by the trace policy's error rule.

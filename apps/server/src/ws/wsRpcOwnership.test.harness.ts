@@ -1,7 +1,7 @@
 import { Deferred, Effect, Option, Queue, Schedule, Schema, Stream } from "effect";
-import { Rpc, RpcClient, RpcGroup, RpcSerialization, RpcServer } from "effect/unstable/rpc";
-import type { FromClientEncoded, FromServerEncoded } from "effect/unstable/rpc/RpcMessage";
-import * as Socket from "effect/unstable/socket/Socket";
+import { Rpc, RpcClient, RpcGroup, RpcSerialization, RpcServer } from "effect/rpc";
+import type { FromClientEncoded, FromServerEncoded } from "effect/rpc/RpcMessage";
+import * as Socket from "effect/socket/Socket";
 import { makeCommandGate } from "../startup/serverRuntimeStartup";
 
 export const OwnershipRpcs = RpcGroup.make(
@@ -151,6 +151,8 @@ export const makeRpcOwnershipHarness = Effect.fn("makeRpcOwnershipHarness")(func
     supportsAck: true,
     supportsTransferables: false,
     supportsSpanPropagation: false,
+    supportsNotifications: false,
+    codecFor: RpcSerialization.json.codecFor,
   });
   yield* RpcServer.make(OwnershipRpcs, { disableFatalDefects: true }).pipe(
     Effect.provide(handlers),
@@ -159,33 +161,22 @@ export const makeRpcOwnershipHarness = Effect.fn("makeRpcOwnershipHarness")(func
   );
   yield* Deferred.await(ready);
 
+  const toRequestFrame = (frame: Uint8Array | string) =>
+    Queue.offer(requests, typeof frame === "string" ? frame : new TextDecoder().decode(frame));
+  // Effect 4.2 sockets expose a pull-based reader and an object writer.
   const socket: Socket.Socket = {
     [Socket.TypeId]: Socket.TypeId,
-    runRaw: (handler, opts) =>
-      Effect.andThen(
-        opts?.onOpen ?? Effect.void,
-        Effect.forever(
-          Effect.flatMap(Queue.take(responses), (frame) => handler(frame) ?? Effect.void),
-        ),
-      ),
-    run: (handler, opts) =>
-      Effect.andThen(
-        opts?.onOpen ?? Effect.void,
-        Effect.forever(
-          Effect.flatMap(
-            Queue.take(responses),
-            (frame) => handler(new TextEncoder().encode(frame)) ?? Effect.void,
-          ),
-        ),
-      ),
-    writer: Effect.succeed((frame) =>
-      Socket.isCloseEvent(frame)
-        ? Queue.offer(disconnects, 0).pipe(Effect.asVoid)
-        : Queue.offer(
-            requests,
-            typeof frame === "string" ? frame : new TextDecoder().decode(frame),
-          ).pipe(Effect.asVoid),
-    ),
+    reader: Effect.succeed({
+      pull: Effect.map(Queue.take(responses), (frame) => [frame] as const),
+      upgrade: () => Effect.void,
+    }),
+    writer: Effect.succeed({
+      write: (frame) =>
+        Socket.isCloseEvent(frame)
+          ? Queue.offer(disconnects, 0).pipe(Effect.asVoid)
+          : toRequestFrame(frame).pipe(Effect.asVoid),
+      writeAll: (frames) => Effect.forEach(frames, toRequestFrame, { discard: true }),
+    }),
   };
   const protocol = yield* RpcClient.makeProtocolSocket({ retryPolicy: Schedule.recurs(0) }).pipe(
     Effect.provideService(Socket.Socket, socket),

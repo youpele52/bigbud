@@ -20,7 +20,7 @@ export const peerGrantFixture = (n: number, overrides: Partial<PeerGrant> = {}):
   actions: ["delegate", "status", "follow", "cancel"],
   ceiling: { ...peerCeiling, providers: ["codex"] },
   issuedAt: `2026-11-18T00:00:0${n}.000Z`,
-  expiresAt: "2026-12-18T00:00:00.000Z",
+  expiresAt: "2099-12-31T00:00:00.000Z",
   revokedAt: null,
   ...overrides,
 });

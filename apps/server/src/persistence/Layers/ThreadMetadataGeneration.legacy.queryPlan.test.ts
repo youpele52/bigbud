@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
 import { legacyMetadataEvidenceQuery } from "./ThreadMetadataGeneration.legacy.ts";
@@ -11,7 +11,7 @@ it.layer(SqlitePersistenceMemory)("legacy metadata evidence query plan", (it) =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const [statement, parameters] = legacyMetadataEvidenceQuery(sql, {
-        threadId: ThreadId.makeUnsafe("query-plan"),
+        threadId: ThreadId.make("query-plan"),
       }).compile();
       const plan = yield* sql.unsafe<{ detail: string }>(
         `EXPLAIN QUERY PLAN ${statement}`,

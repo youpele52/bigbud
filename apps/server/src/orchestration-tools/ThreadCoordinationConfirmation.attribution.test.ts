@@ -12,9 +12,9 @@ import {
   messageEvent,
 } from "./ThreadCoordinationConfirmation.test.helpers.ts";
 
-const caller = ThreadId.makeUnsafe("caller-a1");
-const projectB = { id: ProjectId.makeUnsafe("project-b"), title: "Billing", targetIsRemote: false };
-const projectC = { id: ProjectId.makeUnsafe("project-c"), title: "Catalog", targetIsRemote: false };
+const caller = ThreadId.make("caller-a1");
+const projectB = { id: ProjectId.make("project-b"), title: "Billing", targetIsRemote: false };
+const projectC = { id: ProjectId.make("project-c"), title: "Catalog", targetIsRemote: false };
 
 const gate = (coordination: ThreadCoordinationDeps, project: ThreadCoordinationTargetProject) =>
   Effect.runPromise(

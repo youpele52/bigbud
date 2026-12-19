@@ -10,7 +10,7 @@ import {
 } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, FileSystem, Layer, Path } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { OrchestrationEventStore } from "../../persistence/Services/OrchestrationEventStore.ts";
 import { ServerConfig } from "../../startup/config.ts";
@@ -38,16 +38,16 @@ it.layer(
 
       yield* appendAndProject({
         type: "project.created",
-        eventId: EventId.makeUnsafe("evt-rollback-1"),
+        eventId: EventId.make("evt-rollback-1"),
         aggregateKind: "project",
-        aggregateId: ProjectId.makeUnsafe("project-rollback"),
+        aggregateId: ProjectId.make("project-rollback"),
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-rollback-1"),
+        commandId: CommandId.make("cmd-rollback-1"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-rollback-1"),
+        correlationId: CorrelationId.make("cmd-rollback-1"),
         metadata: {},
         payload: {
-          projectId: ProjectId.makeUnsafe("project-rollback"),
+          projectId: ProjectId.make("project-rollback"),
           title: "Project Rollback",
           workspaceRoot: "/tmp/project-rollback",
           defaultModelSelection: null,
@@ -59,17 +59,17 @@ it.layer(
 
       yield* appendAndProject({
         type: "thread.created",
-        eventId: EventId.makeUnsafe("evt-rollback-2"),
+        eventId: EventId.make("evt-rollback-2"),
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("thread-rollback"),
+        aggregateId: ThreadId.make("thread-rollback"),
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-rollback-2"),
+        commandId: CommandId.make("cmd-rollback-2"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-rollback-2"),
+        correlationId: CorrelationId.make("cmd-rollback-2"),
         metadata: {},
         payload: {
-          threadId: ThreadId.makeUnsafe("thread-rollback"),
-          projectId: ProjectId.makeUnsafe("project-rollback"),
+          threadId: ThreadId.make("thread-rollback"),
+          projectId: ProjectId.make("project-rollback"),
           title: "Thread Rollback",
           modelSelection: {
             provider: "codex",
@@ -95,17 +95,17 @@ it.layer(
       const result = yield* Effect.result(
         appendAndProject({
           type: "thread.message-sent",
-          eventId: EventId.makeUnsafe("evt-rollback-3"),
+          eventId: EventId.make("evt-rollback-3"),
           aggregateKind: "thread",
-          aggregateId: ThreadId.makeUnsafe("thread-rollback"),
+          aggregateId: ThreadId.make("thread-rollback"),
           occurredAt: now,
-          commandId: CommandId.makeUnsafe("cmd-rollback-3"),
+          commandId: CommandId.make("cmd-rollback-3"),
           causationEventId: null,
-          correlationId: CorrelationId.makeUnsafe("cmd-rollback-3"),
+          correlationId: CorrelationId.make("cmd-rollback-3"),
           metadata: {},
           payload: {
-            threadId: ThreadId.makeUnsafe("thread-rollback"),
-            messageId: MessageId.makeUnsafe("message-rollback"),
+            threadId: ThreadId.make("thread-rollback"),
+            messageId: MessageId.make("message-rollback"),
             role: "user",
             text: "Rollback me",
             attachments: [
@@ -154,7 +154,7 @@ it.layer(
       const eventStore = yield* OrchestrationEventStore;
       const { attachmentsDir } = yield* ServerConfig;
       const now = new Date().toISOString();
-      const threadId = ThreadId.makeUnsafe("Thread Revert.Files");
+      const threadId = ThreadId.make("Thread Revert.Files");
       const keepAttachmentId = "thread-revert-files-00000000-0000-4000-8000-000000000001";
       const removeAttachmentId = "thread-revert-files-00000000-0000-4000-8000-000000000002";
       const otherThreadAttachmentId =
@@ -167,16 +167,16 @@ it.layer(
 
       yield* appendAndProject({
         type: "project.created",
-        eventId: EventId.makeUnsafe("evt-revert-files-1"),
+        eventId: EventId.make("evt-revert-files-1"),
         aggregateKind: "project",
-        aggregateId: ProjectId.makeUnsafe("project-revert-files"),
+        aggregateId: ProjectId.make("project-revert-files"),
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-revert-files-1"),
+        commandId: CommandId.make("cmd-revert-files-1"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-revert-files-1"),
+        correlationId: CorrelationId.make("cmd-revert-files-1"),
         metadata: {},
         payload: {
-          projectId: ProjectId.makeUnsafe("project-revert-files"),
+          projectId: ProjectId.make("project-revert-files"),
           title: "Project Revert Files",
           workspaceRoot: "/tmp/project-revert-files",
           defaultModelSelection: null,
@@ -188,17 +188,17 @@ it.layer(
 
       yield* appendAndProject({
         type: "thread.created",
-        eventId: EventId.makeUnsafe("evt-revert-files-2"),
+        eventId: EventId.make("evt-revert-files-2"),
         aggregateKind: "thread",
         aggregateId: threadId,
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-revert-files-2"),
+        commandId: CommandId.make("cmd-revert-files-2"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-revert-files-2"),
+        correlationId: CorrelationId.make("cmd-revert-files-2"),
         metadata: {},
         payload: {
           threadId,
-          projectId: ProjectId.makeUnsafe("project-revert-files"),
+          projectId: ProjectId.make("project-revert-files"),
           title: "Thread Revert Files",
           modelSelection: {
             provider: "codex",
@@ -214,39 +214,39 @@ it.layer(
 
       yield* appendAndProject({
         type: "thread.turn-diff-completed",
-        eventId: EventId.makeUnsafe("evt-revert-files-3"),
+        eventId: EventId.make("evt-revert-files-3"),
         aggregateKind: "thread",
         aggregateId: threadId,
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-revert-files-3"),
+        commandId: CommandId.make("cmd-revert-files-3"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-revert-files-3"),
+        correlationId: CorrelationId.make("cmd-revert-files-3"),
         metadata: {},
         payload: {
           threadId,
-          turnId: TurnId.makeUnsafe("turn-keep"),
+          turnId: TurnId.make("turn-keep"),
           checkpointTurnCount: 1,
-          checkpointRef: CheckpointRef.makeUnsafe("refs/t3/checkpoints/thread-revert-files/turn/1"),
+          checkpointRef: CheckpointRef.make("refs/t3/checkpoints/thread-revert-files/turn/1"),
           status: "ready",
           files: [],
-          assistantMessageId: MessageId.makeUnsafe("message-keep"),
+          assistantMessageId: MessageId.make("message-keep"),
           completedAt: now,
         },
       });
 
       yield* appendAndProject({
         type: "thread.message-sent",
-        eventId: EventId.makeUnsafe("evt-revert-files-4"),
+        eventId: EventId.make("evt-revert-files-4"),
         aggregateKind: "thread",
         aggregateId: threadId,
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-revert-files-4"),
+        commandId: CommandId.make("cmd-revert-files-4"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-revert-files-4"),
+        correlationId: CorrelationId.make("cmd-revert-files-4"),
         metadata: {},
         payload: {
           threadId,
-          messageId: MessageId.makeUnsafe("message-keep"),
+          messageId: MessageId.make("message-keep"),
           role: "assistant",
           text: "Keep",
           attachments: [
@@ -258,7 +258,7 @@ it.layer(
               sizeBytes: 5,
             },
           ],
-          turnId: TurnId.makeUnsafe("turn-keep"),
+          turnId: TurnId.make("turn-keep"),
           streaming: false,
           createdAt: now,
           updatedAt: now,
@@ -267,39 +267,39 @@ it.layer(
 
       yield* appendAndProject({
         type: "thread.turn-diff-completed",
-        eventId: EventId.makeUnsafe("evt-revert-files-5"),
+        eventId: EventId.make("evt-revert-files-5"),
         aggregateKind: "thread",
         aggregateId: threadId,
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-revert-files-5"),
+        commandId: CommandId.make("cmd-revert-files-5"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-revert-files-5"),
+        correlationId: CorrelationId.make("cmd-revert-files-5"),
         metadata: {},
         payload: {
           threadId,
-          turnId: TurnId.makeUnsafe("turn-remove"),
+          turnId: TurnId.make("turn-remove"),
           checkpointTurnCount: 2,
-          checkpointRef: CheckpointRef.makeUnsafe("refs/t3/checkpoints/thread-revert-files/turn/2"),
+          checkpointRef: CheckpointRef.make("refs/t3/checkpoints/thread-revert-files/turn/2"),
           status: "ready",
           files: [],
-          assistantMessageId: MessageId.makeUnsafe("message-remove"),
+          assistantMessageId: MessageId.make("message-remove"),
           completedAt: now,
         },
       });
 
       yield* appendAndProject({
         type: "thread.message-sent",
-        eventId: EventId.makeUnsafe("evt-revert-files-6"),
+        eventId: EventId.make("evt-revert-files-6"),
         aggregateKind: "thread",
         aggregateId: threadId,
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-revert-files-6"),
+        commandId: CommandId.make("cmd-revert-files-6"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-revert-files-6"),
+        correlationId: CorrelationId.make("cmd-revert-files-6"),
         metadata: {},
         payload: {
           threadId,
-          messageId: MessageId.makeUnsafe("message-remove"),
+          messageId: MessageId.make("message-remove"),
           role: "assistant",
           text: "Remove",
           attachments: [
@@ -311,7 +311,7 @@ it.layer(
               sizeBytes: 5,
             },
           ],
-          turnId: TurnId.makeUnsafe("turn-remove"),
+          turnId: TurnId.make("turn-remove"),
           streaming: false,
           createdAt: now,
           updatedAt: now,
@@ -331,13 +331,13 @@ it.layer(
 
       yield* appendAndProject({
         type: "thread.reverted",
-        eventId: EventId.makeUnsafe("evt-revert-files-7"),
+        eventId: EventId.make("evt-revert-files-7"),
         aggregateKind: "thread",
         aggregateId: threadId,
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-revert-files-7"),
+        commandId: CommandId.make("cmd-revert-files-7"),
         causationEventId: null,
-        correlationId: CorrelationId.makeUnsafe("cmd-revert-files-7"),
+        correlationId: CorrelationId.make("cmd-revert-files-7"),
         metadata: {},
         payload: {
           threadId,

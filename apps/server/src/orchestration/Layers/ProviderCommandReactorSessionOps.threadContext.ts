@@ -170,7 +170,7 @@ export const appendReferencedThreadsToProviderInput = Effect.fn(
         return null;
       }
 
-      const threadId = ThreadId.makeUnsafe(reference.threadId);
+      const threadId = ThreadId.make(reference.threadId);
       const thread = yield* input.resolveThread(threadId);
       if (!thread) {
         return {

@@ -13,7 +13,7 @@
 import * as fs from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { execute } from "../persistence/Layers/DatabaseCompaction.vacuum.ts";
 import {

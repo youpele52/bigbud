@@ -123,7 +123,7 @@ describe("provider orchestration updates", () => {
       makeEvent("thread.activity-appended", {
         threadId: thread.id,
         activity: {
-          id: EventId.makeUnsafe("activity-provider-failure"),
+          id: EventId.make("activity-provider-failure"),
           tone: "error",
           kind: "provider.turn.start.failed",
           summary: "Provider turn start failed",

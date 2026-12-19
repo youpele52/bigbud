@@ -71,7 +71,7 @@ it("ProviderService recovers persisted remote cwd after adapter loss, and explic
     await Effect.runPromise(
       h.provider.sendTurn({
         threadId,
-        requestMessageId: MessageId.makeUnsafe("recovered"),
+        requestMessageId: MessageId.make("recovered"),
         input: "recovered",
         modelSelection: workspaceModel,
       }),
@@ -108,7 +108,7 @@ it("broken persisted synthetic cwd fails closed before remote preparation; canon
       Effect.runPromise(
         h.provider.sendTurn({
           threadId,
-          requestMessageId: MessageId.makeUnsafe("legacy"),
+          requestMessageId: MessageId.make("legacy"),
           input: "legacy",
           modelSelection: workspaceModel,
         }),

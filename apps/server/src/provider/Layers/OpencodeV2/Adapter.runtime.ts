@@ -19,7 +19,7 @@ import { bindV2SettlementLogServices } from "./Runtime.settlement.log.ts";
 export const makeV2RuntimeAdapter = Effect.fn("makeV2RuntimeAdapter")(function* (
   options: Omit<V2IsolatedRuntimeOptions, "emit">,
 ) {
-  bindV2SettlementLogServices(yield* Effect.services());
+  bindV2SettlementLogServices(yield* Effect.context());
   const events = yield* PubSub.bounded<ProviderRuntimeEvent>(256);
   let closing = false;
   const shutdownEvents = Effect.sync(() => {

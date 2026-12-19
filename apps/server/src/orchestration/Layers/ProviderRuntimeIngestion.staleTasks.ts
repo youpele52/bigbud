@@ -12,7 +12,7 @@
  */
 import { OrchestrationTask, ThreadId } from "@bigbud/contracts";
 import { Cause, Effect, Option, Schema } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { buildStoppedSubagentSnapshot } from "../SubagentStopSweep.logic.ts";
 import type { OrchestrationEngineShape } from "../Services/OrchestrationEngine.ts";
@@ -68,7 +68,7 @@ export const settleStaleThreadTasks = Effect.fn("settleStaleThreadTasks")(functi
         .dispatch({
           type: "thread.task.upsert",
           commandId: serverCommandId("stale-task-stop"),
-          threadId: ThreadId.makeUnsafe(row.threadId),
+          threadId: ThreadId.make(row.threadId),
           task: stopped,
           createdAt: stoppedAt,
         })

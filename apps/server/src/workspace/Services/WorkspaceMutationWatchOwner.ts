@@ -1,4 +1,4 @@
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 
 export interface WorkspaceMutationWatchOwnerInput {
   readonly executionTargetId: string;
@@ -22,7 +22,7 @@ export interface WorkspaceMutationWatchOwnerShape {
   readonly maxWriteBytes?: number;
 }
 
-export class WorkspaceMutationWatchOwner extends ServiceMap.Service<
+export class WorkspaceMutationWatchOwner extends Context.Service<
   WorkspaceMutationWatchOwner,
   WorkspaceMutationWatchOwnerShape
 >()("t3/workspace/Services/WorkspaceMutationWatchOwner") {}

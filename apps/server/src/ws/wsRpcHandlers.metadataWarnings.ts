@@ -8,7 +8,7 @@ import {
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { observeRpcEffect } from "../observability/RpcInstrumentation.ts";
 import { makeMetadataWarnings } from "../persistence/Layers/ThreadMetadataGeneration.warnings.ts";

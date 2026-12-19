@@ -15,10 +15,10 @@ const WOKE = 1_761_140_000_000;
 
 function intent(overrides: Partial<ThreadRecoveryIntent> = {}): ThreadRecoveryIntent {
   return {
-    threadId: ThreadId.makeUnsafe("t"),
-    messageId: MessageId.makeUnsafe("m"),
+    threadId: ThreadId.make("t"),
+    messageId: MessageId.make("m"),
     provider: "claudeAgent",
-    turnId: TurnId.makeUnsafe("turn"),
+    turnId: TurnId.make("turn"),
     disposition: "active",
     recoveryStatus: "interrupted-by-sleep",
     detail: { reason: "interrupted-by-sleep" },

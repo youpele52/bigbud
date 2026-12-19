@@ -1,7 +1,7 @@
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { CommandId, type ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import type { WorktreeInventory } from "@bigbud/contracts/workspace/worktrees.ts";
 import type { OrchestrationEngineShape } from "../../orchestration/Services/OrchestrationEngine.ts";
@@ -79,7 +79,7 @@ export function reconcileExternalWorktreeChanges(
         return yield* engine.dispatch(
           {
             type: "thread.meta.update",
-            commandId: CommandId.makeUnsafe(`external-worktree-${crypto.randomUUID()}`),
+            commandId: CommandId.make(`external-worktree-${crypto.randomUUID()}`),
             threadId: thread.threadId,
             worktreePath: destination.path,
             branch: destination.branch,

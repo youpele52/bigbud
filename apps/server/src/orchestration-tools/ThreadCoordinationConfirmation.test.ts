@@ -16,9 +16,9 @@ import {
   responseEvent,
 } from "./ThreadCoordinationConfirmation.test.helpers.ts";
 
-const caller = ThreadId.makeUnsafe("caller-a1");
-const sibling = ThreadId.makeUnsafe("caller-a2");
-const project = { id: ProjectId.makeUnsafe("project-b"), title: "Billing", targetIsRemote: true };
+const caller = ThreadId.make("caller-a1");
+const sibling = ThreadId.make("caller-a2");
+const project = { id: ProjectId.make("project-b"), title: "Billing", targetIsRemote: true };
 
 const gate = (coordination: ThreadCoordinationDeps | undefined, callerThreadId = caller) =>
   Effect.runPromise(requireCrossProjectConfirmation({ coordination, callerThreadId, project }));
@@ -63,7 +63,7 @@ describe("requireCrossProjectConfirmation", () => {
     expect((await gate(coordination)).kind).toBe("allowed");
     expect(spy).not.toHaveBeenCalled();
     expect((await gate(coordination, sibling)).kind).toBe("confirmation_required");
-    const projectC = { ...project, id: ProjectId.makeUnsafe("project-c"), title: "Catalog" };
+    const projectC = { ...project, id: ProjectId.make("project-c"), title: "Catalog" };
     const otherProject = await Effect.runPromise(
       requireCrossProjectConfirmation({ coordination, callerThreadId: caller, project: projectC }),
     );

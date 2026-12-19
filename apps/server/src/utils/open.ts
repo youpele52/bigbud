@@ -14,7 +14,7 @@ import {
   type EditorId,
   type TerminalApplicationId,
 } from "@bigbud/contracts";
-import { ServiceMap, Effect, Layer } from "effect";
+import { Context, Effect, Layer } from "effect";
 import {
   hasDarwinInstallationEvidence,
   hasPlatformInstallationEvidence,
@@ -157,7 +157,7 @@ export interface OpenShape {
 /**
  * Open - Service tag for browser/editor launch operations.
  */
-export class Open extends ServiceMap.Service<Open, OpenShape>()("t3/open") {}
+export class Open extends Context.Service<Open, OpenShape>()("t3/open") {}
 
 // ==============================
 // Implementations

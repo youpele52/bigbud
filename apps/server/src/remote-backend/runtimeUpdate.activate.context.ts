@@ -2,7 +2,7 @@
  * Shared context and settlement helpers for runtime activation (M3 WP-4D).
  */
 import { Data, Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { RuntimeMaintenanceGateShape } from "../command-admission/RuntimeMaintenanceGate.ts";
 import type { RuntimeArchiveKey } from "./runtimeArchive.key.ts";

@@ -38,7 +38,7 @@ export function peerChildStartCommands(
   child: Pick<PeerChild, "commandId" | "childThreadId" | "createdAt">,
   start: PeerChildStart,
 ): readonly [CreateCommand, TurnStartCommand] {
-  const threadId = ThreadId.makeUnsafe(child.childThreadId);
+  const threadId = ThreadId.make(child.childThreadId);
   const modelSelection = start.modelSelection as CreateCommand["modelSelection"];
   const common = {
     runtimeMode: start.runtimeMode as CreateCommand["runtimeMode"],
@@ -48,7 +48,7 @@ export function peerChildStartCommands(
   return [
     {
       type: "thread.create",
-      commandId: CommandId.makeUnsafe(child.commandId),
+      commandId: CommandId.make(child.commandId),
       threadId,
       projectId: start.projectId as CreateCommand["projectId"],
       title: start.title,
@@ -60,10 +60,10 @@ export function peerChildStartCommands(
     },
     {
       type: "thread.turn.start",
-      commandId: CommandId.makeUnsafe(`${child.commandId}:turn`),
+      commandId: CommandId.make(`${child.commandId}:turn`),
       threadId,
       message: {
-        messageId: MessageId.makeUnsafe(stableThreadToolId("peer-message", child.commandId)),
+        messageId: MessageId.make(stableThreadToolId("peer-message", child.commandId)),
         role: "user",
         text: start.task,
         attachments: [],
@@ -123,8 +123,8 @@ export const completePeerChildStart = Effect.fn("completePeerChildStart")(functi
     yield* deps.engine
       .dispatch({
         type: "thread.turn.interrupt",
-        commandId: CommandId.makeUnsafe(`${commandId}:cancel`),
-        threadId: ThreadId.makeUnsafe(after.childThreadId),
+        commandId: CommandId.make(`${commandId}:cancel`),
+        threadId: ThreadId.make(after.childThreadId),
         createdAt: after.cancelRequestedAt,
       })
       .pipe(Effect.ignore);

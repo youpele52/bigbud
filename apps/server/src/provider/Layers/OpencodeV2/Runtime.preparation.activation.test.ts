@@ -45,7 +45,7 @@ it.each([false, true])(
         },
       });
       const input = {
-        threadId: ThreadId.makeUnsafe("activation-failure"),
+        threadId: ThreadId.make("activation-failure"),
         cwd: directory,
         runtimeMode: "approval-required" as const,
         modelSelection: {

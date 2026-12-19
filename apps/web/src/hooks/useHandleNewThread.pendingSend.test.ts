@@ -21,8 +21,8 @@ import {
 import { preservePendingSendForNewThread } from "./useHandleNewThread.pendingSend";
 import { startIndependentStartupDraft } from "../routes/-__root.startup-fresh-draft";
 
-const projectId = ProjectId.makeUnsafe("remote-project");
-const threadId = ThreadId.makeUnsafe("uncertain-thread");
+const projectId = ProjectId.make("remote-project");
+const threadId = ThreadId.make("uncertain-thread");
 
 beforeEach(async () => {
   const values = new Map<string, string>();
@@ -45,8 +45,8 @@ async function saveAttempt() {
     projectId,
     aggregateKind: "thread",
     aggregateId: threadId,
-    commandId: CommandId.makeUnsafe("original-command"),
-    messageId: MessageId.makeUnsafe("original-message"),
+    commandId: CommandId.make("original-command"),
+    messageId: MessageId.make("original-message"),
     kind: "turn",
     createdAt: new Date().toISOString(),
     requestDigest: "sha256:original",
@@ -85,7 +85,7 @@ describe("New Thread with an unresolved send", () => {
 
   it("keeps an uncertain draft and pending send when startup opens a separate Chats draft", async () => {
     const attempt = await saveAttempt();
-    const existingChat = ThreadId.makeUnsafe("existing-chats-draft");
+    const existingChat = ThreadId.make("existing-chats-draft");
     useComposerDraftStore
       .getState()
       .setProjectDraftThreadId(BUILT_IN_CHATS_PROJECT_ID, existingChat);

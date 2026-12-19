@@ -14,7 +14,7 @@ import {
 import { PI_VERSION_PROBE_TIMEOUT_MS } from "./RpcProcess.version.ts";
 
 const input = {
-  threadId: ThreadId.makeUnsafe("thread-pi"),
+  threadId: ThreadId.make("thread-pi"),
   sessionEpoch: 2,
   providerRuntimeTarget: { location: "remote", executionTargetId: "ssh:pi-host" },
   workspaceTarget: { location: "remote", executionTargetId: "ssh:pi-host", cwd: "/work/p i" },

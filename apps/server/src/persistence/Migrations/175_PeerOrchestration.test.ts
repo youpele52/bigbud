@@ -1,7 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import {
   peerCeiling,
@@ -12,6 +12,7 @@ import { PeerGrantRepositoryLive } from "../Layers/PeerGrants.ts";
 import { runMigrations } from "../Migrations.ts";
 import * as NodeSqliteClient from "../NodeSqliteClient.ts";
 import { PeerGrantRepository } from "../Services/PeerGrants.ts";
+import { assertCheckConstraintViolation } from "../SqlConstraint.test.helpers.ts";
 
 const layer = PeerGrantRepositoryLive.pipe(Layer.provideMerge(NodeSqliteClient.layerMemory()));
 
@@ -46,7 +47,7 @@ it.effect("175 creates the peer grant and dispatch tables on upgrade", () =>
           ${d.worker.grantId}, ${d.worker.workspaceRoot}, ${d.worker.provider}, '{}', 'pending',
           ${d.createdAt}, ${d.updatedAt})`,
     );
-    assert.match(String(mismatched), /CHECK|constraint/i);
+    assertCheckConstraintViolation(mismatched);
     assert.deepStrictEqual(yield* runMigrations({ toMigrationInclusive: 175 }), []);
   }).pipe(Effect.provide(layer)),
 );

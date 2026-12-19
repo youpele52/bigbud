@@ -5,7 +5,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Option from "effect/Option";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { describe, expect, it } from "vitest";
 
 import { PersistenceSqlError } from "../../persistence/Errors.ts";
@@ -34,14 +34,13 @@ describe("durable metadata dispatch admission", () => {
           model: "verified-thread",
         }),
       );
+      const sql = await f.runtime.runPromise(SqlClient.SqlClient);
       await f.runtime.runPromise(
         f.admit(
           f.context,
           f.context.primaryPath!,
           Effect.gen(function* () {
-            expect(
-              Option.isSome(yield* Effect.serviceOption(SqlClient.TransactionConnection)),
-            ).toBe(true);
+            expect(Option.isSome(yield* Effect.serviceOption(sql.transactionService))).toBe(true);
             yield* f.claim;
           }),
         ),
@@ -168,7 +167,7 @@ describe("durable metadata dispatch admission", () => {
           await f.runtime.runPromise(
             f.engine.dispatch({
               type: "thread.meta.update",
-              commandId: CommandId.makeUnsafe("change"),
+              commandId: CommandId.make("change"),
               threadId: f.threadId,
               ...(change === "manual-title"
                 ? { title: "New thread" }
@@ -182,9 +181,9 @@ describe("durable metadata dispatch admission", () => {
           await f.runtime.runPromise(
             f.engine.dispatch({
               type: "thread.message.assistant.replace",
-              commandId: CommandId.makeUnsafe("rewrite"),
+              commandId: CommandId.make("rewrite"),
               threadId: f.threadId,
-              messageId: MessageId.makeUnsafe("source"),
+              messageId: MessageId.make("source"),
               text: "Different source",
               createdAt: initialTime,
             }),
@@ -269,7 +268,7 @@ describe("durable metadata dispatch admission", () => {
             f.engine
               .dispatch({
                 type: "thread.meta.update",
-                commandId: CommandId.makeUnsafe("queued-edit"),
+                commandId: CommandId.make("queued-edit"),
                 threadId: f.threadId,
                 title: "Manual edit",
               })

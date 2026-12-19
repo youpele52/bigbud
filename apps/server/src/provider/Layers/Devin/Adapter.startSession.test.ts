@@ -32,7 +32,7 @@ vi.mock("../../acp/DevinAcpSupport.ts", async (importOriginal) => {
   };
 });
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-devin-orchestration");
+const THREAD_ID = ThreadId.make("thread-devin-orchestration");
 
 describe("DevinAdapter startSession orchestration wiring", () => {
   it.effect("starts ACP sessions with the thread orchestration MCP", () =>

@@ -114,7 +114,7 @@ export function runDirectThreadRetentionCoordinated(
       yield* input.orchestration.getReadModel();
       yield* input.orchestration.dispatch({
         type: "thread.retention-delete",
-        commandId: CommandId.makeUnsafe(item.deletionCommandId),
+        commandId: CommandId.make(item.deletionCommandId),
         threadId: item.threadId,
         runId: input.run.runId,
         selectionMode: input.run.selectionMode ?? "legacy-subtree",

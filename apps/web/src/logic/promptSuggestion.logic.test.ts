@@ -3,10 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import { deriveVisiblePromptSuggestion } from "./promptSuggestion.logic";
 
-const TURN = TurnId.makeUnsafe("turn-2");
+const TURN = TurnId.make("turn-2");
 const at = (second: number) => `2026-10-16T10:00:${String(second).padStart(2, "0")}.000Z`;
 const suggestion = (id: string, text: string, turnId = TURN, second = 10) => ({
-  id: EventId.makeUnsafe(id),
+  id: EventId.make(id),
   tone: "info" as const,
   kind: "prompt.suggestion",
   summary: "Suggested next prompt",
@@ -15,7 +15,7 @@ const suggestion = (id: string, text: string, turnId = TURN, second = 10) => ({
   createdAt: at(second),
 });
 const message = (id: string, role: "user" | "assistant", second: number) => ({
-  id: MessageId.makeUnsafe(id),
+  id: MessageId.make(id),
   role,
   text: id,
   createdAt: at(second),
@@ -38,7 +38,7 @@ const thread = (overrides: Partial<Input> = {}): Input =>
     archivedAt: null,
     messages: [message("u1", "user", 1), message("a1", "assistant", 8)],
     activities: [
-      suggestion("old", "An older suggestion text", TurnId.makeUnsafe("turn-1"), 5),
+      suggestion("old", "An older suggestion text", TurnId.make("turn-1"), 5),
       suggestion("new", "Add tests for the new parser"),
     ],
     ...overrides,
@@ -56,7 +56,7 @@ describe("deriveVisiblePromptSuggestion", () => {
 
   it("is cleared by a new turn, a send or a queued prompt", () => {
     const newTurn = thread({
-      latestTurn: { ...thread().latestTurn!, turnId: TurnId.makeUnsafe("turn-3") },
+      latestTurn: { ...thread().latestTurn!, turnId: TurnId.make("turn-3") },
     });
     expect(deriveVisiblePromptSuggestion(newTurn, true)).toBeNull();
     const sent = thread({ messages: [...thread().messages, message("u2", "user", 11)] });

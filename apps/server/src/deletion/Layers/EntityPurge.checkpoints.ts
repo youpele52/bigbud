@@ -90,7 +90,7 @@ export function makeEntityPurgeCheckpointOps(input: {
     const first = rows[0]!;
     if (first.verifiedAt !== null && !(yield* workspaceExists(cwd))) return;
     const refs = rows.flatMap((row) =>
-      row.checkpointRef === null ? [] : [CheckpointRef.makeUnsafe(row.checkpointRef)],
+      row.checkpointRef === null ? [] : [CheckpointRef.make(row.checkpointRef)],
     );
     if (first.repositoryKind === null) {
       if (refs.length > 0) return yield* Effect.fail(new Error("checkpoint refs lack a workspace"));

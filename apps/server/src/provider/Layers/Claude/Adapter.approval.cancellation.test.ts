@@ -59,7 +59,7 @@ describe("Claude mandatory approval and cancellation", () => {
         assert.isFalse(settled);
         yield* adapter.respondToRequest(
           THREAD_ID,
-          ApprovalRequestId.makeUnsafe("mandatory-request"),
+          ApprovalRequestId.make("mandatory-request"),
           "acceptForSession",
         );
         assert.deepEqual(yield* Effect.promise(() => result), {
@@ -134,13 +134,9 @@ describe("Claude mandatory approval and cancellation", () => {
         duplicate.abort();
         assert.equal((yield* Effect.promise(() => copy))?.behavior, "deny");
         if (toolName === "Bash")
-          yield* adapter.respondToRequest(
-            THREAD_ID,
-            ApprovalRequestId.makeUnsafe("duplicate"),
-            "accept",
-          );
+          yield* adapter.respondToRequest(THREAD_ID, ApprovalRequestId.make("duplicate"), "accept");
         else
-          yield* adapter.respondToUserInput(THREAD_ID, ApprovalRequestId.makeUnsafe("duplicate"), {
+          yield* adapter.respondToUserInput(THREAD_ID, ApprovalRequestId.make("duplicate"), {
             Continue: "yes",
           });
         assert.equal((yield* Effect.promise(() => original))?.behavior, "allow");

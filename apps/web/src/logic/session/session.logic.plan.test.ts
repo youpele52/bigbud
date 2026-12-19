@@ -38,7 +38,7 @@ describe("deriveActivePlanState", () => {
       }),
     ];
 
-    expect(deriveActivePlanState(activities, TurnId.makeUnsafe("turn-1"))).toEqual({
+    expect(deriveActivePlanState(activities, TurnId.make("turn-1"))).toEqual({
       createdAt: "2026-02-23T00:00:02.000Z",
       turnId: "turn-1",
       explanation: "Refined plan",
@@ -54,7 +54,7 @@ describe("findLatestProposedPlan", () => {
         [
           {
             id: "plan:thread-1:turn:turn-1",
-            turnId: TurnId.makeUnsafe("turn-1"),
+            turnId: TurnId.make("turn-1"),
             planMarkdown: "# Older",
             implementedAt: null,
             implementationThreadId: null,
@@ -63,7 +63,7 @@ describe("findLatestProposedPlan", () => {
           },
           {
             id: "plan:thread-1:turn:turn-1",
-            turnId: TurnId.makeUnsafe("turn-1"),
+            turnId: TurnId.make("turn-1"),
             planMarkdown: "# Latest",
             implementedAt: null,
             implementationThreadId: null,
@@ -72,7 +72,7 @@ describe("findLatestProposedPlan", () => {
           },
           {
             id: "plan:thread-1:turn:turn-2",
-            turnId: TurnId.makeUnsafe("turn-2"),
+            turnId: TurnId.make("turn-2"),
             planMarkdown: "# Different turn",
             implementedAt: null,
             implementationThreadId: null,
@@ -80,7 +80,7 @@ describe("findLatestProposedPlan", () => {
             updatedAt: "2026-02-23T00:00:03.000Z",
           },
         ],
-        TurnId.makeUnsafe("turn-1"),
+        TurnId.make("turn-1"),
       ),
     ).toEqual({
       id: "plan:thread-1:turn:turn-1",
@@ -98,7 +98,7 @@ describe("findLatestProposedPlan", () => {
       [
         {
           id: "plan:thread-1:turn:turn-1",
-          turnId: TurnId.makeUnsafe("turn-1"),
+          turnId: TurnId.make("turn-1"),
           planMarkdown: "# First",
           implementedAt: null,
           implementationThreadId: null,
@@ -107,7 +107,7 @@ describe("findLatestProposedPlan", () => {
         },
         {
           id: "plan:thread-1:turn:turn-2",
-          turnId: TurnId.makeUnsafe("turn-2"),
+          turnId: TurnId.make("turn-2"),
           planMarkdown: "# Latest",
           implementedAt: null,
           implementationThreadId: null,
@@ -127,7 +127,7 @@ describe("hasActionableProposedPlan", () => {
     expect(
       hasActionableProposedPlan({
         id: "plan-1",
-        turnId: TurnId.makeUnsafe("turn-1"),
+        turnId: TurnId.make("turn-1"),
         planMarkdown: "# Plan",
         implementedAt: null,
         implementationThreadId: null,
@@ -141,10 +141,10 @@ describe("hasActionableProposedPlan", () => {
     expect(
       hasActionableProposedPlan({
         id: "plan-1",
-        turnId: TurnId.makeUnsafe("turn-1"),
+        turnId: TurnId.make("turn-1"),
         planMarkdown: "# Plan",
         implementedAt: "2026-02-23T00:00:02.000Z",
-        implementationThreadId: ThreadId.makeUnsafe("thread-implement"),
+        implementationThreadId: ThreadId.make("thread-implement"),
         createdAt: "2026-02-23T00:00:00.000Z",
         updatedAt: "2026-02-23T00:00:02.000Z",
       }),
@@ -158,25 +158,25 @@ describe("findPlanCardProposedPlan", () => {
       findPlanCardProposedPlan({
         threads: [
           {
-            id: ThreadId.makeUnsafe("thread-1"),
+            id: ThreadId.make("thread-1"),
             proposedPlans: [
               {
                 id: "plan-1",
-                turnId: TurnId.makeUnsafe("turn-plan"),
+                turnId: TurnId.make("turn-plan"),
                 planMarkdown: "# Source plan",
                 implementedAt: "2026-02-23T00:00:03.000Z",
-                implementationThreadId: ThreadId.makeUnsafe("thread-2"),
+                implementationThreadId: ThreadId.make("thread-2"),
                 createdAt: "2026-02-23T00:00:01.000Z",
                 updatedAt: "2026-02-23T00:00:02.000Z",
               },
             ],
           },
           {
-            id: ThreadId.makeUnsafe("thread-2"),
+            id: ThreadId.make("thread-2"),
             proposedPlans: [
               {
                 id: "plan-2",
-                turnId: TurnId.makeUnsafe("turn-other"),
+                turnId: TurnId.make("turn-other"),
                 planMarkdown: "# Latest elsewhere",
                 implementedAt: null,
                 implementationThreadId: null,
@@ -187,14 +187,14 @@ describe("findPlanCardProposedPlan", () => {
           },
         ],
         latestTurn: {
-          turnId: TurnId.makeUnsafe("turn-implementation"),
+          turnId: TurnId.make("turn-implementation"),
           sourceProposedPlan: {
-            threadId: ThreadId.makeUnsafe("thread-1"),
+            threadId: ThreadId.make("thread-1"),
             planId: "plan-1",
           },
         },
         latestTurnSettled: false,
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
       }),
     ).toEqual({
       id: "plan-1",
@@ -212,11 +212,11 @@ describe("findPlanCardProposedPlan", () => {
       findPlanCardProposedPlan({
         threads: [
           {
-            id: ThreadId.makeUnsafe("thread-1"),
+            id: ThreadId.make("thread-1"),
             proposedPlans: [
               {
                 id: "plan-1",
-                turnId: TurnId.makeUnsafe("turn-plan"),
+                turnId: TurnId.make("turn-plan"),
                 planMarkdown: "# Older",
                 implementedAt: null,
                 implementationThreadId: null,
@@ -225,7 +225,7 @@ describe("findPlanCardProposedPlan", () => {
               },
               {
                 id: "plan-2",
-                turnId: TurnId.makeUnsafe("turn-latest"),
+                turnId: TurnId.make("turn-latest"),
                 planMarkdown: "# Latest",
                 implementedAt: null,
                 implementationThreadId: null,
@@ -236,14 +236,14 @@ describe("findPlanCardProposedPlan", () => {
           },
         ],
         latestTurn: {
-          turnId: TurnId.makeUnsafe("turn-implementation"),
+          turnId: TurnId.make("turn-implementation"),
           sourceProposedPlan: {
-            threadId: ThreadId.makeUnsafe("thread-1"),
+            threadId: ThreadId.make("thread-1"),
             planId: "plan-1",
           },
         },
         latestTurnSettled: true,
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
       })?.planMarkdown,
     ).toBe("# Latest");
   });
@@ -251,7 +251,7 @@ describe("findPlanCardProposedPlan", () => {
 
 describe("modern Claude task traces", () => {
   it("renders the same local and remote TaskCreate to TaskList sequence", () => {
-    const turnId = TurnId.makeUnsafe("turn-modern-tasks");
+    const turnId = TurnId.make("turn-modern-tasks");
     const trace = [
       makeActivity({
         id: "task-create",
@@ -285,7 +285,7 @@ describe("modern Claude task traces", () => {
   });
 
   it("clears the shared card when TaskList emits an empty replacement", () => {
-    const turnId = TurnId.makeUnsafe("turn-empty-task-list");
+    const turnId = TurnId.make("turn-empty-task-list");
     const active = makeActivity({
       id: "task-active",
       turnId,

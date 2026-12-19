@@ -6,7 +6,7 @@ import { collectActivations, reportHandler } from "./activation.ts";
 import type { Job } from "../delivery/store.ts";
 import { CommandId, ThreadId, MessageId, ProjectId } from "@bigbud/contracts/core/baseSchemas";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { it, expect, vi } from "vitest";
 import {
   createRuntime,
@@ -33,12 +33,9 @@ it.each([false, true])(
         const engine = await engineFor(runtime);
         const sql = await runtime.runPromise(Effect.service(SqlClient.SqlClient));
         const serverSettings = await runtime.runPromise(Effect.service(ServerSettingsService));
-        const origin = ThreadId.makeUnsafe("origin");
-        const another = ThreadId.makeUnsafe("next");
-        for (const c of createCommands(ProjectId.makeUnsafe("maintenance-fixture"), [
-          origin,
-          another,
-        ]))
+        const origin = ThreadId.make("origin");
+        const another = ThreadId.make("next");
+        for (const c of createCommands(ProjectId.make("maintenance-fixture"), [origin, another]))
           await runtime.runPromise(engine.dispatch(c));
         const facts: DesktopFacts = {
           online: true,
@@ -97,11 +94,11 @@ it.each([false, true])(
         await runtime.runPromise(
           engine.dispatch({
             type: "thread.turn.start",
-            commandId: CommandId.makeUnsafe("human"),
+            commandId: CommandId.make("human"),
             threadId: another,
             modelSelection,
             message: {
-              messageId: MessageId.makeUnsafe("human-msg"),
+              messageId: MessageId.make("human-msg"),
               role: "user",
               text: "not repair context",
               attachments: [],

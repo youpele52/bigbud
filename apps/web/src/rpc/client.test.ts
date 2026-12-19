@@ -1,6 +1,6 @@
 import { DEFAULT_SERVER_SETTINGS, WS_METHODS } from "@bigbud/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AsyncResult, AtomRegistry } from "effect/unstable/reactivity";
+import { AsyncResult, AtomRegistry } from "effect/reactivity";
 
 import { __resetWsRpcAtomClientForTests, runRpc, WsRpcAtomClient } from "./client";
 

@@ -95,7 +95,7 @@ await rename.execute('owned-next-call', { title: 'own' });
 
 const refusal = confirmationRequiredResult({
   code: "BB-BRIDGE00",
-  projectId: ProjectId.makeUnsafe("project-b"),
+  projectId: ProjectId.make("project-b"),
   projectTitle: "B",
   targetIsRemote: false,
 });

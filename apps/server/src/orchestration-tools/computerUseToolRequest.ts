@@ -19,6 +19,7 @@ import {
 } from "@bigbud/shared/computer-use/selection";
 import { classifyDesktopV2Request } from "@bigbud/shared/computer-use/v2.request";
 import { Effect, Schema } from "effect";
+import { CALLER_INPUT_PARSE_OPTIONS } from "@bigbud/shared/callerInputParseOptions";
 
 export type ComputerUseV2ToolRequest =
   | { readonly kind: "desktop_v2"; readonly action: ComputerUseDesktopV2Action }
@@ -30,7 +31,7 @@ export type ComputerUseToolRequest =
 
 export type ComputerUseToolResult = ComputerUseResult | ComputerUseDesktopV2Result;
 
-const decodeLegacyAction = Schema.decodeUnknownSync(ComputerUseAction);
+const decodeLegacyAction = Schema.decodeUnknownSync(ComputerUseAction, CALLER_INPUT_PARSE_OPTIONS);
 
 export function decodeComputerUseToolRequest(
   raw: unknown,

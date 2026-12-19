@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect, FileSystem, Path } from "effect";
-import { HttpClient } from "effect/unstable/http";
+import { HttpClient } from "effect/http";
 
 import { resolveAttachmentRelativePath } from "./attachments/attachmentPaths.ts";
 import { buildAppUnderTest, getHttpServerUrl, serverTestLayer } from "./server.test.helpers.ts";

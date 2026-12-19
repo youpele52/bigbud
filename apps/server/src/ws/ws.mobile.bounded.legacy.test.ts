@@ -2,7 +2,7 @@ import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { WsOrchestrationGetMobileThreadRpc } from "@bigbud/contracts/server/rpc.stream.ts";
 import { assert } from "@effect/vitest";
 import { Effect, Exit, Schema } from "effect";
-import * as Rpc from "effect/unstable/rpc/Rpc";
+import * as Rpc from "effect/rpc/Rpc";
 
 import { ProjectionSnapshotQuery } from "../orchestration/Services/ProjectionSnapshotQuery.ts";
 import { projectionSnapshotLayer } from "../orchestration/Layers/ProjectionSnapshotQuery.test.helpers.ts";
@@ -27,7 +27,7 @@ projectionSnapshotLayer("legacy mobile bounds", (it) => {
     () =>
       Effect.gen(function* () {
         const query = yield* ProjectionSnapshotQuery;
-        const id = ThreadId.makeUnsafe("legacy-preserved");
+        const id = ThreadId.make("legacy-preserved");
         const text = "s".repeat(300 * 1024);
         const approval = { requestId: "legacy-a", diff: text };
         const question = { requestId: "legacy-q", questions: [], context: text };
@@ -72,7 +72,7 @@ projectionSnapshotLayer("legacy mobile bounds", (it) => {
   it.effect("returns a typed error when essential data cannot fit instead of truncating it", () =>
     Effect.gen(function* () {
       const query = yield* ProjectionSnapshotQuery;
-      const id = ThreadId.makeUnsafe("legacy-over-budget");
+      const id = ThreadId.make("legacy-over-budget");
       yield* insertProject("legacy-over-project");
       yield* insertThread("legacy-over-project", id);
       yield* insertPendingApproval(id, "large-approval");

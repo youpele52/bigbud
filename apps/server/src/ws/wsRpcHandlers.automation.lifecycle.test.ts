@@ -14,8 +14,8 @@ import type { WsRpcContext } from "./wsRpcContext.ts";
 import { makeWsRpcAutomationHandlers } from "./wsRpcHandlers.automation.ts";
 import { AutomationScheduleNotFoundError } from "../persistence/Errors.ts";
 
-const projectId = ProjectId.makeUnsafe("automation-lifecycle-project");
-const targetThreadId = ThreadId.makeUnsafe("automation-lifecycle-thread");
+const projectId = ProjectId.make("automation-lifecycle-project");
+const targetThreadId = ThreadId.make("automation-lifecycle-thread");
 const normalInput = {
   projectId,
   targetThreadId,
@@ -99,7 +99,7 @@ describe("automation-owned thread lifecycle", () => {
   });
 
   it("rejects ordinary deletion of an owned thread with its owner ID", async () => {
-    const ownerId = AutomationId.makeUnsafe("automation-owner");
+    const ownerId = AutomationId.make("automation-owner");
     let dispatchCount = 0;
     const dispatch = () => {
       dispatchCount += 1;
@@ -155,7 +155,7 @@ describe("automation-owned thread lifecycle", () => {
 
     await Effect.runPromise(
       handlers[WS_METHODS.serverDeleteAutomation]({
-        automationId: AutomationId.makeUnsafe("final-owner"),
+        automationId: AutomationId.make("final-owner"),
       }),
     );
 
@@ -172,13 +172,13 @@ describe("automation-owned thread lifecycle", () => {
     const handlers = makeAutomationHandlers({
       delete: () => Effect.succeed(true),
       getOwningAutomationId: () =>
-        Effect.succeed(Option.some(AutomationId.makeUnsafe("remaining-owner"))),
+        Effect.succeed(Option.some(AutomationId.make("remaining-owner"))),
       dispatch,
     });
 
     await Effect.runPromise(
       handlers[WS_METHODS.serverDeleteAutomation]({
-        automationId: AutomationId.makeUnsafe("removed-owner"),
+        automationId: AutomationId.make("removed-owner"),
       }),
     );
 
@@ -191,7 +191,7 @@ describe("automation-owned thread lifecycle", () => {
       create: () =>
         Effect.fail(
           new AutomationScheduleNotFoundError({
-            automationId: AutomationId.makeUnsafe("failed-owner"),
+            automationId: AutomationId.make("failed-owner"),
           }),
         ),
       dispatch: (command) => {

@@ -13,7 +13,7 @@ const gated = (messageId: string | null): OrchestrationThread =>
     pendingTurnStart:
       messageId === null
         ? null
-        : { messageId: MessageId.makeUnsafe(messageId), requestedAt: "2000-01-01T00:00:00.000Z" },
+        : { messageId: MessageId.make(messageId), requestedAt: "2000-01-01T00:00:00.000Z" },
   }).threads[0]!;
 
 describe("turn start watchdog", () => {

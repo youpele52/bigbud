@@ -1,7 +1,7 @@
 import { CommandId, EventId, ProjectId, ThreadId } from "@bigbud/contracts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Exit, FileSystem, Layer, Path, Scope } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { makeSqlitePersistenceLive } from "../../persistence/Layers/Sqlite.ts";
 import { ProjectionBaselineRepository } from "../../persistence/Services/ProjectionBaselines.ts";
@@ -39,14 +39,14 @@ it.layer(BaseTestLayer)("projection baseline workspace", (it) => {
       const eventStore = yield* OrchestrationEventStore;
       const pipeline = yield* OrchestrationProjectionPipeline;
       const now = "2026-08-03T00:00:00.000Z";
-      const projectId = ProjectId.makeUnsafe("workspace-recovery-project");
+      const projectId = ProjectId.make("workspace-recovery-project");
       yield* eventStore.append({
         type: "project.created",
-        eventId: EventId.makeUnsafe("workspace-recovery-event"),
+        eventId: EventId.make("workspace-recovery-event"),
         aggregateKind: "project",
         aggregateId: projectId,
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("workspace-recovery-command"),
+        commandId: CommandId.make("workspace-recovery-command"),
         causationEventId: null,
         correlationId: null,
         metadata: {},
@@ -78,18 +78,18 @@ it.layer(BaseTestLayer)("projection baseline workspace", (it) => {
       const pipeline = yield* OrchestrationProjectionPipeline;
       const sql = yield* SqlClient.SqlClient;
       const now = "2026-08-03T00:00:00.000Z";
-      const projectId = ProjectId.makeUnsafe("parent-deletion-project");
-      const parentId = ThreadId.makeUnsafe("parent-deletion-parent");
-      const childId = ThreadId.makeUnsafe("parent-deletion-child");
+      const projectId = ProjectId.make("parent-deletion-project");
+      const parentId = ThreadId.make("parent-deletion-parent");
+      const childId = ThreadId.make("parent-deletion-child");
       const append = (event: Parameters<typeof eventStore.append>[0]) => eventStore.append(event);
 
       yield* append({
         type: "project.created",
-        eventId: EventId.makeUnsafe("parent-deletion-project-created"),
+        eventId: EventId.make("parent-deletion-project-created"),
         aggregateKind: "project",
         aggregateId: projectId,
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("parent-deletion-project-command"),
+        commandId: CommandId.make("parent-deletion-project-command"),
         causationEventId: null,
         correlationId: null,
         metadata: {},
@@ -109,11 +109,11 @@ it.layer(BaseTestLayer)("projection baseline workspace", (it) => {
       ] as const) {
         yield* append({
           type: "thread.created",
-          eventId: EventId.makeUnsafe(`${threadId}-created`),
+          eventId: EventId.make(`${threadId}-created`),
           aggregateKind: "thread",
           aggregateId: threadId,
           occurredAt: now,
-          commandId: CommandId.makeUnsafe(`${threadId}-command`),
+          commandId: CommandId.make(`${threadId}-command`),
           causationEventId: null,
           correlationId: null,
           metadata: {},
@@ -136,11 +136,11 @@ it.layer(BaseTestLayer)("projection baseline workspace", (it) => {
 
       const deleted = yield* append({
         type: "thread.deleted",
-        eventId: EventId.makeUnsafe("parent-deletion-deleted"),
+        eventId: EventId.make("parent-deletion-deleted"),
         aggregateKind: "thread",
         aggregateId: parentId,
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("parent-deletion-delete-command"),
+        commandId: CommandId.make("parent-deletion-delete-command"),
         causationEventId: null,
         correlationId: null,
         metadata: {},
@@ -167,19 +167,19 @@ it.layer(BaseTestLayer)("projection baseline workspace", (it) => {
       const pipeline = yield* OrchestrationProjectionPipeline;
       const sql = yield* SqlClient.SqlClient;
       const now = "2026-09-23T00:00:00.000Z";
-      const firstProject = ProjectId.makeUnsafe("retention-rebuild-first");
-      const secondProject = ProjectId.makeUnsafe("retention-rebuild-second");
-      const parent = ThreadId.makeUnsafe("retention-rebuild-parent");
-      const remoteChild = ThreadId.makeUnsafe("retention-rebuild-remote-child");
-      const otherThread = ThreadId.makeUnsafe("retention-rebuild-other-project");
+      const firstProject = ProjectId.make("retention-rebuild-first");
+      const secondProject = ProjectId.make("retention-rebuild-second");
+      const parent = ThreadId.make("retention-rebuild-parent");
+      const remoteChild = ThreadId.make("retention-rebuild-remote-child");
+      const otherThread = ThreadId.make("retention-rebuild-other-project");
       for (const projectId of [firstProject, secondProject]) {
         yield* eventStore.append({
           type: "project.created",
-          eventId: EventId.makeUnsafe(`${projectId}-created`),
+          eventId: EventId.make(`${projectId}-created`),
           aggregateKind: "project",
           aggregateId: projectId,
           occurredAt: now,
-          commandId: CommandId.makeUnsafe(`${projectId}-create-command`),
+          commandId: CommandId.make(`${projectId}-create-command`),
           causationEventId: null,
           correlationId: null,
           metadata: {},
@@ -207,11 +207,11 @@ it.layer(BaseTestLayer)("projection baseline workspace", (it) => {
       ] as const) {
         const created = yield* eventStore.append({
           type: "thread.created",
-          eventId: EventId.makeUnsafe(`${threadId}-created`),
+          eventId: EventId.make(`${threadId}-created`),
           aggregateKind: "thread",
           aggregateId: threadId,
           occurredAt: now,
-          commandId: CommandId.makeUnsafe(`${threadId}-create-command`),
+          commandId: CommandId.make(`${threadId}-create-command`),
           causationEventId: null,
           correlationId: null,
           metadata: {},
@@ -253,11 +253,11 @@ it.layer(BaseTestLayer)("projection baseline workspace", (it) => {
       ]);
       const deleted = yield* eventStore.append({
         type: "thread.deleted",
-        eventId: EventId.makeUnsafe("retention-rebuild-parent-deleted"),
+        eventId: EventId.make("retention-rebuild-parent-deleted"),
         aggregateKind: "thread",
         aggregateId: parent,
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("retention-rebuild-delete-command"),
+        commandId: CommandId.make("retention-rebuild-delete-command"),
         causationEventId: null,
         correlationId: null,
         metadata: {},

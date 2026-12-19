@@ -22,13 +22,13 @@ function makeActivity(overrides: {
 }): OrchestrationThreadActivity {
   const payload = overrides.payload ?? {};
   return {
-    id: EventId.makeUnsafe(overrides.id ?? crypto.randomUUID()),
+    id: EventId.make(overrides.id ?? crypto.randomUUID()),
     createdAt: overrides.createdAt ?? "2026-02-23T00:00:00.000Z",
     kind: overrides.kind ?? "tool.started",
     summary: overrides.summary ?? "Tool call",
     tone: overrides.tone ?? "tool",
     payload,
-    turnId: overrides.turnId ? TurnId.makeUnsafe(overrides.turnId) : null,
+    turnId: overrides.turnId ? TurnId.make(overrides.turnId) : null,
     ...(overrides.sequence !== undefined ? { sequence: overrides.sequence } : {}),
   };
 }
@@ -42,9 +42,9 @@ function makeThread(overrides: {
   activities?: OrchestrationThreadActivity[];
 }): Thread {
   return {
-    id: ThreadId.makeUnsafe(overrides.id),
+    id: ThreadId.make(overrides.id),
     codexThreadId: null,
-    projectId: ProjectId.makeUnsafe(overrides.projectId ?? "project-1"),
+    projectId: ProjectId.make(overrides.projectId ?? "project-1"),
     title: overrides.title ?? overrides.id,
     ...(overrides.purpose ? { purpose: overrides.purpose } : {}),
     modelSelection: { provider: "codex", model: "gpt-5-codex" },
@@ -67,7 +67,7 @@ function makeThread(overrides: {
 
 function makeProject(overrides: { id: string; name?: string; cwd?: string | null }): Project {
   return {
-    id: ProjectId.makeUnsafe(overrides.id),
+    id: ProjectId.make(overrides.id),
     name: overrides.name ?? overrides.id,
     cwd: overrides.cwd ?? null,
     defaultModelSelection: null,

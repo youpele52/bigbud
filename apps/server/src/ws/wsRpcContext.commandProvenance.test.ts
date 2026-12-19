@@ -11,16 +11,16 @@ import { seedMessageEvent } from "../orchestration/deciderThreads.lifecycle.seed
 import { verifiedOrchestraAssignmentSegments } from "../orchestration/ThreadMessageOrigin.logic.ts";
 import { stripPublicProvenance } from "./wsRpcContext.commandProvenance.ts";
 
-const projectId = ProjectId.makeUnsafe("project");
+const projectId = ProjectId.make("project");
 const parent = {
-  id: ThreadId.makeUnsafe("parent"),
+  id: ThreadId.make("parent"),
   projectId,
   title: "Parent",
   deletedAt: null,
 };
 const sibling = {
   ...parent,
-  id: ThreadId.makeUnsafe("sibling"),
+  id: ThreadId.make("sibling"),
   title: "Sibling",
   parentThread: { threadId: parent.id, title: parent.title },
 };
@@ -31,8 +31,8 @@ function create(
   const createdAt = "2026-09-28T12:00:00.000Z";
   return {
     type: "thread.create",
-    commandId: CommandId.makeUnsafe(`create-${sourceThreadId}`),
-    threadId: ThreadId.makeUnsafe("target"),
+    commandId: CommandId.make(`create-${sourceThreadId}`),
+    threadId: ThreadId.make("target"),
     projectId,
     title: "Target",
     modelSelection: { provider: "codex", model: "gpt-5" },
@@ -43,7 +43,7 @@ function create(
     parentThread: { threadId: parent.id, title: "Claimed parent" },
     seedMessages: [
       {
-        id: MessageId.makeUnsafe("seed"),
+        id: MessageId.make("seed"),
         role: "user",
         text: "Continue",
         originSegments: [
@@ -78,10 +78,10 @@ describe("public orchestra assignment provenance", () => {
   function assignment(sourceId: ThreadId) {
     return stripPublicProvenance({
       type: "thread.turn.start",
-      commandId: CommandId.makeUnsafe("assignment"),
+      commandId: CommandId.make("assignment"),
       threadId: sibling.id,
       message: {
-        messageId: MessageId.makeUnsafe("assignment-message"),
+        messageId: MessageId.make("assignment-message"),
         role: "user",
         text: "Implement",
         attachments: [],
@@ -113,7 +113,7 @@ describe("public orchestra assignment provenance", () => {
       }),
     ).toEqual([expect.objectContaining({ verified: true, text: "Implement" })]);
 
-    const forged = assignment(ThreadId.makeUnsafe("forged"));
+    const forged = assignment(ThreadId.make("forged"));
     expect(
       verifiedOrchestraAssignmentSegments({
         message: forged.message,
@@ -140,7 +140,7 @@ describe("public seed provenance dispatch", () => {
   });
 
   it("drops a forged seed outside persisted sibling lineage", () => {
-    const unrelated = { ...sibling, id: ThreadId.makeUnsafe("unrelated"), parentThread: undefined };
+    const unrelated = { ...sibling, id: ThreadId.make("unrelated"), parentThread: undefined };
     const event = dispatchSeed(create(unrelated.id), [parent, unrelated]);
     expect(event.payload).not.toHaveProperty("originSegments");
   });

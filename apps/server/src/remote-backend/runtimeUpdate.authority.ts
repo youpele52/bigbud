@@ -12,7 +12,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { Effect, Layer, Option } from "effect";
-import { Headers } from "effect/unstable/http";
+import { Headers } from "effect/http";
 import { RemoteRuntimeUpdateSetupAuthority } from "@bigbud/contracts/server/rpc.remoteBackendUpdate.ts";
 import { runtimeUpdateError } from "./runtimeUpdate.states.ts";
 

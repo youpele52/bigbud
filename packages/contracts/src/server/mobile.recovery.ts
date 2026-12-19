@@ -138,19 +138,19 @@ export const MobileRecoveryFrame = Schema.Union([
 ]);
 export type MobileRecoveryFrame = typeof MobileRecoveryFrame.Type;
 
-export class MobileRecoveryBaselineError extends Schema.TaggedErrorClass<MobileRecoveryBaselineError>()(
+export class MobileRecoveryBaselineError extends Schema.TaggedError<MobileRecoveryBaselineError>()(
   "MobileRecoveryBaselineError",
   {
     message: TrimmedNonEmptyString,
     retryable: Schema.optional(Schema.Boolean),
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
-export class MobileRecoveryCommandOutcomeError extends Schema.TaggedErrorClass<MobileRecoveryCommandOutcomeError>()(
+export class MobileRecoveryCommandOutcomeError extends Schema.TaggedError<MobileRecoveryCommandOutcomeError>()(
   "MobileRecoveryCommandOutcomeError",
   {
     message: TrimmedNonEmptyString,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}

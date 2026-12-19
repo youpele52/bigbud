@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { ThreadId } from "@bigbud/contracts";
 import {
@@ -12,12 +12,12 @@ import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 
 const candidates = [
   {
-    threadId: ThreadId.makeUnsafe("canonical-cleanup-covered"),
+    threadId: ThreadId.make("canonical-cleanup-covered"),
     deletionSequence: 17,
     covered: true,
   },
   {
-    threadId: ThreadId.makeUnsafe("canonical-cleanup-deferred"),
+    threadId: ThreadId.make("canonical-cleanup-deferred"),
     deletionSequence: 18,
     covered: false,
   },
@@ -62,8 +62,8 @@ it.layer(Layer.provideMerge(Layer.empty, SqlitePersistenceMemory))(
       Effect.gen(function* () {
         const sql = yield* SqlClient.SqlClient;
         const now = "2026-08-18T00:00:00.000Z";
-        const rootThreadId = ThreadId.makeUnsafe("canonical-cleanup-root");
-        const childThreadId = ThreadId.makeUnsafe("canonical-cleanup-child");
+        const rootThreadId = ThreadId.make("canonical-cleanup-root");
+        const childThreadId = ThreadId.make("canonical-cleanup-child");
         yield* sql`
           INSERT INTO orchestration_events (
             event_id, aggregate_kind, stream_id, stream_version, event_type, occurred_at,

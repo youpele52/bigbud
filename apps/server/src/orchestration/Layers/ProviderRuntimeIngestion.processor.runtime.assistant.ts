@@ -53,7 +53,7 @@ export const processAssistantRuntimeEvent = Effect.fn("processAssistantRuntimeEv
       : undefined;
 
   if (assistantDelta && assistantDelta.length > 0) {
-    const assistantMessageId = MessageId.makeUnsafe(
+    const assistantMessageId = MessageId.make(
       `assistant:${event.itemId ?? event.turnId ?? event.eventId}`,
     );
     const turnId = toTurnId(event.turnId);
@@ -119,9 +119,7 @@ export const processAssistantRuntimeEvent = Effect.fn("processAssistantRuntimeEv
     yield* input.thinkingHelpers.finalizeThinkingForItem(event, String(event.itemId));
   }
 
-  const messageId = MessageId.makeUnsafe(
-    `assistant:${event.itemId ?? event.turnId ?? event.eventId}`,
-  );
+  const messageId = MessageId.make(`assistant:${event.itemId ?? event.turnId ?? event.eventId}`);
   const existingMessage = thread.messages.find((entry) => entry.id === messageId);
   const fallbackText = event.payload.detail;
   const authoritativeText =

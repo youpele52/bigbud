@@ -1,4 +1,4 @@
-import { Schema, ServiceMap } from "effect";
+import { Schema, Context } from "effect";
 import { GitCommandError } from "@bigbud/contracts/workspace/git.errors.ts";
 import type { BoundedInitiatingGitTransport } from "./GitCore.initiatingPush.composition.ts";
 
@@ -46,7 +46,7 @@ export interface InitiatingFetchBinding {
 }
 
 /** Injected only by the selected dev composition; absence keeps the verb refused. */
-export class InitiatingFetchOwner extends ServiceMap.Service<
+export class InitiatingFetchOwner extends Context.Service<
   InitiatingFetchOwner,
   InitiatingFetchBinding
 >()("bigbud/git/InitiatingFetchOwner") {}

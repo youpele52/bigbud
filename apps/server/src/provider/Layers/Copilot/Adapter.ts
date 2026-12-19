@@ -11,7 +11,7 @@
  */
 import { EventId, ThreadId, TurnId, type ProviderRuntimeEvent } from "@bigbud/contracts";
 import { type SessionEvent } from "@github/copilot-sdk";
-import { Effect, Layer, Queue, Random, Stream } from "effect";
+import { Effect, Layer, Queue, Stream } from "effect";
 
 import { ServerConfig } from "../../../startup/config.ts";
 import { ServerSettingsService } from "../../../ws/serverSettings.ts";
@@ -47,6 +47,7 @@ import { makeSteerTurn } from "./Adapter.session.steer.ts";
 
 import { PROVIDER_SUBAGENT_CAPABILITIES } from "../../providerSubagents.capabilities.ts";
 import { makeProviderAdapterEventQueue } from "../../providerEventQueueBounds.ts";
+import { nextUUIDv4 } from "@bigbud/shared/Uuid";
 export { resolveCopilotRuntimeInvocation } from "./Adapter.types.ts";
 export type { CopilotAdapterLiveOptions } from "./Adapter.types.ts";
 
@@ -65,7 +66,7 @@ const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
   const sessions = new Map<ThreadId, ActiveCopilotSession>();
   const runtimeEventQueue = yield* makeProviderAdapterEventQueue<ProviderRuntimeEvent>();
 
-  const nextEventId = Effect.map(Random.nextUUIDv4, (id) => EventId.makeUnsafe(id));
+  const nextEventId = Effect.map(nextUUIDv4, (id) => EventId.make(id));
   const makeEventStamp = () =>
     Effect.all({
       eventId: nextEventId,
@@ -148,7 +149,7 @@ const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
     session.updatedAt = event.timestamp;
 
     if (event.type === "assistant.turn_start") {
-      const turnId = TurnId.makeUnsafe(event.data.turnId);
+      const turnId = TurnId.make(event.data.turnId);
       session.activeTurnId = turnId;
       session.turns.push({ id: turnId, items: [event] });
     } else if (event.type === "assistant.message") {

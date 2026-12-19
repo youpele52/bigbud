@@ -39,8 +39,8 @@ export function registerDevinElicitationHandler(deps: DevinElicitationDeps) {
       yield* logNative(deps, deps.threadId, DEVIN_ELICITATION_METHOD, params);
       const form = parseDevinElicitation(params);
       if (!form) return { action: "decline" } as const;
-      const requestId = ApprovalRequestId.makeUnsafe(crypto.randomUUID());
-      const runtimeRequestId = RuntimeRequestId.makeUnsafe(requestId);
+      const requestId = ApprovalRequestId.make(crypto.randomUUID());
+      const runtimeRequestId = RuntimeRequestId.make(requestId);
       const answers = yield* Deferred.make<ProviderUserInputAnswers>();
       deps.pendingUserInputs.set(requestId, { answers });
       return yield* Effect.gen(function* () {

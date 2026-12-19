@@ -1,5 +1,5 @@
 import { Effect, Option, Schema, Stream, type Scope } from "effect";
-import { ChildProcess, type ChildProcessSpawner } from "effect/unstable/process";
+import type { ChildProcessSpawner } from "effect/process";
 import type { FileSystem } from "effect/FileSystem";
 import { TextGenerationError, type CodexModelSelection } from "@bigbud/contracts";
 
@@ -13,6 +13,7 @@ import {
   type CodexTextGenerationOperation,
   writeTempFile,
 } from "./CodexTextGeneration.helpers.ts";
+import { makeShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
 
 export function makeCodexJsonRunner(
   fileSystem: FileSystem,
@@ -59,7 +60,7 @@ export function makeCodexJsonRunner(
         customModels: codexSettings?.customModels ?? [],
       });
       const reasoningEffort = modelSelection.options?.reasoningEffort ?? "low";
-      const command = ChildProcess.make(
+      const command = makeShellSafeCommand(
         codexSettings?.binaryPath || "codex",
         [
           "exec",
@@ -85,7 +86,6 @@ export function makeCodexJsonRunner(
             ...(codexSettings?.homePath ? { CODEX_HOME: codexSettings.homePath } : {}),
           },
           cwd,
-          shell: process.platform === "win32",
           stdin: { stream: Stream.encodeText(Stream.make(prompt)) },
         },
       );

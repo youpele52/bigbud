@@ -17,7 +17,7 @@ import { makeLifecycleQueuedPromptFlushCommand } from "./QueuedPromptFlush.logic
 export { threadId };
 
 let commandCounter = 0;
-const nextCommandId = (tag: string) => CommandId.makeUnsafe(`${tag}-${++commandCounter}`);
+const nextCommandId = (tag: string) => CommandId.make(`${tag}-${++commandCounter}`);
 
 /** Runs one command through the real decider and in-memory projector. */
 export async function apply(
@@ -75,7 +75,7 @@ export function sessionSet(
       status,
       providerName: "codex",
       runtimeMode: "full-access",
-      activeTurnId: activeTurnId === null ? null : TurnId.makeUnsafe(activeTurnId),
+      activeTurnId: activeTurnId === null ? null : TurnId.make(activeTurnId),
       lastError: status === "error" ? "provider failed" : null,
       updatedAt: now,
     },
@@ -92,11 +92,11 @@ export function userTurnBound(messageId: MessageId, turnId: string): Orchestrati
     commandId: nextCommandId("bound"),
     threadId,
     activity: {
-      id: EventId.makeUnsafe(id),
+      id: EventId.make(id),
       kind: USER_TURN_BOUND,
       tone: "info",
       summary: "User turn submitted",
-      turnId: TurnId.makeUnsafe(turnId),
+      turnId: TurnId.make(turnId),
       payload: { messageId },
       createdAt: now,
     },
@@ -104,7 +104,7 @@ export function userTurnBound(messageId: MessageId, turnId: string): Orchestrati
   };
 }
 
-const queued = (id: string) => ({ id: MessageId.makeUnsafe(id), text: id, createdAt: now });
+const queued = (id: string) => ({ id: MessageId.make(id), text: id, createdAt: now });
 
 /**
  * The reported repro, up to the race: a running turn, `queued-a` and `queued-b`
@@ -119,7 +119,7 @@ export async function interruptContinuationRequested(): Promise<OrchestrationRea
       status: "running",
       providerName: "codex",
       runtimeMode: "full-access",
-      activeTurnId: TurnId.makeUnsafe("turn-old"),
+      activeTurnId: TurnId.make("turn-old"),
       lastError: null,
       updatedAt: now,
     },
@@ -128,11 +128,8 @@ export async function interruptContinuationRequested(): Promise<OrchestrationRea
     type: "thread.turn.interrupt",
     commandId: nextCommandId("interrupt"),
     threadId,
-    turnId: TurnId.makeUnsafe("turn-old"),
-    queuedPromptIdsAfterSettlement: [
-      MessageId.makeUnsafe("queued-a"),
-      MessageId.makeUnsafe("queued-b"),
-    ],
+    turnId: TurnId.make("turn-old"),
+    queuedPromptIdsAfterSettlement: [MessageId.make("queued-a"), MessageId.make("queued-b")],
     createdAt: now,
   });
   model = await apply(model, {
@@ -140,7 +137,7 @@ export async function interruptContinuationRequested(): Promise<OrchestrationRea
     commandId: nextCommandId("send-c"),
     threadId,
     message: {
-      messageId: MessageId.makeUnsafe("queued-c"),
+      messageId: MessageId.make("queued-c"),
       role: "user",
       text: "C",
       attachments: [],
@@ -158,7 +155,7 @@ export async function interruptContinuationRequested(): Promise<OrchestrationRea
     commandId: nextCommandId("interrupt-continue-flush"),
     threadId,
     messageIds: operation.reservedPromptIds,
-    messageId: MessageId.makeUnsafe(`continued:${operation.operationId}`),
+    messageId: MessageId.make(`continued:${operation.operationId}`),
     acknowledged: true,
     controlOperationId: operation.operationId,
     createdAt: now,

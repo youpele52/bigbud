@@ -58,7 +58,7 @@ export async function runV2ProductionGenerationsFixture() {
       assert.equal(canonical.dispatched.length, 1);
       const pinnedA = (await invoke("list_threads", {}, "new-call-pinned-A")) as Listed;
       assert.equal(pinnedA.result.returnedCount, 2);
-      const childId = ThreadId.makeUnsafe(created.result.childThreadId);
+      const childId = ThreadId.make(created.result.childThreadId);
       await runtime.start({
         threadId: childId,
         cwd: source.native.location.directory,
@@ -68,7 +68,7 @@ export async function runV2ProductionGenerationsFixture() {
       await runtime.send({
         threadId: childId,
         input: "Synthetic B owner",
-        requestMessageId: MessageId.makeUnsafe("input-B"),
+        requestMessageId: MessageId.make("input-B"),
       });
       const invokeB = invokeFor(runtime.get(childId));
       const b = (await invokeB("list_threads", {}, "completed-list-B")) as BListed;

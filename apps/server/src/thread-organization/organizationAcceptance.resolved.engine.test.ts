@@ -2,7 +2,7 @@ import { CommandId, EventId, ProjectId, ThreadId } from "@bigbud/contracts/core/
 import type { ThreadOrganizationNativeOperation } from "@bigbud/contracts/orchestration/orchestration.organization.native.ts";
 import { expect, it } from "vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import {
   createCommands,
   createRuntime,
@@ -18,14 +18,14 @@ import { organizationPolicySettings } from "./organizationPolicy.ts";
 import type { OrganizationRow } from "./organizationProtocol.ts";
 
 type Runtime = ReturnType<typeof createRuntime>;
-const threadId = ThreadId.makeUnsafe("resolved-thread");
+const threadId = ThreadId.make("resolved-thread");
 
 const activity = (kind: string, id: string) => ({
   type: "thread.activity.append" as const,
-  commandId: CommandId.makeUnsafe(`activity-${id}`),
+  commandId: CommandId.make(`activity-${id}`),
   threadId,
   activity: {
-    id: EventId.makeUnsafe(`event-${id}`),
+    id: EventId.make(`event-${id}`),
     kind,
     turnId: null,
     tone: "info" as const,
@@ -107,7 +107,7 @@ const react = (runtime: Runtime, operation: ThreadOrganizationNativeOperation) =
       engine.dispatch(
         {
           type: "thread.organization.react",
-          commandId: CommandId.makeUnsafe(operation.operationId),
+          commandId: CommandId.make(operation.operationId),
           threadId,
           state: operation.destination,
           createdAt: new Date(operation.createdAtMs).toISOString(),
@@ -139,7 +139,7 @@ it(
       const runtime = createRuntime(path);
       try {
         const engine = await engineFor(runtime);
-        for (const command of createCommands(ProjectId.makeUnsafe("resolved-project"), [threadId]))
+        for (const command of createCommands(ProjectId.make("resolved-project"), [threadId]))
           await runtime.runPromise(engine.dispatch(command));
         await runtime.runPromise(engine.dispatch(activity("approval.requested", "requested")));
         const attention = await prepare(runtime, "attention", "present", "needs-you", 0);
@@ -174,7 +174,7 @@ it(
         await runtime.runPromise(
           engine.dispatch({
             type: "thread.organization.move",
-            commandId: CommandId.makeUnsafe("undo-resolved"),
+            commandId: CommandId.make("undo-resolved"),
             threadId,
             state: "needs-you",
             expectedRevision: 2,

@@ -78,7 +78,7 @@ describe("thread.fork decider", () => {
     });
     expect(fork?.forkOrigin).toMatchObject({
       reason: "manual",
-      forkPointMessageId: MessageId.makeUnsafe("assistant-129"),
+      forkPointMessageId: MessageId.make("assistant-129"),
       failureEventId: null,
     });
     expect(fork?.modelSelection).toEqual(source.modelSelection);
@@ -114,7 +114,7 @@ describe("thread.fork decider", () => {
     const source = sourceThread({
       pairs: 2,
       latestTurn: {
-        turnId: TurnId.makeUnsafe("turn-uncertain"),
+        turnId: TurnId.make("turn-uncertain"),
         state: "error",
         requestedAt: "2026-10-15T09:59:00.000Z",
         startedAt: "2026-10-15T09:59:00.000Z",
@@ -124,7 +124,7 @@ describe("thread.fork decider", () => {
       extraMessages: [
         message("user-uncertain", "user", 100),
         message("assistant-uncertain", "assistant", 101, {
-          turnId: TurnId.makeUnsafe("turn-uncertain"),
+          turnId: TurnId.make("turn-uncertain"),
         }),
         message("assistant-streaming", "assistant", 102, { streaming: true }),
       ],
@@ -134,7 +134,7 @@ describe("thread.fork decider", () => {
     expect(texts).toHaveLength(4);
     expect(texts.join("\n")).not.toContain("uncertain");
     expect(texts.join("\n")).not.toContain("streaming");
-    expect(fork?.forkOrigin?.forkPointMessageId).toBe(MessageId.makeUnsafe("assistant-1"));
+    expect(fork?.forkOrigin?.forkPointMessageId).toBe(MessageId.make("assistant-1"));
   });
 
   it("is idempotent per fork thread id, per failure and per pending message", async () => {
@@ -234,7 +234,7 @@ describe("thread.fork decider", () => {
       pairs: 2,
       provider: "opencodeV2",
       latestTurn: {
-        turnId: TurnId.makeUnsafe("turn-uncertain"),
+        turnId: TurnId.make("turn-uncertain"),
         state: "error",
         requestedAt: "2026-10-15T09:59:00.000Z",
         startedAt: "2026-10-15T09:59:00.000Z",
@@ -243,7 +243,7 @@ describe("thread.fork decider", () => {
       } as never,
       extraMessages: [
         message("assistant-uncertain", "assistant", 40, {
-          turnId: TurnId.makeUnsafe("turn-uncertain"),
+          turnId: TurnId.make("turn-uncertain"),
         }),
         pending,
       ],

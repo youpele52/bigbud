@@ -29,8 +29,8 @@ vi.mock("./BranchToolbarProjectMenu", () => ({ default: vi.fn(() => null) }));
 
 import BranchToolbar from "./BranchToolbar";
 
-const threadId = ThreadId.makeUnsafe("draft-worktree-selection"),
-  projectId = ProjectId.makeUnsafe("project");
+const threadId = ThreadId.make("draft-worktree-selection"),
+  projectId = ProjectId.make("project");
 const listing: WorktreeInventory = {
   repository: "/repo/.git",
   checkoutPath: "/repo",

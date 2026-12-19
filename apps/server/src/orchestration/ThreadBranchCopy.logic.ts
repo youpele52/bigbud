@@ -31,7 +31,7 @@ export const BRANCH_COPY_FAILED_TITLE_SUFFIX = " (incomplete copy)";
  */
 export function branchCopyMessageId(branchThreadId: ThreadId, sourceMessageId: string): MessageId {
   const prefix = createHash("sha256").update(branchThreadId).digest("hex").slice(0, 16);
-  return MessageId.makeUnsafe(`message-branch-${prefix}-${sourceMessageId}`);
+  return MessageId.make(`message-branch-${prefix}-${sourceMessageId}`);
 }
 
 /** Deterministic per batch: a retried batch hits the engine's command receipt. */
@@ -39,7 +39,7 @@ export function branchCopyCommandId(
   branchThreadId: ThreadId,
   step: "create" | "fail" | number,
 ): CommandId {
-  return CommandId.makeUnsafe(`branch-copy:${branchThreadId}:${step}`);
+  return CommandId.make(`branch-copy:${branchThreadId}:${step}`);
 }
 
 /** How many of the next rows form one batch: always at least one, then within both bounds. */

@@ -6,7 +6,7 @@ import type {
 } from "@bigbud/contracts/workspace/terminal.activity.ts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { organizationOwner } from "../../thread-organization/organizationOwner.ts";
 import { TerminalActivity, type TerminalActivityShape } from "../Services/TerminalActivity.ts";

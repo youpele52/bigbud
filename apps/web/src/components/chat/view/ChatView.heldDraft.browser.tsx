@@ -12,11 +12,11 @@ import { useComposerDraftStore } from "~/stores/composer";
 import { usePromptQueue } from "./ChatView.promptQueue.logic";
 import { ChatViewHeldPromptQueue } from "./chat-view/ChatViewHeldPromptQueue";
 
-const threadId = ThreadId.makeUnsafe("held-recovery-browser");
+const threadId = ThreadId.make("held-recovery-browser");
 const createdAt = "2026-11-23T00:00:00.000Z";
-const replyId = MessageId.makeUnsafe("reply-target");
+const replyId = MessageId.make("reply-target");
 const prompt: OrchestrationQueuedPrompt = {
-  id: MessageId.makeUnsafe("held-prompt"),
+  id: MessageId.make("held-prompt"),
   createdAt,
   text: "Full original prompt\n\nincluding a second line.",
   attachments: [

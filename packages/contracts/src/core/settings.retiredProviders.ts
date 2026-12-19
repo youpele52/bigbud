@@ -10,7 +10,7 @@ export const SettingsHiddenProviders = Schema.Array(
 ).pipe(
   Schema.decodeTo(
     Schema.Array(ProviderKind),
-    SchemaTransformation.transformOrFail({
+    SchemaTransformation.transformEffect({
       decode: (providers) =>
         Effect.succeed<ReadonlyArray<ProviderKind>>(
           providers.filter((provider) => provider !== "kilocode"),

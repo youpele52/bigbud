@@ -1,5 +1,5 @@
 import { Cause, Clock, Effect, Exit, FileSystem, Layer, Option, Path, Scope } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { PersistenceSqlError, toPersistenceDecodeCauseError } from "../../persistence/Errors.ts";
 import { makeSqlitePersistenceLive } from "../../persistence/Layers/Sqlite.ts";

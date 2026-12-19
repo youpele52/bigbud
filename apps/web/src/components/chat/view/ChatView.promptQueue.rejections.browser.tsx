@@ -9,7 +9,7 @@ import { ThreadErrorBanner } from "../common/ThreadErrorBanner";
 import { usePromptQueue } from "./ChatView.promptQueue.logic";
 import { toastManager } from "~/components/ui/toast.manager";
 
-const threadId = ThreadId.makeUnsafe("thread-prompt-queue-errors");
+const threadId = ThreadId.make("thread-prompt-queue-errors");
 const projectedPrompts = [
   { id: "prompt-1", text: "Projected prompt", createdAt: "2026-08-01T00:00:00.000Z" },
 ];
@@ -23,7 +23,7 @@ function Harness(props: {
     threadId,
     projectedPrompts,
     activeTurnInProgress: props.active === true,
-    activeTurnId: props.active ? TurnId.makeUnsafe("observed") : null,
+    activeTurnId: props.active ? TurnId.make("observed") : null,
     sessionEpoch: 3,
     onError: props.onError,
     newId: () => "prompt-new",

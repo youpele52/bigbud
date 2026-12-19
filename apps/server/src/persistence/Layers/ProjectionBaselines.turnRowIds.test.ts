@@ -1,7 +1,7 @@
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 import { storedBaselinePayloadSource } from "../ProjectionBaselineRows.ts";
 import { ProjectionBaselineRepository } from "../Services/ProjectionBaselines.ts";
@@ -11,7 +11,7 @@ import { insertProjectionThreadParent } from "./ProjectionThread.test.helpers.ts
 import { SqlitePersistenceMemory } from "./Sqlite.ts";
 
 const NOW = "2026-11-07T00:00:00.000Z";
-const threadId = ThreadId.makeUnsafe("row-id-thread");
+const threadId = ThreadId.make("row-id-thread");
 
 const freshRepository = () =>
   Layer.fresh(ProjectionBaselineRepositoryLive.pipe(Layer.provideMerge(SqlitePersistenceMemory)));

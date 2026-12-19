@@ -299,6 +299,26 @@
       "types": "./src/String.ts",
       "import": "./src/String.ts"
     },
+    "./Uuid": {
+      "types": "./src/Uuid.ts",
+      "import": "./src/Uuid.ts"
+    },
+    "./envConfigProvider": {
+      "types": "./src/envConfigProvider.ts",
+      "import": "./src/envConfigProvider.ts"
+    },
+    "./callerInputParseOptions": {
+      "types": "./src/callerInputParseOptions.ts",
+      "import": "./src/callerInputParseOptions.ts"
+    },
+    "./rpcRequestIds": {
+      "types": "./src/rpcRequestIds.ts",
+      "import": "./src/rpcRequestIds.ts"
+    },
+    "./windowsShellCommand": {
+      "types": "./src/windowsShellCommand.ts",
+      "import": "./src/windowsShellCommand.ts"
+    },
     "./historySwipe": {
       "types": "./src/historySwipe.ts",
       "import": "./src/historySwipe.ts"

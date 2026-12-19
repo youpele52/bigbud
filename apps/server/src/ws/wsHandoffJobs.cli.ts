@@ -1,5 +1,5 @@
 import { Effect, FileSystem, Option, Schema, Stream } from "effect";
-import { ChildProcess, type ChildProcessSpawner } from "effect/unstable/process";
+import type { ChildProcessSpawner } from "effect/process";
 import {
   type CodexModelSelection,
   type ClaudeModelSelection,
@@ -25,6 +25,7 @@ import {
   HANDOFF_TIMEOUT_MS,
   HandoffOutputSchema,
 } from "./wsHandoffJobs.shared.ts";
+import { makeShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
 
 export type HandoffJobDeps = {
   readonly commandSpawner: ChildProcessSpawner.ChildProcessSpawner["Service"];
@@ -73,7 +74,7 @@ export function generateClaudeHandoff(
       );
       const child = yield* deps.commandSpawner
         .spawn(
-          ChildProcess.make(
+          makeShellSafeCommand(
             claudeSettings?.binaryPath || "claude",
             [
               "-p",
@@ -89,7 +90,6 @@ export function generateClaudeHandoff(
             ],
             {
               cwd: input.cwd,
-              shell: process.platform === "win32",
             },
           ),
         )
@@ -205,7 +205,7 @@ export function generateCodexHandoff(
       return yield* Effect.gen(function* () {
         const child = yield* deps.commandSpawner
           .spawn(
-            ChildProcess.make(
+            makeShellSafeCommand(
               codexSettings?.binaryPath || "codex",
               [
                 "exec",
@@ -230,7 +230,6 @@ export function generateCodexHandoff(
                   ...process.env,
                   ...(codexSettings?.homePath ? { CODEX_HOME: codexSettings.homePath } : {}),
                 },
-                shell: process.platform === "win32",
                 stdin: {
                   stream: Stream.encodeText(Stream.make(input.prompt)),
                 },

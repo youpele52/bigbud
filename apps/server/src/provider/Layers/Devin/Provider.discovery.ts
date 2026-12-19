@@ -2,7 +2,7 @@ import * as nodeOs from "node:os";
 
 import type { DevinSettings, ModelCapabilities, ServerProviderModel } from "@bigbud/contracts";
 import { Cause, Effect, Layer } from "effect";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 
 import { AcpSessionRuntime } from "../../acp/AcpSessionRuntime.ts";
 import { buildDevinAcpSpawnInput } from "../../acp/DevinAcpSupport.ts";

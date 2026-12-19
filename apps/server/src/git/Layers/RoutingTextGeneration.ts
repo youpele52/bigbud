@@ -1,5 +1,5 @@
 /** Exact-model dispatch for every internal text-generation operation. */
-import { Effect, Layer, ServiceMap } from "effect";
+import { Effect, Layer, Context } from "effect";
 import { TextGenerationError, type ModelSelection } from "@bigbud/contracts";
 
 import {
@@ -32,16 +32,16 @@ function capture(selection: ModelSelection | null | undefined): ModelSelection |
   return Object.freeze(snapshot);
 }
 
-class CodexTextGen extends ServiceMap.Service<CodexTextGen, TextGenerationShape>()(
+class CodexTextGen extends Context.Service<CodexTextGen, TextGenerationShape>()(
   "t3/git/Layers/RoutingTextGeneration/CodexTextGen",
 ) {}
-class ClaudeTextGen extends ServiceMap.Service<ClaudeTextGen, TextGenerationShape>()(
+class ClaudeTextGen extends Context.Service<ClaudeTextGen, TextGenerationShape>()(
   "t3/git/Layers/RoutingTextGeneration/ClaudeTextGen",
 ) {}
-class CursorTextGen extends ServiceMap.Service<CursorTextGen, TextGenerationShape>()(
+class CursorTextGen extends Context.Service<CursorTextGen, TextGenerationShape>()(
   "t3/git/Layers/RoutingTextGeneration/CursorTextGen",
 ) {}
-class OpencodeV2TextGen extends ServiceMap.Service<OpencodeV2TextGen, TextGenerationShape>()(
+class OpencodeV2TextGen extends Context.Service<OpencodeV2TextGen, TextGenerationShape>()(
   "bigbud/git/Layers/RoutingTextGeneration/OpencodeV2TextGen",
 ) {}
 
@@ -281,16 +281,16 @@ const makeRoutingTextGeneration = Effect.gen(function* () {
   });
 });
 
-const InternalCodexLayer = Layer.effect(CodexTextGen, TextGeneration.asEffect()).pipe(
+const InternalCodexLayer = Layer.effect(CodexTextGen, TextGeneration).pipe(
   Layer.provide(CodexTextGenerationLive),
 );
-const InternalClaudeLayer = Layer.effect(ClaudeTextGen, TextGeneration.asEffect()).pipe(
+const InternalClaudeLayer = Layer.effect(ClaudeTextGen, TextGeneration).pipe(
   Layer.provide(ClaudeTextGenerationLive),
 );
-const InternalCursorLayer = Layer.effect(CursorTextGen, TextGeneration.asEffect()).pipe(
+const InternalCursorLayer = Layer.effect(CursorTextGen, TextGeneration).pipe(
   Layer.provide(CursorTextGenerationLive),
 );
-const InternalOpencodeV2Layer = Layer.effect(OpencodeV2TextGen, TextGeneration.asEffect()).pipe(
+const InternalOpencodeV2Layer = Layer.effect(OpencodeV2TextGen, TextGeneration).pipe(
   Layer.provide(OpencodeV2TextGenerationLive),
 );
 

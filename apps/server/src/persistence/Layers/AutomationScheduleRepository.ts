@@ -1,27 +1,19 @@
-import { AutomationId, AutomationSchedule, BUILT_IN_CHATS_PROJECT_ID } from "@bigbud/contracts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
-import { Effect, Layer, Option, Schema } from "effect";
+import { AutomationSchedule, BUILT_IN_CHATS_PROJECT_ID } from "@bigbud/contracts";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
+import { Effect, Layer, Schema } from "effect";
 
-import { AutomationScheduleNotFoundError } from "../Errors.ts";
-import {
-  mapAutomationSchedulePersistenceError,
-  mapAutomationSchedulePersistenceErrorAllowNotFound,
-} from "./AutomationScheduleRepository.errors.ts";
+import { mapAutomationSchedulePersistenceError } from "./AutomationScheduleRepository.errors.ts";
+import { makeAutomationScheduleLifecycleQueries } from "./AutomationScheduleRepository.lifecycle.ts";
 import { makeAutomationRunQueries } from "./AutomationScheduleRepository.runs.ts";
 import {
   AutomationScheduleRepository,
   type AutomationScheduleRepositoryShape,
   ClaimDueAutomationSchedulesInput,
-  CompleteAutomationScheduleInput,
   CreateAutomationScheduleInput,
-  DeleteAutomationScheduleInput,
   GetAutomationScheduleInput,
   ListAutomationSchedulesByProjectInput,
-  PauseAutomationScheduleInput,
-  ResumeAutomationScheduleInput,
   UpdateAutomationScheduleInput,
-  UpdateAutomationScheduleNextRunInput,
 } from "../Services/AutomationScheduleRepository.ts";
 
 const timestampNow = () => new Date().toISOString();
@@ -29,6 +21,7 @@ const timestampNow = () => new Date().toISOString();
 const makeAutomationScheduleRepository = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const runQueries = yield* makeAutomationRunQueries;
+  const lifecycleQueries = yield* makeAutomationScheduleLifecycleQueries;
 
   const createSchedule = SqlSchema.findOne({
     Request: CreateAutomationScheduleInput,
@@ -268,91 +261,6 @@ const makeAutomationScheduleRepository = Effect.gen(function* () {
       `,
   });
 
-  const updateScheduleNextRun = SqlSchema.void({
-    Request: UpdateAutomationScheduleNextRunInput,
-    execute: ({ automationId, nextRunAt, updatedAt }) =>
-      sql`
-        UPDATE automation_schedules
-        SET next_run_at = ${nextRunAt}, completed_at = NULL, lease_until = NULL, updated_at = ${updatedAt}
-        WHERE automation_id = ${automationId}
-          AND deleted_at IS NULL
-      `,
-  });
-
-  const pauseSchedule = (input: typeof PauseAutomationScheduleInput.Type) =>
-    Effect.gen(function* () {
-      const rows = yield* sql<{ readonly automationId: string }>`
-        UPDATE automation_schedules
-        SET paused_at = ${input.pausedAt}, lease_until = NULL, updated_at = ${input.updatedAt}
-        WHERE automation_id = ${input.automationId}
-          AND deleted_at IS NULL
-          AND paused_at IS NULL
-          AND completed_at IS NULL
-        RETURNING automation_id AS "automationId"
-      `;
-      if (rows.length === 0) {
-        return yield* new AutomationScheduleNotFoundError({ automationId: input.automationId });
-      }
-    });
-
-  const resumeSchedule = (input: typeof ResumeAutomationScheduleInput.Type) =>
-    Effect.gen(function* () {
-      const rows = yield* sql<{ readonly automationId: string }>`
-        UPDATE automation_schedules
-        SET paused_at = NULL, completed_at = NULL, next_run_at = ${input.nextRunAt}, lease_until = NULL, updated_at = ${input.updatedAt}
-        WHERE automation_id = ${input.automationId}
-          AND deleted_at IS NULL
-          AND paused_at IS NOT NULL
-          AND completed_at IS NULL
-        RETURNING automation_id AS "automationId"
-      `;
-      if (rows.length === 0) {
-        return yield* new AutomationScheduleNotFoundError({ automationId: input.automationId });
-      }
-    });
-
-  const completeSchedule = SqlSchema.void({
-    Request: CompleteAutomationScheduleInput,
-    execute: ({ automationId, completedAt, updatedAt }) =>
-      sql`
-        UPDATE automation_schedules
-        SET completed_at = ${completedAt}, next_run_at = NULL, lease_until = NULL, updated_at = ${updatedAt}
-        WHERE automation_id = ${automationId}
-          AND deleted_at IS NULL
-      `,
-  });
-
-  const deleteSchedule = (input: typeof DeleteAutomationScheduleInput.Type) =>
-    Effect.gen(function* () {
-      const rows = yield* sql<{ readonly ownsTargetThread: number }>`
-        UPDATE automation_schedules
-        SET deleted_at = ${input.deletedAt}, lease_until = NULL, updated_at = ${input.updatedAt}
-        WHERE automation_id = ${input.automationId}
-          AND deleted_at IS NULL
-        RETURNING owns_target_thread AS "ownsTargetThread"
-      `;
-      const deleted = rows[0];
-      if (!deleted) {
-        return yield* new AutomationScheduleNotFoundError({ automationId: input.automationId });
-      }
-      return deleted.ownsTargetThread === 1;
-    });
-
-  const getOwningAutomationId: AutomationScheduleRepositoryShape["getOwningAutomationId"] = (
-    threadId,
-  ) =>
-    mapAutomationSchedulePersistenceError("getOwningAutomationId")(
-      sql<{ readonly automationId: string }>`
-        SELECT automation_id AS "automationId" FROM automation_schedules
-        WHERE target_thread_id = ${threadId} AND owns_target_thread = 1 AND deleted_at IS NULL
-        ORDER BY created_at ASC, automation_id ASC LIMIT 1
-      `.pipe(
-        Effect.map((rows) =>
-          rows[0] ? Option.some(AutomationId.makeUnsafe(rows[0].automationId)) : Option.none(),
-        ),
-      ),
-    );
-
   const create: AutomationScheduleRepositoryShape["create"] = (input) =>
     mapAutomationSchedulePersistenceError("create")(createSchedule(input));
 
@@ -371,21 +279,6 @@ const makeAutomationScheduleRepository = Effect.gen(function* () {
   const update: AutomationScheduleRepositoryShape["update"] = (input) =>
     mapAutomationSchedulePersistenceError("update")(updateSchedule(input));
 
-  const updateNextRun: AutomationScheduleRepositoryShape["updateNextRun"] = (input) =>
-    mapAutomationSchedulePersistenceError("updateNextRun")(updateScheduleNextRun(input));
-
-  const pause: AutomationScheduleRepositoryShape["pause"] = (input) =>
-    mapAutomationSchedulePersistenceErrorAllowNotFound("pause")(pauseSchedule(input));
-
-  const resume: AutomationScheduleRepositoryShape["resume"] = (input) =>
-    mapAutomationSchedulePersistenceErrorAllowNotFound("resume")(resumeSchedule(input));
-
-  const complete: AutomationScheduleRepositoryShape["complete"] = (input) =>
-    mapAutomationSchedulePersistenceError("complete")(completeSchedule(input));
-
-  const deleteScheduleById: AutomationScheduleRepositoryShape["delete"] = (input) =>
-    mapAutomationSchedulePersistenceErrorAllowNotFound("delete")(deleteSchedule(input));
-
   return {
     create,
     getById,
@@ -393,12 +286,7 @@ const makeAutomationScheduleRepository = Effect.gen(function* () {
     listAll,
     claimDue,
     update,
-    updateNextRun,
-    pause,
-    resume,
-    complete,
-    delete: deleteScheduleById,
-    getOwningAutomationId,
+    ...lifecycleQueries,
     ...runQueries,
   } satisfies AutomationScheduleRepositoryShape;
 });

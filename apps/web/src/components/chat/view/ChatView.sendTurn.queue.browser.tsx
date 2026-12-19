@@ -226,7 +226,7 @@ function fillQueue(threadId: ThreadId) {
         ? {
             ...thread,
             queuedPrompts: Array.from({ length: MAX_QUEUED_PROMPTS }, (_, index) => ({
-              id: MessageId.makeUnsafe(`${threadId}-${index}`),
+              id: MessageId.make(`${threadId}-${index}`),
               text: "Queued prompt",
               createdAt: thread.createdAt,
             })),

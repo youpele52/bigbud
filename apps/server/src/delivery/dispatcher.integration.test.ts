@@ -1,7 +1,7 @@
 import { it, assert } from "@effect/vitest";
 import { vi } from "vitest";
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { layerMemory } from "../persistence/NodeSqliteClient.ts";
 import migrate from "../persistence/Migrations/195_MaintenanceDelivery.ts";
 import migrateStreams from "../persistence/Migrations/198_DeliveryStreams.ts";

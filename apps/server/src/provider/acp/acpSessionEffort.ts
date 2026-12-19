@@ -1,7 +1,7 @@
 import type { EffortOption, ModelCapabilities } from "@bigbud/contracts";
 import type * as EffectAcpSchema from "effect-acp/schema";
 import { AcpRequestError, type AcpError } from "effect-acp/errors";
-import { Effect, ServiceMap } from "effect";
+import { Effect, Context } from "effect";
 import type { AcpSessionRuntimeShape } from "./AcpSessionRuntime.ts";
 import {
   formatEffortLabel,
@@ -97,7 +97,7 @@ export function resolveAcpEffortChoice(
 }
 
 /** Internal execution context, present only when dispatching the delegated initial prompt. */
-export const ExactDelegatedAcpEffort = ServiceMap.Reference<string | undefined>(
+export const ExactDelegatedAcpEffort = Context.Reference<string | undefined>(
   "bigbud/provider/acp/ExactDelegatedAcpEffort",
   { defaultValue: () => undefined },
 );

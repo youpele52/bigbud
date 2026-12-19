@@ -74,7 +74,7 @@ function taskEvent(
       provider: "opencodeV2",
       threadId: session.threadId,
       sessionEpoch: session.epoch,
-      eventId: EventId.makeUnsafe(
+      eventId: EventId.make(
         `v2:${session.native.id}:subagent:${session.epoch}:${content.nativeId}:${ordinal}`,
       ),
       createdAt: new Date().toISOString(),

@@ -9,8 +9,8 @@ import { CommandGatewayLive } from "./CommandGateway.ts";
 
 const command = {
   type: "project.create" as const,
-  commandId: CommandId.makeUnsafe("cmd-gateway"),
-  projectId: ProjectId.makeUnsafe("project-gateway"),
+  commandId: CommandId.make("cmd-gateway"),
+  projectId: ProjectId.make("project-gateway"),
   title: "Gateway",
   workspaceRoot: null,
   defaultModelSelection: { provider: "codex" as const, model: "gpt-5-codex" },

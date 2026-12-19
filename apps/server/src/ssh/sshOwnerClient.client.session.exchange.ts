@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import * as Effect from "effect/Effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { applySshOwnerTransition } from "../persistence/Layers/SshOwnerTransitions.ts";
 import {

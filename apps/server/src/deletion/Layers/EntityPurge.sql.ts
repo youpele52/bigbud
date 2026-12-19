@@ -1,7 +1,7 @@
 import { ProjectId, ThreadId } from "@bigbud/contracts";
 import { Effect, Schema } from "effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
-import * as SqlSchema from "effect/unstable/sql/SqlSchema";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as SqlSchema from "effect/sql/SqlSchema";
 
 import { makeEntityPurgeCheckpointSql } from "./EntityPurge.sql.checkpoints.ts";
 import { makeEntityPurgeResourceSql } from "./EntityPurge.sql.resources.ts";

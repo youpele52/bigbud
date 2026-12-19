@@ -1,6 +1,6 @@
 import * as Effect from "effect/Effect";
 import * as Semaphore from "effect/Semaphore";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { OrganizationResync } from "./organizationLifecycle.ts";
 import type { OrganizationObservation } from "./organizationObservation.ts";
 import type { OrganizationFrame, OrganizationRow } from "./organizationProtocol.ts";

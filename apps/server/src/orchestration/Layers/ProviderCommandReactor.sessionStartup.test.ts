@@ -23,7 +23,7 @@ describe("ProviderCommandReactor", () => {
             provider: "codex" as const,
             status: "ready" as const,
             runtimeMode: "approval-required" as const,
-            threadId: ThreadId.makeUnsafe("thread-1"),
+            threadId: ThreadId.make("thread-1"),
             createdAt: now,
             updatedAt: now,
           }),
@@ -33,8 +33,8 @@ describe("ProviderCommandReactor", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.turn.start",
-        commandId: CommandId.makeUnsafe("cmd-turn-start-slow-session"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("cmd-turn-start-slow-session"),
+        threadId: ThreadId.make("thread-1"),
         message: {
           messageId: asMessageId("user-message-slow-session"),
           role: "user",
@@ -51,7 +51,7 @@ describe("ProviderCommandReactor", () => {
     await waitFor(async () => {
       const readModel = await Effect.runPromise(harness.engine.getReadModel());
       return (
-        readModel.threads.find((entry) => entry.id === ThreadId.makeUnsafe("thread-1"))?.session
+        readModel.threads.find((entry) => entry.id === ThreadId.make("thread-1"))?.session
           ?.status === "starting"
       );
     });

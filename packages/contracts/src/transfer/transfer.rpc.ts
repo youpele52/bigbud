@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import * as Rpc from "effect/unstable/rpc/Rpc";
+import * as Rpc from "effect/rpc/Rpc";
 import { TransferPeerAuthority } from "./rpc.transferAuthority";
 import { FinderDropReceipt } from "./finderDrop.schema";
 import { BrowserUploadPeerAuthority } from "./rpc.browserUploadAuthority";

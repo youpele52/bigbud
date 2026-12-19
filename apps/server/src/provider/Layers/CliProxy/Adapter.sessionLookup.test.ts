@@ -6,7 +6,7 @@ import { requireCliProxySession } from "./Adapter.ts";
 
 describe("CLIProxy session lookup before dispatch", () => {
   it("a missing or closed session fails session-dead (nothing written)", () => {
-    const threadId = ThreadId.makeUnsafe("thread-cli");
+    const threadId = ThreadId.make("thread-cli");
     for (const sessions of [[], [{ threadId, status: "closed" }]]) {
       const error = Effect.runSync(
         Effect.flip(requireCliProxySession(sessions as never, threadId)),

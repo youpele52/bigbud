@@ -13,7 +13,7 @@ import { MAX_THREAD_ACTIVITIES, MAX_THREAD_MESSAGES } from "./helpers.store";
 import { mergeThreadDetail } from "./mappers.lazy.store";
 import { makeThread } from "./main.store.test.helpers";
 
-const threadId = ThreadId.makeUnsafe("thread-1");
+const threadId = ThreadId.make("thread-1");
 
 function iso(index: number): string {
   return new Date(Date.UTC(2026, 0, 1) + index * 1000).toISOString();
@@ -21,7 +21,7 @@ function iso(index: number): string {
 
 function detailMessage(index: number, overrides: Partial<ThreadDetailMessage> = {}) {
   return {
-    id: MessageId.makeUnsafe(`message-${String(index).padStart(5, "0")}`),
+    id: MessageId.make(`message-${String(index).padStart(5, "0")}`),
     role: "user",
     text: `message ${index}`,
     attachments: [],
@@ -38,7 +38,7 @@ function detail(overrides: Partial<GetSelectedThreadDetailResult>): GetSelectedT
   return {
     projectionSequence: 1,
     threadId,
-    projectId: ProjectId.makeUnsafe("project-1"),
+    projectId: ProjectId.make("project-1"),
     activityTurnId: null,
     messages: [],
     messageWindow: {
@@ -91,9 +91,9 @@ describe("mergeThreadDetail caps", () => {
   });
 
   it("caps activities like live events while keeping question history", () => {
-    const turnId = TurnId.makeUnsafe("turn-1");
+    const turnId = TurnId.make("turn-1");
     const activities = Array.from({ length: MAX_THREAD_ACTIVITIES + 50 }, (_, index) => ({
-      id: EventId.makeUnsafe(`activity-${String(index).padStart(5, "0")}`),
+      id: EventId.make(`activity-${String(index).padStart(5, "0")}`),
       tone: "tool" as const,
       kind: "tool.completed",
       summary: "Tool",
@@ -102,7 +102,7 @@ describe("mergeThreadDetail caps", () => {
       createdAt: iso(index),
     }));
     const question = {
-      id: EventId.makeUnsafe("question-0"),
+      id: EventId.make("question-0"),
       tone: "info" as const,
       kind: "user-input.requested",
       summary: "Question",

@@ -8,8 +8,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
-import * as ChildProcess from "effect/unstable/process/ChildProcess";
-import * as ChildProcessSpawner from "effect/unstable/process/ChildProcessSpawner";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import type { ServerSettingsShape } from "../../ws/serverSettings.ts";
 import type { MetadataExecutionAdmission } from "./ThreadMetadataGeneration.admission.ts";
@@ -30,6 +29,7 @@ import {
 import { cliProxyMetadataIdentity } from "./ThreadMetadataGeneration.executionIdentity.gateway.ts";
 import { opencodeV2MetadataIdentity } from "./ThreadMetadataGeneration.executionIdentity.opencodeV2.ts";
 import { ThreadToolsActivation } from "../../provider/Services/OpencodeV2/ThreadToolsActivation.ts";
+import { makeShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
 
 type QualifiedProvider = "codex" | "claudeAgent" | "cursor" | "copilot" | "cliProxy" | "opencodeV2";
 type Providers = ServerSettings["providers"];
@@ -136,9 +136,7 @@ export const makeMetadataExecutionIdentity = Effect.fn("makeMetadataExecutionIde
     args: ReadonlyArray<string>,
     env: NodeJS.ProcessEnv,
   ) {
-    const child = yield* spawner.spawn(
-      ChildProcess.make(binary, args, { env, shell: process.platform === "win32" }),
-    );
+    const child = yield* spawner.spawn(makeShellSafeCommand(binary, args, { env }));
     const [stdout, code] = yield* Effect.all(
       [
         child.stdout.pipe(

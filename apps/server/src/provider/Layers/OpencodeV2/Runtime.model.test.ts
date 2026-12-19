@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { MessageId, ThreadId } from "@bigbud/contracts/core/baseSchemas";
 import { withV2RuntimeFixture } from "./Runtime.fixture.ts";
 
-const threadId = ThreadId.makeUnsafe("model-switch-thread");
+const threadId = ThreadId.make("model-switch-thread");
 const modelSelection = {
   provider: "opencodeV2" as const,
   subProviderID: "synthetic-provider",
@@ -21,7 +21,7 @@ it("switches only new idle turns in the same native history and replays the orig
     const original = {
       threadId,
       modelSelection,
-      requestMessageId: MessageId.makeUnsafe("model-first"),
+      requestMessageId: MessageId.make("model-first"),
       input: "first",
     };
     const first = await runtime.send(original);
@@ -29,7 +29,7 @@ it("switches only new idle turns in the same native history and replays the orig
     await expect.poll(() => runtime.get(threadId).terminalDelivered).toBe(true);
     await runtime.send({
       ...original,
-      requestMessageId: MessageId.makeUnsafe("model-second"),
+      requestMessageId: MessageId.make("model-second"),
       input: "second",
       modelSelection: next,
     });
@@ -67,14 +67,14 @@ it("rejects switching with unresolved execution before mutation", async () => {
     const input = {
       threadId,
       modelSelection,
-      requestMessageId: MessageId.makeUnsafe("model-held"),
+      requestMessageId: MessageId.make("model-held"),
       input: "held",
     };
     await runtime.send(input);
     await expect(
       runtime.send({
         ...input,
-        requestMessageId: MessageId.makeUnsafe("model-blocked"),
+        requestMessageId: MessageId.make("model-blocked"),
         modelSelection: next,
       }),
     ).rejects.toThrow();
@@ -102,7 +102,7 @@ it("lost switch acknowledgement is read back without resending and quarantines l
     const input = {
       threadId,
       modelSelection: next,
-      requestMessageId: MessageId.makeUnsafe("model-loss"),
+      requestMessageId: MessageId.make("model-loss"),
       input: "new",
     };
     await expect(runtime.send(input)).rejects.toThrow("unconfirmed");
@@ -111,7 +111,7 @@ it("lost switch acknowledgement is read back without resending and quarantines l
     await expect(runtime.send(input)).rejects.toThrow("quarantined");
     expect(spy).toHaveBeenCalledTimes(1);
     await expect(
-      runtime.send({ ...input, requestMessageId: MessageId.makeUnsafe("quarantined") }),
+      runtime.send({ ...input, requestMessageId: MessageId.make("quarantined") }),
     ).rejects.toThrow("quarantined");
     expect(http.calls.filter((c) => c.pathname.endsWith("/prompt"))).toHaveLength(0);
   });

@@ -124,7 +124,7 @@ const interruptTurn = Effect.fn("interruptComputerUseTurn")(function* (
   const dispatched = yield* deps.engine
     .dispatch({
       type: "thread.turn.interrupt",
-      commandId: CommandId.makeUnsafe(`computer-use-stop:${crypto.randomUUID()}`),
+      commandId: CommandId.make(`computer-use-stop:${crypto.randomUUID()}`),
       threadId: target.threadId,
       turnId: target.turnId,
       ...(sessionEpoch !== undefined ? { sessionEpoch } : {}),

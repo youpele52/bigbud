@@ -1,7 +1,7 @@
 import { type ProviderRuntimeEvent, type ThreadId } from "@bigbud/contracts";
 import { FULL_ACCESS_AUTO_APPROVE_AFTER_MS } from "@bigbud/shared/approvals";
 import { Effect, Exit, Scope } from "effect";
-import { ChildProcessSpawner } from "effect/unstable/process";
+import { ChildProcessSpawner } from "effect/process";
 
 import { type CursorAdapterShape } from "../../Services/Cursor/Adapter.ts";
 import type { RemoteAgentPtyResolver } from "../../../remote-agent/remoteAgentPtyAdapter.ts";
@@ -185,8 +185,8 @@ export function makeStartSessionEffect(
             }
           }
           const permissionRequest = parsePermissionRequest(params);
-          const requestId = ApprovalRequestId.makeUnsafe(crypto.randomUUID());
-          const runtimeRequestId = RuntimeRequestId.makeUnsafe(requestId);
+          const requestId = ApprovalRequestId.make(crypto.randomUUID());
+          const runtimeRequestId = RuntimeRequestId.make(requestId);
           const decision =
             yield* Deferred.make<import("@bigbud/contracts").ProviderApprovalDecision>();
           pendingApprovals.set(requestId, { decision, kind: permissionRequest.kind });

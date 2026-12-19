@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 import { readOrganizationThreadIds } from "./organizationFacts.query.ts";
 import { OrganizationResync } from "./organizationLifecycle.ts";
 import type { OrganizationObservation } from "./organizationObservation.ts";

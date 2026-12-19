@@ -1,5 +1,5 @@
 import * as Effect from "effect/Effect";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 
 // Authoritative operation recovery, never projection/baseline-owned. The existing canonical
 // command receipt remains the execution result authority; this preserves immutable proposals

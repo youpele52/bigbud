@@ -16,7 +16,7 @@ describe("decider project scripts", () => {
       decideOrchestrationCommand({
         command: {
           type: "project.create",
-          commandId: CommandId.makeUnsafe("cmd-project-create-scripts"),
+          commandId: CommandId.make("cmd-project-create-scripts"),
           projectId: asProjectId("project-scripts"),
           title: "Scripts",
           workspaceRoot: "/tmp/scripts",
@@ -42,9 +42,9 @@ describe("decider project scripts", () => {
         aggregateId: asProjectId("project-scripts"),
         type: "project.created",
         occurredAt: now,
-        commandId: CommandId.makeUnsafe("cmd-project-create-scripts"),
+        commandId: CommandId.make("cmd-project-create-scripts"),
         causationEventId: null,
-        correlationId: CommandId.makeUnsafe("cmd-project-create-scripts"),
+        correlationId: CommandId.make("cmd-project-create-scripts"),
         metadata: {},
         payload: {
           projectId: asProjectId("project-scripts"),
@@ -72,7 +72,7 @@ describe("decider project scripts", () => {
       decideOrchestrationCommand({
         command: {
           type: "project.meta.update",
-          commandId: CommandId.makeUnsafe("cmd-project-update-scripts"),
+          commandId: CommandId.make("cmd-project-update-scripts"),
           projectId: asProjectId("project-scripts"),
           scripts: Array.from(scripts),
         },

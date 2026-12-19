@@ -29,7 +29,7 @@ const KB = 1024;
 
 const getBaseline = Effect.fn("getBaseline")(function* (threadId: string) {
   const snapshotQuery = yield* ProjectionSnapshotQuery;
-  const baseline = yield* snapshotQuery.getMobileRecoveryBaseline!(ThreadId.makeUnsafe(threadId));
+  const baseline = yield* snapshotQuery.getMobileRecoveryBaseline!(ThreadId.make(threadId));
   const selected = baseline.selectedThread;
   assert.equal(selected?.status, "present");
   return {

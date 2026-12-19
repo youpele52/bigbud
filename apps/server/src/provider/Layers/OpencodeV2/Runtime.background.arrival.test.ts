@@ -9,7 +9,7 @@ it.each(["after-inbox", "during-active", "during-output", "during-settlement"] a
   "fences native arrival %s before consumer execution without releasing physical ownership",
   async (race) => {
     await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
-      const threadId = ThreadId.makeUnsafe(`background-arrival-${race}`);
+      const threadId = ThreadId.make(`background-arrival-${race}`);
       const modelSelection = {
         provider: "opencodeV2" as const,
         subProviderID: "synthetic-provider",
@@ -25,7 +25,7 @@ it.each(["after-inbox", "during-active", "during-output", "during-settlement"] a
       const input = {
         threadId,
         modelSelection,
-        requestMessageId: MessageId.makeUnsafe("arrival-original"),
+        requestMessageId: MessageId.make("arrival-original"),
         input: "original",
       };
       await runtime.send(input);
@@ -133,7 +133,7 @@ it.each(["after-inbox", "during-active", "during-output", "during-settlement"] a
       expect(owner.activation!.token).toBe(token);
       expect(gate.busyCount()).toBeGreaterThan(0);
       await expect(
-        runtime.send({ ...input, requestMessageId: MessageId.makeUnsafe("no-resend") }),
+        runtime.send({ ...input, requestMessageId: MessageId.make("no-resend") }),
       ).rejects.toThrow();
       expect(http.calls.filter((call) => call.pathname.endsWith("/prompt"))).toHaveLength(1);
     });

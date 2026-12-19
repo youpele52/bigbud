@@ -7,8 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { makeDispatchBootstrapThreadCommand } from "./wsBootstrap.ts";
 
-const threadId = ThreadId.makeUnsafe("legacy-bootstrap");
-const projectId = ProjectId.makeUnsafe("legacy-project");
+const threadId = ThreadId.make("legacy-bootstrap");
+const projectId = ProjectId.make("legacy-project");
 const now = "2026-10-10T00:00:00.000Z";
 type BootstrapCommand = Extract<
   OrchestrationCommand,
@@ -17,10 +17,10 @@ type BootstrapCommand = Extract<
 
 function command(type: BootstrapCommand["type"], createLegacy = false): BootstrapCommand {
   const common = {
-    commandId: CommandId.makeUnsafe(`legacy-bootstrap-${type}`),
+    commandId: CommandId.make(`legacy-bootstrap-${type}`),
     threadId,
     message: {
-      messageId: MessageId.makeUnsafe("message"),
+      messageId: MessageId.make("message"),
       role: "user" as const,
       text: "run",
       attachments: [],
@@ -91,7 +91,7 @@ function fixture(identity: "selection" | "session" | "create") {
     { runForThread: setup },
     refresh,
     activity,
-    (id, tag) => CommandId.makeUnsafe(`server:${id}:${tag}`),
+    (id, tag) => CommandId.make(`server:${id}:${tag}`),
     (_id, effect) => effect,
     undefined,
     { claimOrInspect, getByParentCommandId: getRecipe },

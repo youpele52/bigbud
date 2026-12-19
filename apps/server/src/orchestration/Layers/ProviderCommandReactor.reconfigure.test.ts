@@ -1,6 +1,6 @@
 import { CommandId, DEFAULT_PROVIDER_INTERACTION_MODE, ThreadId } from "@bigbud/contracts";
 import { Effect } from "effect";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -32,7 +32,7 @@ describe("ProviderCommandReactor SSH reconfiguration", () => {
         await Effect.runPromise(
           harness.engine.dispatch({
             type: "project.reconfigure",
-            commandId: CommandId.makeUnsafe("local-cwd-change"),
+            commandId: CommandId.make("local-cwd-change"),
             projectId: project.id,
             title: project.title,
             workspaceRoot: destination,
@@ -44,7 +44,10 @@ describe("ProviderCommandReactor SSH reconfiguration", () => {
           }),
         );
         await waitFor(() => harness.startSession.mock.calls.length === 2);
-        expect(harness.startSession.mock.calls[1]?.[1]).toMatchObject({ cwd: destination });
+        // Local session cwds are canonical, matching the Git-verified dispatch workspace.
+        expect(harness.startSession.mock.calls[1]?.[1]).toMatchObject({
+          cwd: await realpath(destination),
+        });
         expect(harness.stopSession).toHaveBeenCalledTimes(status === "ready" ? 1 : 0);
         expect((await getThread(harness))!.messages).toEqual(messages);
       } finally {
@@ -61,11 +64,11 @@ describe("ProviderCommandReactor SSH reconfiguration", () => {
     await Effect.runPromise(
       harness.engine.dispatch({
         type: "thread.session.set",
-        commandId: CommandId.makeUnsafe("archived-muse"),
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        commandId: CommandId.make("archived-muse"),
+        threadId: ThreadId.make("thread-1"),
         createdAt,
         session: {
-          threadId: ThreadId.makeUnsafe("thread-1"),
+          threadId: ThreadId.make("thread-1"),
           status: "stopped",
           providerName: "muse",
           runtimeMode: "approval-required",
@@ -146,8 +149,8 @@ async function startSession(
   await Effect.runPromise(
     harness.engine.dispatch({
       type: "thread.turn.start",
-      commandId: CommandId.makeUnsafe("cmd-reconfigure-session-start"),
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      commandId: CommandId.make("cmd-reconfigure-session-start"),
+      threadId: ThreadId.make("thread-1"),
       message: {
         messageId: asMessageId("message-reconfigure-session-start"),
         role: "user",
@@ -164,10 +167,10 @@ async function startSession(
   await Effect.runPromise(
     harness.engine.dispatch({
       type: "thread.session.set",
-      commandId: CommandId.makeUnsafe("cmd-reconfigure-session-ready"),
-      threadId: ThreadId.makeUnsafe("thread-1"),
+      commandId: CommandId.make("cmd-reconfigure-session-ready"),
+      threadId: ThreadId.make("thread-1"),
       session: {
-        threadId: ThreadId.makeUnsafe("thread-1"),
+        threadId: ThreadId.make("thread-1"),
         status,
         providerName: "codex",
         runtimeMode: "approval-required",
@@ -194,7 +197,7 @@ async function reconfigureProject(
   await Effect.runPromise(
     harness.engine.dispatch({
       type: "project.reconfigure",
-      commandId: CommandId.makeUnsafe("cmd-project-reconfigure"),
+      commandId: CommandId.make("cmd-project-reconfigure"),
       projectId: project.id,
       title: project.title,
       providerRuntimeExecutionTargetId: "ssh:host=new-host&auth=ssh-key",
@@ -209,5 +212,5 @@ async function reconfigureProject(
 
 async function getThread(harness: Awaited<ReturnType<typeof createHarness>>) {
   const readModel = await Effect.runPromise(harness.engine.getReadModel());
-  return readModel.threads.find((entry) => entry.id === ThreadId.makeUnsafe("thread-1"));
+  return readModel.threads.find((entry) => entry.id === ThreadId.make("thread-1"));
 }

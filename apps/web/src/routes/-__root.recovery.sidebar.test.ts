@@ -6,12 +6,12 @@ import { createEventRouterRecovery } from "./-__root.recovery";
 import { useStore } from "../stores/main";
 import { makeEvent } from "../stores/main/main.store.test.helpers";
 
-const pinnedThread = ThreadId.makeUnsafe("replayed-pinned-thread");
+const pinnedThread = ThreadId.make("replayed-pinned-thread");
 
 function makeSummary() {
   return {
     id: pinnedThread,
-    projectId: ProjectId.makeUnsafe("old-project"),
+    projectId: ProjectId.make("old-project"),
     title: "Replayed pin",
     purpose: "standard" as const,
     elevatorSummary: "Replayed pin",

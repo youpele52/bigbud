@@ -13,7 +13,7 @@ import {
   commitProjectWorkspaceApplication,
 } from "../ProjectWorkspace.engineTransition.ts";
 import { reconcileCommittedReadModel } from "./OrchestrationEngine.reconcileReadModel.ts";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { metricAttributes, orchestrationCommandAckDuration } from "../../observability/Metrics.ts";
 import {
   orchestrationCommandDigestConflictsTotal,

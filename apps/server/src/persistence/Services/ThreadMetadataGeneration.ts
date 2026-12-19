@@ -6,7 +6,7 @@ import type {
   MetadataGenerationStage,
   MetadataGenerationWarning,
 } from "@bigbud/contracts/orchestration/orchestration.metadataGeneration.ts";
-import { ServiceMap } from "effect";
+import { Context } from "effect";
 import type { Effect, Option } from "effect";
 
 import type { PersistenceSqlError } from "../Errors.ts";
@@ -161,7 +161,7 @@ export interface ThreadMetadataGenerationRepositoryShape {
   }) => StoreEffect<boolean>;
 }
 
-export class ThreadMetadataGenerationRepository extends ServiceMap.Service<
+export class ThreadMetadataGenerationRepository extends Context.Service<
   ThreadMetadataGenerationRepository,
   ThreadMetadataGenerationRepositoryShape
 >()("bigbud/persistence/ThreadMetadataGenerationRepository") {}

@@ -1,8 +1,9 @@
 import { Effect } from "effect";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import { directCleanupProofDigest } from "../../deletion/Layers/DirectResourceCleanup.proof.ts";
 import type { DirectResourceCleanupRepositoryShape } from "../Services/DirectResourceCleanupRepository.ts";
+import { toErrorWithSqlCause } from "../Errors.ts";
 
 export function makeDirectResourceCleanupProof(
   sql: SqlClient.SqlClient,
@@ -122,6 +123,6 @@ export function makeDirectResourceCleanupProof(
             `;
           }),
         )
-        .pipe(Effect.mapError((error) => new Error(String(error)))),
+        .pipe(Effect.mapError(toErrorWithSqlCause)),
   };
 }

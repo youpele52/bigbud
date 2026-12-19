@@ -179,7 +179,7 @@ function mergePendingActivities(detail: GetSelectedThreadDetailResult): Thread["
   for (const approval of detail.pendingApprovals) {
     if (!requestIds.has(approval.requestId)) {
       activities.push({
-        id: EventId.makeUnsafe(`pending-approval-${approval.requestId}`),
+        id: EventId.make(`pending-approval-${approval.requestId}`),
         tone: "info",
         kind: "approval.requested",
         summary: "Approval requested",
@@ -192,7 +192,7 @@ function mergePendingActivities(detail: GetSelectedThreadDetailResult): Thread["
   for (const request of detail.pendingUserInputs) {
     if (!requestIds.has(request.requestId)) {
       activities.push({
-        id: EventId.makeUnsafe(`pending-user-input-${request.requestId}`),
+        id: EventId.make(`pending-user-input-${request.requestId}`),
         tone: "info",
         kind: "user-input.requested",
         summary: "User input requested",

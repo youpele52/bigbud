@@ -19,10 +19,10 @@ import {
 } from "../../../codex/codexAppServerManager.ts";
 import { ProviderSessionDirectory } from "../../Services/ProviderSessionDirectory.ts";
 
-export const asThreadId = (value: string): ThreadId => ThreadId.makeUnsafe(value);
-export const asTurnId = (value: string): TurnId => TurnId.makeUnsafe(value);
-export const asEventId = (value: string): EventId => EventId.makeUnsafe(value);
-export const asItemId = (value: string): ProviderItemId => ProviderItemId.makeUnsafe(value);
+export const asThreadId = (value: string): ThreadId => ThreadId.make(value);
+export const asTurnId = (value: string): TurnId => TurnId.make(value);
+export const asEventId = (value: string): EventId => EventId.make(value);
+export const asItemId = (value: string): ProviderItemId => ProviderItemId.make(value);
 
 export class FakeCodexManager extends CodexAppServerManager {
   private readonly sessionSnapshots = new Map<ThreadId, ProviderSession>();

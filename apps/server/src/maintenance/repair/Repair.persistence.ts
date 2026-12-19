@@ -2,7 +2,7 @@ import { ThreadId } from "@bigbud/contracts/core/baseSchemas";
 import { ModelSelection } from "@bigbud/contracts/orchestration/orchestration.provider.ts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import type * as SqlClient from "effect/unstable/sql/SqlClient";
+import type * as SqlClient from "effect/sql/SqlClient";
 
 import type { ClaimedRepairJob } from "./Repair.types.ts";
 import type { RepairToolName } from "./Repair.validation.ts";
@@ -89,8 +89,8 @@ export const loadRepairJob = Effect.fn("loadRepairJob")(function* (
     state: row.state as ClaimedRepairJob["state"],
     modelSelection: selection as ClaimedRepairJob["modelSelection"],
     executionTargets: targets as ClaimedRepairJob["executionTargets"],
-    originThreadId: row.originThreadId ? ThreadId.makeUnsafe(row.originThreadId) : null,
-    childId: ThreadId.makeUnsafe(row.childThreadId),
+    originThreadId: row.originThreadId ? ThreadId.make(row.originThreadId) : null,
+    childId: ThreadId.make(row.childThreadId),
     childProjectId: row.childProjectId,
     initialMessageId: row.initialMessageId as ClaimedRepairJob["initialMessageId"],
     createCommandId: row.createCommandId,

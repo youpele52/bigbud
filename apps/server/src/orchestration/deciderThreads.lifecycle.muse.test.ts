@@ -15,8 +15,8 @@ async function createThread(input: {
     decideOrchestrationCommand({
       command: {
         type: "thread.create",
-        commandId: CommandId.makeUnsafe("cmd-create-muse"),
-        threadId: ThreadId.makeUnsafe("thread-muse"),
+        commandId: CommandId.make("cmd-create-muse"),
+        threadId: ThreadId.make("thread-muse"),
         projectId: PROJECT,
         title: "Muse thread",
         modelSelection: { provider: input.provider, model: "muse-wonder-1.0" },

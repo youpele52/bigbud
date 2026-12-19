@@ -9,14 +9,14 @@ import { makeDispatchBootstrapThreadCommand } from "./wsBootstrap.ts";
 
 const command = {
   type: "thread.message.submit",
-  commandId: CommandId.makeUnsafe("submit-bootstrap"),
-  threadId: ThreadId.makeUnsafe("submit-thread"),
-  message: { messageId: MessageId.makeUnsafe("submit-message"), text: "hello" },
+  commandId: CommandId.make("submit-bootstrap"),
+  threadId: ThreadId.make("submit-thread"),
+  message: { messageId: MessageId.make("submit-message"), text: "hello" },
   delivery: "auto",
   createdAt: "2026-09-11T00:00:00.000Z",
   bootstrap: {
     createThread: {
-      projectId: ProjectId.makeUnsafe("project"),
+      projectId: ProjectId.make("project"),
       title: "Thread",
       modelSelection: { provider: "codex", model: "gpt-5-codex" },
       runtimeMode: "full-access",
@@ -31,10 +31,10 @@ const command = {
 
 const directBootstrapCommand = {
   type: "thread.turn.start" as const,
-  commandId: CommandId.makeUnsafe("turn-bootstrap"),
+  commandId: CommandId.make("turn-bootstrap"),
   threadId: command.threadId,
   message: {
-    messageId: MessageId.makeUnsafe("turn-bootstrap-message"),
+    messageId: MessageId.make("turn-bootstrap-message"),
     role: "user" as const,
     text: "hello",
     attachments: [],
@@ -145,7 +145,7 @@ function fixture(busy = false) {
       { runForThread: () => Effect.succeed({ status: "no-script" }) },
       () => Effect.void,
       () => Effect.succeed({ sequence: 0 }),
-      (id, tag) => CommandId.makeUnsafe(`server:${id}:${tag}`),
+      (id, tag) => CommandId.make(`server:${id}:${tag}`),
       (_id, effect) => effect,
       () => null,
       {
@@ -286,7 +286,7 @@ describe("submission bootstrap safety", () => {
         commandId: command.commandId,
         status: "accepted",
         aggregateKind: "thread",
-        aggregateId: ThreadId.makeUnsafe("other"),
+        aggregateId: ThreadId.make("other"),
         resultSequence: 1,
         acceptedAt: command.createdAt,
         serverEpoch: "test",

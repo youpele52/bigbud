@@ -33,7 +33,7 @@ export function loadLiveSchemas(version: "0.38.0" | "0.76.3"): Record<string, To
   ).tools;
 }
 
-export const THREAD_ID = ThreadId.makeUnsafe("thread-33333333-3333-4333-8333-333333333333");
+export const THREAD_ID = ThreadId.make("thread-33333333-3333-4333-8333-333333333333");
 const WINDOW = {
   pid: 321,
   window_id: 9,

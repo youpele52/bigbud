@@ -7,7 +7,7 @@ import {
 } from "./ThreadWorkflowStatus.logic.ts";
 import { requestedPayload } from "./deciderThreads.delegationModelChoice.test.helpers.ts";
 
-const THREAD_ID = ThreadId.makeUnsafe("thread-1");
+const THREAD_ID = ThreadId.make("thread-1");
 
 function makeThread(overrides: Partial<Parameters<typeof resolveThreadWorkflowStatus>[0]> = {}) {
   return {

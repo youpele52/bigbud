@@ -29,11 +29,11 @@ import type { MobileCommandDeliveryController } from "../lib/mobileCommandDelive
 import { isReadOnlyProviderThread, isRetiredProvider } from "@bigbud/shared/providerLifecycle";
 
 function newCommandId() {
-  return CommandId.makeUnsafe(crypto.randomUUID());
+  return CommandId.make(crypto.randomUUID());
 }
 
 function newMessageId() {
-  return MessageId.makeUnsafe(crypto.randomUUID());
+  return MessageId.make(crypto.randomUUID());
 }
 
 type AnswersByRequestId = Record<string, Record<string, PendingUserInputDraftAnswer>>;

@@ -26,7 +26,7 @@ export const AcknowledgeMetadataWarningInput = Schema.Struct({
 });
 export type AcknowledgeMetadataWarningInput = typeof AcknowledgeMetadataWarningInput.Type;
 
-export class MetadataWarningDeliveryError extends Schema.TaggedErrorClass<MetadataWarningDeliveryError>()(
+export class MetadataWarningDeliveryError extends Schema.TaggedError<MetadataWarningDeliveryError>()(
   "MetadataWarningDeliveryError",
   {
     code: Schema.Literals(["unavailable", "failed"]),

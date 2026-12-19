@@ -64,7 +64,7 @@ it.effect(
       const adapter = yield* CopilotAdapter;
       const config = yield* ServerConfig;
       const fixture = writeProviderAttachmentFixtures(config.attachmentsDir);
-      const threadId = ThreadId.makeUnsafe("attachment-turn");
+      const threadId = ThreadId.make("attachment-turn");
       yield* adapter.startSession({
         threadId,
         provider: "copilot",

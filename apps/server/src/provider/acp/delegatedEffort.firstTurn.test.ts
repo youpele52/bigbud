@@ -17,7 +17,7 @@ it.each(
     ),
   ),
 )("%s configures effort before its first prompt (%s)", async (provider, mode) => {
-  const threadId = ThreadId.makeUnsafe("delegated-acp-effort");
+  const threadId = ThreadId.make("delegated-acp-effort");
   const now = "2026-11-23T00:00:00.000Z";
   const calls: Array<unknown> = [];
   let selected = false;
@@ -96,7 +96,7 @@ it.each(
     attachmentsDir: "/tmp",
     nowIso: Effect.succeed(now),
     makeEventStamp: () =>
-      Effect.succeed({ eventId: EventId.makeUnsafe("fixture-event"), createdAt: now }),
+      Effect.succeed({ eventId: EventId.make("fixture-event"), createdAt: now }),
     offerRuntimeEvent: () => Effect.void,
   };
   const input = { threadId, input: "First prompt" };

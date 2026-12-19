@@ -3,6 +3,7 @@ import { waitForDesktopBackendReady } from "./desktopBackendReady";
 import {
   acknowledgeRpcRequest,
   clearAllTrackedRpcRequests,
+  type RpcRequestId,
   trackRpcRequestSent,
 } from "./requestLatencyState";
 import { markWsInboundActivity } from "./wsActivity";
@@ -27,8 +28,8 @@ export interface WsTransportScope {
   readonly onClose: (details: { readonly code: number; readonly reason: string }) => void;
   readonly recordReconnectScheduled: (delayMs: number) => void;
   readonly recordProtocolRecovery: () => void;
-  readonly trackRpcRequestSent: (requestId: string, tag: string) => void;
-  readonly acknowledgeRpcRequest: (requestId: string) => void;
+  readonly trackRpcRequestSent: (requestId: RpcRequestId, tag: string) => void;
+  readonly acknowledgeRpcRequest: (requestId: RpcRequestId) => void;
   readonly clearAllTrackedRpcRequests: () => void;
   readonly markWsInboundActivity: () => void;
   readonly dispose: () => void;

@@ -15,7 +15,7 @@ export function ChatViewHeldPromptQueue({
   canControl: boolean;
   activeTurn: boolean;
 }) {
-  const recovery = useHeldDraft(ThreadId.makeUnsafe(threadId));
+  const recovery = useHeldDraft(ThreadId.make(threadId));
   const { draft, error, busy } = recovery;
   return (
     <>

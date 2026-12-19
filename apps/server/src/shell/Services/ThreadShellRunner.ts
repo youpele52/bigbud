@@ -1,4 +1,4 @@
-import { Effect, Schema, ServiceMap } from "effect";
+import { Effect, Schema, Context } from "effect";
 
 export interface ThreadShellRunInput {
   readonly invocationId?: string;
@@ -14,11 +14,11 @@ export interface ThreadShellRunResult {
   readonly exitCode: number | null;
 }
 
-export class ThreadShellRunnerError extends Schema.TaggedErrorClass<ThreadShellRunnerError>()(
+export class ThreadShellRunnerError extends Schema.TaggedError<ThreadShellRunnerError>()(
   "ThreadShellRunnerError",
   {
     message: Schema.String,
-    cause: Schema.optional(Schema.Defect),
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
@@ -33,7 +33,6 @@ export interface ThreadShellRunnerShape {
   readonly closeThread: (threadId: string) => Effect.Effect<void, ThreadShellRunnerError>;
 }
 
-export class ThreadShellRunner extends ServiceMap.Service<
-  ThreadShellRunner,
-  ThreadShellRunnerShape
->()("t3/shell/Services/ThreadShellRunner") {}
+export class ThreadShellRunner extends Context.Service<ThreadShellRunner, ThreadShellRunnerShape>()(
+  "t3/shell/Services/ThreadShellRunner",
+) {}

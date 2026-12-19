@@ -7,7 +7,7 @@ import {
 } from "@bigbud/contracts/core/baseSchemas.ts";
 import { Effect, Layer, ManagedRuntime } from "effect";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as SqlClient from "effect/unstable/sql/SqlClient";
+import * as SqlClient from "effect/sql/SqlClient";
 import { expect } from "vitest";
 import path from "node:path";
 import {
@@ -33,11 +33,11 @@ import {
   type ThreadDelegationRepositoryShape,
 } from "../persistence/Services/ThreadDelegations.ts";
 
-export const callerId = ThreadId.makeUnsafe("dormant-opencode-caller");
-export const targetId = ThreadId.makeUnsafe("dormant-target");
-export const unrelatedId = ThreadId.makeUnsafe("untouched-dormant-thread");
-export const projectId = ProjectId.makeUnsafe("dormant-project");
-export const otherProjectId = ProjectId.makeUnsafe("foreign-project");
+export const callerId = ThreadId.make("dormant-opencode-caller");
+export const targetId = ThreadId.make("dormant-target");
+export const unrelatedId = ThreadId.make("untouched-dormant-thread");
+export const projectId = ProjectId.make("dormant-project");
+export const otherProjectId = ProjectId.make("foreign-project");
 export type RestartOptions = {
   provider?: "codex" | "pi";
   foreign?: boolean;
@@ -108,7 +108,7 @@ export async function withDormantThreads(
           await first.runPromise(
             engine.dispatch({
               type: "thread.archive",
-              commandId: CommandId.makeUnsafe("archive-target"),
+              commandId: CommandId.make("archive-target"),
               threadId: targetId,
             }),
           );
@@ -129,7 +129,7 @@ export async function withDormantThreads(
               delegationId: "dormant-direct-child",
               callerThreadId: callerId,
               childThreadId: targetId,
-              sourceMessageId: MessageId.makeUnsafe("delegation-source"),
+              sourceMessageId: MessageId.make("delegation-source"),
               invocationId: "delegation-call",
               parentDelegationId: null,
               rootDelegationId: "dormant-direct-child",
@@ -137,7 +137,7 @@ export async function withDormantThreads(
               targetKind: "project",
               targetProjectId: otherProjectId,
               targetCanonicalWorkspace: null,
-              childTurnId: TurnId.makeUnsafe("delegation-turn"),
+              childTurnId: TurnId.make("delegation-turn"),
               createdProjectId: null,
               createdAt: now,
               updatedAt: now,

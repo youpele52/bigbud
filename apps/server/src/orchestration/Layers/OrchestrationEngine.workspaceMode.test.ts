@@ -36,7 +36,7 @@ describe.runIf(process.platform === "linux" || process.platform === "darwin")(
           system.engine
             .dispatch({
               type: "project.create",
-              commandId: CommandId.makeUnsafe(`create-${id}`),
+              commandId: CommandId.make(`create-${id}`),
               projectId: asProjectId(id),
               title: id,
               workspaceExecutionTargetId: "ssh:devbox",

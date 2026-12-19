@@ -56,8 +56,8 @@ describe("fork lineage projection", () => {
 });
 
 const persisted: ProjectionThread = {
-  threadId: ThreadId.makeUnsafe("fork-1"),
-  projectId: ProjectId.makeUnsafe("project-1"),
+  threadId: ThreadId.make("fork-1"),
+  projectId: ProjectId.make("project-1"),
   title: "Long running work",
   purpose: "standard",
   elevatorSummary: "Long running work",
@@ -71,9 +71,9 @@ const persisted: ProjectionThread = {
   branch: null,
   worktreePath: null,
   parentThread: {
-    threadId: ThreadId.makeUnsafe("source-1"),
+    threadId: ThreadId.make("source-1"),
     title: "Long running work",
-    projectId: ProjectId.makeUnsafe("project-1"),
+    projectId: ProjectId.make("project-1"),
   },
   forkOrigin: forkOrigin as never,
   latestTurnId: null,

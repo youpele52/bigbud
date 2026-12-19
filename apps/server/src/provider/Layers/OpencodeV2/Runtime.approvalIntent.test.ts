@@ -15,7 +15,7 @@ for (const oversized of ["resource", "arguments"] as const) {
     await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
       http.autoComplete = false;
       Object.assign(runtime.options, { enableLocalTools: true });
-      const threadId = ThreadId.makeUnsafe(`oversized-${oversized}`);
+      const threadId = ThreadId.make(`oversized-${oversized}`);
       await runtime.start({
         threadId,
         cwd: directory,
@@ -25,7 +25,7 @@ for (const oversized of ["resource", "arguments"] as const) {
       await runtime.send({
         threadId,
         modelSelection,
-        requestMessageId: MessageId.makeUnsafe(oversized),
+        requestMessageId: MessageId.make(oversized),
         input: "synthetic",
       });
       const owner = runtime.get(threadId),
@@ -115,7 +115,7 @@ for (const fence of ["settings", "epoch", "quarantine"] as const) {
           if (!enabled) throw new Error("disabled settings");
         },
       });
-      const threadId = ThreadId.makeUnsafe(`oversized-fence-${fence}`);
+      const threadId = ThreadId.make(`oversized-fence-${fence}`);
       await runtime.start({
         threadId,
         cwd: directory,
@@ -124,7 +124,7 @@ for (const fence of ["settings", "epoch", "quarantine"] as const) {
       });
       await runtime.send({
         threadId,
-        requestMessageId: MessageId.makeUnsafe(fence),
+        requestMessageId: MessageId.make(fence),
         input: "synthetic",
       });
       const owner = runtime.get(threadId);
@@ -199,7 +199,7 @@ it("failed rejection publication repairs its bounded resolution without sending 
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
     http.autoComplete = false;
     Object.assign(runtime.options, { enableLocalTools: true });
-    const threadId = ThreadId.makeUnsafe("oversized-publication");
+    const threadId = ThreadId.make("oversized-publication");
     await runtime.start({
       threadId,
       cwd: directory,
@@ -208,7 +208,7 @@ it("failed rejection publication repairs its bounded resolution without sending 
     });
     await runtime.send({
       threadId,
-      requestMessageId: MessageId.makeUnsafe("publication"),
+      requestMessageId: MessageId.make("publication"),
       input: "synthetic",
     });
     const owner = runtime.get(threadId);
