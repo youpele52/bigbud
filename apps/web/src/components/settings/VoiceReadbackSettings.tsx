@@ -186,35 +186,37 @@ export function VoiceReadbackSettings({ state }: { state: VoiceState | null }) {
       <SettingsRow
         title="Speaking rate"
         description="Adjust how fast the selected voice reads. Changes apply from the next phrase."
-        control={
-          <div className="w-56 max-w-full">
-            <SpeakingRateSlider rate={readback?.rate ?? 1} disabled={!ready} />
-          </div>
-        }
-      >
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <p className="text-xs text-muted-foreground">“{VOICE_PREVIEW_SENTENCE}”</p>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={
-              !ready || busy || missingVoice || voices.length === 0 || state?.status !== "idle"
-            }
-            onClick={() => void runVoiceCommand({ type: "readback-preview" })}
-          >
-            Preview voice
-          </Button>
-          {busy && activeJob ? (
+        status={
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <p className="text-xs text-muted-foreground">“{VOICE_PREVIEW_SENTENCE}”</p>
             <Button
               size="xs"
               variant="outline"
-              onClick={() => void runVoiceCommand({ type: "readback-stop", job: activeJob })}
+              disabled={
+                !ready || busy || missingVoice || voices.length === 0 || state?.status !== "idle"
+              }
+              onClick={() => void runVoiceCommand({ type: "readback-preview" })}
             >
-              Stop playback
+              Preview voice
             </Button>
-          ) : null}
-        </div>
-      </SettingsRow>
+            {busy && activeJob ? (
+              <Button
+                size="xs"
+                variant="outline"
+                onClick={() => void runVoiceCommand({ type: "readback-stop", job: activeJob })}
+              >
+                Stop playback
+              </Button>
+            ) : null}
+          </div>
+        }
+        control={
+          // Balance the multiplier above the track without shifting the composer popover.
+          <div className="w-56 max-w-full sm:pb-5">
+            <SpeakingRateSlider rate={readback?.rate ?? 1} disabled={!ready} />
+          </div>
+        }
+      />
       <VoicePackSettings state={state} />
       <SettingsRow
         title="Reading options"

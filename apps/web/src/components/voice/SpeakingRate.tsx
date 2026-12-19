@@ -37,11 +37,14 @@ export function SpeakingRateSlider({ rate, disabled, job }: Props) {
           if (latest.current === revision) setPending(null);
         });
       }}
-      className="flex w-full min-w-0 items-center gap-3 data-disabled:opacity-50"
+      className="flex w-full min-w-0 flex-col items-center data-disabled:opacity-50"
     >
+      <span aria-hidden className="text-sm font-medium tabular-nums">
+        {value}×
+      </span>
       <Slider.Control
         data-speaking-rate-track=""
-        className="flex h-8 min-w-0 flex-1 touch-none items-center select-none"
+        className="flex h-8 w-full touch-none items-center select-none"
       >
         <Slider.Track className="relative h-1.5 w-full rounded-full bg-muted-foreground/20">
           <Slider.Indicator className="h-full rounded-full bg-(--info)" />
@@ -52,9 +55,6 @@ export function SpeakingRateSlider({ rate, disabled, job }: Props) {
           />
         </Slider.Track>
       </Slider.Control>
-      <span aria-hidden className="w-10 text-right text-sm font-medium tabular-nums">
-        {value}×
-      </span>
     </Slider.Root>
   );
 }
