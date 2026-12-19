@@ -27,6 +27,13 @@ fn fixture(delimiter: &str) -> Lexicon {
         ("walk", "w k"),
         ("test", "t ɛ s t"),
         ("hello", "hˈ e"),
+        ("cloud", "k l"),
+        ("box", "b k"),
+        ("un", "u n"),
+        ("title", "t l"),
+        ("gig", "g g"),
+        ("hertz", "h z"),
+        ("three", "t h"),
     ] {
         entries.push(format!("{word}{delimiter}{sounds}"));
     }
@@ -100,5 +107,31 @@ fn only_splits_when_over_the_token_budget() {
         let parts = chunks(&input).collect::<Vec<_>>();
         assert_eq!(parts.len(), if length > 350 { 2 } else { 1 });
         assert_eq!(parts.join(&32), input);
+    }
+}
+
+#[test]
+fn exact_fallback_phones_require_full_alphabet_support_and_never_override_a_pack() {
+    let mut lex = fixture(" || ");
+    assert_eq!(phones(&lex, "her"), "h e r");
+    lex.alphabet.extend(['ɜ', 'ɹ']);
+    assert_eq!(phones(&lex, "her per"), "hɜɹ pɜɹ");
+    let native = Lexicon::new("her || h e".into(), "h 0\ne 1\nɜ 2\nɹ 3").unwrap();
+    assert_eq!(phones(&native, "her"), "he");
+}
+
+#[test]
+fn aliases_use_lowercase_and_inflected_components_without_silent_spelling() {
+    for delimiter in [" ", " || "] {
+        let lex = fixture(delimiter);
+        assert_eq!(
+            phones(&lex, "icloud xbox untitled 3GHz"),
+            "i kl x bk un tld th gg a hz"
+        );
+        for word in ["icloud", "xbox", "untitled", "CLI"] {
+            assert!(lex.resolves_without_spelling(word));
+        }
+        assert!(!lex.resolves_without_spelling("codex"));
+        assert!(!lex.resolves_without_spelling("her"));
     }
 }

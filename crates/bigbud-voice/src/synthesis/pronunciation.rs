@@ -5,6 +5,11 @@ type Dictionary = HashMap<&'static str, &'static str>;
 const TECHNICAL_SOURCE: &str = include_str!("pronunciation.technical.md");
 const ENGLISH_SOURCE: &str = include_str!("pronunciation.english.md");
 
+pub(super) fn phonemes(value: &str) -> Option<&str> {
+    let body = value.strip_prefix('/')?.strip_suffix('/')?;
+    (!body.trim().is_empty() && body.chars().all(|c| c.is_alphabetic() || c == ' ')).then_some(body)
+}
+
 // Only designated blocks contain data. Documentation can include examples with '='.
 fn dictionary(source: &'static str) -> Result<Dictionary, usize> {
     let mut entries = Dictionary::new();
@@ -29,7 +34,8 @@ fn dictionary(source: &'static str) -> Result<Dictionary, usize> {
         if term.is_empty()
             || !term.chars().all(|c| c.is_ascii_alphanumeric())
             || spoken.is_empty()
-            || !spoken.chars().all(|c| c.is_ascii_alphabetic() || c == ' ')
+            || (!spoken.chars().all(|c| c.is_ascii_alphabetic() || c == ' ')
+                && phonemes(spoken).is_none())
             || entries.insert(term, spoken).is_some()
         {
             return Err(index + 1);
@@ -45,18 +51,42 @@ static TERMS: LazyLock<Dictionary> =
 pub(super) static ENGLISH: LazyLock<Dictionary> =
     LazyLock::new(|| dictionary(ENGLISH_SOURCE).unwrap_or_default());
 
+#[cfg(test)]
+pub(super) fn terms() -> impl Iterator<Item = &'static str> {
+    TERMS.keys().chain(ENGLISH.keys()).copied()
+}
+
 pub(super) fn expand(text: &str) -> Cow<'_, str> {
     let mut result = String::new();
     let mut start = 0;
     for (offset, word) in words(text) {
-        let replacement = TERMS
-            .get(word)
-            .or_else(|| TERMS.get(word.to_ascii_lowercase().as_str()));
+        // Match a unit before the neural identifier splitter can break GHz into G + Hz.
+        let suffix = word.trim_start_matches(|c: char| c.is_ascii_digit());
+        let attached = if suffix.len() < word.len()
+            && matches!(suffix, "KB" | "MB" | "GB" | "TB" | "kHz" | "MHz" | "GHz")
+        {
+            TERMS.get(suffix)
+        } else {
+            None
+        };
+        let replacement = attached.or_else(|| {
+            TERMS
+                .get(word)
+                .or_else(|| TERMS.get(word.to_ascii_lowercase().as_str()))
+        });
         if let Some(value) = replacement {
-            let Some(prefix) = text.get(start..offset) else {
+            let prefix_end = if attached.is_some() {
+                offset + word.len() - suffix.len()
+            } else {
+                offset
+            };
+            let Some(prefix) = text.get(start..prefix_end) else {
                 return Cow::Borrowed(text);
             };
             result.push_str(prefix);
+            if attached.is_some() {
+                result.push(' ');
+            }
             result.push_str(value);
             start = offset + word.len();
         }
@@ -87,7 +117,18 @@ pub(super) fn words(text: &str) -> impl Iterator<Item = (usize, &str)> {
 mod tests {
     use super::*;
     #[test]
+    fn attached_units_preserve_the_number_and_respect_case() {
+        assert_eq!(
+            expand("3GHz 44kHz 100MHz 16GB 2.5MB 1mb"),
+            "3 gig a hertz 44 kilo hertz 100 mega hertz 16 gig a byte 2.5 mega byte 1mb"
+        );
+    }
+    #[test]
     fn overrides_are_whole_words_only() {
+        assert_eq!(
+            expand("123github 2CLI 4JSON 1TB"),
+            "123github 2CLI 4JSON 1 terra byte"
+        );
         assert_eq!(
             expand("OpenCode, CLI and TypeScript (hs)."),
             "open code, C L I and type script (H S)."
@@ -104,6 +145,7 @@ mod tests {
             let entries = dictionary(source).expect("invalid pronunciation at line");
             assert!(!entries.is_empty());
         }
+        assert!(TERMS.values().all(|v| phonemes(v).is_none()));
         assert!(ENGLISH.keys().all(|key| **key == key.to_ascii_lowercase()));
     }
 
@@ -124,5 +166,12 @@ mod tests {
         );
         assert_eq!(dictionary("```pronunciation\nno mapping\n```"), Err(2));
         assert_eq!(dictionary("```pronunciation\na = b"), Err(1));
+        for invalid in [
+            "```pronunciation\na = //\n```",
+            "```pronunciation\na = /x1/\n```",
+            "```pronunciation\na = /x\n```",
+        ] {
+            assert_eq!(dictionary(invalid), Err(2));
+        }
     }
 }

@@ -233,6 +233,16 @@ impl Engine {
         Ok(engine)
     }
 
+    #[cfg(test)]
+    pub(super) fn verify_dictionary(&self) {
+        for word in super::super::pronunciation::terms() {
+            assert!(
+                self.lexicon.resolves_without_spelling(word),
+                "no dictionary pronunciation for {word}; fell back to spelling or failed"
+            );
+        }
+    }
+
     pub(super) fn synthesize(
         &self,
         text: &str,

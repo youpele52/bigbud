@@ -1,6 +1,6 @@
 //! Index the verified pack once. A sorted u32 offset per word replaces sherpa's
 //! second, allocation-heavy lexicon and lets us resolve misses before generation.
-use super::super::pronunciation::{ENGLISH, expand, words};
+use super::super::pronunciation::{ENGLISH, expand, phonemes, words};
 use super::{Result, Unavailable};
 use std::{collections::HashSet, fs, path::Path};
 
@@ -8,6 +8,8 @@ pub(super) struct Lexicon {
     data: String,
     offsets: Vec<u32>,
     alphabet: HashSet<char>,
+    #[cfg(test)]
+    spelled: std::cell::Cell<bool>,
 }
 
 fn entry(data: &str, offset: u32) -> (&str, &str) {
@@ -52,6 +54,8 @@ impl Lexicon {
             data,
             offsets,
             alphabet,
+            #[cfg(test)]
+            spelled: std::cell::Cell::new(false),
         })
     }
     fn lookup(&self, word: &str) -> Option<String> {
@@ -124,6 +128,14 @@ impl Lexicon {
         }
         None
     }
+    fn known(&self, key: &str) -> Option<String> {
+        self.lookup(key).or_else(|| self.inflected(key))
+    }
+    #[cfg(test)]
+    pub(super) fn resolves_without_spelling(&self, word: &str) -> bool {
+        self.spelled.set(false);
+        self.encode(word).is_ok_and(|phones| !phones.is_empty()) && !self.spelled.get()
+    }
     fn part(&self, word: &str, out: &mut Vec<String>) -> Result<()> {
         let key = word.to_lowercase().replace('’', "'");
         let key = if key.is_ascii() {
@@ -131,19 +143,28 @@ impl Lexicon {
         } else {
             key.chars().map(fold_accent).collect()
         };
-        if let Some(phones) = self.lookup(&key).or_else(|| self.inflected(&key)) {
+        if let Some(phones) = self.known(&key) {
             out.push(phones);
             return Ok(());
         }
-        if let Some(alias) = ENGLISH.get(key.as_str())
-            && let Some(sounds) = alias
+        if let Some(alias) = ENGLISH.get(key.as_str()) {
+            if let Some(sounds) = phonemes(alias) {
+                // IPA is pack-specific: never pass a partially supported word.
+                if sounds.chars().all(|c| self.alphabet.contains(&c)) {
+                    out.push(sounds.to_owned());
+                    return Ok(());
+                }
+            } else if let Some(sounds) = alias
                 .split_whitespace()
-                .map(|token| self.lookup(token))
+                .map(|token| self.known(&token.to_ascii_lowercase()))
                 .collect::<Option<Vec<_>>>()
-        {
-            out.extend(sounds);
-            return Ok(());
+            {
+                out.extend(sounds);
+                return Ok(());
+            }
         }
+        #[cfg(test)]
+        self.spelled.set(true);
         for ch in key.chars().filter(|c| c.is_alphanumeric()) {
             if ch.is_ascii() {
                 out.push(self.letter(ch)?);

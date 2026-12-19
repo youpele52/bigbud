@@ -125,11 +125,19 @@ mod tests {
             let start = std::time::Instant::now();
             let engine = ffi::Engine::load(&root, pack).expect("load verified model");
             eprintln!("{pack:?} load {:?}", start.elapsed());
-            for run in 0..3 {
+            engine.verify_dictionary();
+            for (run, sample) in [
+                "The server is ready.",
+                "Her technician can download the untitled remix.",
+                "The CLI discovers subagents and translates formats.",
+            ]
+            .iter()
+            .enumerate()
+            {
                 let begin = std::time::Instant::now();
                 let mut count = 0;
                 engine
-                    .synthesize("The server is ready.", 0, 1.0, |samples| {
+                    .synthesize(sample, 0, 1.0, |samples| {
                         count += samples.len();
                         Ok(())
                     })
