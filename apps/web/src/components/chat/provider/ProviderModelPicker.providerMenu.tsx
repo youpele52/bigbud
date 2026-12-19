@@ -1,5 +1,7 @@
 import type { ProviderKind } from "@bigbud/contracts";
 import { LoaderIcon } from "lucide-react";
+import { useContext } from "react";
+import { CompactDropdownContext } from "../../ui/compactDropdown";
 import {
   MenuItem,
   MenuSeparator as MenuDivider,
@@ -51,6 +53,7 @@ export function ProviderMenuEntries({
   activateCliProxy,
   onModelChange,
 }: ProviderMenuEntriesProps) {
+  const compact = useContext(CompactDropdownContext);
   return (
     <>
       {visibleProviderOptions.map((option) => {
@@ -139,7 +142,10 @@ export function ProviderMenuEntries({
               onModelProviderOpened(option.value);
             }}
           >
-            <MenuSubTrigger className={props.menuItemClassName}>
+            <MenuSubTrigger
+              className={props.menuItemClassName}
+              data-current={compact && props.provider === option.value ? "" : undefined}
+            >
               <OptionIcon
                 aria-hidden="true"
                 className={cn(

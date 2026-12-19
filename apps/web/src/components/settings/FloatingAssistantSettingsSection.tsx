@@ -3,6 +3,7 @@ import type { FloatingAssistantCaller } from "@bigbud/contracts/server/ipc.ts";
 import { useEffect, useMemo, useState } from "react";
 
 import { ProviderModelPicker } from "~/components/chat/provider/ProviderModelPicker";
+import { modelOptionValue } from "~/components/chat/provider/ProviderModelPicker.models";
 import { PROVIDER_DESCRIPTORS } from "~/components/chat/provider/providerDescriptors";
 import { MASCOT_ANIMATIONS } from "~/components/floating-assistant/mascotAssets";
 import { BigbudLogo } from "~/components/sidebar/SidebarProjectItem";
@@ -46,8 +47,15 @@ export function FloatingAssistantSettingsSection() {
     modelPreference?.provider ??
     providers.find((provider) => provider.enabled)?.provider ??
     "codex";
-  const selectedModel =
-    modelPreference?.model ?? modelOptionsByProvider[selectedProvider][0]?.slug ?? "";
+  const firstModel = modelOptionsByProvider[selectedProvider][0];
+  const selectedModel = modelPreference
+    ? modelOptionValue({
+        slug: modelPreference.model,
+        subProviderID: modelPreference.subProviderID,
+      })
+    : firstModel
+      ? modelOptionValue(firstModel)
+      : "";
 
   useEffect(() => {
     if (!bridge?.getFloatingAssistantEnabled) return;

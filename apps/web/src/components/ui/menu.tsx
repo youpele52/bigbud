@@ -2,8 +2,13 @@
 
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { ChevronRightIcon } from "lucide-react";
-import type * as React from "react";
+import * as React from "react";
 
+import {
+  CompactDropdownContext,
+  compactDropdownClassName,
+  revealDropdownSelection,
+} from "./compactDropdown";
 import { cn } from "~/lib/utils";
 import { SOLID_FLOATING_SURFACE_CLASS_NAME } from "~/components/ui/solidSurface";
 
@@ -37,6 +42,7 @@ function MenuPopup({
   side?: MenuPrimitive.Positioner.Props["side"];
   anchor?: MenuPrimitive.Positioner.Props["anchor"];
 }) {
+  const compact = React.useContext(CompactDropdownContext);
   return (
     <MenuPrimitive.Portal>
       <MenuPrimitive.Positioner
@@ -57,7 +63,18 @@ function MenuPopup({
           data-slot="menu-popup"
           {...props}
         >
-          <div className="max-h-[min(var(--available-height),50dvh)] w-full overflow-y-auto p-1">
+          <div
+            ref={compact ? revealDropdownSelection : undefined}
+            className={cn(
+              "w-full overflow-y-auto p-1",
+              compact
+                ? [
+                    compactDropdownClassName,
+                    "[--search-list-height:calc(var(--dropdown-height)_-_--spacing(2))]",
+                  ]
+                : "max-h-[min(var(--available-height),50dvh)]",
+            )}
+          >
             {children}
           </div>
         </MenuPrimitive.Popup>

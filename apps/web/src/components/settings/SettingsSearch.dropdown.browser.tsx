@@ -130,6 +130,9 @@ describe("Settings search dropdown", () => {
     await render(<SettingsSearchFixture />);
     const input = page.getByRole("searchbox", { name: "Search settings" });
     await input.fill("brows");
+    const results = document.getElementById("settings-search-results")!;
+    expect(results.offsetHeight).toBeLessThanOrEqual(Math.ceil(window.innerHeight / 2));
+    expect(getComputedStyle(results).overflowY).toBe("auto");
     await userEvent.tab();
     await expect
       .element(page.getByRole("button", { name: "Default search engine Browser", exact: true }))

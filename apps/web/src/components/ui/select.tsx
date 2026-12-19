@@ -5,8 +5,13 @@ import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
 import { ChevronDownIcon, ChevronsUpDownIcon, ChevronUpIcon } from "lucide-react";
-import type * as React from "react";
+import * as React from "react";
 
+import {
+  CompactDropdownContext,
+  compactDropdownClassName,
+  revealDropdownSelection,
+} from "./compactDropdown";
 import { cn } from "~/lib/utils";
 import { SOLID_FLOATING_SURFACE_CLASS_NAME } from "~/components/ui/solidSurface";
 
@@ -124,11 +129,12 @@ function SelectPopup({
   alignItemWithTrigger?: SelectPrimitive.Positioner.Props["alignItemWithTrigger"];
   anchor?: SelectPrimitive.Positioner.Props["anchor"];
 }) {
+  const compact = React.useContext(CompactDropdownContext);
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Positioner
         align={align}
-        alignItemWithTrigger={alignItemWithTrigger}
+        alignItemWithTrigger={!compact && alignItemWithTrigger}
         alignOffset={alignOffset}
         anchor={anchor}
         className="z-50 select-none"
@@ -154,7 +160,12 @@ function SelectPopup({
             )}
           >
             <SelectPrimitive.List
-              className={cn("max-h-(--available-height) overflow-y-auto p-1", className)}
+              ref={compact ? revealDropdownSelection : undefined}
+              className={cn(
+                "overflow-y-auto p-1",
+                compact ? compactDropdownClassName : "max-h-(--available-height)",
+                className,
+              )}
               data-slot="select-list"
             >
               {children}

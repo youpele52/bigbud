@@ -9,6 +9,7 @@ import { RUNTIME_MODES } from "@bigbud/contracts/constants/runtime.constant.ts";
 
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import {
   EMPTY_PEER_DRAFT,
   peerSaveRequest,
@@ -24,7 +25,10 @@ const FIELDS: ReadonlyArray<{ key: keyof PeerPairingDraft; label: string; placeh
   { key: "workspaceRoot", label: "Worker workspace root", placeholder: "/home/bigbud/project" },
 ];
 
-const selectClass = "h-9 w-full rounded-md border bg-background px-2 text-sm";
+const SELECT_FIELDS = [
+  { key: "provider", label: "Provider", options: PROVIDER_KINDS },
+  { key: "runtimeMode", label: "Access mode ceiling", options: RUNTIME_MODES },
+] as const;
 
 /** Add or update a saved worker connection; the host key pin needs explicit confirmation. */
 export function PeerPairingForm(props: {
@@ -80,36 +84,28 @@ export function PeerPairingForm(props: {
             />
           </label>
         ))}
-        <label className="space-y-1">
-          <span className="text-xs text-muted-foreground">Provider</span>
-          <select
-            aria-label="Provider"
-            className={selectClass}
-            value={draft.provider}
-            onChange={(event) => update("provider", event.target.value)}
-          >
-            {PROVIDER_KINDS.map((kind) => (
-              <option key={kind} value={kind}>
-                {kind}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="space-y-1">
-          <span className="text-xs text-muted-foreground">Access mode ceiling</span>
-          <select
-            aria-label="Access mode ceiling"
-            className={selectClass}
-            value={draft.runtimeMode}
-            onChange={(event) => update("runtimeMode", event.target.value)}
-          >
-            {RUNTIME_MODES.map((mode) => (
-              <option key={mode} value={mode}>
-                {mode}
-              </option>
-            ))}
-          </select>
-        </label>
+        {SELECT_FIELDS.map(({ key, label, options }) => (
+          <label key={key} className="space-y-1">
+            <span className="text-xs text-muted-foreground">{label}</span>
+            <Select
+              value={draft[key]}
+              onValueChange={(value) => {
+                if (value !== null) update(key, value);
+              }}
+            >
+              <SelectTrigger aria-label={label}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {options.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {option}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          </label>
+        ))}
       </div>
       <Button
         variant="outline"

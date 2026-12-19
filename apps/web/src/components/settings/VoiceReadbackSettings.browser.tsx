@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 
+import { SettingsSearchProvider } from "./SettingsSearch.context";
 import { VoiceReadbackSettings } from "./VoiceReadbackSettings";
 
 const command = vi.fn(async (_command: unknown) => undefined);
@@ -76,6 +77,40 @@ describe("VoiceReadbackSettings", () => {
       .element(view.getByRole("combobox", { name: "Readback voice" }))
       .toHaveTextContent("System default · Samantha (en-US)");
     expect(command).not.toHaveBeenCalled();
+  });
+
+  it("keeps 103 voices scrollable and opens on the saved speaker within half the window", async () => {
+    const voices = Array.from({ length: 103 }, (_, index) => ({
+      id: `local:voice-${index}`,
+      name: `Speaker ${index}`,
+      language: "en-US",
+    }));
+    const readback = { ...state().readback!, voices, voice: "local:voice-78" };
+    const view = await render(
+      <SettingsSearchProvider query="" terms={[]}>
+        <VoiceReadbackSettings state={state({ readback })} />
+      </SettingsSearchProvider>,
+    );
+    await view.getByRole("combobox", { name: "Readback voice" }).click();
+    await vi.waitFor(() => {
+      const popup = document.querySelector<HTMLElement>('[data-slot="select-popup"]')!;
+      const list = popup.querySelector<HTMLElement>('[data-slot="select-list"]')!;
+      const selected = list.querySelector('[aria-selected="true"]')!;
+      expect(selected.textContent).toContain("Speaker 78");
+      expect(popup.offsetHeight).toBeGreaterThan(window.innerHeight / 3);
+      expect(popup.offsetHeight).toBeLessThanOrEqual(Math.ceil(window.innerHeight / 2));
+      expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+      const bounds = list.getBoundingClientRect();
+      expect(selected.getBoundingClientRect().top).toBeGreaterThanOrEqual(bounds.top);
+      expect(selected.getBoundingClientRect().bottom).toBeLessThanOrEqual(bounds.bottom);
+    });
+    await userEvent.keyboard("{End}{Enter}");
+    await expect
+      .poll(() => command.mock.calls.at(-1)?.[0])
+      .toEqual({
+        type: "readback-configure",
+        preferences: { voice: "local:voice-102" },
+      });
   });
 
   it("selects a downloaded speaker by keyboard in a narrow settings panel", async () => {
