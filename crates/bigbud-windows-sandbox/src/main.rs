@@ -55,11 +55,13 @@ fn dispatch(command: Command) -> ExitCode {
             payload,
             state,
             loopback_port,
+            public_reachable,
         } => match bigbud_windows_sandbox::probe::checks::run(
             &targets,
             &payload,
             &state,
             loopback_port,
+            public_reachable,
         ) {
             Ok(_) => ExitCode::SUCCESS,
             Err(_) => ExitCode::from(1),

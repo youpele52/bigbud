@@ -91,6 +91,9 @@ pub enum Command {
         payload: String,
         state: String,
         loopback_port: u16,
+        /// Whether the unsandboxed launcher reached the public target first; only then may a
+        /// timeout to it inside the container count as a denial.
+        public_reachable: bool,
     },
 }
 
@@ -118,13 +121,24 @@ pub fn parse(args: Vec<OsString>) -> Result<Command, SpecError> {
             payload: required_path(&options, "--payload")?,
             state: required_path(&options, "--state")?,
             loopback_port: port(&options)?,
+            public_reachable: match one(&options, "--public-reachable")?.map(String::as_str) {
+                Some("yes") => true,
+                Some("no") => false,
+                Some(_) => return Err(SpecError::Invalid("--public-reachable")),
+                None => return Err(SpecError::Missing("--public-reachable")),
+            },
         }),
         _ => Err(SpecError::Usage("mode must be run, probe or probe-child")),
     }
 }
 
 /// The program arguments the probe passes to its staged copy.
-pub fn probe_child_args(spec: &SandboxSpec, targets: &ProbeTargets, port: u16) -> Vec<String> {
+pub fn probe_child_args(
+    spec: &SandboxSpec,
+    targets: &ProbeTargets,
+    port: u16,
+    public_reachable: bool,
+) -> Vec<String> {
     let mut args = vec!["probe-child".to_owned()];
     for (flag, value) in [
         ("--payload", &spec.payload),
@@ -139,6 +153,8 @@ pub fn probe_child_args(spec: &SandboxSpec, targets: &ProbeTargets, port: u16) -
     }
     args.push("--loopback-port".to_owned());
     args.push(port.to_string());
+    args.push("--public-reachable".to_owned());
+    args.push(if public_reachable { "yes" } else { "no" }.to_owned());
     args
 }
 

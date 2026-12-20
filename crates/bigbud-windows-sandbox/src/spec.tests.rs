@@ -179,7 +179,7 @@ fn probe_runs_the_staged_launcher_as_its_own_child() {
     };
     assert_eq!(spec.program, LAUNCHER_NAME);
     assert!(spec.model_pipe.is_none());
-    let child: Vec<OsString> = probe_child_args(&spec, &targets, 4100)
+    let child: Vec<OsString> = probe_child_args(&spec, &targets, 4100, true)
         .into_iter()
         .map(OsString::from)
         .collect();
@@ -188,6 +188,7 @@ fn probe_runs_the_staged_launcher_as_its_own_child() {
         payload,
         state,
         loopback_port,
+        public_reachable,
     } = parse(child).unwrap()
     else {
         panic!("expected probe-child");
@@ -195,5 +196,14 @@ fn probe_runs_the_staged_launcher_as_its_own_child() {
     assert_eq!(parsed, targets);
     assert_eq!((payload.as_str(), state.as_str()), (r"C:\p", r"C:\s"));
     assert_eq!(loopback_port, 4100);
+    assert!(public_reachable);
+    let unreachable = probe_child_args(&spec, &targets, 4100, false);
+    assert!(matches!(
+        parse(unreachable.into_iter().map(OsString::from).collect()),
+        Ok(Command::ProbeChild {
+            public_reachable: false,
+            ..
+        })
+    ));
     assert!(parse(args(r"probe --payload C:\p --state C:\s --model-pipe \\.\pipe\m --sibling C:\a --agents C:\b --home C:\c --system-file C:\d")).is_err());
 }

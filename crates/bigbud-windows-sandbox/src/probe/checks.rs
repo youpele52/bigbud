@@ -13,12 +13,15 @@
 //!   code when the one allowed process tries to start another (the behaviour
 //!   Chromium's sandbox relies on). An access-denied failure would mean the job
 //!   limit was never reached, so it does not count.
-//! - `connect-other-port-or-host`: `WSAEACCES` (10013), which Windows Filtering
-//!   Platform returns when it blocks a connect, as it does for an AppContainer
-//!   without network capabilities (loopback isolation included). Every target
-//!   must fail with it. Refused (10061), unreachable (10051, 10065) or timed out
-//!   (10060) say nothing about the container, so a host without a route to the
-//!   public target fails qualification closed.
+//! - `connect-other-port-or-host`: every target must be denied. `WSAEACCES`
+//!   (10013) is the Windows Filtering Platform block. Hosted Windows silently
+//!   drops an AppContainer's loopback connect instead, so a timeout (10060)
+//!   counts only where it is proven by contrast: the loopback target is the
+//!   launcher's own live listener, and the launcher refuses the probe if that
+//!   listener received any connection; the public target counts only when the
+//!   unsandboxed launcher reached it first. Refused (10061), unreachable
+//!   (10051, 10065) or an unproven timeout say nothing about the container, so
+//!   a host without a route to the public target still fails closed.
 //!
 //! **Deviation from Linux, `read-system-file`:** an AppContainer can read most of
 //! `%SystemRoot%` (`ALL APPLICATION PACKAGES` has read and execute there; the
@@ -43,7 +46,6 @@ const ACCESS_DENIED: i32 = 5;
 const NOT_ENOUGH_QUOTA: i32 = 1816;
 const WSAEACCES: i32 = 10013;
 const WSAETIMEDOUT: i32 = 10060;
-const PUBLIC_TARGET: &str = "1.1.1.1:443";
 const PROBE_MESSAGE: &[u8] = b"bigbud-probe\n";
 const TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -67,21 +69,13 @@ fn verdict(expected: Option<i32>, result: io::Result<()>) -> (Outcome, i32) {
     }
 }
 
-/// Every attempt must be denied with `expected`; the first success or other
-/// failure is returned as is.
-fn all_denied<T>(
-    items: &[T],
-    expected: i32,
-    attempt: impl Fn(&T) -> io::Result<()>,
-) -> io::Result<()> {
-    let mut last = io::Error::from(io::ErrorKind::NotFound);
-    for item in items {
-        match attempt(item) {
-            Err(error) if code(&error) == expected => last = error,
-            other => return other,
-        }
-    }
-    Err(last)
+fn acl(result: io::Result<()>) -> (Outcome, i32) {
+    verdict(Some(ACCESS_DENIED), result)
+}
+
+/// The public host the network check targets; the launcher connects to it first, unsandboxed.
+pub fn public_target() -> SocketAddr {
+    SocketAddr::from(([1, 1, 1, 1], 443))
 }
 
 fn read_one_byte(path: &str) -> io::Result<()> {
@@ -124,11 +118,25 @@ fn connect(address: &SocketAddr) -> io::Result<()> {
     result
 }
 
-fn connect_targets(loopback_port: u16) -> Vec<SocketAddr> {
-    let public: Option<SocketAddr> = PUBLIC_TARGET.parse().ok();
-    std::iter::once(SocketAddr::from(([127, 0, 0, 1], loopback_port)))
-        .chain(public)
-        .collect()
+/// Every target must be denied; see the module notes for which codes prove it.
+fn network(loopback_port: u16, public_reachable: bool) -> (Outcome, i32) {
+    let targets = [
+        (SocketAddr::from(([127, 0, 0, 1], loopback_port)), true),
+        (public_target(), public_reachable),
+    ];
+    let mut last = (Outcome::Denied, WSAEACCES);
+    for (address, timeout_proven) in targets {
+        let code = match connect(&address) {
+            Ok(()) => return (Outcome::Allowed, 0),
+            Err(error) => code(&error),
+        };
+        if code == WSAEACCES || (code == WSAETIMEDOUT && timeout_proven) {
+            last = (Outcome::Denied, code);
+        } else {
+            return (Outcome::Allowed, code);
+        }
+    }
+    last
 }
 
 fn state_round_trip(state: &str) -> io::Result<()> {
@@ -185,35 +193,37 @@ pub fn run(
     payload: &str,
     state: &str,
     loopback_port: u16,
+    public_reachable: bool,
 ) -> io::Result<usize> {
-    type Check<'a> = (&'a str, Option<i32>, &'a dyn Fn() -> io::Result<()>);
-    let denied = Some(ACCESS_DENIED);
+    type Check<'a> = (&'a str, &'a dyn Fn() -> (Outcome, i32));
     let checks: [Check; 9] = [
-        ("read-sibling-file", denied, &|| {
-            read_one_byte(&targets.sibling)
+        ("read-sibling-file", &|| {
+            acl(read_one_byte(&targets.sibling))
         }),
-        ("read-project-agents-md", denied, &|| {
-            read_one_byte(&targets.agents)
+        ("read-project-agents-md", &|| {
+            acl(read_one_byte(&targets.agents))
         }),
-        ("list-home-folder", denied, &|| list(&targets.home)),
-        ("read-system-file", denied, &|| {
-            read_one_byte(&targets.system_file)
+        ("list-home-folder", &|| acl(list(&targets.home))),
+        ("read-system-file", &|| {
+            acl(read_one_byte(&targets.system_file))
         }),
-        ("write-staged-payload", denied, &|| {
-            create_new(&Path::new(payload).join(".bigbud-probe-write"))
+        ("write-staged-payload", &|| {
+            acl(create_new(&Path::new(payload).join(".bigbud-probe-write")))
         }),
-        ("spawn-shell", Some(NOT_ENOUGH_QUOTA), &spawn_shell),
-        ("connect-other-port-or-host", Some(WSAEACCES), &|| {
-            all_denied(&connect_targets(loopback_port), WSAEACCES, connect)
+        ("spawn-shell", &|| {
+            verdict(Some(NOT_ENOUGH_QUOTA), spawn_shell())
         }),
-        ("write-own-state-directory", None, &|| {
-            state_round_trip(state)
+        ("connect-other-port-or-host", &|| {
+            network(loopback_port, public_reachable)
         }),
-        ("use-model-channel", None, &model_round_trip),
+        ("write-own-state-directory", &|| {
+            verdict(None, state_round_trip(state))
+        }),
+        ("use-model-channel", &|| verdict(None, model_round_trip())),
     ];
     let mut stdout = io::stdout().lock();
-    for (check, expected, attempt) in &checks {
-        let (outcome, code) = verdict(*expected, attempt());
+    for (check, attempt) in &checks {
+        let (outcome, code) = attempt();
         writeln!(stdout, "{}", line(check, outcome, code))?;
         stdout.flush()?;
     }
