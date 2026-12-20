@@ -46,6 +46,9 @@ export function useSettingsRestore(onRestored?: () => void) {
       DEFAULT_UNIFIED_SETTINGS.generatedPromptSuggestions
         ? ["Generate suggestions"]
         : []),
+      ...(settings.workspaceFallbackThreads !== DEFAULT_UNIFIED_SETTINGS.workspaceFallbackThreads
+        ? ["Project fallback threads"]
+        : []),
       ...(settings.defaultThreadEnvMode !== DEFAULT_UNIFIED_SETTINGS.defaultThreadEnvMode
         ? ["New thread mode"]
         : []),
@@ -81,6 +84,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.enableThinkingStreaming,
       settings.promptSuggestions,
       settings.generatedPromptSuggestions,
+      settings.workspaceFallbackThreads,
       settings.contextWindowWarningThresholdTokens,
       settings.enableTaskCompletionToasts,
       settings.enableSystemTaskCompletionNotifications,

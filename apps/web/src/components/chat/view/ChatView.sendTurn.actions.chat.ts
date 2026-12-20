@@ -1,4 +1,11 @@
 import { readNativeApi } from "../../../rpc/nativeApi";
+import {
+  isolationMatches,
+  restoreIsolationChoice,
+  lockDraftIsolation,
+  verifyIsolationForFirstSend,
+  wantsIsolation,
+} from "./ChatView.workspaceIsolation";
 import { recordModelUsage } from "../../../models/recentlyUsedModels";
 import type { ChatAttachment } from "../../../models/types";
 import type { useRemoteExecutionAccessGate } from "../../../hooks/useRemoteExecutionAccessGate";
@@ -58,6 +65,22 @@ export async function sendChatTurn({
     shouldAutoScrollRef,
   } = input;
   if (!thread) return;
+  const isolationEligible =
+    runtimeMode === "approval-required" && !bootstrapSourceThreadId && !input.isComposerShellMode;
+  if (
+    thread.session &&
+    selectedModelSelection.provider === "copilot" &&
+    isolationEligible &&
+    !wantsIsolation(thread.id)
+  )
+    await restoreIsolationChoice(thread.id, "copilot", api.orchestration.workspaceAccess);
+  if (!isolationMatches(thread.id, selectedModelSelection.provider, isolationEligible)) {
+    input.setThreadError(
+      thread.id,
+      "Check the isolated provider in the attachment menu before sending. Your draft is safe.",
+    );
+    return;
+  }
   const requestedWorkspace =
     useComposerDraftStore.getState().nextTurnWorkspaceByThreadId[thread.id];
   let nextTurnWorkspace = requestedWorkspace;
@@ -93,7 +116,11 @@ export async function sendChatTurn({
     )
       useComposerDraftStore.getState().setNextTurnWorkspace(thread.id, issue.workspace ?? null);
   }
-  if (selectedModelSelection.provider === "copilot" && !(await ensureCopilotRuntimeForChat(api)))
+  if (
+    selectedModelSelection.provider === "copilot" &&
+    !wantsIsolation(thread.id) &&
+    !(await ensureCopilotRuntimeForChat(api))
+  )
     return;
   const prepared = await prepareComposerPrompt({ api, sendInput: input, resetComposerDraft });
   if (!prepared || !project) return;
@@ -120,8 +147,33 @@ export async function sendChatTurn({
   const isDraft = creationAdmission.requiresCreate;
   const isServer = !isDraft;
   let turnStartSucceeded = false;
+  const confirmDraft = isDraft || (isFirstMessage && !thread.session);
+  const release = confirmDraft ? lockDraftIsolation(thread.id) : undefined;
   try {
-    if (selectedModelSelection.provider === "copilot" && !(await ensureCopilotRuntimeForChat(api)))
+    if (
+      release === null ||
+      (confirmDraft &&
+        !(await verifyIsolationForFirstSend(
+          thread.id,
+          threadIdForSend,
+          isolationEligible,
+          api.orchestration.workspaceAccess,
+          selectedModelSelection.provider,
+        )))
+    ) {
+      toastManager.add({
+        type: "warning",
+        title: "Isolated session not confirmed",
+        description:
+          "Check the selected provider and session mode in the attachment menu. Your message has not been sent.",
+      });
+      return;
+    }
+    if (
+      selectedModelSelection.provider === "copilot" &&
+      !wantsIsolation(thread.id) &&
+      !(await ensureCopilotRuntimeForChat(api))
+    )
       return;
     let messageIdForSend = newMessageId();
     let commandIdForSend = newCommandId();
@@ -286,6 +338,7 @@ export async function sendChatTurn({
       });
     });
   } finally {
+    release?.();
     creationAdmission.settle(turnStartSucceeded);
     input.sendInFlightRef.current = false;
     if (!turnStartSucceeded) input.resetLocalDispatch();

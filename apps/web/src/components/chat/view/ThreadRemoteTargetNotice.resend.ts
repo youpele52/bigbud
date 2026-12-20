@@ -20,6 +20,7 @@ export function toResendAttachment(attachment: ChatAttachment): UploadChatAttach
         sizeBytes: 0,
         path: attachment.path,
         entryKind: attachment.entryKind,
+        ...(attachment.workspace ? { workspace: attachment.workspace } : {}),
       };
     case "thread":
       return {

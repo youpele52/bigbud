@@ -22,6 +22,7 @@ import { deriveVisiblePromptSuggestion } from "../../../../logic/promptSuggestio
 import { describeThreadBackgroundWork } from "../ChatView.subagents.logic";
 
 import { useChatViewComposerActions } from "./ChatViewComposer.actions";
+import { codexIsolationItem } from "./WorkspaceAccess.isolation";
 import {
   isComposerTurnActiveForCollapse,
   useChatViewComposerCollapse,
@@ -321,6 +322,7 @@ export function ChatViewComposer({
                       disabled={!attachmentPolicy.supported}
                     />
                     <ComposerAttachmentMenu
+                      isolationItem={codexIsolationItem(base, composer.selectedProvider)}
                       onAttachFiles={interactions.onAttachFiles}
                       onOpenReadDialog={onOpenReadDialog}
                       onCallAgent={onCallAgent}

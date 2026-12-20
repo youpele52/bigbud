@@ -153,6 +153,7 @@ export function buildOptimisticAttachments(
               mimeType: file.mimeType,
               sizeBytes: 0 as const,
               path: file.filePath,
+              ...(file.workspace ? { workspace: file.workspace } : {}),
               ...(file.workspaceItem ? { workspaceItem: file.workspaceItem } : {}),
               entryKind: file.entryKind ?? "file",
             }
@@ -211,6 +212,7 @@ export function buildTurnAttachments(
           mimeType: file.mimeType,
           sizeBytes: 0 as const,
           path: file.filePath,
+          ...(file.workspace ? { workspace: file.workspace } : {}),
           ...(file.workspaceItem ? { workspaceItem: file.workspaceItem } : {}),
           entryKind: file.entryKind ?? "file",
         };

@@ -6,11 +6,17 @@ import { nextRpcRequestId } from "@bigbud/shared/rpcRequestIds";
 
 import { createWsRpcProtocolLayer } from "./protocol";
 
-export class WsRpcAtomClient extends AtomRpc.Service<WsRpcAtomClient>()("WsRpcAtomClient", {
+// Name the base type so declaration emit need not inline every RPC and attachment schema.
+const WsRpcBase: AtomRpc.AtomRpcClient<
+  WsRpcAtomClient,
+  "WsRpcAtomClient",
+  import("effect/rpc/RpcGroup").Rpcs<typeof WsRpcGroup>
+> = AtomRpc.Service<WsRpcAtomClient>()("WsRpcAtomClient", {
   group: WsRpcGroup,
   protocol: Layer.suspend(() => createWsRpcProtocolLayer()),
   generateRequestId: nextRpcRequestId,
-}) {}
+});
+export class WsRpcAtomClient extends WsRpcBase {}
 
 // Effect 4.2 keeps AtomRpc's layer private; rebuild the same one for imperative callers.
 const wsRpcAtomClientLayer = Layer.effect(

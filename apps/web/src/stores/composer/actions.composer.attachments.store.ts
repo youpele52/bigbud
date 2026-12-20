@@ -17,6 +17,10 @@ import {
 } from "./types.store";
 import { isBrowserAnnotationAttachment } from "./types.annotation.store";
 
+function pathKey(file: ComposerFileAttachment) {
+  return JSON.stringify([file.workspace?.hostId, file.workspace?.destinationId, file.filePath]);
+}
+
 type SetFn = StoreApi<ComposerDraftStoreState>["setState"];
 type GetFn = StoreApi<ComposerDraftStoreState>["getState"];
 
@@ -122,7 +126,7 @@ export function createComposerAttachmentActions(
       set((state) => {
         const existing = state.draftsByThreadId[threadId] ?? createEmptyThreadDraft();
         const existingIds = new Set(existing.files.map((file) => file.id));
-        const existingPaths = new Set(existing.files.map((file) => file.filePath).filter(Boolean));
+        const existingPaths = new Set(existing.files.map(pathKey));
         const existingThreadIds = new Set(
           existing.files
             .filter((file) => file.attachmentMode === "thread-reference" && file.threadId)
@@ -138,21 +142,45 @@ export function createComposerAttachmentActions(
           ) {
             continue;
           }
-          if (file.filePath && existingPaths.has(file.filePath)) continue;
+          if (file.filePath && existingPaths.has(pathKey(file))) continue;
           deduped.push(file);
           existingIds.add(file.id);
           if (file.filePath) {
-            existingPaths.add(file.filePath);
+            existingPaths.add(pathKey(file));
           }
           if (file.attachmentMode === "thread-reference" && file.threadId) {
             existingThreadIds.add(file.threadId);
           }
         }
         if (deduped.length === 0) return state;
+        const persistedFileAttachments = [
+          ...existing.persistedFileAttachments,
+          ...deduped.flatMap(
+            ({ id, name, mimeType, sizeBytes, filePath, entryKind, attachmentMode, workspace }) =>
+              attachmentMode === "path-reference" && workspace
+                ? [
+                    {
+                      id,
+                      name,
+                      mimeType,
+                      sizeBytes,
+                      filePath,
+                      entryKind,
+                      attachmentMode,
+                      workspace,
+                    },
+                  ]
+                : [],
+          ),
+        ];
         return {
           draftsByThreadId: {
             ...state.draftsByThreadId,
-            [threadId]: { ...existing, files: [...existing.files, ...deduped] },
+            [threadId]: {
+              ...existing,
+              files: [...existing.files, ...deduped],
+              persistedFileAttachments,
+            },
           },
         };
       });

@@ -101,6 +101,28 @@ describe("desktop backend readiness", () => {
     await expect(waiting).resolves.toBeUndefined();
   });
 
+  it("recovers a rejected restart snapshot even if ready was already broadcast", async () => {
+    vi.useFakeTimers();
+    try {
+      const getBackendStartupState = vi
+        .fn(async () => state("ready", 2))
+        .mockRejectedValueOnce(new Error("IPC unavailable"));
+      const unsubscribe = vi.fn();
+      const waiting = waitForDesktopBackendReady(
+        { getBackendStartupState, onBackendStartupState: () => unsubscribe },
+        undefined,
+        { waitForRestart: true },
+      );
+      await vi.advanceTimersByTimeAsync(250);
+      await expect(waiting).resolves.toBeUndefined();
+      expect(getBackendStartupState).toHaveBeenCalledTimes(2);
+      expect(unsubscribe).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("waits for the next ready generation after a failed startup when retrying", async () => {
     let listener: ((next: DesktopBackendStartupState) => void) | undefined;
     const unsubscribe = vi.fn();

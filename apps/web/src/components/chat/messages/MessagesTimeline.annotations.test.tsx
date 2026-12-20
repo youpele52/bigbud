@@ -143,6 +143,7 @@ describe("MessagesTimeline annotations", () => {
       "Project: bigbud",
       "Workspace: /Users/youpele/DevWorld/bigbud",
       "Path: apps/web/src/main.ts",
+      "Full path: /Users/youpele/DevWorld/bigbud/apps/web/src/main.ts",
       "Lines: 20-22",
       "",
       "Selected code:",

@@ -1,3 +1,4 @@
+import { WORKSPACE_ACCESS_METHODS } from "@bigbud/contracts/server/rpc.workspaceAccess.ts";
 import { WS_METHODS } from "@bigbud/contracts/constants/websocket.constant.ts";
 import {
   type FromClientEncoded,
@@ -13,6 +14,7 @@ const UNKNOWN_REQUEST_TAG_PREFIX = "Unknown request tag: ";
  * connection-wide Defect; for these tags it must fail only the request, never the session.
  */
 export const OPTIONAL_WS_RPC_TAGS: ReadonlySet<string> = new Set([
+  ...Object.values(WORKSPACE_ACCESS_METHODS),
   WS_METHODS.serverReportWsConnectionDiagnostics,
   WS_METHODS.serverGetWsConnectionDiagnostics,
   WS_METHODS.serverListSshConfigHosts,

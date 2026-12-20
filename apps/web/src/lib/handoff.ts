@@ -183,6 +183,7 @@ export function isHandoffSeedMessage(message: {
   const [attachment] = message.attachments ?? [];
   return (
     attachment?.type === "path" &&
+    !("workspace" in attachment && attachment.workspace) &&
     attachment.mimeType === HANDOFF_SEED_PATH_MIME_TYPE &&
     attachment.sizeBytes === 0 &&
     attachment.entryKind === HANDOFF_SEED_PATH_ENTRY_KIND &&

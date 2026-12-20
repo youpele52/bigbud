@@ -2,6 +2,7 @@ import { type MessageId } from "@bigbud/contracts";
 
 import { openSideChat } from "../../side-chat/sideChat.actions";
 import { SideChatHost } from "../../side-chat/SideChatHost";
+import { WorkspaceAccess } from "./WorkspaceAccess";
 import { ChatViewComposer } from "./ChatViewComposer";
 import { useMainComposerAvailable } from "./ChatViewMainComposer.availability";
 import { type ChatViewBaseState } from "./chat-view-base-state.hooks";
@@ -32,13 +33,15 @@ export function ChatViewMainComposer(props: {
         data-chat-focus-scope="true"
         data-default-chat-focus-scope="true"
       >
-        <ChatViewComposer
-          {...props}
-          collapsible
-          onOpenSideChat={() => {
-            void openSideChat(activeThread);
-          }}
-        />
+        <WorkspaceAccess base={props.base} focus={props.runtime.scheduleComposerFocus}>
+          <ChatViewComposer
+            {...props}
+            collapsible
+            onOpenSideChat={() => {
+              void openSideChat(activeThread);
+            }}
+          />
+        </WorkspaceAccess>
       </div>
       <SideChatHost
         mainThreadId={activeThread.id}

@@ -68,6 +68,7 @@ export class WsTransport {
   private readonly subscriptionControllers = new Set<AbortController>();
   private nextSessionId = 0;
   private activeSessionId = 0;
+  private desktopRetired = false;
   private session: TransportSession;
 
   constructor(
@@ -279,14 +280,10 @@ export class WsTransport {
     this.protocolFailures.reset();
     this.controls.backoff.reset();
     const reconnectOperation = (async () => {
-      if (this.disposed) {
-        throw new Error("Transport disposed");
-      }
-
       this.scope.clearAllTrackedRpcRequests();
       const previousSession = this.session;
       this.activeSessionId = 0;
-      await this.closeSession(previousSession);
+      await closeWsTransportSession(previousSession);
       if (!this.disposed) this.session = this.createSession();
     })();
 
@@ -317,21 +314,17 @@ export class WsTransport {
     this.disposalController.abort();
     for (const controller of this.subscriptionControllers) controller.abort();
     try {
-      await this.closeSession(this.session);
+      await closeWsTransportSession(this.session);
     } finally {
       this.scope.dispose();
     }
-  }
-
-  private closeSession(session: TransportSession) {
-    return closeWsTransportSession(session);
   }
 
   private createSession(): TransportSession {
     const sessionId = this.nextSessionId + 1;
     this.nextSessionId = sessionId;
     this.activeSessionId = sessionId;
-    this.link = "connecting";
+    this.link = this.desktopRetired ? "down" : "connecting";
     const handlers = this.lifecycleHandlers;
     const isCurrent = () => !this.disposed && this.activeSessionId === sessionId;
     return createWsTransportSession(
@@ -340,6 +333,7 @@ export class WsTransport {
         ...handlers,
         isActive: isCurrent,
         onAttempt: (socketUrl) => {
+          this.desktopRetired = false;
           this.link = "connecting";
           handlers?.onAttempt?.(socketUrl);
         },
@@ -363,6 +357,13 @@ export class WsTransport {
       },
       this.controls,
       this.scope,
+      () => {
+        if (!isCurrent()) return;
+        this.desktopRetired = true;
+        this.link = "down";
+        this.scope.onClose({ code: 1012, reason: "Desktop backend retired" });
+        void this.reconnect().catch(() => console.warn("Desktop RPC restart failed"));
+      },
     );
   }
 
@@ -384,7 +385,7 @@ export class WsTransport {
     this.scope.recordReconnectScheduled(delayMs);
     const previousSession = this.session;
     const operation = (async () => {
-      await this.closeSession(previousSession).catch(() => undefined);
+      await closeWsTransportSession(previousSession).catch(() => undefined);
       if (this.disposed) return;
       await this.controls.backoff.sleep(delayMs, this.disposalController.signal);
       if (!this.disposed) this.session = this.createSession();

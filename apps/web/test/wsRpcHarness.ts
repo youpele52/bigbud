@@ -1,5 +1,6 @@
 import { Effect, Exit, Layer, Option, PubSub, Queue, Scope, Stream } from "effect";
 import { WS_METHODS, WsRpcGroup } from "@bigbud/contracts";
+import { WorkspaceAccessAuthority } from "@bigbud/contracts/server/rpc.workspaceAccess.ts";
 import { ThreadRetentionMutationAuthorization } from "@bigbud/contracts/server/rpc.retention";
 import type { ServerThreadRetentionError } from "@bigbud/contracts/server/threadRetention";
 import { RemoteRuntimeUpdateSetupAuthority } from "@bigbud/contracts/server/rpc.remoteBackendUpdate.ts";
@@ -145,6 +146,7 @@ export class BrowserWsRpcHarness {
         Effect.provide(
           Layer.mergeAll(
             this.makeLayer(),
+            Layer.succeed(WorkspaceAccessAuthority, (effect) => effect),
             Layer.succeed(ThreadRetentionMutationAuthorization, allowRetentionMutations),
             Layer.succeed(RemoteRuntimeUpdateSetupAuthority, allowRuntimeUpdates),
             Layer.succeed(ProviderProvisioningSetupAuthority, allowProviderProvisioning),

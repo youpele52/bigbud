@@ -1,4 +1,7 @@
-import type { WorkspaceItemReference } from "@bigbud/contracts/orchestration/orchestration.attachments.ts";
+import type {
+  WorkspaceItemReference,
+  WorkspaceReference,
+} from "@bigbud/contracts/orchestration/orchestration.attachments.ts";
 import type { TerminalFinishedItem } from "@bigbud/contracts/workspace/terminal.activity.ts";
 import type { TerminalSplitLayout } from "../../lib/terminalSplitLayout";
 import type {
@@ -88,6 +91,7 @@ export interface ChatPathAttachment {
   mimeType: string;
   sizeBytes: 0;
   path: string;
+  workspace?: WorkspaceReference;
   workspaceItem?: WorkspaceItemReference;
   entryKind: "file" | "directory";
 }

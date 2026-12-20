@@ -13,7 +13,7 @@ interface ComposerFilePreviewsProps {
 }
 
 function entryDisplayName(file: ComposerFileAttachment): string {
-  return file.name;
+  return file.workspace ? `${file.workspace.hostLabel} · ${file.name}` : file.name;
 }
 
 export function ComposerFilePreviews({
@@ -52,7 +52,9 @@ export function ComposerFilePreviews({
             title={
               file.attachmentMode === "thread-reference"
                 ? (file.threadTitle ?? file.name)
-                : file.filePath || file.name
+                : file.workspace
+                  ? `${file.workspace.hostLabel} · ${file.filePath}`
+                  : file.filePath || file.name
             }
           >
             {entryDisplayName(file)}

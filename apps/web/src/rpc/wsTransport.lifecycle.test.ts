@@ -110,9 +110,9 @@ describe("WsTransport dispose ordering", () => {
         callOrder.push("runtime:dispose");
       }),
     };
-    const closeSession = vi.fn(function (this: { session: unknown; runtime: typeof runtime }) {
-      return WsTransport.prototype["closeSession"].call(this, this.session as never);
-    });
+    const readinessController = new AbortController();
+    const retire = vi.fn();
+    readinessController.signal.addEventListener("abort", retire);
     const transport = {
       disposed: false,
       scope: { dispose: () => callOrder.push("owner:dispose") },
@@ -122,9 +122,8 @@ describe("WsTransport dispose ordering", () => {
         clientScope: {} as never,
         closeScope,
         runtime,
-        readinessController: new AbortController(),
+        readinessController,
       },
-      closeSession,
     } as unknown as WsTransport;
 
     const disposePromise = WsTransport.prototype.dispose.call(transport);
@@ -141,6 +140,8 @@ describe("WsTransport dispose ordering", () => {
     });
 
     expect(callOrder).toEqual(["close:start", "close:done", "runtime:dispose", "owner:dispose"]);
-    expect(closeSession).toHaveBeenCalledTimes(1);
+    await WsTransport.prototype.dispose.call(transport);
+    expect(retire).toHaveBeenCalledTimes(1);
+    expect(closeScope).toHaveBeenCalledTimes(1);
   });
 });

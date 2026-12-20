@@ -1,5 +1,5 @@
 import { Effect, Exit, ManagedRuntime, Scope } from "effect";
-import { localWsTransportScope, type WsTransportScope } from "./wsTransport.scope";
+import { bindDesktopSession, type WsTransportScope } from "./wsTransport.scope";
 import type { RpcClient } from "effect/rpc";
 
 import {
@@ -21,12 +21,16 @@ export interface TransportSession {
 export function createWsTransportSession(
   url: string | undefined,
   lifecycle: WsProtocolLifecycleHandlers,
-  controls?: WsConnectionControls,
-  scope: WsTransportScope = localWsTransportScope,
+  controls: WsConnectionControls,
+  scope: WsTransportScope,
+  retire: () => void,
 ): TransportSession {
-  const runtime = ManagedRuntime.make(createWsRpcProtocolLayer(url, lifecycle, controls, scope));
-  const clientScope = Effect.runSync(Scope.make());
   const readinessController = new AbortController();
+  const sessionScope = bindDesktopSession(scope, url, readinessController.signal, retire);
+  const runtime = ManagedRuntime.make(
+    createWsRpcProtocolLayer(url, lifecycle, controls, sessionScope),
+  );
+  const clientScope = Effect.runSync(Scope.make());
   // The protocol gates each socket attempt on desktop readiness. Keep client
   // creation cancellable too, so closing this session cannot start a late runtime.
   const clientPromise = Promise.resolve().then(() => {

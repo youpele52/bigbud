@@ -344,6 +344,7 @@ export interface WsRpcClient {
     SshOwnerAdmissionRpcMethods;
   readonly orchestration: DetailPagingRpcMethods &
     BranchCopyRpcMethods & {
+      readonly workspaceAccess?: import("./workspaceAccess").WorkspaceAccessApi;
       readonly getSidebarThreadCatalog: RpcUnaryMethod<
         typeof ORCHESTRATION_WS_METHODS.getSidebarThreadCatalog
       >;

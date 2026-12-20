@@ -1,5 +1,13 @@
 import { PROVIDER_DISPLAY_NAMES, type ServerProvider } from "@bigbud/contracts";
-import { memo } from "react";
+import { memo, useEffect, useSyncExternalStore } from "react";
+import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
+import {
+  isIsolationProvider,
+  isolationChoice,
+  restoreIsolationChoice,
+  subscribeIsolation,
+} from "../view/ChatView.workspaceIsolation";
+import { readNativeApi } from "../../../rpc/nativeApi";
 import { isBoundBackendWindow } from "../../../rpc/backendScope.state";
 import { ChatBanner } from "../common/ChatBanner";
 import { useThreadNoticeDismissal } from "../../../stores/ui/threadNoticeDismissal.store";
@@ -16,11 +24,23 @@ export const ProviderStatusBanner = memo(function ProviderStatusBanner({
   const { dismissed, dismiss } = useThreadNoticeDismissal(threadId, "provider-status", [
     status?.provider,
   ]);
+  const id = ThreadId.make(threadId);
+  const isolated = useSyncExternalStore(subscribeIsolation, () => isolationChoice(id));
+  const loginProvider =
+    status?.auth.status === "unauthenticated" && isIsolationProvider(status.provider)
+      ? status.provider
+      : undefined;
+  useEffect(() => {
+    if (!loginProvider || isolated || threadId === "provider-status" || !window.desktopBridge)
+      return;
+    void restoreIsolationChoice(id, loginProvider, readNativeApi()?.orchestration.workspaceAccess);
+  }, [id, isolated, loginProvider, threadId]);
   const advisoryDismissed = useRetainedHistoryAdvisory();
   const visibleStatus = withoutDismissedRetainedHistoryAdvisory(status, advisoryDismissed);
 
   if (
     !visibleStatus ||
+    (isolated?.confirmed && isolated.provider === loginProvider && !visibleStatus.recovery) ||
     visibleStatus.status === "ready" ||
     visibleStatus.status === "disabled" ||
     dismissed

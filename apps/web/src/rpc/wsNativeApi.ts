@@ -45,6 +45,7 @@ export function createWsNativeApi(): NativeApi {
   const consumerId = resolveDeliveryConsumerId();
   instance = createWsNativeApiContext({
     rpcClient,
+    localDesktop: typeof window !== "undefined" && Boolean(window.desktopBridge),
     deliveryCursor: {
       consumerId,
       read: () => readPersistedDeliveryCursor(consumerId),
@@ -60,11 +61,13 @@ export function createWsNativeApi(): NativeApi {
  * This factory neither selects a backend nor establishes trust or activates remote UI state. */
 export function createWsNativeApiContext({
   rpcClient,
+  localDesktop = false,
   deliveryCursor,
   onDeliveryLifecycle = () => {},
   onDeliveryCatchUp = () => {},
 }: {
   readonly rpcClient: WsRpcClient;
+  readonly localDesktop?: boolean;
   readonly deliveryCursor: NativeDeliveryCursor;
   readonly onDeliveryLifecycle?: (event: OrchestrationDeliveryLifecycle) => void;
   readonly onDeliveryCatchUp?: (catchUp: OrchestrationDeliveryCatchUp | null) => void;
@@ -251,6 +254,9 @@ export function createWsNativeApiContext({
       providerControls: rpcClient.server.providerControls,
     },
     orchestration: {
+      ...(localDesktop && rpcClient.orchestration.workspaceAccess
+        ? { workspaceAccess: rpcClient.orchestration.workspaceAccess }
+        : {}),
       getSidebarThreadCatalog: () => rpcClient.orchestration.getSidebarThreadCatalog({}),
       getStartupProjectCatalog: rpcClient.orchestration.getStartupProjectCatalog,
       searchConversationMessages: rpcClient.orchestration.searchConversationMessages,

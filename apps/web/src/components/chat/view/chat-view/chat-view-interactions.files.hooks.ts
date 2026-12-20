@@ -3,6 +3,7 @@ import { providerAttachmentPolicy } from "@bigbud/shared/providerAttachments";
 import type { ProviderKind } from "@bigbud/contracts";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@bigbud/contracts";
 import type { WorkspaceItemReference } from "@bigbud/contracts/orchestration/orchestration.attachments.ts";
+import type { WorkspaceReferenceEntry } from "~/rpc/workspaceAccess";
 import { randomUUID } from "~/lib/utils";
 
 import { isElectron } from "~/config/env/env.config";
@@ -32,12 +33,10 @@ interface UseChatViewInteractionFilesInput {
 
 export function attachPathReference(
   base: Pick<ChatViewBaseState, "composerFilesRef" | "composerImages" | "addComposerFile">,
-  payload: {
-    readonly name: string;
-    readonly path: string;
-    readonly entryKind: "file" | "directory";
+  payload: Omit<WorkspaceReferenceEntry, "workspace"> & {
     readonly workspaceItem?: WorkspaceItemReference;
   },
+  workspace?: WorkspaceReferenceEntry["workspace"],
 ) {
   const nextCount = base.composerFilesRef.current.length + base.composerImages.length;
   if (nextCount >= PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
@@ -56,6 +55,7 @@ export function attachPathReference(
       attachmentMode: "path-reference",
       filePath: payload.path,
       file: null,
+      ...(workspace ? { workspace } : {}),
       ...(payload.workspaceItem ? { workspaceItem: payload.workspaceItem } : {}),
     });
   }

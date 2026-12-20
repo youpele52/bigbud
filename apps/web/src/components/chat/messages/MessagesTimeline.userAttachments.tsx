@@ -90,9 +90,11 @@ export function UserFileReferenceChips(props: {
       <div className="mb-2 flex flex-wrap gap-1.5">
         {props.files.map((file) => {
           const filePath = file.type === "path" ? file.path : file.sourcePath;
-          const fileTargetPath = filePath
-            ? resolveMarkdownFileLinkTarget(filePath, props.markdownCwd)
-            : null;
+          const workspace = file.type === "path" ? file.workspace : undefined;
+          const fileTargetPath =
+            filePath && !workspace
+              ? resolveMarkdownFileLinkTarget(filePath, props.markdownCwd)
+              : null;
           const kind =
             file.type === "path" && file.entryKind === "directory" ? "directory" : "file";
           return (
@@ -136,9 +138,15 @@ export function UserFileReferenceChips(props: {
               />
               <span
                 className="min-w-0 truncate text-[11px] text-muted-foreground/60"
-                title={file.type === "path" ? file.path : file.name}
+                title={
+                  workspace
+                    ? `${workspace.hostLabel} · ${filePath}`
+                    : file.type === "path"
+                      ? file.path
+                      : file.name
+                }
               >
-                {file.name}
+                {workspace ? `${workspace.hostLabel} · ${file.name}` : file.name}
               </span>
             </div>
           );

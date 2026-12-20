@@ -116,6 +116,7 @@ export function mapMessage(
         sizeBytes: attachment.sizeBytes,
         path: attachment.path,
         entryKind: attachment.entryKind,
+        ...(attachment.workspace ? { workspace: attachment.workspace } : {}),
         ...(attachment.workspaceItem ? { workspaceItem: attachment.workspaceItem } : {}),
       };
     }

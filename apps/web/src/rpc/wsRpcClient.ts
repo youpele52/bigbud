@@ -24,6 +24,7 @@ import { createSearchRpcClient } from "./wsRpcClient.search";
 import { createBranchCopyRpcMethods } from "./wsRpcClient.branchCopy";
 import { createDetailPagingRpcMethods } from "./wsRpcClient.detailPaging";
 import { createDatabaseCompactionRpcMethods } from "./wsRpcClient.databaseCompaction";
+import { createWorkspaceAccessApi } from "./workspaceAccess";
 import { createMetadataWarningRpcMethods } from "./wsRpcClient.metadataWarnings";
 import { createBackendDrainRpcMethods } from "./wsRpcClient.backendDrain";
 import { createSshOwnerAdmissionRpcMethods } from "./wsRpcClient.sshOwnerAdmission";
@@ -309,6 +310,7 @@ export function createWsRpcClient(
         ),
     },
     orchestration: {
+      workspaceAccess: createWorkspaceAccessApi(transport),
       getSidebarThreadCatalog: () =>
         transport.request((client) => client[ORCHESTRATION_WS_METHODS.getSidebarThreadCatalog]({})),
       getStartupProjectCatalog: (input) => requestProjectCatalog(transport, input),
