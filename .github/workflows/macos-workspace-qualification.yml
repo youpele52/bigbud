@@ -18,6 +18,9 @@ on:
       - apps/server/src/provider/Layers/Claude/Adapter.destination*
       - apps/server/src/provider/Layers/Copilot/Adapter.destination*
       - apps/server/src/provider/Layers/Codex/Adapter.destination*
+      # Dependency changes reach the private runtimes too (a missing zod failed every Claude turn).
+      - apps/server/package.json
+      - bun.lock
       - .github/workflows/macos-workspace-qualification.yml
   workflow_dispatch:
 
