@@ -125,6 +125,14 @@ jobs:
           icacls $env:PROBE_ROOT /grant 'bigbudprobe:(OI)(CI)F' | Out-Null
           $script = @'
           $ErrorActionPreference = 'Stop'
+          # Start-Process -Credential passes the caller's environment block, so TEMP and
+          # USERPROFILE still name the administrator's profile. Use this account's own folders.
+          $env:USERPROFILE = [Environment]::GetFolderPath('UserProfile')
+          $env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
+          $env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
+          $env:TEMP = Join-Path $env:LOCALAPPDATA 'Temp'
+          $env:TMP = $env:TEMP
+          New-Item -ItemType Directory -Force $env:TEMP | Out-Null
           $root = Join-Path $env:TEMP ('probe-' + [guid]::NewGuid())
           New-Item -ItemType Directory -Force "$root\payload", "$root\state", "$root\work\project" | Out-Null
           Set-Content "$root\work\sibling.txt" sibling
@@ -137,7 +145,7 @@ jobs:
             --system-file "$machine\system.txt" > "$env:PROBE_ROOT\qualified.json"
           Set-Content "$env:PROBE_ROOT\code.txt" $LASTEXITCODE
           '@
-          # The account's logon builds a fresh environment, so the two paths are written in.
+          # The two paths are written in, so the script does not rely on the inherited environment.
           $header = "`$env:LAUNCHER = '$env:LAUNCHER'`n`$env:PROBE_ROOT = '$env:PROBE_ROOT'`n"
           Set-Content "$env:PROBE_ROOT\probe.ps1" ($header + $script)
           $credential = New-Object System.Management.Automation.PSCredential('bigbudprobe', $secure)
