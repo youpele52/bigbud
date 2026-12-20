@@ -48,9 +48,14 @@ jobs:
           - label: Windows x64
             runner: windows-2022
             target: x86_64-pc-windows-msvc
+            js-arch: x64
+            bun: ""
           - label: Windows arm64
             runner: windows-11-arm
             target: aarch64-pc-windows-msvc
+            js-arch: arm64
+            # The package.json Bun runs emulated as x64 here and installs x64 native bindings.
+            bun: "1.3.14"
     env:
       LAUNCHER: C:\bigbud-ci\bigbud-windows-sandbox.exe
       PROBE_ROOT: C:\bigbud-probe
@@ -176,6 +181,17 @@ jobs:
 
       - name: Setup Bun, Node and dependencies
         uses: ./.github/actions/setup-bigbud
+        with:
+          bun-version: ${{ matrix.bun }}
+
+      - name: Verify native JavaScript runtime architecture
+        env:
+          EXPECTED_ARCH: ${{ matrix.js-arch }}
+        run: |
+          node -e 'if (process.arch !== process.env.EXPECTED_ARCH) throw new Error("Node architecture mismatch"); console.log(process.version, process.arch)'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          bun -e 'if (process.arch !== process.env.EXPECTED_ARCH) throw new Error("Bun architecture mismatch"); console.log(Bun.version, process.arch)'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Server Windows route and path tests
         run: |
