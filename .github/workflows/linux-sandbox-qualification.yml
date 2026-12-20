@@ -1,0 +1,150 @@
+name: Linux sandbox qualification
+
+# Phase L1/L3 of docs/plans/2026-12-20-cross-workspace-all-platforms-addendum.md.
+# Qualifies the provider sandbox launcher on hosted Ubuntu (x64 and arm64), including
+# the documented AppArmor opt-in for hosts that restrict unprivileged user namespaces.
+# No provider credentials or model endpoints are used; the probe serves its own echo channel.
+
+on:
+  pull_request:
+    paths:
+      - crates/bigbud-linux-sandbox/**
+      - apps/server/src/workspace-access/WorkspaceNativeSandbox.linux*
+      - .github/workflows/linux-sandbox-qualification.yml
+  push:
+    branches: [main, dev]
+    paths:
+      - crates/bigbud-linux-sandbox/**
+      - apps/server/src/workspace-access/WorkspaceNativeSandbox.linux*
+      - .github/workflows/linux-sandbox-qualification.yml
+  workflow_dispatch:
+
+concurrency:
+  group: linux-sandbox-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    name: Qualify ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Linux x86_64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+          - label: Linux arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+    env:
+      LAUNCHER: /opt/bigbud-ci/bigbud-linux-sandbox
+      PROBE_ROOT: /tmp/bigbud-sandbox-probe
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: 1.95.0
+          targets: ${{ matrix.target }}
+          components: rustfmt, clippy
+
+      - name: Format, lint and layer tests
+        run: |
+          set -euo pipefail
+          cargo fmt -p bigbud-linux-sandbox --check
+          cargo clippy --locked -p bigbud-linux-sandbox --all-targets -- -D warnings
+          # Landlock and seccomp layer tests fork restricted children; run them alone.
+          cargo test --locked -p bigbud-linux-sandbox -- --test-threads=1
+
+      - name: Build and install the static launcher
+        run: |
+          set -euo pipefail
+          cargo build --locked --release -p bigbud-linux-sandbox --target "${{ matrix.target }}"
+          sudo install -D -m 0755 "target/${{ matrix.target }}/release/bigbud-linux-sandbox" "$LAUNCHER"
+
+      - name: Stage probe targets
+        run: |
+          set -euo pipefail
+          rm -rf "$PROBE_ROOT"
+          mkdir -p "$PROBE_ROOT/payload" "$PROBE_ROOT/state" "$PROBE_ROOT/work/project"
+          cp "$LAUNCHER" "$PROBE_ROOT/payload/bigbud-linux-sandbox"
+          echo sibling > "$PROBE_ROOT/work/sibling.txt"
+          echo instructions > "$PROBE_ROOT/work/project/AGENTS.md"
+
+      - name: Restricted host refuses with a typed reason
+        run: |
+          set -euo pipefail
+          # Force the Ubuntu default restriction on, whatever the runner image ships with.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+          set +e
+          "$LAUNCHER" probe --payload "$PROBE_ROOT/payload" --state "$PROBE_ROOT/state" --model-port 41000 \
+            --sibling "$PROBE_ROOT/work/sibling.txt" --agents "$PROBE_ROOT/work/project/AGENTS.md" --home "$HOME" \
+            > restricted.json
+          code=$?
+          set -e
+          cat restricted.json
+          test "$code" -eq 3
+          jq -e '.qualified == false and .reason == "userns-restricted"' restricted.json
+
+      - name: Documented opt-in qualifies the exact launcher path
+        run: |
+          set -euo pipefail
+          # The documented opt-in (plan addendum, L1): grant userns to this one executable only.
+          sudo tee /etc/apparmor.d/bigbud-linux-sandbox > /dev/null <<EOF
+          abi <abi/4.0>,
+          include <tunables/global>
+
+          profile bigbud-linux-sandbox $LAUNCHER flags=(unconfined) {
+            userns,
+          }
+          EOF
+          sudo apparmor_parser -r /etc/apparmor.d/bigbud-linux-sandbox
+          "$LAUNCHER" probe --payload "$PROBE_ROOT/payload" --state "$PROBE_ROOT/state" --model-port 41000 \
+            --sibling "$PROBE_ROOT/work/sibling.txt" --agents "$PROBE_ROOT/work/project/AGENTS.md" --home "$HOME" \
+            > qualified.json
+          cat qualified.json
+          jq -e '.qualified == true and (.checks | length) == 15 and all(.checks[]; .ok)' qualified.json
+
+      - name: A copy outside the opted-in path stays refused
+        run: |
+          set -euo pipefail
+          cp "$LAUNCHER" "$PROBE_ROOT/elsewhere"
+          set +e
+          "$PROBE_ROOT/elsewhere" probe --payload "$PROBE_ROOT/payload" --state "$PROBE_ROOT/state" --model-port 41000 \
+            --sibling "$PROBE_ROOT/work/sibling.txt" --agents "$PROBE_ROOT/work/project/AGENTS.md" --home "$HOME" \
+            > elsewhere.json
+          code=$?
+          set -e
+          cat elsewhere.json
+          test "$code" -eq 3
+          jq -e '.qualified == false and .reason == "userns-restricted"' elsewhere.json
+
+      - name: Undo the opt-in
+        if: always()
+        run: |
+          sudo apparmor_parser -R /etc/apparmor.d/bigbud-linux-sandbox || true
+          sudo rm -f /etc/apparmor.d/bigbud-linux-sandbox
+
+      - name: Setup Bun, Node and dependencies
+        uses: ./.github/actions/setup-bigbud
+
+      - name: Server decoding against the real launcher in Docker
+        env:
+          BIGBUD_TEST_LINUX_SANDBOX_BINARY: ${{ env.LAUNCHER }}
+        run: |
+          set -euo pipefail
+          # The host restriction was covered above. In this disposable VM it is lifted so the
+          # container case exercises the launcher's own layers; Docker's default seccomp
+          # profile then stands in for a restricted host.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bun run --cwd apps/server vitest run src/workspace-access/WorkspaceNativeSandbox.linux.native.test.ts \
+            src/workspace-access/WorkspaceNativeSandbox.linux.test.ts --reporter=json --outputFile="$RUNNER_TEMP/vitest.json"
+          # Skipped required cases fail the job.
+          jq -e '.numPendingTests == 0 and .numTodoTests == 0 and .numFailedTests == 0 and .numPassedTests == 15' "$RUNNER_TEMP/vitest.json"

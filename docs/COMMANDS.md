@@ -717,6 +717,83 @@ changing lingering; the backend then starts its Rust unit. Stop ends both units,
 terminals, and keeps configuration, data and boot policy. A partial setup must be preserved for inspection; repeating its request does not repair or
 overwrite it. These are installed CLI subcommands, with no separate Bun script or just recipe.
 
+### Paired read-only review grants
+
+`bigbud peer grant --review-project-id <project-id>` is an explicit worker-owner operation, not a general delegation grant. It requires the existing authenticated owner socket, one registered local Codex project, one workspace and approval-required mode. Example with illustrative absolute paths on the worker:
+
+```sh
+bigbud peer grant --authority <worker-authority-id> --coordinator <coordinator-authority-id> \
+  --public-key /srv/peer-setup/coordinator.pub --workspace /srv/projects/example \
+  --provider codex --review-project-id <project-id>
+```
+
+Optional review profile flags (migration 211) are fixed at issuance and cannot be changed later; a different focus or file needs another fresh grant:
+
+- `--review-focus error-handling|correctness|test-coverage` selects the single static objective. The default is `error-handling`, which is also what every pre-211 review enrollment keeps.
+- `--review-file <project-relative path>` restricts the grant to one exact file such as `src/api/client.ts` (at most 16 segments, no `..`, hidden first characters or absolute paths). A nested file is reviewable **only** with this flag; without it, only a top-level file named in the request is eligible. Existing legacy grants are never widened to nested files.
+
+```sh
+bigbud peer grant --authority <worker-authority-id> --coordinator <coordinator-authority-id> \
+  --public-key /srv/peer-setup/coordinator.pub --workspace /srv/projects/example \
+  --provider codex --review-project-id <project-id> \
+  --review-focus test-coverage --review-file src/api/client.ts
+```
+
+The coordinator user then asks, for example, “ask a worker to review src/api/client.ts in Example on peer worker-one for test coverage”. The focus phrase must be the last words of the request (`for error handling`, `for correctness` or `for test coverage`) and must match the enrolled focus; a mismatched focus or file is refused, not downgraded to a byte count. Each focus returns only one of its fixed codes, `no-obvious-issue` or `needs-context`: error handling (`empty-catch`, `unhandled-rejection`, `unchecked-response`, `unhandled-parse`), correctness (`boundary-condition`, `stale-state`, `missing-validation`), test coverage (`missing-assertion`, `untested-failure`, `untested-boundary`).
+
+This issues a **new grant** and supersedes the previous active grant for that coordinator. It does not upgrade a metadata grant or install SSH keys. The operator must separately authorize the dedicated forced command for that exact new grant, record the grant on the paired coordinator, and configure the worker's inspection enrollment and private review runtime. The only permitted actions are delegate, status and cancel. See the [paired inspection limits and configuration](/Users/youpele/DevWorld/bigbud/docs/plans/2026-12-19-cross-workspace-thread-access-plan.md#m6-authenticated-paired-metadata-and-read-only-review-2026-12-20). This is an installed CLI flag, not a new Bun script or just recipe.
+
+### Linux provider sandbox launcher (phase L1)
+
+`bigbud-linux-sandbox` ([crate](/Users/youpele/DevWorld/bigbud/crates/bigbud-linux-sandbox)) launches one program from a read-only payload in unprivileged namespaces with Landlock (ABI 3 or newer), seccomp, no new privileges and a loopback-only model channel. Its `probe` mode checks the plan's fifteen expectations from inside and prints a JSON verdict (exit 0 when qualified, 3 when not). On Linux the backend runs the probe once at start when `BIGBUD_LINUX_SANDBOX_BINARY` names the installed launcher. A failed probe refuses the direct route with `sandbox-probe-failed`, and the project-thread fallback applies. These are focused cargo and Vitest invocations, not new Bun scripts or just recipes.
+
+```sh
+# Crate-scoped checks (host); Linux layer tests run inside a Linux container or runner.
+cargo fmt -p bigbud-linux-sandbox --check
+cargo clippy --locked -p bigbud-linux-sandbox --all-targets -- -D warnings
+cargo test --locked -p bigbud-linux-sandbox
+
+# Static Linux build from macOS (offline, needs cargo-zigbuild and zig).
+cargo zigbuild --release -p bigbud-linux-sandbox --target aarch64-unknown-linux-musl
+
+# Probe inside a network-free FROM-scratch container, both qualified and restricted.
+BIGBUD_TEST_LINUX_SANDBOX_BINARY=/Users/youpele/DevWorld/bigbud/target/aarch64-unknown-linux-musl/release/bigbud-linux-sandbox \
+  bun run --cwd apps/server vitest run src/workspace-access/WorkspaceNativeSandbox.linux.native.test.ts
+```
+
+The sandboxed program gets a fresh procfs mounted with `subset=pid` (Linux 5.8 or newer) and `nosuid,nodev,noexec`: it lists only the sandbox's own processes, has no `/proc/sys` or other global entries, and Landlock grants it no access, so nothing under it can be opened, listed or written; lookups and links such as `/proc/self/exe` still resolve. A kernel that refuses this mount refuses the launch with `proc-unavailable`; there is no fallback to a full `/proc`. Verified in the network-free Docker container above (arm64, kernel 7.2), where Docker's partly masked `/proc` did not block the mount.
+
+Hosted qualification on Ubuntu x64 and arm64, including the AppArmor opt-in for hosts that restrict unprivileged user namespaces, is [linux-sandbox-qualification.yml](/Users/youpele/DevWorld/bigbud/.github/workflows/linux-sandbox-qualification.yml). The administrator opt-in will be documented here once that workflow has run green; until then, restricted hosts use the fallback.
+
+#### Packaged Linux launcher
+
+Linux desktop artifacts build the launcher with `cargo build --locked --release --package bigbud-linux-sandbox` (plus `--target` when cross-building) and stage it at `<resources>/server/provider-sandbox/bin/bigbud-linux-sandbox`, with a size and SHA-256 `artifact-manifest.json` beside it ([sandboxLauncher.ts](/Users/youpele/DevWorld/bigbud/scripts/lib/desktop-artifact/sandboxLauncher.ts)); the unpacked and AppImage artifact checks verify both. A packaged desktop always clears any inherited `BIGBUD_LINUX_SANDBOX_BINARY` and `BIGBUD_WINDOWS_SANDBOX_BINARY`, then sets `BIGBUD_LINUX_SANDBOX_BINARY` to the staged launcher when it exists ([backendEnv.providerSandbox.ts](/Users/youpele/DevWorld/bigbud/apps/desktop/src/backend/backendEnv.providerSandbox.ts)). In development the desktop keeps an explicitly exported value, so a local Cargo build can be probed. macOS artifacts stage no launcher and never set either variable.
+
+### Windows workspace owner and provider sandbox (phases W1 and W3)
+
+The Windows scoped owner lives in `crates/bigbud-remote-agent/src/workspace/scoped.windows*.rs`. `bigbud-windows-sandbox` ([crate](/Users/youpele/DevWorld/bigbud/crates/bigbud-windows-sandbox)) launches one program in a capability-free AppContainer inside a kill-on-close job object. Its `probe` mode checks nine expectations and prints a JSON verdict (exit 0 when qualified, 3 when not). On Windows the backend runs the probe once at start when `BIGBUD_WINDOWS_SANDBOX_BINARY` names the installed launcher. From macOS or Linux these can only be compile-checked; native runs are in [windows-workspace-qualification.yml](/Users/youpele/DevWorld/bigbud/.github/workflows/windows-workspace-qualification.yml).
+
+```sh
+# Launcher: crate-scoped checks on the host, then compile checks for both Windows targets.
+cargo fmt -p bigbud-windows-sandbox --check
+cargo clippy --locked -p bigbud-windows-sandbox --all-targets -- -D warnings
+cargo clippy --locked -p bigbud-windows-sandbox --all-targets --target x86_64-pc-windows-msvc -- -D warnings
+cargo clippy --locked -p bigbud-windows-sandbox --all-targets --target aarch64-pc-windows-msvc -- -D warnings
+cargo test --locked -p bigbud-windows-sandbox
+
+# Owner: name rules run on any host; the NTFS tests run only on Windows.
+cargo test --locked -p bigbud-remote-agent --lib workspace::core::scoped_windows_names
+cargo clippy --locked -p bigbud-remote-agent --all-targets --target x86_64-pc-windows-msvc
+
+# Server route and path tests.
+bun run --cwd apps/server vitest run src/workspace-access/WorkspaceNativeSandbox.windows.test.ts \
+  src/workspace-access/WorkspaceDestination.paths.windows.test.ts
+```
+
+#### Packaged Windows launcher
+
+Windows desktop artifacts build `bigbud-windows-sandbox` the same way as the Linux launcher and stage it at `<resources>/server/provider-sandbox/bin/bigbud-windows-sandbox.exe` with its `artifact-manifest.json`. A packaged desktop clears both inherited sandbox variables and sets `BIGBUD_WINDOWS_SANDBOX_BINARY` to the staged launcher when it exists; development keeps an explicitly exported value.
+
 ## Offline database commands
 
 `bigbud canonical-thread-cleanup`, `bigbud canonical-event-compaction` and

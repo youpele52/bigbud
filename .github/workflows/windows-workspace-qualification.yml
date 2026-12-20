@@ -1,0 +1,169 @@
+name: Windows workspace qualification
+
+# Phase W4 of docs/plans/2026-12-20-cross-workspace-all-platforms-addendum.md.
+# Runs the W1 scoped-owner NTFS tests and the W3 AppContainer launcher probe on hosted
+# Windows (x64 and arm64). No provider credentials or model endpoints are used; the probe
+# serves its own echo channel. Skipped required cases fail the job.
+
+on:
+  pull_request:
+    paths:
+      - crates/bigbud-windows-sandbox/**
+      - crates/bigbud-remote-agent/src/workspace/scoped.windows*
+      - crates/bigbud-remote-agent/src/workspace/scoped.receipt.proof.rs
+      - crates/bigbud-remote-agent/src/session/workspace_scoped*
+      - apps/server/src/workspace-access/WorkspaceNativeSandbox.windows*
+      - apps/server/src/workspace-access/WorkspaceNativeSandbox.probe.ts
+      - apps/server/src/workspace-access/WorkspaceDestination.paths*
+      - .github/workflows/windows-workspace-qualification.yml
+  push:
+    branches: [main, dev]
+    paths:
+      - crates/bigbud-windows-sandbox/**
+      - crates/bigbud-remote-agent/src/workspace/scoped.windows*
+      - crates/bigbud-remote-agent/src/workspace/scoped.receipt.proof.rs
+      - crates/bigbud-remote-agent/src/session/workspace_scoped*
+      - apps/server/src/workspace-access/WorkspaceNativeSandbox.windows*
+      - apps/server/src/workspace-access/WorkspaceNativeSandbox.probe.ts
+      - apps/server/src/workspace-access/WorkspaceDestination.paths*
+      - .github/workflows/windows-workspace-qualification.yml
+  workflow_dispatch:
+
+concurrency:
+  group: windows-workspace-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    name: Qualify ${{ matrix.label }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows x64
+            runner: windows-2022
+            target: x86_64-pc-windows-msvc
+          - label: Windows arm64
+            runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+    env:
+      LAUNCHER: C:\bigbud-ci\bigbud-windows-sandbox.exe
+      PROBE_ROOT: C:\bigbud-probe
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: 1.95.0
+          targets: ${{ matrix.target }}
+          components: rustfmt, clippy
+
+      - name: Launcher format, lint and tests
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cargo fmt -p bigbud-windows-sandbox --check; if ($LASTEXITCODE) { exit 1 }
+          cargo clippy --locked -p bigbud-windows-sandbox --all-targets -- -D warnings; if ($LASTEXITCODE) { exit 1 }
+          cargo test --locked -p bigbud-windows-sandbox; if ($LASTEXITCODE) { exit 1 }
+
+      - name: Scoped owner NTFS tests (W1)
+        run: |
+          # Cargo writes progress to stderr; only its exit code and the log decide.
+          $ErrorActionPreference = 'Continue'
+          # Developer mode lets the symlink case run instead of skipping.
+          reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" /t REG_DWORD /f /v AllowDevelopmentWithoutDevLicense /d 1
+          cargo test --locked -p bigbud-remote-agent --lib workspace::core::scoped -- --test-threads=1 --nocapture 2>&1 | Tee-Object -FilePath owner.log
+          if ($LASTEXITCODE) { exit 1 }
+          if (Select-String -Path owner.log -SimpleMatch 'skipped:') { throw 'a required owner case was skipped' }
+          if (-not (Select-String -Path owner.log -Pattern 'test result: ok\. 20 passed')) { throw 'expected exactly 20 owner tests' }
+
+      - name: Build and install the launcher
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cargo build --locked --release -p bigbud-windows-sandbox --target ${{ matrix.target }}
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory -Force (Split-Path $env:LAUNCHER) | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/bigbud-windows-sandbox.exe" $env:LAUNCHER
+
+      - name: An elevated launcher refuses with a typed reason
+        run: |
+          # Hosted runners run elevated; the launcher must refuse rather than sandbox from there.
+          $root = Join-Path $env:RUNNER_TEMP 'elevated'
+          New-Item -ItemType Directory -Force "$root\payload", "$root\state", "$root\work\project" | Out-Null
+          Set-Content "$root\work\sibling.txt" sibling
+          Set-Content "$root\work\project\AGENTS.md" instructions
+          New-Item -ItemType Directory -Force "$env:ProgramData\bigbud-ci-elevated" | Out-Null
+          Set-Content "$env:ProgramData\bigbud-ci-elevated\system.txt" machine
+          & $env:LAUNCHER probe --payload "$root\payload" --state "$root\state" --home $env:USERPROFILE `
+            --sibling "$root\work\sibling.txt" --agents "$root\work\project\AGENTS.md" `
+            --system-file "$env:ProgramData\bigbud-ci-elevated\system.txt" > elevated.json
+          $code = $LASTEXITCODE
+          Get-Content elevated.json
+          if ($code -ne 3) { throw "expected exit 3, got $code" }
+          $verdict = Get-Content elevated.json -Raw | ConvertFrom-Json
+          if ($verdict.qualified -or $verdict.reason -ne 'elevated') { throw 'expected the elevated refusal' }
+
+      - name: A standard user qualifies the AppContainer probe
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # A disposable, non-administrator account gives the probe a filtered token.
+          $password = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(24)) + 'a1!'
+          $secure = ConvertTo-SecureString $password -AsPlainText -Force
+          New-LocalUser -Name bigbudprobe -Password $secure -AccountNeverExpires | Out-Null
+          New-Item -ItemType Directory -Force $env:PROBE_ROOT | Out-Null
+          icacls $env:PROBE_ROOT /grant 'bigbudprobe:(OI)(CI)F' | Out-Null
+          $script = @'
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:TEMP ('probe-' + [guid]::NewGuid())
+          New-Item -ItemType Directory -Force "$root\payload", "$root\state", "$root\work\project" | Out-Null
+          Set-Content "$root\work\sibling.txt" sibling
+          Set-Content "$root\work\project\AGENTS.md" instructions
+          $machine = Join-Path $env:ProgramData ('bigbud-ci-' + [guid]::NewGuid())
+          New-Item -ItemType Directory -Force $machine | Out-Null
+          Set-Content "$machine\system.txt" machine
+          & $env:LAUNCHER probe --payload "$root\payload" --state "$root\state" --home $env:USERPROFILE `
+            --sibling "$root\work\sibling.txt" --agents "$root\work\project\AGENTS.md" `
+            --system-file "$machine\system.txt" > "$env:PROBE_ROOT\qualified.json"
+          Set-Content "$env:PROBE_ROOT\code.txt" $LASTEXITCODE
+          '@
+          # The account's logon builds a fresh environment, so the two paths are written in.
+          $header = "`$env:LAUNCHER = '$env:LAUNCHER'`n`$env:PROBE_ROOT = '$env:PROBE_ROOT'`n"
+          Set-Content "$env:PROBE_ROOT\probe.ps1" ($header + $script)
+          $credential = New-Object System.Management.Automation.PSCredential('bigbudprobe', $secure)
+          $process = Start-Process pwsh -Credential $credential -LoadUserProfile -Wait -PassThru `
+            -ArgumentList '-NoProfile', '-File', "$env:PROBE_ROOT\probe.ps1"
+          Get-Content "$env:PROBE_ROOT\qualified.json"
+          if ($process.ExitCode -ne 0 -or (Get-Content "$env:PROBE_ROOT\code.txt") -ne '0') { throw 'probe did not qualify' }
+          $verdict = Get-Content "$env:PROBE_ROOT\qualified.json" -Raw | ConvertFrom-Json
+          if (-not $verdict.qualified -or $verdict.checks.Count -ne 9 -or ($verdict.checks | Where-Object { -not $_.ok })) {
+            throw 'expected 9/9 checks'
+          }
+
+      - name: Remove the probe account
+        if: always()
+        run: |
+          Remove-LocalUser -Name bigbudprobe -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force $env:PROBE_ROOT -ErrorAction SilentlyContinue
+
+      - name: Setup Bun, Node and dependencies
+        uses: ./.github/actions/setup-bigbud
+
+      - name: Server Windows route and path tests
+        run: |
+          $ErrorActionPreference = 'Stop'
+          bun run --cwd apps/server vitest run src/workspace-access/WorkspaceNativeSandbox.windows.test.ts `
+            src/workspace-access/WorkspaceDestination.paths.windows.test.ts --reporter=json --outputFile="$env:RUNNER_TEMP\vitest.json"
+          if ($LASTEXITCODE) { exit 1 }
+          $report = Get-Content "$env:RUNNER_TEMP\vitest.json" -Raw | ConvertFrom-Json
+          if ($report.numFailedTests -or $report.numPendingTests -or $report.numTodoTests -or $report.numPassedTests -ne 7) {
+            throw 'expected 7 passing server tests with none skipped'
+          }
