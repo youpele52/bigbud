@@ -112,12 +112,41 @@ it("restarts a child that exits without a status and retains its failure details
   });
 });
 
+it("never publishes buffered ready after exit while still accepting a late ownership failure", () => {
+  const run = setup();
+  run.child.emit("exit", 1, null);
+  run.stream.write('{"status":"ready"}\n');
+  expect(getBackendStartupState().status).toBe("starting");
+  run.stream.write('{"status":"error","reason":"state_directory_in_use"}\n');
+  run.child.emit("close", 1, null);
+  expect(getBackendStartupState().failureReason).toBe("state_directory_in_use");
+  expect(run.scheduleRestart).not.toHaveBeenCalled();
+});
+
 it("restarts a ready backend that later crashes", () => {
   const run = setup();
   recordBackendStartupStatus(run.generation, "ready");
+  run.child.emit("exit", 1, null);
+  expect(getBackendStartupState().status).toBe("idle");
+  expect(run.scheduleRestart).not.toHaveBeenCalled();
+  run.stream.write('{"status":"ready"}\n');
   run.child.emit("close", 1, null);
   expect(run.scheduleRestart).toHaveBeenCalledOnce();
-  expect(getBackendStartupState().status).toBe("ready");
+  expect(getBackendStartupState()).toMatchObject({ generation: run.generation, status: "idle" });
+  expect(getBackendStartupState().failureReason).toBeUndefined();
+});
+
+it("does not retire or schedule a restart over a newer ready backend", () => {
+  const stale = setup();
+  const current = setup();
+  recordBackendStartupStatus(current.generation, "ready");
+  stale.child.emit("exit", 1, null);
+  stale.child.emit("close", 1, null);
+  expect(stale.scheduleRestart).not.toHaveBeenCalled();
+  expect(getBackendStartupState()).toMatchObject({
+    generation: current.generation,
+    status: "ready",
+  });
 });
 
 it.each([{ expected: true }, { quitting: true }])(

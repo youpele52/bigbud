@@ -9,9 +9,7 @@
       "wayland_native": false
     },
     "mcp_invocation": {
-      "args": [
-        "mcp"
-      ],
+      "args": ["mcp"],
       "command": "<TEMP_DIR>/extract/cua-driver"
     },
     "schema_version": "1",

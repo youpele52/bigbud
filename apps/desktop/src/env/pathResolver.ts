@@ -11,6 +11,7 @@ import {
   resolvePackagedWorkspaceAgentPlan,
   resolvePackagedDesktopSupervisorPlan,
   resolvePackagedSshOwnerPlan,
+  resolvePackagedProviderSandboxPlan,
 } from "./pathResolver.platform";
 
 // ---------------------------------------------------------------------------
@@ -219,6 +220,14 @@ export function resolvePackagedDesktopSupervisorBinary(): string | null {
 
   const plan = resolvePackagedDesktopSupervisorPlan(process.platform, process.resourcesPath);
   return FS.existsSync(plan.binaryPath) ? plan.binaryPath : null;
+}
+
+/** The staged provider sandbox launcher (Linux and Windows packaged builds only). */
+export function resolvePackagedProviderSandboxBinary(): string | null {
+  if (!app.isPackaged) return null;
+
+  const plan = resolvePackagedProviderSandboxPlan(process.platform, process.resourcesPath);
+  return plan && FS.existsSync(plan.binaryPath) ? plan.binaryPath : null;
 }
 
 export function resolvePackagedSshOwnerBinary(): string | null {

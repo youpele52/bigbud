@@ -1,29 +1,13 @@
-import { accessSync, constants } from "node:fs";
 import { join } from "node:path";
 
-import { Effect, FileSystem, Path } from "effect";
-import { ChildProcess } from "effect/process";
+import { Effect } from "effect";
 
-import {
-  assertNativeArtifactTarget,
-  findDesktopWorkspaceAgentTarget,
-  type WorkspaceAgentTarget,
-} from "../workspace-agent-target.ts";
+import { findDesktopWorkspaceAgentTarget } from "../workspace-agent-target.ts";
 import { nativeReleaseBuildPlan } from "../native-release-build.ts";
-import {
-  maintenanceBinaryFileEvidence,
-  verifyMaintenanceBinaryEvidence,
-  writeMaintenanceBinaryEvidence,
-} from "../maintenance-binary-evidence.ts";
 export { verifyMaintenanceBinaryEvidence } from "../maintenance-binary-evidence.ts";
 import { verifyNativeWorkerHandshake } from "../native-worker-smoke.ts";
-import {
-  BuildScriptError,
-  commandOutputOptions,
-  runCommand,
-  type BuildArch,
-  type BuildPlatform,
-} from "./shared.ts";
+import { runNativeReleaseBuild, stageVerifiedNativeBinary } from "./nativeBinaryStaging.ts";
+import { BuildScriptError, type BuildArch, type BuildPlatform } from "./shared.ts";
 
 export type MaintenanceBinaryName = "bigbud-maintenance" | "bigbud-delivery";
 
@@ -93,91 +77,30 @@ export const stagePackagedMaintenanceBinaries = Effect.fn("stagePackagedMaintena
     readonly skipBuild: boolean;
     readonly verbose: boolean;
   }) {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-
     for (const name of ["bigbud-maintenance", "bigbud-delivery"] as const) {
       const plan = yield* Effect.try({
         try: () => maintenanceBinaryBuildPlan({ ...input, name }),
         catch: (cause) => new BuildScriptError({ message: `Unsupported ${name} target`, cause }),
       });
       if (!input.skipBuild) {
-        yield* Effect.log(`[desktop-artifact] Building native ${name} binary...`);
-        yield* runCommand(
-          ChildProcess.make("cargo", plan.cargoArgs, {
-            cwd: input.repoRoot,
-            ...commandOutputOptions(input.verbose),
-          }),
-        );
+        yield* runNativeReleaseBuild({ ...input, cargoArgs: plan.cargoArgs, label: name });
       }
 
       const destination = packagedMaintenanceBinaryPath(input.stageServerDir, name, input.platform);
-      yield* assertMaintenanceBinary(plan.source, name, input.platform, plan.target);
-      const sourceEvidence = yield* Effect.try({
-        try: () => maintenanceBinaryFileEvidence(plan.source),
-        catch: (cause) =>
-          new BuildScriptError({ message: `${name} source integrity failed`, cause }),
+      yield* stageVerifiedNativeBinary({
+        source: plan.source,
+        destination,
+        label: name,
+        platform: input.platform,
+        target: plan.target,
       });
-      yield* fs.makeDirectory(path.dirname(destination), { recursive: true });
-      yield* fs.copyFile(plan.source, destination);
-      if (input.platform !== "win") yield* fs.chmod(destination, 0o755);
-      yield* assertMaintenanceBinary(destination, name, input.platform, plan.target);
-      yield* Effect.try({
-        try: () => {
-          const stagedEvidence = maintenanceBinaryFileEvidence(destination);
-          if (
-            stagedEvidence.sizeBytes !== sourceEvidence.sizeBytes ||
-            stagedEvidence.sha256 !== sourceEvidence.sha256
-          ) {
-            throw new Error("Staged binary bytes differ from the Cargo build output.");
-          }
-        },
-        catch: (cause) =>
-          new BuildScriptError({ message: `${name} staging integrity failed`, cause }),
-      });
-      yield* Effect.try({
-        try: () => writeMaintenanceBinaryEvidence(destination, plan.target.rustTarget),
-        catch: (cause) =>
-          new BuildScriptError({ message: `${name} evidence generation failed`, cause }),
-      });
-      yield* Effect.try({
-        try: () => {
-          verifyMaintenanceBinaryEvidence(destination);
-          if (plan.native) verifyNativeWorkerHandshake(destination, name);
-        },
-        catch: (cause) =>
-          new BuildScriptError({ message: `${name} artifact verification failed`, cause }),
-      });
+      if (plan.native) {
+        yield* Effect.try({
+          try: () => verifyNativeWorkerHandshake(destination, name),
+          catch: (cause) =>
+            new BuildScriptError({ message: `${name} artifact verification failed`, cause }),
+        });
+      }
     }
   },
 );
-
-function assertMaintenanceBinary(
-  binaryPath: string,
-  name: MaintenanceBinaryName,
-  platform: typeof BuildPlatform.Type,
-  target: WorkspaceAgentTarget,
-) {
-  return Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    if (!(yield* fs.exists(binaryPath))) {
-      return yield* new BuildScriptError({ message: `${name}: missing ${binaryPath}` });
-    }
-    const stat = yield* fs.stat(binaryPath);
-    if (stat.type !== "File") {
-      return yield* new BuildScriptError({ message: `${name}: not a file: ${binaryPath}` });
-    }
-    if (platform !== "win") {
-      yield* Effect.try({
-        try: () => accessSync(binaryPath, constants.X_OK),
-        catch: (cause) => new BuildScriptError({ message: `${name}: not executable`, cause }),
-      });
-    }
-    yield* Effect.try({
-      try: () => {
-        assertNativeArtifactTarget(binaryPath, target, name);
-      },
-      catch: (cause) => new BuildScriptError({ message: `${name}: wrong target`, cause }),
-    });
-  });
-}

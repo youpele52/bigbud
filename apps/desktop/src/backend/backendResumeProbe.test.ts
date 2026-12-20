@@ -59,6 +59,13 @@ describe("backend resume probe", () => {
       .mockReturnValueOnce({ generation: 3, startedAt: 0, status: "starting" });
     await probeBackendAfterResume(raced);
     expect(raced.restart).not.toHaveBeenCalled();
+
+    const exited = deps("refused");
+    exited.getStartupState
+      .mockReturnValueOnce({ generation: 2, startedAt: 0, status: "ready" })
+      .mockReturnValueOnce({ generation: 2, startedAt: 0, status: "idle" });
+    await probeBackendAfterResume(exited);
+    expect(exited.restart).not.toHaveBeenCalled();
   });
 
   it("targets the renderer's own host, including IPv6 literals", () => {

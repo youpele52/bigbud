@@ -88,6 +88,12 @@ export interface PackagedDesktopSupervisorPlan {
   readonly binaryPath: string;
 }
 
+export interface PackagedProviderSandboxPlan {
+  readonly binDir: string;
+  readonly binaryName: string;
+  readonly binaryPath: string;
+}
+
 export interface PackagedSshOwnerPlan {
   readonly serverDir: string;
   readonly binDir: string;
@@ -165,6 +171,25 @@ export function resolvePackagedSshOwnerPlan(
   const binDir = Path.join(serverDir, "ssh-owner", "bin");
   const binaryName = platform === "win32" ? "bigbud-ssh-owner.exe" : "bigbud-ssh-owner";
   return { serverDir, binDir, binaryName, binaryPath: Path.join(binDir, binaryName) };
+}
+
+/**
+ * The provider sandbox launcher staged under `<resources>/server/provider-sandbox/bin`. Only
+ * Linux and Windows ship one; macOS uses Seatbelt, so there is no plan there.
+ */
+export function resolvePackagedProviderSandboxPlan(
+  platform: string,
+  resourcesPath: string,
+): PackagedProviderSandboxPlan | null {
+  const binaryName =
+    platform === "linux"
+      ? "bigbud-linux-sandbox"
+      : platform === "win32"
+        ? "bigbud-windows-sandbox.exe"
+        : null;
+  if (!binaryName) return null;
+  const binDir = Path.join(resourcesPath, "server", "provider-sandbox", "bin");
+  return { binDir, binaryName, binaryPath: Path.join(binDir, binaryName) };
 }
 
 export function resolvePackagedBackendLauncherPlan(

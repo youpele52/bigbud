@@ -22,6 +22,7 @@ import {
   resolvePackagedWorkspaceAgentBinary,
   resolvePackagedSshOwnerBinary,
   resolvePackagedDesktopSupervisorBinary,
+  resolvePackagedProviderSandboxBinary,
 } from "../env/pathResolver";
 import { readPersistedBackendObservabilitySettings } from "../logging/logging";
 import { killBackendProcess } from "./backendProcess";
@@ -201,6 +202,7 @@ export async function startBackend(): Promise<void> {
           packagedBundledAgentsDir,
           packagedWorkspaceAgentBinary,
           packagedSshOwnerBinary: resolvePackagedSshOwnerBinary(),
+          packagedProviderSandboxBinary: resolvePackagedProviderSandboxBinary(),
           packagedDesktopSupervisorBinary,
           computerUseRuntimeEnv,
           backendNodeExecutable,

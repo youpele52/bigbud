@@ -1,5 +1,6 @@
 import { desktopMobileGatewayEnvironment } from "./mobileGatewayOwner";
 import { resolveDesktopSshOwnerBinary } from "./backendEnv.sshOwner";
+import { applyProviderSandboxEnvironment } from "./backendEnv.providerSandbox";
 import { backendChildEnv } from "../logging/logging";
 import {
   CUA_DRIVER_DESKTOP_MANAGED_KEY,
@@ -35,6 +36,10 @@ export function buildBackendChildEnvironment(input: {
   readonly packagedDesktopSupervisorBinary: string | null;
   /** packaged `ssh-owner/bin` locator; the server verifies the artifact itself. */
   readonly packagedSshOwnerBinary?: string | null;
+  /** packaged `provider-sandbox/bin` launcher (Linux and Windows only). */
+  readonly packagedProviderSandboxBinary?: string | null;
+  /** Host platform; injectable for tests. Defaults to `process.platform`. */
+  readonly platform?: NodeJS.Platform;
   readonly computerUseRuntimeEnv: NodeJS.ProcessEnv;
   readonly backendNodeExecutable: string;
   readonly isPackaged: boolean;
@@ -79,6 +84,12 @@ export function buildBackendChildEnvironment(input: {
   });
   if (sshOwnerBinary) environment.BIGBUD_SSH_OWNER_BIN = sshOwnerBinary;
   else delete environment.BIGBUD_SSH_OWNER_BIN;
+  applyProviderSandboxEnvironment({
+    environment,
+    isPackaged: input.isPackaged,
+    packagedBinary: input.packagedProviderSandboxBinary ?? null,
+    platform: input.platform ?? process.platform,
+  });
   delete environment.BIGBUD_SYSTEM_MONITOR_AGENT_ENDPOINT;
   delete environment.BIGBUD_SYSTEM_MONITOR_AGENT_TOKEN;
   return environment;

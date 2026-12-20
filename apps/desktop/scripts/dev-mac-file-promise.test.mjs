@@ -61,7 +61,10 @@ describe("macOS file-promise addon staleness", () => {
 
   it("tracks every native source and header the addon is compiled from", () => {
     const realNativeDir = join(dirname(fileURLToPath(import.meta.url)), "../native");
-    const compiled = readdirSync(realNativeDir).filter((name) => /\.(mm|h)$/.test(name));
+    // Other native targets (voice delivery) share the folder; only the addon's own files count.
+    const compiled = readdirSync(realNativeDir).filter((name) =>
+      /^macosFilePromise(\.[A-Za-z]+)?\.(mm|h)$/.test(name),
+    );
     expect(compiled.length).toBeGreaterThan(0);
     expect(MAC_FILE_PROMISE_INPUTS).toEqual(expect.arrayContaining(compiled));
   });

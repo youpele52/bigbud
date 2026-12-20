@@ -1,6 +1,7 @@
 import { BrowserWindow, clipboard, dialog, nativeTheme, shell } from "electron";
 
 import { authorizedHandle, authorizedOn, BROAD_RENDERER_ROLES } from "./ipcAuthorization";
+import { registerBackendStartupIpc } from "./ipcHandlers.backendStartup";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import type {
@@ -134,7 +135,6 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
     SET_WINDOW_MATERIAL_CHANNEL,
     CONTEXT_MENU_CHANNEL,
     OPEN_EXTERNAL_CHANNEL,
-    GET_WS_URL_CHANNEL,
     GET_MOBILE_BACKEND_BASE_URL_CHANNEL,
     GET_COMPUTER_USE_RUNTIME_STATUS_CHANNEL,
     GET_COMPUTER_USE_PERMISSIONS_STATUS_CHANNEL,
@@ -153,22 +153,9 @@ export function registerIpcHandlers(deps: IpcHandlerDeps): void {
     UPDATE_DOWNLOAD_CHANNEL,
     UPDATE_INSTALL_CHANNEL,
     UPDATE_CHECK_CHANNEL,
-    BACKEND_STARTUP_GET_STATE_CHANNEL,
   } = deps;
 
-  authorizedHandle(BACKEND_STARTUP_GET_STATE_CHANNEL, BROAD_RENDERER_ROLES, (event) => {
-    if (
-      !deps.isTrustedRenderer?.(event.sender) &&
-      event.sender !== deps.getMainWindow()?.webContents
-    ) {
-      throw new Error("Backend startup state is only available to trusted desktop renderers.");
-    }
-    return deps.getBackendStartupState();
-  });
-
-  authorizedOn(GET_WS_URL_CHANNEL, BROAD_RENDERER_ROLES, (event) => {
-    event.returnValue = deps.getBackendWsUrl();
-  });
+  registerBackendStartupIpc(deps);
 
   authorizedOn(GET_MOBILE_BACKEND_BASE_URL_CHANNEL, BROAD_RENDERER_ROLES, (event) => {
     event.returnValue = deps.getMobileBackendBaseUrl();
