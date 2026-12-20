@@ -58,7 +58,8 @@ it("does not migrate a persisted native session, even on a cursorless host retry
   expect(manager.startSessionImpl).not.toHaveBeenCalled();
 });
 
-function installation() {
+// npm packages ship `bin/codex` today; older ones used `codex/codex`, still accepted.
+function installation(layout: "bin/codex" | "codex/codex" = "bin/codex") {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "codex-install-")));
   roots.push(root);
   const cwd = join(root, "project");
@@ -72,7 +73,7 @@ function installation() {
   symlinkSync(wrapper, executable);
   const native = join(
     root,
-    "node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/codex/codex",
+    `node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/${layout}`,
   );
   mkdirSync(dirname(native), { recursive: true });
   return { cwd, executable, native };
@@ -92,6 +93,9 @@ it.skipIf(process.platform === "win32")(
 it.skipIf(!cli || process.platform !== "darwin" || !darwinPinnedArch(process.arch))(
   "requalifies a persisted isolated thread using the npm native payload, not its JS wrapper",
   async () => {
+    const legacy = installation("codex/codex");
+    symlinkSync(cli!, legacy.native);
+    expect(resolveIsolatedCodexBinary(legacy.executable, legacy.cwd)).toBe(realpathSync(cli!));
     const { cwd, executable, native } = installation();
     symlinkSync(cli!, native);
     expect(resolveIsolatedCodexBinary(executable, cwd)).toBe(realpathSync(cli!));

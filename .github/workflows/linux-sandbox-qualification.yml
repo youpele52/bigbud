@@ -145,6 +145,6 @@ jobs:
           # profile then stands in for a restricted host.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           bun run --cwd apps/server vitest run src/workspace-access/WorkspaceNativeSandbox.linux.native.test.ts \
-            src/workspace-access/WorkspaceNativeSandbox.linux.test.ts --reporter=json --outputFile="$RUNNER_TEMP/vitest.json"
+            src/workspace-access/WorkspaceNativeSandbox.linux.test.ts --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest.json"
           # Skipped required cases fail the job.
           jq -e '.numPendingTests == 0 and .numTodoTests == 0 and .numFailedTests == 0 and .numPassedTests == 15' "$RUNNER_TEMP/vitest.json"

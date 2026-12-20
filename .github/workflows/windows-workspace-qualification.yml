@@ -111,6 +111,8 @@ jobs:
           if ($code -ne 3) { throw "expected exit 3, got $code" }
           $verdict = Get-Content elevated.json -Raw | ConvertFrom-Json
           if ($verdict.qualified -or $verdict.reason -ne 'elevated') { throw 'expected the elevated refusal' }
+          # The runner exits with the last native exit code; the expected refusal left it at 3.
+          exit 0
 
       - name: A standard user qualifies the AppContainer probe
         run: |
@@ -161,7 +163,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           bun run --cwd apps/server vitest run src/workspace-access/WorkspaceNativeSandbox.windows.test.ts `
-            src/workspace-access/WorkspaceDestination.paths.windows.test.ts --reporter=json --outputFile="$env:RUNNER_TEMP\vitest.json"
+            src/workspace-access/WorkspaceDestination.paths.windows.test.ts --reporter=default --reporter=json --outputFile.json="$env:RUNNER_TEMP\vitest.json"
           if ($LASTEXITCODE) { exit 1 }
           $report = Get-Content "$env:RUNNER_TEMP\vitest.json" -Raw | ConvertFrom-Json
           if ($report.numFailedTests -or $report.numPendingTests -or $report.numTodoTests -or $report.numPassedTests -ne 7) {

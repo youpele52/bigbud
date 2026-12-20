@@ -6,33 +6,35 @@ import { resolveCommandPath } from "../utils/commandPath.ts";
 // The npm CLI is a Node launcher. Never run that launcher, load its JS, or grant
 // the sandbox access to Node or a package tree. Resolve only known native layouts.
 interface NativeLayout {
-  readonly vendor: string;
+  /** Native paths inside the platform package, current npm layout first. */
+  readonly vendor: readonly string[];
   readonly platformPackage: string;
   readonly refusal: string;
 }
 
 const layouts: Partial<Record<string, NativeLayout>> = {
   "darwin-arm64": {
-    vendor: "vendor/aarch64-apple-darwin/codex/codex",
+    // Current npm packages ship `bin/codex`; older ones used `codex/codex`.
+    vendor: ["vendor/aarch64-apple-darwin/bin/codex", "vendor/aarch64-apple-darwin/codex/codex"],
     platformPackage: "codex-darwin-arm64",
     refusal:
       "Isolated Codex requires a trusted native macOS arm64 Codex executable outside the project. Configure its absolute path.",
   },
   "darwin-x64": {
-    vendor: "vendor/x86_64-apple-darwin/codex/codex",
+    vendor: ["vendor/x86_64-apple-darwin/bin/codex", "vendor/x86_64-apple-darwin/codex/codex"],
     platformPackage: "codex-darwin-x64",
     refusal:
       "Isolated Codex requires a trusted native macOS x64 Codex executable outside the project. Configure its absolute path.",
   },
   // The Linux packages ship static musl executables under `bin/`.
   "linux-arm64": {
-    vendor: "vendor/aarch64-unknown-linux-musl/bin/codex",
+    vendor: ["vendor/aarch64-unknown-linux-musl/bin/codex"],
     platformPackage: "codex-linux-arm64",
     refusal:
       "Isolated Codex requires a trusted native Linux Codex executable outside the project. Configure its absolute path.",
   },
   "linux-x64": {
-    vendor: "vendor/x86_64-unknown-linux-musl/bin/codex",
+    vendor: ["vendor/x86_64-unknown-linux-musl/bin/codex"],
     platformPackage: "codex-linux-x64",
     refusal:
       "Isolated Codex requires a trusted native Linux Codex executable outside the project. Configure its absolute path.",
@@ -62,8 +64,10 @@ export function resolveIsolatedCodexBinary(
         join(dirname(module), layout.platformPackage),
         module,
       ]) {
-        const candidate = pinPrivateExecutable(join(root, layout.vendor), project, platform);
-        if (candidate) return candidate;
+        for (const vendor of layout.vendor) {
+          const candidate = pinPrivateExecutable(join(root, vendor), project, platform);
+          if (candidate) return candidate;
+        }
       }
     }
   }

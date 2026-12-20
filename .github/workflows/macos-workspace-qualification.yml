@@ -56,6 +56,9 @@ jobs:
 
       - name: Rust toolchain
         uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          # rust-toolchain.toml pins this; installing it here avoids a second download at build time.
+          toolchain: 1.95.0
 
       - name: Setup Bun, Node and dependencies
         uses: ./.github/actions/setup-bigbud
@@ -74,20 +77,27 @@ jobs:
           mkdir -p "$providers"
           npm install --prefix "$providers" --no-save \
             "@openai/codex@$CODEX_VERSION" "@github/copilot@$COPILOT_VERSION"
-          codex="$providers/node_modules/@openai/codex/bin/codex.js"
-          test -f "$codex"
-          # The Copilot npm package ships a native executable per platform; take the Mach-O one.
-          copilot=""
-          while IFS= read -r candidate; do
-            if file "$candidate" | grep -q "Mach-O 64-bit executable ${{ matrix.arch }}"; then
-              copilot="$candidate"
-              break
+          # Each npm package ships a native executable per platform. Take the Mach-O one and copy
+          # it into its own folder: the product refuses a bundled Copilot under node_modules, and
+          # the Codex recovery test needs the native binary (its fixture covers the JS wrapper).
+          native() {
+            local found=""
+            while IFS= read -r candidate; do
+              if file "$candidate" | grep -q "Mach-O 64-bit executable ${{ matrix.arch }}"; then
+                found="$candidate"
+                break
+              fi
+            done < <(find "$providers/node_modules/$1" -type f -name "$2")
+            if [ -z "$found" ]; then
+              echo "::error::no native ${{ matrix.arch }} $2 executable in $1" >&2
+              exit 1
             fi
-          done < <(find "$providers/node_modules/@github" -type f -name copilot)
-          if [ -z "$copilot" ]; then
-            echo "::error::no native ${{ matrix.arch }} Copilot executable in @github/copilot@$COPILOT_VERSION"
-            exit 1
-          fi
+            mkdir -p "$providers/bin/$2"
+            install -m 0755 "$found" "$providers/bin/$2/$2"
+            echo "$providers/bin/$2/$2"
+          }
+          codex="$(native @openai codex)"
+          copilot="$(native @github copilot)"
           curl -fsSL https://claude.ai/install.sh | bash -s "$CLAUDE_VERSION"
           claude="$HOME/.local/share/claude/versions/$CLAUDE_VERSION"
           file "$claude" | grep -q "Mach-O 64-bit executable ${{ matrix.arch }}"
@@ -109,7 +119,7 @@ jobs:
             src/provider/Layers/Copilot/Adapter.destination.test.ts \
             src/provider/Layers/Codex/Adapter.destination.recovery.test.ts \
             src/provider/Layers/Codex/Adapter.destination.test.ts \
-            --reporter=json --outputFile="$RUNNER_TEMP/vitest.json"
+            --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest.json"
           # Skipped required cases fail the job, as on Linux and Windows.
           jq -e '.numPendingTests == 0 and .numTodoTests == 0 and .numFailedTests == 0 and .numPassedTests == 20' "$RUNNER_TEMP/vitest.json"
 
