@@ -109,6 +109,12 @@ export type AgentControlOperation =
       readonly lease: Uint8Array;
       readonly runtime: AgentControlRuntime;
     }
+  | {
+      readonly kind: "agentScopedWorkspaceLeaseOpen";
+      readonly lease: Uint8Array;
+      readonly runtime: AgentControlRuntime;
+      readonly registrySha256: string;
+    }
   | { readonly kind: "agentProxyLeaseStatus" | "agentProxyLeaseClose"; readonly lease: Uint8Array };
 
 export type AgentControlState = {
@@ -130,6 +136,7 @@ const FIELD = {
   agentControlStatus: 141,
   agentControlCancel: 142,
   agentProxyLeaseOpen: 143,
+  agentScopedWorkspaceLeaseOpen: 143,
   agentProxyLeaseStatus: 144,
   agentProxyLeaseClose: 145,
 } as const;
@@ -187,6 +194,14 @@ export function writeAgentControl(writer: WireWriter, operation: AgentControlOpe
   if (operation.kind === "agentControlOpen") writeOperands(operands, operation.control);
   if (operation.kind === "agentProxyLeaseOpen")
     operands.fieldRepeatedMessage(2, writeRuntime(operation.runtime));
+  if (operation.kind === "agentScopedWorkspaceLeaseOpen") {
+    if (operation.runtime.origin !== "managed" || !/^[a-f0-9]{64}$/u.test(operation.registrySha256))
+      throw new SshOwnerClientOwnerError("invalidOperands");
+    const scoped = new WireWriter();
+    scoped.fieldRepeatedMessage(1, writeRuntime(operation.runtime));
+    scoped.fieldString(2, operation.registrySha256);
+    operands.fieldRepeatedMessage(3, scoped.finish());
+  }
   writer.fieldRepeatedMessage(FIELD[operation.kind], operands.finish());
 }
 

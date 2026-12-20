@@ -2,7 +2,7 @@ import { EventId, type ProviderKind, type ThreadId } from "@bigbud/contracts";
 import type { TurnStartFailureClass } from "@bigbud/contracts/orchestration/orchestration.turnFailure.ts";
 import { Cause, Effect, Result } from "effect";
 
-import type { ProviderServiceError } from "../../provider/Errors.ts";
+import { ProviderAdapterRequestError, type ProviderServiceError } from "../../provider/Errors.ts";
 import type { ProviderServiceShape } from "../../provider/Services/ProviderService.ts";
 import type { OrchestrationEngineShape } from "../Services/OrchestrationEngine.ts";
 import type { ProviderCapabilityContextState } from "./ProviderCommandReactorSessionOps.capabilityContext.ts";
@@ -63,6 +63,7 @@ export const withTurnStartRecovery = <A, E, R>(input: {
   readonly provider: ProviderKind;
   readonly providerService: ProviderServiceShape;
   readonly orchestrationEngine: OrchestrationEngineShape;
+  readonly isolated?: boolean;
   readonly states: Map<string, ProviderCapabilityContextState>;
   readonly attempt: (
     recovery: TurnStartRecoveryAttempt | undefined,
@@ -70,6 +71,25 @@ export const withTurnStartRecovery = <A, E, R>(input: {
   ) => Effect.Effect<A, E, R>;
 }): Effect.Effect<A, E | ProviderServiceError, R> => {
   const { threadId, providerService } = input;
+
+  // Preparing a scoped prompt can itself reserve a worker or consume a choice.
+  // Ordinary context retry and automatic forks cannot inherit that authorization.
+  if (input.isolated) {
+    const phase = newTurnStartDispatchPhase();
+    return Effect.suspend(() => input.attempt(undefined, phase)).pipe(
+      Effect.mapError((error) => {
+        const failure = classifyTurnStartFailure(error);
+        if (failure !== "session-dead" && failure !== "context-limit") return error;
+        return new ProviderAdapterRequestError({
+          provider: input.provider,
+          method: "turn/start",
+          failureClass: phase.dispatched ? "unsafe-to-replay" : "provider-unavailable",
+          detail: `Isolated provider ${failure} failure. No retry or fork was attempted. Check workspace activity before continuing.`,
+          cause: error,
+        });
+      }),
+    );
+  }
 
   const appendRecovery = (
     step: RecoveryStep,

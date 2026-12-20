@@ -1,3 +1,4 @@
+import { peerObservationPrefix } from "./PeerObservation.logic.ts";
 import {
   CommandId,
   MessageId,
@@ -19,6 +20,8 @@ function isLifecycleFlushTrigger(command: OrchestrationCommand): boolean {
     // If closure committed before parking, there will be no later close event to wake the queue.
     // The post-commit policy still checks the stored fence, all other approvals, and queue holds.
     (command.type === "thread.message.submit" && command.redeliverSentMessage === true) ||
+    (command.type === "thread.message.assistant.complete" &&
+      command.commandId.startsWith(peerObservationPrefix)) ||
     command.type === "thread.session.set" ||
     command.type === "thread.turn.start.failed" ||
     command.type === "thread.approval.respond" ||

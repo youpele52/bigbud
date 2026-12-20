@@ -340,7 +340,7 @@ export function decodeFramePayload(bytes: Uint8Array): RemoteAgentFrame {
           // E4c patch saves (workspace.proto).
           (field >= 140 && field <= 141) ||
           (field >= 150 && field <= 163) ||
-          field === 180
+          (field >= 180 && field <= 198)
         )
       ) {
         reader.skip(wireType);

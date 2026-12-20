@@ -22,6 +22,10 @@ import type { OrchestrationEngineShape } from "../Services/OrchestrationEngine.t
 import type { ProviderCapabilityContextState } from "./ProviderCommandReactorSessionOps.capabilityContext.ts";
 
 export interface SessionOpServices {
+  readonly workspaceFallback?: import("../../workspace-access/WorkspaceFallback.ts").WorkspaceFallback;
+  readonly workspaceCoordinator?:
+    | typeof import("../../workspace-access/WorkspaceTurnCoordinator.ts").WorkspaceTurnCoordinator.Service
+    | undefined;
   readonly metadataGeneration?: import("./ThreadMetadataGeneration.requests.ts").ThreadMetadataGenerationRequests;
   readonly threadDelegationRepository?: import("../../persistence/Services/ThreadDelegations.ts").ThreadDelegationRepositoryShape;
   readonly orchestrationEngine: OrchestrationEngineShape;

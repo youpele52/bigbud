@@ -8,6 +8,8 @@ import type { RemoteAgentConnection } from "../../remote-agent/remoteAgentConnec
 import type { RemoteAgentWorkspaceClient } from "../../remote-agent/remoteAgentWorkspaceClient.ts";
 
 export interface LocalWorkspaceAgentShape {
+  /** Negotiated incarnation, absent between connections. Reading it never starts a child. */
+  readonly agentEpoch?: string | undefined;
   /** The live connection; the agent starts lazily and restarts with backoff after a crash. */
   readonly getConnection: () => Promise<RemoteAgentConnection>;
   readonly getWorkspaceClient: () => Promise<RemoteAgentWorkspaceClient>;

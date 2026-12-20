@@ -1,3 +1,5 @@
+import { isIsolatedCodex, qualifiedCodexSession } from "./codexAppServerManager.isolation.ts";
+import { matchCodexDestination } from "./codexAppServerManager.destination.ts";
 import { randomUUID } from "node:crypto";
 
 import {
@@ -122,10 +124,21 @@ export function handleServerRequest(
   const childParentTurnId = readChildParentTurnId(context, request.params);
   const effectiveTurnId = childParentTurnId ?? rawRoute.turnId;
   const requestKind = requestKindForMethod(request.method);
+  const isolated = isIsolatedCodex(context);
   const supported =
-    requestKind ||
+    (requestKind && !isolated) ||
     request.method === "item/tool/requestUserInput" ||
-    (request.method === "item/tool/call" && context.dynamicToolCallHandler);
+    (request.method === "item/tool/call" &&
+      context.dynamicToolCallHandler &&
+      (!isolated ||
+        (callbacks.isCurrent?.() &&
+          !childParentTurnId &&
+          context.session.activeTurnId &&
+          qualifiedCodexSession(context.session.threadId, context.session.sessionEpoch!) ===
+            context &&
+          readString(request.params, "turnId") === context.session.activeTurnId &&
+          readString(request.params, "threadId") ===
+            readString(context.session.resumeCursor, "threadId"))));
   if (!supported) {
     callbacks.emitEvent({
       id: EventId.make(randomUUID()),
@@ -224,15 +237,23 @@ export function handleServerRequest(
     const params = readObject(request.params);
     const namespace = readString(params, "namespace");
     const sourceMessageId = readString(params, "sourceMessageId");
-    void context
-      .dynamicToolCallHandler({
+    const tool = readString(params, "tool") ?? "";
+    const destinationAdmission =
+      childParentTurnId || !tool.startsWith("destination_")
+        ? undefined
+        : matchCodexDestination(context, params, callbacks.isCurrent);
+    const handler = context.dynamicToolCallHandler;
+    // Dynamic argument validation may throw synchronously. Route it through the same RPC error reply.
+    void (async () =>
+      handler({
+        ...(destinationAdmission ? { destinationAdmission } : {}),
         ...(effectiveTurnId ? { turnId: effectiveTurnId } : {}),
         requestId: request.id,
-        tool: readString(params, "tool") ?? "",
+        tool,
         arguments: params?.arguments,
         ...(namespace ? { namespace } : {}),
         ...(sourceMessageId ? { sourceMessageId } : {}),
-      })
+      }))()
       .then(
         async (result) => {
           if (context.stopping || callbacks.isCurrent?.() === false) return;

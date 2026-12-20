@@ -36,6 +36,20 @@ export interface RemoteBackendIdentity {
 
 type AuthorityOwner = Pick<BackendInstanceShape, "stateDir" | "machineId" | "nonce" | "assertHeld">;
 
+export async function createAuthorityRecord(
+  machineId: string,
+  root: import("node:fs").BigIntStats,
+): Promise<AuthorityRecord> {
+  const { privateKey, publicKey } = await generate("ed25519");
+  const authorityId = randomBytes(16).toString("hex");
+  return {
+    version: 1,
+    authority: { authorityId, keyEpoch: 1, keyFingerprint: keyFingerprint(publicKey) },
+    installationFingerprint: installationFingerprint(authorityId, machineId, root),
+    privateKey: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+  };
+}
+
 async function loadIdentity(
   owner: AuthorityOwner,
   requireExisting: boolean,
@@ -55,14 +69,7 @@ async function loadIdentity(
         "invalid-identity",
         "The existing account service authority is missing. Preserve the installation and restore it explicitly; no replacement identity was generated.",
       );
-    const { privateKey, publicKey } = await generate("ed25519");
-    const authorityId = randomBytes(16).toString("hex");
-    const record: AuthorityRecord = {
-      version: 1,
-      authority: { authorityId, keyEpoch: 1, keyFingerprint: keyFingerprint(publicKey) },
-      installationFingerprint: installationFingerprint(authorityId, owner.machineId, root),
-      privateKey: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
-    };
+    const record = await createAuthorityRecord(owner.machineId, root);
     await publishPrivateAuthority(owner.stateDir, `${JSON.stringify(record)}\n`, owner.assertHeld);
     raw = await readPrivateAuthority(owner.stateDir);
     if (raw === undefined)

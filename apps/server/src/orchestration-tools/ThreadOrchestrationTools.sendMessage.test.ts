@@ -2,6 +2,7 @@ import { ProjectId, ThreadId } from "@bigbud/contracts";
 import { Effect, Option, Stream } from "effect";
 import { describe, expect, it, vi } from "vitest";
 
+import { ThreadAssignmentGate } from "./ThreadAssignmentGate.ts";
 import { sendThreadMessageViaOrchestration } from "./ThreadOrchestrationTools.sendMessage.ts";
 import {
   makeTestCoordination,
@@ -102,6 +103,24 @@ const send = (value: ReturnType<typeof system>, overrides = {}) =>
   );
 
 describe("sendThreadMessageViaOrchestration", () => {
+  it("requires assignment proof before an exemption or committed message replay", async () => {
+    const value = system({ delegatedChild: true });
+    await send(value);
+    value.readEventsByCommandId.mockClear();
+    const attempt = sendThreadMessageViaOrchestration({
+      orchestrationEngine: value.engine,
+      threadDelegationRepository: value.repository,
+      callerThreadId: callerId,
+      threadId: targetId,
+      message: "New assignment",
+      delivery: "queue",
+      invocationId: "call-1",
+    }).pipe(Effect.provideService(ThreadAssignmentGate, "deny"));
+    await expect(Effect.runPromise(attempt)).rejects.toThrow("isolation is unavailable");
+    expect(value.readEventsByCommandId).not.toHaveBeenCalled();
+    expect(value.dispatch).toHaveBeenCalledOnce();
+  });
+
   it("uses stable retry identities and returns the original queued position", async () => {
     const value = system();
     await expect(send(value)).resolves.toEqual({ delivery: "queued", queuePosition: 3 });

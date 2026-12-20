@@ -1,3 +1,4 @@
+import { peerObservationIds } from "../PeerObservation.logic.ts";
 import { CommandId, EventId, type MessageId, type ThreadId, type TurnId } from "@bigbud/contracts";
 import { Effect } from "effect";
 import { USER_TURN_BOUND } from "@bigbud/shared/internalTextGeneration";
@@ -48,3 +49,45 @@ export const recordSubmittedUserTurn = (
       })
       .pipe(Effect.ignoreCause({ log: true }));
   });
+
+// Reports from the authenticated peer protocol are already final. Do not send
+// these notices to a parent model, or attribute usage to a nonexistent turn.
+export const publishPeerObservation = Effect.fn("publishPeerObservation")(function* (
+  services: SessionOpServices,
+  input: { threadId: ThreadId; requestMessageId?: MessageId },
+  text: string,
+) {
+  const { threadId } = input;
+  const thread = yield* services.resolveThread(threadId);
+  const pending = thread?.pendingTurnStart;
+  if (
+    !pending ||
+    pending.messageId !== input.requestMessageId ||
+    thread.session?.activeTurnId ||
+    thread.deletedAt ||
+    thread.archivedAt ||
+    thread.deletingAt
+  )
+    return false;
+  const ids = peerObservationIds(threadId, pending);
+  const createdAt = new Date().toISOString();
+  yield* services.orchestrationEngine.dispatch({
+    type: "thread.message.assistant.complete",
+    ...ids,
+    threadId,
+    text,
+    createdAt,
+  });
+  const session = thread.session;
+  if (session?.status === "starting")
+    yield* services.orchestrationEngine.dispatch({
+      type: "thread.session.set",
+      commandId: CommandId.make(`${ids.commandId}:idle`),
+      threadId,
+      createdAt,
+      session: { ...session, status: "ready", updatedAt: createdAt, lastError: null, reason: null },
+      expectedSessionEpoch: session.sessionEpoch ?? 0,
+      expectedUnboundSession: { status: "starting", updatedAt: session.updatedAt },
+    });
+  return true;
+});

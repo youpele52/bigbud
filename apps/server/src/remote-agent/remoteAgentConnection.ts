@@ -104,9 +104,14 @@ export class RemoteAgentConnection {
   private closed = false;
   private negotiatedCapabilities: RemoteAgentHello["capabilities"] = [];
 
-  supportsCapability(name: string): boolean {
+  supportsCapability(name: string, minimumMinor = 0): boolean {
     return this.negotiatedCapabilities.some(
-      (capability) => capability.name === name && capability.major === 1,
+      (capability) =>
+        capability.name === name &&
+        capability.major === 1 &&
+        capability.minor >= minimumMinor &&
+        // 1.0 cannot reclaim a cancelled stage. Do not admit it for writes.
+        (name !== "workspace.scoped-create" || capability.minor >= 1),
     );
   }
 

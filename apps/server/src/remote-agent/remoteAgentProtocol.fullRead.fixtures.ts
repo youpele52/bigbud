@@ -3,6 +3,283 @@ import type { RemoteAgentFrame } from "./remoteAgentProtocol.ts";
 /** E4b full-read frames shared with `crates/bigbud-protocol/tests/read_file_full.rs`. */
 export const fullReadGoldenFrames: ReadonlyArray<readonly [string, RemoteAgentFrame]> = [
   [
+    "scoped_publication_request",
+    {
+      type: "scopedPublicationRequest",
+      value: {
+        requestId: "publication",
+        agentEpoch: "epoch",
+        publicationId: "a".repeat(64),
+        hostId: "host",
+        accountId: "uid:1000",
+        canonicalRoot: "/root",
+        rootIdentity: "1:2:3",
+        leaf: "file",
+        revision: 2,
+        taskRevision: 4,
+        version: "b".repeat(64),
+        size: 456,
+        action: "publish",
+        handle: "c".repeat(64),
+        bindingDigest: "d".repeat(64),
+        openRequestId: "open",
+      },
+    },
+  ],
+  [
+    "scoped_publication_response",
+    {
+      type: "scopedPublicationResponse",
+      value: {
+        requestId: "publication",
+        publicationId: "a".repeat(64),
+        status: "confirmed",
+        version: "b".repeat(64),
+        size: 456,
+      },
+    },
+  ],
+  [
+    "scoped_copy_open",
+    {
+      type: "scopedCopyOpenRequest",
+      value: {
+        requestId: "open",
+        agentEpoch: "epoch",
+        bindingDigest: "a".repeat(64),
+        revision: 2,
+        role: "read",
+        canonicalRoot: "/root",
+        rootIdentity: "1:2:3",
+        leaf: "file",
+        leafIdentity: "1:3:4",
+        expectedVersion: "b".repeat(64),
+        expectedSize: 1048576,
+      },
+    },
+  ],
+  [
+    "scoped_copy_step",
+    {
+      type: "scopedCopyStepRequest",
+      value: {
+        requestId: "step",
+        agentEpoch: "epoch",
+        bindingDigest: "a".repeat(64),
+        revision: 2,
+        openRequestId: "open",
+        handle: "b".repeat(64),
+        action: "read",
+        offset: 262144,
+        limit: 262144,
+        content: new Uint8Array(),
+        digest: "c".repeat(64),
+      },
+    },
+  ],
+  [
+    "scoped_copy_reply",
+    {
+      type: "scopedCopyResponse",
+      value: {
+        requestId: "step",
+        bindingDigest: "a".repeat(64),
+        handle: "b".repeat(64),
+        version: "c".repeat(64),
+        size: 1048576,
+        offset: 262146,
+        digest: "d".repeat(64),
+        content: new Uint8Array([1, 2]),
+        errorCode: "",
+        closed: false,
+        published: false,
+      },
+    },
+  ],
+  [
+    "scoped_create_release",
+    {
+      type: "scopedCreateReleaseRequest",
+      value: {
+        requestId: "release",
+        stageRequestId: "stage",
+        agentEpoch: "epoch",
+        bindingDigest: "a".repeat(64),
+        revision: 2,
+        sha256: "c".repeat(64),
+        handle: "b".repeat(64),
+      },
+    },
+  ],
+  [
+    "scoped_create_released",
+    {
+      type: "scopedCreateReleaseResponse",
+      value: { requestId: "release", stageRequestId: "stage", released: true, errorCode: "" },
+    },
+  ],
+  [
+    "scoped_metadata_request",
+    {
+      type: "scopedMetadataRequest",
+      value: {
+        requestId: "probe",
+        agentEpoch: "epoch",
+        hostIdentity: "machine-v1:fixture",
+        accountIdentity: "uid:1000",
+        scope: "file",
+        path: "/root/file",
+      },
+    },
+  ],
+  [
+    "scoped_metadata_response",
+    {
+      type: "scopedMetadataResponse",
+      value: {
+        requestId: "probe",
+        agentEpoch: "epoch",
+        hostIdentity: "machine-v1:fixture",
+        accountIdentity: "uid:1000",
+        platform: "linux",
+        scope: "file",
+        canonicalRoot: "/root",
+        rootIdentity: "1:2:3",
+        leaf: "file",
+        leafIdentity: "",
+        absent: true,
+        errorCode: "",
+      },
+    },
+  ],
+  [
+    "scoped_list_bind",
+    {
+      type: "scopedListBindRequest",
+      value: {
+        requestId: "list",
+        agentEpoch: "epoch",
+        canonicalRoot: "/root",
+        rootIdentity: "1:2:3",
+        bindingDigest: "a".repeat(64),
+        revision: 2,
+        maxEntries: 256,
+      },
+    },
+  ],
+  [
+    "scoped_list_consume",
+    {
+      type: "scopedListRequest",
+      value: {
+        requestId: "items",
+        handle: "b".repeat(64),
+        bindingDigest: "a".repeat(64),
+        revision: 2,
+      },
+    },
+  ],
+  [
+    "scoped_list_reply",
+    {
+      type: "scopedListResponse",
+      value: {
+        requestId: "items",
+        handle: "b".repeat(64),
+        bindingDigest: "a".repeat(64),
+        entries: [{ name: "sample", kind: "file", identity: "1:3:4" }],
+        truncated: true,
+        errorCode: "",
+      },
+    },
+  ],
+  [
+    "scoped_create_stage",
+    {
+      type: "scopedCreateStageRequest",
+      value: {
+        requestId: "stage",
+        agentEpoch: "epoch",
+        canonicalRoot: "/root",
+        rootIdentity: "1:2:3",
+        leaf: "proposal",
+        bindingDigest: "a".repeat(64),
+        revision: 2,
+        content: new Uint8Array([1, 2]),
+        sha256: "c".repeat(64),
+      },
+    },
+  ],
+  [
+    "scoped_create_publish",
+    {
+      type: "scopedCreatePublishRequest",
+      value: {
+        requestId: "commit",
+        handle: "b".repeat(64),
+        bindingDigest: "a".repeat(64),
+        revision: 2,
+      },
+    },
+  ],
+  [
+    "scoped_create_reply",
+    {
+      type: "scopedCreateResponse",
+      value: {
+        requestId: "commit",
+        handle: "b".repeat(64),
+        bindingDigest: "a".repeat(64),
+        sha256: "c".repeat(64),
+        published: true,
+        errorCode: "",
+      },
+    },
+  ],
+  [
+    "scoped_bind",
+    {
+      type: "scopedReadBindRequest",
+      value: {
+        requestId: "bind",
+        agentEpoch: "epoch",
+        canonicalRoot: "/root",
+        rootIdentity: "1:2:3",
+        relativePath: "file",
+        leafIdentity: "1:4:5",
+        bindingDigest: "a".repeat(64),
+        revision: 2,
+        maxBytes: 524288,
+      },
+    },
+  ],
+  [
+    "scoped_read",
+    {
+      type: "scopedReadRequest",
+      value: {
+        requestId: "read",
+        handle: "b".repeat(64),
+        bindingDigest: "a".repeat(64),
+        revision: 2,
+      },
+    },
+  ],
+  [
+    "scoped_reply",
+    {
+      type: "scopedReadResponse",
+      value: {
+        requestId: "read",
+        handle: "b".repeat(64),
+        bindingDigest: "a".repeat(64),
+        content: new Uint8Array([1, 2]),
+        sha256: "c".repeat(64),
+        errorCode: "",
+      },
+    },
+  ],
+  [
     "read_file_request_full_read",
     {
       type: "readFileRequest",

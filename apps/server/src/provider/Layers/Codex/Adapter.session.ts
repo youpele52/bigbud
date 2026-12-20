@@ -1,9 +1,17 @@
+import {
+  CodexDestinationRuntime,
+  admitWorkspaceTurn,
+  makeIsolatedStart,
+} from "./Adapter.destination.ts";
+import { ProviderSessionDirectory } from "../../Services/ProviderSessionDirectory.ts";
+import { WorkspaceTurn } from "../../../workspace-access/WorkspaceTurn.ts";
 import { LOCAL_EXECUTION_TARGET_ID } from "@bigbud/contracts";
 import { Effect, Queue, Stream } from "effect";
 
 import { ProviderAdapterProcessError, ProviderAdapterValidationError } from "../../Errors.ts";
 import type { CodexAdapterShape } from "../../Services/Codex/Adapter.ts";
 import { makeCodexInspectActiveTurn } from "./Adapter.inspection.ts";
+import { CodexSessionUnavailableError } from "../../../codex/codexAppServerManager.errors.ts";
 import type { CodexAppServerStartSessionInput } from "../../../codex/codexAppServerManager.ts";
 import {
   buildCodexSessionOrchestrationConfig,
@@ -53,6 +61,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
     }),
   );
   const serverSettingsService = yield* ServerSettingsService;
+  const isolatedStart = makeIsolatedStart(manager, yield* ProviderSessionDirectory);
   let eventDeliveryFailure: unknown;
 
   const startSession: CodexAdapterShape["startSession"] = Effect.fn("startSession")(
@@ -80,6 +89,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         ),
       );
       const binaryPath = codexSettings.binaryPath;
+      const isolated = yield* isolatedStart(input, binaryPath);
+      if (isolated) return isolated;
       const homePath = codexSettings.homePath;
       const executionContext = resolveProviderExecutionContext({
         providerRuntimeExecutionTargetId: input.providerRuntimeExecutionTargetId,
@@ -187,6 +198,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
   const sendTurn: CodexAdapterShape["sendTurn"] = Effect.fn("sendTurn")(function* (input) {
     if (eventDeliveryFailure)
       return yield* toRequestError(input.threadId, "turn/start", eventDeliveryFailure);
+    const workspace = yield* WorkspaceTurn;
+    const isolated = yield* CodexDestinationRuntime;
     const session = manager.listSessions().find((session) => session.threadId === input.threadId);
     const prepared = yield* Effect.tryPromise({
       try: () =>
@@ -221,10 +234,13 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
     return yield* Effect.tryPromise({
       try: () => {
         if (eventDeliveryFailure) throw eventDeliveryFailure;
+        if ((workspace || isolated) && !manager.hasSession(input.threadId))
+          throw new CodexSessionUnavailableError("missing", input.sessionEpoch);
         const managerModelSelection = toCodexManagerModelSelection(input.modelSelection);
         const managerInput = {
           threadId: input.threadId,
           input: prepared.text,
+          ...admitWorkspaceTurn(input, workspace, isolated, session),
           ...managerModelSelection,
           ...(input.interactionMode !== undefined
             ? { interactionMode: input.interactionMode }

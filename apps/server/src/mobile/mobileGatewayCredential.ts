@@ -30,18 +30,23 @@ export function matchesMobileGatewayCredential(
   return timingSafeEqual(digest(expected), digest(presented));
 }
 
-/**
- * Some(403 response) when the gateway credential is configured and the
- * request does not carry it; None when the request may proceed.
- */
-export const rejectWithoutMobileGatewayCredential = Effect.gen(function* () {
+/** Resolve mode and admission from one credential read, without exposing the secret. */
+export const mobileGatewayAccess = Effect.gen(function* () {
   const configured = yield* configuredMobileGatewayCredential
     // A malformed value must not silently disable enforcement: fail closed.
     .pipe(Effect.orElseSucceed(() => Option.some(Redacted.make(""))));
-  if (Option.isNone(configured)) return Option.none<HttpServerResponse.HttpServerResponse>();
+  if (Option.isNone(configured)) return "direct" as const;
   const request = yield* HttpServerRequest.HttpServerRequest;
   const presented = request.headers[MOBILE_GATEWAY_CREDENTIAL_HEADER];
   return matchesMobileGatewayCredential(Redacted.value(configured.value), presented)
-    ? Option.none<HttpServerResponse.HttpServerResponse>()
-    : Option.some(HttpServerResponse.text("Forbidden", { status: 403 }));
+    ? ("gateway" as const)
+    : ("forbidden" as const);
 });
+
+export const rejectWithoutMobileGatewayCredential = mobileGatewayAccess.pipe(
+  Effect.map((access) =>
+    access === "forbidden"
+      ? Option.some(HttpServerResponse.text("Forbidden", { status: 403 }))
+      : Option.none<HttpServerResponse.HttpServerResponse>(),
+  ),
+);

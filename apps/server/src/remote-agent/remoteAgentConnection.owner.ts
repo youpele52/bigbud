@@ -1,6 +1,10 @@
 import type { Readable, Writable } from "node:stream";
 
-import { validateRemoteAgentRuntime, type RemoteAgentRuntime } from "./remoteAgentRuntime.ts";
+import {
+  validateRemoteAgentRuntime,
+  validateScopedWorkspaceRuntime,
+  type RemoteAgentRuntime,
+} from "./remoteAgentRuntime.ts";
 
 /** An installed, pinned runtime selected by backend admission. Never a bootstrap recipe. */
 export interface RemoteAgentInstalledProxyTarget {
@@ -38,6 +42,8 @@ export interface RemoteAgentProxyLease {
 }
 
 export interface RemoteAgentProxyOwner {
+  /** Set only by owners that enforce scoped-only framing, never by target arguments. */
+  readonly scopedWorkspaceOnly?: true;
   /**
    * Recheck target/installation approval and open only the pinned proxy. Honor cancellation
    * through acquisition and take responsibility for any lease not returned to the caller.
@@ -80,7 +86,10 @@ export async function openOwnedRemoteAgentProxy<A>(
   const lease = await input.owner.openAgentProxy(
     {
       executionTargetId: input.executionTargetId,
-      runtime: validateRemoteAgentRuntime(input.runtime),
+      runtime:
+        input.owner.scopedWorkspaceOnly === true
+          ? validateScopedWorkspaceRuntime(input.runtime)
+          : validateRemoteAgentRuntime(input.runtime),
     },
     signal,
   );

@@ -1,3 +1,11 @@
+import { WorkspaceRecoveryLive } from "./workspace-access/WorkspaceRecovery.ts";
+import { WorkspaceIsolationSelectionLive } from "./workspace-access/WorkspaceIsolationSelection.ts";
+import { WorkspaceLinuxSandboxProbeLive } from "./workspace-access/WorkspaceNativeSandbox.linux.probe.ts";
+import { WorkspaceWindowsSandboxProbeLive } from "./workspace-access/WorkspaceNativeSandbox.windows.probe.ts";
+import { WorkspaceChoiceLive } from "./workspace-access/WorkspaceChoice.ts";
+import { WorkspaceTurnCoordinatorLive } from "./workspace-access/WorkspaceTurnCoordinator.ts";
+import { WorkspaceDestinationResolverLive } from "./workspace-access/WorkspaceDestinationOwners.ts";
+import { WorkspaceTaskAccessLive } from "./workspace-access/WorkspaceTaskAccess.ts";
 import { DeliveryLive } from "./delivery/live.ts";
 import { MaintenanceLive } from "./maintenance/live.ts";
 import {
@@ -181,53 +189,71 @@ const DirectResourceCleanupLayerLive = DirectResourceCleanupRecoveryLive.pipe(
 );
 
 const RuntimeDependenciesLive = ReactorLayerLive.pipe(
-  Layer.provideMerge(Layer.mergeAll(BackgroundMaintenanceLayerLive, SystemSearchLive)),
-  // Core Services
   Layer.provideMerge(
-    Layer.mergeAll(RemoteAgentLayerLive, CheckpointingLayerLive).pipe(
-      Layer.provideMerge(TransferInfrastructureLayerLive),
-    ),
+    Layer.mergeAll(WorkspaceTurnCoordinatorLive, WorkspaceChoiceLive, WorkspaceRecoveryLive),
   ),
-  Layer.provideMerge(GitLayerLive),
-  Layer.provideMerge(OrchestrationLayerLive),
-  Layer.provideMerge(Layer.mergeAll(ThreadRetentionLayerLive, ThreadBranchCopyLayerLive)),
-  // U14: bigbud SSH target ids for selected-mode fetch routing, including background refresh.
-  Layer.provideMerge(
-    SshTargetIdSourceLive.pipe(Layer.provideMerge(ProjectionPersistenceLayerLive)),
-  ),
-  Layer.provideMerge(DiscoveryRegistryLive),
-  Layer.provideMerge(ProviderInfrastructureLayerLive),
-  Layer.provideMerge(Layer.mergeAll(ThreadToolsActivationLive, TerminalLayerLive)),
-  Layer.provideMerge(PersistenceLayerLive),
-  Layer.provideMerge(Layer.mergeAll(KeybindingsLive, DirectResourceCleanupLayerLive)),
-  Layer.provideMerge(ServerSettingsLive),
-  Layer.provideMerge(
-    ThreadShellRunnerLive.pipe(Layer.provide(PtyAdapterLive), Layer.provide(PersistenceLayerLive)),
-  ),
-  Layer.provideMerge(WorkspaceLayerLive),
-  Layer.provideMerge(ProjectFaviconResolverLive),
-  // Misc.
-  Layer.provideMerge(ProfileAnalyticsLive),
-  Layer.provideMerge(
-    Layer.mergeAll(ProfileOpenLive, EventLoopLagMonitorLive, Recovery.SleepEvidenceLayerLive),
-  ),
-  Layer.provideMerge(ServerLifecycleEventsLive),
+  Layer.provideMerge(WorkspaceDestinationResolverLive),
   Layer.provideMerge(
     Layer.mergeAll(
-      ProfileMobileControlLive.pipe(Layer.provide(ServerSettingsLive)),
-      ProfileDeliveryLive,
-      ConnectionDiagnosticsLive,
+      WorkspaceTaskAccessLive,
+      WorkspaceIsolationSelectionLive,
+      WorkspaceLinuxSandboxProbeLive,
+      WorkspaceWindowsSandboxProbeLive,
     ),
   ),
-  // One sleep epoch view shared by every evidence source and the recovery coordinator.
-  // The process ledger sits below every layer that spawns provider children; it reaps a dead
-  // backend's orphans in the background at startup. The desktop quit intent sits below the
-  // fd 5 reader that records it and the terminal shutdown path that reads it.
-).pipe(
-  Layer.provideMerge(Recovery.SystemSleepEpochsLive),
-  Layer.provideMerge(AppQuitIntentLive),
-  Layer.provideMerge(ProcessLedgerLive),
-);
+)
+  .pipe(
+    Layer.provideMerge(Layer.mergeAll(BackgroundMaintenanceLayerLive, SystemSearchLive)),
+    // Core Services
+    Layer.provideMerge(
+      Layer.mergeAll(RemoteAgentLayerLive, CheckpointingLayerLive).pipe(
+        Layer.provideMerge(TransferInfrastructureLayerLive),
+      ),
+    ),
+    Layer.provideMerge(GitLayerLive),
+    Layer.provideMerge(OrchestrationLayerLive),
+    Layer.provideMerge(Layer.mergeAll(ThreadRetentionLayerLive, ThreadBranchCopyLayerLive)),
+    // U14: bigbud SSH target ids for selected-mode fetch routing, including background refresh.
+    Layer.provideMerge(
+      SshTargetIdSourceLive.pipe(Layer.provideMerge(ProjectionPersistenceLayerLive)),
+    ),
+    Layer.provideMerge(DiscoveryRegistryLive),
+    Layer.provideMerge(ProviderInfrastructureLayerLive),
+    Layer.provideMerge(Layer.mergeAll(ThreadToolsActivationLive, TerminalLayerLive)),
+    Layer.provideMerge(PersistenceLayerLive),
+    Layer.provideMerge(Layer.mergeAll(KeybindingsLive, DirectResourceCleanupLayerLive)),
+    Layer.provideMerge(ServerSettingsLive),
+    Layer.provideMerge(
+      ThreadShellRunnerLive.pipe(
+        Layer.provide(PtyAdapterLive),
+        Layer.provide(PersistenceLayerLive),
+      ),
+    ),
+    Layer.provideMerge(WorkspaceLayerLive),
+    Layer.provideMerge(ProjectFaviconResolverLive),
+    // Misc.
+    Layer.provideMerge(ProfileAnalyticsLive),
+    Layer.provideMerge(
+      Layer.mergeAll(ProfileOpenLive, EventLoopLagMonitorLive, Recovery.SleepEvidenceLayerLive),
+    ),
+    Layer.provideMerge(ServerLifecycleEventsLive),
+    Layer.provideMerge(
+      Layer.mergeAll(
+        ProfileMobileControlLive.pipe(Layer.provide(ServerSettingsLive)),
+        ProfileDeliveryLive,
+        ConnectionDiagnosticsLive,
+      ),
+    ),
+    // One sleep epoch view shared by every evidence source and the recovery coordinator.
+    // The process ledger sits below every layer that spawns provider children; it reaps a dead
+    // backend's orphans in the background at startup. The desktop quit intent sits below the
+    // fd 5 reader that records it and the terminal shutdown path that reads it.
+  )
+  .pipe(
+    Layer.provideMerge(Recovery.SystemSleepEpochsLive),
+    Layer.provideMerge(AppQuitIntentLive),
+    Layer.provideMerge(ProcessLedgerLive),
+  );
 
 const RuntimeDependenciesWithDrainLive = SshLegacyDrainHandlerLive.pipe(
   Layer.provideMerge(RuntimeDependenciesLive),

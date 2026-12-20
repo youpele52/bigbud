@@ -28,6 +28,37 @@ it.layer(layer)("MemoryStore", (it) => {
     }),
   );
 
+  if (process.platform === "darwin")
+    it.effect("distinguishes absent project guidance from oversized or redirected policy", () =>
+      Effect.gen(function* () {
+        const store = yield* MemoryStore;
+        const input = { scope: "project" as const, projectId: ProjectId.make("strict-policy") };
+        const read = store.read({ ...input, requireReadable: true });
+        assert.equal((yield* read).content, "");
+        yield* store.write({ ...input, content: "Project rules" });
+        assert.equal((yield* read).content, "Project rules");
+        yield* store.write({ ...input, content: "x".repeat(48001) });
+        assert.equal((yield* Effect.flip(read))._tag, "MemoryStoreError");
+        const config = yield* ServerConfig;
+        yield* Effect.promise(async () => {
+          const { symlink } = await import("node:fs/promises");
+          const { join } = await import("node:path");
+          const directory = join(config.stateDir, "memory", "projects");
+          await symlink("strict-policy", join(directory, "redirected-policy"));
+        });
+        yield* store.write({ ...input, content: "Private" });
+        assert.equal(
+          (yield* Effect.flip(
+            store.read({
+              ...input,
+              projectId: ProjectId.make("redirected-policy"),
+              requireReadable: true,
+            }),
+          ))._tag,
+          "MemoryStoreError",
+        );
+      }),
+    );
   it.effect("rejects a stale compare-before-write", () =>
     Effect.gen(function* () {
       const store = yield* MemoryStore;

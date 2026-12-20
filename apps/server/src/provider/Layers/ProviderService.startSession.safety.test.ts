@@ -11,6 +11,43 @@ import { asThreadId, makeProviderServiceLayer } from "./ProviderService.test.hel
 const safety = makeProviderServiceLayer();
 
 safety.layer("ProviderServiceLive start-session safety", (it) => {
+  it.effect("preserves private provider fences across fresh restart and provider changes", () =>
+    Effect.gen(function* () {
+      const service = yield* ProviderService;
+      const directory = yield* ProviderSessionDirectory;
+      for (const [provider, marker] of [
+        ["claudeAgent", "isolatedClaude"],
+        ["copilot", "isolatedCopilot"],
+        ["pi", "isolatedPi"],
+        ["codex", "isolatedCodex"],
+      ] as const) {
+        const threadId = asThreadId(`private-${provider}`);
+        const resumeCursor = { threadId, [marker]: true };
+        yield* directory.upsert({ threadId, provider, resumeCursor, runtimePayload: {} });
+        const adapter = provider === "claudeAgent" ? safety.claude : safety[provider];
+        const nativeStarts = adapter.startSession.mock.calls.length;
+        const recovery = yield* service
+          .sendTurn({ threadId, input: "never deliver", attachments: [] })
+          .pipe(Effect.result);
+        assert.equal(recovery._tag, "Failure");
+        assert.equal(adapter.startSession.mock.calls.length, nativeStarts);
+        const starts = safety.codex.startSession.mock.calls.length;
+        for (const start of [service.startSession, service.startSessionFresh]) {
+          const result = yield* start(threadId, {
+            threadId,
+            provider: "codex",
+            runtimeMode: "approval-required",
+          }).pipe(Effect.result);
+          assert.equal(result._tag, "Failure");
+          assert.deepEqual(
+            Option.getOrThrow(yield* directory.getBinding(threadId)).resumeCursor,
+            resumeCursor,
+          );
+        }
+        assert.equal(safety.codex.startSession.mock.calls.length, starts);
+      }
+    }),
+  );
   it.effect("rejects contradictory providers before adapter or persistence side effects", () =>
     Effect.gen(function* () {
       const provider = yield* ProviderService;

@@ -59,6 +59,7 @@ import { readRecoveredQueueDraft } from "./OrchestrationEngine.recoveredQueue.ts
 import { makePrepareCommandState } from "./OrchestrationEngine.prepareCommandState.ts";
 import { makeCommandOutcomeQuery } from "./OrchestrationEngine.commandOutcome.ts";
 import { makeOrchestrationDomainEventDistribution } from "./OrchestrationEngine.domainEvents.ts";
+import { WorkspaceIsolationSelectionLive } from "../../workspace-access/WorkspaceIsolationSelection.ts";
 import { installOrchestrationEngineToolDispatchers } from "./OrchestrationEngine.toolDispatcher.ts";
 import { guardMaintenanceThreadCommand } from "../MaintenanceThreadGuard.ts";
 import { calculateCommandPayloadDigest } from "../commandDigest.ts";
@@ -386,6 +387,7 @@ export const OrchestrationEngineLive = Layer.effect(
   OrchestrationEngineService,
   makeOrchestrationEngine,
 ).pipe(
+  Layer.provide(WorkspaceIsolationSelectionLive),
   Layer.provide(BrowserManagerLive),
   Layer.provide(VisibleBrowserControlLive),
   Layer.provide(ThreadDelegationRepositoryLive),

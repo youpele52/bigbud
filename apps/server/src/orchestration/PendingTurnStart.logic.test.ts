@@ -1,3 +1,4 @@
+import { peerObservationIds } from "./PeerObservation.logic.ts";
 import { MessageId } from "@bigbud/contracts/core/baseSchemas.ts";
 import type { OrchestrationEvent } from "@bigbud/contracts/orchestration/orchestration.events.ts";
 import { USER_TURN_BOUND } from "@bigbud/shared/internalTextGeneration";
@@ -50,6 +51,27 @@ const requeued = (id: string, alreadySent = true) =>
   event("thread.prompt-queued", { prompt: { id, alreadySent } });
 
 describe("nextPendingTurnStart", () => {
+  it("only a matching completed server observation can release its own pending start", () => {
+    const { commandId, messageId } = peerObservationIds(threadId, pending);
+    const result = {
+      ...event("thread.message-sent", {
+        role: "assistant",
+        streaming: false,
+        turnId: null,
+        messageId,
+      }),
+      commandId,
+    };
+    expect(nextPendingTurnStart(pending, result)).toBeNull();
+    expect(
+      nextPendingTurnStart({ ...pending, messageId: MessageId.make("new") }, result),
+    ).toBeUndefined();
+    expect(
+      nextPendingTurnStart({ ...pending, requestedAt: "2026-08-01T00:00:01.000Z" }, result),
+    ).toBeUndefined();
+    expect(nextPendingTurnStart(pending, { ...result, commandId: null })).toBeUndefined();
+  });
+
   it("opens on a turn start request", () => {
     expect(
       nextPendingTurnStart(

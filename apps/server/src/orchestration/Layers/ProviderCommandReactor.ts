@@ -38,8 +38,23 @@ type ProviderIntentEvent = Extract<
 
 import { OrchestrationEngineService } from "../Services/OrchestrationEngine.ts";
 
+import { WorkspaceRecovery } from "../../workspace-access/WorkspaceRecovery.ts";
+import { WorkspaceTaskAccess } from "../../workspace-access/WorkspaceTaskAccess.ts";
+
 const make = Effect.gen(function* () {
   const orchestrationEngine = yield* OrchestrationEngineService;
+  const workspaceRecovery = Option.getOrUndefined(yield* Effect.serviceOption(WorkspaceRecovery));
+  const workspaceAccess = Option.getOrUndefined(yield* Effect.serviceOption(WorkspaceTaskAccess));
+  const reconcileWorkspaceAccess =
+    workspaceAccess
+      ?.reconcileDeleted()
+      .pipe(
+        Effect.catch(() =>
+          Effect.logWarning(
+            "Could not reconcile deleted workspace tasks; retrying on the next maintenance pass.",
+          ),
+        ),
+      ) ?? Effect.void;
   const handlers = yield* makeProviderCommandHandlers;
   const startPromptSuggestions = yield* makePromptSuggestionReactorStart;
   const recoverTextGenerationRequests = yield* makeTextGenerationRequestRecovery;
@@ -83,6 +98,8 @@ const make = Effect.gen(function* () {
   const start: ProviderCommandReactorShape["start"] = Effect.fn("start")(function* () {
     yield* startTerminalTitles();
     const processEvent = Effect.fn("processEvent")(function* (event: OrchestrationEvent) {
+      if (event.type === "thread.deleted" || event.type === "project.deleted")
+        yield* reconcileWorkspaceAccess;
       if (
         event.type === "project.deletion-requested" ||
         event.type === "thread.meta-updated" ||
@@ -115,6 +132,7 @@ const make = Effect.gen(function* () {
     yield* Effect.forkScoped(
       Stream.runForEach(orchestrationEngine.streamDomainEvents, processEvent),
     );
+    if (workspaceRecovery) yield* workspaceRecovery.start;
     // Generated prompt suggestions (Phase 7) run beside, never inside, the intent workers.
     yield* startPromptSuggestions();
     yield* handlers.startMetadataGeneration();
@@ -133,7 +151,8 @@ const make = Effect.gen(function* () {
     );
     const turnStartWatchdogPass = makeTurnStartWatchdogPass(orchestrationEngine);
     yield* Effect.forkScoped(
-      turnStartWatchdogPass().pipe(
+      reconcileWorkspaceAccess.pipe(
+        Effect.andThen(turnStartWatchdogPass()),
         Effect.catchCause((cause) =>
           Cause.hasInterruptsOnly(cause)
             ? Effect.failCause(cause)

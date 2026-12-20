@@ -10,6 +10,7 @@
 import { type EventId, ThreadId } from "@bigbud/contracts";
 import { Cause, Deferred, Effect, Exit, Fiber, Queue, Stream } from "effect";
 
+import { isIsolatedClaudeCursor } from "./Adapter.destination.ts";
 import { ProviderAdapterProcessError } from "../../Errors.ts";
 import {
   interruptionMessageFromClaudeCause,
@@ -63,6 +64,7 @@ export const makeStreamHandlers = (deps: StreamHandlerDeps) => {
     if (context.stopped) return;
 
     context.stopped = true;
+    if (isIsolatedClaudeCursor(context.session.resumeCursor)) context.query.close();
     const updatedAt = yield* nowIso;
     context.session = {
       ...context.session,

@@ -5,6 +5,8 @@
  *
  * @module peerCoordinator.layer
  */
+import { BackendInstance } from "../startup/backendInstance.ts";
+import { workspaceDestinationBackendId } from "../workspace-access/WorkspaceDestinationOwners.ts";
 import { randomUUID } from "node:crypto";
 
 import { Effect, Layer, Option } from "effect";
@@ -21,6 +23,8 @@ import {
   makePeerDispatchService,
   type PeerDispatchServiceShape,
 } from "../orchestration-tools/peerDispatch.service.ts";
+import { ThreadAssignmentGate } from "../orchestration-tools/ThreadAssignmentGate.ts";
+import { makeServerAssignmentPolicy } from "../orchestration-tools/ThreadAssignmentGate.policy.ts";
 import { setThreadPeerToolHandler } from "../orchestration-tools/ThreadPeerTools.ts";
 import { PeerDispatchRepositoryLive } from "../persistence/Layers/PeerDispatches.ts";
 import { PeerDispatchRequestRepositoryLive } from "../persistence/Layers/PeerDispatchRequests.ts";
@@ -41,6 +45,7 @@ import { makeProductionPeerOwnerAdapters } from "./peerCoordinator.owner.product
 import type { PeerPairingDeps } from "./peerPairing.ts";
 
 export interface PeerCoordinatorRegistration {
+  readonly backendId: string | null;
   readonly service: PeerDispatchServiceShape;
   readonly pairing: PeerPairingDeps;
 }
@@ -85,8 +90,16 @@ export const PeerCoordinatorLive = Layer.effectDiscard(
       retryDelayMs: defaultPeerRetryDelayMs,
       followWaitMs: 25_000,
     };
-    const service = yield* makePeerDispatchService(deps);
+    const dispatch = yield* makePeerDispatchService(deps);
+    const policy = yield* makeServerAssignmentPolicy;
+    const service: PeerDispatchServiceShape = {
+      ...dispatch,
+      delegate: (input) =>
+        dispatch.delegate(input).pipe(Effect.provideService(ThreadAssignmentGate, policy)),
+    };
+    const instance = Option.getOrUndefined(yield* Effect.serviceOption(BackendInstance));
     registered = {
+      backendId: instance ? workspaceDestinationBackendId(instance) : null,
       service,
       pairing: {
         coordinator: deps,

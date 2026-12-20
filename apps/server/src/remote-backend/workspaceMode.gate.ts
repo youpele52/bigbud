@@ -239,6 +239,9 @@ export const WorkspaceModeGateLive = Layer.effect(
     const config = yield* ServerConfig;
     return makeWorkspaceModeGate({
       serverMode: config.mode,
+      // The owner id is recorded for diagnosis only; reservations are shared per mode and
+      // conversion checks the mode, never this id. So a Windows backend whose id moves from the
+      // hostname to MachineGuid on upgrade keeps every reservation it held, with no rewrite.
       owner: workspaceModeOwnerId(machineIdentity() ?? os.hostname(), config.stateDir),
       // W7: SSH reservations run through the live production owner (Request 47/48).
       sshStore: (target) => makeProductionSshWorkspaceModeStore(target),

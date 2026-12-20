@@ -51,6 +51,9 @@ import {
 import type { BootstrapCommandLock } from "./wsBootstrap.lock.ts";
 import { makeWsRpcHttpEffectWithSshMonitorCleanup } from "./wsSshMonitor.protocol.ts";
 import { forgetSshMonitorInstance } from "../ssh/sshMonitor.connections.ts";
+import { makeWsRpcWorkspaceAccessHandlers } from "./wsRpcHandlers.workspaceAccess.ts";
+import { makeWsRpcWorkspaceIsolationHandlers } from "./wsRpcHandlers.workspaceIsolation.ts";
+import { makeWorkspaceAccessAuthority } from "./wsWorkspaceAccessAuthority.ts";
 import { authorizeWebsocketRpcConnection } from "./wsConnectionAuthorization.ts";
 import { withWsSshOwnerProductionWorkspace } from "./wsSshOwnerProduction.workspace.ts";
 import {
@@ -109,6 +112,8 @@ const makeWsRpcLayer = (
       const managementHandlers = yield* makeWsRpcRemoteBackendManagementHandlers(context);
 
       return WsRpcGroup.of({
+        ...(yield* makeWsRpcWorkspaceAccessHandlers(context)),
+        ...(yield* makeWsRpcWorkspaceIsolationHandlers(context)),
         ...relayHandlers,
         ...deploymentHandlers,
         ...managementHandlers,
@@ -152,6 +157,7 @@ export const makeWebsocketRpcRouteLayer = (
 ) =>
   Layer.unwrap(
     Effect.gen(function* () {
+      const workspaceAuthority = makeWorkspaceAccessAuthority();
       const setupAuthority = makeRuntimeUpdateSetupAuthority();
       const provisioningAuthority = makeProviderProvisioningAuthority();
       const transferPeerAuthority = makeTransferPeerAuthority();
@@ -167,6 +173,7 @@ export const makeWebsocketRpcRouteLayer = (
       const wsRpcRuntimeLayer = Layer.mergeAll(
         makeWsRpcLayer(withBootstrapCommandLock, worktreeScope, monitorInstanceId, relay.handlers),
         RpcSerialization.layerJson,
+        workspaceAuthority.layer,
         retentionMutationAuthorization.layer,
         setupAuthority.layer,
         provisioningAuthority.layer,
@@ -214,7 +221,10 @@ export const makeWebsocketRpcRouteLayer = (
           };
           const authorizedHeaders = provisioningAuthority.authorizeHeaders(
             setupAuthority.authorizeHeaders(
-              retentionMutationAuthorization.authorizeHeaders(request.headers, trustedLocal),
+              workspaceAuthority.authorizeHeaders(
+                retentionMutationAuthorization.authorizeHeaders(request.headers, trustedLocal),
+                { ...connection, tokenRequired: Boolean(config.authToken) },
+              ),
               connection,
             ),
             { ...connection, trustedLocal },

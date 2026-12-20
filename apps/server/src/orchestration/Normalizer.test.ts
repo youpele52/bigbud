@@ -230,6 +230,29 @@ describe("normalizeDispatchCommand", () => {
     expect(normalized.workspaceRoot).toBe("~/workspace/reconfigured");
   });
 
+  it("never hydrates a host-aware path from a matching local file", async () => {
+    const reference = {
+      type: "path",
+      name: "file",
+      mimeType: "text/plain",
+      sizeBytes: 0,
+      path: import.meta.filename,
+      entryKind: "file",
+      workspace: { destinationId: "dest", hostId: "remote-a", hostLabel: "test", kind: "path" },
+    } as const;
+    const normalize = async (hostId: string) => {
+      const result = await runNormalize(
+        makeMessageSubmitCommand([{ ...reference, workspace: { ...reference.workspace, hostId } }]),
+      );
+      if (result.type !== "thread.message.submit") throw new Error(result.type);
+      return result.message.attachments?.[0];
+    };
+    const first = await normalize("remote-a");
+    expect(first).toMatchObject(reference);
+    expect(await normalize("remote-a")).toEqual(first);
+    expect((await normalize("remote-b"))?.id).not.toEqual(first?.id);
+  });
+
   it("hydrates a readable file path-reference attachment into a persisted file attachment", async () => {
     const config = await getServerConfig();
     const noteDir = path.join(config.stateDir, "notes", "project-1");

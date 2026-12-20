@@ -1,5 +1,7 @@
+import { PeerReviewFocus, PeerReviewFile } from "@bigbud/contracts/server/remotePeer.inspection.ts";
 import { readFile } from "node:fs/promises";
 
+import { PeerReviewGrantScope } from "@bigbud/contracts/server/remotePeer.wire.ts";
 import { RUNTIME_MODES } from "@bigbud/contracts/constants/runtime.constant.ts";
 import { RemoteBackendAuthorityId } from "@bigbud/contracts/server/remoteBackendHandshake.ts";
 import {
@@ -17,6 +19,7 @@ import * as Flag from "effect/cli/Flag";
 import {
   defaultAuthorizedKeysFile,
   grantPeer,
+  grantPeerReview,
   listPeerGrants,
   resolvePeerHelperPaths,
   revokePeer,
@@ -86,7 +89,29 @@ const grant = Command.make("grant", {
   ),
   action: Flag.Literals("action", PeerAction.literals).pipe(
     Flag.atLeast(0),
-    Flag.withDescription("Allowed peer action (repeatable; default all four)."),
+    Flag.withDescription(
+      "Allowed peer action (repeatable; default all four, or delegate/status/cancel for review).",
+    ),
+  ),
+  reviewFocus: Flag.Literals("review-focus", PeerReviewFocus.literals).pipe(
+    Flag.optional,
+    Flag.withDescription(
+      "Review-only objective: error-handling (default), correctness or test-coverage.",
+    ),
+  ),
+  reviewFile: Flag.String("review-file").pipe(
+    Flag.withSchema(PeerReviewFile),
+    Flag.optional,
+    Flag.withDescription(
+      "Restrict this new review grant to one exact project-relative file. Required for nested files.",
+    ),
+  ),
+  reviewProjectId: Flag.String("review-project-id").pipe(
+    Flag.withSchema(PeerReviewGrantScope.fields.reviewProjectId),
+    Flag.optional,
+    Flag.withDescription(
+      "Issue a fresh read-only review grant for exactly this local Codex project. Supersedes this coordinator’s prior grant; does not edit authorized_keys.",
+    ),
   ),
   expiresDays: Flag.Int("expires-days").pipe(Flag.withDefault(30)),
   authorizedKeys: authorizedKeys(),
@@ -101,6 +126,41 @@ const grant = Command.make("grant", {
     Effect.tryPromise(async () => {
       if (input.expiresDays < 1 || input.expiresDays > 365)
         throw new Error("--expires-days must be between 1 and 365.");
+      if (
+        (Option.isSome(input.reviewFocus) || Option.isSome(input.reviewFile)) &&
+        Option.isNone(input.reviewProjectId)
+      )
+        throw new Error("Review options require --review-project-id.");
+      if (Option.isSome(input.reviewProjectId)) {
+        if (
+          Option.isSome(input.authorizedKeys) ||
+          Option.isSome(input.node) ||
+          Option.isSome(input.helper)
+        )
+          throw new Error("Review issuance does not install SSH keys or use helper overrides.");
+        const scope = Schema.decodeUnknownOption(PeerReviewGrantScope)({
+          reviewProjectId: input.reviewProjectId.value,
+          ...(Option.isSome(input.reviewFocus) ? { reviewFocus: input.reviewFocus.value } : {}),
+          ...(Option.isSome(input.reviewFile) ? { reviewFile: input.reviewFile.value } : {}),
+          actions: input.action.length ? input.action : ["delegate", "status", "cancel"],
+          ceiling: {
+            runtimeMode: input.runtimeMode,
+            providers: input.provider,
+            workspaceRoots: input.workspace,
+          },
+        });
+        if (Option.isNone(scope))
+          throw new Error(
+            "Review requires one workspace, --provider codex, approval-required mode and only delegate, status and cancel.",
+          );
+        return grantPeerReview({
+          ...scope.value,
+          authorityId: input.authorityId,
+          coordinatorAuthorityId: input.coordinator,
+          publicKey: await readFile(input.publicKey, "utf8"),
+          expiresAt: new Date(Date.now() + input.expiresDays * 86_400_000).toISOString(),
+        });
+      }
       const ceiling = Schema.decodeUnknownSync(PeerPermissionCeiling)({
         runtimeMode: input.runtimeMode,
         providers: [...new Set(input.provider)],

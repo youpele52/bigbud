@@ -111,8 +111,7 @@ export const mobilePairingExchangeRouteLayer = HttpRouter.add(
       return HttpServerResponse.text("Unauthorized", { status: 401 });
     }
 
-    const websocketProtocol = url.value.protocol === "https:" ? "wss:" : "ws:";
-    const websocketUrl = `${websocketProtocol}//${url.value.host}/mobile-ws?token=${encodeURIComponent(session.token)}`;
+    const websocketUrl = `${session.websocketOrigin}/mobile-ws?token=${encodeURIComponent(session.token)}`;
     return yield* HttpServerResponse.json(
       Schema.encodeSync(MobilePairingExchangeResponse)({
         sessionId: session.sessionId,

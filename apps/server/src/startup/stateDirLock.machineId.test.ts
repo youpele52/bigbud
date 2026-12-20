@@ -94,6 +94,19 @@ describe("state-dir lock machine identity", () => {
     expect(await fs.readFile(lockPath(), "utf8")).toBe(legacy);
   });
 
+  it("upgrades a pre-MachineGuid Windows lock of this host by hostname and records the id", async () => {
+    // Written by an older Windows build: no machine id, this host's current hostname.
+    const legacy = owner({ hostname: "macbook.fritz.box" });
+    expect(classifyStateDirLockOwner(legacy, probe(new Map([[41, "start-41"]])))).toBe("live");
+    await fs.writeFile(lockPath(), JSON.stringify(legacy));
+    const handle = await acquireStateDirLock({ stateDir, port: 1, probe: probe(new Map()) });
+    expect(parseStateDirLockRecord(await fs.readFile(lockPath(), "utf8"))?.machineId).toBe(MACHINE);
+    await handle.release();
+    // Once upgraded, a same-named record from another machine id is never taken as this host.
+    const imposter = owner({ hostname: "macbook.fritz.box", machineId: OTHER_MACHINE });
+    expect(classifyStateDirLockOwner(imposter, probe(new Map()))).toBe("foreign-host");
+  });
+
   it("the backend instance classifies another owner by that owner's machine id", async () => {
     const handle = await acquireStateDirLock({ stateDir, port: 1, probe: probe(new Map()) });
     const instance = makeBackendInstance(handle, stateDir, probe(new Map()));

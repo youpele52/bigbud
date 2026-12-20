@@ -1,3 +1,11 @@
+import { isScopedPeerRequest } from "../../workspace-access/WorkspaceTaskIntent.ts";
+import { workspaceReferenceRefusal } from "../../workspace-access/WorkspaceProviderPolicy.ts";
+import { publishPeerObservation } from "./ProviderCommandReactorSessionOps.userTurn.ts";
+import { ClaudeDestinationRuntime } from "../../provider/Layers/Claude/Adapter.destination.ts";
+import { CopilotDestinationRuntime } from "../../provider/Layers/Copilot/Adapter.destination.ts";
+import { PiDestinationRuntime } from "../../provider/Layers/Pi/Adapter.destination.ts";
+import { isolatedStart } from "../../workspace-access/WorkspaceTurnRuntime.ts";
+import { CodexDestinationRuntime } from "../../provider/Layers/Codex/Adapter.destination.ts";
 import { isRoutableProviderSelection } from "../../provider/providerSelectionCompatibility.ts";
 import {
   DEFAULT_SERVER_SETTINGS,
@@ -297,7 +305,49 @@ export const sendTurnForThread = (services: SessionOpServices) =>
         operation: "ProviderCommandReactor.sendTurnForThread",
         issue: attachmentIssue,
       });
+    const isolated = yield* isolatedStart(
+      thread,
+      effectiveInput.modelSelection.provider,
+      effectiveInput.runtimeMode,
+      services.workspaceCoordinator,
+    );
+    if (!isolated && isScopedPeerRequest(input.messageText))
+      return yield* new ProviderValidationError({
+        operation: "ProviderCommandReactor.sendTurnForThread",
+        issue:
+          "A paired file inspection requires an isolated coordinator. No ordinary worker or provider was started.",
+      });
+    if (!isolated) {
+      const fallback = services.workspaceFallback
+        ? yield* services.workspaceFallback.run({
+            thread,
+            provider: effectiveInput.modelSelection.provider,
+            requestMessageId: input.requestMessageId,
+            attachments: input.attachments,
+          })
+        : null;
+      if (fallback) {
+        // The started threads still report back through their watches.
+        if (!(yield* publishPeerObservation(services, input, fallback.notice)))
+          yield* Effect.logWarning("workspace fallback notice not published; turn changed", {
+            threadId: input.threadId,
+          });
+        return;
+      }
+      for (const attachment of input.attachments ?? []) {
+        if (attachment.type === "path" && attachment.workspace)
+          return yield* new ProviderValidationError({
+            operation: "ProviderCommandReactor.sendTurnForThread",
+            issue: workspaceReferenceRefusal(
+              effectiveInput.modelSelection.provider,
+              attachment.workspace.hostLabel,
+              attachment.name,
+            ),
+          });
+      }
+    }
     yield* withTurnStartRecovery({
+      isolated: isolated !== null,
       threadId: input.threadId,
       provider: effectiveInput.modelSelection.provider,
       providerService: services.providerService,
@@ -308,7 +358,24 @@ export const sendTurnForThread = (services: SessionOpServices) =>
           services,
           ensureSessionForThread(services),
         )({ ...effectiveInput, ...(recovery ? { recovery } : {}), dispatch }),
-    });
+    }).pipe(
+      Effect.provideService(
+        CodexDestinationRuntime,
+        isolated && !("provider" in isolated) ? isolated : null,
+      ),
+      Effect.provideService(
+        ClaudeDestinationRuntime,
+        isolated && "provider" in isolated && isolated.provider === "claudeAgent" ? isolated : null,
+      ),
+      Effect.provideService(
+        CopilotDestinationRuntime,
+        isolated && "provider" in isolated && isolated.provider === "copilot" ? isolated : null,
+      ),
+      Effect.provideService(
+        PiDestinationRuntime,
+        isolated && "provider" in isolated && isolated.provider === "pi" ? isolated : null,
+      ),
+    );
   });
 
 export { maybeGenerateAndRenameWorktreeBranchForFirstTurn } from "./ProviderCommandReactorSessionOps.firstTurn.ts";

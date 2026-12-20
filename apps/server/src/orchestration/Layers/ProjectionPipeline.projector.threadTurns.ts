@@ -1,3 +1,4 @@
+import { isPeerObservation, matchesPeerObservation } from "../PeerObservation.logic.ts";
 /**
  * ThreadTurns projector — handles turn lifecycle and checkpoint events.
  *
@@ -165,6 +166,15 @@ export function makeThreadTurnsProjector(
       }
 
       case "thread.message-sent": {
+        if (isPeerObservation(event)) {
+          const { threadId } = event.payload;
+          const pending = yield* projectionTurnRepository.getPendingTurnStartByThreadId({
+            threadId,
+          });
+          if (Option.isSome(pending) && matchesPeerObservation(event, pending.value))
+            yield* projectionTurnRepository.deletePendingTurnStartByThreadId({ threadId });
+          return;
+        }
         if (event.payload.turnId === null || event.payload.role !== "assistant") {
           return;
         }

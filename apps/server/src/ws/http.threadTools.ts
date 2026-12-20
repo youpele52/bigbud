@@ -109,6 +109,22 @@ export const threadOrchestrationToolsRouteLayer = HttpRouter.add(
         });
       }
       const threadId = ThreadId.make(authRecord.threadId);
+      // A token proves only the caller. Never treat a claimed report, attachment, or
+      // invocation ID as permission to start work on the legacy routes.
+      if (
+        dispatcher.assignmentPolicy &&
+        (body.action === "create_thread" ||
+          body.action === "send_thread_message" ||
+          (body.action === "peer" && body.peerTool === "delegate_to_host")) &&
+        (yield* dispatcher.assignmentPolicy.restricted(
+          threadId,
+          body.action === "send_thread_message" ? body.threadId?.trim() : undefined,
+        ))
+      )
+        return yield* new ThreadToolRequestError({
+          status: 403,
+          message: "Scoped worker isolation is unavailable.",
+        });
       const capabilityCatalog = getEffectiveCapabilityCatalog(threadId);
       if (body.action === "render_html")
         return yield* handleHtmlRenderAction({ dispatcher, threadId, body });

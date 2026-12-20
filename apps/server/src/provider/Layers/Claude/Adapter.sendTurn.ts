@@ -1,3 +1,9 @@
+import { WorkspaceTurn } from "../../../workspace-access/WorkspaceTurn.ts";
+import {
+  armClaudeDestination,
+  ClaudeDestinationRuntime,
+  isIsolatedClaudeCursor,
+} from "./Adapter.destination.ts";
 import { type ProviderSendTurnInput, type ThreadId, TurnId } from "@bigbud/contracts";
 import { resolveApiModelId } from "@bigbud/shared/model";
 import { Deferred, Effect, Queue } from "effect";
@@ -107,6 +113,27 @@ const configureTurn = Effect.fn("configureClaudeTurn")(function* (
 export function makeClaudeSendTurn(deps: SendTurnDeps): ClaudeAdapterShape["sendTurn"] {
   return Effect.fn("sendTurn")(function* (input: ProviderSendTurnInput) {
     const context = yield* deps.requireSession(input.threadId);
+    const isolated = isIsolatedClaudeCursor(context.session.resumeCursor);
+    const runtime = yield* ClaudeDestinationRuntime;
+    const workspace = yield* WorkspaceTurn;
+    if (!isolated && (runtime || workspace))
+      return yield* refusal("An isolated Claude turn cannot use an ordinary session.");
+    if (
+      isolated &&
+      (!runtime ||
+        runtime.threadId !== input.threadId ||
+        input.sessionEpoch !== context.sessionEpoch ||
+        !input.input?.trim() ||
+        input.attachments?.length ||
+        input.interactionMode === "plan" ||
+        (input.modelSelection &&
+          (input.modelSelection.provider !== PROVIDER ||
+            input.modelSelection.model !== context.session.model)))
+    ) {
+      return yield* refusal(
+        "Isolated Claude accepts a text turn for the exact opted-in model and session only.",
+      );
+    }
     const checkAdmission = (allowSynthetic = false) => {
       if (
         deps.sessions.get(input.threadId) !== context ||
@@ -147,7 +174,9 @@ export function makeClaudeSendTurn(deps: SendTurnDeps): ClaudeAdapterShape["send
           // Only explicitly synthetic background work can be closed by a new prompt.
           if (context.turnState?.synthetic) yield* deps.completeTurn(context, "completed");
 
-          const model = yield* configureTurn(context, input, checkAdmission);
+          const model = isolated
+            ? context.session.model
+            : yield* configureTurn(context, input, checkAdmission);
           const turnId = TurnId.make(yield* nextUUIDv4);
           const stamp = yield* deps.events.makeEventStamp();
           const stale = checkAdmission();
@@ -171,7 +200,13 @@ export function makeClaudeSendTurn(deps: SendTurnDeps): ClaudeAdapterShape["send
           // yield between offering to the unbounded prompt queue and committing the start.
           const lateRefusal = checkAdmission();
           if (lateRefusal) return yield* lateRefusal;
+          if (
+            isolated &&
+            !armClaudeDestination(context, input, turnId, message, runtime, workspace)
+          )
+            return yield* refusal("Stale or invalid Claude turn admission.");
           if (!Queue.offerUnsafe(context.promptQueue, { type: "message", message })) {
+            if (isolated) context.query.close();
             return yield* closedQueue("prompt");
           }
           if (message.uuid)

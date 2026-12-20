@@ -1,3 +1,4 @@
+import { readBoolean } from "./codexAppServerManager.protocol.ts";
 import { posix } from "node:path";
 import type { Readable, Writable } from "node:stream";
 
@@ -93,6 +94,9 @@ function validOperand(value: string): boolean {
 export function resolveCodexOwnerRuntime(
   input: CodexAppServerStartSessionInput,
 ): CodexOwnerRuntime {
+  // The ordinary SSH provider lease has neither an attested sandbox nor a private model channel.
+  if (input.isolatedEndpoint !== undefined || readBoolean(input.resumeCursor, "isolatedCodex"))
+    throw new Error("Isolated Codex cannot use the ordinary SSH provider lease.");
   const { providerRuntimeTarget, workspaceTarget } = resolveProviderExecutionContext({
     providerRuntimeExecutionTargetId: input.providerRuntimeExecutionTargetId,
     workspaceExecutionTargetId: input.workspaceExecutionTargetId,

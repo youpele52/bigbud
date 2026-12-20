@@ -1,6 +1,7 @@
 import posix from "node:path/posix";
 import { isRemoteAgentTargetTriple } from "./remoteAgentArtifact.ts";
 import { Schema } from "effect";
+import { scopedDarwinTarget } from "./remoteAgentScopedTarget.ts";
 
 export const RemoteAgentRuntimeSchema = Schema.Struct({
   generation: Schema.String,
@@ -55,6 +56,15 @@ export function hasRemoteAgentPathControls(path: string): boolean {
 
 /** Reject shell fragments and noncanonical paths before a descriptor becomes durable. */
 export function validateRemoteAgentRuntime(value: unknown): RemoteAgentRuntime {
+  return validateRuntime(value, false);
+}
+
+/** Never used for installation, durable supervisor bindings or the general SSH proxy. */
+export function validateScopedWorkspaceRuntime(value: unknown): RemoteAgentRuntime {
+  return validateRuntime(value, true);
+}
+
+function validateRuntime(value: unknown, scoped: boolean): RemoteAgentRuntime {
   const runtime = Schema.decodeUnknownSync(RemoteAgentRuntimeSchema)(value);
   if (!/^[a-z0-9-]{1,32}$/.test(runtime.generation)) throw new Error("Invalid runtime generation.");
   if (!/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/.test(runtime.version)) {
@@ -68,7 +78,11 @@ export function validateRemoteAgentRuntime(value: unknown): RemoteAgentRuntime {
   ) {
     throw new Error("Invalid runtime build identity.");
   }
-  if (!isRemoteAgentTargetTriple(runtime.targetTriple)) {
+  if (
+    (scoped && runtime.origin !== "managed") ||
+    (!isRemoteAgentTargetTriple(runtime.targetTriple) &&
+      !(scoped && runtime.targetTriple === scopedDarwinTarget))
+  ) {
     throw new Error("Unsupported runtime target.");
   }
   for (const path of [runtime.binaryPath, runtime.statePath, runtime.socketPath, runtime.logPath]) {

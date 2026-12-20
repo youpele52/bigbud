@@ -37,7 +37,19 @@ export function createNormalizedAttachmentId(
     attachment.sizeBytes,
     attachment.type === "file" ? attachment.transport : null,
     attachment.type === "file" && attachment.transport === "path" ? attachment.filePath : null,
-    attachment.type === "path" ? [attachment.path, attachment.entryKind] : null,
+    attachment.type === "path"
+      ? [
+          attachment.path,
+          attachment.entryKind,
+          ...(attachment.workspace
+            ? [
+                attachment.workspace.destinationId,
+                attachment.workspace.hostId,
+                attachment.workspace.kind,
+              ]
+            : []),
+        ]
+      : null,
     attachment.type === "thread"
       ? [attachment.threadId, attachment.title, attachment.watchForCompletion ?? false]
       : null,
@@ -62,7 +74,7 @@ export function withHydratedWorkspaceItem<T extends { readonly type: "image" | "
     : persisted;
 }
 
-/** Unhydrated path references keep their note/card identity. */
+/** Unhydrated path references keep their workspace and note/card identity. */
 export function toNormalizedPathAttachment(
   attachment: Extract<UploadChatAttachment, { type: "path" }>,
   id: string,
@@ -74,6 +86,7 @@ export function toNormalizedPathAttachment(
     mimeType: attachment.mimeType,
     sizeBytes: attachment.sizeBytes,
     path: attachment.path,
+    ...(attachment.workspace ? { workspace: attachment.workspace } : {}),
     ...(attachment.workspaceItem ? { workspaceItem: attachment.workspaceItem } : {}),
     entryKind: attachment.entryKind,
   };

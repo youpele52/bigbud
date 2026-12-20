@@ -1,5 +1,8 @@
+import type { PeerReviewFocus } from "@bigbud/contracts/server/remotePeer.inspection.ts";
 import { Schema, Context } from "effect";
 import type * as Effect from "effect/Effect";
+import type { ProjectId } from "@bigbud/contracts/core/baseSchemas.ts";
+import type { CodexModelSelection } from "@bigbud/contracts/orchestration/orchestration.provider.ts";
 import type { PeerGrant } from "@bigbud/contracts/server/remotePeer.ts";
 
 import type { PersistenceDecodeError, PersistenceSqlError } from "../Errors.ts";
@@ -29,6 +32,17 @@ export interface PeerGrantRepositoryShape {
   readonly issue: (input: {
     readonly grant: PeerGrant;
     readonly localCeiling: PeerGrant["ceiling"];
+  }) => Effect.Effect<PeerGrant, PeerGrantRepositoryError>;
+  /** A server-generated, new grant and review-only enrollment in one transaction.
+   * Never accepts a grant ID to promote, including a previous metadata grant. */
+  readonly issueReview: (input: {
+    readonly grant: Omit<PeerGrant, "grantId">;
+    readonly localCeiling: PeerGrant["ceiling"];
+    readonly reviewProjectId: ProjectId;
+    readonly reviewFocus?: PeerReviewFocus;
+    readonly reviewFile?: string;
+    readonly projectCreatedAt: string;
+    readonly modelSelection: CodexModelSelection;
   }) => Effect.Effect<PeerGrant, PeerGrantRepositoryError>;
   readonly get: (grantId: string) => Find;
   /** The coordinator's unrevoked grant, if any; expiry is evaluated by the caller. */

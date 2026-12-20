@@ -1,3 +1,9 @@
+import {
+  isolatedCwd,
+  verifyCodexIsolation,
+  releaseCodexIsolation,
+} from "./codexAppServerManager.isolation.ts";
+import { retireCodexDestination } from "./codexAppServerManager.destination.ts";
 /**
  * Session startup logic for CodexAppServerManager — extracted to keep the
  * manager class focused on session lifecycle bookkeeping.
@@ -22,16 +28,16 @@ import { isRecoverableThreadResumeError } from "./codexStderrClassifier";
 import { startCodexAppServerProcessAsync } from "./codexAppServerManager.process";
 import { readCodexProcessVersion } from "./codexAppServerManager.process.version.ts";
 import { hasQualifiedCodexModernProtocol } from "./codexAppServerManager.capabilities.ts";
-import { hasReadyMcpServers, sleep } from "./codexAppServerManager.mcp";
+import { waitForMcpServersReady } from "./codexAppServerManager.mcp";
 import { createCodexMcpReadinessTracker } from "./codexAppServerManager.mcpReadiness.ts";
 import type { CodexPendingStarts } from "./codexAppServerManager.pendingStarts.ts";
-import { readObject, readString } from "./codexAppServerManager.protocol";
+import { readBoolean, readObject, readString } from "./codexAppServerManager.protocol";
 import {
   type CodexAppServerStartSessionInput,
   type CodexSessionContext,
 } from "./codexAppServerManager.types";
 import { mapCodexRuntimeMode, readResumeThreadId } from "./codexAppServerManager.utils";
-export { hasReadyMcpServers } from "./codexAppServerManager.mcp";
+export { hasReadyMcpServers, waitForMcpServersReady } from "./codexAppServerManager.mcp";
 
 export interface StartSessionOps {
   readonly runPromise: (effect: Effect.Effect<unknown, never>) => Promise<unknown>;
@@ -52,53 +58,6 @@ export interface StartSessionOps {
   readonly stopSession: (threadId: ThreadId) => void;
 }
 
-const MCP_SERVER_STATUS_RETRY_DELAY_MS = 150;
-const MCP_SERVER_STATUS_TIMEOUT_MS = 4_000;
-
-export async function waitForMcpServersReady(
-  context: CodexSessionContext,
-  ops: Pick<StartSessionOps, "emitLifecycleEvent" | "sendRequest">,
-  expectedServerNames: ReadonlyArray<string>,
-): Promise<void> {
-  if (expectedServerNames.length === 0) {
-    return;
-  }
-
-  const deadline = Date.now() + MCP_SERVER_STATUS_TIMEOUT_MS;
-  do {
-    let status: unknown;
-    try {
-      status = await ops.sendRequest(
-        context,
-        "mcpServerStatus/list",
-        {
-          detail: "toolsAndAuthOnly",
-          cursor: null,
-          limit: 100,
-        },
-        1_000,
-      );
-    } catch (error) {
-      ops.emitLifecycleEvent(
-        context,
-        "session/mcpStatusUnavailable",
-        error instanceof Error ? error.message : "Codex MCP server status probe failed.",
-      );
-      return;
-    }
-    if (hasReadyMcpServers(status, expectedServerNames)) {
-      return;
-    }
-    await sleep(MCP_SERVER_STATUS_RETRY_DELAY_MS);
-  } while (Date.now() < deadline);
-
-  ops.emitLifecycleEvent(
-    context,
-    "session/mcpStatusPending",
-    `Codex MCP servers were not ready before thread start: ${expectedServerNames.join(", ")}.`,
-  );
-}
-
 export async function startSession(
   input: CodexAppServerStartSessionInput,
   ops: StartSessionOps,
@@ -108,6 +67,8 @@ export async function startSession(
   let context: CodexSessionContext | undefined;
 
   try {
+    if (readBoolean(input.resumeCursor, "isolatedCodex"))
+      throw new Error("Cannot resume isolated Codex into a native session.");
     const resolvedCwd =
       input.cwd ??
       (isLocalExecutionTarget(input.workspaceExecutionTargetId ?? input.executionTargetId)
@@ -172,13 +133,19 @@ export async function startSession(
       stopping: false,
     };
 
+    const previous = ops.sessions.get(threadId);
+    if (previous) {
+      retireCodexDestination(previous);
+      releaseCodexIsolation(previous);
+    }
     ops.sessions.set(threadId, context);
     ops.attachProcessListeners(context);
 
     ops.emitLifecycleEvent(context, "session/connecting", "Starting codex app-server");
 
-    await ops.sendRequest(context, "initialize", buildCodexInitializeParams());
+    const init = await ops.sendRequest(context, "initialize", buildCodexInitializeParams());
     await ops.writeMessage(context, { method: "initialized" });
+    if (input.isolatedEndpoint !== undefined) await verifyCodexIsolation(context, init, ops);
     await waitForMcpServersReady(context, ops, input.expectedMcpServerNames ?? []);
     try {
       const modelListResponse = await listCodexModels((params, timeoutMs) =>
@@ -223,7 +190,7 @@ export async function startSession(
       ...(modelSelection.effort !== undefined
         ? { config: { model_reasoning_effort: modelSelection.effort } }
         : {}),
-      cwd: input.cwd ?? null,
+      cwd: isolatedCwd(context) ?? input.cwd ?? null,
       ...(input.developerInstructions
         ? { developerInstructions: input.developerInstructions }
         : {}),
@@ -314,9 +281,6 @@ export async function startSession(
     }
     const providerThreadId = threadIdRaw;
     const sessionContext = context;
-    if (!sessionContext) {
-      throw new Error("Codex session context was lost before startup readiness.");
-    }
 
     if (sessionContext.mcpReadiness && input.requiredMcpServerNames) {
       await sessionContext.mcpReadiness.waitFor(
@@ -345,7 +309,10 @@ export async function startSession(
     ops.updateSession(context, {
       status: "ready",
       model: modelSelection.model,
-      resumeCursor: { threadId: providerThreadId },
+      resumeCursor: {
+        threadId: providerThreadId,
+        ...(input.isolatedEndpoint !== undefined ? { isolatedCodex: true } : {}),
+      },
     });
     ops.emitLifecycleEvent(
       context,

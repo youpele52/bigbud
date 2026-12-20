@@ -7,6 +7,7 @@
  */
 import { randomUUID } from "node:crypto";
 
+import { CodexModelSelection } from "@bigbud/contracts/orchestration/orchestration.provider.ts";
 import { PROVIDER_KINDS } from "@bigbud/contracts/constants/provider.constant.ts";
 import {
   PEER_GRANT_OWNER_MAX_BYTES,
@@ -69,6 +70,7 @@ export const peerGrantOwnerRoute = HttpRouter.add(
         const revoked = yield* grants.revoke(input.grantId, now.toISOString());
         return revoked ? reply([revoked]) : refuse("unknown-grant");
       }
+      case "issue-review":
       case "issue": {
         const expiresAtMs = Date.parse(input.expiresAt);
         if (
@@ -77,39 +79,64 @@ export const peerGrantOwnerRoute = HttpRouter.add(
           expiresAtMs - now.getTime() > MAX_GRANT_MS
         )
           return refuse("invalid-request");
-        // The worker's local policy: any provider and mode, but only workspaces it already has.
-        // Idle projects are not in the startup read model; hydrate each requested root.
+        const grant = {
+          coordinatorAuthorityId: input.coordinatorAuthorityId,
+          coordinatorKeyFingerprint: input.coordinatorKeyFingerprint,
+          workerAuthorityId: identity.authority.authorityId,
+          actions: input.actions,
+          ceiling: input.ceiling,
+          issuedAt: now.toISOString(),
+          expiresAt: new Date(expiresAtMs).toISOString(),
+          revokedAt: null,
+        };
         const engine = yield* OrchestrationEngineService;
-        const roots = new Set<string>();
-        for (const root of new Set(input.ceiling.workspaceRoots))
-          if ((yield* ensureOrchestrationWorkspaceProjects(engine, root)).length > 0)
-            roots.add(root);
-        const localCeiling = {
-          runtimeMode: "full-access",
-          providers: [...PROVIDER_KINDS],
-          workspaceRoots: input.ceiling.workspaceRoots.filter((root) => roots.has(root)),
-        } as const;
-        const issued = yield* grants
-          .issue({
-            grant: {
-              grantId: randomUUID(),
-              coordinatorAuthorityId: input.coordinatorAuthorityId,
-              coordinatorKeyFingerprint: input.coordinatorKeyFingerprint,
-              workerAuthorityId: identity.authority.authorityId,
-              actions: input.actions,
-              ceiling: input.ceiling,
-              issuedAt: now.toISOString(),
-              expiresAt: new Date(expiresAtMs).toISOString(),
-              revokedAt: null,
+        let operation: ReturnType<typeof grants.issue>;
+        if (input.action === "issue-review") {
+          if (process.env.BIGBUD_DISABLE_WORKSPACE_ACCESS === "1") return refuse("unavailable");
+          if (input.coordinatorAuthorityId === input.authorityId)
+            return refuse("authority-mismatch");
+          const root = input.ceiling.workspaceRoots[0];
+          const projects = yield* ensureOrchestrationWorkspaceProjects(engine, root);
+          const project = projects[0];
+          if (
+            projects.length !== 1 ||
+            !project ||
+            project.id !== input.reviewProjectId ||
+            project.workspaceRoot !== root ||
+            (project.executionTargetId ?? "local") !== "local" ||
+            (project.providerRuntimeExecutionTargetId ?? "local") !== "local" ||
+            (project.workspaceExecutionTargetId ?? "local") !== "local" ||
+            !Schema.is(CodexModelSelection)(project.defaultModelSelection)
+          )
+            return refuse("exceeds-ceiling");
+          operation = grants.issueReview({
+            grant,
+            localCeiling: input.ceiling,
+            reviewProjectId: project.id,
+            ...(input.reviewFocus ? { reviewFocus: input.reviewFocus } : {}),
+            ...(input.reviewFile ? { reviewFile: input.reviewFile } : {}),
+            projectCreatedAt: project.createdAt,
+            modelSelection: project.defaultModelSelection,
+          });
+        } else {
+          // Ordinary grants retain the existing worker policy and actions.
+          const roots = new Set<string>();
+          for (const root of new Set(input.ceiling.workspaceRoots))
+            if ((yield* ensureOrchestrationWorkspaceProjects(engine, root)).length > 0)
+              roots.add(root);
+          operation = grants.issue({
+            grant: { ...grant, grantId: randomUUID() },
+            localCeiling: {
+              runtimeMode: "full-access",
+              providers: [...PROVIDER_KINDS],
+              workspaceRoots: input.ceiling.workspaceRoots.filter((root) => roots.has(root)),
             },
-            localCeiling,
-          })
-          .pipe(
-            Effect.map((grant): PeerGrant | null => grant),
-            Effect.catchTag("PeerGrantExceedsCeiling", () =>
-              Effect.succeed<PeerGrant | null>(null),
-            ),
-          );
+          });
+        }
+        const issued = yield* operation.pipe(
+          Effect.map((grant): PeerGrant | null => grant),
+          Effect.catchTag("PeerGrantExceedsCeiling", () => Effect.succeed<PeerGrant | null>(null)),
+        );
         return issued ? reply([issued]) : refuse("exceeds-ceiling");
       }
     }

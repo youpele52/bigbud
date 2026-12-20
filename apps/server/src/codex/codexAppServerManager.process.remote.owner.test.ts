@@ -152,6 +152,8 @@ describe("selected Codex SSH owner at the remote process boundary", () => {
       },
       detail: "direct SSH runtime",
     },
+    { patch: { isolatedEndpoint: "http://127.0.0.1:1234/v1" }, detail: "Isolated Codex" },
+    { patch: { resumeCursor: { isolatedCodex: true } }, detail: "Isolated Codex" },
     { patch: { cwd: "../other" }, detail: "Invalid Codex SSH owner operand" },
     { patch: { binaryPath: " -x" }, detail: "Invalid Codex SSH owner operand" },
     { patch: { homePath: "\0" }, detail: "Invalid Codex SSH owner operand" },

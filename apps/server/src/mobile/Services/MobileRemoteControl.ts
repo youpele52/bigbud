@@ -44,7 +44,7 @@ export interface MobileRemoteControlShape {
     readonly pairingId: string;
     readonly secret: string;
     readonly label: string;
-  }) => Effect.Effect<MobileRemoteSessionRecord, Error>;
+  }) => Effect.Effect<MobileRemoteSessionRecord & { readonly websocketOrigin: string }, Error>;
   readonly listSessions: Effect.Effect<ReadonlyArray<MobileRemoteSessionRecord>, Error>;
   readonly revokeSession: (sessionId: string) => Effect.Effect<void, Error>;
   readonly validateSessionToken: (

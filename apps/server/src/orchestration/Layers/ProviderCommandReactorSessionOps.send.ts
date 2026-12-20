@@ -1,3 +1,6 @@
+import { selectProviderAttachments } from "./ProviderCommandReactorHandlers.attachments.ts";
+import { WorkspaceTurn } from "../../workspace-access/WorkspaceTurn.ts";
+import { prepareWorkspaceTurn } from "../../workspace-access/WorkspaceTurnRuntime.ts";
 import { captureVoiceDispatch } from "../../voice/summaryDispatch.ts";
 import { DEFAULT_SERVER_SETTINGS } from "@bigbud/contracts";
 import {
@@ -39,7 +42,10 @@ import { isLiveProviderSessionIdle } from "../../provider/liveProviderSessionIdl
 import { buildThreadReconciliationCommand } from "./ProviderRuntimeIngestion.reconcile.ts";
 import type { TurnStartRecoveryAttempt } from "./ProviderCommandReactorSessionOps.recovery.turnStart.ts";
 import type { TurnStartDispatchPhase } from "./ProviderCommandReactorSessionOps.recovery.dispatch.phase.ts";
-import { recordSubmittedUserTurn } from "./ProviderCommandReactorSessionOps.userTurn.ts";
+import {
+  publishPeerObservation,
+  recordSubmittedUserTurn,
+} from "./ProviderCommandReactorSessionOps.userTurn.ts";
 import {
   prepareTurnWorkspaceDispatch,
   verifyTurnWorkspaceBeforeDispatch,
@@ -59,9 +65,7 @@ export const sendTurnAttempt = (
   ) {
     const { providerService, setThreadSession, threadModelSelections, resolveThread } = services;
     const requestedThread = yield* resolveThread(input.threadId);
-    if (!requestedThread) {
-      return;
-    }
+    if (!requestedThread) return;
     const bootstrapThread =
       input.bootstrapSourceThreadId !== undefined
         ? ((yield* resolveThread(input.bootstrapSourceThreadId)) ?? null)
@@ -253,11 +257,9 @@ export const sendTurnAttempt = (
         .join("\n\n"),
     );
 
-    const providerAttachments = normalizedAttachments.filter(
-      (attachment) =>
-        attachment.type === "file" ||
-        attachment.type === "image" ||
-        (modelForTurn.provider === "opencodeV2" && attachment.type === "path"),
+    const providerAttachments = selectProviderAttachments(
+      normalizedAttachments,
+      modelForTurn.provider,
     );
     if (dispatchWorkspace) {
       activeSession = yield* verifyTurnWorkspaceBeforeDispatch({
@@ -267,6 +269,15 @@ export const sendTurnAttempt = (
         expected: dispatchWorkspace,
       });
     }
+    const scoped = yield* prepareWorkspaceTurn(
+      services.workspaceCoordinator,
+      thread,
+      activeSession,
+      sessionBeforeTurn?.sessionEpoch ?? 0,
+      input.requestMessageId,
+    );
+    if (scoped && "peerObservation" in scoped && scoped.peerObservation)
+      return void (yield* publishPeerObservation(services, input, scoped.notice));
     const pinSummary = captureVoiceDispatch(
       services.serverSettingsService,
       activeSession,
@@ -280,13 +291,20 @@ export const sendTurnAttempt = (
         ...(input.requestMessageId !== undefined
           ? { requestMessageId: input.requestMessageId }
           : {}),
-        ...(normalizedInput ? { input: normalizedInput } : {}),
+        ...(scoped
+          ? { input: `${scoped.notice}\n\n${normalizedInput ?? ""}` }
+          : normalizedInput
+            ? { input: normalizedInput }
+            : {}),
         ...(providerAttachments.length > 0 ? { attachments: providerAttachments } : {}),
         modelSelection: modelForTurn,
         interactionMode: input.interactionMode,
         sessionEpoch: sessionBeforeTurn?.sessionEpoch ?? 0,
       })
-      .pipe(Effect.provideService(ExactDelegatedAcpEffort, delegatedEffort));
+      .pipe(
+        Effect.provideService(WorkspaceTurn, scoped?.turn ?? null),
+        Effect.provideService(ExactDelegatedAcpEffort, delegatedEffort),
+      );
 
     pinSummary?.(turn.turnId);
     if (dispatchWorkspace && input.requestMessageId && services.lastDispatchedWorkspace) {

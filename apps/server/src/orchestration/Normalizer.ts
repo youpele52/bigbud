@@ -290,11 +290,9 @@ export const normalizeDispatchCommand = (command: ClientOrchestrationCommand) =>
           }
 
           if (attachment.type === "path") {
-            // Hydrate readable file path references into persisted file attachments
-            // so providers that skip "path" attachments (Claude, Copilot, OpenCode,
-            // and Codex's attachment resolver) still receive the file content.
-            // Directories, missing files, and unreadable files remain path references.
+            // Never hydrate another workspace's path from a matching local filename.
             if (
+              !attachment.workspace &&
               canHydrateWorkspacePaths &&
               path.isAbsolute(attachment.path) &&
               attachment.entryKind === "file"

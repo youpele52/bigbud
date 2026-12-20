@@ -1,3 +1,4 @@
+import { isolatedClaudeStart } from "./Adapter.destination.session.ts";
 import {
   query,
   type Options as ClaudeQueryOptions,
@@ -69,7 +70,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
     sessions,
   });
 
-  const startSession: ClaudeAdapterShape["startSession"] = makeStartSession({
+  const nativeStart = makeStartSession({
     ...(options?.probeMcpDelivery
       ? { probeMcpDelivery: options.probeMcpDelivery }
       : !options?.createQuery
@@ -91,6 +92,12 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
     nowIso,
     streamHandlers,
   });
+
+  const startSession = isolatedClaudeStart(
+    { sessions, makeEventStamp, offerRuntimeEvent, nowIso, streamHandlers, serverSettingsService },
+    nativeStart,
+    !!(options?.resolveHarness || options?.harness || options?.createQuery),
+  );
 
   const runMaintenanceDecision = makeClaudeMaintenanceDecision({
     serverSettingsService,

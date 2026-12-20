@@ -6,6 +6,7 @@
  *
  * @module ClaudeAdapter.stream.turn
  */
+import { isIsolatedClaudeCursor } from "./Adapter.destination.ts";
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { type EventId, ThreadId } from "@bigbud/contracts";
 import { Effect } from "effect";
@@ -37,7 +38,7 @@ export const makeTurnHandlers = (deps: TurnHandlerDeps) => {
     context: ClaudeSessionContext,
   ) {
     const threadId = context.session.threadId;
-    if (!threadId) return;
+    if (!threadId || isIsolatedClaudeCursor(context.session.resumeCursor)) return;
 
     const resumeCursor = {
       threadId,

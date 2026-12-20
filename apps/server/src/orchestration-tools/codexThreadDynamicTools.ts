@@ -1,3 +1,7 @@
+import {
+  dispatchCodexDestination,
+  type CodexDestinationDispatcher,
+} from "./codexThreadDynamicTools.destination.ts";
 import { isRemoteAgentToolName } from "./remoteAgentTools.shared.ts";
 import { isPeerToolName } from "./peerTools.shared.ts";
 import { createHash } from "node:crypto";
@@ -16,7 +20,6 @@ import type {
   CodexDynamicToolCallHandler,
   CodexDynamicToolCallResult,
 } from "../codex/codexAppServerManager.types.ts";
-import type { ThreadOrchestrationToolDispatcherShape } from "./ThreadOrchestrationToolDispatcher.ts";
 import { getThreadOrchestrationToolDispatcher } from "./ThreadOrchestrationToolDispatcher.ts";
 import {
   readCapabilityGuide,
@@ -57,33 +60,30 @@ function inputImage(
   };
 }
 
-function requireDispatcher(): ThreadOrchestrationToolDispatcherShape {
-  const dispatcher = getThreadOrchestrationToolDispatcher();
-  if (!dispatcher) {
-    throw new Error("Thread orchestration tools are not ready.");
-  }
-  return dispatcher;
-}
-
 export function createCodexThreadOrchestrationDynamicToolHandler(
   threadId: ThreadId,
   sourceMessageId: MessageId = MessageId.make(
     createHash("sha256").update(`codex:${threadId}`).digest("hex"),
   ),
+  destination?: CodexDestinationDispatcher,
 ): CodexDynamicToolCallHandler {
-  return async ({
-    namespace,
-    tool,
-    arguments: args,
-    requestId,
-    sourceMessageId: requestSource,
-    turnId,
-  }) => {
+  return async (input) => {
+    const {
+      namespace,
+      tool,
+      arguments: args,
+      requestId,
+      sourceMessageId: requestSource,
+      turnId,
+    } = input;
     if (namespace !== BIGBUD_ORCHESTRATION_NAMESPACE) {
       throw new Error(`Unsupported dynamic tool namespace: ${namespace ?? "<none>"}`);
     }
 
-    const dispatcher = requireDispatcher();
+    if (destination || tool.startsWith("destination_"))
+      return dispatchCodexDestination(threadId, input, destination);
+    const dispatcher = getThreadOrchestrationToolDispatcher();
+    if (!dispatcher) throw new Error("Thread orchestration tools are not ready.");
     const capabilityCatalog = getEffectiveCapabilityCatalog(threadId);
 
     if (isRemoteAgentToolName(tool)) {

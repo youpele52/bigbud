@@ -24,6 +24,8 @@ export function appendFileAttachmentsToProviderInput(
 
   const lines = fileAttachments.map((attachment) => {
     if (attachment.type === "path") {
+      if (attachment.workspace)
+        return "- Workspace reference (requires destination-aware access; not a local file attachment)";
       // workspaceItem is an untrusted client hint used only for labelling; access is
       // enforced by the workspace tools, which are scoped to thread.projectId.
       if (attachment.workspaceItem)
@@ -38,4 +40,17 @@ export function appendFileAttachmentsToProviderInput(
   });
   const block = `<attached_files>\n${lines.join("\n")}\n</attached_files>`;
   return text.length > 0 ? `${text}\n\n${block}` : block;
+}
+
+/** Workspace references stay server-side; never deliver them as provider files. */
+export function selectProviderAttachments(
+  normalizedAttachments: NonNullable<OrchestrationMessage["attachments"]>,
+  provider: string,
+) {
+  return normalizedAttachments.filter(
+    (attachment) =>
+      attachment.type === "file" ||
+      attachment.type === "image" ||
+      (provider === "opencodeV2" && attachment.type === "path" && !attachment.workspace),
+  );
 }

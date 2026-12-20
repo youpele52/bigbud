@@ -33,6 +33,7 @@ export class MemoryStoreError extends Schema.TaggedError<MemoryStoreError>()("Me
 
 export interface MemoryStoreShape {
   readonly read: (input: {
+    readonly requireReadable?: boolean;
     readonly scope: MemoryScope;
     readonly projectId: ProjectId | null;
   }) => Effect.Effect<MemoryDocument, MemoryStoreError>;

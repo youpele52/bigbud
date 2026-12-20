@@ -17,6 +17,11 @@ import type {
 import { remoteAgentOwnerSelection } from "./remoteAgentControl.selection.ts";
 import { validateRemoteAgentRuntime, type RemoteAgentRuntime } from "./remoteAgentRuntime.ts";
 
+import {
+  bindScopedWorkspace,
+  scopedWorkspacePipes,
+} from "./remoteAgentConnection.owner.production.scoped.ts";
+
 const SETTLED = new Set(["exited", "closed", "lost", "unconfirmed"]);
 const POLL_MS = 50;
 
@@ -29,14 +34,49 @@ const POLL_MS = 50;
 export function makeProductionRemoteAgentProxyOwner(
   dependencies: RemoteAgentOwnerControlDependencies,
 ): RemoteAgentProxyOwner {
+  return productionOwner(dependencies, "proxy");
+}
+
+/** Explicit dedicated Linux scoped-only session. Never pooled or selected by legacy routing. */
+export function makeProductionScopedWorkspaceOwner(
+  dependencies: RemoteAgentOwnerControlDependencies,
+): RemoteAgentProxyOwner {
+  return productionOwner(dependencies, "scoped");
+}
+
+function productionOwner(
+  dependencies: RemoteAgentOwnerControlDependencies,
+  mode: "proxy" | "scoped",
+): RemoteAgentProxyOwner {
   return {
     async openAgentProxy(target, signal) {
       signal?.throwIfAborted();
       const runtime = validateRemoteAgentRuntime(target.runtime);
-      const bound = await bindRemoteAgentOwnerTarget(dependencies, target.executionTargetId);
+      const selection =
+        mode === "scoped"
+          ? {
+              mode,
+              ...(await bindScopedWorkspace(
+                dependencies,
+                target.executionTargetId,
+                runtime,
+                signal,
+              )),
+            }
+          : {
+              mode,
+              bound: await bindRemoteAgentOwnerTarget(dependencies, target.executionTargetId),
+            };
+      const { bound } = selection;
       const lease = randomBytes(32);
-      const opened = await bound.openAgentProxyLease(lease, runtime);
-      if (opened.phase !== "listening") {
+      const opened =
+        selection.mode === "scoped"
+          ? await bound.openScopedWorkspaceLease(lease, runtime, selection.registrySha256)
+          : await bound.openAgentProxyLease(lease, runtime);
+      if (
+        opened.phase !== "listening" ||
+        (mode === "scoped" && (!lease.equals(opened.lease) || signal?.aborted))
+      ) {
         await bound.closeAgentProxyLease(lease).catch(() => undefined);
         throw new Error("The SSH owner did not open an agent proxy session.");
       }
@@ -67,7 +107,10 @@ export function makeProductionRemoteAgentProxyOwner(
       const stderr = new PassThrough();
       stderr.end();
       const lease_: RemoteAgentProxyLease = {
-        pipes: { stdin: socket, stdout: socket, stderr },
+        pipes:
+          mode === "scoped"
+            ? { ...scopedWorkspacePipes(socket, runtime), stderr }
+            : { stdin: socket, stdout: socket, stderr },
         exit,
         close: async ({ mode, timeoutMs }) => {
           if (mode === "graceful") {

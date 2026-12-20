@@ -1,3 +1,4 @@
+import { retireCodexDestination } from "./codexAppServerManager.destination.ts";
 import { EventEmitter } from "node:events";
 
 import {
@@ -382,6 +383,7 @@ export class CodexAppServerManager extends EventEmitter<CodexAppServerManagerEve
   }
 
   private updateSession(context: CodexSessionContext, updates: Partial<ProviderSession>): void {
+    if (updates.status === "error" || updates.status === "ready") retireCodexDestination(context);
     context.session = {
       ...context.session,
       ...updates,

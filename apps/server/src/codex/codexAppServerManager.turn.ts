@@ -1,3 +1,8 @@
+import {
+  beginCodexDestination,
+  retireCodexDestination,
+  settleCodexDestination,
+} from "./codexAppServerManager.destination.ts";
 import { assertCodexInteractionAdmission } from "./codexAppServerManager.interactionAdmission.ts";
 /**
  * Turn and interaction operations for CodexAppServerManager — send turns,
@@ -174,10 +179,23 @@ export async function sendTurn(
   }
 
   assertCodexInteractionAdmission(context);
-  const response = await ops.sendRequest(context, "turn/start", turnStartParams);
+  beginCodexDestination(context, providerThreadId, input.destinationAdmission);
+  let response: unknown;
+  try {
+    response = await ops.sendRequest(context, "turn/start", turnStartParams);
+  } catch (error) {
+    settleCodexDestination(context, input.destinationAdmission);
+    throw error;
+  }
 
   const turn = readObject(readObject(response), "turn");
   const turnIdRaw = readString(turn, "id");
+  const status = readString(turn, "status");
+  settleCodexDestination(
+    context,
+    input.destinationAdmission,
+    !status || status === "inProgress" ? turnIdRaw : undefined,
+  );
   if (!turnIdRaw) {
     throw new CodexRpcError(
       "turn/start",
@@ -214,6 +232,7 @@ export async function interruptTurn(
   turnId: TurnId | undefined,
   ops: TurnOps,
 ): Promise<void> {
+  retireCodexDestination(context);
   const effectiveTurnId = turnId ?? context.session.activeTurnId;
 
   const providerThreadId = readResumeThreadId({
@@ -236,6 +255,8 @@ export async function steerTurn(
   context: CodexSessionContext,
   ops: TurnOps,
 ): Promise<void> {
+  if ("destinationAdmission" in input)
+    throw new Error("Changing destination access requires a fresh Codex turn.");
   if (context.session.activeTurnId !== input.expectedTurnId) {
     throw new Error("The requested Codex turn is no longer active.");
   }

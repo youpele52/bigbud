@@ -4,6 +4,7 @@ import { Effect } from "effect";
 import type { OrchestrationEngineShape } from "../orchestration/Services/OrchestrationEngine.ts";
 import type { ThreadDelegationRepositoryShape } from "../persistence/Services/ThreadDelegations.ts";
 import type { ThreadCoordinationDeps } from "./ThreadCoordinationConfirmation.ts";
+import { admitThreadAssignment } from "./ThreadAssignmentGate.ts";
 import { requireThreadCoordinationAccess } from "./ThreadOrchestrationTools.access.ts";
 import { resolveThreadToolParticipants } from "./ThreadOrchestrationTools.participants.ts";
 import { stableThreadToolId } from "./ThreadOrchestrationTools.origins.ts";
@@ -53,7 +54,19 @@ export const sendThreadMessageViaOrchestration = Effect.fn("sendThreadMessageVia
     if (target.archivedAt !== null || target.deletingAt) {
       return yield* Effect.fail(new Error(`Thread '${input.threadId}' is not available.`));
     }
-    const identity = `${input.callerThreadId}\n${input.threadId}\n${input.invocationId}`;
+    const assignment = yield* admitThreadAssignment({
+      kind: "send",
+      callerThreadId: caller.id,
+      callerProjectId: caller.projectId,
+      projectId: target.projectId,
+      threadId: target.id,
+      task: message,
+      invocationId: input.invocationId,
+      delivery: input.delivery,
+    });
+    const identity =
+      assignment?.slot.assignmentId ??
+      `${input.callerThreadId}\n${input.threadId}\n${input.invocationId}`;
     const messageId = MessageId.make(stableThreadToolId("message", identity));
     const commandId = CommandId.make(stableThreadToolId("command", identity));
     const readEventsByCommandId = input.orchestrationEngine.readEventsByCommandId;
@@ -65,15 +78,25 @@ export const sendThreadMessageViaOrchestration = Effect.fn("sendThreadMessageVia
       events: yield* readEventsByCommandId(commandId),
     });
     // Replay first: a committed send returns its outcome without a new confirmation.
-    if (committedOutcome) return committedOutcome;
-    const access = yield* requireThreadCoordinationAccess({
-      ...input,
-      mode: "message",
-      callerThread: caller,
-      targetThread: target,
-      targetProjectId: target.projectId,
-    });
-    if (access.kind !== "allowed") return access.result;
+    if (committedOutcome) {
+      if (assignment) yield* assignment.delivered;
+      return committedOutcome;
+    }
+    if (assignment?.slot.deliveredAt) {
+      return yield* Effect.fail(
+        new Error("The original assignment outcome is no longer available."),
+      );
+    }
+    if (!assignment) {
+      const access = yield* requireThreadCoordinationAccess({
+        ...input,
+        mode: "message",
+        callerThread: caller,
+        targetThread: target,
+        targetProjectId: target.projectId,
+      });
+      if (access.kind !== "allowed") return access.result;
+    } else yield* assignment.pickup;
     yield* input.orchestrationEngine.dispatch({
       type: "thread.message.submit",
       commandId,
@@ -89,13 +112,17 @@ export const sendThreadMessageViaOrchestration = Effect.fn("sendThreadMessageVia
         },
       ],
       delivery: input.delivery,
-      createdAt: new Date().toISOString(),
+      createdAt: assignment?.slot.createdAt ?? new Date().toISOString(),
     });
     const events = yield* readEventsByCommandId(commandId);
     const outcome = outcomeFromEvents({ commandId, events });
-    if (outcome) return outcome;
+    if (outcome) {
+      if (assignment) yield* assignment.delivered;
+      return outcome;
+    }
     return yield* Effect.fail(
       new Error(`Committed send command '${commandId}' did not produce a delivery outcome.`),
     );
   },
+  Effect.scoped,
 );

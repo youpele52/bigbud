@@ -27,6 +27,8 @@ import { sendThreadMessageViaOrchestration } from "../../orchestration-tools/Thr
 import { makeAgentWorkspaceTool } from "../../orchestration-tools/AgentWorkspaceTools.ts";
 import { remoteAgentToolViaOrchestration } from "../../orchestration-tools/ThreadRemoteAgentTools.ts";
 import { peerToolViaOrchestration } from "../../orchestration-tools/ThreadPeerTools.ts";
+import { ThreadAssignmentGate } from "../../orchestration-tools/ThreadAssignmentGate.ts";
+import { makeServerAssignmentPolicy } from "../../orchestration-tools/ThreadAssignmentGate.policy.ts";
 import {
   getSystemResources,
   configureSystemResourceRules,
@@ -87,12 +89,15 @@ export const installOrchestrationEngineToolDispatchers = Effect.fn(
       "Note or kanban store unavailable to the orchestration engine; workspace tools disabled.",
     );
   }
+  const assignmentPolicy = yield* makeServerAssignmentPolicy;
+  const gated = Effect.provideService(ThreadAssignmentGate, assignmentPolicy);
   setThreadOrchestrationToolDispatcher({
+    assignmentPolicy,
     renderHtml: (request) => publishHtmlRender({ engine: input.engine, ...request }),
     getSystemResources,
     configureSystemResourceRules,
     remoteAgent: remoteAgentToolViaOrchestration,
-    peer: peerToolViaOrchestration,
+    peer: (request) => peerToolViaOrchestration(request).pipe(gated),
     ...(Option.isSome(input.notes) && Option.isSome(input.kanban)
       ? {
           workspace: makeAgentWorkspaceTool({
@@ -172,7 +177,7 @@ export const installOrchestrationEngineToolDispatchers = Effect.fn(
         ...request,
         // Server-owned; placed after the request so no request field can replace it.
         coordination,
-      }),
+      }).pipe(gated),
     computerUse: (request) =>
       Effect.gen(function* () {
         const settings = yield* input.serverSettingsService.getSettings.pipe(
@@ -236,7 +241,7 @@ export const installOrchestrationEngineToolDispatchers = Effect.fn(
         ...(request.modelSelection !== undefined
           ? { modelSelection: request.modelSelection, modelSources: getThreadToolModelSources() }
           : {}),
-      }),
+      }).pipe(gated),
     listAvailableModels: (request) =>
       listAvailableModelsViaOrchestration({
         orchestrationEngine: input.engine,

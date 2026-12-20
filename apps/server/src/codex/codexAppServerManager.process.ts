@@ -1,3 +1,4 @@
+import { spawnIsolatedCodex, startIsolatedCodex } from "./codexAppServerManager.isolation.spawn.ts";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 
 import { isLocalExecutionTarget } from "../executionTargets.ts";
@@ -20,6 +21,7 @@ export function startCodexAppServerProcess(
   input: CodexAppServerStartSessionInput,
   cwd: string,
 ): ChildProcessWithoutNullStreams {
+  if (input.isolatedEndpoint !== undefined) return spawnIsolatedCodex(input, cwd);
   if (!isLocalExecutionTarget(resolveProviderRuntimeExecutionTargetId(input))) {
     return startRemoteCodexAppServerProcess({
       ...input,
@@ -63,6 +65,8 @@ export async function startCodexAppServerProcessAsync(
   cwd: string,
   signal?: AbortSignal,
 ): Promise<CodexAppServerProcess> {
+  // Isolated Codex may need its sandbox payload staged before it can spawn.
+  if (input.isolatedEndpoint !== undefined) return startIsolatedCodex(input, cwd);
   if (!isLocalExecutionTarget(resolveProviderRuntimeExecutionTargetId(input))) {
     return startRemoteCodexAppServerProcessAsync({ ...input, cwd }, signal);
   }

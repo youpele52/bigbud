@@ -43,6 +43,7 @@ import {
   makeReadThread,
   makeRollbackThread,
 } from "./Adapter.session.ts";
+import { withIsolatedCopilot } from "./Adapter.destination.session.ts";
 import { makeSteerTurn } from "./Adapter.session.steer.ts";
 
 import { PROVIDER_SUBAGENT_CAPABILITIES } from "../../providerSubagents.capabilities.ts";
@@ -297,7 +298,7 @@ const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
       yield* emit([{ ...event, requestGeneration: requestId }]);
     });
 
-  return {
+  const ordinary = {
     provider: PROVIDER,
     capabilities: {
       sessionModelSwitch: "restart-session",
@@ -327,6 +328,7 @@ const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
       return Stream.fromQueue(runtimeEventQueue);
     },
   } satisfies CopilotAdapterShape;
+  return yield* withIsolatedCopilot(ordinary, sessionDeps);
 });
 
 export const CopilotAdapterLive = Layer.effect(CopilotAdapter, makeCopilotAdapter());

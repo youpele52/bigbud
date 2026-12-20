@@ -14,6 +14,7 @@ import { ServerSettingsService } from "../../../ws/serverSettings.ts";
 import { PiAdapter, type PiAdapterShape } from "../../Services/Pi/Adapter.ts";
 import { unavailableActiveTurnInspection } from "../../providerActiveTurnInspection.ts";
 import { makeEventNdjsonLogger } from "../EventNdjsonLogger.ts";
+import { withIsolatedPi } from "./Adapter.destination.session.ts";
 import { makePiAdapterMethods } from "./Adapter.methods.ts";
 import { makeHandleProcessExit, makeHandleStdoutEvent } from "./Adapter.stream.ts";
 import {
@@ -132,7 +133,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options?: PiA
     sessions,
   });
 
-  return {
+  const ordinary = {
     inspectActiveTurn: unavailableActiveTurnInspection(PROVIDER),
     provider: PROVIDER,
     capabilities: {
@@ -151,6 +152,10 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options?: PiA
       return Stream.fromQueue(runtimeEventQueue);
     },
   } satisfies PiAdapterShape;
+  return yield* withIsolatedPi(ordinary, {
+    emit,
+    hasOrdinarySession: (threadId) => sessions.has(threadId),
+  });
 });
 
 export const PiAdapterLive = Layer.effect(PiAdapter, makePiAdapter());

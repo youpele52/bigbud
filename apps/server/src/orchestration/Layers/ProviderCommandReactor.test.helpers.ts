@@ -92,9 +92,12 @@ export function makeTrackedTempDir(prefix: string): string {
 
 export { waitFor } from "./ProviderCommandReactor.test.wait.ts";
 
+import { WorkspaceTurnCoordinator } from "../../workspace-access/WorkspaceTurnCoordinator.ts";
+
 type ReactorProvider = typeof ProviderService.Service;
 export async function createHarness(input?: {
   readonly startReactor?: boolean;
+  readonly workspaceCoordinator?: typeof WorkspaceTurnCoordinator.Service;
   readonly overrideProvider?: (service: ReactorProvider) => ReactorProvider;
   readonly cleanupExecutor?: DirectResourceCleanupExecutorShape;
   readonly baseDir?: string;
@@ -245,7 +248,12 @@ export async function createHarness(input?: {
     Layer.provide(OrchestrationCommandReceiptRepositoryLive),
     Layer.provideMerge(ComputerUseDisabledTestLayer),
   );
-  const layer = ProviderCommandReactorLive.pipe(
+  const reactorLayer = input?.workspaceCoordinator
+    ? ProviderCommandReactorLive.pipe(
+        Layer.provide(Layer.succeed(WorkspaceTurnCoordinator, input.workspaceCoordinator)),
+      )
+    : ProviderCommandReactorLive;
+  const layer = reactorLayer.pipe(
     Layer.provideMerge(ProjectionNoteRepositoryLive),
     Layer.provideMerge(ProjectionKanbanRepositoryLive),
     Layer.provide(

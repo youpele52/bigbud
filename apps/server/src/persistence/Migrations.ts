@@ -108,6 +108,19 @@ import Migration0190 from "./Migrations/190_DirectSshUploadClaimPhase.ts";
 import Migration0191 from "./Migrations/191_TransferJobActiveFiles.ts";
 import Migration0192 from "./Migrations/192_TerminalAgentApproval.ts";
 import Migration0193 from "./Migrations/193_TransferHistoryHidden.ts";
+import Migration0212 from "./Migrations/212_WorkspaceIsolationPiFences.ts";
+import Migration0211 from "./Migrations/211_PeerReviewProfiles.ts";
+import Migration0210 from "./Migrations/210_WorkspaceReferencePins.ts";
+import Migration0209 from "./Migrations/209_PeerReviewPurpose.ts";
+import Migration0208 from "./Migrations/208_PeerScopedInspections.ts";
+import Migration0207 from "./Migrations/207_WorkspaceIsolationFences.ts";
+import Migration0206 from "./Migrations/206_WorkspacePublicationTickets.ts";
+import Migration0205 from "./Migrations/205_WorkspacePublicationRecovery.ts";
+import Migration0204 from "./Migrations/204_WorkspaceChoiceBindings.ts";
+import Migration0203 from "./Migrations/203_ThreadAssignmentDelivery.ts";
+import Migration0202 from "./Migrations/202_WorkspaceTransfers.ts";
+import Migration0201 from "./Migrations/201_ThreadAssignmentSlots.ts";
+import Migration0200 from "./Migrations/200_WorkspaceTaskAccess.ts";
 import Migration0199 from "./Migrations/199_FailedTurnStarts.ts";
 import Migration0198 from "./Migrations/198_DeliveryStreams.ts";
 import Migration0197 from "./Migrations/197_MaintenanceSourceRetries.ts";
@@ -216,6 +229,19 @@ export const migrationEntries = [
   [197, "MaintenanceSourceRetries", Migration0197],
   [198, "DeliveryStreams", Migration0198],
   [199, "FailedTurnStarts", Migration0199],
+  [200, "WorkspaceTaskAccess", Migration0200],
+  [201, "ThreadAssignmentSlots", Migration0201],
+  [202, "WorkspaceTransfers", Migration0202],
+  [203, "ThreadAssignmentDelivery", Migration0203],
+  [204, "WorkspaceChoiceBindings", Migration0204],
+  [205, "WorkspacePublicationRecovery", Migration0205],
+  [206, "WorkspacePublicationTickets", Migration0206],
+  [207, "WorkspaceIsolationFences", Migration0207],
+  [208, "PeerScopedInspections", Migration0208],
+  [209, "PeerReviewPurpose", Migration0209],
+  [210, "WorkspaceReferencePins", Migration0210],
+  [211, "PeerReviewProfiles", Migration0211],
+  [212, "WorkspaceIsolationPiFences", Migration0212],
 ] as const;
 
 export const latestMigrationId = migrationEntries.at(-1)?.[0] ?? 0;
