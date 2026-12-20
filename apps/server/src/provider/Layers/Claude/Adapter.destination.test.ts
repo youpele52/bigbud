@@ -164,7 +164,9 @@ it.skipIf(!binary || process.platform !== "darwin" || !darwinPinnedArch(process.
             Effect.timeout("15 seconds"),
           ),
         );
-      expect(await completion()).toMatchObject({
+      const completed = await completion();
+      // The whole event is the failure message, so a failed turn shows the provider's own error.
+      expect(completed, JSON.stringify(completed)).toMatchObject({
         value: { turnId: sent.turnId, payload: { state: "completed" } },
       });
       expect(bind).toHaveBeenCalledOnce();
