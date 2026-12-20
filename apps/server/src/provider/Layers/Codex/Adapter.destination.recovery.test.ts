@@ -80,7 +80,9 @@ function installation(layout: "bin/codex" | "codex/codex" = "bin/codex") {
   symlinkSync(wrapper, executable);
   const native = join(
     root,
-    `node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/${layout}`,
+    process.arch === "x64"
+      ? `node_modules/@openai/codex-darwin-x64/vendor/x86_64-apple-darwin/${layout}`
+      : `node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/${layout}`,
   );
   mkdirSync(dirname(native), { recursive: true });
   return { cwd, executable, native };
