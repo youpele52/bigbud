@@ -309,9 +309,29 @@ fn main() -> Result<()> {
             run_proxy(stdin, stdout.lock(), &supervisor_socket_path(root))
                 .context("remote agent proxy failed")
         }
+        Some("--scoped-workspace") => {
+            if std::env::args_os().len() != 2 {
+                anyhow::bail!("unexpected scoped workspace arguments");
+            }
+            #[cfg(any(
+                target_os = "linux",
+                all(target_os = "macos", target_arch = "aarch64"),
+                windows
+            ))]
+            return bigbud_remote_agent::run_scoped_workspace_stdio()
+                .context("scoped workspace unavailable");
+            #[cfg(not(any(
+                target_os = "linux",
+                all(target_os = "macos", target_arch = "aarch64"),
+                windows
+            )))]
+            anyhow::bail!("scoped workspace stdio is unsupported on this platform")
+        }
         Some("--ephemeral") => {
             let mut session =
                 AgentSession::new().context("failed to create the ephemeral agent session")?;
+            #[cfg(any(target_os = "linux", target_os = "macos", windows))]
+            session.enable_scoped_publication_receipts();
             sweep_terminal_transfer_stages();
             if std::env::args().nth(2).as_deref() == Some("--os-index") {
                 session.enable_os_index();

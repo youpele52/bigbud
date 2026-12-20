@@ -19,7 +19,47 @@ pub struct WorkspaceRoot {
     pub(super) root_directory: Arc<fs::File>,
 }
 
+#[cfg(unix)]
+pub(super) fn walk_absolute(absolute: &Path) -> Result<fs::File, WorkspaceError> {
+    walk_checked(absolute, |_| Ok(()))
+}
+
+#[cfg(unix)]
+pub(super) fn walk_checked(
+    absolute: &Path,
+    check: impl Fn(&fs::File) -> Result<(), WorkspaceError>,
+) -> Result<fs::File, WorkspaceError> {
+    if !absolute.is_absolute() {
+        return Err(WorkspaceError::OutsideRoot);
+    }
+    let mut current = fs::File::open("/").map_err(map_io)?;
+    for part in absolute.components() {
+        if part == Component::RootDir {
+            continue;
+        }
+        let Component::Normal(name) = part else {
+            return Err(WorkspaceError::OutsideRoot);
+        };
+        let name = CString::new(name.as_bytes()).map_err(|_| WorkspaceError::OutsideRoot)?;
+        let fd = open_directory_at(current.as_raw_fd(), &name).map_err(map_io)?;
+        // SAFETY: open_directory_at returned a fresh descriptor transferred exactly once.
+        current = unsafe { fs::File::from_raw_fd(fd) };
+        check(&current)?;
+    }
+    Ok(current)
+}
+
 impl WorkspaceRoot {
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    pub(super) fn open_scoped(absolute: &str) -> Result<Self, WorkspaceError> {
+        let canonical_root = PathBuf::from(absolute);
+        let directory = walk_absolute(&canonical_root)?;
+        Ok(Self {
+            canonical_root,
+            root_directory: Arc::new(directory),
+        })
+    }
+
     pub fn open(root: impl AsRef<Path>) -> Result<Self, WorkspaceError> {
         if fs::symlink_metadata(root.as_ref())
             .map_err(map_io)?

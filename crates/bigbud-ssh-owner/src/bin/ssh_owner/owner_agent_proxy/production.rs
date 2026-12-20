@@ -63,6 +63,12 @@ impl ServiceRecipe {
         })
     }
 
+    pub(crate) fn scoped(runtime: &crate::v1::AgentRuntime, registry: &str) -> io::Result<Self> {
+        Ok(Self {
+            recipe: installed::Recipe::scoped(runtime, registry)?,
+        })
+    }
+
     pub(crate) fn command(&self) -> &str {
         self.recipe.command()
     }

@@ -9,6 +9,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=../../protocol/remote-agent/resource_cleanup.proto");
     println!("cargo:rerun-if-changed=../../protocol/remote-agent/search.proto");
     println!("cargo:rerun-if-changed=../../protocol/remote-agent/workspace.proto");
+    println!("cargo:rerun-if-changed=../../protocol/remote-agent/workspace_scoped.proto");
+    println!("cargo:rerun-if-changed=../../protocol/remote-agent/workspace_copy.proto");
+    println!("cargo:rerun-if-changed=../../protocol/remote-agent/workspace_publication.proto");
     println!("cargo:rerun-if-changed=../../protocol/remote-agent/terminal_host.proto");
     println!("cargo:rerun-if-changed=../../protocol/remote-agent/transfer.proto");
     println!("cargo:rerun-if-changed=../../protocol/remote-agent/terminal_agent.proto");

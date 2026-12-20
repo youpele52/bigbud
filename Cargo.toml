@@ -4,8 +4,11 @@ members = [
   "crates/bigbud-computer-use",
   "crates/bigbud-delivery",
   "crates/bigbud-desktop-supervisor",
+  "crates/bigbud-linux-sandbox",
   "crates/bigbud-maintenance",
+  "crates/bigbud-mobile-client",
   "crates/bigbud-mobile-gateway",
+  "crates/bigbud-mobile-protocol",
   "crates/bigbud-protocol",
   "crates/bigbud-ssh-owner",
   "crates/bigbud-system",
@@ -13,6 +16,7 @@ members = [
   "crates/bigbud-terminal-hooks",
   "crates/bigbud-transfer",
   "crates/bigbud-voice",
+  "crates/bigbud-windows-sandbox",
   "crates/bigbud-workspace-watch",
 ]
 resolver = "2"
@@ -24,6 +28,7 @@ rust-version = "1.95"
 version = "0.1.0"
 
 [workspace.dependencies]
+bigbud-mobile-protocol = { path = "crates/bigbud-mobile-protocol" }
 anyhow = "1"
 prost = "0.14"
 prost-build = "0.14"

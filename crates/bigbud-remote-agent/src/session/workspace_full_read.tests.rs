@@ -126,6 +126,32 @@ fn a_change_between_parts_is_refused_with_file_changed() {
     let _ = fs::remove_dir_all(&root);
 }
 
+// Boundary evidence: v1 read-full is stream continuity, not an exact-file grant. Never
+// adapt it as one merely because a peer authenticated and negotiated workspace.read-full.
+#[cfg(unix)]
+#[test]
+fn scoped_owner_cannot_use_an_offset_zero_full_read_as_file_authority() {
+    let root = std::env::temp_dir().join(format!("bigbud-owner-boundary-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let target = root.join("big.txt");
+    fs::write(&target, b"original").unwrap();
+    let (mut session, _) = open_session(&root);
+    let workspace = crate::workspace::WorkspaceRoot::open(&root).unwrap();
+    let exact = crate::workspace::scoped::ExactRead::bind(&workspace, "big.txt", 1).unwrap();
+    assert_eq!(exact.read(1, 8).unwrap(), b"original");
+    assert_eq!(part(&mut session, "same-id", 0).bytes, b"original");
+
+    fs::rename(&target, root.join("saved")).unwrap();
+    let sibling = root.join("sibling");
+    fs::write(&sibling, b"replaced").unwrap();
+    fs::hard_link(&sibling, &target).unwrap();
+    let legacy = part(&mut session, "same-id", 0);
+    let scoped = exact.read(1, 8);
+    fs::remove_dir_all(&root).unwrap();
+    assert!(scoped.is_err());
+    assert_eq!(legacy.bytes, b"replaced");
+}
+
 #[test]
 fn a_client_that_stops_early_releases_its_lease() {
     let root = std::env::temp_dir().join(format!(

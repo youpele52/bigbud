@@ -2,6 +2,13 @@ use super::*;
 
 impl AgentSession {
     pub fn handle(&mut self, frame: v1::Frame) -> Result<v1::Frame, SessionError> {
+        if self.ready
+            && self.accepting_work
+            && let Some(payload) = frame.payload.as_ref()
+            && let Some(reply) = self.scoped_files.dispatch(payload, &self.agent_epoch)
+        {
+            return Ok(reply);
+        }
         match frame.payload {
             Some(v1::frame::Payload::ClientHello(hello)) => self.handle_client_hello(hello),
             Some(v1::frame::Payload::DiagnosticRequest(request)) if self.ready => {

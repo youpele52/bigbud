@@ -57,6 +57,7 @@ message HelloAccepted {
   ErrorCode reconciliation_error = 13;
   // E4c review finding 16: optional verbs this owner build serves, so a client never
   // advertises them against an older owner. "workspace.patch": Request 220 / Reply 120.
+  // "workspace.scopedLease": Request 143 field 3 only, dedicated scoped stdio.
   // Absent on owners that predate it.
   repeated string capabilities = 14;
 }

@@ -12,57 +12,44 @@ const MAX_STATE_BYTES: usize = 107 - "/supervisor.sock".len();
 // directory (e.g. /tmp) is safe only because each child is checked as well.
 // Execute the same opened inode that was hashed, not a second pathname lookup.
 // This is not a security boundary against the remote account itself or root.
-const SCRIPT: &str = r#"
-binary=$1 expected=$2 state=$3 limit=$4
-fd=/proc/self/fd/9
-
-trusted_dir() {
-    [[ ! -L $1 && -d $1 ]] || return 1
-    local meta owner mode
-    meta=$(/usr/bin/stat -c '%u:%a' -- "$1") || return 1
-    owner=${meta%:*} mode=${meta#*:}
-    [[ $owner == 0 || $owner == "$EUID" ]] || return 1
-    (( (8#$mode & 0022) == 0 || (owner == 0 && (8#$mode & 01000) != 0) ))
-}
-
-private_dir() {
-    local rest=${1#/} dir= meta
-    trusted_dir / || return 1
-    while [[ -n $rest ]]; do
-        dir+=/${rest%%/*}
-        trusted_dir "$dir" || return 1
-        if [[ $rest != */* ]]; then break; fi
-        rest=${rest#*/}
-    done
-    meta=$(/usr/bin/stat -c '%u:%a' -- "$1") || return 1
-    [[ $meta == "$EUID:700" || $meta == "$EUID:500" ]]
-}
-
-validate() {
-    local parent=${binary%/*} socket=$state/supervisor.sock before opened meta size digest
-    private_dir "${parent:-/}" && private_dir "$state" || return 1
+const SCRIPT: &str = concat!(
+    r#"verify_route() {
     [[ ! -L $socket && -S $socket ]] || return 1
     meta=$(/usr/bin/stat -c '%u:%a' -- "$socket") || return 1
     [[ $meta == "$EUID:700" ]] || return 1
-    [[ ! -L $binary && -f $binary ]] || return 1
-    meta=$(/usr/bin/stat -c '%u:%a:%h:%s' -- "$binary") || return 1
-    size=${meta##*:}
-    [[ $meta == "$EUID:500:1:$size" || $meta == "$EUID:700:1:$size" ]] || return 1
-    (( size > 0 && size <= limit )) || return 1
-    local fields='%d:%i:%f:%u:%h:%s:%y:%z'
-    before=$(/usr/bin/stat -c "$fields" -- "$binary") || return 1
-    exec 9<"$binary" || return 1
-    opened=$(/usr/bin/stat -Lc "$fields" -- "$fd") || return 1
-    [[ $before == "$opened" ]] || return 1
-    digest=$(/usr/bin/head -c "$((limit + 1))" -- "$fd" | /usr/bin/sha256sum) || return 1
-    [[ ${digest%% *} == "$expected" ]] || return 1
-    opened=$(/usr/bin/stat -Lc "$fields" -- "$fd") || return 1
-    [[ $before == "$opened" ]]
 }
+"#,
+    include_str!("installed/validate.sh"),
+    r#"BIGBUD_AGENT_STATE_DIR=$state exec "$fd" --proxy
+"#
+);
 
-validate 2>/dev/null || exit 126
-BIGBUD_AGENT_STATE_DIR=$state exec "$fd" --proxy
-"#;
+// Only the approved managed registry under the authenticated account's home.
+// This route does not use (or start) the supervisor or inherit its state directory.
+const SCOPED_SCRIPT: &str = concat!(
+    r#"verify_route() {
+    local home control registry meta digest
+    home=$(/usr/bin/readlink -f -- "$account_home") || return 1
+    control=$home/.bigbud/agent/control-v1
+    [[ ${state%/runtimes/*} == "$home/.bigbud/agent" ]] || return 1
+    private_dir "$control" || return 1
+    registry=$control/registry.json
+    [[ ! -L $registry && -f $registry ]] || return 1
+    exec 8<"$registry" || return 1
+    meta=$(/usr/bin/stat -Lc '%u:%a:%h:%s' -- /proc/self/fd/8) || return 1
+    [[ $meta == "$EUID:600:1:"* ]] || return 1
+    (( ${meta##*:} > 0 && ${meta##*:} <= 1048576 )) || return 1
+    digest=$(/usr/bin/head -c 1048577 <&8 | /usr/bin/sha256sum) || return 1
+    exec 8<&-
+    [[ ${digest%% *} == "$approved_registry" ]] || return 1
+    receipt_dir=$control
+}
+approved_registry=$5 account_home=$6
+"#,
+    include_str!("installed/validate.sh"),
+    r#"BIGBUD_SCOPED_PUBLICATION_DIR=$receipt_dir exec "$fd" --scoped-workspace
+"#
+);
 
 #[derive(Debug)]
 pub(super) struct Recipe(String);
@@ -81,6 +68,37 @@ impl Recipe {
             quote(sha256),
             quote(state),
             MAX_BINARY_BYTES,
+        )))
+    }
+
+    pub(super) fn scoped(runtime: &crate::v1::AgentRuntime, registry: &str) -> io::Result<Self> {
+        let binary = exact_path(Path::new(&runtime.binary_path), MAX_PATH_BYTES)?;
+        let state = exact_path(Path::new(&runtime.state_path), MAX_STATE_BYTES)?;
+        let root = state
+            .strip_suffix(&format!("/runtimes/{}", runtime.generation))
+            .ok_or_else(invalid_binding)?;
+        if runtime.origin != crate::v1::AgentRuntimeOrigin::Managed as i32
+            || !valid_sha256(registry)
+            || !valid_sha256(&runtime.sha256)
+            || !root.ends_with("/.bigbud/agent")
+            || binary
+                != format!(
+                    "{root}/bin/{}/{}/bigbud-remote-agent",
+                    runtime.version, runtime.sha256
+                )
+            || runtime.socket_path != format!("{state}/supervisor.sock")
+            || runtime.log_path != format!("{state}/supervisor.log")
+        {
+            return Err(invalid_binding());
+        }
+        Ok(Self(format!(
+            r#"exec /usr/bin/env -i LC_ALL=C /bin/bash -o pipefail -c {} bigbud-scoped-workspace {} {} {} {} {} "${{HOME:?}}""#,
+            quote(SCOPED_SCRIPT),
+            quote(binary),
+            quote(&runtime.sha256),
+            quote(state),
+            MAX_BINARY_BYTES,
+            quote(registry),
         )))
     }
 

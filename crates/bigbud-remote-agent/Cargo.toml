@@ -65,6 +65,9 @@ windows-sys = { version = "0.61.2", features = [
   "Win32_System_WindowsProgramming",
   "Win32_System_Threading",
   "Win32_Security_Authorization",
+  # Scoped owner on Windows (phase W1): lease labels and the machine identity.
+  "Win32_Security_Cryptography",
+  "Win32_System_Registry",
 ] }
 # Windows Search (`SystemIndex` over the `Search.CollatorDSO` OLE DB provider) backs the local
 # "this computer" search (see the system-wide search plan). `windows` 0.62.2 is already locked

@@ -57,6 +57,51 @@ fn recipe_shell_parses_only_fixed_command_and_bound_operands() {
 }
 
 #[test]
+fn scoped_recipe_binds_only_the_managed_binary_and_exact_registry() {
+    use crate::v1::{AgentRuntime, AgentRuntimeOrigin};
+    let root = "/home/test/.bigbud/agent";
+    let state = format!("{root}/runtimes/g-2");
+    let hash = "ab".repeat(32);
+    let registry = "cc".repeat(32);
+    let mut runtime = AgentRuntime {
+        origin: AgentRuntimeOrigin::Managed.into(),
+        generation: "g-2".into(),
+        version: "1.2.3".into(),
+        sha256: hash.clone(),
+        binary_path: format!("{root}/bin/1.2.3/{hash}/bigbud-remote-agent"),
+        socket_path: format!("{state}/supervisor.sock"),
+        log_path: format!("{state}/supervisor.log"),
+        state_path: state,
+        ..Default::default()
+    };
+    let recipe = Recipe::scoped(&runtime, &registry).expect("managed");
+    assert!(recipe.command().contains(&registry));
+    assert!(SCOPED_SCRIPT.contains("/proc/self/fd/9"));
+    assert!(SCOPED_SCRIPT.contains("$approved_registry"));
+    assert!(SCOPED_SCRIPT.contains("${digest%% *} == \"$expected\""));
+    assert_eq!(
+        SCOPED_SCRIPT.lines().last(),
+        Some("BIGBUD_SCOPED_PUBLICATION_DIR=$receipt_dir exec \"$fd\" --scoped-workspace")
+    );
+    assert!(!SCOPED_SCRIPT.contains("--proxy"));
+    assert!(!SCRIPT.contains("--scoped-workspace"));
+    assert!(
+        Command::new("/bin/bash")
+            .env_clear()
+            .args(["-n", "-c", SCOPED_SCRIPT])
+            .status()
+            .expect("check Bash syntax")
+            .success()
+    );
+    assert!(Recipe::scoped(&runtime, "invalid").is_err());
+    runtime.origin = AgentRuntimeOrigin::LegacyExternal.into();
+    assert!(Recipe::scoped(&runtime, &registry).is_err());
+    runtime.origin = AgentRuntimeOrigin::Managed.into();
+    runtime.binary_path = "/tmp/unapproved".into();
+    assert!(Recipe::scoped(&runtime, &registry).is_err());
+}
+
+#[test]
 fn rejects_nonexact_paths_and_invalid_digests() {
     let binary = Path::new("/guest/install/agent");
     let state = Path::new("/guest/state");

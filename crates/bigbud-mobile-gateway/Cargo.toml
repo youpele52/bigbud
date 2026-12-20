@@ -19,6 +19,7 @@ path = "src/main.rs"
 # only. Used only by this crate, so versions live here rather than in
 # [workspace.dependencies].
 [dependencies]
+bigbud-mobile-protocol.workspace = true
 bytes = "1.11"
 futures-util = { version = "0.3.31", default-features = false, features = ["sink", "std"] }
 http-body-util = "0.1.3"

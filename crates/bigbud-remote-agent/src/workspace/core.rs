@@ -50,6 +50,18 @@ mod path;
 #[cfg(unix)]
 #[path = "path.transfer.rs"]
 mod path_transfer;
+#[cfg(unix)]
+#[path = "scoped.rs"]
+pub mod scoped;
+#[cfg(windows)]
+#[path = "scoped.windows.rs"]
+pub mod scoped;
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+#[path = "scoped.receipt.proof.rs"]
+pub(crate) mod scoped_receipt_proof;
+#[cfg(any(windows, test))]
+#[path = "scoped.windows.names.rs"]
+pub(crate) mod scoped_windows_names;
 #[path = "search.rs"]
 mod search;
 #[path = "transfer_visibility.rs"]

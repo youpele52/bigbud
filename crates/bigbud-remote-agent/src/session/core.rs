@@ -104,6 +104,8 @@ mod workspace_handlers;
 mod workspace_patch;
 #[path = "workspace_receipt.rs"]
 mod workspace_receipt;
+#[path = "workspace_scoped.rs"]
+pub(crate) mod workspace_scoped;
 #[path = "workspace_watch_handlers.rs"]
 mod workspace_watch_handlers;
 
@@ -169,10 +171,7 @@ use protocol_helpers::{
 };
 pub use search::PreparedSearch;
 
-/// How long a terminal process result (state, exit code, output watermark)
-/// and an accepted-operation identity are kept. Long enough to survive a
-/// laptop sleep; retained output stays bounded by the per-operation and
-/// journal byte caps, and running work never expires.
+/// Keep completed results and identities across sleep, subject to byte caps; running work never expires.
 const PROCESS_RESULT_RETENTION: Duration = Duration::from_secs(24 * 60 * 60);
 const ACCEPTED_OPERATION_RETENTION: Duration = PROCESS_RESULT_RETENTION;
 const MAX_ACCEPTED_OPERATIONS: usize = 256;
@@ -226,6 +225,7 @@ pub enum SessionError {
 
 pub struct AgentSession {
     ready: bool,
+    scoped_files: workspace_scoped::ScopedFiles,
     accepting_work: bool,
     accepted_operations: HashMap<String, AcceptedOperation>,
     process_operations: OperationRegistry,
@@ -300,6 +300,7 @@ impl AgentSession {
     ) -> Self {
         Self {
             ready: false,
+            scoped_files: Default::default(),
             accepting_work: true,
             accepted_operations: HashMap::new(),
             process_operations: OperationRegistry::new(

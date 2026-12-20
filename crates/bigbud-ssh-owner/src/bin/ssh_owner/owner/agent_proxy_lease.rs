@@ -73,13 +73,22 @@ impl Owner {
         let token = <&Token>::try_from(open.lease.as_slice())
             .copied()
             .map_err(|_| ErrorCode::InvalidOperands)?;
-        let runtime = open.runtime.as_ref().ok_or(ErrorCode::InvalidOperands)?;
-        owner_agent_control::runtime_operands(runtime)?;
-        let recipe = ServiceRecipe::new(
-            Path::new(&runtime.binary_path),
-            &runtime.sha256,
-            Path::new(&runtime.state_path),
-        )
+        let recipe = match (&open.runtime, &open.scoped_workspace) {
+            (Some(runtime), None) => {
+                owner_agent_control::runtime_operands(runtime)?;
+                ServiceRecipe::new(
+                    Path::new(&runtime.binary_path),
+                    &runtime.sha256,
+                    Path::new(&runtime.state_path),
+                )
+            }
+            (None, Some(scope)) => {
+                let runtime = scope.runtime.as_ref().ok_or(ErrorCode::InvalidOperands)?;
+                owner_agent_control::runtime_operands(runtime)?;
+                ServiceRecipe::scoped(runtime, &scope.registry_sha256)
+            }
+            _ => return Err(ErrorCode::InvalidOperands),
+        }
         .map_err(|_| ErrorCode::InvalidOperands)?;
         let proxies = &mut self.lanes.agent_control.proxies;
         // Settled, confirmed sessions free their slot; an unconfirmed one keeps it.

@@ -26,6 +26,12 @@ pub mod workspace;
 
 mod session;
 
+#[cfg(any(
+    target_os = "linux",
+    all(target_os = "macos", target_arch = "aarch64"),
+    windows
+))]
+pub use session::run_scoped_workspace_stdio;
 pub use session::{
     AgentSession, PreparedOsIndexSearch, PreparedProcess, PreparedPtyControl, PreparedSearch,
     PreparedWorkspaceWatch, ProcessJob, SessionError, is_pty_control, protocol_error_frame,

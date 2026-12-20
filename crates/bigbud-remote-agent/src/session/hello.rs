@@ -19,6 +19,7 @@ impl AgentSession {
         let (process_id, process_start_time_ms) = process_identity::current();
         let mut capabilities = self.base_capabilities();
         capabilities.extend(self.lifecycle_capabilities());
+        self.scoped_files.negotiate(&hello, &mut capabilities);
         Ok(v1::Frame {
             payload: Some(v1::frame::Payload::AgentHello(v1::AgentHello {
                 protocol_major: PROTOCOL_MAJOR,

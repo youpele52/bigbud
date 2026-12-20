@@ -138,5 +138,15 @@ message AgentControlState {
 // state are reused.
 message AgentProxyLeaseOpen {
   bytes lease = 1;
+  // Exactly one mode. Field 2 remains the legacy --proxy recipe. Omit it for
+  // scoped opens so an older owner cannot silently downgrade the request.
   AgentRuntime runtime = 2;
+  AgentScopedWorkspace scoped_workspace = 3;
+}
+
+// Presence explicitly selects the dedicated --scoped-workspace stdio recipe.
+// Bind the approved read-only registry snapshot as well as the managed binary.
+message AgentScopedWorkspace {
+  AgentRuntime runtime = 1;
+  string registry_sha256 = 2;
 }
