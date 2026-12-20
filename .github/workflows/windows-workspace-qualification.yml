@@ -126,10 +126,13 @@ jobs:
           $script = @'
           $ErrorActionPreference = 'Stop'
           # Start-Process -Credential passes the caller's environment block, so TEMP and
-          # USERPROFILE still name the administrator's profile. Use this account's own folders.
-          $env:USERPROFILE = [Environment]::GetFolderPath('UserProfile')
-          $env:APPDATA = [Environment]::GetFolderPath('ApplicationData')
-          $env:LOCALAPPDATA = [Environment]::GetFolderPath('LocalApplicationData')
+          # USERPROFILE still name the administrator's profile, and known-folder lookups expand
+          # that inherited USERPROFILE. Take this account's profile from its SID's ProfileList entry.
+          $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+          $list = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$sid"
+          $env:USERPROFILE = [Environment]::ExpandEnvironmentVariables((Get-ItemProperty $list).ProfileImagePath)
+          $env:APPDATA = Join-Path $env:USERPROFILE 'AppData\Roaming'
+          $env:LOCALAPPDATA = Join-Path $env:USERPROFILE 'AppData\Local'
           $env:TEMP = Join-Path $env:LOCALAPPDATA 'Temp'
           $env:TMP = $env:TEMP
           New-Item -ItemType Directory -Force $env:TEMP | Out-Null
