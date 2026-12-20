@@ -340,6 +340,7 @@ export interface NativeApi {
       ) => Promise<ConnectionDiagnostics.ServerWsConnectionDiagnosticsSnapshot>;
     };
   orchestration: BranchCopy.ThreadBranchNativeApi & {
+    readonly workspaceAccess?: import("./rpc.workspaceAccess").WorkspaceAccessApi;
     getSidebarThreadCatalog: () => Promise<GetSidebarThreadCatalogResult>;
     getStartupProjectCatalog: (
       input: GetStartupProjectCatalogInput,

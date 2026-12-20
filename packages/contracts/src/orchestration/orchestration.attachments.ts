@@ -54,8 +54,18 @@ export const ChatFileAttachment = Schema.Struct({
 });
 export type ChatFileAttachment = typeof ChatFileAttachment.Type;
 
+/** Display and resolution hints only. Revalidate identity on the owning backend. */
+export const WorkspaceReference = Schema.Struct({
+  destinationId: TrimmedNonEmptyString.check(Schema.isMaxLength(512)),
+  hostId: TrimmedNonEmptyString.check(Schema.isMaxLength(512)),
+  hostLabel: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
+  kind: Schema.Literals(["project", "worktree", "path"]),
+});
+export type WorkspaceReference = typeof WorkspaceReference.Type;
+
 export const ChatPathReferenceAttachment = Schema.Struct({
   type: Schema.Literal("path"),
+  workspace: Schema.optional(WorkspaceReference),
   workspaceItem: Schema.optional(WorkspaceItemReference),
   id: ChatAttachmentId,
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
@@ -125,6 +135,7 @@ export type UploadChatFileAttachment = typeof UploadChatFileAttachment.Type;
 
 export const UploadChatPathReferenceAttachment = Schema.Struct({
   type: Schema.Literal("path"),
+  workspace: Schema.optional(WorkspaceReference),
   workspaceItem: Schema.optional(WorkspaceItemReference),
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
   mimeType: TrimmedNonEmptyString.check(Schema.isMaxLength(100)),

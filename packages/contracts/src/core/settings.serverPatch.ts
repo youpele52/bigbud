@@ -137,6 +137,7 @@ export const ServerSettingsPatch = Schema.Struct({
   enableThinkingStreaming: Schema.optionalKey(Schema.Boolean),
   promptSuggestions: Schema.optionalKey(Schema.Boolean),
   generatedPromptSuggestions: Schema.optionalKey(Schema.Boolean),
+  workspaceFallbackThreads: Schema.optionalKey(Schema.Boolean),
   defaultThreadEnvMode: Schema.optionalKey(ThreadEnvMode),
   defaultChatCwd: Schema.optionalKey(Schema.String),
   terminalShells: Schema.optionalKey(TerminalShellSettingsPatch),

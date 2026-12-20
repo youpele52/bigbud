@@ -286,6 +286,10 @@ export const ServerSettings = Schema.Struct({
   generatedPromptSuggestions: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.sync(() => true)),
   ),
+  /** Start a thread in another project when this thread cannot reach it directly. */
+  workspaceFallbackThreads: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => true)),
+  ),
   defaultThreadEnvMode: ThreadEnvMode.pipe(
     Schema.withDecodingDefault(Effect.sync(() => "local" as const satisfies ThreadEnvMode)),
   ),

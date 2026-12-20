@@ -41,6 +41,10 @@
       "types": "./src/machineIdentity.ts",
       "import": "./src/machineIdentity.ts"
     },
+    "./windowsSystemTool": {
+      "types": "./src/windowsSystemTool.ts",
+      "import": "./src/windowsSystemTool.ts"
+    },
     "./processStartToken": {
       "types": "./src/processStartToken.ts",
       "import": "./src/processStartToken.ts"
