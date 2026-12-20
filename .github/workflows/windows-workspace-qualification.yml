@@ -142,7 +142,14 @@ jobs:
           Set-Content "$env:PROBE_ROOT\probe.ps1" ($header + $script)
           $credential = New-Object System.Management.Automation.PSCredential('bigbudprobe', $secure)
           $process = Start-Process pwsh -Credential $credential -LoadUserProfile -Wait -PassThru `
-            -ArgumentList '-NoProfile', '-File', "$env:PROBE_ROOT\probe.ps1"
+            -ArgumentList '-NoProfile', '-File', "$env:PROBE_ROOT\probe.ps1" `
+            -RedirectStandardOutput "$env:PROBE_ROOT\child.out" -RedirectStandardError "$env:PROBE_ROOT\child.err"
+          # The account's own process is otherwise silent; show how it ended before judging it.
+          Write-Host ("probe account exit code: {0} (0x{0:X8})" -f $process.ExitCode)
+          foreach ($log in 'child.out', 'child.err') {
+            if (Test-Path "$env:PROBE_ROOT\$log") { Get-Content "$env:PROBE_ROOT\$log" }
+          }
+          if (-not (Test-Path "$env:PROBE_ROOT\qualified.json")) { throw 'the probe account wrote no verdict' }
           Get-Content "$env:PROBE_ROOT\qualified.json"
           if ($process.ExitCode -ne 0 -or (Get-Content "$env:PROBE_ROOT\code.txt") -ne '0') { throw 'probe did not qualify' }
           $verdict = Get-Content "$env:PROBE_ROOT\qualified.json" -Raw | ConvertFrom-Json

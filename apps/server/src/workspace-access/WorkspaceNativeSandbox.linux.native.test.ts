@@ -89,8 +89,18 @@ describe.runIf(binary)("Linux sandbox probe in a scratch container", () => {
   });
 
   it("qualifies when unprivileged namespaces are available", () => {
+    // Docker masks parts of /proc with locked overmounts, and the kernel then refuses the
+    // launcher's fresh /proc in its user namespace (`proc-unavailable`). An unrestricted host
+    // has no such masks, so this case lifts them along with seccomp and AppArmor.
     const verdict = decodeLinuxSandboxVerdict(
-      probe(["--security-opt", "seccomp=unconfined", "--security-opt", "apparmor=unconfined"]),
+      probe([
+        "--security-opt",
+        "seccomp=unconfined",
+        "--security-opt",
+        "apparmor=unconfined",
+        "--security-opt",
+        "systempaths=unconfined",
+      ]),
     );
     expect(verdict).toMatchObject({ kind: "probed", qualified: true, reason: null });
     // Qualification alone offers no route until a provider is named (see the route tests).
