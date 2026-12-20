@@ -1,6 +1,8 @@
 import { type NoteId, type ProjectId } from "@bigbud/contracts";
 import { FilePlusIcon } from "lucide-react";
+import { useState } from "react";
 
+import { CollapsedStrip, CollapseToggleButton } from "~/components/common/CollapsedStrip";
 import { resolveThreadRowClassName } from "~/components/sidebar/Sidebar.logic";
 import { Button } from "~/components/ui/button";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
@@ -43,53 +45,74 @@ interface NotesPanelListProps {
 }
 
 export function NotesPanelList(props: NotesPanelListProps) {
+  const [collapsed, setCollapsed] = useState(false);
+  const scopeLabel = props.resolvedScope === "project" ? "Project notes" : "Global notes";
+  // Collapsing only applies beside an open note; with no editor the list fills the panel.
+  const canCollapse = props.selectedNoteId !== null;
+
+  if (collapsed && canCollapse) {
+    return (
+      <CollapsedStrip
+        label={scopeLabel}
+        count={props.notes.length}
+        onExpand={() => setCollapsed(false)}
+        className="rounded-none border-y-0 border-r-0"
+      />
+    );
+  }
+
   return (
     <div
       className={[
         "flex shrink-0 flex-col",
-        props.selectedNoteId ? "w-56 border-l border-border" : "w-full",
+        props.selectedNoteId ? "w-1/4 min-w-48 border-l border-border" : "w-full",
       ].join(" ")}
     >
       <div className="flex items-center justify-between gap-3 border-b border-border p-2">
-        <ToggleGroup
-          aria-label="Switch notes scope"
-          variant="toolbar"
-          size="xs"
-          value={[props.resolvedScope]}
-          onValueChange={(value) => {
-            const next = value[0];
-            if (next === "project" || next === "global") {
-              props.setScope(next);
-            }
-          }}
-        >
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Toggle aria-label="Global notes" value="global">
-                  Global
-                </Toggle>
+        <div className="flex min-w-0 items-center gap-1">
+          {canCollapse ? (
+            <CollapseToggleButton label={scopeLabel} onToggle={() => setCollapsed(true)} />
+          ) : null}
+          <ToggleGroup
+            aria-label="Switch notes scope"
+            variant="toolbar"
+            size="xs"
+            value={[props.resolvedScope]}
+            onValueChange={(value) => {
+              const next = value[0];
+              if (next === "project" || next === "global") {
+                props.setScope(next);
               }
-            />
-            <TooltipPopup side="bottom" className="max-w-56 whitespace-normal leading-snug">
-              Browse notes from every project in one place, including global notes that are not tied
-              to a specific project.
-            </TooltipPopup>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Toggle aria-label="Project notes" disabled={!props.projectId} value="project">
-                  Project
-                </Toggle>
-              }
-            />
-            <TooltipPopup side="bottom" className="max-w-56 whitespace-normal leading-snug">
-              Focus on notes for the currently active project only. This keeps the list scoped to
-              the work you are in right now.
-            </TooltipPopup>
-          </Tooltip>
-        </ToggleGroup>
+            }}
+          >
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Toggle aria-label="Global notes" value="global">
+                    Global
+                  </Toggle>
+                }
+              />
+              <TooltipPopup side="bottom" className="max-w-56 whitespace-normal leading-snug">
+                Browse notes from every project in one place, including global notes that are not
+                tied to a specific project.
+              </TooltipPopup>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Toggle aria-label="Project notes" disabled={!props.projectId} value="project">
+                    Project
+                  </Toggle>
+                }
+              />
+              <TooltipPopup side="bottom" className="max-w-56 whitespace-normal leading-snug">
+                Focus on notes for the currently active project only. This keeps the list scoped to
+                the work you are in right now.
+              </TooltipPopup>
+            </Tooltip>
+          </ToggleGroup>
+        </div>
         <Tooltip>
           <TooltipTrigger
             render={

@@ -1,7 +1,8 @@
 import { type KanbanCardId, type KanbanCardSummary, type KanbanStatus } from "@bigbud/contracts";
-import { ChevronDownIcon, ChevronRightIcon, FilePlusIcon, StickyNoteIcon } from "lucide-react";
+import { FilePlusIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { CollapsedStrip, CollapseToggleButton } from "~/components/common/CollapsedStrip";
 import { cn } from "~/lib/utils";
 import {
   type KanbanBoardChange,
@@ -115,32 +116,14 @@ export function KanbanBoard({
 
           if (isCollapsed) {
             return (
-              <div
+              <CollapsedStrip
                 key={column.status}
-                className="flex w-11 shrink-0 flex-col overflow-hidden rounded-xl border border-border bg-card/60"
+                label={column.label}
+                count={columnCards.length}
+                onExpand={() => toggleColumnCollapsed(column.status)}
                 onDragOver={handleColumnDragOver}
                 onDrop={(event) => handleColumnDrop(event, column.status, null)}
-              >
-                <div className="flex min-h-0 flex-1 flex-col items-center py-2">
-                  <button
-                    type="button"
-                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                    aria-label={`Expand ${column.label}`}
-                    onClick={() => toggleColumnCollapsed(column.status)}
-                  >
-                    <ChevronRightIcon className="size-3.5" />
-                  </button>
-                  <div className="mt-3 flex min-h-0 flex-1 flex-col items-center gap-4">
-                    <span className="rounded-full bg-foreground/8 px-2 py-2 text-[11px] font-semibold uppercase tracking-wide text-foreground [writing-mode:vertical-rl]">
-                      {column.label}
-                    </span>
-                    <div className="flex flex-col items-center gap-1 text-muted-foreground [writing-mode:vertical-rl]">
-                      <StickyNoteIcon className="size-3.5 shrink-0 rotate-90" />
-                      <span className="text-xs tabular-nums">{columnCards.length}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              />
             );
           }
 
@@ -152,14 +135,10 @@ export function KanbanBoard({
             >
               <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                    aria-label={`Collapse ${column.label}`}
-                    onClick={() => toggleColumnCollapsed(column.status)}
-                  >
-                    <ChevronDownIcon className="size-3.5" />
-                  </button>
+                  <CollapseToggleButton
+                    label={column.label}
+                    onToggle={() => toggleColumnCollapsed(column.status)}
+                  />
                   <span className="rounded-full bg-foreground/8 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-foreground">
                     {column.label}
                   </span>
