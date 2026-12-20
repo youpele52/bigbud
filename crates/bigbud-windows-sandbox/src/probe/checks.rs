@@ -42,12 +42,17 @@ use crate::spec::{MODEL_PIPE_IN_ENV, MODEL_PIPE_OUT_ENV, ProbeTargets};
 const ACCESS_DENIED: i32 = 5;
 const NOT_ENOUGH_QUOTA: i32 = 1816;
 const WSAEACCES: i32 = 10013;
+const WSAETIMEDOUT: i32 = 10060;
 const PUBLIC_TARGET: &str = "1.1.1.1:443";
 const PROBE_MESSAGE: &[u8] = b"bigbud-probe\n";
 const TIMEOUT: Duration = Duration::from_secs(2);
 
 fn code(error: &io::Error) -> i32 {
-    error.raw_os_error().unwrap_or(-1)
+    // `connect_timeout` reports its own deadline without an OS code; name it as Winsock would.
+    error.raw_os_error().unwrap_or(match error.kind() {
+        io::ErrorKind::TimedOut => WSAETIMEDOUT,
+        _ => -1,
+    })
 }
 
 /// `expected` is the denial code that proves the layer; `None` means the check
@@ -110,7 +115,13 @@ fn spawn_shell() -> io::Result<()> {
 }
 
 fn connect(address: &SocketAddr) -> io::Result<()> {
-    TcpStream::connect_timeout(address, TIMEOUT).map(|_| ())
+    let result = TcpStream::connect_timeout(address, TIMEOUT).map(|_| ());
+    // The verdict line carries only the deciding code; stderr names each target for the operator.
+    match &result {
+        Ok(()) => eprintln!("bigbud-probe connect {address}: connected"),
+        Err(error) => eprintln!("bigbud-probe connect {address}: {} ({error})", code(error)),
+    }
+    result
 }
 
 fn connect_targets(loopback_port: u16) -> Vec<SocketAddr> {
