@@ -21,6 +21,13 @@ import {
 import { qualifyClaudeSandbox } from "./Adapter.destination.sandbox.ts";
 import { darwinPinnedArch } from "../../../workspace-access/WorkspaceNativeSandbox.darwin.ts";
 
+// A macOS qualification run gives the runner's pinned, not-yet-qualified arch the qualified rules.
+vi.mock("../../../workspace-access/WorkspaceNativeSandbox.darwin.ts", async (original) =>
+  (
+    await import("../../../workspace-access/WorkspaceNativeSandbox.darwin.fixture.ts")
+  ).qualifyingDarwinSandbox(await original()),
+);
+
 const binary = process.env.BIGBUD_TEST_ISOLATED_CLAUDE_BINARY;
 const threadId = ThreadId.make("fixture");
 const model = "claude-sonnet-4-6";

@@ -41,6 +41,13 @@ import {
 import { isolatedWorkerRuntime } from "../../../workspace-access/WorkspaceWorker.runtime.ts";
 import { darwinPinnedArch } from "../../../workspace-access/WorkspaceNativeSandbox.darwin.ts";
 
+// A macOS qualification run gives the runner's pinned, not-yet-qualified arch the qualified rules.
+vi.mock("../../../workspace-access/WorkspaceNativeSandbox.darwin.ts", async (original) =>
+  (
+    await import("../../../workspace-access/WorkspaceNativeSandbox.darwin.fixture.ts")
+  ).qualifyingDarwinSandbox(await original()),
+);
+
 const threadId = ThreadId.make("isolated-fixture");
 const sessionEpoch = 5;
 const issue = () =>
