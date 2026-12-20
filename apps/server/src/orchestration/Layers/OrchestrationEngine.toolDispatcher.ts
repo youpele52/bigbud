@@ -81,6 +81,12 @@ export const installOrchestrationEngineToolDispatchers = Effect.fn(
     grants: Option.getOrUndefined(grants),
     eventStore,
   };
+  // Provider SDKs execute these callbacks in fresh fibers without the engine's services.
+  if (Option.isNone(input.notes) || Option.isNone(input.kanban)) {
+    yield* Effect.logWarning(
+      "Note or kanban store unavailable to the orchestration engine; workspace tools disabled.",
+    );
+  }
   setThreadOrchestrationToolDispatcher({
     renderHtml: (request) => publishHtmlRender({ engine: input.engine, ...request }),
     getSystemResources,

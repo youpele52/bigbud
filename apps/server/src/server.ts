@@ -41,6 +41,7 @@ import {
 import { readProductionOwnerProfileFacts } from "./ssh/sshOwnerProductionProfileFacts.ts";
 import { ServerLifecycleEventsLive } from "./startup/serverLifecycleEvents";
 import { withEngineTerminal } from "./server.engineTerminal.ts";
+import { withEngineWorkspaceStores } from "./server.engineWorkspaceStores.ts";
 import { ThreadToolsActivationLive } from "./provider/Layers/OpencodeV2/ThreadToolsActivation.ts";
 import { OrchestrationEngineLive } from "./orchestration/Layers/OrchestrationEngine";
 import { WorkspaceModeGateLive } from "./remote-backend/workspaceMode.gate.ts";
@@ -131,9 +132,8 @@ const TerminalLayerLive = TerminalManagerLive.pipe(
   ),
 );
 
-const OrchestrationEngineLayerLive = withEngineTerminal(
-  OrchestrationEngineLive,
-  TerminalLayerLive,
+const OrchestrationEngineLayerLive = withEngineWorkspaceStores(
+  withEngineTerminal(OrchestrationEngineLive, TerminalLayerLive),
 ).pipe(
   Layer.provide(OrchestrationInfrastructureLayerLive),
   Layer.provide(ProfileComputerUseLive),
