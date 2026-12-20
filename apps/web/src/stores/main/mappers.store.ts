@@ -116,6 +116,7 @@ export function mapMessage(
         sizeBytes: attachment.sizeBytes,
         path: attachment.path,
         entryKind: attachment.entryKind,
+        ...(attachment.workspaceItem ? { workspaceItem: attachment.workspaceItem } : {}),
       };
     }
     if (attachment.type === "file") {
@@ -126,6 +127,7 @@ export function mapMessage(
         mimeType: attachment.mimeType,
         sizeBytes: attachment.sizeBytes,
         ...(attachment.sourcePath !== undefined ? { sourcePath: attachment.sourcePath } : {}),
+        ...(attachment.workspaceItem ? { workspaceItem: attachment.workspaceItem } : {}),
       };
     }
     return {

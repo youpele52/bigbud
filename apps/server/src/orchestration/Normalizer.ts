@@ -11,7 +11,11 @@ import {
 
 import { normalizeSshWorkspaceRoot } from "@bigbud/shared/remoteWorkspaceRoot";
 import { resolveAttachmentPath } from "../attachments/attachmentStore";
-import { createNormalizedAttachmentId } from "./Normalizer.attachmentIdentity.ts";
+import {
+  createNormalizedAttachmentId,
+  toNormalizedPathAttachment,
+  withHydratedWorkspaceItem,
+} from "./Normalizer.attachmentIdentity.ts";
 import { persistSubmissionAttachment } from "./Normalizer.attachmentStorage.ts";
 import { persistManagedAttachment } from "../attachments/managedAttachmentOwnership.ts";
 import { ServerConfig } from "../startup/config";
@@ -313,7 +317,7 @@ export const normalizeDispatchCommand = (command: ClientOrchestrationCommand) =>
                     bytes,
                     attachment.path,
                   );
-                  return persistedAttachment;
+                  return withHydratedWorkspaceItem(persistedAttachment, attachment);
                 }
               }
             }
@@ -325,15 +329,7 @@ export const normalizeDispatchCommand = (command: ClientOrchestrationCommand) =>
               });
             }
 
-            return {
-              type: "path" as const,
-              id: attachmentId,
-              name: attachment.name,
-              mimeType: attachment.mimeType,
-              sizeBytes: attachment.sizeBytes,
-              path: attachment.path,
-              entryKind: attachment.entryKind,
-            };
+            return toNormalizedPathAttachment(attachment, attachmentId);
           }
 
           if (attachment.type === "thread") {

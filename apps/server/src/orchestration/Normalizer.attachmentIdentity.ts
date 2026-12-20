@@ -51,3 +51,30 @@ export function createNormalizedAttachmentId(
   const id = hash.subarray(0, 16).toString("hex");
   return `${segment}-${id.slice(0, 8)}-${id.slice(8, 12)}-${id.slice(12, 16)}-${id.slice(16, 20)}-${id.slice(20)}`;
 }
+
+/** Hydrated notes and cards keep their workspace identity beside the source path. */
+export function withHydratedWorkspaceItem<T extends { readonly type: "image" | "file" }>(
+  persisted: T,
+  source: Extract<UploadChatAttachment, { type: "path" }>,
+): T {
+  return persisted.type === "file" && source.workspaceItem
+    ? { ...persisted, workspaceItem: source.workspaceItem }
+    : persisted;
+}
+
+/** Unhydrated path references keep their note/card identity. */
+export function toNormalizedPathAttachment(
+  attachment: Extract<UploadChatAttachment, { type: "path" }>,
+  id: string,
+) {
+  return {
+    type: "path" as const,
+    id,
+    name: attachment.name,
+    mimeType: attachment.mimeType,
+    sizeBytes: attachment.sizeBytes,
+    path: attachment.path,
+    ...(attachment.workspaceItem ? { workspaceItem: attachment.workspaceItem } : {}),
+    entryKind: attachment.entryKind,
+  };
+}

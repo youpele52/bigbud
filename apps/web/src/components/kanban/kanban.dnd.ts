@@ -1,4 +1,4 @@
-import { type KanbanCardId } from "@bigbud/contracts";
+import { type KanbanCardId, type ProjectId } from "@bigbud/contracts";
 
 import {
   BIGBUD_FILES_PANEL_DRAG_MIME,
@@ -16,6 +16,7 @@ interface KanbanCardDragPayload {
   readonly cardId: KanbanCardId;
   readonly title: string;
   readonly absolutePath: string;
+  readonly projectId: ProjectId | null;
 }
 
 export function createKanbanCardDragImage(source: HTMLElement, title: string): HTMLElement {
@@ -55,6 +56,7 @@ export function prepareKanbanCardDragStart(
       name: `${card.title}.md`,
       path: card.absolutePath,
       entryKind: "file",
+      workspaceItem: { kind: "kanban-card", id: card.cardId, projectId: card.projectId },
     }),
   );
   event.dataTransfer.setData("text/plain", card.title);

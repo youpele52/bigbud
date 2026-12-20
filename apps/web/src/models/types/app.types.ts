@@ -1,3 +1,4 @@
+import type { WorkspaceItemReference } from "@bigbud/contracts/orchestration/orchestration.attachments.ts";
 import type { TerminalFinishedItem } from "@bigbud/contracts/workspace/terminal.activity.ts";
 import type { TerminalSplitLayout } from "../../lib/terminalSplitLayout";
 import type {
@@ -76,6 +77,8 @@ export interface ChatFileAttachment {
   sizeBytes: number;
   /** Original file path (desktop) or server-side copy path (web/base64). */
   sourcePath?: string;
+  /** Note or kanban card identity preserved when the server inlines a readable item. */
+  workspaceItem?: WorkspaceItemReference;
 }
 
 export interface ChatPathAttachment {
@@ -85,6 +88,7 @@ export interface ChatPathAttachment {
   mimeType: string;
   sizeBytes: 0;
   path: string;
+  workspaceItem?: WorkspaceItemReference;
   entryKind: "file" | "directory";
 }
 

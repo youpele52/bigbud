@@ -1,4 +1,12 @@
 import type { OrchestrationMessage } from "@bigbud/contracts";
+import type { WorkspaceItemReference } from "@bigbud/contracts/orchestration/orchestration.attachments.ts";
+
+/** e.g. `note, id note-1, global` or `kanban card, id card-1, project project-1`. */
+function describeWorkspaceItem(item: WorkspaceItemReference): string {
+  const kind = item.kind === "note" ? "note" : "kanban card";
+  const scope = item.projectId === null ? "global" : `project ${item.projectId}`;
+  return `${kind}, id ${item.id}, ${scope}`;
+}
 
 /**
  * Appends an `<attached_files>` XML block to provider input so the agent can
@@ -16,9 +24,15 @@ export function appendFileAttachmentsToProviderInput(
 
   const lines = fileAttachments.map((attachment) => {
     if (attachment.type === "path") {
+      // workspaceItem is an untrusted client hint used only for labelling; access is
+      // enforced by the workspace tools, which are scoped to thread.projectId.
+      if (attachment.workspaceItem)
+        return `- ${attachment.name} (${describeWorkspaceItem(attachment.workspaceItem)}) -> ${attachment.path}`;
       const kindLabel = attachment.entryKind === "directory" ? "directory" : "file";
       return `- ${attachment.name} (${kindLabel}, path reference) -> ${attachment.path}`;
     }
+    if (attachment.workspaceItem && attachment.sourcePath)
+      return `- ${attachment.name} (${describeWorkspaceItem(attachment.workspaceItem)}, attached) -> ${attachment.sourcePath}`;
     const head = `- ${attachment.name} (${attachment.mimeType}, ${attachment.sizeBytes} bytes)`;
     return head;
   });

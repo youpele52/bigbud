@@ -128,6 +128,7 @@ export function NotesPanelList(props: NotesPanelListProps) {
                     name: `${note.title}.md`,
                     path: note.absolutePath,
                     entryKind: "file",
+                    workspaceItem: { kind: "note", id: note.noteId, projectId: note.projectId },
                   }),
                 );
                 event.dataTransfer.setData("text/plain", note.title);

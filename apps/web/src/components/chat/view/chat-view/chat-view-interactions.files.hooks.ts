@@ -2,6 +2,7 @@ import { useCallback, useRef } from "react";
 import { providerAttachmentPolicy } from "@bigbud/shared/providerAttachments";
 import type { ProviderKind } from "@bigbud/contracts";
 import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@bigbud/contracts";
+import type { WorkspaceItemReference } from "@bigbud/contracts/orchestration/orchestration.attachments.ts";
 import { randomUUID } from "~/lib/utils";
 
 import { isElectron } from "~/config/env/env.config";
@@ -27,6 +28,37 @@ interface UseChatViewInteractionFilesInput {
   base: ChatViewBaseState;
   runtime: ChatViewRuntimeState;
   provider: ProviderKind;
+}
+
+export function attachPathReference(
+  base: Pick<ChatViewBaseState, "composerFilesRef" | "composerImages" | "addComposerFile">,
+  payload: {
+    readonly name: string;
+    readonly path: string;
+    readonly entryKind: "file" | "directory";
+    readonly workspaceItem?: WorkspaceItemReference;
+  },
+) {
+  const nextCount = base.composerFilesRef.current.length + base.composerImages.length;
+  if (nextCount >= PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
+    toastManager.add({
+      type: "error",
+      title: `You can attach up to ${PROVIDER_SEND_TURN_MAX_ATTACHMENTS} files per message.`,
+    });
+  } else {
+    base.addComposerFile({
+      type: "file",
+      id: randomUUID(),
+      name: payload.name,
+      mimeType: payload.entryKind === "directory" ? "inode/directory" : "text/plain",
+      sizeBytes: 0,
+      entryKind: payload.entryKind,
+      attachmentMode: "path-reference",
+      filePath: payload.path,
+      file: null,
+      ...(payload.workspaceItem ? { workspaceItem: payload.workspaceItem } : {}),
+    });
+  }
 }
 
 export function useChatViewInteractionFiles({
@@ -200,29 +232,9 @@ export function useChatViewInteractionFiles({
           });
           return;
         }
-        {
-          const nextCount = base.composerFilesRef.current.length + base.composerImages.length;
-          if (nextCount >= PROVIDER_SEND_TURN_MAX_ATTACHMENTS) {
-            toastManager.add({
-              type: "error",
-              title: `You can attach up to ${PROVIDER_SEND_TURN_MAX_ATTACHMENTS} files per message.`,
-            });
-          } else {
-            base.addComposerFile({
-              type: "file",
-              id: randomUUID(),
-              name: payload.name,
-              mimeType: payload.entryKind === "directory" ? "inode/directory" : "text/plain",
-              sizeBytes: 0,
-              entryKind: payload.entryKind,
-              attachmentMode: "path-reference",
-              filePath: payload.path,
-              file: null,
-            });
-          }
-          runtime.focusComposer();
-          return;
-        }
+        attachPathReference(base, payload);
+        runtime.focusComposer();
+        return;
       }
 
       const allFiles = Array.from(event.dataTransfer.files);

@@ -24,6 +24,17 @@ export const ChatImageAttachment = Schema.Struct({
 });
 export type ChatImageAttachment = typeof ChatImageAttachment.Type;
 
+/**
+ * Identity of a bigbud note or kanban card behind a path reference, so the agent can use the
+ * workspace tools (`get_note`, `get_kanban_card`) or the filesystem. `projectId: null` is global.
+ */
+export const WorkspaceItemReference = Schema.Struct({
+  kind: Schema.Literals(["note", "kanban-card"]),
+  id: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
+  projectId: Schema.NullOr(TrimmedNonEmptyString.check(Schema.isMaxLength(255))),
+});
+export type WorkspaceItemReference = typeof WorkspaceItemReference.Type;
+
 /** Server-internal representation of a non-image file attachment (ID-only, no bytes). */
 export const ChatFileAttachment = Schema.Struct({
   type: Schema.Literal("file"),
@@ -38,11 +49,14 @@ export const ChatFileAttachment = Schema.Struct({
   entryKind: Schema.optional(Schema.Literals(["file", "directory"])).pipe(
     Schema.withDecodingDefault(Effect.sync(() => "file" as const)),
   ),
+  /** Set when a note or kanban card path reference was hydrated into this file. */
+  workspaceItem: Schema.optional(WorkspaceItemReference),
 });
 export type ChatFileAttachment = typeof ChatFileAttachment.Type;
 
 export const ChatPathReferenceAttachment = Schema.Struct({
   type: Schema.Literal("path"),
+  workspaceItem: Schema.optional(WorkspaceItemReference),
   id: ChatAttachmentId,
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
   mimeType: TrimmedNonEmptyString.check(Schema.isMaxLength(100)),
@@ -111,6 +125,7 @@ export type UploadChatFileAttachment = typeof UploadChatFileAttachment.Type;
 
 export const UploadChatPathReferenceAttachment = Schema.Struct({
   type: Schema.Literal("path"),
+  workspaceItem: Schema.optional(WorkspaceItemReference),
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
   mimeType: TrimmedNonEmptyString.check(Schema.isMaxLength(100)),
   sizeBytes: Schema.Literal(0),

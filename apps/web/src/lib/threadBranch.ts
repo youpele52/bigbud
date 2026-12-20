@@ -4,6 +4,7 @@
  * Handles message filtering, capping, and preparation for branch operations.
  */
 import { type MessageId, type ThreadId } from "@bigbud/contracts";
+import type { WorkspaceItemReference } from "@bigbud/contracts/orchestration/orchestration.attachments.ts";
 import type { MessageOriginSegment } from "@bigbud/contracts/orchestration/orchestration.messageOrigin.ts";
 import { isHandoffSeedMessage } from "./handoff";
 import { newMessageId } from "./utils";
@@ -37,6 +38,7 @@ export interface SeedMessageInput {
         readonly mimeType: string;
         readonly sizeBytes: number;
         readonly sourcePath?: string;
+        readonly workspaceItem?: WorkspaceItemReference;
       }
     | {
         readonly type: "path";
@@ -45,6 +47,7 @@ export interface SeedMessageInput {
         readonly mimeType: string;
         readonly sizeBytes: 0;
         readonly path: string;
+        readonly workspaceItem?: WorkspaceItemReference;
         readonly entryKind: "file" | "directory";
       }
     | {
@@ -81,6 +84,7 @@ export interface SeedMessageOutput {
         readonly mimeType: string;
         readonly sizeBytes: number;
         readonly sourcePath?: string;
+        readonly workspaceItem?: WorkspaceItemReference;
       }
     | {
         readonly type: "path";
@@ -89,6 +93,7 @@ export interface SeedMessageOutput {
         readonly mimeType: string;
         readonly sizeBytes: 0;
         readonly path: string;
+        readonly workspaceItem?: WorkspaceItemReference;
         readonly entryKind: "file" | "directory";
       }
     | {
@@ -204,6 +209,7 @@ export function prepareSeedMessages(
                   sizeBytes: attachment.sizeBytes,
                   path: attachment.path,
                   entryKind: attachment.entryKind,
+                  ...(attachment.workspaceItem ? { workspaceItem: attachment.workspaceItem } : {}),
                 };
               }
               return {
@@ -213,6 +219,7 @@ export function prepareSeedMessages(
                 mimeType: attachment.mimeType,
                 sizeBytes: attachment.sizeBytes,
                 ...(attachment.sourcePath ? { sourcePath: attachment.sourcePath } : {}),
+                ...(attachment.workspaceItem ? { workspaceItem: attachment.workspaceItem } : {}),
               };
             }),
           }

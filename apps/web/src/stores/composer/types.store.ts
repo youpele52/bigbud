@@ -12,6 +12,7 @@ import {
   ThreadId,
 } from "@bigbud/contracts";
 import { CodexReasoningEffort } from "@bigbud/contracts/core/model";
+import type { WorkspaceItemReference } from "@bigbud/contracts/orchestration/orchestration.attachments.ts";
 import * as Schema from "effect/Schema";
 import { WorktreeBinding } from "@bigbud/contracts/workspace/worktreeBinding.ts";
 import {
@@ -55,6 +56,7 @@ export interface ComposerImageAttachment extends Omit<ChatImageAttachment, "prev
 
 /** In-memory representation of a non-image file attachment. */
 export interface ComposerFileAttachment extends ChatFileAttachment {
+  workspaceItem?: WorkspaceItemReference;
   entryKind?: "file" | "directory";
   attachmentMode?: "upload" | "path-reference" | "thread-reference";
   /** Absolute filesystem path — available on desktop (Electron). On web, this is empty string. */

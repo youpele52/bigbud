@@ -1,4 +1,7 @@
 import { FILES_PANEL_DRAG_MIME } from "@bigbud/contracts/constants/filesPanelDrag.constant.ts";
+import { WorkspaceItemReference } from "@bigbud/contracts/orchestration/orchestration.attachments.ts";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { isAbsolutePath } from "@bigbud/shared/path";
 
 export const BIGBUD_FILES_PANEL_DRAG_MIME = FILES_PANEL_DRAG_MIME;
@@ -10,6 +13,15 @@ export interface FilesPanelDragEntry {
   /** Remote identity is additive; absent values keep legacy same-host drags unchanged. */
   executionTargetId?: string;
   workspaceRoot?: string;
+  /** Note or kanban card identity; absent for ordinary Files-panel entries. */
+  workspaceItem?: WorkspaceItemReference;
+}
+
+const decodeWorkspaceItem = Schema.decodeUnknownOption(WorkspaceItemReference);
+
+/** Decodes with the server contract; invalid identity is dropped, keeping the path drop. */
+function parseWorkspaceItem(value: unknown): WorkspaceItemReference | undefined {
+  return Option.getOrUndefined(decodeWorkspaceItem(value));
 }
 
 export function serializeFilesPanelDragEntry(entry: FilesPanelDragEntry): string {
@@ -46,12 +58,15 @@ export function parseFilesPanelDragEntry(value: string): FilesPanelDragEntry | n
       (parsed.workspaceRoot !== undefined && typeof parsed.workspaceRoot !== "string")
     )
       return null;
+    const workspaceItem =
+      parsed.workspaceItem === undefined ? undefined : parseWorkspaceItem(parsed.workspaceItem);
     return {
       name: parsed.name,
       path: parsed.path,
       entryKind: parsed.entryKind,
       ...(parsed.executionTargetId ? { executionTargetId: parsed.executionTargetId } : {}),
       ...(parsed.workspaceRoot ? { workspaceRoot: parsed.workspaceRoot } : {}),
+      ...(workspaceItem ? { workspaceItem } : {}),
     };
   } catch {
     return null;

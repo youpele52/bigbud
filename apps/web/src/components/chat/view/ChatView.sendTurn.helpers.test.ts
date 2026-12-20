@@ -1,6 +1,29 @@
 import { describe, expect, it } from "vitest";
 
-import { buildThreadBootstrap } from "./ChatView.sendTurn.helpers";
+import { buildOptimisticAttachments, buildThreadBootstrap } from "./ChatView.sendTurn.helpers";
+
+describe("buildOptimisticAttachments", () => {
+  it("keeps note identity on path-reference attachments", () => {
+    const workspaceItem = { kind: "note", id: "note-1", projectId: null } as const;
+    const [attachment] = buildOptimisticAttachments(
+      [],
+      [
+        {
+          type: "file",
+          id: "a1",
+          name: "Plan.md",
+          mimeType: "text/markdown",
+          sizeBytes: 0,
+          filePath: "/state/notes/plan.md",
+          file: null,
+          attachmentMode: "path-reference",
+          workspaceItem,
+        } as never,
+      ],
+    );
+    expect(attachment).toMatchObject({ type: "path", workspaceItem });
+  });
+});
 
 describe("buildThreadBootstrap", () => {
   it("derives retry-stable worktree identity from the persisted command id", () => {
