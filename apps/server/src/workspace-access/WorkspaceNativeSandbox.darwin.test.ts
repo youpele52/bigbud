@@ -39,15 +39,15 @@ describe("the macOS executable pin", () => {
     expect(nativeExecutable(arm.file, arm.project, "ia32")).toBeUndefined();
   });
 
-  it("pins Intel but keeps it refused until its qualification run passes", () => {
+  it("qualifies Apple silicon and Intel, and refuses any other architecture", () => {
     expect(darwinPinnedArch("arm64")).toBe(true);
     expect(darwinPinnedArch("x64")).toBe(true);
     expect(darwinPinnedArch("ia32")).toBe(false);
     expect(darwinNativeSandbox.isolationSupport("arm64")).toEqual({ supported: true });
-    expect(darwinNativeSandbox.isolationSupport("x64")).toMatchObject({
+    expect(darwinNativeSandbox.isolationSupport("x64")).toEqual({ supported: true });
+    expect(darwinNativeSandbox.isolationSupport("ia32")).toMatchObject({
       supported: false,
       reason: "platform-unsupported",
-      detail: expect.stringMatching(/qualification run \(phase M\)/u),
     });
     const runtime = {
       platform: "darwin" as const,
@@ -57,25 +57,9 @@ describe("the macOS executable pin", () => {
     } as never;
     expect(
       darwinNativeSandbox.verificationParser({ ...(runtime as object), arch: "x64" } as never),
+    ).toBe(true);
+    expect(
+      darwinNativeSandbox.verificationParser({ ...(runtime as object), arch: "ia32" } as never),
     ).toBe(false);
-  });
-});
-
-describe("the macOS qualification seam (test-only)", () => {
-  it("qualifies only the named pinned arch of the runner itself", async () => {
-    const original = await import("./WorkspaceNativeSandbox.darwin.ts");
-    const { qualifyingDarwinSandbox } = await import("./WorkspaceNativeSandbox.darwin.fixture.ts");
-    const intel = { BIGBUD_QUALIFY_DARWIN_ARCH: "x64" };
-    const seam = qualifyingDarwinSandbox(original, intel, "x64").darwinNativeSandbox;
-    expect(seam.isolationSupport("x64")).toEqual({ supported: true });
-    expect(seam.isolationSupport("ia32")).toMatchObject({ supported: false });
-    // The product module itself keeps refusing Intel.
-    expect(darwinNativeSandbox.isolationSupport("x64")).toMatchObject({ supported: false });
-    for (const [env, host] of [
-      [{}, "x64"],
-      [intel, "arm64"],
-      [{ BIGBUD_QUALIFY_DARWIN_ARCH: "ia32" }, "ia32"],
-    ] as const)
-      expect(qualifyingDarwinSandbox(original, env, host)).toBe(original);
   });
 });

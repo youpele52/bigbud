@@ -9,10 +9,11 @@ import {
 const endpoint = "http://127.0.0.1:4455/v1";
 const env = { BIGBUD_ISOLATED_CODEX_RESPONSES_URL: endpoint };
 const options = { env, platform: "darwin" as const, arch: "arm64" };
-it("requires a server-set canonical loopback Responses endpoint on Apple Silicon only", () => {
+it("requires a server-set canonical loopback Responses endpoint on qualified macOS only", () => {
   expect(isolatedCodexEndpoint(env, "darwin", "arm64")).toBe(endpoint);
   expect(isolatedCodexEndpoint(env, "linux", "arm64")).toBeNull();
-  expect(isolatedCodexEndpoint(env, "darwin", "x64")).toBeNull();
+  expect(isolatedCodexEndpoint(env, "darwin", "x64")).toBe(endpoint);
+  expect(isolatedCodexEndpoint(env, "darwin", "ia32")).toBeNull();
   for (const invalid of [
     "",
     endpoint + "/",

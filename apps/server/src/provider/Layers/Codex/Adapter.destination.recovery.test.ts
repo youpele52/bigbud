@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { Effect, Option } from "effect";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { CodexAppServerManager } from "../../../codex/codexAppServerManager.ts";
 import { resolveIsolatedCodexBinary } from "../../../codex/codexAppServerManager.isolation.binary.ts";
 import { qualifiedCodexSession } from "../../../codex/codexAppServerManager.isolation.ts";
@@ -15,13 +15,6 @@ import {
 } from "./Adapter.destination.ts";
 import { FakeCodexManager, providerSessionDirectoryTestLayer } from "./Adapter.test.helpers.ts";
 import { darwinPinnedArch } from "../../../workspace-access/WorkspaceNativeSandbox.darwin.ts";
-
-// A macOS qualification run gives the runner's pinned, not-yet-qualified arch the qualified rules.
-vi.mock("../../../workspace-access/WorkspaceNativeSandbox.darwin.ts", async (original) =>
-  (
-    await import("../../../workspace-access/WorkspaceNativeSandbox.darwin.fixture.ts")
-  ).qualifyingDarwinSandbox(await original()),
-);
 
 const threadId = ThreadId.make("isolated-restart");
 const runtime = { threadId, endpoint: "http://127.0.0.1:1/v1" };

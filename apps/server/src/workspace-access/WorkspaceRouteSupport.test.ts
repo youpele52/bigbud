@@ -23,7 +23,7 @@ const env = {
   BIGBUD_ISOLATED_PI_COMPLETIONS_ORIGIN: "http://127.0.0.1:4458",
 };
 const refusedHosts = [
-  { platform: "darwin", arch: "x64", detail: /phase M/u },
+  { platform: "darwin", arch: "ia32", detail: /ia32 macOS/u },
   { platform: "linux", arch: "x64", detail: /phase L1/u },
   { platform: "linux", arch: "arm64", detail: /phase L1/u },
   { platform: "win32", arch: "x64", detail: /phase W3/u },
@@ -32,14 +32,14 @@ const refusedHosts = [
 ] as const;
 
 describe("workspaceIsolationSupport", () => {
-  it("supports every provider on Apple silicon macOS, as today", () => {
-    expect(workspaceIsolationSupport({ platform: "darwin", arch: "arm64" })).toEqual({
-      supported: true,
-    });
-    for (const provider of providers)
-      expect(workspaceIsolationSupport({ platform: "darwin", arch: "arm64", provider })).toEqual({
-        supported: true,
-      });
+  it("supports every provider on Apple silicon and Intel macOS", () => {
+    for (const arch of ["arm64", "x64"]) {
+      expect(workspaceIsolationSupport({ platform: "darwin", arch })).toEqual({ supported: true });
+      for (const provider of providers)
+        expect(workspaceIsolationSupport({ platform: "darwin", arch, provider })).toEqual({
+          supported: true,
+        });
+    }
   });
 
   it("refuses every other platform and architecture with a typed reason", () => {
@@ -90,15 +90,16 @@ describe("verificationParserSupported", () => {
       versions: { ...node.versions, ...versions },
     }) as VerificationRuntime;
 
-  it("allows only Node 24+ or the pinned Electron Node mode on Apple silicon macOS", () => {
+  it("allows only Node 24+ or the pinned Electron Node mode on qualified macOS", () => {
     expect(verificationParserSupported(node)).toBe(true);
+    expect(verificationParserSupported(runtime({ arch: "x64" }))).toBe(true);
     expect(
       verificationParserSupported(
         runtime({ env: { ELECTRON_RUN_AS_NODE: "1" } }, { electron: "40.6.0" }),
       ),
     ).toBe(true);
     for (const refused of [
-      runtime({ arch: "x64" }),
+      runtime({ arch: "ia32" }),
       runtime({ platform: "linux" }),
       runtime({ platform: "win32" }),
       runtime({ releaseName: "io.js" }),

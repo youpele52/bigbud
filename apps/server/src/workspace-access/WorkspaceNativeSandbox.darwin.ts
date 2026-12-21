@@ -10,9 +10,9 @@ const machOCpuTypes: Partial<Record<string, number>> = {
   x64: 0x01000007,
 };
 
-// Architectures whose private runtimes passed the real-provider qualification. Intel is
-// pinned but stays refused until the macOS Intel qualification job passes (phase M).
-const qualifiedDarwinArches = new Set(["arm64"]);
+// Architectures whose private runtimes passed the real-provider qualification: Apple silicon
+// and Intel both pass the macOS workspace qualification job (phase M) on hosted runners.
+const qualifiedDarwinArches = new Set(["arm64", "x64"]);
 
 /** Whether the executable pin supports this macOS architecture (qualified or not yet). */
 export const darwinPinnedArch = (arch: string) => machOCpuTypes[arch] !== undefined;
@@ -107,9 +107,7 @@ export const darwinNativeSandbox: WorkspaceNativeSandboxPlatform = {
       : {
           supported: false,
           reason: "platform-unsupported",
-          detail: darwinPinnedArch(arch)
-            ? `Workspace isolation on ${arch} macOS awaits its qualification run (phase M).`
-            : `Workspace isolation is not available on ${arch} macOS.`,
+          detail: `Workspace isolation is not available on ${arch} macOS.`,
         },
   ownerAttestation: { supported: true },
   verificationParser: ({ arch, releaseName, versions, env }) =>

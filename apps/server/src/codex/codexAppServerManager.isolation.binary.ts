@@ -47,7 +47,7 @@ export function resolveIsolatedCodexBinary(
   platform: NodeJS.Platform = process.platform,
   arch: string = process.arch,
 ): string {
-  // Intel macOS resolves its own layout; the route still refuses it until qualified.
+  // Apple silicon and Intel macOS each resolve their own platform package layout.
   const layout = layouts[`${platform}-${arch}`];
   const path = configured === "codex" ? resolveCommandPath(configured) : configured;
   if (layout && path && isAbsolute(path)) {
