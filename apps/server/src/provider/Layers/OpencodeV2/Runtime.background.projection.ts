@@ -3,6 +3,7 @@ import type {
   SessionMessageAssistant,
   SessionMessageIdle,
 } from "@opencode/client";
+import { isV2NativeInstructionLoad } from "./Runtime.instruction.projection.ts";
 
 export interface V2TurnProjection {
   readonly assistants: SessionMessageAssistant[];
@@ -19,6 +20,7 @@ const directTools = new Set(["shell", "read", "glob", "grep"]);
 export function projectV2TurnInterval(
   messages: readonly SessionMessageInfo[],
   nativeCompletions?: ReadonlySet<string>,
+  workspace?: string,
 ): V2TurnProjection | undefined {
   const assistants: SessionMessageAssistant[] = [];
   const shells = new Set<string>(),
@@ -27,6 +29,7 @@ export function projectV2TurnInterval(
   let outcome: SessionMessageIdle["outcome"] | undefined;
   let unsupportedTool = false;
   let unconfirmedShell = false;
+  let toolUse = false;
   const result = (): V2TurnProjection => ({
     assistants,
     idle: pending.size ? undefined : idle,
@@ -41,6 +44,9 @@ export function projectV2TurnInterval(
         idle = undefined;
         continue;
       }
+      // A nested instruction file loaded by this turn's own tool use is native context, not
+      // input: it neither opens a busy period nor needs its own terminal marker.
+      if (toolUse && !idle && isV2NativeInstructionLoad(message, workspace)) continue;
       const metadata = message.metadata;
       const id = metadata?.shellID;
       if (
@@ -60,6 +66,7 @@ export function projectV2TurnInterval(
       assistants.push(message);
       for (const part of message.content) {
         if (part.type !== "tool") continue;
+        toolUse = true;
         if (!directTools.has(part.name)) unsupportedTool = true;
         if (
           part.name === "shell" &&
