@@ -119,6 +119,7 @@ export const threadOrchestrationToolsRouteLayer = HttpRouter.add(
         (yield* dispatcher.assignmentPolicy.restricted(
           threadId,
           body.action === "send_thread_message" ? body.threadId?.trim() : undefined,
+          body.action === "create_thread" ? body.projectId?.trim() || undefined : undefined,
         ))
       )
         return yield* new ThreadToolRequestError({

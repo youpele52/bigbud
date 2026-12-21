@@ -35,10 +35,11 @@ export const ThreadAssignmentGate = Context.Reference<
 export const threadAssignmentGateFor = Effect.fn("threadAssignmentGateFor")(function* (
   caller: string,
   recipient?: string,
+  projectId?: string,
 ) {
   const gate = yield* ThreadAssignmentGate;
   if (!gate || gate === "deny" || !("restricted" in gate)) return gate;
-  return (yield* gate.restricted(caller, recipient)) ? ("deny" as const) : null;
+  return (yield* gate.restricted(caller, recipient, projectId)) ? ("deny" as const) : null;
 });
 
 export const admitThreadAssignment = Effect.fn("admitThreadAssignment")(function* (
@@ -47,6 +48,7 @@ export const admitThreadAssignment = Effect.fn("admitThreadAssignment")(function
   const gate = yield* threadAssignmentGateFor(
     request.callerThreadId,
     request.kind === "send" ? request.threadId : undefined,
+    request.kind === "worker" ? undefined : request.projectId,
   );
   if (!gate) return null;
   if (gate === "deny")

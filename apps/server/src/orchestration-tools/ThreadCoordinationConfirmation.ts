@@ -154,7 +154,7 @@ export const requireCrossProjectConfirmation = Effect.fn("requireCrossProjectCon
     readonly coordination?: ThreadCoordinationDeps | undefined;
     readonly callerThreadId: ThreadId;
     readonly project: ThreadCoordinationTargetProject;
-    /** Which attached threads name this write's target; absent disables implicit approval. */
+    /** Attached threads or projects that name this target; absent disables implicit approval. */
     readonly referencesTarget?: ThreadCoordinationTargetReference | undefined;
     /** The caller thread's provider, so the question names its question tool. */
     readonly callerProvider?: string | null | undefined;

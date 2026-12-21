@@ -22,6 +22,7 @@ import {
 import { renderOrchestrationMcpServerSource } from "./orchestrationMcpBridge.template.ts";
 import { renderPiOrchestrationBridgeSource } from "./PiOrchestrationBridge.template.ts";
 import {
+  CROSS_PROJECT_TARGET_TOOL_NOTE,
   CROSS_PROJECT_THREAD_WRITE_GUIDANCE,
   EXPLICIT_ASSIGNMENT_GUIDANCE,
 } from "./threadCoordinationGuidance.shared.ts";
@@ -291,4 +292,16 @@ it("distinguishes reporting from assignments across template and peer guidance",
     expect(text).toContain(EXPLICIT_ASSIGNMENT_GUIDANCE);
     expect(text).not.toContain("just do it");
   }
+});
+
+it("pins the attached-project exception to unreachable projects in the current request", () => {
+  expect(EXPLICIT_ASSIGNMENT_GUIDANCE).toBe(
+    "Work directly. Assign work to a new thread, an existing thread or a peer only when the user explicitly requests that assignment, with one exception: when the current request needs a project or thread the user attached in that request and you cannot reach that project from here, message a thread in that project or create one there. Otherwise never delegate because direct work failed. Other attachments, project membership, prior confirmations and open messaging lines do not authorize new work. Status checks and reporting results are not assignments.",
+  );
+  expect(CROSS_PROJECT_THREAD_WRITE_GUIDANCE).toContain(
+    "An attached thread or project identifies a target. Beyond the unreachable-project exception above, it is not permission to change it.",
+  );
+  expect(CROSS_PROJECT_TARGET_TOOL_NOTE).toMatch(
+    /^A thread or project in another project that the user did not attach /,
+  );
 });

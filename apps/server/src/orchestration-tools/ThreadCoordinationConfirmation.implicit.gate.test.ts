@@ -10,6 +10,7 @@ import {
 import {
   makeTestCoordination,
   messageEvent,
+  projectAttachment,
   threadAttachment,
   turnStartEvent,
 } from "./ThreadCoordinationConfirmation.test.helpers.ts";
@@ -24,7 +25,7 @@ const gate = (coordination: ThreadCoordinationDeps, referenced = target) =>
       coordination,
       callerThreadId: caller,
       project,
-      referencesTarget: (threadId) => threadId === referenced,
+      referencesTarget: { thread: (threadId) => threadId === referenced },
     }),
   );
 
@@ -106,6 +107,26 @@ describe("implicit approval in the cross-project gate", () => {
       },
     };
     expect((await gate(failing)).kind).toBe("confirmation_required");
+  });
+
+  it("allows a dropped project only through a project reference, recording no grant", async () => {
+    const { coordination, grants, userAsks } = setup();
+    userAsks([projectAttachment(project.id)]);
+    const projectGate = (referenced: string) =>
+      Effect.runPromise(
+        requireCrossProjectConfirmation({
+          coordination,
+          callerThreadId: caller,
+          project,
+          referencesTarget: { project: (projectId) => projectId === referenced },
+        }),
+      );
+    expect((await projectGate(project.id)).kind).toBe("allowed");
+    expect(await Effect.runPromise(grants.hasGrant(caller, project.id))).toBe(false);
+    expect(await Effect.runPromise(grants.listIssuedChallenges(caller))).toEqual([]);
+    expect((await projectGate("project-c")).kind).toBe("confirmation_required");
+    // Without a project matcher (rename, move, snooze, archive, pin) the drop approves nothing.
+    expect((await gate(coordination)).kind).toBe("confirmation_required");
   });
 
   it("is off when the caller gives no target reference", async () => {

@@ -5,6 +5,7 @@ import { matchImplicitThreadCoordinationApproval } from "./ThreadCoordinationCon
 import {
   flushedEvent,
   messageEvent,
+  projectAttachment,
   queuedPromptEvent,
   segment,
   threadAttachment,
@@ -19,7 +20,7 @@ const match = (events: ReadonlyArray<OrchestrationEvent>, referenced = target) =
   matchImplicitThreadCoordinationApproval({
     callerThreadId: caller,
     events,
-    referencesTarget: (threadId) => threadId === referenced,
+    referencesTarget: { thread: (threadId) => threadId === referenced },
   });
 
 /** A message that started a turn, as a direct (idle-thread) send produces it. */
@@ -190,5 +191,75 @@ describe("implicit approval from the user's own request", () => {
     const other = ThreadId.make("other-a2");
     expect(match(userTurn(10, { threadId: other }))).toBe(false);
     expect(match(userTurn(10, { role: "assistant" }))).toBe(false);
+  });
+});
+
+describe("implicit approval from a project the user dropped into the request", () => {
+  const dropped = "project-b";
+  const attached = { attachments: [projectAttachment(dropped)] };
+  const matchProject = (
+    events: ReadonlyArray<OrchestrationEvent>,
+    referenced: string | null = dropped,
+  ) =>
+    matchImplicitThreadCoordinationApproval({
+      callerThreadId: caller,
+      events,
+      referencesTarget: {
+        thread: (threadId) => threadId === target,
+        ...(referenced === null ? {} : { project: (projectId) => projectId === referenced }),
+      },
+    });
+
+  it("allows only the dropped project, and only through the project matcher", () => {
+    expect(matchProject(userTurn(10, attached))).toBe(true);
+    expect(matchProject(userTurn(10, attached), "project-c")).toBe(false);
+    // Rename and organization tools never pass a project matcher.
+    expect(matchProject(userTurn(10, attached), null)).toBe(false);
+    // A dropped project never stands in for a thread, nor an attached thread for a project.
+    expect(match(userTurn(10, { attachments: [projectAttachment(target)] }))).toBe(false);
+    expect(matchProject(userTurn(10, { attachments: [threadAttachment(dropped)] }), dropped)).toBe(
+      false,
+    );
+  });
+
+  it("covers only the latest user request, never an older message", () => {
+    expect(matchProject([...userTurn(10, attached), ...userTurn(20, { attachments: [] })])).toBe(
+      false,
+    );
+    expect(
+      matchProject(userTurn(10, attached).filter((e) => e.type !== "thread.turn-start-requested")),
+    ).toBe(false);
+  });
+
+  it("mirrors the thread rules for queued, flushed and untrusted requests", () => {
+    expect(
+      matchProject(flushedTurn([{ threadId: caller, sequence: 10, text: "go", ...attached }])),
+    ).toBe(true);
+    expect(
+      matchProject(
+        flushedTurn([
+          { threadId: caller, sequence: 10, text: "first", ...attached },
+          {
+            threadId: caller,
+            sequence: 11,
+            text: "go",
+            originSegments: [segment("crossThreadAgent", "agent", "go")],
+          },
+        ]),
+      ),
+    ).toBe(false);
+    const agentPrompt = queuedPromptEvent({
+      threadId: caller,
+      sequence: 20,
+      text: "go",
+      originSegments: [segment("crossThreadAgent", "agent", "go")],
+    });
+    expect(matchProject([...userTurn(10, attached), agentPrompt])).toBe(false);
+    expect(
+      matchProject(
+        userTurn(10, { ...attached, originSegments: [segment("handoff", "agent", "go")] }),
+      ),
+    ).toBe(false);
+    expect(matchProject(userTurn(10, { ...attached, commandId: "server:scheduler" }))).toBe(false);
   });
 });

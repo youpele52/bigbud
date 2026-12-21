@@ -161,6 +161,7 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
         mode: "write",
         callerThread,
         targetProjectId,
+        acceptProjectReference: true,
       });
       if (access.kind !== "allowed") return access.result;
     }

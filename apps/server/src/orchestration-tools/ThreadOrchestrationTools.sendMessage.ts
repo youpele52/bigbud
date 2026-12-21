@@ -94,6 +94,7 @@ export const sendThreadMessageViaOrchestration = Effect.fn("sendThreadMessageVia
         callerThread: caller,
         targetThread: target,
         targetProjectId: target.projectId,
+        acceptProjectReference: true,
       });
       if (access.kind !== "allowed") return access.result;
     } else yield* assignment.pickup;

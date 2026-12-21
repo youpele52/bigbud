@@ -13,6 +13,7 @@ import {
   type ThreadCoordinationAccess,
   type ThreadCoordinationDeps,
 } from "./ThreadCoordinationConfirmation.ts";
+import type { ThreadCoordinationTargetReference } from "./ThreadCoordinationConfirmation.implicit.ts";
 
 /**
  * `message` is a write (send_thread_message) that a messaging line can also allow; `write` covers
@@ -30,6 +31,11 @@ type ThreadCoordinationAccessInput = {
   /** Absent for `create_thread`, whose target is a project rather than a thread. */
   readonly targetThread?: OrchestrationThread;
   readonly targetProjectId: ProjectId;
+  /**
+   * Set only by `create_thread` and `send_thread_message`: a project the user's own request
+   * attached also names the target project. Never set by rename or organization tools.
+   */
+  readonly acceptProjectReference?: true | undefined;
 };
 
 /** Same-project targets and the caller's direct delegated children never need confirmation. */
@@ -44,15 +50,22 @@ export const isThreadCoordinationExempt = Effect.fn("isThreadCoordinationExempt"
   return Option.isSome(delegation) && delegation.value.callerThreadId === input.callerThread.id;
 });
 
+/** Confirmation input: never carries a project-reference flag of its own. */
+type ThreadCoordinationConfirmationInput = Omit<
+  ThreadCoordinationAccessInput,
+  "threadDelegationRepository" | "acceptProjectReference"
+>;
+
 /**
  * The confirmation step for a non-exempt write: grant, the user's own request (decision 3a),
  * proof, or a structured refusal. A thread target must itself be attached; `create_thread` needs
- * an attached thread in the target project.
+ * an attached thread in the target project. Only `requireThreadCoordinationAccess` passes
+ * `acceptProjectReference`, after vetting the mode, so an attached project that is the target
+ * project (or the target thread's project) also counts for create and send alone.
  */
-export const requireThreadCoordinationConfirmation = Effect.fn(
-  "requireThreadCoordinationConfirmation",
-)(function* (
-  input: Omit<ThreadCoordinationAccessInput, "threadDelegationRepository">,
+const confirmThreadCoordination = Effect.fn("confirmThreadCoordination")(function* (
+  input: ThreadCoordinationConfirmationInput,
+  acceptProjectReference: boolean,
 ): Effect.fn.Return<ThreadCoordinationAccess, Error> {
   const project = yield* ensureOrchestrationProjectState(
     input.orchestrationEngine,
@@ -68,9 +81,13 @@ export const requireThreadCoordinationConfirmation = Effect.fn(
     : new Set<string>(
         yield* listOrchestrationProjectThreadIds(input.orchestrationEngine, input.targetProjectId),
       );
-  const referencesTarget = targetThread
-    ? (threadId: string) => threadId === targetThread.id
-    : (threadId: string) => targetProjectThreadIds?.has(threadId) === true;
+  const referencedProjectId = targetThread?.projectId ?? input.targetProjectId;
+  const referencesTarget: ThreadCoordinationTargetReference = {
+    thread: targetThread
+      ? (threadId) => threadId === targetThread.id
+      : (threadId) => targetProjectThreadIds?.has(threadId) === true,
+    project: acceptProjectReference ? (projectId) => projectId === referencedProjectId : undefined,
+  };
   return yield* requireCrossProjectConfirmation({
     coordination: input.coordination,
     callerThreadId: input.callerThread.id,
@@ -85,6 +102,18 @@ export const requireThreadCoordinationConfirmation = Effect.fn(
       ),
     },
   });
+});
+
+/**
+ * The confirmation step for a direct write outside `requireThreadCoordinationAccess` (rename):
+ * a thread target must itself be attached, and an attached project never counts.
+ */
+export const requireThreadCoordinationConfirmation = Effect.fn(
+  "requireThreadCoordinationConfirmation",
+)(function* (
+  input: ThreadCoordinationConfirmationInput,
+): Effect.fn.Return<ThreadCoordinationAccess, Error> {
+  return yield* confirmThreadCoordination(input, false);
 });
 
 /**
@@ -124,7 +153,12 @@ export const requireThreadCoordinationAccess = Effect.fn("requireThreadCoordinat
     if (input.mode === "message" && (yield* hasThreadMessagingLine(input))) {
       return { kind: "allowed" };
     }
-    const access = yield* requireThreadCoordinationConfirmation(input);
+    // Fail closed: only create_thread (no target thread) and send_thread_message may accept a
+    // project reference, even if another write mode carried the flag.
+    const acceptProjectReference =
+      input.acceptProjectReference === true &&
+      (input.mode === "message" || input.targetThread === undefined);
+    const access = yield* confirmThreadCoordination(input, acceptProjectReference);
     const grants = input.coordination?.grants;
     if (access.kind === "allowed" && input.mode === "message" && input.targetThread && grants) {
       yield* grants.openLine(input.callerThread.id, input.targetThread.id);
