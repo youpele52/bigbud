@@ -94,6 +94,18 @@ export const ChatThreadReferenceAttachment = Schema.Struct({
 });
 export type ChatThreadReferenceAttachment = typeof ChatThreadReferenceAttachment.Type;
 
+/** A bigbud project dropped as context. Identity only: the server resolves host, path and threads. */
+export const ChatProjectReferenceAttachment = Schema.Struct({
+  type: Schema.Literal("project"),
+  id: ChatAttachmentId,
+  name: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
+  mimeType: Schema.Literal("application/x-bigbud-project-reference"),
+  sizeBytes: Schema.Literal(0),
+  projectId: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
+  title: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
+});
+export type ChatProjectReferenceAttachment = typeof ChatProjectReferenceAttachment.Type;
+
 const UploadChatImageAttachment = Schema.Struct({
   type: Schema.Literal("image"),
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
@@ -158,11 +170,22 @@ export const UploadChatThreadReferenceAttachment = Schema.Struct({
 });
 export type UploadChatThreadReferenceAttachment = typeof UploadChatThreadReferenceAttachment.Type;
 
+export const UploadChatProjectReferenceAttachment = Schema.Struct({
+  type: Schema.Literal("project"),
+  name: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
+  mimeType: Schema.Literal("application/x-bigbud-project-reference"),
+  sizeBytes: Schema.Literal(0),
+  projectId: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
+  title: TrimmedNonEmptyString.check(Schema.isMaxLength(255)),
+});
+export type UploadChatProjectReferenceAttachment = typeof UploadChatProjectReferenceAttachment.Type;
+
 export const ChatAttachment = Schema.Union([
   ChatImageAttachment,
   ChatFileAttachment,
   ChatPathReferenceAttachment,
   ChatThreadReferenceAttachment,
+  ChatProjectReferenceAttachment,
 ]);
 export type ChatAttachment = typeof ChatAttachment.Type;
 export const UploadChatAttachment = Schema.Union([
@@ -170,5 +193,6 @@ export const UploadChatAttachment = Schema.Union([
   UploadChatFileAttachment,
   UploadChatPathReferenceAttachment,
   UploadChatThreadReferenceAttachment,
+  UploadChatProjectReferenceAttachment,
 ]);
 export type UploadChatAttachment = typeof UploadChatAttachment.Type;
