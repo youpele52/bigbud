@@ -22,7 +22,14 @@ describe("pinned OpenCode v2 Promise boundary", () => {
   );
   it("rejects unknown CLI versions", () => {
     expect(() => assertDevelopmentVersion(OPENCODE_V2_CLIENT_VERSION)).not.toThrow();
-    for (const version of ["1.17.13", "2.1.4", "2.6.3", "2.6.4-preview", "opencode v2.6.4"])
+    for (const version of [
+      "1.17.13",
+      "2.1.4",
+      "2.6.4",
+      "2.6.5",
+      "2.6.6-preview",
+      "opencode v2.6.6",
+    ])
       expect(() => assertDevelopmentVersion(version)).toThrow();
   });
   it("authenticates only the owned endpoint and disables redirects", async () => {

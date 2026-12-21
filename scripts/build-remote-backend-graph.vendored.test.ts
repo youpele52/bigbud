@@ -120,7 +120,7 @@ it("checked_in_vendored_licenses_verify", async () => {
   );
   const byKey = new Map(vendored.packages.map((pkg) => [`${pkg.name}@${pkg.version}`, pkg]));
   for (const key of [
-    "@opencode/client@2.6.4",
+    "@opencode/client@2.6.6",
     "@xterm/headless@6.1.0-beta.304",
     "@xterm/addon-serialize@0.15.0-beta.301",
     "@github/copilot-sdk@1.0.28",

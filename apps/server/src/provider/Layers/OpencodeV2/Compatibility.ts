@@ -2,7 +2,7 @@ import { PROVIDER_DISPLAY_NAMES } from "@bigbud/contracts/constants/provider.con
 
 import { PROVIDER_SUBAGENT_CAPABILITIES } from "../../providerSubagents.capabilities.ts";
 /** Exact development pair, not evidence of native release qualification. */
-export const OPENCODE_V2_CLIENT_VERSION = "2.6.4";
+export const OPENCODE_V2_CLIENT_VERSION = "2.6.6";
 export const OPENCODE_V2_PROVIDER = "opencodeV2";
 export const OPENCODE_V2_DISPLAY_NAME = PROVIDER_DISPLAY_NAMES.opencodeV2;
 

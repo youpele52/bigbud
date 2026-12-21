@@ -49,7 +49,7 @@ const config: V2IsolatedProcessConfig = {
 async function v2Server(
   password: string,
   requests: string[],
-  version = "2.6.4",
+  version = "2.6.6",
   contract: unknown = v2OfficialContract(),
 ) {
   const server = http.createServer((request, response) => {
@@ -132,7 +132,7 @@ describe("OpenCode v2 SSH owner acquisition", () => {
     const client = ownerClient(port, password, calls);
     const owner = makeV2SshOwner(client, config.runtimeTargetId, binding, config.binaryPath);
     const process = track(await startOwnedV2Process(config, undefined, owner));
-    expect((await process.client.server.info()).version).toBe("2.6.4");
+    expect((await process.client.server.info()).version).toBe("2.6.6");
     expect(process.isRunning()).toBe(true);
     expect(requests[0]).toBe(
       `/api/info Basic ${Buffer.from(`opencode:${password}`).toString("base64")}`,

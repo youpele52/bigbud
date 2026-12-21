@@ -58,9 +58,9 @@ it("rejects an older stable V2 with missing APIs, not its patch number, without 
 });
 
 it("recommends an update only below the supported client version", () => {
-  for (const older of ["2.0.24", "2.0.29", "2.0.99", "2.1.4", "2.6.3"])
+  for (const older of ["2.0.24", "2.0.29", "2.0.99", "2.1.4", "2.6.3", "2.6.5"])
     expect(isV2SharedUpdateRecommended(older)).toBe(true);
-  for (const current of ["2.6.4", "2.6.5", "2.6.10", "2.7.0", "2.999.0"])
+  for (const current of ["2.6.6", "2.6.7", "2.6.10", "2.7.0", "2.999.0"])
     expect(isV2SharedUpdateRecommended(current)).toBe(false);
 });
 

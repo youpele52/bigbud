@@ -436,18 +436,18 @@
     },
     {
       "name": "@opencode/client",
-      "version": "2.6.4",
+      "version": "2.6.6",
       "declaredRepository": "git+https://github.com/anomalyco/opencode.git (directory packages/client)",
       "status": "vendored",
       "files": [
         {
           "file": "LICENSE",
-          "sourceUrl": "https://raw.githubusercontent.com/anomalyco/opencode/a448ad5c1c124f63b3395a2099a9f19269282247/LICENSE",
+          "sourceUrl": "https://raw.githubusercontent.com/anomalyco/opencode/bd15a6c20e7fc1af357e209f5627f184e644c40c/LICENSE",
           "repository": "https://github.com/anomalyco/opencode",
-          "ref": "v2.6.4",
-          "commit": "a448ad5c1c124f63b3395a2099a9f19269282247",
+          "ref": "v2.6.6",
+          "commit": "bd15a6c20e7fc1af357e209f5627f184e644c40c",
           "path": "LICENSE",
-          "retrieved": "2026-12-18",
+          "retrieved": "2026-12-21",
           "note": "Repository root licence for the pinned package.",
           "sha256": "625f0f619133f89bbbb2abe37369613dfa1885eba1e50d02170deb62bb42cb6b"
         }
