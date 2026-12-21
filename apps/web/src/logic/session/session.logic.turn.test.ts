@@ -245,6 +245,7 @@ describe("PROVIDER_OPTIONS", () => {
     const cursor = PROVIDER_OPTIONS.find((option) => option.value === "cursor");
     const devin = PROVIDER_OPTIONS.find((option) => option.value === "devin");
     expect(PROVIDER_OPTIONS).toEqual([
+      { value: "antigravity", label: "Antigravity", available: true },
       { value: "claudeAgent", label: "Claude", available: true },
       { value: "cliProxy", label: "CLIProxyAPI", available: true },
       { value: "codex", label: "Codex", available: true },

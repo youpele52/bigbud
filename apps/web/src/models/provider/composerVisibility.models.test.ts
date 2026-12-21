@@ -44,7 +44,7 @@ describe("composer provider visibility", () => {
         ["codex"],
       ),
     ).toBe("claudeAgent");
-    expect(getComposerProviderFallback([], ["codex"])).toBe("claudeAgent");
+    expect(getComposerProviderFallback([], ["codex"])).toBe("antigravity");
   });
 
   it("has no fallback when every provider is hidden", () => {
