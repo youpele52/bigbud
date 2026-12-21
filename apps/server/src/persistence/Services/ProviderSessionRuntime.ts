@@ -1,3 +1,4 @@
+import { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 /**
  * ProviderSessionRuntimeRepository - Repository interface for provider runtime sessions.
  *
@@ -25,6 +26,7 @@ export const ProviderSessionRuntime = Schema.Struct({
   workspaceExecutionTargetId: ExecutionTargetId,
   executionTargetId: ExecutionTargetId,
   runtimeMode: RuntimeMode,
+  providerModeSelection: Schema.optional(Schema.NullOr(ProviderModeSelection)),
   status: ProviderSessionRuntimeStatus,
   lastSeenAt: IsoDateTime,
   resumeCursor: Schema.NullOr(Schema.Unknown),

@@ -1,3 +1,4 @@
+import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import { dispatchCommandWithOutcomeRecovery } from "~/lib/orchestrationCommandRecovery";
 import { QueueDecisionReason } from "@bigbud/contracts/orchestration/orchestration.queueDecision.ts";
 import { Schema } from "effect";
@@ -41,6 +42,7 @@ export interface QueuedPromptSubmission {
   readonly replyToMessageId?: MessageId;
   readonly modelSelection?: ModelSelection;
   readonly runtimeMode?: RuntimeMode;
+  readonly providerModeSelection?: ProviderModeSelection;
   readonly interactionMode?: ProviderInteractionMode;
 }
 
@@ -73,6 +75,7 @@ interface UsePromptQueueInput<T extends QueuedPrompt = QueuedPrompt> {
     | {
         readonly modelSelection?: ModelSelection;
         readonly runtimeMode: RuntimeMode;
+        readonly providerModeSelection?: ProviderModeSelection;
         readonly interactionMode: ProviderInteractionMode;
       }
     | undefined;
@@ -174,6 +177,9 @@ export function buildComposerFollowUpCommand(input: {
     },
     ...(submission.modelSelection !== undefined
       ? { modelSelection: submission.modelSelection }
+      : {}),
+    ...(submission.providerModeSelection
+      ? { providerModeSelection: submission.providerModeSelection }
       : {}),
     ...(submission.runtimeMode !== undefined ? { runtimeMode: submission.runtimeMode } : {}),
     ...(submission.interactionMode !== undefined

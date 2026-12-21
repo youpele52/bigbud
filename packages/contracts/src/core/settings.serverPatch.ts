@@ -9,6 +9,7 @@ import { TerminalActivitySettingsPatchFields } from "./settings.terminalActivity
 import { TerminalPasteSettingsPatchFields } from "./settings.terminalPaste";
 import { TerminalLifecycleSettingsPatchFields } from "./settings.terminalLifecycle";
 import { SearchSettingsPatchFields } from "./settings.search";
+import { AgentAccessSettingsPatchFields } from "./settings.agentAccess";
 import { OpencodeV2NativeServiceTrust, OpencodeV2PluginConfigRoot } from "./settings.opencodeV2";
 import {
   AntigravityModelOptions,
@@ -174,6 +175,7 @@ export const ServerSettingsPatch = Schema.Struct({
   ...TerminalPasteSettingsPatchFields,
   ...TerminalLifecycleSettingsPatchFields,
   ...SearchSettingsPatchFields,
+  ...AgentAccessSettingsPatchFields,
   providers: Schema.optionalKey(
     Schema.Struct({
       codex: Schema.optionalKey(

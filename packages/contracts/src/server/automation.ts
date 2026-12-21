@@ -66,7 +66,7 @@ export const ServerCreateOwnedAutomationInput = Schema.Struct({
   timezone: Schema.optional(TrimmedNonEmptyString),
   runAt: Schema.optional(IsoDateTime),
   modelSelection: ModelSelection,
-  runtimeMode: RuntimeMode,
+  runtimeMode: Schema.optional(RuntimeMode),
   interactionMode: ProviderInteractionMode,
   providerRuntimeExecutionTargetId: Schema.optional(ExecutionTargetId),
   workspaceExecutionTargetId: Schema.optional(ExecutionTargetId),

@@ -19,6 +19,7 @@ import {
 import { MessageOriginSegment } from "@bigbud/contracts/orchestration/orchestration.messageOrigin.ts";
 import { ThreadForkOrigin } from "@bigbud/contracts/orchestration/orchestration.fork.ts";
 import { OrchestrationPendingTurnStart } from "@bigbud/contracts/orchestration/orchestration.thread.ts";
+import { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import { ThreadRecovery } from "@bigbud/contracts/orchestration/orchestration.recovery.ts";
 import { ThreadOrganization } from "@bigbud/contracts/orchestration/orchestration.organization.ts";
 import { TurnTerminalOutcome } from "@bigbud/contracts/orchestration/orchestration.turnSettled.ts";
@@ -71,6 +72,11 @@ export const ProjectionThreadDbRowSchema = ProjectionThread.mapFields(
     recovery: Schema.optional(Schema.NullOr(Schema.fromJsonString(ThreadRecovery))),
     // Migration 141; optional so a query that does not select it still decodes.
     organization: Schema.optional(Schema.fromJsonString(ThreadOrganization)),
+    // Migration 213; optional so a query that does not select it still decodes.
+    pendingSelection: Schema.optional(Schema.NullOr(Schema.fromJsonString(ProviderModeSelection))),
+    providerModeSelection: Schema.optional(
+      Schema.NullOr(Schema.fromJsonString(ProviderModeSelection)),
+    ),
   }),
 );
 

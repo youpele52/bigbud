@@ -1,4 +1,5 @@
 import { selectProviderAttachments } from "./ProviderCommandReactorHandlers.attachments.ts";
+import { adapterProviderModeSelection } from "../providerModeCommand.ts";
 import { WorkspaceTurn } from "../../workspace-access/WorkspaceTurn.ts";
 import { prepareWorkspaceTurn } from "../../workspace-access/WorkspaceTurnRuntime.ts";
 import { captureVoiceDispatch } from "../../voice/summaryDispatch.ts";
@@ -281,6 +282,12 @@ export const sendTurnAttempt = (
         ...(providerAttachments.length > 0 ? { attachments: providerAttachments } : {}),
         modelSelection: modelForTurn,
         interactionMode: input.interactionMode,
+        ...(input.providerModeSelection
+          ? { providerModeSelection: input.providerModeSelection }
+          : adapterProviderModeSelection(thread, {
+              runtimeMode: activeSession?.runtimeMode,
+              interactionMode: input.interactionMode,
+            })),
         sessionEpoch: sessionBeforeTurn?.sessionEpoch ?? 0,
       })
       .pipe(

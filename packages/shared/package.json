@@ -345,6 +345,14 @@
       "types": "./src/approvals.ts",
       "import": "./src/approvals.ts"
     },
+    "./providerModes": {
+      "types": "./src/providerModes.ts",
+      "import": "./src/providerModes.ts"
+    },
+    "./providerModes.legacy": {
+      "types": "./src/providerModes.legacy.ts",
+      "import": "./src/providerModes.legacy.ts"
+    },
     "./toolActivity": {
       "types": "./src/toolActivity.ts",
       "import": "./src/toolActivity.ts"

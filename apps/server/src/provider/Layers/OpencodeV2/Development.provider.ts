@@ -1,3 +1,6 @@
+import { primaryAgentListings, listWorkspaceAgents } from "./Runtime.agents.ts";
+import { withModeCache } from "../../providerModeCache.ts";
+import { discoveredModeGroups } from "../../providerModeDiscovery.ts";
 import { Effect } from "effect";
 import type { ServerProvider } from "@bigbud/contracts";
 import type { ServerProviderShape } from "../../Services/ServerProvider.ts";
@@ -103,12 +106,7 @@ export const makeV2DevelopmentProvider = Effect.fn("makeV2DevelopmentProvider")(
       );
       phase = "agent.list";
       const agents = shared
-        ? await v2Request("agent.list", (signal) =>
-            lease!.process.client.agent.list(
-              { location: { directory: config.workspace } },
-              { signal },
-            ),
-          )
+        ? await listWorkspaceAgents(lease.process.client, config.workspace)
         : undefined;
       phase = "skill.list";
       const skills = shared
@@ -178,10 +176,14 @@ export const makeV2DevelopmentProvider = Effect.fn("makeV2DevelopmentProvider")(
         ...(outdated ? { runtimeUpdateRecommended: V2_RECOMMENDED_RUNTIME_VERSION } : {}),
         ...(agents
           ? {
+              modeGroups: discoveredModeGroups("opencodeV2", {
+                agent: primaryAgentListings(agents.data),
+              }),
               nativeAgents: agents.data
                 .filter(({ hidden }) => !hidden)
                 // oxlint-disable-next-line no-map-spread -- copy-on-write required; inputs are native/cached snapshots
-                .map(({ id, name, description, system }) => ({
+                .map(({ id, name, description, system, mode }) => ({
+                  mode,
                   id,
                   name,
                   ...(description ? { description } : {}),
@@ -290,6 +292,11 @@ export const makeV2DevelopmentProvider = Effect.fn("makeV2DevelopmentProvider")(
         })
       : disabledSnapshot();
     if (!(yield* isEnabled)) snapshot = disabledSnapshot();
+    if (shared)
+      snapshot = yield* withModeCache(
+        { workspace: config.workspace, target: config.process.runtimeTargetId },
+        snapshot,
+      );
     yield* snapshots.publish(
       snapshot,
       enterCaller(() => currentV2RequestContext()?.permit.assertCurrent),

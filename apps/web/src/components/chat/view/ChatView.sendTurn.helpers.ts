@@ -22,6 +22,7 @@ import {
 } from "./ChatView.logic";
 import { DEFAULT_THREAD_TITLE, draftTitleFromMessage } from "./ChatView.threadTitle.logic";
 import { desktopAttachmentPath, isRealAttachmentPath } from "./ChatView.attachments.logic";
+import { readValidProviderModeDraft } from "~/stores/composer/providerModeDraft.store";
 
 export function resolveSendContext(input: {
   readonly thread: Thread;
@@ -58,6 +59,21 @@ export function getWorktreeValidationError(input: {
     return "New worktree mode is unavailable for chats without a project folder.";
   }
   return null;
+}
+
+/** A first turn's native selection, when the composer holds one for this provider. */
+function draftProviderModeSelection(input: {
+  readonly thread: Thread;
+  readonly modelSelection: ModelSelection;
+  readonly runtimeMode: RuntimeMode;
+  readonly interactionMode: ProviderInteractionMode;
+}) {
+  const draft = readValidProviderModeDraft(input.thread.id, {
+    provider: input.modelSelection.provider,
+    runtimeMode: input.runtimeMode,
+    interactionMode: input.interactionMode,
+  });
+  return draft ? { providerModeSelection: draft.selection } : {};
 }
 
 export function buildThreadBootstrap(input: {
@@ -98,6 +114,7 @@ export function buildThreadBootstrap(input: {
             modelSelection: input.modelSelection,
             runtimeMode: input.runtimeMode,
             interactionMode: input.interactionMode,
+            ...draftProviderModeSelection(input),
             branch: input.thread.branch,
             worktreePath: input.thread.worktreePath,
             ...(input.thread.worktreeBinding

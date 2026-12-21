@@ -138,8 +138,18 @@ export const makeBranchCopySql = (sql: SqlClient.SqlClient) => {
 
   /** A live thread: projected, not deleted, not being deleted. */
   const readLiveThread = (threadId: string) =>
-    sql<{ readonly projectId: string }>`
-      SELECT project_id AS "projectId" FROM projection_threads
+    sql<{
+      readonly projectId: string;
+      readonly provider: string | null;
+      readonly runtimeMode: string;
+      readonly interactionMode: string;
+      readonly providerModeSelectionJson: string | null;
+    }>`
+      SELECT project_id AS "projectId",
+        json_extract(model_selection_json, '$.provider') AS "provider",
+        runtime_mode AS "runtimeMode", interaction_mode AS "interactionMode",
+        provider_mode_selection_json AS "providerModeSelectionJson"
+      FROM projection_threads
       WHERE thread_id = ${threadId} AND deleted_at IS NULL AND deleting_at IS NULL
     `.pipe(Effect.map((rows) => rows[0] ?? null));
 

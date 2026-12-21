@@ -1,4 +1,6 @@
 import { isRetiredProvider } from "@bigbud/shared/providerLifecycle";
+import { providerModeSelectionsEqual } from "@bigbud/shared/providerModes";
+import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import {
   type ModelSelection,
   type HistoricalModelSelection,
@@ -11,6 +13,10 @@ import { readNativeApi } from "../../../../rpc/nativeApi";
 import { modelSelectionsEqual } from "../ChatView.modelSelection.logic";
 import { newCommandId } from "~/lib/utils";
 import { dispatchCommandWithOutcomeRecovery } from "~/lib/orchestrationCommandRecovery";
+import {
+  readValidProviderModeDraft,
+  useProviderModeDraftStore,
+} from "~/stores/composer/providerModeDraft.store";
 
 export async function persistThreadSettingsForNextTurn(input: {
   threadId: ThreadId;
@@ -23,6 +29,7 @@ export async function persistThreadSettingsForNextTurn(input: {
         modelSelection: HistoricalModelSelection;
         runtimeMode: RuntimeMode;
         interactionMode: ProviderInteractionMode;
+        providerModeSelection?: ProviderModeSelection | null;
       }
     | null
     | undefined;
@@ -45,6 +52,28 @@ export async function persistThreadSettingsForNextTurn(input: {
       threadId: input.threadId,
       modelSelection: input.modelSelection,
     });
+  }
+
+  // A native selection the legacy values cannot express replaces both legacy commands.
+  const modeDraft = readValidProviderModeDraft(input.threadId, {
+    provider: input.modelSelection?.provider ?? input.serverThread.modelSelection.provider,
+    runtimeMode: input.runtimeMode,
+    interactionMode: input.interactionMode,
+  });
+  if (modeDraft) {
+    if (
+      !providerModeSelectionsEqual(modeDraft.selection, input.serverThread.providerModeSelection)
+    ) {
+      await dispatchCommandWithOutcomeRecovery(api, {
+        type: "thread.provider-modes.set",
+        commandId: newCommandId(),
+        threadId: input.threadId,
+        selection: modeDraft.selection,
+        createdAt: input.createdAt,
+      });
+    }
+    useProviderModeDraftStore.getState().setDraft(input.threadId, null);
+    return;
   }
 
   if (input.runtimeMode !== input.serverThread.runtimeMode) {

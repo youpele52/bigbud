@@ -311,7 +311,12 @@ export function useChatViewRuntime({ base, thread, composer, timeline }: ChatVie
   });
 
   const projectScripts = useProjectScripts({ activeProject: base.activeProject });
-  const composerModes = useChatViewRuntimeComposerModes({ base, thread, scheduleComposerFocus });
+  const composerModes = useChatViewRuntimeComposerModes({
+    base,
+    composer,
+    thread,
+    scheduleComposerFocus,
+  });
 
   const persistThreadSettingsForNextTurnCallback = useCallback(
     (input: {

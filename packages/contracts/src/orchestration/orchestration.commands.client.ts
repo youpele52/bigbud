@@ -1,3 +1,4 @@
+import { ProviderModeSelection } from "./orchestration.providerModes";
 import {
   ThreadQueuedPromptClaimCommand,
   ThreadRecoveredPromptCommand,
@@ -92,6 +93,12 @@ const ThreadMetaUpdateCommand = Schema.Struct({
   worktreePath: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
 });
 
+import {
+  ClientThreadProviderModesSetCommand,
+  ThreadProviderModesSetCommand,
+  ThreadProviderModesConfirmCommand,
+} from "./orchestration.commands.providerModes";
+
 const ThreadRuntimeModeSetCommand = Schema.Struct({
   type: Schema.Literal("thread.runtime-mode.set"),
   commandId: CommandId,
@@ -122,6 +129,7 @@ export const ThreadTurnStartCommand = Schema.Struct({
   }),
   modelSelection: Schema.optional(ModelSelection),
   titleSeed: Schema.optional(TrimmedNonEmptyString),
+  providerModeSelection: Schema.optional(ProviderModeSelection),
   runtimeMode: RuntimeMode.pipe(Schema.withDecodingDefault(Effect.succeed(DEFAULT_RUNTIME_MODE))),
   interactionMode: ProviderInteractionMode.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_PROVIDER_INTERACTION_MODE)),
@@ -159,6 +167,7 @@ export const ThreadQueuedPromptFlushCommand = Schema.Struct({
   releaseSettings: Schema.optional(
     Schema.Struct({
       modelSelection: Schema.optional(ModelSelection),
+      providerModeSelection: Schema.optional(ProviderModeSelection),
       runtimeMode: RuntimeMode,
       interactionMode: ProviderInteractionMode,
     }),
@@ -201,6 +210,7 @@ const ClientThreadTurnStartCommand = Schema.Struct({
   }),
   modelSelection: Schema.optional(ModelSelection),
   titleSeed: Schema.optional(TrimmedNonEmptyString),
+  providerModeSelection: Schema.optional(ProviderModeSelection),
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   bootstrap: Schema.optional(ThreadTurnStartBootstrap),
@@ -310,6 +320,8 @@ export const DispatchableClientOrchestrationCommand = Schema.Union([
   ThreadMetaUpdateCommand,
   ThreadRuntimeModeSetCommand,
   ThreadInteractionModeSetCommand,
+  ThreadProviderModesSetCommand,
+  ThreadProviderModesConfirmCommand,
   ThreadTurnStartCommand,
   ThreadMessageSubmitCommand,
   ThreadQueuedPromptRemoveCommand,
@@ -348,6 +360,7 @@ export const ClientOrchestrationCommand = Schema.Union([
   ThreadMetaUpdateCommand,
   ThreadRuntimeModeSetCommand,
   ThreadInteractionModeSetCommand,
+  ClientThreadProviderModesSetCommand,
   ClientThreadTurnStartCommand,
   ClientThreadMessageSubmitCommand,
   ThreadQueuedPromptRemoveCommand,

@@ -22,6 +22,7 @@ import {
   ProviderUserInputAnswers,
   RuntimeMode,
 } from "./orchestration";
+import { ProviderModeSelection } from "./orchestration.providerModes";
 
 const ProviderSessionStatus = Schema.Literals([
   "connecting",
@@ -63,6 +64,8 @@ export const ProviderSessionStartInput = Schema.Struct({
   approvalPolicy: Schema.optional(ProviderApprovalPolicy),
   sandboxMode: Schema.optional(ProviderSandboxMode),
   runtimeMode: RuntimeMode,
+  /** The thread's provider-native selection; absent means "derive from the legacy values". */
+  providerModeSelection: Schema.optional(ProviderModeSelection),
   sessionEpoch: Schema.optional(NonNegativeInt),
 });
 export type ProviderSessionStartInput = typeof ProviderSessionStartInput.Type;
@@ -80,6 +83,8 @@ export const ProviderSendTurnInput = Schema.Struct({
   ),
   modelSelection: Schema.optional(ModelSelection),
   interactionMode: Schema.optional(ProviderInteractionMode),
+  /** The thread's provider-native selection; absent means "derive from the legacy values". */
+  providerModeSelection: Schema.optional(ProviderModeSelection),
   sessionEpoch: Schema.optional(NonNegativeInt),
 });
 export type ProviderSendTurnInput = typeof ProviderSendTurnInput.Type;

@@ -19,6 +19,7 @@ import { TurnStartFailureClass } from "./orchestration.turnFailure";
 import { ThreadForkOrigin } from "./orchestration.fork";
 import { MessageOriginSegment } from "./orchestration.messageOrigin";
 import { NextTurnWorkspace } from "../workspace/nextTurnWorkspace";
+import { ProviderModeSelection } from "./orchestration.providerModes";
 import {
   DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
@@ -63,6 +64,7 @@ export const ThreadCreatedPayload = Schema.Struct({
   interactionMode: ProviderInteractionMode.pipe(
     Schema.withDecodingDefault(Effect.sync(() => DEFAULT_PROVIDER_INTERACTION_MODE)),
   ),
+  providerModeSelection: Schema.optional(ProviderModeSelection),
   branch: Schema.NullOr(TrimmedNonEmptyString),
   worktreePath: Schema.NullOr(TrimmedNonEmptyString),
   parentThread: Schema.optional(ParentThreadReference),
@@ -186,6 +188,8 @@ export const ThreadMessageSentPayload = Schema.Struct({
 });
 
 export const ThreadTurnStartRequestedPayload = Schema.Struct({
+  providerModeSelection: Schema.optional(ProviderModeSelection),
+
   releaseEmptyQueueHold: Schema.optional(Schema.Literal(true)),
   usageAttribution: Schema.optional(UsageAttribution),
   threadId: ThreadId,

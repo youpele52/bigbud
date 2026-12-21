@@ -1,3 +1,4 @@
+import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import {
   DEFAULT_MODEL_BY_PROVIDER,
   type ModelSelection,
@@ -28,6 +29,7 @@ export function buildMobileCreateThreadBootstrap(input: {
   readonly worktreePath: string | null;
   readonly runtimeMode: RuntimeMode;
   readonly interactionMode: ProviderInteractionMode;
+  readonly providerModeSelection?: ProviderModeSelection | undefined;
   readonly modelSelection?: ModelSelection;
 }): ThreadTurnStartBootstrap {
   const modelSelection = input.modelSelection ?? resolveMobileModelSelection(input.project);
@@ -44,6 +46,9 @@ export function buildMobileCreateThreadBootstrap(input: {
       title,
       ...executionTargets,
       modelSelection,
+      ...(input.providerModeSelection
+        ? { providerModeSelection: input.providerModeSelection }
+        : {}),
       runtimeMode: input.runtimeMode,
       interactionMode: input.interactionMode,
       branch: input.branch,

@@ -43,6 +43,8 @@ export type ThreadTurnCommand = Exclude<
       | "thread.meta.update"
       | "thread.runtime-mode.set"
       | "thread.interaction-mode.set"
+      | "thread.provider-modes.set"
+      | "thread.provider-modes.confirm"
       | "thread.turn.settle"
       | "thread.task.upsert"
       | "thread.task.remove"

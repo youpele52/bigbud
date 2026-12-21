@@ -14,6 +14,12 @@ Existing Claude CLI login and API-key authentication are preserved. bigbud uses 
 - “Allow for this session” applies only safe SDK-suggested allowance additions, scoped to the current session. It never writes user/project/local settings, changes permission modes, removes deny rules or invents a whole-tool rule. When the SDK suppresses that choice, an outdated client submitting it is treated as one-shot approval.
 - Plan-mode questions and captured plan output remain supported; leaving plan mode restores the session's original mode.
 
+### Choosing a mode for one chat
+
+Open **More composer controls** next to the message box and choose a mode. **Ask before edits**, **Accept edits**, **Auto**, **Bypass permissions** and **Plan** appear together. In Auto, Claude decides which actions need approval. Use **Shift+Tab** to enter Plan and press it again to return to the previous choice. Enabling Bypass permissions may require a new provider session.
+
+To change what future chats use, open **Settings → AI → Default agent access**. The first-launch choice is saved separately from file access. If you skip that choice, bigbud starts with Full access. For a different starting mode just for Claude, open **Settings → Providers → Claude**. Choose **Use bigbud default** to remove the override. Existing chats keep their own settings.
+
 ## Cancellation and recovery
 
 Cancelled SDK callbacks are denied/cancelled, including a request cancelled before it reaches the UI. Duplicate callback deliveries share one user request but honor their own cancellation signals.

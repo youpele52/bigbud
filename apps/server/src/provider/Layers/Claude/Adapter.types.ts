@@ -133,7 +133,8 @@ export interface ClaudeSessionContext {
   readonly cleanupRemoteWorkspaceBridge?: () => Promise<void>;
   streamFiber: Fiber.Fiber<void, unknown> | undefined;
   readonly startedAt: string;
-  readonly basePermissionMode: PermissionMode | undefined;
+  basePermissionMode: PermissionMode | undefined;
+  allowPermissionBypass?: boolean;
   effectivePermissionMode: PermissionMode | undefined;
   currentApiModelId: string | undefined;
   currentEffort: ClaudeQueryOptions["effort"] | undefined;

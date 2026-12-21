@@ -2,22 +2,27 @@ import type { ServerProvider } from "@bigbud/contracts";
 
 import type { WelcomeTourMode } from "../../stores/ui/welcomeTour.store";
 
-export type WelcomeTourStep = "name" | "providers" | "voice" | "file-access";
+export type WelcomeTourStep = "name" | "providers" | "voice" | "agent-access" | "file-access";
 
 export function welcomeTourSteps(
   mode: WelcomeTourMode,
   includeVoice = false,
 ): ReadonlyArray<WelcomeTourStep> {
   if (mode === "file-access") return ["file-access"];
+  // Agent access comes before File Access, which stays the finishing step.
   return includeVoice
-    ? ["name", "providers", "voice", "file-access"]
-    : ["name", "providers", "file-access"];
+    ? ["name", "providers", "voice", "agent-access", "file-access"]
+    : ["name", "providers", "agent-access", "file-access"];
 }
 
-/** Marks the tour and the first-launch File Access question as answered, without a level. */
+/**
+ * Marks the tour and the first-launch questions as answered, without a level. Skipping the
+ * agent access question keeps the saved default (Full access unless changed).
+ */
 export const WELCOME_TOUR_SEEN_PATCH = {
   hasSeenWelcomeTour: true,
   hasSeenFileAccessPrompt: true,
+  hasSeenAgentAccessPrompt: true,
 } as const;
 
 /** `null` while the server has not reported provider status yet. */

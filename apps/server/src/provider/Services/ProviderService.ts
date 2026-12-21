@@ -233,6 +233,12 @@ export interface ProviderServiceShape {
    *
    * Aggregates runtime session lists from all registered adapters.
    */
+  /** Return undefined for a session requiring the existing resume/restart path. */
+  readonly setProviderModes?: (
+    session: ProviderSession,
+    modes: Pick<ProviderSessionStartInput, "runtimeMode" | "providerModeSelection"> &
+      Pick<ProviderSendTurnInput, "interactionMode">,
+  ) => Effect.Effect<ProviderSession | undefined, ProviderServiceError>;
   readonly listSessions: () => Effect.Effect<ReadonlyArray<ProviderSession>>;
 
   /** Failure-isolated provider discovery used only by reconciliation. */

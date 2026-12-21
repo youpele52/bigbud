@@ -28,6 +28,7 @@ import { TerminalActivitySettingsFields } from "./settings.terminalActivity";
 import { TerminalPasteSettingsFields } from "./settings.terminalPaste";
 import { TerminalLifecycleSettingsFields } from "./settings.terminalLifecycle";
 import { FileAccessPermissionLevel, SearchSettingsFields } from "./settings.search";
+import { AgentAccessClientSettingsFields, AgentAccessSettingsFields } from "./settings.agentAccess";
 import { AntigravitySettings } from "./settings.antigravity";
 import { MuseSettings } from "./settings.muse";
 import { OpencodeV2DevelopmentSettings } from "./settings.opencodeV2";
@@ -172,6 +173,7 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.sync(() => false)),
   ),
   hasSeenWelcomeTour: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => false))),
+  ...AgentAccessClientSettingsFields,
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
 
@@ -362,6 +364,7 @@ export const ServerSettings = Schema.Struct({
   ...TerminalPasteSettingsFields,
   ...TerminalLifecycleSettingsFields,
   ...SearchSettingsFields,
+  ...AgentAccessSettingsFields,
 });
 export type ServerSettings = typeof ServerSettings.Type;
 

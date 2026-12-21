@@ -1,3 +1,4 @@
+import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import type {
   ChatAttachment,
   ModelSelection,
@@ -61,6 +62,7 @@ export type SendTurnForThreadInput = {
   readonly memoryContext?: string;
   readonly attachments?: ReadonlyArray<ChatAttachment>;
   readonly modelSelection?: ModelSelection;
+  readonly providerModeSelection?: ProviderModeSelection | undefined;
   readonly runtimeMode?: RuntimeMode;
   readonly interactionMode?: "default" | "plan";
   readonly bootstrapSourceThreadId?: ThreadId;

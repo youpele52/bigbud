@@ -1,3 +1,4 @@
+import { discoveredModeGroups } from "../../providerModeDiscovery.ts";
 import type { CodexSettings, ServerProviderSkill } from "@bigbud/contracts";
 import { Effect, Equal, FileSystem, Layer, Option, Path, Result, Stream } from "effect";
 import { ChildProcessSpawner } from "effect/process";
@@ -247,6 +248,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
       enabled: codexSettings.enabled,
       checkedAt,
       models: resolvedModels,
+      modeGroups: discoveredModeGroups(PROVIDER, discovery?.modeListings),
       modelDiscovery,
       skills,
       probe: {
@@ -271,6 +273,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
       enabled: codexSettings.enabled,
       checkedAt,
       models: resolvedModels,
+      modeGroups: discoveredModeGroups(PROVIDER, discovery?.modeListings),
       modelDiscovery,
       skills,
       probe: {
@@ -292,6 +295,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
       enabled: codexSettings.enabled,
       checkedAt,
       models: resolvedModels,
+      modeGroups: discoveredModeGroups(PROVIDER, discovery?.modeListings),
       modelDiscovery,
       skills,
       probe: {
@@ -312,6 +316,7 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
     enabled: codexSettings.enabled,
     checkedAt,
     models: resolvedModels,
+    modeGroups: discoveredModeGroups(PROVIDER, discovery?.modeListings),
     modelDiscovery,
     skills,
     ...(parsed.auth.status === "authenticated" && discovery?.usageLimits

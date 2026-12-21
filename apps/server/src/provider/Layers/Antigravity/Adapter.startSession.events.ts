@@ -80,8 +80,6 @@ function emitPlan(
   });
 }
 
-const isTurnUpdate = (event: AcpParsedSessionEvent) => event._tag !== "ModeChanged";
-
 /** Handles one parsed update; exported for tests. */
 export function handleAntigravitySessionEvent(
   deps: AntigravityRuntimeEventDeps,
@@ -89,8 +87,18 @@ export function handleAntigravitySessionEvent(
   event: AcpParsedSessionEvent,
 ) {
   return Effect.gen(function* () {
+    if (event._tag === "ModeChanged") {
+      yield* deps.offerRuntimeEvent({
+        ...(yield* deps.makeEventStamp()),
+        provider: PROVIDER,
+        sessionEpoch: ctx.sessionEpoch,
+        threadId: ctx.threadId,
+        type: "session.configured",
+        payload: { config: { providerModeId: event.modeId } },
+      });
+      return;
+    }
     if (ctx.activeTurnId === undefined) {
-      if (!isTurnUpdate(event)) return;
       ctx.idleUpdateCount += 1;
       yield* Effect.logDebug("Antigravity session update with no active turn; dropped", {
         threadId: ctx.threadId,
@@ -115,8 +123,6 @@ export function handleAntigravitySessionEvent(
       turnId: ctx.activeTurnId,
     };
     switch (event._tag) {
-      case "ModeChanged":
-        return;
       case "AssistantItemStarted":
       case "AssistantItemCompleted":
         yield* deps.offerRuntimeEvent(

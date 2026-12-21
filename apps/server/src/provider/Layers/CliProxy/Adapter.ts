@@ -279,6 +279,13 @@ const makeCliProxyAdapter = Effect.fn("makeCliProxyAdapter")(function* (
     stopSubagent: (threadId, nativeTaskId) =>
       claude.stopSubagent(threadId, nativeTaskId).pipe(Effect.mapError(remapError)),
     stopSession: (threadId) => claude.stopSession(threadId).pipe(Effect.mapError(remapError)),
+    setProviderModes: (expected, modes) =>
+      claude.setProviderModes
+        ? claude.setProviderModes({ ...expected, provider: "claudeAgent" }, modes).pipe(
+            Effect.map((session) => (session ? remapSession(session) : undefined)),
+            Effect.mapError(remapError),
+          )
+        : Effect.succeed(undefined),
     listSessions: () =>
       claude
         .listSessions()

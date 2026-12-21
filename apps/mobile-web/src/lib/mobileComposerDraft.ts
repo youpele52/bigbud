@@ -1,3 +1,4 @@
+import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import { getMobileComposerDraftStorage as getStorage } from "./mobileComposerDraft.storage";
 import {
   type ClientOrchestrationCommand,
@@ -43,6 +44,8 @@ export interface MobileDraftThread {
   readonly worktreePath: string | null;
   readonly runtimeMode: RuntimeMode;
   readonly interactionMode: ProviderInteractionMode;
+  readonly modeSelections?: Readonly<Record<string, ProviderModeSelection>> | undefined;
+  readonly providerModeSelection?: ProviderModeSelection | undefined;
   readonly modelSelection: ModelSelection | null;
 }
 

@@ -1,3 +1,4 @@
+import { withinProviderModeCeiling } from "../orchestration/providerModeCommand.ts";
 /**
  * Worker-side child start (F-P8-3). The `peer_children` claim records a durable start intent;
  * this module completes it (`thread.create`, then the first `thread.turn.start`) outside the peer
@@ -101,6 +102,8 @@ export const completePeerChildStart = Effect.fn("completePeerChildStart")(functi
   if (!child?.start || child.startCompletedAt !== null || child.startFailure !== null) return;
   const [create, turnStart] = peerChildStartCommands(child, child.start);
   const settleFailure = (failure: string) => deps.children.settleStart(commandId, { failure });
+  if (!withinProviderModeCeiling(create, create.runtimeMode))
+    return yield* settleFailure("Provider mode exceeds the peer permission ceiling.");
   const dispatch = (command: OrchestrationCommand) =>
     deps.engine.dispatch(command).pipe(
       Effect.as(true),

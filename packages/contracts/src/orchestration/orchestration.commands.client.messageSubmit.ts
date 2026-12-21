@@ -1,3 +1,4 @@
+import { ProviderModeSelection } from "./orchestration.providerModes";
 import { Effect, Schema } from "effect";
 
 import {
@@ -36,6 +37,7 @@ export const ThreadMessageSubmitCommand = Schema.Struct({
   /** Explicit execution settings are retained with supported queued submissions. */
   modelSelection: Schema.optional(ModelSelection),
   titleSeed: Schema.optional(TrimmedNonEmptyString),
+  providerModeSelection: Schema.optional(ProviderModeSelection),
   runtimeMode: Schema.optional(RuntimeMode),
   interactionMode: Schema.optional(ProviderInteractionMode),
   bootstrap: Schema.optional(ThreadTurnStartBootstrap),
@@ -77,6 +79,7 @@ export const ClientThreadMessageSubmitCommand = Schema.Struct({
   ),
   modelSelection: Schema.optional(ModelSelection),
   titleSeed: Schema.optional(TrimmedNonEmptyString),
+  providerModeSelection: Schema.optional(ProviderModeSelection),
   runtimeMode: Schema.optional(RuntimeMode),
   interactionMode: Schema.optional(ProviderInteractionMode),
   bootstrap: Schema.optional(ThreadTurnStartBootstrap),

@@ -12,9 +12,15 @@ import {
 const provider = (installed: boolean) => ({ installed }) as ServerProvider;
 
 describe("welcome tour logic", () => {
-  it("walks the three steps in order, or only File Access after a permissions reset", () => {
-    expect(welcomeTourSteps("tour")).toEqual(["name", "providers", "file-access"]);
-    expect(welcomeTourSteps("tour", true)).toEqual(["name", "providers", "voice", "file-access"]);
+  it("walks the steps in order, or only File Access after a permissions reset", () => {
+    expect(welcomeTourSteps("tour")).toEqual(["name", "providers", "agent-access", "file-access"]);
+    expect(welcomeTourSteps("tour", true)).toEqual([
+      "name",
+      "providers",
+      "voice",
+      "agent-access",
+      "file-access",
+    ]);
     expect(welcomeTourSteps("file-access", true)).toEqual(["file-access"]);
   });
 

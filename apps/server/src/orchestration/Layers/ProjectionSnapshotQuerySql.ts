@@ -92,6 +92,8 @@ export function makeProjectionSnapshotQuerySql(sql: SqlClient.SqlClient) {
           model_selection_json AS "modelSelection",
           runtime_mode AS "runtimeMode",
           interaction_mode AS "interactionMode",
+          provider_mode_selection_json AS "providerModeSelection",
+          pending_mode_selection_json AS "pendingSelection",
           branch,
           worktree_path AS "worktreePath",
            queued_prompts_json AS "queuedPrompts",

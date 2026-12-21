@@ -1,3 +1,4 @@
+import { discoveredModeGroups } from "../../providerModeDiscovery.ts";
 /**
  * Antigravity provider snapshot service (plan Phase 3, provider snapshot behaviour 1–7).
  *
@@ -135,14 +136,17 @@ export const checkAntigravityProviderStatus = Effect.fn("checkAntigravityProvide
       }
     }
     const state = yield* Ref.get(deps.stateRef);
-    return buildAntigravityProviderSnapshot({
-      checkedAt,
-      probe,
-      catalog: state.catalog,
-      auth: state.auth,
-      discoveryWarning: state.discoveryWarning,
-      ...(deps.platform ? { platform: deps.platform } : {}),
-    });
+    return {
+      ...buildAntigravityProviderSnapshot({
+        checkedAt,
+        probe,
+        catalog: state.catalog,
+        auth: state.auth,
+        discoveryWarning: state.discoveryWarning,
+        ...(deps.platform ? { platform: deps.platform } : {}),
+      }),
+      modeGroups: discoveredModeGroups("antigravity", { mode: state.catalog.modes ?? [] }),
+    };
   },
 );
 

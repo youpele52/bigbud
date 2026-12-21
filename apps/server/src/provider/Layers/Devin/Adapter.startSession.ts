@@ -1,3 +1,4 @@
+import { acpAutoApproval } from "../../acp/acpLiveModes.ts";
 import { type ProviderRuntimeEvent, type ThreadId } from "@bigbud/contracts";
 import { Effect, Exit, Scope } from "effect";
 import { ChildProcessSpawner } from "effect/process";
@@ -165,7 +166,7 @@ export function makeStartSessionEffect(
       yield* acp.handleRequestPermission((params) =>
         Effect.gen(function* () {
           yield* logNative(deps, input.threadId, "session/request_permission", params);
-          if (input.runtimeMode === "full-access") {
+          if (ctx?.autoApprove ?? acpAutoApproval(input)) {
             const autoApprovedOptionId = selectAutoApprovedPermissionOption(params);
             if (autoApprovedOptionId !== undefined) {
               return {
@@ -247,6 +248,7 @@ export function makeStartSessionEffect(
       runtime: acp,
       runtimeMode: input.runtimeMode,
       interactionMode: undefined,
+      providerModeSelection: input.providerModeSelection,
       modelSelection: devinModelSelection,
       mapError: ({ cause, method }) =>
         mapAcpToAdapterError(PROVIDER, input.threadId, method, cause),
@@ -274,6 +276,7 @@ export function makeStartSessionEffect(
     } satisfies import("@bigbud/contracts").ProviderSession;
 
     ctx = {
+      autoApprove: acpAutoApproval(input),
       threadId: input.threadId,
       sessionEpoch,
       session,

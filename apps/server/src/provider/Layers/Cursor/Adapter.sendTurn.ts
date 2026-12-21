@@ -1,3 +1,4 @@
+import { acpAutoApproval } from "../../acp/acpLiveModes.ts";
 import { refusePendingInteractions } from "../../pendingInteractionAdmission.ts";
 import { TurnId, type ProviderRuntimeEvent, type ThreadId } from "@bigbud/contracts";
 import { Effect, type FileSystem, type Scope } from "effect";
@@ -81,10 +82,15 @@ export function makeSendTurnEffect(
         }),
     });
 
+    ctx.autoApprove = acpAutoApproval({
+      runtimeMode: ctx.session.runtimeMode,
+      providerModeSelection: input.providerModeSelection,
+    });
     yield* applyRequestedSessionConfiguration({
       runtime: ctx.acp,
       runtimeMode: ctx.session.runtimeMode,
       interactionMode: input.interactionMode,
+      providerModeSelection: input.providerModeSelection,
       modelSelection:
         model === undefined
           ? undefined

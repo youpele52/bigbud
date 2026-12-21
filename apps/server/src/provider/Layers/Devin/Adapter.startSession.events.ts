@@ -91,6 +91,14 @@ export function forkNotificationFiber(
       Effect.gen(function* () {
         switch (event._tag) {
           case "ModeChanged":
+            yield* deps.offerRuntimeEvent({
+              ...(yield* deps.makeEventStamp()),
+              provider: PROVIDER,
+              sessionEpoch: ctx.sessionEpoch,
+              threadId: ctx.threadId,
+              type: "session.configured",
+              payload: { config: { providerModeId: event.modeId } },
+            });
             return;
           case "AssistantItemStarted":
             yield* deps.offerRuntimeEvent(

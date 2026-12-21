@@ -1,3 +1,4 @@
+import { parseSessionModeState, type AcpSessionModeState } from "../../acp/AcpRuntimeModel.ts";
 import * as nodeFs from "node:fs";
 import * as nodeOs from "node:os";
 import * as nodePath from "node:path";
@@ -50,11 +51,17 @@ const withCursorAcpProbeRuntime = <A, E, R>(
   useRuntime: (acp: AcpSessionRuntime["Service"]) => Effect.Effect<A, E, R>,
 ) => makeCursorAcpProbeRuntime(cursorSettings).pipe(Effect.flatMap(useRuntime), Effect.scoped);
 
-export const discoverCursorModelsViaAcp = (cursorSettings: CursorSettings) =>
+export const discoverCursorModelsViaAcp = (
+  cursorSettings: CursorSettings,
+  onModes?: (state: AcpSessionModeState | undefined) => void,
+) =>
   withCursorAcpProbeRuntime(cursorSettings, (acp) =>
-    Effect.map(acp.start(), (started) =>
-      buildCursorDiscoveredModelsFromConfigOptions(started.sessionSetupResult.configOptions ?? []),
-    ),
+    Effect.map(acp.start(), (started) => {
+      onModes?.(parseSessionModeState(started.sessionSetupResult));
+      return buildCursorDiscoveredModelsFromConfigOptions(
+        started.sessionSetupResult.configOptions ?? [],
+      );
+    }),
   );
 
 export const discoverCursorModelCapabilitiesViaAcp = (

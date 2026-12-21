@@ -18,6 +18,7 @@ import { projectThreadQueueControlEvent } from "./ProjectionPipeline.projector.t
 import { projectThreadPendingTurnStartEvent } from "./ProjectionPipeline.projector.threadPendingTurnStart.ts";
 import { projectThreadRecoveryEvent } from "./ProjectionPipeline.projector.threadRecovery.ts";
 import { projectThreadOrganizationEvent } from "./ProjectionPipeline.projector.threadOrganization.ts";
+import { projectThreadProviderModesEvent } from "./ProjectionPipeline.projector.threadProviderModes.ts";
 
 function resolveSyncedElevatorSummary(input: {
   readonly currentTitle: string;
@@ -73,6 +74,8 @@ export function makeThreadsProjector(
     yield* projectThreadOrganizationEvent({ event, repository: projectionThreadRepository });
     if (yield* projectThreadQueueControlEvent({ event, repository: projectionThreadRepository }))
       return;
+    if (yield* projectThreadProviderModesEvent({ event, repository: projectionThreadRepository }))
+      return;
     switch (event.type) {
       case "thread.created":
         yield* projectionThreadRepository.upsert({
@@ -94,6 +97,7 @@ export function makeThreadsProjector(
           modelSelection: event.payload.modelSelection,
           runtimeMode: event.payload.runtimeMode,
           interactionMode: event.payload.interactionMode,
+          providerModeSelection: event.payload.providerModeSelection ?? null,
           branch: event.payload.branch,
           worktreePath: event.payload.worktreePath,
           ...(event.payload.parentThread !== undefined
@@ -243,36 +247,6 @@ export function makeThreadsProjector(
           ...(event.payload.worktreePath !== undefined
             ? { worktreePath: event.payload.worktreePath }
             : {}),
-          updatedAt: event.payload.updatedAt,
-        });
-        return;
-      }
-
-      case "thread.runtime-mode-set": {
-        const existingRow = yield* projectionThreadRepository.getById({
-          threadId: event.payload.threadId,
-        });
-        if (Option.isNone(existingRow)) {
-          return;
-        }
-        yield* projectionThreadRepository.upsert({
-          ...existingRow.value,
-          runtimeMode: event.payload.runtimeMode,
-          updatedAt: event.payload.updatedAt,
-        });
-        return;
-      }
-
-      case "thread.interaction-mode-set": {
-        const existingRow = yield* projectionThreadRepository.getById({
-          threadId: event.payload.threadId,
-        });
-        if (Option.isNone(existingRow)) {
-          return;
-        }
-        yield* projectionThreadRepository.upsert({
-          ...existingRow.value,
-          interactionMode: event.payload.interactionMode,
           updatedAt: event.payload.updatedAt,
         });
         return;

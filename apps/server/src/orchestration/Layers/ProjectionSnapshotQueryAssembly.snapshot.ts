@@ -176,6 +176,8 @@ function mapThreadRow(
     modelSelection: row.modelSelection,
     runtimeMode: row.runtimeMode,
     interactionMode: row.interactionMode,
+    providerModeSelection: row.providerModeSelection ?? null,
+    pendingSelection: row.pendingSelection ?? null,
     branch: row.branch,
     worktreePath: row.worktreePath,
     latestTurn: groupedRows.latestTurnByThread.get(row.threadId) ?? null,

@@ -1,3 +1,4 @@
+import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import type {
   ExecutionTargetId,
   ProviderKind,
@@ -30,6 +31,7 @@ export interface ProviderRuntimeBinding {
   readonly resumeCursor?: unknown | null;
   readonly runtimePayload?: unknown | null;
   readonly runtimeMode?: RuntimeMode;
+  readonly providerModeSelection?: ProviderModeSelection | null | undefined;
   readonly lastSeenAt?: string;
 }
 

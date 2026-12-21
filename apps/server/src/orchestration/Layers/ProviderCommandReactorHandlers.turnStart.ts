@@ -87,6 +87,9 @@ function queueTurnStart(input: {
       ? { modelSelection: event.payload.modelSelection }
       : {}),
     ...(event.payload.titleSeed !== undefined ? { titleSeed: event.payload.titleSeed } : {}),
+    ...(event.payload.providerModeSelection
+      ? { providerModeSelection: event.payload.providerModeSelection }
+      : {}),
     runtimeMode: event.payload.runtimeMode,
     interactionMode: event.payload.interactionMode,
     ...(event.payload.bootstrapSourceThreadId !== undefined

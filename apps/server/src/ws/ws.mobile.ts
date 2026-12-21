@@ -46,6 +46,7 @@ const ALLOWED_MOBILE_COMMAND_TYPES = new Set([
   "thread.approval.respond",
   "thread.user-input.respond",
   "thread.archive",
+  "thread.provider-modes.set",
 ]);
 
 const MOBILE_RECOVERY_BASELINE_UNIMPLEMENTED_MESSAGE =

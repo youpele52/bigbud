@@ -47,6 +47,8 @@ export function makeThreadOperationalStateSql(sql: SqlClient.SqlClient) {
         workspace_execution_target_id AS "workspaceExecutionTargetId",
         execution_target_id AS "executionTargetId", model_selection_json AS "modelSelection",
         runtime_mode AS "runtimeMode", interaction_mode AS "interactionMode", branch,
+        provider_mode_selection_json AS "providerModeSelection",
+        pending_mode_selection_json AS "pendingSelection",
         worktree_path AS "worktreePath",
         CASE WHEN parent_thread_id IS NULL OR parent_thread_title IS NULL THEN NULL ELSE json_object(
           'threadId', parent_thread_id, 'title', parent_thread_title,

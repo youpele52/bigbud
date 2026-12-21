@@ -94,6 +94,8 @@ export interface ActiveCopilotSession {
    */
   stopped: boolean;
   lastPlanFingerprint: string | undefined;
+  /** The session mode last applied with `mode.set`; unset until the first turn. */
+  appliedMode?: import("./Provider.modes.ts").CopilotSessionMode | undefined;
 }
 
 export interface CopilotAdapterLiveOptions {
@@ -128,6 +130,10 @@ export async function sendOnCopilotSession(
   } catch (firstError) {
     if (!isSessionNotFoundError(firstError)) throw firstError;
     record.session = await record.renewSession();
+    // A renewed session starts interactive; keep the mode this turn was meant to run in.
+    if (record.appliedMode && record.appliedMode !== "interactive") {
+      await record.session.rpc.mode.set({ mode: record.appliedMode });
+    }
     await record.session.send(payload);
   }
 }

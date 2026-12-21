@@ -1,4 +1,12 @@
 import type { RuntimeMode } from "@bigbud/contracts";
+import type { ServerProviderModeGroup } from "@bigbud/contracts/server/server.providerModes.ts";
+import { providerListsRuntimeMode, selectionFromLegacy } from "@bigbud/shared/providerModes";
+
+const RUNTIME_MODES_ASCENDING: ReadonlyArray<RuntimeMode> = [
+  "approval-required",
+  "auto-accept-edits",
+  "full-access",
+];
 
 /**
  * When a provider publishes qualified access modes (e.g. Muse supports only
@@ -9,11 +17,18 @@ import type { RuntimeMode } from "@bigbud/contracts";
 export function resolveProviderSwitchRuntimeMode(input: {
   readonly supportedRuntimeModes: ReadonlyArray<RuntimeMode> | undefined;
   readonly currentRuntimeMode: RuntimeMode;
+  /** Published groups: snap only when the provider cannot run the current level at all. */
+  readonly modeGroups?: ReadonlyArray<ServerProviderModeGroup> | undefined;
 }): RuntimeMode | null {
-  if (!input.supportedRuntimeModes || input.supportedRuntimeModes.length === 0) return null;
-  return input.supportedRuntimeModes.includes(input.currentRuntimeMode)
-    ? null
-    : (input.supportedRuntimeModes[0] ?? null);
+  if (input.supportedRuntimeModes && input.supportedRuntimeModes.length > 0) {
+    return input.supportedRuntimeModes.includes(input.currentRuntimeMode)
+      ? null
+      : (input.supportedRuntimeModes[0] ?? null);
+  }
+  const groups = input.modeGroups;
+  if (!groups || groups.length === 0) return null;
+  if (selectionFromLegacy(groups, input.currentRuntimeMode, "default")) return null;
+  return RUNTIME_MODES_ASCENDING.find((mode) => providerListsRuntimeMode(groups, mode)) ?? null;
 }
 
 /**

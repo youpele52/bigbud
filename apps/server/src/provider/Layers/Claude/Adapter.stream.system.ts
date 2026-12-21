@@ -80,6 +80,23 @@ export const makeSystemHandlers = (deps: SystemHandlerDeps) => {
     if (isClaudeTaskSystemMessage(message)) {
       return yield* handleTaskSystemMessage(context, message, base);
     }
+    if (
+      (message.subtype === "init" || message.subtype === "status") &&
+      "permissionMode" in message &&
+      typeof message.permissionMode === "string" &&
+      message.permissionMode !== context.effectivePermissionMode
+    ) {
+      // The SDK moved independently. A declined request must force the next
+      // turn to reassert the last approved permission mode.
+      context.effectivePermissionMode = undefined;
+      const modeStamp = yield* makeEventStamp();
+      yield* offerRuntimeEvent(context, {
+        ...base,
+        ...modeStamp,
+        type: "session.configured",
+        payload: { config: { providerModeId: message.permissionMode } },
+      });
+    }
     switch (message.subtype) {
       case "init": {
         const init = decodeClaudeMcpInitialization(message);

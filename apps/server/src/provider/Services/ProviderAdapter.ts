@@ -240,6 +240,12 @@ export interface ProviderAdapterShape<TError> {
   /**
    * List currently active provider sessions for this adapter.
    */
+  /** Return undefined for a session requiring the existing resume/restart path. */
+  readonly setProviderModes?: (
+    session: ProviderSession,
+    modes: Pick<ProviderSessionStartInput, "runtimeMode" | "providerModeSelection"> &
+      Pick<ProviderSendTurnInput, "interactionMode">,
+  ) => Effect.Effect<ProviderSession | undefined, TError>;
   readonly listSessions: () => Effect.Effect<ReadonlyArray<ProviderSession>>;
 
   /**

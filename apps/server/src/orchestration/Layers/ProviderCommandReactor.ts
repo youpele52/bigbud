@@ -24,6 +24,7 @@ type ProviderIntentEvent = Extract<
       | "project.deletion-requested"
       | "thread.meta-updated"
       | "thread.runtime-mode-set"
+      | "thread.provider-modes-set"
       | "thread.turn-start-requested"
       | "thread.message-sent"
       | "thread.activity-appended"
@@ -104,6 +105,7 @@ const make = Effect.gen(function* () {
         event.type === "project.deletion-requested" ||
         event.type === "thread.meta-updated" ||
         event.type === "thread.runtime-mode-set" ||
+        event.type === "thread.provider-modes-set" ||
         event.type === "thread.turn-start-requested" ||
         event.type === "thread.message-sent" ||
         (event.type === "thread.activity-appended" &&

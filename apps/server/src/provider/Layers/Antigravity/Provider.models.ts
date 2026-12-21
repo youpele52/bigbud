@@ -18,7 +18,11 @@ import {
   antigravityListedModels,
   antigravityThinkingConfigOption,
 } from "../../acp/AntigravityAcpSupport.model.ts";
-import { buildAcpEffortLevels, type AcpSessionSelectOption } from "../../acp/acpSessionEffort.ts";
+import {
+  flattenAcpSessionConfigSelectOptions,
+  buildAcpEffortLevels,
+  type AcpSessionSelectOption,
+} from "../../acp/acpSessionEffort.ts";
 import { EMPTY_CAPABILITIES } from "./Provider.shared.ts";
 
 type ConfigOptions = ReadonlyArray<EffectAcpSchema.SessionConfigOption>;
@@ -29,7 +33,15 @@ export interface AntigravityThinkingLevels {
   readonly defaultValue: string | undefined;
 }
 
+function modeListings(options: ConfigOptions) {
+  const mode = options.find((option) => option.id === "mode" && option.type === "select");
+  return flattenAcpSessionConfigSelectOptions(mode).map(({ value: id, name: label }) => ({
+    id,
+    label,
+  }));
+}
 export interface AntigravityModelCatalog {
+  readonly modes?: ReturnType<typeof modeListings> | undefined;
   readonly models: ReadonlyArray<AcpSessionSelectOption>;
   /** The model a fresh session starts on. */
   readonly defaultModel: string | undefined;
@@ -65,7 +77,12 @@ export function buildAntigravityCatalog(
     if (antigravityCurrentModel(options) === model)
       thinking.set(model, thinkingFrom(options, true));
   }
-  return { models: antigravityListedModels(initial), defaultModel: current, thinking };
+  return {
+    modes: modeListings(initial),
+    models: antigravityListedModels(initial),
+    defaultModel: current,
+    thinking,
+  };
 }
 
 /**
@@ -96,7 +113,9 @@ export function mergeAntigravityLiveConfigOptions(
         : { option: next.option, defaultValue: offered ? previousDefault : undefined },
     );
   }
+  const modes = modeListings(configOptions);
   return {
+    modes: modes.length ? modes : catalog.modes,
     models: listed.length > 0 ? listed : catalog.models,
     defaultModel: catalog.defaultModel,
     thinking,

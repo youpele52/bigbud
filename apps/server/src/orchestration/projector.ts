@@ -42,6 +42,7 @@ import { projectThreadQueuedPromptEvent } from "./projectorThreadQueuedPrompts.t
 import { projectThreadTurnControlEvent } from "./projectorThreadTurnControl.ts";
 import { projectThreadPendingTurnStart } from "./projectorThreadPendingTurnStart.ts";
 import { projectThreadRecovery } from "./projectorThreadRecovery.ts";
+import { projectThreadProviderModesSet } from "./projectorThreadProviderModes.ts";
 import { projectThreadOrganization } from "./projectorThreadOrganization.ts";
 import { retainThreadTitleOwnership } from "../orchestration-tools/TerminalThreadTitle.ts";
 
@@ -117,6 +118,9 @@ function projectEventState(
 
     case "thread.interaction-mode-set":
       return projectThreadInteractionModeSet(nextBase, event);
+
+    case "thread.provider-modes-set":
+      return projectThreadProviderModesSet(nextBase, event);
 
     case "thread.turn-start-failed":
       return projectThreadTurnStartFailed(nextBase, event);

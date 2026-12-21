@@ -270,6 +270,9 @@ export function makeDispatchBootstrapThreadCommand(
               modelSelection: bootstrap.createThread.modelSelection,
               runtimeMode: bootstrap.createThread.runtimeMode,
               interactionMode: bootstrap.createThread.interactionMode,
+              ...(bootstrap.createThread.providerModeSelection
+                ? { providerModeSelection: bootstrap.createThread.providerModeSelection }
+                : {}),
               branch: bootstrap.createThread.branch,
               worktreePath: bootstrap.createThread.worktreePath,
               ...(bootstrap.createThread.worktreeBinding

@@ -25,6 +25,7 @@ import {
 } from "@bigbud/contracts";
 import { ThreadForkOrigin } from "@bigbud/contracts/orchestration/orchestration.fork.ts";
 import { OrchestrationPendingTurnStart } from "@bigbud/contracts/orchestration/orchestration.thread.ts";
+import { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import type { ThreadRecovery } from "@bigbud/contracts/orchestration/orchestration.recovery.ts";
 import type { ThreadOrganization } from "@bigbud/contracts/orchestration/orchestration.organization.ts";
 import type * as Effect from "effect/Effect";
@@ -47,6 +48,9 @@ export const ProjectionThread = Schema.Struct({
   modelSelection: HistoricalModelSelection,
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
+  /** Provider-native mode choice; null derives it from the legacy mode columns. */
+  providerModeSelection: Schema.optional(Schema.NullOr(ProviderModeSelection)),
+  pendingSelection: Schema.optional(Schema.NullOr(ProviderModeSelection)),
   branch: Schema.NullOr(Schema.String),
   worktreePath: Schema.NullOr(Schema.String),
   parentThread: Schema.optional(ParentThreadReference),

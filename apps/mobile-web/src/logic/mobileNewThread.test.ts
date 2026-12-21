@@ -1,3 +1,4 @@
+import { saveMobileMode } from "../screens/MobileThread.modes";
 import { BUILT_IN_CHATS_PROJECT_ID, ProjectId } from "@bigbud/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -35,14 +36,30 @@ describe("mobileDraftThread", () => {
   });
 
   it("stores and clears draft threads in session storage", () => {
-    const draft = createMobileDraftThread(BUILT_IN_CHATS_PROJECT_ID);
+    const draft = createMobileDraftThread(
+      BUILT_IN_CHATS_PROJECT_ID,
+      { provider: "claudeAgent", model: "opus" },
+      {
+        providerModeSelection: { mode: { option: "auto" } },
+        runtimeMode: "auto-accept-edits",
+        interactionMode: "default",
+      },
+    );
     const identity = makeMobileComposerDraftIdentity({
       backendBaseUrl: "https://desktop.example/mobile",
       sessionId: "session-1",
       threadId: draft.threadId,
     });
-    setMobileDraftThread(identity, draft);
-    expect(getMobileDraftThread(identity)).toEqual(draft);
+    const claude = saveMobileMode(draft, "claudeAgent", { mode: { option: "plan", base: "auto" } });
+    const switched = saveMobileMode(claude, "codex", { mode: { option: "default" } });
+    setMobileDraftThread(identity, switched);
+    expect(getMobileDraftThread(identity)?.modeSelections?.claudeAgent).toEqual({
+      mode: { option: "plan", base: "auto" },
+    });
+    expect(getMobileDraftThread(identity)?.providerModeSelection).toEqual({
+      mode: { option: "auto" },
+    });
+    expect(getMobileDraftThread(identity)).toEqual(switched);
     clearMobileDraftThread(identity);
     expect(getMobileDraftThread(identity)).toBeNull();
   });
@@ -100,6 +117,7 @@ describe("buildMobileCreateThreadBootstrap", () => {
         deletingAt: null,
         deletedAt: null,
       },
+      providerModeSelection: { mode: { option: "default" } },
       promptText: "Ship mobile new chat",
       createdAt: "2026-01-01T00:00:00.000Z",
       branch: null,
@@ -108,6 +126,7 @@ describe("buildMobileCreateThreadBootstrap", () => {
       interactionMode: "default",
     });
 
+    expect(bootstrap.createThread?.providerModeSelection).toEqual({ mode: { option: "default" } });
     expect(bootstrap.createThread?.projectId).toBe(projectId);
     expect(bootstrap.createThread?.title).toBe("Ship mobile new chat");
     expect(bootstrap.createThread?.modelSelection).toEqual({

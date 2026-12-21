@@ -1,3 +1,4 @@
+import { accessFixture } from "./ComposerModeGroups.fixture";
 import { DEFAULT_MODEL_BY_PROVIDER, ModelSelection, ThreadId } from "@bigbud/contracts";
 import "../../../index.css";
 
@@ -124,6 +125,7 @@ async function mountMenu(props?: {
         ];
   const screen = await render(
     <CompactComposerControlsMenu
+      modeGroups={[accessFixture]}
       interactionMode="default"
       planCardOpen={false}
       planCardLabel="Plan"

@@ -198,6 +198,16 @@ export function parseSessionUpdateEvent(params: EffectAcpSchema.SessionNotificat
   let modeId: string | undefined;
 
   switch (upd.sessionUpdate) {
+    case "config_option_update": {
+      const mode = upd.configOptions.find(
+        (option) => option.category === "mode" || option.id === "mode",
+      );
+      if (mode?.type === "select" && mode.currentValue?.trim()) {
+        modeId = mode.currentValue.trim();
+        events.push({ _tag: "ModeChanged", modeId });
+      }
+      break;
+    }
     case "current_mode_update": {
       modeId = upd.currentModeId.trim();
       if (modeId) {

@@ -129,6 +129,7 @@ export function mapCatalogModel(entry: MuseModelCatalogEntry): ServerProviderMod
 
 export interface MuseDiscoveryResult {
   readonly models: ReadonlyArray<ServerProviderModel>;
+  readonly permissions?: readonly import("../../providerModeDiscovery.ts").ModeListing[];
   readonly authStatus: "authenticated" | "unauthenticated" | "unknown";
   readonly authType?: string;
   readonly version?: string;
@@ -176,6 +177,7 @@ export async function discoverMuse(transport: MuseTransport): Promise<MuseDiscov
     authStatus = "unknown";
   }
 
+  let permissions;
   try {
     const profiles = decodeProfiles(await transport.request("permissionProfile/list", {}));
     if (
@@ -189,6 +191,14 @@ export async function discoverMuse(transport: MuseTransport): Promise<MuseDiscov
         gateFailure: "Muse permission catalog does not offer the qualified :ask-me profile.",
       };
     }
+    permissions = profiles.value.profiles.map(
+      ({ profileId: id, label, description, available: allowed }) => ({
+        id,
+        label,
+        description,
+        allowed,
+      }),
+    );
   } catch {
     return {
       models: catalog.value.models.map(mapCatalogModel),
@@ -199,6 +209,7 @@ export async function discoverMuse(transport: MuseTransport): Promise<MuseDiscov
   }
 
   return {
+    permissions,
     models: catalog.value.models.map(mapCatalogModel),
     authStatus,
     ...(authType ? { authType } : {}),

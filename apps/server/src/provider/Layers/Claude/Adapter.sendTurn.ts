@@ -1,4 +1,5 @@
 import { WorkspaceTurn } from "../../../workspace-access/WorkspaceTurn.ts";
+import { claudePermissionModeForTurn } from "./Provider.modes.ts";
 import {
   armClaudeDestination,
   ClaudeDestinationRuntime,
@@ -84,12 +85,11 @@ const configureTurn = Effect.fn("configureClaudeTurn")(function* (
     if (denied) return yield* denied;
   }
 
-  const requestedPermissionMode =
-    input.interactionMode === "plan"
-      ? "plan"
-      : input.interactionMode === "default"
-        ? (context.basePermissionMode ?? "default")
-        : undefined;
+  const requestedPermissionMode = claudePermissionModeForTurn({
+    selected: input.providerModeSelection?.mode,
+    interactionMode: input.interactionMode,
+    basePermissionMode: context.basePermissionMode,
+  });
   if (requestedPermissionMode && context.effectivePermissionMode !== requestedPermissionMode) {
     context.effectivePermissionMode = undefined;
     const response = yield* Effect.tryPromise({

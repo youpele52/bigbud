@@ -345,6 +345,7 @@ export const makeWsRpcContext = (
       normalizeDispatchCommand: (command: Parameters<typeof normalizeDispatchCommand>[0]) =>
         normalizeDispatchCommand(command).pipe(
           Effect.provideService(OrchestrationEngineService, orchestrationEngine),
+          Effect.provideService(ProviderRegistry, providerRegistry),
         ),
       open,
       orchestrationEngine,

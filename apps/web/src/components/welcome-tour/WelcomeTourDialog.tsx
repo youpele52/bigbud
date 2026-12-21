@@ -1,10 +1,12 @@
 import { CheckIcon } from "lucide-react";
+import type { RuntimeMode } from "@bigbud/contracts";
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
 import { useHandleNewThread } from "../../hooks/useHandleNewThread";
-import { useUpdateSettings } from "../../hooks/useSettings";
+import { useSettings, useUpdateSettings } from "../../hooks/useSettings";
 import { useWelcomeTourStore, type WelcomeTourMode } from "../../stores/ui/welcomeTour.store";
+import { AgentAccessLevelChoice } from "../agent-access/AgentAccessLevelChoice";
 import { FileAccessLevelChoice } from "../file-access/FileAccessLevelChoice";
 import {
   applyFileAccessChoice,
@@ -76,6 +78,8 @@ function WelcomeTourContent({
   const { updateSettings } = useUpdateSettings();
   const greetingName = useGreetingNameDraft();
   const [level, setLevel] = useState<FileAccessPromptLevel>("unrestricted");
+  const savedAgentAccess = useSettings((settings) => settings.defaultAgentAccess);
+  const [agentAccess, setAgentAccess] = useState<RuntimeMode>(savedAgentAccess);
   const [busy, setBusy] = useState(false);
   const [openProvidersAfterTour, setOpenProvidersAfterTour] = useState(false);
   const [openVoiceAfterTour, setOpenVoiceAfterTour] = useState(false);
@@ -126,8 +130,11 @@ function WelcomeTourContent({
 
   const next = useCallback(async () => {
     if (step === "name" && !(await greetingName.save(greetingName.draft))) return;
+    if (step === "agent-access") {
+      updateSettings({ defaultAgentAccess: agentAccess, hasSeenAgentAccessPrompt: true });
+    }
     setIndex((current) => Math.min(current + 1, steps.length - 1));
-  }, [greetingName, step, steps.length]);
+  }, [agentAccess, greetingName, step, steps.length, updateSettings]);
 
   const allowFileAccess = useCallback(async () => {
     setBusy(true);
@@ -180,6 +187,13 @@ function WelcomeTourContent({
               Set up voice after this tour
             </Button>
           </div>
+        ) : null}
+        {step === "agent-access" ? (
+          <AgentAccessLevelChoice
+            value={agentAccess}
+            onChange={setAgentAccess}
+            disabled={disabled}
+          />
         ) : null}
         {step === "file-access" ? (
           <>

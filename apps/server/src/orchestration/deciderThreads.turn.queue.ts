@@ -75,6 +75,9 @@ function makeTurnStartCommand(
     ...(command.modelSelection !== undefined ? { modelSelection: command.modelSelection } : {}),
     ...(command.titleSeed !== undefined ? { titleSeed: command.titleSeed } : {}),
     ...(command.nextTurnWorkspace ? { nextTurnWorkspace: command.nextTurnWorkspace } : {}),
+    ...(command.providerModeSelection
+      ? { providerModeSelection: command.providerModeSelection }
+      : {}),
     runtimeMode: command.runtimeMode ?? thread.runtimeMode,
     interactionMode: command.interactionMode ?? thread.interactionMode,
     ...(command.bootstrap !== undefined ? { bootstrap: command.bootstrap } : {}),
@@ -315,6 +318,8 @@ export const decideThreadQueueCommand = Effect.fn("decideThreadQueueCommand")(fu
           ? {
               ...prefix[0]!,
               modelSelection: prefix[0]!.modelSelection ?? command.releaseSettings.modelSelection,
+              providerModeSelection:
+                prefix[0]!.providerModeSelection ?? command.releaseSettings.providerModeSelection,
               runtimeMode: prefix[0]!.runtimeMode ?? command.releaseSettings.runtimeMode,
               interactionMode:
                 prefix[0]!.interactionMode ?? command.releaseSettings.interactionMode,

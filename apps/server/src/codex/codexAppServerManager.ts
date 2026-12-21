@@ -1,3 +1,4 @@
+import { reconcileCodexMode } from "./codexAppServerManager.modes.ts";
 import { retireCodexDestination } from "./codexAppServerManager.destination.ts";
 import { EventEmitter } from "node:events";
 
@@ -258,6 +259,9 @@ export class CodexAppServerManager extends EventEmitter<CodexAppServerManagerEve
     this.sessions.delete(threadId);
   }
 
+  setRuntimeMode(expected: ProviderSession, mode: ProviderSession["runtimeMode"]) {
+    return reconcileCodexMode(this.sessions.get(expected.threadId), expected, mode);
+  }
   listSessions(): ProviderSession[] {
     return Array.from(this.sessions.values(), ({ session }) => ({
       ...session,

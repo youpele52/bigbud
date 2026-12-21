@@ -22,6 +22,7 @@ import { decideThreadForkCommand } from "./deciderThreads.fork.ts";
 import { decideDelegationModelChoiceCommand } from "./deciderThreads.delegationModelChoice.ts";
 import { decideThreadRecoveryCommand } from "./deciderThreads.recovery.ts";
 import { decideThreadBranchCopyAppend } from "./deciderThreads.branchCopy.ts";
+import { decideThreadProviderModesCommand } from "./deciderThreads.providerModes.ts";
 import {
   decideThreadOrganizationCommand,
   THREAD_ORGANIZATION_COMMAND_TYPES,
@@ -107,6 +108,12 @@ export const decideThreadCommand = Effect.fn("decideThreadCommand")(function* ({
       command: command as ThreadOrganizationCommand,
       readModel,
     });
+  }
+  if (
+    command.type === "thread.provider-modes.set" ||
+    command.type === "thread.provider-modes.confirm"
+  ) {
+    return yield* decideThreadProviderModesCommand({ command, readModel });
   }
   if (command.type === "thread.turn.settle") {
     return yield* decideThreadTurnSettle({ command, readModel });

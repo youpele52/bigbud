@@ -1,3 +1,4 @@
+import { ingestAgentMode } from "./ProviderRuntimeIngestion.processor.modes.ts";
 import type { ProviderRuntimeEvent } from "@bigbud/contracts";
 import { Effect } from "effect";
 import { resolveAssistantDeliveryMode } from "./ProviderRuntimeIngestion.assistantDelivery.ts";
@@ -88,6 +89,8 @@ export function makeRuntimeEventProcessor(
     yield* taskProcessor.flushDue(event, event.threadId);
     const thread = yield* getOrchestrationThread(orchestrationEngine, event.threadId);
     if (!thread) return;
+    if (event.type === "session.configured" && event.payload.config.providerModeId)
+      return yield* ingestAgentMode(services, thread, event);
     const resumedTerminal =
       isInspectedTerminal(event) &&
       (isProvenSettledRecoveryTerminal(event, thread) ||
@@ -109,7 +112,6 @@ export function makeRuntimeEventProcessor(
           event,
         })
       : undefined;
-
     const lifecycleGuard = usesLiveSessionFence
       ? resolveProviderLifecycleGuard({
           event,
@@ -124,7 +126,6 @@ export function makeRuntimeEventProcessor(
       event.type === "turn.started" && shouldApplyThreadLifecycle
         ? yield* getSourceProposedPlanReferenceForAcceptedTurnStart(thread.id, eventTurnId)
         : null;
-
     if (
       !resumedTerminal &&
       (event.type === "session.started" ||
@@ -145,7 +146,6 @@ export function makeRuntimeEventProcessor(
             : activeTurnId;
       const status = lifecycleSessionStatus(event, activeTurnId);
       const lastError = runtimeSessionLastError(event, status, thread.session?.lastError);
-
       if (shouldApplyThreadLifecycle) {
         if (event.type === "turn.started" && acceptedTurnStartedSourcePlan !== null) {
           yield* markSourceProposedPlanImplementedWithLogging(
@@ -156,7 +156,6 @@ export function makeRuntimeEventProcessor(
             { eventId: event.eventId, type: event.type },
           );
         }
-
         yield* orchestrationEngine.dispatch({
           type: "thread.session.set",
           commandId: providerCommandId(event, "thread-session-set"),
@@ -223,7 +222,6 @@ export function makeRuntimeEventProcessor(
         return;
       }
     }
-
     // Providers that do not emit lifecycle events still carry the session epoch.
     // Reject their late output before it reaches any projection helper.
     if (

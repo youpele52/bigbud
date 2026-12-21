@@ -1,3 +1,4 @@
+import { makeAcpModeSetter } from "../../acp/acpLiveModes.ts";
 /**
  * CursorAdapterLive — Cursor CLI (`agent acp`) via ACP.
  *
@@ -300,6 +301,7 @@ function makeCursorAdapter(options?: CursorAdapterLiveOptions) {
       respondToRequest,
       respondToUserInput,
       stopSession,
+      setProviderModes: makeAcpModeSetter((id) => sessions.get(id)),
       listSessions,
       hasSession,
       stopAll,

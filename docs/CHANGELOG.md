@@ -10,6 +10,13 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 - **[Run bigbud on your server](#run-bigbud-on-your-own-linux-server):** Keep chats, terminals, and agents running on your VPS or virtual machine, even when your laptop is away.
 - **[Find recent files and folders](#find-recent-files-and-folders-again):** Reopen recently visited files and folders from the Files panel.
 
+## Unreleased
+
+### Choose How Your Agent Works
+
+- Added a starting access level for new chats. Set it once during setup, change it in Settings, or choose a different default for each provider.
+- Updated the chat menu to show the choices your provider offers. You can switch Claude to Plan or choose a different OpenCode agent for one chat without changing your defaults.
+
 ## v0.4.3 (9 December, 2026)
 
 ### Switch Chats Between Worktrees

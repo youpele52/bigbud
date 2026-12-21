@@ -213,6 +213,8 @@ export function mapThread(thread: OrchestrationThread): Thread {
     modelSelection: normalizeModelSlug(thread.modelSelection),
     runtimeMode: thread.runtimeMode,
     interactionMode: thread.interactionMode,
+    providerModeSelection: thread.providerModeSelection ?? null,
+    pendingSelection: thread.pendingSelection ?? null,
     session,
     messages: thread.messages.map(mapMessage),
     proposedPlans: thread.proposedPlans.map(mapProposedPlan),

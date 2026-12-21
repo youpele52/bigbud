@@ -59,6 +59,9 @@ export function ChatViewComposerFooterLeading({
       onToggleInteractionMode={runtime.toggleInteractionMode}
       onTogglePlanCard={runtime.togglePlanCard}
       onRuntimeModeChange={runtime.handleRuntimeModeChange}
+      applyingModes={!!base.serverThread?.pendingSelection}
+      providerModeSelection={runtime.providerModeSelection}
+      onProviderModeSelectionChange={runtime.onProviderModeSelectionChange}
     />
   );
   if (morphClassName === undefined) return leading;

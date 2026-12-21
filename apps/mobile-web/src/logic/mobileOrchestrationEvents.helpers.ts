@@ -143,6 +143,7 @@ export function mapThreadFromCreatedEvent(
     modelSelection: event.payload.modelSelection,
     runtimeMode: event.payload.runtimeMode,
     interactionMode: event.payload.interactionMode,
+    providerModeSelection: event.payload.providerModeSelection ?? null,
     branch: event.payload.branch,
     worktreePath: event.payload.worktreePath,
     ...(event.payload.parentThread !== undefined

@@ -1,3 +1,4 @@
+import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import {
   compatibleIsolation,
   currentPrivateRuntime,
@@ -35,6 +36,7 @@ type UpsertSessionBinding = (
   session: ProviderSession,
   threadId: ThreadId,
   extra?: {
+    readonly providerModeSelection?: ProviderModeSelection | null | undefined;
     readonly modelSelection?: unknown;
   },
 ) => Effect.Effect<void, ProviderSessionDirectoryWriteError>;
@@ -236,6 +238,7 @@ export function makeStartSessionInternal(input: {
           currentProvider: adapter.provider,
         });
         yield* input.upsertSessionBinding(session, threadId, {
+          providerModeSelection: startInput.providerModeSelection ?? null,
           modelSelection: startInput.modelSelection,
         });
         yield* input.analytics.record("provider.session.started", {

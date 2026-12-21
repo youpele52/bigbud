@@ -5,6 +5,7 @@ import {
   type ThreadId,
 } from "@bigbud/contracts";
 import { newThreadId } from "../lib/utils";
+import { resolveNewThreadModes } from "../models/provider/providerModeDefaults.models";
 import { useComposerDraftStore } from "../stores/composer";
 import { registerDraftOwnership } from "../stores/ownership/ownershipLedger";
 import {
@@ -20,6 +21,10 @@ export async function startIndependentStartupDraft(input: {
   await initializeOwnershipFromComposer({ scope: "main" });
   if (!input.isCurrent()) return;
   const threadId = newThreadId();
+  const defaults = resolveNewThreadModes(
+    useComposerDraftStore.getState().stickyActiveProvider,
+    threadId,
+  );
   await registerDraftOwnership({
     scope: "main",
     threadId,
@@ -30,8 +35,8 @@ export async function startIndependentStartupDraft(input: {
     draft: {
       projectId: BUILT_IN_CHATS_PROJECT_ID,
       createdAt: new Date().toISOString(),
-      runtimeMode: DEFAULT_RUNTIME_MODE,
-      interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+      runtimeMode: defaults?.runtimeMode ?? DEFAULT_RUNTIME_MODE,
+      interactionMode: defaults?.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
       branch: null,
       worktreePath: null,
       envMode: "local",

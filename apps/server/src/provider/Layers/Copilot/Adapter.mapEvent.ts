@@ -48,6 +48,22 @@ export const mapEvent = (
     if (subagentEvents) return subagentEvents;
 
     switch (event.type) {
+      case "session.mode_changed": {
+        session.appliedMode = event.data.newMode;
+        return [
+          {
+            ...eventBase({
+              eventId: stamp.eventId,
+              createdAt: event.timestamp,
+              threadId: session.threadId,
+              sessionEpoch: session.sessionEpoch,
+              raw,
+            }),
+            type: "session.configured",
+            payload: { config: { providerModeId: event.data.newMode } },
+          },
+        ];
+      }
       case "assistant.turn_start": {
         const eventTurnId = TurnId.make(event.data.turnId);
         return [
@@ -194,9 +210,7 @@ export const mapEvent = (
               raw,
             }),
             type: "thread.token-usage.updated",
-            payload: {
-              ...(accounting ? { accounting } : {}),
-            },
+            payload: accounting ? { accounting } : {},
           },
         ];
       }

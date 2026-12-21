@@ -82,6 +82,8 @@ export function makeStartupOperationalWindowSql(sql: SqlClient.SqlClient) {
         t.workspace_execution_target_id AS "workspaceExecutionTargetId",
         t.execution_target_id AS "executionTargetId", t.model_selection_json AS "modelSelection",
         t.runtime_mode AS "runtimeMode", t.interaction_mode AS "interactionMode", t.branch,
+        t.provider_mode_selection_json AS "providerModeSelection",
+        t.pending_mode_selection_json AS "pendingSelection",
         t.worktree_path AS "worktreePath",
         CASE WHEN t.parent_thread_id IS NULL OR t.parent_thread_title IS NULL THEN NULL ELSE json_object(
           'threadId', t.parent_thread_id, 'title', t.parent_thread_title,

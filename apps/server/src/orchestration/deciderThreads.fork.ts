@@ -4,6 +4,7 @@
  *
  * @module deciderThreads.fork
  */
+import { inheritedProviderModeSelection } from "./providerModeCommand.ts";
 import {
   EventId,
   MessageId,
@@ -77,6 +78,17 @@ export const decideThreadForkCommand = Effect.fn("decideThreadForkCommand")(func
     modelSelection.provider === "muse"
       ? downgradeMuseInheritedRuntimeMode(source.runtimeMode)
       : source.runtimeMode;
+  const inheritedSelection = inheritedProviderModeSelection({
+    source: { ...source, provider: source.modelSelection.provider },
+    target: {
+      provider: modelSelection.provider,
+      runtimeMode: forkRuntimeMode,
+      interactionMode: source.interactionMode,
+    },
+  });
+  const forkProviderModeSelection = inheritedSelection
+    ? { providerModeSelection: inheritedSelection }
+    : {};
   // Automatic forks keep the provider (D18); only the user's explicit manual choice may switch.
   if (command.reason !== "manual" && modelSelection.provider !== source.modelSelection.provider) {
     return yield* new OrchestrationCommandInvariantError({
@@ -140,6 +152,7 @@ export const decideThreadForkCommand = Effect.fn("decideThreadForkCommand")(func
       modelSelection,
       runtimeMode: forkRuntimeMode,
       interactionMode: source.interactionMode,
+      ...forkProviderModeSelection,
       branch: source.branch,
       worktreePath: source.worktreePath,
       parentThread: { threadId: source.id, title: source.title, projectId: source.projectId },

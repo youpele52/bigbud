@@ -1,3 +1,4 @@
+import { makeSetProviderModes } from "./ProviderService.modes.ts";
 /** Cross-provider orchestration and provider-runtime event routing. */
 import {
   ProviderRespondToRequestInput,
@@ -372,6 +373,7 @@ const makeProviderService = Effect.fn("makeProviderService")(function* (
     respondToUserInput: (input) => threadOperation(input.threadId, respondToUserInput(input)),
     stopSession: (input) => threadOperation(input.threadId, stopSession(input), true),
     deleteNativeSession: makeDeleteNativeSession(registry, directory),
+    setProviderModes: makeSetProviderModes(registry, upsertSessionBinding),
     listSessions,
     listSessionsForReconciliation,
     getCapabilities,

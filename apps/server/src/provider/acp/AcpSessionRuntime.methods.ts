@@ -176,7 +176,11 @@ export function makeAcpSessionRuntimeMethods(
         Ref.get(deps.configOptionsRef).pipe(
           Effect.flatMap((configOptions) => {
             const existing = findSessionConfigOption(configOptions, configId);
-            if (existing && configOptionCurrentValueMatches(existing, value)) {
+            if (
+              configId !== "mode" &&
+              existing &&
+              configOptionCurrentValueMatches(existing, value)
+            ) {
               return Effect.succeed({
                 configOptions,
               } satisfies EffectAcpSchema.SetSessionConfigOptionResponse);
@@ -248,7 +252,17 @@ export function makeAcpSessionRuntimeMethods(
             return Effect.succeed({} satisfies EffectAcpSchema.SetSessionModeResponse);
           }
           return setConfigOption("mode", modeId).pipe(
-            Effect.tap(() => updateCurrentModeId(modeId)),
+            Effect.flatMap((response) => {
+              const mode = findSessionConfigOption(response.configOptions, "mode");
+              if (!mode || !configOptionCurrentValueMatches(mode, modeId))
+                return Effect.fail(
+                  new EffectAcpErrors.AcpRequestError({
+                    code: -32602,
+                    errorMessage: "The provider did not confirm the requested session mode.",
+                  }),
+                );
+              return updateCurrentModeId(modeId);
+            }),
             Effect.as({} satisfies EffectAcpSchema.SetSessionModeResponse),
           );
         }),

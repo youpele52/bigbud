@@ -270,6 +270,10 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
         purpose: "standard",
         ...callerExecutionTargets,
         modelSelection: selectedModel,
+        ...(selectedModel.provider === callerModelSelection.provider &&
+        callerThread.providerModeSelection
+          ? { providerModeSelection: callerThread.providerModeSelection }
+          : {}),
         runtimeMode: callerThread.runtimeMode,
         interactionMode: callerThread.interactionMode,
         branch: null,

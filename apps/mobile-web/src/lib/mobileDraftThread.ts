@@ -33,6 +33,7 @@ export function clearMobileDraftThreads(input: {
 export function createMobileDraftThread(
   projectId: ProjectId,
   modelSelection: ModelSelection | null = null,
+  modes?: Pick<MobileDraftThread, "runtimeMode" | "interactionMode" | "providerModeSelection">,
 ): MobileDraftThread {
   return {
     threadId: ThreadId.make(crypto.randomUUID()),
@@ -40,8 +41,9 @@ export function createMobileDraftThread(
     createdAt: new Date().toISOString(),
     branch: null,
     worktreePath: null,
-    runtimeMode: DEFAULT_RUNTIME_MODE,
-    interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+    ...(modes?.providerModeSelection ? { providerModeSelection: modes.providerModeSelection } : {}),
+    runtimeMode: modes?.runtimeMode ?? DEFAULT_RUNTIME_MODE,
+    interactionMode: modes?.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
     modelSelection,
   };
 }

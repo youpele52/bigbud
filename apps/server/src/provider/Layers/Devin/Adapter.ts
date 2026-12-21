@@ -1,3 +1,4 @@
+import { makeAcpModeSetter } from "../../acp/acpLiveModes.ts";
 /**
  * DevinAdapterLive — Devin CLI (`devin acp`) via ACP.
  *
@@ -298,6 +299,7 @@ function makeDevinAdapter(options?: DevinAdapterLiveOptions) {
       respondToRequest,
       respondToUserInput,
       stopSession,
+      setProviderModes: makeAcpModeSetter((id) => sessions.get(id)),
       listSessions,
       hasSession,
       stopAll,

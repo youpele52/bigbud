@@ -191,7 +191,7 @@ export function makeAntigravityStartSessionEffect(
 
     // A new session starts in `default`; after a resume the saved selection is re-applied (#1460).
     const selection = yield* Effect.gen(function* () {
-      yield* applyAntigravityMode(acp, undefined).pipe(
+      yield* applyAntigravityMode(acp, undefined, input.providerModeSelection).pipe(
         Effect.mapError((cause) =>
           mapAntigravityModelSelectionError(input.threadId, "startSession", cause),
         ),

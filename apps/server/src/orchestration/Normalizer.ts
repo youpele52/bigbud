@@ -23,9 +23,15 @@ import { parseBase64DataUrl } from "../attachments/imageMime";
 import { resolveProviderSessionExecutionTargets } from "../provider/providerSessionExecutionTargets.ts";
 import { WorkspacePaths } from "../workspace/Services/WorkspacePaths";
 import { requireClientAttachmentsSupported } from "./Normalizer.attachments.ts";
+import * as ProviderModeNormalizer from "./Normalizer.providerModes.ts";
 
-export const normalizeDispatchCommand = (command: ClientOrchestrationCommand) =>
+export const normalizeDispatchCommand = (clientCommand: ClientOrchestrationCommand) =>
   Effect.gen(function* () {
+    const modeCommand = yield* ProviderModeNormalizer.normalizeModeCommand(clientCommand);
+    if (modeCommand) return modeCommand;
+    if (clientCommand.type === "thread.provider-modes.set")
+      return yield* ProviderModeNormalizer.normalizeProviderModesSetCommand(clientCommand);
+    const command = yield* ProviderModeNormalizer.withValidatedCreateModeSelection(clientCommand);
     const canHydrateWorkspacePaths = yield* requireClientAttachmentsSupported(command);
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;

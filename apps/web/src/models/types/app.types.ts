@@ -28,6 +28,7 @@ import type { ThreadDetailDelegatedChild } from "@bigbud/contracts/orchestration
 import type { DelegationModelChoiceLinkedSummary } from "@bigbud/contracts/orchestration/orchestration.delegationModelChoice";
 import type { DelegatedModelChoiceRecord } from "@bigbud/shared/delegatedModelChoice";
 import type { MessageOriginSegment } from "@bigbud/contracts/orchestration/orchestration.messageOrigin.ts";
+import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import type { ThreadForkOrigin } from "@bigbud/contracts/orchestration/orchestration.fork.ts";
 import type {
   ThreadRecovery,
@@ -233,6 +234,9 @@ export interface Thread {
   modelSelection: HistoricalModelSelection;
   runtimeMode: RuntimeMode;
   interactionMode: ProviderInteractionMode;
+  /** Provider-native mode choice; null or absent derives it from the legacy values. */
+  providerModeSelection?: ProviderModeSelection | null;
+  pendingSelection?: ProviderModeSelection | null;
   session: ThreadSession | null;
   messages: ChatMessage[];
   proposedPlans: ProposedPlan[];

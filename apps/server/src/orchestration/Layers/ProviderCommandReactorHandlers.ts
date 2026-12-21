@@ -294,6 +294,7 @@ export const makeProviderCommandHandlers = Effect.gen(function* () {
       ...(event.payload.modelSelection !== undefined
         ? { modelSelection: requireActiveModelSelection(event.payload.modelSelection) }
         : {}),
+      providerModeSelection: event.payload.providerModeSelection,
       runtimeMode: event.payload.runtimeMode,
       interactionMode: event.payload.interactionMode,
       ...(event.payload.bootstrapSourceThreadId !== undefined
@@ -339,6 +340,7 @@ export const makeProviderCommandHandlers = Effect.gen(function* () {
       case "thread.activity-appended":
         return yield* processTextGenerationActivity(event);
       case "thread.runtime-mode-set":
+      case "thread.provider-modes-set":
         return yield* processRuntimeModeSet(sessionOpServices, event);
       case "thread.meta-updated":
         yield* processExecutionTargetReconfigure(event);

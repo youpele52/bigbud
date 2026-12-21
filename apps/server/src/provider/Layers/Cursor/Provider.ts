@@ -1,3 +1,8 @@
+import {
+  acpListings,
+  discoveredModeGroups,
+  type ModeListings,
+} from "../../providerModeDiscovery.ts";
 import type { CursorSettings, ServerProvider, ServerSettingsError } from "@bigbud/contracts";
 import {
   Cause,
@@ -197,12 +202,13 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
     const parsed = parseCursorAboutOutput(aboutProbe.success.value);
     let discoveredModels =
       Option.none<ReadonlyArray<import("@bigbud/contracts").ServerProviderModel>>();
+    let listings: ModeListings = {};
     let discoveryWarning: string | undefined;
     if (parsed.auth.status !== "unauthenticated") {
       const discoveryExit = yield* Effect.exit(
-        discoverCursorModelsViaAcp(cursorSettings).pipe(
-          Effect.timeoutOption(CURSOR_ACP_MODEL_DISCOVERY_TIMEOUT_MS),
-        ),
+        discoverCursorModelsViaAcp(cursorSettings, (state) => {
+          listings = acpListings(state);
+        }).pipe(Effect.timeoutOption(CURSOR_ACP_MODEL_DISCOVERY_TIMEOUT_MS)),
       );
       if (Exit.isFailure(discoveryExit)) {
         const prettyCause = Cause.pretty(discoveryExit.cause);
@@ -219,16 +225,19 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
       }
     }
 
-    return buildCursorProviderSnapshot({
-      checkedAt,
-      cursorSettings,
-      parsed,
-      discoveredModels: Option.getOrElse(
-        Option.filter(discoveredModels, (models) => models.length > 0),
-        () => [] as const,
-      ),
-      ...(discoveryWarning ? { discoveryWarning } : {}),
-    });
+    return {
+      ...buildCursorProviderSnapshot({
+        checkedAt,
+        cursorSettings,
+        parsed,
+        discoveredModels: Option.getOrElse(
+          Option.filter(discoveredModels, (models) => models.length > 0),
+          () => [] as const,
+        ),
+        ...(discoveryWarning ? { discoveryWarning } : {}),
+      }),
+      modeGroups: discoveredModeGroups(PROVIDER, listings),
+    };
   },
 );
 

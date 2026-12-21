@@ -3,13 +3,13 @@ import {
   BUILT_IN_CHATS_PROJECT_TITLE,
   CommandId,
   DEFAULT_MODEL_BY_PROVIDER,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
   ModelSelection,
   type HistoricalModelSelection,
   PROVIDER_KINDS,
   ProjectId,
   ThreadId,
 } from "@bigbud/contracts";
+import { newThreadProviderModes } from "@bigbud/shared/providerModes";
 import { Effect, Option, Path, Schema } from "effect";
 
 import { OrchestrationEngineService } from "../orchestration/Services/OrchestrationEngine";
@@ -132,8 +132,10 @@ export const autoBootstrapWelcome = Effect.gen(function* () {
             ? { executionTargetId: targetProject.executionTargetId }
             : {}),
           modelSelection: nextProjectDefaultModelSelection,
-          interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
-          runtimeMode: "full-access",
+          ...newThreadProviderModes(nextProjectDefaultModelSelection.provider, {
+            providers: yield* (yield* ProviderRegistry).getProviders,
+            settings: yield* (yield* ServerSettingsService).getSettings,
+          }),
           branch: null,
           worktreePath: null,
           createdAt,

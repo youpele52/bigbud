@@ -1,11 +1,4 @@
-import { isScopedPeerRequest } from "../../workspace-access/WorkspaceTaskIntent.ts";
-import { workspaceReferenceRefusal } from "../../workspace-access/WorkspaceProviderPolicy.ts";
-import { publishPeerObservation } from "./ProviderCommandReactorSessionOps.userTurn.ts";
-import { ClaudeDestinationRuntime } from "../../provider/Layers/Claude/Adapter.destination.ts";
-import { CopilotDestinationRuntime } from "../../provider/Layers/Copilot/Adapter.destination.ts";
-import { PiDestinationRuntime } from "../../provider/Layers/Pi/Adapter.destination.ts";
-import { isolatedStart } from "../../workspace-access/WorkspaceTurnRuntime.ts";
-import { CodexDestinationRuntime } from "../../provider/Layers/Codex/Adapter.destination.ts";
+import { makeSendTurnForThread } from "./ProviderCommandReactorSessionOps.turn.ts";
 import { isRoutableProviderSelection } from "../../provider/providerSelectionCompatibility.ts";
 import {
   DEFAULT_SERVER_SETTINGS,
@@ -14,7 +7,6 @@ import {
   ThreadId,
 } from "@bigbud/contracts";
 import { Effect, Equal, Schema } from "effect";
-import { providerAttachmentIssue } from "@bigbud/shared/providerAttachments";
 import {
   isReadOnlyProviderThread,
   getProviderReadOnlyMessage,
@@ -32,16 +24,10 @@ import { canonicalLocalSessionCwd } from "./ProviderCommandReactorSessionOps.can
 import {
   ongoingProviderWorkError,
   capturedModelSelectionError,
-  resolveTurnExecutionSettings,
   type EnsureSessionOptions,
 } from "./ProviderCommandReactorSessionOps.settings.ts";
-import type {
-  SendTurnForThreadInput,
-  SessionOpServices,
-} from "./ProviderCommandReactorSessionOps.types.ts";
+import type { SessionOpServices } from "./ProviderCommandReactorSessionOps.types.ts";
 
-import { sendTurnAttempt } from "./ProviderCommandReactorSessionOps.send.ts";
-import { withTurnStartRecovery } from "./ProviderCommandReactorSessionOps.recovery.turnStart.ts";
 import { getOrchestrationThreadWithReadModel } from "../Services/OrchestrationEngine.ts";
 
 export const ensureSessionForThread = (services: SessionOpServices) =>
@@ -219,19 +205,37 @@ export const ensureSessionForThread = (services: SessionOpServices) =>
         !Equal.equals(previousModelSelection, requestedModelSelection);
 
       if (
-        !runtimeModeChanged &&
         !workspaceChanged &&
         !providerChanged &&
         !shouldRestartForModelChange &&
         !shouldRestartForModelSelectionChange
       ) {
-        // The synchronous start projection uses thread defaults. Reconcile it
-        // with the reused live runtime without advancing the session epoch.
-        if (activeSession && thread.session?.runtimeMode !== desiredRuntimeMode) {
-          if (ongoingWorkError) return yield* ongoingWorkError;
-          yield* bindSessionToThread(activeSession);
+        if (runtimeModeChanged && activeSession && providerService.setProviderModes) {
+          const busy = ongoingProviderWorkError(thread, activeSession);
+          if (busy) return yield* busy;
+          const updated = yield* providerService.setProviderModes(activeSession, {
+            runtimeMode: desiredRuntimeMode,
+            interactionMode: thread.interactionMode,
+            ...(!thread.pendingSelection &&
+            thread.providerModeSelection &&
+            thread.runtimeMode === desiredRuntimeMode
+              ? { providerModeSelection: thread.providerModeSelection }
+              : {}),
+          });
+          if (updated) {
+            yield* bindSessionToThread(updated);
+            return existingSessionThreadId;
+          }
         }
-        return existingSessionThreadId;
+        if (!runtimeModeChanged) {
+          // The synchronous start projection uses thread defaults. Reconcile it
+          // with the reused live runtime without advancing the session epoch.
+          if (activeSession && thread.session?.runtimeMode !== desiredRuntimeMode) {
+            if (ongoingWorkError) return yield* ongoingWorkError;
+            yield* bindSessionToThread(activeSession);
+          }
+          return existingSessionThreadId;
+        }
       }
 
       if (ongoingWorkError) return yield* ongoingWorkError;
@@ -284,99 +288,6 @@ export const ensureSessionForThread = (services: SessionOpServices) =>
     return startedSession.threadId;
   });
 
-export const sendTurnForThread = (services: SessionOpServices) =>
-  Effect.fn("sendTurnForThread")(function* (input: SendTurnForThreadInput) {
-    const thread = yield* services.resolveThread(input.threadId);
-    if (!thread) return;
-    if (isReadOnlyProviderThread(thread)) {
-      return yield* new ProviderValidationError({
-        operation: "ProviderCommandReactor.sendTurnForThread",
-        issue: getProviderReadOnlyMessage(getReadOnlyThreadProvider(thread)),
-      });
-    }
-    const effectiveInput = { ...input, ...resolveTurnExecutionSettings(thread, input) };
-    const attachmentIssue =
-      providerAttachmentIssue(
-        thread.session?.providerName ?? effectiveInput.modelSelection.provider,
-        input.attachments,
-      ) ?? providerAttachmentIssue(effectiveInput.modelSelection.provider, input.attachments);
-    if (attachmentIssue)
-      return yield* new ProviderValidationError({
-        operation: "ProviderCommandReactor.sendTurnForThread",
-        issue: attachmentIssue,
-      });
-    const isolated = yield* isolatedStart(
-      thread,
-      effectiveInput.modelSelection.provider,
-      effectiveInput.runtimeMode,
-      services.workspaceCoordinator,
-    );
-    if (!isolated && isScopedPeerRequest(input.messageText))
-      return yield* new ProviderValidationError({
-        operation: "ProviderCommandReactor.sendTurnForThread",
-        issue:
-          "A paired file inspection requires an isolated coordinator. No ordinary worker or provider was started.",
-      });
-    if (!isolated) {
-      const fallback = services.workspaceFallback
-        ? yield* services.workspaceFallback.run({
-            thread,
-            provider: effectiveInput.modelSelection.provider,
-            requestMessageId: input.requestMessageId,
-            attachments: input.attachments,
-          })
-        : null;
-      if (fallback) {
-        // The started threads still report back through their watches.
-        if (!(yield* publishPeerObservation(services, input, fallback.notice)))
-          yield* Effect.logWarning("workspace fallback notice not published; turn changed", {
-            threadId: input.threadId,
-          });
-        return;
-      }
-      for (const attachment of input.attachments ?? []) {
-        if (attachment.type === "path" && attachment.workspace)
-          return yield* new ProviderValidationError({
-            operation: "ProviderCommandReactor.sendTurnForThread",
-            issue: workspaceReferenceRefusal(
-              effectiveInput.modelSelection.provider,
-              attachment.workspace.hostLabel,
-              attachment.name,
-            ),
-          });
-      }
-    }
-    yield* withTurnStartRecovery({
-      isolated: isolated !== null,
-      threadId: input.threadId,
-      provider: effectiveInput.modelSelection.provider,
-      providerService: services.providerService,
-      orchestrationEngine: services.orchestrationEngine,
-      states: services.capabilityContextStates,
-      attempt: (recovery, dispatch) =>
-        sendTurnAttempt(
-          services,
-          ensureSessionForThread(services),
-        )({ ...effectiveInput, ...(recovery ? { recovery } : {}), dispatch }),
-    }).pipe(
-      Effect.provideService(
-        CodexDestinationRuntime,
-        isolated && !("provider" in isolated) ? isolated : null,
-      ),
-      Effect.provideService(
-        ClaudeDestinationRuntime,
-        isolated && "provider" in isolated && isolated.provider === "claudeAgent" ? isolated : null,
-      ),
-      Effect.provideService(
-        CopilotDestinationRuntime,
-        isolated && "provider" in isolated && isolated.provider === "copilot" ? isolated : null,
-      ),
-      Effect.provideService(
-        PiDestinationRuntime,
-        isolated && "provider" in isolated && isolated.provider === "pi" ? isolated : null,
-      ),
-    );
-  });
-
+export const sendTurnForThread = makeSendTurnForThread(ensureSessionForThread);
 export { maybeGenerateAndRenameWorktreeBranchForFirstTurn } from "./ProviderCommandReactorSessionOps.firstTurn.ts";
 export { maybeGenerateThreadTitleForFirstTurn } from "./ProviderCommandReactorSessionOps.title.ts";

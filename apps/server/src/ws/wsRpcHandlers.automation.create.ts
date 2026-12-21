@@ -1,3 +1,5 @@
+import { newThreadProviderModes } from "@bigbud/shared/providerModes";
+import { withinProviderModeCeiling } from "../orchestration/providerModeCommand.ts";
 import { Effect, Option } from "effect";
 import {
   AutomationId,
@@ -70,6 +72,13 @@ export function makeWsRpcAutomationCreateHandlers(context: WsRpcContext) {
             });
           }
 
+          if (
+            thread.value.providerModeSelection &&
+            !withinProviderModeCeiling(thread.value, thread.value.runtimeMode)
+          )
+            return yield* new ServerAutomationError({
+              message: "The selected provider mode exceeds the automation access ceiling.",
+            });
           const automation = yield* createSchedule(context, {
             ...input,
             ownsTargetThread: false,
@@ -99,6 +108,24 @@ export function makeWsRpcAutomationCreateHandlers(context: WsRpcContext) {
       observeRpcEffect(
         WS_METHODS.serverCreateOwnedAutomation,
         Effect.gen(function* () {
+          const modes =
+            input.runtimeMode === undefined
+              ? newThreadProviderModes(input.modelSelection.provider, {
+                  providers: yield* context.providerRegistry.getProviders,
+                  settings: yield* context.serverSettings.getSettings,
+                })
+              : { runtimeMode: input.runtimeMode, interactionMode: input.interactionMode };
+          if (
+            "providerModeSelection" in modes &&
+            modes.providerModeSelection &&
+            !withinProviderModeCeiling(
+              { ...modes, modelSelection: input.modelSelection },
+              modes.runtimeMode,
+            )
+          )
+            return yield* new ServerAutomationError({
+              message: "The default provider mode exceeds the automation access ceiling.",
+            });
           const threadId = ThreadId.make(crypto.randomUUID());
           const createdAt = new Date().toISOString();
           yield* context.dispatchNormalizedCommand(
@@ -109,8 +136,7 @@ export function makeWsRpcAutomationCreateHandlers(context: WsRpcContext) {
               projectId: input.projectId,
               title: input.title,
               modelSelection: input.modelSelection,
-              runtimeMode: input.runtimeMode,
-              interactionMode: input.interactionMode,
+              ...modes,
               branch: input.branch,
               worktreePath: input.worktreePath,
               createdAt,

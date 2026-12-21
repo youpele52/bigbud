@@ -281,6 +281,8 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
           purpose: "standard",
           interactionMode: "default",
           runtimeMode: "full-access",
+          providerModeSelection: null,
+          pendingSelection: null,
           branch: null,
           worktreePath: null,
           latestTurn: {

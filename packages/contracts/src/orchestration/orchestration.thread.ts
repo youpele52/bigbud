@@ -29,6 +29,7 @@ import { ThreadRecovery } from "./orchestration.recovery";
 import { ThreadOrganizationField } from "./orchestration.organization";
 import { PendingInteractionGate } from "./orchestration.pendingInteractionGate";
 import { NextTurnWorkspace } from "../workspace/nextTurnWorkspace";
+import { ProviderModeSelection } from "./orchestration.providerModes";
 
 export const ELEVATOR_SUMMARY_MAX_CHARS = 150;
 export const ElevatorSummary = TrimmedNonEmptyString.check(
@@ -213,6 +214,7 @@ export const OrchestrationQueuedPrompt = Schema.Struct({
   replyTo: Schema.optional(OrchestrationMessageReply),
   modelSelection: Schema.optional(HistoricalModelSelection),
   titleSeed: Schema.optional(TrimmedNonEmptyString),
+  providerModeSelection: Schema.optional(ProviderModeSelection),
   runtimeMode: Schema.optional(RuntimeMode),
   interactionMode: Schema.optional(ProviderInteractionMode),
   bootstrapSourceThreadId: Schema.optional(ThreadId),
@@ -312,6 +314,9 @@ export const OrchestrationThread = Schema.Struct({
   interactionMode: ProviderInteractionMode.pipe(
     Schema.withDecodingDefault(Effect.sync(() => DEFAULT_PROVIDER_INTERACTION_MODE)),
   ),
+  /** Null or absent: derive the selection from the two legacy values. */
+  providerModeSelection: Schema.optional(Schema.NullOr(ProviderModeSelection)),
+  pendingSelection: Schema.optional(Schema.NullOr(ProviderModeSelection)),
   branch: Schema.NullOr(TrimmedNonEmptyString),
   worktreePath: Schema.NullOr(TrimmedNonEmptyString),
   latestTurn: Schema.NullOr(OrchestrationLatestTurn),

@@ -33,6 +33,16 @@ function setup(activeTurnId: TurnId | null = TURN) {
 }
 
 describe("Antigravity session events", () => {
+  it("reports idle mode changes without treating them as resumed work", async () => {
+    const { recorder, handle, cancel } = setup(null);
+    await handle({ _tag: "ModeChanged", modeId: "plan" });
+    expect(recorder.events[0]).toMatchObject({
+      type: "session.configured",
+      payload: { config: { providerModeId: "plan" } },
+    });
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
   it("shows update_steps as a plan and drops its tool rows", async () => {
     const { recorder, handle } = setup();
     await handle(

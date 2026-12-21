@@ -1,3 +1,4 @@
+import { makeClaudeModeSetter } from "./Adapter.modes.ts";
 import { isolatedClaudeStart } from "./Adapter.destination.session.ts";
 import {
   query,
@@ -283,6 +284,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
     respondToRequest,
     respondToUserInput,
     stopSession,
+    setProviderModes: makeClaudeModeSetter((id) => sessions.get(id)),
     listSessions,
     hasSession,
     stopAll,

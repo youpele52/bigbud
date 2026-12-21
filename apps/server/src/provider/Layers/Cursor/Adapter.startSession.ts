@@ -1,3 +1,4 @@
+import { acpAutoApproval } from "../../acp/acpLiveModes.ts";
 import { type ProviderRuntimeEvent, type ThreadId } from "@bigbud/contracts";
 import { FULL_ACCESS_AUTO_APPROVE_AFTER_MS } from "@bigbud/shared/approvals";
 import { Effect, Exit, Scope } from "effect";
@@ -174,7 +175,7 @@ export function makeStartSessionEffect(
       yield* acp.handleRequestPermission((params) =>
         Effect.gen(function* () {
           yield* logNative(deps, input.threadId, "session/request_permission", params);
-          if (input.runtimeMode === "full-access") {
+          if (ctx?.autoApprove ?? acpAutoApproval(input)) {
             const autoApprovedOptionId = selectAutoApprovedPermissionOption(params);
             if (autoApprovedOptionId !== undefined) {
               return {
@@ -192,7 +193,9 @@ export function makeStartSessionEffect(
             yield* Deferred.make<import("@bigbud/contracts").ProviderApprovalDecision>();
           pendingApprovals.set(requestId, { decision, kind: permissionRequest.kind });
           const autoApproveAfterMs =
-            input.runtimeMode === "full-access" ? FULL_ACCESS_AUTO_APPROVE_AFTER_MS : undefined;
+            (ctx?.autoApprove ?? acpAutoApproval(input))
+              ? FULL_ACCESS_AUTO_APPROVE_AFTER_MS
+              : undefined;
           yield* deps.offerRuntimeEvent(
             makeAcpRequestOpenedEvent({
               stamp: yield* deps.makeEventStamp(),
@@ -257,6 +260,7 @@ export function makeStartSessionEffect(
       runtime: acp,
       runtimeMode: input.runtimeMode,
       interactionMode: undefined,
+      providerModeSelection: input.providerModeSelection,
       modelSelection: cursorModelSelection,
       mapError: ({ cause, method }) =>
         mapAcpToAdapterError(PROVIDER, input.threadId, method, cause),
@@ -284,6 +288,7 @@ export function makeStartSessionEffect(
     } satisfies import("@bigbud/contracts").ProviderSession;
 
     ctx = {
+      autoApprove: acpAutoApproval(input),
       threadId: input.threadId,
       sessionEpoch,
       session,

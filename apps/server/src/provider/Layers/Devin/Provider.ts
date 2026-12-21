@@ -1,3 +1,8 @@
+import {
+  acpListings,
+  discoveredModeGroups,
+  type ModeListings,
+} from "../../providerModeDiscovery.ts";
 import type { DevinSettings, ServerProvider, ServerSettingsError } from "@bigbud/contracts";
 import {
   Cause,
@@ -207,13 +212,14 @@ export const checkDevinProviderStatus = Effect.fn("checkDevinProviderStatus")(
 
     let discoveredModels =
       Option.none<ReadonlyArray<import("@bigbud/contracts").ServerProviderModel>>();
+    let listings: ModeListings = {};
     let discoveryWarning: string | undefined;
     let credentialsVerified = false;
     if (parsed.auth.status !== "unauthenticated") {
       const discoveryExit = yield* Effect.exit(
-        discoverDevinModelsViaAcp(devinSettings).pipe(
-          Effect.timeoutOption(DEVIN_ACP_MODEL_DISCOVERY_TIMEOUT_MS),
-        ),
+        discoverDevinModelsViaAcp(devinSettings, (state) => {
+          listings = acpListings(state);
+        }).pipe(Effect.timeoutOption(DEVIN_ACP_MODEL_DISCOVERY_TIMEOUT_MS)),
       );
       if (Exit.isFailure(discoveryExit)) {
         const prettyCause = Cause.pretty(discoveryExit.cause);
@@ -234,16 +240,19 @@ export const checkDevinProviderStatus = Effect.fn("checkDevinProviderStatus")(
       }
     }
 
-    return buildDevinProviderSnapshot({
-      checkedAt,
-      devinSettings,
-      parsed: credentialsVerified ? markDevinCredentialsVerified(parsed) : parsed,
-      discoveredModels: Option.getOrElse(
-        Option.filter(discoveredModels, (models) => models.length > 0),
-        () => [] as const,
-      ),
-      ...(discoveryWarning ? { discoveryWarning } : {}),
-    });
+    return {
+      ...buildDevinProviderSnapshot({
+        checkedAt,
+        devinSettings,
+        parsed: credentialsVerified ? markDevinCredentialsVerified(parsed) : parsed,
+        discoveredModels: Option.getOrElse(
+          Option.filter(discoveredModels, (models) => models.length > 0),
+          () => [] as const,
+        ),
+        ...(discoveryWarning ? { discoveryWarning } : {}),
+      }),
+      modeGroups: discoveredModeGroups(PROVIDER, listings),
+    };
   },
 );
 

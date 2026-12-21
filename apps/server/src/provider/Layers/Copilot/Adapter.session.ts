@@ -33,6 +33,7 @@ import {
 export { makeStartSession } from "./Adapter.session.start.ts";
 export type { SessionOpsDeps } from "./Adapter.session.start.ts";
 import { type SessionOpsDeps } from "./Adapter.session.start.ts";
+import { applyCopilotTurnMode } from "./Adapter.session.mode.ts";
 
 export const makeSendTurn =
   (deps: SessionOpsDeps): CopilotAdapterShape["sendTurn"] =>
@@ -101,6 +102,7 @@ export const makeSendTurn =
               if (isSessionNotFoundError(firstError)) {
                 const freshSession = await record.renewSession();
                 record.session = freshSession;
+                record.appliedMode = undefined;
                 await record.session.setModel(
                   copilotModelSelection.model,
                   copilotModelSelection.options?.reasoningEffort
@@ -121,6 +123,8 @@ export const makeSendTurn =
             }),
         });
       }
+
+      yield* applyCopilotTurnMode(record, input);
 
       const refusal = refusePendingInteractions({
         provider: PROVIDER,

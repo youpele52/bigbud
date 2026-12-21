@@ -3,6 +3,7 @@ import type { ServerProviderUsageLimits } from "@bigbud/contracts/server/usageLi
 import { Effect, Equal, Layer, Stream } from "effect";
 
 import { makeManagedServerProvider } from "../../makeManagedServerProvider.ts";
+import { discoveredModeGroups, type ModeListing } from "../../providerModeDiscovery.ts";
 import { MuseProvider } from "../../Services/Muse/Provider.ts";
 import { ServerSettingsService } from "../../../ws/serverSettings.ts";
 import type { MuseHostFactory, MuseTransport } from "./Client.ts";
@@ -26,6 +27,7 @@ function museSnapshot(input: {
   readonly auth: ServerProvider["auth"];
   readonly message?: string;
   readonly models?: ServerProvider["models"];
+  readonly permissions?: readonly ModeListing[] | undefined;
   readonly failure?: ServerProvider["failure"];
   readonly usageLimits?: ServerProviderUsageLimits;
 }): ServerProvider {
@@ -55,6 +57,7 @@ function museSnapshot(input: {
     supportedRuntimeModes: [...MUSE_SUPPORTED_RUNTIME_MODES],
     supportedInteractionModes: ["default"],
     unsupportedModeReason: MUSE_UNSUPPORTED_MODE_REASON,
+    modeGroups: discoveredModeGroups("muse", { permissions: input.permissions ?? [] }),
     turnControl: {
       nativeSteer: false,
       interruptTarget: "exact-turn",
@@ -158,6 +161,7 @@ export const checkMuseProviderStatus = (
           ...(discovery.authType ? { type: discovery.authType } : {}),
         },
         models: discovery.models,
+        permissions: discovery.permissions,
         ...(discovery.models.length === 0
           ? {
               message:

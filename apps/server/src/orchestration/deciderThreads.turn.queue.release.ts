@@ -90,6 +90,20 @@ export function queuedReleaseSettingsEvents(
         updatedAt: command.createdAt,
       },
     });
+  if (settings.providerModeSelection) {
+    events.push({
+      ...base(),
+      type: "thread.provider-modes-set",
+      payload: {
+        threadId: thread.id,
+        selection: settings.providerModeSelection,
+        runtimeMode: settings.runtimeMode,
+        interactionMode: settings.interactionMode,
+        updatedAt: command.createdAt,
+      },
+    });
+    return events;
+  }
   if (settings.runtimeMode !== thread.runtimeMode)
     events.push({
       ...base(),

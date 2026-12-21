@@ -129,7 +129,9 @@ export function makeAntigravitySendTurnEffect(
     yield* assertAcpAgentAliveBeforePrompt(PROVIDER, input.threadId, ctx.acp);
     const mapSelection = (cause: import("effect-acp/errors").AcpError) =>
       mapAntigravityModelSelectionError(input.threadId, "sendTurn", cause);
-    yield* applyAntigravityMode(ctx.acp, input.interactionMode).pipe(Effect.mapError(mapSelection));
+    yield* applyAntigravityMode(ctx.acp, input.interactionMode, input.providerModeSelection).pipe(
+      Effect.mapError(mapSelection),
+    );
     const selection = yield* applyAntigravityModelSelection({
       runtime: ctx.acp,
       model: turnModelSelection?.model ?? ctx.session.model,

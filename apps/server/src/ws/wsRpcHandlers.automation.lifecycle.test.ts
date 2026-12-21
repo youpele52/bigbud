@@ -34,6 +34,13 @@ function makeAutomationHandlers(input: {
   readonly dispatch?: WsRpcContext["dispatchNormalizedCommand"];
 }) {
   return makeWsRpcAutomationHandlers({
+    serverSettings: {
+      getSettings: Effect.succeed({
+        defaultAgentAccess: "approval-required",
+        providerModeDefaults: {},
+      }),
+    },
+    providerRegistry: { getProviders: Effect.succeed([]) },
     automationScheduleRepository: {
       create: input.create ?? (() => Effect.die("not implemented")),
       getById: () => Effect.succeed(Option.some({ targetThreadId, deletedAt: null } as never)),
@@ -88,6 +95,27 @@ describe("automation-owned thread lifecycle", () => {
       "thread.create",
     ]);
     expect(commands[1]?.threadId).toBe(schedules[1]?.targetThreadId);
+  });
+
+  it("starts owned threads at the saved default when access is omitted", async () => {
+    const commands: unknown[] = [];
+    const handlers = makeAutomationHandlers({
+      create: (input) => Effect.succeed(input as never),
+      dispatch: (command) => {
+        commands.push(command);
+        return Effect.succeed({ sequence: 1 });
+      },
+    });
+    await Effect.runPromise(
+      handlers[WS_METHODS.serverCreateOwnedAutomation]({
+        ...normalInput,
+        modelSelection: { provider: "codex", model: "gpt-5.4" },
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+      }),
+    );
+    expect(commands[0]).toMatchObject({ type: "thread.create", runtimeMode: "approval-required" });
   });
 
   it("does not expose ownership in the public creation contract", () => {

@@ -15,6 +15,7 @@ import {
   type ThreadId,
   type TurnId,
 } from "@bigbud/contracts";
+import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import { Effect, Schema, type Fiber, type Scope } from "effect";
 import * as EffectAcpErrors from "effect-acp/errors";
 
@@ -29,19 +30,24 @@ import type { AcpSessionModeState } from "../../acp/AcpRuntimeModel.ts";
 import type { AcpTurnState } from "../../acp/AcpTurnSettlement.ts";
 import type { PendingApproval, PendingUserInput } from "../../acp/acpPendingRequests.ts";
 import { ACP_PLAN_MODE_ALIASES, findModeByAliases, isPlanMode } from "../../acp/acpSessionModes.ts";
+import { selectedNativeOption } from "../../providerModeGroups.native.ts";
 import {
   ANTIGRAVITY_SIGN_IN_INSTRUCTION,
   classifyAntigravityStartFailure,
   isAntigravitySignInRequiredError,
 } from "../../acp/AntigravityAcpSupport.ts";
 import type { makeAntigravityUpdateStepsTracker } from "../../acp/AntigravityProtocol.plans.ts";
+import { ANTIGRAVITY_DEFAULT_MODE_ID, ANTIGRAVITY_SELECTABLE_MODE_IDS } from "./Provider.modes.ts";
 
 export const PROVIDER = "antigravity" as const;
 export const ANTIGRAVITY_RESUME_VERSION = 1 as const;
 /** G5: agy 1.6.1 names its modes `default`, `accept-edits`, `auto` and `plan`. */
 export const ANTIGRAVITY_MODE_CONFIG_ID = "mode";
-export const ANTIGRAVITY_DEFAULT_MODE_ID = "default";
-/** Native modes bigbud never selects (D4): permissions are answered from bigbud's policy. */
+/**
+ * Native modes the legacy values never select (D4): permissions are answered from bigbud's
+ * policy. A native selection may still name `accept-edits` or `auto` (published with
+ * `requiresAccess: "full-access"`).
+ */
 const NEVER_SELECTED_MODE_IDS = new Set(["auto", "accept-edits", "yolo", "auto_edit"]);
 
 /**
@@ -99,12 +105,24 @@ export function parseAntigravityResume(raw: unknown): { sessionId: string } | un
   return { sessionId: raw.sessionId.trim() };
 }
 
-/** The native mode for a turn: `plan` for the plan interaction mode, else `default` (D4). */
+/**
+ * The native mode for a turn: the native selection when agy offers it, else `plan` for the
+ * plan interaction mode and `default` otherwise (D4). `undefined` when already current.
+ */
 export function resolveAntigravityModeId(
   interactionMode: ProviderInteractionMode | undefined,
   modeState: AcpSessionModeState | undefined,
+  providerModeSelection?: ProviderModeSelection,
 ): string | undefined {
   if (!modeState) return undefined;
+  const selected = selectedNativeOption(providerModeSelection);
+  if (
+    selected !== undefined &&
+    ANTIGRAVITY_SELECTABLE_MODE_IDS.has(selected) &&
+    modeState.availableModes.some((mode) => mode.id === selected)
+  ) {
+    return selected === modeState.currentModeId ? undefined : selected;
+  }
   const target =
     interactionMode === "plan"
       ? (modeState.availableModes.find((mode) => isPlanMode(mode)) ??
@@ -118,9 +136,14 @@ export function resolveAntigravityModeId(
 export function applyAntigravityMode(
   runtime: AcpSessionRuntimeShape,
   interactionMode: ProviderInteractionMode | undefined,
+  providerModeSelection?: ProviderModeSelection,
 ): Effect.Effect<void, EffectAcpErrors.AcpError> {
   return Effect.gen(function* () {
-    const modeId = resolveAntigravityModeId(interactionMode, yield* runtime.getModeState);
+    const modeId = resolveAntigravityModeId(
+      interactionMode,
+      yield* runtime.getModeState,
+      providerModeSelection,
+    );
     if (modeId === undefined) return;
     yield* runtime.setConfigOption(ANTIGRAVITY_MODE_CONFIG_ID, modeId);
   });

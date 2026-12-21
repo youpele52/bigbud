@@ -165,6 +165,9 @@ export const decideThreadTurnStartCommand = Effect.fn("decideThreadTurnStartComm
       ...(references.replyTo !== undefined ? { replyTo: references.replyTo } : {}),
       ...(command.modelSelection !== undefined ? { modelSelection: command.modelSelection } : {}),
       ...(command.titleSeed !== undefined ? { titleSeed: command.titleSeed } : {}),
+      ...(command.providerModeSelection
+        ? { providerModeSelection: command.providerModeSelection }
+        : {}),
       runtimeMode: command.runtimeMode,
       interactionMode: command.interactionMode,
       ...(command.bootstrapSourceThreadId !== undefined

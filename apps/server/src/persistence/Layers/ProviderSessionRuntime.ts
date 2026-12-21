@@ -1,7 +1,6 @@
-import { ThreadId } from "@bigbud/contracts";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
-import { Data, Effect, Layer, Option, Schema, Struct } from "effect";
+import { Data, Effect, Layer, Option, Schema } from "effect";
 
 import { isLocalExecutionTarget } from "../../executionTargets.ts";
 import { captureLocalRuntimePathIdentity } from "../../retention/worktreeRuntimeLease.ts";
@@ -25,33 +24,17 @@ import {
   type ProviderSessionRuntimeRepositoryShape,
 } from "../Services/ProviderSessionRuntime.ts";
 
-const ProviderSessionRuntimeDbRowSchema = ProviderSessionRuntime.mapFields(
-  Struct.assign({
-    resumeCursor: Schema.NullOr(Schema.fromJsonString(Schema.Unknown)),
-    runtimePayload: Schema.NullOr(Schema.fromJsonString(Schema.Unknown)),
-  }),
-);
-
-const decodeRuntime = Schema.decodeUnknownEffect(ProviderSessionRuntime);
-
+import {
+  ProviderSessionRuntimeDbRowSchema,
+  decodeRuntime,
+  GetRuntimeRequestSchema,
+  DeleteRuntimeRequestSchema,
+  ListRuntimeHotRequestSchema,
+  ListRuntimeAuditRequestSchema,
+} from "./ProviderSessionRuntime.schemas.ts";
 class ProviderWorkspaceIdentityError extends Data.TaggedError("ProviderWorkspaceIdentityError")<{
   readonly cause: unknown;
 }> {}
-
-const GetRuntimeRequestSchema = Schema.Struct({
-  threadId: ThreadId,
-});
-
-const DeleteRuntimeRequestSchema = GetRuntimeRequestSchema;
-const ListRuntimeHotRequestSchema = Schema.Struct({
-  recentSince: Schema.String,
-  limit: Schema.Int,
-});
-const ListRuntimeAuditRequestSchema = Schema.Struct({
-  cursorLastSeenAt: Schema.NullOr(Schema.String),
-  cursorThreadId: Schema.NullOr(ThreadId),
-  limit: Schema.Int,
-});
 
 const MAX_RECONCILIATION_BINDINGS = 250;
 const DEFAULT_RECONCILIATION_BINDINGS = 100;
@@ -124,6 +107,7 @@ const makeProviderSessionRuntimeRepository = Effect.gen(function* () {
           workspace_execution_target_id,
           execution_target_id,
           runtime_mode,
+          provider_mode_selection_json,
           status,
           last_seen_at,
           resume_cursor_json,
@@ -137,6 +121,7 @@ const makeProviderSessionRuntimeRepository = Effect.gen(function* () {
           ${runtime.workspaceExecutionTargetId},
           ${runtime.executionTargetId},
           ${runtime.runtimeMode},
+          ${runtime.providerModeSelection ?? null},
           ${runtime.status},
           ${runtime.lastSeenAt},
           ${runtime.resumeCursor},
@@ -150,6 +135,7 @@ const makeProviderSessionRuntimeRepository = Effect.gen(function* () {
           workspace_execution_target_id = excluded.workspace_execution_target_id,
           execution_target_id = excluded.execution_target_id,
           runtime_mode = excluded.runtime_mode,
+          provider_mode_selection_json = excluded.provider_mode_selection_json,
           status = excluded.status,
           last_seen_at = excluded.last_seen_at,
           resume_cursor_json = excluded.resume_cursor_json,
@@ -170,6 +156,7 @@ const makeProviderSessionRuntimeRepository = Effect.gen(function* () {
           workspace_execution_target_id AS "workspaceExecutionTargetId",
           execution_target_id AS "executionTargetId",
           runtime_mode AS "runtimeMode",
+          provider_mode_selection_json AS "providerModeSelection",
           status,
           last_seen_at AS "lastSeenAt",
           resume_cursor_json AS "resumeCursor",
@@ -192,6 +179,7 @@ const makeProviderSessionRuntimeRepository = Effect.gen(function* () {
           workspace_execution_target_id AS "workspaceExecutionTargetId",
           execution_target_id AS "executionTargetId",
           runtime_mode AS "runtimeMode",
+          provider_mode_selection_json AS "providerModeSelection",
           status,
           last_seen_at AS "lastSeenAt",
           resume_cursor_json AS "resumeCursor",
@@ -214,6 +202,7 @@ const makeProviderSessionRuntimeRepository = Effect.gen(function* () {
           workspace_execution_target_id AS "workspaceExecutionTargetId",
           execution_target_id AS "executionTargetId",
           runtime_mode AS "runtimeMode",
+          provider_mode_selection_json AS "providerModeSelection",
           status,
           last_seen_at AS "lastSeenAt",
           resume_cursor_json AS "resumeCursor",
@@ -238,6 +227,7 @@ const makeProviderSessionRuntimeRepository = Effect.gen(function* () {
           workspace_execution_target_id AS "workspaceExecutionTargetId",
           execution_target_id AS "executionTargetId",
           runtime_mode AS "runtimeMode",
+          provider_mode_selection_json AS "providerModeSelection",
           status,
           last_seen_at AS "lastSeenAt",
           resume_cursor_json AS "resumeCursor",

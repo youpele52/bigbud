@@ -30,6 +30,7 @@ import {
 } from "./Schemas.ts";
 
 import { decodeForEvent, updateThread } from "./projectorHelpers.ts";
+import { legacyModeSelectionReset } from "./projectorThreadProviderModes.ts";
 
 function resolveSyncedElevatorSummaryUpdate(input: {
   readonly currentTitle: string;
@@ -96,6 +97,7 @@ export function projectThreadCreated(
         modelSelection: payload.modelSelection,
         runtimeMode: payload.runtimeMode,
         interactionMode: payload.interactionMode,
+        providerModeSelection: payload.providerModeSelection ?? null,
         branch: payload.branch,
         worktreePath: payload.worktreePath,
         latestTurn: null,
@@ -357,6 +359,9 @@ export function projectThreadRuntimeModeSet(
     Effect.map((payload) => ({
       ...nextBase,
       threads: updateThread(nextBase.threads, payload.threadId, {
+        ...legacyModeSelectionReset(nextBase.threads, payload.threadId, {
+          runtimeMode: payload.runtimeMode,
+        }),
         runtimeMode: payload.runtimeMode,
         updatedAt: payload.updatedAt,
       }),
@@ -373,6 +378,9 @@ export function projectThreadInteractionModeSet(
     Effect.map((payload) => ({
       ...nextBase,
       threads: updateThread(nextBase.threads, payload.threadId, {
+        ...legacyModeSelectionReset(nextBase.threads, payload.threadId, {
+          interactionMode: payload.interactionMode,
+        }),
         interactionMode: payload.interactionMode,
         updatedAt: payload.updatedAt,
       }),

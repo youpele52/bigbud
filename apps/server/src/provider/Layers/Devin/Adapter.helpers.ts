@@ -16,6 +16,7 @@ import {
   type ThreadId,
   TurnId,
 } from "@bigbud/contracts";
+import type { ProviderModeSelection } from "@bigbud/contracts/orchestration/orchestration.providerModes.ts";
 import {
   DateTime,
   Deferred,
@@ -54,7 +55,8 @@ import {
   makeAcpRequestResolvedEvent,
   makeAcpToolCallEvent,
 } from "../../acp/AcpCoreRuntimeEvents.ts";
-import { type AcpSessionModeState, parsePermissionRequest } from "../../acp/AcpRuntimeModel.ts";
+import { parsePermissionRequest } from "../../acp/AcpRuntimeModel.ts";
+import { applyAcpSessionMode } from "../../acp/acpNativeModes.ts";
 import { makeAcpNativeLoggers } from "../../acp/AcpNativeLogging.ts";
 import { type PendingApproval, type PendingUserInput } from "../../acp/acpPendingRequests.ts";
 import {
@@ -87,6 +89,7 @@ export interface DevinSessionContext extends AcpTurnState {
   readonly threadId: ThreadId;
   readonly sessionEpoch: number;
   session: ProviderSession;
+  autoApprove?: boolean;
   readonly scope: Scope.Closeable;
   readonly acp: AcpSessionRuntimeShape;
   readonly orchestrationBridgeCleanup?: () => Promise<void>;
@@ -115,41 +118,12 @@ export function parseDevinResume(raw: unknown): { sessionId: string } | undefine
   return { sessionId: raw.sessionId.trim() };
 }
 
-export function resolveRequestedModeId(input: {
-  readonly interactionMode: ProviderInteractionMode | undefined;
-  readonly runtimeMode: RuntimeMode;
-  readonly modeState: AcpSessionModeState | undefined;
-}): string | undefined {
-  const modeState = input.modeState;
-  if (!modeState) {
-    return undefined;
-  }
-
-  if (input.interactionMode === "plan") {
-    return findModeByAliases(modeState.availableModes, ACP_PLAN_MODE_ALIASES)?.id;
-  }
-
-  if (input.runtimeMode === "approval-required") {
-    return (
-      findModeByAliases(modeState.availableModes, ACP_APPROVAL_MODE_ALIASES)?.id ??
-      findModeByAliases(modeState.availableModes, ACP_IMPLEMENT_MODE_ALIASES)?.id ??
-      modeState.availableModes.find((mode) => !isPlanMode(mode))?.id ??
-      modeState.currentModeId
-    );
-  }
-
-  return (
-    findModeByAliases(modeState.availableModes, ACP_IMPLEMENT_MODE_ALIASES)?.id ??
-    findModeByAliases(modeState.availableModes, ACP_APPROVAL_MODE_ALIASES)?.id ??
-    modeState.availableModes.find((mode) => !isPlanMode(mode))?.id ??
-    modeState.currentModeId
-  );
-}
-
 export function applyRequestedSessionConfiguration<E>(input: {
   readonly runtime: AcpSessionRuntimeShape;
   readonly runtimeMode: RuntimeMode;
   readonly interactionMode: ProviderInteractionMode | undefined;
+  /** The thread's native selection; its Mode option wins over the legacy alias mapping. */
+  readonly providerModeSelection?: ProviderModeSelection | undefined;
   readonly modelSelection:
     | {
         readonly model: string;
@@ -175,23 +149,13 @@ export function applyRequestedSessionConfiguration<E>(input: {
       });
     }
 
-    const requestedModeId = resolveRequestedModeId({
-      interactionMode: input.interactionMode,
+    yield* applyAcpSessionMode({
+      runtime: input.runtime,
       runtimeMode: input.runtimeMode,
-      modeState: yield* input.runtime.getModeState,
+      interactionMode: input.interactionMode,
+      providerModeSelection: input.providerModeSelection,
+      mapError: (cause) => input.mapError({ cause, method: "session/set_mode" }),
     });
-    if (!requestedModeId) {
-      return;
-    }
-
-    yield* input.runtime.setMode(requestedModeId).pipe(
-      Effect.mapError((cause) =>
-        input.mapError({
-          cause,
-          method: "session/set_mode",
-        }),
-      ),
-    );
   });
 }
 
