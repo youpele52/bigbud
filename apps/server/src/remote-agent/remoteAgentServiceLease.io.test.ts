@@ -2,11 +2,12 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { RemoteAgentConnection } from "./remoteAgentConnection.ts";
 import { NativeLeaseIo } from "./remoteAgentServiceLease.io.ts";
+import { NODE_TYPESCRIPT_EXEC_ARGV } from "../utils/nodeTypeScriptExecArgv.testUtils.ts";
 function fixture() {
   const connection = RemoteAgentConnection.local({
     binaryPath: process.execPath,
     args: [
-      "--experimental-transform-types",
+      ...NODE_TYPESCRIPT_EXEC_ARGV,
       fileURLToPath(new URL("./remoteAgentServiceLease.io.fixture.mjs", import.meta.url)),
     ],
     env: {},

@@ -59,13 +59,7 @@ async function writeHelper(root: string, workerAuthorityId: string, socketPath: 
   await writeFile(
     helper,
     `
-import { registerHooks, stripTypeScriptTypes } from 'node:module';
-import { readFileSync } from 'node:fs';
-registerHooks({ load(url, context, next) {
-  if (!url.startsWith('file:') || !url.endsWith('.ts')) return next(url, context);
-  const source = stripTypeScriptTypes(readFileSync(new URL(url), 'utf8'), { mode: 'transform', sourceUrl: url });
-  return { format: 'module', source, shortCircuit: true };
-}});
+import ${moduleUrl("../utils/nodeTypeScript.testHook.mjs")};
 const { runPeerRelay } = await import(${moduleUrl("./peerRelay.entry.ts")});
 const { assertPrivateRelaySocket } = await import(${moduleUrl("./clientRelay.credentials.ts")});
 await runPeerRelay({
