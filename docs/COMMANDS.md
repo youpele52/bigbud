@@ -451,6 +451,7 @@ Source: [apps/server/package.json](../apps/server/package.json).
 | `bun run --cwd apps/server thread-tools:manifest:check`               | `just server-thread-tools-manifest-check`               |
 | `bun run --cwd apps/server thread-tools:native-qualification:check`   | `just server-thread-tools-native-qualification-check`   |
 | `bun run --cwd apps/server thread-tools:native-qualification:prepare` | `just server-thread-tools-native-qualification-prepare` |
+| `bun run --cwd apps/server antigravity:qualify`                       | `just server-antigravity-qualify`                       |
 | `bun run --cwd apps/server start`                                     | `just server-start`                                     |
 | `bun run --cwd apps/server prepare`                                   | `just server-prepare`                                   |
 | `bun run --cwd apps/server prepack`                                   | `just server-prepack`                                   |
@@ -463,6 +464,18 @@ Source: [apps/server/package.json](../apps/server/package.json).
 | `bun run --cwd apps/server benchmark:mobile-recovery-memory`          | `just server-benchmark-mobile-recovery-memory`          |
 | `bun run --cwd apps/server benchmark:terminal-host`                   | `just server-benchmark-terminal-host`                   |
 | `bun run --cwd apps/server soak:terminal-host`                        | `just server-soak-terminal-host`                        |
+
+### Antigravity ACP qualification
+
+`bun run --cwd apps/server antigravity:qualify` or `just server-antigravity-qualify` runs the
+[Antigravity plan's](plans/2026-12-18-antigravity-acp-provider-plan.md) Phase 0 checks against the
+installed `agy` over ACP. It works only in throwaway profiles under `/tmp/agy-qual` (override with
+`AGY_QUAL_ROOT`; `AGY_BIN` picks the binary), never reads credentials, never writes into `~/.gemini`,
+and deletes that root after writing evidence to an `--out` file outside it (unless `--keep`). Without flags it sends no prompt and is free.
+`--billable` adds the four prompt steps (permissions, MCP, resume, cancel, kill); `--only a,b` runs
+only the named steps, and `--billable --only billablePrompt` runs the single question/MCP/file-write
+prompt. `--out <file>` writes the JSON evidence elsewhere. The user must be signed in with `agy login`.
+Record results in `docs/validation/antigravity-acp-qualification-<date>.md`.
 
 ### Terminal host qualification (Q1)
 

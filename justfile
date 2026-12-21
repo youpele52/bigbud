@@ -272,6 +272,9 @@ server-thread-tools-native-qualification-check *args:
 server-thread-tools-native-qualification-prepare *args:
     bun run --cwd apps/server thread-tools:native-qualification:prepare "$@"
 
+server-antigravity-qualify *args:
+    bun run --cwd apps/server antigravity:qualify "$@"
+
 server-start *args:
     bun run --cwd apps/server start "$@"
 
