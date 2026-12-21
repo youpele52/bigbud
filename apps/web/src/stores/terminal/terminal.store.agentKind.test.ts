@@ -12,6 +12,9 @@ describe("resolveTerminalAgentKind", () => {
     expect(resolveTerminalAgentKind("pi", herdr)).toBe("pi");
     expect(resolveTerminalAgentKind(null, herdr)).toBe("herdr");
     expect(resolveTerminalAgentKind(undefined, herdr)).toBe("herdr");
+    expect(resolveTerminalAgentKind(null, { id: "antigravity", names: ["Antigravity"] })).toBe(
+      "antigravity",
+    );
     expect(resolveTerminalAgentKind(null, { id: "gemini", names: ["Gemini"] })).toBeNull();
     expect(resolveTerminalAgentKind(null, null)).toBeNull();
     expect(resolveTerminalAgentKind(undefined, undefined)).toBeUndefined();

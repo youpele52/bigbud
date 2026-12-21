@@ -11,7 +11,6 @@ import { Button } from "../../ui/button";
 import { Group, GroupSeparator } from "../../ui/group";
 import { Menu, MenuItem, MenuPopup, MenuShortcut, MenuTrigger } from "../../ui/menu";
 import {
-  AntigravityIcon,
   CursorIcon,
   Icon,
   KiroIcon,
@@ -23,6 +22,7 @@ import {
   WindsurfIcon,
   Zed,
 } from "../../Icons";
+import { AntigravityIcon } from "../../AntigravityIcon";
 import { cn, isMacPlatform, isWindowsPlatform } from "~/lib/utils";
 import { readNativeApi } from "../../../rpc/nativeApi";
 import { toastManager } from "../../ui/toast";
