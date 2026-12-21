@@ -9,7 +9,11 @@ import {
   type AcpParsedSessionEvent,
   type AcpSessionModeState,
 } from "./AcpRuntimeModel.ts";
-import { makeStartMethods, type AcpStartState } from "./AcpSessionRuntime.start.ts";
+import {
+  makeStartMethods,
+  type AcpSessionStartOptions,
+  type AcpStartState,
+} from "./AcpSessionRuntime.start.ts";
 import {
   closeActiveAssistantSegment,
   type AcpAssistantSegmentState,
@@ -34,24 +38,14 @@ export interface AcpSessionRuntimeStartResult {
 }
 
 interface AcpSessionRuntimeMethodsDeps {
-  readonly options: {
-    readonly cwd: string;
-    readonly resumeSessionId?: string;
-    readonly mcpServers?: ReadonlyArray<EffectAcpSchema.McpServer>;
-    readonly clientCapabilities?: EffectAcpSchema.InitializeRequest["clientCapabilities"];
-    readonly clientInfo: {
-      readonly name: string;
-      readonly version: string;
-    };
-    readonly authMethodId?: string;
-    readonly requestLogger?: (event: AcpSessionRequestLogEvent) => Effect.Effect<void, never>;
-  };
+  readonly options: AcpSessionStartOptions;
   readonly acp: EffectAcpClient.AcpClientShape;
   readonly eventQueue: Queue.Queue<AcpParsedSessionEvent>;
   readonly modeStateRef: Ref.Ref<AcpSessionModeState | undefined>;
   readonly assistantSegmentRef: Ref.Ref<AcpAssistantSegmentState>;
   readonly configOptionsRef: Ref.Ref<ReadonlyArray<EffectAcpSchema.SessionConfigOption>>;
   readonly startStateRef: Ref.Ref<AcpStartState>;
+  readonly stopProcess: Effect.Effect<void>;
 }
 
 export interface AcpSessionRuntimeMethods {

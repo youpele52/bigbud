@@ -1,6 +1,8 @@
 import { Effect, Stream } from "effect";
 import { vi } from "vitest";
 
+import type { AcpError } from "effect-acp/errors";
+
 import type { AcpSessionRuntimeShape } from "./AcpSessionRuntime.ts";
 
 export function createFakeAcpSessionRuntime(): AcpSessionRuntimeShape {
@@ -29,6 +31,7 @@ export function createFakeAcpSessionRuntime(): AcpSessionRuntimeShape {
       }),
     ),
     isAlive: Effect.succeed(true),
+    takeRawPermissionRequest: vi.fn(() => Effect.undefined),
     getEvents: () => Stream.empty,
     getModeState: Effect.succeed({
       currentModeId: "default",
@@ -43,4 +46,41 @@ export function createFakeAcpSessionRuntime(): AcpSessionRuntimeShape {
     request: vi.fn(() => Effect.succeed({})),
     notify: vi.fn(() => Effect.void),
   };
+}
+
+export interface FakeAcpStartAgentCall {
+  readonly method: string;
+  readonly payload: unknown;
+}
+
+type FakeAgentReply = () => Effect.Effect<unknown, AcpError>;
+
+/** Agent side of `makeStartMethods`; every request is recorded in `calls`. */
+export function createFakeAcpStartAgent(
+  overrides: {
+    readonly authenticate?: FakeAgentReply;
+    readonly loadSession?: FakeAgentReply;
+    readonly resumeSession?: FakeAgentReply;
+  } = {},
+) {
+  const calls: Array<FakeAcpStartAgentCall> = [];
+  const record =
+    (method: string, reply: FakeAgentReply) =>
+    (payload: unknown): Effect.Effect<never, AcpError> =>
+      Effect.suspend(() => {
+        calls.push({ method, payload });
+        return reply() as Effect.Effect<never, AcpError>;
+      });
+  const succeed = (value: unknown) => () => Effect.succeed(value);
+  const agent = {
+    initialize: record(
+      "initialize",
+      succeed({ protocolVersion: 1, authMethods: [{ id: "oauth-personal", name: "Google" }] }),
+    ),
+    authenticate: record("authenticate", overrides.authenticate ?? succeed({})),
+    loadSession: record("session/load", overrides.loadSession ?? succeed({})),
+    resumeSession: record("session/resume", overrides.resumeSession ?? succeed({})),
+    createSession: record("session/new", succeed({ sessionId: "new-session" })),
+  };
+  return { agent, calls };
 }

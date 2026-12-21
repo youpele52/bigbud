@@ -2,6 +2,11 @@ import type { DevinModelOptions, ModelCapabilities, ServerProviderModel } from "
 import type * as EffectAcpSchema from "effect-acp/schema";
 
 import {
+  buildAcpDiscoveredModels,
+  buildAcpModelsFromConfigOptions,
+  findAcpModelConfigOption,
+} from "../../acp/acpModelConfigOptions.ts";
+import {
   buildAcpEffortLevels,
   findAcpEffortConfigOption,
   flattenAcpSessionConfigSelectOptions,
@@ -22,7 +27,7 @@ export function flattenSessionConfigSelectOptions(
 export function findDevinModelConfigOption(
   configOptions: ReadonlyArray<EffectAcpSchema.SessionConfigOption>,
 ): EffectAcpSchema.SessionConfigOption | undefined {
-  return configOptions.find((option) => option.category === "model");
+  return findAcpModelConfigOption(configOptions);
 }
 
 function findDevinEffortConfigOption(
@@ -103,21 +108,7 @@ export function buildDevinCapabilitiesFromConfigOptions(
 export function buildDevinDiscoveredModels(
   discoveredModels: ReadonlyArray<DevinAcpDiscoveredModel>,
 ): ReadonlyArray<ServerProviderModel> {
-  const seen = new Set<string>();
-  return discoveredModels.flatMap((model) => {
-    if (!model.slug || seen.has(model.slug)) {
-      return [];
-    }
-    seen.add(model.slug);
-    return [
-      {
-        slug: model.slug,
-        name: model.name,
-        isCustom: false,
-        capabilities: model.capabilities,
-      } satisfies ServerProviderModel,
-    ];
-  });
+  return buildAcpDiscoveredModels(discoveredModels);
 }
 
 export function hasDevinModelCapabilities(
@@ -129,30 +120,10 @@ export function hasDevinModelCapabilities(
 export function buildDevinDiscoveredModelsFromConfigOptions(
   configOptions: ReadonlyArray<EffectAcpSchema.SessionConfigOption> | null | undefined,
 ): ReadonlyArray<ServerProviderModel> {
-  if (!configOptions || configOptions.length === 0) {
-    return [];
-  }
-
-  const modelOption = findDevinModelConfigOption(configOptions);
-  const modelChoices = flattenSessionConfigSelectOptions(modelOption);
-  if (!modelOption || modelChoices.length === 0) {
-    return [];
-  }
-
-  const currentModelValue =
-    modelOption.type === "select" ? modelOption.currentValue?.trim() || undefined : undefined;
-  const currentModelCapabilities = buildDevinCapabilitiesFromConfigOptions(configOptions);
-
-  return buildDevinDiscoveredModels(
-    modelChoices.map((modelChoice) => ({
-      slug: modelChoice.value.trim(),
-      name: modelChoice.name.trim(),
-      capabilities:
-        currentModelValue === modelChoice.value.trim()
-          ? currentModelCapabilities
-          : EMPTY_CAPABILITIES,
-    })),
-  );
+  return buildAcpModelsFromConfigOptions(configOptions, {
+    current: buildDevinCapabilitiesFromConfigOptions,
+    other: EMPTY_CAPABILITIES,
+  });
 }
 
 function normalizeDevinConfigOptionToken(value: string | null | undefined): string {

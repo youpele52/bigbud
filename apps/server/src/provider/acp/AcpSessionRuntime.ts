@@ -1,4 +1,4 @@
-import { Deferred, Effect, Layer, Option, Ref, Scope, Context, Stream } from "effect";
+import { Deferred, Effect, Layer, Option, Ref, Schema, Scope, Context, Stream } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 import * as EffectAcpClient from "effect-acp/client";
 import * as EffectAcpErrors from "effect-acp/errors";
@@ -9,7 +9,11 @@ import {
   NOOP_PROCESS_LEDGER_TICKET,
   ProcessLedger,
 } from "../../process-ledger/Services/ProcessLedger.ts";
-import { ACP_CHILD_FORCE_KILL_AFTER, addBoundedChildRelease } from "./AcpChildProcessRelease.ts";
+import {
+  ACP_CHILD_FORCE_KILL_AFTER,
+  addBoundedChildRelease,
+  releaseChildProcessWithin,
+} from "./AcpChildProcessRelease.ts";
 import {
   type AcpParsedSessionEvent,
   type AcpSessionModeState,
@@ -17,9 +21,14 @@ import {
 } from "./AcpRuntimeModel.ts";
 import {
   makeAcpSessionRuntimeMethods,
-  type AcpSessionRequestLogEvent as AcpSessionRequestLogEventShape,
   type AcpSessionRuntimeStartResult as AcpSessionRuntimeStartResultShape,
 } from "./AcpSessionRuntime.methods.ts";
+import {
+  makeAcpRawPermissionRequestCapture,
+  withRawPermissionCapture,
+} from "./AcpSessionRuntime.rawRequests.ts";
+import { type AcpSessionStartOptions } from "./AcpSessionRuntime.start.ts";
+import { resolveAcpSpawnEnv, type AcpSpawnEnvMode } from "./AcpSessionRuntime.spawnEnv.ts";
 import {
   handleSessionUpdate,
   type AcpAssistantSegmentState,
@@ -32,20 +41,24 @@ export interface AcpSpawnInput {
   readonly args: ReadonlyArray<string>;
   readonly cwd?: string;
   readonly env?: Readonly<Record<string, string>>;
+  /** Default `"merge"` (over `process.env`); `"replace"` passes `env` as the whole environment. */
+  readonly envMode?: AcpSpawnEnvMode;
 }
 
-export interface AcpSessionRuntimeOptions {
+/** Answers an agent-to-client request that effect-acp's generated schema does not route. */
+export type AcpExtRequestHandler = (
+  params: unknown,
+) => Effect.Effect<unknown, EffectAcpErrors.AcpError>;
+
+export interface AcpSessionRuntimeOptions extends AcpSessionStartOptions {
   readonly spawn: AcpSpawnInput;
-  readonly cwd: string;
-  readonly resumeSessionId?: string;
-  readonly mcpServers?: ReadonlyArray<EffectAcpSchema.McpServer>;
-  readonly clientCapabilities?: EffectAcpSchema.InitializeRequest["clientCapabilities"];
-  readonly clientInfo: {
-    readonly name: string;
-    readonly version: string;
-  };
-  readonly authMethodId?: string;
-  readonly requestLogger?: (event: AcpSessionRequestLogEventShape) => Effect.Effect<void, never>;
+  /**
+   * Registered per method on the client before `start`, e.g. `"elicitation/create"`. Methods the
+   * generated schema routes (such as `session/elicitation`) never reach these handlers.
+   */
+  readonly extRequestHandlers?: Readonly<Record<string, AcpExtRequestHandler>>;
+  /** Keep raw `session/request_permission` params for `takeRawPermissionRequest`. Default off. */
+  readonly captureRawPermissionRequests?: boolean;
   readonly protocolLogging?: {
     readonly logIncoming?: boolean;
     readonly logOutgoing?: boolean;
@@ -89,6 +102,14 @@ export interface AcpSessionRuntimeShape {
   readonly handleExtNotification: EffectAcpClient.AcpClientShape["handleExtNotification"];
   /** False only once the agent process exit is already observed (the next prompt cannot start). */
   readonly isAlive: Effect.Effect<boolean>;
+  /**
+   * Raw params of the latest permission request for `toolCallId` (fields the generated schema
+   * drops, such as `subject`, included), removed once taken. Always `undefined` unless
+   * `captureRawPermissionRequests` is set.
+   */
+  readonly takeRawPermissionRequest: (
+    toolCallId: string,
+  ) => Effect.Effect<Record<string, unknown> | undefined>;
   readonly start: () => Effect.Effect<AcpSessionRuntimeStartResult, EffectAcpErrors.AcpError>;
   readonly getEvents: () => Stream.Stream<AcpParsedSessionEvent, never>;
   readonly getModeState: Effect.Effect<AcpSessionModeState | undefined>;
@@ -158,11 +179,16 @@ const makeAcpSessionRuntime = (
       | { readonly _tag: "Started"; readonly result: AcpSessionRuntimeStartResultShape }
     >({ _tag: "NotStarted" });
 
+    const spawnEnv = resolveAcpSpawnEnv(options.spawn.env, options.spawn.envMode);
+    const rawPermissionCapture = options.captureRawPermissionRequests
+      ? makeAcpRawPermissionRequestCapture()
+      : undefined;
+    const protocolLogging = withRawPermissionCapture(options.protocolLogging, rawPermissionCapture);
     const child = yield* spawner
       .spawn(
         makeShellSafeCommand(options.spawn.command, [...options.spawn.args], {
           ...(options.spawn.cwd ? { cwd: options.spawn.cwd } : {}),
-          ...(options.spawn.env ? { env: { ...process.env, ...options.spawn.env } } : {}),
+          ...(spawnEnv ? { env: spawnEnv } : {}),
           // Keep the spawner's default `detached: true` so group kill reaches Cursor's worker.
           forceKillAfter: ACP_CHILD_FORCE_KILL_AFTER,
         }),
@@ -210,13 +236,13 @@ const makeAcpSessionRuntime = (
 
     const acpContext = yield* Layer.build(
       EffectAcpClient.layerChildProcess(child, {
-        ...(options.protocolLogging?.logIncoming !== undefined
-          ? { logIncoming: options.protocolLogging.logIncoming }
+        ...(protocolLogging?.logIncoming !== undefined
+          ? { logIncoming: protocolLogging.logIncoming }
           : {}),
-        ...(options.protocolLogging?.logOutgoing !== undefined
-          ? { logOutgoing: options.protocolLogging.logOutgoing }
+        ...(protocolLogging?.logOutgoing !== undefined
+          ? { logOutgoing: protocolLogging.logOutgoing }
           : {}),
-        ...(options.protocolLogging?.logger ? { logger: options.protocolLogging.logger } : {}),
+        ...(protocolLogging?.logger ? { logger: protocolLogging.logger } : {}),
       }),
     ).pipe(Effect.provideService(Scope.Scope, runtimeScope));
 
@@ -232,6 +258,10 @@ const makeAcpSessionRuntime = (
       }),
     );
 
+    for (const [method, handler] of Object.entries(options.extRequestHandlers ?? {})) {
+      yield* acp.handleExtRequest(method, Schema.Unknown, handler);
+    }
+
     const methods = makeAcpSessionRuntimeMethods({
       options,
       acp,
@@ -240,6 +270,7 @@ const makeAcpSessionRuntime = (
       assistantSegmentRef,
       configOptionsRef,
       startStateRef,
+      stopProcess: releaseChildProcessWithin(child, ACP_CHILD_FORCE_KILL_AFTER),
     });
 
     return {
@@ -260,6 +291,8 @@ const makeAcpSessionRuntime = (
       handleExtNotification: acp.handleExtNotification,
       // An unknown status is treated as alive, so an uncertain exit is never called pre-dispatch.
       isAlive: child.isRunning.pipe(Effect.orElseSucceed(() => true)),
+      takeRawPermissionRequest: (toolCallId) =>
+        Effect.sync(() => rawPermissionCapture?.take(toolCallId)),
       ...methods,
     } satisfies AcpSessionRuntimeShape;
   });
