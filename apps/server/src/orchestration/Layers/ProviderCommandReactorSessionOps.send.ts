@@ -1,3 +1,4 @@
+import { hostname } from "node:os";
 import { selectProviderAttachments } from "./ProviderCommandReactorHandlers.attachments.ts";
 import { adapterProviderModeSelection } from "../providerModeCommand.ts";
 import { WorkspaceTurn } from "../../workspace-access/WorkspaceTurn.ts";
@@ -11,10 +12,10 @@ import { providerSupportsDelegatedModelChoice } from "../../orchestration-tools/
 import { OrchestrationCommandInvariantError } from "../Errors.ts";
 import { buildResumedTurnInput, toNonEmptyProviderInput } from "./ProviderCommandReactorHelpers.ts";
 import {
-  appendReferencedThreadsToProviderInput,
   prependThreadContextToProviderInput,
   resolveAndExportThreadContextPath,
 } from "./ProviderCommandReactorSessionOps.threadContext.ts";
+import { appendReferencedContextToProviderInput } from "./ProviderCommandReactorSessionOps.projectContext.ts";
 import { shouldRebuildProviderContextFromTranscript } from "./ProviderCommandReactorSessionOps.context.ts";
 import {
   prependCapabilityContextToProviderInput,
@@ -59,6 +60,8 @@ export const sendTurnAttempt = (
         readonly recovery?: TurnStartRecoveryAttempt;
         /** Marked immediately before the provider send: later failures may have been accepted. */
         readonly dispatch?: TurnStartDispatchPhase;
+        /** Cross-workspace isolated turn: attached projects are never directly readable. */
+        readonly isolated?: boolean;
       },
   ) {
     const { providerService, setThreadSession, threadModelSelections, resolveThread } = services;
@@ -209,11 +212,16 @@ export const sendTurnAttempt = (
           serverMode: services.serverConfig.mode,
           supportsDelegatedModelChoice: providerSupportsDelegatedModelChoice(modelForTurn.provider),
         });
-    const providerInputWithReferencedThreads = yield* appendReferencedThreadsToProviderInput({
+    const providerInputWithReferencedThreads = yield* appendReferencedContextToProviderInput({
       providerInputText: providerInputWithCurrentThread ?? "",
-      currentThreadId: thread.id,
+      thread,
+      activeSession,
       attachments: normalizedAttachments,
       resolveThread,
+      engine: services.orchestrationEngine,
+      isolated: input.isolated === true,
+      serverMode: services.serverConfig.mode,
+      hostname: hostname(),
     });
     const resources = yield* getSystemResources({}, true);
     const sessionBeforeTurn = (yield* resolveThread(input.threadId))?.session ?? null;

@@ -17,6 +17,7 @@ import {
   withHydratedWorkspaceItem,
 } from "./Normalizer.attachmentIdentity.ts";
 import { persistSubmissionAttachment } from "./Normalizer.attachmentStorage.ts";
+import { normalizeReferenceAttachment } from "./Normalizer.references.ts";
 import { persistManagedAttachment } from "../attachments/managedAttachmentOwnership.ts";
 import { ServerConfig } from "../startup/config";
 import { parseBase64DataUrl } from "../attachments/imageMime";
@@ -336,28 +337,8 @@ export const normalizeDispatchCommand = (clientCommand: ClientOrchestrationComma
             return toNormalizedPathAttachment(attachment, attachmentId);
           }
 
-          if (attachment.type === "thread") {
-            const attachmentId = createNormalizedAttachmentId(command, index, attachment);
-            if (!attachmentId) {
-              return yield* new OrchestrationDispatchCommandError({
-                message: "Failed to create a safe attachment id.",
-              });
-            }
-
-            return {
-              type: "thread" as const,
-              id: attachmentId,
-              name: attachment.name,
-              mimeType: attachment.mimeType,
-              sizeBytes: attachment.sizeBytes,
-              threadId: attachment.threadId,
-              title: attachment.title,
-              ...(command.type === "thread.message.submit" &&
-              attachment.watchForCompletion !== undefined
-                ? { watchForCompletion: attachment.watchForCompletion }
-                : {}),
-            };
-          }
+          if (attachment.type === "thread" || attachment.type === "project")
+            return yield* normalizeReferenceAttachment(command, index, attachment);
 
           // ── File (base64 transport) ──────────────────────────────────────────
           const parsed = parseBase64DataUrl(attachment.dataUrl);

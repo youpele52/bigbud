@@ -116,7 +116,12 @@ export const makeSendTurnForThread =
           sendTurnAttempt(
             services,
             ensure(services),
-          )({ ...effectiveInput, ...(recovery ? { recovery } : {}), dispatch }),
+          )({
+            ...effectiveInput,
+            ...(recovery ? { recovery } : {}),
+            dispatch,
+            isolated: isolated !== null,
+          }),
       }).pipe(
         Effect.provideService(
           CodexDestinationRuntime,

@@ -19,8 +19,8 @@ export async function prepareV2RemoteMedia(
   const prepared: PreparedAttachment[] = [];
   const references: object[] = [];
   for (const attachment of input.attachments ?? []) {
-    if (attachment.type === "thread")
-      throw new Error("V2 thread references require canonical expansion.");
+    if (attachment.type === "thread" || attachment.type === "project")
+      throw new Error(`V2 ${attachment.type} references require canonical expansion.`);
     if (attachment.type === "path") {
       const absolute = path.posix.resolve(remote.root, attachment.path);
       const relative = path.posix.relative(remote.root, absolute);

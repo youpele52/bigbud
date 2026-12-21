@@ -15,8 +15,8 @@ export async function prepareV2Media(
   const prepared: PreparedAttachment[] = [];
   const references: object[] = [];
   for (const attachment of input.attachments ?? []) {
-    if (attachment.type === "thread")
-      throw new Error("V2 thread attachments require canonical expansion.");
+    if (attachment.type === "thread" || attachment.type === "project")
+      throw new Error(`V2 ${attachment.type} attachments require canonical expansion.`);
     if (attachment.type === "path") {
       // Canonical workspace references stay tool references, not arbitrary native file URLs.
       const realRoot = await realpath(root);

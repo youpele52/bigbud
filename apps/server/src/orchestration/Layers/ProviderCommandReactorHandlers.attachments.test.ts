@@ -1,7 +1,10 @@
 import type { OrchestrationMessage } from "@bigbud/contracts";
 import { describe, expect, it } from "vitest";
 
-import { appendFileAttachmentsToProviderInput } from "./ProviderCommandReactorHandlers.attachments.ts";
+import {
+  appendFileAttachmentsToProviderInput,
+  selectProviderAttachments,
+} from "./ProviderCommandReactorHandlers.attachments.ts";
 
 type Attachments = NonNullable<OrchestrationMessage["attachments"]>;
 const pathAttachment = (overrides: Record<string, unknown>) =>
@@ -59,5 +62,38 @@ describe("hydrated workspace items", () => {
     expect(appendFileAttachmentsToProviderInput("", [attachment])).toBe(
       "<attached_files>\n- Plan.md (note, id note-1, global, attached) -> /state/notes/plan.md\n</attached_files>",
     );
+  });
+});
+
+describe("thread and project references", () => {
+  const references = [
+    {
+      type: "thread",
+      id: "attachment-thread",
+      name: "Thread",
+      mimeType: "application/x-bigbud-thread-reference",
+      sizeBytes: 0,
+      threadId: "thread-1",
+      title: "Thread",
+    },
+    {
+      type: "project",
+      id: "attachment-project",
+      name: "Project",
+      mimeType: "application/x-bigbud-project-reference",
+      sizeBytes: 0,
+      projectId: "project-1",
+      title: "Project",
+    },
+  ] as Attachments;
+
+  it("never lists references as attached files", () => {
+    expect(appendFileAttachmentsToProviderInput("Hi", references)).toBe("Hi");
+  });
+
+  it("never delivers references as provider attachments", () => {
+    for (const provider of ["codex", "claudeAgent", "opencodeV2"]) {
+      expect(selectProviderAttachments(references, provider)).toEqual([]);
+    }
   });
 });

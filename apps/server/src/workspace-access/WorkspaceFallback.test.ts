@@ -193,6 +193,10 @@ describe("makeWorkspaceFallback", () => {
     ["a transfer", { text: "copy a.txt in Target to b.txt in Atlas" }],
     ["an opt-out", { text: "Fix the editor in Target directly" }],
     ["attachments", { attachments: [{ type: "path" } as unknown as ChatAttachment] }],
+    [
+      "a dropped project",
+      { attachments: [{ type: "project", projectId: "target" } as unknown as ChatAttachment] },
+    ],
     ["a delegated child", { thread: { parentThread: { threadId: "parent" } } }],
     ["an archived thread", { thread: { archivedAt: "2026-12-20T00:00:00.000Z" } }],
     ["another pending message", { thread: { pendingTurnStart: { messageId: "other" } } }],

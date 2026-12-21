@@ -45,7 +45,7 @@ it("distinguishes read-only attached history from explicitly authorized canonica
   expect(result).toContain("Do not rename them unless the current user explicitly requests");
   expect(result).toContain("Attaching a thread does not authorize renaming it");
   expect(result).toContain("use `rename_thread` with its Thread ID as `targetThreadId`");
-  expect(result).toContain("Attaching a thread does not authorize messaging it");
+  expect(result).toContain("Attaching a thread does not by itself authorize messaging it.");
   expect(result).toContain("current user explicitly asks");
   expect(result).toContain("canonical `send_thread_message` tool");
   expect(result).toContain("new message, not an edit to attached history");
@@ -57,6 +57,33 @@ it("distinguishes read-only attached history from explicitly authorized canonica
   expect(result).toContain("If the canonical tool is unavailable, report that limitation");
   expect(result).toContain("not a substitute");
   expect(result).not.toContain("unless they are the current thread");
+  expect(result).toContain(
+    "When the current user's request needs work in an attached thread's project and that project is not reachable from here, do not ask the user for its location: message that thread, or create a thread in its project with `create_thread` (the attachment approves this request). Otherwise work directly.",
+  );
+  expect(result).not.toContain("- Project:");
+});
+
+it("adds the server-resolved project line for resolved attached threads only", async () => {
+  const caller = makeSettingsHarness().thread;
+  const foreign = {
+    ...caller,
+    id: ThreadId.make("foreign"),
+    projectId: ProjectId.make("other-project"),
+  };
+  const describeProject = vi.fn((projectId: string) => Effect.succeed(`described ${projectId}`));
+  const result = await Effect.runPromise(
+    appendReferencedThreadsToProviderInput({
+      providerInputText: "Where is it?",
+      currentThreadId: threadId,
+      attachments: [reference(foreign.id), reference("missing")],
+      resolveThread: (id) => Effect.succeed(id === foreign.id ? foreign : undefined),
+      describeProject,
+    }),
+  );
+
+  expect(result).toContain(`- Thread ID: ${foreign.id}\n- Project: described other-project\n`);
+  expect(result).toContain("- Thread ID: missing\n\n(thread could not be resolved)");
+  expect(describeProject).toHaveBeenCalledTimes(1);
 });
 
 it("does not grant authority from unresolved or cross-project attachment history", async () => {
@@ -80,7 +107,7 @@ it("does not grant authority from unresolved or cross-project attachment history
 
   expect(resolveThread).toHaveBeenCalledTimes(2);
   expect(result).toContain("(thread could not be resolved)");
-  expect(result).toContain("Attaching a thread does not authorize messaging it");
+  expect(result).toContain("Attaching a thread does not by itself authorize messaging it.");
   expect(result).toContain("even in another project");
   expect(result).toContain("not a new user authorization");
 });

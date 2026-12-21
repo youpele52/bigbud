@@ -8,7 +8,7 @@ import {
 } from "../attachments/attachmentStore.ts";
 import { parseBase64DataUrl } from "../attachments/imageMime.ts";
 
-type AttachmentCommand = Extract<
+export type NormalizedAttachmentCommand = Extract<
   ClientOrchestrationCommand,
   {
     type: "thread.message.submit" | "thread.turn.start" | "thread.shell.run";
@@ -16,7 +16,7 @@ type AttachmentCommand = Extract<
 >;
 
 export function createNormalizedAttachmentId(
-  command: AttachmentCommand,
+  command: NormalizedAttachmentCommand,
   index: number,
   attachment: UploadChatAttachment,
   bytes?: Uint8Array,
@@ -53,6 +53,7 @@ export function createNormalizedAttachmentId(
     attachment.type === "thread"
       ? [attachment.threadId, attachment.title, attachment.watchForCompletion ?? false]
       : null,
+    attachment.type === "project" ? [attachment.projectId, attachment.title] : null,
     "dataUrl" in attachment ? parseBase64DataUrl(attachment.dataUrl)?.mimeType : null,
     bytes ? createHash("sha256").update(bytes).digest("hex") : null,
   ];

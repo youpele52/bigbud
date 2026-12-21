@@ -1,6 +1,8 @@
 import type { ProviderKind } from "@bigbud/contracts/orchestration/orchestration.provider.ts";
 import type { WorkspaceIsolationProvider } from "@bigbud/contracts/server/rpc.workspaceAccess.ts";
 
+import { stripBidiControls } from "./untrustedText.ts";
+
 // Ordinary remote-workspace compatibility is not evidence that an extra root
 // can be confined. Keep the refusal exhaustive as the provider catalog grows.
 const unavailable = {
@@ -20,7 +22,7 @@ const unavailable = {
 } satisfies Record<ProviderKind, string>;
 
 export function workspaceReferenceRefusal(provider: ProviderKind, hostLabel: string, name: string) {
-  const target = JSON.stringify([hostLabel, name]).replace(/[\u202a-\u202e\u2066-\u2069]/gu, "");
+  const target = stripBidiControls(JSON.stringify([hostLabel, name]));
   const supported: readonly WorkspaceIsolationProvider[] = [
     "claudeAgent",
     "copilot",
