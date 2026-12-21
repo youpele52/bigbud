@@ -138,7 +138,15 @@ export const makeProcessDeletionRequested = Effect.gen(function* () {
                   : Effect.void;
             const results = yield* Effect.all(
               [
-                runCleanupStep("provider", () => providerCleanup),
+                runCleanupStep("provider", () =>
+                  // Native session data goes after the stop; the hook never fails.
+                  providerCleanup.pipe(
+                    Effect.andThen(
+                      providerService.deleteNativeSession?.({ threadId: candidate.id }) ??
+                        Effect.void,
+                    ),
+                  ),
+                ),
                 runCleanupStep("browser", () => browser.close(candidate.id)),
                 runCleanupStep("terminal", () =>
                   terminal.close({ threadId: candidate.id, deleteHistory: false }),

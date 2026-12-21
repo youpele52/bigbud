@@ -11,6 +11,7 @@
  * Prompts are fixed. The report may name them; it never records model output.
  */
 export const PROVIDERS = [
+  "antigravity",
   "codex",
   "claudeAgent",
   "cliProxy",

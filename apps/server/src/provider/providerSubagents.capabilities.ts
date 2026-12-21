@@ -77,6 +77,13 @@ const CLAUDE_CODE_SUBAGENTS: ProviderSubagentCapability = {
 export const PROVIDER_SUBAGENT_CAPABILITIES: {
   readonly [Provider in ProviderKind]: ProviderSubagentCapability;
 } = {
+  antigravity: {
+    support: "gated",
+    fields: [],
+    evidence:
+      "Antigravity CLI (agy 1.6.1) via ACP: Phase 0 qualification observed only the standard ACP session/update kinds plus elicitation/create questions, and no subagent or child-session data was exercised or mapped. v1 keeps subagents closed; delegated canonical threads remain the supported delegation path (docs/validation/antigravity-acp-qualification-2026-12-21.md).",
+    tests: ["provider/providerSubagents.antigravity.test.ts"],
+  },
   claudeAgent: CLAUDE_CODE_SUBAGENTS,
   cliProxy: {
     ...CLAUDE_CODE_SUBAGENTS,

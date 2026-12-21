@@ -2,6 +2,7 @@ import {
   type ChatAttachment,
   CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
+  type ProviderKind,
   ThreadId,
 } from "@bigbud/contracts";
 import { Effect } from "effect";
@@ -27,7 +28,7 @@ export const sessionDead = () =>
     }),
   );
 
-export async function completeFirstTurn(harness: Harness) {
+export async function completeFirstTurn(harness: Harness, providerName?: ProviderKind) {
   await dispatchTurn(harness, "first", "first question");
   await waitFor(() => harness.sendTurn.mock.calls.length === 1);
   await Effect.runPromise(
@@ -55,6 +56,7 @@ export async function completeFirstTurn(harness: Harness) {
     harness.engine,
     "cmd-first-settled",
     new Date(Date.now() + 600).toISOString(),
+    providerName ? { providerName } : {},
   );
   // Session readiness alone never settles the turn; native settlement is a separate command.
   const settledAt = new Date(Date.now() + 700).toISOString();

@@ -61,13 +61,7 @@ export const TERMINAL_AGENTS: ReadonlyArray<TerminalAgentDescriptor> = [
   // `muse-bin-<version>`; the steady-state process never carries the bare name.
   providerAgent("muse", { executables: ["muse"], executablePrefixes: ["muse-bin-"] }),
   providerAgent("devin", { executables: ["devin", "devin-cli"] }),
-  // Antigravity is not a chat provider yet, so its CLI (`agy`) is a terminal-only identity
-  // with a logo. Its titles still count as task evidence, unlike logo-only programs.
-  {
-    id: "antigravity" satisfies TerminalOnlyAgentKind,
-    names: ["Antigravity", "Antigravity CLI"],
-    executables: ["agy"],
-  },
+  providerAgent("antigravity", { aliases: ["Antigravity CLI"], executables: ["agy"] }),
   { id: "gemini", names: ["Gemini", "Gemini CLI"], executables: ["gemini"] },
   { id: "aider", names: ["Aider"], executables: ["aider"] },
   { id: "goose", names: ["Goose"], executables: ["goose"] },

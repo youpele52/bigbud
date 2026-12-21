@@ -72,7 +72,7 @@ describe("native terminal task titles", () => {
     expect(resolveTaskTitle("✳ Fix reconnect handling", herdr)).toBe("Fix reconnect handling");
   });
 
-  it("names a thread from the Antigravity CLI's titles while it is terminal-only", () => {
+  it("names a thread from the Antigravity CLI's titles as a provider", () => {
     const antigravity = {
       foregroundAgent: { id: "antigravity", names: ["Antigravity", "Antigravity CLI"] },
     };

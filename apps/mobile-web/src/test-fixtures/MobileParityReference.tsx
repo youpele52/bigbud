@@ -36,6 +36,7 @@ const modelOptions: Record<ProviderKind, ReadonlyArray<ModelOption>> = {
   copilot: [],
   cursor: [],
   devin: [],
+  antigravity: [],
   muse: [],
   opencode: [],
   opencodeV2: [],

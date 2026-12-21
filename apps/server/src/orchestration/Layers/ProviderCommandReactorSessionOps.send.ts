@@ -3,10 +3,6 @@ import { WorkspaceTurn } from "../../workspace-access/WorkspaceTurn.ts";
 import { prepareWorkspaceTurn } from "../../workspace-access/WorkspaceTurnRuntime.ts";
 import { captureVoiceDispatch } from "../../voice/summaryDispatch.ts";
 import { DEFAULT_SERVER_SETTINGS } from "@bigbud/contracts";
-import {
-  deriveDelegatedModelChoiceRecord,
-  modelSelectionKey,
-} from "@bigbud/shared/delegatedModelChoice";
 import { Effect } from "effect";
 
 import { BIGBUD_CAPABILITY_CATALOG } from "../../capabilities/BigbudCapabilityTracks.ts";
@@ -37,6 +33,7 @@ import type {
   SessionOpServices,
 } from "./ProviderCommandReactorSessionOps.types.ts";
 import { shouldStampRunningSessionAfterSend } from "./ProviderCommandReactorSessionOps.send.stamp.ts";
+import { resolveExactDelegatedAcpEffort } from "./ProviderCommandReactorSessionOps.send.acpEffort.ts";
 import { ExactDelegatedAcpEffort } from "../../provider/acp/acpSessionEffort.ts";
 import { isLiveProviderSessionIdle } from "../../provider/liveProviderSessionIdle.ts";
 import { buildThreadReconciliationCommand } from "./ProviderRuntimeIngestion.reconcile.ts";
@@ -125,26 +122,11 @@ export const sendTurnAttempt = (
         ...(dispatchWorkspace ? { workspaceCwd: dispatchWorkspace.cwd } : {}),
       });
 
-    const selection = input.modelSelection;
-    const exactAcpEffort =
-      thread.parentThread &&
-      (selection.provider === "cursor" || selection.provider === "devin") &&
-      selection.options?.reasoning &&
-      thread.messages
-        .find(({ id }) => id === input.requestMessageId)
-        ?.originSegments?.some(
-          (segment) => segment.kind === "initialDelegation" && segment.verified,
-        )
-        ? deriveDelegatedModelChoiceRecord(thread.activities)
-        : null;
-    const delegatedEffort =
-      exactAcpEffort?.status === "resolved" &&
-      !exactAcpEffort.cancelled &&
-      (selection.provider === "cursor" || selection.provider === "devin") &&
-      exactAcpEffort.effort?.configured === selection.options?.reasoning &&
-      modelSelectionKey(exactAcpEffort.used) === modelSelectionKey(selection)
-        ? exactAcpEffort.effort?.configured
-        : undefined;
+    const delegatedEffort = resolveExactDelegatedAcpEffort({
+      thread,
+      selection: input.modelSelection,
+      requestMessageId: input.requestMessageId,
+    });
 
     yield* ensureSession(input.threadId, input.createdAt, {
       ...(input.modelSelectionWasCaptured ? { modelSelection: input.modelSelection } : {}),

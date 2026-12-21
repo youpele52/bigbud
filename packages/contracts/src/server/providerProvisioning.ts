@@ -10,6 +10,7 @@ import { CopilotRuntimeJob } from "./copilotRuntime";
  * commands and never runs a vendor installer.
  */
 export const ProvisionableProviderKind = Schema.Literals([
+  "antigravity",
   "codex",
   "claudeAgent",
   "cliProxy",

@@ -5,6 +5,7 @@ import {
   CodexModelOptions,
   CopilotModelOptions,
   CursorModelOptions,
+  AntigravityModelOptions,
   DevinModelOptions,
   MuseModelOptions,
   OpencodeModelOptions,
@@ -119,6 +120,13 @@ export const MuseModelSelection = Schema.Struct({
 });
 export type MuseModelSelection = typeof MuseModelSelection.Type;
 
+export const AntigravityModelSelection = Schema.Struct({
+  provider: Schema.Literal("antigravity"),
+  model: TrimmedNonEmptyString,
+  options: Schema.optionalKey(AntigravityModelOptions),
+});
+export type AntigravityModelSelection = typeof AntigravityModelSelection.Type;
+
 export const ModelSelection = Schema.Union([
   CodexModelSelection,
   ClaudeModelSelection,
@@ -130,6 +138,7 @@ export const ModelSelection = Schema.Union([
   CursorModelSelection,
   DevinModelSelection,
   MuseModelSelection,
+  AntigravityModelSelection,
 ]);
 export type ModelSelection = typeof ModelSelection.Type;
 

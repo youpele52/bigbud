@@ -16,6 +16,7 @@ const unavailable = {
     "The OpenCode V2 service does not provide a confined per-turn endpoint for extra roots.",
   opencode: "Legacy OpenCode threads are history-only.",
   muse: "Muse has no qualified scoped file adapter.",
+  antigravity: "The Antigravity ACP session has no qualified scoped file adapter.",
 } satisfies Record<ProviderKind, string>;
 
 export function workspaceReferenceRefusal(provider: ProviderKind, hostLabel: string, name: string) {

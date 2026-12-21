@@ -92,7 +92,13 @@ export const MuseModelOptions = Schema.Struct({
 });
 export type MuseModelOptions = typeof MuseModelOptions.Type;
 
+export const AntigravityModelOptions = Schema.Struct({
+  reasoning: Schema.optional(TrimmedNonEmptyString),
+});
+export type AntigravityModelOptions = typeof AntigravityModelOptions.Type;
+
 export const ProviderModelOptions = Schema.Struct({
+  antigravity: Schema.optional(AntigravityModelOptions),
   codex: Schema.optional(CodexModelOptions),
   claudeAgent: Schema.optional(ClaudeModelOptions),
   cliProxy: Schema.optional(CliProxyModelOptions),

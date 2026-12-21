@@ -105,6 +105,20 @@ describe("terminalDisplay", () => {
     ).toBe("pi");
   });
 
+  it("detects an Antigravity terminal from its output", () => {
+    expect(
+      resolveTerminalProviderFromEvents([
+        makeEvent({
+          type: "output",
+          threadId: "thread-1",
+          terminalId: "terminal-1",
+          createdAt: "2026-12-21T11:00:00.000Z",
+          data: "Antigravity CLI 1.6.1\n",
+        }),
+      ]),
+    ).toBe("antigravity");
+  });
+
   it("detects an OpenCode terminal independently from another tab", () => {
     expect(
       resolveTerminalProviderFromEvents([

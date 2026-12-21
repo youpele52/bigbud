@@ -3,6 +3,7 @@ import type {
   CopilotModelOptions,
   CodexModelOptions,
   CursorModelOptions,
+  AntigravityModelOptions,
   DevinModelOptions,
   ModelCapabilities,
   OpencodeModelOptions,
@@ -111,6 +112,18 @@ export function normalizeDevinModelOptionsWithCapabilities(
     ...(contextWindow !== undefined ? { contextWindow } : {}),
   };
   return Object.keys(nextOptions).length > 0 ? nextOptions : undefined;
+}
+
+export function normalizeAntigravityModelOptionsWithCapabilities(
+  caps: ModelCapabilities,
+  modelOptions: AntigravityModelOptions | null | undefined,
+): AntigravityModelOptions | undefined {
+  const reasoning = resolveEffort(
+    caps,
+    modelOptions?.reasoning ??
+      (modelOptions as AntigravityModelOptions & { reasoningEffort?: string })?.reasoningEffort,
+  );
+  return reasoning ? { reasoning } : undefined;
 }
 
 export function normalizePiModelOptionsWithCapabilities(

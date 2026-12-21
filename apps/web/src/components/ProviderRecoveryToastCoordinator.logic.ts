@@ -1,6 +1,7 @@
 import type { ServerProvider } from "@bigbud/contracts";
 
 const labels: Record<ServerProvider["provider"], string> = {
+  antigravity: "Antigravity",
   claudeAgent: "Claude",
   cliProxy: "CLIProxyAPI",
   codex: "Codex",

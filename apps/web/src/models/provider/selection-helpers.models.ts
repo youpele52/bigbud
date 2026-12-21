@@ -65,6 +65,8 @@ export function getProviderModelOptions(
       return options?.pi;
     case "muse":
       return options?.muse;
+    case "antigravity":
+      return options?.antigravity;
   }
 }
 
@@ -140,6 +142,12 @@ export function createModelSelection(
     case "cursor": {
       const cursorOptions = options as ProviderModelOptions["cursor"] | undefined;
       return cursorOptions ? { provider, model, options: cursorOptions } : { provider, model };
+    }
+    case "antigravity": {
+      const antigravityOptions = options as ProviderModelOptions["antigravity"] | undefined;
+      return antigravityOptions
+        ? { provider, model, options: antigravityOptions }
+        : { provider, model };
     }
     case "devin": {
       const devinOptions = options as ProviderModelOptions["devin"] | undefined;

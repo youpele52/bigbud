@@ -33,6 +33,8 @@ export const DEFAULT_MODEL_BY_PROVIDER = {
   devin: "default",
   // App sentinel only: Muse requires a verified catalog selection before execution.
   muse: "default",
+  // App sentinel only: never sent to agy as a native model id.
+  antigravity: "default",
 } as const;
 
 /**
@@ -52,6 +54,7 @@ export const DEFAULT_GIT_TEXT_GENERATION_MODEL_BY_PROVIDER = {
   cursor: "claude-haiku-4-5",
   devin: "default",
   muse: "default",
+  antigravity: "default",
 } as const;
 
 /**
@@ -103,4 +106,5 @@ export const MODEL_SLUG_ALIASES_BY_PROVIDER = {
   cursor: {},
   devin: {},
   muse: {},
+  antigravity: {},
 } as const;

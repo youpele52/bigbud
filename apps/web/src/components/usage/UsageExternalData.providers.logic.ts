@@ -2,6 +2,7 @@ import type { DesktopExternalUsageProviderSummary } from "@bigbud/contracts/serv
 import type { ServerProvider } from "@bigbud/contracts/server/server.providers.ts";
 
 const PROVIDER_MAPPING = {
+  antigravity: "antigravity",
   claudeAgent: "claude",
   cliProxy: "cliProxy",
   codex: "codex",
@@ -34,6 +35,7 @@ const PROVIDER_COVERAGE_DETAILS: Partial<
   copilot: "No completed local session totals found.",
   cursor: "No local reply counters found; account and team activity is excluded.",
   muse: "No usage found in the default Muse sessions folder.",
+  antigravity: "Antigravity usage is not read by bigbud.",
   devin: "Devin ACUs are not tokens and are not converted.",
   cliProxy: "Shared proxy queues are not read.",
 };

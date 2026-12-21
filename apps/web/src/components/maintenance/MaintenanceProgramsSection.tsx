@@ -15,6 +15,7 @@ import { SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { toastManager } from "../ui/toast.manager";
 import { Switch } from "../ui/switch";
 import { callMaintenance } from "./maintenance.client";
+import { ANTIGRAVITY_SETUP_URL } from "../chat/provider/antigravityProviderCopy";
 
 // Only app-owned documentation destinations, never URLs passed by an installer.
 const setupLinks = new Map([
@@ -30,6 +31,7 @@ const setupLinks = new Map([
   ["copilot", "https://github.com/github/copilot-cli"],
   ["devin", "https://docs.devin.ai/cli/"],
   ["muse", "https://dev.meta.ai/docs/muse-code"],
+  ["antigravity", ANTIGRAVITY_SETUP_URL],
 ]);
 
 type FormatTimestamp = (value: number | null) => string;

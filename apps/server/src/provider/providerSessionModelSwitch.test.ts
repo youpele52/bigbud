@@ -14,6 +14,7 @@ const providerRoot = path.dirname(fileURLToPath(import.meta.url));
 
 /** Production adapter file that declares each provider's capability literal. */
 const ADAPTER_CAPABILITY_FILES: Partial<Record<ProviderKind, string>> = {
+  antigravity: "Layers/Antigravity/Adapter.ts",
   claudeAgent: "Layers/Claude/Adapter.ts",
   cliProxy: "Layers/CliProxy/Adapter.ts",
   codex: "Layers/Codex/Adapter.session.ts",
@@ -55,7 +56,7 @@ describe("provider session model-switch capability", () => {
     expect(snapshot("cliProxy").sessionModelSwitch).toBe("unsupported");
     expect(snapshot("copilot").sessionModelSwitch).toBe("restart-session");
     expect(snapshot("opencode").sessionModelSwitch).toBe("unsupported");
-    for (const provider of ["claudeAgent", "codex", "opencodeV2", "pi"] as const) {
+    for (const provider of ["antigravity", "claudeAgent", "codex", "opencodeV2", "pi"] as const) {
       expect(snapshot(provider).sessionModelSwitch, provider).toBe("in-session");
     }
   });

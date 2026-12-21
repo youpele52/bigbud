@@ -99,6 +99,21 @@ describe("makeAcpSessionStop", () => {
     }),
   );
 
+  it.effect("keeps a session that replaced the stopped one under the same thread", () =>
+    Effect.gen(function* () {
+      const { session, sessions, events, stop } = yield* harness({});
+      // A late stop (the interrupt watchdog) of a session `startSession` already replaced.
+      const replacement: AcpStoppableSession = { ...session, scope: yield* Scope.make() };
+      sessions.set(session.threadId, replacement);
+
+      yield* stop(session);
+
+      assert.strictEqual(sessions.get(session.threadId), replacement);
+      assert.isFalse(replacement.stopped);
+      assert.strictEqual(events.length, 1);
+    }),
+  );
+
   it.effect("bounds how long a second stop waits for a stuck one", () =>
     Effect.gen(function* () {
       const { session, stop } = yield* harness({ closeTakes: Effect.never });

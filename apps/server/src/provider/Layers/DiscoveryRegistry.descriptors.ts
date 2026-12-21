@@ -11,6 +11,7 @@ import {
   bundledSkillsDescriptor,
   expandTildePath,
 } from "./DiscoveryRegistry.descriptors.helpers.ts";
+import { buildAcpDiscoveryFileDescriptors } from "./DiscoveryRegistry.descriptors.acp.ts";
 
 type DiscoverySource = ServerDiscoveredAgent["source"];
 type DiscoveryProviderLabel = ServerDiscoveryProviderLabel;
@@ -110,66 +111,7 @@ export function buildDiscoveryFileDescriptors(input: {
       source: "user",
       path: input.path.join(OS.homedir(), ".agents/skills"),
     },
-    {
-      provider: "cursor",
-      kind: "skill",
-      source: "project",
-      path: input.path.join(input.cwd, ".cursor/skills"),
-    },
-    {
-      provider: "cursor",
-      kind: "skill",
-      source: "project",
-      path: input.path.join(input.cwd, ".cursor/skills-cursor"),
-    },
-    {
-      provider: "cursor",
-      kind: "skill",
-      source: "project",
-      path: input.path.join(input.cwd, ".agents/skills"),
-    },
-    {
-      provider: "cursor",
-      kind: "skill",
-      source: "project",
-      path: input.path.join(input.cwd, ".claude/skills"),
-    },
-    {
-      provider: "cursor",
-      kind: "skill",
-      source: "project",
-      path: input.path.join(input.cwd, ".codex/skills"),
-    },
-    {
-      provider: "cursor",
-      kind: "skill",
-      source: "user",
-      path: input.path.join(OS.homedir(), ".cursor/skills"),
-    },
-    {
-      provider: "cursor",
-      kind: "skill",
-      source: "user",
-      path: input.path.join(OS.homedir(), ".cursor/skills-cursor"),
-    },
-    {
-      provider: "cursor",
-      kind: "skill",
-      source: "user",
-      path: input.path.join(OS.homedir(), ".agents/skills"),
-    },
-    {
-      provider: "cursor",
-      kind: "skill",
-      source: "user",
-      path: input.path.join(OS.homedir(), ".claude/skills"),
-    },
-    {
-      provider: "cursor",
-      kind: "skill",
-      source: "user",
-      path: input.path.join(OS.homedir(), ".codex/skills"),
-    },
+    ...buildAcpDiscoveryFileDescriptors(input),
     {
       provider: "codex",
       kind: "agent",
@@ -256,42 +198,6 @@ export function buildDiscoveryFileDescriptors(input: {
     },
     {
       provider: "opencode",
-      kind: "skill",
-      source: "user",
-      path: input.path.join(OS.homedir(), ".agents/skills"),
-    },
-    {
-      provider: "devin",
-      kind: "agent",
-      source: "project",
-      path: input.path.join(input.cwd, ".devin/agents"),
-    },
-    {
-      provider: "devin",
-      kind: "agent",
-      source: "user",
-      path: input.path.join(OS.homedir(), ".config/devin/agents"),
-    },
-    {
-      provider: "devin",
-      kind: "skill",
-      source: "project",
-      path: input.path.join(input.cwd, ".devin/skills"),
-    },
-    {
-      provider: "devin",
-      kind: "skill",
-      source: "project",
-      path: input.path.join(input.cwd, ".agents/skills"),
-    },
-    {
-      provider: "devin",
-      kind: "skill",
-      source: "user",
-      path: input.path.join(OS.homedir(), ".config/devin/skills"),
-    },
-    {
-      provider: "devin",
       kind: "skill",
       source: "user",
       path: input.path.join(OS.homedir(), ".agents/skills"),

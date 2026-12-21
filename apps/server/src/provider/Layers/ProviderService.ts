@@ -73,6 +73,7 @@ import { makeProviderControls } from "./ProviderService.controls.ts";
 import { coordinateProviderControls } from "./ProviderService.controls.admission.ts";
 import { makeCompactionDelivery } from "./ProviderService.compaction.ts";
 import { makeMaintenanceDecisionOperations } from "./ProviderService.maintenanceDecision.ts";
+import { makeDeleteNativeSession } from "./ProviderService.nativeSession.ts";
 
 export interface ProviderServiceLiveOptions {
   readonly canonicalEventLogPath?: string;
@@ -370,6 +371,7 @@ const makeProviderService = Effect.fn("makeProviderService")(function* (
     respondToRequest: (input) => threadOperation(input.threadId, respondToRequest(input)),
     respondToUserInput: (input) => threadOperation(input.threadId, respondToUserInput(input)),
     stopSession: (input) => threadOperation(input.threadId, stopSession(input), true),
+    deleteNativeSession: makeDeleteNativeSession(registry, directory),
     listSessions,
     listSessionsForReconciliation,
     getCapabilities,

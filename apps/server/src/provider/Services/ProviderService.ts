@@ -225,6 +225,9 @@ export interface ProviderServiceShape {
     input: ProviderStopSessionInput,
   ) => Effect.Effect<void, ProviderServiceError>;
 
+  /** Thread deletion: removes the thread's native session data when its adapter supports it. */
+  readonly deleteNativeSession?: (input: { readonly threadId: ThreadId }) => Effect.Effect<void>;
+
   /**
    * List active provider sessions.
    *

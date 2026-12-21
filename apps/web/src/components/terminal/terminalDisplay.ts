@@ -86,6 +86,10 @@ const TERMINAL_PROVIDER_SIGNATURES: ReadonlyArray<{
     provider: "devin",
     patterns: [/\bdevin\b/i],
   },
+  {
+    provider: "antigravity",
+    patterns: [/\bantigravity\b/i],
+  },
 ] as const;
 
 function stripTerminalAnsi(text: string): string {

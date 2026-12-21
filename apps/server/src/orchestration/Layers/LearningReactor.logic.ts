@@ -53,5 +53,7 @@ export function resolveLearningModelSelection(input: {
       return { provider: "cliProxy", model: input.model };
     case "muse":
       return { provider: "muse", model: input.model };
+    case "antigravity":
+      return { provider: "antigravity", model: input.model };
   }
 }

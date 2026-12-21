@@ -7,6 +7,7 @@
  * Provider display order is derived alphabetically by name.
  */
 const UNSORTED_PROVIDER_KINDS = [
+  "antigravity",
   "codex",
   "claudeAgent",
   "cliProxy",
@@ -20,6 +21,7 @@ const UNSORTED_PROVIDER_KINDS = [
 ] as const;
 
 export const PROVIDER_DISPLAY_NAMES = {
+  antigravity: "Antigravity",
   codex: "Codex",
   claudeAgent: "Claude",
   cliProxy: "CLIProxyAPI",

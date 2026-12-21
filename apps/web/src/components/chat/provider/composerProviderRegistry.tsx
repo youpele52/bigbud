@@ -6,6 +6,7 @@ import {
 } from "@bigbud/contracts";
 import {
   isClaudeUltrathinkPrompt,
+  normalizeAntigravityModelOptionsWithCapabilities,
   getRawProviderEffort,
   normalizeClaudeModelOptionsWithCapabilities,
   normalizeCopilotModelOptionsWithCapabilities,
@@ -78,6 +79,11 @@ function normalizeProviderOptions(
       return normalizeCursorModelOptionsWithCapabilities(caps, input.modelOptions?.cursor);
     case "devin":
       return normalizeDevinModelOptionsWithCapabilities(caps, input.modelOptions?.devin);
+    case "antigravity":
+      return normalizeAntigravityModelOptionsWithCapabilities(
+        caps,
+        input.modelOptions?.antigravity,
+      );
     case "opencode":
       return normalizeOpencodeModelOptionsWithCapabilities(caps, input.modelOptions?.opencode);
     case "pi":

@@ -4,6 +4,7 @@ import { mergeInstalledExternalProviders } from "./UsageExternalData.providers.l
 
 const PROVIDER_NAMES: Record<DesktopExternalUsageSummary["providers"][number]["provider"], string> =
   {
+    antigravity: "Antigravity",
     claude: "Claude Code",
     cliProxy: "CLIProxyAPI",
     codex: "Codex",

@@ -1,4 +1,5 @@
 import type { ProviderRecipe, SelectableProviderKind } from "../recipe.ts";
+import { antigravityRecipe } from "./antigravity.ts";
 import { claudeAgentRecipe } from "./claudeAgent.ts";
 import { cliProxyRecipe } from "./cliProxy.ts";
 import { codexRecipe } from "./codex.ts";
@@ -11,6 +12,7 @@ import { piRecipe } from "./pi.ts";
 
 /** Exhaustive by type: adding a selectable kind fails typecheck until it has a recipe. */
 export const PROVIDER_RECIPES: { readonly [K in SelectableProviderKind]: ProviderRecipe } = {
+  antigravity: antigravityRecipe,
   codex: codexRecipe,
   claudeAgent: claudeAgentRecipe,
   cliProxy: cliProxyRecipe,

@@ -26,6 +26,7 @@ export type InstallProviderSettings = {
   homePlaceholder?: string;
   homeDescription?: ReactNode;
   setupUrl?: string;
+  signInInstruction?: string;
   supportsCustomModels: boolean;
   customModelPlaceholder?: string;
 };
@@ -46,6 +47,9 @@ const descriptorSettings = (
       }
     : {}),
   ...(descriptor.settings.setupUrl ? { setupUrl: descriptor.settings.setupUrl } : {}),
+  ...(descriptor.settings.signInInstruction
+    ? { signInInstruction: descriptor.settings.signInInstruction }
+    : {}),
   supportsCustomModels: descriptor.customModels !== null,
   ...(descriptor.customModels ? { customModelPlaceholder: descriptor.customModels.example } : {}),
 });
@@ -157,6 +161,7 @@ export function expandProviderDetails(
 
 export function createInitialCustomModelInputs(): Record<ProviderKind, string> {
   return {
+    antigravity: "",
     codex: "",
     claudeAgent: "",
     cliProxy: "",
@@ -218,6 +223,13 @@ export function buildProviderCards(input: {
       liveProvider?.status ??
       (providerConfig.enabled ? "warning" : "disabled");
     const summary = native?.summary ?? getProviderSummary(liveProvider);
+    const summaryWithSignIn =
+      providerSettings.signInInstruction &&
+      liveProvider?.enabled &&
+      liveProvider.installed &&
+      liveProvider.auth.status === "unauthenticated"
+        ? { ...summary, detail: providerSettings.signInInstruction }
+        : summary;
     const customModels =
       "customModels" in providerConfig
         ? providerConfig.customModels
@@ -249,7 +261,7 @@ export function buildProviderCards(input: {
       models,
       providerConfig,
       statusStyle: PROVIDER_STATUS_STYLES[statusKey],
-      summary,
+      summary: summaryWithSignIn,
       nativeStatus: native?.status,
       cliProxyVersion: liveProvider?.cliProxyVersion,
       versionLabel: getProviderVersionLabel(liveProvider?.version),

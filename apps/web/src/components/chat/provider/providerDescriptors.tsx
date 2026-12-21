@@ -20,7 +20,13 @@ import {
   OpenCodeIcon,
   PiIcon,
 } from "../../Icons";
+import { AntigravityIcon } from "../../AntigravityIcon";
 import { MuseIcon } from "./MuseIcon";
+import {
+  ANTIGRAVITY_BINARY_DESCRIPTION,
+  ANTIGRAVITY_SETUP_URL,
+  ANTIGRAVITY_SIGN_IN_INSTRUCTION,
+} from "./antigravityProviderCopy";
 
 export type ProviderSettingsPath =
   | {
@@ -57,6 +63,8 @@ export interface ProviderDescriptor {
       readonly description: ReactNode;
     };
     readonly setupUrl?: string;
+    /** Shown on the provider card while the snapshot reports `unauthenticated`. */
+    readonly signInInstruction?: string;
   };
   readonly customModels: ProviderCustomModelsDescriptor | null;
   readonly traitsEnabled: boolean;
@@ -235,6 +243,22 @@ const DESCRIPTORS_BY_PROVIDER: Record<ProviderKind, ProviderDescriptor> = {
       path: binary("Devin CLI binary path", "Path to the Devin CLI binary (devin CLI)"),
     },
     customModels: customModels("Devin", "your-devin-model-slug", "default"),
+    traitsEnabled: true,
+  },
+  antigravity: {
+    provider: "antigravity",
+    label: PROVIDER_DISPLAY_NAMES.antigravity,
+    icon: AntigravityIcon,
+    pickerAvailable: true,
+    isVisible: visible,
+    supportsSubProviderID: false,
+    catalogAuthoritative: true,
+    settings: {
+      path: binary("Antigravity CLI binary path", ANTIGRAVITY_BINARY_DESCRIPTION),
+      setupUrl: ANTIGRAVITY_SETUP_URL,
+      signInInstruction: ANTIGRAVITY_SIGN_IN_INSTRUCTION,
+    },
+    customModels: null,
     traitsEnabled: true,
   },
 };

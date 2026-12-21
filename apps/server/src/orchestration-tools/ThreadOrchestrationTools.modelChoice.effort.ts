@@ -4,7 +4,11 @@ import {
   type DelegationEffortDecision,
 } from "@bigbud/contracts/orchestration/orchestration.delegationModelChoice";
 import { modelSelectionKey } from "@bigbud/shared/delegatedModelChoice";
-import { getRawProviderEffort, patchProviderEffort } from "@bigbud/shared/model";
+import {
+  getRawProviderEffort,
+  patchProviderEffort,
+  usesAcpReasoningOption,
+} from "@bigbud/shared/model";
 import { Option, Schema } from "effect";
 
 import { isCliProxyNativeEffort } from "../provider/Layers/CliProxy/Capabilities.ts";
@@ -13,6 +17,7 @@ import { isLocalExecutionTarget } from "../executionTargets.ts";
 import type { ModelChoiceContext } from "./ThreadOrchestrationTools.modelChoice.usable.ts";
 
 const evidencePolicy = {
+  antigravity: "runtime",
   codex: "runtime",
   claudeAgent: "runtime",
   cliProxy: "runtime",
@@ -82,7 +87,7 @@ export function listDelegatedEffort(
     return unknown;
   }
   // Older persisted ACP probes could reuse the pre-switch config when the reply omitted it.
-  if ((provider === "cursor" || provider === "devin") && caps.effortMetadataOrigin !== "live") {
+  if (usesAcpReasoningOption(provider) && caps.effortMetadataOrigin !== "live") {
     return unknown;
   }
   if (caps.effortMetadataStatus === "verified-unsupported") return unsupported;

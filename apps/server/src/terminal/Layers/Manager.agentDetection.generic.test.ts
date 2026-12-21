@@ -45,11 +45,11 @@ describe("generic foreground agent detection", () => {
   );
 
   it.each(["agy", "/Users/me/.local/bin/agy --model gemini-4-neon"])(
-    "detects the Antigravity CLI from %s as a terminal-only identity without a provider",
+    "detects the Antigravity CLI from %s as the antigravity provider",
     (command) => {
       expect(detectTerminalAgentForShell(100, foreground(command), "posix")).toEqual({
         agent: { id: "antigravity", names: ["Antigravity", "Antigravity CLI"] },
-        provider: null,
+        provider: "antigravity",
       });
     },
   );

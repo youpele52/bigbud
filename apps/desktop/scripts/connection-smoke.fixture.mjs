@@ -12,6 +12,7 @@ const providerNames = [
   "pi",
   "cursor",
   "devin",
+  "antigravity",
 ];
 
 async function removeOwnedAlias(aliasRoot, runtimeHome) {

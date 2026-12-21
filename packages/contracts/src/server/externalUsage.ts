@@ -1,6 +1,7 @@
 import type { ServerUsageRange, ServerUsageSummaryResult } from "./usage.ts";
 
 export type DesktopExternalUsageProvider =
+  | "antigravity"
   | "claude"
   | "codex"
   | "copilot"

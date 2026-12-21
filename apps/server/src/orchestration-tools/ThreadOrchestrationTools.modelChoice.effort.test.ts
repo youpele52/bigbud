@@ -17,6 +17,7 @@ const liveHigh: ModelCapabilities = {
 };
 
 const fields = {
+  antigravity: "reasoning",
   codex: "reasoningEffort",
   claudeAgent: "effort",
   cliProxy: "effort",

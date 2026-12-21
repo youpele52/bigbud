@@ -3,17 +3,14 @@ import type { TerminalOnlyAgentKind } from "@bigbud/contracts/constants/terminal
 
 import type { TerminalAgentKind } from "../../stores/terminal/terminal.store.agentKind";
 import { PROVIDER_ICON_BY_PROVIDER } from "../chat/provider/ProviderModelPicker.models";
-import { AntigravityIcon } from "../AntigravityIcon";
 import type { Icon } from "../Icons";
 import { HerdrIcon } from "./HerdrIcon";
 
 const TERMINAL_ONLY_AGENT_ICONS: Record<TerminalOnlyAgentKind, Icon> = {
   herdr: HerdrIcon,
-  antigravity: AntigravityIcon,
 };
 const TERMINAL_ONLY_AGENT_NAMES: Record<TerminalOnlyAgentKind, string> = {
   herdr: "herdr",
-  antigravity: "Antigravity",
 };
 
 function isTerminalOnly(kind: TerminalAgentKind): kind is TerminalOnlyAgentKind {

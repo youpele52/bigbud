@@ -80,6 +80,13 @@ const CONFORMANCE: Record<ProviderKind, ProviderRemoteWorkspaceConformance> = {
     reason:
       "Muse Code runs only against local workspaces in bigbud's first milestone; remote provider execution and local runtime against a remote workspace are not qualified.",
   },
+  antigravity: {
+    provider: "antigravity",
+    backend: "unsupported",
+    supportsLocalRuntimeRemoteWorkspace: false,
+    reason:
+      "Antigravity runs the user's local agy against local workspaces only in v1; remote runtime and remote workspace targets are refused before spawning.",
+  },
 };
 
 export function getProviderRemoteWorkspaceConformance(

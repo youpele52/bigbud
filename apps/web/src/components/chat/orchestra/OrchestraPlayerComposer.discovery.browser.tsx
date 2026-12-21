@@ -28,6 +28,7 @@ function DiscoveryHarness({ initialPrompt }: { initialPrompt: string }) {
       pi: [],
       cursor: [],
       devin: [],
+      antigravity: [],
       muse: [],
     },
     discoveredAgents: [{ id: "review", name: "review", provider: "codex", source: "user" }],

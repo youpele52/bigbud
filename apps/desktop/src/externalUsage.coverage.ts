@@ -2,7 +2,7 @@ import type { DesktopExternalUsageProviderSummary } from "@bigbud/contracts/serv
 
 type FileSource = Exclude<
   DesktopExternalUsageProviderSummary["provider"],
-  "opencode" | "cliProxy" | "devin"
+  "opencode" | "cliProxy" | "devin" | "antigravity"
 >;
 const scope: Record<FileSource, string> = {
   claude: "Assistant replies and separately metered advisor replies.",

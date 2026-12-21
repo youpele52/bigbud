@@ -210,6 +210,13 @@ export function normalizeProviderModelOptions(
         }
       : undefined;
 
+  const antigravityCandidate = normalizeProviderOptionsCandidate(candidate?.antigravity);
+  const antigravityReasoning =
+    normalizeOpaqueEffort(antigravityCandidate?.reasoning) ??
+    normalizeOpaqueEffort(antigravityCandidate?.reasoningEffort);
+  const antigravity =
+    antigravityReasoning !== undefined ? { reasoning: antigravityReasoning } : undefined;
+
   if (
     !codex &&
     !claude &&
@@ -219,7 +226,8 @@ export function normalizeProviderModelOptions(
     !cliProxy &&
     !pi &&
     !cursor &&
-    !devin
+    !devin &&
+    !antigravity
   ) {
     return null;
   }
@@ -233,6 +241,7 @@ export function normalizeProviderModelOptions(
     ...(pi ? { pi } : {}),
     ...(cursor ? { cursor } : {}),
     ...(devin ? { devin } : {}),
+    ...(antigravity ? { antigravity } : {}),
   };
 }
 

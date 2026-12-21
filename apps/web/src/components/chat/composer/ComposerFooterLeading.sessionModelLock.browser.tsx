@@ -38,6 +38,7 @@ async function renderFooter(modelSelectionLocked: boolean) {
     copilot: [],
     cursor: [],
     devin: [],
+    antigravity: [],
     muse: [],
     opencode: [],
     opencodeV2: [],

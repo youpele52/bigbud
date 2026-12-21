@@ -28,6 +28,7 @@ import { TerminalActivitySettingsFields } from "./settings.terminalActivity";
 import { TerminalPasteSettingsFields } from "./settings.terminalPaste";
 import { TerminalLifecycleSettingsFields } from "./settings.terminalLifecycle";
 import { FileAccessPermissionLevel, SearchSettingsFields } from "./settings.search";
+import { AntigravitySettings } from "./settings.antigravity";
 import { MuseSettings } from "./settings.muse";
 import { OpencodeV2DevelopmentSettings } from "./settings.opencodeV2";
 import { GreetingName } from "./settings.greeting";
@@ -43,6 +44,7 @@ import {
   ThreadEnvMode,
 } from "./settings.serverShared";
 
+export * from "./settings.antigravity";
 export * from "./settings.muse";
 export * from "./settings.serverPatch";
 export * from "./settings.threadRetention";
@@ -319,6 +321,7 @@ export const ServerSettings = Schema.Struct({
     cursor: CursorSettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
     devin: DevinSettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
     muse: MuseSettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
+    antigravity: AntigravitySettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
   }).pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
   observability: ObservabilitySettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
   mobileRemoteControl: MobileRemoteControlSettings.pipe(

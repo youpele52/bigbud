@@ -20,5 +20,5 @@ export const MAX_TERMINALS_PER_GROUP = 4;
  *
  * The server stamps these ids on detected foreground programs; the web maps them to icons.
  */
-export const TERMINAL_ONLY_AGENT_KINDS = ["herdr", "antigravity"] as const;
+export const TERMINAL_ONLY_AGENT_KINDS = ["herdr"] as const;
 export type TerminalOnlyAgentKind = (typeof TERMINAL_ONLY_AGENT_KINDS)[number];

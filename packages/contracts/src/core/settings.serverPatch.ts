@@ -11,6 +11,7 @@ import { TerminalLifecycleSettingsPatchFields } from "./settings.terminalLifecyc
 import { SearchSettingsPatchFields } from "./settings.search";
 import { OpencodeV2NativeServiceTrust, OpencodeV2PluginConfigRoot } from "./settings.opencodeV2";
 import {
+  AntigravityModelOptions,
   ClaudeModelOptions,
   CodexModelOptions,
   CopilotModelOptions,
@@ -72,6 +73,10 @@ const DevinModelOptionsPatch = Schema.Struct({
   thinking: Schema.optionalKey(DevinModelOptions.fields.thinking),
 });
 
+const AntigravityModelOptionsPatch = Schema.Struct({
+  reasoning: Schema.optionalKey(AntigravityModelOptions.fields.reasoning),
+});
+
 const ModelSelectionPatch = Schema.Union([
   Schema.Struct({
     provider: Schema.optionalKey(Schema.Literal("codex")),
@@ -122,6 +127,11 @@ const ModelSelectionPatch = Schema.Union([
     model: Schema.optionalKey(TrimmedNonEmptyString),
     options: Schema.optionalKey(MuseModelOptionsPatch),
     subProviderID: Schema.optionalKey(TrimmedNonEmptyString),
+  }),
+  Schema.Struct({
+    provider: Schema.optionalKey(Schema.Literal("antigravity")),
+    model: Schema.optionalKey(TrimmedNonEmptyString),
+    options: Schema.optionalKey(AntigravityModelOptionsPatch),
   }),
 ]);
 
@@ -218,6 +228,12 @@ export const ServerSettingsPatch = Schema.Struct({
       ),
       devin: Schema.optionalKey(ProviderSettingsPatch),
       muse: Schema.optionalKey(
+        Schema.Struct({
+          enabled: Schema.optionalKey(Schema.Boolean),
+          binaryPath: Schema.optionalKey(Schema.String),
+        }),
+      ),
+      antigravity: Schema.optionalKey(
         Schema.Struct({
           enabled: Schema.optionalKey(Schema.Boolean),
           binaryPath: Schema.optionalKey(Schema.String),
