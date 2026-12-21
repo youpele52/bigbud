@@ -108,11 +108,23 @@ export interface ChatThreadAttachment {
   watchForCompletion?: boolean;
 }
 
+/** A dropped bigbud project: identity only, the server resolves its host, path and threads. */
+export interface ChatProjectAttachment {
+  type: "project";
+  id: string;
+  name: string;
+  mimeType: "application/x-bigbud-project-reference";
+  sizeBytes: 0;
+  projectId: ProjectId;
+  title: string;
+}
+
 export type ChatAttachment =
   | ChatImageAttachment
   | ChatFileAttachment
   | ChatPathAttachment
-  | ChatThreadAttachment;
+  | ChatThreadAttachment
+  | ChatProjectAttachment;
 
 export interface ChatMessageReplyTarget {
   messageId: MessageId;

@@ -1,4 +1,4 @@
-import { ThreadId } from "@bigbud/contracts";
+import { ProjectId, ThreadId } from "@bigbud/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useStore } from "~/stores/main";
@@ -13,9 +13,11 @@ vi.mock("@tanstack/react-router", () => ({
 
 import { Comment03Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { UserThreadReferenceChips } from "./MessagesTimeline.userAttachments";
+import { FolderIcon } from "lucide-react";
+import { ProjectReferenceLocationBadge } from "../common/ProjectReferenceLocationBadge";
+import { UserReferenceChips } from "./MessagesTimeline.userAttachments";
 
-describe("UserThreadReferenceChips", () => {
+describe("UserReferenceChips", () => {
   beforeEach(() => {
     navigateMock.mockReset();
     const thread = makeThread();
@@ -34,7 +36,7 @@ describe("UserThreadReferenceChips", () => {
   });
 
   it("navigates to the attached thread when clicked", () => {
-    const element = UserThreadReferenceChips({
+    const element = UserReferenceChips({
       threads: [
         {
           type: "thread",
@@ -66,7 +68,7 @@ describe("UserThreadReferenceChips", () => {
     const sidecarThreadId = ThreadId.make("sidecar-thread");
     const sidecar = makeThread({ id: sidecarThreadId, purpose: "side-chat" });
     useStore.setState({ ...makeState(sidecar), threads: [sidecar] });
-    const element = UserThreadReferenceChips({
+    const element = UserReferenceChips({
       threads: [
         {
           type: "thread",
@@ -90,5 +92,36 @@ describe("UserThreadReferenceChips", () => {
       presentation: "open",
       threadId: sidecarThreadId,
     });
+  });
+
+  it("renders project chips after thread chips with a location badge and no navigation", () => {
+    const projectId = ProjectId.make("project-harness");
+    const element = UserReferenceChips({
+      threads: [],
+      projects: [
+        {
+          type: "project",
+          id: "attachment-project-1",
+          name: "Harness Sync",
+          mimeType: "application/x-bigbud-project-reference",
+          sizeBytes: 0,
+          projectId,
+          title: "Harness Sync",
+        },
+      ],
+    });
+    const [chip] = element!.props.children;
+
+    expect(chip.type).toBe("div");
+    expect(chip.props.title).toBe("Project: Harness Sync");
+    expect(chip.props.children[0].type).toBe(FolderIcon);
+    expect(chip.props.children[1].props.children).toBe("Harness Sync");
+    expect(chip.props.children[2].type).toBe(ProjectReferenceLocationBadge);
+    expect(chip.props.children[2].props.projectId).toBe(projectId);
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it("renders nothing without thread or project references", () => {
+    expect(UserReferenceChips({ threads: [], projects: [] })).toBeNull();
   });
 });

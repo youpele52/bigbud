@@ -6,9 +6,9 @@ import { readNativeApi } from "../../../rpc/nativeApi";
 import { resolveFullMessageText } from "../../../stores/main/messageText.store";
 
 /**
- * The upload form of a stored attachment, when it can be sent again without its bytes: path and
- * thread references as is, files by their source path. `null` for images (their bytes are not
- * kept in the client), so the message must be sent again from the composer.
+ * The upload form of a stored attachment, when it can be sent again without its bytes: path,
+ * thread and project references as is, files by their source path. `null` for images (their bytes
+ * are not kept in the client), so the message must be sent again from the composer.
  */
 export function toResendAttachment(attachment: ChatAttachment): UploadChatAttachment | null {
   switch (attachment.type) {
@@ -31,6 +31,15 @@ export function toResendAttachment(attachment: ChatAttachment): UploadChatAttach
         threadId: attachment.threadId,
         title: attachment.title,
         watchForCompletion: attachment.watchForCompletion ?? false,
+      };
+    case "project":
+      return {
+        type: "project",
+        name: attachment.name,
+        mimeType: attachment.mimeType,
+        sizeBytes: 0,
+        projectId: attachment.projectId,
+        title: attachment.title,
       };
     case "file":
       return attachment.sourcePath

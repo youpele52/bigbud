@@ -3,13 +3,13 @@
  *
  * Handles message filtering, capping, and preparation for branch operations.
  */
-import { type MessageId, type ThreadId } from "@bigbud/contracts";
+import { type MessageId, type ProjectId, type ThreadId } from "@bigbud/contracts";
 import type {
   WorkspaceItemReference,
   WorkspaceReference,
 } from "@bigbud/contracts/orchestration/orchestration.attachments.ts";
 import type { MessageOriginSegment } from "@bigbud/contracts/orchestration/orchestration.messageOrigin.ts";
-import { isHandoffSeedMessage } from "./handoff";
+import { isHandoffSeedMessage } from "./handoff.seed";
 import { newMessageId } from "./utils";
 
 /**
@@ -63,6 +63,15 @@ export interface SeedMessageInput {
         readonly threadId: ThreadId;
         readonly title: string;
       }
+    | {
+        readonly type: "project";
+        readonly id: string;
+        readonly name: string;
+        readonly mimeType: "application/x-bigbud-project-reference";
+        readonly sizeBytes: 0;
+        readonly projectId: ProjectId;
+        readonly title: string;
+      }
   >;
   readonly streaming: boolean;
   readonly createdAt: string;
@@ -108,6 +117,15 @@ export interface SeedMessageOutput {
         readonly mimeType: "application/x-bigbud-thread-reference";
         readonly sizeBytes: 0;
         readonly threadId: ThreadId;
+        readonly title: string;
+      }
+    | {
+        readonly type: "project";
+        readonly id: string;
+        readonly name: string;
+        readonly mimeType: "application/x-bigbud-project-reference";
+        readonly sizeBytes: 0;
+        readonly projectId: ProjectId;
         readonly title: string;
       }
   >;
@@ -202,6 +220,17 @@ export function prepareSeedMessages(
                   mimeType: attachment.mimeType,
                   sizeBytes: attachment.sizeBytes,
                   threadId: attachment.threadId,
+                  title: attachment.title,
+                };
+              }
+              if (attachment.type === "project") {
+                return {
+                  type: "project" as const,
+                  id: attachment.id,
+                  name: attachment.name,
+                  mimeType: attachment.mimeType,
+                  sizeBytes: attachment.sizeBytes,
+                  projectId: attachment.projectId,
                   title: attachment.title,
                 };
               }

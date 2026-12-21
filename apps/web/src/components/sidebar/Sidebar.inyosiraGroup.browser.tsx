@@ -10,6 +10,12 @@ import { useInyosiraStore } from "../../stores/inyosira/inyosira.store";
 import { useStore } from "../../stores/main";
 import { useTerminalLivenessStore } from "../../stores/terminal/terminalLiveness.store";
 import { SidebarInyosiraSection } from "./Sidebar.inyosiraSection";
+import { moveThreadsToState } from "./Sidebar.inyosira.actions";
+import { BIGBUD_INYOSIRA_THREAD_DRAG_MIME } from "./Sidebar.inyosira.logic";
+import {
+  BIGBUD_PROJECT_CONTEXT_DRAG_MIME,
+  serializeProjectContextDragPayload,
+} from "./projectPanel.dnd";
 import type { SharedProjectItemProps } from "./Sidebar.types";
 
 const fixtures = vi.hoisted(() => ({
@@ -304,4 +310,32 @@ it("offers retry after a failed first page even without a cursor or an expanded 
   const screen = await render(<SidebarInyosiraSection shared={shared} />);
   await screen.getByText("Couldn't load threads. Try again").click();
   expect(fixtures.loadMore).toHaveBeenCalledExactlyOnceWith("present");
+});
+
+it("moves Inyosira thread drops between groups and ignores project context drags", async () => {
+  const [threadId] = seed("present", 1);
+  seed("later", 1);
+  const screen = await render(<SidebarInyosiraSection shared={shared} />);
+  await expect.element(screen.getByTestId(`thread-row-${threadId}`)).toBeVisible();
+  const laterGroup = screen.container.querySelector<HTMLElement>('[data-inyosira-state="later"]')!;
+  const dispatch = (type: "dragover" | "drop", dataTransfer: DataTransfer) => {
+    const event = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer });
+    laterGroup.dispatchEvent(event);
+    return event;
+  };
+
+  const projectDrag = new DataTransfer();
+  projectDrag.setData(
+    BIGBUD_PROJECT_CONTEXT_DRAG_MIME,
+    serializeProjectContextDragPayload({ projectId: ProjectId.make("project"), name: "Project" }),
+  );
+  expect(dispatch("dragover", projectDrag).defaultPrevented).toBe(false);
+  expect(dispatch("drop", projectDrag).defaultPrevented).toBe(false);
+  expect(moveThreadsToState).not.toHaveBeenCalled();
+
+  const threadDrag = new DataTransfer();
+  threadDrag.setData(BIGBUD_INYOSIRA_THREAD_DRAG_MIME, threadId!);
+  expect(dispatch("dragover", threadDrag).defaultPrevented).toBe(true);
+  expect(dispatch("drop", threadDrag).defaultPrevented).toBe(true);
+  expect(moveThreadsToState).toHaveBeenCalledExactlyOnceWith([threadId], "later");
 });

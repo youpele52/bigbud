@@ -199,6 +199,7 @@ export function normalizePersistedDraftsByThreadId(
             entry.sizeBytes === 0 &&
             entry.entryKind &&
             !entry.threadId &&
+            !entry.projectId &&
             entry.filePath &&
             entry.name &&
             entry.id,

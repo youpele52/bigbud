@@ -11,7 +11,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { UserMessageBody } from "./MessagesTimeline.userMessage";
 import { MessagesTimeline } from "./MessagesTimeline";
-import { MessageId } from "@bigbud/contracts/core/baseSchemas";
+import { MessageId, ProjectId } from "@bigbud/contracts/core/baseSchemas";
+import { useStore } from "~/stores/main";
 
 const mocks = vi.hoisted(() => ({
   agents: [] as ServerDiscoveredAgent[],
@@ -306,4 +307,44 @@ it("opens a skill chip on this computer, where discovery found it, even in a rem
   await renderSentMessage("use @skill::review", [], "ssh:host=box&transport=agent");
   await page.getByText("review", { exact: true }).click();
   expect(mocks.openFile).toHaveBeenCalledExactlyOnceWith("/srv/r.md", undefined, "file", "local");
+});
+
+const projectChip = (projectId: ProjectId, title: string): ChatAttachment => ({
+  type: "project",
+  id: `attachment-${projectId}`,
+  name: title,
+  mimeType: "application/x-bigbud-project-reference",
+  sizeBytes: 0,
+  projectId,
+  title,
+});
+
+it("shows dropped project chips on the sent message with their location", async () => {
+  const projects = useStore.getState().projects;
+  const remoteId = ProjectId.make("project-remote");
+  useStore.setState({
+    projects: [
+      {
+        id: remoteId,
+        name: "H2-Atlas-prod",
+        cwd: "/srv/atlas",
+        workspaceExecutionTargetId: "ssh:deploy@atlas" as never,
+        defaultModelSelection: null,
+        scripts: [],
+      },
+    ],
+  });
+  try {
+    await renderSentMessage("work there", [
+      projectChip(remoteId, "H2-Atlas-prod"),
+      projectChip(ProjectId.make("project-unknown"), "Elsewhere"),
+    ]);
+    await expect.element(page.getByTitle("Project: H2-Atlas-prod")).toBeVisible();
+    await expect.element(page.getByText("Remote", { exact: true })).toBeVisible();
+    await expect.element(page.getByTitle("Project: Elsewhere")).toBeVisible();
+    expect(document.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);
+    expect(document.querySelector('img[alt="H2-Atlas-prod"]')).toBeNull();
+  } finally {
+    useStore.setState({ projects });
+  }
 });

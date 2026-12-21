@@ -21,6 +21,11 @@ function pathKey(file: ComposerFileAttachment) {
   return JSON.stringify([file.workspace?.hostId, file.workspace?.destinationId, file.filePath]);
 }
 
+/** A dropped project is attached once per draft, keyed by its project ID. */
+function projectReferenceKey(file: ComposerFileAttachment): string[] {
+  return file.attachmentMode === "project-reference" && file.projectId ? [file.projectId] : [];
+}
+
 type SetFn = StoreApi<ComposerDraftStoreState>["setState"];
 type GetFn = StoreApi<ComposerDraftStoreState>["getState"];
 
@@ -132,6 +137,7 @@ export function createComposerAttachmentActions(
             .filter((file) => file.attachmentMode === "thread-reference" && file.threadId)
             .map((file) => file.threadId!),
         );
+        const existingProjectIds = new Set(existing.files.flatMap(projectReferenceKey));
         const deduped: ComposerFileAttachment[] = [];
         for (const file of files) {
           if (existingIds.has(file.id)) continue;
@@ -142,6 +148,8 @@ export function createComposerAttachmentActions(
           ) {
             continue;
           }
+          const [projectId] = projectReferenceKey(file);
+          if (projectId && existingProjectIds.has(projectId)) continue;
           if (file.filePath && existingPaths.has(pathKey(file))) continue;
           deduped.push(file);
           existingIds.add(file.id);
@@ -151,6 +159,7 @@ export function createComposerAttachmentActions(
           if (file.attachmentMode === "thread-reference" && file.threadId) {
             existingThreadIds.add(file.threadId);
           }
+          if (projectId) existingProjectIds.add(projectId);
         }
         if (deduped.length === 0) return state;
         const persistedFileAttachments = [

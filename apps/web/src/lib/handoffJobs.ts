@@ -1,6 +1,7 @@
 import type { ModelSelection, ThreadId } from "@bigbud/contracts";
 
-import { HandoffError, buildHandoffSeedMessage } from "./handoff";
+import { HandoffError } from "./handoff";
+import { buildHandoffSeedMessage } from "./handoff.seed";
 import { readNativeApi } from "../rpc/nativeApi";
 
 const HANDOFF_JOB_POLL_INTERVAL_MS = 750;

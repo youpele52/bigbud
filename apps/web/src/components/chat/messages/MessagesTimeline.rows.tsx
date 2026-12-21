@@ -6,6 +6,7 @@ import type {
   ChatFileAttachment,
   ChatImageAttachment,
   ChatPathAttachment,
+  ChatProjectAttachment,
 } from "../../../models/types/app.types";
 import { SubagentsCard } from "../agents/SubagentsCard";
 import { ProposedPlanCard } from "../plan/ProposedPlanCard";
@@ -39,7 +40,7 @@ import { ActivityAccordion } from "../common/ActivityAccordion";
 import {
   UserFileReferenceChips,
   UserFileSourcePaths,
-  UserThreadReferenceChips,
+  UserReferenceChips,
 } from "./MessagesTimeline.userAttachments";
 
 export function MessagesTimelineRowContent(props: MessagesTimelineRowContentProps) {
@@ -140,6 +141,9 @@ export function MessagesTimelineRowContent(props: MessagesTimelineRowContentProp
             (a): a is Extract<(typeof allAttachments)[number], { type: "thread" }> =>
               a.type === "thread",
           );
+          const userProjectReferences = allAttachments.filter(
+            (a): a is ChatProjectAttachment => a.type === "project",
+          );
           const userFileReferences = allAttachments.filter(
             (a): a is ChatFileAttachment | ChatPathAttachment =>
               (a.type === "file" && !isVideoMimeType(a.mimeType)) || a.type === "path",
@@ -234,7 +238,10 @@ export function MessagesTimelineRowContent(props: MessagesTimelineRowContentProp
                   markdownCwd={markdownCwd}
                   resolvedTheme={resolvedTheme}
                 />
-                <UserThreadReferenceChips threads={userThreadReferences} />
+                <UserReferenceChips
+                  threads={userThreadReferences}
+                  projects={userProjectReferences}
+                />
                 <UserFileSourcePaths
                   files={userFilesWithSourcePath}
                   markdownCwd={markdownCwd}

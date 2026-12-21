@@ -1,9 +1,11 @@
 import { Comment03Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useNavigate } from "@tanstack/react-router";
+import { FolderIcon } from "lucide-react";
 import type {
   ChatFileAttachment,
   ChatPathAttachment,
+  ChatProjectAttachment,
   ChatThreadAttachment,
 } from "../../../models/types/app.types";
 import { resolveMarkdownFileLinkTarget } from "../../../utils/markdown";
@@ -15,6 +17,7 @@ import {
   useChatFileTargetContextMenu,
 } from "../common/ChatFileTargetContextMenu";
 import { ActivityAccordion } from "../common/ActivityAccordion";
+import { ProjectReferenceLocationBadge } from "../common/ProjectReferenceLocationBadge";
 import { VscodeEntryIcon } from "../common/VscodeEntryIcon";
 import type { ExecutionTargetId } from "@bigbud/contracts/core/baseSchemas";
 import { openChatFileTarget } from "../common/chatFileTargets";
@@ -24,42 +27,62 @@ type UserFileReference = ChatFileAttachment | ChatPathAttachment;
 type UserFileWithSourcePath = ChatFileAttachment & { sourcePath: string };
 type VscodeIconTheme = "light" | "dark";
 
-export function UserThreadReferenceChips(props: { threads: ReadonlyArray<ChatThreadAttachment> }) {
+/** Thread and project reference chips on a user message; threads open on click. */
+export function UserReferenceChips(props: {
+  threads: ReadonlyArray<ChatThreadAttachment>;
+  projects?: ReadonlyArray<ChatProjectAttachment>;
+}) {
   const navigate = useNavigate();
+  const projects = props.projects ?? [];
 
-  if (props.threads.length === 0) return null;
+  if (props.threads.length === 0 && projects.length === 0) return null;
 
   return (
     <div className="mb-2 flex flex-wrap gap-1.5">
-      {props.threads.map((thread) => (
-        <button
-          type="button"
-          key={thread.id}
-          className="flex min-w-0 max-w-[180px] cursor-pointer items-center gap-1.5 rounded-md border border-border/50 bg-background/40 px-1.5 py-1 text-left transition-colors hover:bg-background/60"
-          title={`Open thread: ${thread.title}`}
-          onClick={() => {
-            const targetThread = useStore
-              .getState()
-              .threads.find((entry) => entry.id === thread.threadId);
-            if (targetThread?.purpose === "side-chat" && targetThread.deletingAt == null) {
-              useSideChatStore.getState().show(targetThread.id);
-              return;
-            }
-            void navigate({ to: "/$threadId", params: { threadId: thread.threadId } });
-          }}
-        >
-          <HugeiconsIcon
-            aria-hidden="true"
-            className="size-3 shrink-0 opacity-60"
-            icon={Comment03Icon}
-            size={12}
-            strokeWidth={1.5}
-          />
-          <span className="min-w-0 truncate text-[11px] text-muted-foreground/60">
-            {thread.title}
-          </span>
-        </button>
-      ))}
+      {[
+        ...props.threads.map((thread) => (
+          <button
+            type="button"
+            key={thread.id}
+            className="flex min-w-0 max-w-[180px] cursor-pointer items-center gap-1.5 rounded-md border border-border/50 bg-background/40 px-1.5 py-1 text-left transition-colors hover:bg-background/60"
+            title={`Open thread: ${thread.title}`}
+            onClick={() => {
+              const targetThread = useStore
+                .getState()
+                .threads.find((entry) => entry.id === thread.threadId);
+              if (targetThread?.purpose === "side-chat" && targetThread.deletingAt == null) {
+                useSideChatStore.getState().show(targetThread.id);
+                return;
+              }
+              void navigate({ to: "/$threadId", params: { threadId: thread.threadId } });
+            }}
+          >
+            <HugeiconsIcon
+              aria-hidden="true"
+              className="size-3 shrink-0 opacity-60"
+              icon={Comment03Icon}
+              size={12}
+              strokeWidth={1.5}
+            />
+            <span className="min-w-0 truncate text-[11px] text-muted-foreground/60">
+              {thread.title}
+            </span>
+          </button>
+        )),
+        ...projects.map((project) => (
+          <div
+            key={project.id}
+            className="flex min-w-0 max-w-[220px] items-center gap-1.5 rounded-md border border-border/50 bg-background/40 px-1.5 py-1"
+            title={`Project: ${project.title}`}
+          >
+            <FolderIcon aria-hidden="true" className="size-3 shrink-0 opacity-60" />
+            <span className="min-w-0 truncate text-[11px] text-muted-foreground/60">
+              {project.title}
+            </span>
+            <ProjectReferenceLocationBadge projectId={project.projectId} />
+          </div>
+        )),
+      ]}
     </div>
   );
 }

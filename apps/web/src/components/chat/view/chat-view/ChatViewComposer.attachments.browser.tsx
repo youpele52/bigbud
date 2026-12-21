@@ -1,5 +1,9 @@
 import "../../../../index.css";
-import { PROVIDER_SEND_TURN_MAX_FILE_BYTES, type ProviderKind } from "@bigbud/contracts";
+import {
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
+  type ProviderKind,
+} from "@bigbud/contracts";
 import { providerAttachmentPolicy } from "@bigbud/shared/providerAttachments";
 import { page } from "vitest/browser";
 import { expect, it, vi } from "vitest";
@@ -12,6 +16,7 @@ import type { ChatViewBaseState } from "./chat-view-base-state.hooks";
 import type { ChatViewRuntimeState } from "./chat-view-runtime.hooks";
 import { BIGBUD_FILES_PANEL_DRAG_MIME } from "../../../files/filesPanel.dnd";
 import { BIGBUD_THREAD_CONTEXT_DRAG_MIME } from "../../../sidebar/threadPanel.dnd";
+import { BIGBUD_PROJECT_CONTEXT_DRAG_MIME } from "../../../sidebar/projectPanel.dnd";
 
 vi.mock("../../../ui/toast", () => ({ toastManager: { add: vi.fn() } }));
 
@@ -200,6 +205,105 @@ it("V2 attachment controls accept paste/drop/files without a default warning and
     handlers.addComposerFiles([file]);
     expect(add).toHaveBeenCalledOnce();
     expect(base.composerFilesRef.current).toBe(draft);
+  } finally {
+    await screen.unmount();
+  }
+});
+
+it("project drags attach a project chip, reject the own project, dedupe and respect limits", async () => {
+  const files: Array<Record<string, unknown>> = [];
+  const add = vi.fn((file: Record<string, unknown>) => files.push(file));
+  const focus = vi.fn();
+  const base = {
+    activeThreadId: "draft",
+    activeThread: { projectId: "project-current" },
+    composerFilesRef: { current: files },
+    composerImagesRef: { current: [] },
+    composerImages: [],
+    addComposerFile: add,
+    addComposerFilesToDraft: add,
+    addComposerImage: add,
+    addComposerImagesToDraft: add,
+    dragDepthRef: { current: 0 },
+    setIsDragOverComposer: vi.fn(),
+  } as unknown as ChatViewBaseState;
+  const runtime = {
+    setThreadError: vi.fn(),
+    focusComposer: focus,
+  } as unknown as ChatViewRuntimeState;
+  let handlers!: ReturnType<typeof useChatViewInteractionFiles>;
+  const capture = (value: typeof handlers) => {
+    handlers = value;
+  };
+  const projectDrag = (projectId: string, name: string) => ({
+    types: [BIGBUD_PROJECT_CONTEXT_DRAG_MIME],
+    files: [],
+    dropEffect: "none",
+    getData: (type: string) =>
+      type === BIGBUD_PROJECT_CONTEXT_DRAG_MIME ? JSON.stringify({ projectId, name }) : "",
+  });
+  const toast = vi.mocked((await import("../../../ui/toast")).toastManager.add);
+  toast.mockClear();
+  const screen = await render(
+    <AttachmentHarness provider="codex" base={base} runtime={runtime} capture={capture} />,
+  );
+  try {
+    const over = projectDrag("project-remote", "H2-Atlas-prod");
+    const overPrevented = vi.fn();
+    handlers.onComposerDragOver({ dataTransfer: over, preventDefault: overPrevented } as never);
+    expect(overPrevented).toHaveBeenCalled();
+    expect(over.dropEffect).toBe("copy");
+
+    const dropPrevented = vi.fn();
+    handlers.onComposerDrop({ dataTransfer: over, preventDefault: dropPrevented } as never);
+    expect(dropPrevented).toHaveBeenCalled();
+    expect(add).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        attachmentMode: "project-reference",
+        projectId: "project-remote",
+        name: "H2-Atlas-prod",
+        mimeType: "application/x-bigbud-project-reference",
+        sizeBytes: 0,
+        filePath: "",
+        file: null,
+      }),
+    );
+    expect(focus).toHaveBeenCalledOnce();
+
+    // The same project again: focus the composer, add nothing.
+    handlers.onComposerDrop({ dataTransfer: over, preventDefault: vi.fn() } as never);
+    expect(add).toHaveBeenCalledOnce();
+    expect(focus).toHaveBeenCalledTimes(2);
+    expect(toast).not.toHaveBeenCalled();
+
+    // The chat's own project.
+    const own = projectDrag("project-current", "Harness Sync");
+    handlers.onComposerDrop({ dataTransfer: own, preventDefault: vi.fn() } as never);
+    expect(add).toHaveBeenCalledOnce();
+    expect(toast).toHaveBeenCalledExactlyOnceWith({
+      type: "info",
+      title: "This chat already works in Harness Sync",
+    });
+
+    // A full draft.
+    toast.mockClear();
+    while (files.length < PROVIDER_SEND_TURN_MAX_ATTACHMENTS) files.push({});
+    const another = projectDrag("project-other", "Other");
+    handlers.onComposerDrop({ dataTransfer: another, preventDefault: vi.fn() } as never);
+    expect(add).toHaveBeenCalledOnce();
+    expect(toast).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: "error" }));
+
+    // A provider that refuses attachments rejects the drop before parsing it.
+    files.length = 0;
+    toast.mockClear();
+    await screen.rerender(
+      <AttachmentHarness provider="muse" base={base} runtime={runtime} capture={capture} />,
+    );
+    handlers.onComposerDrop({ dataTransfer: another, preventDefault: vi.fn() } as never);
+    expect(add).toHaveBeenCalledOnce();
+    expect(toast).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ type: "warning", title: "Attachments unavailable" }),
+    );
   } finally {
     await screen.unmount();
   }
