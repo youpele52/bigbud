@@ -10,6 +10,7 @@ import {
 
 import { cn } from "~/lib/utils";
 
+import { usePillWrap } from "./ChatViewComposer.pillWrap";
 import { composerPillStyles } from "../../composer/ComposerSurface.styles";
 
 import { type ComposerPromptEditorHandle } from "../../composer/ComposerPromptEditor";
@@ -21,9 +22,10 @@ const interactiveSelector =
   "button, a, input, textarea, select, label, [contenteditable='true'], [role], [tabindex]";
 
 export interface ComposerCollapseInput {
-  /** The composer has focus or was explicitly expanded. */
+  /** Explicitly opened to access the full controls. */
   engaged: boolean;
   prompt: string;
+  wraps: boolean;
   attachmentCount: number;
   hasReplyTarget: boolean;
   shellMode: boolean;
@@ -54,7 +56,8 @@ export function isComposerTurnActiveForCollapse(input: {
 export function shouldCollapseComposer(input: ComposerCollapseInput): boolean {
   return (
     !input.engaged &&
-    input.prompt.length === 0 &&
+    !input.wraps &&
+    !/[\r\n]/.test(input.prompt) &&
     input.attachmentCount === 0 &&
     !input.hasReplyTarget &&
     !input.shellMode &&
@@ -76,9 +79,11 @@ export function shouldCollapseComposer(input: ComposerCollapseInput): boolean {
  */
 export function composerMorphClassNames({
   collapsed,
+  idle,
   compact = false,
 }: {
   collapsed: boolean;
+  idle: boolean;
   compact?: boolean;
 }) {
   const fullContent = collapsed ? "opacity-0" : "";
@@ -88,9 +93,18 @@ export function composerMorphClassNames({
     surface: cn(
       "flex h-full flex-col justify-end",
       collapsed && "relative overflow-hidden rounded-[calc(1.75rem-1px)]",
+      idle && "focus-within:[&_[data-chat-composer-collapsed-provider]>span]:invisible",
     ),
     content: "shrink-0",
-    body: fullContent,
+    body: collapsed ? "invisible" : "",
+    // Reserve the editor's normal minimum height while it sits over the footer.
+    input: collapsed ? cn("static before:block", compact ? "before:h-9" : "before:h-17.5") : "",
+    editor: collapsed
+      ? cn(
+          "visible absolute top-1/2 z-10 -translate-y-1/2 [left:var(--pill-left)] [width:var(--pill-width)] [&_[data-lexical-editor]]:min-h-0 [&_[data-lexical-editor]+div]:truncate",
+          idle && "opacity-0 focus-within:opacity-100",
+        )
+      : "contents",
     // Centres the bottom-anchored footer row in the pill without changing its laid-out height.
     footer: cn(collapsed && (compact ? "sm:-translate-y-0.5" : "translate-y-0.5")),
     footerLeading: fullContent,
@@ -126,7 +140,7 @@ function useComposerReservedHeight(formRef: RefObject<HTMLFormElement | null>, e
 }
 
 export function useComposerCollapse(
-  input: Omit<ComposerCollapseInput, "engaged">,
+  input: Omit<ComposerCollapseInput, "engaged" | "wraps">,
   editorRef: RefObject<ComposerPromptEditorHandle | null>,
   formRef: RefObject<HTMLFormElement | null>,
   enabled = true,
@@ -135,19 +149,26 @@ export function useComposerCollapse(
   const [engaged, setEngaged] = useState(false);
   const focusWithinRef = useRef(false);
   const pointerDownInsideRef = useRef(false);
-  const collapsed = enabled && shouldCollapseComposer({ ...input, engaged });
+  const eligible = enabled && shouldCollapseComposer({ ...input, engaged: false, wraps: false });
+  const hasDraft = input.prompt.length > 0;
+  const wraps = usePillWrap(contentRef, eligible, hasDraft);
+  const collapsed = eligible && !engaged && !wraps;
+  useLayoutEffect(() => {
+    // A new or cleared draft and send transitions end a manual expansion.
+    setEngaged(false);
+  }, [hasDraft, input.sendBusy]);
   const collapsedRef = useRef(collapsed);
   /** The composer would collapse as soon as it disengages. */
   const idleRef = useRef(false);
   useLayoutEffect(() => {
     collapsedRef.current = collapsed;
-    idleRef.current = enabled && shouldCollapseComposer({ ...input, engaged: false });
+    idleRef.current = eligible && !wraps;
   });
   const expand = useCallback(() => {
     setEngaged(true);
-    editorRef.current?.focusAtEnd();
-  }, [editorRef]);
-  const onEditorFocus = useCallback(() => setEngaged(true), []);
+    const editor = contentRef.current?.querySelector("[data-lexical-editor]");
+    if (editor !== document.activeElement) editorRef.current?.focus();
+  }, [contentRef, editorRef]);
   const disengageIfOutside = useCallback((container: HTMLElement) => {
     if (pointerDownInsideRef.current || focusWithinRef.current) return;
     if (!container.contains(document.activeElement)) setEngaged(false);
@@ -171,7 +192,7 @@ export function useComposerCollapse(
       const container = event.currentTarget;
       const target = event.target as HTMLElement;
       if (collapsedRef.current) {
-        // Nothing is selectable while collapsed; keep blank presses from moving focus.
+        // Keep blank presses from moving focus without blocking native editor selection.
         if (!target.closest(interactiveSelector) && target.closest("form") === container) {
           event.preventDefault();
         }
@@ -203,7 +224,15 @@ export function useComposerCollapse(
     },
     [disengageIfOutside, editorRef],
   );
-  return { collapsed, contentRef, expand, onEditorFocus, onFocus, onBlur, onMouseDown };
+  return {
+    collapsed,
+    idle: collapsed && !hasDraft,
+    contentRef,
+    expand,
+    onFocus,
+    onBlur,
+    onMouseDown,
+  };
 }
 
 export function useChatViewComposerCollapse(input: {
@@ -245,7 +274,11 @@ export function useChatViewComposerCollapse(input: {
   return {
     ...collapse,
     morph: collapsible
-      ? composerMorphClassNames({ collapsed: collapse.collapsed, compact: input.compact })
+      ? composerMorphClassNames({
+          collapsed: collapse.collapsed,
+          idle: collapse.idle,
+          compact: input.compact,
+        })
       : undefined,
     formHandlers: collapsible ? { onFocus, onBlur, onMouseDown } : {},
   };

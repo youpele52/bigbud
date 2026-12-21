@@ -60,7 +60,7 @@ function CollapseHarness() {
     formRef,
   );
   const collapsed = collapse.collapsed;
-  const morph = composerMorphClassNames({ collapsed });
+  const morph = composerMorphClassNames({ collapsed, idle: collapse.idle });
   // Bottom-anchored like the chat column, so any change in form height moves the sibling above.
   return (
     <div className="flex h-[480px] flex-col justify-end">
@@ -97,26 +97,31 @@ function CollapseHarness() {
                   composerSurfaceStyles.input.shell,
                   composerSurfaceStyles.input.withoutHeader,
                   morph.body,
+                  morph.input,
                 )}
-                onFocus={collapse.onEditorFocus}
               >
                 <p data-testid="plain-text" className="pb-2 text-sm">
                   Approve running the build script?
                 </p>
-                <ComposerPromptEditor
-                  ref={editorRef}
-                  value={draft.value}
-                  cursor={draft.cursor}
-                  terminalContexts={[]}
-                  disabled={false}
-                  placeholder="What are we working on?"
-                  onRemoveTerminalContext={vi.fn()}
-                  onChange={(value, cursor) => setDraft({ value, cursor })}
-                  onPaste={vi.fn()}
-                  onFocusChange={target.onFocusChange}
-                />
+                <div className={morph.editor}>
+                  <ComposerPromptEditor
+                    ref={editorRef}
+                    value={draft.value}
+                    cursor={draft.cursor}
+                    terminalContexts={[]}
+                    disabled={false}
+                    placeholder="What are we working on?"
+                    onRemoveTerminalContext={vi.fn()}
+                    onChange={(value, cursor) => setDraft({ value, cursor })}
+                    onPaste={vi.fn()}
+                    onFocusChange={target.onFocusChange}
+                  />
+                </div>
               </div>
-              <div className={cn(composerSurfaceStyles.footer.shell, morph.footer)}>
+              <div
+                data-chat-composer-footer
+                className={cn(composerSurfaceStyles.footer.shell, morph.footer)}
+              >
                 <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] items-center *:col-start-1 *:row-start-1">
                   <div
                     data-testid="footer-leading"
@@ -130,11 +135,16 @@ function CollapseHarness() {
                   {collapsed ? (
                     <ChatViewComposerCollapsedPill
                       provider="codex"
-                      placeholder="What are we working on?"
+                      placeholder={collapse.idle ? "What are we working on?" : ""}
                     />
                   ) : null}
                 </div>
-                <div data-testid="composer-actions" className="flex gap-2" inert={collapsed}>
+                <div
+                  data-testid="composer-actions"
+                  data-pill-actions
+                  className="flex gap-2"
+                  inert={collapse.idle}
+                >
                   <ComposerAttachmentMenu
                     onAttachFiles={vi.fn()}
                     onOpenReadDialog={vi.fn()}
@@ -153,7 +163,7 @@ function CollapseHarness() {
                 </div>
               </div>
             </div>
-            {collapsed ? <ChatViewComposerExpandTarget onExpand={collapse.expand} /> : null}
+            {collapse.idle ? <ChatViewComposerExpandTarget onExpand={collapse.expand} /> : null}
           </div>
         </ComposerVoiceFrame>
       </form>
@@ -216,28 +226,47 @@ describe("collapsed chat composer", () => {
     expect(frame.getBoundingClientRect().height).toBe(56);
   });
 
-  it("expands and focuses the editor on click, stays open with text, and collapses when emptied", async () => {
+  it("keeps an editable single line in the pill even after blur", async () => {
     await render(<CollapseHarness />);
-    await expandButton().click();
-    await expect.element(footerLeading()).not.toHaveAttribute("inert");
-    await expect.element(editor()).toHaveFocus();
-
+    await editor().click();
     await userEvent.keyboard("hello");
+    await expect.element(editor()).toHaveFocus();
+    await settled(true);
     await page.getByRole("button", { name: "Elsewhere" }).click();
     await expect.element(editor()).toMatchTextContent("hello");
-    await expect.element(footerLeading()).not.toHaveAttribute("inert");
-    await expect.element(expandButton()).not.toBeInTheDocument();
-
-    await editor().click();
-    await editor().fill("");
-    await page.getByRole("button", { name: "Elsewhere" }).click();
-    await expect.element(expandButton()).toBeVisible();
     await expect.element(footerLeading()).toHaveAttribute("inert");
+    await expect.element(expandButton()).not.toBeInTheDocument();
+  });
+
+  it("expands at the pill width and collapses after deletion or widening", async () => {
+    await render(<CollapseHarness />);
+    await editor().fill("W".repeat(20));
+    await expect.element(footerLeading()).not.toHaveAttribute("inert");
+    await twoFrames();
+    await settled(false);
+    const form = page.getByTestId("composer-form").element() as HTMLElement;
+    form.style.width = "600px";
+    await settled(true);
+    form.style.width = "";
+    await expect.element(footerLeading()).not.toHaveAttribute("inert");
+    await editor().fill("short");
+    await settled(true);
+    await expect.element(editor()).toHaveFocus();
+  });
+
+  it("expands on Shift+Enter and collapses when the newline is removed", async () => {
+    await render(<CollapseHarness />);
+    await editor().click();
+    await userEvent.keyboard("hi{Shift>}{Enter}{/Shift}");
+    await expect.element(footerLeading()).not.toHaveAttribute("inert");
+    await userEvent.keyboard("{Backspace}");
+    await settled(true);
+    await expect.element(editor()).toHaveFocus();
   });
 
   it("stays expanded when blank composer space is clicked", async () => {
     await render(<CollapseHarness />);
-    await expandButton().click();
+    await expandButton().click({ position: { x: 10, y: 10 } });
     await expect.element(editor()).toHaveFocus();
     const surface = page.getByTestId("composer-surface").element() as HTMLElement;
     await userEvent.click(surface, { position: { x: surface.clientWidth - 4, y: 4 } });
@@ -245,10 +274,10 @@ describe("collapsed chat composer", () => {
     await expect.element(footerLeading()).not.toHaveAttribute("inert");
   });
 
-  it("expands from programmatic editor focus", async () => {
+  it("keeps programmatic editor focus compact", async () => {
     await render(<CollapseHarness />);
     (document.querySelector('[data-testid="composer-editor"]') as HTMLElement).focus();
-    await expect.element(footerLeading()).not.toHaveAttribute("inert");
+    await expect.element(footerLeading()).toHaveAttribute("inert");
   });
 
   it("only expands when + or the mic is clicked while collapsed", async () => {
@@ -278,7 +307,7 @@ describe("collapsed chat composer", () => {
     const pill = frameRect();
     expect(pill.height).toBe(56);
 
-    await expandButton().click();
+    await expandButton().click({ position: { x: 10, y: 10 } });
     await expect.element(editor()).toHaveFocus();
     await settled(false);
     const expanded = frameRect();
@@ -317,15 +346,17 @@ describe("collapsed chat composer", () => {
     await expect.element(editor()).toHaveFocus();
   });
 
-  it("keeps the editor as the only keyboard and screen reader entry point", async () => {
+  it("lets keyboard users expand the empty pill after focusing the editor", async () => {
     await render(<CollapseHarness />);
-    const target = expandButton().element() as HTMLElement;
-    expect(target.tabIndex).toBe(-1);
-    expect(target.getAttribute("aria-hidden")).toBe("true");
     await page.getByRole("button", { name: "Elsewhere" }).click();
     await userEvent.tab();
     await expect.element(editor()).toHaveFocus();
+    await expect.element(footerLeading()).toHaveAttribute("inert");
+    await userEvent.tab();
+    await expect.element(page.getByRole("button", { name: "Expand composer" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
     await expect.element(footerLeading()).not.toHaveAttribute("inert");
+    await expect.element(editor()).toHaveFocus();
   });
 
   it("centres the footer row in the pill", async () => {
@@ -339,7 +370,7 @@ describe("collapsed chat composer", () => {
 
   it("lets plain text inside the expanded composer be selected", async () => {
     await render(<CollapseHarness />);
-    await expandButton().click();
+    await expandButton().click({ position: { x: 10, y: 10 } });
     await expect.element(editor()).toHaveFocus();
     await userEvent.dblClick(page.getByTestId("plain-text"));
     expect(window.getSelection()?.toString().trim()).not.toBe("");

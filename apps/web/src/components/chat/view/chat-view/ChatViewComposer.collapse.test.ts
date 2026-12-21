@@ -8,6 +8,7 @@ import {
 
 const idle: ComposerCollapseInput = {
   engaged: false,
+  wraps: false,
   prompt: "",
   attachmentCount: 0,
   hasReplyTarget: false,
@@ -27,10 +28,14 @@ describe("shouldCollapseComposer", () => {
     expect(shouldCollapseComposer(idle)).toBe(true);
   });
 
+  it.each(["draft", " "])("keeps a single line compact: %j", (prompt) => {
+    expect(shouldCollapseComposer({ ...idle, prompt })).toBe(true);
+  });
+
   it.each<[string, Partial<ComposerCollapseInput>]>([
-    ["focused or explicitly expanded", { engaged: true }],
-    ["draft text", { prompt: "draft" }],
-    ["whitespace-only draft", { prompt: " " }],
+    ["explicitly expanded", { engaged: true }],
+    ["natural wrap", { wraps: true }],
+    ["explicit newline", { prompt: "hello\n" }],
     ["attachments or context chips", { attachmentCount: 1 }],
     ["a reply target", { hasReplyTarget: true }],
     ["shell mode", { shellMode: true }],

@@ -141,7 +141,7 @@ export function ChatViewComposer({
       hasBackgroundWork: backgroundWork.hasBackgroundWork,
     }),
     voiceActive: isRecording,
-    menuOpen: syntheticMenuKind !== null,
+    menuOpen: syntheticMenuKind !== null || composer.composerMenuOpen,
     collapsible,
     compact,
   });
@@ -152,8 +152,6 @@ export function ChatViewComposer({
     planFeedback: thread.showPlanFollowUpPrompt && Boolean(thread.activeProposedPlan),
     disconnected: thread.phase === "disconnected",
   });
-
-  const handoffAvailable = base.isServerThread;
   return (
     <form
       ref={base.composerFormRef}
@@ -202,13 +200,13 @@ export function ChatViewComposer({
               <div
                 className={cn(
                   composerSurfaceStyles.input.shell,
+                  morph?.input,
                   compact
                     ? composerSurfaceStyles.input.compact
                     : thread.hasComposerHeader
                       ? composerSurfaceStyles.input.withHeader
                       : composerSurfaceStyles.input.withoutHeader,
                 )}
-                onFocus={collapse.onEditorFocus}
               >
                 <ChatViewComposerMenuLayer
                   syntheticMenuKind={syntheticMenuKind}
@@ -233,24 +231,25 @@ export function ChatViewComposer({
                   onOpenReplySource={onOpenReplySource}
                 />
 
-                <ComposerPromptEditor
-                  ref={base.composerEditorRef}
-                  value={base.prompt}
-                  cursor={base.composerCursor}
-                  terminalContexts={base.composerTerminalContexts}
-                  discoveredSkills={composer.discoveredSkills}
-                  onRemoveTerminalContext={base.removeComposerTerminalContextFromDraft}
-                  onChange={interactions.composerCommandHandlers.onPromptChange}
-                  onCommandKeyDown={interactions.composerCommandHandlers.onComposerCommandKey}
-                  onPaste={interactions.onComposerPaste}
-                  onFocusChange={voiceTarget.onFocusChange}
-                  promptSuggestion={promptSuggestion}
-                  placeholder={placeholder}
-                  disabled={base.isConnecting}
-                  {...(compact ? { className: "min-h-9 max-h-20 leading-5", compact: true } : {})}
-                />
+                <div className={morph?.editor ?? "contents"}>
+                  <ComposerPromptEditor
+                    ref={base.composerEditorRef}
+                    value={base.prompt}
+                    cursor={base.composerCursor}
+                    terminalContexts={base.composerTerminalContexts}
+                    discoveredSkills={composer.discoveredSkills}
+                    onRemoveTerminalContext={base.removeComposerTerminalContextFromDraft}
+                    onChange={interactions.composerCommandHandlers.onPromptChange}
+                    onCommandKeyDown={interactions.composerCommandHandlers.onComposerCommandKey}
+                    onPaste={interactions.onComposerPaste}
+                    onFocusChange={voiceTarget.onFocusChange}
+                    promptSuggestion={promptSuggestion}
+                    placeholder={placeholder}
+                    disabled={base.isConnecting}
+                    {...(compact ? { className: "min-h-9 max-h-20 leading-5", compact: true } : {})}
+                  />
+                </div>
               </div>
-
               <ChatViewComposerApprovalActions thread={thread} runtime={runtime} />
             </div>
             <div
@@ -274,7 +273,8 @@ export function ChatViewComposer({
                 interactions={interactions}
                 compact={compact}
                 collapsed={collapsed}
-                placeholder={placeholder}
+                placeholder={collapse.idle ? placeholder : ""}
+                onExpandDraft={collapse.idle ? undefined : collapse.expand}
                 morphClassName={morph?.footerLeading}
                 onOpenOrchestra={onOpenOrchestra}
                 onOpenSideChat={onOpenSideChat}
@@ -285,105 +285,107 @@ export function ChatViewComposer({
                   runtime.scrollBehavior.isComposerPrimaryActionsCompact ? "true" : "false"
                 }
                 className="flex shrink-0 flex-nowrap items-center justify-end gap-2"
-                inert={collapsed}
+                inert={collapse.idle}
               >
-                {isRecording ? (
-                  inlineVoice && (
-                    <ComposerListeningBar
-                      status={voiceSessionStatus ?? "starting"}
-                      preview={voicePreview}
-                      waveform={voicePreferences?.waveform ?? true}
-                      onStop={() => micRef.current?.stopRecording()}
-                      onCancel={() => micRef.current?.cancelRecording()}
-                    />
-                  )
-                ) : (
-                  <>
-                    {thread.activeContextWindow && !collapsed ? (
-                      <ContextWindowMeter
-                        threadId={base.threadId}
-                        usage={thread.activeContextWindow}
-                        handoffAvailable={handoffAvailable}
-                        onUseHandoff={onUseHandoffFromMeter}
+                {!isRecording && thread.activeContextWindow && !collapsed ? (
+                  <ContextWindowMeter
+                    threadId={base.threadId}
+                    usage={thread.activeContextWindow}
+                    handoffAvailable={base.isServerThread}
+                    onUseHandoff={onUseHandoffFromMeter}
+                  />
+                ) : null}
+                <div data-pill-actions className="flex shrink-0 items-center gap-2">
+                  {isRecording ? (
+                    inlineVoice && (
+                      <ComposerListeningBar
+                        status={voiceSessionStatus ?? "starting"}
+                        preview={voicePreview}
+                        waveform={voicePreferences?.waveform ?? true}
+                        onStop={() => micRef.current?.stopRecording()}
+                        onCancel={() => micRef.current?.cancelRecording()}
                       />
-                    ) : null}
-                    {thread.isPreparingWorktree ? (
-                      <span className="text-muted-foreground/70 text-xs">
-                        Preparing worktree...
-                      </span>
-                    ) : null}
-                    <input
-                      ref={interactions.fileInputRef}
-                      type="file"
-                      multiple
-                      className="sr-only"
-                      tabIndex={-1}
-                      onChange={interactions.onFileInputChange}
-                      disabled={!attachmentPolicy.supported}
-                    />
-                    <ComposerAttachmentMenu
-                      isolationItem={codexIsolationItem(base, composer.selectedProvider)}
-                      onAttachFiles={interactions.onAttachFiles}
-                      onOpenReadDialog={onOpenReadDialog}
-                      onCallAgent={onCallAgent}
-                      onUseSkill={onUseSkill}
-                      showAttachFiles={attachmentPolicy.supported}
-                      showReadDialog={attachmentPolicy.supported}
+                    )
+                  ) : (
+                    <>
+                      {thread.isPreparingWorktree ? (
+                        <span className="text-muted-foreground/70 text-xs">
+                          Preparing worktree...
+                        </span>
+                      ) : null}
+                      <input
+                        ref={interactions.fileInputRef}
+                        type="file"
+                        multiple
+                        className="sr-only"
+                        tabIndex={-1}
+                        onChange={interactions.onFileInputChange}
+                        disabled={!attachmentPolicy.supported}
+                      />
+                      <ComposerAttachmentMenu
+                        isolationItem={codexIsolationItem(base, composer.selectedProvider)}
+                        onAttachFiles={interactions.onAttachFiles}
+                        onOpenReadDialog={onOpenReadDialog}
+                        onCallAgent={onCallAgent}
+                        onUseSkill={onUseSkill}
+                        showAttachFiles={attachmentPolicy.supported}
+                        showReadDialog={attachmentPolicy.supported}
+                        disabled={base.isConnecting}
+                      />
+                    </>
+                  )}
+                  {/* Always mounted so approval/input transitions keep a live session stoppable. */}
+                  <span aria-hidden={isRecording} className={isRecording ? "hidden" : ""}>
+                    <ComposerMicButton
+                      key={base.threadId}
+                      ref={micRef}
+                      owner={voiceTarget.owner}
+                      focusedRef={voiceTarget.focusedRef}
+                      readSnapshot={voiceTarget.readSnapshot}
+                      onInsertFinal={voiceTarget.insertAtSnapshot}
+                      onInsertHere={voiceTarget.insertAtCurrentSelection}
+                      previewEnabled={previewEnabled}
+                      onPreviewChange={setVoicePreview}
+                      onStatusChange={setVoiceSessionStatus}
                       disabled={base.isConnecting}
                     />
-                  </>
-                )}
-                {/* Always mounted so approval/input transitions keep a live session stoppable. */}
-                <span aria-hidden={isRecording} className={isRecording ? "hidden" : ""}>
-                  <ComposerMicButton
-                    key={base.threadId}
-                    ref={micRef}
-                    owner={voiceTarget.owner}
-                    focusedRef={voiceTarget.focusedRef}
-                    readSnapshot={voiceTarget.readSnapshot}
-                    onInsertFinal={voiceTarget.insertAtSnapshot}
-                    onInsertHere={voiceTarget.insertAtCurrentSelection}
-                    previewEnabled={previewEnabled}
-                    onPreviewChange={setVoicePreview}
-                    onStatusChange={setVoiceSessionStatus}
-                    disabled={base.isConnecting}
-                  />
-                </span>
-                {!isRecording &&
-                  !collapsed &&
-                  !micReplacesSend &&
-                  (!hasPendingRequest || interactions.canQueueChat) && (
-                    <ComposerPrimaryActions
-                      compact={runtime.scrollBehavior.isComposerPrimaryActionsCompact}
-                      pendingAction={null}
-                      queueMessage={interactions.canQueueChat}
-                      isRunning={!hasPendingRequest && thread.activeSessionTurnRunning}
-                      hasBackgroundWork={
-                        !thread.isComposerApprovalState && backgroundWork.hasBackgroundWork
-                      }
-                      backgroundSubagentCount={backgroundWork.backgroundSubagentCount}
-                      showPlanFollowUpPrompt={thread.showPlanFollowUpPrompt}
-                      promptHasText={promptHasText}
-                      isSendBusy={thread.isSendBusy}
-                      isConnecting={base.isConnecting}
-                      isPreparingWorktree={thread.isPreparingWorktree}
-                      hasSendableContent={base.composerSendState.hasSendableContent}
-                      onPreviousPendingQuestion={
-                        interactions.pendingUserInputHandlers
-                          .onPreviousActivePendingUserInputQuestion
-                      }
-                      onInterrupt={() => {
-                        void runtime.turnActions.onInterrupt();
-                      }}
-                      onImplementPlanInNewThread={() => {
-                        void interactions.planHandlers.onImplementPlanInNewThread();
-                      }}
-                    />
-                  )}
+                  </span>
+                  {!isRecording &&
+                    !collapse.idle &&
+                    !micReplacesSend &&
+                    (!hasPendingRequest || interactions.canQueueChat) && (
+                      <ComposerPrimaryActions
+                        compact={runtime.scrollBehavior.isComposerPrimaryActionsCompact}
+                        pendingAction={null}
+                        queueMessage={interactions.canQueueChat}
+                        isRunning={!hasPendingRequest && thread.activeSessionTurnRunning}
+                        hasBackgroundWork={
+                          !thread.isComposerApprovalState && backgroundWork.hasBackgroundWork
+                        }
+                        backgroundSubagentCount={backgroundWork.backgroundSubagentCount}
+                        showPlanFollowUpPrompt={thread.showPlanFollowUpPrompt}
+                        promptHasText={promptHasText}
+                        isSendBusy={thread.isSendBusy}
+                        isConnecting={base.isConnecting}
+                        isPreparingWorktree={thread.isPreparingWorktree}
+                        hasSendableContent={base.composerSendState.hasSendableContent}
+                        onPreviousPendingQuestion={
+                          interactions.pendingUserInputHandlers
+                            .onPreviousActivePendingUserInputQuestion
+                        }
+                        onInterrupt={() => {
+                          void runtime.turnActions.onInterrupt();
+                        }}
+                        onImplementPlanInNewThread={() => {
+                          void interactions.planHandlers.onImplementPlanInNewThread();
+                        }}
+                      />
+                    )}
+                </div>
               </div>
             </div>
           </div>
-          {collapsed ? <ChatViewComposerExpandTarget onExpand={collapse.expand} /> : null}
+          {collapse.idle ? <ChatViewComposerExpandTarget onExpand={collapse.expand} /> : null}
         </div>
       </ComposerVoiceFrame>
       <ComposerReadDialog

@@ -16,6 +16,7 @@ export function ChatViewComposerFooterLeading({
   collapsed,
   morphClassName,
   placeholder,
+  onExpandDraft,
   onOpenOrchestra,
   onOpenSideChat,
 }: {
@@ -29,6 +30,7 @@ export function ChatViewComposerFooterLeading({
   /** Present only for a collapsible composer; otherwise the leading renders as before. */
   morphClassName?: string | undefined;
   placeholder: string;
+  onExpandDraft: (() => void) | undefined;
   onOpenOrchestra: () => void;
   onOpenSideChat?: (() => void) | undefined;
 }) {
@@ -76,6 +78,7 @@ export function ChatViewComposerFooterLeading({
           provider={composer.lockedProvider ?? composer.selectedProvider}
           iconClassName={composer.composerProviderState.modelPickerIconClassName}
           placeholder={placeholder}
+          onExpandDraft={onExpandDraft}
         />
       ) : null}
     </div>
