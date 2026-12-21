@@ -49,6 +49,7 @@ import {
 } from "../../Errors.ts";
 import { acpPermissionOutcome, mapAcpToAdapterError } from "../../acp/AcpAdapterSupport.ts";
 import { type AcpSessionRuntimeShape } from "../../acp/AcpSessionRuntime.ts";
+import type { AcpTurnState } from "../../acp/AcpTurnSettlement.ts";
 import {
   makeAcpAssistantItemEvent,
   makeAcpContentDeltaEvent,
@@ -106,7 +107,7 @@ export type CursorUserInputResolution =
   | { readonly outcome: "answered"; readonly answers: ProviderUserInputAnswers }
   | { readonly outcome: "cancelled" };
 
-export interface CursorSessionContext {
+export interface CursorSessionContext extends AcpTurnState {
   readonly threadId: ThreadId;
   readonly sessionEpoch: number;
   session: ProviderSession;

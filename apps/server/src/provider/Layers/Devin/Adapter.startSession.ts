@@ -2,6 +2,7 @@ import { type ProviderRuntimeEvent, type ThreadId } from "@bigbud/contracts";
 import { Effect, Exit, Scope } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 
+import { initialAcpTurnState } from "../../acp/AcpTurnSettlement.ts";
 import { type DevinAdapterShape } from "../../Services/Devin/Adapter.ts";
 import type { RemoteAgentPtyResolver } from "../../../remote-agent/remoteAgentPtyAdapter.ts";
 import { prepareAcpThreadOrchestrationBridge } from "../../../orchestration-tools/orchestrationMcpBridge.session.ts";
@@ -285,6 +286,7 @@ export function makeStartSessionEffect(
       turns: [],
       lastPlanFingerprint: undefined,
       activeTurnId: undefined,
+      ...initialAcpTurnState(),
       stopped: false,
     };
 

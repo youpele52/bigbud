@@ -1,9 +1,10 @@
 import { ApprovalRequestId, EventId, ThreadId, type ProviderRuntimeEvent } from "@bigbud/contracts";
 import { assert, describe, it } from "@effect/vitest";
-import { Deferred, Effect, Schema } from "effect";
+import { Deferred, Effect, Fiber, Schema, Scope } from "effect";
 import { vi } from "vitest";
 
 import { createFakeAcpSessionRuntime } from "../../acp/AcpSessionRuntime.test.helpers.ts";
+import { initialAcpTurnState } from "../../acp/AcpTurnSettlement.ts";
 import { ProviderAdapterValidationError } from "../../Errors.ts";
 import type { DevinSessionContext } from "./Adapter.helpers.ts";
 import { makeSendTurnEffect } from "./Adapter.sendTurn.ts";
@@ -32,6 +33,7 @@ function makeContext(): DevinSessionContext {
     turns: [],
     lastPlanFingerprint: undefined,
     activeTurnId: undefined,
+    ...initialAcpTurnState(),
     stopped: false,
   };
 }
@@ -51,8 +53,13 @@ function sendTurnDeps(ctx: DevinSessionContext, events: ProviderRuntimeEvent[]) 
         events.push(event);
       }),
     requireSession: () => Effect.succeed(ctx),
+    turnScope: Effect.runSync(Scope.make()),
   };
 }
+
+/** Waits for the background prompt settlement that `sendTurn` leaves running. */
+const settled = (ctx: DevinSessionContext) =>
+  Effect.suspend(() => (ctx.turnFiber ? Fiber.join(ctx.turnFiber) : Effect.void));
 
 describe("DevinAdapter sendTurn lifecycle", () => {
   it.effect.each([false, true])("refuses before the prompt wire call (late callback: %s)", (late) =>
@@ -89,6 +96,12 @@ describe("DevinAdapter sendTurn lifecycle", () => {
       assert.equal(error.turnStartRefusal?.gate.provider, "devin");
       assert.equal(vi.mocked(ctx.acp.prompt).mock.calls.length, 0);
       assert.equal(ctx.activeTurnId, undefined);
+      assert.equal(ctx.promptSettled, undefined);
+      assert.equal(ctx.turnFiber, undefined);
+      assert.equal(
+        events.map((event) => event.type).join(","),
+        late ? "turn.started,turn.aborted" : "",
+      );
     }),
   );
 
@@ -103,6 +116,7 @@ describe("DevinAdapter sendTurn lifecycle", () => {
           input: "second message",
           attachments: [],
         });
+        yield* settled(ctx);
 
         assert.equal(ctx.activeTurnId, undefined);
         assert.equal(ctx.session.status, "ready");

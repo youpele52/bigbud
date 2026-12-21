@@ -28,6 +28,7 @@ import {
 } from "../../Errors.ts";
 import { stopAcpSessions } from "../../acp/AcpAdapterSupport.ts";
 import { makeAcpSessionStop } from "../../acp/AcpSessionStop.ts";
+import { interruptAcpTurn } from "../../acp/AcpTurnInterrupt.ts";
 import { requireLiveAdapterSession } from "../../providerSessionLookup.ts";
 import { CursorAdapter, type CursorAdapterShape } from "../../Services/Cursor/Adapter.ts";
 import { unavailableActiveTurnInspection } from "../../providerActiveTurnInspection.ts";
@@ -37,7 +38,6 @@ import {
   type CursorAdapterLiveOptions,
   type CursorSessionContext,
   Deferred,
-  mapAcpToAdapterError,
   settlePendingApprovalsAsCancelled,
   settlePendingUserInputsAsCancelled,
 } from "./Adapter.helpers.ts";
@@ -171,23 +171,23 @@ function makeCursorAdapter(options?: CursorAdapterLiveOptions) {
           makeEventStamp,
           offerRuntimeEvent,
           requireSession,
+          turnScope: adapterScope,
         },
         input,
       );
 
+    // No settle watchdog: stopping an agent that ignores cancel is only qualified for Antigravity.
     const interruptTurn: CursorAdapterShape["interruptTurn"] = (threadId) =>
-      Effect.gen(function* () {
-        const ctx = yield* requireSession(threadId);
-        yield* settlePendingApprovalsAsCancelled(ctx.pendingApprovals);
-        yield* settlePendingUserInputsAsCancelled(ctx.pendingUserInputs);
-        yield* Effect.ignore(
-          ctx.acp.cancel.pipe(
-            Effect.mapError((error) =>
-              mapAcpToAdapterError(PROVIDER, threadId, "session/cancel", error),
+      Effect.flatMap(requireSession(threadId), (ctx) =>
+        interruptAcpTurn({
+          provider: PROVIDER,
+          ctx,
+          settlePending: (session) =>
+            settlePendingApprovalsAsCancelled(session.pendingApprovals).pipe(
+              Effect.andThen(settlePendingUserInputsAsCancelled(session.pendingUserInputs)),
             ),
-          ),
-        );
-      });
+        }),
+      );
 
     const respondToRequest: CursorAdapterShape["respondToRequest"] = (
       threadId,
