@@ -26,8 +26,9 @@ describe("thread context menu", () => {
         reconnectPending: false,
       }),
     });
-    expect(ids(items).slice(-6)).toEqual([
+    expect(ids(items).slice(-7)).toEqual([
       "copy-path",
+      "copy-project-path",
       "archive",
       "edit-ssh",
       "reconnect",
@@ -93,5 +94,29 @@ describe("thread context menu", () => {
     });
     expect(items.some((item) => item.id === "edit-ssh")).toBe(false);
     expect(items.some((item) => item.id === "connect")).toBe(true);
+  });
+  it("offers Copy Project Path right after Copy Path, disabled without a project path", () => {
+    const withPath = buildThreadContextMenuItems({
+      thread,
+      remoteItems: [],
+      projectPath: "/Users/me/DevWorld/bigbud",
+    });
+    const order = ids(withPath);
+    expect(order.indexOf("copy-project-path")).toBe(order.indexOf("copy-path") + 1);
+    expect(withPath.find((item) => item.id === "copy-project-path")).toMatchObject({
+      label: "Copy Project Path",
+      disabled: false,
+    });
+    for (const projectPath of [null, " "])
+      expect(
+        buildThreadContextMenuItems({ thread, remoteItems: [], projectPath }).find(
+          (item) => item.id === "copy-project-path",
+        )?.disabled,
+      ).toBe(true);
+    expect(
+      buildThreadContextMenuItems({ thread, remoteItems: [] }).find(
+        (item) => item.id === "copy-project-path",
+      )?.disabled,
+    ).toBe(true);
   });
 });

@@ -230,6 +230,7 @@ export function useSidebarThreadActions({
           canEditRemoteWorkspace:
             project !== undefined &&
             isSshExecutionTargetId(resolveWorkspaceExecutionTargetId(project)),
+          projectPath: project?.cwd ?? null,
         }),
         position,
       );
@@ -287,6 +288,10 @@ export function useSidebarThreadActions({
             description: "Failed to export thread context path.",
           });
         }
+        return;
+      }
+      if (clicked === "copy-project-path") {
+        if (project?.cwd) copyPathToClipboard(project.cwd, { path: project.cwd });
         return;
       }
       if (clicked === "copy-thread-id") {

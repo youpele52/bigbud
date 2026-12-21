@@ -31,6 +31,8 @@ export function buildThreadContextMenuItems(input: {
   readonly remoteItems: readonly RemoteTargetMenuItem[];
   /** True only for a resolved SSH workspace project, matching the workspace menu. */
   readonly canEditRemoteWorkspace?: boolean;
+  /** Full path of the thread's project; Copy Project Path is disabled without one. */
+  readonly projectPath?: string | null;
 }): ContextMenuItem[] {
   const { thread } = input;
   return [
@@ -51,6 +53,11 @@ export function buildThreadContextMenuItems(input: {
     },
     { id: "copy-thread-id", label: "Copy Thread ID" },
     { id: "copy-path", label: "Copy Path" },
+    {
+      id: "copy-project-path",
+      label: "Copy Project Path",
+      disabled: !input.projectPath?.trim(),
+    },
     { id: "archive", label: "Archive thread" },
     // The connection controls are their own section: a divider before and after them.
     ...(input.remoteItems.length > 0
