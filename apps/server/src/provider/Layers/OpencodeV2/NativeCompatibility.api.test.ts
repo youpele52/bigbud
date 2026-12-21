@@ -37,7 +37,8 @@ it.each([
   "plugin-security-state",
   "config-unknown-source",
   "config-policy-missing",
-  "config-policy-action",
+  "config-policy-action-missing-tool-use",
+  "config-policy-action-open-string",
   "config-policy-effect",
   "config-policy-resource",
   "external-reference",
@@ -99,8 +100,10 @@ it.each([
     const properties = schemaObject(
       schemaObject(schemaObject(configProperties.policies).items).properties,
     );
-    if (scenario === "config-policy-action")
-      schemaObject(properties.action).enum = ["tool.use", "future.use"];
+    if (scenario === "config-policy-action-missing-tool-use")
+      schemaObject(properties.action).enum = ["provider.use", "future.use"];
+    if (scenario === "config-policy-action-open-string")
+      delete schemaObject(properties.action).enum;
     if (scenario === "config-policy-effect")
       schemaObject(properties.effect).enum = ["allow", "deny", "ask"];
     if (scenario === "config-policy-resource") schemaObject(properties.resource).type = "object";

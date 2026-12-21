@@ -260,13 +260,18 @@ it("keeps healthy facade sends and approvals available when another retained own
     } finally {
       f.http.sessions.set(a!.id, a!);
       // Restore the synthetic identity and await its local retry before fixture shutdown.
+      // The retry waits out the generation reconnect backoff (at least 1 s after a failure), so
+      // the poll must outlast it rather than race the default 1 s poll timeout.
       await expect
-        .poll(async () => {
-          await Effect.runPromise(f.registration.providerService.refresh);
-          return (await Effect.runPromise(adapter.listSessions())).find(
-            (session) => session.threadId === blocked,
-          )?.lastError;
-        })
+        .poll(
+          async () => {
+            await Effect.runPromise(f.registration.providerService.refresh);
+            return (await Effect.runPromise(adapter.listSessions())).find(
+              (session) => session.threadId === blocked,
+            )?.lastError;
+          },
+          { timeout: 5_000 },
+        )
         .toBeUndefined();
     }
   });

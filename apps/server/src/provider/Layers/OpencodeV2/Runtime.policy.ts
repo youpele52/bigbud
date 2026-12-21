@@ -1,6 +1,6 @@
 import type { PermissionRuleset } from "@opencode/client";
 import type { ProviderSession } from "@bigbud/contracts";
-import { V2_CODING_TOOLS } from "./Coding.plugin.ts";
+import { V2_CODING_PERMISSION_ACTIONS } from "./Coding.tools.ts";
 
 export interface V2ToolPolicyContext {
   readonly nativeWorkspace: boolean;
@@ -57,7 +57,7 @@ export function v2LocalToolPolicy(
     ...deny,
     ...native,
     ...(coding
-      ? ["bigbud_coding", ...V2_CODING_TOOLS.map((name) => `bigbud_${name}`)].map((action) => ({
+      ? V2_CODING_PERMISSION_ACTIONS.map((action) => ({
           action,
           resource: "*",
           effect: "allow" as const,

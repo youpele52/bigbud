@@ -14,6 +14,7 @@ import { v2ReplyGuard } from "./Runtime.replies.ts";
 import { prepareV2ExecutionAction } from "./Execution.actions.ts";
 import { ApprovalExecutionIntent } from "@bigbud/contracts/orchestration/approvalIntent.ts";
 import { V2ActiveExecutions } from "./Execution.owners.ts";
+import { V2CodingPolicy } from "./Coding.bridge.policy.ts";
 
 const Invocation = Schema.Struct({
   action: Schema.Literals([
@@ -50,6 +51,7 @@ interface Owner {
   readonly pending: Map<string, Pending>;
   revoked: boolean;
   readonly active: V2ActiveExecutions;
+  readonly policy: V2CodingPolicy;
   cancelledTurn?: string | undefined;
 }
 
@@ -78,6 +80,7 @@ export class V2CodingBridge {
       pending: new Map(),
       revoked: false,
       active: new V2ActiveExecutions(),
+      policy: new V2CodingPolicy(session),
     };
     this.owners.set(session.native.id, owner);
     session.coding = {
@@ -123,7 +126,7 @@ export class V2CodingBridge {
     const owner = this.owners.get(request.sessionID);
     if (!owner) throw new Error("V2 coding session is not owned.");
     return owner.active.run(controller, async () => {
-      await this.guard(owner);
+      const validateOwner = await this.guard(owner);
       const row = owner.session.row!;
       const key = JSON.stringify([
         row.binding.storageIdentity,
@@ -218,6 +221,20 @@ export class V2CodingBridge {
             content: JSON.stringify(execution.intent, null, 2),
           })
         : undefined;
+      const canonicalMode =
+        owner.session.executionPolicy?.canonicalMode ?? owner.session.session.runtimeMode;
+      const automaticMode =
+        canonicalMode !== "disabled" && v2CanonicalActionIsAutomatic(canonicalMode, request.action);
+      const policyForced =
+        automaticMode &&
+        (await owner.policy.requiresApproval(
+          JSON.stringify([row.binding.storageIdentity, row.turnId, row.nativeAdmissionId]),
+          request.action,
+          signal,
+        ));
+      const automatic = automaticMode && !policyForced;
+      validateOwner();
+      assertActive();
       if (owner.pending.has(id) || owner.pending.size >= 16)
         throw new Error("V2 coding duplicate or pending-action bound.");
       let settle!: (approved: boolean) => void;
@@ -239,7 +256,7 @@ export class V2CodingBridge {
             : action.action === "write" || action.action === "edit"
               ? "file_change_approval"
               : "file_read_approval",
-          detail: `bigbud ${owner.session.session.runtimeMode} ${request.action}: ${targetPath}${owner.files.executionTargetId ? ` (${owner.files.executionTargetId})` : ""}`,
+          detail: `bigbud ${owner.session.session.runtimeMode} ${request.action}: ${targetPath}${owner.files.executionTargetId ? ` (${owner.files.executionTargetId})` : ""}${policyForced ? " (OpenCode policy requires approval)" : ""}`,
           args: {
             action: action.action,
             path: targetPath,
@@ -255,10 +272,6 @@ export class V2CodingBridge {
           ...(executionIntent ? { executionIntent } : {}),
         },
       };
-      const canonicalMode =
-        owner.session.executionPolicy?.canonicalMode ?? owner.session.session.runtimeMode;
-      const automatic =
-        canonicalMode !== "disabled" && v2CanonicalActionIsAutomatic(canonicalMode, request.action);
       if (automatic) settle(true);
       else {
         owner.pending.set(id, { event, settle, fingerprint });

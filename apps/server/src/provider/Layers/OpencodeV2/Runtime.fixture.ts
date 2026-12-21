@@ -84,6 +84,7 @@ export class V2RuntimeHttpFixture {
 
   constructor() {
     this.client.event.subscribe = fixtureEventSubscription(this.source);
+    this.client.config.get = async () => [];
   }
 
   async fetch(url: string, init?: RequestInit) {
