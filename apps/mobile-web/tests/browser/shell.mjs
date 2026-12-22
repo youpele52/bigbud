@@ -10,9 +10,12 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const server = await createServer({
   root,
   configFile: `${root}vite.config.ts`,
-  server: { host: "127.0.0.1", port: 15744, strictPort: true },
+  server: { host: "127.0.0.1", port: 15744, strictPort: true, hmr: false },
 });
 await server.listen();
+const { hostAccessDescriptors, hostAccessConfig } = await server.ssrLoadModule(
+  "/src/test-fixtures/MobileHostAccess.data.ts",
+);
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({
   viewport: { width: 390, height: 844 },
@@ -31,22 +34,66 @@ function sendExit(ws, request, value) {
   );
 }
 
+const pending = {
+  ...thread,
+  archivedAt: null,
+  id: "pending-thread",
+  title: "Awaiting decision",
+  activities: [
+    {
+      id: "approval-event",
+      kind: "approval.requested",
+      tone: "approval",
+      summary: "Review command",
+      createdAt: thread.createdAt,
+      turnId: null,
+      payload: { requestId: "private-request", requestKind: "command", detail: "check fixture" },
+    },
+  ],
+};
+let replaceApproval = false;
+const unexpectedRequests = [];
+await page.route("**/api/mobile/handshake", (route) =>
+  route.fulfill({ json: hostAccessDescriptors.A }),
+);
 await page.routeWebSocket("**/mobile-ws?*", (ws) => {
   ws.onMessage((message) => {
     const request = JSON.parse(String(message));
     if (request._tag !== "Request") return;
-    if (request.tag === "mobile.recovery.getBaseline") {
+    if (request.tag === "subscribeServerConfig") {
+      ws.send(
+        JSON.stringify({
+          _tag: "Chunk",
+          requestId: request.id,
+          values: [{ version: 1, type: "snapshot", config: hostAccessConfig }],
+        }),
+      );
+    } else if (request.tag === "mobile.recovery.getBaseline") {
       sendExit(ws, request, {
         version: 1,
         recoveryAttemptId: request.payload.recoveryAttemptId,
         serverEpoch: "shell-epoch",
         snapshotSequence: 0,
-        snapshot,
-        selectedThread: request.payload.selectedThreadId
-          ? request.payload.selectedThreadId === thread.id
-            ? { status: "present", thread }
-            : { status: "missing" }
-          : null,
+        snapshot: { ...snapshot, threads: [...snapshot.threads, { ...pending, messages: [] }] },
+        selectedThread:
+          request.payload.selectedThreadId === pending.id
+            ? {
+                status: "present",
+                thread: replaceApproval
+                  ? {
+                      ...pending,
+                      activities: pending.activities.map((a) => ({
+                        ...a,
+                        payload: { ...a.payload, requestId: "replacement" },
+                      })),
+                    }
+                  : pending,
+              }
+            : request.payload.selectedThreadId
+              ? request.payload.selectedThreadId === thread.id
+                ? { status: "present", thread }
+                : { status: "missing" }
+              : null,
       });
     } else if (request.tag === "mobile.recovery.subscribe") {
       ws.send(
@@ -65,13 +112,17 @@ await page.routeWebSocket("**/mobile-ws?*", (ws) => {
           ],
         }),
       );
-    }
+    } else if (/approval|respond/i.test(request.tag)) unexpectedRequests.push(request.tag);
   });
 });
 
 await page.addInitScript(
   (value) => localStorage.setItem("bigbud:mobile-web:session:v1", JSON.stringify(value)),
-  session,
+  {
+    ...session,
+    backendBaseUrl: "http://127.0.0.1:15744",
+    websocketUrl: "ws://127.0.0.1:15744/mobile-ws",
+  },
 );
 
 try {
@@ -103,6 +154,7 @@ try {
   assert.ok(textareaBox && textareaBox.y + textareaBox.height <= 520);
   await page.setViewportSize({ width: 390, height: 844 });
   assert.match((await openChats.getAttribute("aria-label")) ?? "", /Connection current/);
+  assert.equal(await openChats.locator("[data-mobile-needs-you]").count(), 0, "unverified session");
   await openChats.click();
   await page.getByRole("dialog").waitFor();
   assert.equal(
@@ -162,10 +214,76 @@ try {
     assert.equal(await page.getByText("Something went wrong!", { exact: true }).count(), 0);
     assert.deepEqual(errors, [], `${entryPoint} New chat must open without errors`);
   }
+  const origin = "https://host-a.invalid";
+  // Vite still injects its dev client. Keep its socket local to this synthetic HTTPS origin.
+  await page.routeWebSocket("wss://host-a.invalid/?*", (socket) =>
+    socket.send(JSON.stringify({ type: "connected" })),
+  );
+  await page.route(`${origin}/**`, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/mobile/handshake") return route.fallback();
+    const response = await fetch(`http://127.0.0.1:15744${url.pathname}${url.search}`);
+    await route.fulfill({
+      status: response.status,
+      contentType: response.headers.get("content-type") ?? "text/plain",
+      body: Buffer.from(await response.arrayBuffer()),
+    });
+  });
+  const { authority, installationFingerprint } = hostAccessDescriptors.A;
+  await page.addInitScript(
+    ({ origin, authority, installationFingerprint, session }) => {
+      if (location.origin !== origin) return;
+      localStorage.setItem(
+        "bigbud:mobile-web:hosts:v2",
+        JSON.stringify({
+          version: 2,
+          selectedAuthorityId: authority.authorityId,
+          legacySelected: false,
+          entries: [
+            {
+              backendOrigin: origin,
+              pin: { authority, installationFingerprint },
+              session: {
+                backendBaseUrl: origin,
+                sessionId: session.sessionId,
+                sessionToken: session.sessionToken,
+                scope: session.scope,
+                expiresAt: session.expiresAt,
+              },
+            },
+          ],
+        }),
+      );
+    },
+    { origin, authority, installationFingerprint, session },
+  );
+  for (const stale of [false, true]) {
+    replaceApproval = stale;
+    await page.goto(`${origin}/mobile/thread/thread-recovery`);
+    await page.locator("textarea").waitFor({ timeout: 15000 });
+    await page.getByRole("button", { name: /Open Chats.*Needs you/ }).waitFor({ timeout: 4000 });
+    await openChats.locator("[data-mobile-needs-you]").waitFor({ timeout: 4000 });
+    assert.equal(await page.getByRole("dialog").count(), 0);
+    await openChats.click();
+    await page
+      .getByRole("button", { name: /Awaiting decision.*Review approval/ })
+      .click({ timeout: 8000 });
+    await page.waitForURL("**/mobile/thread/pending-thread");
+    const approve = page.getByRole("button", { name: "Approve", exact: true });
+    if (stale) {
+      await page.getByText(/This request is no longer available/).waitFor({ timeout: 8000 });
+      assert.equal(await approve.count(), 0);
+    } else await approve.waitFor({ timeout: 8000 });
+    assert.equal(page.url().includes("private-request"), false);
+    assert.deepEqual(unexpectedRequests, []);
+  }
   assert.deepEqual(errors, []);
   console.log(
     JSON.stringify({ mountedConversationPreserved: true, overlayBackDismissed: true, errors }),
   );
+} catch (error) {
+  console.error(errors, await page.locator("body").innerText());
+  throw error;
 } finally {
   await browser.close();
   await server.close();

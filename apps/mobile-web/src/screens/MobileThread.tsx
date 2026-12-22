@@ -18,7 +18,8 @@ import {
   resolveMobileComposerModelSelection,
   resolveMobileLockedProvider,
 } from "../logic/mobileModelSelection.logic";
-import { derivePendingApprovals, derivePendingUserInputs } from "../lib/mobileModels";
+import { Link, useRouterState } from "@tanstack/react-router";
+import { pendingDecision, resolveAttention } from "../logic/mobileAttention.logic";
 import { deriveUserTurnAnchorsFromThreadMessages } from "../logic/mobileReaderPosition.logic";
 import { createMobileThreadCommands } from "./MobileThread.commands";
 import { markThreadVisited } from "../lib/mobileThreadVisit";
@@ -103,20 +104,24 @@ export function MobileThread({ threadId }: { threadId: ThreadId }) {
     session,
   );
 
-  const approvals = useMemo(
-    () => (thread ? derivePendingApprovals(thread.activities) : []),
-    [thread],
-  );
-  const pendingUserInputs = useMemo(
-    () => (thread ? derivePendingUserInputs(thread.activities) : []),
-    [thread],
+  const decision = useMemo(() => pendingDecision(thread), [thread]);
+  const token = useRouterState({
+    select: (state) => (state.location.state as { mobileAttention?: unknown }).mobileAttention,
+  });
+  const attention = resolveAttention(
+    token,
+    session,
+    threadId,
+    threadQuery.data ?? null,
+    recoveryState,
+    composerProject,
+    decision,
   );
   const workLogEntries = useMemo(
     () => (thread ? deriveWorkLogEntries(thread.activities, thread.latestTurn?.turnId) : []),
     [thread],
   );
-  const activePendingApproval = approvals[0] ?? null;
-  const activePendingUserInput = !activePendingApproval ? (pendingUserInputs[0] ?? null) : null;
+  const { approval: activePendingApproval, question: activePendingUserInput } = decision;
   const isRunning =
     thread?.session?.status === "running" &&
     (thread.session.activeTurnId === null ||
@@ -196,6 +201,25 @@ export function MobileThread({ threadId }: { threadId: ThreadId }) {
         }}
       />
     );
+  if (attention === "unavailable" || attention === "checking") {
+    return (
+      <div className="grid gap-3 px-4 py-8 text-sm">
+        <p role="status">
+          {attention === "checking"
+            ? "Checking this request with your paired host…"
+            : "This request is no longer available. Open Chats to review current requests."}
+        </p>
+        <Link
+          className="inline-flex min-h-11 items-center underline"
+          to="/mobile/chats"
+          replace
+          state={{}}
+        >
+          Back to chats
+        </Link>
+      </div>
+    );
+  }
   const projectId = thread?.projectId ?? draftThread!.projectId;
   const project = snapshot?.projects.find((candidate) => candidate.id === projectId);
   const projectTitle = project?.title ?? "Unknown project";

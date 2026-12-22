@@ -155,6 +155,7 @@ function AppFrameContent({
         </div>
       ) : (
         <MobileAppFrame
+          snapshot={snapshotQuery.data}
           backTo={header.backTo}
           breadcrumb={header.breadcrumb}
           conversationProviderIcon={
