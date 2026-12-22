@@ -59,7 +59,7 @@ describe("delegated model choice after an ambiguous hold failure (review fix #2)
             identity: "hold-failure",
             childThreadId: childId,
             createdAt: now,
-            callerThread: {
+            childModes: {
               runtimeMode: "full-access",
               interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
             },

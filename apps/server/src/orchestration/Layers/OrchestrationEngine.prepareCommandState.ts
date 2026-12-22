@@ -12,6 +12,17 @@ import { commandToAggregateRef } from "./OrchestrationEngine.commandProcessing.t
 
 type ThreadLevel = "operational" | "history";
 
+/** Commands whose decision can start a turn or apply "Send now" release settings. */
+const CLAMPED_TURN_COMMANDS: ReadonlySet<OrchestrationCommand["type"]> = new Set([
+  "thread.turn.start",
+  "thread.message.submit",
+  "thread.queued-prompt.flush",
+  "thread.queued-prompt.recovered",
+  "thread.delegation.model-choice.hold",
+  "thread.delegation.model-choice.expire",
+  "thread.delegation.model-choice.pick",
+]);
+
 /** The engine's hydrator (`OrchestrationEngine.hydration.ts`); test doubles may omit projects. */
 type ThreadStateHydrator<HydrationError> = {
   readonly load: (
@@ -129,7 +140,20 @@ export function makePrepareCommandState<HydrationError, RecoveryError = never>(i
       command.type === "thread.delegation.model-choice.expire" ||
       command.type === "thread.delegation.model-choice.pick";
     return Effect.gen(function* () {
-      yield* hydrator.load(targetThreadId, historyRequired ? "history" : "operational");
+      const target = yield* hydrator.load(
+        targetThreadId,
+        historyRequired ? "history" : "operational",
+      );
+      // Following the parent again reads the parent's liveness, and a turn on a following
+      // child is clamped to its live parent's access (threadAccess.turn), so both need it.
+      const parentThreadId =
+        command.type === "thread.access.follow-parent" ||
+        (CLAMPED_TURN_COMMANDS.has(command.type) && target?.accessFollowsParent !== false)
+          ? target?.parentThread?.threadId
+          : undefined;
+      if (parentThreadId !== undefined && parentThreadId !== targetThreadId) {
+        yield* hydrator.load(parentThreadId, "operational");
+      }
       const source =
         command.type === "thread.queued-prompt.recovered" &&
         command.action === "send" &&

@@ -332,5 +332,5 @@ export const decideThreadQueueCommand = Effect.fn("decideThreadQueueCommand")(fu
       prompts: prefix,
     }),
   });
-  return [...queuedReleaseSettingsEvents(command, thread), flushedEvent, ...startEvents];
+  return [...queuedReleaseSettingsEvents(command, thread, readModel), flushedEvent, ...startEvents];
 });

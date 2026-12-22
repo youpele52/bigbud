@@ -11,6 +11,7 @@ import {
   type OrchestrationReadModel,
   OrchestrationThread,
 } from "@bigbud/contracts";
+import { accessFollowsParentFor } from "@bigbud/shared/threadAccess";
 import { Effect } from "effect";
 
 import type { OrchestrationProjectorDecodeError } from "./Errors.ts";
@@ -363,6 +364,7 @@ export function projectThreadRuntimeModeSet(
           runtimeMode: payload.runtimeMode,
         }),
         runtimeMode: payload.runtimeMode,
+        ...accessFollowsParentFor(payload.accessSource),
         updatedAt: payload.updatedAt,
       }),
     })),

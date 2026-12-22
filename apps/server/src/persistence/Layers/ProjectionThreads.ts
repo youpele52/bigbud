@@ -52,6 +52,7 @@ const makeProjectionThreadRepository = Effect.gen(function* () {
            interaction_mode,
            provider_mode_selection_json,
            pending_mode_selection_json,
+           access_follows_parent,
            branch,
            worktree_path,
            worktree_canonical_path,
@@ -92,6 +93,7 @@ const makeProjectionThreadRepository = Effect.gen(function* () {
            ${row.interactionMode},
            ${row.providerModeSelection == null ? null : JSON.stringify(row.providerModeSelection)},
            ${row.pendingSelection == null ? null : JSON.stringify(row.pendingSelection)},
+           ${row.accessFollowsParent === false ? 0 : 1},
            ${row.branch},
            ${row.worktreePath},
            ${row.worktreeIdentity?.canonicalPath ?? null},
@@ -132,6 +134,10 @@ const makeProjectionThreadRepository = Effect.gen(function* () {
           interaction_mode = excluded.interaction_mode,
           provider_mode_selection_json = excluded.provider_mode_selection_json,
           pending_mode_selection_json = excluded.pending_mode_selection_json,
+          access_follows_parent = COALESCE(
+            ${row.accessFollowsParent === undefined ? null : row.accessFollowsParent ? 1 : 0},
+            projection_threads.access_follows_parent
+          ),
            branch = excluded.branch,
            worktree_path = excluded.worktree_path,
            worktree_canonical_path = excluded.worktree_canonical_path,
@@ -179,6 +185,7 @@ const makeProjectionThreadRepository = Effect.gen(function* () {
           interaction_mode AS "interactionMode",
           provider_mode_selection_json AS "providerModeSelection",
           pending_mode_selection_json AS "pendingSelection",
+          access_follows_parent AS "accessFollowsParent",
           branch,
           worktree_path AS "worktreePath",
           CASE
@@ -227,6 +234,7 @@ const makeProjectionThreadRepository = Effect.gen(function* () {
           interaction_mode AS "interactionMode",
           provider_mode_selection_json AS "providerModeSelection",
           pending_mode_selection_json AS "pendingSelection",
+          access_follows_parent AS "accessFollowsParent",
           branch,
           worktree_path AS "worktreePath",
           CASE

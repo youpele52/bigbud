@@ -28,6 +28,7 @@ export const ProjectionThreadDbRow = ProjectionThread.mapFields(
     queueHold: Schema.Number,
     providerModeSelection: Schema.NullOr(Schema.fromJsonString(ProviderModeSelection)),
     pendingSelection: Schema.NullOr(Schema.fromJsonString(ProviderModeSelection)),
+    accessFollowsParent: Schema.Number,
     pendingTurnStart: Schema.NullOr(Schema.fromJsonString(OrchestrationPendingTurnStart)),
   }),
 );
@@ -63,6 +64,7 @@ export function normalizeProjectionThreadRow(
     interactionMode: row.interactionMode,
     providerModeSelection: row.providerModeSelection ?? null,
     pendingSelection: row.pendingSelection ?? null,
+    accessFollowsParent: row.accessFollowsParent !== 0,
     branch: row.branch,
     worktreePath: row.worktreePath,
     ...(row.parentThread !== null ? { parentThread: row.parentThread } : {}),

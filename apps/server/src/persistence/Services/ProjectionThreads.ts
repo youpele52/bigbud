@@ -51,6 +51,8 @@ export const ProjectionThread = Schema.Struct({
   /** Provider-native mode choice; null derives it from the legacy mode columns. */
   providerModeSelection: Schema.optional(Schema.NullOr(ProviderModeSelection)),
   pendingSelection: Schema.optional(Schema.NullOr(ProviderModeSelection)),
+  /** Whether a child's access follows its parent; absent on writes keeps the stored value. */
+  accessFollowsParent: Schema.optional(Schema.Boolean),
   branch: Schema.NullOr(Schema.String),
   worktreePath: Schema.NullOr(Schema.String),
   parentThread: Schema.optional(ParentThreadReference),

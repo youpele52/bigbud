@@ -60,6 +60,40 @@ layer("SQL projection of provider modes", (it) => {
     }),
   );
 
+  it.effect("sets the follow flag from accessSource and keeps it for older events", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const repository = yield* ProjectionThreadRepository;
+      const child = ThreadId.make("follow-thread");
+      yield* insertProjectionThreadParent({ sql, threadId: child });
+      const follows = repository
+        .getById({ threadId: child })
+        .pipe(Effect.map((row) => Option.getOrThrow(row).accessFollowsParent));
+      const project = (type: string, payload: Record<string, unknown>) =>
+        projectThreadProviderModesEvent({
+          event: { type, payload: { threadId: child, updatedAt: at, ...payload } } as never,
+          repository,
+        });
+      assert.isTrue(yield* follows);
+      yield* project("thread.runtime-mode-set", {
+        runtimeMode: "approval-required",
+        accessSource: "user",
+      });
+      assert.isFalse(yield* follows);
+      // Older events carry no source and leave the flag, also through unrelated upserts.
+      yield* project("thread.runtime-mode-set", { runtimeMode: "full-access" });
+      yield* project("thread.interaction-mode-set", { interactionMode: "plan" });
+      assert.isFalse(yield* follows);
+      yield* project("thread.provider-modes-set", {
+        selection,
+        runtimeMode: "full-access",
+        interactionMode: "plan",
+        accessSource: "parent",
+      });
+      assert.isTrue(yield* follows);
+    }),
+  );
+
   it.effect("ignores unrelated events", () =>
     Effect.gen(function* () {
       const repository = yield* ProjectionThreadRepository;

@@ -49,6 +49,7 @@ export function makeThreadOperationalStateSql(sql: SqlClient.SqlClient) {
         runtime_mode AS "runtimeMode", interaction_mode AS "interactionMode", branch,
         provider_mode_selection_json AS "providerModeSelection",
         pending_mode_selection_json AS "pendingSelection",
+        access_follows_parent AS "accessFollowsParent",
         worktree_path AS "worktreePath",
         CASE WHEN parent_thread_id IS NULL OR parent_thread_title IS NULL THEN NULL ELSE json_object(
           'threadId', parent_thread_id, 'title', parent_thread_title,

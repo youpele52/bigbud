@@ -34,7 +34,7 @@ import { MUSE_SUPPORTED_RUNTIME_MODES } from "./Layers/Muse/Provider.permissions
 export const BIGBUD_ACCESS_GROUP_ID = "access";
 export const BIGBUD_MODE_GROUP_ID = "mode";
 
-const ACCESS_LABELS: Readonly<Record<RuntimeMode, string>> = {
+export const ACCESS_LABELS: Readonly<Record<RuntimeMode, string>> = {
   "approval-required": "Supervised",
   "auto-accept-edits": "Auto-accept edits",
   "full-access": "Full access",

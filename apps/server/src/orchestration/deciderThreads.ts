@@ -23,6 +23,7 @@ import { decideDelegationModelChoiceCommand } from "./deciderThreads.delegationM
 import { decideThreadRecoveryCommand } from "./deciderThreads.recovery.ts";
 import { decideThreadBranchCopyAppend } from "./deciderThreads.branchCopy.ts";
 import { decideThreadProviderModesCommand } from "./deciderThreads.providerModes.ts";
+import { decideThreadAccessFollowParent, withAccessSource } from "./deciderThreads.access.ts";
 import {
   decideThreadOrganizationCommand,
   THREAD_ORGANIZATION_COMMAND_TYPES,
@@ -101,7 +102,7 @@ export const decideThreadCommand = Effect.fn("decideThreadCommand")(function* ({
     });
     return command.type === "thread.archive" || command.type === "thread.unarchive"
       ? withLifecycleOrganizationEvents({ command, readModel, events })
-      : events;
+      : withAccessSource(command, readModel, events);
   }
   if (THREAD_ORGANIZATION_COMMAND_TYPES.has(command.type)) {
     return yield* decideThreadOrganizationCommand({
@@ -113,7 +114,14 @@ export const decideThreadCommand = Effect.fn("decideThreadCommand")(function* ({
     command.type === "thread.provider-modes.set" ||
     command.type === "thread.provider-modes.confirm"
   ) {
-    return yield* decideThreadProviderModesCommand({ command, readModel });
+    return withAccessSource(
+      command,
+      readModel,
+      yield* decideThreadProviderModesCommand({ command, readModel }),
+    );
+  }
+  if (command.type === "thread.access.follow-parent") {
+    return yield* decideThreadAccessFollowParent({ command, readModel });
   }
   if (command.type === "thread.turn.settle") {
     return yield* decideThreadTurnSettle({ command, readModel });

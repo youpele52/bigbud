@@ -18,6 +18,7 @@ import type {
 } from "@bigbud/contracts";
 import { ThreadProviderModesSetPayload } from "@bigbud/contracts/orchestration/orchestration.events.providerModes.ts";
 import { legacyModeSelectionResetFor } from "@bigbud/shared/providerModes";
+import { accessFollowsParentFor } from "@bigbud/shared/threadAccess";
 import { Effect } from "effect";
 
 import type { OrchestrationProjectorDecodeError } from "./Errors.ts";
@@ -50,6 +51,7 @@ export function projectThreadProviderModesSet(
         pendingSelection: payload.pendingSelection ?? null,
         runtimeMode: payload.runtimeMode,
         interactionMode: payload.interactionMode,
+        ...accessFollowsParentFor(payload.accessSource),
         updatedAt: payload.updatedAt,
       }),
     })),

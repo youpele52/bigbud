@@ -14,6 +14,7 @@ import {
 } from "./QueuedPromptPolicy.logic.ts";
 import { queueDecisionError } from "./QueuedPromptDecision.logic.ts";
 import { decideThreadSessionCommand } from "./deciderThreads.turn.session.ts";
+import { followedReleaseModes } from "./threadAccess.turn.ts";
 
 /** A manual release can interrupt only the exact turn the user observed. */
 export const decideQueuedReleaseInterrupt = Effect.fn("decideQueuedReleaseInterrupt")(
@@ -65,13 +66,19 @@ export const decideQueuedReleaseInterrupt = Effect.fn("decideQueuedReleaseInterr
   },
 );
 
-/** These settings events commit with the flush/start, never before the authoritative idle check. */
+/**
+ * These settings events commit with the flush/start, never before the authoritative idle check.
+ * They never stamp `accessSource`, so they never change a following child's access either.
+ */
 export function queuedReleaseSettingsEvents(
   command: Extract<OrchestrationCommand, { type: "thread.queued-prompt.flush" }>,
   thread: OrchestrationThread,
+  readModel: OrchestrationReadModel,
 ): Array<Omit<OrchestrationEvent, "sequence">> {
-  const settings = command.userRelease ? command.releaseSettings : undefined;
-  if (!settings) return [];
+  const released = command.userRelease ? command.releaseSettings : undefined;
+  if (!released) return [];
+  // "Send now" is not an Access change: a following child keeps its access (threadAccess.turn).
+  const settings = followedReleaseModes(readModel, thread, released);
   const base = () =>
     withEventBase({
       aggregateKind: "thread",

@@ -77,6 +77,8 @@ export const ProjectionThreadDbRowSchema = ProjectionThread.mapFields(
     providerModeSelection: Schema.optional(
       Schema.NullOr(Schema.fromJsonString(ProviderModeSelection)),
     ),
+    // Migration 215; optional so a query that does not select it still decodes.
+    accessFollowsParent: Schema.optional(Schema.Number),
   }),
 );
 

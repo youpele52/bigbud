@@ -45,6 +45,7 @@ export type ThreadTurnCommand = Exclude<
       | "thread.interaction-mode.set"
       | "thread.provider-modes.set"
       | "thread.provider-modes.confirm"
+      | "thread.access.follow-parent"
       | "thread.turn.settle"
       | "thread.task.upsert"
       | "thread.task.remove"

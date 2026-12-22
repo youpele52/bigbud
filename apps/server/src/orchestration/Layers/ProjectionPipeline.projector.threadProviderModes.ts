@@ -12,6 +12,7 @@ import * as Option from "effect/Option";
 
 import type { ProjectionThreadRepositoryShape } from "../../persistence/Services/ProjectionThreads.ts";
 import { legacyModeSelectionResetFor } from "@bigbud/shared/providerModes";
+import { accessFollowsParentFor } from "@bigbud/shared/threadAccess";
 
 /** Projects mode events; returns true when the event was handled. */
 export const projectThreadProviderModesEvent = Effect.fn("projectThreadProviderModesEvent")(
@@ -38,6 +39,7 @@ export const projectThreadProviderModesEvent = Effect.fn("projectThreadProviderM
           pendingSelection: event.payload.pendingSelection ?? null,
           runtimeMode: event.payload.runtimeMode,
           interactionMode: event.payload.interactionMode,
+          ...accessFollowsParentFor(event.payload.accessSource),
           updatedAt: event.payload.updatedAt,
         });
         return true;
@@ -46,6 +48,7 @@ export const projectThreadProviderModesEvent = Effect.fn("projectThreadProviderM
           ...current,
           ...legacyModeSelectionResetFor(current, { runtimeMode: event.payload.runtimeMode }),
           runtimeMode: event.payload.runtimeMode,
+          ...accessFollowsParentFor(event.payload.accessSource),
           updatedAt: event.payload.updatedAt,
         });
         return true;

@@ -40,6 +40,7 @@ import {
   startDelegatedFirstTurn,
 } from "./ThreadOrchestrationTools.createThread.modelChoice.ts";
 import { resolveDelegatedChildTarget } from "./ThreadOrchestrationTools.modelChoice.context.ts";
+import { delegatedChildModes } from "./ThreadOrchestrationTools.createThread.modes.ts";
 import {
   buildInitialDelegationPrompt,
   delegationError,
@@ -259,6 +260,8 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
         ? decisionThreadModel(storedDecision.modelDecision)
         : storedDecision.inheritedModelSelection;
 
+    // The parent's access with the provider's default Chat/Plan mode, also for the first turn.
+    const childModes = yield* delegatedChildModes(callerThread, selectedModel.provider);
     yield* updateState("project_resolved");
     if (assignment) yield* assignment.pickup;
     const createResult = yield* input.orchestrationEngine
@@ -271,12 +274,7 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
         purpose: "standard",
         ...callerExecutionTargets,
         modelSelection: selectedModel,
-        ...(selectedModel.provider === callerModelSelection.provider &&
-        callerThread.providerModeSelection
-          ? { providerModeSelection: callerThread.providerModeSelection }
-          : {}),
-        runtimeMode: callerThread.runtimeMode,
-        interactionMode: callerThread.interactionMode,
+        ...childModes,
         branch: null,
         worktreePath: null,
         parentThread,
@@ -312,8 +310,7 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
               threadId: delegation.childThreadId,
               message: { ...prompt, role: "user", attachments: [] },
               modelSelection: selectedModel,
-              runtimeMode: callerThread.runtimeMode,
-              interactionMode: callerThread.interactionMode,
+              ...childModes,
               createdAt,
             })
             .pipe(Effect.mapError(delegationError))
@@ -323,7 +320,7 @@ export const createThreadViaOrchestration = Effect.fn("createThreadViaOrchestrat
             identity,
             childThreadId: delegation.childThreadId,
             createdAt,
-            callerThread,
+            childModes,
             prompt,
           });
     if (input.watchForCompletion) {

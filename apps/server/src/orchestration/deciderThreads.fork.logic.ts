@@ -29,6 +29,7 @@ import {
   findOwnTurnStartFailure,
   TURN_START_FAILED_ACTIVITY_KIND,
 } from "@bigbud/shared/threadFork";
+import { isLiveThread } from "@bigbud/shared/threadAccess";
 import { PROMPT_SUGGESTION_ACTIVITY_KIND } from "@bigbud/contracts/orchestration/orchestration.promptSuggestion";
 
 /** Recovery bookkeeping belongs to the source's failed session, never to the fork. */
@@ -56,7 +57,7 @@ function payloadField(activity: OrchestrationThreadActivity, key: string): unkno
 
 /** A fork counts while its thread exists and is not deleted or being deleted. */
 export function isForkThreadPresent(thread: OrchestrationThread | undefined): boolean {
-  return thread !== undefined && thread.deletedAt === null && (thread.deletingAt ?? null) === null;
+  return isLiveThread(thread);
 }
 
 /** Fork thread ids named by the source's lineage activities (hydrated before deciding). */

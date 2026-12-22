@@ -24,6 +24,7 @@ import {
   verifiedOrchestraAssignmentSegments,
 } from "./ThreadMessageOrigin.logic.ts";
 import { requireThreadAttachmentsSupported } from "./ThreadAttachmentAdmission.ts";
+import { followedTurnModes } from "./threadAccess.turn.ts";
 
 export function requireThreadReadyForMutation(input: {
   readonly thread: OrchestrationThread;
@@ -117,6 +118,12 @@ export const decideThreadTurnStartCommand = Effect.fn("decideThreadTurnStartComm
     targetThread,
   });
   const sourceProposedPlan = references.sourceProposedPlan;
+  // A child that follows its parent never changes access through a turn's modes.
+  const access = followedTurnModes(readModel, targetThread, {
+    runtimeMode: command.runtimeMode,
+    interactionMode: command.interactionMode,
+    providerModeSelection: command.providerModeSelection,
+  });
   const claimedOrchestraAssignment = command.message.originSegments?.some(
     (segment) => segment.kind === "orchestraAssignment",
   );
@@ -165,10 +172,10 @@ export const decideThreadTurnStartCommand = Effect.fn("decideThreadTurnStartComm
       ...(references.replyTo !== undefined ? { replyTo: references.replyTo } : {}),
       ...(command.modelSelection !== undefined ? { modelSelection: command.modelSelection } : {}),
       ...(command.titleSeed !== undefined ? { titleSeed: command.titleSeed } : {}),
-      ...(command.providerModeSelection
-        ? { providerModeSelection: command.providerModeSelection }
+      ...(access.providerModeSelection
+        ? { providerModeSelection: access.providerModeSelection }
         : {}),
-      runtimeMode: command.runtimeMode,
+      runtimeMode: access.runtimeMode,
       interactionMode: command.interactionMode,
       ...(command.bootstrapSourceThreadId !== undefined
         ? { bootstrapSourceThreadId: command.bootstrapSourceThreadId }

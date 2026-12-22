@@ -283,6 +283,7 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
           runtimeMode: "full-access",
           providerModeSelection: null,
           pendingSelection: null,
+          accessFollowsParent: true,
           branch: null,
           worktreePath: null,
           latestTurn: {

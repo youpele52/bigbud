@@ -4,13 +4,7 @@
  *
  * @module ThreadOrchestrationTools.createThread.modelChoice
  */
-import {
-  CommandId,
-  EventId,
-  ModelSelection,
-  type OrchestrationThread,
-  type ThreadId,
-} from "@bigbud/contracts";
+import { CommandId, EventId, ModelSelection, type ThreadId } from "@bigbud/contracts";
 import { DELEGATED_MODEL_CHOICE_HOLD_MS } from "@bigbud/contracts/orchestration/orchestration.delegationModelChoice";
 import type { DelegatedModelChoiceRecord } from "@bigbud/shared/delegatedModelChoice";
 import { Effect, Option, Schema } from "effect";
@@ -33,6 +27,7 @@ import {
 import type { ModelChoiceContext } from "./ThreadOrchestrationTools.modelChoice.usable.ts";
 import { loadModelChoiceContext } from "./ThreadOrchestrationTools.modelChoice.context.ts";
 import { delegationError, stableThreadToolId } from "./ThreadOrchestrationTools.origins.ts";
+import type { DelegatedChildModes } from "./ThreadOrchestrationTools.createThread.modes.ts";
 
 const decodeStoredDecision = Schema.decodeUnknownOption(
   Schema.fromJsonString(
@@ -148,12 +143,18 @@ export const startDelegatedFirstTurn = Effect.fn("startDelegatedFirstTurn")(func
   readonly identity: string;
   readonly childThreadId: ThreadId;
   readonly createdAt: string;
-  readonly callerThread: Pick<OrchestrationThread, "runtimeMode" | "interactionMode">;
+  /** The child's starting modes (`delegatedChildModes`), identical to its `thread.create`. */
+  readonly childModes: DelegatedChildModes;
   readonly prompt: Extract<
     Parameters<OrchestrationEngineShape["dispatch"]>[0],
     { type: "thread.delegation.model-choice.hold" }
   >["prompt"];
 }) {
+  // A held choice may still change provider, so it carries only the legacy values.
+  const legacyModes = {
+    runtimeMode: input.childModes.runtimeMode,
+    interactionMode: input.childModes.interactionMode,
+  };
   const turnStart = (resolved: Extract<ModelDecisionType, { kind: "immediate" }>["resolved"]) =>
     Effect.gen(function* () {
       yield* input.orchestrationEngine.dispatch({
@@ -171,8 +172,7 @@ export const startDelegatedFirstTurn = Effect.fn("startDelegatedFirstTurn")(func
         threadId: input.childThreadId,
         message: { ...input.prompt, role: "user", attachments: [] },
         modelSelection: resolved.used,
-        runtimeMode: input.callerThread.runtimeMode,
-        interactionMode: input.callerThread.interactionMode,
+        ...input.childModes,
         createdAt: input.createdAt,
       });
     });
@@ -188,8 +188,7 @@ export const startDelegatedFirstTurn = Effect.fn("startDelegatedFirstTurn")(func
       ),
       threadId: input.childThreadId,
       prompt: input.prompt,
-      runtimeMode: input.callerThread.runtimeMode,
-      interactionMode: input.callerThread.interactionMode,
+      ...legacyModes,
       requestedActivity: {
         id: EventId.make(
           stableThreadToolId("activity", `${input.identity}:model-choice-requested`),
@@ -219,8 +218,7 @@ export const startDelegatedFirstTurn = Effect.fn("startDelegatedFirstTurn")(func
               resolvedBy: "server",
               fallbackStart: {
                 prompt: input.prompt,
-                runtimeMode: input.callerThread.runtimeMode,
-                interactionMode: input.callerThread.interactionMode,
+                ...legacyModes,
                 requested: decision.requested,
               },
               createdAt: input.createdAt,
