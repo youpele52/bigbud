@@ -20,6 +20,7 @@ describe("operation-aware internal-generation model selection", () => {
       "claudeAgent",
       "cursor",
       "opencodeV2",
+      "ohMyPi",
     ]);
     for (const operation of INTERNAL_TEXT_GENERATION_OPERATIONS) {
       expect(supportsInternalTextGeneration("opencodeV2", operation)).toBe(true);
