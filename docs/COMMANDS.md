@@ -511,6 +511,25 @@ screen ingest rate (target ≥ 50 MiB/s) and snapshot serialisation, and the R5/
 PTYs with two snapshots in flight (target ≤ 256 MiB; macOS runs use `MallocMaxMagazines=1` like
 the shipped host). Close other apps first; the report records the load average.
 
+Read `criteria.qualified` separately from the exit code: a successful diagnostic run only means
+its requested measurements passed. Qualification requires at least three complete passing runs,
+RSS included, and idle load before and after compilation. A failed subprocess, missing metric,
+or mixed or dense snapshot p95 above 15 ms fails the measurements even if the median ingest
+rate looks healthy. The current 50 MiB/s check remains in force pending idle calibration;
+a busy-machine run is not evidence for lowering it.
+
+**Idle calibration (not qualification).** Once the release targets are built and the machine has
+settled, run `bun run --cwd apps/server benchmark:terminal-host -- --calibrate --runs 3`
+(or `just server-benchmark-terminal-host --calibrate --runs 3`). The same workload runs with
+CPU, snapshot, subprocess and RSS checks intact, recording `criteria.referenceMiBps` only for
+complete, idle measurements. The one-minute load must remain below one quarter of the logical
+CPU count before and after the build and at each ingest sample boundary. Screen samples run
+before the 24-PTY stress tests so those tests do not inflate subsequent ingest loads. Exit 2
+indicates an initial idle check or build failure; exit 1 indicates an unsuccessful measurement.
+Exit 0 in calibration mode means a reference was collected, **not** that the host passed the
+50 MiB/s gate. Calibration always reports `qualified: false`, never writes a target and never
+changes the desktop default. Record a reviewed target separately and verify it independently.
+
 **End-to-end tests** (real binary, opt-in):
 
 ```sh

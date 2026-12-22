@@ -34,58 +34,73 @@ const world = async () => {
 };
 
 const GEOMETRY = { cols: 80, rows: 24 };
-const quitting = (keepRunningAfterQuit: boolean) => ({
-  resolveQuitIntent: quitIntent("quit"),
+const quitting = (keepRunningAfterQuit: boolean, reason: "quit" | "update" = "quit") => ({
+  resolveQuitIntent: quitIntent(reason),
   keepRunningAfterQuit: () => keepRunningAfterQuit,
 });
 
 describe.skipIf(!hostE2eEnabled)("Q1 quit flows with the real binary", () => {
-  it("quit with the default setting leaves no shell and no host", async () => {
-    process.env.BIGBUD_DEBUG_TERMINAL_HOST_SELF_EXIT_MS = "1500";
-    const w = await world();
-    const backend = await w.backend(quitting(false));
-    const pane = { threadId: "t", terminalId: "default", cwd: w.cwd, ...GEOMETRY };
-    const opened = await runEffect(backend.manager.open(pane));
-    const hosts = await w.hostPids();
-    expect(hosts.length).toBeGreaterThan(0);
-    await backend.close();
-    await until(() => !hostProcesses.isAlive(opened.pid!), "the shell to exit", 3_500);
-    await until(
-      () => hosts.every((pid) => !hostProcesses.isAlive(pid)),
-      "the orphaned, empty host to exit",
-      10_000,
-    );
+  it.each(["quit", "update"] as const)(
+    "%s with the default setting leaves no shell and no host",
+    async (reason) => {
+      process.env.BIGBUD_DEBUG_TERMINAL_HOST_SELF_EXIT_MS = "1500";
+      const w = await world();
+      const backend = await w.backend(quitting(false, reason));
+      const pane = { threadId: "t", terminalId: "default", cwd: w.cwd, ...GEOMETRY };
+      const opened = await runEffect(backend.manager.open(pane));
+      const hosts = await w.hostPids();
+      expect(hosts.length).toBeGreaterThan(0);
+      await backend.close();
+      await until(() => !hostProcesses.isAlive(opened.pid!), "the shell to exit", 3_500);
+      await until(
+        () => hosts.every((pid) => !hostProcesses.isAlive(pid)),
+        "the orphaned, empty host to exit",
+        10_000,
+      );
 
-    // Relaunch: nothing to restore, so an attach-only reopen finds no terminal.
-    const relaunched = await w.backend();
-    const reopened = await runEffect(
-      Effect.flip(relaunched.manager.open({ ...pane, attachOnly: true })),
-    );
-    expect(reopened._tag).toBe("TerminalNotRunningError");
-    await relaunched.close();
-  }, 60_000);
+      // Relaunch: nothing to restore, so an attach-only reopen finds no terminal.
+      const relaunched = await w.backend();
+      const reopened = await runEffect(
+        Effect.flip(relaunched.manager.open({ ...pane, attachOnly: true })),
+      );
+      expect(reopened._tag).toBe("TerminalNotRunningError");
+      await relaunched.close();
+    },
+    60_000,
+  );
 
-  it("keep mode survives the quit and reattaches with the same PID and screen", async () => {
-    const w = await world();
-    const first = await w.backend(quitting(true));
-    const pane = { threadId: "t", terminalId: "default", cwd: w.cwd, ...GEOMETRY };
-    const opened = await runEffect(first.manager.open(pane));
-    await runEffect(first.manager.write({ ...pane, data: "echo kept-$((20+3))\r" }));
-    await until(() => (first.output.get("t/default") ?? "").includes("kept-23"), "output");
-    await sleep(600);
-    await first.close();
-    await sleep(2_000);
-    expect(hostProcesses.isAlive(opened.pid!)).toBe(true);
+  it.each(["quit", "update"] as const)(
+    "keep mode survives %s with the same PID, screen and live shell state",
+    async (reason) => {
+      const w = await world();
+      const first = await w.backend(quitting(true, reason));
+      const pane = { threadId: "t", terminalId: "default", cwd: w.cwd, ...GEOMETRY };
+      const opened = await runEffect(first.manager.open(pane));
+      await runEffect(
+        first.manager.write({ ...pane, data: "bb_marker=23; echo kept-$bb_marker\r" }),
+      );
+      await until(() => (first.output.get("t/default") ?? "").includes("kept-23"), "output");
+      await sleep(600);
+      await first.close();
+      await sleep(2_000);
+      expect(hostProcesses.isAlive(opened.pid!)).toBe(true);
 
-    const second = await w.backend();
-    const view = await watchPane(second, "t", "default");
-    const reopened = await runEffect(second.manager.open({ ...pane, attachOnly: true }));
-    expect(reopened.pid).toBe(opened.pid);
-    await until(() => view.screens.length > 0, "the screen item");
-    expect(view.screens[0]!.ansi).toContain("kept-23");
-    view.stop();
-    await second.close();
-  }, 60_000);
+      const second = await w.backend();
+      const view = await watchPane(second, "t", "default");
+      const reopened = await runEffect(second.manager.open({ ...pane, attachOnly: true }));
+      expect(reopened.pid).toBe(opened.pid);
+      await until(() => view.screens.length > 0, "the screen item");
+      expect(view.screens[0]!.ansi).toContain("kept-23");
+      await runEffect(second.manager.write({ ...pane, data: "echo resumed-$bb_marker\r" }));
+      await until(
+        () => view.output.join("").includes("resumed-23"),
+        "fresh output from original shell",
+      );
+      view.stop();
+      await second.close();
+    },
+    60_000,
+  );
 
   it("summarises the terminals the host closed while bigbud was closed", async () => {
     process.env.BIGBUD_DEBUG_TERMINAL_IDLE_MS = "3000";

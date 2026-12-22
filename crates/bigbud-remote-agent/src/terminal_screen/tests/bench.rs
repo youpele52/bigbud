@@ -1,5 +1,5 @@
-//! Benches for the §13 budgets. Ignored by default; run in release:
-//! `cargo test --release --locked -p bigbud-remote-agent terminal_screen::tests::bench -- --ignored --nocapture`.
+//! Benches for the §13 budgets. Use `just server-benchmark-terminal-host --runs 3`
+//! to run the selected ingest workload and snapshot benchmark serially in release.
 //! Budgets are asserted only in optimized builds.
 
 use super::super::{ScreenModel, SnapshotLimits};
@@ -54,6 +54,23 @@ fn p95(mut samples: Vec<Duration>) -> Duration {
 #[test]
 #[ignore = "bench: run in release with --ignored"]
 fn ingest_throughput_meets_the_budget() {
+    let rate = measure_ingest();
+    if !cfg!(debug_assertions) {
+        assert!(
+            rate >= 50.0,
+            "screen ingest {rate:.1} MiB/s is below 50 MiB/s"
+        );
+    }
+}
+
+/// Separate sample for establishing an idle reference. It is never a qualification run.
+#[test]
+#[ignore = "calibration only: run through benchmark:terminal-host -- --calibrate"]
+fn idle_ingest_sample() {
+    let _ = measure_ingest();
+}
+
+fn measure_ingest() -> f64 {
     let mixed = mixed_output(32 * 1024 * 1024);
     let rate = throughput(&mixed);
     let core_share = 100.0 * (100.0 * 1024.0 / MIB) / rate;
@@ -85,12 +102,9 @@ fn ingest_throughput_meets_the_budget() {
         throughput(&background)
     );
     if !cfg!(debug_assertions) {
-        assert!(
-            rate >= 50.0,
-            "screen ingest {rate:.1} MiB/s is below 50 MiB/s"
-        );
         assert!(core_share < 2.0);
     }
+    rate
 }
 
 /// Worst case: every row full, the colour changing every few cells.
@@ -113,15 +127,18 @@ fn dense_output() -> Vec<u8> {
 #[test]
 #[ignore = "bench: run in release with --ignored"]
 fn snapshot_serialization_meets_the_budget() {
-    for (name, input) in [
-        ("mixed", mixed_output(4 * 1024 * 1024)),
-        ("dense", dense_output()),
-    ] {
-        serialization_bench(name, &input);
+    // Collect both measurements even when the first one misses the budget.
+    let mixed = serialization_bench("mixed", &mixed_output(4 * 1024 * 1024));
+    let dense = serialization_bench("dense", &dense_output());
+    if !cfg!(debug_assertions) {
+        assert!(
+            mixed.max(dense) <= Duration::from_millis(15),
+            "serialize p95 mixed {mixed:?}, dense {dense:?}"
+        );
     }
 }
 
-fn serialization_bench(name: &str, input: &[u8]) {
+fn serialization_bench(name: &str, input: &[u8]) -> Duration {
     let mut model = ScreenModel::new(200, 50, 1_000).expect("model");
     let _ = model.feed(input);
     let limits = SnapshotLimits::default();
@@ -142,10 +159,5 @@ fn serialization_bench(name: &str, input: &[u8]) {
          bytes; model ~{} bytes",
         model.estimated_bytes()
     );
-    if !cfg!(debug_assertions) {
-        assert!(
-            serialize_p95 <= Duration::from_millis(15),
-            "serialize p95 {serialize_p95:?}"
-        );
-    }
+    serialize_p95
 }
