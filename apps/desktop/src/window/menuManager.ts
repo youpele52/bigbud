@@ -14,6 +14,7 @@ import type { ResolvedKeybindingsConfig } from "@bigbud/contracts/server/keybind
 
 import { getAutoUpdateDisabledReason } from "../updater/updateState";
 import { projectSettingsAccelerator } from "./menuManager.shortcuts";
+import { buildEditMenu } from "./menuManager.template";
 import { broadRendererWindows } from "./rendererWindows";
 
 // ---------------------------------------------------------------------------
@@ -284,7 +285,7 @@ export function configureApplicationMenu(deps: MenuManagerDeps): void {
     template.push({
       label: app.name,
       submenu: [
-        { role: "about" },
+        { role: "about", label: `About ${app.name}` },
         {
           label: "Check for updates...",
           click: () => handleCheckForUpdatesMenuClick(deps),
@@ -294,11 +295,11 @@ export function configureApplicationMenu(deps: MenuManagerDeps): void {
         { type: "separator" },
         { role: "services" },
         { type: "separator" },
-        { role: "hide" },
-        { role: "hideOthers" },
-        { role: "unhide" },
+        { role: "hide", label: `Hide ${app.name}` },
+        { role: "hideOthers", label: "Hide others" },
+        { role: "unhide", label: "Show all" },
         { type: "separator" },
-        { role: "quit" },
+        { role: "quit", label: `Quit ${app.name}` },
       ],
     });
   }
@@ -320,7 +321,7 @@ export function configureApplicationMenu(deps: MenuManagerDeps): void {
           : [{ role: "quit" as const }]),
       ],
     },
-    { role: "editMenu" },
+    buildEditMenu(process.platform === "darwin"),
     {
       label: "View",
       submenu: [
@@ -340,14 +341,14 @@ export function configureApplicationMenu(deps: MenuManagerDeps): void {
           accelerator: "Shift+CmdOrCtrl+R",
           click: () => dispatchMenuAction(deps, "reload-browser-ignoring-cache"),
         },
-        { role: "toggleDevTools" },
+        { role: "toggleDevTools", label: "Toggle developer tools" },
         { type: "separator" },
-        { role: "resetZoom" },
-        { role: "zoomIn", accelerator: "CmdOrCtrl+=" },
-        { role: "zoomIn", accelerator: "CmdOrCtrl+Plus", visible: false },
-        { role: "zoomOut" },
+        { role: "resetZoom", label: "Actual size" },
+        { role: "zoomIn", label: "Zoom in", accelerator: "CmdOrCtrl+=" },
+        { role: "zoomIn", label: "Zoom in", accelerator: "CmdOrCtrl+Plus", visible: false },
+        { role: "zoomOut", label: "Zoom out" },
         { type: "separator" },
-        { role: "togglefullscreen" },
+        { role: "togglefullscreen", label: "Toggle full screen" },
       ],
     },
     ...(process.platform === "darwin"
@@ -358,7 +359,7 @@ export function configureApplicationMenu(deps: MenuManagerDeps): void {
               { role: "minimize" as const },
               { role: "zoom" as const },
               { type: "separator" as const },
-              { role: "front" as const },
+              { role: "front" as const, label: "Bring all to front" },
             ],
           },
         ]

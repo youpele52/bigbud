@@ -26,7 +26,10 @@ import {
 import { acknowledgeThreadOpen } from "../../lib/threadOrganizationAcknowledge";
 import { requestNewThreadTitle } from "./Sidebar.threadActions.generation";
 import { resolveWorkspaceExecutionTargetId } from "../../lib/providerExecutionTargets";
-import { isSshExecutionTargetId } from "./Sidebar.remoteWorkspaces.logic";
+import {
+  isRemoteExecutionTargetId,
+  isSshExecutionTargetId,
+} from "./Sidebar.remoteWorkspaces.logic";
 
 /** Encapsulates all thread-level actions for the sidebar. */
 export function useSidebarThreadActions({
@@ -222,14 +225,14 @@ export function useSidebarThreadActions({
       // Same connection controls and handlers as the workspace menu (shared remote actions).
       const project = useStore.getState().projects.find((entry) => entry.id === thread.projectId);
       const remoteItems = readRemoteTargetMenuItems(project ?? { ...thread, id: thread.projectId });
+      const projectTarget = project ? resolveWorkspaceExecutionTargetId(project) : null;
       const clicked = await api.contextMenu.show(
         buildThreadContextMenuItems({
           thread,
           remoteItems,
           timestampFormat: appSettings.timestampFormat,
-          canEditRemoteWorkspace:
-            project !== undefined &&
-            isSshExecutionTargetId(resolveWorkspaceExecutionTargetId(project)),
+          canEditRemoteWorkspace: isSshExecutionTargetId(projectTarget),
+          isRemoteWorkspace: isRemoteExecutionTargetId(projectTarget),
           projectPath: project?.cwd ?? null,
         }),
         position,

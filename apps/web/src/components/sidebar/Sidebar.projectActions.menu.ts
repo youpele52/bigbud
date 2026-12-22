@@ -7,6 +7,11 @@ import {
   isSshExecutionTargetId,
 } from "./Sidebar.remoteWorkspaces.logic";
 
+/** Remote workspaces say "workspace", local ones "project"; shared with the thread menu. */
+export function copyProjectPathLabel(isRemoteWorkspace: boolean): string {
+  return isRemoteWorkspace ? "Copy workspace path" : "Copy project path";
+}
+
 export function buildProjectContextMenuItems(input: {
   readonly project: Project;
   readonly reconnectDisabled: boolean;
@@ -24,12 +29,7 @@ export function buildProjectContextMenuItems(input: {
       ? [{ id: "reveal-folder", label: "Reveal project folder" }]
       : []),
     ...(input.project.cwd
-      ? [
-          {
-            id: "copy-path",
-            label: isRemoteWorkspace ? "Copy workspace path" : "Copy project path",
-          },
-        ]
+      ? [{ id: "copy-path", label: copyProjectPathLabel(isRemoteWorkspace) }]
       : []),
     // Connection controls sit together directly above Remove (shared with the thread menu).
     ...buildRemoteTargetMenuItems({

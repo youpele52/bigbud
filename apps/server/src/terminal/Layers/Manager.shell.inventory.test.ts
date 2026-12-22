@@ -165,7 +165,7 @@ describe("Manager retained-pane shell inventory", () => {
     if (failure._tag !== "Failure") return;
     expect(failure.failure._tag).toBe("TerminalExecutionTargetError");
     expect("detail" in failure.failure && failure.failure.detail).toBe(
-      "Couldn't list the shells on this SSH host (the host did not answer in time). Open Automatic terminal still starts your login shell there.",
+      "Couldn't list the shells on this SSH host (the host did not answer in time). Open automatic terminal still starts your login shell there.",
     );
     expect(String(failure.failure.message)).not.toMatch(/Refresh profiles and retry/);
   });

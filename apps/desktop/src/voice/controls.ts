@@ -59,7 +59,7 @@ export class VoiceControls {
             ? "Choose Hold or Toggle…"
             : !p.paused && !state.shortcutActive
               ? "Check inactive voice shortcut…"
-              : "Open Voice settings",
+              : "Open voice settings",
           click: this.setup,
         },
         { type: "separator" },

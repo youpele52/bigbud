@@ -119,4 +119,17 @@ describe("thread context menu", () => {
       )?.disabled,
     ).toBe(true);
   });
+
+  it("says Copy workspace path for remote workspaces, like the workspace menu", () => {
+    const label = (isRemoteWorkspace?: boolean) =>
+      buildThreadContextMenuItems({
+        thread,
+        remoteItems: [],
+        projectPath: "/home/me/app",
+        ...(isRemoteWorkspace === undefined ? {} : { isRemoteWorkspace }),
+      }).find((item) => item.id === "copy-project-path")?.label;
+    expect(label(true)).toBe("Copy workspace path");
+    expect(label(false)).toBe("Copy project path");
+    expect(label()).toBe("Copy project path");
+  });
 });
