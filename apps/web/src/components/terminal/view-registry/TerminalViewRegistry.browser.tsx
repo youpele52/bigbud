@@ -137,6 +137,104 @@ describe("TerminalViewRegistry", () => {
     expect(entry!.host.parentElement).toBe(back);
   });
 
+  it("releases cold render inputs and holder children without touching warm or borrowed views", () => {
+    const { registry, holder, advance } = setup();
+    const released = Array.from({ length: 30 }, (_, index) => {
+      const pane = { ...props(`cold-${index}`, "pane"), runtimeEnv: { STALE: "old" } };
+      const key = JSON.stringify([pane.threadId, pane.terminalId]);
+      const lease = registry.acquire(box(), pane);
+      registry.setRestorable(key, true);
+      lease.release();
+      advance(1);
+      return { key, pane };
+    });
+    const live = registry.acquire(box(), props("live", "pane"));
+    expect(holder.childElementCount).toBe(30);
+    advance(TERMINAL_VIEW_PARK_DELAY_MS);
+    expect(holder.childElementCount).toBe(3);
+    const unverified = registry.acquire(box(), props("unverified", "pane"));
+    unverified.release();
+    advance(TERMINAL_VIEW_PARK_DELAY_MS);
+    const nextHolder = box();
+    registry.attachHolder(nextHolder);
+    expect(nextHolder.childElementCount).toBe(3);
+    expect(registry.viewState("live", "pane")).toBe("attached");
+    expect(registry.viewState("unverified", "pane")).toBe("warm");
+    for (const { key, pane } of released.slice(0, 28)) {
+      expect(registry.viewState(pane.threadId, pane.terminalId)).toBe("parked");
+      expect(registry.getEntryRender(key)).toBeNull();
+      expect(pane.onSessionExited).not.toHaveBeenCalled();
+    }
+    const first = released[0]!;
+    const fresh = props(first.pane.threadId, first.pane.terminalId);
+    const restored = registry.acquire(box(), fresh);
+    const render = registry.getEntryRender(first.key)!;
+    expect(render.runtimeEnv).toBeUndefined();
+    render.onAddTerminalContext({
+      terminalId: fresh.terminalId,
+      terminalLabel: fresh.terminalLabel,
+      lineStart: 1,
+      lineEnd: 1,
+      text: "restored",
+    });
+    expect(fresh.onAddTerminalContext).toHaveBeenCalledOnce();
+    expect(first.pane.onAddTerminalContext).not.toHaveBeenCalled();
+    restored.release();
+    live.release();
+    registry.disposeAll();
+  });
+
+  it("keeps one parking deadline through 30 unrelated attach/release cycles", () => {
+    const { clock, advance } = fakeClock();
+    const scheduled = vi.spyOn(clock, "setTimeout");
+    const registry = new TerminalViewRegistry(clock);
+    registry.attachHolder(box());
+    const cold = registry.acquire(box(), props("cold", "pane"));
+    registry.setRestorable(JSON.stringify(["cold", "pane"]), true);
+    cold.release();
+    for (const id of ["a", "b", "c", "d"]) registry.acquire(box(), props(id, "pane"));
+    const slot = box();
+    const active = props("active", "pane");
+    for (let cycle = 0; cycle < 30; cycle++) {
+      advance(500);
+      registry.acquire(slot, active).release();
+    }
+    expect(scheduled).toHaveBeenCalledTimes(1);
+    advance(TERMINAL_VIEW_PARK_DELAY_MS - 15_000 - 1);
+    expect(registry.viewState("cold", "pane")).toBe("warm");
+    advance(1);
+    expect(registry.viewState("cold", "pane")).toBe("parked");
+    expect(registry.viewState("active", "pane")).toBe("warm");
+    expect(active.onSessionExited).not.toHaveBeenCalled();
+    expect(scheduled).toHaveBeenCalledTimes(1);
+    registry.disposeAll();
+  });
+
+  it("replaces a changed parking deadline and cancels it when both views return", () => {
+    const { clock, advance } = fakeClock();
+    const scheduled = vi.spyOn(clock, "setTimeout");
+    const cancelled = vi.spyOn(clock, "clearTimeout");
+    const registry = new TerminalViewRegistry(clock);
+    registry.attachHolder(box());
+    for (const id of ["a", "b"]) {
+      const view = registry.acquire(box(), props(id, "pane"));
+      registry.setRestorable(JSON.stringify([id, "pane"]), true);
+      view.release();
+      advance(100);
+    }
+    registry.acquire(box(), props("a", "pane"));
+    expect(scheduled).toHaveBeenLastCalledWith(
+      expect.any(Function),
+      TERMINAL_VIEW_PARK_DELAY_MS - 100,
+    );
+    expect(cancelled).toHaveBeenCalledTimes(1);
+    registry.acquire(box(), props("b", "pane"));
+    expect(cancelled).toHaveBeenCalledTimes(2);
+    advance(TERMINAL_VIEW_PARK_DELAY_MS);
+    expect(registry.getMountedEntries()).toHaveLength(2);
+    registry.disposeAll();
+  });
+
   it("prefers a live borrower over an inert one and never shows or focuses an inert slot", () => {
     const { registry } = setup();
     const live = box();
