@@ -39,6 +39,23 @@ impl Feeder<'_, '_> {
         }
         let mut rest = raw;
         while let Some(&lead) = rest.first() {
+            // A printable ASCII run that fits the remaining columns cannot scroll.
+            // Forward it as a block; a pending wrap and the first byte past the
+            // right margin still use the one-character repair path below.
+            if rest.len() >= 8 && lead.is_ascii_graphic() {
+                let room = usize::from(self.width().saturating_sub(self.cursor_now().1));
+                let count = rest
+                    .iter()
+                    .take(room)
+                    .take_while(|&&b| (b' '..=b'~').contains(&b))
+                    .count();
+                if count > 0 {
+                    let (run, tail) = rest.split_at(count);
+                    self.parser.process(run);
+                    rest = tail;
+                    continue;
+                }
+            }
             let (unit, tail) = rest.split_at(utf8_len(lead).min(rest.len()));
             rest = tail;
             if lead == 0x09 && self.tab(1) {

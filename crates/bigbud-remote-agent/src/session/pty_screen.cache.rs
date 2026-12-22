@@ -1,4 +1,4 @@
-//! The last two live snapshots, reused while their screen is unchanged (terminal lifecycle R7).
+//! The two most recently used live snapshots, reused while their screen is unchanged (R7).
 //!
 //! A snapshot clones the whole grid (about 7 MB) before serializing; restoring a quiet terminal
 //! again and again (switching views back and forth) would repeat that clone for an identical
@@ -29,15 +29,22 @@ pub(crate) struct SnapshotCache {
 
 impl SnapshotCache {
     pub(crate) fn get(
-        &self,
+        &mut self,
         pty_id: &str,
         epoch: u64,
         limits: &SnapshotLimits,
     ) -> Option<(v1::PtyScreenSnapshotHeader, Arc<Vec<u8>>)> {
-        self.entries
-            .iter()
-            .find(|entry| entry.pty_id == pty_id && entry.epoch == epoch && entry.limits == *limits)
-            .map(|entry| (entry.header.clone(), Arc::clone(&entry.ansi)))
+        let index = self.entries.iter().position(|entry| {
+            entry.pty_id == pty_id && entry.epoch == epoch && entry.limits == *limits
+        })?;
+        let entry = self.entries.remove(index)?;
+        let result = (entry.header.clone(), Arc::clone(&entry.ansi));
+        self.entries.push_back(entry);
+        Some(result)
+    }
+
+    pub(crate) fn remove(&mut self, pty_id: &str) {
+        self.entries.retain(|entry| entry.pty_id != pty_id);
     }
 
     pub(crate) fn put(
@@ -47,7 +54,7 @@ impl SnapshotCache {
         header: &v1::PtyScreenSnapshotHeader,
         ansi: &Arc<Vec<u8>>,
     ) {
-        self.entries.retain(|entry| entry.pty_id != header.pty_id);
+        self.remove(&header.pty_id);
         if self.entries.len() == CACHED {
             self.entries.pop_front();
         }

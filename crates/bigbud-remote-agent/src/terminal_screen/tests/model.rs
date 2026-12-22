@@ -12,6 +12,69 @@ fn model(cols: u16, rows: u16) -> ScreenModel {
 }
 
 #[test]
+fn background_runs_match_bytewise_feeds_at_wraps_controls_and_margins() {
+    for cols in [7, 8, 9, 16, 80] {
+        let mut batched = model(cols, 5);
+        let mut bytewise = model(cols, 5);
+        for input in [
+            "\x1b[44m\x1b[2;4r\x1b[4;1H",
+            "abcdefghABCDEFGH 0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ",
+            "\x1b[6n\r\n12345678\twith tabs\x08!\r\n",
+            "first row\r\nsecond row\r\nthird row\r\nfourth row\r\n",
+            "12345678界abcdefghi🌱jklmnopqr\x1b[6n",
+            "\x1b[0m\x1b[6n",
+        ] {
+            let events = batched.feed(input.as_bytes());
+            let expected = input
+                .as_bytes()
+                .chunks(1)
+                .flat_map(|byte| bytewise.feed(byte).queries)
+                .collect::<Vec<_>>();
+            assert_eq!(events.queries, expected, "{cols} columns: {input:?}");
+            let limits = SnapshotLimits::default();
+            assert_eq!(
+                batched.snapshot(&limits),
+                bytewise.snapshot(&limits),
+                "{cols} columns: {input:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn invalid_lead_before_background_ascii_still_repairs_bottom_wrap() {
+    let input = b"\xc2\xc2abcdefgh";
+    // vt100 sends replacement characters to the no-op unhandled_char callback.
+    // Column 1 fits the eight printable bytes; column 3 forces a bottom-row wrap.
+    for col in [1, 3] {
+        for split in 0..=input.len() {
+            let mut batched = model(9, 3);
+            let mut bytewise = model(9, 3);
+            for screen in [&mut batched, &mut bytewise] {
+                let _ = screen.feed(format!("\x1b[44m\x1b[3;{col}H").as_bytes());
+            }
+            let (left, right) = input.split_at(split);
+            let _ = batched.feed(left);
+            let _ = batched.feed(right);
+            for byte in input.chunks(1) {
+                let _ = bytewise.feed(byte);
+            }
+            let limits = SnapshotLimits::default();
+            assert_eq!(
+                batched.snapshot(&limits),
+                bytewise.snapshot(&limits),
+                "column {col}, split {split}"
+            );
+            let screen = batched.parser.screen();
+            assert_eq!(screen.scrollback_len(), usize::from(col == 3));
+            if col == 3 {
+                assert_eq!(screen.cell(2, 8).unwrap().bgcolor(), vt100::Color::Idx(4));
+            }
+        }
+    }
+}
+
+#[test]
 fn detects_the_bounded_query_set_with_state_captured_in_order() {
     let mut screen = model(20, 5);
     let output = screen.feed(
@@ -137,6 +200,40 @@ fn caps_trim_oldest_scrollback_and_never_the_screen() {
         ours.scrollback.get(ours.scrollback.len() - kept..),
         Some(theirs.scrollback.as_slice())
     );
+}
+
+#[test]
+fn unicode_snapshot_counts_include_visible_and_alternate_rows_after_trimming() {
+    let mut screen = model(80, 10);
+    for _ in 0..50 {
+        let _ = screen.feed("界🌱abc\r\n".as_bytes());
+    }
+    for extra in ["", "\x1b[?1049h🌱界"] {
+        let _ = screen.feed(extra.as_bytes());
+        for rows in [0, 7, 100] {
+            let limits = SnapshotLimits {
+                max_scrollback_rows: rows,
+                ..SnapshotLimits::default()
+            };
+            let full = screen.snapshot(&limits).expect("full");
+            assert_eq!(full.utf16_units, full.ansi.encode_utf16().count());
+            let reduced = screen.snapshot(&SnapshotLimits {
+                max_utf16_units: full.utf16_units - 1,
+                ..limits
+            });
+            if rows == 0 {
+                assert!(matches!(
+                    reduced,
+                    Err(SnapshotError::VisibleExceedsLimits { .. })
+                ));
+            } else {
+                let trimmed = reduced.expect("one history row can be dropped");
+                assert_eq!(trimmed.scrollback_rows + 1, full.scrollback_rows);
+                assert_eq!(trimmed.utf16_units, trimmed.ansi.encode_utf16().count());
+                assert_eq!(trimmed.alternate_screen, !extra.is_empty());
+            }
+        }
+    }
 }
 
 #[test]

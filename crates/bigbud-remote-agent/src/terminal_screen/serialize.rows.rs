@@ -28,15 +28,37 @@ pub(crate) fn set_attrs(out: &mut String, current: &mut CellAttrs, target: CellA
     *current = target;
 }
 
-fn push_color(out: &mut String, color: Color, base: u16, bright: u16, extended: u16) {
-    // Writing into a String cannot fail.
-    let _ = match color {
-        Color::Default => Ok(()),
-        Color::Idx(index @ 0..=7) => write!(out, ";{}", base + u16::from(index)),
-        Color::Idx(index @ 8..=15) => write!(out, ";{}", bright + u16::from(index) - 8),
-        Color::Idx(index) => write!(out, ";{extended};5;{index}"),
-        Color::Rgb(red, green, blue) => write!(out, ";{extended};2;{red};{green};{blue}"),
-    };
+// Dense screens change color on almost every cell. Each SGR component fits in
+// one byte, so avoid the general formatting machinery for these decimal fields.
+fn push_parameter(out: &mut String, value: u8) {
+    out.push(';');
+    if value >= 100 {
+        out.push(char::from(b'0' + value / 100));
+    }
+    if value >= 10 {
+        out.push(char::from(b'0' + value / 10 % 10));
+    }
+    out.push(char::from(b'0' + value % 10));
+}
+
+fn push_color(out: &mut String, color: Color, base: u8, bright: u8, extended: u8) {
+    match color {
+        Color::Default => {}
+        Color::Idx(index @ 0..=7) => push_parameter(out, base + index),
+        Color::Idx(index @ 8..=15) => push_parameter(out, bright + index - 8),
+        Color::Idx(index) => {
+            push_parameter(out, extended);
+            out.push_str(";5");
+            push_parameter(out, index);
+        }
+        Color::Rgb(red, green, blue) => {
+            push_parameter(out, extended);
+            out.push_str(";2");
+            push_parameter(out, red);
+            push_parameter(out, green);
+            push_parameter(out, blue);
+        }
+    }
 }
 
 pub(crate) fn reset_attrs(out: &mut String, current: &mut CellAttrs) {
@@ -119,6 +141,29 @@ fn flush_blanks(
         let _ = write!(out, "\x1b[{length}X");
     }
     let _ = write!(out, "\x1b[{length}C");
+}
+
+#[test]
+fn color_parameters_match_standard_sgr_for_every_byte() {
+    for (base, bright, extended) in [(30, 90, 38), (40, 100, 48)] {
+        let mut out = String::new();
+        push_color(&mut out, Color::Default, base, bright, extended);
+        assert!(out.is_empty());
+        for n in 0..=u8::MAX {
+            let expected = match n {
+                0..=7 => format!(";{}", base + n),
+                8..=15 => format!(";{}", bright + (n - 8)),
+                _ => format!(";{extended};5;{n}"),
+            };
+            out.clear();
+            push_color(&mut out, Color::Idx(n), base, bright, extended);
+            assert_eq!(out, expected);
+            let (g, b) = (255 - n, n.rotate_left(1));
+            out.clear();
+            push_color(&mut out, Color::Rgb(n, g, b), base, bright, extended);
+            assert_eq!(out, format!(";{extended};2;{n};{g};{b}"));
+        }
+    }
 }
 
 /// UTF-16 code units of UTF-8 text: one per scalar, two for scalars outside the BMP.

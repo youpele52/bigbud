@@ -92,12 +92,6 @@ impl ScreenSnapshot {
     }
 }
 
-/// One serialized scrollback row (with its line separator) and its UTF-16 length.
-struct Line {
-    end: usize,
-    units: usize,
-}
-
 pub(crate) fn serialize(
     copy: ScreenCopy,
     limits: &SnapshotLimits,
@@ -137,11 +131,11 @@ pub(crate) fn serialize(
     let skip = scrollback.saturating_sub(limits.max_scrollback_rows);
     let total_lines = scrollback - skip + usize::from(rows);
     let mut body = String::new();
-    let mut lines: Vec<Line> = Vec::with_capacity(scrollback - skip);
+    // Byte offsets suffice: count UTF-16 for individual rows only when a cap forces a trim.
+    let mut history_ends = Vec::with_capacity(scrollback - skip);
     let mut line_index = 0usize;
     let mut after_wrap = false;
     probe.visit_rows(skip, |row| {
-        let start = body.len();
         write_row(&mut body, row, cols, after_wrap);
         after_wrap = row.wrapped();
         line_index += 1;
@@ -149,11 +143,7 @@ pub(crate) fn serialize(
             body.push_str("\r\n");
         }
         if line_index <= scrollback - skip {
-            let units = utf16_units(body.get(start..).unwrap_or_default());
-            lines.push(Line {
-                end: body.len(),
-                units,
-            });
+            history_ends.push(body.len());
         }
     });
     let normal_saved = shift_saved(
@@ -217,21 +207,21 @@ pub(crate) fn serialize(
     // Drop the oldest scrollback rows until both caps hold; never the visible rows.
     let fixed_bytes = prefix.len() + suffix.len();
     let fixed_units = utf16_units(prefix) + utf16_units(&suffix);
-    let total_units: usize = fixed_units + utf16_units(&body);
+    let total_units = fixed_units + utf16_units(&body);
     let mut dropped = 0usize;
     let mut dropped_bytes = 0usize;
     let mut dropped_units = 0usize;
     while fixed_bytes + body.len() - dropped_bytes > limits.max_utf8_bytes
         || total_units - dropped_units > limits.max_utf16_units
     {
-        let Some(line) = lines.get(dropped) else {
+        let Some(&end) = history_ends.get(dropped) else {
             return Err(SnapshotError::VisibleExceedsLimits {
                 bytes: fixed_bytes + body.len() - dropped_bytes,
                 units: total_units - dropped_units,
             });
         };
-        dropped_units += line.units;
-        dropped_bytes = line.end;
+        dropped_units += utf16_units(body.get(dropped_bytes..end).unwrap_or_default());
+        dropped_bytes = end;
         dropped += 1;
     }
     let mut ansi = String::with_capacity(fixed_bytes + body.len() - dropped_bytes);
