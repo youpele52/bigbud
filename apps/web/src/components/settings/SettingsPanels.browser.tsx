@@ -273,7 +273,7 @@ describe("ProvidersSettingsPanel route expansion", () => {
     await render(
       <QueryClientProvider client={queryClient}>
         <AppAtomRegistryProvider>
-          <ProvidersSettingsPanel expandedProviders={["pi", "copilot"]} />
+          <ProvidersSettingsPanel expandedProviders={["pi", "ohMyPi", "copilot"]} />
         </AppAtomRegistryProvider>
       </QueryClientProvider>,
     );
@@ -296,6 +296,7 @@ describe("ProvidersSettingsPanel route expansion", () => {
 
     await vi.waitFor(() => {
       expect(document.getElementById("provider-install-pi-binary-path")).not.toBeNull();
+      expect(document.getElementById("provider-install-ohMyPi-binary-path")).not.toBeNull();
       expect(document.getElementById("provider-install-copilot-binary-path")).not.toBeNull();
       expect(document.getElementById("provider-install-codex-binary-path")).toBeNull();
     });

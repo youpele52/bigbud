@@ -1,10 +1,10 @@
 /**
  * Saved agent-access defaults (provider-native modes plan, settled decision 7).
  *
- * `defaultAgentAccess` is the bigbud-wide level chosen at first launch; every provider
- * starts new threads from its equivalent. `providerModeDefaults` holds per-provider
+ * `defaultAgentAccess` is the bigbud-wide level chosen at first launch; oh-my-pi instead
+ * starts from its native default. `providerModeDefaults` holds per-provider
  * overrides set in Settings → Providers. Overrides are arrays so a settings patch
- * (deep-merged on the server) replaces them whole; `null` means "Use bigbud default".
+ * (deep-merged on the server) replaces them whole; `null` clears the override.
  * A composer change never writes here: it only affects its thread.
  *
  * @module settings.agentAccess

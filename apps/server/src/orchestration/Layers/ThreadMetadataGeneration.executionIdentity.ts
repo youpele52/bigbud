@@ -26,12 +26,20 @@ import {
   probeMetadataCopilotAccount,
 } from "./ThreadMetadataGeneration.copilotIdentity.ts";
 
+import { ohMyPiMetadataIdentity } from "../../provider/Layers/OhMyPi/MetadataIdentity.ts";
 import { cliProxyMetadataIdentity } from "./ThreadMetadataGeneration.executionIdentity.gateway.ts";
 import { opencodeV2MetadataIdentity } from "./ThreadMetadataGeneration.executionIdentity.opencodeV2.ts";
 import { ThreadToolsActivation } from "../../provider/Services/OpencodeV2/ThreadToolsActivation.ts";
 import { makeShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
 
-type QualifiedProvider = "codex" | "claudeAgent" | "cursor" | "copilot" | "cliProxy" | "opencodeV2";
+type QualifiedProvider =
+  | "ohMyPi"
+  | "codex"
+  | "claudeAgent"
+  | "cursor"
+  | "copilot"
+  | "cliProxy"
+  | "opencodeV2";
 type Providers = ServerSettings["providers"];
 
 export interface MetadataExecutionIdentity {
@@ -46,6 +54,7 @@ export interface MetadataExecutionIdentity {
 
 function qualified(provider: string): provider is QualifiedProvider {
   return (
+    provider === "ohMyPi" ||
     provider === "codex" ||
     provider === "claudeAgent" ||
     provider === "cursor" ||
@@ -113,6 +122,11 @@ export const makeMetadataExecutionIdentity = Effect.fn("makeMetadataExecutionIde
       if (executionTarget !== "local" || !qualified(selection.provider)) return null;
       const config = providers[selection.provider];
       if (!config.enabled) return null;
+      if (selection.provider === "ohMyPi")
+        return (
+          (yield* Effect.tryPromise(() => ohMyPiMetadataIdentity(selection, providers.ohMyPi, env)))
+            ?.transport ?? null
+        );
       if (selection.provider === "cliProxy" || selection.provider === "opencodeV2")
         return (yield* gatewayIdentity(selection, providers, env, cwd))?.transport ?? null;
       if (selection.provider === "copilot")
@@ -164,6 +178,12 @@ export const makeMetadataExecutionIdentity = Effect.fn("makeMetadataExecutionIde
     ) {
       const provider = selection.provider;
       if (!qualified(provider)) return null;
+      if (provider === "ohMyPi") {
+        const identity = yield* Effect.tryPromise(() =>
+          ohMyPiMetadataIdentity(selection, providers.ohMyPi, env),
+        );
+        return identity ? { accountIdentity: identity.accountIdentity } : null;
+      }
       if (provider === "cliProxy" || provider === "opencodeV2") {
         const identity = yield* gatewayIdentity(selection, providers, env, cwd);
         return identity ? { accountIdentity: identity.accountIdentity } : null;

@@ -59,6 +59,10 @@ const TERMINAL_PROVIDER_SIGNATURES: ReadonlyArray<{
   patterns: ReadonlyArray<RegExp>;
 }> = [
   {
+    provider: "ohMyPi",
+    patterns: [/\b(?:oh-my-pi|omp) v\d+\.\d+\.\d+\b/i],
+  },
+  {
     provider: "pi",
     patterns: [/\bpi v\d+\.\d+\.\d+\b/i, /press ctrl\+o to show full startup help/i],
   },

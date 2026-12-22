@@ -8,6 +8,7 @@ import { cursorRecipe } from "./cursor.ts";
 import { devinRecipe } from "./devin.ts";
 import { museRecipe } from "./muse.ts";
 import { opencodeV2Recipe } from "./opencodeV2.ts";
+import { ohMyPiRecipe } from "./ohMyPi.ts";
 import { piRecipe } from "./pi.ts";
 
 /** Exhaustive by type: adding a selectable kind fails typecheck until it has a recipe. */
@@ -21,6 +22,7 @@ export const PROVIDER_RECIPES: { readonly [K in SelectableProviderKind]: Provide
   devin: devinRecipe,
   muse: museRecipe,
   opencodeV2: opencodeV2Recipe,
+  ohMyPi: ohMyPiRecipe,
   pi: piRecipe,
 };
 

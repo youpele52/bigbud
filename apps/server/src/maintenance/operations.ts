@@ -1,5 +1,6 @@
 import { postponeDownload, retryAttempt, type UpdateReceipt } from "./downloadRetry.ts";
 import { recoverInterrupted, classify } from "./recovery.ts";
+import { upgradeOhMyPi } from "./external.ohMyPi.ts";
 import { upgradeExternal } from "./external.ts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -161,6 +162,7 @@ export async function perform(
     return "deferred";
   }
   if (!p.canUpdate || !p.available) return "deferred";
+  if (p.id === "ohMyPi") return upgradeOhMyPi(owner, row, verifyGrant, operationId);
   if (row.external) return upgradeExternal(owner, row, verifyGrant, operationId);
   if (p.id === "desktop") {
     const generation = owner.desktop.facts()?.policyGeneration;

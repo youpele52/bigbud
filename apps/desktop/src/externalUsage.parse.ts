@@ -24,7 +24,10 @@ function validTokenCount(value: unknown): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 
-function parsePiAssistant(value: Record<string, unknown>): ExternalUsageRecord | null {
+function parsePiAssistant(
+  provider: "pi" | "ohMyPi",
+  value: Record<string, unknown>,
+): ExternalUsageRecord | null {
   if (value.type !== "message" || !isRecord(value.message)) return null;
   const message = value.message;
   if (message.role !== "assistant" || !isRecord(message.usage)) return null;
@@ -33,7 +36,7 @@ function parsePiAssistant(value: Record<string, unknown>): ExternalUsageRecord |
     message.id ?? value.id,
     value.timestamp ?? message.timestamp,
     message.responseModel ?? message.model ?? value.model,
-    "pi",
+    provider,
     usage.input,
     usage.output,
     usage.cacheRead ?? 0,
@@ -50,6 +53,7 @@ function parsePiAssistant(value: Record<string, unknown>): ExternalUsageRecord |
 }
 
 function parsePiAggregate(
+  provider: "pi" | "ohMyPi",
   value: Record<string, unknown>,
   kind: "usage" | "compaction",
 ): ExternalUsageRecord | null {
@@ -60,7 +64,7 @@ function parsePiAggregate(
     `${kind}:${value.id}`,
     value.timestamp,
     value.model,
-    "pi",
+    provider,
     usage.input,
     usage.output,
     usage.cacheRead ?? 0,
@@ -77,7 +81,11 @@ function parsePiAggregate(
 }
 
 /** Parses only response metadata; content, tools, prompts, and all unknown fields are discarded. */
-export function parseProviderUsageJsonl(text: string, recordLimit: number): ParsedExternalUsage {
+export function parseProviderUsageJsonl(
+  text: string,
+  recordLimit: number,
+  provider: "pi" | "ohMyPi" = "pi",
+): ParsedExternalUsage {
   const records = new Map<string, ExternalUsageRecord>();
   let malformedRecords = 0;
   let processed = 0;
@@ -103,7 +111,7 @@ export function parseProviderUsageJsonl(text: string, recordLimit: number): Pars
     }
     if (decoded.type === "compaction") {
       compactionRecords += 1;
-      const record = parsePiAggregate(decoded, "compaction");
+      const record = parsePiAggregate(provider, decoded, "compaction");
       if (record) {
         records.set(record.id, record);
         meteredCompactionRecords += 1;
@@ -111,7 +119,7 @@ export function parseProviderUsageJsonl(text: string, recordLimit: number): Pars
       continue;
     }
     if (decoded.type === "usage") {
-      const record = parsePiAggregate(decoded, "usage");
+      const record = parsePiAggregate(provider, decoded, "usage");
       if (record) records.set(record.id, record);
       else malformedRecords += 1;
       continue;
@@ -122,7 +130,7 @@ export function parseProviderUsageJsonl(text: string, recordLimit: number): Pars
       decoded.message.role !== "assistant"
     )
       continue;
-    const parsed = parsePiAssistant(decoded);
+    const parsed = parsePiAssistant(provider, decoded);
     if (parsed) records.set(parsed.id, parsed);
     else malformedRecords += 1;
   }

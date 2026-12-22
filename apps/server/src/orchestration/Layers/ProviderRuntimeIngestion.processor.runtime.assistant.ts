@@ -124,6 +124,7 @@ export const processAssistantRuntimeEvent = Effect.fn("processAssistantRuntimeEv
   const fallbackText = event.payload.detail;
   const authoritativeText =
     (event.provider === "pi" ||
+      event.provider === "ohMyPi" ||
       event.provider === "copilot" ||
       event.provider === "opencode" ||
       event.provider === "opencodeV2" ||

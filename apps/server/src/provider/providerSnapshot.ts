@@ -187,6 +187,7 @@ export function buildServerProvider(input: {
 }): ServerProvider {
   const message = nonEmptyTrimmed(input.probe.message);
   const nativeSteer =
+    input.provider === "ohMyPi" ||
     input.provider === "pi" ||
     input.provider === "copilot" ||
     (input.provider === "codex" &&

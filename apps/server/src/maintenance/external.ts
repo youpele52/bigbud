@@ -1,3 +1,4 @@
+import { checkOhMyPi } from "./external.ohMyPi.ts";
 import { inventoryProbe, applyOwnership } from "./ownership.ts";
 import type { sourceChecks } from "./checks.ts";
 import { checksEnabled, intervalPending } from "./policy.ts";
@@ -158,7 +159,7 @@ export function hasExternalSource(p: Installation["program"]) {
   return (
     !!p.path &&
     p.category === "program" &&
-    (formulae.has(p.id) || packages.has(p.id) || casks.has(p.id))
+    (p.id === "ohMyPi" || formulae.has(p.id) || packages.has(p.id) || casks.has(p.id))
   );
 }
 
@@ -170,6 +171,7 @@ export async function checkExternal(
 ) {
   const p = row.program;
   if (!p.path || !hasExternalSource(p)) return;
+  if (p.id === "ohMyPi") return checkOhMyPi(owner, row, manual, checks);
   const discovered = await discover(owner, p.id, p.path).catch(() => null);
   if (discovered?.kind === "ownership_record") return applyOwnership(row, discovered.data);
   if (discovered?.kind !== "installation_discovered" || !Schema.is(proofSchema)(discovered.data))

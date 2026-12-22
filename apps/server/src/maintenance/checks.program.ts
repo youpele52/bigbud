@@ -114,7 +114,7 @@ export function programChecks(owner: Owner) {
       }
       if (fresh.program.nextCheck) next.set(p.id, fresh.program.nextCheck);
       else next.delete(p.id);
-      if (fresh.program.canToggle) owner.external.set(p.id, fresh);
+      if (fresh.program.canToggle || fresh.program.canUpdate) owner.external.set(p.id, fresh);
       results.set(p.id, { source: row.evidence, row: fresh });
       return fresh;
     }

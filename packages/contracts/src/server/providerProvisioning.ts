@@ -20,6 +20,7 @@ export const ProvisionableProviderKind = Schema.Literals([
   "muse",
   "opencodeV2",
   "pi",
+  "ohMyPi",
 ]);
 export type ProvisionableProviderKind = typeof ProvisionableProviderKind.Type;
 

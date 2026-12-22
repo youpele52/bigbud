@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { makeProviderCapabilitiesResolver } from "./providerCapabilities.ts";
 import { ANTIGRAVITY_PROVIDER_CAPABILITIES } from "./Layers/Antigravity/Composition.ts";
 import { CLIPROXY_PROVIDER_CAPABILITIES } from "./Layers/CliProxy/Composition.ts";
+import { OH_MY_PI_PROVIDER_CAPABILITIES } from "./Layers/OhMyPi/Composition.ts";
 import { MUSE_PROVIDER_CAPABILITIES } from "./Layers/Muse/Composition.ts";
 import { V2_APPLICATION_CAPABILITIES } from "./Layers/OpencodeV2/Application.capabilities.ts";
 import {
@@ -28,6 +29,7 @@ describe("provider remote workspace conformance matrix", () => {
     const resolveCapabilities = makeProviderCapabilitiesResolver([
       { provider: "cliProxy", capabilities: CLIPROXY_PROVIDER_CAPABILITIES },
       { provider: "opencodeV2", capabilities: V2_APPLICATION_CAPABILITIES },
+      { provider: "ohMyPi", capabilities: OH_MY_PI_PROVIDER_CAPABILITIES },
       { provider: "muse", capabilities: MUSE_PROVIDER_CAPABILITIES },
       { provider: "antigravity", capabilities: ANTIGRAVITY_PROVIDER_CAPABILITIES },
     ]);

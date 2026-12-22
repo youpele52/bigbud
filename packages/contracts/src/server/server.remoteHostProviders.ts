@@ -7,7 +7,7 @@ import { ExecutionTargetId, TrimmedNonEmptyString } from "../core/baseSchemas";
  * runs each provider's bounded `--version` on the exact target (the production `probe_provider`
  * verb); nothing is installed, started or signed in.
  */
-export const RemoteHostProviderKind = Schema.Literals(["codex", "pi"]);
+export const RemoteHostProviderKind = Schema.Literals(["codex", "pi", "ohMyPi"]);
 export type RemoteHostProviderKind = typeof RemoteHostProviderKind.Type;
 
 export const ServerProbeRemoteHostProvidersInput = Schema.Struct({

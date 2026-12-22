@@ -7,6 +7,7 @@ import type {
   DevinModelOptions,
   ModelCapabilities,
   OpencodeModelOptions,
+  OhMyPiModelOptions,
   PiModelOptions,
 } from "@bigbud/contracts";
 
@@ -126,12 +127,15 @@ export function normalizeAntigravityModelOptionsWithCapabilities(
   return reasoning ? { reasoning } : undefined;
 }
 
-export function normalizePiModelOptionsWithCapabilities(
+export const normalizePiModelOptionsWithCapabilities = normalizeThinkingOptions<PiModelOptions>;
+export const normalizeOhMyPiModelOptionsWithCapabilities =
+  normalizeThinkingOptions<OhMyPiModelOptions>;
+function normalizeThinkingOptions<T extends OhMyPiModelOptions>(
   caps: ModelCapabilities,
-  modelOptions: PiModelOptions | null | undefined,
-): PiModelOptions | undefined {
+  modelOptions: T | null | undefined,
+): T | undefined {
   const thinkingLevel = trimOrNull(modelOptions?.thinkingLevel);
   return thinkingLevel && hasEffortLevel(caps, thinkingLevel)
-    ? { thinkingLevel: thinkingLevel as PiModelOptions["thinkingLevel"] }
+    ? ({ thinkingLevel } as T)
     : undefined;
 }

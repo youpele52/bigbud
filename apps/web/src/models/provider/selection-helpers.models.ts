@@ -35,6 +35,10 @@ export function getProviderModelOptions(
   options: ProviderModelOptions | null | undefined,
 ): ProviderModelOptions["pi"] | undefined;
 export function getProviderModelOptions(
+  provider: "ohMyPi",
+  options: ProviderModelOptions | null | undefined,
+): ProviderModelOptions["ohMyPi"] | undefined;
+export function getProviderModelOptions(
   provider: "muse",
   options: ProviderModelOptions | null | undefined,
 ): ProviderModelOptions["muse"] | undefined;
@@ -62,7 +66,8 @@ export function getProviderModelOptions(
     case "cursor":
       return options?.cursor;
     case "pi":
-      return options?.pi;
+    case "ohMyPi":
+      return options?.[provider];
     case "muse":
       return options?.muse;
     case "antigravity":
@@ -101,6 +106,11 @@ export function createModelSelection(
   options?: ProviderModelOptions["pi"],
 ): Extract<ModelSelection, { provider: "pi" }>;
 export function createModelSelection(
+  provider: "ohMyPi",
+  model: string,
+  options?: ProviderModelOptions["ohMyPi"],
+): Extract<ModelSelection, { provider: "ohMyPi" }>;
+export function createModelSelection(
   provider: ProviderKind,
   model: string,
   options?: ProviderModelOptions[ProviderKind],
@@ -134,6 +144,10 @@ export function createModelSelection(
     case "opencode": {
       const opencodeOptions = options as ProviderModelOptions["opencode"] | undefined;
       return opencodeOptions ? { provider, model, options: opencodeOptions } : { provider, model };
+    }
+    case "ohMyPi": {
+      const ompOptions = options as ProviderModelOptions["ohMyPi"];
+      return ompOptions ? { provider, model, options: ompOptions } : { provider, model };
     }
     case "pi": {
       const piOptions = options as ProviderModelOptions["pi"] | undefined;

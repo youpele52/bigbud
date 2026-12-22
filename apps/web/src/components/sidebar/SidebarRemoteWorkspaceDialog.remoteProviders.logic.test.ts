@@ -12,11 +12,13 @@ describe("remote host provider rows", () => {
       remoteHostProviderRows({
         providers: [
           { provider: "codex", status: "available", version: "codex-cli 0.63.0", message: "ok" },
+          { provider: "ohMyPi", status: "available", version: "omp/19.8.9", message: "ok" },
           { provider: "pi", status: "not-installed", message: "missing" },
         ],
       }),
     ).toEqual([
       { provider: "codex", label: "Codex", text: "Installed (codex-cli 0.63.0)", tone: "success" },
+      { provider: "ohMyPi", label: "oh-my-pi", text: "Installed (omp/19.8.9)", tone: "success" },
       { provider: "pi", label: "Pi", text: "Not installed on this host", tone: "warning" },
     ]);
     expect(

@@ -62,7 +62,7 @@ function baseSummary(
 }
 
 async function scanJsonlRoot(
-  provider: "claude" | "codex" | "copilot" | "cursor" | "muse" | "pi",
+  provider: "claude" | "codex" | "copilot" | "cursor" | "muse" | "ohMyPi" | "pi",
   root: string,
   reader: Reader,
   shouldContinue: () => boolean,
@@ -329,6 +329,12 @@ export async function readExternalUsageSources(
       shouldContinue,
     ),
     scanJsonlRoot(
+      "ohMyPi",
+      Path.join(home, ".omp", "agent", "sessions"),
+      (line) => parseProviderUsageJsonl(line, 1, "ohMyPi").records[0] ?? null,
+      shouldContinue,
+    ),
+    scanJsonlRoot(
       "cursor",
       Path.join(home, ".cursor", "projects"),
       (line, context) => parseCursorUsageLine(line, context.sessionPath),
@@ -350,7 +356,9 @@ export async function readExternalUsageSources(
     ),
   ]);
   const providers: DesktopExternalUsageProviderSummary[] = sources.map((source, index) => {
-    const provider = (["claude", "codex", "muse", "pi", "cursor", "copilot"] as const)[index]!;
+    const provider = (["claude", "codex", "muse", "pi", "ohMyPi", "cursor", "copilot"] as const)[
+      index
+    ]!;
     return baseSummary(
       provider,
       !source.detected

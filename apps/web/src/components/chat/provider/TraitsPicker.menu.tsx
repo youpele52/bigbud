@@ -1,4 +1,4 @@
-import { type PiThinkingLevel } from "@bigbud/contracts";
+import { PROVIDER_DISPLAY_NAMES } from "@bigbud/contracts";
 import {
   applyClaudePromptEffortPrefix,
   getDefaultEffort,
@@ -14,7 +14,6 @@ import {
 import { useComposerDraftStore } from "../../../stores/composer";
 import {
   buildNextOptions,
-  buildNextPiThinkingOptions,
   getSelectedTraits,
   ULTRATHINK_PROMPT_PREFIX,
   type TraitsPickerProviderOptions as ProviderOptions,
@@ -62,6 +61,7 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
   const {
     caps,
     effort,
+    usesThinkingLevel,
     thinkingLevel,
     thinkingLevels,
     workflowModes,
@@ -123,21 +123,24 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
 
   return (
     <>
-      {provider === "pi" ? (
+      {usesThinkingLevel ? (
         <MenuGroup>
           <div className="px-2 py-1.5 font-medium text-muted-foreground text-xs">Thinking</div>
           <MenuRadioGroup
             value={thinkingLevel ?? "pi-default"}
             onValueChange={(value) => {
               updateModelOptions(
-                buildNextPiThinkingOptions(
+                patchProviderEffort(
+                  provider,
                   modelOptions,
-                  value === "pi-default" ? undefined : (value as PiThinkingLevel),
+                  value === "pi-default" ? undefined : value,
                 ),
               );
             }}
           >
-            <MenuRadioItem value="pi-default">Pi default</MenuRadioItem>
+            <MenuRadioItem value="pi-default">
+              {PROVIDER_DISPLAY_NAMES[provider]} default
+            </MenuRadioItem>
             {thinkingLevels.map((option) => (
               <MenuRadioItem key={option.value} value={option.value}>
                 {option.label}

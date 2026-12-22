@@ -1,6 +1,5 @@
 import {
   type ClaudeModelOptions,
-  type PiModelOptions,
   type ProviderKind,
   type ProviderModelOptions,
   type ServerProviderModel,
@@ -37,31 +36,12 @@ export function getRawContextWindow(
   return null;
 }
 
-export function getRawThinkingLevel(
-  modelOptions: ProviderOptions | null | undefined,
-): string | null {
-  return trimOrNull((modelOptions as PiModelOptions | undefined)?.thinkingLevel);
-}
-
 export function buildNextOptions(
   provider: ProviderKind,
   modelOptions: ProviderOptions | null | undefined,
   patch: Record<string, unknown>,
 ): ProviderOptions {
   return buildNextProviderOptions(provider, modelOptions, patch);
-}
-
-export function buildNextPiThinkingOptions(
-  modelOptions: ProviderOptions | null | undefined,
-  thinkingLevel: PiModelOptions["thinkingLevel"] | undefined,
-): PiModelOptions | undefined {
-  const nextOptions = { ...(modelOptions as PiModelOptions | undefined) };
-  if (thinkingLevel === undefined) {
-    delete nextOptions.thinkingLevel;
-  } else {
-    nextOptions.thinkingLevel = thinkingLevel;
-  }
-  return Object.keys(nextOptions).length > 0 ? nextOptions : undefined;
 }
 
 export function getSelectedTraits(
@@ -90,8 +70,9 @@ export function getSelectedTraits(
   const rawEffort = getRawEffort(provider, modelOptions);
   const resolvedEffort = resolveEffort(caps, rawEffort) ?? null;
   const effort = effortLevels.length > 0 ? resolvedEffort : null;
-  const thinkingLevel = provider === "pi" ? getRawThinkingLevel(modelOptions) : null;
-  const thinkingLevels = provider === "pi" ? caps.reasoningEffortLevels : [];
+  const usesThinkingLevel = provider === "pi" || provider === "ohMyPi";
+  const thinkingLevel = usesThinkingLevel ? rawEffort : null;
+  const thinkingLevels = usesThinkingLevel ? caps.reasoningEffortLevels : [];
   const workflowModes = provider === "claudeAgent" ? (caps.workflowModes ?? []) : [];
   const ultracodeEnabled =
     workflowModes.some((mode) => mode.value === "ultracode") &&
@@ -119,6 +100,7 @@ export function getSelectedTraits(
   return {
     caps,
     effort,
+    usesThinkingLevel,
     thinkingLevel,
     thinkingLevels,
     workflowModes,

@@ -7,7 +7,10 @@ import {
   patchProviderEffort,
   usesAcpReasoningOption,
 } from "./model.effortFields";
-import { normalizeAntigravityModelOptionsWithCapabilities } from "./model.normalize";
+import {
+  normalizeOhMyPiModelOptionsWithCapabilities,
+  normalizeAntigravityModelOptionsWithCapabilities,
+} from "./model.normalize";
 
 describe("CLIProxy effort options", () => {
   it("reads, updates, and clears the native effort field", () => {
@@ -57,4 +60,27 @@ describe("Antigravity effort options", () => {
       reasoning: "low",
     });
   });
+});
+
+it("preserves explicit off for oh-my-pi and clears it independently", () => {
+  const options = patchProviderEffort("ohMyPi", undefined, "off");
+  expect(options).toEqual({ thinkingLevel: "off" });
+  expect(getRawProviderEffort("ohMyPi", options)).toBe("off");
+  expect(patchProviderEffort("ohMyPi", options, undefined)).toBeUndefined();
+});
+
+it("keeps native max only on a supporting oh-my-pi model", () => {
+  const caps = {
+    reasoningEffortLevels: [{ value: "max", label: "Max" }],
+    supportsFastMode: false,
+    supportsThinkingToggle: false,
+    contextWindowOptions: [],
+    promptInjectedEffortLevels: [],
+  };
+  expect(normalizeOhMyPiModelOptionsWithCapabilities(caps, { thinkingLevel: "max" })).toEqual({
+    thinkingLevel: "max",
+  });
+  expect(
+    normalizeOhMyPiModelOptionsWithCapabilities(caps, { thinkingLevel: "high" }),
+  ).toBeUndefined();
 });

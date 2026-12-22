@@ -21,11 +21,13 @@ function client(
 }
 
 describe("remote host provider probe (production owner)", () => {
-  it("probes Codex then Pi through the owner's probe_provider verb with a minimal scope", async () => {
+  it("probes Codex, Pi and OMP through the owner's probe_provider verb with a minimal scope", async () => {
     const fake = client(async (scope) =>
-      scope.provider === "codex"
-        ? { code: 0, stdout: "codex-cli 0.63.0\n", stderr: "" }
-        : Promise.reject(new SshOwnerClientOwnerError("providerExecutableUnavailable")),
+      scope.provider === "ohMyPi"
+        ? { code: 0, stdout: "omp/19.8.9\n/home/u/.bigbud-omp/key\n", stderr: "" }
+        : scope.provider === "codex"
+          ? { code: 0, stdout: "codex-cli 0.63.0\n", stderr: "" }
+          : Promise.reject(new SshOwnerClientOwnerError("providerExecutableUnavailable")),
     );
     const bind = vi.fn(async () => fake.client);
     await expect(probeRemoteHostProviders(input, { bind })).resolves.toEqual({
@@ -41,6 +43,12 @@ describe("remote host provider probe (production owner)", () => {
           status: "not-installed",
           message: "Pi is not installed on the remote host.",
         },
+        {
+          provider: "ohMyPi",
+          status: "available",
+          version: "omp/19.8.9",
+          message: "oh-my-pi is installed on the remote host (omp/19.8.9).",
+        },
       ],
     });
     expect(bind).toHaveBeenCalledWith("ssh:host=example");
@@ -52,6 +60,12 @@ describe("remote host provider probe (production owner)", () => {
         cwd: "/srv/app",
       },
       { provider: "pi", threadId: REMOTE_HOST_PROBE_THREAD_ID, sessionEpoch: 0, cwd: "/srv/app" },
+      {
+        provider: "ohMyPi",
+        threadId: REMOTE_HOST_PROBE_THREAD_ID,
+        sessionEpoch: 0,
+        cwd: "/srv/app",
+      },
     ]);
   });
 
@@ -62,7 +76,11 @@ describe("remote host provider probe (production owner)", () => {
         : { code: 2, stdout: "", stderr: "boom" },
     );
     const result = await probeRemoteHostProviders(input, { bind: async () => fake.client });
-    expect(result.providers.map((row) => row.status)).toEqual(["unavailable", "unavailable"]);
+    expect(result.providers.map((row) => row.status)).toEqual([
+      "unavailable",
+      "unavailable",
+      "unavailable",
+    ]);
     expect(result.providers[0]?.message).toBe(
       new SshOwnerClientOwnerError("transportLost").message,
     );
@@ -74,6 +92,7 @@ describe("remote host provider probe (production owner)", () => {
     expect(none.providers).toEqual([
       expect.objectContaining({ provider: "codex", status: "unavailable" }),
       expect.objectContaining({ provider: "pi", status: "unavailable" }),
+      expect.objectContaining({ provider: "ohMyPi", status: "unavailable" }),
     ]);
     expect(none.providers[0]?.message).toMatch(/SSH owner is not running/);
     const refused = await probeRemoteHostProviders(input, {

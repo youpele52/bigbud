@@ -66,6 +66,12 @@ const CONFORMANCE: Record<ProviderKind, ProviderRemoteWorkspaceConformance> = {
     reason:
       "Legacy OpenCode is read-only history; create a new OpenCode v2 chat. No session migration is implied.",
   },
+  ohMyPi: {
+    provider: "ohMyPi",
+    backend: "unsupported",
+    supportsLocalRuntimeRemoteWorkspace: false,
+    reason: "oh-my-pi native tools require the execution host to own the workspace.",
+  },
   pi: {
     provider: "pi",
     backend: "agent-runtime",

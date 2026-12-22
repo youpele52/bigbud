@@ -91,7 +91,11 @@ describe("terminalDisplay", () => {
     ).toBeNull();
   });
 
-  it("detects a Pi terminal from its startup banner", () => {
+  it.each([
+    ["pi", "pi"],
+    ["oh-my-pi", "ohMyPi"],
+    ["omp", "ohMyPi"],
+  ])("detects a %s terminal from its startup banner", (banner, provider) => {
     expect(
       resolveTerminalProviderFromEvents([
         makeEvent({
@@ -99,10 +103,10 @@ describe("terminalDisplay", () => {
           threadId: "thread-1",
           terminalId: "terminal-1",
           createdAt: "2026-07-05T11:00:00.000Z",
-          data: "pi v0.80.3\nPress ctrl+o to show full startup help.\n",
+          data: `${banner} v0.80.3\nPress ctrl+o to show full startup help.\n`,
         }),
       ]),
-    ).toBe("pi");
+    ).toBe(provider);
   });
 
   it("detects an Antigravity terminal from its output", () => {

@@ -45,6 +45,7 @@ export function getProviderEffortField(provider: ProviderKind): ProviderEffortFi
     case "devin":
     case "antigravity":
       return "reasoning";
+    case "ohMyPi":
     case "pi":
       return "thinkingLevel";
   }
@@ -106,6 +107,8 @@ export function buildNextProviderOptions(
       return merged as CopilotModelOptions;
     case "opencode":
       return merged as OpencodeModelOptions;
+    case "ohMyPi":
+      return merged as ProviderModelOptions["ohMyPi"];
     case "pi":
       return merged as PiModelOptions;
     case "cursor":

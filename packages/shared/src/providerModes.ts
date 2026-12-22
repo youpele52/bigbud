@@ -212,11 +212,12 @@ export interface EffectiveDefaultSelection {
 
 /**
  * A provider's starting selection for a new thread: its valid saved override, else
- * the bigbud-wide default, else the closest level that is not more permissive, else
- * the provider's lowest level.
+ * the native default for oh-my-pi, otherwise the bigbud-wide default, else the closest
+ * level that is not more permissive, else the provider's lowest level.
  */
 export function effectiveDefaultSelection(input: {
   readonly groups: ReadonlyArray<ServerProviderModeGroup>;
+  readonly provider?: ProviderKind | null | undefined;
   readonly defaultAccess: RuntimeMode;
   readonly override?: ProviderModeSelection | undefined;
 }): EffectiveDefaultSelection | undefined {
@@ -228,6 +229,16 @@ export function effectiveDefaultSelection(input: {
       return { selection: override, matchesDefault: true, overrideIgnored: false };
     }
     overrideIgnored = true;
+  }
+  // Native startup must not turn a legacy full-access ceiling into explicit yolo.
+  if (input.provider === "ohMyPi") {
+    const selection: Record<string, { option: string }> = {};
+    for (const group of groups) {
+      const option = group.options.find((item) => item.isDefault && item.available !== false);
+      if (!option) return undefined;
+      selection[group.id] = { option: option.id };
+    }
+    return { selection, matchesDefault: true, overrideIgnored };
   }
   const exact = selectionFromLegacy(groups, defaultAccess, "default");
   if (exact && deriveProviderModes(groups, exact).runtimeMode === defaultAccess) {
@@ -280,23 +291,33 @@ export function defaultEntriesFromSelection(
 }
 
 /**
- * The legacy values a new thread on `groups` starts with. Without published groups
- * (older server) the bigbud-wide default applies unchanged.
+ * Do not turn missing mode discovery into an explicit yolo override: native startup
+ * needs both the ceiling and the selection. Fail closed if the server rejects it.
  */
 export function providerDefaultModes(input: {
   readonly groups: ReadonlyArray<ServerProviderModeGroup> | undefined;
+  readonly provider?: ProviderKind | null | undefined;
   readonly defaultAccess: RuntimeMode;
   readonly overrideEntries?: ReadonlyArray<ProviderModeDefaultEntryLike> | null | undefined;
 }): DerivedProviderModes & { readonly selection?: ProviderModeSelection } {
+  const { defaultAccess } = input;
+  if (input.provider === "ohMyPi" && !input.groups?.length) {
+    return {
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      selection: { mode: { option: "chat" }, permissions: { option: "native" } },
+    };
+  }
   if (!input.groups || input.groups.length === 0) {
-    return { runtimeMode: input.defaultAccess, interactionMode: "default" };
+    return { runtimeMode: defaultAccess, interactionMode: "default" };
   }
   const resolved = effectiveDefaultSelection({
     groups: input.groups,
-    defaultAccess: input.defaultAccess,
+    provider: input.provider,
+    defaultAccess,
     override: selectionFromDefaultEntries(input.overrideEntries),
   });
-  if (!resolved) return { runtimeMode: input.defaultAccess, interactionMode: "default" };
+  if (!resolved) return { runtimeMode: defaultAccess, interactionMode: "default" };
   return {
     ...deriveProviderModes(input.groups, resolved.selection),
     selection: resolved.selection,
@@ -312,6 +333,7 @@ export function newThreadProviderModes(
   },
 ): DerivedProviderModes & { readonly providerModeSelection?: ProviderModeSelection } {
   const { selection, ...modes } = providerDefaultModes({
+    provider,
     groups: config.providers.find((entry) => entry.provider === provider)?.modeGroups,
     defaultAccess: config.settings.defaultAgentAccess,
     overrideEntries: provider ? config.settings.providerModeDefaults[provider] : undefined,

@@ -1,3 +1,4 @@
+import { Orbit } from "lucide-react";
 import {
   PROVIDER_DISPLAY_NAMES,
   PROVIDER_KINDS,
@@ -196,6 +197,22 @@ const DESCRIPTORS_BY_PROVIDER: Record<ProviderKind, ProviderDescriptor> = {
     catalogAuthoritative: false,
     settings: { path: binary("Pi binary path", "Path to the Pi binary") },
     customModels: customModels("Pi", "your-pi-model-slug", "anthropic/claude-sonnet-4-20250514"),
+    traitsEnabled: true,
+  },
+  ohMyPi: {
+    provider: "ohMyPi",
+    label: PROVIDER_DISPLAY_NAMES.ohMyPi,
+    icon: (props) => <Orbit {...props} />,
+    pickerAvailable: true,
+    isVisible: visible,
+    supportsSubProviderID: true,
+    catalogAuthoritative: false,
+    settings: { path: binary("omp binary path", "Path to the omp binary") },
+    customModels: customModels(
+      "oh-my-pi",
+      "your-omp-model-slug",
+      "anthropic/claude-sonnet-4-20250514",
+    ),
     traitsEnabled: true,
   },
   cursor: {

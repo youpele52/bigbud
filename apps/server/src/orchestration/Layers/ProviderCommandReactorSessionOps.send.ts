@@ -10,13 +10,17 @@ import { Effect } from "effect";
 import { BIGBUD_CAPABILITY_CATALOG } from "../../capabilities/BigbudCapabilityTracks.ts";
 import { providerSupportsDelegatedModelChoice } from "../../orchestration-tools/threadOrchestrationBridge.shared.ts";
 import { OrchestrationCommandInvariantError } from "../Errors.ts";
-import { buildResumedTurnInput, toNonEmptyProviderInput } from "./ProviderCommandReactorHelpers.ts";
+import { buildResumedTurnInput } from "./ProviderCommandReactorHelpers.ts";
 import {
   prependThreadContextToProviderInput,
   resolveAndExportThreadContextPath,
 } from "./ProviderCommandReactorSessionOps.threadContext.ts";
 import { appendReferencedContextToProviderInput } from "./ProviderCommandReactorSessionOps.projectContext.ts";
-import { shouldRebuildProviderContextFromTranscript } from "./ProviderCommandReactorSessionOps.context.ts";
+import {
+  invalidMcpCommand,
+  providerTurnText,
+  shouldRebuildProviderContextFromTranscript,
+} from "./ProviderCommandReactorSessionOps.context.ts";
 import {
   prependCapabilityContextToProviderInput,
   createProviderCapabilityContextState,
@@ -237,17 +241,16 @@ export const sendTurnAttempt = (
           null,
       ]),
     );
-    const normalizedInput = toNonEmptyProviderInput(
-      [
-        "Always use full absolute filesystem paths on the file's host for Markdown file-link targets, inline file references, and HTML file-link hrefs (including render_html); never use relative paths.",
-        workspaceNotice,
-        resourceContext.block,
-        providerInputWithReferencedThreads,
-      ]
-        .filter(Boolean)
-        .join("\n\n"),
+    const normalizedInput = providerTurnText(
+      modelForTurn.provider,
+      input.messageText,
+      normalizedAttachments.length === 0 && !input.isolated && !workspaceNotice && !bootstrapThread,
+      workspaceNotice,
+      resourceContext.block,
+      providerInputWithReferencedThreads,
     );
 
+    if (normalizedInput === null) return yield* invalidMcpCommand();
     const providerAttachments = selectProviderAttachments(
       normalizedAttachments,
       modelForTurn.provider,

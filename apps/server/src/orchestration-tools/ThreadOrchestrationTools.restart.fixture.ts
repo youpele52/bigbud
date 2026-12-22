@@ -39,7 +39,7 @@ export const unrelatedId = ThreadId.make("untouched-dormant-thread");
 export const projectId = ProjectId.make("dormant-project");
 export const otherProjectId = ProjectId.make("foreign-project");
 export type RestartOptions = {
-  provider?: "codex" | "pi";
+  provider?: "codex" | "pi" | "ohMyPi";
   foreign?: boolean;
   delegated?: boolean;
   archived?: boolean;
@@ -91,8 +91,12 @@ export async function withDormantThreads(
                             subProviderID: "synthetic-provider",
                             model: "synthetic-model",
                           }
-                        : options.provider === "pi"
-                          ? { provider: "pi", subProviderID: "anthropic", model: "claude-sonnet-4" }
+                        : options.provider === "pi" || options.provider === "ohMyPi"
+                          ? {
+                              provider: options.provider,
+                              subProviderID: "anthropic",
+                              model: "claude-sonnet-4",
+                            }
                           : { provider: "codex", model: "gpt-5-codex" },
                   }
                 : command.type === "project.create"

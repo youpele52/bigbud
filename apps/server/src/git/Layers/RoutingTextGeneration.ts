@@ -9,6 +9,7 @@ import {
   type MetadataTextGenerationAttempt,
   type MetadataTextGenerationContext,
 } from "../Services/TextGeneration.ts";
+import { makeOhMyPiTextGeneration } from "./OhMyPiTextGeneration.ts";
 import { CodexTextGenerationLive } from "./CodexTextGeneration.ts";
 import { ClaudeTextGenerationLive } from "./ClaudeTextGeneration.ts";
 import { CursorTextGenerationLive } from "./CursorTextGeneration.ts";
@@ -56,8 +57,11 @@ export function makeInternalTextGenerationRouter(deps: {
   const { codex, claude, cursor, serverSettingsService } = deps;
   const nativeDeps = { serverSettingsService };
 
+  const omp = makeOhMyPiTextGeneration(serverSettingsService);
   const route = (selection: ModelSelection) => {
     switch (selection.provider) {
+      case "ohMyPi":
+        return omp;
       case "codex":
         return codex;
       case "claudeAgent":

@@ -26,6 +26,7 @@ const evidencePolicy = {
   devin: "runtime",
   muse: "runtime",
   pi: "runtime",
+  ohMyPi: "runtime",
   opencodeV2: "workspace",
 } as const satisfies Record<Exclude<ProviderKind, "opencode">, "runtime" | "workspace">;
 

@@ -89,7 +89,7 @@ it.each(["status", "send"] as const)(
   },
 );
 
-it.each(["codex", "pi"] as const)(
+it.each(["codex", "pi", "ohMyPi"] as const)(
   "canonical sends preserve the dormant target's independent %s model",
   async (provider) => {
     await withDormantThreads({ provider }, async ({ engine, runtime, repository }) => {

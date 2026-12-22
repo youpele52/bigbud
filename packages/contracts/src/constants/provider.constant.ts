@@ -18,6 +18,7 @@ const UNSORTED_PROVIDER_KINDS = [
   "opencode",
   "opencodeV2",
   "pi",
+  "ohMyPi",
 ] as const;
 
 export const PROVIDER_DISPLAY_NAMES = {
@@ -29,6 +30,7 @@ export const PROVIDER_DISPLAY_NAMES = {
   opencode: "OpenCode",
   opencodeV2: "OpenCode",
   pi: "Pi",
+  ohMyPi: "oh-my-pi",
   cursor: "Cursor",
   devin: "Devin",
   muse: "Muse Code",

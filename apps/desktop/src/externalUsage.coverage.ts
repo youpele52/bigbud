@@ -11,6 +11,7 @@ const scope: Record<FileSource, string> = {
   copilot: "Completed session totals only. Shown in All → Split.",
   cursor: "Local assistant replies with token counters; excludes account and team activity.",
   muse: "Metered completions in the default Muse sessions folder.",
+  ohMyPi: "Assistant replies and metered usage entries in local JSONL sessions.",
   pi: "Assistant replies and metered usage entries, including compaction.",
 };
 

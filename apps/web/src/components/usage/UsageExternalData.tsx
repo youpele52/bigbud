@@ -14,6 +14,7 @@ const PROVIDER_NAMES: Record<DesktopExternalUsageSummary["providers"][number]["p
     muse: "Muse",
     opencode: "OpenCode",
     pi: "Pi",
+    ohMyPi: "oh-my-pi",
   };
 
 export function UsageExternalDataStatus({

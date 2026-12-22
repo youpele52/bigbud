@@ -83,7 +83,11 @@ export function uncombinedCountersFromRow(provider: string, value: unknown) {
     object(row.message)?.role === "assistant"
   )
     add(object(row.message)?.usage);
-  if (provider === "pi" && row?.type === "message" && object(row.message)?.role === "assistant")
+  if (
+    (provider === "pi" || provider === "ohMyPi") &&
+    row?.type === "message" &&
+    object(row.message)?.role === "assistant"
+  )
     add(object(row.message)?.usage);
   if (provider === "codex" && row?.type === "token_usage_record") add(object(row.payload)?.usage);
   if (provider === "muse" && row?.record_type === "event" && row.payload_type === "runtime.session")

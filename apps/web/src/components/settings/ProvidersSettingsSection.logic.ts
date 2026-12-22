@@ -169,6 +169,7 @@ export function createInitialCustomModelInputs(): Record<ProviderKind, string> {
     opencode: "",
     opencodeV2: "",
     pi: "",
+    ohMyPi: "",
     cursor: "",
     devin: "",
     muse: "",

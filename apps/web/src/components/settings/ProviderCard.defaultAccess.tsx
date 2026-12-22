@@ -31,15 +31,22 @@ export function ProviderDefaultAccessSettings(props: { provider: ProviderKind })
   if (!groups || accessGroups.length === 0) return null;
 
   const override = selectionFromDefaultEntries(overrideEntries);
-  const resolved = effectiveDefaultSelection({ groups, defaultAccess, override });
+  const nativeDefault = props.provider === "ohMyPi";
+  const resolved = effectiveDefaultSelection({
+    provider: props.provider,
+    groups,
+    defaultAccess,
+    override,
+  });
   const exceedsDefault =
+    !nativeDefault &&
     resolved &&
     RUNTIME_MODE_RANK[deriveProviderModes(groups, resolved.selection).runtimeMode] >
       RUNTIME_MODE_RANK[defaultAccess];
   const hasOverride = override !== undefined && resolved?.overrideIgnored !== true;
 
   const save = (group: ServerProviderModeGroup, value: string) => {
-    if (value === USE_BIGBUD_DEFAULT) {
+    if (value === USE_BIGBUD_DEFAULT || (nativeDefault && value === "native")) {
       updateServerSettings({ providerModeDefaults: { [props.provider]: null } });
       return;
     }
@@ -72,23 +79,27 @@ export function ProviderDefaultAccessSettings(props: { provider: ProviderKind })
                 aria-label={`${group.label} default for new chats`}
               >
                 <SelectValue>
-                  {hasOverride ? selectedLabel : `Use bigbud default (${selectedLabel ?? "—"})`}
+                  {hasOverride || nativeDefault
+                    ? selectedLabel
+                    : `Use bigbud default (${selectedLabel ?? "—"})`}
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup align="start" alignItemWithTrigger={false}>
                 <SelectItem hideIndicator value={USE_BIGBUD_DEFAULT}>
-                  Use bigbud default
+                  {nativeDefault ? "Provider default" : "Use bigbud default"}
                 </SelectItem>
-                {group.options.map((option) => (
-                  <SelectItem
-                    hideIndicator
-                    key={option.id}
-                    value={option.id}
-                    disabled={option.available === false}
-                  >
-                    {option.label}
-                  </SelectItem>
-                ))}
+                {group.options
+                  .filter((option) => !nativeDefault || option.id !== "native")
+                  .map((option) => (
+                    <SelectItem
+                      hideIndicator
+                      key={option.id}
+                      value={option.id}
+                      disabled={option.available === false}
+                    >
+                      {option.label}
+                    </SelectItem>
+                  ))}
               </SelectPopup>
             </Select>
           );
@@ -101,13 +112,17 @@ export function ProviderDefaultAccessSettings(props: { provider: ProviderKind })
             : "mt-1 block text-xs text-muted-foreground"
         }
       >
-        {resolved?.overrideIgnored
-          ? "The saved choice is no longer offered by this provider, so the bigbud default applies."
-          : exceedsDefault && !hasOverride
-            ? "This provider’s lowest available access level allows more than your bigbud default."
-            : resolved?.matchesDefault === false
-              ? "This provider can't run the bigbud default, so it starts at the closest level that allows less."
-              : "Changing access in a chat only affects that chat."}
+        {nativeDefault
+          ? resolved?.overrideIgnored
+            ? "The saved choice is unavailable. The oh-my-pi configuration applies instead."
+            : "Provider default uses the oh-my-pi configuration, which can allow full access."
+          : resolved?.overrideIgnored
+            ? "The saved choice is no longer offered by this provider, so the bigbud default applies."
+            : exceedsDefault && !hasOverride
+              ? "This provider’s lowest available access level allows more than your bigbud default."
+              : resolved?.matchesDefault === false
+                ? "This provider can't run the bigbud default, so it starts at the closest level that allows less."
+                : "Changing access in a chat only affects that chat."}
       </span>
     </div>
   );

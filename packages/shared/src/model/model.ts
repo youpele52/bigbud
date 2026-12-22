@@ -41,6 +41,7 @@ export {
   normalizeDevinModelOptionsWithCapabilities,
   normalizeOpencodeModelOptionsWithCapabilities,
   normalizePiModelOptionsWithCapabilities,
+  normalizeOhMyPiModelOptionsWithCapabilities,
 } from "./model.normalize";
 export { trimOrNull } from "./model.strings";
 

@@ -13,6 +13,7 @@ const PROVIDER_MAPPING = {
   opencode: "opencode",
   opencodeV2: "opencode",
   pi: "pi",
+  ohMyPi: "ohMyPi",
 } as const satisfies Record<
   ServerProvider["provider"],
   DesktopExternalUsageProviderSummary["provider"]
@@ -35,6 +36,7 @@ const PROVIDER_COVERAGE_DETAILS: Partial<
   copilot: "No completed local session totals found.",
   cursor: "No local reply counters found; account and team activity is excluded.",
   muse: "No usage found in the default Muse sessions folder.",
+  ohMyPi: "oh-my-pi usage is not read by bigbud.",
   antigravity: "Antigravity usage is not read by bigbud.",
   devin: "Devin ACUs are not tokens and are not converted.",
   cliProxy: "Shared proxy queues are not read.",

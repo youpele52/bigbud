@@ -14,6 +14,7 @@ import {
   normalizeCursorModelOptionsWithCapabilities,
   normalizeDevinModelOptionsWithCapabilities,
   normalizeOpencodeModelOptionsWithCapabilities,
+  normalizeOhMyPiModelOptionsWithCapabilities,
   normalizePiModelOptionsWithCapabilities,
   resolveEffort,
 } from "@bigbud/shared/model";
@@ -88,6 +89,8 @@ function normalizeProviderOptions(
       return normalizeOpencodeModelOptionsWithCapabilities(caps, input.modelOptions?.opencode);
     case "pi":
       return normalizePiModelOptionsWithCapabilities(caps, input.modelOptions?.pi);
+    case "ohMyPi":
+      return normalizeOhMyPiModelOptionsWithCapabilities(caps, input.modelOptions?.ohMyPi);
     case "cliProxy":
       return input.modelOptions?.cliProxy;
     case "copilot":

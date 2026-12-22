@@ -252,6 +252,13 @@ export const PiSettings = Schema.Struct({
 });
 export type PiSettings = typeof PiSettings.Type;
 
+export const OhMyPiSettings = Schema.Struct({
+  enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => false))),
+  binaryPath: makeBinaryPathSetting("omp"),
+  customModels: PiSettings.fields.customModels,
+});
+export type OhMyPiSettings = typeof OhMyPiSettings.Type;
+
 export const CursorSettings = Schema.Struct({
   enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => true))),
   binaryPath: makeBinaryPathSetting("agent"),
@@ -320,6 +327,7 @@ export const ServerSettings = Schema.Struct({
       Schema.withDecodingDefault(Effect.sync(() => ({}))),
     ),
     pi: PiSettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
+    ohMyPi: OhMyPiSettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
     cursor: CursorSettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
     devin: DevinSettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),
     muse: MuseSettings.pipe(Schema.withDecodingDefault(Effect.sync(() => ({})))),

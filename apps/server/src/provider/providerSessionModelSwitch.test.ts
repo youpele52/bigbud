@@ -23,6 +23,7 @@ const ADAPTER_CAPABILITY_FILES: Partial<Record<ProviderKind, string>> = {
   devin: "Layers/Devin/Adapter.ts",
   muse: "Layers/Muse/Adapter.ts",
   opencodeV2: "Layers/OpencodeV2/Adapter.capabilities.ts",
+  ohMyPi: "Layers/OhMyPi/Adapter.ts",
   pi: "Layers/Pi/Adapter.ts",
 };
 

@@ -46,8 +46,8 @@ pub(crate) const RECEIPT_TAG: &str = "bigbud-provider-lease";
 
 const LAUNCH: &str = concat!(
     r#"
-[[ $# == 8 ]] || exit 126
-provider=$1 cwd=$2 nonce=$3 limit=$4 action=$5 question=$6 resume=$7 codex_home=$8 binary=
+[[ $# == 10 ]] || exit 126
+provider=$1 cwd=$2 nonce=$3 limit=$4 action=$5 question=$6 resume=$7 codex_home=$8 thread_key=$9 approval=${10} binary=
 configured= extra_candidates=
 fd=/proc/self/fd/9
 fields='%d:%i:%f:%u:%h:%s:%y:%z'
@@ -61,6 +61,7 @@ fields='%d:%i:%f:%u:%h:%s:%y:%z'
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
     Pi,
+    OhMyPi,
     Codex,
 }
 
@@ -68,6 +69,7 @@ impl Kind {
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Pi => "pi",
+            Self::OhMyPi => "omp",
             Self::Codex => "codex",
         }
     }
@@ -76,7 +78,7 @@ impl Kind {
     /// Codex one 20 s, so the owner keeps headroom below each.
     pub(crate) fn probe_bounds(self) -> (Duration, usize) {
         match self {
-            Self::Pi => (Duration::from_secs(4), 4096),
+            Self::Pi | Self::OhMyPi => (Duration::from_secs(4), 4096),
             Self::Codex => (Duration::from_secs(18), 1024 * 1024),
         }
     }
@@ -106,6 +108,7 @@ fn exact(path: &str) -> bool {
 pub(crate) fn admits(scope: &ProviderLeaseScope, probe: bool) -> Result<Kind, ErrorCode> {
     let kind = match ProviderLeaseKind::try_from(scope.kind) {
         Ok(ProviderLeaseKind::Pi) => Kind::Pi,
+        Ok(ProviderLeaseKind::OhMyPi) => Kind::OhMyPi,
         Ok(ProviderLeaseKind::Codex) => Kind::Codex,
         _ => return Err(ErrorCode::InvalidOperands),
     };
@@ -116,8 +119,11 @@ pub(crate) fn admits(scope: &ProviderLeaseScope, probe: bool) -> Result<Kind, Er
         || thread.is_empty()
         || thread.len() > 128
         || !thread.iter().all(u8::is_ascii_graphic)
-        || (scope.default_mode_user_input && (probe || kind == Kind::Pi))
-        || (scope.session_file.is_some() && kind != Kind::Pi)
+        || (scope.default_mode_user_input && (probe || kind != Kind::Codex))
+        || (scope.session_file.is_some() && kind == Kind::Codex)
+        || scope.omp_approval.as_deref().is_some_and(|mode| {
+            kind != Kind::OhMyPi || !matches!(mode, "always-ask" | "write" | "yolo")
+        })
         || (scope.codex_home.is_some() && kind != Kind::Codex)
         || [&scope.session_file, &scope.codex_home]
             .into_iter()
@@ -144,10 +150,12 @@ pub(crate) fn remote_command(
     nonce: &str,
     start: bool,
 ) -> String {
+    use sha2::{Digest, Sha256};
+    let key = Sha256::digest(scope.thread_id.as_bytes());
     format!(
         "exec /usr/bin/env -i LC_ALL=C HOME=\"$HOME\" SHELL=\"$SHELL\" USER=\"$USER\" \
          LOGNAME=\"$LOGNAME\" LANG=\"$LANG\" PATH=/usr/bin:/bin \
-         /bin/bash -o pipefail -c {} {RECEIPT_TAG} {} {} {} {LIMIT} {} {} {} {}",
+         /bin/bash -o pipefail -c {} {RECEIPT_TAG} {} {} {} {LIMIT} {} {} {} {} {key:x} {}",
         quote(LAUNCH),
         kind.name(),
         quote(&scope.cwd),
@@ -160,6 +168,7 @@ pub(crate) fn remote_command(
         },
         quote(scope.session_file.as_deref().unwrap_or("")),
         quote(scope.codex_home.as_deref().unwrap_or("")),
+        quote(scope.omp_approval.as_deref().unwrap_or("")),
     )
 }
 

@@ -43,6 +43,7 @@ async function renderFooter(modelSelectionLocked: boolean) {
     opencode: [],
     opencodeV2: [],
     pi: [],
+    ohMyPi: [],
   };
   const screen = await render(
     <ComposerFooterLeading

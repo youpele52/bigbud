@@ -180,6 +180,7 @@ export async function inventory(settings: ServerSettings, providers: readonly Se
     ["devin", "Devin", p.devin.binaryPath],
     ["muse", "Muse Code", p.muse.binaryPath],
     ["antigravity", "Antigravity", p.antigravity.binaryPath],
+    ["ohMyPi", "oh-my-pi", p.ohMyPi.binaryPath],
     ["pi", "Pi", pi.bundledCliPath ?? p.pi.binaryPath],
     ["cliProxy", "CLIProxyAPI", resolveCommandPath("cliproxyapi") ?? "cli-proxy-api"],
   ];

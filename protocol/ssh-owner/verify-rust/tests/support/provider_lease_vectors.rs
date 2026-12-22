@@ -19,6 +19,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
                 thread_id: "thread-pi".into(),
                 session_epoch: 9,
                 cwd: "/srv/work".into(),
+                omp_approval: None,
                 default_mode_user_input: false,
                 session_file: None,
                 codex_home: None,
@@ -26,6 +27,14 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
         })),
     );
     for (name, kind, thread, epoch, session_file, codex_home) in [
+        (
+            "probe_provider_omp",
+            v1::ProviderLeaseKind::OhMyPi,
+            "probe-omp",
+            9,
+            None,
+            None,
+        ),
         (
             "probe_provider_resume",
             v1::ProviderLeaseKind::Pi,
@@ -52,6 +61,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
                     thread_id: thread.into(),
                     session_epoch: epoch,
                     cwd: "/srv/work".into(),
+                    omp_approval: None,
                     default_mode_user_input: false,
                     session_file: session_file.map(Into::into),
                     codex_home: codex_home.map(Into::into),
@@ -59,6 +69,22 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
             })),
         );
     }
+    assert_frame(
+        values,
+        "provider_lease_open_omp",
+        request(Operation::ProviderLeaseOpen(v1::ProviderLeaseOpen {
+            lease: lease.clone(),
+            scope: Some(v1::ProviderLeaseScope {
+                kind: v1::ProviderLeaseKind::OhMyPi.into(),
+                thread_id: "thread-omp".into(),
+                session_epoch: 9,
+                cwd: "/srv/work".into(),
+                session_file: Some("/home/u/.bigbud-omp/key/s.jsonl".into()),
+                omp_approval: Some("write".into()),
+                ..Default::default()
+            }),
+        })),
+    );
     assert_frame(
         values,
         "provider_lease_open",
@@ -69,6 +95,7 @@ pub(super) fn verify(values: &mut BTreeMap<&str, Vec<u8>>) {
                 thread_id: "thread-codex".into(),
                 session_epoch: 7,
                 cwd: "/srv/work".into(),
+                omp_approval: None,
                 default_mode_user_input: true,
                 session_file: None,
                 codex_home: None,

@@ -63,6 +63,7 @@ describe("providerWorkloadSupport", () => {
     ["cliProxy", true, false, false, false],
     ["copilot", true, true, true, true],
     ["opencode", false, false, false, false],
+    ["ohMyPi", true, true, true, true],
     ["pi", true, true, true, true],
     ["cursor", true, true, true, false],
     ["devin", true, true, true, false],

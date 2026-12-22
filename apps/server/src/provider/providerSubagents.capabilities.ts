@@ -171,6 +171,29 @@ export const PROVIDER_SUBAGENT_CAPABILITIES: {
       "Muse MSP exposes native subagent items, but bigbud's first Muse milestone does not project or control them; delegated canonical threads remain the supported delegation path.",
     tests: ["provider/Layers/Muse/Adapter.lifecycle.test.ts"],
   },
+  ohMyPi: {
+    support: "native",
+    fields: [
+      "status",
+      "subject",
+      "model",
+      "effort",
+      "prompt",
+      "nesting",
+      "background",
+      "metrics",
+      "lastToolName",
+      "progressSummary",
+      "endedAt",
+    ],
+    evidence:
+      "OMP 19.8.9 RPC lifecycle, progress and scoped worker tool events; live snapshots are not terminal history.",
+    tests: [
+      "provider/Layers/OhMyPi/Adapter.events.test.ts",
+      "provider/Layers/OhMyPi/Adapter.lifecycle.test.ts",
+    ],
+    stop: true,
+  },
   pi: {
     support: "native",
     fields: [

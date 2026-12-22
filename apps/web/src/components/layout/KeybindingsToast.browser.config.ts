@@ -47,6 +47,7 @@ export function createBaseServerConfig(checkedAt: string): ServerConfig {
         opencode: { enabled: true, binaryPath: "", customModels: [] },
         opencodeV2: { enabled: false, binaryPath: "", profileRoot: "" },
         pi: { enabled: true, binaryPath: "", customModels: [] },
+        ohMyPi: { enabled: true, binaryPath: "", customModels: [] },
         cursor: { enabled: true, binaryPath: "agent", customModels: [], apiEndpoint: "" },
         devin: { enabled: true, binaryPath: "devin", customModels: [] },
         antigravity: { enabled: false, binaryPath: "agy" },

@@ -24,5 +24,6 @@ export const PROVIDER_SESSION_MODEL_SWITCH: {
   muse: "in-session",
   opencode: "unsupported",
   opencodeV2: "in-session",
+  ohMyPi: "in-session",
   pi: "in-session",
 };

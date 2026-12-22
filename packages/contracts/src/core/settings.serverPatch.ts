@@ -20,6 +20,7 @@ import {
   DevinModelOptions,
   MuseModelOptions,
   OpencodeModelOptions,
+  OhMyPiModelOptions,
   PiModelOptions,
 } from "./model";
 import {
@@ -112,6 +113,14 @@ const ModelSelectionPatch = Schema.Union([
     provider: Schema.optionalKey(Schema.Literal("pi")),
     model: Schema.optionalKey(TrimmedNonEmptyString),
     options: Schema.optionalKey(PiModelOptionsPatch),
+  }),
+  Schema.Struct({
+    provider: Schema.optionalKey(Schema.Literal("ohMyPi")),
+    model: Schema.optionalKey(TrimmedNonEmptyString),
+    options: Schema.optionalKey(
+      Schema.Struct({ thinkingLevel: Schema.optionalKey(OhMyPiModelOptions.fields.thinkingLevel) }),
+    ),
+    subProviderID: Schema.optionalKey(TrimmedNonEmptyString),
   }),
   Schema.Struct({
     provider: Schema.optionalKey(Schema.Literal("cursor")),
@@ -222,6 +231,7 @@ export const ServerSettingsPatch = Schema.Struct({
         }),
       ),
       pi: Schema.optionalKey(ProviderSettingsPatch),
+      ohMyPi: Schema.optionalKey(ProviderSettingsPatch),
       cursor: Schema.optionalKey(
         Schema.Struct({
           ...ProviderSettingsPatch.fields,

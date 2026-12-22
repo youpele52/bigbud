@@ -59,6 +59,20 @@ afterEach(async () => {
 });
 
 describe("local external usage source counter coverage", () => {
+  it("keeps oh-my-pi sessions distinct from Pi even with matching message IDs", async () => {
+    await makeHome();
+    const message = {
+      type: "message",
+      id: "same",
+      timestamp: "2026-12-01T10:00:00Z",
+      message: { role: "assistant", model: "model", usage: { input: 12, output: 4 } },
+    };
+    await writeRows(".pi/agent/sessions/session.jsonl", [message]);
+    await writeRows(".omp/agent/sessions/session.jsonl", [message]);
+    const result = await readExternalUsageSources(tempHome!, () => true);
+    expect(result.records.map((record) => record.provider).toSorted()).toEqual(["ohMyPi", "pi"]);
+  });
+
   it("keeps Copilot totals monotonic across stale and replayed checkpoints", async () => {
     await makeHome();
     const latest = copilotSnapshot("checkpoint-12k", 12_000);

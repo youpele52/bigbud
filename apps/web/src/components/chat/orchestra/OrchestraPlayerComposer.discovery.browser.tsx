@@ -26,6 +26,7 @@ function DiscoveryHarness({ initialPrompt }: { initialPrompt: string }) {
       copilot: [],
       opencode: [],
       pi: [],
+      ohMyPi: [],
       cursor: [],
       devin: [],
       antigravity: [],

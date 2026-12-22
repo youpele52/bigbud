@@ -11,6 +11,7 @@ describe("remote host provider probe contracts", () => {
     const result = {
       providers: [
         { provider: "codex", status: "available", version: "codex-cli 0.63.0", message: "ok" },
+        { provider: "ohMyPi", status: "unavailable", message: "Unsupported version." },
         { provider: "pi", status: "not-installed", message: "Pi is not installed." },
       ],
     } as const;

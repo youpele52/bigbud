@@ -111,7 +111,16 @@ describe("provider mode seeds", () => {
       ),
     );
     expect(withMode.toSorted()).toEqual(
-      ["antigravity", "claudeAgent", "cliProxy", "codex", "copilot", "cursor", "devin"].toSorted(),
+      [
+        "antigravity",
+        "claudeAgent",
+        "cliProxy",
+        "codex",
+        "copilot",
+        "cursor",
+        "ohMyPi",
+        "devin",
+      ].toSorted(),
     );
   });
 });

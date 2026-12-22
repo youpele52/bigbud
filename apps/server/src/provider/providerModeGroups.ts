@@ -21,6 +21,7 @@ import type {
 } from "@bigbud/contracts/server/server.providerModes.ts";
 import { legacyModeKey, RUNTIME_MODE_RANK } from "@bigbud/shared/providerModes";
 
+import { ohMyPiModeGroup, ohMyPiPermissionsGroup } from "./Layers/OhMyPi/Provider.modes.ts";
 import { cursorModeGroup } from "./Layers/Cursor/Provider.modes.ts";
 import { devinModeGroup } from "./Layers/Devin/Provider.modes.ts";
 import { antigravityModeGroup } from "./Layers/Antigravity/Provider.modes.ts";
@@ -87,6 +88,12 @@ export const PROVIDER_MODE_SEEDS: { readonly [Provider in ProviderKind]: Provide
     accessLevels: MUSE_SUPPORTED_RUNTIME_MODES,
     plan: "rejected",
     accessGroup: musePermissionsGroup,
+  },
+  ohMyPi: {
+    accessLevels: ALL_LEVELS,
+    plan: "native",
+    modeGroup: ohMyPiModeGroup,
+    accessGroup: ohMyPiPermissionsGroup,
   },
   opencode: { accessLevels: ALL_LEVELS, plan: "rejected" },
   opencodeV2: { accessLevels: ALL_LEVELS, plan: "rejected" },

@@ -114,6 +114,8 @@ export const executeMetadataAuxiliary = Effect.fn("executeMetadataAuxiliary")(fu
     operation,
     attempt: {
       selection: decoded.path.selection,
+      accountIdentity: decoded.path.accountIdentity,
+      transport: decoded.path.transport,
       executionTarget: decoded.path.executionTarget,
       providerSettings: settings,
       beforeDispatch,

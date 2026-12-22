@@ -38,6 +38,11 @@ function providerAgent(
 // literal native labels, not arbitrary user-defined process names or title patterns.
 export const TERMINAL_AGENTS: ReadonlyArray<TerminalAgentDescriptor> = [
   // Preserve the detector's existing interpreter-wrapper precedence.
+  providerAgent("ohMyPi", {
+    aliases: ["OMP"],
+    executables: ["omp"],
+    scriptPaths: ["/@oh-my-pi/pi-coding-agent/"],
+  }),
   providerAgent("pi", { executables: ["pi"], scriptPaths: ["/pi-coding-agent/"] }),
   providerAgent("cursor", {
     aliases: ["Cursor Agent"],

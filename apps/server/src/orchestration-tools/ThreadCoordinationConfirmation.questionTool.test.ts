@@ -31,6 +31,7 @@ describe("threadCoordinationQuestionTool", () => {
     expect(threadCoordinationQuestionTool("opencode")?.name).toBe("question");
     expect(threadCoordinationQuestionTool("opencodeV2")?.name).toBe("question");
     expect(threadCoordinationQuestionTool("pi")?.name).toBe("ask_user");
+    expect(threadCoordinationQuestionTool("ohMyPi")?.name).toBe("ask");
   });
 
   it("returns nothing for unknown, unverified, missing or prototype-key providers", () => {

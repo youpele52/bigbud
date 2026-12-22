@@ -233,3 +233,37 @@ describe("provider default modes", () => {
     ).toBe("full-access");
   });
 });
+
+it("starts oh-my-pi natively unless a valid provider override was saved", () => {
+  const input = {
+    provider: "ohMyPi",
+    defaultAccess: "approval-required",
+    groups: [
+      {
+        ...accessGroup([], fullLegacy),
+        options: [
+          option("approval-required", "approval-required"),
+          option("full-access", "full-access"),
+          option("native", "full-access", { isDefault: true }),
+        ],
+      },
+    ],
+  } as const;
+  expect(providerDefaultModes(input)).toEqual({
+    runtimeMode: "full-access",
+    interactionMode: "default",
+    selection: { access: { option: "native" } },
+  });
+  expect(providerDefaultModes({ ...input, groups: undefined })).toEqual({
+    runtimeMode: "full-access",
+    selection: { mode: { option: "chat" }, permissions: { option: "native" } },
+    interactionMode: "default",
+  });
+  expect(
+    providerDefaultModes({
+      ...input,
+      overrideEntries: [{ group: "access", option: "approval-required" }],
+    }).runtimeMode,
+  ).toBe("approval-required");
+  expect(providerDefaultModes({ ...input, provider: "pi" }).runtimeMode).toBe("approval-required");
+});

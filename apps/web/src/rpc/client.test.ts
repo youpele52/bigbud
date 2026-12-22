@@ -143,6 +143,7 @@ describe("WsRpcAtomClient", () => {
         opencode: DEFAULT_SERVER_SETTINGS.providers.opencode,
         opencodeV2: DEFAULT_SERVER_SETTINGS.providers.opencodeV2,
         pi: DEFAULT_SERVER_SETTINGS.providers.pi,
+        ohMyPi: DEFAULT_SERVER_SETTINGS.providers.ohMyPi,
       },
     };
     const requestPromise = runRpc((client) => client(WS_METHODS.serverGetSettings, {}));
@@ -202,6 +203,7 @@ describe("WsRpcAtomClient", () => {
         opencode: DEFAULT_SERVER_SETTINGS.providers.opencode,
         opencodeV2: DEFAULT_SERVER_SETTINGS.providers.opencodeV2,
         pi: DEFAULT_SERVER_SETTINGS.providers.pi,
+        ohMyPi: DEFAULT_SERVER_SETTINGS.providers.ohMyPi,
       },
     };
     const registry = AtomRegistry.make();

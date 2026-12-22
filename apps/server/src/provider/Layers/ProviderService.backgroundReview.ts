@@ -98,6 +98,21 @@ export function makeBackgroundReviews(
             runtimeMode: "approval-required",
           });
           const adapter = yield* input.registry.getByProvider(startInput.provider);
+          // A no-tools adapter may own the isolated request. Keep shared admission,
+          // target validation, output limits and deadline, without starting an interactive session.
+          if (adapter.runBackgroundReview) {
+            if (
+              startInput.providerRuntimeExecutionTargetId !== "local" ||
+              startInput.workspaceExecutionTargetId !== "local"
+            )
+              return yield* fail(
+                "This isolated background review requires a local workspace and runtime.",
+              );
+            const text = yield* adapter.runBackgroundReview(request);
+            if (text.length > RESPONSE_LIMIT)
+              return yield* fail("Background review response exceeded 24000 characters.");
+            return text;
+          }
           const completed = yield* Deferred.make<string, ProviderServiceError>();
           const response = makeBackgroundReviewResponse(RESPONSE_LIMIT);
           handlers.set(threadId, (event) => {

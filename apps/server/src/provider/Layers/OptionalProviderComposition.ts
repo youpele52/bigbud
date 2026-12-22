@@ -4,6 +4,7 @@ import {
   OptionalProviderRegistrations,
   type OptionalProviderRegistration,
 } from "../ProviderRegistration.ts";
+import { OhMyPiImplementationLive, makeOhMyPiRegistration } from "./OhMyPi/Composition.ts";
 import { CliProxyCompositionLive } from "./CliProxy/Composition.ts";
 import { makeMuseRegistration, MuseImplementationLive } from "./Muse/Composition.ts";
 import {
@@ -87,11 +88,16 @@ export const OptionalProviderCompositionLive = Layer.effect(
     const registrations = yield* OptionalProviderRegistrations;
     const composed = yield* composeOptionalProviders(registrations);
     const withMuse = appendMuseRegistration(composed, yield* makeMuseRegistration);
-    return appendAntigravityRegistration(withMuse, yield* makeAntigravityRegistration);
+    const withAntigravity = appendAntigravityRegistration(
+      withMuse,
+      yield* makeAntigravityRegistration,
+    );
+    return appendOptionalRegistration(withAntigravity, yield* makeOhMyPiRegistration, "oh-my-pi");
   }),
 ).pipe(
   Layer.provide(CliProxyCompositionLive),
   Layer.provide(MuseImplementationLive),
+  Layer.provide(OhMyPiImplementationLive),
   Layer.provide(AntigravityImplementationLive),
   Layer.provide(Layer.merge(ProviderTurnAdmissionsLive, OpencodeV2SharedBindingsLive)),
 );

@@ -10,6 +10,7 @@ export type DesktopExternalUsageProvider =
   | "muse"
   | "opencode"
   | "pi"
+  | "ohMyPi"
   | "cliProxy";
 
 export type DesktopExternalUsageStatus =

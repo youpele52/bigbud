@@ -13,6 +13,7 @@ const unavailable = {
     "The alternate Claude harness does not have a qualified private credential and tool boundary.",
   cursor: "The Cursor ACP launcher does not provide a qualified private native process.",
   devin: "The Devin ACP session requires a login and has no qualified private model channel.",
+  ohMyPi: "oh-my-pi native tools cannot be confined to the additional workspace roots.",
   pi: "Pi requires its private one-turn sandboxed SDK session, not an ordinary extension host.",
   opencodeV2:
     "The OpenCode V2 service does not provide a confined per-turn endpoint for extra roots.",

@@ -20,6 +20,25 @@ const forkOf = async (model: Parameters<typeof decide>[0], command = forkCommand
 };
 
 describe("thread.fork decider", () => {
+  it("keeps oh-my-pi model and native access while copying history into an independent fork", async () => {
+    const source = {
+      ...sourceThread({ pairs: 2 }),
+      modelSelection: { provider: "ohMyPi" as const, model: "shared", subProviderID: "fixture" },
+      providerModeSelection: { mode: { option: "chat" }, permissions: { option: "native" } },
+    };
+    const { fork, next } = await forkOf(readModel(source));
+    expect(fork?.modelSelection).toEqual(source.modelSelection);
+    expect(fork?.providerModeSelection).toEqual(source.providerModeSelection);
+    expect(fork?.session).toBeNull();
+    expect(fork?.messages.map((entry) => entry.text)).toEqual(
+      source.messages.map((entry) => entry.text),
+    );
+    expect(fork?.messages.every((entry) => entry.turnId === null)).toBe(true);
+    expect(next.threads.find((thread) => thread.id === source.id)?.messages).toEqual(
+      source.messages,
+    );
+  });
+
   it("copies provider subagent display fields with stale activity", async () => {
     const source = sourceThread({ pairs: 2, tasks: 1 });
     const agent = {

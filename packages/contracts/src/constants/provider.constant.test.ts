@@ -25,6 +25,7 @@ describe("sortProviderKindsByDisplayName", () => {
       "cursor",
       "devin",
       "muse",
+      "ohMyPi",
       "opencode",
       "opencodeV2",
       "pi",
@@ -32,11 +33,11 @@ describe("sortProviderKindsByDisplayName", () => {
   });
 });
 
-it("keeps legacy decode identity separate from the ten new runtime selections", () => {
+it("keeps legacy decode identity separate from new runtime selections", () => {
   expect(PROVIDER_KINDS).toContain("opencode");
   expect(SELECTABLE_PROVIDER_KINDS).not.toContain("opencode");
   expect(SELECTABLE_PROVIDER_KINDS).toContain("opencodeV2");
-  expect(SELECTABLE_PROVIDER_KINDS).toHaveLength(10);
+  expect(SELECTABLE_PROVIDER_KINDS).toHaveLength(11);
   expect(SELECTABLE_PROVIDER_KINDS).toEqual(PROVIDER_KINDS.filter((kind) => kind !== "opencode"));
 });
 

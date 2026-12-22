@@ -89,6 +89,7 @@ describe("OrchestraPlayerComposer.menu", () => {
         copilot: [],
         opencode: [],
         pi: [],
+        ohMyPi: [],
         cursor: [],
         devin: [],
         antigravity: [],

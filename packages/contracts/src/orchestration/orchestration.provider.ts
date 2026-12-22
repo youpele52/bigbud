@@ -10,6 +10,7 @@ import {
   MuseModelOptions,
   OpencodeModelOptions,
   OpencodeV2ModelOptions,
+  OhMyPiModelOptions,
   PiModelOptions,
 } from "../core/model";
 import { CommandId, TrimmedNonEmptyString } from "../core/baseSchemas";
@@ -97,6 +98,13 @@ export const PiModelSelection = Schema.Struct({
 });
 export type PiModelSelection = typeof PiModelSelection.Type;
 
+export const OhMyPiModelSelection = Schema.Struct({
+  ...PiModelSelection.fields,
+  provider: Schema.Literal("ohMyPi"),
+  options: Schema.optionalKey(OhMyPiModelOptions),
+});
+export type OhMyPiModelSelection = typeof OhMyPiModelSelection.Type;
+
 export const CursorModelSelection = Schema.Struct({
   provider: Schema.Literal("cursor"),
   model: TrimmedNonEmptyString,
@@ -135,6 +143,7 @@ export const ModelSelection = Schema.Union([
   OpencodeModelSelection,
   OpencodeV2ModelSelection,
   PiModelSelection,
+  OhMyPiModelSelection,
   CursorModelSelection,
   DevinModelSelection,
   MuseModelSelection,

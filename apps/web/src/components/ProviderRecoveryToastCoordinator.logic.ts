@@ -12,6 +12,7 @@ const labels: Record<ServerProvider["provider"], string> = {
   opencode: "OpenCode",
   opencodeV2: "OpenCode",
   pi: "Pi",
+  ohMyPi: "oh-my-pi",
 };
 
 export interface ProviderToastState {
