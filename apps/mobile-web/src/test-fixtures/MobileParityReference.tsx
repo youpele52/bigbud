@@ -41,6 +41,7 @@ const modelOptions: Record<ProviderKind, ReadonlyArray<ModelOption>> = {
   opencode: [],
   opencodeV2: [],
   pi: [],
+  ohMyPi: [],
 };
 
 /** Actual current presentation components, isolated from app/runtime/real account state. */
