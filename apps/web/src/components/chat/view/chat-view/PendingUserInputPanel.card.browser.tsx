@@ -62,11 +62,16 @@ it("titles the card Question with composer curves, hides the agent heading, and 
       overrides={{}}
     />,
   );
-  await expect.element(page.getByText("Needs you")).toBeVisible();
-  const card = document.querySelector<HTMLElement>("[data-pending-user-input-panel]")!;
+  const title = page.getByText("Question", { exact: true });
+  await expect.element(title).toBeVisible();
+  const headingLabel = title.element();
+  const card = headingLabel.closest<HTMLElement>("[data-pending-user-input-panel]")!;
+  expect(headingLabel.parentElement?.textContent).not.toContain("Needs you");
+  expect(headingLabel.nextElementSibling?.matches('svg.text-warning[aria-hidden="true"]')).toBe(
+    true,
+  );
   expect(card.className).toContain("rounded-(--card-surface-radius)");
   expect(card.classList.contains("rounded-lg")).toBe(false);
-  await expect.element(page.getByText("Question", { exact: true })).toBeVisible();
   // The heading stays in the DOM for citation offsets but is never shown.
   const heading = () => card.querySelector<HTMLElement>('[data-chat-cite-region="header"]')!;
   expect(heading().textContent).toBe("1. Delegation");

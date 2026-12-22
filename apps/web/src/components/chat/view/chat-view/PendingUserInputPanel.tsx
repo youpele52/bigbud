@@ -1,13 +1,11 @@
 import type { UserInputQuestion } from "@bigbud/contracts/orchestration/providerRuntime.payloads.ts";
-import {
-  pendingUserInputAttentionLabel,
-  pendingUserInputPresentationStyles,
-} from "@bigbud/ui/pendingUserInputPresentation";
+import { pendingUserInputPresentationStyles } from "@bigbud/ui/pendingUserInputPresentation";
+import { BubbleChatQuestionIcon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 
 import type { PendingUserInput } from "../../../../logic/session/session.logic";
 import type { PendingUserInputProgress } from "../../../../logic/user-input/pending.logic";
-import { Badge } from "../../../ui/badge";
 import { Button } from "../../../ui/button";
 import { ChatInlineCard } from "../../common/ChatInlineCard";
 import { useChatCitationActions } from "../../common/ChatCitation.context";
@@ -102,15 +100,18 @@ export function PendingUserInputPanel({
       header={
         <>
           <span>Question</span>
+          <HugeiconsIcon
+            aria-hidden="true"
+            icon={BubbleChatQuestionIcon}
+            size={14}
+            className="shrink-0 text-warning"
+          />
           <span className="ml-auto flex items-center gap-2">
             <PendingUserInputNav
               model={model}
               disabled={disabled}
               onSelectQuestion={onSelectQuestion}
             />
-            <Badge variant="outline" size="sm" className="rounded-full px-2 text-xs font-normal">
-              {pendingUserInputAttentionLabel}
-            </Badge>
           </span>
         </>
       }

@@ -213,7 +213,6 @@ it("accepts prompt selections but excludes hints, footer, answers and controls",
   const scope = document.body;
   for (const element of [
     page.getByText("Optional — leave blank to skip", { exact: false }).element(),
-    page.getByText("Needs you").element(),
     page.getByText("Question", { exact: true }).element(),
     page.getByText("Add context in the answer box, or just submit your selection.").element(),
   ]) {
