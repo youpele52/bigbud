@@ -45,7 +45,6 @@ const page = await browser.newPage({
 });
 const checks = [];
 const dispatches = [];
-await page.route("https://fonts.googleapis.com/**", (route) => route.abort());
 const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
 await page.routeWebSocket("**/mobile-ws?*", (ws) => {

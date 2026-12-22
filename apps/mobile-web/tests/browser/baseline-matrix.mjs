@@ -190,9 +190,7 @@ try {
         await page.route("**/*", (route) => {
           const url = new URL(route.request().url());
           if (url.origin === `http://127.0.0.1:${PORT}`) return route.continue();
-          // Match the prior deterministic reference: no external font dependency.
-          if (!["fonts.googleapis.com", "fonts.gstatic.com"].includes(url.hostname))
-            errors.push(`unexpected HTTP origin: ${url.origin}`);
+          errors.push(`unexpected HTTP origin: ${url.origin}`);
           return route.abort();
         });
         page.on("pageerror", (error) => errors.push(error.message));
@@ -222,7 +220,7 @@ try {
             // Offline states point at a closed loopback port: a real refused connection.
             value: state.desktopUnreachable
               ? { ...session, backendBaseUrl: "http://127.0.0.1:15799" }
-              : session,
+              : { ...session, backendBaseUrl: `http://127.0.0.1:${PORT}` },
             theme,
             withoutSession: state.withoutSession === true,
           },
