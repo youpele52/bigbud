@@ -14,6 +14,7 @@ async function mountMenu(props?: {
   modelSelection?: ModelSelection;
   prompt?: string;
   showSideChat?: boolean;
+  planCardLabel?: string;
 }) {
   const threadId = ThreadId.make("thread-compact-menu");
   const provider = props?.modelSelection?.provider ?? "claudeAgent";
@@ -128,7 +129,7 @@ async function mountMenu(props?: {
       modeGroups={[accessFixture]}
       interactionMode="default"
       planCardOpen={false}
-      planCardLabel="Plan"
+      planCardLabel={props?.planCardLabel ?? "Plan"}
       runtimeMode="approval-required"
       traitsMenuContent={
         <TraitsMenuContent
@@ -219,14 +220,19 @@ describe("CompactComposerControlsMenu", () => {
     });
   });
 
-  it("places Sidecar before Orchestrate when it is available", async () => {
-    await using menu = await mountMenu({ showSideChat: true });
+  it("places Sidecar and Orchestrate directly above Show tasks", async () => {
+    await using menu = await mountMenu({ showSideChat: true, planCardLabel: "Tasks" });
 
     await page.getByLabelText("More composer controls").click();
 
     await vi.waitFor(() => {
-      const text = document.body.textContent ?? "";
-      expect(text.indexOf("Sidecar")).toBeLessThan(text.indexOf("Orchestrate"));
+      const items = document.querySelectorAll('[role="menuitem"], [role="menuitemradio"]');
+      expect(Array.from(items, (item) => item.textContent?.trim()).slice(-4)).toEqual([
+        "Full access",
+        "Sidecar",
+        "Orchestrate",
+        "Show tasks",
+      ]);
     });
 
     await page.getByText("Sidecar", { exact: true }).click();

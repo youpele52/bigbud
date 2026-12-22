@@ -125,17 +125,6 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
             <MenuDivider />
           </>
         ) : null}
-        {props.onOpenSideChat ? (
-          <MenuItem disabled={props.sideChatDisabled} onClick={props.onOpenSideChat}>
-            <MessageSquareShare className="size-4 shrink-0" />
-            Sidecar
-          </MenuItem>
-        ) : null}
-        <MenuItem onClick={props.onOpenOrchestra}>
-          <ListMusicIcon className="size-4 shrink-0" />
-          Orchestrate
-        </MenuItem>
-        <MenuDivider />
         {partitioned ? (
           <ComposerModeGroups
             groups={partitioned.accessGroups}
@@ -151,6 +140,17 @@ export const CompactComposerControlsMenu = memo(function CompactComposerControls
             {props.unsupportedModeReason}
           </div>
         ) : null}
+        {partitioned?.accessGroups.length ? <MenuDivider /> : null}
+        {props.onOpenSideChat ? (
+          <MenuItem disabled={props.sideChatDisabled} onClick={props.onOpenSideChat}>
+            <MessageSquareShare className="size-4 shrink-0" />
+            Sidecar
+          </MenuItem>
+        ) : null}
+        <MenuItem onClick={props.onOpenOrchestra}>
+          <ListMusicIcon className="size-4 shrink-0" />
+          Orchestrate
+        </MenuItem>
         <MenuDivider />
         <MenuItem onClick={props.onTogglePlanCard}>
           <ListTodoIcon className="size-4 shrink-0" />
