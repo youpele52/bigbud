@@ -241,6 +241,7 @@ name = "bigbud-maintenance"
 version = "0.1.0"
 dependencies = [
  "bigbud-protocol",
+ "bigbud-system",
  "cc",
  "libc",
  "serde",

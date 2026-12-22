@@ -59,8 +59,7 @@ Bun scripts remain the source of truth for workflow implementation. The just rec
 
 ### Disposable maintenance qualification
 
-- `bun run qualify:maintenance` or `just qualify-maintenance` builds the maintenance worker with locked, offline Cargo dependencies and runs four synthetic provider/installer cases in a fresh sandbox. Requires the Rust toolchain, cached build dependencies, Bun and `/usr/bin/sandbox-exec`. The command fails rather than falling back to an unsandboxed worker.
-- `bun run qualify:maintenance --prepare-guest` or `just qualify-maintenance --prepare-guest` builds a matching-architecture, read-only receipt checker in a new ignored `target/maintenance-guest-*` directory. No VM is created or downloaded. See [the guest runbook](MAINTENANCE.md#disposable-installer-lab).
+- `bun run qualify:maintenance --tool <name> --home <folder> --launcher <path>` or `just qualify-maintenance …` builds the maintenance worker with locked, offline Cargo dependencies and runs a real update of one tool in a disposable home folder. `--mode quit` kills the worker mid-update, `--mode fail` cuts the installer off the network, and `--watch <file>` checks that a file stays the same. It refuses your real home folder. See [testing an update route](MAINTENANCE.md#testing-an-update-route).
 - `gh workflow run 455778557 --ref dev -f installer=windows-handoff` runs only the unsigned Windows installer checks through the registered [maintenance workflow](../.github/workflows/maintenance-qualification.yml). Verify the reviewed `dev` revision first. See [hosted qualification](MAINTENANCE.md#github-hosted-qualification) for scope and exclusions.
 
 ### Verify native voice results

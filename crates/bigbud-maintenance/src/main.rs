@@ -1,14 +1,16 @@
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-use bigbud_maintenance::handle_frame;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use bigbud_maintenance::{Context, Engine, MAX_FRAME_BYTES, ToolId, Worker as Maintenance};
 use bigbud_protocol::{
     WORKER_PROTOCOL_MAJOR, WORKER_PROTOCOL_MINOR, encode_worker_envelope, read_worker_envelope,
     worker_v1::{Capability, Envelope, MessageKind, Worker},
 };
 use serde::Deserialize;
 
-const MAX_FRAME_BYTES: usize = 64 * 1024;
 const WORKER_CAPABILITY: &str = "maintenance.v1";
 
 fn main() -> ExitCode {
@@ -22,7 +24,14 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
-    let generation = parse_generation()?;
+    let options = Options::parse()?;
+    let generation = options.generation;
+    let context = Arc::new(Context::from_process(options.qualify)?);
+    let engine = options
+        .state
+        .map(|state| Engine::open(&state, Arc::clone(&context)))
+        .transpose()?;
+    let maintenance = Maintenance { context, engine };
     let stdin = io::stdin();
     let mut input = stdin.lock();
     let stdout = io::stdout();
@@ -42,7 +51,7 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
         capabilities: vec![Capability {
             name: WORKER_CAPABILITY.to_owned(),
             major: 1,
-            minor: 0,
+            minor: 1,
         }],
         max_message_bytes: negotiated_maximum as u32,
     };
@@ -62,11 +71,7 @@ fn run() -> Result<ExitCode, Box<dyn std::error::Error>> {
         if identity.request_id != envelope.request_id || identity.owner_generation != generation {
             return Err("inner request identity does not match worker envelope".into());
         }
-        let response = handle_frame(&envelope.json_payload, generation)?;
-        let payload = response
-            .strip_suffix(b"\n")
-            .ok_or("maintenance response is not terminated")?
-            .to_vec();
+        let payload = maintenance.handle_frame(&envelope.json_payload, generation)?;
         let identity: InnerIdentity = serde_json::from_slice(&payload)?;
         if identity.request_id != envelope.request_id || identity.owner_generation != generation {
             return Err("inner response identity does not match worker envelope".into());
@@ -118,21 +123,39 @@ fn write_envelope(writer: &mut impl Write, envelope: &Envelope, maximum: usize) 
     writer.flush()
 }
 
-fn parse_generation() -> Result<u64, Box<dyn std::error::Error>> {
-    let mut args = std::env::args_os().skip(1);
-    let flag = args.next();
-    let value = args.next();
-    if args.next().is_some() || flag.as_deref() != Some(std::ffi::OsStr::new("--owner-generation"))
-    {
-        return Err("expected --owner-generation <positive-integer>".into());
+struct Options {
+    generation: u64,
+    /// Turns the journal on. Only one worker may own a directory.
+    state: Option<PathBuf>,
+    /// Hidden: opens one unproven route for a gate G1 run in a disposable home folder.
+    qualify: Option<ToolId>,
+}
+
+impl Options {
+    fn parse() -> Result<Self, Box<dyn std::error::Error>> {
+        const USAGE: &str =
+            "expected --owner-generation <positive-integer> [--state-dir <absolute-path>]";
+        let mut args = std::env::args_os().skip(1);
+        let (mut generation, mut state, mut qualify) = (None, None, None);
+        while let Some(flag) = args.next() {
+            let value = args.next().ok_or(USAGE)?;
+            match flag.to_str() {
+                Some("--owner-generation") if generation.is_none() => {
+                    let value = value.to_str().ok_or(USAGE)?;
+                    generation = Some(value.parse::<u64>()?).filter(|value| *value > 0);
+                }
+                Some("--state-dir") if state.is_none() => state = Some(PathBuf::from(value)),
+                Some("--qualify") if qualify.is_none() => {
+                    let tool = serde_json::Value::from(value.to_str().ok_or(USAGE)?);
+                    qualify = Some(serde_json::from_value(tool)?);
+                }
+                _ => return Err(USAGE.into()),
+            }
+        }
+        Ok(Self {
+            generation: generation.ok_or(USAGE)?,
+            state,
+            qualify,
+        })
     }
-    let generation = value
-        .ok_or("owner generation is required")?
-        .into_string()
-        .map_err(|_| "owner generation must be UTF-8")?
-        .parse::<u64>()?;
-    if generation == 0 {
-        return Err("owner generation must be positive".into());
-    }
-    Ok(generation)
 }

@@ -8,8 +8,7 @@ import {
   type ProviderRuntimeEvent,
   type ThreadId,
 } from "@bigbud/contracts";
-import { Effect, Layer, PubSub } from "effect";
-import * as SqlClient from "effect/sql/SqlClient";
+import { Effect, Layer, Option, PubSub } from "effect";
 
 import {
   providerMetricAttributes,
@@ -17,6 +16,7 @@ import {
   providerTurnsTotal,
   withMetrics,
 } from "../../observability/Metrics.ts";
+import { ToolUpdateGate } from "../../command-admission/ToolUpdateGate.ts";
 import { ProviderAdapterRegistry } from "../Services/ProviderAdapterRegistry.ts";
 import { ProviderService, type ProviderServiceShape } from "../Services/ProviderService.ts";
 import { ProviderSessionDirectory } from "../Services/ProviderSessionDirectory.ts";
@@ -73,7 +73,6 @@ import { makeInspectionDelivery } from "./ProviderService.inspection.delivery.ts
 import { makeProviderControls } from "./ProviderService.controls.ts";
 import { coordinateProviderControls } from "./ProviderService.controls.admission.ts";
 import { makeCompactionDelivery } from "./ProviderService.compaction.ts";
-import { makeMaintenanceDecisionOperations } from "./ProviderService.maintenanceDecision.ts";
 import { makeDeleteNativeSession } from "./ProviderService.nativeSession.ts";
 
 export interface ProviderServiceLiveOptions {
@@ -98,7 +97,7 @@ const makeProviderService = Effect.fn("makeProviderService")(function* (
       : undefined);
 
   const registry = yield* ProviderAdapterRegistry;
-  const sql = yield* Effect.serviceOption(SqlClient.SqlClient);
+  const toolUpdates = Option.getOrUndefined(yield* Effect.serviceOption(ToolUpdateGate));
   const directory = yield* ProviderSessionDirectory;
   const threadOperation = makeThreadOperations(directory);
   const rewind = makeRewindConversation(registry, directory);
@@ -113,6 +112,8 @@ const makeProviderService = Effect.fn("makeProviderService")(function* (
     serverSettings,
     getProviderCapabilities: resolveCapabilities,
     isProviderComposed,
+    // Background work has no queue of its own, so it yields as soon as an update is waiting.
+    isToolUpdating: toolUpdates?.isHeld,
   });
   const adapters = yield* Effect.forEach(providers, (provider) =>
     registry.getByProvider(provider).pipe(Effect.map(background.forDiscovery)),
@@ -165,6 +166,7 @@ const makeProviderService = Effect.fn("makeProviderService")(function* (
     getProviderCapabilities: resolveCapabilities,
     isProviderComposed,
     stopStaleSessionsForThread,
+    ...(toolUpdates ? { isToolUpdating: toolUpdates.isLocked } : {}),
   };
   const startSession = makeStartSessionInternal(startDependencies);
   const startSessionFresh = makeStartSessionInternal({
@@ -315,16 +317,6 @@ const makeProviderService = Effect.fn("makeProviderService")(function* (
   const rollbackConversation: ProviderServiceShape["rollbackConversation"] =
     makeRollbackConversation(resolveRoutableSession, analytics);
 
-  const maintenanceDecision =
-    sql._tag === "Some"
-      ? makeMaintenanceDecisionOperations({
-          registry,
-          sql: sql.value,
-          serverSettings,
-          isProviderComposed,
-        })
-      : {};
-
   const recoveryIntents = yield* Effect.serviceOption(ThreadRecoveryIntentRepository);
   const runStopAll = makeRunStopAll(adapters, directory, upsertSessionBinding, analytics, {
     reason: "app-exit",
@@ -353,7 +345,6 @@ const makeProviderService = Effect.fn("makeProviderService")(function* (
         true,
       ),
     runBackgroundReview: background.run,
-    ...maintenanceDecision,
     startSession: (threadId, input) => threadOperation(threadId, startSession(threadId, input)),
     startSessionFresh: (threadId, input) =>
       threadOperation(threadId, startSessionFresh(threadId, input)),

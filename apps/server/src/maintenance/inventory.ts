@@ -51,6 +51,9 @@ export function program(
     ...details,
   };
 }
+/** A tool with the user's own command has no source to check, so that switch does not apply. */
+export const rowChecksEnabled = (snapshot: PolicySnapshot, { program }: Installation) =>
+  !!program.ownCommand || checksEnabled(snapshot, program.id);
 export function applyPolicy(row: Installation, snapshot: PolicySnapshot) {
   const value = snapshot.items.get(row.program.id);
   const trusted = value?.evidence === row.evidence;
@@ -58,9 +61,14 @@ export function applyPolicy(row: Installation, snapshot: PolicySnapshot) {
     row.program.canToggle &&
     (value ? trusted && value.enabled === 1 : row.program.id === "desktop");
   const skipped = trusted && !!row.program.available && value.skipped === row.program.available;
+  const { ownCommand } = row.program;
   return {
     ...row.program,
-    checksEnabled: checksEnabled(snapshot, row.program.id),
+    // Saved consent, also while the tool cannot be read and so cannot be updated.
+    ...(ownCommand && {
+      ownCommand: { ...ownCommand, automatic: trusted && value.enabled === 1 },
+    }),
+    checksEnabled: rowChecksEnabled(snapshot, row),
     enabled,
     lastChecked: trusted ? value.checked : row.program.lastChecked,
     status: skipped ? "Release skipped" : row.program.status,
@@ -139,11 +147,7 @@ export async function managedCopilot(settings: ServerSettings): Promise<Installa
           : bundled
             ? "App-managed"
             : "Check only",
-      reason: managed
-        ? null
-        : bundled
-          ? "Updated with bigbud."
-          : "The managed installer cannot replace external copies.",
+      reason: managed ? null : bundled ? "Updated with bigbud." : null,
     }),
     evidence: fingerprint(
       selected.source,
@@ -186,14 +190,16 @@ export async function inventory(settings: ServerSettings, providers: readonly Se
   ];
   const result: Installation[] = [await managedCopilot(settings)];
   const shared = providers.find((pr) => pr.provider === "opencodeV2");
+  const opencode = resolveCommandPath(p.opencodeV2.binaryPath || "opencode");
   result.push({
-    evidence: "shared",
+    evidence: fingerprint("opencodeV2", opencode),
     program: program("opencodeV2", "OpenCode", {
-      installer: "Shared native service",
+      path: opencode,
+      category: opencode ? "program" : "missing",
+      installer: "Unknown",
       running: shared?.version ?? null,
-      available: shared?.runtimeUpdateRecommended ?? null,
-      reason:
-        "The active service is not necessarily the CLI on PATH. Update it through its original installer.",
+      status: opencode ? "Check only" : "Not installed",
+      reason: opencode ? null : "Set up this provider to use it.",
     }),
   });
   for (const [id, name, command] of definitions) {
@@ -211,11 +217,7 @@ export async function inventory(settings: ServerSettings, providers: readonly Se
         running: provider?.cliProxyVersion?.runtimeVersion ?? null,
         installer: bundled ? "Bundled with bigbud" : "Unknown",
         status: bundled ? "App-managed" : path ? "Check only" : "Not installed",
-        reason: bundled
-          ? "Updated with bigbud."
-          : path
-            ? "Automatic updates require verified installer ownership."
-            : "Set up this provider to use it.",
+        reason: bundled ? "Updated with bigbud." : path ? null : "Set up this provider to use it.",
       }),
     });
   }

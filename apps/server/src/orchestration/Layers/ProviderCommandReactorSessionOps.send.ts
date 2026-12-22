@@ -117,7 +117,7 @@ export const sendTurnAttempt = (
       activities: thread.activities,
     });
     // A revive resumes the provider's own history, so it must not replay the transcript.
-    const reviving = input.recovery?.mode === "revive";
+    const reviving = input.recovery?.mode === "revive" && !workspaceChanged;
     const shouldBootstrapFromTranscript =
       !reviving &&
       shouldRebuildProviderContextFromTranscript({

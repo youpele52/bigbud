@@ -3,6 +3,7 @@ import { RemoteBackendManagement } from "../remote-backend/Services/RemoteBacken
 import { maintenanceStop } from "@bigbud/shared/maintenance.stop";
 import { competingWork } from "./reservation.ts";
 import { DeliveryRuntime } from "../delivery/live.ts";
+import { join } from "node:path";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -16,12 +17,15 @@ import { ProviderRegistry } from "../provider/Services/ProviderRegistry.ts";
 import { TerminalManager } from "../terminal/Services/Manager.ts";
 import { RemoteAgentUpdateCoordinator } from "../remote-agent/remoteAgentUpdate.coordinator.ts";
 import { RuntimeMaintenanceGate } from "../command-admission/RuntimeMaintenanceGate.ts";
+import { ToolUpdateGate } from "../command-admission/ToolUpdateGate.ts";
+import { CliProxyLifecycle } from "../provider/Services/CliProxy/Lifecycle.ts";
 import { resolveDesktopMaintenanceBinary } from "./nativePaths.ts";
 import { nativeWorker } from "../delivery/native.ts";
 import { maintenanceEvents } from "./events.ts";
 import { maintenancePolicy } from "./policy.ts";
 import { desktopTransport } from "./desktop.ts";
 import { controller } from "./controller.ts";
+import { acknowledge } from "./worker.ts";
 
 export const MaintenanceLive = Layer.effectDiscard(
   Effect.gen(function* () {
@@ -35,6 +39,8 @@ export const MaintenanceLive = Layer.effectDiscard(
     const startup = yield* ServerRuntimeStartup;
     const terminal = yield* TerminalManager;
     const gate = yield* RuntimeMaintenanceGate;
+    const toolUpdates = yield* ToolUpdateGate;
+    const cliProxy = yield* CliProxyLifecycle;
     const remote = Option.getOrUndefined(yield* Effect.serviceOption(RemoteAgentUpdateCoordinator));
     const managedBackends = yield* RemoteBackendManagement;
     const writesStopped = maintenanceStop(config.stateDir);
@@ -42,14 +48,18 @@ export const MaintenanceLive = Layer.effectDiscard(
     const delivery = yield* DeliveryRuntime;
     const backend = yield* BackendInstance;
     const maintenance = nativeWorker("bigbud-maintenance", resolveDesktopMaintenanceBinary);
-    // A slow package transaction must not be killed by an unrelated short probe timeout.
-    const installer = nativeWorker("bigbud-maintenance", resolveDesktopMaintenanceBinary);
+    // Installers outlive this worker and this process; its journal is how they are found again.
+    const installer = nativeWorker(
+      "bigbud-maintenance",
+      resolveDesktopMaintenanceBinary,
+      join(config.stateDir, "maintenance", "operations"),
+    );
     let timer: ReturnType<typeof setTimeout> | undefined;
     const release = async () => {
       clearTimeout(timer);
       await Effect.runPromise(gate.open);
     };
-    const reserve = async (operationId?: string) => {
+    const reserve = async () => {
       if (
         writesStopped() ||
         gate.isClosed() ||
@@ -64,14 +74,12 @@ export const MaintenanceLive = Layer.effectDiscard(
         const panes = await Effect.runPromise(terminal.listDrainPanes());
         if (panes.length || (await Effect.runPromise(providerService.listSessions())).length)
           return false;
-        const active = await Effect.runPromise(competingWork(sql, operationId));
+        const active = await Effect.runPromise(competingWork(sql));
         if (active.length || gate.inFlight() !== 0) return false;
         held = true;
-        // The installer owns its fence through completion; only a quit handshake can lose its caller.
-        if (!operationId) {
-          timer = setTimeout(() => void release(), 30000);
-          timer.unref();
-        }
+        // A quit handshake can lose its caller.
+        timer = setTimeout(() => void release(), 30000);
+        timer.unref();
         return true;
       } finally {
         if (!held) await release();
@@ -91,12 +99,14 @@ export const MaintenanceLive = Layer.effectDiscard(
             serverSettings,
             remote,
             desktop,
-            request: (message) =>
-              message.action === "execute"
-                ? installer.request(message)
-                : maintenance.request(message),
+            request: maintenance.request,
+            installer: installer.request,
+            toolUpdates,
+            restartCliProxy: cliProxy.restart,
             policy: maintenancePolicy(sql),
-            events: maintenanceEvents(sql, { request: desktop.evidence }),
+            events: maintenanceEvents(sql, { request: desktop.evidence }, (id) =>
+              acknowledge(installer.request, id, { output: true, snapshot: false }),
+            ),
             managedBackends,
             writesStopped,
             reserve,

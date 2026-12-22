@@ -12,5 +12,6 @@ export const QueueDecisionReason = Schema.Literals([
   "queue_invalid_owner",
   "queue_incompatible_reservation",
   "queue_unavailable",
+  "queue_tool_updating",
 ]);
 export type QueueDecisionReason = typeof QueueDecisionReason.Type;

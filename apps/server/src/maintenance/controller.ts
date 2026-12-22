@@ -1,11 +1,9 @@
-import { isolatedRepairModels, isolatedRepairProvider } from "@bigbud/shared/maintenance.models";
 import { maintenanceHandlers } from "./dispatch.ts";
 import { programChecks, RemoteCheckFailure } from "./checks.program.ts";
 import { managedBackendInventory } from "./managedBackend.ts";
 import { revokeMaintenanceWrites, stopMessage } from "./stop.ts";
 import { withPolicyFence } from "./policyFence.ts";
 import { receiveObservation } from "./observations.ts";
-import { collectActivations } from "./activation.ts";
 import { randomUUID } from "node:crypto";
 import * as Effect from "effect/Effect";
 import type {
@@ -25,17 +23,41 @@ import { allowed, cancelDownload, enqueue, getSelected, notice } from "./operati
 import { NativeWorkerUnavailable } from "../delivery/native.ts";
 import type { DeliveryRuntimeShape } from "../delivery/live.ts";
 import { maintenanceOwner } from "./events.ts";
-import { incidentCommand } from "./repairs.ts";
+import { followRepairs } from "./repairThread/RepairThread.confirm.ts";
+import { repairIncidents, repairOutputs } from "./repairThread/RepairThread.draft.ts";
+import { decideNewIncidents } from "./repairThread/RepairThread.send.ts";
+import { updatableTools } from "./tools.ts";
+import {
+  ownCommandsSupported,
+  removeOwnCommand,
+  saveOwnCommand,
+  withOwnCommands,
+} from "./ownCommand.ts";
+import { ownCommandStore } from "./ownCommand.store.ts";
+import { approveOperation, cancelOperation } from "./update/Operation.ts";
+import { operationStore } from "./update/Operation.store.ts";
+import { resumeReconnecting } from "./update/Operation.service.ts";
+import { withOperation } from "./update/Operation.view.ts";
 import { observeCopilot } from "./copilot.ts";
 
 const run = Effect.runPromise;
+/** These revoke an app update that was waiting for the user to quit under the old settings. */
+const changesPolicy = new Set<MaintenanceInput["action"]>([
+  "toggle",
+  "toggleChecks",
+  "settings",
+  "skip",
+  "saveCommand",
+  "removeCommand",
+]);
 export function controller(
   owner: Owner,
   delivery: DeliveryRuntimeShape,
   assertHeld: () => Promise<void>,
 ) {
   const { sql, events, policy, desktop, remote } = owner;
-  const handlers = maintenanceHandlers(owner, assertHeld);
+  const outputs = repairOutputs(owner);
+  const handlers = maintenanceHandlers(owner, outputs, assertHeld);
   let stopped = false;
   let revoked = false;
   let replayGap = false;
@@ -50,6 +72,13 @@ export function controller(
   let programs: Installation[] = [];
   let pending: Promise<Installation[]> | undefined;
   const { remoteState } = checks;
+  owner.toolChanged = (id) => {
+    checks.forget(id);
+    lastInventory = 0;
+    lastRun = 0;
+    for (const provider of updatableTools.get(id)?.providers ?? [])
+      void run(owner.registry.refresh(provider)).catch(() => undefined);
+  };
   const selectedTargets = new Map<string, Installation>();
   async function refresh(force = false) {
     if (pending) return pending;
@@ -70,7 +99,7 @@ export function controller(
         selectedTargets.set(target.executionTargetId, row);
         rows.push(row);
       }
-      programs = rows;
+      programs = withOwnCommands(rows, await run(ownCommandStore(sql).list));
       lastInventory = Date.now();
       return programs;
     })().finally(() => {
@@ -122,7 +151,10 @@ export function controller(
       const desktopCheck = await checks.scanDesktop(state, manual);
       if (stopped) return;
       warning = desktopCheck.warning;
-      if (!desktopCheck.proceed) return;
+      if (!desktopCheck.proceed) {
+        for (const row of await refresh()) await checks.ready(row, state);
+        return;
+      }
       const fresh = desktop.facts();
       if (!fresh || stopped) return;
       const rows: Installation[] = [desktopInstallation(fresh), ...(await refresh(manual))];
@@ -157,12 +189,13 @@ export function controller(
         void desktop.run("deny-quit", null, 0);
       }
       replayGap = !(await run(events.consume()));
+      await decideNewIncidents(owner);
       if (Date.now() - observedAt >= 30000) {
         observedAt = Date.now();
         await observeCopilot(owner).catch(() => {
           warning = "Copilot status could not be verified.";
         });
-        await collectActivations(owner);
+        await followRepairs(owner);
         await run(events.clean(Date.now()));
       }
       if (Date.now() - lastRun >= 30000 && !stopped) void scan(false);
@@ -177,43 +210,27 @@ export function controller(
     const facts = desktop.facts();
     const items = [...(facts ? [desktopInstallation(facts)] : []), ...(await refresh())];
     const data = await run(events.snapshot());
+    const active = await run(operationStore(sql).active);
     return {
       policy: saved.policy,
       revision: saved.revision,
-      programs: items.map((row) => checks.describe(row, saved)),
+      programs: items.map((row) => withOperation(checks.describe(row, saved), active)),
       ...data,
+      incidents: await repairIncidents(owner, outputs),
       warning: owner.writesStopped?.()
         ? stopMessage
         : replayGap
           ? "Notification history is incomplete. Delivery is paused until the missing records are recovered."
           : warning,
+      canAddTools: ownCommandsSupported(),
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     };
   }
   async function request(input: MaintenanceInput) {
     if (stopped || reserved) throw new Error("Backend stopping");
     if (input.action === "snapshot") return snapshot();
-    if (
-      owner.writesStopped?.() &&
-      ["update", "retry", "resolve", "resolveWithModel"].includes(input.action)
-    )
+    if (owner.writesStopped?.() && ["update", "retry", "approve"].includes(input.action))
       throw new Error(stopMessage);
-    if (input.action === "resolveWithModel") {
-      const selection = input.modelSelection;
-      if (
-        selection.provider !== isolatedRepairProvider ||
-        Object.keys(selection).some((k) => k !== "provider" && k !== "model")
-      )
-        throw new Error("Invalid isolated selection");
-      const supported = owner.providerService.supportsMaintenanceDecision;
-      const providers = await run(owner.registry.getProviders);
-      if (
-        !supported ||
-        !(await run(supported(selection.provider))) ||
-        !isolatedRepairModels(providers).some((model) => model.slug === selection.model)
-      )
-        throw new Error("Isolated repair model is unavailable");
-    }
     if (input.action === "settings")
       await withPolicyFence(() => run(policy.write(input.revision, input.policy)));
     else if (input.action === "check") void scan(true);
@@ -236,7 +253,28 @@ export function controller(
       }
     } else if (input.action === "ack")
       await run(sql`UPDATE maintenance_notifications SET seen=1 WHERE id=${input.eventId}`);
-    else if ("incidentId" in input) await incidentCommand(owner, input);
+    else if (input.action === "present")
+      // A route may be a transient draft. Never create it merely to deliver a result.
+      await run(
+        sql`UPDATE maintenance_incidents SET state='presented',origin=(SELECT thread_id FROM projection_threads WHERE thread_id=${input.threadId} AND deleted_at IS NULL) WHERE id=${input.incidentId} AND state='new'`,
+      );
+    else if (input.action === "dismiss")
+      await run(
+        sql`UPDATE maintenance_incidents SET state='dismissed' WHERE id=${input.incidentId} AND state IN ('presented','new','blocked')`,
+      );
+    else if (input.action === "approve")
+      await approveOperation(owner, input.operationId, input.digest);
+    else if (input.action === "cancelOperation") await cancelOperation(owner, input.operationId);
+    else if (input.action === "saveCommand") {
+      const rows = await refresh();
+      const id = await withPolicyFence(() => saveOwnCommand(owner, rows, input));
+      // An inventory that started before the save would not know this command yet.
+      await pending?.catch(() => undefined);
+      const row = (await refresh(true)).find((item) => item.program.id === id);
+      // The row is ready for Update now in this answer. If this fails, the next scan retries.
+      if (row) await checks.look(row, await run(policy.read)).catch(() => undefined);
+    } else if (input.action === "removeCommand")
+      await withPolicyFence(() => removeOwnCommand(owner, input.installationId));
     else if ("installationId" in input) {
       const row = await getSelected(owner, input.installationId);
       if (!row) throw new Error("Installation unavailable");
@@ -261,13 +299,14 @@ export function controller(
       else if (input.action === "cancel" && p.id === "copilot") await cancelDownload();
       else throw new Error("Action not available");
     }
-    if (["toggle", "toggleChecks", "settings", "skip"].includes(input.action)) {
+    if (changesPolicy.has(input.action)) {
       lastRun = 0;
       await desktop.run("deny-quit", null, 0);
     }
     void tick();
     return snapshot();
   }
+  void run(resumeReconnecting(owner)).catch(() => undefined);
   const stopDelivery = delivery.register(
     maintenanceOwner,
     handlers,

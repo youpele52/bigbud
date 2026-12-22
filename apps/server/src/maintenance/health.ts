@@ -1,4 +1,4 @@
-import { verifyExternal } from "./external.ts";
+import { hasExternalSource, verifyExternal } from "./external.ts";
 import type { Owner } from "./owner.ts";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -9,7 +9,7 @@ import type { Installation } from "./inventory.ts";
 
 export async function activeVersionVerified(owner: Owner, row: Installation, expected: string) {
   const p = row.program;
-  if (expected && p.installer === "Homebrew")
+  if (expected && p.id !== "copilot" && hasExternalSource(p))
     return verifyExternal(owner, row, expected).catch(() => false);
   if (!expected || p.installed !== expected) return false;
   if (p.id !== "copilot") return p.running === expected;

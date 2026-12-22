@@ -1,231 +1,130 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import { programChecks } from "./checks.program.ts";
-import { checkExternal, verifyExternal } from "./external.ts";
-import { fingerprint, program, type Installation } from "./inventory.ts";
-import type { Owner } from "./owner.ts";
+import * as SqlClient from "effect/sql/SqlClient";
+import { afterEach, expect, vi } from "vitest";
+import { layerMemory } from "../persistence/NodeSqliteClient.ts";
+import { checkExternal, installationFingerprint, verifyExternal } from "./external.ts";
+import { codexRow, fakeOwner, migrateMaintenance, proof } from "./maintenance.fixture.ts";
+import { applyPolicy } from "./inventory.ts";
+import { reasonText, versionAtLeast } from "./tools.ts";
 
 vi.mock("node:fs/promises", async (original) => ({
   ...(await original<typeof import("node:fs/promises")>()),
-  realpath: async (path: string) =>
-    path === "/opt/homebrew/bin/gh"
-      ? "/opt/homebrew/Cellar/gh/2.0.0/bin/gh"
-      : path === "/opt/homebrew/bin/codex"
-        ? "/opt/homebrew/Caskroom/codex/1.0.0/bin/codex"
-        : path,
-}));
-vi.mock("../utils/commandPath.ts", () => ({
-  resolveCommandPath: (id: string) => (id === "gh" ? "/opt/homebrew/bin/gh" : "/bin/npm"),
+  realpath: async (path: string) => path,
 }));
 afterEach(() => vi.unstubAllGlobals());
 
-it("caches npm advisories by installation and preserves them on failed refresh", async () => {
-  const fetcher = vi.fn(async () => new Response("{}"));
-  vi.stubGlobal("fetch", fetcher);
-  const items = new Map();
-  const checkedOffer = vi.fn((id: string, evidence: string, offered: string | null) =>
-    Effect.sync(() => {
-      items.set(id, { evidence, offered, checked: Date.now() });
-    }),
-  );
-  const proof = {
-    observed_version: "1.0.0",
-    source: "https://registry.npmjs.org/" as string | null,
-    manager_identity: "npm",
-    package_id: "@openai/codex",
-    evidence_digest: "a",
-    installation_id: "id",
-    ownership_proof: "npm_global_install_lock_v1",
-  };
-  let outcome: unknown = {
-    kind: "versions",
-    data: { candidates: [{ version: "2.0.0", digest: "digest" }] },
-  };
-  const owner = {
-    policy: {
-      read: Effect.succeed({ items, policy: { checks: true, intervalDays: 3 } }),
-      checkedOffer,
-    },
-    request: async ({ action }: { action: string }) => ({
-      owner_generation: 1,
-      outcome:
-        action === "discover_npm" ? { kind: "installation_discovered", data: proof } : outcome,
-    }),
-  } as unknown as Owner;
-  const check = async (manual = false) => {
-    const row: Installation = {
-      program: program("codex", "Codex", { path: "/bin/codex" }),
-      evidence: "",
+const setup = Effect.gen(function* () {
+  yield* migrateMaintenance;
+  return fakeOwner(yield* SqlClient.SqlClient);
+});
+
+it.effect("offers the exact version, keeps consent across versions and not across installers", () =>
+  Effect.gen(function* () {
+    const { owner, worker } = yield* setup;
+    const row = codexRow();
+    yield* Effect.promise(() => checkExternal(owner, row, true));
+    assert.equal(row.program.available, "2.0.0");
+    assert.isTrue(row.program.canUpdate);
+    assert.isTrue(row.program.canToggle);
+    assert.equal(row.external?.candidate.version, "2.0.0");
+
+    const { revision, policy } = yield* owner.policy.read;
+    yield* owner.policy.write(revision, policy, {
+      id: "codex",
+      enabled: true,
+      evidence: row.evidence,
+    });
+    worker.state.identified = proof({ observed_version: "2.0.0", evidence_digest: "after" });
+    const updated = codexRow();
+    yield* Effect.promise(() => checkExternal(owner, updated, true));
+    assert.isTrue(applyPolicy(updated, yield* owner.policy.read).enabled);
+
+    worker.state.identified = proof({ manager_identity: "another brew" });
+    const moved = codexRow();
+    yield* Effect.promise(() => checkExternal(owner, moved, true));
+    assert.isFalse(applyPolicy(moved, yield* owner.policy.read).enabled);
+  }).pipe(Effect.provide(layerMemory())),
+);
+
+it.effect("keeps consent given before bigbud described Homebrew in a new way", () =>
+  Effect.gen(function* () {
+    const { owner, worker } = yield* setup;
+    const script = fileURLToPath(import.meta.url);
+    const formula = proof({ installer: "homebrew_formula", manager_path: script });
+    worker.state.identified = formula;
+    const { program } = codexRow();
+    const earlier = (identity: string) =>
+      installationFingerprint("codex", program.path ?? "", {
+        ...formula,
+        manager_identity: identity,
+      });
+    const consent = Effect.fn(function* (evidence: string) {
+      const { revision, policy } = yield* owner.policy.read;
+      yield* owner.policy.write(revision, policy, { id: "codex", enabled: true, evidence });
+      const row = codexRow();
+      yield* Effect.promise(() => checkExternal(owner, row, true));
+      return applyPolicy(row, yield* owner.policy.read).enabled;
+    });
+    const digest = createHash("sha256").update(readFileSync(script)).digest("hex");
+    assert.isTrue(yield* consent(earlier(digest)));
+    assert.isFalse(yield* consent(earlier("another script")));
+  }).pipe(Effect.provide(layerMemory())),
+);
+
+it.effect("explains why a copy it cannot identify is not updatable", () =>
+  Effect.gen(function* () {
+    const { owner, worker } = yield* setup;
+    worker.state.identified = null;
+    const row = codexRow();
+    yield* Effect.promise(() => checkExternal(owner, row, true));
+    assert.isFalse(row.program.canUpdate);
+    assert.isFalse(row.program.canToggle);
+    assert.equal(row.program.reason, reasonText("unknown_installer"));
+    assert.isUndefined(row.external);
+  }).pipe(Effect.provide(layerMemory())),
+);
+
+it.effect("does not go back to the release source before the interval has passed", () =>
+  Effect.gen(function* () {
+    const { owner, worker } = yield* setup;
+    worker.state.offered = null;
+    const row = codexRow();
+    yield* Effect.promise(() => checkExternal(owner, row, false));
+    assert.equal(row.program.status, "Current");
+    worker.state.offered = null;
+    const actions: unknown[] = [];
+    const counted = {
+      ...owner,
+      request: (message: Record<string, unknown>) => {
+        actions.push(message.action);
+        return owner.request(message);
+      },
     };
-    await checkExternal(owner, row, manual);
-    expect(row.external).toBeUndefined();
-    expect(row.program.canUpdate).toBe(false);
-    return row.program;
-  };
-  await check();
-  expect((await check()).available).toBe("2.0.0");
-  expect(fetcher).toHaveBeenCalledTimes(1);
-  outcome = { kind: "invalid", data: null };
-  expect(await check(true)).toMatchObject({ available: "2.0.0", status: "Check unavailable" });
-  fetcher.mockRejectedValueOnce(new Error("offline"));
-  expect((await check(true)).available).toBe("2.0.0");
-  expect(checkedOffer).toHaveBeenCalledTimes(1);
-  proof.evidence_digest = "b";
-  expect((await check()).available).toBeNull();
-  proof.evidence_digest = "a";
-  outcome = { kind: "versions", data: { candidates: [] } };
-  expect(await check(true)).toMatchObject({ available: null, status: "Check only" });
-  expect(checkedOffer).toHaveBeenCalledTimes(2);
-  proof.source = null;
-  proof.ownership_proof = "npm_global_install_unknown_v1";
-  outcome = { kind: "versions", data: { candidates: [{ version: "3.0.0", digest: "advisory" }] } };
-  expect(await check(true)).toMatchObject({
-    available: "3.0.0",
-    installer: "Global package (unverified)",
-    canToggle: false,
-  });
-  proof.ownership_proof = "npm_global_install_invalid_lock_v1";
-  fetcher.mockClear();
-  expect(await check(true)).toMatchObject({ status: "Ownership unverified", available: null });
-  expect(fetcher).not.toHaveBeenCalled();
-});
+    yield* Effect.promise(() => checkExternal(counted, codexRow(), false));
+    assert.deepEqual(actions, ["identify"]);
+  }).pipe(Effect.provide(layerMemory())),
+);
 
-it("uses only the selected cask feed and never grants execution", async () => {
-  const fetcher = vi.fn(async () => new Response("{}"));
-  vi.stubGlobal("fetch", fetcher);
-  const calls: string[] = [];
-  const owner = {
-    desktop: { facts: () => ({ online: true }) },
-    sql: () => Effect.succeed([]),
-    external: new Map(),
-    policy: {
-      read: Effect.succeed({
-        items: new Map(),
-        programChecks: new Map([["codex", false]]),
-        policy: { checks: false },
-      }),
-      checkedOffer: () => Effect.void,
-    },
-    request: async ({ action }: { action: string }) => {
-      calls.push(action);
-      return {
-        owner_generation: 1,
-        outcome:
-          action === "discover_cask"
-            ? {
-                kind: "installation_discovered",
-                data: {
-                  observed_version: "1.0.0",
-                  source: "homebrew/cask",
-                  manager_identity: "brew",
-                  package_id: "codex",
-                  evidence_digest: "receipt",
-                  installation_id: "cask:codex",
-                  ownership_proof: "homebrew_cask_receipt_v1",
-                },
-              }
-            : {
-                kind: "versions",
-                data: { candidates: [{ version: "2.0.0", digest: "checksum" }] },
-              },
-      };
-    },
-  } as unknown as Owner;
-  const row: Installation = {
-    program: program("codex", "Codex", { path: "/opt/homebrew/bin/codex" }),
-    evidence: "",
-  };
-  const checks = programChecks(owner);
-  const state = await Effect.runPromise(owner.policy.read);
-  await checks.checkOne(row, state);
-  expect(calls).toEqual(["discover_cask", "candidate"]);
-  expect(fetcher).toHaveBeenCalledExactlyOnceWith(
-    "https://formulae.brew.sh/api/cask/codex.json",
-    expect.anything(),
-  );
-  expect(checks.describe(row, state)).toMatchObject({
-    canCheck: true,
-    checksEnabled: false,
-    available: "2.0.0",
-    canUpdate: false,
-    canToggle: false,
-  });
-  expect(owner.external.size).toBe(0);
-});
+it.effect("verifies an install from fresh proof, not from the version it showed earlier", () =>
+  Effect.gen(function* () {
+    const { owner, worker } = yield* setup;
+    const row = codexRow();
+    yield* Effect.promise(() => checkExternal(owner, row, true));
+    assert.isFalse(yield* Effect.promise(() => verifyExternal(owner, row, "2.0.0")));
+    worker.state.identified = proof({ observed_version: "2.0.0" });
+    assert.isTrue(yield* Effect.promise(() => verifyExternal(owner, row, "2.0.0")));
+    worker.state.identified = proof({ observed_version: "2.0.0", manager_identity: "changed" });
+    assert.isFalse(yield* Effect.promise(() => verifyExternal(owner, row, "2.0.0")));
+  }).pipe(Effect.provide(layerMemory())),
+);
 
-it("reconciles Homebrew from fresh ownership and binary health rather than the old cached version", async () => {
-  const proof = {
-    observed_version: "2.0.0",
-    source: "homebrew/core",
-    manager_identity: "brew",
-    package_id: "gh",
-    evidence_digest: "receipt",
-    installation_id: "gh",
-    ownership_proof: "owned",
-  };
-  const actions: string[] = [];
-  let version = "1.0.0";
-  const owner = {
-    request: async ({ action }: { action: string }) => {
-      actions.push(action);
-      return {
-        owner_generation: 1,
-        outcome:
-          action === "discover_homebrew"
-            ? { kind: "installation_discovered", data: proof }
-            : { kind: "installed", data: { version } },
-      };
-    },
-  } as unknown as Owner;
-  const path = "/opt/homebrew/bin/gh";
-  const row = {
-    program: program("gh", "GitHub CLI", { path, installed: "1.0.0", installer: "Homebrew" }),
-    evidence: fingerprint("gh", path, "brew", "gh", "homebrew/core", "owned"),
-  };
-  expect(await verifyExternal(owner, row, "2.0.0")).toBe(false);
-  version = "2.0.0";
-  expect(await verifyExternal(owner, row, "2.0.0")).toBe(true);
-  proof.manager_identity = "changed";
-  expect(await verifyExternal(owner, row, "2.0.0")).toBe(false);
-  expect(actions).toEqual([
-    "discover_homebrew",
-    "verify_formula",
-    "discover_homebrew",
-    "verify_formula",
-    "discover_homebrew",
-  ]);
-});
-
-it.each([
-  ["pnpm", "/fixture/pnpm/global/5"],
-  ["bun", "/fixture/.bun/install/global"],
-  ["yarn", "/fixture/yarn/global"],
-])("probes %s only and never falls back to npm", async (manager, base) => {
-  const calls: string[] = [];
-  const owner = {
-    request: async ({ action, input }: { action: string; input: { manager: string } }) => {
-      calls.push(action);
-      expect(input.manager).toBe(manager);
-      return {
-        owner_generation: 1,
-        outcome: {
-          kind: "ownership_record",
-          data: { manager, version: "1.2.3", record_digest: "record" },
-        },
-      };
-    },
-  } as unknown as Owner;
-  const row: Installation = {
-    program: program("codex", "Codex", { path: `${base}/node_modules/@openai/codex/bin/codex.js` }),
-    evidence: "",
-  };
-  await checkExternal(owner, row, true);
-  expect(calls).toEqual(["inspect_ownership"]);
-  expect(row.program).toMatchObject({
-    installed: "1.2.3",
-    canUpdate: false,
-    canToggle: false,
-    status: "Manual update",
-  });
-  expect(row.external).toBeUndefined();
+it("compares package revisions and zero-padded parts as numbers", () => {
+  expect(versionAtLeast("1.57.0_1", "1.57.0")).toBe(true);
+  expect(versionAtLeast("1.57.0", "1.57.0_1")).toBe(false);
+  expect(versionAtLeast("25.08.0", "25.8.0")).toBe(true);
+  expect(versionAtLeast("2.10.0", "2.9.9")).toBe(true);
 });

@@ -56,7 +56,7 @@ it("binds private evidence to its claim without storing diagnostic details in SQ
   await expect(read()).rejects.toThrow();
 });
 
-it("stores only safe retry metadata in the manifest and keeps partial receipts private", async () => {
+it("stores only safe retry metadata in the manifest and keeps installer output private", async () => {
   let saved: MaintenanceEvidenceRecord | undefined;
   const archive = incidentArchive({
     request: async (command) => {
@@ -77,17 +77,15 @@ it("stores only safe retry metadata in the manifest and keeps partial receipts p
       phase: "failed",
       owner: "a".repeat(64),
       version: "1.2.3-beta+7",
-      partialReceipt: "copilot-partial-123e4567-e89b-12d3-a456-426614174000",
+      output: "Error: no space left\nTry again",
     },
   );
   const decoded = JSON.parse(saved!.json) as {
-    evidence: { phase: string; recoveryOptions: string[] };
+    evidence: { phase: string; output: string };
   };
   expect(decoded.evidence.phase).toBe("failed");
-  expect(decoded.evidence.recoveryOptions).toEqual([
-    "copilot-partial-123e4567-e89b-12d3-a456-426614174000",
-  ]);
+  expect(decoded.evidence.output).toBe("Error: no space left\nTry again");
   expect(JSON.parse(manifest!).owner).toBe("a".repeat(64));
   expect(JSON.parse(manifest!).version).toBe("1.2.3-beta+7");
-  expect(manifest).not.toContain("copilot-partial-");
+  expect(manifest).not.toContain("no space");
 });

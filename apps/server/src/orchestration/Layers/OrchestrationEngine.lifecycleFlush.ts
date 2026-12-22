@@ -9,6 +9,7 @@ import {
 } from "../QueuedPromptFlush.logic.ts";
 import { calculateCommandPayloadDigest } from "../commandDigest.ts";
 import type { CommandEnvelope } from "./OrchestrationEngine.commandEnvelope.ts";
+import type { IsProviderHeld } from "../ProviderHold.ts";
 
 export const enqueueLifecycleFlush = Effect.fn("OrchestrationEngine.enqueueLifecycleFlush")(
   function* (
@@ -17,12 +18,14 @@ export const enqueueLifecycleFlush = Effect.fn("OrchestrationEngine.enqueueLifec
     readModel: OrchestrationReadModel,
     /** True while a runtime update holds admission: queued prompts stay durable (WP-4D). */
     held?: () => boolean,
+    isProviderHeld?: IsProviderHeld,
   ) {
     if (held?.()) return;
     const command = makeLifecycleQueuedPromptFlushCommand({
       trigger,
       readModel,
       createdAt: new Date().toISOString(),
+      isProviderHeld,
     });
     if (!command) return;
     const result = yield* Deferred.make<{ sequence: number }, OrchestrationDispatchError>();
@@ -58,11 +61,15 @@ export const enqueueQueuedPromptRecovery = Effect.fn(
   readonly readModel: OrchestrationReadModel;
   readonly threadId: OrchestrationReadModel["threads"][number]["id"];
   readonly worktreeReservations: ReturnType<typeof makeWorktreeReservations>;
+  readonly isProviderHeld?: IsProviderHeld | undefined;
+  readonly attemptKey?: string | undefined;
 }) {
   const command = makeQueuedPromptFlushCommand({
     threadId: input.threadId,
     readModel: input.readModel,
     createdAt: new Date().toISOString(),
+    isProviderHeld: input.isProviderHeld,
+    attemptKey: input.attemptKey,
   });
   if (!command) return;
   const allowed = yield* input.worktreeReservations.assertAllows(command).pipe(Effect.result);

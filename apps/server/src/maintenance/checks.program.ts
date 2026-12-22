@@ -4,12 +4,27 @@ import { compareRemoteAgentVersions } from "../remote-agent/remoteAgentUpdate.di
 import { sourceChecks } from "./checks.ts";
 import { checkDesktop } from "./checks.desktop.ts";
 import { checkExternal, hasExternalSource } from "./external.ts";
-import { applyPolicy, desktopInstallation, fingerprint, type Installation } from "./inventory.ts";
+import { checkOwnCommand } from "./ownCommand.ts";
+import {
+  applyPolicy,
+  desktopInstallation,
+  fingerprint,
+  rowChecksEnabled,
+  type Installation,
+} from "./inventory.ts";
 import { allowed, enqueue, getSelected, notice, resourcesAllow } from "./operations.ts";
-import { checksEnabled, intervalPending, schedule, type PolicySnapshot } from "./policy.ts";
+import {
+  checksEnabled,
+  intervalEnd,
+  intervalPending,
+  schedule,
+  type PolicySnapshot,
+} from "./policy.ts";
 import type { Owner } from "./owner.ts";
 
 const run = Effect.runPromise;
+/** Reading a version starts the program, so an unchanged row is not asked again for this long. */
+const OWN_COMMAND_LOOK_MS = 60 * 60_000;
 
 // Only target-specific failures are recoverable inside a scan. Native worker and database
 // errors must still reach the controller's shared failure handler.
@@ -22,6 +37,7 @@ export function programChecks(owner: Owner) {
   // Inventory is rebuilt independently of checks. Never attach a result to a changed launcher.
   const results = new Map<string, { source: string; row: Installation }>();
   const pending = new Map<string, Promise<Installation>>();
+  const looked = new Map<string, number>();
   let desktopPending: ReturnType<typeof checkDesktop> | undefined;
   async function scanDesktop(state: PolicySnapshot, manual: boolean) {
     if (desktopPending) {
@@ -35,12 +51,23 @@ export function programChecks(owner: Owner) {
     });
     return desktopPending;
   }
+  /** The consent for a user's own command does not name the program, which can move. */
+  const sourceOf = (row: Installation) =>
+    row.program.ownCommand ? fingerprint(row.evidence, row.program.path) : row.evidence;
   function cached(row: Installation) {
     const result = results.get(row.program.id);
-    return result?.source === row.evidence ? result.row : row;
+    return result?.source === sourceOf(row) ? result.row : row;
   }
   function describe(row: Installation, state: PolicySnapshot): MaintenanceProgram {
     const p = applyPolicy(cached(row), state);
+    if (p.ownCommand) {
+      const waits = p.enabled && state.policy.checks && p.lastChecked;
+      return {
+        ...p,
+        canCheck: false,
+        nextCheck: waits ? intervalEnd(waits, state.policy.intervalDays) : null,
+      };
+    }
     const canCheck = p.canCheck ?? hasExternalSource(p);
     return {
       ...p,
@@ -88,6 +115,18 @@ export function programChecks(owner: Owner) {
       const result = await scanDesktop(state, manual);
       if (manual && !result.checked) throw new Error("Desktop check unavailable");
       return desktopInstallation(owner.desktop.facts() ?? facts);
+    }
+    if (p.ownCommand) {
+      const known = results.get(p.id)?.source === sourceOf(row);
+      if (!manual && known && Date.now() - (looked.get(p.id) ?? 0) < OWN_COMMAND_LOOK_MS)
+        return cached(row);
+      const fresh = { ...row, program: { ...p } };
+      owner.external.delete(p.id);
+      await checkOwnCommand(owner, fresh);
+      if (fresh.external) owner.external.set(p.id, fresh);
+      results.set(p.id, { source: sourceOf(row), row: fresh });
+      looked.set(p.id, Date.now());
+      return fresh;
     }
     if (hasExternalSource(p)) {
       const previous = cached(row);
@@ -187,9 +226,15 @@ export function programChecks(owner: Owner) {
       throw new Error("Check failed");
   }
 
+  /** A user's own command asks no release source, so it stays ready without checks or a network. */
+  async function ready(row: Installation, state: PolicySnapshot) {
+    if (row.program.ownCommand) await check(row, state, false);
+  }
+
   async function scanRow(row: Installation, state: PolicySnapshot, manual: boolean) {
     const { id } = row.program;
-    if (!manual && (!state.policy.checks || !checksEnabled(state, id))) return;
+    if (!manual && (!state.policy.checks || !rowChecksEnabled(state, row)))
+      return ready(row, state);
     if (!row.program.canCheck && !hasExternalSource(row.program)) return;
     const saved = state.items.get(id);
     if (row.target || (id === "copilot" && row.program.canCheck)) {
@@ -240,5 +285,12 @@ export function programChecks(owner: Owner) {
     if (row.target || !p.canUpdate) return;
     if (await allowed(owner, row, state)) await enqueue(owner, row, state, false);
   }
-  return { describe, checkOne, scanDesktop, scanRow, remoteState };
+  /** The installed version changed, so nothing learned about the old one may be shown. */
+  const forget = (id: string) => {
+    results.delete(id);
+    next.delete(id);
+  };
+  /** Readies one row right after its command was saved, instead of at the next scan. */
+  const look = (row: Installation, state: PolicySnapshot) => check(row, state, true);
+  return { describe, look, ready, checkOne, scanDesktop, scanRow, remoteState, forget };
 }

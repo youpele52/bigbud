@@ -1,4 +1,3 @@
-import { inspectCopilotOwnedPartial } from "./partialCopilot.ts";
 import { activeVersionVerified } from "./health.ts";
 import { lstat } from "node:fs/promises";
 import * as Effect from "effect/Effect";
@@ -24,14 +23,7 @@ export async function observeCopilot(owner: Owner) {
   const row = await managedCopilot(await Effect.runPromise(owner.serverSettings.getSettings));
   const verified =
     job.phase === "installed" && (await activeVersionVerified(owner, row, job.version));
-  const [retry] = await Effect.runPromise(
-    sql`SELECT 1 FROM maintenance_copilot_retries WHERE job_id=${job.id}`,
-  );
   const error = job.phase === "error";
-  const partial =
-    error && !retry && row.program.installer === "bigbud managed"
-      ? await inspectCopilotOwnedPartial(job.id).catch(() => undefined)
-      : undefined;
   const message = verified
     ? "Copilot updated"
     : error
@@ -45,13 +37,14 @@ export async function observeCopilot(owner: Owner) {
     notice(
       row,
       `${id}:${job.phase}`,
-      verified ? "success" : error && !retry ? "error" : runtimeJobBusy(job) ? "info" : "warning",
+      verified ? "success" : error ? "error" : runtimeJobBusy(job) ? "info" : "warning",
       message,
       verified ? `Verified Copilot ${job.version}.` : "See Maintenance for status.",
     ),
     {
       installationId: "copilot",
-      partialReceipt: partial?.receiptId,
+      installer: row.program.installer,
+      installed: row.program.installed,
       owner: row.evidence,
       version: job.version,
       phase: job.phase,
@@ -63,8 +56,6 @@ export async function observeCopilot(owner: Owner) {
     sql.withTransaction(
       Effect.gen(function* () {
         yield* sql`INSERT INTO maintenance_receipts(id,phase,version,updated) VALUES(${id},${job.phase},${job.version},${Date.now()}) ON CONFLICT(id) DO UPDATE SET phase=excluded.phase,updated=excluded.updated`;
-        if (retry && (error || job.phase === "cancelled"))
-          yield* sql`UPDATE maintenance_copilot_retries SET failed=1 WHERE job_id=${job.id}`;
         yield* commitNotice;
       }),
     ),

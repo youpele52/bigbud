@@ -27,7 +27,15 @@ const decode = Schema.decodeUnknownSync(
     }),
   }),
 );
-export type DeliveryOutcome = "deferred" | "delivered" | "transient_failure" | "permanent_failure";
+const DEFER_MS = 60_000;
+const POLL_MS = 5_000;
+/** `polling` waits like `deferred`, but looks again soon because work is already under way. */
+export type DeliveryOutcome =
+  | "polling"
+  | "deferred"
+  | "delivered"
+  | "transient_failure"
+  | "permanent_failure";
 export type DeliveryReconciliation =
   | { kind: "resume" }
   | { kind: "applied"; receiptId: string }
@@ -242,10 +250,11 @@ export function createDispatcher(
           await renewalInFlight;
         }
         if (!(await valid())) return;
-        if (outcome === "deferred") {
+        if (outcome === "deferred" || outcome === "polling") {
+          const delay = outcome === "polling" ? POLL_MS : DEFER_MS;
           // Waiting for a window/connection is not a failed delivery attempt.
           await run(
-            sql`UPDATE delivery_jobs SET state='ready',due=${clock() + 60_000},attempt=${job.attempt},lease=NULL,expires=NULL WHERE owner=${owner} AND id=${job.id} AND lease=${lease.token} AND generation=${generation} AND expires>${clock()} AND ${fence}`,
+            sql`UPDATE delivery_jobs SET state='ready',due=${clock() + delay},attempt=${job.attempt},lease=NULL,expires=NULL WHERE owner=${owner} AND id=${job.id} AND lease=${lease.token} AND generation=${generation} AND expires>${clock()} AND ${fence}`,
           );
           return;
         }

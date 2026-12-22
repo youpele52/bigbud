@@ -12,6 +12,7 @@ import { SettingsRow, SettingsSection } from "../settings/settingsLayout";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { callMaintenance } from "./maintenance.client";
+import { MaintenanceFailureActionRow } from "./MaintenanceFailureActionRow";
 
 const INTERVALS = [1, 3, 7, 14, 30] as const;
 
@@ -185,6 +186,11 @@ export function MaintenancePolicySection({
             onCheckedChange={(allowMetered) => update({ allowMetered })}
           />
         }
+      />
+      <MaintenanceFailureActionRow
+        value={policy.failureAction}
+        disabled={saving}
+        onChange={(failureAction) => update({ failureAction })}
       />
       <SettingsRow
         title="Check now"

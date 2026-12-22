@@ -113,14 +113,6 @@ export interface ProviderServiceShape {
     readonly input: string;
   }) => Effect.Effect<string, ProviderServiceError>;
 
-  /** One bounded structured decision with native tools/settings disabled. */
-  readonly runMaintenanceDecision?: (input: {
-    readonly repairJobId: string;
-    readonly modelSelection: ModelSelection;
-    readonly prompt: string;
-  }) => Effect.Effect<string, ProviderServiceError>;
-  readonly supportsMaintenanceDecision?: (provider: ProviderKind) => Effect.Effect<boolean>;
-
   /**
    * Start a provider session.
    */

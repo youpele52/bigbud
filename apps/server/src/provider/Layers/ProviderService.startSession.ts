@@ -56,6 +56,7 @@ export function makeStartSessionInternal(input: {
   };
   readonly getProviderCapabilities: ProviderCapabilitiesResolver;
   readonly isProviderComposed: (provider: ProviderSession["provider"]) => boolean;
+  readonly isToolUpdating?: ((provider: ProviderSession["provider"]) => boolean) | undefined;
   readonly stopStaleSessionsForThread: (args: {
     readonly threadId: ThreadId;
     readonly currentProvider: ProviderSession["provider"];

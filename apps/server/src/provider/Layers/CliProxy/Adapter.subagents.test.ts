@@ -54,6 +54,7 @@ function harness(failStart = false) {
     ),
     Layer.provideMerge(
       Layer.succeed(CliProxyLifecycle, {
+        restart: async () => "not_owned" as const,
         isClaudeRunnable: async () => ({ _tag: "available" }) as const,
         activate: async () => ({ _tag: "started", reused: false }) as const,
       }),

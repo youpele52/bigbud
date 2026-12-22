@@ -1,18 +1,18 @@
 import * as Effect from "effect/Effect";
 import type { DeliveryHandler, DeliveryReconciliation } from "../delivery/dispatcher.ts";
 import type { Owner } from "./owner.ts";
-import { maintenanceOwner } from "./events.ts";
 import { updateHandler } from "./operations.ts";
-import { repairHandler } from "./repairs.ts";
-import { reportHandler } from "./activation.ts";
-import { repairReportJobId } from "./repair/Repair.report.intent.ts";
+import type { RepairOutputs } from "./repairThread/RepairThread.draft.ts";
+import { repairThreadHandler, repairThreadJobKind } from "./repairThread/RepairThread.send.ts";
+import { operationHandler } from "./update/Operation.ts";
 
 // The profile lock and single-flight dispatcher exclude the old server. An external
 // effect can still be outstanding, so only its durable destination can authorize replay.
-export function maintenanceHandlers(owner: Owner, assertHeld: () => Promise<void>) {
-  const update = updateHandler(owner);
-  const repair = repairHandler(owner);
-  const report = reportHandler(owner);
+export function maintenanceHandlers(
+  owner: Owner,
+  outputs: RepairOutputs,
+  assertHeld: () => Promise<void>,
+) {
   function guard(handler: DeliveryHandler): DeliveryHandler {
     const check = async (valid: () => Promise<boolean>) => {
       await assertHeld();
@@ -47,23 +47,15 @@ export function maintenanceHandlers(owner: Owner, assertHeld: () => Promise<void
           ? applied
           : { kind: "uncertain" };
       }
-      if (job.kind === "repair") {
-        const id = job.id.slice("repair:".length);
-        const [row] = await Effect.runPromise(
-          sql<{
-            state: string;
-            reported: number;
-          }>`SELECT j.state,EXISTS(SELECT 1 FROM delivery_jobs WHERE owner=${maintenanceOwner} AND id=${repairReportJobId(id)}) AS reported FROM maintenance_repair_jobs j WHERE j.owner=${maintenanceOwner} AND j.incident_id=${id}`,
-        );
-        if (!row) return { kind: "uncertain" };
-        if (row.reported || ["resolved", "blocked", "waiting"].includes(row.state)) return applied;
-        if (row.state === "claimed") return { kind: "absent", priorOwnerStopped: true };
-        if (row.state === "running" || row.state === "creating") return { kind: "resume" };
-      }
-      // Reports only append via an idempotent command and a transactional receipt.
-      return job.kind === "report" ? { kind: "resume" } : { kind: "uncertain" };
+      // Tool updates ask the installer's journal, and repair commands carry fixed IDs, so running
+      // either again never repeats its effect.
+      return { kind: "resume" };
     };
     return guarded;
   }
-  return { update: guard(update), repair: guard(repair), report: guard(report) };
+  return {
+    update: guard(updateHandler(owner)),
+    operation: guard(operationHandler(owner)),
+    [repairThreadJobKind]: guard(repairThreadHandler(owner, outputs)),
+  };
 }

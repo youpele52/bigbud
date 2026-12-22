@@ -3,7 +3,7 @@ import "~/index.css";
 import type { DesktopBridge } from "@bigbud/contracts/server/ipc.ts";
 import type { MaintenanceSnapshot } from "@bigbud/contracts/server/maintenance.ts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import { formatClock } from "~/utils/timestamp/timestamp.utils";
@@ -20,6 +20,7 @@ const snapshot: MaintenanceSnapshot = {
     endMinute: 300,
     allowBattery: false,
     allowMetered: false,
+    failureAction: "draft",
   },
   programs: [],
   history: [],
@@ -43,7 +44,6 @@ beforeEach(() => {
 
 afterEach(() => {
   delete window.desktopBridge;
-  document.body.innerHTML = "";
 });
 
 describe("maintenance schedule controls", () => {
@@ -91,5 +91,49 @@ describe("maintenance schedule controls", () => {
       .element(page.getByRole("alert"))
       .toMatchTextContent("start and end times must be different");
     expect(maintenance).not.toHaveBeenCalled();
+  });
+
+  it("turns on automatic fixing only after one confirmation", async () => {
+    await render(<MaintenancePolicySection snapshot={snapshot} onSnapshot={onSnapshot} />);
+    const select = page.getByRole("combobox", { name: "When an update fails" });
+    await expect.element(select).toMatchTextContent("Prepare a thread for me to send (default)");
+
+    await select.click();
+    await page.getByRole("option", { name: "Start fixing automatically" }).click();
+    const dialog = page.getByRole("alertdialog", {
+      name: "Start fixing failed updates automatically?",
+    });
+    await expect.element(dialog).toMatchTextContent("uses your plan's allowance");
+    expect(maintenance).not.toHaveBeenCalled();
+    await expect.element(dialog.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(maintenance).not.toHaveBeenCalled();
+
+    await select.click();
+    await page.getByRole("option", { name: "Start fixing automatically" }).click();
+    await dialog.getByRole("button", { name: "Start automatically" }).click();
+    expect(maintenance).toHaveBeenCalledExactlyOnceWith({
+      action: "settings",
+      revision: 4,
+      policy: { ...snapshot.policy, failureAction: "auto" },
+    });
+  });
+
+  it("returns to preparing a thread without a confirmation", async () => {
+    const auto: MaintenanceSnapshot = {
+      ...snapshot,
+      policy: { ...snapshot.policy, failureAction: "auto" },
+    };
+    await render(<MaintenancePolicySection snapshot={auto} onSnapshot={onSnapshot} />);
+    await page.getByRole("combobox", { name: "When an update fails" }).click();
+    await page.getByRole("option", { name: /Prepare a thread/u }).click();
+    await expect
+      .poll(() => maintenance)
+      .toHaveBeenCalledExactlyOnceWith({
+        action: "settings",
+        revision: 4,
+        policy: snapshot.policy,
+      });
   });
 });

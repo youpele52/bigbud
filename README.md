@@ -101,7 +101,7 @@ You only need one provider to get started. Copilot setup can reuse an existing r
 
 ## Maintenance
 
-In the main desktop window, open **Settings → Maintenance** to set the check interval, choose a download window, or opt individual installations into background updates. Only eligible desktop builds default to automatic updates. [See supported installations, recovery and repair permissions](docs/MAINTENANCE.md).
+In the main desktop window, open **Settings → Maintenance** to set the check interval, choose a download window, update the tools bigbud uses, or opt individual installations into background updates. Only eligible desktop builds default to automatic updates. [See supported tools, recovery and what happens when an update fails](docs/MAINTENANCE.md).
 
 ## Orchestra and Agent Coordination
 

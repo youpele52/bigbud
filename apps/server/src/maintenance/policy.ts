@@ -11,6 +11,7 @@ const defaults: MaintenancePolicy = {
   endMinute: 300,
   allowBattery: false,
   allowMetered: false,
+  failureAction: "draft",
 };
 const decode = Schema.decodeUnknownSync(MaintenancePolicy);
 // Keep check preferences in the revisioned policy, separate from installer evidence and grants.
@@ -84,7 +85,10 @@ export function maintenancePolicy(sql: SqlClient) {
         yield* sql`UPDATE maintenance_installations SET offered=${version} WHERE id=${id} AND evidence=${evidence}`;
       }),
     );
-  return { read, write, record, checkedOffer };
+  /** The same installation, described in a newer way. */
+  const renameEvidence = (id: string, from: string, to: string) =>
+    sql`UPDATE maintenance_installations SET evidence=${to} WHERE id=${id} AND evidence=${from}`;
+  return { read, write, record, checkedOffer, renameEvidence };
 }
 export type PolicySnapshot = Effect.Success<ReturnType<typeof maintenancePolicy>["read"]>;
 export function checksEnabled(state: PolicySnapshot, id: string) {
@@ -105,11 +109,13 @@ const Scheduled = Schema.Struct({
     }),
   }),
 });
-export function intervalPending(checked: number, days: number, now = Date.now()) {
+export function intervalEnd(checked: number, days: number) {
   const due = new Date(checked);
   due.setDate(due.getDate() + days);
-  return now < due.getTime();
+  return due.getTime();
 }
+export const intervalPending = (checked: number, days: number, now = Date.now()) =>
+  now < intervalEnd(checked, days);
 
 // Rust returns a civil target using today's offset. Resolve the actual offset at that target.
 export function resolveCivilTarget(

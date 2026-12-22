@@ -1,4 +1,5 @@
 import { Effect, Option } from "effect";
+import { ToolUpdateGate } from "../../command-admission/ToolUpdateGate.ts";
 import { makeThreadDelegationRepository } from "../../persistence/Layers/ThreadDelegations.ts";
 import { OrchestrationEventStore } from "../../persistence/Services/OrchestrationEventStore.ts";
 import { ProjectionThreadWatchRepository } from "../../persistence/Services/ProjectionThreadWatches.ts";
@@ -17,7 +18,9 @@ export const readWorkspaceSessionServices = Effect.gen(function* () {
   const threadDelegationRepository = yield* makeThreadDelegationRepository;
   const events = Option.getOrUndefined(yield* Effect.serviceOption(OrchestrationEventStore));
   const resolver = workspaceCoordinator?.resolver;
+  const toolUpdates = Option.getOrUndefined(yield* Effect.serviceOption(ToolUpdateGate));
   return {
+    ...(toolUpdates ? { toolUpdates } : {}),
     workspaceCoordinator,
     threadDelegationRepository,
     ...(resolver && events

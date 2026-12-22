@@ -1,170 +1,90 @@
-use super::{handle_frame, read_bounded_frame};
+use super::Worker;
 use crate::MAX_FRAME_BYTES;
-use std::io::Cursor;
+use crate::context::fixture::Sandbox;
+use crate::protocol::{FailureDecision, FailureEvidence, FailureInput, FailurePhase, Outcome};
+use std::sync::Arc;
 
-#[test]
-fn reads_one_bounded_ndjson_line_without_consuming_the_next() {
-    let mut input = Cursor::new(b"{\"a\":1}\n{\"a\":2}\n".to_vec());
-    let first = read_bounded_frame(&mut input);
-    assert_eq!(first, Ok(Some(br#"{"a":1}"#.to_vec())));
-    let second = read_bounded_frame(&mut input);
-    assert_eq!(second, Ok(Some(br#"{"a":2}"#.to_vec())));
-    assert_eq!(read_bounded_frame(&mut input), Ok(None));
-}
-
-#[test]
-fn oversized_frame_fails_before_json_decoding() {
-    let input = vec![b'x'; MAX_FRAME_BYTES + 1];
-    let result = read_bounded_frame(&mut Cursor::new(input));
-    assert_eq!(
-        result,
-        Err("request frame exceeds the configured byte limit")
-    );
+fn worker(sandbox: &Sandbox) -> Worker {
+    Worker {
+        context: Arc::new(sandbox.context.clone()),
+        engine: None,
+    }
 }
 
 #[test]
 fn protocol_rejects_malformed_and_oversized_requests() {
-    assert!(handle_frame(b"not-json", 7).is_err());
+    let sandbox = Sandbox::new();
+    let worker = worker(&sandbox);
+    assert!(worker.handle_frame(b"not-json", 7).is_err());
     assert_eq!(
-        handle_frame(&vec![b' '; MAX_FRAME_BYTES + 1], 7),
+        worker.handle_frame(&vec![b' '; MAX_FRAME_BYTES + 1], 7),
         Err("request frame exceeds the configured byte limit")
     );
 }
 
 #[test]
+fn a_worker_without_a_journal_refuses_journaled_actions() {
+    let sandbox = Sandbox::new();
+    let frame = br#"{"protocol_version":1,"request_id":"r","owner_generation":7,
+        "action":"status","input":{"operation_id":"one"}}"#;
+    let response = worker(&sandbox).handle_frame(frame, 7).expect("answer");
+    let response: serde_json::Value = serde_json::from_slice(&response).expect("JSON");
+    assert_eq!(response["outcome"]["kind"], "error");
+    assert_eq!(response["outcome"]["data"]["code"], "invalid_request");
+}
+
+#[test]
+fn an_unknown_installer_is_an_answer_and_not_an_error() {
+    let sandbox = Sandbox::new();
+    let path = sandbox.write("elsewhere/gh", "gh");
+    let frame = serde_json::json!({
+        "protocol_version": 1, "request_id": "r", "owner_generation": 7, "action": "identify",
+        "input": {
+            "installation_id": "gh", "tool": "git_hub_cli",
+            "launcher_path": path, "manager_path": null,
+        },
+    });
+    let response = worker(&sandbox)
+        .handle_frame(frame.to_string().as_bytes(), 7)
+        .expect("answer");
+    let response: serde_json::Value = serde_json::from_slice(&response).expect("JSON");
+    let data = &response["outcome"]["data"];
+    assert_eq!(response["outcome"]["kind"], "identified");
+    assert_eq!(data["proof"], serde_json::Value::Null);
+    assert_eq!(data["update_enabled"], false);
+    if cfg!(unix) {
+        assert_eq!(data["reason_code"], "unknown_installer");
+    }
+}
+
+#[test]
 fn typed_failure_evidence_does_not_turn_warnings_or_disconnects_into_incidents() {
-    use super::classify_failure;
-    use crate::protocol::{FailureDecision, FailureEvidence, FailureInput, FailurePhase, Outcome};
-
-    let make_input = |evidence, reconciliation_complete| FailureInput {
-        operation_id: "operation-1".to_owned(),
-        attempt_id: "attempt-1".to_owned(),
-        phase: FailurePhase::Install,
-        evidence,
-        reconciliation_complete,
-        evidence_digest: "sha256:fixture".to_owned(),
-    };
-    assert_eq!(
-        classify_failure(make_input(FailureEvidence::Warning, false)),
-        Outcome::FailureClassified(FailureDecision::Quiet)
-    );
-    assert_eq!(
-        classify_failure(make_input(FailureEvidence::ConnectionLost, false)),
-        Outcome::FailureClassified(FailureDecision::Quiet)
-    );
-    assert_eq!(
-        classify_failure(make_input(FailureEvidence::UncertainWrite, false)),
-        Outcome::FailureClassified(FailureDecision::DeferredUncertain)
-    );
-    assert_eq!(
-        classify_failure(make_input(FailureEvidence::UncertainWrite, true)),
-        Outcome::FailureClassified(FailureDecision::TerminalIncident)
-    );
-}
-
-#[test]
-fn npm_candidate_checks_are_advisory_and_current_versions_are_empty() {
-    use crate::protocol::{Action, MaintenanceRequest, Outcome};
-
-    let (root, proof) = crate::npm::fixture(crate::ToolId::Codex);
-    let metadata = r#"{"name":"@openai/codex","version":"1.0.0","dist":{"integrity":"sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==","tarball":"https://registry.npmjs.org/@openai%2fcodex/-/codex-1.0.0.tgz"}}"#;
-    let check = |version: &str| {
-        super::handle_request(
-            MaintenanceRequest {
-                protocol_version: crate::PROTOCOL_VERSION,
-                request_id: "npm-current".to_owned(),
-                owner_generation: 7,
-                action: Action::Candidate {
-                    installation: Box::new(proof.clone()),
-                    metadata: Some(metadata.replace("1.0.0", version)),
-                },
-            },
-            7,
-        )
-    };
-    assert!(matches!(
-        check("1.0.0").outcome,
-        Outcome::Versions(crate::protocol::VersionResult {
-            candidates,
-            disabled_reason: Some(_),
-        }) if candidates.is_empty()
-    ));
-
-    assert!(matches!(
-        check("1.1.0").outcome,
-        Outcome::Versions(crate::protocol::VersionResult {
-            candidates,
-            disabled_reason: Some(_),
-        }) if matches!(candidates.as_slice(), [offer] if offer.version == "1.1.0")
-    ));
-
-    let installation_id = proof.installation_id.clone();
-    let candidate = crate::protocol::Candidate {
-        version: "1.1.0".to_owned(),
-        digest: "sha512-fixture".to_owned(),
-        source: "https://registry.npmjs.org/".to_owned(),
-        channel: "latest".to_owned(),
-        compatible: true,
-        pinned: false,
-        exact_package_id: proof.package_id.clone(),
-    };
-    let versions = super::available_versions(&proof, vec![candidate.clone()]);
-    assert!(matches!(
-        versions,
-        Outcome::Versions(crate::protocol::VersionResult {
-            candidates,
-            disabled_reason: Some(_),
-        }) if candidates.is_empty()
-    ));
-    let denied = super::handle_request(
-        MaintenanceRequest {
-            protocol_version: crate::PROTOCOL_VERSION,
-            request_id: "npm-execute".to_owned(),
-            owner_generation: 7,
-            action: Action::Execute {
-                plan: crate::protocol::ExecutionPlan {
-                    expected_evidence_digest: proof.evidence_digest.clone(),
-                    attempt: 1,
-                    installation: proof,
-                    candidate: candidate.clone(),
-                },
-                grant: crate::protocol::ExecutionGrant {
-                    authorized: true,
-                    installation_id,
-                    candidate_digest: candidate.digest,
-                    grant_generation: 1,
-                },
-            },
-        },
-        7,
-    );
-    assert!(matches!(denied.outcome, Outcome::ExecutionRejected { .. }));
-    std::fs::remove_dir_all(root).expect("remove fixture tree");
-}
-
-#[test]
-fn invalid_npm_metadata_remains_rejected() {
-    use crate::protocol::{Action, ErrorCode, MaintenanceRequest, Outcome};
-
-    let (root, proof) = crate::npm::fixture(crate::ToolId::Codex);
-    let response = super::handle_request(
-        MaintenanceRequest {
-            protocol_version: crate::PROTOCOL_VERSION,
-            request_id: "npm-invalid".to_owned(),
-            owner_generation: 7,
-            action: Action::Candidate {
-                installation: Box::new(proof),
-                metadata: Some(r#"{"name":"@openai/codex","version":"1.1.0"}"#.to_owned()),
-            },
-        },
-        7,
-    );
-    assert!(matches!(
-        response.outcome,
-        Outcome::Error {
-            code: ErrorCode::InvalidEvidence,
-            ..
-        }
-    ));
-    std::fs::remove_dir_all(root).expect("remove fixture tree");
+    for (evidence, reconciled, expected) in [
+        (FailureEvidence::Warning, false, FailureDecision::Quiet),
+        (
+            FailureEvidence::ConnectionLost,
+            false,
+            FailureDecision::Quiet,
+        ),
+        (
+            FailureEvidence::UncertainWrite,
+            false,
+            FailureDecision::DeferredUncertain,
+        ),
+        (
+            FailureEvidence::UncertainWrite,
+            true,
+            FailureDecision::TerminalIncident,
+        ),
+    ] {
+        let decision = super::classify_failure(FailureInput {
+            operation_id: "operation-1".to_owned(),
+            attempt_id: "attempt-1".to_owned(),
+            phase: FailurePhase::Install,
+            evidence,
+            reconciliation_complete: reconciled,
+            evidence_digest: "sha256:fixture".to_owned(),
+        });
+        assert_eq!(decision, Outcome::FailureClassified(expected));
+    }
 }

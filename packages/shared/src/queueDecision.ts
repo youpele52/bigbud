@@ -16,4 +16,6 @@ export const queueDecisionMessages: Record<QueueDecisionReason, string> = {
   queue_incompatible_reservation:
     "The reserved prompts have incompatible settings. The queue was not sent.",
   queue_unavailable: "This thread is unavailable. The queue was not sent.",
+  queue_tool_updating:
+    "This provider's tool is being updated. Your prompts are sent when the update finishes.",
 };

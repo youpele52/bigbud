@@ -57,6 +57,7 @@ describe("checkCliProxyProvider", () => {
           Layer.mergeAll(
             ServerSettingsService.layerTest({ providers: { cliProxy: { configPath } } }),
             Layer.succeed(CliProxyLifecycle, {
+              restart: async () => "not_owned" as const,
               isClaudeRunnable: async () => ({ _tag: "available" }) as const,
               activate: async () => ({ _tag: "started", reused: false }) as const,
             }),
@@ -83,6 +84,7 @@ describe("checkCliProxyProvider", () => {
           Layer.mergeAll(
             ServerSettingsService.layerTest({ providers: { cliProxy: { configPath } } }),
             Layer.succeed(CliProxyLifecycle, {
+              restart: async () => "not_owned" as const,
               isClaudeRunnable: async () => ({ _tag: "missing" }) as const,
               activate: async () => ({ _tag: "unavailable" }) as const,
             }),

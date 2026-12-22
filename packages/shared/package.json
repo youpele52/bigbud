@@ -8,7 +8,6 @@
     "./voiceReadback": "./src/voiceReadback.ts",
     "./voiceLevel": "./src/voiceLevel.ts",
     "./maintenance.result": "./src/maintenance.result.ts",
-    "./maintenance.models": "./src/maintenance.models.ts",
     "./maintenance.stop": "./src/maintenance.stop.ts",
     "./mobileOptionalAssets.policy": "./src/mobileOptionalAssets.policy.ts",
     "./mobileOptionalArtifact": "./src/mobileOptionalArtifact.ts",

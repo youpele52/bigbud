@@ -1,4 +1,6 @@
 import type { RemoteBackendInventorySource } from "./managedBackend.ts";
+import type { ToolUpdateGateShape } from "../command-admission/ToolUpdateGate.ts";
+import type { CliProxyLifecycleShape } from "../provider/Services/CliProxy/Lifecycle.ts";
 import type { SqlClient } from "effect/sql/SqlClient";
 import type { OrchestrationEngineShape } from "../orchestration/Services/OrchestrationEngine.ts";
 import type { ProviderServiceShape } from "../provider/Services/ProviderService.ts";
@@ -18,13 +20,21 @@ export interface MaintenanceServices {
   managedBackends?: RemoteBackendInventorySource;
   remote: RemoteAgentUpdateCoordinatorShape | undefined;
   writesStopped?: () => boolean;
-  reserve: (operationId?: string) => Promise<boolean>;
+  reserve: () => Promise<boolean>;
   release: () => Promise<void>;
 }
 export interface Owner extends MaintenanceServices {
   desktop: DesktopTransport;
   external: Map<string, import("./inventory.ts").Installation>;
+  /** Quick read-only questions. */
   request: NativeRequest;
+  /** The one worker that may open the update journal and start installers. */
+  installer: NativeRequest;
+  toolUpdates: ToolUpdateGateShape;
+  /** Restarts CLIProxyAPI only when bigbud started it. */
+  restartCliProxy: CliProxyLifecycleShape["restart"];
+  /** Tells the page that a tool's installed version may have changed. */
+  toolChanged?: (id: string) => void;
   policy: ReturnType<typeof maintenancePolicy>;
   events: ReturnType<typeof maintenanceEvents>;
 }

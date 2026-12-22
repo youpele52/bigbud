@@ -8,21 +8,8 @@ on:
       installer:
         description: Qualification scenario on disposable hosted runners
         type: choice
-        options: [fixtures, npm, cask, windows-handoff]
+        options: [fixtures, windows-handoff]
         default: fixtures
-      provider:
-        description: Provider for npm or cask only
-        type: choice
-        options: [codex, claude]
-        default: codex
-      from_version:
-        description: Exact npm start or reviewed installed Homebrew cask base X.Y.Z; blank stages cask install
-        type: string
-        default: ""
-      to_version:
-        description: Exact target X.Y.Z (required for npm or cask)
-        type: string
-        default: ""
 
 permissions:
   contents: read
@@ -65,121 +52,11 @@ jobs:
         run: |
           set -euo pipefail
           bun run build:maintenance
-          cargo test --locked -p bigbud-delivery -p bigbud-maintenance -p bigbud-protocol
+          cargo test --locked -p bigbud-delivery -p bigbud-maintenance -p bigbud-protocol -p bigbud-system
       - name: Check delivery, repair, desktop receipts and activation gates
         env:
           BIGBUD_MAINTENANCE_NATIVE_TEST: "1"
         run: |
           set -euo pipefail
-          bun run --cwd apps/server vitest run src/delivery/store.test.ts src/delivery/dispatcher.integration.test.ts src/maintenance/operations.test.ts src/maintenance/reservation.test.ts src/maintenance/health.test.ts src/maintenance/Repair.integration.test.ts src/maintenance/qualification.hosted.test.ts src/maintenance/qualification.registry.test.ts src/maintenance/qualification.claude.test.ts src/remote-agent/remoteAgentAdmission.policyFence.test.ts
+          bun run --cwd apps/server vitest run src/delivery/store.test.ts src/delivery/dispatcher.integration.test.ts src/delivery/dispatcher.polling.test.ts src/maintenance/operations.test.ts src/maintenance/reservation.test.ts src/maintenance/health.test.ts src/maintenance/external.test.ts src/maintenance/update/Operation.test.ts src/maintenance/repairThread/RepairThread.test.ts src/remote-agent/remoteAgentAdmission.policyFence.test.ts
           bun run --cwd apps/desktop vitest run src/backend/maintenance.authority.test.ts src/backend/maintenance.evidence.test.ts src/backend/maintenance.outbox.test.ts src/updater/autoUpdater.quietInstall.test.ts src/updater/updateLaunchReceipt.test.ts
-      - name: Verify the macOS sandbox and portable kit
-        if: runner.os == 'macOS'
-        env:
-          BIGBUD_MAINTENANCE_NATIVE_TEST: "1"
-        run: |
-          set -euo pipefail
-          bun run --cwd apps/server vitest run src/maintenance/qualification.test.ts src/maintenance/external.test.ts
-          bun run qualify:maintenance > "$RUNNER_TEMP/fixtures.json"
-          bun run qualify:maintenance --prepare-guest > "$RUNNER_TEMP/kit.json"
-          kit=$(node -p 'require(process.env.RUNNER_TEMP + "/kit.json").kit')
-          (cd "$kit" && shasum -a 256 -c SHA256SUMS && node check.mjs --self-test > "$RUNNER_TEMP/portable.json")
-          cmp "$RUNNER_TEMP/fixtures.json" "$RUNNER_TEMP/portable.json"
-          cat "$RUNNER_TEMP/fixtures.json"
-
-  installer:
-    name: Disposable macOS ${{ inputs.installer }} receipt check
-    if: github.event_name == 'workflow_dispatch' && (inputs.installer == 'npm' || inputs.installer == 'cask')
-    needs: fixtures
-    runs-on: macos-15
-    timeout-minutes: 25
-    env:
-      INSTALLER: ${{ inputs.installer }}
-      PROVIDER: ${{ inputs.provider }}
-      FROM_VERSION: ${{ inputs.from_version }}
-      TO_VERSION: ${{ inputs.to_version }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Require clean hosted macOS ARM64
-        run: |
-          set -euo pipefail
-          test "$RUNNER_ENVIRONMENT" = github-hosted
-          test "$RUNNER_ARCH" = ARM64
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-        with:
-          toolchain: 1.95.0
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version-file: package.json
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version-file: package.json
-          package-manager-cache: false
-      - name: Build isolated receipt checker
-        run: |
-          set -euo pipefail
-          cargo build --locked -p bigbud-maintenance
-          bun build apps/server/src/maintenance/qualification.hosted.ts --target=node --outfile=target/hosted-check.mjs
-      - name: Upgrade a trusted installed cask or stage current install evidence
-        if: inputs.installer == 'cask'
-        env:
-          HOMEBREW_NO_COLOR: "1"
-          HOMEBREW_NO_ENV_HINTS: "1"
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_ANALYTICS: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-        run: |
-          set -euo pipefail
-          case "$PROVIDER" in codex) token=codex ;; claude) token=claude-code ;; *) exit 1 ;; esac
-          fail() { echo "::error::$1"; exit 1; }
-          [[ "$TO_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Expected an exact cask version"
-          test "$(brew --prefix)" = /opt/homebrew || fail "Unexpected Homebrew prefix"
-          export HOMEBREW_CACHE="$(mktemp -d "$RUNNER_TEMP/maintenance-brew-current.XXXXXXXX")"
-          brew info --json=v2 --cask "$token" > "$RUNNER_TEMP/cask-info.json" || fail "Fresh Homebrew cask metadata unavailable"
-          node --input-type=module -e '
-            import {validateCaskInfo} from "./target/hosted-check.mjs";
-            import {readFileSync} from "node:fs";
-            validateCaskInfo(process.env, JSON.parse(readFileSync(0,"utf8")));' < "$RUNNER_TEMP/cask-info.json"
-          if [[ -e "/opt/homebrew/Caskroom/$token" || -L "/opt/homebrew/bin/$PROVIDER" ]] || command -v "$PROVIDER" >/dev/null; then
-            [[ "$FROM_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Installed cask exists but no reviewed exact FROM_VERSION was supplied"
-            printf 'CASK_MODE=upgrade\n' >> "$GITHUB_ENV"
-            node --input-type=module -e '
-              import {hostedCaskBaseReceipt} from "./target/hosted-check.mjs";
-              console.log(JSON.stringify(await hostedCaskBaseReceipt()));' > "$RUNNER_TEMP/cask-before.json" || fail "Installed base lacks an exact official Homebrew receipt"
-            brew upgrade --dry-run --cask "$token" > "$RUNNER_TEMP/cask-dry-run.txt" 2>&1 || fail "Homebrew upgrade dry-run failed"
-            node --input-type=module -e '
-              import {validateCaskDryRun} from "./target/hosted-check.mjs";
-              import {readFileSync} from "node:fs";
-              const provider = process.env.PROVIDER === "codex" ? {token:"codex"} : {token:"claude-code"};
-              await validateCaskDryRun("upgrade", readFileSync(0,"utf8"), provider, process.env.FROM_VERSION, process.env.TO_VERSION);' < "$RUNNER_TEMP/cask-dry-run.txt"
-            brew upgrade --cask "$token" || fail "Homebrew in-place cask upgrade failed"
-          else
-            printf 'CASK_MODE=staged\n' >> "$GITHUB_ENV"
-            if [[ -n "$FROM_VERSION" ]]; then
-              echo "::warning::Trusted base $FROM_VERSION is unavailable; real in-place upgrade remains unqualified"
-            fi
-            brew install --dry-run --cask "$token" > "$RUNNER_TEMP/cask-dry-run.txt" 2>&1 || fail "Homebrew staged install dry-run failed"
-            node --input-type=module -e '
-              import {validateCaskDryRun} from "./target/hosted-check.mjs";
-              import {readFileSync} from "node:fs";
-              const provider = process.env.PROVIDER === "codex" ? {token:"codex"} : {token:"claude-code"};
-              await validateCaskDryRun("staged", readFileSync(0,"utf8"), provider);' < "$RUNNER_TEMP/cask-dry-run.txt"
-            brew install --cask "$token" || fail "Current official cask install failed"
-          fi
-          export HOMEBREW_CACHE="$(mktemp -d "$RUNNER_TEMP/maintenance-brew-after.XXXXXXXX")"
-          brew info --json=v2 --cask "$token" > "$RUNNER_TEMP/cask-after.json" || fail "Post-operation cask metadata unavailable"
-      - name: Verify exact ownership and receipt changes
-        run: |
-          set -euo pipefail
-          node --input-type=module -e 'import {hostedReceipts} from "./target/hosted-check.mjs"; console.log(JSON.stringify({sha:process.env.GITHUB_SHA,...await hostedReceipts()},null,2))' > "$RUNNER_TEMP/receipt.json"
-          cat "$RUNNER_TEMP/receipt.json"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: maintenance-${{ inputs.provider }}-${{ inputs.installer }}-${{ github.run_id }}
-          path: ${{ runner.temp }}/receipt.json
-          if-no-files-found: error
-          retention-days: 7

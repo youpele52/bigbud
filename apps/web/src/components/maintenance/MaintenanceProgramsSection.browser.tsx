@@ -64,6 +64,7 @@ const snapshot: MaintenanceSnapshot = {
     endMinute: 300,
     allowBattery: false,
     allowMetered: false,
+    failureAction: "draft",
   },
   programs,
   history: [],
@@ -201,6 +202,23 @@ describe("maintenance installation rows", () => {
     await expect.element(page.getByText(/Update manually/u)).toBeVisible();
     await expect.element(page.getByRole("switch")).not.toBeInTheDocument();
     await expect.element(page.getByRole("button", { name: /now/u })).not.toBeInTheDocument();
+  });
+
+  it("shows why a tool can only be checked without opening its details", async () => {
+    const tool = program({
+      id: "cursor",
+      name: "Cursor",
+      category: "program",
+      canToggle: false,
+      reason: "Updating it this way has not been tested yet.",
+    });
+    await render(
+      <MaintenanceProgramsSection
+        snapshot={{ ...snapshot, programs: [tool] }}
+        onSnapshot={onSnapshot}
+      />,
+    );
+    await expect.element(page.getByText(/has not been tested yet/u)).toBeVisible();
   });
 
   it("expands available actions and history only for the selected installation", async () => {

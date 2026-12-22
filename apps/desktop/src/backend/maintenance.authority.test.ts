@@ -70,7 +70,7 @@ it("limits a focused repair decision to one confirmation within its lifetime", a
   let now = 0;
   const authority = maintenanceAuthority(() => now);
   const sender = windowFor(4);
-  const input = { action: "resolve" as const, incidentId: "failure" };
+  const input = { action: "dismiss" as const, incidentId: "failure" };
   await authority.request(sender, input, async (nonce) => {
     expect(authority.confirm(nonce)).toBe(true);
     expect(authority.confirm(nonce)).toBe(false);
@@ -81,4 +81,26 @@ it("limits a focused repair decision to one confirmation within its lifetime", a
     expect(authority.confirm(nonce)).toBe(false);
     return snapshot;
   });
+});
+
+it("withdraws the current permission when an update command is saved or removed", async () => {
+  const authority = maintenanceAuthority();
+  const sender = windowFor(5);
+  for (const input of [
+    { action: "removeCommand" as const, installationId: "custom:one" },
+    {
+      action: "saveCommand" as const,
+      revision: 1,
+      installationId: null,
+      name: "one",
+      command: "true",
+      program: null,
+      website: null,
+      automatic: true,
+    },
+  ]) {
+    const before = authority.current();
+    await authority.request(sender, input, async () => snapshot);
+    expect(authority.permits(before)).toBe(false);
+  }
 });

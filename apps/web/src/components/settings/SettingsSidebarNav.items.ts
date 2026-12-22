@@ -201,6 +201,14 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
     desktopCapability: "maintenance",
   },
   {
+    label: "When an update fails",
+    section: "Maintenance",
+    to: "/settings/maintenance",
+    hash: SETTINGS_ANCHORS.maintenanceSchedule,
+    desktopOnly: true,
+    desktopCapability: "maintenance",
+  },
+  {
     label: "Programs",
     section: "Maintenance",
     to: "/settings/maintenance",

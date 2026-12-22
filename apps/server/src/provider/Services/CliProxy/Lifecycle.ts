@@ -19,6 +19,8 @@ export type CliProxyActivationResult =
 export interface CliProxyLifecycleShape {
   isClaudeRunnable(input: { readonly binaryPath: string }): Promise<CliProxyCommandResult>;
   activate(input: { readonly configPath: string }): Promise<CliProxyActivationResult>;
+  /** Restarts the proxy only if bigbud itself started it; never touches anyone else's. */
+  restart(): Promise<"restarted" | "not_owned" | "failed">;
 }
 
 export class CliProxyLifecycle extends Context.Service<CliProxyLifecycle, CliProxyLifecycleShape>()(

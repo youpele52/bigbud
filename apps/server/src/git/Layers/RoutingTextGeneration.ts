@@ -1,5 +1,5 @@
 /** Exact-model dispatch for every internal text-generation operation. */
-import { Effect, Layer, Context } from "effect";
+import { Effect, Layer, Context, Option } from "effect";
 import { TextGenerationError, type ModelSelection } from "@bigbud/contracts";
 
 import {
@@ -20,6 +20,7 @@ import {
   generatePiThreadTitleNative,
 } from "./ProviderNativeThreadTitleGeneration.ts";
 import { ServerSettingsService } from "../../ws/serverSettings.ts";
+import { ToolUpdateGate } from "../../command-admission/ToolUpdateGate.ts";
 import { runInternalTextGeneration } from "./InternalTextGenerationPolicy.ts";
 import { runMetadataGenerationAttempt } from "./MetadataTextGeneration.ts";
 import { sanitizeElevatorSummary } from "../Utils.ts";
@@ -53,6 +54,7 @@ export function makeInternalTextGenerationRouter(deps: {
   readonly cursor: TextGenerationShape;
   readonly opencodeV2?: TextGenerationShape;
   readonly serverSettingsService: typeof ServerSettingsService.Service;
+  readonly isToolUpdating?: ((provider: ModelSelection["provider"]) => boolean) | undefined;
 }): TextGenerationShape {
   const { codex, claude, cursor, serverSettingsService } = deps;
   const nativeDeps = { serverSettingsService };
@@ -93,12 +95,23 @@ export function makeInternalTextGenerationRouter(deps: {
         readonly titleSeed?: string | undefined;
         readonly verifiedThreadModelOnly?: boolean;
       },
-    generate: (
+    dispatch: (
       selection: ModelSelection,
       metadataAttempt?: MetadataTextGenerationAttempt,
     ) => Effect.Effect<A, TextGenerationError>,
   ) =>
     Effect.gen(function* () {
+      // Not dispatched and not counted as a failure: it may run again after the tool update.
+      const generate: typeof dispatch = (selection, attempt) =>
+        deps.isToolUpdating?.(selection.provider)
+          ? Effect.fail(
+              new TextGenerationError({
+                operation,
+                detail: `Provider '${selection.provider}' is unavailable while its tool is being updated.`,
+                metadataOutcome: "unavailable",
+              }),
+            )
+          : dispatch(selection, attempt);
       for (const field of ["message", "transcript"] as const) {
         if (
           field in input &&
@@ -282,6 +295,7 @@ const makeRoutingTextGeneration = Effect.gen(function* () {
     cursor: yield* CursorTextGen,
     opencodeV2: yield* OpencodeV2TextGen,
     serverSettingsService: yield* ServerSettingsService,
+    isToolUpdating: Option.getOrUndefined(yield* Effect.serviceOption(ToolUpdateGate))?.isHeld,
   });
 });
 

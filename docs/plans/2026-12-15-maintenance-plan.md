@@ -1,6 +1,6 @@
 # Maintenance: background updates and user-authorized repair
 
-> **Status: Partially implemented.** The checkout now contains the Rust workers, server persistence, desktop integration, remote policy, settings and repair flow. See [current scope and qualification limits](../MAINTENANCE.md). This specification is the target, not a claim that every adapter, platform or release gate is qualified.
+> **Status: Partially implemented.** The checkout now contains the Rust workers, server persistence, desktop integration, remote policy, settings and repair flow. See [current scope and qualification limits](../MAINTENANCE.md). This specification is the target, not a claim that every adapter, platform or release gate is qualified. The [tool updates plan](2026-12-22-tool-updates-and-repair-threads-plan.md) replaces its tool update routes, its **Resolve now** banner and its isolated repair.
 
 **Date:** 15 December, 2026<br>
 **Owner:** bigbud desktop, native runtime and orchestration maintainers<br>

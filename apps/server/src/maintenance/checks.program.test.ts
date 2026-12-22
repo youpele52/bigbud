@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import { layerMemory } from "../persistence/NodeSqliteClient.ts";
 import delivery from "../persistence/Migrations/195_MaintenanceDelivery.ts";
+import commands from "../persistence/Migrations/219_MaintenanceCommands.ts";
 import sourceRetries from "../persistence/Migrations/197_MaintenanceSourceRetries.ts";
 import { programChecks } from "./checks.program.ts";
 import { maintenancePolicy } from "./policy.ts";
@@ -28,6 +29,7 @@ it.effect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* delivery;
+      yield* commands;
       const policy = maintenancePolicy(sql);
       const initial = yield* policy.read;
       const remote = remoteInstallation({ executionTargetId: "ssh:test", root: "/verified" });
@@ -66,6 +68,7 @@ it.effect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* delivery;
+      yield* commands;
       const policy = maintenancePolicy(sql);
       const { policy: defaults } = yield* policy.read;
       yield* policy.write(0, { ...defaults, checks: false }, { id: "copilot", checks: false });
@@ -111,6 +114,7 @@ it.effect("scheduled checks report new releases without granting or scheduling i
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* delivery;
+    yield* commands;
     const policy = maintenancePolicy(sql);
     const publish = vi.fn(() => Effect.void);
     const request = vi.fn(async () => ({
@@ -144,6 +148,7 @@ it.effect(
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* delivery;
+      yield* commands;
       const policy = maintenancePolicy(sql);
       yield* sourceRetries;
       const target = { executionTargetId: "ssh:test", root: "/verified" };
@@ -240,6 +245,7 @@ it.effect("retains manual retry and preferences for a paused program after disco
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* delivery;
+    yield* commands;
     const policy = maintenancePolicy(sql);
     const initial = yield* policy.read;
     yield* policy.write(0, initial.policy, { id: "codex", checks: false });
@@ -270,6 +276,7 @@ it.effect("joins a scheduled desktop check instead of reporting a busy updater a
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* delivery;
+    yield* commands;
     yield* sourceRetries;
     const policy = maintenancePolicy(sql);
     const state = yield* policy.read;

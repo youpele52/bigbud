@@ -4,6 +4,7 @@ import type {
   OrchestrationReadModel,
   OrchestrationThread,
   OrchestrationEvent,
+  OrchestrationQueuedPrompt,
 } from "@bigbud/contracts";
 import { Effect, Equal } from "effect";
 import {
@@ -15,6 +16,20 @@ import {
 import { queueDecisionError } from "./QueuedPromptDecision.logic.ts";
 import { decideThreadSessionCommand } from "./deciderThreads.turn.session.ts";
 import { followedReleaseModes } from "./threadAccess.turn.ts";
+import { ProviderHold, turnProvider } from "./ProviderHold.ts";
+
+type FlushCommand = Extract<OrchestrationCommand, { type: "thread.queued-prompt.flush" }>;
+
+/** The provider a flush would start: the prompt's own choice, else the user's release settings. */
+export const releaseProvider = (
+  command: FlushCommand,
+  thread: OrchestrationThread,
+  first: OrchestrationQueuedPrompt | undefined,
+) =>
+  turnProvider(
+    thread,
+    first?.modelSelection || !command.userRelease ? first : command.releaseSettings,
+  );
 
 /** A manual release can interrupt only the exact turn the user observed. */
 export const decideQueuedReleaseInterrupt = Effect.fn("decideQueuedReleaseInterrupt")(
@@ -51,6 +66,9 @@ export const decideQueuedReleaseInterrupt = Effect.fn("decideQueuedReleaseInterr
     });
     if (decision.status !== "ready") return yield* queueDecisionError(decision.reason);
     const prefix = compatibleQueuedPrefix(exactQueuedPrefix(thread, command.messageIds));
+    // Never interrupt a running turn for a prompt that must wait for a tool update anyway.
+    if ((yield* ProviderHold)(releaseProvider(command, thread, prefix[0])))
+      return yield* queueDecisionError("queue_tool_updating");
     return yield* decideThreadSessionCommand({
       readModel,
       command: {

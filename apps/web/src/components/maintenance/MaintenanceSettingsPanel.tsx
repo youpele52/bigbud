@@ -82,10 +82,7 @@ export function MaintenanceSettingsPanel() {
           ) : null}
           <MaintenancePolicySection snapshot={snapshot} onSnapshot={publishMaintenanceSnapshot} />
           <MaintenanceProgramsSection snapshot={snapshot} onSnapshot={publishMaintenanceSnapshot} />
-          <MaintenanceIncidentsSection
-            snapshot={snapshot}
-            onSnapshot={publishMaintenanceSnapshot}
-          />
+          <MaintenanceIncidentsSection snapshot={snapshot} />
           <MaintenanceHistorySection snapshot={snapshot} />
         </>
       ) : null}

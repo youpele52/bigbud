@@ -23,6 +23,7 @@ const ALLOWED_FIELDS = new Set([
   "signal",
   "stdout",
   "stderr",
+  "output",
   "verification",
   "priorAttempts",
   "cleanup",
@@ -80,6 +81,9 @@ const SAFE_NESTED_FIELDS = new Set([
   "count",
 ]);
 const SAFE_CODE_VALUE = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,79}$/;
+/** Everything invisible except tabs and line breaks. */
+const OUTPUT_CONTROL = /[^\P{Cc}\n\t]|[\p{Cf}\u2028\u2029]/gu;
+const OUTPUT_LIMIT = 16 * 1024;
 const SAFE_ID = /^[a-zA-Z0-9._:-]{1,256}$/;
 const CONTROL = /[\p{Cc}\p{Cf}\u2028\u2029]/gu;
 const LOG_CODE =
@@ -102,6 +106,12 @@ export function sanitizeMaintenanceEvidence(input: unknown): {
       return undefined;
     }
     if (typeof value === "string") {
+      // The native worker already shortened installer output and removed private values from it.
+      if (key === "output" && depth === 1) {
+        const output = value.normalize("NFC").replace(OUTPUT_CONTROL, "");
+        if (output.length > OUTPUT_LIMIT) omissions.add("output.truncated");
+        return output.slice(-OUTPUT_LIMIT);
+      }
       const text = value.normalize("NFC").replace(CONTROL, "");
       if (key === "stdout" || key === "stderr") {
         omissions.add("logs.summarized");
@@ -193,7 +203,15 @@ export function sanitizeMaintenanceEvidence(input: unknown): {
   let json = JSON.stringify(value);
   if (Buffer.byteLength(json, "utf8") > EVIDENCE_INCIDENT_LIMIT) {
     const data = evidence as Record<string, unknown>;
-    for (const field of ["stdout", "stderr", "priorAttempts", "phases", "causes", "verification"]) {
+    for (const field of [
+      "output",
+      "stdout",
+      "stderr",
+      "priorAttempts",
+      "phases",
+      "causes",
+      "verification",
+    ]) {
       if (!(field in data)) continue;
       delete data[field];
       omissions.add("incident.limit");

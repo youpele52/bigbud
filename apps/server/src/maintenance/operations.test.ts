@@ -1,10 +1,10 @@
 import { maintenanceHandlers } from "./dispatch.ts";
-import streams from "../persistence/Migrations/198_DeliveryStreams.ts";
 import { it, assert } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import { layerMemory } from "../persistence/NodeSqliteClient.ts";
-import migrate from "../persistence/Migrations/195_MaintenanceDelivery.ts";
+import { migrateMaintenance } from "./maintenance.fixture.ts";
+import { repairStore } from "./repairThread/RepairThread.store.ts";
 import { nativeWorker } from "../delivery/native.ts";
 import { createDispatcher } from "../delivery/dispatcher.ts";
 import { maintenanceEvents, maintenanceOwner } from "./events.ts";
@@ -43,8 +43,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* migrate;
-      yield* streams;
+      yield* migrateMaintenance;
       const policy = maintenancePolicy(sql);
       const profile = yield* policy.read;
       const app = desktopInstallation(fixture());
@@ -74,8 +73,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* migrate;
-      yield* streams;
+      yield* migrateMaintenance;
       const events = maintenanceEvents(sql);
       const owner = { sql, events } as Owner;
       const row = desktopInstallation(fixture());
@@ -91,7 +89,7 @@ it.effect(
       yield* events.consume();
       const data = yield* events.snapshot();
       assert.equal(data.notifications.length, 1);
-      assert.equal(data.incidents.length, 0);
+      assert.equal((yield* repairStore(sql).open).length, 0);
       yield* Effect.promise(() =>
         receiveObservation(owner, row, {
           ...observation,
@@ -101,7 +99,7 @@ it.effect(
         }),
       );
       yield* events.consume();
-      assert.equal((yield* events.snapshot()).incidents.length, 1);
+      assert.equal((yield* repairStore(sql).open).length, 1);
       yield* Effect.promise(() =>
         receiveObservation(owner, row, {
           ...observation,
@@ -110,7 +108,7 @@ it.effect(
           code: "ENOSPC",
         }),
       );
-      assert.equal((yield* events.snapshot()).incidents.length, 1);
+      assert.equal((yield* repairStore(sql).open).length, 1);
     }).pipe(Effect.provide(layerMemory())),
 );
 
@@ -119,8 +117,7 @@ it.effect.skipIf(process.env.BIGBUD_MAINTENANCE_NATIVE_TEST !== "1")(
   () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* migrate;
-      yield* streams;
+      yield* migrateMaintenance;
       const delivery = nativeWorker("bigbud-delivery");
       const maintenance = nativeWorker("bigbud-maintenance");
       const dispatcher = createDispatcher(sql, maintenanceOwner, delivery.request);
@@ -174,7 +171,11 @@ it.effect.skipIf(process.env.BIGBUD_MAINTENANCE_NATIVE_TEST !== "1")(
         for (let n = 0; n < 2; n++)
           yield* Effect.promise(() => dispatcher.pump({ update: updateHandler(owner) }));
         assert.equal(calls, 1);
-        const handlers = maintenanceHandlers(owner, async () => {});
+        const handlers = maintenanceHandlers(
+          owner,
+          async () => ({ text: null }),
+          async () => {},
+        );
         for (const phase of ["staged", "started"]) {
           yield* sql`UPDATE delivery_jobs SET state='leased',generation=7,expires=1,lease='lost',receipt=NULL WHERE kind='update'`;
           yield* sql`UPDATE maintenance_receipts SET phase=${phase} WHERE id IN (SELECT id FROM delivery_jobs WHERE kind='update')`;
@@ -192,7 +193,7 @@ it.effect.skipIf(process.env.BIGBUD_MAINTENANCE_NATIVE_TEST !== "1")(
           output.history.map((n) => n.type),
           ["info", "info"],
         );
-        assert.equal(output.incidents.length, 0);
+        assert.equal((yield* repairStore(sql).open).length, 0);
       } finally {
         delivery.close();
         maintenance.close();
@@ -205,8 +206,7 @@ it.effect(
   () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* migrate;
-      yield* streams;
+      yield* migrateMaintenance;
       const events = maintenanceEvents(sql);
       const facts = fixture();
       const owner = { sql, events, desktop: { facts: () => facts } } as unknown as Owner;
@@ -232,7 +232,7 @@ it.effect(
       yield* sql`INSERT INTO maintenance_receipts(id,phase,version,updated) VALUES('interrupted','started','1.1.0',0)`;
       const pump = () => updateHandler(owner)(job, async () => true);
       for (let i = 0; i < 2; i++) assert.equal(yield* Effect.promise(pump), "deferred");
-      assert.equal((yield* events.snapshot()).incidents.length, 0);
+      assert.equal((yield* repairStore(sql).open).length, 0);
       facts.state.currentVersion = "1.1.0";
       assert.equal(yield* Effect.promise(pump), "delivered");
       assert.equal((yield* events.snapshot()).history[0]?.type, "success");
@@ -242,8 +242,7 @@ it.effect(
 it.effect("retries confirmed connection loss but never replays an unknown download", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* migrate;
-    yield* streams;
+    yield* migrateMaintenance;
     const events = maintenanceEvents(sql);
     const policy = maintenancePolicy(sql);
     const facts = fixture();
@@ -315,7 +314,7 @@ it.effect("retries confirmed connection loss but never replays an unknown downlo
     }
     assert.equal(yield* Effect.promise(pump), "delivered");
     assert.equal(calls, 3);
-    assert.equal((yield* events.snapshot()).incidents.length, 0);
+    assert.equal((yield* repairStore(sql).open).length, 0);
     const pending = {
       ...owner,
       desktop: {

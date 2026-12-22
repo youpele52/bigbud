@@ -29,6 +29,7 @@ import {
 } from "../ThreadPromptAdmission.logic.ts";
 import { requireThreadAttachmentsSupported } from "../ThreadAttachmentAdmission.ts";
 import { OrchestrationCommandInvariantError } from "../Errors.ts";
+import { ProviderHold, turnProvider } from "../ProviderHold.ts";
 
 type RecoveredCommand = Extract<OrchestrationCommand, { type: "thread.queued-prompt.recovered" }>;
 const decodePrompt = Schema.decodeUnknownEffect(Schema.fromJsonString(OrchestrationQueuedPrompt));
@@ -66,7 +67,12 @@ export const decideRecoveredQueueCommand = Effect.fn("decideRecoveredQueueComman
   yield* requireThreadAttachmentsSupported(thread, start);
   const queue = thread.queuedPrompts ?? [];
   // The explicit send may release an empty hold, never a hold covering other queue entries.
-  if (queue.length === 0 && canAutoDispatchQueuedPrompts({ ...thread, queueHold: false })) {
+  const toolUpdating = (yield* ProviderHold)(turnProvider(thread, prompt));
+  if (
+    !toolUpdating &&
+    queue.length === 0 &&
+    canAutoDispatchQueuedPrompts({ ...thread, queueHold: false })
+  ) {
     const events = yield* decideThreadTurnStartCommand({ command: start, readModel });
     const released = thread.queueHold
       ? events.map((base) => {
@@ -83,7 +89,9 @@ export const decideRecoveredQueueCommand = Effect.fn("decideRecoveredQueueComman
     return yield* queueDecisionError(
       hasActiveQueueReservation(thread) || thread.pendingInterruptFlushIntent
         ? "queue_reserved"
-        : "queue_busy",
+        : toolUpdating
+          ? "queue_tool_updating"
+          : "queue_busy",
     );
   }
   if (countedQueuedPrompts(queue) >= MAX_QUEUED_PROMPTS) {

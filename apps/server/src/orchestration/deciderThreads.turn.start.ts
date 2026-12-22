@@ -25,6 +25,7 @@ import {
 } from "./ThreadMessageOrigin.logic.ts";
 import { requireThreadAttachmentsSupported } from "./ThreadAttachmentAdmission.ts";
 import { followedTurnModes } from "./threadAccess.turn.ts";
+import { ProviderHold, turnProvider } from "./ProviderHold.ts";
 
 export function requireThreadReadyForMutation(input: {
   readonly thread: OrchestrationThread;
@@ -72,7 +73,11 @@ export const decideThreadTurnStartCommand = Effect.fn("decideThreadTurnStartComm
   });
   yield* requireThreadReadyForMutation({ thread: targetThread, command });
   yield* requireThreadAttachmentsSupported(targetThread, command);
-  if (isThreadTurnDispatchBlocked(targetThread)) {
+  const isProviderHeld = yield* ProviderHold;
+  if (
+    isThreadTurnDispatchBlocked(targetThread) ||
+    isProviderHeld(turnProvider(targetThread, command))
+  ) {
     // The thread got busy after the coordinator's idle check: user activity wins.
     if (hasSleepRecoveryOrigin(command.message)) {
       return yield* new OrchestrationCommandInvariantError({

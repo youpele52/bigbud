@@ -17,6 +17,15 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 - Added a starting access level for new chats. Set it once during setup, change it in Settings, or choose a different default for each provider.
 - Updated the chat menu to show the choices your provider offers. You can switch Claude to Plan or choose a different OpenCode agent for one chat without changing your defaults.
 
+### Update Your Tools From bigbud
+
+- **Update more tools in one place:** On Macs with Apple silicon, Settings → Maintenance can now update Codex installed with Homebrew, and Claude Code, Copilot, Pi, Devin and Antigravity installed with their own installers. It also updates Codex, Copilot and Pi installed with npm, pnpm, Bun or Yarn, and Claude Code installed with npm. Other tools say why bigbud can't update them.
+- **Use your own update command:** If bigbud can't update a tool, type the command you would use yourself, whether that is brew, npm, pnpm or curl.
+- **Add your own tools:** Give any tool a name and an update command, and bigbud keeps it up to date during your maintenance window. Add its website to show its icon.
+- **See what will change first:** If an update would change other packages or restart a service, you see the full list before anything runs.
+- **Keep working during an update:** Only chats that use the tool wait. Their messages queue and send afterwards.
+- **Get help when an update fails:** bigbud prepares a chat with the details and a request to fix the problem. You decide whether to send it, or let bigbud send it for you. This replaces **Resolve now**.
+
 ## v0.4.3 (9 December, 2026)
 
 ### Switch Chats Between Worktrees

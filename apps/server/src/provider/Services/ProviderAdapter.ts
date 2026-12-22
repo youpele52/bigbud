@@ -15,7 +15,6 @@ import type {
   ProviderRuntimeEvent,
   McpServerStatusEntry,
   ProviderSendTurnInput,
-  ModelSelection,
   ProviderSession,
   ProviderSessionStartInput,
   ThreadId,
@@ -142,13 +141,6 @@ export interface ProviderAdapterShape<TError> {
   readonly runBackgroundReview?: (
     input: Parameters<ProviderServiceShape["runBackgroundReview"]>[0],
   ) => Effect.Effect<string, TError>;
-
-  /** One no-native-tools structured decision, implemented only by qualified adapters. */
-  readonly runMaintenanceDecision?: (input: {
-    readonly repairJobId: string;
-    readonly modelSelection: ModelSelection;
-    readonly prompt: string;
-  }) => Effect.Effect<string, TError>;
 
   /**
    * Start a provider-backed session.

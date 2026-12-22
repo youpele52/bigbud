@@ -23,7 +23,10 @@ import type {
 } from "./ProviderCommandReactorSessionOps.types.ts";
 
 import { sendTurnAttempt } from "./ProviderCommandReactorSessionOps.send.ts";
-import { withTurnStartRecovery } from "./ProviderCommandReactorSessionOps.recovery.turnStart.ts";
+import {
+  type TurnStartRecoveryAttempt,
+  withTurnStartRecovery,
+} from "./ProviderCommandReactorSessionOps.recovery.turnStart.ts";
 import type { ensureSessionForThread } from "./ProviderCommandReactorSessionOps.ts";
 export const makeSendTurnForThread =
   (ensure: typeof ensureSessionForThread) => (services: SessionOpServices) =>
@@ -105,15 +108,24 @@ export const makeSendTurnForThread =
           effectiveInput.providerModeSelection = confirmed.providerModeSelection ?? undefined;
         }
       }
+      // Maintenance stopped this session for a tool update: resume it once instead of replaying.
+      const provider = effectiveInput.modelSelection.provider;
+      const stopped = isolated ? undefined : services.toolUpdates?.stoppedSession(input.threadId);
+      let resume: TurnStartRecoveryAttempt | undefined =
+        stopped?.provider === provider
+          ? { mode: "revive", resumeCursor: stopped.resumeCursor }
+          : undefined;
       yield* withTurnStartRecovery({
         isolated: isolated !== null,
         threadId: input.threadId,
-        provider: effectiveInput.modelSelection.provider,
+        provider,
         providerService: services.providerService,
         orchestrationEngine: services.orchestrationEngine,
         states: services.capabilityContextStates,
-        attempt: (recovery, dispatch) =>
-          sendTurnAttempt(
+        attempt: (retry, dispatch) => {
+          const recovery = retry ?? resume;
+          resume = undefined;
+          return sendTurnAttempt(
             services,
             ensure(services),
           )({
@@ -121,8 +133,10 @@ export const makeSendTurnForThread =
             ...(recovery ? { recovery } : {}),
             dispatch,
             isolated: isolated !== null,
-          }),
+          });
+        },
       }).pipe(
+        Effect.tap(() => services.toolUpdates?.forgetStopped(input.threadId) ?? Effect.void),
         Effect.provideService(
           CodexDestinationRuntime,
           isolated && !("provider" in isolated) ? isolated : null,

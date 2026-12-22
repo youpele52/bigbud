@@ -1,7 +1,6 @@
 import { postponeDownload, retryAttempt, type UpdateReceipt } from "./downloadRetry.ts";
 import { recoverInterrupted, classify } from "./recovery.ts";
-import { upgradeOhMyPi } from "./external.ohMyPi.ts";
-import { upgradeExternal } from "./external.ts";
+import { startOperation } from "./update/Operation.ts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { randomUUID } from "node:crypto";
@@ -23,8 +22,10 @@ import {
   managedCopilot,
   remoteInstallation,
   applyPolicy,
+  rowChecksEnabled,
 } from "./inventory.ts";
-import { checksEnabled, schedule, type PolicySnapshot } from "./policy.ts";
+import { hasExternalSource } from "./external.ts";
+import { intervalPending, schedule, type PolicySnapshot } from "./policy.ts";
 import type { DeliveryHandler } from "../delivery/dispatcher.ts";
 import { maintenanceOwner } from "./events.ts";
 
@@ -33,7 +34,6 @@ const intent = Schema.Struct({
   id: Schema.String,
   version: Schema.NullOr(Schema.String),
   evidence: Schema.String,
-  candidateDigest: Schema.optional(Schema.String),
   manual: Schema.Boolean,
   revision: Schema.Int,
   expires: Schema.Number,
@@ -80,9 +80,13 @@ export async function allowed(owner: Owner, row: Installation, s: PolicySnapshot
   if (
     owner.writesStopped?.() ||
     !s.policy.checks ||
-    !checksEnabled(s, row.program.id) ||
+    !rowChecksEnabled(s, row) ||
     !applyPolicy(row, s).enabled ||
-    (item?.skipped && item.skipped === row.program.available)
+    (item?.skipped && item.skipped === row.program.available) ||
+    // No release source says when a user's own command has something to do, so it runs on time.
+    (row.program.ownCommand &&
+      item?.checked &&
+      intervalPending(item.checked, s.policy.intervalDays))
   )
     return false;
   return (
@@ -92,6 +96,7 @@ export async function allowed(owner: Owner, row: Installation, s: PolicySnapshot
 }
 export async function enqueue(owner: Owner, row: Installation, s: PolicySnapshot, manual: boolean) {
   if (owner.writesStopped?.()) return;
+  if (row.external) return startOperation(owner, row, manual);
   const { id, available } = row.program;
   const key = manual
     ? randomUUID()
@@ -101,13 +106,11 @@ export async function enqueue(owner: Owner, row: Installation, s: PolicySnapshot
         available,
         s.revision,
         row.target ? s.items.get(id)?.checked : null,
-        ...(row.external ? [row.external.candidate.digest] : []),
       );
   const job = {
     id,
     version: available,
     evidence: row.evidence,
-    candidateDigest: row.external?.candidate.digest,
     manual,
     revision: s.revision,
     expires: manual ? Date.now() + 600_000 : 0,
@@ -135,7 +138,11 @@ export async function getSelected(owner: Owner, id: string): Promise<Installatio
     const facts = owner.desktop.facts();
     return facts ? desktopInstallation(facts) : undefined;
   }
-  if (id === "copilot") return managedCopilot(await run(owner.serverSettings.getSettings));
+  if (id === "copilot") {
+    const row = await managedCopilot(await run(owner.serverSettings.getSettings));
+    // A copy bigbud does not manage is updated by its own installer, like any other tool.
+    return hasExternalSource(row.program) ? (owner.external.get(id) ?? row) : row;
+  }
   if (!id.startsWith("remote:")) return owner.external.get(id);
   const target = (await owner.remote?.listEligibleTargets())?.find(
     (value) => remoteId(value) === id,
@@ -162,8 +169,6 @@ export async function perform(
     return "deferred";
   }
   if (!p.canUpdate || !p.available) return "deferred";
-  if (p.id === "ohMyPi") return upgradeOhMyPi(owner, row, verifyGrant, operationId);
-  if (row.external) return upgradeExternal(owner, row, verifyGrant, operationId);
   if (p.id === "desktop") {
     const generation = owner.desktop.facts()?.policyGeneration;
     if (!(await verifyGrant()) || owner.writesStopped?.()) return "deferred";
@@ -189,23 +194,9 @@ export async function perform(
     return "failed";
   }
   if (p.id === "copilot") {
-    const repairJobId = /^repair:copilot:([a-f0-9-]{36}):error$/.exec(operationId)?.[1];
-    if (operationId.startsWith("repair:") && !repairJobId) return "deferred";
     const started = await startCopilotJob(copilotRuntimeRoot(), false, {
       authorize: verifyGrant,
       writesStopped: () => !!owner.writesStopped?.(),
-      ...(repairJobId
-        ? {
-            retry: {
-              originalId: repairJobId,
-              bind: async (jobId: string) => {
-                await run(
-                  owner.sql`INSERT INTO maintenance_copilot_retries(job_id,incident_id) VALUES(${jobId},${operationId.slice(7)})`,
-                );
-              },
-            },
-          }
-        : {}),
     });
     return started ? "started" : "deferred";
   }
@@ -230,8 +221,12 @@ export function updateHandler(owner: Owner): DeliveryHandler {
     )
       return "permanent_failure";
     if (!row || (receipt && receipt.updated > Date.now())) return "deferred";
-    if (row.evidence !== data.evidence || row.external?.candidate.digest !== data.candidateDigest)
-      return "permanent_failure";
+    if (row.evidence !== data.evidence) return "permanent_failure";
+    if (row.external) {
+      // Queued by an older bigbud, before tool updates had their own record.
+      await startOperation(owner, row, data.manual);
+      return "delivered";
+    }
     if (row.program.available !== data.version) {
       if (data.id === "desktop" && owner.desktop.facts()?.state.status === "idle")
         return "deferred";
@@ -334,7 +329,6 @@ export function updateHandler(owner: Owner): DeliveryHandler {
           owner.desktop.facts()?.lastDownload?.id === job.id
             ? owner.desktop.facts()?.lastDownload?.code
             : null,
-        intendedDigest: data.candidateDigest,
         owner: row.evidence,
         installer: p.installer,
         phase: result,

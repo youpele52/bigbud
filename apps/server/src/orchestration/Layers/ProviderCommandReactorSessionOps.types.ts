@@ -12,6 +12,7 @@ import type { NextTurnWorkspace } from "@bigbud/contracts/workspace/nextTurnWork
 import { Effect } from "effect";
 
 import type { CapabilityCatalog } from "../../capabilities/CapabilityCatalog.ts";
+import type { ToolUpdateGateShape } from "../../command-admission/ToolUpdateGate.ts";
 import type { GitCoreShape } from "../../git/Services/GitCore.ts";
 import type { GitStatusBroadcasterShape } from "../../git/Services/GitStatusBroadcaster.ts";
 import type { TextGenerationShape } from "../../git/Services/TextGeneration.ts";
@@ -29,6 +30,8 @@ export interface SessionOpServices {
     | undefined;
   readonly metadataGeneration?: import("./ThreadMetadataGeneration.requests.ts").ThreadMetadataGenerationRequests;
   readonly threadDelegationRepository?: import("../../persistence/Services/ThreadDelegations.ts").ThreadDelegationRepositoryShape;
+  /** Remembers sessions stopped for a tool update so their next turn resumes them. */
+  readonly toolUpdates?: ToolUpdateGateShape | undefined;
   readonly orchestrationEngine: OrchestrationEngineShape;
   readonly providerService: ProviderServiceShape;
   readonly git: GitCoreShape;

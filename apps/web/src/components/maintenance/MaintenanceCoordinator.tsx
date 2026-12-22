@@ -2,8 +2,6 @@ import { useParams } from "@tanstack/react-router";
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas";
 import { useEffect, useRef, useState } from "react";
 
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
-import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast.manager";
 import { toastSeverityDurationMs } from "../ui/toast.policy";
 import type {
@@ -15,6 +13,8 @@ import {
   publishMaintenanceSnapshot,
   readMaintenanceBridge,
 } from "./maintenance.client";
+import { MaintenanceIncidentBanner } from "./MaintenanceIncidentBanner";
+import { MaintenanceRestartDialog } from "./MaintenanceRestartDialog";
 import { useMaintenanceSnapshot } from "./useMaintenanceSnapshot";
 
 const REFRESH_INTERVAL_MS = 5_000;
@@ -103,7 +103,6 @@ export function MaintenanceCoordinator() {
   const presentationPending = useRef(false);
   const presentationRequested = useRef<string | null>(null);
   const [presentationAttempt, setPresentationAttempt] = useState(0);
-  const [busyIncident, setBusyIncident] = useState<string | null>(null);
 
   useEffect(() => {
     const maintenance = readMaintenanceBridge();
@@ -167,72 +166,15 @@ export function MaintenanceCoordinator() {
       });
   }, [incident, presentationAttempt, threadId]);
 
-  if (!incident || incident.state !== "presented") return null;
-
-  const runIncidentAction = async (action: "dismiss" | "resolve") => {
-    if (busyIncident) return;
-    setBusyIncident(incident.id);
-    try {
-      const next = await callMaintenance({ action, incidentId: incident.id });
-      if (!next) throw new Error("Unconfirmed maintenance action");
-      if (action === "resolve") {
-        const state = next.incidents.find((item) => item.id === incident.id)?.state;
-        toastManager.add(
-          state === "repairing"
-            ? {
-                type: "info",
-                title: "Repair started",
-                description: "bigbud is working on this in the background.",
-              }
-            : {
-                type: "warning",
-                title: "Repair needs attention",
-                description: "Check Maintenance for the next step.",
-              },
-        );
-      }
-    } catch {
-      toastManager.add({
-        type: "error",
-        title: "Maintenance action could not be completed",
-        description: "Check the incident status in Maintenance and try again.",
-      });
-    } finally {
-      setBusyIncident(null);
-    }
-  };
+  // The repair draft or thread itself needs no banner over it.
+  const showIncident =
+    incident?.state === "presented" &&
+    (threadId === null || (threadId !== incident.draft?.threadId && threadId !== incident.childId));
 
   return (
-    <div className="pointer-events-none absolute inset-x-3 bottom-3 z-40 mx-auto max-w-2xl sm:inset-x-6 sm:top-3 sm:bottom-auto">
-      <Alert
-        role="alert"
-        variant="error"
-        className="pointer-events-auto bg-card shadow-lg"
-        aria-live="assertive"
-      >
-        <AlertTitle>{incident.title}</AlertTitle>
-        <AlertDescription>
-          {incident.suggestion} Resolve now lets your recent model review filtered diagnostics and
-          fix this issue.
-        </AlertDescription>
-        <AlertAction className="col-span-full col-start-1! row-auto! row-span-1! mt-2 flex-wrap">
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={busyIncident === incident.id}
-            onClick={() => void runIncidentAction("dismiss")}
-          >
-            Never mind
-          </Button>
-          <Button
-            size="xs"
-            disabled={busyIncident === incident.id}
-            onClick={() => void runIncidentAction("resolve")}
-          >
-            Resolve now
-          </Button>
-        </AlertAction>
-      </Alert>
-    </div>
+    <>
+      <MaintenanceRestartDialog programs={snapshot?.programs ?? []} />
+      {showIncident ? <MaintenanceIncidentBanner key={incident.id} incident={incident} /> : null}
+    </>
   );
 }

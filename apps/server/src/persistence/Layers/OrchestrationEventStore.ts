@@ -10,11 +10,7 @@ import {
   type OrchestrationEventStoreShape,
 } from "../Services/OrchestrationEventStore.ts";
 import { makeCompactVerifiedPrefix } from "./OrchestrationEventStore.compaction.ts";
-import {
-  commitMaintenanceReportAppend,
-  prepareMaintenanceReportAppend,
-  recordAcceptedHumanModelSelection,
-} from "./OrchestrationEventStore.maintenance.ts";
+import { recordAcceptedHumanModelSelection } from "./OrchestrationEventStore.maintenance.ts";
 import { makeReadByCommandId } from "./OrchestrationEventStore.commandEvents.ts";
 import { makeThreadProofEventQueries } from "./OrchestrationEventStore.threadEvents.ts";
 import { makeThreadIdentityQueries } from "./OrchestrationEventStore.threadIdentity.ts";
@@ -129,9 +125,6 @@ const makeEventStore = Effect.gen(function* () {
     sql
       .withTransaction(
         Effect.gen(function* () {
-          const maintenance = yield* prepareMaintenanceReportAppend(sql, event);
-          const report = maintenance.report;
-          if (maintenance.duplicate) return maintenance.duplicate;
           const reservations = yield* sql<{ readonly sequence: number }>`
             INSERT INTO orchestration_event_ids (event_id, sequence)
             VALUES (
@@ -175,7 +168,6 @@ const makeEventStore = Effect.gen(function* () {
       `;
           const decoded = yield* decodeEventCompat(persisted);
           yield* recordAcceptedHumanModelSelection(sql, decoded);
-          yield* commitMaintenanceReportAppend(sql, report, decoded);
           if (persisted.type === "thread.deleted" || persisted.type === "project.deleted") {
             yield* sql`
           INSERT INTO orchestration_deletion_markers (

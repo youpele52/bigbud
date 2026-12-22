@@ -32,7 +32,6 @@ import { makeStreamHandlers } from "./Adapter.stream.ts";
 import { makeBuildUserMessageEffect } from "./Adapter.session.message.ts";
 import { claudeMcpDelivery } from "./Adapter.mcpDelivery.ts";
 import { makeStartSession } from "./Adapter.session.ts";
-import { makeClaudeMaintenanceDecision } from "./Adapter.maintenanceDecision.ts";
 import { makeClaudeControlOperations } from "./Adapter.controls.ts";
 import { makeClaudeEventRuntime } from "./Adapter.events.ts";
 
@@ -99,13 +98,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
     nativeStart,
     !!(options?.resolveHarness || options?.harness || options?.createQuery),
   );
-
-  const runMaintenanceDecision = makeClaudeMaintenanceDecision({
-    serverSettingsService,
-    ...(options?.harness ? { harness: options.harness } : {}),
-    ...(options?.resolveHarness ? { resolveHarness: options.resolveHarness } : {}),
-    createQuery,
-  });
 
   const buildUserMessageEffect = makeBuildUserMessageEffect({ fileSystem, serverConfig });
 
@@ -273,7 +265,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
       conversationFork: "unsupported",
     },
     mcp,
-    runMaintenanceDecision,
     startSession,
     sendTurn,
     interruptTurn,

@@ -57,6 +57,7 @@ import { ThreadCoordinationGrantsLive } from "./orchestration-tools/Layers/Threa
 import { CommandGatewayLive } from "./command-gateway/Layers/CommandGateway.ts";
 import { CheckpointDiffQueryLive } from "./checkpointing/Layers/CheckpointDiffQuery";
 import { CheckpointStoreLive } from "./checkpointing/Layers/CheckpointStore";
+import { makeToolUpdateGate, ToolUpdateGate } from "./command-admission/ToolUpdateGate.ts";
 import { makeGitLayerLive } from "./git/Layers/GitComposition.ts";
 import { SshTargetIdSourceLive } from "./git/Layers/GitCore.fetchRoute.hosts.ts";
 import { TerminalManagerLive } from "./terminal/Layers/Manager";
@@ -73,6 +74,7 @@ import { ProjectFaviconResolverLive } from "./project/Layers/ProjectFaviconResol
 import { makeConfiguredRemoteAgentLayers } from "./remote-agent/remoteAgentServerLayer.ts";
 import { SystemSearchLive } from "./search/Layers/SystemSearch.ts";
 import { RemoteAgentLocalControlLive } from "./remote-agent/remoteAgentLocalControl.layer.ts";
+import { CliProxyLifecycleLive } from "./provider/Layers/CliProxy/Lifecycle.ts";
 import { RemoteBackendDeploymentLive } from "./remote-backend/Layers/RemoteBackendDeployment.ts";
 import { ObservabilityLive } from "./observability/Layers/Observability";
 import { ThreadShellRunnerLive } from "./shell/Layers/ThreadShellRunner";
@@ -307,7 +309,7 @@ function localServerLayer(config: ServerConfigShape) {
     RemoteAgentLocalControlLive,
     DesktopVoiceCleanupChannelLive,
     DesktopCuaRecoveryChannelLive,
-    MaintenanceLive.pipe(Layer.provide(RemoteBackendDeploymentLive)),
+    MaintenanceLive.pipe(Layer.provide([RemoteBackendDeploymentLive, CliProxyLifecycleLive])),
   );
 
   // The shutdown signal finalizes first, before routes close their WebSocket streams.
@@ -320,6 +322,8 @@ function localServerLayer(config: ServerConfigShape) {
         makeRuntimeMaintenanceGate({ initiallyClosed: false }),
       ),
     ),
+    // Holds one provider's new turns while Maintenance updates its tool.
+    Layer.provide(Layer.sync(ToolUpdateGate, makeToolUpdateGate)),
     // One backend per state directory: acquired before the port binds and persistence opens,
     // released after both close.
     Layer.provide(StateDirLockLive),

@@ -1,5 +1,8 @@
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
+import { describeHeldProvider } from "~/components/maintenance/maintenance.heldProviders";
+import { useMaintenanceSnapshot } from "~/components/maintenance/useMaintenanceSnapshot";
 import { Button } from "~/components/ui/button";
+import { useThreadById } from "~/stores/main";
 import { ComposerPromptQueue } from "../../composer/ComposerPromptQueue";
 import { useHeldDraft } from "../ChatView.heldDraft.hooks";
 import type { ChatViewInteractionsState } from "./chat-view-interactions.hooks";
@@ -17,11 +20,17 @@ export function ChatViewHeldPromptQueue({
 }) {
   const recovery = useHeldDraft(ThreadId.make(threadId));
   const { draft, error, busy } = recovery;
+  const threadProvider = useThreadById(ThreadId.make(threadId))?.modelSelection.provider;
+  const updateNote = describeHeldProvider(
+    useMaintenanceSnapshot(),
+    queue.queuedPrompts.map((prompt) => prompt.modelSelection?.provider ?? threadProvider),
+  );
   return (
     <>
       <ComposerPromptQueue
         queuedPrompts={queue.queuedPrompts}
         queueHold={queue.queueHold}
+        updateNote={updateNote}
         canSendNow={canControl}
         canRecover={recovery.canRecover}
         onRecoverPrompt={(id) => {

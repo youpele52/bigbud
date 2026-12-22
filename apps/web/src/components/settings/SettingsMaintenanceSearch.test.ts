@@ -17,7 +17,7 @@ describe("Maintenance settings navigation", () => {
     );
   });
 
-  it.each(["maintenance", "automatic checks", "programs", "repair status"])(
+  it.each(["maintenance", "automatic checks", "programs", "update fails", "repair status"])(
     "is reachable by searching %s",
     (query) => {
       expect(getSettingsSearchResults(query, true, true)).toContainEqual(

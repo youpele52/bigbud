@@ -3,6 +3,9 @@ import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import { layerMemory } from "../persistence/NodeSqliteClient.ts";
 import migrate from "../persistence/Migrations/195_MaintenanceDelivery.ts";
+import migrateOperations from "../persistence/Migrations/217_MaintenanceOperations.ts";
+import migrateRepairThreads from "../persistence/Migrations/218_MaintenanceRepairThreads.ts";
+import { repairStore } from "../maintenance/repairThread/RepairThread.store.ts";
 import migrateRepair from "../persistence/Migrations/196_Repair.ts";
 import migrateStreams from "../persistence/Migrations/198_DeliveryStreams.ts";
 import { deliveryStore } from "./store.ts";
@@ -91,6 +94,8 @@ it.effect(
       const sql = yield* SqlClient.SqlClient;
       yield* migrate;
       yield* migrateRepair;
+      yield* migrateOperations;
+      yield* migrateRepairThreads;
       yield* migrateStreams;
       const api = maintenanceEvents(sql);
       const base = {
@@ -107,11 +112,11 @@ it.effect(
       const data = yield* restarted.snapshot();
       assert.equal(data.notifications.length, 2);
       assert.deepEqual(
-        data.incidents.map((i) => i.id),
+        (yield* repairStore(sql).open).map((incident) => incident.id),
         ["b"],
       );
       yield* restarted.clean(32 * 86400000);
-      assert.equal((yield* restarted.snapshot()).incidents[0]?.state, "blocked");
+      assert.equal((yield* repairStore(sql).open)[0]?.state, "new");
     }).pipe(Effect.provide(layerMemory())),
 );
 

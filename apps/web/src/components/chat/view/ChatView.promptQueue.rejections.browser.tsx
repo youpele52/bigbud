@@ -194,4 +194,29 @@ describe("usePromptQueue command rejection", () => {
     expect(document.querySelector("output")?.textContent).toBe("Projected prompt");
     toast.mockRestore();
   });
+
+  it("names the provider when its update holds the queue", async () => {
+    const toast = vi.spyOn(toastManager, "add").mockReturnValue("queue-status");
+    const onError = vi.fn();
+    window.nativeApi = {
+      orchestration: {
+        dispatchCommand: vi.fn(async () => {
+          throw Object.assign(new Error("Refused"), { code: "queue_tool_updating" });
+        }),
+      },
+    } as never;
+    __resetNativeApiForTests();
+    await render(<Harness onError={onError} settings />);
+    await page.getByRole("button", { name: "Send now" }).click();
+    await vi.waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: "info",
+          description: "Claude is updating. Your message will send when it finishes.",
+        }),
+      ),
+    );
+    expect(onError).not.toHaveBeenCalled();
+    toast.mockRestore();
+  });
 });

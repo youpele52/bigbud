@@ -1,4 +1,4 @@
-import type { OrchestrationReadModel, ThreadId } from "@bigbud/contracts";
+import type { OrchestrationReadModel } from "@bigbud/contracts";
 import * as SqlClient from "effect/sql/SqlClient";
 import { makeWorktreeReservations } from "../../git/Layers/WorktreeReservations.ts";
 import { assertWorkspaceCommandAdmission } from "../ProjectWorkspace.engineTransition.ts";
@@ -36,9 +36,7 @@ import { VisibleBrowserControlLive } from "../../browser/Layers/VisibleBrowserCo
 import { makeThreadStateHydrator } from "./OrchestrationEngine.hydration.ts";
 import { makeThreadResidency, ReadModelResidencyConfig } from "./OrchestrationEngine.residency.ts";
 import { makeReadModelResidencyApi } from "./OrchestrationEngine.residencyApi.ts";
-import { enqueueQueuedPromptRecovery } from "./OrchestrationEngine.lifecycleFlush.ts";
-import { RuntimeMaintenanceGate } from "../../command-admission/RuntimeMaintenanceGate.ts";
-import { makeOrphanedPendingTurnStartCommand } from "../PendingTurnStart.logic.ts";
+import { recoverQueuedPromptsAtStartup } from "./OrchestrationEngine.startupQueue.ts";
 import {
   type CommandEnvelope,
   makeCommandProcessor,
@@ -151,44 +149,13 @@ const makeOrchestrationEngine = Effect.gen(function* () {
     : readModel;
   rehydrateThreadTitleLocks([]);
   const startupSequence = readModel.snapshotSequence;
-  const maintenance = yield* Effect.serviceOption(RuntimeMaintenanceGate);
-  const maintenanceHeld = () => Option.isSome(maintenance) && maintenance.value.isClosed();
-  const recoverQueuedPrompts = (threadId: ThreadId) =>
-    enqueueQueuedPromptRecovery({
-      admission: commandAdmission,
-      readModel,
-      threadId,
-      worktreeReservations,
-    });
-  for (const thread of readModel.threads) {
-    // A previous process's turn start is never resumed and may already have reached the
-    // provider, so its gate is settled, not resent; the queue then flushes behind it.
-    const orphanedStart = makeOrphanedPendingTurnStartCommand({
-      thread,
-      createdAt: new Date().toISOString(),
-    });
-    if (orphanedStart) {
-      yield* commandAdmission.offer(
-        {
-          command: orphanedStart,
-          payloadDigest: calculateCommandPayloadDigest(orphanedStart),
-          result: yield* Deferred.make<{ sequence: number }, OrchestrationDispatchError>(),
-          startedAtMs: Date.now(),
-        },
-        "internal",
-      );
-    }
-    if (!maintenanceHeld()) yield* recoverQueuedPrompts(thread.id);
-  }
-  // A restarted runtime on trial holds its queued prompts until admission reopens (WP-4D).
-  if (Option.isSome(maintenance))
-    maintenance.value.onReopen(
-      Effect.suspend(() =>
-        Effect.forEach(readModel.threads, (thread) => recoverQueuedPrompts(thread.id), {
-          discard: true,
-        }),
-      ).pipe(Effect.ignoreCause({ log: true })),
-    );
+  yield* recoverQueuedPromptsAtStartup({
+    admission: commandAdmission,
+    readModel: () => readModel,
+    worktreeReservations,
+    sql: workspaceSql,
+    restoreToolHolds: serverConfig.mode === "desktop",
+  });
   const worker = Effect.forever(
     commandAdmission.take.pipe(
       Effect.flatMap((envelope) =>

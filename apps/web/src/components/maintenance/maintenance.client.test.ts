@@ -19,6 +19,7 @@ const snapshot = {
     endMinute: 300,
     allowBattery: false,
     allowMetered: false,
+    failureAction: "draft",
   },
   programs: [],
   history: [],
