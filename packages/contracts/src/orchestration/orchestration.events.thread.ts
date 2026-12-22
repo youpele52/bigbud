@@ -14,6 +14,7 @@ import {
   TrimmedNonEmptyString,
   TurnId,
 } from "../core/baseSchemas";
+import { ThreadAccessSource } from "./orchestration.access";
 import { ChatAttachment } from "./orchestration.attachments";
 import { TurnStartFailureClass } from "./orchestration.turnFailure";
 import { ThreadForkOrigin } from "./orchestration.fork";
@@ -161,6 +162,8 @@ export const ThreadMetaUpdatedPayload = Schema.Struct({
 export const ThreadRuntimeModeSetPayload = Schema.Struct({
   threadId: ThreadId,
   runtimeMode: RuntimeMode,
+  /** Absent on older events and on threads without a parent. */
+  accessSource: Schema.optional(ThreadAccessSource),
   updatedAt: IsoDateTime,
 });
 

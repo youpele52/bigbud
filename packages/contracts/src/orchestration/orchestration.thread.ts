@@ -317,6 +317,8 @@ export const OrchestrationThread = Schema.Struct({
   /** Null or absent: derive the selection from the two legacy values. */
   providerModeSelection: Schema.optional(Schema.NullOr(ProviderModeSelection)),
   pendingSelection: Schema.optional(Schema.NullOr(ProviderModeSelection)),
+  /** Whether a child's access follows its parent. Absent means true (the default). */
+  accessFollowsParent: Schema.optional(Schema.Boolean),
   branch: Schema.NullOr(TrimmedNonEmptyString),
   worktreePath: Schema.NullOr(TrimmedNonEmptyString),
   latestTurn: Schema.NullOr(OrchestrationLatestTurn),

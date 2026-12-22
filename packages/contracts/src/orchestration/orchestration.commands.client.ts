@@ -93,6 +93,7 @@ const ThreadMetaUpdateCommand = Schema.Struct({
   worktreePath: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),
 });
 
+import { ThreadAccessFollowParentCommand } from "./orchestration.access";
 import {
   ClientThreadProviderModesSetCommand,
   ThreadProviderModesSetCommand,
@@ -322,6 +323,7 @@ export const DispatchableClientOrchestrationCommand = Schema.Union([
   ThreadInteractionModeSetCommand,
   ThreadProviderModesSetCommand,
   ThreadProviderModesConfirmCommand,
+  ThreadAccessFollowParentCommand,
   ThreadTurnStartCommand,
   ThreadMessageSubmitCommand,
   ThreadQueuedPromptRemoveCommand,
@@ -361,6 +363,7 @@ export const ClientOrchestrationCommand = Schema.Union([
   ThreadRuntimeModeSetCommand,
   ThreadInteractionModeSetCommand,
   ClientThreadProviderModesSetCommand,
+  ThreadAccessFollowParentCommand,
   ClientThreadTurnStartCommand,
   ClientThreadMessageSubmitCommand,
   ThreadQueuedPromptRemoveCommand,

@@ -353,6 +353,10 @@
       "types": "./src/providerModes.legacy.ts",
       "import": "./src/providerModes.legacy.ts"
     },
+    "./threadAccess": {
+      "types": "./src/threadAccess.ts",
+      "import": "./src/threadAccess.ts"
+    },
     "./toolActivity": {
       "types": "./src/toolActivity.ts",
       "import": "./src/toolActivity.ts"

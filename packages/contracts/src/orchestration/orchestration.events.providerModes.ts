@@ -7,6 +7,7 @@ import { Schema } from "effect";
 
 import { IsoDateTime, ThreadId } from "../core/baseSchemas";
 import { ProviderInteractionMode, RuntimeMode } from "./orchestration.provider";
+import { ThreadAccessSource } from "./orchestration.access";
 import { ProviderModeSelection } from "./orchestration.providerModes";
 
 export const ThreadProviderModesSetPayload = Schema.Struct({
@@ -15,6 +16,8 @@ export const ThreadProviderModesSetPayload = Schema.Struct({
   runtimeMode: RuntimeMode,
   interactionMode: ProviderInteractionMode,
   pendingSelection: Schema.optional(Schema.NullOr(ProviderModeSelection)),
+  /** Absent on older events and on threads without a parent. */
+  accessSource: Schema.optional(ThreadAccessSource),
   updatedAt: IsoDateTime,
 });
 export type ThreadProviderModesSetPayload = typeof ThreadProviderModesSetPayload.Type;
