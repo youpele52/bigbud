@@ -108,6 +108,10 @@ export function mapThreadSummary(summary: ThreadSummary): Thread {
     modelSelection: summary.modelSelection,
     runtimeMode: summary.runtimeMode,
     interactionMode: summary.interactionMode,
+    ...(summary.parentThread ? { parentThread: summary.parentThread } : {}),
+    ...(summary.accessFollowsParent !== undefined
+      ? { accessFollowsParent: summary.accessFollowsParent }
+      : {}),
     session: mapSummarySession(summary),
     messages: [],
     proposedPlans: [],

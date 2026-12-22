@@ -1,5 +1,6 @@
 import { type OrchestrationEvent } from "@bigbud/contracts";
 import { legacyModeSelectionResetFor } from "@bigbud/shared/providerModes";
+import { accessFollowsParentFor } from "@bigbud/shared/threadAccess";
 
 import { normalizeModelSlug } from "./mappers.store";
 import { type AppState } from "./main.store";
@@ -176,6 +177,7 @@ export function applyThreadMetaEvent(
         pendingSelection: event.payload.pendingSelection ?? null,
         runtimeMode: event.payload.runtimeMode,
         interactionMode: event.payload.interactionMode,
+        ...accessFollowsParentFor(event.payload.accessSource),
         updatedAt: event.payload.updatedAt,
       }));
     }
@@ -185,6 +187,7 @@ export function applyThreadMetaEvent(
         ...thread,
         ...legacyModeSelectionResetFor(thread, { runtimeMode: event.payload.runtimeMode }),
         runtimeMode: event.payload.runtimeMode,
+        ...accessFollowsParentFor(event.payload.accessSource),
         updatedAt: event.payload.updatedAt,
       }));
     }

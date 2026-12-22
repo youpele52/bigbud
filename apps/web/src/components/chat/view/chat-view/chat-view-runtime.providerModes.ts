@@ -15,6 +15,10 @@ import type { ChatViewBaseState } from "./chat-view-base-state.hooks";
 import type { ChatViewComposerDerivedState } from "./chat-view-composer-derived.hooks";
 import type { ComposerProviderModeDraftChange } from "../../common/CompactComposerControlsMenu.types";
 import { displayedModeSelection } from "../../common/ComposerModeGroups.logic";
+import {
+  modeChangeAltersAccess,
+  useModeDraftFollowsServerAccess,
+} from "./chat-view-runtime.providerModes.access";
 
 export function useComposerProviderModeSelection(
   base: ChatViewBaseState,
@@ -48,6 +52,13 @@ export function useComposerProviderModeSelection(
     validProviderModeDraft(draft, { provider, runtimeMode, interactionMode })?.selection ??
     serverThread?.providerModeSelection ??
     null;
+  useModeDraftFollowsServerAccess({
+    threadId,
+    provider,
+    groups,
+    serverThread,
+    accessPinned: base.composerDraft.runtimeMode != null,
+  });
   const previous = useRef<{ key: string; selection: ProviderModeSelection } | null>(null);
   const key = `${threadId}:${provider}`;
   const onProviderModeSelectionChange = useCallback(
@@ -70,7 +81,12 @@ export function useComposerProviderModeSelection(
       ) {
         useProviderModeDraftStore.getState().setDraft(threadId, { provider, ...change });
         const { runtimeMode, interactionMode } = change;
-        base.setComposerDraftRuntimeMode(threadId, runtimeMode);
+        // Only an access change pins access; a Plan toggle keeps following the server's.
+        const pinsAccess =
+          !serverThread ||
+          serverThread.modelSelection.provider !== provider ||
+          modeChangeAltersAccess(groups, serverThread, change);
+        base.setComposerDraftRuntimeMode(threadId, pinsAccess ? runtimeMode : null);
         base.setComposerDraftInteractionMode(threadId, interactionMode);
         if (base.isLocalDraftThread)
           base.setDraftThreadContext(threadId, { runtimeMode, interactionMode });

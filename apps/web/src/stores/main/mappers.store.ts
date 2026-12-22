@@ -227,6 +227,9 @@ export function mapThread(thread: OrchestrationThread): Thread {
     interactionMode: thread.interactionMode,
     providerModeSelection: thread.providerModeSelection ?? null,
     pendingSelection: thread.pendingSelection ?? null,
+    ...(thread.accessFollowsParent !== undefined
+      ? { accessFollowsParent: thread.accessFollowsParent }
+      : {}),
     session,
     messages: thread.messages.map(mapMessage),
     proposedPlans: thread.proposedPlans.map(mapProposedPlan),

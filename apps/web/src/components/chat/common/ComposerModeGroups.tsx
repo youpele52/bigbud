@@ -3,8 +3,12 @@ import type { ServerProviderModeGroup } from "@bigbud/contracts/server/server.pr
 import { Fragment, memo } from "react";
 
 import { MenuRadioGroup, MenuRadioItem, MenuSeparator as MenuDivider } from "../../ui/menu";
+import { ComposerAccessFollowParent } from "./ComposerAccessFollowParent";
 
-/** Renders each published mode group as its own labelled radio list. */
+/**
+ * Renders each published mode group as its own labelled radio list. Access-carrying groups
+ * end with the child thread's parent link, when the composer provides one.
+ */
 export const ComposerModeGroups = memo(function ComposerModeGroups(props: {
   groups: ReadonlyArray<ServerProviderModeGroup>;
   selection: ProviderModeSelection;
@@ -38,6 +42,7 @@ export const ComposerModeGroups = memo(function ComposerModeGroups(props: {
           </MenuRadioGroup>
         </Fragment>
       ))}
+      {props.groups.some((group) => group.carriesAccess) ? <ComposerAccessFollowParent /> : null}
     </>
   );
 });

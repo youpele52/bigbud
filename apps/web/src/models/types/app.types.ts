@@ -249,6 +249,8 @@ export interface Thread {
   /** Provider-native mode choice; null or absent derives it from the legacy values. */
   providerModeSelection?: ProviderModeSelection | null;
   pendingSelection?: ProviderModeSelection | null;
+  /** Whether a child's access follows its parent; absent means it does. Read only with `parentThread`. */
+  accessFollowsParent?: boolean;
   session: ThreadSession | null;
   messages: ChatMessage[];
   proposedPlans: ProposedPlan[];

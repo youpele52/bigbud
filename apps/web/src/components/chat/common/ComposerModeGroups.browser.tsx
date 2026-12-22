@@ -1,12 +1,23 @@
 import "../../../index.css";
 
-import type { ProviderInteractionMode, RuntimeMode } from "@bigbud/contracts";
+import { ThreadId, type ProviderInteractionMode, type RuntimeMode } from "@bigbud/contracts";
 import type { ServerProviderModeGroup } from "@bigbud/contracts/server/server.providerModes.ts";
+import type { ReactNode } from "react";
 import { page } from "vitest/browser";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
+const dispatchMock = vi.hoisted(() =>
+  vi.fn(async (_api: unknown, _command: unknown) => ({ sequence: 1 })),
+);
+vi.mock("~/rpc/nativeApi", () => ({ readNativeApi: () => ({ orchestration: {} }) }));
+vi.mock("~/lib/orchestrationCommandRecovery", () => ({
+  dispatchCommandWithOutcomeRecovery: dispatchMock,
+}));
+
+import { useComposerAccessFollow } from "../view/chat-view/ChatViewComposerFooterLeading.accessFollow";
 import { CompactComposerControlsMenu } from "./CompactComposerControlsMenu";
+import { ComposerAccessFollowContext } from "./ComposerAccessFollowParent.context";
 
 const legacy = (map: (runtime: RuntimeMode, interaction: ProviderInteractionMode) => string) => {
   const result: Record<string, string> = {};
@@ -71,25 +82,45 @@ const copilotAccess: ServerProviderModeGroup = {
   ),
 };
 
+type AccessFollowThread = Parameters<typeof useComposerAccessFollow>[0];
+
+/** Provides the parent-access row the way the chat view does, from a server thread. */
+function AccessFollowHarness(props: {
+  thread: AccessFollowThread;
+  pinnedRuntimeMode?: RuntimeMode | undefined;
+  children: ReactNode;
+}) {
+  const value = useComposerAccessFollow(props.thread, props.pinnedRuntimeMode);
+  return (
+    <ComposerAccessFollowContext.Provider value={value}>
+      {props.children}
+    </ComposerAccessFollowContext.Provider>
+  );
+}
+
 async function mount(input: {
   groups: ReadonlyArray<ServerProviderModeGroup>;
   runtimeMode: RuntimeMode;
   interactionMode?: ProviderInteractionMode;
+  thread?: AccessFollowThread;
+  pinnedRuntimeMode?: RuntimeMode;
 }) {
   const onRuntimeModeChange = vi.fn();
   const onToggleInteractionMode = vi.fn();
   const screen = await render(
-    <CompactComposerControlsMenu
-      interactionMode={input.interactionMode ?? "default"}
-      planCardOpen={false}
-      planCardLabel="Tasks"
-      runtimeMode={input.runtimeMode}
-      modeGroups={input.groups}
-      onOpenOrchestra={vi.fn()}
-      onToggleInteractionMode={onToggleInteractionMode}
-      onTogglePlanCard={vi.fn()}
-      onRuntimeModeChange={onRuntimeModeChange}
-    />,
+    <AccessFollowHarness thread={input.thread} pinnedRuntimeMode={input.pinnedRuntimeMode}>
+      <CompactComposerControlsMenu
+        interactionMode={input.interactionMode ?? "default"}
+        planCardOpen={false}
+        planCardLabel="Tasks"
+        runtimeMode={input.runtimeMode}
+        modeGroups={input.groups}
+        onOpenOrchestra={vi.fn()}
+        onToggleInteractionMode={onToggleInteractionMode}
+        onTogglePlanCard={vi.fn()}
+        onRuntimeModeChange={onRuntimeModeChange}
+      />
+    </AccessFollowHarness>,
   );
   await page.getByRole("button", { name: "More composer controls" }).click();
   return { screen, onRuntimeModeChange, onToggleInteractionMode };
@@ -130,5 +161,91 @@ describe("composer mode groups", () => {
     } finally {
       await screen.unmount();
     }
+  });
+
+  describe("child access", () => {
+    const parentThread = { threadId: ThreadId.make("parent-1"), title: "Parent" };
+    const childThread = (accessFollowsParent?: boolean): AccessFollowThread => ({
+      id: ThreadId.make("child-1"),
+      runtimeMode: "full-access",
+      parentThread,
+      ...(accessFollowsParent !== undefined ? { accessFollowsParent } : {}),
+    });
+
+    it("shows nothing for a thread without a parent", async () => {
+      const { screen } = await mount({
+        groups: [modeGroup, copilotAccess],
+        runtimeMode: "full-access",
+        thread: { id: ThreadId.make("thread-1"), runtimeMode: "full-access" },
+      });
+      try {
+        await expect
+          .element(page.getByRole("menuitemradio", { name: "Full access" }))
+          .toBeVisible();
+        expect(document.body.textContent).not.toContain("Follows parent");
+        expect(document.body.textContent).not.toContain("Set by you");
+        expect(page.getByRole("menuitem", { name: "Follow parent" }).elements()).toHaveLength(0);
+      } finally {
+        await screen.unmount();
+      }
+    });
+
+    it("says a following child follows its parent, under the access list only", async () => {
+      const { screen } = await mount({
+        groups: [modeGroup, copilotAccess],
+        runtimeMode: "full-access",
+        thread: childThread(),
+      });
+      try {
+        const label = page.getByText("Follows parent", { exact: true });
+        await expect.element(label).toBeVisible();
+        expect(label.elements()).toHaveLength(1);
+        expect(label.element().className).toContain("text-xs");
+        expect(label.element().className).toContain("text-muted-foreground");
+        expect(page.getByRole("menuitem", { name: "Follow parent" }).elements()).toHaveLength(0);
+        expect(document.body.textContent).not.toContain("Applies on your next send");
+      } finally {
+        await screen.unmount();
+      }
+    });
+
+    it("says a level chosen while the child is busy applies on the next send", async () => {
+      const { screen } = await mount({
+        groups: [modeGroup, copilotAccess],
+        runtimeMode: "approval-required",
+        thread: childThread(),
+        pinnedRuntimeMode: "approval-required",
+      });
+      try {
+        await expect.element(page.getByText("Follows parent", { exact: true })).toBeVisible();
+        const hint = page.getByText("Applies on your next send", { exact: true });
+        await expect.element(hint).toBeVisible();
+        expect(hint.element().className).toContain("text-xs");
+        expect(hint.element().className).toContain("text-muted-foreground");
+      } finally {
+        await screen.unmount();
+      }
+    });
+
+    it("offers Follow parent on a child set by hand and sends the command", async () => {
+      dispatchMock.mockClear();
+      const { screen } = await mount({
+        groups: [copilotAccess],
+        runtimeMode: "full-access",
+        thread: childThread(false),
+      });
+      try {
+        await expect.element(page.getByText("Set by you", { exact: true })).toBeVisible();
+        expect(document.body.textContent).not.toContain("Follows parent");
+        await page.getByRole("menuitem", { name: "Follow parent" }).click();
+        expect(dispatchMock).toHaveBeenCalledTimes(1);
+        expect(dispatchMock.mock.calls[0]?.[1]).toMatchObject({
+          type: "thread.access.follow-parent",
+          threadId: "child-1",
+        });
+      } finally {
+        await screen.unmount();
+      }
+    });
   });
 });

@@ -1,4 +1,6 @@
+import { ComposerAccessFollowContext } from "../../common/ComposerAccessFollowParent.context";
 import { ComposerFooterLeading } from "../../composer/ComposerFooterLeading";
+import { useComposerAccessFollow } from "./ChatViewComposerFooterLeading.accessFollow";
 import { ChatViewComposerCollapsedPill } from "./ChatViewComposerCollapsedPill";
 import { type ChatViewBaseState } from "./chat-view-base-state.hooks";
 import { type ChatViewComposerDerivedState } from "./chat-view-composer-derived.hooks";
@@ -34,37 +36,40 @@ export function ChatViewComposerFooterLeading({
   onOpenOrchestra: () => void;
   onOpenSideChat?: (() => void) | undefined;
 }) {
+  const accessFollow = useComposerAccessFollow(base.serverThread, base.composerDraft.runtimeMode);
   const leading = (
-    <ComposerFooterLeading
-      selectedProvider={composer.selectedProvider}
-      selectedModelForPickerWithCustomFallback={composer.selectedModelForPickerWithCustomFallback}
-      lockedProvider={composer.lockedProvider}
-      modelSelectionLocked={composer.modelSelectionLocked}
-      providerStatuses={composer.providerStatuses}
-      workspaceExecutionTargetId={
-        base.activeProject?.workspaceExecutionTargetId ?? base.activeProject?.executionTargetId
-      }
-      modelOptionsByProvider={composer.modelOptionsByProvider}
-      composerProviderState={composer.composerProviderState}
-      hasThreadStarted={composer.hasThreadStarted}
-      planCardOpen={base.planCardOpen}
-      planCardLabel={thread.planCardLabel}
-      interactionMode={base.interactionMode}
-      runtimeMode={base.runtimeMode}
-      compact={compact}
-      providerTraitsMenuContent={interactions.providerTraitsMenuContent}
-      onOpenOrchestra={onOpenOrchestra}
-      onOpenSideChat={onOpenSideChat}
-      sideChatDisabled={!base.isServerThread}
-      onProviderModelSelect={interactions.onProviderModelSelect}
-      onProviderUnlock={() => base.setProviderUnlocked(true)}
-      onToggleInteractionMode={runtime.toggleInteractionMode}
-      onTogglePlanCard={runtime.togglePlanCard}
-      onRuntimeModeChange={runtime.handleRuntimeModeChange}
-      applyingModes={!!base.serverThread?.pendingSelection}
-      providerModeSelection={runtime.providerModeSelection}
-      onProviderModeSelectionChange={runtime.onProviderModeSelectionChange}
-    />
+    <ComposerAccessFollowContext.Provider value={accessFollow}>
+      <ComposerFooterLeading
+        selectedProvider={composer.selectedProvider}
+        selectedModelForPickerWithCustomFallback={composer.selectedModelForPickerWithCustomFallback}
+        lockedProvider={composer.lockedProvider}
+        modelSelectionLocked={composer.modelSelectionLocked}
+        providerStatuses={composer.providerStatuses}
+        workspaceExecutionTargetId={
+          base.activeProject?.workspaceExecutionTargetId ?? base.activeProject?.executionTargetId
+        }
+        modelOptionsByProvider={composer.modelOptionsByProvider}
+        composerProviderState={composer.composerProviderState}
+        hasThreadStarted={composer.hasThreadStarted}
+        planCardOpen={base.planCardOpen}
+        planCardLabel={thread.planCardLabel}
+        interactionMode={base.interactionMode}
+        runtimeMode={base.runtimeMode}
+        compact={compact}
+        providerTraitsMenuContent={interactions.providerTraitsMenuContent}
+        onOpenOrchestra={onOpenOrchestra}
+        onOpenSideChat={onOpenSideChat}
+        sideChatDisabled={!base.isServerThread}
+        onProviderModelSelect={interactions.onProviderModelSelect}
+        onProviderUnlock={() => base.setProviderUnlocked(true)}
+        onToggleInteractionMode={runtime.toggleInteractionMode}
+        onTogglePlanCard={runtime.togglePlanCard}
+        onRuntimeModeChange={runtime.handleRuntimeModeChange}
+        applyingModes={!!base.serverThread?.pendingSelection}
+        providerModeSelection={runtime.providerModeSelection}
+        onProviderModeSelectionChange={runtime.onProviderModeSelectionChange}
+      />
+    </ComposerAccessFollowContext.Provider>
   );
   if (morphClassName === undefined) return leading;
   // The full leading stays laid out under the pill so both states share one footer height.

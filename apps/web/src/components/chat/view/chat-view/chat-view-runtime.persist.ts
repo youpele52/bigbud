@@ -13,6 +13,7 @@ import { readNativeApi } from "../../../../rpc/nativeApi";
 import { modelSelectionsEqual } from "../ChatView.modelSelection.logic";
 import { newCommandId } from "~/lib/utils";
 import { dispatchCommandWithOutcomeRecovery } from "~/lib/orchestrationCommandRecovery";
+import { useComposerDraftStore } from "~/stores/composer/composer.store";
 import {
   readValidProviderModeDraft,
   useProviderModeDraftStore,
@@ -73,6 +74,7 @@ export async function persistThreadSettingsForNextTurn(input: {
       });
     }
     useProviderModeDraftStore.getState().setDraft(input.threadId, null);
+    clearPinnedAccess(input.threadId);
     return;
   }
 
@@ -95,4 +97,14 @@ export async function persistThreadSettingsForNextTurn(input: {
       createdAt: input.createdAt,
     });
   }
+  clearPinnedAccess(input.threadId);
+}
+
+/**
+ * Once the thread holds the composer's access, the composer follows the server again: a
+ * level left pinned would later send a stale level back, e.g. after a parent sync re-linked
+ * a child (child-access-follows-parent plan).
+ */
+function clearPinnedAccess(threadId: ThreadId) {
+  useComposerDraftStore.getState().setRuntimeMode(threadId, null);
 }
