@@ -108,7 +108,7 @@ it.each(["drawer", "panel"] as const)(
         .click();
       await page
         .getByRole("menuitem", {
-          name: mode === "drawer" ? "Split Bottom" : "Split Right",
+          name: mode === "drawer" ? "Split bottom" : "Split right",
           exact: true,
         })
         .click();

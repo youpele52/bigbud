@@ -328,7 +328,7 @@ describe("windowManager context menu", () => {
     );
   });
 
-  it("adds Copy Image for image context menus", () => {
+  it("adds Copy image for image context menus", () => {
     mockWindowInstances.length = 0;
     buildFromTemplateMock.mockClear();
     popupMock.mockClear();
@@ -362,12 +362,12 @@ describe("windowManager context menu", () => {
     expect(menuTemplate).toBeTruthy();
     expect(menuTemplate).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ label: "Copy Image" }),
+        expect.objectContaining({ label: "Copy image" }),
         expect.objectContaining({ role: "copy", enabled: true }),
       ]),
     );
 
-    const copyImageItem = menuTemplate?.find((item) => item.label === "Copy Image");
+    const copyImageItem = menuTemplate?.find((item) => item.label === "Copy image");
     expect(copyImageItem).toBeTruthy();
     copyImageItem?.click?.();
     expect(window?.webContents.copyImageAt).toHaveBeenCalledWith(12, 34);

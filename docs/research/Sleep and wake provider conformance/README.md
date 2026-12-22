@@ -121,7 +121,7 @@ On a build that includes the [sleep and wake turn continuation plan](../../plans
 
 On any run, an amber "No activity since wake." (Keep waiting, Stop and continue) means the turn still showed as running but nothing arrived for 120 s after wake. A red "Couldn't resume after 3 tries." means three automatic continuations failed. Note either one with the run.
 
-If the probe followed the wrong thread, right-click the right thread in the sidebar and choose **Copy Thread ID**. Paste it as `"threadId"` in the run's `meta.json`, then run `node scripts/sleep-wake-probe.ts analyze <run dir>`.
+If the probe followed the wrong thread, right-click the right thread in the sidebar and choose **Copy thread ID**. Paste it as `"threadId"` in the run's `meta.json`, then run `node scripts/sleep-wake-probe.ts analyze <run dir>`.
 
 ## Provider procedures
 

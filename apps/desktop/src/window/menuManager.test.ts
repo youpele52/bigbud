@@ -138,15 +138,15 @@ describe("configureApplicationMenu", () => {
       expect.arrayContaining([
         expect.objectContaining({
           accelerator: "Shift+CmdOrCtrl+C",
-          label: "Browser Context Menu",
+          label: "Browser context menu",
         }),
         expect.objectContaining({
           accelerator: "CmdOrCtrl+R",
-          label: "Reload Browser",
+          label: "Reload browser",
         }),
         expect.objectContaining({
           accelerator: "Shift+CmdOrCtrl+R",
-          label: "Reload Browser and Ignore Cache",
+          label: "Reload browser and ignore cache",
         }),
       ]),
     );
@@ -174,11 +174,11 @@ describe("configureApplicationMenu", () => {
 
     const viewMenuEntries = getViewMenuEntries();
     const browserContextMenu = viewMenuEntries.find(
-      (entry) => entry.label === "Browser Context Menu",
+      (entry) => entry.label === "Browser context menu",
     );
-    const reloadBrowser = viewMenuEntries.find((entry) => entry.label === "Reload Browser");
+    const reloadBrowser = viewMenuEntries.find((entry) => entry.label === "Reload browser");
     const reloadIgnoringCache = viewMenuEntries.find(
-      (entry) => entry.label === "Reload Browser and Ignore Cache",
+      (entry) => entry.label === "Reload browser and ignore cache",
     );
 
     browserContextMenu?.click?.();
@@ -224,7 +224,7 @@ describe("configureApplicationMenu", () => {
         getUpdateState: () => ({ status: "idle" }) as never,
         isDevelopment: false,
       });
-      const reload = getViewMenuEntries().find((entry) => entry.label === "Reload Browser");
+      const reload = getViewMenuEntries().find((entry) => entry.label === "Reload browser");
       reload?.click?.();
       expect(focusedWindow.webContents.send).not.toHaveBeenCalled();
       expect(mainWindow.webContents.send).toHaveBeenCalledWith(

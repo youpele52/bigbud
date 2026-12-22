@@ -27,7 +27,7 @@ export function buildProjectContextMenuItems(input: {
       ? [
           {
             id: "copy-path",
-            label: isRemoteWorkspace ? "Copy Workspace Path" : "Copy Project Path",
+            label: isRemoteWorkspace ? "Copy workspace path" : "Copy project path",
           },
         ]
       : []),

@@ -286,7 +286,7 @@ export function configureApplicationMenu(deps: MenuManagerDeps): void {
       submenu: [
         { role: "about" },
         {
-          label: "Check for Updates...",
+          label: "Check for updates...",
           click: () => handleCheckForUpdatesMenuClick(deps),
         },
         { type: "separator" },
@@ -313,7 +313,7 @@ export function configureApplicationMenu(deps: MenuManagerDeps): void {
         ...(process.platform === "darwin"
           ? [
               {
-                label: "Close Window",
+                label: "Close window",
                 click: () => deps.getMainWindow()?.close(),
               },
             ]
@@ -325,18 +325,18 @@ export function configureApplicationMenu(deps: MenuManagerDeps): void {
       label: "View",
       submenu: [
         {
-          label: "Browser Context Menu",
+          label: "Browser context menu",
           accelerator: "Shift+CmdOrCtrl+C",
           click: () => dispatchMenuAction(deps, "toggle-browser-context-menu"),
         },
         { type: "separator" },
         {
-          label: "Reload Browser",
+          label: "Reload browser",
           accelerator: "CmdOrCtrl+R",
           click: () => dispatchMenuAction(deps, "reload-browser"),
         },
         {
-          label: "Reload Browser and Ignore Cache",
+          label: "Reload browser and ignore cache",
           accelerator: "Shift+CmdOrCtrl+R",
           click: () => dispatchMenuAction(deps, "reload-browser-ignoring-cache"),
         },
@@ -367,7 +367,7 @@ export function configureApplicationMenu(deps: MenuManagerDeps): void {
       role: "help",
       submenu: [
         {
-          label: "Check for Updates...",
+          label: "Check for updates...",
           click: () => handleCheckForUpdatesMenuClick(deps),
         },
       ],

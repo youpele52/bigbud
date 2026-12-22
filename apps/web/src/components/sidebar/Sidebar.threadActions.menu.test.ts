@@ -95,7 +95,7 @@ describe("thread context menu", () => {
     expect(items.some((item) => item.id === "edit-ssh")).toBe(false);
     expect(items.some((item) => item.id === "connect")).toBe(true);
   });
-  it("offers Copy Project Path right after Copy Path, disabled without a project path", () => {
+  it("offers Copy project path right after Copy path, disabled without a project path", () => {
     const withPath = buildThreadContextMenuItems({
       thread,
       remoteItems: [],
@@ -104,7 +104,7 @@ describe("thread context menu", () => {
     const order = ids(withPath);
     expect(order.indexOf("copy-project-path")).toBe(order.indexOf("copy-path") + 1);
     expect(withPath.find((item) => item.id === "copy-project-path")).toMatchObject({
-      label: "Copy Project Path",
+      label: "Copy project path",
       disabled: false,
     });
     for (const projectPath of [null, " "])

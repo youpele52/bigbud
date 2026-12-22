@@ -115,8 +115,8 @@ export function ThreadTerminalDrawerToolbar({
         <MenuPopup align="end">
           {(
             [
-              ["down", "Split Bottom"],
-              ["right", "Split Right"],
+              ["down", "Split bottom"],
+              ["right", "Split right"],
             ] as const
           ).map(([direction, label]) => (
             <MenuItem

@@ -86,7 +86,7 @@ describe("TraitsPicker (Codex)", () => {
     await page.getByRole("button").click();
     await vi.waitFor(() => {
       const text = document.body.textContent ?? "";
-      expect(text).toContain("Fast Mode");
+      expect(text).toContain("Fast mode");
       expect(text).toContain("off");
       expect(text).toContain("on");
     });

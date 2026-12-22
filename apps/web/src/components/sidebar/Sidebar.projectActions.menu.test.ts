@@ -26,7 +26,7 @@ describe("project context menu", () => {
     expect(items.map((item) => item.label)).toEqual([
       "Rename remote workspace",
       "Edit remote workspace",
-      "Copy Workspace Path",
+      "Copy workspace path",
       "Reconnect",
       "Disconnect",
       "Remove remote workspace",
@@ -98,7 +98,7 @@ describe("project context menu", () => {
     expect(items.map((item) => item.label)).toEqual([
       "Rename project",
       "Edit project",
-      "Copy Project Path",
+      "Copy project path",
       "Remove project",
     ]);
   });

@@ -191,7 +191,7 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
         <>
           <MenuDivider />
           <MenuGroup>
-            <div className="px-2 py-1.5 font-medium text-muted-foreground text-xs">Fast Mode</div>
+            <div className="px-2 py-1.5 font-medium text-muted-foreground text-xs">Fast mode</div>
             <MenuRadioGroup
               value={fastModeEnabled ? "on" : "off"}
               onValueChange={(value) => {
@@ -218,7 +218,7 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
           <MenuDivider />
           <MenuGroup>
             <div className="px-2 py-1.5 font-medium text-muted-foreground text-xs">
-              Context Window
+              Context window
             </div>
             <MenuRadioGroup
               value={contextWindow ?? defaultContextWindow ?? ""}

@@ -33,7 +33,7 @@ it("offers explicit Automatic without session, inventory, or a successful snapsh
   // A discovery failure is a non-fatal notice (amber status), not a red alert.
   await expect.element(screen.getByRole("status")).toMatchTextContent("No server session");
   await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
-  await screen.getByRole("menuitem", { name: "Open Automatic terminal" }).click();
+  await screen.getByRole("menuitem", { name: "Open automatic terminal" }).click();
   expect(onNewTerminal).toHaveBeenCalledWith({
     shellSelection: { kind: "legacy-auto" },
     source: { terminalId: "failed", runtimeGeneration: undefined },
@@ -102,7 +102,7 @@ it.each([
     .toBeEnabled();
   await expect.element(screen.getByRole("menuitem", { name: "Change shell" })).toBeDisabled();
   await expect
-    .element(screen.getByRole("menuitem", { name: "Open Automatic terminal" }))
+    .element(screen.getByRole("menuitem", { name: "Open automatic terminal" }))
     .toBeEnabled();
   await screen.unmount();
 });

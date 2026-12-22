@@ -31,7 +31,7 @@ export function buildThreadContextMenuItems(input: {
   readonly remoteItems: readonly RemoteTargetMenuItem[];
   /** True only for a resolved SSH workspace project, matching the workspace menu. */
   readonly canEditRemoteWorkspace?: boolean;
-  /** Full path of the thread's project; Copy Project Path is disabled without one. */
+  /** Full path of the thread's project; Copy project path is disabled without one. */
   readonly projectPath?: string | null;
 }): ContextMenuItem[] {
   const { thread } = input;
@@ -51,11 +51,11 @@ export function buildThreadContextMenuItems(input: {
       label: "Elevator summary",
       disabled: resolveThreadElevatorSummary(thread) === null,
     },
-    { id: "copy-thread-id", label: "Copy Thread ID" },
-    { id: "copy-path", label: "Copy Path" },
+    { id: "copy-thread-id", label: "Copy thread ID" },
+    { id: "copy-path", label: "Copy path" },
     {
       id: "copy-project-path",
-      label: "Copy Project Path",
+      label: "Copy project path",
       disabled: !input.projectPath?.trim(),
     },
     { id: "archive", label: "Archive thread" },
