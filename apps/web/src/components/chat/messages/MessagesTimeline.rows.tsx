@@ -121,6 +121,7 @@ export function MessagesTimelineRowContent(props: MessagesTimelineRowContentProp
           isExpanded={expandedWorkGroups[row.id] ?? false}
           onToggleWorkGroup={onToggleWorkGroup}
           executionTargetId={workspaceExecutionTargetId}
+          workspaceRoot={markdownCwd ?? workspaceRoot}
           accordion={accordion}
           activityAccordionOpenById={activityAccordionOpenById}
           onSetActivityAccordionOpen={onSetActivityAccordionOpen}

@@ -57,6 +57,28 @@ export function toolingRuntimeEventToActivities(
           summary: event.payload.title ?? "Tool",
           payload: {
             itemType: event.payload.itemType,
+            ...(event.payload.itemType === "command_execution" && event.payload.testSummary
+              ? {
+                  testSummary: {
+                    passed: event.payload.testSummary.passed,
+                    failed: event.payload.testSummary.failed,
+                    skipped: event.payload.testSummary.skipped,
+                    ...(event.payload.status === "failed" &&
+                    event.payload.testSummary.failureLocation
+                      ? {
+                          failureLocation: {
+                            line: event.payload.testSummary.failureLocation.line,
+                            binding: event.payload.testSummary.failureLocation.binding,
+                          },
+                        }
+                      : {}),
+                  },
+                }
+              : {}),
+            // Completion alone is not proof that the command succeeded.
+            ...(event.payload.itemType === "command_execution" && event.payload.status === "failed"
+              ? { status: "failed" }
+              : {}),
             // Pairs tool.started with tool.completed, so recovery can tell a tool was in flight.
             ...(event.itemId ? { itemId: event.itemId } : {}),
             ...(event.payload.detail

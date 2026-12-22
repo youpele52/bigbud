@@ -17,6 +17,8 @@ import {
 } from "@bigbud/contracts/orchestration/orchestration.delegationModelChoice";
 import { PROMPT_SUGGESTION_ACTIVITY_KIND } from "@bigbud/contracts/orchestration/orchestration.promptSuggestion";
 
+import { CommandTestSummary } from "@bigbud/contracts/orchestration/providerRuntime.payloads.ts";
+import * as Schema from "effect/Schema";
 import { extractWorkLogPayloadDetails } from "./workLog.payload";
 import { PROVIDER_TURN_FAILURE_NOTICE_KIND } from "../providerTurnFailure";
 
@@ -34,6 +36,9 @@ export interface WorkLogEntry {
   label: string;
   detail?: string;
   command?: string;
+  /** Only an explicit failure on the completed command; absence does not mean success. */
+  commandFailed?: true;
+  testSummary?: CommandTestSummary;
   /** Raw (un-unwrapped) command string, present only when it differs from `command`. */
   rawCommand?: string;
   changedFiles?: ReadonlyArray<string>;
@@ -121,6 +126,13 @@ function toDerivedWorkLogEntry(activity: OrchestrationThreadActivity): DerivedWo
     activityKind: activity.kind,
   };
   Object.assign(entry, extractWorkLogPayloadDetails(payload));
+  if (activity.kind === "tool.completed" && payload?.itemType === "command_execution") {
+    if (payload.status === "failed") entry.commandFailed = true;
+    if (payload.testSummary !== undefined) {
+      const summary = Schema.decodeUnknownOption(CommandTestSummary)(payload.testSummary);
+      if (summary._tag === "Some") entry.testSummary = summary.value;
+    }
+  }
   const collapseKey = deriveToolLifecycleCollapseKey(entry);
   if (collapseKey) {
     entry.collapseKey = collapseKey;

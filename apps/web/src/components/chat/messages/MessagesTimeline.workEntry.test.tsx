@@ -1,6 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { EventId } from "@bigbud/contracts";
+import { deriveWorkLogEntries } from "~/logic/session/worklog.logic";
 import { SimpleWorkEntryRow } from "./MessagesTimeline.workEntry";
 import {
   type TimelineWorkEntry,
@@ -10,6 +12,41 @@ import {
 } from "./MessagesTimeline.workEntry.logic";
 
 describe("SimpleWorkEntryRow", () => {
+  it("puts the failure label before a long command without changing copied text", () => {
+    const commandRow = (status?: string) =>
+      deriveWorkLogEntries(
+        [
+          {
+            id: EventId.make("command-1"),
+            createdAt: "2026-12-22T12:00:00.000Z",
+            turnId: null,
+            tone: "tool",
+            summary: "Run command",
+            kind: "tool.completed",
+            payload: {
+              itemType: "command_execution",
+              status,
+              detail: `make check ${"x".repeat(500)}`,
+            },
+          },
+        ],
+        undefined,
+      )[0]!;
+    const entry = commandRow();
+    const failed = commandRow("failed");
+    const markup = renderToStaticMarkup(<SimpleWorkEntryRow workEntry={failed} />);
+    expect(markup).toContain(">Failed</span>");
+    expect(markup.indexOf(">Failed</span>")).toBeLessThan(markup.indexOf("truncate"));
+    expect(renderToStaticMarkup(<SimpleWorkEntryRow workEntry={entry} />)).not.toContain(
+      ">Failed</span>",
+    );
+    expect(workEntryCopyText(failed)).toEqual(workEntryCopyText(entry));
+    const withTests = { ...failed, testSummary: { passed: 5, failed: 1, skipped: 2 } };
+    expect(renderToStaticMarkup(<SimpleWorkEntryRow workEntry={withTests} />)).toContain(
+      "Tests: 5 passed · 1 failed · 2 skipped",
+    );
+  });
+
   it.each([
     ["bigbud_orchestration: screenshot", "bigbud tool"],
     ["Bigbud_orchestration: search_capabilities", "bigbud capability finder"],

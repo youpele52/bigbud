@@ -1,6 +1,7 @@
 /**
  * Turn and item event handlers — maps Codex turn/item notification methods to ProviderRuntimeEvents.
  */
+import type { TestSessionLookup } from "./Adapter.stream.testSummary.ts";
 import { type ProviderEvent, type ProviderRuntimeEvent, type ThreadId } from "@bigbud/contracts";
 
 import { asNumber, asObject, asString } from "./Adapter.types.ts";
@@ -139,6 +140,7 @@ export function handleItemStarted(
 export function handleItemCompleted(
   event: ProviderEvent,
   canonicalThreadId: ThreadId,
+  lookup?: TestSessionLookup,
 ): ReadonlyArray<ProviderRuntimeEvent> {
   const payload = asObject(event.payload);
   const item = asObject(payload?.item);
@@ -160,7 +162,7 @@ export function handleItemCompleted(
       },
     ];
   }
-  const completed = mapItemLifecycle(event, canonicalThreadId, "item.completed");
+  const completed = mapItemLifecycle(event, canonicalThreadId, "item.completed", lookup);
   return completed ? [completed] : [];
 }
 

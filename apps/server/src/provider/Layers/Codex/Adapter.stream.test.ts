@@ -30,6 +30,75 @@ const streamLayer = it.layer(
 );
 
 streamLayer("CodexAdapterLive stream events", (it) => {
+  it.effect(
+    "binds diagnostics to the producing session and rejects late events from a previous epoch",
+    () =>
+      Effect.gen(function* () {
+        const adapter = yield* CodexAdapter;
+        const threadId = asThreadId("test-location");
+        const cwd = "/sandbox/project";
+        const now = new Date().toISOString();
+        streamManager.setSession({
+          threadId,
+          provider: "codex",
+          status: "ready",
+          runtimeMode: "full-access",
+          cwd,
+          sessionEpoch: 5,
+          workspaceExecutionTargetId: "local",
+          providerRuntimeExecutionTargetId: "local",
+          createdAt: now,
+          updatedAt: now,
+        });
+        const aggregatedOutput = JSON.stringify({
+          success: false,
+          numFailedTests: 1,
+          numTotalTests: 1,
+          numPassedTests: 0,
+          numPendingTests: 0,
+          numTodoTests: 0,
+          testResults: [
+            {
+              name: `${cwd}/src/parser.test.ts`,
+              status: "failed",
+              assertionResults: [{ status: "failed", location: { line: 42 } }],
+            },
+          ],
+        });
+        for (const epoch of [5, 4]) {
+          const next = yield* Stream.runHead(adapter.streamEvents).pipe(Effect.forkChild);
+          streamManager.emit("event", {
+            id: asEventId(`command-${epoch}`),
+            kind: "notification",
+            provider: "codex",
+            threadId,
+            sessionEpoch: epoch,
+            createdAt: now,
+            method: "item/completed",
+            turnId: asTurnId("test-turn"),
+            payload: {
+              item: {
+                type: "commandExecution",
+                id: `cmd-${epoch}`,
+                status: "failed",
+                command: "bun run vitest run --reporter json src/parser.test.ts",
+                cwd,
+                exitCode: 1,
+                aggregatedOutput,
+              },
+            },
+          } satisfies ProviderEvent);
+          const result = yield* Fiber.join(next);
+          assert(result._tag === "Some" && result.value.type === "item.completed");
+          assert.equal(result.value.payload.testSummary?.failed, 1);
+          assert.equal(
+            result.value.payload.testSummary?.failureLocation?.line,
+            epoch === 5 ? 42 : undefined,
+          );
+        }
+        streamManager.removeSession(threadId);
+      }),
+  );
   it.effect("maps retryable Codex error notifications to runtime.warning", () =>
     Effect.gen(function* () {
       const adapter = yield* CodexAdapter;

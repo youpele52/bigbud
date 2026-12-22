@@ -160,7 +160,22 @@ export const TurnDiffUpdatedPayload = Schema.Struct({
 });
 export type TurnDiffUpdatedPayload = typeof TurnDiffUpdatedPayload.Type;
 
+export const CommandTestSummary = Schema.Struct({
+  /** Link only a file already named in the command, and only in its original workspace. */
+  failureLocation: Schema.optional(
+    Schema.Struct({
+      line: Schema.Int.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(10_000_000)),
+      binding: Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/)),
+    }),
+  ),
+  passed: NonNegativeInt,
+  failed: NonNegativeInt,
+  skipped: NonNegativeInt,
+});
+export type CommandTestSummary = typeof CommandTestSummary.Type;
+
 export const ItemLifecyclePayload = Schema.Struct({
+  testSummary: Schema.optional(CommandTestSummary),
   itemType: CanonicalItemType,
   status: Schema.optional(RuntimeItemStatus),
   title: Schema.optional(TrimmedNonEmptyStringSchema),

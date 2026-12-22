@@ -19,7 +19,15 @@ export const registerCodexEventDelivery = Effect.fn("registerCodexEventDelivery"
   const consume = Effect.fn("consumeCodexEvent")(function* (event: ProviderEvent) {
     if (nativeEventLogger) yield* nativeEventLogger.write(event, event.threadId);
     yield* Queue.offerAll(runtimeEventQueue, [
-      ...mapToRuntimeEvents(event, event.threadId),
+      ...mapToRuntimeEvents(event, event.threadId, () => {
+        if (event.sessionEpoch === undefined) return undefined;
+        return manager
+          .listSessions()
+          .find(
+            (session) =>
+              session.threadId === event.threadId && session.sessionEpoch === event.sessionEpoch,
+          );
+      }),
       ...subagents.map(event),
     ]);
   });
