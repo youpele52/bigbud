@@ -112,6 +112,80 @@ fn output_ack_and_replay_reject_beyond_produced_and_overflowing_cursor() {
     handle.close(false).unwrap();
 }
 
+fn evicted_output(id: &str) -> Result<std::sync::Arc<PtyHandle>, PtyError> {
+    let job = spawn(id, "exit 0")?;
+    let handle = job.handle;
+    read_events(job.reader, &handle);
+    for value in 1..=5_000_u64 {
+        handle.append_output(value.to_le_bytes().to_vec())?;
+    }
+    Ok(handle)
+}
+
+#[test]
+fn replay_returns_only_the_requested_suffix_across_wrap_and_ack() {
+    let handle = evicted_output("replay-ack").unwrap();
+    let first = handle.snapshot().unwrap().first_retained_sequence;
+    assert_eq!(first, 905);
+    assert!(matches!(
+        handle.replay(first - 2),
+        Err(PtyError::ReplayGap { .. })
+    ));
+    for cursor in [first - 1, 4095, 4999, 5000] {
+        let chunks = handle.replay(cursor).unwrap();
+        assert_eq!(chunks.len() as u64, 5000 - cursor);
+        for (expected, chunk) in (cursor + 1..).zip(chunks) {
+            assert_eq!(chunk.sequence, expected);
+            assert_eq!(&chunk.bytes[..], &expected.to_le_bytes());
+        }
+    }
+    handle.acknowledge(4999).unwrap();
+    assert_eq!(handle.replay(4999).unwrap().len(), 1);
+    assert!(matches!(
+        handle.replay(4998),
+        Err(PtyError::ReplayGap { .. })
+    ));
+    handle.acknowledge(5000).unwrap();
+    assert!(handle.replay(5000).unwrap().is_empty());
+    handle.close(false).unwrap();
+}
+
+#[test]
+fn replay_crosses_the_physical_deque_split() {
+    let handle = evicted_output("replay-split").unwrap();
+    let capacity = handle.inner.state.lock().unwrap().output.capacity() as u64;
+    for value in 5001..=capacity + 10 {
+        handle.append_output(value.to_le_bytes().to_vec()).unwrap();
+    }
+    let split = {
+        let state = handle.inner.state.lock().unwrap();
+        let (left, right) = state.output.as_slices();
+        assert!(!left.is_empty() && !right.is_empty());
+        right.first().unwrap().sequence
+    };
+    let suffix = handle.replay(split - 2).unwrap();
+    assert_eq!(suffix.first().unwrap().sequence, split - 1);
+    assert_eq!(suffix.last().unwrap().sequence, capacity + 10);
+    for (expected, chunk) in (split - 1..).zip(suffix) {
+        assert_eq!(&chunk.bytes[..], &expected.to_le_bytes());
+    }
+    handle.close(false).unwrap();
+}
+
+#[test]
+#[ignore = "release diagnostic: replay cost for a full ring and a near-current viewer"]
+fn replay_suffix_cost() {
+    let handle = evicted_output("replay-bench").unwrap();
+    for (cursor, count) in [(904, 100), (4999, 10000), (5000, 10000)] {
+        let start = Instant::now();
+        for _ in 0..count {
+            std::hint::black_box(handle.replay(std::hint::black_box(cursor)).unwrap());
+        }
+        eprintln!("cursor {cursor}: {:?} per replay", start.elapsed() / count);
+    }
+    handle.close(false).unwrap();
+}
+
 #[test]
 fn failed_child_chdir_never_runs_shell_in_an_unintended_directory() {
     let result = PtyHandle::spawn(

@@ -199,12 +199,12 @@ impl PtyHandle {
                 first_retained_sequence: state.first_retained_sequence,
             });
         }
-        Ok(state
-            .output
-            .iter()
-            .filter(|chunk| chunk.sequence > after_sequence)
-            .cloned()
-            .collect())
+        // append_output assigns consecutive sequence numbers; ACKs and eviction only pop
+        // the front. Jump straight to the missing suffix, even when the deque has wrapped.
+        // Both bounds were checked above, so the offset is at most the retained length.
+        let offset = usize::try_from(after_sequence + 1 - state.first_retained_sequence)
+            .map_err(|_| PtyError::InvalidAcknowledgement)?;
+        Ok(state.output.range(offset..).cloned().collect())
     }
 
     #[cfg(not(unix))]

@@ -26,12 +26,16 @@ pub(super) fn attach(
             return io_helpers::write_protocol_error(writer, &crate::SessionError::Restarting);
         }
         let response = match payload {
-            v1::frame::Payload::PtyAttachRequest(value) => session.handle_pty_attach(value),
-            v1::frame::Payload::ProcessAttachRequest(value) => session.handle_process_attach(value),
+            v1::frame::Payload::PtyAttachRequest(value) => session
+                .prepare_pty_replay(value)
+                .map(|(header, replay)| (vec![header], Some(replay))),
+            v1::frame::Payload::ProcessAttachRequest(value) => session
+                .handle_process_attach(value)
+                .map(|frames| (frames, None)),
             _ => return Err(io::Error::other("unsupported attach")),
         };
         response
-            .map(|responses| {
+            .map(|(responses, replay)| {
                 let live = io_helpers::attach_response_is_live(&responses)
                     || io_helpers::pty_attach_response_is_live(&responses);
                 let cut = responses
@@ -48,11 +52,11 @@ pub(super) fn attach(
                     })
                     .max()
                     .map_or(cursor, |cut| cut.max(cursor));
-                (responses, live, cut)
+                (responses, replay, live, cut)
             })
-            .and_then(|(mut responses, live, cut)| {
+            .and_then(|(mut responses, replay, live, cut)| {
                 if !live {
-                    return Ok((responses, None));
+                    return Ok((responses, replay, None));
                 }
                 let mut entries = subscribers
                     .lock()
@@ -77,13 +81,14 @@ pub(super) fn attach(
                 }
                 let generation = Subscription::replay(Arc::clone(writer), cut);
                 list.push(Arc::clone(&generation));
-                Ok((responses, Some(generation)))
+                Ok((responses, replay, Some(generation)))
             })
     };
     match prepared {
-        Ok((responses, generation)) => {
+        Ok((responses, replay, generation)) => {
             let result = responses
                 .into_iter()
+                .chain(replay.into_iter().flatten())
                 .enumerate()
                 .try_for_each(|(_index, response)| {
                     writer.enqueue_response(&response)?;
