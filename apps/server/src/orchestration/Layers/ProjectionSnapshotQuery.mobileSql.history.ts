@@ -118,8 +118,9 @@ export function makeMobileHistoryQueries(sql: SqlClient.SqlClient) {
                 ORDER BY activities.sequence DESC, activities.created_at DESC,
                   activities.activity_id DESC
               ) AS turn_rank
+            -- Keep threads first so SQLite can seek by (thread_id, turn_id).
             FROM projection_threads AS threads
-            INNER JOIN projection_thread_activities AS activities
+            CROSS JOIN projection_thread_activities AS activities
               ON activities.thread_id = threads.thread_id
              AND activities.turn_id = threads.latest_turn_id
             WHERE threads.archived_at IS NULL AND threads.deleted_at IS NULL
@@ -134,17 +135,19 @@ export function makeMobileHistoryQueries(sql: SqlClient.SqlClient) {
                 ORDER BY activities.sequence DESC, activities.created_at DESC,
                   activities.activity_id DESC
               ) AS history_rank
-            FROM projection_threads AS threads
-            INNER JOIN projection_thread_activities AS activities
-              ON activities.thread_id = threads.thread_id
-            WHERE threads.archived_at IS NULL
-              AND threads.deleted_at IS NULL
-              AND (
-                (activities.kind COLLATE BINARY >= 'approval.'
-                  AND activities.kind COLLATE BINARY < 'approval/')
-                OR (activities.kind COLLATE BINARY >= 'user-input.'
-                  AND activities.kind COLLATE BINARY < 'user-input/')
-              )
+            -- Disjoint ranges allow two kind-index seeks instead of ranking a scan
+            -- of every thread's tool output. Keep the filtered rows first in SQLite.
+            FROM (
+              SELECT activity_id, thread_id, sequence, created_at, kind
+              FROM projection_thread_activities
+              WHERE kind COLLATE BINARY >= 'approval.' AND kind COLLATE BINARY < 'approval/'
+              UNION ALL
+              SELECT activity_id, thread_id, sequence, created_at, kind
+              FROM projection_thread_activities
+              WHERE kind COLLATE BINARY >= 'user-input.' AND kind COLLATE BINARY < 'user-input/'
+            ) AS activities
+            CROSS JOIN projection_threads AS threads ON activities.thread_id = threads.thread_id
+            WHERE threads.archived_at IS NULL AND threads.deleted_at IS NULL
           )
           WHERE history_rank <= ${MOBILE_HISTORY_ACTIVITY_LIMIT}
           UNION
@@ -163,6 +166,31 @@ export function makeMobileHistoryQueries(sql: SqlClient.SqlClient) {
            AND activities.kind = 'user-input.requested'
            AND json_extract(activities.payload_json, '$.requestId') = pending.request_id
           WHERE pending.status = 'pending'
+        ), retained_requests AS (
+          -- A failed response can close an older request without a *.resolved activity.
+          -- Its turn_id is null, so the latest-turn window alone cannot supply it.
+          SELECT DISTINCT a.thread_id, json_extract(a.payload_json, '$.requestId') AS request_id,
+            CASE a.kind WHEN 'approval.requested' THEN 'provider.approval.respond.failed'
+              ELSE 'provider.user-input.respond.failed' END AS failure_kind
+          FROM activity_ids AS ids
+          CROSS JOIN projection_thread_activities AS a ON a.activity_id = ids.activity_id
+          WHERE a.kind IN ('approval.requested', 'user-input.requested')
+            AND json_valid(a.payload_json)
+        ), retained_ids AS (
+          SELECT activity_id FROM activity_ids
+          UNION
+          -- At most one extra failure per retained request, not the entire failure history.
+          SELECT activity_id FROM (
+            SELECT f.activity_id, ROW_NUMBER() OVER (
+              PARTITION BY r.thread_id, r.request_id, r.failure_kind
+              ORDER BY f.sequence DESC, f.created_at DESC, f.activity_id DESC
+            ) AS failure_rank
+            FROM projection_thread_activities AS f
+            INNER JOIN retained_requests AS r
+              ON r.thread_id = f.thread_id AND r.failure_kind = f.kind
+             AND r.request_id = CASE WHEN json_valid(f.payload_json) THEN json_extract(f.payload_json, '$.requestId') END
+            WHERE f.kind IN ('provider.approval.respond.failed', 'provider.user-input.respond.failed')
+          ) WHERE failure_rank = 1
         )
         SELECT
           activities.activity_id AS "activityId",
@@ -174,8 +202,16 @@ export function makeMobileHistoryQueries(sql: SqlClient.SqlClient) {
           ${mobileActivityPayloadColumnsSql(sql)},
           activities.sequence,
           activities.created_at AS "createdAt"
-        FROM projection_thread_activities AS activities
-        INNER JOIN activity_ids ON activity_ids.activity_id = activities.activity_id
+        FROM (
+          SELECT a.activity_id, a.thread_id, a.turn_id, a.tone, a.kind, a.summary, a.sequence, a.created_at,
+            -- Extra closure rows need the identity, not historical provider error details.
+            CASE WHEN a.kind IN ('provider.approval.respond.failed', 'provider.user-input.respond.failed')
+              AND a.activity_id NOT IN (SELECT activity_id FROM activity_ids)
+              THEN json_object('requestId', json_extract(a.payload_json, '$.requestId'))
+              ELSE a.payload_json END AS payload_json
+          FROM retained_ids AS ids
+          CROSS JOIN projection_thread_activities AS a ON a.activity_id = ids.activity_id
+        ) AS activities
         ORDER BY
           activities.thread_id ASC,
           CASE WHEN activities.sequence IS NULL THEN 0 ELSE 1 END ASC,

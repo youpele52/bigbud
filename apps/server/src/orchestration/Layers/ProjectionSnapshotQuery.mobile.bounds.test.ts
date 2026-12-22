@@ -202,6 +202,56 @@ projectionSnapshotLayer("ProjectionSnapshotQuery.mobile.bounds", (it) => {
     }),
   );
 
+  it.effect(
+    "keeps only matching response failures even outside selected and latest-turn windows",
+    () =>
+      Effect.gen(function* () {
+        const thread = `mobile-failed-${fixture}`;
+        yield* insertThread(project, thread);
+        yield* insertActivities(thread, [
+          ...["approval", "user-input"].flatMap((kind, index) => {
+            const payload = JSON.stringify({ requestId: `${thread}-${kind}`, questions: [] });
+            return [
+              { id: `${thread}-${kind}`, kind: `${kind}.requested`, sequence: 1 + index, payload },
+              {
+                id: `${thread}-${kind}-failure`,
+                kind: `provider.${kind}.respond.failed`,
+                sequence: 3 + index,
+                payload: JSON.stringify({
+                  requestId: `${thread}-${kind}`,
+                  detail: "private-failure-sentinel",
+                }),
+              },
+            ];
+          }),
+          ...seriesOf(35, (index) => ({
+            id: `${thread}-other-${index}`,
+            kind: "provider.approval.respond.failed",
+            sequence: 4 + index,
+            payload: JSON.stringify({ requestId: `unrelated-${index}` }),
+          })),
+          ...seriesOf(150, (index) => ({
+            id: `${thread}-progress-${index}`,
+            kind: "tool.progress",
+            sequence: 40 + index,
+          })),
+        ]);
+        yield* publishProjectionState(15);
+        const { selected, summaryOf } = yield* getBaseline(thread);
+        for (const view of [summaryOf(thread), selected?.thread]) {
+          const relevant = view?.activities.filter((activity) => activity.kind !== "tool.progress");
+          assert.deepEqual(
+            relevant?.map((activity) => activity.sequence),
+            [1, 2, 3, 4],
+          );
+          assert.deepEqual(
+            relevant?.slice(2).map((activity) => activity.payload),
+            [{ requestId: `${thread}-approval` }, { requestId: `${thread}-user-input` }],
+          );
+        }
+      }),
+  );
+
   it.effect("caps selected proposed plans and checkpoints in their original order", () =>
     Effect.gen(function* () {
       const thread = `mobile-bounds-plans-${fixture}`;

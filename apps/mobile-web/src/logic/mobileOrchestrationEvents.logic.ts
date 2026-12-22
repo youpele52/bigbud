@@ -12,7 +12,7 @@ import {
   mapMessageFromEvent,
   mapProjectFromCreatedEvent,
   mapThreadFromCreatedEvent,
-  MAX_THREAD_ACTIVITIES,
+  retainMobileActivities,
   updateThreadInSnapshot,
   upsertThreadMessage,
 } from "./mobileOrchestrationEvents.helpers";
@@ -60,12 +60,12 @@ export function applyOrchestrationEventToThread(
       if (event.payload.threadId !== thread.id) {
         return null;
       }
-      const activities = [
-        ...thread.activities.filter((activity) => activity.id !== event.payload.activity.id),
-        { ...event.payload.activity },
-      ]
-        .toSorted(compareActivities)
-        .slice(-MAX_THREAD_ACTIVITIES);
+      const activities = retainMobileActivities(
+        [
+          ...thread.activities.filter((activity) => activity.id !== event.payload.activity.id),
+          { ...event.payload.activity },
+        ].toSorted(compareActivities),
+      );
       return {
         ...thread,
         activities,
