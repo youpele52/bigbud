@@ -205,16 +205,27 @@ export interface PtyLifecycleControl {
   readonly onNotice: (callback: (notice: PtyHostLifecycleNotice) => void) => () => void;
   /**
    * Host-wide controls of the remote-agent host that carries this PTY, over its current
-   * connection (policy push, quit close-all, host events). Remote-agent PTYs only; a local host
+   * connection (policy push, targeted quit, host events). Remote-agent PTYs only; a local host
    * is driven through its runtime's generations instead.
    */
   readonly hostWide?: PtyHostWideControl;
 }
 
-export interface PtyHostWideControl extends Pick<
-  OwnedPtyHostControls,
-  "updatePolicy" | "closeAll"
-> {
+/** Immutable PTY reservation facts. Never use a connection or pane label as ownership. */
+export interface PtyQuitTarget {
+  /** Also match the live child when the process has confirmed a PID. */
+  readonly pid?: number;
+  readonly resourceId: string;
+  readonly epoch: string;
+  readonly digest: string;
+}
+
+export interface PtyHostWideControl extends Pick<OwnedPtyHostControls, "updatePolicy"> {
+  readonly quitTargets: ReadonlyArray<PtyQuitTarget>;
+  readonly closeOwned: (
+    targets: ReadonlyArray<PtyQuitTarget>,
+    signal?: AbortSignal,
+  ) => Promise<{ readonly closed: number; readonly incomplete: boolean }>;
   /** Identifies the connection that now carries the PTY; it changes on every reconnect. */
   readonly connectionKey: () => string;
   /** Host-wide events (notices of PTYs whose exit came first) on the current connection. */

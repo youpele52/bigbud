@@ -103,6 +103,10 @@ export class RemoteAgentConnection {
   private failure: Error | null = null;
   private closed = false;
   private negotiatedCapabilities: RemoteAgentHello["capabilities"] = [];
+  private negotiatedEpoch: string | undefined;
+  get agentEpoch(): string | undefined {
+    return this.negotiatedEpoch;
+  }
 
   supportsCapability(name: string, minimumMinor = 0): boolean {
     return this.negotiatedCapabilities.some(
@@ -211,6 +215,7 @@ export class RemoteAgentConnection {
       );
     }
     this.negotiatedCapabilities = frame.value.capabilities;
+    this.negotiatedEpoch = frame.value.agentEpoch;
     return frame.value;
   }
 
@@ -360,10 +365,7 @@ export class RemoteAgentConnection {
       this.readBuffer = this.readBuffer.subarray(length + 4);
       try {
         const overflow = this.inbox.deliver(decodeDelimitedFrame(encoded, this.maxFrameBytes));
-        if (overflow) {
-          this.disconnect(overflow);
-          return;
-        }
+        if (overflow) return this.disconnect(overflow);
       } catch (error) {
         this.fail(error);
         return;

@@ -56,7 +56,7 @@ export interface OwnedRemoteAgentPtyOptions {
   ) => ReadonlyArray<{ readonly name: string; readonly value: string }>;
   /** A profile-less command for a `local_launch` create (Direct SSH in the local host, M7). */
   readonly commandLaunch?: (input: PtySpawnInput) => RemoteAgentCommandLaunch | undefined;
-  /** Remote-agent PTYs expose their host's policy, close-all and events (never the local host). */
+  /** Remote-agent PTYs expose their host's policy, scoped quit and events (never the local host). */
   readonly remoteHostControls?: boolean;
   /** Protocol 1.10 X2 inventory identity for this pane. */
   readonly paneIdentity?: (input: PtySpawnInput) => {
@@ -376,7 +376,7 @@ export function makeOwnedRemoteAgentPty(
           : undefined;
       },
       // Host capabilities only for what this PTY's create asked for (never the connection's).
-      ...remoteAgentOwnedPtyHostControls(process, features, options.remoteHostControls),
+      ...remoteAgentOwnedPtyHostControls(process, features, options.remoteHostControls, owner),
       write: (data) => process.write(data),
       resize: (cols, rows) => process.resize(cols, rows),
       kill: (signal) => process.kill(signal),

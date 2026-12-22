@@ -56,47 +56,56 @@ export class RemoteAgentPtyInventory {
     boundedSignal.throwIfAborted();
     // getBound verifies the runtime/epoch and refuses old agents before inventory dispatch.
     const connection = await this.acquire(target, binding, boundedSignal);
-    boundedSignal.throwIfAborted();
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const entries: RemoteAgentPtyInventoryEntry[] = [];
-      let afterPtyId = "";
-      let snapshotId = "";
-      for (let page = 0; page < MAX_SESSIONS + 1; page++) {
-        const requestId = randomUUID();
-        const response = await connection.request(
-          {
-            type: "ptyListRequest",
-            value: {
-              requestId,
-              expectedEpoch: binding.expectedEpoch,
-              afterPtyId,
-              limit: MAX_PAGE_SIZE,
-              snapshotId,
-            },
-          },
-          (frame) => frame.type === "ptyListResponse" && frame.value.requestId === requestId,
-          boundedSignal,
-        );
-        if (response.type !== "ptyListResponse" || response.value.requestId !== requestId)
-          throw new Error("Invalid terminal inventory response.");
-        const value = response.value;
-        if (value.agentEpoch !== binding.expectedEpoch)
-          throw new Error("Terminal inventory belongs to a different supervisor epoch.");
-        if (!value.accepted) {
-          if (value.errorCode === "PTY_INVENTORY_CHANGED") break;
-          throw new Error(`Terminal inventory unavailable: ${value.errorCode.slice(0, 100)}`);
-        }
-        validatePage(value, afterPtyId, snapshotId);
-        entries.push(...value.entries);
-        if (entries.length > MAX_SESSIONS)
-          throw new Error("Terminal inventory exceeds its session bound.");
-        if (!value.nextAfterPtyId) return entries;
-        afterPtyId = value.nextAfterPtyId;
-        snapshotId = value.snapshotId;
-      }
-    }
-    throw new Error("Terminal inventory changed during discovery. Retry discovery.");
+    return listConnectedPtys(connection, binding.expectedEpoch, boundedSignal);
   }
+}
+
+/** A quit must inspect and close through the very same transport, never redial. */
+export async function listConnectedPtys(
+  connection: Pick<RemoteAgentConnection, "request">,
+  expectedEpoch: string,
+  boundedSignal: AbortSignal,
+): Promise<ReadonlyArray<RemoteAgentPtyInventoryEntry>> {
+  boundedSignal.throwIfAborted();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const entries: RemoteAgentPtyInventoryEntry[] = [];
+    let afterPtyId = "";
+    let snapshotId = "";
+    for (let page = 0; page < MAX_SESSIONS + 1; page++) {
+      const requestId = randomUUID();
+      const response = await connection.request(
+        {
+          type: "ptyListRequest",
+          value: {
+            requestId,
+            expectedEpoch,
+            afterPtyId,
+            limit: MAX_PAGE_SIZE,
+            snapshotId,
+          },
+        },
+        (frame) => frame.type === "ptyListResponse" && frame.value.requestId === requestId,
+        boundedSignal,
+      );
+      if (response.type !== "ptyListResponse" || response.value.requestId !== requestId)
+        throw new Error("Invalid terminal inventory response.");
+      const value = response.value;
+      if (value.agentEpoch !== expectedEpoch)
+        throw new Error("Terminal inventory belongs to a different supervisor epoch.");
+      if (!value.accepted) {
+        if (value.errorCode === "PTY_INVENTORY_CHANGED") break;
+        throw new Error(`Terminal inventory unavailable: ${value.errorCode.slice(0, 100)}`);
+      }
+      validatePage(value, afterPtyId, snapshotId);
+      entries.push(...value.entries);
+      if (entries.length > MAX_SESSIONS)
+        throw new Error("Terminal inventory exceeds its session bound.");
+      if (!value.nextAfterPtyId) return entries;
+      afterPtyId = value.nextAfterPtyId;
+      snapshotId = value.snapshotId;
+    }
+  }
+  throw new Error("Terminal inventory changed during discovery. Retry discovery.");
 }
 
 function validatePage(value: RemoteAgentPtyListResponse, after: string, snapshot: string): void {

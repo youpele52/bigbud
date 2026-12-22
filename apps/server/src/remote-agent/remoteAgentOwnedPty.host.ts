@@ -69,11 +69,22 @@ export function remoteAgentOwnedPtyHostControls(
   process: RemoteAgentPtyProcess,
   features: RemoteAgentPtyHostFeatures,
   remoteHostControls: boolean | undefined,
+  owner: RemoteAgentOwner,
 ): Pick<PtyProcess, "onSequencedData" | "screen" | "lifecycle"> {
   const capabilities = () => maskedCapabilities(process.lifecycle.capabilities(), features);
   const hostWide =
     remoteHostControls && features.lifecycle
-      ? remoteAgentPtyHostWide(() => process.lifecycle.currentConnection())
+      ? remoteAgentPtyHostWide(
+          () => process.lifecycle.currentConnection(),
+          [
+            {
+              resourceId: owner.resourceId,
+              epoch: owner.epoch,
+              digest: owner.digest,
+              ...(process.pid > 0 ? { pid: process.pid } : {}),
+            },
+          ],
+        )
       : undefined;
   return {
     onSequencedData: (callback) => process.onSequencedData(callback),

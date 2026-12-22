@@ -2,8 +2,8 @@
  * Remote-agent terminal hosts (plan §7.2, §8.7, §14). Each remote host runs its own Rust
  * lifecycle, so the server drives it like the local host, but per remote connection: it pushes
  * the host policy on every new connection and keep-setting change, listens for host-wide notices
- * (a close notice follows the PTY's exit, after the session stopped listening), and closes the
- * managed terminals on a default-mode quit. Hosts are found through the running managed sessions
+ * (a close notice follows the PTY's exit, after the session stopped listening), and closes only
+ * verified owned terminals on a default-mode quit. Hosts are found through the running managed sessions
  * whose PTY exposes host-wide controls (remote agents that advertise protocol 1.9 lifecycle
  * only), plus, with the terminal host on, hosts of kept terminals no session holds (read from
  * their durable owners at startup, setting changes and every tick, used over live connections
@@ -11,7 +11,7 @@
  *
  * @module Manager.remoteHosts
  */
-import type { PtyHostWideControl } from "../Services/PTY.ts";
+import type { PtyHostWideControl, PtyQuitTarget } from "../Services/PTY.ts";
 import type { OwnedPtyHostEvent } from "../Services/OwnedPtyRuntime.ts";
 import { terminalHostPolicy } from "./Manager.hostPolicy.ts";
 import type { TerminalSessionState } from "./Manager.types.ts";
@@ -42,21 +42,12 @@ interface RemoteConnection {
   unsubscribe: (() => void) | undefined;
 }
 
-/** One control per remote connection that carries a running managed terminal. */
-export function remoteTerminalHostControls(
-  sessions: Iterable<TerminalSessionState>,
-): Map<string, PtyHostWideControl> {
-  const controls = new Map<string, PtyHostWideControl>();
+/** Include every reservation, not just one per connection. */
+function* remoteTerminalHostControls(sessions: Iterable<TerminalSessionState>) {
   for (const session of sessions) {
     const hostWide = session.process?.lifecycle?.hostWide;
-    if (!hostWide || !session.host?.lifecycle || session.status !== "running") continue;
-    try {
-      controls.set(hostWide.connectionKey(), hostWide);
-    } catch {
-      // A PTY between connections has no host to address right now.
-    }
+    if (hostWide && session.host?.lifecycle && session.status === "running") yield hostWide;
   }
-  return controls;
 }
 
 export class TerminalRemoteHosts {
@@ -95,54 +86,59 @@ export class TerminalRemoteHosts {
     return this.running;
   }
 
-  /** Session hosts plus kept-terminal hosts with a live connection; one control per connection. */
+  private *allControls() {
+    yield* remoteTerminalHostControls(this.deps.sessions());
+    yield* this.kept;
+  }
+
+  /** One policy and event subscription per connection, even with multiple owners. */
   private controls(): Map<string, PtyHostWideControl> {
-    const controls = remoteTerminalHostControls(this.deps.sessions());
-    for (const control of this.kept) {
+    const controls = new Map<string, PtyHostWideControl>();
+    for (const control of this.allControls()) {
       try {
-        const key = control.connectionKey();
-        if (!controls.has(key)) controls.set(key, control);
+        controls.set(control.connectionKey(), control);
       } catch {
-        // No live connection to that host right now: nothing to address.
+        // No live connection to that host right now.
       }
     }
     return controls;
   }
 
-  /**
-   * True while a managed terminal, running in a session or kept, lives on a reachable remote
-   * host. Synchronous: a quit never reads storage before its close budget starts.
-   */
   hasHosts(): boolean {
-    return this.controls().size > 0;
+    return !this.allControls().next().done;
   }
 
-  /**
-   * Default-mode quit: `PtyCloseAll(managed_only)` on every remote connection at once, bounded by
-   * `signal`. An unconfirmed host keeps its terminals until its orphan timer closes them.
-   */
+  /** Default-mode shutdown must never issue a shared supervisor's host-wide close-all. */
   async closeAll(
     input: { readonly reason: "quit" | "update"; readonly managedOnly: boolean },
     signal?: AbortSignal,
   ): Promise<{ readonly closed: number; readonly unreachable: number }> {
-    const controls = [...this.controls().values()];
-    const results = await Promise.allSettled(
-      controls.map((control) => control.closeAll(input, signal)),
-    );
-    let closed = 0;
+    const groups = new Map<string, { control: PtyHostWideControl; targets: PtyQuitTarget[] }>();
     let unreachable = 0;
-    for (const result of results) {
-      if (result.status === "fulfilled") closed += result.value;
-      else {
-        unreachable += 1;
-        this.deps.log(
-          "a remote terminal host did not confirm close-all; its orphan timer applies",
-          {
-            cause: String(result.reason),
-          },
-        );
+    for (const control of this.allControls()) {
+      try {
+        const key = control.connectionKey();
+        const group = groups.get(key);
+        if (group) group.targets.push(...control.quitTargets);
+        else groups.set(key, { control, targets: [...control.quitTargets] });
+      } catch {
+        unreachable++;
       }
     }
+    const results = await Promise.allSettled(
+      [...groups.values()].map(async ({ control, targets }) => control.closeOwned(targets, signal)),
+    );
+    let closed = 0;
+    for (const result of results) {
+      if (result.status === "fulfilled") closed += result.value.closed;
+      if (result.status === "rejected" || result.value.incomplete) unreachable++;
+    }
+    if (unreachable)
+      this.deps.log("remote terminal cleanup incomplete; no host-wide close attempted", {
+        reason: input.reason,
+        unreachable,
+        closed,
+      });
     return { closed, unreachable };
   }
 
