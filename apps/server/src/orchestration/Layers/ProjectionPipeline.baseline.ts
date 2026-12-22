@@ -3,10 +3,15 @@ import { Cause, Effect, Exit, Option, Semaphore } from "effect";
 import { type ProjectionRepositoryError } from "../../persistence/Errors.ts";
 import { increment, threadRetentionCompactionRows } from "../../observability/Metrics.ts";
 import type { OrchestrationEventStoreShape } from "../../persistence/Services/OrchestrationEventStore.ts";
+import { PROJECTION_REPLAY_VERSION } from "../../persistence/ProjectionBaselineRows.ts";
 import type {
   ProjectionBaseline,
   ProjectionBaselineRepositoryShape,
 } from "../../persistence/Services/ProjectionBaselines.ts";
+import { makeBaselineMismatchBackoff } from "./ProjectionPipeline.baseline.mismatchBackoff.ts";
+
+/** `verification_detail` of a baseline accepted from live data instead of by replay. */
+export const PROJECTION_BASELINE_SEALED_DETAIL = "sealed";
 
 export function makeProjectionBaselineOperations(input: {
   readonly eventStore: OrchestrationEventStoreShape;
@@ -17,6 +22,8 @@ export function makeProjectionBaselineOperations(input: {
     source: Option.Option<ProjectionBaseline>,
   ) => Effect.Effect<boolean, ProjectionRepositoryError>;
 }) {
+  const mismatchBackoff = makeBaselineMismatchBackoff();
+
   const reject = (candidate: ProjectionBaseline, detail: string) =>
     Effect.uninterruptible(
       Effect.exit(input.baselines.markRejected(candidate.baselineId, detail)).pipe(
@@ -37,6 +44,8 @@ export function makeProjectionBaselineOperations(input: {
     candidate: ProjectionBaseline,
   ): Effect.fn.Return<boolean, ProjectionRepositoryError, never> {
     if (candidate.verificationStatus === "verified") return true;
+    let sealed = false;
+    let previousReplayVersion: number | null = null;
     const verificationExit = yield* Effect.exit(
       Effect.gen(function* () {
         // Compare sequences first; only a candidate that can still win loads the full source.
@@ -47,7 +56,18 @@ export function makeProjectionBaselineOperations(input: {
         const previousOption = yield* input.baselines.latestVerified();
         const previous = Option.getOrUndefined(previousOption);
         if (previous && previous.sequence >= candidate.sequence) return false;
-        return yield* input.verifyCandidate(candidate, previousOption);
+        // Live rows keep what older projection rules wrote, so a baseline of another version can
+        // never be replayed into them. Start afresh from the candidate instead, once it is shown
+        // to restore exactly: used as its own source, it is restored and hashed with no replay.
+        previousReplayVersion = previous?.replayVersion ?? null;
+        sealed = previousReplayVersion !== PROJECTION_REPLAY_VERSION;
+        const matches = yield* input.verifyCandidate(
+          candidate,
+          sealed ? Option.some(candidate) : previousOption,
+        );
+        // Only a real comparison counts, not the "no longer newer" results above.
+        if (!matches) yield* mismatchBackoff.recordMismatch(previous?.baselineId ?? null);
+        return matches;
       }),
     );
     if (Exit.isFailure(verificationExit)) {
@@ -71,6 +91,7 @@ export function makeProjectionBaselineOperations(input: {
         candidate.baselineId,
         candidate.sequence,
         new Date().toISOString(),
+        ...(sealed ? [PROJECTION_BASELINE_SEALED_DETAIL] : []),
       ),
     );
     if (Exit.isFailure(markVerifiedExit)) {
@@ -78,6 +99,13 @@ export function makeProjectionBaselineOperations(input: {
         yield* reject(candidate, "terminal projection baseline finalization failure");
       }
       return yield* Effect.failCause(markVerifiedExit.cause);
+    }
+    if (sealed) {
+      yield* Effect.logInfo("projection baseline sealed from live projections", {
+        sequence: candidate.sequence,
+        previousReplayVersion,
+        replayVersion: PROJECTION_REPLAY_VERSION,
+      });
     }
     return true;
   });
@@ -92,6 +120,8 @@ export function makeProjectionBaselineOperations(input: {
   const verification = Semaphore.makeUnsafe(1);
 
   const verifyLatestCandidate = Effect.fn("verifyLatestProjectionBaselineCandidate")(function* () {
+    const source = yield* input.baselines.latestVerified();
+    yield* mismatchBackoff.assertReady(Option.getOrNull(source)?.baselineId ?? null);
     const candidateOption = yield* input.baselines.createCandidate(input.projectorNames);
     if (Option.isNone(candidateOption)) return;
     yield* verify(candidateOption.value);

@@ -28,6 +28,24 @@ export function defaultExpression(column: TableColumn): string {
   return column.defaultValue ?? "NULL";
 }
 
+/** Reads the columns of a baseline table from the schema of this database. */
+export const readBaselineTableColumns = (sql: SqlClient.SqlClient, table: string) =>
+  sql
+    .unsafe<{ readonly name: string; readonly pk: number; readonly dflt_value: string | null }>(
+      `PRAGMA table_info(${table})`,
+    )
+    .pipe(
+      Effect.map((columns) =>
+        columns.map(
+          (column): TableColumn => ({
+            name: column.name,
+            primaryKeyPosition: column.pk,
+            defaultValue: column.dflt_value,
+          }),
+        ),
+      ),
+    );
+
 export function primaryKeyColumns(columns: ReadonlyArray<TableColumn>): ReadonlyArray<TableColumn> {
   return columns
     .filter((column) => column.primaryKeyPosition > 0)

@@ -6,7 +6,10 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 import { toPersistenceSqlError } from "../Errors.ts";
-import { resolveProjectionWorktreeIdentity } from "./ProjectionThreads.identity.ts";
+import {
+  resolveProjectionWorktreeIdentity,
+  WorktreeIdentityReader,
+} from "./ProjectionThreads.identity.ts";
 import { makeProjectDeletionSql } from "../../deletion/Layers/ProjectDeletion.sql.ts";
 import { makeListRecentModelSelections } from "./ProjectionThreads.modelChoice.ts";
 import { makeSetThreadRecovery } from "./ProjectionThreads.recovery.ts";
@@ -32,6 +35,7 @@ import {
 const makeProjectionThreadRepository = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const projectDeletionSql = makeProjectDeletionSql(sql);
+  const readWorktreeIdentity = yield* WorktreeIdentityReader;
 
   const upsertProjectionThreadRow = SqlSchema.void({
     Request: ProjectionThreadWriteRow,
@@ -309,6 +313,7 @@ const makeProjectionThreadRepository = Effect.gen(function* () {
         sql,
         row.threadId,
         row.worktreePath,
+        readWorktreeIdentity,
       );
       yield* upsertProjectionThreadRow({ ...row, worktreeIdentity });
     }).pipe(Effect.mapError(toPersistenceSqlError("ProjectionThreadRepository.upsert:query")));

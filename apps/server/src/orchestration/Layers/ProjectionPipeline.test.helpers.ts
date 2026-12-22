@@ -4,10 +4,17 @@ import { Effect, FileSystem, Layer } from "effect";
 import { OrchestrationEventStoreLive } from "../../persistence/Layers/OrchestrationEventStore.ts";
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
 import { ServerConfig } from "../../startup/config.ts";
+import { OrchestrationProjectionPipeline } from "../Services/ProjectionPipeline.ts";
 import { OrchestrationProjectionPipelineLive } from "./ProjectionPipeline.ts";
 
 export const makeProjectionPipelinePrefixedTestLayer = (prefix: string) =>
-  OrchestrationProjectionPipelineLive.pipe(
+  // Baselines wait for the startup backfills, which the engine runs in production.
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      yield* (yield* OrchestrationProjectionPipeline).backfillUsageContributions;
+    }),
+  ).pipe(
+    Layer.provideMerge(OrchestrationProjectionPipelineLive),
     Layer.provideMerge(OrchestrationEventStoreLive),
     Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix })),
     Layer.provideMerge(SqlitePersistenceMemory),

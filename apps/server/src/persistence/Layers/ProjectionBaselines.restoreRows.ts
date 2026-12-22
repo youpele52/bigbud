@@ -2,7 +2,10 @@ import { Effect } from "effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 
 import { toPersistenceDecodeCauseError, toPersistenceSqlError } from "../Errors.ts";
-import { PROJECTION_BASELINE_TABLES } from "../ProjectionBaselineSchema.ts";
+import {
+  PROJECTION_BASELINE_TABLES,
+  PROJECTION_THREADS_LIVE_ONLY_COLUMNS,
+} from "../ProjectionBaselineSchema.ts";
 import {
   forEachBaselinePayloadPage,
   makeBaselinePayloadHasher,
@@ -16,6 +19,7 @@ import {
   hasBaselineSurrogateKey,
   primaryKeyColumns,
   quoteIdentifier,
+  readBaselineTableColumns,
   recordBaselineRestoreKeys,
   resetBaselineRestoreKeys,
   restoreActiveWatches,
@@ -36,57 +40,70 @@ const readTableColumns = (sql: SqlClient.SqlClient) =>
   Effect.gen(function* () {
     const tableColumns = new Map<string, ReadonlyArray<TableColumn>>();
     for (const table of PROJECTION_BASELINE_TABLES) {
-      const columns = yield* sql.unsafe<{
-        readonly name: string;
-        readonly pk: number;
-        readonly dflt_value: string | null;
-      }>(`PRAGMA table_info(${table})`);
-      tableColumns.set(
-        table,
-        columns.map((column) => ({
-          name: column.name,
-          primaryKeyPosition: column.pk,
-          defaultValue: column.dflt_value,
-        })),
-      );
+      tableColumns.set(table, yield* readBaselineTableColumns(sql, table));
     }
     return tableColumns;
   });
 
-const insertRow = (
+/** Bound values per statement, below SQLite's limit of 32,766. */
+export const MAX_INSERT_VALUES = 16_000;
+
+/**
+ * Upserts one page of rows in order, with as few statements as the bound-value limit allows. The
+ * database runs on a worker thread, so a statement per row costs a round trip per row.
+ */
+const insertRows = Effect.fn("insertBaselineRows")(function* (
   sql: SqlClient.SqlClient,
   table: string,
   schemaColumns: ReadonlyArray<TableColumn>,
-  row: Record<string, unknown>,
-) =>
-  Effect.gen(function* () {
-    const columns = schemaColumns.map((column) => column.name);
-    const allowedColumns = new Set(columns);
+  rows: ReadonlyArray<Record<string, unknown>>,
+) {
+  const columns = schemaColumns.map((column) => column.name);
+  const allowedColumns = new Set(columns);
+  const liveOnly: ReadonlyArray<string> =
+    table === "projection_threads" ? PROJECTION_THREADS_LIVE_ONLY_COLUMNS : [];
+  // An existing row keeps its live-only values; a recreated row gets the stored ones.
+  const updates = schemaColumns
+    .filter((column) => column.primaryKeyPosition === 0 && !liveOnly.includes(column.name))
+    .map((column) => `${quoteIdentifier(column.name)} = excluded.${quoteIdentifier(column.name)}`)
+    .join(", ");
+  // A surrogate-key table was emptied first: a conflict is a duplicate row and must fail.
+  const onConflict = hasBaselineSurrogateKey(table)
+    ? ""
+    : updates.length > 0
+      ? ` ON CONFLICT DO UPDATE SET ${updates}`
+      : " ON CONFLICT DO NOTHING";
+  let tuples: Array<string> = [];
+  let values: Array<unknown> = [];
+  const flush = Effect.suspend(() => {
+    if (tuples.length === 0) return Effect.void;
+    const statement =
+      `INSERT INTO ${table} (${columns.map(quoteIdentifier).join(", ")}) ` +
+      `VALUES ${tuples.join(", ")}${onConflict}`;
+    const params = values;
+    tuples = [];
+    values = [];
+    // Uncached: a cached statement would keep its bound values, up to a page of message text.
+    return sql.unsafe(statement, params).unprepared;
+  });
+  for (const row of rows) {
     if (columns.length === 0 || Object.keys(row).some((column) => !allowedColumns.has(column))) {
       return yield* decodeError("columns")(new Error(`invalid columns for ${table}`));
     }
-    const valueExpressions = schemaColumns.map((column) =>
-      Object.hasOwn(row, column.name) ? "?" : defaultExpression(column),
+    if (values.length + columns.length > MAX_INSERT_VALUES) yield* flush;
+    // An older baseline can lack a column: its default is written into the statement instead.
+    tuples.push(
+      `(${schemaColumns
+        .map((column) => {
+          if (!Object.hasOwn(row, column.name)) return defaultExpression(column);
+          values.push(row[column.name]);
+          return "?";
+        })
+        .join(", ")})`,
     );
-    const values = columns
-      .filter((column) => Object.hasOwn(row, column))
-      .map((column) => row[column]);
-    const updates = schemaColumns
-      .filter((column) => column.primaryKeyPosition === 0)
-      .map((column) => `${quoteIdentifier(column.name)} = excluded.${quoteIdentifier(column.name)}`)
-      .join(", ");
-    // A surrogate-key table was emptied first: a conflict is a duplicate row and must fail.
-    const onConflict = hasBaselineSurrogateKey(table)
-      ? ""
-      : updates.length > 0
-        ? ` ON CONFLICT DO UPDATE SET ${updates}`
-        : " ON CONFLICT DO NOTHING";
-    yield* sql.unsafe(
-      `INSERT INTO ${table} (${columns.map(quoteIdentifier).join(", ")}) ` +
-        `VALUES (${valueExpressions.join(", ")})${onConflict}`,
-      values,
-    );
-  });
+  }
+  yield* flush;
+});
 
 /**
  * Restores a baseline from `source` with only one page of rows in memory at a time.
@@ -176,20 +193,22 @@ export const restoreBaselinePayload = (
           const schemaColumns = tableColumns.get(table)!;
           yield* forEachBaselinePayloadPage(source, table, (rows) =>
             Effect.gen(function* () {
+              const kept: Array<Record<string, unknown>> = [];
               for (const payloadRow of yield* decodePage(table, rows)) {
                 if (!filter.keeps(table, payloadRow)) continue;
-                const row =
+                kept.push(
                   table === "projection_threads" &&
-                  payloadRow.parent_thread_id !== null &&
-                  !filter.restoredThreadIds.has(payloadRow.parent_thread_id as string)
+                    payloadRow.parent_thread_id !== null &&
+                    !filter.restoredThreadIds.has(payloadRow.parent_thread_id as string)
                     ? Object.assign({}, payloadRow, {
                         parent_thread_id: null,
                         parent_thread_title: null,
                         parent_thread_project_id: null,
                       })
-                    : payloadRow;
-                yield* insertRow(sql, table, schemaColumns, row);
+                    : payloadRow,
+                );
               }
+              yield* insertRows(sql, table, schemaColumns, kept);
             }),
           );
         }

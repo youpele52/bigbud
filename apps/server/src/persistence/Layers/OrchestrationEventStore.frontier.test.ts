@@ -101,6 +101,8 @@ it.layer(
         VALUES ('frontier-projector', 1, ${now})
       `;
 
+      // Candidates wait for this startup backfill, which only the engine runs.
+      yield* sql`UPDATE projection_usage_backfill_state SET completed = 1`;
       const candidate = yield* baselines.createCandidate(["frontier-projector"]);
 
       assert.equal(candidate._tag, "Some");

@@ -7,6 +7,7 @@ import {
 } from "@bigbud/contracts";
 import { describe, expect, it } from "vitest";
 
+import { operation } from "../QueuedPromptPolicy.test.helpers.ts";
 import { isThreadResidentWorkIdle, makeThreadResidency } from "./OrchestrationEngine.residency.ts";
 
 const at = "2026-11-18T00:00:00.000Z";
@@ -61,7 +62,12 @@ describe("read-model residency", () => {
       }) as OrchestrationThread["session"];
     expect(isThreadResidentWorkIdle(thread("idle"))).toBe(true);
     expect(isThreadResidentWorkIdle(thread("stopped", { session: session("stopped") }))).toBe(true);
+    const finished = operation({ state: "completed" });
+    expect(
+      isThreadResidentWorkIdle(thread("finished", { pendingTurnControlOperation: finished })),
+    ).toBe(true);
     for (const busy of [
+      thread("ambiguous", { pendingTurnControlOperation: operation({ state: "ambiguous" }) }),
       thread("ready", { session: session("ready") }),
       thread("running", { session: session("running", "turn") }),
       thread("pinned", { pinnedAt: at }),

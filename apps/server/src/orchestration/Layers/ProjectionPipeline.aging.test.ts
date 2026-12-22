@@ -134,6 +134,8 @@ layer("source-aware aging replay", (it) => {
         yield* sql`DELETE FROM projection_threads WHERE thread_id = ${threadId}`;
         yield* sql`DELETE FROM projection_state`;
         yield* pipeline.bootstrap;
+        // As at startup: a restore resets this backfill, and new baselines wait for it.
+        yield* pipeline.backfillUsageContributions;
         assert.deepEqual(
           yield* sql`SELECT organization_revision, organization_changed_at,
       organization_activity_at, organization_age_provenance FROM projection_threads WHERE thread_id = ${threadId}`,

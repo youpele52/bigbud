@@ -4,6 +4,7 @@ import { assert, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { PROJECTION_REPLAY_VERSION } from "../../persistence/ProjectionBaselineRows.ts";
 import { OrchestrationEventStore } from "../../persistence/Services/OrchestrationEventStore.ts";
 import { ProjectionBaselineRepository } from "../../persistence/Services/ProjectionBaselines.ts";
 import { ProjectionBaselineRepositoryLive } from "../../persistence/Layers/ProjectionBaselines.ts";
@@ -212,7 +213,9 @@ it.layer(
         sequence: 0,
         status: "candidate",
         createdAt: "2026-08-03T00:00:00.000Z",
+        replayVersion: PROJECTION_REPLAY_VERSION,
       });
+      yield* sql`UPDATE projection_usage_backfill_state SET completed = 1`;
       yield* sql`DROP TABLE projection_usage_contributions`;
 
       const existing = yield* baselines.createCandidate([]);

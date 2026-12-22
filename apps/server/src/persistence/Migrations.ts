@@ -109,6 +109,7 @@ import Migration0191 from "./Migrations/191_TransferJobActiveFiles.ts";
 import Migration0192 from "./Migrations/192_TerminalAgentApproval.ts";
 import Migration0193 from "./Migrations/193_TransferHistoryHidden.ts";
 import Migration0215 from "./Migrations/215_ThreadAccessFollowsParent.ts";
+import Migration0216 from "./Migrations/216_ProjectionBaselineReplayVersion.ts";
 import Migration0214 from "./Migrations/214_ProviderModeConfirmation.ts";
 import Migration0213 from "./Migrations/213_ProjectionThreadsProviderModeSelection.ts";
 import Migration0212 from "./Migrations/212_WorkspaceIsolationPiFences.ts";
@@ -248,6 +249,7 @@ export const migrationEntries = [
   [213, "ProjectionThreadsProviderModeSelection", Migration0213],
   [214, "ProviderModeConfirmation", Migration0214],
   [215, "ThreadAccessFollowsParent", Migration0215],
+  [216, "ProjectionBaselineReplayVersion", Migration0216],
 ] as const;
 
 export const latestMigrationId = migrationEntries.at(-1)?.[0] ?? 0;

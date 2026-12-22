@@ -6,7 +6,10 @@ import {
   getOrchestrationThread,
   type OrchestrationEngineShape,
 } from "../../orchestration/Services/OrchestrationEngine.ts";
-import type { ThreadRetentionRepositoryShape } from "../../persistence/Services/ThreadRetentionRepository.ts";
+import type {
+  ThreadRetentionRepositoryShape,
+  ThreadRetentionRunItem,
+} from "../../persistence/Services/ThreadRetentionRepository.ts";
 
 export function settleRetentionDelete(input: {
   readonly threadId: ThreadId;
@@ -39,6 +42,23 @@ export function settleRetentionDelete(input: {
     });
   });
 }
+
+/**
+ * Runs `execute` unless the item was dispatched by an earlier pass and is still being cleaned up; that
+ * counts as pending (`true`). Its status was saved together with the accepted command, so
+ * dispatching and waiting again gains nothing; the deferred run checks it on the next pass.
+ */
+export const skipDispatchedPendingCleanup = <E, R>(
+  readCleanupState: ThreadRetentionRepositoryShape["readCleanupState"],
+  execute: (item: ThreadRetentionRunItem) => Effect.Effect<boolean, E, R>,
+) =>
+  Effect.fnUntraced(function* (item: ThreadRetentionRunItem) {
+    if (item.status !== "selected") {
+      const state = yield* readCleanupState(item.deletionCommandId);
+      if (state === "pending") return true;
+    }
+    return yield* execute(item);
+  });
 
 export const settleRetentionCleanup = Effect.fn("ThreadRetention.settleCleanup")(function* (input: {
   readonly commandId: string;

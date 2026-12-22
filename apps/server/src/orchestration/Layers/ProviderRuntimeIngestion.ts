@@ -25,6 +25,7 @@ import {
 } from "../../provider/Services/ProviderService.ts";
 import { ProjectionTurnRepository } from "../../persistence/Services/ProjectionTurns.ts";
 import { ProjectionTurnRepositoryLive } from "../../persistence/Layers/ProjectionTurns.ts";
+import { hasActiveTurnControlOperation } from "../QueuedPromptPolicy.logic.ts";
 import { OrchestrationEngineService } from "../Services/OrchestrationEngine.ts";
 import {
   ProviderRuntimeIngestionService,
@@ -265,7 +266,7 @@ const make = Effect.fn("make")(function* () {
             thread.session?.status === "error" &&
             thread.session.reason === "provider-turn-start" &&
             !thread.pendingInterruptFlushIntent &&
-            !thread.pendingTurnControlOperation &&
+            !hasActiveTurnControlOperation(thread) &&
             (liveSession?.status !== "running" ||
               !liveSession.activeTurnId ||
               liveSession.activeTurnId === thread.latestTurn?.turnId ||

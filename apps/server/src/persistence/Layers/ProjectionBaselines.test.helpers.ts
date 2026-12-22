@@ -64,6 +64,8 @@ export const insertCapturedBaseline = (input: {
   readonly sequence: number;
   readonly status: ProjectionBaselineStatus;
   readonly createdAt: string;
+  /** Omitted: a baseline from before the column existed. */
+  readonly replayVersion?: number;
 }) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -79,5 +81,9 @@ export const insertCapturedBaseline = (input: {
     const payloadHash = yield* captureBaselineRows(sql, baselineId);
     yield* sql`UPDATE projection_baselines SET payload_hash = ${payloadHash}
       WHERE baseline_id = ${baselineId}`;
+    if (input.replayVersion !== undefined) {
+      yield* sql`UPDATE projection_baselines SET replay_version = ${input.replayVersion}
+        WHERE baseline_id = ${baselineId}`;
+    }
     return { baselineId, payloadHash };
   });

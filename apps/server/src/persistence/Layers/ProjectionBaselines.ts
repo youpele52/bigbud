@@ -6,6 +6,7 @@ import { orchestrationSequenceFrontierSql } from "../OrchestrationSequenceFronti
 import {
   BASELINE_SCRATCH_ID,
   PROJECTION_BASELINE_FORMAT_VERSION,
+  PROJECTION_REPLAY_VERSION,
   storedBaselinePayloadSource,
 } from "../ProjectionBaselineRows.ts";
 import {
@@ -13,6 +14,7 @@ import {
   type ProjectionBaseline,
   type ProjectionBaselineRepositoryShape,
 } from "../Services/ProjectionBaselines.ts";
+import { pendingBaselineBackfill } from "./ProjectionBaselines.backfill.ts";
 import { captureBaselineRows } from "./ProjectionBaselines.capture.ts";
 import { makeLatestVerifiedSequence } from "./ProjectionBaselines.queries.ts";
 import { restoreBaselinePayload } from "./ProjectionBaselines.restoreRows.ts";
@@ -23,6 +25,7 @@ type BaselineRow = {
   readonly baselineId: number;
   readonly sequence: number;
   readonly formatVersion: number;
+  readonly replayVersion: number | null;
   readonly payloadHash: string;
   readonly verificationStatus: "candidate" | "verified" | "rejected";
   readonly verificationDetail: string | null;
@@ -32,7 +35,7 @@ type BaselineRow = {
 
 const selectBaseline = `
   SELECT baseline_id AS baselineId, sequence, format_version AS formatVersion,
-    payload_hash AS payloadHash, verification_status AS verificationStatus,
+    replay_version AS replayVersion, payload_hash AS payloadHash, verification_status AS verificationStatus,
     verification_detail AS verificationDetail, created_at AS createdAt,
     verified_at AS verifiedAt
   FROM projection_baselines
@@ -98,15 +101,33 @@ const makeProjectionBaselineRepository = Effect.gen(function* () {
             `${selectBaseline} WHERE sequence = ? LIMIT 1`,
             [sequence],
           );
-          if (existing[0]) return Option.some(validateBaseline(existing[0]));
+          if (existing[0]) {
+            const current = validateBaseline(existing[0]);
+            if (
+              current.verificationStatus !== "candidate" ||
+              current.replayVersion === PROJECTION_REPLAY_VERSION
+            ) {
+              return Option.some(current);
+            }
+            // An unverified candidate from before an update holds rows of the old rules.
+            yield* sql`DELETE FROM projection_baseline_rows
+              WHERE baseline_id = ${current.baselineId}`;
+            yield* sql`DELETE FROM projection_baselines WHERE baseline_id = ${current.baselineId}`;
+          }
+          // Last, because it may scan every message.
+          const backfill = yield* pendingBaselineBackfill(sql);
+          if (backfill !== null) {
+            yield* Effect.logInfo("projection baseline waiting for backfill", { backfill });
+            return Option.none<ProjectionBaseline>();
+          }
           const createdAt = new Date().toISOString();
           const inserted = yield* sql.unsafe<{ readonly baselineId: number }>(
             `INSERT INTO projection_baselines (
               sequence, format_version, payload_json, payload_hash,
-              verification_status, verification_detail, created_at, verified_at
-            ) VALUES (?, ?, '', '', 'candidate', NULL, ?, NULL)
+              verification_status, verification_detail, created_at, verified_at, replay_version
+            ) VALUES (?, ?, '', '', 'candidate', NULL, ?, NULL, ?)
             RETURNING baseline_id AS baselineId`,
-            [sequence, PROJECTION_BASELINE_FORMAT_VERSION, createdAt],
+            [sequence, PROJECTION_BASELINE_FORMAT_VERSION, createdAt, PROJECTION_REPLAY_VERSION],
           );
           const baselineId = inserted[0]?.baselineId;
           if (baselineId === undefined) return Option.none<ProjectionBaseline>();
@@ -119,6 +140,7 @@ const makeProjectionBaselineRepository = Effect.gen(function* () {
             baselineId,
             sequence,
             formatVersion: PROJECTION_BASELINE_FORMAT_VERSION,
+            replayVersion: PROJECTION_REPLAY_VERSION,
             payloadHash,
             verificationStatus: "candidate",
             verificationDetail: null,
@@ -178,6 +200,7 @@ const makeProjectionBaselineRepository = Effect.gen(function* () {
     baselineId,
     sequence,
     verifiedAt,
+    detail,
   ) =>
     sql
       .withTransaction(
@@ -186,10 +209,10 @@ const makeProjectionBaselineRepository = Effect.gen(function* () {
           // candidate must never mark deletions covered or advance the compaction target.
           const marked = yield* sql.unsafe<{ readonly baselineId: number }>(
             `UPDATE projection_baselines SET verification_status = 'verified',
-              verification_detail = NULL, verified_at = ?
+              verification_detail = ?, verified_at = ?
             WHERE baseline_id = ? AND sequence = ?
             RETURNING baseline_id AS "baselineId"`,
-            [verifiedAt, baselineId, sequence],
+            [detail ?? null, verifiedAt, baselineId, sequence],
           );
           if (marked.length !== 1) {
             return yield* Effect.fail(

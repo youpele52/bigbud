@@ -1,13 +1,13 @@
 import { Effect } from "effect";
 import type * as SqlClient from "effect/sql/SqlClient";
+
+import { hasOutdatedMessageEstimates } from "../../persistence/Layers/ProjectionBaselines.backfill.ts";
 import { estimateObservableTokens, OBSERVABLE_ESTIMATOR_VERSION } from "../usageObservable.ts";
 
 /** Resumable bounded scan; compare text and timestamp so concurrent live updates win. */
 export function runUsageEstimateBackfill(sql: SqlClient.SqlClient) {
   return Effect.gen(function* () {
-    const missing = yield* sql`SELECT 1 FROM projection_thread_messages
-      WHERE observable_token_count IS NULL OR observable_estimator_version IS NOT ${OBSERVABLE_ESTIMATOR_VERSION} LIMIT 1`;
-    if (missing.length > 0) {
+    if (yield* hasOutdatedMessageEstimates(sql)) {
       yield* sql`UPDATE projection_usage_estimate_backfill_state SET completed = 0, last_message_id = '' WHERE completed = 1`;
     }
     while (true) {

@@ -3,22 +3,13 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { makeWorktreeReservations } from "../../git/Layers/WorktreeReservations.ts";
 import { assertWorkspaceCommandAdmission } from "../ProjectWorkspace.engineTransition.ts";
 import { reconcileProjectWorkspaceStartup } from "../ProjectWorkspace.nativeStartup.ts";
-import {
-  Cause,
-  Deferred,
-  Effect,
-  FileSystem,
-  Layer,
-  Option,
-  Path,
-  Schema,
-  Semaphore,
-} from "effect";
+import { Deferred, Effect, FileSystem, Layer, Option, Path, Schema, Semaphore } from "effect";
 import { OrchestrationEventStore } from "../../persistence/Services/OrchestrationEventStore.ts";
 import { OrchestrationCommandReceiptRepository } from "../../persistence/Services/OrchestrationCommandReceipts.ts";
 import { OrchestrationCommandInvariantError, type OrchestrationDispatchError } from "../Errors.ts";
 import { createEmptyReadModel } from "../projectorReadModel.ts";
 import { OrchestrationProjectionPipeline } from "../Services/ProjectionPipeline.ts";
+import { runUsageBackfillWithRetry } from "./ProjectionPipeline.backfillRetry.ts";
 import { ProjectionOperationalStateQuery } from "../Services/ProjectionOperationalStateQuery.ts";
 import { ProjectionCatalogQuery } from "../Services/ProjectionCatalogQuery.ts";
 import {
@@ -256,13 +247,7 @@ const makeOrchestrationEngine = Effect.gen(function* () {
   );
   yield* Effect.forkScoped(worker);
   yield* Effect.forkScoped(
-    projectionPipeline.backfillUsageContributions.pipe(
-      Effect.catchCause((cause) =>
-        Effect.logWarning("usage contribution backfill failed", {
-          cause: Cause.pretty(cause),
-        }),
-      ),
-    ),
+    runUsageBackfillWithRetry(projectionPipeline.backfillUsageContributions),
   );
   yield* Effect.logDebug("orchestration engine started").pipe(
     Effect.annotateLogs({ sequence: readModel.snapshotSequence }),

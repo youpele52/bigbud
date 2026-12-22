@@ -6,6 +6,7 @@ import { asThreadId, createPendingUserInputHarness } from "./codexAppServerManag
 
 vi.mock("./codexVersionCheck", () => ({
   assertSupportedCodexCliVersion: vi.fn(),
+  assertSupportedCodexCliVersionAsync: vi.fn(),
 }));
 
 describe("respondToUserInput", () => {

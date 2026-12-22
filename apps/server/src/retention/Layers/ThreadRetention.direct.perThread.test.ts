@@ -136,7 +136,8 @@ layer("per-thread retention cleanup proof", (it) => {
       assert.equal(finished.value.completedCount, 1);
       assert.equal(finished.value.failedCount, 0);
       assert.equal(finished.value.uncertainCount, 0);
-      assert.equal(dispatched, 3);
+      // Once when selected, once to settle. The pass that could not read the state sent nothing.
+      assert.equal(dispatched, 2);
     }),
   );
 });

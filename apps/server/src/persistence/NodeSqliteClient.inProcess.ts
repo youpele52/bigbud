@@ -148,7 +148,9 @@ export const makeInProcessConnection = Effect.fn("makeInProcessConnection")(func
       return Effect.flatMap(prepare(sql), (statement) => valuesOf(statement, params ?? []));
     },
     executeUnprepared(sql, params, rowTransform) {
-      const effect = runStatement(db.prepare(sql), params ?? [], false, true);
+      const effect = Effect.flatMap(prepare(sql), (statement) =>
+        runStatement(statement, params ?? [], false, true),
+      );
       return rowTransform ? Effect.map(effect, rowTransform) : effect;
     },
     executeStream(_sql, _params) {

@@ -11,6 +11,7 @@ import { ProjectionStateRepositoryLive } from "../../persistence/Layers/Projecti
 import { ProjectionThreadActivityRepositoryLive } from "../../persistence/Layers/ProjectionThreadActivities.ts";
 import { ProjectionThreadMessageRepositoryLive } from "../../persistence/Layers/ProjectionThreadMessages.ts";
 import { ProjectionThreadProposedPlanRepositoryLive } from "../../persistence/Layers/ProjectionThreadProposedPlans.ts";
+import { WorktreeIdentityReader } from "../../persistence/Layers/ProjectionThreads.identity.ts";
 import { ProjectionThreadRepositoryLive } from "../../persistence/Layers/ProjectionThreads.ts";
 import { ProjectionThreadSessionRepositoryLive } from "../../persistence/Layers/ProjectionThreadSessions.ts";
 import { ProjectionThreadTaskRepositoryLive } from "../../persistence/Layers/ProjectionThreadTasks.ts";
@@ -44,6 +45,12 @@ import {
   ProjectionBaselineWorkspaceSchemaError,
   validateProjectionBaselineWorkspace,
 } from "./ProjectionPipeline.baseline.workspace.schema.ts";
+import {
+  cleanupWorkspaceArtifacts,
+  sweepStaleWorkspaces,
+} from "./ProjectionPipeline.baseline.workspace.files.ts";
+import { alignLiveOnlyProjections } from "./ProjectionPipeline.baseline.liveOnly.ts";
+import { logBaselineMismatch } from "./ProjectionPipeline.baseline.mismatch.ts";
 
 const REPLAY_PAGE_SIZE = 250;
 
@@ -60,7 +67,7 @@ const workspaceLayer = Layer.mergeAll(
   ProjectionThreadSessionRepositoryLive,
   ProjectionThreadTaskRepositoryLive,
   ProjectionTurnRepositoryLive,
-);
+).pipe(Layer.provide(Layer.succeed(WorktreeIdentityReader, () => Promise.resolve(null))));
 
 type WorkspaceMeta = {
   readonly candidateId: number;
@@ -70,37 +77,10 @@ type WorkspaceMeta = {
   readonly cursor: number;
 };
 
-const cleanupWorkspaceArtifacts = (input: {
-  readonly fs: FileSystem.FileSystem;
-  readonly workspacePath: string;
-  readonly workspaceId: string;
-}) =>
-  Effect.forEach(
-    [
-      ["database", input.workspacePath],
-      ["wal", `${input.workspacePath}-wal`],
-      ["shm", `${input.workspacePath}-shm`],
-      ["journal", `${input.workspacePath}-journal`],
-    ] as const,
-    ([artifact, artifactPath]) =>
-      Effect.exit(input.fs.remove(artifactPath, { force: true })).pipe(
-        Effect.flatMap((exit) =>
-          Exit.isSuccess(exit)
-            ? Effect.void
-            : Effect.logWarning("projection baseline workspace cleanup failed", {
-                workspaceId: input.workspaceId,
-                artifact,
-                outcome: "failed",
-              }),
-        ),
-      ),
-    { concurrency: 1, discard: true },
-  );
-
 export const verifyCandidateInWorkspace = (input: {
   readonly candidate: ProjectionBaseline;
   readonly source: Option.Option<ProjectionBaseline>;
-  /** Reads the source baseline's rows from the live database, page by page. */
+  /** Reads a stored baseline's rows from the live database, page by page. */
   readonly readSource: (baseline: ProjectionBaseline) => BaselinePayloadSource;
   readonly eventStore: OrchestrationEventStoreShape;
   readonly projectorNames: ReadonlyArray<string>;
@@ -113,6 +93,12 @@ export const verifyCandidateInWorkspace = (input: {
       const workspaceDirectory = path.join(config.stateDir, "projection-baseline-verification");
       const workspacePath = path.join(workspaceDirectory, `${input.candidate.baselineId}.sqlite`);
       yield* fs.makeDirectory(workspaceDirectory, { recursive: true });
+      yield* sweepStaleWorkspaces({
+        fs,
+        path,
+        workspaceDirectory,
+        candidateId: input.candidate.baselineId,
+      });
 
       const runAttempt = Effect.gen(function* () {
         const startedAt = yield* Clock.currentTimeMillis;
@@ -315,8 +301,24 @@ export const verifyCandidateInWorkspace = (input: {
                 if (cursor < input.candidate.sequence) yield* Effect.sleep("1 millis");
               }
 
+              const candidateRows = input.readSource(input.candidate);
+              yield* alignLiveOnlyProjections({
+                candidateId: input.candidate.baselineId,
+                candidateRows,
+                workspaceSql,
+                threads: yield* Effect.service(ProjectionThreadRepository).pipe(
+                  Effect.provide(context),
+                ),
+              });
               // Same capture and hash as the candidate; neither payload is ever held in memory.
-              return (yield* baselines.captureDigest()) === input.candidate.payloadHash;
+              if ((yield* baselines.captureDigest()) === input.candidate.payloadHash) return true;
+              yield* logBaselineMismatch({
+                candidate: input.candidate,
+                sourceSequence,
+                candidateRows,
+                workspaceSql,
+              });
+              return false;
             }).pipe(Scope.provide(workspaceScope)),
           (workspaceScope, exit) => {
             const preserve =

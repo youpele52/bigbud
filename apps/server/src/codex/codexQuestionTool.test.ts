@@ -8,6 +8,7 @@ vi.mock("node:child_process", async (importOriginal) => ({
 }));
 vi.mock("./codexVersionCheck.ts", () => ({
   assertSupportedCodexCliVersion: () => mocks.version,
+  assertSupportedCodexCliVersionAsync: async () => mocks.version,
 }));
 
 import { startCodexAppServerProcess } from "./codexAppServerManager.process.ts";

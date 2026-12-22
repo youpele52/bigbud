@@ -84,6 +84,8 @@ layer("legacy projection baseline restore", (it) => {
       `;
         assert.deepEqual(sessions, [{ threadId, status: "ready" }]);
 
+        // A restore resets this startup backfill, and candidates wait for it.
+        yield* sql`UPDATE projection_usage_backfill_state SET completed = 1`;
         const candidate = yield* baselines.createCandidate([]);
         assert.isTrue(Option.isSome(candidate));
         if (Option.isSome(candidate)) {

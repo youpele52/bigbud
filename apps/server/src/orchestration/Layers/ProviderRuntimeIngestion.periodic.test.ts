@@ -1,6 +1,7 @@
 import type { OrchestrationThread } from "@bigbud/contracts";
 import { describe, expect, it } from "vitest";
 
+import { operation } from "../QueuedPromptPolicy.test.helpers.ts";
 import {
   makePeriodicReconciliationState,
   markPeriodicReconciliationTerminal,
@@ -90,5 +91,24 @@ describe("selectPeriodicReconciliationThreads", () => {
     expect(selectPeriodicReconciliationThreads([thread], state)).toEqual([thread]);
     markPeriodicReconciliationTerminal(state, thread.id);
     expect(selectPeriodicReconciliationThreads([thread], state)).toEqual([]);
+  });
+
+  it("polls an idle thread only while its turn-control operation is unfinished", () => {
+    const withOperation = (state: ReturnType<typeof operation>["state"]) =>
+      ({
+        ...runningThread(state),
+        session: { status: "stopped", activeTurnId: null },
+        pendingTurnControlOperation: operation({ state }),
+      }) as unknown as OrchestrationThread;
+    const selected = (state: ReturnType<typeof operation>["state"]) =>
+      selectPeriodicReconciliationThreads([withOperation(state)], makePeriodicReconciliationState())
+        .length;
+
+    expect(["completed", "failed", "cancelled"].map((s) => selected(s as never))).toEqual([
+      0, 0, 0,
+    ]);
+    expect(
+      ["requested", "waiting-for-settlement", "ambiguous"].map((s) => selected(s as never)),
+    ).toEqual([1, 1, 1]);
   });
 });

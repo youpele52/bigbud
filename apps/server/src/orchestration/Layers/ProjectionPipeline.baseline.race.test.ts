@@ -11,7 +11,10 @@ import { OrchestrationEventStoreLive } from "../../persistence/Layers/Orchestrat
 import { ProjectionBaselineRepositoryLive } from "../../persistence/Layers/ProjectionBaselines.ts";
 import { insertCapturedBaseline } from "../../persistence/Layers/ProjectionBaselines.test.helpers.ts";
 import { SqlitePersistenceMemory } from "../../persistence/Layers/Sqlite.ts";
-import { emptyBaselinePayloadSource } from "../../persistence/ProjectionBaselineRows.ts";
+import {
+  emptyBaselinePayloadSource,
+  PROJECTION_REPLAY_VERSION,
+} from "../../persistence/ProjectionBaselineRows.ts";
 import {
   ProjectionBaselineRepository,
   type ProjectionBaseline,
@@ -157,6 +160,7 @@ const baselineAt = (sequence: number): ProjectionBaseline => ({
   baselineId: sequence,
   sequence,
   formatVersion: 2,
+  replayVersion: PROJECTION_REPLAY_VERSION,
   payloadHash: `hash-${sequence}`,
   verificationStatus: "verified",
   verificationDetail: null,

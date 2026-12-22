@@ -1,5 +1,6 @@
 import type { OrchestrationThread } from "@bigbud/contracts";
 import type { ProviderSessionRuntimeListCursor } from "../../persistence/Services/ProviderSessionRuntime.ts";
+import { hasActiveTurnControlOperation } from "../QueuedPromptPolicy.logic.ts";
 
 /** Runtime events that may change a thread's session, so its reconciliation is due again. */
 export const RECONCILIATION_RUNTIME_EVENT_TYPES: ReadonlySet<string> = new Set([
@@ -84,7 +85,7 @@ export function selectPeriodicReconciliationThreads(
       if (state.terminalThreadIds.has(thread.id)) return false;
       if (
         thread.pendingInterruptFlushIntent != null ||
-        thread.pendingTurnControlOperation != null ||
+        hasActiveTurnControlOperation(thread) ||
         (thread.session?.activeTurnId ?? null) !== null
       ) {
         return true;

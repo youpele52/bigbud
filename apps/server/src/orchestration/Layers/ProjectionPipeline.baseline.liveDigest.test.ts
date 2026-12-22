@@ -117,12 +117,25 @@ const startProjectCascade = async (runtime: Runtime, projectId: ProjectId) => {
   return engine;
 };
 
+/** The first baseline is sealed from live data; every later one is verified by replay. */
+const sealBaseline = async (runtime: Runtime) => {
+  const run = runWith(runtime);
+  const pipeline = await run(Effect.service(OrchestrationProjectionPipeline));
+  const engine = await run(Effect.service(OrchestrationEngineService));
+  // The engine runs the startup backfills in the background; baselines wait for them.
+  await run(pipeline.backfillUsageContributions);
+  const { snapshotSequence } = await run(engine.getReadModel());
+  await run(pipeline.ensureVerifiedBaselineThroughWithoutCompaction!(snapshotSequence));
+  return snapshotSequence;
+};
+
 it("verifies a cascade's intermediate baseline while the project delete lands, without cooldown", async () => {
   const runtime = makeRuntime();
   const run = runWith(runtime);
   try {
     const projectId = ProjectId.make("live-digest");
     const engine = await startProjectCascade(runtime, projectId);
+    await sealBaseline(runtime);
     const threadDeleted = await run(
       engine.dispatch({
         type: "thread.delete.finalize",
@@ -221,19 +234,21 @@ it("rejects a candidate the replay does not reproduce, even when live projection
     const engine = await run(Effect.service(OrchestrationEngineService));
     const pipeline = await run(Effect.service(OrchestrationProjectionPipeline));
     const sql = await run(Effect.service(SqlClient.SqlClient));
-    const frontier = (
-      await run(
+    const createProject = (id: ProjectId) =>
+      run(
         engine.dispatch({
           type: "project.create",
-          commandId: CommandId.make("tampered-create"),
-          projectId,
+          commandId: CommandId.make(`${id}-create`),
+          projectId: id,
           title: "Tampered",
-          workspaceRoot: "/tmp/tampered",
+          workspaceRoot: `/tmp/${id}`,
           defaultModelSelection: modelSelection,
           createdAt: at,
         }),
-      )
-    ).sequence;
+      );
+    await createProject(projectId);
+    const sealedSequence = await sealBaseline(runtime);
+    const frontier = (await createProject(ProjectId.make("tampered-second"))).sequence;
 
     // A projection change no event explains. Replaying the canonical history cannot produce
     // it, so a candidate captured now must fail verification. Before the fix the digest read
@@ -248,7 +263,8 @@ it("rejects a candidate the replay does not reproduce, even when live projection
     const rows = await run(sql<{ readonly sequence: number }>`
       SELECT sequence FROM projection_baselines
     `);
-    assert.deepEqual(rows, []);
+    // The source baseline survives; the rejected candidate does not.
+    assert.deepEqual(rows, [{ sequence: sealedSequence }]);
   } finally {
     await runtime.dispose();
   }

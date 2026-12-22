@@ -1,0 +1,17 @@
+/* Bundled DM Sans, so the first paint never waits for the network. The weight ranges match what
+   the app was designed with; both files are variable in optical size and weight. */
+@font-face {
+  font-family: "DM Sans";
+  src: url("./assets/fonts/DMSans-Variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "DM Sans";
+  src: url("./assets/fonts/DMSans-Italic-Variable.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 300 800;
+  font-display: swap;
+}

@@ -41,7 +41,10 @@ vi.mock("../codex/codexAppServerManager.process.remote.ts", () => ({
 vi.mock("../codex/codexAppServerManager.isolation.binary.ts", () => ({
   resolveIsolatedCodexBinary: forbidden,
 }));
-vi.mock("../codex/codexVersionCheck.ts", () => ({ assertSupportedCodexCliVersion: forbidden }));
+vi.mock("../codex/codexVersionCheck.ts", () => ({
+  assertSupportedCodexCliVersion: forbidden,
+  assertSupportedCodexCliVersionAsync: forbidden,
+}));
 vi.mock("node:child_process", async (original) => ({
   ...(await original<typeof import("node:child_process")>()),
   spawn: forbidden,

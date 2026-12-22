@@ -10,7 +10,11 @@ import type {
   ThreadRetentionRun,
   ThreadRetentionRunItem,
 } from "../../persistence/Services/ThreadRetentionRepository.ts";
-import { settleRetentionCleanup, settleRetentionDelete } from "./ThreadRetention.direct.settle.ts";
+import {
+  skipDispatchedPendingCleanup,
+  settleRetentionCleanup,
+  settleRetentionDelete,
+} from "./ThreadRetention.direct.settle.ts";
 import { RETENTION_DELETION_COMMAND_PREFIX } from "../../deletion/Services/ThreadDeletion.mode.ts";
 
 const SELECTION_PAGE_SIZE = 250;
@@ -105,6 +109,9 @@ export function runDirectThreadRetentionCoordinated(
     let eligibleCount = input.run.eligibleCount;
     let selectedCount = input.run.selectedCount;
 
+    const readCleanupState =
+      input.repository.readCleanupState ??
+      (() => Effect.die(new Error("retention cleanup reader unavailable")));
     const executeItem = Effect.fn("ThreadRetention.executeItem")(function* (
       item: Pick<
         ThreadRetentionRunItem,
@@ -136,11 +143,7 @@ export function runDirectThreadRetentionCoordinated(
         input.run.selectionMode === "per-thread"
           ? yield* settleRetentionCleanup({
               commandId: item.deletionCommandId,
-              repository: {
-                readCleanupState:
-                  input.repository.readCleanupState ??
-                  (() => Effect.die(new Error("retention cleanup reader unavailable"))),
-              },
+              repository: { readCleanupState },
               timeoutMs: settleTimeoutMs,
             })
           : yield* settleRetentionDelete({
@@ -281,10 +284,11 @@ export function runDirectThreadRetentionCoordinated(
     }
 
     if (input.run.selectionMode === "per-thread") {
+      const settleItem = skipDispatchedPendingCleanup(readCleanupState, executeItem);
       while (true) {
         const outstanding = yield* input.repository.listOutstandingItems(input.run.runId, 250);
         if (outstanding.length === 0) break;
-        const pending = yield* Effect.forEach(outstanding, executeItem, { concurrency: 1 });
+        const pending = yield* Effect.forEach(outstanding, settleItem, { concurrency: 1 });
         if (pending.includes(true)) {
           yield* input.repository.transitionRun({
             runId: input.run.runId,

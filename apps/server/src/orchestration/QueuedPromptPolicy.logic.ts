@@ -18,6 +18,14 @@ export const terminalTurnControlStates = new Set([
   "cancelled",
 ]);
 
+/** A finished operation stays on the thread as history; `ambiguous` still counts as active. */
+export function hasActiveTurnControlOperation(
+  thread: Pick<OrchestrationThread, "pendingTurnControlOperation">,
+): boolean {
+  const operation = thread.pendingTurnControlOperation;
+  return operation != null && !terminalTurnControlStates.has(operation.state);
+}
+
 export function hasActiveQueueReservation(thread: OrchestrationThread): boolean {
   const operation = thread.pendingTurnControlOperation;
   return Boolean(
