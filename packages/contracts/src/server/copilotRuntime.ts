@@ -7,6 +7,7 @@ export class CopilotRuntimeError extends Schema.TaggedError<CopilotRuntimeError>
 
 export const CopilotRuntimeInput = Schema.Struct({
   action: Schema.Literals(["status", "install", "update", "uninstall", "cancel", "acknowledge"]),
+  /** `cancel`: the download to stop. `acknowledge`: the finished job whose notice to dismiss. */
   jobId: Schema.optionalKey(Schema.String),
 });
 export type CopilotRuntimeInput = typeof CopilotRuntimeInput.Type;

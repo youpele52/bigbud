@@ -18,6 +18,7 @@ export function SidebarCopilotRuntime() {
     act,
     refetch,
     dismiss,
+    dismissJob,
     pendingDismissal,
     dataUpdatedAt,
   } = useCopilotRuntime();
@@ -43,6 +44,10 @@ export function SidebarCopilotRuntime() {
   }, [refetch, navigate]);
   const job = state?.job;
   const busy = copilotJobBusy(job?.phase);
+  // Success is a one-time confirmation for a run this window watched, never replayed on reload.
+  const watched = useRef(new Set<string>());
+  if (job && busy) watched.current.add(job.id);
+  const succeeded = job?.phase === "installed" || job?.phase === "uninstalled";
   useEffect(() => {
     if (!pendingDismissal || !state?.onboarding) return;
     if (Date.now() - lastDismissalRetry.current < 15_000) return;
@@ -81,7 +86,7 @@ export function SidebarCopilotRuntime() {
         onFailure={setError}
         onClose={() => setRequested(false)}
       />
-      {job && (busy || job.id !== dismissed) ? (
+      {job && (busy || (job.id !== dismissed && (!succeeded || watched.current.has(job.id)))) ? (
         <div data-copilot-runtime-job={job.id} className="space-y-1 text-xs">
           {busy ? (
             <DownloadProgress
@@ -128,7 +133,16 @@ export function SidebarCopilotRuntime() {
                   Retry
                 </Button>
               ) : null}
-              <Button variant="ghost" size="sm" onClick={() => setDismissed(job.id)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setDismissed(job.id);
+                  void dismissJob(job.id).catch((error) =>
+                    setError(error instanceof Error ? error.message : String(error)),
+                  );
+                }}
+              >
                 Dismiss
               </Button>
             </div>
