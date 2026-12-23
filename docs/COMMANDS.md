@@ -571,6 +571,28 @@ through the `BIGBUD_DEBUG_TERMINAL_*` environment: `BIGBUD_DEBUG_TERMINAL_IDLE_M
 timeout; the warning comes at half of it), `BIGBUD_DEBUG_TERMINAL_HOST_SELF_EXIT_MS` (orphaned
 empty host exit) and `BIGBUD_DEBUG_TERMINAL_PRESSURE` (`normal`, `low` or `critical`).
 
+**In-place host upgrades (macOS and Linux, opt-in).** With `BIGBUD_TERMINAL_HOST_UPGRADE=1`, an app
+that starts with another host build asks the running local host to become that build without ending
+its shells. The app does this itself; the command underneath is
+`bigbud-remote-agent --upgrade-supervisor`, with `BIGBUD_AGENT_STATE_DIR` naming the host. It prints
+`upgrade-complete`, `upgrade-current`, `upgrade-unsupported` or `upgrade-refused` with a reason. A
+refusal leaves the old host running, and its `supervisor.log` holds the reason.
+
+Development builds all carry the same build id, so a test needs a second binary with its own id:
+
+```sh
+cargo build --locked -p bigbud-remote-agent
+BIGBUD_AGENT_BUILD_DIGEST=upgrade-test-b CARGO_TARGET_DIR=/tmp/bigbud-upgrade-target \
+  cargo build --locked -p bigbud-remote-agent
+BIGBUD_TERMINAL_HOST_IT=1 \
+  BIGBUD_LOCAL_WORKSPACE_AGENT_BINARY="$PWD/target/debug/bigbud-remote-agent" \
+  BIGBUD_TERMINAL_HOST_UPGRADE_BINARY=/tmp/bigbud-upgrade-target/debug/bigbud-remote-agent \
+  bun run --cwd apps/server vitest run src/terminal-host/localTerminalHost.e2e.upgrade.it.test.ts
+BBTH_UPGRADES=100 cargo test --locked -p bigbud-remote-agent --test terminal_host_upgrade
+```
+
+`BBTH_UPGRADES` sets the rounds of the load test (default 8; the release check is 100).
+
 **Cross-engine fidelity.** `bun run --cwd apps/server vitest run
 src/terminal/Layers/TerminalScreenFidelity.goldens.test.ts` restores every R1 screen golden in
 `@xterm/headless`. To add randomized streams, export them from the crate and point the test at
