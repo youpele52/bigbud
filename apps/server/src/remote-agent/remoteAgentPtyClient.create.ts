@@ -78,8 +78,10 @@ export class RemoteAgentPtyClient {
       process.setLaunchStatus(response.value.launchStatus);
       if (input.profileLaunch && process.launchStatus !== "unconfirmed")
         throw new RemoteAgentPtyError("PTY_OUTCOME_UNKNOWN", "Profile launch evidence is missing.");
+      // Creation already subscribes us. Resume from this observer's contiguous
+      // cursor: an ACK for an early prompt can have retired sequence zero.
       await process.attach(
-        0,
+        input.strictAttach ? undefined : 0,
         undefined,
         input.strictAttach ? { strictPid: response.value.pid } : undefined,
       );
