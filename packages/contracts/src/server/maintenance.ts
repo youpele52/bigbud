@@ -101,6 +101,8 @@ export interface MaintenanceProgram {
   nextCheck: number | null;
   /** Shown beside Auto-install when an update also restarts a background service. */
   restartsService?: string | null;
+  /** Information-only warning that the offered version may not work inside bigbud. */
+  compatibilityNote?: string | null;
   /** The update being prepared, approved or installed for this tool. */
   operation?: MaintenanceOperation | null;
   /** The updated service runs, but bigbud could not reconnect. Restarting bigbud is offered. */

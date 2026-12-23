@@ -4,10 +4,11 @@ import { isSessionHealthUnconfirmed } from "~/logic/session";
 import type { DraftThreadEnvMode } from "~/stores/composer";
 
 import type { usePlanHandlers } from "../ChatView.planHandlers.logic";
-import { describeThreadBackgroundWork } from "../ChatView.subagents.logic";
+import { backgroundWorkQueuesPrompts } from "../ChatView.subagents.logic";
 import { usePromptQueue } from "../ChatView.promptQueue.logic";
 import { canQueueComposerPrompt } from "../ChatView.sendTurn.admission.logic";
 import { useOnSend } from "../ChatView.sendTurn.logic";
+import { useOpenCopilotSettings } from "../../provider/copilotRuntime.settingsNavigation";
 import type { ChatViewBaseState } from "./chat-view-base-state.hooks";
 import type { ChatViewComposerDerivedState } from "./chat-view-composer-derived.hooks";
 import type { ChatViewRuntimeState } from "./chat-view-runtime.hooks";
@@ -70,8 +71,7 @@ export function useChatViewPromptQueue({
   });
   const nativeSteer = composer.activeProviderStatus?.turnControl?.nativeSteer === true;
   const shouldQueuePrompts = shouldQueuePromptWhileWorking({
-    isWorking:
-      activeTurnInProgress || describeThreadBackgroundWork(base.activeThread).hasBackgroundWork,
+    isWorking: activeTurnInProgress || backgroundWorkQueuesPrompts(base.activeThread),
     forceSendQueuedPrompt: false,
   });
 
@@ -96,6 +96,7 @@ export function useChatViewPromptQueue({
     },
   });
 
+  const openCopilotSettings = useOpenCopilotSettings();
   const sendInput = {
     activeThread: base.activeThread,
     activeProject: base.activeProject,
@@ -159,6 +160,7 @@ export function useChatViewPromptQueue({
     // The send snapshots this thread-bound callback before async prompt/attachment preparation.
     submitQueuedComposerPrompt: promptQueue.submitQueuedPrompt,
     transformPromptForSend,
+    openCopilotSettings,
   } satisfies Parameters<typeof useOnSend>[0];
   const onSend = useOnSend(sendInput);
 

@@ -3,14 +3,23 @@ import { expect, it, vi } from "vitest";
 import { COPILOT_RUNTIME_VERSION as version } from "../provider/Layers/Copilot/Runtime.release.ts";
 import { program } from "./inventory.ts";
 import { activeVersionVerified } from "./health.ts";
-const fake = vi.hoisted(() => ({ leases: 1, stdout: "", run: vi.fn() }));
+import { localCopilotTarget } from "../provider/Layers/Copilot/Runtime.discovery.ts";
+const fake = vi.hoisted(() => ({
+  leases: 1,
+  stdout: "",
+  run: vi.fn(),
+  preferred: [] as unknown[],
+}));
 vi.mock("@bigbud/shared/copilotRuntime.storage", () => ({
   activeCopilotLeases: async () => fake.leases,
   withCopilotRuntimeLock: async (_: string, f: () => Promise<boolean>) => f(),
 }));
 vi.mock("@bigbud/shared/copilotRuntime.paths", () => ({
   copilotRuntimeRoot: () => "/fixture",
-  readManagedCopilotRuntime: () => ({ version, path: "/fixture/copilot", directory: "/fixture" }),
+  readManagedCopilotRuntime: (_root: string, preferredVersion?: string, hostTarget?: string) => {
+    fake.preferred.push([preferredVersion, hostTarget]);
+    return { version, path: "/fixture/copilot", directory: "/fixture" };
+  },
 }));
 vi.mock("node:child_process", async (original) => ({
   ...(await original<typeof import("node:child_process")>()),
@@ -38,4 +47,9 @@ it("requires an idle, matching, healthy managed runtime, not just an installed m
   row.program.installer = "External";
   expect(await activeVersionVerified({} as Owner, row, version)).toBe(false);
   expect(fake.run).toHaveBeenCalledTimes(2);
+  // The pinned record, not whatever `current` points at, is what this app verifies.
+  expect(fake.preferred.length).toBeGreaterThan(0);
+  expect(new Set(fake.preferred.map(String))).toEqual(
+    new Set([String([version, localCopilotTarget()])]),
+  );
 });

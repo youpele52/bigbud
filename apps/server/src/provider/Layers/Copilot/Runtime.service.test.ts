@@ -6,6 +6,7 @@ import type { CopilotRuntimeState } from "@bigbud/contracts/server/copilotRuntim
 import type { installCopilotRuntime } from "./Runtime.install.ts";
 import { copilotRuntimeRequest } from "./Runtime.service.ts";
 import { startCopilotJob } from "./Runtime.jobs.ts";
+import { recordCopilotCompatibility, resetCopilotCompatibility } from "./Runtime.compatibility.ts";
 import {
   acquireCopilotLease,
   readRuntimeState,
@@ -44,6 +45,8 @@ beforeEach(() => {
   control.install.mockResolvedValue(result);
 });
 afterEach(async () => {
+  resetCopilotCompatibility();
+  vi.unstubAllEnvs();
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 async function storage() {
@@ -237,5 +240,37 @@ describe("server-owned Copilot runtime lifecycle", () => {
     expect(await readRuntimeState(root, ".bridge-preserved.json")).toBe(true);
     expect((await status(root)).onboarding).toBe(false);
     expect(control.install).not.toHaveBeenCalled();
+  });
+});
+
+describe("Copilot runtime compatibility state", () => {
+  it("is unknown until a client has started the resolved runtime", async () => {
+    const root = await storage();
+    control.source = "existing";
+    control.available = true;
+    expect((await status(root)).compatibility).toBe("unknown");
+    recordCopilotCompatibility("/existing/copilot", "incompatible");
+    expect((await status(root)).compatibility).toBe("incompatible");
+    expect(
+      (await copilotRuntimeRequest({ action: "status" }, { ...ENABLED, enabled: false }, root))
+        .compatibility,
+    ).toBe("incompatible");
+  });
+  it("flags configured paths that come only from COPILOT_CLI_PATH", async () => {
+    const root = await storage();
+    control.source = "configured";
+    control.available = true;
+    vi.stubEnv("COPILOT_CLI_PATH", "/existing/copilot");
+    expect((await status(root)).configuredFromEnvironment).toBe(true);
+    const fromSettings = { binaryPath: "/existing/copilot", enabled: true };
+    expect(
+      (await copilotRuntimeRequest({ action: "status" }, fromSettings, root))
+        .configuredFromEnvironment,
+    ).toBe(false);
+    control.source = "managed";
+    expect((await status(root)).configuredFromEnvironment).toBe(false);
+    vi.stubEnv("COPILOT_CLI_PATH", "");
+    control.source = "configured";
+    expect((await status(root)).configuredFromEnvironment).toBe(false);
   });
 });

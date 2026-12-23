@@ -77,8 +77,6 @@ export function ProviderMenuEntries({
           unavailableMessage,
         } = availability;
         if (isUnavailable && liveProvider) {
-          if (option.value === "copilot" && !liveProvider.installed)
-            return <CopilotSetupMenuItem key={option.value} className={props.menuItemClassName} />;
           const unavailableLabel = !liveProvider.enabled
             ? "Disabled"
             : !liveProvider.installed
@@ -86,6 +84,22 @@ export function ProviderMenuEntries({
               : liveProvider.auth.status === "unauthenticated"
                 ? "Login required"
                 : "Unavailable";
+          if (option.value === "copilot")
+            return (
+              <CopilotSetupMenuItem
+                key={option.value}
+                className={props.menuItemClassName}
+                missing={!liveProvider.installed}
+                fallback={
+                  <UnavailableProviderMenuItem
+                    className={props.menuItemClassName}
+                    provider={option.value}
+                    label={option.label}
+                    message={unavailableMessage ?? liveProvider.message ?? unavailableLabel}
+                  />
+                }
+              />
+            );
           const canActivateCliProxy =
             option.value === "cliProxy" &&
             liveProvider.enabled &&

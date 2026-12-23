@@ -6,6 +6,7 @@ import type { sourceChecks } from "./checks.ts";
 import { fingerprint, type Installation } from "./inventory.ts";
 import type { Owner } from "./owner.ts";
 import { commandFingerprint, ownCommandStore } from "./ownCommand.store.ts";
+import { COPILOT_RUNTIME_VERSION } from "../provider/Layers/Copilot/Runtime.release.ts";
 import { checksEnabled, intervalPending } from "./policy.ts";
 import { releaseMetadata, ReleaseSourceUnavailable } from "./releaseMetadata.ts";
 import { managerPath, popplerIsComplete, reasonText, updatableTools } from "./tools.ts";
@@ -109,7 +110,28 @@ export async function verifyExternal(owner: Owner, row: Installation, expected: 
 export const hasExternalSource = (p: Installation["program"]) =>
   p.category === "program" && (!!p.ownCommand || (!!p.path && updatableTools.has(p.id)));
 
+/**
+ * Information only: a user's own Copilot can be offered a version this bigbud has not been tested
+ * with. The offer, consent and automatic updates are unchanged.
+ */
+export function copilotCompatibilityNote(offered: string | null): string | null {
+  return offered && offered !== COPILOT_RUNTIME_VERSION
+    ? `bigbud is tested with Copilot ${COPILOT_RUNTIME_VERSION}. Copilot ${offered} may not work inside bigbud until bigbud updates. bigbud's own managed Copilot isn't affected.`
+    : null;
+}
+
 export async function checkExternal(
+  owner: Owner,
+  row: Installation,
+  manual: boolean,
+  checks?: ReturnType<typeof sourceChecks>,
+) {
+  await refreshExternal(owner, row, manual, checks);
+  if (row.program.id === "copilot")
+    row.program.compatibilityNote = copilotCompatibilityNote(row.program.available);
+}
+
+async function refreshExternal(
   owner: Owner,
   row: Installation,
   manual: boolean,

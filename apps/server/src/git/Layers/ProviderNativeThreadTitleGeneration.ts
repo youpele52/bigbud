@@ -1,5 +1,6 @@
 import type { PermissionRequestResult } from "@github/copilot-sdk";
 import { TextGenerationError } from "@bigbud/contracts/workspace/git.errors.ts";
+import { INCOMPATIBLE_COPILOT_MESSAGE } from "@bigbud/contracts/server/copilotRuntime";
 import type { CopilotModelSelection } from "@bigbud/contracts/orchestration/orchestration.provider";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -35,10 +36,14 @@ const generateCopilotMetadata = Effect.fn("generateCopilotMetadata")(function* (
   prompt: string,
 ) {
   const operation = field === "title" ? "generateThreadTitle" : "generateThreadElevatorSummary";
-  const failure = () =>
+  // An incompatible runtime is actionable, so its shared message replaces the generic text.
+  const failure = (cause: unknown) =>
     new TextGenerationError({
       operation,
-      detail: "GitHub Copilot metadata generation failed.",
+      detail:
+        cause instanceof Error && cause.message === INCOMPATIBLE_COPILOT_MESSAGE
+          ? INCOMPATIBLE_COPILOT_MESSAGE
+          : "GitHub Copilot metadata generation failed.",
     });
   const copilotSettings =
     input.metadataAttempt?.providerSettings.copilot ??

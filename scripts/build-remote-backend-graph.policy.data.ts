@@ -42,7 +42,7 @@ export const BACKEND_GRAPH_LOADER_POLICY_DATA = {
     ),
     loader(
       "src/provider/Layers/Copilot/Adapter.types.cli.ts",
-      "14857f59fda9f1423588f9001e3609cb1d21cd5cb47aca0ce591004dc3d031d9",
+      "bb76ce23d93e69c6aedb696e2fe4b74d3f1084fd7f3c7b881239d29135ce7107",
       "Resolves the optional standalone @github/copilot CLI; absent from the graph, so the caught failure falls back to the SDK runtime.",
     ),
     loader(

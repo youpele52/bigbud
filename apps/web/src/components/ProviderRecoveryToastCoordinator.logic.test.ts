@@ -1,7 +1,11 @@
 import type { ServerProvider } from "@bigbud/contracts";
 import { describe, expect, it } from "vitest";
 
-import { getProviderToastDecision } from "./ProviderRecoveryToastCoordinator.logic";
+import { INCOMPATIBLE_COPILOT_MESSAGE } from "@bigbud/contracts/server/copilotRuntime";
+import {
+  getProviderToastDecision,
+  isIncompatibleCopilotFailure,
+} from "./ProviderRecoveryToastCoordinator.logic";
 
 const provider = (overrides: Partial<ServerProvider> = {}): ServerProvider => ({
   provider: "cursor",
@@ -152,5 +156,41 @@ describe("getProviderToastDecision", () => {
     expect(decision.operationId).toBe("manual-2");
     expect(decision.affected.map((item) => item.provider)).toEqual(["pi"]);
     expect(decision.title).toBe("Retrying providers");
+  });
+
+  it("leaves an incompatible Copilot to its own toast instead of the generic attention toast", () => {
+    const copilot = provider({
+      provider: "copilot",
+      status: "error",
+      message: INCOMPATIBLE_COPILOT_MESSAGE,
+      failure: { classification: "user-action-required", reason: "unsupported-version" },
+    });
+    const cursor = provider({
+      status: "error",
+      failure: { classification: "user-action-required", reason: "unsupported-version" },
+    });
+    const initial = { sawRecovery: false, notifiedInitialFailure: false };
+
+    expect(isIncompatibleCopilotFailure(copilot)).toBe(true);
+    expect(isIncompatibleCopilotFailure({ ...copilot, message: "Copilot crashed" })).toBe(false);
+    expect(getProviderToastDecision([copilot], initial).kind).toBe("none");
+    const mixed = getProviderToastDecision([copilot, cursor], initial);
+    expect(mixed.kind).toBe("attention");
+    expect(mixed.affected.map((item) => item.provider)).toEqual(["cursor"]);
+  });
+
+  it("does not report providers ready while an incompatible Copilot is still failing", () => {
+    const copilot = provider({
+      provider: "copilot",
+      status: "error",
+      message: INCOMPATIBLE_COPILOT_MESSAGE,
+      failure: { classification: "user-action-required", reason: "unsupported-version" },
+    });
+    const recovered = { sawRecovery: true, notifiedInitialFailure: true };
+
+    const blocked = getProviderToastDecision([copilot, provider()], recovered);
+    expect(blocked.kind).toBe("none");
+    expect(blocked.state.sawRecovery).toBe(false);
+    expect(getProviderToastDecision([provider()], recovered).kind).toBe("success");
   });
 });

@@ -6,9 +6,16 @@ import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 import { afterEach, expect, vi } from "vitest";
 import { layerMemory } from "../persistence/NodeSqliteClient.ts";
+import { COPILOT_RUNTIME_VERSION } from "../provider/Layers/Copilot/Runtime.release.ts";
 import { checkExternal, installationFingerprint, verifyExternal } from "./external.ts";
-import { codexRow, fakeOwner, migrateMaintenance, proof } from "./maintenance.fixture.ts";
-import { applyPolicy } from "./inventory.ts";
+import {
+  candidate,
+  codexRow,
+  fakeOwner,
+  migrateMaintenance,
+  proof,
+} from "./maintenance.fixture.ts";
+import { applyPolicy, program } from "./inventory.ts";
 import { reasonText, versionAtLeast } from "./tools.ts";
 
 vi.mock("node:fs/promises", async (original) => ({
@@ -119,6 +126,51 @@ it.effect("verifies an install from fresh proof, not from the version it showed 
     assert.isTrue(yield* Effect.promise(() => verifyExternal(owner, row, "2.0.0")));
     worker.state.identified = proof({ observed_version: "2.0.0", manager_identity: "changed" });
     assert.isFalse(yield* Effect.promise(() => verifyExternal(owner, row, "2.0.0")));
+  }).pipe(Effect.provide(layerMemory())),
+);
+
+it.effect("notes an untested Copilot offer without changing the offer or consent", () =>
+  Effect.gen(function* () {
+    const { owner, worker } = yield* setup;
+    const copilotProof = proof({
+      installation_id: "copilot",
+      tool: "copilot",
+      package_id: "@github/copilot",
+      launcher_path: "/opt/homebrew/bin/copilot",
+    });
+    const copilotRow = () => ({
+      evidence: "",
+      program: program("copilot", "GitHub Copilot", {
+        path: "/opt/homebrew/bin/copilot",
+        installed: "1.0.0",
+      }),
+    });
+    worker.state.identified = copilotProof;
+    worker.state.offered = candidate({ version: "9.9.9", exact_package_id: "@github/copilot" });
+    const untested = copilotRow();
+    yield* Effect.promise(() => checkExternal(owner, untested, true));
+    assert.equal(untested.program.available, "9.9.9");
+    assert.isTrue(untested.program.canUpdate);
+    assert.isTrue(untested.program.canToggle);
+    assert.equal(
+      untested.program.compatibilityNote,
+      `bigbud is tested with Copilot ${COPILOT_RUNTIME_VERSION}. Copilot 9.9.9 may not work inside bigbud until bigbud updates. bigbud's own managed Copilot isn't affected.`,
+    );
+
+    worker.state.offered = candidate({
+      version: COPILOT_RUNTIME_VERSION,
+      exact_package_id: "@github/copilot",
+    });
+    const pinned = copilotRow();
+    yield* Effect.promise(() => checkExternal(owner, pinned, true));
+    assert.equal(pinned.program.available, COPILOT_RUNTIME_VERSION);
+    assert.isNull(pinned.program.compatibilityNote);
+
+    worker.state.offered = candidate();
+    const codex = codexRow();
+    yield* Effect.promise(() => checkExternal(owner, codex, true));
+    assert.equal(codex.program.available, "2.0.0");
+    assert.isUndefined(codex.program.compatibilityNote);
   }).pipe(Effect.provide(layerMemory())),
 );
 

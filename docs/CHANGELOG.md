@@ -26,6 +26,12 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 - **Keep working during an update:** Only chats that use the tool wait. Their messages queue and send afterwards.
 - **Get help when an update fails:** bigbud prepares a chat with the details and a request to fix the problem. You decide whether to send it, or let bigbud send it for you. This replaces **Resolve now**.
 
+### A Smaller Download
+
+- **GitHub Copilot is now a one-time download:** bigbud no longer includes Copilot, so the app is smaller for everyone. If you use Copilot, install it once from Settings → Providers → GitHub Copilot. If Copilot is already on your computer, bigbud keeps using it.
+- **Clear help when a Copilot version doesn't fit:** If your Copilot is too new or too old for this version of bigbud, bigbud tells you how to fix it, instead of failing your message.
+- **A heads-up before updating Copilot:** When Settings → Maintenance offers a Copilot update that may not work inside bigbud yet, it says so first. bigbud's own Copilot isn't affected.
+
 ## v0.4.3 (9 December, 2026)
 
 ### Switch Chats Between Worktrees

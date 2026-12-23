@@ -14,6 +14,7 @@ import {
 } from "../../provider/Layers/Copilot/Adapter.types.cli.ts";
 import { copilotNativePackageName } from "../../provider/Layers/Copilot/Runtime.release.ts";
 import { sdkCopilotExecutable } from "../../provider/Layers/Copilot/Runtime.executable.ts";
+import { startCopilotRuntimeChecked } from "../../provider/Layers/Copilot/Runtime.compatibility.ts";
 import {
   copilotRuntimeEnvironment,
   prepareCopilotVendorCache,
@@ -166,7 +167,10 @@ export async function probeMetadataCopilotAccount(
   const runtime = await create(binary, environment);
   try {
     signal.throwIfAborted();
-    await metadataCopilotAbortable(runtime.client.start(), signal);
+    await metadataCopilotAbortable(
+      startCopilotRuntimeChecked(() => runtime.client.start(), runtime.invocation.path),
+      signal,
+    );
     return copilotMetadataAccount(
       await metadataCopilotAbortable(runtime.client.getAuthStatus(), signal),
     );

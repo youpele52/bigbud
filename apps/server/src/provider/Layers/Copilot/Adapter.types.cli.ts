@@ -9,7 +9,7 @@ import type {
 import { copilotSdk } from "./copilotSdk.lazy.ts";
 
 import { readManagedCopilotRuntime } from "@bigbud/shared/copilotRuntime.paths";
-import { copilotNativePackageName } from "./Runtime.release.ts";
+import { COPILOT_RUNTIME_VERSION, copilotNativePackageName } from "./Runtime.release.ts";
 import { resolveExternalCopilot, sdkCopilotExecutable } from "./Runtime.executable.ts";
 import { copilotRuntimeEnvironment } from "./Runtime.vendorCache.ts";
 
@@ -59,7 +59,11 @@ export function resolveCopilotRuntimeInvocation(
     const existing = resolveExternalCopilot(configured, packageName, environment);
     if (existing) return { path: existing, args: [], source: "configured" };
   }
-  const managed = readManagedCopilotRuntime(input.managedRoot);
+  const managed = readManagedCopilotRuntime(
+    input.managedRoot,
+    COPILOT_RUNTIME_VERSION,
+    packageName?.slice("@github/copilot-".length),
+  );
   // An Intel bridge running under Rosetta can be followed by a native arm64 app update.
   const compatibleIntelMigration =
     (input.platform ?? process.platform) === "darwin" &&
@@ -127,16 +131,30 @@ export function makeCliRuntimeConnection(
   });
 }
 
-export function makeCopilotClientOptions(input: {
+export interface CopilotClientOptionsInput {
   readonly binaryPath: string;
   readonly workingDirectory?: string;
   readonly sessionFs?: SessionFsConfig;
-}): CopilotClientOptions {
-  const connection = makeCliRuntimeConnection(resolveCopilotRuntimeInvocation(input.binaryPath));
+}
+
+/** Options plus the runtime they launch; `undefined` lets the SDK pick its own bundled runtime. */
+export function makeCopilotClientSetup(input: CopilotClientOptionsInput): {
+  readonly options: CopilotClientOptions;
+  readonly invocation: CopilotRuntimeInvocation | undefined;
+} {
+  const invocation = resolveCopilotRuntimeInvocation(input.binaryPath);
+  const connection = makeCliRuntimeConnection(invocation);
   return {
-    ...(connection ? { connection } : {}),
-    ...(input.workingDirectory ? { workingDirectory: input.workingDirectory } : {}),
-    ...(input.sessionFs ? { sessionFs: input.sessionFs } : {}),
-    logLevel: "error",
+    invocation,
+    options: {
+      ...(connection ? { connection } : {}),
+      ...(input.workingDirectory ? { workingDirectory: input.workingDirectory } : {}),
+      ...(input.sessionFs ? { sessionFs: input.sessionFs } : {}),
+      logLevel: "error",
+    },
   };
+}
+
+export function makeCopilotClientOptions(input: CopilotClientOptionsInput): CopilotClientOptions {
+  return makeCopilotClientSetup(input).options;
 }

@@ -23,6 +23,7 @@ import { visibleProviderOptionsForPicker } from "./ProviderModelPicker.models";
 import { ProviderMenuEntries } from "./ProviderModelPicker.providerMenu";
 import { useRecentOptionsByProvider } from "./ProviderModelPicker.recent";
 import { ensureCopilotRuntimeForChat } from "./copilotRuntime.guard";
+import { useOpenCopilotSettings } from "./copilotRuntime.settingsNavigation";
 import { isBoundBackendWindow } from "../../../rpc/backendScope.state";
 
 export { visibleModelOptionsForPicker } from "./ProviderModelPicker.models";
@@ -47,6 +48,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(
     visibleProviderOptions,
   );
   const { activateCliProxy, isActivatingCliProxy } = useCliProxyActivation();
+  const openCopilotSettings = useOpenCopilotSettings();
   const lockedReasonId = useId();
   const lockedReason = props.modelSelectionLockedReason;
   const interactionDisabled = props.disabled === true || lockedReason !== undefined;
@@ -96,7 +98,11 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(
   const handleModelChange = async (provider: ProviderKind, value: string) => {
     if (interactionDisabled) return;
     if (!value) return;
-    if (provider === "copilot" && !(await ensureCopilotRuntimeForChat())) return;
+    if (
+      provider === "copilot" &&
+      !(await ensureCopilotRuntimeForChat(undefined, openCopilotSettings))
+    )
+      return;
     const matchedOption = props.modelOptionsByProvider[provider].find(
       (option) => modelOptionValue(option) === value,
     );

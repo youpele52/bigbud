@@ -5,6 +5,7 @@ import type { MaintenanceProgram } from "@bigbud/contracts/server/maintenance.ts
 import { ConfirmationPanel } from "../common/ConfirmationPanel";
 import { AlertDialog, AlertDialogPopup } from "../ui/alert-dialog";
 import { describePackageChange, joinNames } from "./maintenance.operation.logic";
+import { MaintenanceCompatibilityNote } from "./MaintenanceCompatibilityNote";
 
 function ApprovalDetails({
   program,
@@ -24,6 +25,7 @@ function ApprovalDetails({
             ? `${program.installed} to ${operation.version}`
             : operation.version}
       </p>
+      <MaintenanceCompatibilityNote program={program} />
       {program.ownCommand ? (
         <p>
           Runs your command:{" "}

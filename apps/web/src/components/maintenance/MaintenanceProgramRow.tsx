@@ -27,6 +27,7 @@ import { MaintenanceApprovalDialog } from "./MaintenanceApprovalDialog";
 import { toolLogoUrl } from "./maintenance.ownCommand.logic";
 import { MaintenanceOwnCommandActions } from "./MaintenanceOwnCommandActions";
 import { MaintenanceProgramDetails, type FormatTimestamp } from "./MaintenanceProgramDetails";
+import { MaintenanceCompatibilityNote } from "./MaintenanceCompatibilityNote";
 import { useRestartApplication } from "./useRestartApplication";
 
 // Only app-owned documentation destinations, never URLs passed by an installer.
@@ -256,6 +257,9 @@ export function MaintenanceProgramRow({
           <span className="text-xs">{program.reason}</span>
         ) : checkOnlyReason ? (
           <span className="text-xs">{checkOnlyReason}</span>
+        ) : program.compatibilityNote && !isOpen ? (
+          // Expanded details show the same note, so it appears in one place at a time.
+          <MaintenanceCompatibilityNote program={program} />
         ) : undefined
       }
       control={controls}

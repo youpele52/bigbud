@@ -170,6 +170,8 @@ jobs:
           WIN_CSC_LINK: ${{ matrix.platform == 'win' && secrets.WIN_CSC_LINK || '' }}
           WIN_CSC_KEY_PASSWORD: ${{ matrix.platform == 'win' && secrets.WIN_CSC_KEY_PASSWORD || '' }}
           BIGBUD_WINDOWS_SIGNING_SUBJECT: ${{ matrix.platform == 'win' && vars.BIGBUD_WINDOWS_SIGNING_SUBJECT || '' }}
+          # Releases ship no Copilot runtime; users install it from Settings (bridge remains the local default).
+          BIGBUD_COPILOT_RUNTIME_MODE: slim
         run: |
           args=(
             --platform "${{ matrix.platform }}"
@@ -253,6 +255,8 @@ jobs:
 
       - name: Build Linux .deb fallback
         if: matrix.platform == 'linux'
+        env:
+          BIGBUD_COPILOT_RUNTIME_MODE: slim
         run: >-
           bun run dist:desktop:artifact -- --platform linux --target deb --arch x64
           --build-version "${{ inputs.version }}" --output-dir release-deb

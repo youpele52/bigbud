@@ -6,6 +6,7 @@ import type {
 import { copilotRuntimeRoot } from "@bigbud/shared/copilotRuntime.paths";
 import { COPILOT_RUNTIME_VERSION } from "./Runtime.release.ts";
 import { discoverCopilotRuntime, managedCopilotInstallations } from "./Runtime.discovery.ts";
+import { copilotCompatibility } from "./Runtime.compatibility.ts";
 import { acknowledgeCopilotSetup, copilotSetupAcknowledged } from "./Runtime.lifecycle.ts";
 import { cancelCopilotJob, readCopilotJob, startCopilotJob } from "./Runtime.jobs.ts";
 import { activeCopilotLeases, withCopilotRuntimeLock } from "@bigbud/shared/copilotRuntime.storage";
@@ -13,6 +14,15 @@ import { activeCopilotLeases, withCopilotRuntimeLock } from "@bigbud/shared/copi
 export interface CopilotRuntimeProviderSettings {
   readonly binaryPath: string;
   readonly enabled: boolean;
+}
+
+/** `COPILOT_CLI_PATH` only applies when settings keep the default binary name (see resolution). */
+function configuredFromEnvironment(source: string, binaryPath: string): boolean {
+  return (
+    source === "configured" &&
+    (!binaryPath.trim() || binaryPath === "copilot") &&
+    !!process.env.COPILOT_CLI_PATH
+  );
 }
 
 async function rootExists(root: string): Promise<boolean> {
@@ -53,6 +63,8 @@ export async function copilotRuntimeRequest(
     error,
     diagnostic: discovery.error,
     pinnedVersion: COPILOT_RUNTIME_VERSION,
+    compatibility: copilotCompatibility(discovery.path),
+    configuredFromEnvironment: configuredFromEnvironment(discovery.source, provider.binaryPath),
   };
   if (passive && !(await rootExists(root)))
     return { ...base, managed: [], activeLeases: 0, onboarding: false, job: null };

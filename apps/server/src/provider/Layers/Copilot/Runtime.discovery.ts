@@ -8,7 +8,7 @@ import {
   readManagedCopilotVersion,
   readManagedCopilotRuntime,
 } from "@bigbud/shared/copilotRuntime.paths";
-import { resolveCopilotRuntimeRelease } from "./Runtime.release.ts";
+import { COPILOT_RUNTIME_VERSION, resolveCopilotRuntimeRelease } from "./Runtime.release.ts";
 import { packagedCopilotVersion, sdkCopilotExecutable } from "./Runtime.executable.ts";
 import { resolveNodeExecutable } from "../../../utils/nodeExecutable.ts";
 
@@ -50,6 +50,15 @@ export function localCopilotRelease() {
     arch: process.arch,
     isMusl: isMuslHost(),
   });
+}
+
+/** Host target for managed-runtime reads; `undefined` on platforms without a Copilot build. */
+export function localCopilotTarget(): string | undefined {
+  try {
+    return localCopilotRelease().target;
+  } catch {
+    return undefined;
+  }
 }
 
 export async function runtimeInstalledSize(directory: string): Promise<number> {
@@ -128,7 +137,8 @@ export async function discoverCopilotRuntime(
     if (!file.isFile()) throw new Error("Copilot executable is not a regular file.");
     const version =
       source === "managed"
-        ? (readManagedCopilotRuntime(root)?.version ?? null)
+        ? (readManagedCopilotRuntime(root, COPILOT_RUNTIME_VERSION, localCopilotTarget())
+            ?.version ?? null)
         : (packagedCopilotVersion(path) ??
           (options.probe
             ? await probeVersion(path, `${file.mtimeMs}:${file.size}`, source === "sdk")

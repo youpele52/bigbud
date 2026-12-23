@@ -16,6 +16,7 @@ import { ServerSettingsService } from "../../../ws/serverSettings";
 import { ServerConfig } from "../../../startup/config.ts";
 import { ProviderAdapterProcessError } from "../../Errors";
 import { createLeasedCopilotClient } from "./Runtime.client.ts";
+import { copilotFailureProbe } from "./Provider.failure.ts";
 
 const PROVIDER = "copilot" as const;
 const EMPTY_MODEL_CAPABILITIES: ModelCapabilities = withEffortProvenance(
@@ -289,25 +290,12 @@ export const checkCopilotProviderStatus = Effect.fn("checkCopilotProviderStatus"
   }).pipe(Effect.result);
 
   if (Result.isFailure(statusResult)) {
-    const message = statusResult.failure.message;
-    const missing =
-      message.toLowerCase().includes("enoent") ||
-      message.toLowerCase().includes("not found") ||
-      message.toLowerCase().includes("cannot find module");
     return buildServerProvider({
       provider: PROVIDER,
       enabled: copilotSettings.enabled,
       checkedAt,
       models: builtInModels,
-      probe: {
-        installed: !missing,
-        version: null,
-        status: "error",
-        auth: { status: "unknown" },
-        message: missing
-          ? "GitHub Copilot CLI (`copilot`) is not installed or not on PATH."
-          : `Failed to execute GitHub Copilot health check: ${message}`,
-      },
+      probe: copilotFailureProbe(statusResult.failure),
     });
   }
 

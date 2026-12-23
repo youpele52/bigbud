@@ -119,7 +119,7 @@ export async function sendChatTurn({
   if (
     selectedModelSelection.provider === "copilot" &&
     !wantsIsolation(thread.id) &&
-    !(await ensureCopilotRuntimeForChat(api))
+    !(await ensureCopilotRuntimeForChat(api, input.openCopilotSettings))
   )
     return;
   const prepared = await prepareComposerPrompt({ api, sendInput: input, resetComposerDraft });
@@ -172,7 +172,7 @@ export async function sendChatTurn({
     if (
       selectedModelSelection.provider === "copilot" &&
       !wantsIsolation(thread.id) &&
-      !(await ensureCopilotRuntimeForChat(api))
+      !(await ensureCopilotRuntimeForChat(api, input.openCopilotSettings))
     )
       return;
     let messageIdForSend = newMessageId();

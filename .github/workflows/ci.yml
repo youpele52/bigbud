@@ -546,6 +546,9 @@ jobs:
 
       - name: Build desktop artifact
         shell: bash
+        env:
+          # Exercise the same Copilot-free packaging (and its afterPack guard) that releases use.
+          BIGBUD_COPILOT_RUNTIME_MODE: slim
         run: |
           bun run dist:desktop:artifact -- \
             --platform "${{ matrix.platform }}" \
@@ -583,6 +586,8 @@ jobs:
 
       - name: Build Linux .deb fallback
         if: matrix.platform == 'linux'
+        env:
+          BIGBUD_COPILOT_RUNTIME_MODE: slim
         run: >-
           bun run dist:desktop:artifact -- --platform linux --target deb --arch x64
           --build-version "0.0.0-preview.${{ github.run_number }}" --output-dir release-deb
