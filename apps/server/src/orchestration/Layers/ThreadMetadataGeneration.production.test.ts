@@ -247,7 +247,8 @@ describe("production metadata composition", () => {
                 return;
               }
               expect(retained.state).toBe(mode === "metadata-edit" ? "stale" : "completed");
-              expect(yield* repository.listPendingWarnings(100)).toHaveLength(1);
+              // The thread model recovered (or a user edit won), so there is nothing to report.
+              expect(yield* repository.listPendingWarnings(100)).toHaveLength(0);
               const attempts = yield* repository.listAttempts(job.jobId);
               expect(attempts.map((attempt) => attempt.state)).toEqual([
                 "failed",

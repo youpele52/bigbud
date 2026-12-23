@@ -7,7 +7,8 @@ import type { MetadataCoordinatorFailure } from "./ThreadMetadataGeneration.coor
 
 const PAGE_SIZE = 100;
 const CONCURRENCY = 2;
-const STEP_TIMEOUT_MS = 190_000;
+/** Room for the 30-second admission retry window, a slow provider start and a 180-second generation. */
+const STEP_TIMEOUT_MS = 240_000;
 
 /** A bounded SQL cursor and two background slots; never queues unbounded fibers or paid work. */
 export const makeMetadataScheduler = Effect.fn("makeMetadataScheduler")(function* (input: {

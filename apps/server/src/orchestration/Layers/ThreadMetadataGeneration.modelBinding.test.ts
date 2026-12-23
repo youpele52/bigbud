@@ -102,7 +102,7 @@ it.layer(coordinatorTestLayer)("bounded verified-model readiness", (it) => {
       assert.strictEqual(Option.getOrThrow(yield* r.get(job.jobId)).state, "waiting-model");
       assert.strictEqual(
         (yield* r.listPendingWarnings(100)).filter((w) => w.threadId === job.threadId).length,
-        1,
+        0,
       );
       f.advance(65_000);
       f.control.verifiedPath = captured.threadPath;

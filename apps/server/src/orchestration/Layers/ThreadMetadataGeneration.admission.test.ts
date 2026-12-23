@@ -82,7 +82,10 @@ describe("durable metadata dispatch admission", () => {
             )
             .pipe(Effect.result),
         );
-        expect(failure(result)).toMatchObject({ metadataOutcome: "unavailable" });
+        expect(failure(result)).toMatchObject({
+          metadataOutcome: "unavailable",
+          kind: "invalid-input",
+        });
         expect(claimed).toBe(false);
         expect(
           await f.runtime.runPromise(sql`SELECT * FROM orchestration_command_receipts`),
@@ -117,7 +120,7 @@ describe("durable metadata dispatch admission", () => {
               admit(f.context, f.context.primaryPath!, f.claim).pipe(Effect.result),
             ),
           ),
-        ).toMatchObject({ metadataOutcome: "unavailable" });
+        ).toMatchObject({ metadataOutcome: "unavailable", kind: "invalid-input" });
         expect((await f.runtime.runPromise(f.repository.listAttempts(f.job.jobId)))[0]?.state).toBe(
           "prepared",
         );
@@ -154,7 +157,7 @@ describe("durable metadata dispatch admission", () => {
             : f.context;
         expect(
           failure(await f.runtime.runPromise(f.admit(context, path, f.claim).pipe(Effect.result))),
-        ).toMatchObject({ metadataOutcome: "unavailable" });
+        ).toMatchObject({ metadataOutcome: "unavailable", kind: "invalid-input" });
       }),
   );
 
@@ -202,7 +205,11 @@ describe("durable metadata dispatch admission", () => {
               f.admit(f.context, f.context.primaryPath!, f.claim).pipe(Effect.result),
             ),
           ),
-        ).toMatchObject({ metadataOutcome: "unavailable" });
+        ).toMatchObject({
+          metadataOutcome: "unavailable",
+          // A worktree operation finishes; every other change is permanent for this job.
+          ...(change === "reservation" ? {} : { kind: "invalid-input" }),
+        });
         expect((await f.runtime.runPromise(f.repository.listAttempts(f.job.jobId)))[0]?.state).toBe(
           "prepared",
         );

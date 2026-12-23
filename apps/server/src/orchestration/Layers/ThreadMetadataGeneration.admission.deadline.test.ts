@@ -50,6 +50,8 @@ describe("metadata preparation deadlines", () => {
                 _tag: "Failure",
                 failure: { metadataOutcome: "unavailable" },
               });
+              // A missed deadline must stay retryable.
+              expect(result).not.toMatchObject({ failure: { kind: "invalid-input" } });
               expect(claims).toBe(0);
               yield* Deferred.succeed(release, undefined);
               yield* Fiber.join(holder);

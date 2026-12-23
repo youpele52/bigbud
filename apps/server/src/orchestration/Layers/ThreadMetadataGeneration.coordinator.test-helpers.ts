@@ -150,7 +150,12 @@ export function makeCoordinatorFixture(repository: ThreadMetadataGenerationRepos
       });
     }),
   };
-  const coordinator = makeMetadataCoordinator({ repository, textGeneration, host });
+  const coordinator = makeMetadataCoordinator({
+    repository,
+    textGeneration,
+    host,
+    preflightRetryDelaysMs: [],
+  });
   const create = (context: MetadataCapturedContext = capturedTitle()) =>
     repository.createOrGet(
       makeMetadataJobInput({

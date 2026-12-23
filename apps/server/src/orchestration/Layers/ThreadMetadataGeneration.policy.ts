@@ -11,6 +11,10 @@ export const METADATA_GENERATION_LIMITS = {
   primaryAttempts: 2,
   threadModelAttempts: 1,
   retryDelaysMs: [2_000],
+  /** Waits between admission checks of ONE attempt. Nothing has been sent to a model yet. */
+  preflightRetryDelaysMs: [2_000, 5_000],
+  /** No retry begins later than this, leaving a slow provider start its full deadline. */
+  preflightRetryWindowMs: 30_000,
   dispatchDeadlineMs: 180_000,
   verifiedModelWaitMs: 1_800_000,
   /** Retained only for the historical NOT NULL database column. Never an execution window. */
