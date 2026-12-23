@@ -225,30 +225,6 @@ export function buildServerProvider(input: {
   };
 }
 
-export function buildInstalledProviderAvailability(input: {
-  readonly provider: ServerProvider["provider"];
-  readonly version: string;
-  readonly checkedAt: string;
-  readonly models: ReadonlyArray<ServerProviderModel>;
-  readonly message: string;
-  readonly modelDiscovery?: ServerProviderModelDiscovery;
-}): ServerProvider {
-  return buildServerProvider({
-    provider: input.provider,
-    enabled: true,
-    checkedAt: input.checkedAt,
-    models: input.models,
-    ...(input.modelDiscovery ? { modelDiscovery: input.modelDiscovery } : {}),
-    probe: {
-      installed: true,
-      version: input.version,
-      status: "ready",
-      auth: { status: "unknown" },
-      message: input.message,
-    },
-  });
-}
-
 export const collectStreamAsString = <E>(
   stream: Stream.Stream<Uint8Array, E>,
 ): Effect.Effect<string, E> =>
