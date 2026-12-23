@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { verifyBackendGraph } from "../apps/server/src/remote-backend/backendGraph.ts";
@@ -8,6 +8,7 @@ import {
   extractNodeRuntime,
   NODE_RUNTIME_PINS,
   npmCiArgs,
+  pruneGraphExternals,
   prunePlan,
   sha256File,
 } from "./build-remote-backend-graph.externals.ts";
@@ -53,7 +54,7 @@ it("stage_rejects_lifecycle_scripts", async () => {
   const manifest = JSON.parse(await readFile(join(externals, "package.json"), "utf8"));
   assertNoLifecycleScripts(manifest);
   expect(Object.values(manifest.dependencies as Record<string, string>)).toEqual(
-    expect.arrayContaining(["1.0.28", "1.10.0"]),
+    expect.arrayContaining(["2.0.16", "1.10.0"]),
   );
   const lock = JSON.parse(await readFile(join(externals, "package-lock.json"), "utf8"));
   expect(lock.lockfileVersion).toBe(3);
@@ -63,6 +64,18 @@ it("stage_rejects_lifecycle_scripts", async () => {
   ))
     if (path) expect(entry.integrity).toMatch(/^sha512-/);
   expect(prunePlan(target).directories).toContain("@koromix/koffi-linux-arm64/musl_arm64");
+});
+
+it("stage_keeps_the_copilot_sdk_runtime_executable", async () => {
+  const runtime = "@microsoft/copilot-sdk-linux-arm64/prebuilds/linux-arm64/copilot-runtime";
+  const nodeModules = await writeTree(join(await privateBase(), "node_modules"), {
+    [runtime]: "runtime",
+  });
+  await pruneGraphExternals(nodeModules, target);
+  expect((await stat(join(nodeModules, runtime))).mode & 0o111).toBe(0o111);
+  await expect(
+    pruneGraphExternals(await writeTree(join(await privateBase(), "node_modules"), {}), target),
+  ).rejects.toThrow(`Graph externals lack the executable ${runtime}.`);
 });
 
 it("stage_pins_node_sha", async () => {

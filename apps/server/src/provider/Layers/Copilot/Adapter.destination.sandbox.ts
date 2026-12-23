@@ -12,6 +12,8 @@ import { resolveCommandPath } from "../../../utils/commandPath.ts";
 import { loadCopilotSdk } from "./copilotSdk.lazy.ts";
 import {
   copilotLinuxEnv,
+  isolatedCopilotProtocolVersion,
+  isolatedCopilotQualified,
   isolatedCopilotVersion,
   prepareCopilotPayload,
 } from "./Adapter.destination.linux.ts";
@@ -44,6 +46,8 @@ export async function openPrivateCopilot(binaryPath: string, project: string, en
   const { port } = new URL(endpoint);
   if (!port || endpoint !== `http://127.0.0.1:${port}/v1`)
     throw new Error("Expected a trusted loopback Copilot completions endpoint.");
+  // Fails closed before any launch until the pinned version is requalified.
+  if (!isolatedCopilotQualified()) throw new Error("Unqualified Copilot CLI or protocol version.");
   const binary = await resolveIsolatedCopilot(binaryPath, project);
   const { CopilotClient, RuntimeConnection } = await loadCopilotSdk();
   const state = await mkdtemp(join(await realpath(tmpdir()), "copilot-isolated-"));
@@ -91,19 +95,22 @@ export async function openPrivateCopilot(binaryPath: string, project: string, en
     });
     client = new CopilotClient({
       mode: "empty",
-      connection: RuntimeConnection.forStdio({
+      runtime: RuntimeConnection.forSpawnedStdio({
         path: launch.command,
         args: [...launch.args],
         env: launch.env,
+        workingDirectory: launch.cwd,
+        baseDirectory: state,
       }),
-      workingDirectory: launch.cwd,
-      baseDirectory: state,
-      useLoggedInUser: false,
-      logLevel: "error",
+      github: { useLoggedInUser: false },
+      observability: { logLevel: "error" },
     });
     await client.start();
     const status = await client.getStatus();
-    if (status.version !== isolatedCopilotVersion || status.protocolVersion !== 3)
+    if (
+      status.version !== isolatedCopilotVersion ||
+      status.protocolVersion !== isolatedCopilotProtocolVersion
+    )
       throw new Error("Unqualified Copilot CLI or protocol version.");
     // `state` is the working folder as the CLI itself sees it.
     return { client, state: dirs.state, binary, close };

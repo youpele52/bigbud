@@ -6,11 +6,7 @@ import {
   ThreadId,
   TurnId,
 } from "@bigbud/contracts";
-import {
-  type ResumeSessionConfig,
-  type SessionConfig,
-  type SessionEvent,
-} from "@github/copilot-sdk";
+import type { SessionEvent } from "@microsoft/copilot-sdk";
 import { Effect } from "effect";
 
 import { isLocalProviderRuntimeTarget } from "../../../provider-runtime/providerRuntimeTarget.ts";
@@ -27,12 +23,14 @@ import { getProviderCapabilities } from "../../providerCapabilities.ts";
 import { resolveProviderExecutionContext } from "../../providerExecutionContext.ts";
 import { type CopilotAdapterShape } from "../../Services/Copilot/Adapter.ts";
 import { createCopilotRemoteWorkspaceBridge } from "./CopilotRemoteWorkspaceBridge.ts";
+import type { CopilotSessionOptions, CopilotSessionOverrides } from "./Adapter.session.config.ts";
 import {
   PROVIDER,
   type ActiveCopilotSession,
   type CopilotAdapterLiveOptions,
   type PendingApprovalRequest,
   type PendingUserInputRequest,
+  isSessionNotFoundError,
   toMessage,
 } from "./Adapter.types.ts";
 import { createLeasedCopilotClient } from "./Runtime.client.ts";
@@ -70,13 +68,13 @@ export interface SessionOpsDeps {
       runtimeMode: ProviderSession["runtimeMode"];
       cwd?: string;
       modelSelection?: ProviderSendTurnInput["modelSelection"] | ProviderSession["resumeCursor"];
-      sessionConfigOverrides?: Partial<SessionConfig>;
+      sessionConfigOverrides?: CopilotSessionOverrides;
     },
     pendingApprovals: Map<string, PendingApprovalRequest>,
     pendingUserInputs: Map<string, PendingUserInputRequest>,
     activeTurnId: () => TurnId | undefined,
     stoppedRef: { stopped: boolean },
-  ) => SessionConfig;
+  ) => CopilotSessionOptions;
   readonly handleEvent: (session: ActiveCopilotSession, event: SessionEvent) => Effect.Effect<void>;
   readonly requireSession: (
     threadId: ThreadId,
@@ -228,7 +226,13 @@ export const makeStartSession =
           ...(input.modelSelection ? { modelSelection: input.modelSelection } : {}),
           sessionConfigOverrides: {
             ...remoteSessionConfig,
-            tools: [...(remoteSessionConfig?.tools ?? []), ...orchestrationTools],
+            tools: {
+              ...remoteSessionConfig?.tools,
+              definitions: [
+                ...(remoteSessionConfig?.tools?.definitions ?? []),
+                ...orchestrationTools,
+              ],
+            },
           },
         },
         pendingApprovals,
@@ -246,8 +250,14 @@ export const makeStartSession =
             typeof input.resumeCursor.sessionId === "string"
               ? input.resumeCursor.sessionId
               : undefined;
+          // SDK v2 resume builds a new handle without the old callbacks, so it gets the full
+          // options again. A session the runtime no longer knows (also one an older runtime
+          // created, if it cannot be resumed) renews, as send and setModel already do.
           return sessionId
-            ? client.resumeSession(sessionId, sessionConfig as ResumeSessionConfig)
+            ? client.resumeSession(sessionId, sessionConfig).catch((cause: unknown) => {
+                if (!isSessionNotFoundError(cause)) throw cause;
+                return client.createSession(sessionConfig);
+              })
             : client.createSession(sessionConfig);
         },
         catch: (cause) =>

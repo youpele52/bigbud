@@ -1,10 +1,11 @@
 import { createRequire } from "node:module";
 
 import type {
+  CopilotClientMode,
   CopilotClientOptions,
-  RuntimeConnection as CopilotRuntimeConnection,
   SessionFsConfig,
-} from "@github/copilot-sdk";
+  SpawnedStdioRuntimeConnection,
+} from "@microsoft/copilot-sdk";
 
 import { copilotSdk } from "./copilotSdk.lazy.ts";
 
@@ -16,6 +17,8 @@ import { copilotRuntimeEnvironment } from "./Runtime.vendorCache.ts";
 export { copilotNativePackageName } from "./Runtime.release.ts";
 
 const DEFAULT_BINARY_PATH = "copilot";
+export const COPILOT_RUNTIME_MISSING_MESSAGE =
+  "Copilot runtime not found; install Copilot in Settings → Providers → GitHub Copilot.";
 let detectedLinuxMusl: boolean | undefined;
 
 export interface CopilotRuntimeInvocation {
@@ -101,12 +104,10 @@ export function resolveCopilotRuntimeInvocation(
     } catch (cause) {
       const existing = resolveExternalCopilot("copilot", packageName, environment);
       if (existing) return { path: existing, args: [], source: "existing" };
-      const sdk = (input.resolveSdk ?? sdkCopilotExecutable)(
-        packageName.slice("@github/copilot-".length),
-      );
-      if (sdk) return { path: sdk, args: [], source: "sdk" };
+      const sdk = sdkRuntimeInvocation(packageName, input.resolveSdk);
+      if (sdk) return sdk;
       throw new Error(
-        `Unable to resolve the bundled Copilot runtime package ${packageName}. Runtime not found; install Copilot in Settings → Providers → GitHub Copilot.`,
+        `Unable to resolve the bundled Copilot runtime package ${packageName}. ${COPILOT_RUNTIME_MISSING_MESSAGE}`,
         {
           cause,
         },
@@ -116,18 +117,31 @@ export function resolveCopilotRuntimeInvocation(
 
   const existing = resolveExternalCopilot("copilot", packageName, environment);
   if (existing) return { path: existing, args: [], source: "existing" };
-  return undefined;
+  // Server-only and remote hosts: spawn the SDK's own runtime explicitly over stdio, as SDK 1.0.28
+  // did implicitly when no connection was passed. Never let SDK 2.x choose in-process hosting.
+  return sdkRuntimeInvocation(packageName, input.resolveSdk);
 }
 
+/** The SDK platform package's own runtime for a native package name, if it is installed. */
+export function sdkRuntimeInvocation(
+  packageName: string | undefined,
+  resolveSdk: (target: string) => string | undefined = sdkCopilotExecutable,
+): CopilotRuntimeInvocation | undefined {
+  const path = packageName ? resolveSdk(packageName.slice("@github/copilot-".length)) : undefined;
+  return path ? { path, args: [], source: "sdk" } : undefined;
+}
+
+/** Always a spawned child process: the runtime never loads into bigbud's own process. */
 export function makeCliRuntimeConnection(
-  invocation: CopilotRuntimeInvocation | undefined,
-): CopilotRuntimeConnection | undefined {
-  if (invocation === undefined) return undefined;
-  const env = copilotRuntimeEnvironment(invocation);
-  return copilotSdk().RuntimeConnection.forStdio({
+  invocation: CopilotRuntimeInvocation,
+  options: { readonly workingDirectory?: string; readonly env?: NodeJS.ProcessEnv } = {},
+): SpawnedStdioRuntimeConnection {
+  const env = copilotRuntimeEnvironment(invocation, options.env);
+  return copilotSdk().RuntimeConnection.forSpawnedStdio({
     path: invocation.path,
-    args: invocation.args,
+    args: [...invocation.args],
     ...(env ? { env } : {}),
+    ...(options.workingDirectory ? { workingDirectory: options.workingDirectory } : {}),
   });
 }
 
@@ -135,22 +149,30 @@ export interface CopilotClientOptionsInput {
   readonly binaryPath: string;
   readonly workingDirectory?: string;
   readonly sessionFs?: SessionFsConfig;
+  /** Defaults to `coding-agent`, matching the Copilot CLI's own sessions. */
+  readonly mode?: CopilotClientMode;
 }
 
-/** Options plus the runtime they launch; `undefined` lets the SDK pick its own bundled runtime. */
-export function makeCopilotClientSetup(input: CopilotClientOptionsInput): {
+/** Options plus the runtime they launch. Throws when no runtime resolves; `runtime` is never omitted. */
+export function makeCopilotClientSetup(
+  input: CopilotClientOptionsInput,
+  resolution?: Parameters<typeof resolveCopilotRuntimeInvocation>[1],
+): {
   readonly options: CopilotClientOptions;
-  readonly invocation: CopilotRuntimeInvocation | undefined;
+  readonly invocation: CopilotRuntimeInvocation;
 } {
-  const invocation = resolveCopilotRuntimeInvocation(input.binaryPath);
-  const connection = makeCliRuntimeConnection(invocation);
+  const invocation = resolveCopilotRuntimeInvocation(input.binaryPath, resolution);
+  if (!invocation) throw new Error(COPILOT_RUNTIME_MISSING_MESSAGE);
   return {
     invocation,
     options: {
-      ...(connection ? { connection } : {}),
-      ...(input.workingDirectory ? { workingDirectory: input.workingDirectory } : {}),
+      mode: input.mode ?? "coding-agent",
+      runtime: makeCliRuntimeConnection(
+        invocation,
+        input.workingDirectory ? { workingDirectory: input.workingDirectory } : {},
+      ),
       ...(input.sessionFs ? { sessionFs: input.sessionFs } : {}),
-      logLevel: "error",
+      observability: { logLevel: "error" },
     },
   };
 }

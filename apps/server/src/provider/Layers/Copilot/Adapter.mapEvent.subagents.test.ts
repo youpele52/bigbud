@@ -1,5 +1,5 @@
 import { EventId, ThreadId, TurnId, type ProviderRuntimeEvent } from "@bigbud/contracts";
-import type { SessionEvent } from "@github/copilot-sdk";
+import type { SessionEvent } from "@microsoft/copilot-sdk";
 import { describe, expect, it } from "vitest";
 
 import { mapCopilotSubagentEvent } from "./Adapter.mapEvent.subagents.ts";
@@ -14,7 +14,7 @@ const makeSession = () =>
     activeTurnId: TurnId.make("turn-1"),
   }) as ActiveCopilotSession;
 
-// Shapes follow @github/copilot-sdk 1.0.7 `generated/session-events.d.ts`.
+// Shapes follow @microsoft/copilot-sdk 2.0.16 `generated/session-events.d.ts`.
 const envelope = (second: number, agentId: string | null = "agent-1") => ({
   id: `evt-${second}`,
   parentId: null,

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
-import type { SessionEvent } from "@github/copilot-sdk";
+import type { SessionEvent } from "@microsoft/copilot-sdk";
 import { expect, it, vi } from "vitest";
 import type { WorkspaceTurnValue } from "../../../workspace-access/WorkspaceTurn.ts";
 import { copilotTurnFence } from "./Adapter.destination.fence.ts";
@@ -227,5 +227,40 @@ it.each(["before declaration", "before start", "retired", "changed arguments", "
     expect(await decision).toEqual({ kind: approved ? "approve-once" : "reject" });
     await f.fence.invoke(toolName, args, ctx);
     expect(f.dispatch).toHaveBeenCalledTimes(approved ? 1 : 0);
+  },
+);
+
+it.each(["assistant.message", "tool.execution_start"])(
+  "rejects a nested %s that still carries an untyped parentToolCallId",
+  (type) => {
+    const f = fixture();
+    f.fence.acknowledge(ack);
+    f.user();
+    f.root();
+    if (type === "assistant.message") {
+      expect(() =>
+        f.observe(type, {
+          model,
+          turnId: "0",
+          interactionId,
+          originatingMessageId: ack,
+          parentToolCallId: "child",
+          toolRequests: [{ toolCallId, name: toolName, arguments: args }],
+        }),
+      ).toThrow();
+    } else {
+      f.announce();
+      expect(() =>
+        f.observe(type, {
+          toolCallId,
+          toolName,
+          turnId: "0",
+          arguments: args,
+          parentToolCallId: "child",
+        }),
+      ).toThrow();
+    }
+    expect(f.lifetime.signal.aborted).toBe(true);
+    expect(f.dispatch).not.toHaveBeenCalled();
   },
 );

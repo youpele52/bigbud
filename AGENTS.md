@@ -108,7 +108,7 @@ Four providers are fully implemented:
 
 - **Codex** (`CodexAdapter.ts`) — JSON-RPC over stdio via `codex app-server`, one process per session
 - **Claude** (`ClaudeAdapter.ts`) — via `@anthropic-ai/claude-agent-sdk`
-- **Copilot** (`CopilotAdapter.ts`) — via `@github/copilot-sdk`
+- **Copilot** (`CopilotAdapter.ts`) — via `@microsoft/copilot-sdk` (v2), which spawns the managed or configured Copilot runtime over stdio
 - **OpenCode** (`provider/Layers/OpencodeV2/`) — via `@opencode/client` (V2 only); `OpencodeV2ServerManager` coalesces sessions onto shared `opencode` processes (unlike Codex, which is per-session). The legacy `@opencode-ai/sdk` provider is removed; historical `opencode` threads stay readable but never launch it
 
 Key server files:

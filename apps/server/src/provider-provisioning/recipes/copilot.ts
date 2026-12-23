@@ -49,8 +49,9 @@ export const copilotRecipe: ProviderRecipe = {
     {
       kind: "graphExternal",
       id: "copilot-sdk",
-      description: "GitHub Copilot SDK and its native runtime addon in the backend graph",
-      packages: ["@github/copilot-sdk"],
+      description:
+        "GitHub Copilot SDK (@microsoft/copilot-sdk) and its native runtime in the backend graph",
+      packages: ["@microsoft/copilot-sdk"],
       tuples: BACKEND_GRAPH_TUPLES,
       nativePrerequisites: [],
       integrity: { kind: "backendGraph" },

@@ -37,12 +37,12 @@ export const BACKEND_GRAPH_LOADER_POLICY_DATA = {
     // bigbud bundle regions named by the M1 plan.
     loader(
       "src/provider/Layers/Copilot/Runtime.executable.ts",
-      "bbc9189662576361b9d893ba703622cc59b2fd572b65ab6a621216d744536e3c",
-      "Locates the Copilot SDK platform runtime package beside the graph's @github/copilot-sdk; npm-shim fallback is Windows-only.",
+      "b35e5d9cd85e736a276f13728aeb3ce439965119671b56e964bcf91cc533a2db",
+      "Locates the Copilot SDK platform runtime package beside the graph's @microsoft/copilot-sdk; npm-shim fallback is Windows-only.",
     ),
     loader(
       "src/provider/Layers/Copilot/Adapter.types.cli.ts",
-      "bb76ce23d93e69c6aedb696e2fe4b74d3f1084fd7f3c7b881239d29135ce7107",
+      "62eac376922599fb7352822a3dc7ba90697e1c87de474842c10221ae38b6e1c0",
       "Resolves the optional standalone @github/copilot CLI; absent from the graph, so the caught failure falls back to the SDK runtime.",
     ),
     loader(
@@ -121,17 +121,17 @@ export const BACKEND_GRAPH_LOADER_POLICY_DATA = {
     // Copilot SDK dependency koffi selects its platform package and addon at runtime.
     loader(
       "node_modules/koffi/src/koffi/index.cjs",
-      "3135201866d6611f4e47c7976140409c3d6a69a4c77f201f18543518764407f3",
+      "61ff60d87b59b45dffb20c4969f838f6d1452c828ddb37a6ca84a7f9920495ae",
       "koffi loads @koromix/koffi-<platform> by computed name; only the target package is installed.",
     ),
     loader(
       "node_modules/@koromix/koffi-linux-arm64/index.js",
-      "69a7171167cc81c4430c2e9fbe4a8639301db0c8491636b0899bc3222671a0a4",
+      "868dd922bcd130f676694a6d8aadd5abc8023df3f3fb1d1cc3693db085d4d5ae",
       "koffi platform package picks its glibc or musl koffi.node; the glibc addon is listed, musl is pruned.",
     ),
     loader(
       "node_modules/@koromix/koffi-linux-x64/index.js",
-      "bc2f07482a5f5e84623d1601836102fddcf51e48a62657c48409fee57daf8097",
+      "fbe4d645feb0d4232176a3352a2ac6bd145fc496af7ebc2b86cae793cb778b11",
       "koffi platform package picks its glibc or musl koffi.node; the glibc addon is listed, musl is pruned.",
     ),
   ],
@@ -160,9 +160,9 @@ export const BACKEND_GRAPH_LOADER_POLICY_DATA = {
     const npm = cpu === "aarch64" ? "arm64" : "x64";
     return [
       {
-        pkg: `@github/copilot-sdk-linux-${npm}`,
+        pkg: `@microsoft/copilot-sdk-linux-${npm}`,
         target,
-        path: `node_modules/@github/copilot-sdk-linux-${npm}/prebuilds/linux-${npm}/runtime.node`,
+        path: `node_modules/@microsoft/copilot-sdk-linux-${npm}/prebuilds/linux-${npm}/runtime.node`,
       },
       {
         pkg: `@koromix/koffi-linux-${npm}`,

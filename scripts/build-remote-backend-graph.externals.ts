@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { copyFile, lstat, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, copyFile, lstat, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, posix } from "node:path";
 import type { BackendGraphTarget } from "./build-remote-backend-graph.policy.ts";
 
@@ -171,11 +171,14 @@ export function prunePlan(target: BackendGraphTarget) {
       "@earendil-works/pi-tui/native/win32",
       `@earendil-works/pi-tui/native/linux/prebuilds/linux-${other}`,
       `@koromix/koffi-linux-${arch}/musl_${arch}`,
-      `@github/copilot-sdk-linux-${arch}/ripgrep/bin/linux-${other}`,
-      `@github/copilot-sdk-linux-${arch}/tgrep/bin/linux-${other}`,
+      `@microsoft/copilot-sdk-linux-${arch}/ripgrep/bin/linux-${other}`,
+      `@microsoft/copilot-sdk-linux-${arch}/tgrep/bin/linux-${other}`,
     ],
     fileSuffixes: [".map", ".d.ts", ".d.mts", ".d.cts"],
-    keepFilesUnder: ["@earendil-works/pi-coding-agent/", `@github/copilot-sdk-linux-${arch}/`],
+    keepFilesUnder: ["@earendil-works/pi-coding-agent/", `@microsoft/copilot-sdk-linux-${arch}/`],
+    // SDK v2 no longer marks its runtime executable before spawning it (v1 did), and the server
+    // spawns it directly, so the staged copy must keep its exec bit whatever the tarball says.
+    executables: [`@microsoft/copilot-sdk-linux-${arch}/prebuilds/linux-${arch}/copilot-runtime`],
   };
 }
 
@@ -204,5 +207,11 @@ export async function pruneGraphExternals(nodeModules: string, target: BackendGr
     }
   }
   await visit("");
+  for (const executable of plan.executables) {
+    const path = join(nodeModules, executable);
+    if (!(await lstat(path).catch(() => undefined))?.isFile())
+      throw new Error(`Graph externals lack the executable ${executable}.`);
+    await chmod(path, 0o755);
+  }
   return removed;
 }

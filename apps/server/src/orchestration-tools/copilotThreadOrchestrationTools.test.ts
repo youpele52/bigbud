@@ -1,4 +1,4 @@
-import type { ToolInvocation } from "@github/copilot-sdk";
+import type { ToolInvocation } from "@microsoft/copilot-sdk";
 import { describe, expect, it, vi } from "vitest";
 
 import { createCopilotThreadOrchestrationTools } from "./copilotThreadOrchestrationTools.ts";

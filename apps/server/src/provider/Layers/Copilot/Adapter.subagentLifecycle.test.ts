@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { EventId, ThreadId, TurnId } from "@bigbud/contracts";
-import type { CopilotClient, SessionEvent } from "@github/copilot-sdk";
+import type { CopilotClient, SessionEvent } from "@microsoft/copilot-sdk";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 

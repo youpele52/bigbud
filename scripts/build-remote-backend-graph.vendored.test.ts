@@ -123,14 +123,14 @@ it("checked_in_vendored_licenses_verify", async () => {
     "@opencode/client@2.6.6",
     "@xterm/headless@6.1.0-beta.304",
     "@xterm/addon-serialize@0.15.0-beta.301",
-    "@github/copilot-sdk@1.0.28",
-    "@github/copilot-sdk-linux-arm64@1.0.28",
-    "@github/copilot-sdk-linux-x64@1.0.28",
+    "@microsoft/copilot-sdk@2.0.16",
+    "@microsoft/copilot-sdk-linux-arm64@2.0.16",
+    "@microsoft/copilot-sdk-linux-x64@2.0.16",
     ...["agent-core", "ai", "codemode", "coding-agent", "mcp", "schema", "telemetry", "tui"].map(
       (name) => `@earendil-works/pi-${name}@1.10.0`,
     ),
-    "@koromix/koffi-linux-arm64@3.2.1",
-    "@koromix/koffi-linux-x64@3.2.1",
+    "@koromix/koffi-linux-arm64@3.3.8",
+    "@koromix/koffi-linux-x64@3.3.8",
     "@aws-sdk/credential-provider-http@3.973.2",
     "@aws-sdk/credential-provider-login@3.973.2",
     "@aws-sdk/nested-clients@3.998.10",
@@ -140,8 +140,8 @@ it("checked_in_vendored_licenses_verify", async () => {
     expect(byKey.get(key)?.status, key).toBe("no-license-file-upstream");
   const cli = "b9680937e10425bf19862908856c16ed274e6b81a1368bd62be7a757eab21628";
   for (const key of [
-    "@github/copilot-sdk-linux-arm64@1.0.28",
-    "@github/copilot-sdk-linux-x64@1.0.28",
+    "@microsoft/copilot-sdk-linux-arm64@2.0.16",
+    "@microsoft/copilot-sdk-linux-x64@2.0.16",
   ]) {
     const pkg = byKey.get(key)!;
     if (pkg.status !== "vendored") throw new Error(key);

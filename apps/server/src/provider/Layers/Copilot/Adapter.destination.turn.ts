@@ -6,6 +6,9 @@ import { openPrivateCopilot } from "./Adapter.destination.sandbox.ts";
 import { copilotTurnFence } from "./Adapter.destination.fence.ts";
 import type { IsolatedCopilotRuntime } from "./Adapter.destination.ts";
 
+/** The loopback model endpoint's BYOK provider name; never a Copilot API model. */
+const PRIVATE_PROVIDER = "bigbud-private";
+
 interface TurnOptions {
   readonly threadId: ThreadId;
   readonly cwd: string;
@@ -62,19 +65,30 @@ export function privateCopilotTurn(options: TurnOptions) {
       );
       const session = await host.client.createSession({
         sessionId,
+        // The unqualified id resolves through defaultProvider, which requires CAPI models off.
         model: options.model,
-        provider: { type: "openai", baseUrl: options.runtime.endpoint, wireApi: "completions" },
+        inference: {
+          defaultProvider: PRIVATE_PROVIDER,
+          providers: [
+            {
+              name: PRIVATE_PROVIDER,
+              type: "openai",
+              baseUrl: options.runtime.endpoint,
+              wireApi: "completions",
+            },
+          ],
+          models: [{ id: options.model, provider: PRIVATE_PROVIDER }],
+        },
+        github: { capi: { enabled: false } },
         workingDirectory: host.state,
-        tools,
-        availableTools: tools.map((tool) => tool.name),
+        tools: { definitions: tools, availableTools: tools.map((tool) => tool.name) },
         enableConfigDiscovery: false,
-        enableFileHooks: false,
-        enableHostGitOperations: false,
-        enableSessionStore: false,
-        enableSkills: false,
-        enableOnDemandInstructionDiscovery: false,
-        infiniteSessions: { enabled: false },
-        onPermissionRequest: fence.permission,
+        hooks: { enableRepositoryHooks: false },
+        git: { enableHostGitOperations: false },
+        state: { enableCrossSessionStore: false, infiniteSessions: { enabled: false } },
+        skills: { enabled: false },
+        instructions: { onDemandDiscovery: false },
+        permissions: { onRequest: fence.permission },
       });
       if (terminal || !options.current() || session.sessionId !== sessionId)
         throw new Error("Unexpected private session.");

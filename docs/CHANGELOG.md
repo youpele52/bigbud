@@ -32,6 +32,11 @@ New possibilities. Fewer rough edges. See what each bigbud release brings to you
 - **Clear help when a Copilot version doesn't fit:** If your Copilot is too new or too old for this version of bigbud, bigbud tells you how to fix it, instead of failing your message.
 - **A heads-up before updating Copilot:** When Settings → Maintenance offers a Copilot update that may not work inside bigbud yet, it says so first. bigbud's own Copilot isn't affected.
 
+### Copilot, Updated
+
+- **Works with the latest GitHub Copilot:** bigbud now uses the newest version of Copilot, so you get its latest improvements. If you downloaded Copilot in bigbud before, open Settings → Providers → GitHub Copilot and choose **Update** once. Your sign-in and chat history stay.
+- **Stopping a Copilot reply no longer leaves the chat stuck:** If Copilot can't stop a reply, bigbud closes that Copilot session so you can keep chatting.
+
 ## v0.4.3 (9 December, 2026)
 
 ### Switch Chats Between Worktrees

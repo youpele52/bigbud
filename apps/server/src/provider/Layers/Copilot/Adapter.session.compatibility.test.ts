@@ -22,7 +22,7 @@ const MISMATCH = "SDK protocol version mismatch: SDK supports versions 3-3, but 
 const control = vi.hoisted(() => ({ root: "", starts: 0 }));
 // Only the SDK client is faked; the real leased client wrapper classifies its start.
 vi.mock("./copilotSdk.lazy.ts", async () => {
-  const sdk = await import("@github/copilot-sdk");
+  const sdk = await import("@microsoft/copilot-sdk");
   const fake = {
     ...sdk,
     CopilotClient: class {

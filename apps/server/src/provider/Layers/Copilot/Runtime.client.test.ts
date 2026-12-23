@@ -14,7 +14,7 @@ const control = vi.hoisted(() => ({
   starts: 0,
 }));
 vi.mock("./copilotSdk.lazy.ts", async () => {
-  const sdk = await import("@github/copilot-sdk");
+  const sdk = await import("@microsoft/copilot-sdk");
   const fake = {
     ...sdk,
     CopilotClient: class {
@@ -25,7 +25,7 @@ vi.mock("./copilotSdk.lazy.ts", async () => {
         control.starts++;
         if (control.startError) throw control.startError;
       }
-      // Mirrors SDK 1.0.28 client.js: createSession/resumeSession auto-start via `this.start()`.
+      // Mirrors SDK 2.0.16 client.js: createSession/resumeSession auto-start via `this.start()`.
       async createSession() {
         await this.start();
         return {};

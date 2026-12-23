@@ -126,7 +126,7 @@ export const PROVIDER_SUBAGENT_CAPABILITIES: {
       "endedAt",
     ],
     evidence:
-      "@github/copilot-sdk 1.0.7 session-events: subagent.started/completed/failed (agentName, model, totalTokens, totalToolCalls, durationMs, error) and agentId-tagged tool.execution_start/complete.",
+      "@microsoft/copilot-sdk 2.0.16 session-events: subagent.started/completed/failed (agentName, model, totalTokens, totalToolCalls, durationMs, error) and agentId-tagged tool.execution_start/complete.",
     tests: ["provider/Layers/Copilot/Adapter.mapEvent.subagents.test.ts"],
   },
   cursor: {

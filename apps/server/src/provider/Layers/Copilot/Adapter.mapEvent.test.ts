@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { EventId, ThreadId, TurnId } from "@bigbud/contracts";
 import { describe, expect, it, vi } from "vitest";
-import type { SessionEvent } from "@github/copilot-sdk";
+import type { SessionEvent } from "@microsoft/copilot-sdk";
 
 import { BIGBUD_PLAN_TRACKING_TOOL_NAME } from "../../../orchestration-tools/threadPlanTrackingTool.shared.ts";
 import { mapEvent, type MapEventDeps } from "./Adapter.mapEvent.ts";

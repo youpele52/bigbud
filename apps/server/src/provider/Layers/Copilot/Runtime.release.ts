@@ -1,47 +1,50 @@
-/** Official npm metadata captured 2026-11-02; SDK 1.0.28 declares CLI 1.0.105. */
-export const COPILOT_RUNTIME_VERSION = "1.0.105";
-export const COPILOT_RUNTIME_SDK_VERSION = "1.0.28";
+/**
+ * Official npm metadata captured 2026-12-23: `@microsoft/copilot-sdk` 2.0.16 (latest stable,
+ * published 2026-12-18) declares `copilotCliVersion` 1.0.129, which reports SDK protocol 4.
+ */
+export const COPILOT_RUNTIME_VERSION = "1.0.129";
+export const COPILOT_RUNTIME_SDK_VERSION = "2.0.16";
 
 const RELEASES = {
   "darwin-arm64": [
-    "cB4CplzVs+k5dlK3/ukr8M5yNI2i8O+lpA8dpMrh4znxW2lknOS+5ZfA++b9jOSz0PmRvK47Ruvq/FrjP33bNw==",
-    181877378,
-    120320932,
+    "fH9f3y6NFDHJboy/Gy0BmlrV19vC2Aq83HwHBmDhbHUDKgZURWu2NBu4t7SXpJgYyX/TJK/2swJOo3MdmN8SSg==",
+    235562152,
+    173759084,
   ],
   "darwin-x64": [
-    "DkqgEvvQxoYbvS55xciNGGo6V18K8gltcqXespReXRa4eBxSYeBeDPO3d0GM1GhBIrjpxHmXtTulCP5YQOItaw==",
-    190324998,
-    126913270,
+    "ieynTbG/QJMnXveWCVRpsRS92NY9sJVqZrju4wZnMQUEzPF9wO0wtC3KoGJeACkpwVeYBpH+NCGLCOsgWJ4ecQ==",
+    246083260,
+    182284795,
   ],
   "linux-arm64": [
-    "L7/4Sq1ibeUdD8aE++cubBjr2oWfAFGe0yKjuY5oe0HDZw8QHYAPrZhB2p79Nkg2lIB88REncsf+qWuVVDVPjA==",
-    194648761,
-    131398559,
+    "5kkwnnEWwznzaC6Bc/75+a9K6KQXs2bPmi30ga4cdiyp9AAinluh3ewnQLq7Qs65U1MC8Ro8HQE56+LwDMvmZA==",
+    247181209,
+    183971318,
   ],
   "linux-x64": [
-    "3trlyisQQAnlNy3CvYVRDVWC/WK+0CfDId7dDwNbxTFJ9IgM3aoCPyg+QbGPBUeuYNs4sjgtTqFn5l5yfyHVDg==",
-    198515437,
-    130166621,
+    "1LcDFLzfkcIRhGK4nyaPLaASjb28THwld+Q1ZLLihVL1ok1AjRk0y7BRzvVvaefQnd1nDTAybAuq/6/XGqw8Rw==",
+    258302325,
+    190067851,
   ],
   "linuxmusl-arm64": [
-    "p4iMcOLQ/sp0eOwR56/BByuCkfnQUjywAcrMLrOVLDFYjQdxKBfZGP5wGDPqp3J0XF5Gy+rj6VSzQfz7x6B4lQ==",
-    189482156,
-    122004723,
+    "vel6nJV5p3XKul9jBo5okxfaemoa5iG2QqSUQk/dYuWVw34XRzqEJV02Fl/h91y5i/eYyv0gKaUfDeP4GdAvlw==",
+    245548108,
+    177914016,
   ],
   "linuxmusl-x64": [
-    "Ie875DDpje0rwtKgT7k0AMlSuetsGO6hZ3Ry/JoyGYJyZx5ZL5QzTOmngDxato8MchcwcBJf38jk1undPEwe0w==",
-    197344976,
-    125523042,
+    "8p6qwz9FfeVztZw4+8CBdL/VdgIkFFJzBktmWuZUdMq7mYlT7dUxhu7vY1OHfCl5L53Ecn3y8K1LpAS8HI3BcQ==",
+    264561264,
+    192930704,
   ],
   "win32-arm64": [
-    "lfpsYgZLBSqNXnDemKv4g0ofjWBvIlQIJVZjJXEYmLXbP+zZAKJ7L+ebqQlvs/elnxv0naY7a7+gQJ1lMBXNIg==",
-    164790472,
-    113575126,
+    "WbrTj0/RDx7Ii7RXS/qMQI50Huqg0sYGAtaCsAUnMks3sF5EByHcfoE66nUHnCaTGWRmIXov5vb6ubI804aLcQ==",
+    213843118,
+    164491156,
   ],
   "win32-x64": [
-    "Yiy3loRnNICCzmyTQLMs5KnVg1sQUTDkP5JBHu+YrFvzyWVtHIr4nfuLScx5e34qtxcuq/YOHHf0gk4fnxlHcg==",
-    172641980,
-    113558624,
+    "j+84j4psMS030DJeciojt59YB3XfERP17F9yfBHocqYgEZoamKf8acMeLFVUe3+G3Dzixd+YJ7iFpS+LzcL96w==",
+    217453730,
+    161321978,
   ],
 } as const;
 

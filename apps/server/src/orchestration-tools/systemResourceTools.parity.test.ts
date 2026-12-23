@@ -2,7 +2,7 @@ import { runInNewContext } from "node:vm";
 import { afterEach, expect, it, vi } from "vitest";
 import { Effect } from "effect";
 import { ThreadId } from "@bigbud/contracts";
-import type { ToolInvocation } from "@github/copilot-sdk";
+import type { ToolInvocation } from "@microsoft/copilot-sdk";
 import {
   SYSTEM_RESOURCE_READ_PARAMETERS,
   SYSTEM_RESOURCE_RULE_PARAMETERS,

@@ -3,13 +3,13 @@ import { lstat, readdir, stat } from "node:fs/promises";
 import Path from "node:path";
 import { promisify } from "node:util";
 import type { CopilotRuntimeInstallation } from "@bigbud/contracts/server/copilotRuntime";
-import { resolveCopilotRuntimeInvocation } from "./Adapter.types.cli.ts";
+import { resolveCopilotRuntimeInvocation, sdkRuntimeInvocation } from "./Adapter.types.cli.ts";
 import {
   readManagedCopilotVersion,
   readManagedCopilotRuntime,
 } from "@bigbud/shared/copilotRuntime.paths";
 import { COPILOT_RUNTIME_VERSION, resolveCopilotRuntimeRelease } from "./Runtime.release.ts";
-import { packagedCopilotVersion, sdkCopilotExecutable } from "./Runtime.executable.ts";
+import { packagedCopilotVersion } from "./Runtime.executable.ts";
 import { resolveNodeExecutable } from "../../../utils/nodeExecutable.ts";
 
 const probes = new Map<string, { stamp: string; until: number; value: Promise<string | null> }>();
@@ -103,10 +103,8 @@ export async function discoverCopilotRuntime(
 ) {
   let invocation: ReturnType<typeof resolveCopilotRuntimeInvocation>;
   try {
-    invocation = resolveCopilotRuntimeInvocation(binaryPath, {
-      managedRoot: root,
-      isElectron: true,
-    });
+    // Resolve exactly as clients do, so the compatibility cache keys the path that is spawned.
+    invocation = resolveCopilotRuntimeInvocation(binaryPath, { managedRoot: root });
   } catch {
     /* The SDK-native package is a usable legacy source even without the standalone CLI. */
   }
@@ -115,8 +113,9 @@ export async function discoverCopilotRuntime(
     invocation?.source ?? "missing";
   if (!path && binaryPath === "copilot") {
     try {
-      path = sdkCopilotExecutable(localCopilotRelease().target);
-      if (path) source = "sdk";
+      const sdk = sdkRuntimeInvocation(localCopilotRelease().packageName);
+      path = sdk?.path;
+      if (sdk) source = sdk.source;
     } catch {
       /* Unsupported platform. */
     }

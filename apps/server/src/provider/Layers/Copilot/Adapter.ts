@@ -10,7 +10,7 @@
  * @module CopilotAdapter
  */
 import { EventId, ThreadId, TurnId, type ProviderRuntimeEvent } from "@bigbud/contracts";
-import { type SessionEvent } from "@github/copilot-sdk";
+import { type SessionEvent } from "@microsoft/copilot-sdk";
 import { Effect, Layer, Queue, Stream } from "effect";
 
 import { ServerConfig } from "../../../startup/config.ts";

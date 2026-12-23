@@ -5,7 +5,7 @@ import {
   SET_ELEVATOR_SUMMARY_TOOL_DESCRIPTION,
   SET_ELEVATOR_SUMMARY_TOOL_PARAMETERS,
 } from "./threadSummaryTool.shared.ts";
-import type { Tool } from "@github/copilot-sdk";
+import type { Tool } from "@microsoft/copilot-sdk";
 import {
   HTML_RENDER_TOOL_DESCRIPTION,
   HTML_RENDER_TOOL_PARAMETERS,

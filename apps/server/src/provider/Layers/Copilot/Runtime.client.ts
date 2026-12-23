@@ -1,4 +1,4 @@
-import type { CopilotClient } from "@github/copilot-sdk";
+import type { CopilotClient } from "@microsoft/copilot-sdk";
 import { copilotSdk, loadCopilotSdk } from "./copilotSdk.lazy.ts";
 import { makeCopilotClientOptions, makeCopilotClientSetup } from "./Adapter.types.cli.ts";
 import { copilotRuntimeRoot } from "@bigbud/shared/copilotRuntime.paths";
@@ -23,7 +23,7 @@ export async function createLeasedCopilotClient(
     const client = new (copilotSdk().CopilotClient)(options);
     // The SDK's implicit start from createSession/resumeSession also calls `this.start()`.
     const start = client.start.bind(client);
-    client.start = () => startCopilotRuntimeChecked(start, invocation?.path);
+    client.start = () => startCopilotRuntimeChecked(start, invocation.path);
     const stop = client.stop.bind(client);
     const forceStop = client.forceStop.bind(client);
     client.stop = async () => {

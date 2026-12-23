@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import type { PermissionHandler, SessionEvent, ToolInvocation } from "@github/copilot-sdk";
+import type { PermissionHandler, SessionEvent, ToolInvocation } from "@microsoft/copilot-sdk";
 import type { ThreadId } from "@bigbud/contracts/core/baseSchemas.ts";
 import {
   dispatchCodexDestination,
@@ -17,9 +17,13 @@ interface Call {
 const uuid = (id: unknown): id is string =>
   typeof id === "string" && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/iu.test(id);
 const denied = { resultType: "denied", textResultForLlm: "Destination operation denied." } as const;
+/** SDK v2 typings dropped the per-event `parentToolCallId`; a runtime that still sends it marks a
+ * nested (sub-agent) event, which the fence refuses alongside the envelope `agentId` check. */
+const nested = (data: object) =>
+  (data as { parentToolCallId?: unknown }).parentToolCallId !== undefined;
 
-/** A single SDK session carries exactly one send. Protocol 3 on 1.0.69
- * omits user.message.messageId, so require a successful send ACK, exact prompt,
+/** A single SDK session carries exactly one send. user.message.messageId is optional
+ * (protocol 3 on 1.0.69 omitted it), so require a successful send ACK, exact prompt,
  * and matching root interaction across the user event and every assistant step.
  * Do not substitute event.id or step-local turnId for the root interaction ID. */
 export function copilotTurnFence(input: {
@@ -69,6 +73,8 @@ export function copilotTurnFence(input: {
     ack = id;
   }
   function observe(event: SessionEvent) {
+    // SDK v2 attributes sub-agent events through the envelope's agentId; `nested` still refuses
+    // an untyped parentToolCallId on assistant.message and tool.execution_start.
     if (!active() || event.agentId !== undefined || event.type.startsWith("subagent.")) reject();
     switch (event.type) {
       case "user.message": {
@@ -122,7 +128,7 @@ export function copilotTurnFence(input: {
           !step ||
           data.turnId !== step ||
           data.interactionId !== interaction ||
-          data.parentToolCallId !== undefined ||
+          nested(data) ||
           (data.originatingMessageId !== undefined && data.originatingMessageId !== ack)
         )
           reject();
@@ -153,7 +159,7 @@ export function copilotTurnFence(input: {
         if (
           !step ||
           data.turnId !== step ||
-          data.parentToolCallId !== undefined ||
+          nested(data) ||
           data.mcpServerName ||
           data.mcpToolName ||
           data.shellToolInfo ||

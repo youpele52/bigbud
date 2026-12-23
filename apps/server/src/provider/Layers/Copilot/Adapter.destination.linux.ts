@@ -4,8 +4,24 @@ import { join } from "node:path";
 import { readElf } from "../../../workspace-access/WorkspaceNativeSandbox.linux.elf.ts";
 import type { LinuxPrepareContext } from "../../../workspace-access/WorkspaceNativeSandbox.launch.ts";
 
-/** The only Copilot CLI version qualified for private use (checked again over its protocol). */
-export const isolatedCopilotVersion = "1.0.69";
+/**
+ * The only Copilot CLI version allowed for private use (the SDK 2.0.16 pairing), checked again
+ * over its protocol. Both checks are exact, so any other version or protocol fails closed. The
+ * cross-workspace qualification must be rerun for this version on every platform it covers.
+ */
+export const isolatedCopilotVersion = "1.0.129";
+export const isolatedCopilotProtocolVersion = 4;
+
+/**
+ * The last CLI version that passed the cross-workspace qualification. The private route stays
+ * closed until it equals `isolatedCopilotVersion`. After step 12 of
+ * docs/plans/2026-12-23-copilot-download-only-sdk-v2-plan.md passes on every covered platform,
+ * set it to `isolatedCopilotVersion` and record the evidence in that plan.
+ */
+export const isolatedCopilotQualifiedVersion: string = "1.0.69";
+
+export const isolatedCopilotQualified = () =>
+  isolatedCopilotQualifiedVersion === isolatedCopilotVersion;
 
 /**
  * The native Linux Copilot CLI unpacks its bundled package (JavaScript and native

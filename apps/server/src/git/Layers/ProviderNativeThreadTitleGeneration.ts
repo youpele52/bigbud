@@ -1,4 +1,4 @@
-import type { PermissionRequestResult } from "@github/copilot-sdk";
+import type { PermissionRequestResult } from "@microsoft/copilot-sdk";
 import { TextGenerationError } from "@bigbud/contracts/workspace/git.errors.ts";
 import { INCOMPATIBLE_COPILOT_MESSAGE } from "@bigbud/contracts/server/copilotRuntime";
 import type { CopilotModelSelection } from "@bigbud/contracts/orchestration/orchestration.provider";
@@ -68,11 +68,12 @@ const generateCopilotMetadata = Effect.fn("generateCopilotMetadata")(function* (
               workingDirectory: input.cwd,
               model: input.modelSelection.model,
               ...(input.modelSelection.options?.reasoningEffort
-                ? { reasoningEffort: input.modelSelection.options.reasoningEffort }
+                ? { inference: { reasoningEffort: input.modelSelection.options.reasoningEffort } }
                 : {}),
-              availableTools: [],
-              onPermissionRequest: denyAllPermissions,
-              streaming: false,
+              tools: { availableTools: [] },
+              // SDK v2 leaves requests pending without a handler; deny them explicitly.
+              permissions: { onRequest: denyAllPermissions },
+              events: { streaming: false },
               systemMessage: {
                 mode: "replace",
                 content:

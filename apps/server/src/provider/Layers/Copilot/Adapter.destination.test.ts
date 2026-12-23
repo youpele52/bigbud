@@ -20,6 +20,17 @@ import { openPrivateCopilot, resolveIsolatedCopilot } from "./Adapter.destinatio
 import { completionsFixture } from "./Adapter.destination.fixture.ts";
 import { darwinPinnedArch } from "../../../workspace-access/WorkspaceNativeSandbox.darwin.ts";
 
+// The live test below is the step 12 requalification run, so it opens the gate that keeps the
+// product route closed (see Adapter.destination.qualification.test.ts).
+vi.mock(import("./Adapter.destination.linux.ts"), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    isolatedCopilotQualifiedVersion: original.isolatedCopilotVersion,
+    isolatedCopilotQualified: () => true,
+  };
+});
+
 const binary = process.env.BIGBUD_TEST_ISOLATED_COPILOT_BINARY;
 const supported = process.platform === "darwin" && darwinPinnedArch(process.arch);
 const threadId = ThreadId.make("private-copilot");

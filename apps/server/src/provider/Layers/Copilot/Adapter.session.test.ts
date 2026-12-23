@@ -7,10 +7,10 @@ import { ThreadId } from "@bigbud/contracts";
 import type {
   CopilotClientOptions,
   CopilotSession,
-  ResumeSessionConfig,
-  SessionConfig,
+  CreateSessionOptions,
+  ResumeSessionOptions,
   SessionEvent,
-} from "@github/copilot-sdk";
+} from "@microsoft/copilot-sdk";
 import { assert, describe, it } from "@effect/vitest";
 import { Effect, Layer } from "effect";
 import { vi } from "vitest";
@@ -25,7 +25,7 @@ class FakeCopilotSession {
   private readonly handlers = new Set<(event: SessionEvent) => void>();
   constructor(
     public readonly sessionId: string,
-    readonly config: SessionConfig | ResumeSessionConfig,
+    readonly config: CreateSessionOptions | ResumeSessionOptions,
   ) {}
 
   on(handler: (event: SessionEvent) => void): () => void {
@@ -45,29 +45,34 @@ class FakeCopilotSession {
 
 class FakeCopilotClient {
   public latestSession: FakeCopilotSession | undefined;
-  public readonly createSessionCalls: SessionConfig[] = [];
+  public readonly createSessionCalls: CreateSessionOptions[] = [];
   public readonly resumeSessionCalls: Array<{
     readonly sessionId: string;
-    readonly config?: ResumeSessionConfig;
+    readonly config?: ResumeSessionOptions;
   }> = [];
   public stopped = false;
 
-  async createSession(config: SessionConfig): Promise<CopilotSession> {
+  async createSession(config: CreateSessionOptions): Promise<CopilotSession> {
     this.createSessionCalls.push(config);
     this.latestSession = new FakeCopilotSession("copilot-session-1", config);
     return this.latestSession as unknown as CopilotSession;
   }
 
-  async resumeSession(sessionId: string, config?: ResumeSessionConfig): Promise<CopilotSession> {
+  async resumeSession(sessionId: string, config?: ResumeSessionOptions): Promise<CopilotSession> {
     this.resumeSessionCalls.push(config ? { sessionId, config } : { sessionId });
     this.latestSession = new FakeCopilotSession(
       sessionId,
-      config ?? ({ onPermissionRequest: async () => ({ kind: "reject" }) } satisfies SessionConfig),
+      config ?? { permissions: { onRequest: async () => ({ kind: "reject" }) } },
     );
     return this.latestSession as unknown as CopilotSession;
   }
 
-  async stop(): Promise<void> {
+  async stop(): Promise<Error[]> {
+    this.stopped = true;
+    return [];
+  }
+
+  async forceStop(): Promise<void> {
     this.stopped = true;
   }
 }
@@ -117,7 +122,7 @@ describe("CopilotAdapter remote workspace sessions", () => {
       remoteWorkspaceReadinessProbe: async () => ({ os: "linux", architecture: "x86_64" }),
       clientFactory: (options: CopilotClientOptions) => {
         createdClientOptions = options;
-        return client as unknown as import("@github/copilot-sdk").CopilotClient;
+        return client as unknown as import("@microsoft/copilot-sdk").CopilotClient;
       },
     }).pipe(
       Layer.provideMerge(ServerConfig.layerTest("/tmp/copilot-adapter-test", "/tmp")),
@@ -205,12 +210,18 @@ describe("CopilotAdapter remote workspace sessions", () => {
         return;
       }
 
-      assert.equal(createdConfig.reasoningEffort, "high");
-      assert.equal(createdConfig.workingDirectory, createdClientOptions?.workingDirectory);
+      const runtime = createdClientOptions?.runtime;
+      assert.equal(runtime?.kind, "spawned-stdio");
+      if (runtime?.kind !== "spawned-stdio") {
+        return;
+      }
+      assert.equal(createdClientOptions?.mode, "coding-agent");
+      assert.equal(createdConfig.inference?.reasoningEffort, "high");
+      assert.equal(createdConfig.workingDirectory, runtime.workingDirectory);
       assert.notEqual(createdConfig.workingDirectory, "/srv/project");
       assert.equal(
-        Array.isArray(createdConfig.excludedTools) &&
-          createdConfig.excludedTools.includes("read_bash"),
+        Array.isArray(createdConfig.tools?.excludedTools) &&
+          createdConfig.tools.excludedTools.includes("read_bash"),
         true,
       );
       assert.equal(createdConfig.systemMessage?.content?.includes("remote workspace mode"), true);
@@ -221,26 +232,21 @@ describe("CopilotAdapter remote workspace sessions", () => {
         true,
       );
       assert.equal(
-        createdConfig.tools?.some((tool) => tool.name === "bash"),
+        createdConfig.tools?.definitions?.some((tool) => tool.name === "bash"),
         true,
       );
       assert.equal(
-        createdConfig.tools?.some((tool) => tool.name === "computer_use"),
+        createdConfig.tools?.definitions?.some((tool) => tool.name === "computer_use"),
         true,
       );
-      assert.equal(!!createdConfig.createSessionFsProvider, true);
+      assert.equal(!!createdConfig.state?.createSessionFsProvider, true);
 
       assert.equal(!!createdClientOptions?.sessionFs, true);
       assert.equal(createdClientOptions?.sessionFs?.initialCwd, "/srv/project");
       assert.equal(createdClientOptions?.sessionFs?.conventions, "posix");
-      const connection = createdClientOptions?.connection;
-      assert.equal(connection?.kind, "stdio");
-      if (connection?.kind !== "stdio") {
-        return;
-      }
-      assert.equal(connection.path, customBinaryPath);
+      assert.equal(runtime.path, customBinaryPath);
 
-      const syntheticCwd = createdClientOptions?.workingDirectory;
+      const syntheticCwd = runtime.workingDirectory;
       assert.equal(typeof syntheticCwd, "string");
       if (!syntheticCwd) {
         return;
@@ -265,7 +271,7 @@ describe("CopilotAdapter remote workspace sessions", () => {
       const renameCalls: string[] = [];
       const pinnedCalls: string[] = [];
       const layer = makeCopilotAdapterLive({
-        clientFactory: () => client as unknown as import("@github/copilot-sdk").CopilotClient,
+        clientFactory: () => client as unknown as import("@microsoft/copilot-sdk").CopilotClient,
       }).pipe(
         Layer.provideMerge(ServerConfig.layerTest("/tmp/copilot-adapter-test", "/tmp")),
         Layer.provideMerge(ServerSettingsService.layerTest()),
@@ -339,10 +345,16 @@ describe("CopilotAdapter remote workspace sessions", () => {
         const configA = client.createSessionCalls[0];
         const configB = client.createSessionCalls[1];
         assert.equal(!!configA && !!configB, true);
-        const renameToolA = configA?.tools?.find((tool) => tool.name === "rename_thread");
-        const renameToolB = configB?.tools?.find((tool) => tool.name === "rename_thread");
-        const listPinnedToolA = configA?.tools?.find((tool) => tool.name === "list_pinned_threads");
-        const pinToolA = configA?.tools?.find((tool) => tool.name === "pin_thread");
+        const renameToolA = configA?.tools?.definitions?.find(
+          (tool) => tool.name === "rename_thread",
+        );
+        const renameToolB = configB?.tools?.definitions?.find(
+          (tool) => tool.name === "rename_thread",
+        );
+        const listPinnedToolA = configA?.tools?.definitions?.find(
+          (tool) => tool.name === "list_pinned_threads",
+        );
+        const pinToolA = configA?.tools?.definitions?.find((tool) => tool.name === "pin_thread");
         assert.equal(!!renameToolA && !!renameToolB, true);
         assert.equal(!!listPinnedToolA && !!pinToolA, true);
         assert.equal(typeof renameToolA?.handler, "function");

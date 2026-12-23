@@ -1,7 +1,8 @@
 /**
  * GitHub Copilot's native session modes (`session.rpc.mode.get/set`).
  *
- * Verified in Phase 0 against Copilot CLI 1.0.69 / SDK 1.0.28: exactly `interactive`,
+ * Verified in Phase 0 against Copilot CLI 1.0.69 / SDK 1.0.28, and re-checked against the SDK 2.0.16
+ * generated `rpc.d.ts` and `session-events.d.ts` (`SessionMode`, `ModeSetResult`): exactly `interactive`,
  * `plan` and `autopilot`; `mode.set` reports `modeApplied: true` and emits
  * `session.mode_changed`. Access stays bigbud's own list because Copilot permission
  * prompts are answered by bigbud.

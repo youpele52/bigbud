@@ -1,4 +1,4 @@
-import type { ToolResultObject } from "@github/copilot-sdk";
+import type { ToolResultObject } from "@microsoft/copilot-sdk";
 
 export function successResult(message: string): ToolResultObject {
   return {

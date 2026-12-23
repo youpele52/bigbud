@@ -212,227 +212,227 @@
       ]
     },
     {
-      "name": "@github/copilot-sdk",
-      "version": "1.0.28",
-      "declaredRepository": "git+https://github.com/github/copilot-agent-runtime.git (directory src/sdk/nodejs)",
-      "status": "vendored",
-      "files": [
-        {
-          "file": "LICENSE",
-          "sourceUrl": "https://raw.githubusercontent.com/github/copilot-sdk/fa108e71ee3025663e0dac20f2a071055d3a6b14/LICENSE",
-          "repository": "https://github.com/github/copilot-sdk",
-          "ref": "v1.0.28",
-          "commit": "fa108e71ee3025663e0dac20f2a071055d3a6b14",
-          "path": "LICENSE",
-          "retrieved": "2026-11-18",
-          "note": "The declared repository github/copilot-agent-runtime is not publicly accessible. This file is the root licence of the public github/copilot-sdk repository at tag v1.0.28, whose nodejs/package.json is @github/copilot-sdk (copilotCliVersion 1.0.105).",
-          "sha256": "2510b446bc1f0cf9702453075d20cd88631e20e5642658edb7325d9c1eb534f7"
-        },
-        {
-          "file": "GitHub-Copilot-CLI-LICENSE.md",
-          "sourceUrl": "https://registry.npmjs.org/@github/copilot/-/copilot-1.0.105.tgz",
-          "repository": null,
-          "ref": "@github/copilot@1.0.105",
-          "commit": null,
-          "path": "package/LICENSE.md",
-          "retrieved": "2026-11-18",
-          "covers": "the @github/copilot-sdk package",
-          "note": "Included by user decision (handoff decision 1, option a): the GitHub Copilot CLI licence, shipped for the Copilot SDK and runtime packages. The package itself declares MIT and ships no licence file.",
-          "sha256": "b9680937e10425bf19862908856c16ed274e6b81a1368bd62be7a757eab21628"
-        }
-      ]
-    },
-    {
-      "name": "@github/copilot-sdk-linux-arm64",
-      "version": "1.0.28",
-      "declaredRepository": "git+https://github.com/github/copilot-agent-runtime.git (directory src/sdk/nodejs)",
-      "status": "vendored",
-      "files": [
-        {
-          "file": "GitHub-Copilot-CLI-LICENSE.md",
-          "sourceUrl": "https://registry.npmjs.org/@github/copilot/-/copilot-1.0.105.tgz",
-          "repository": null,
-          "ref": "@github/copilot@1.0.105",
-          "commit": null,
-          "path": "package/LICENSE.md",
-          "retrieved": "2026-11-18",
-          "covers": "the package, including prebuilds/linux-*/runtime.node and copilot-runtime",
-          "note": "Included by user decision (handoff decision 1, option a): the GitHub Copilot CLI licence, shipped for the Copilot SDK and runtime packages. The package itself declares MIT and ships no licence file.",
-          "sha256": "b9680937e10425bf19862908856c16ed274e6b81a1368bd62be7a757eab21628"
-        },
-        {
-          "file": "ripgrep-COPYING",
-          "sourceUrl": "https://raw.githubusercontent.com/BurntSushi/ripgrep/3a612f88b805e14aef45bfa43e25a54abc6297fc/COPYING",
-          "repository": "https://github.com/BurntSushi/ripgrep",
-          "ref": "15.0.0",
-          "commit": "3a612f88b805e14aef45bfa43e25a54abc6297fc",
-          "path": "COPYING",
-          "retrieved": "2026-11-18",
-          "covers": "ripgrep/bin/linux-*/rg (ripgrep 15.0.0: the x64 binary reports revision 3a612f88b8; both binaries' crate versions match the 15.0.0 Cargo.lock)",
-          "sha256": "01c266bced4a434da0051174d6bee16a4c82cf634e2679b6155d40d75012390f"
-        },
-        {
-          "file": "ripgrep-LICENSE-MIT",
-          "sourceUrl": "https://raw.githubusercontent.com/BurntSushi/ripgrep/3a612f88b805e14aef45bfa43e25a54abc6297fc/LICENSE-MIT",
-          "repository": "https://github.com/BurntSushi/ripgrep",
-          "ref": "15.0.0",
-          "commit": "3a612f88b805e14aef45bfa43e25a54abc6297fc",
-          "path": "LICENSE-MIT",
-          "retrieved": "2026-11-18",
-          "covers": "ripgrep/bin/linux-*/rg (ripgrep 15.0.0: the x64 binary reports revision 3a612f88b8; both binaries' crate versions match the 15.0.0 Cargo.lock)",
-          "sha256": "0f96a83840e146e43c0ec96a22ec1f392e0680e6c1226e6f3ba87e0740af850f"
-        },
-        {
-          "file": "ripgrep-UNLICENSE",
-          "sourceUrl": "https://raw.githubusercontent.com/BurntSushi/ripgrep/3a612f88b805e14aef45bfa43e25a54abc6297fc/UNLICENSE",
-          "repository": "https://github.com/BurntSushi/ripgrep",
-          "ref": "15.0.0",
-          "commit": "3a612f88b805e14aef45bfa43e25a54abc6297fc",
-          "path": "UNLICENSE",
-          "retrieved": "2026-11-18",
-          "covers": "ripgrep/bin/linux-*/rg (ripgrep 15.0.0: the x64 binary reports revision 3a612f88b8; both binaries' crate versions match the 15.0.0 Cargo.lock)",
-          "sha256": "7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c"
-        },
-        {
-          "file": "pcre2-LICENCE.md",
-          "sourceUrl": "https://raw.githubusercontent.com/PCRE2Project/pcre2/b2bd4254b379b9d7dc9a3dda060a7e27009ccdff/LICENCE.md",
-          "repository": "https://github.com/PCRE2Project/pcre2",
-          "ref": "pcre2-10.46",
-          "commit": "b2bd4254b379b9d7dc9a3dda060a7e27009ccdff",
-          "path": "LICENCE.md",
-          "retrieved": "2026-11-18",
-          "covers": "PCRE2 10.46, statically linked into rg (its --pcre2-version reports 10.46 2025-08-27)",
-          "sha256": "9cf7ac6976099a1d856826d3ef1b093bd6b84489dc6100628ac79e740cf9885a"
-        },
-        {
-          "file": "tgrep-LICENSE",
-          "sourceUrl": "https://raw.githubusercontent.com/microsoft/tgrep/0ef484c5b3bf9390520cfd3b97c8950a628f45f8/LICENSE",
-          "repository": "https://github.com/microsoft/tgrep",
-          "ref": "v1.2.5",
-          "commit": "0ef484c5b3bf9390520cfd3b97c8950a628f45f8",
-          "path": "LICENSE",
-          "retrieved": "2026-11-18",
-          "covers": "tgrep/bin/linux-*/tgrep",
-          "note": "The binary embeds no version string. It is identified as microsoft/tgrep by its crate names (tgrep-cli, tgrep-core) and strings ('Trigram-indexed grep', 'tgrep/content-id/v1'); v1.2.5 is the last tag before the runtime package was published. LICENSE has not changed since the repository's initial commit, so it is byte-identical at every tag.",
-          "sha256": "5baa259ffd1a975780869d7d2925212224c92206cefb96fb2bf0b146650e5029"
-        }
-      ],
-      "note": "The declared repository github/copilot-agent-runtime is not publicly accessible. Third-party Rust crates linked into rg and tgrep are not covered by these files."
-    },
-    {
-      "name": "@github/copilot-sdk-linux-x64",
-      "version": "1.0.28",
-      "declaredRepository": "git+https://github.com/github/copilot-agent-runtime.git (directory src/sdk/nodejs)",
-      "status": "vendored",
-      "files": [
-        {
-          "file": "GitHub-Copilot-CLI-LICENSE.md",
-          "sourceUrl": "https://registry.npmjs.org/@github/copilot/-/copilot-1.0.105.tgz",
-          "repository": null,
-          "ref": "@github/copilot@1.0.105",
-          "commit": null,
-          "path": "package/LICENSE.md",
-          "retrieved": "2026-11-18",
-          "covers": "the package, including prebuilds/linux-*/runtime.node and copilot-runtime",
-          "note": "Included by user decision (handoff decision 1, option a): the GitHub Copilot CLI licence, shipped for the Copilot SDK and runtime packages. The package itself declares MIT and ships no licence file.",
-          "sha256": "b9680937e10425bf19862908856c16ed274e6b81a1368bd62be7a757eab21628"
-        },
-        {
-          "file": "ripgrep-COPYING",
-          "sourceUrl": "https://raw.githubusercontent.com/BurntSushi/ripgrep/3a612f88b805e14aef45bfa43e25a54abc6297fc/COPYING",
-          "repository": "https://github.com/BurntSushi/ripgrep",
-          "ref": "15.0.0",
-          "commit": "3a612f88b805e14aef45bfa43e25a54abc6297fc",
-          "path": "COPYING",
-          "retrieved": "2026-11-18",
-          "covers": "ripgrep/bin/linux-*/rg (ripgrep 15.0.0: the x64 binary reports revision 3a612f88b8; both binaries' crate versions match the 15.0.0 Cargo.lock)",
-          "sha256": "01c266bced4a434da0051174d6bee16a4c82cf634e2679b6155d40d75012390f"
-        },
-        {
-          "file": "ripgrep-LICENSE-MIT",
-          "sourceUrl": "https://raw.githubusercontent.com/BurntSushi/ripgrep/3a612f88b805e14aef45bfa43e25a54abc6297fc/LICENSE-MIT",
-          "repository": "https://github.com/BurntSushi/ripgrep",
-          "ref": "15.0.0",
-          "commit": "3a612f88b805e14aef45bfa43e25a54abc6297fc",
-          "path": "LICENSE-MIT",
-          "retrieved": "2026-11-18",
-          "covers": "ripgrep/bin/linux-*/rg (ripgrep 15.0.0: the x64 binary reports revision 3a612f88b8; both binaries' crate versions match the 15.0.0 Cargo.lock)",
-          "sha256": "0f96a83840e146e43c0ec96a22ec1f392e0680e6c1226e6f3ba87e0740af850f"
-        },
-        {
-          "file": "ripgrep-UNLICENSE",
-          "sourceUrl": "https://raw.githubusercontent.com/BurntSushi/ripgrep/3a612f88b805e14aef45bfa43e25a54abc6297fc/UNLICENSE",
-          "repository": "https://github.com/BurntSushi/ripgrep",
-          "ref": "15.0.0",
-          "commit": "3a612f88b805e14aef45bfa43e25a54abc6297fc",
-          "path": "UNLICENSE",
-          "retrieved": "2026-11-18",
-          "covers": "ripgrep/bin/linux-*/rg (ripgrep 15.0.0: the x64 binary reports revision 3a612f88b8; both binaries' crate versions match the 15.0.0 Cargo.lock)",
-          "sha256": "7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c"
-        },
-        {
-          "file": "pcre2-LICENCE.md",
-          "sourceUrl": "https://raw.githubusercontent.com/PCRE2Project/pcre2/b2bd4254b379b9d7dc9a3dda060a7e27009ccdff/LICENCE.md",
-          "repository": "https://github.com/PCRE2Project/pcre2",
-          "ref": "pcre2-10.46",
-          "commit": "b2bd4254b379b9d7dc9a3dda060a7e27009ccdff",
-          "path": "LICENCE.md",
-          "retrieved": "2026-11-18",
-          "covers": "PCRE2 10.46, statically linked into rg (its --pcre2-version reports 10.46 2025-08-27)",
-          "sha256": "9cf7ac6976099a1d856826d3ef1b093bd6b84489dc6100628ac79e740cf9885a"
-        },
-        {
-          "file": "tgrep-LICENSE",
-          "sourceUrl": "https://raw.githubusercontent.com/microsoft/tgrep/0ef484c5b3bf9390520cfd3b97c8950a628f45f8/LICENSE",
-          "repository": "https://github.com/microsoft/tgrep",
-          "ref": "v1.2.5",
-          "commit": "0ef484c5b3bf9390520cfd3b97c8950a628f45f8",
-          "path": "LICENSE",
-          "retrieved": "2026-11-18",
-          "covers": "tgrep/bin/linux-*/tgrep",
-          "note": "The binary embeds no version string. It is identified as microsoft/tgrep by its crate names (tgrep-cli, tgrep-core) and strings ('Trigram-indexed grep', 'tgrep/content-id/v1'); v1.2.5 is the last tag before the runtime package was published. LICENSE has not changed since the repository's initial commit, so it is byte-identical at every tag.",
-          "sha256": "5baa259ffd1a975780869d7d2925212224c92206cefb96fb2bf0b146650e5029"
-        }
-      ],
-      "note": "The declared repository github/copilot-agent-runtime is not publicly accessible. Third-party Rust crates linked into rg and tgrep are not covered by these files."
-    },
-    {
       "name": "@koromix/koffi-linux-arm64",
-      "version": "3.2.1",
+      "version": "3.3.8",
       "declaredRepository": "git+https://github.com/Koromix/koffi.git",
       "status": "vendored",
       "files": [
         {
           "file": "LICENSE.txt",
-          "sourceUrl": "https://raw.githubusercontent.com/Koromix/koffi/59865a5afe1bed8e8c8b118da2f3746bf452d677/LICENSE.txt",
-          "repository": "https://github.com/Koromix/koffi",
-          "ref": "closest commit",
-          "commit": "59865a5afe1bed8e8c8b118da2f3746bf452d677",
-          "path": "LICENSE.txt",
-          "retrieved": "2026-11-18",
-          "note": "Koromix/koffi has no version tags; this is the last commit before @koromix/koffi-linux-*@3.2.1 was published (2026-09-04T07:35Z). LICENSE.txt is unchanged since 2023-07-19.",
-          "sha256": "54abb741a2ba1a7fa89e98d2d3199575e548c8708885eeadab0f5bb83ad22e0e"
+          "sourceUrl": "https://registry.npmjs.org/koffi/-/koffi-3.3.8.tgz",
+          "repository": null,
+          "ref": "koffi@3.3.8",
+          "commit": null,
+          "path": "package/LICENSE.txt",
+          "retrieved": "2026-12-23",
+          "note": "The platform package ships no licence file. This is the licence published in the koffi@3.3.8 npm package, the same release that names this platform package; Koromix/koffi has no version tags.",
+          "sha256": "22bcbbbacd739b026a8dc484f62a31484ce4c4e31f3408b60b29b4e41d62b290"
         }
       ]
     },
     {
       "name": "@koromix/koffi-linux-x64",
-      "version": "3.2.1",
+      "version": "3.3.8",
       "declaredRepository": "git+https://github.com/Koromix/koffi.git",
       "status": "vendored",
       "files": [
         {
           "file": "LICENSE.txt",
-          "sourceUrl": "https://raw.githubusercontent.com/Koromix/koffi/59865a5afe1bed8e8c8b118da2f3746bf452d677/LICENSE.txt",
-          "repository": "https://github.com/Koromix/koffi",
-          "ref": "closest commit",
-          "commit": "59865a5afe1bed8e8c8b118da2f3746bf452d677",
-          "path": "LICENSE.txt",
-          "retrieved": "2026-11-18",
-          "note": "Koromix/koffi has no version tags; this is the last commit before @koromix/koffi-linux-*@3.2.1 was published (2026-09-04T07:35Z). LICENSE.txt is unchanged since 2023-07-19.",
-          "sha256": "54abb741a2ba1a7fa89e98d2d3199575e548c8708885eeadab0f5bb83ad22e0e"
+          "sourceUrl": "https://registry.npmjs.org/koffi/-/koffi-3.3.8.tgz",
+          "repository": null,
+          "ref": "koffi@3.3.8",
+          "commit": null,
+          "path": "package/LICENSE.txt",
+          "retrieved": "2026-12-23",
+          "note": "The platform package ships no licence file. This is the licence published in the koffi@3.3.8 npm package, the same release that names this platform package; Koromix/koffi has no version tags.",
+          "sha256": "22bcbbbacd739b026a8dc484f62a31484ce4c4e31f3408b60b29b4e41d62b290"
         }
       ]
+    },
+    {
+      "name": "@microsoft/copilot-sdk",
+      "version": "2.0.16",
+      "declaredRepository": "git+https://github.com/github/copilot-agent-runtime.git (directory src/sdk/nodejs)",
+      "status": "vendored",
+      "files": [
+        {
+          "file": "LICENSE",
+          "sourceUrl": "https://raw.githubusercontent.com/microsoft/copilot-sdk/14faabdd6c979854d1302eb4468a48efbfb810c4/LICENSE",
+          "repository": "https://github.com/microsoft/copilot-sdk",
+          "ref": "v2.0.16",
+          "commit": "14faabdd6c979854d1302eb4468a48efbfb810c4",
+          "path": "LICENSE",
+          "retrieved": "2026-12-23",
+          "note": "The declared repository github/copilot-agent-runtime is not publicly accessible. This file is the root licence of the public microsoft/copilot-sdk repository at tag v2.0.16 (the SDK's v2 home; npm package @microsoft/copilot-sdk, copilotCliVersion 1.0.129). Its text is unchanged from github/copilot-sdk v1.0.28.",
+          "sha256": "2510b446bc1f0cf9702453075d20cd88631e20e5642658edb7325d9c1eb534f7"
+        },
+        {
+          "file": "GitHub-Copilot-CLI-LICENSE.md",
+          "sourceUrl": "https://registry.npmjs.org/@github/copilot/-/copilot-1.0.129.tgz",
+          "repository": null,
+          "ref": "@github/copilot@1.0.129",
+          "commit": null,
+          "path": "package/LICENSE.md",
+          "retrieved": "2026-12-23",
+          "covers": "the @microsoft/copilot-sdk package",
+          "note": "Included by user decision (handoff decision 1, option a): the GitHub Copilot CLI licence, shipped for the Copilot SDK and runtime packages. The package itself declares MIT and ships no licence file. It is taken from @github/copilot@1.0.129, the CLI that @microsoft/copilot-sdk@2.0.16 declares as copilotCliVersion.",
+          "sha256": "b9680937e10425bf19862908856c16ed274e6b81a1368bd62be7a757eab21628"
+        }
+      ]
+    },
+    {
+      "name": "@microsoft/copilot-sdk-linux-arm64",
+      "version": "2.0.16",
+      "declaredRepository": "git+https://github.com/github/copilot-agent-runtime.git (directory src/sdk/nodejs)",
+      "status": "vendored",
+      "files": [
+        {
+          "file": "GitHub-Copilot-CLI-LICENSE.md",
+          "sourceUrl": "https://registry.npmjs.org/@github/copilot/-/copilot-1.0.129.tgz",
+          "repository": null,
+          "ref": "@github/copilot@1.0.129",
+          "commit": null,
+          "path": "package/LICENSE.md",
+          "retrieved": "2026-12-23",
+          "covers": "the package, including prebuilds/linux-*/runtime.node, copilot-runtime and copilot-launcher",
+          "note": "Included by user decision (handoff decision 1, option a): the GitHub Copilot CLI licence, shipped for the Copilot SDK and runtime packages. The package itself declares MIT and ships no licence file. It is taken from @github/copilot@1.0.129, the CLI that @microsoft/copilot-sdk@2.0.16 declares as copilotCliVersion.",
+          "sha256": "b9680937e10425bf19862908856c16ed274e6b81a1368bd62be7a757eab21628"
+        },
+        {
+          "file": "ripgrep-COPYING",
+          "sourceUrl": "https://raw.githubusercontent.com/BurntSushi/ripgrep/669cb4c755db20b26c3af3d923c042ae224c7496/COPYING",
+          "repository": "https://github.com/BurntSushi/ripgrep",
+          "ref": "16.0.0",
+          "commit": "669cb4c755db20b26c3af3d923c042ae224c7496",
+          "path": "COPYING",
+          "retrieved": "2026-12-23",
+          "covers": "ripgrep/bin/linux-*/rg (ripgrep 16.0.0: both binaries report version 16.0.0; the text of all three files is unchanged from 15.0.0)",
+          "sha256": "01c266bced4a434da0051174d6bee16a4c82cf634e2679b6155d40d75012390f"
+        },
+        {
+          "file": "ripgrep-LICENSE-MIT",
+          "sourceUrl": "https://raw.githubusercontent.com/BurntSushi/ripgrep/669cb4c755db20b26c3af3d923c042ae224c7496/LICENSE-MIT",
+          "repository": "https://github.com/BurntSushi/ripgrep",
+          "ref": "16.0.0",
+          "commit": "669cb4c755db20b26c3af3d923c042ae224c7496",
+          "path": "LICENSE-MIT",
+          "retrieved": "2026-12-23",
+          "covers": "ripgrep/bin/linux-*/rg (ripgrep 16.0.0: both binaries report version 16.0.0; the text of all three files is unchanged from 15.0.0)",
+          "sha256": "0f96a83840e146e43c0ec96a22ec1f392e0680e6c1226e6f3ba87e0740af850f"
+        },
+        {
+          "file": "ripgrep-UNLICENSE",
+          "sourceUrl": "https://raw.githubusercontent.com/BurntSushi/ripgrep/669cb4c755db20b26c3af3d923c042ae224c7496/UNLICENSE",
+          "repository": "https://github.com/BurntSushi/ripgrep",
+          "ref": "16.0.0",
+          "commit": "669cb4c755db20b26c3af3d923c042ae224c7496",
+          "path": "UNLICENSE",
+          "retrieved": "2026-12-23",
+          "covers": "ripgrep/bin/linux-*/rg (ripgrep 16.0.0: both binaries report version 16.0.0; the text of all three files is unchanged from 15.0.0)",
+          "sha256": "7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c"
+        },
+        {
+          "file": "pcre2-LICENCE.md",
+          "sourceUrl": "https://raw.githubusercontent.com/PCRE2Project/pcre2/b2bd4254b379b9d7dc9a3dda060a7e27009ccdff/LICENCE.md",
+          "repository": "https://github.com/PCRE2Project/pcre2",
+          "ref": "pcre2-10.46",
+          "commit": "b2bd4254b379b9d7dc9a3dda060a7e27009ccdff",
+          "path": "LICENCE.md",
+          "retrieved": "2026-11-18",
+          "covers": "PCRE2 10.46, statically linked into rg (the 2.0.16 binaries embed '10.46 2025-08-27')",
+          "sha256": "9cf7ac6976099a1d856826d3ef1b093bd6b84489dc6100628ac79e740cf9885a"
+        },
+        {
+          "file": "tgrep-LICENSE",
+          "sourceUrl": "https://raw.githubusercontent.com/microsoft/tgrep/0ef484c5b3bf9390520cfd3b97c8950a628f45f8/LICENSE",
+          "repository": "https://github.com/microsoft/tgrep",
+          "ref": "v1.2.5",
+          "commit": "0ef484c5b3bf9390520cfd3b97c8950a628f45f8",
+          "path": "LICENSE",
+          "retrieved": "2026-11-18",
+          "covers": "tgrep/bin/linux-*/tgrep",
+          "note": "The binary is identified as microsoft/tgrep by its strings ('Trigram-indexed grep', 'tgrep-daemon-v1'). LICENSE has not changed since the repository's initial commit: this v1.2.5 copy is byte-identical to LICENSE at the latest tag checked on 2026-12-23 (v1.3.3, cc13dab56c3958141979aca3cf1a9132e77dc6ea).",
+          "sha256": "5baa259ffd1a975780869d7d2925212224c92206cefb96fb2bf0b146650e5029"
+        }
+      ],
+      "note": "The declared repository github/copilot-agent-runtime is not publicly accessible. prebuilds/linux-*/Unicode.LICENSE.txt ships inside the package. Third-party Rust crates linked into rg and tgrep are not covered by these files."
+    },
+    {
+      "name": "@microsoft/copilot-sdk-linux-x64",
+      "version": "2.0.16",
+      "declaredRepository": "git+https://github.com/github/copilot-agent-runtime.git (directory src/sdk/nodejs)",
+      "status": "vendored",
+      "files": [
+        {
+          "file": "GitHub-Copilot-CLI-LICENSE.md",
+          "sourceUrl": "https://registry.npmjs.org/@github/copilot/-/copilot-1.0.129.tgz",
+          "repository": null,
+          "ref": "@github/copilot@1.0.129",
+          "commit": null,
+          "path": "package/LICENSE.md",
+          "retrieved": "2026-12-23",
+          "covers": "the package, including prebuilds/linux-*/runtime.node, copilot-runtime and copilot-launcher",
+          "note": "Included by user decision (handoff decision 1, option a): the GitHub Copilot CLI licence, shipped for the Copilot SDK and runtime packages. The package itself declares MIT and ships no licence file. It is taken from @github/copilot@1.0.129, the CLI that @microsoft/copilot-sdk@2.0.16 declares as copilotCliVersion.",
+          "sha256": "b9680937e10425bf19862908856c16ed274e6b81a1368bd62be7a757eab21628"
+        },
+        {
+          "file": "ripgrep-COPYING",
+          "sourceUrl": "https://raw.githubusercontent.com/BurntSushi/ripgrep/669cb4c755db20b26c3af3d923c042ae224c7496/COPYING",
+          "repository": "https://github.com/BurntSushi/ripgrep",
+          "ref": "16.0.0",
+          "commit": "669cb4c755db20b26c3af3d923c042ae224c7496",
+          "path": "COPYING",
+          "retrieved": "2026-12-23",
+          "covers": "ripgrep/bin/linux-*/rg (ripgrep 16.0.0: both binaries report version 16.0.0; the text of all three files is unchanged from 15.0.0)",
+          "sha256": "01c266bced4a434da0051174d6bee16a4c82cf634e2679b6155d40d75012390f"
+        },
+        {
+          "file": "ripgrep-LICENSE-MIT",
+          "sourceUrl": "https://raw.githubusercontent.com/BurntSushi/ripgrep/669cb4c755db20b26c3af3d923c042ae224c7496/LICENSE-MIT",
+          "repository": "https://github.com/BurntSushi/ripgrep",
+          "ref": "16.0.0",
+          "commit": "669cb4c755db20b26c3af3d923c042ae224c7496",
+          "path": "LICENSE-MIT",
+          "retrieved": "2026-12-23",
+          "covers": "ripgrep/bin/linux-*/rg (ripgrep 16.0.0: both binaries report version 16.0.0; the text of all three files is unchanged from 15.0.0)",
+          "sha256": "0f96a83840e146e43c0ec96a22ec1f392e0680e6c1226e6f3ba87e0740af850f"
+        },
+        {
+          "file": "ripgrep-UNLICENSE",
+          "sourceUrl": "https://raw.githubusercontent.com/BurntSushi/ripgrep/669cb4c755db20b26c3af3d923c042ae224c7496/UNLICENSE",
+          "repository": "https://github.com/BurntSushi/ripgrep",
+          "ref": "16.0.0",
+          "commit": "669cb4c755db20b26c3af3d923c042ae224c7496",
+          "path": "UNLICENSE",
+          "retrieved": "2026-12-23",
+          "covers": "ripgrep/bin/linux-*/rg (ripgrep 16.0.0: both binaries report version 16.0.0; the text of all three files is unchanged from 15.0.0)",
+          "sha256": "7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c"
+        },
+        {
+          "file": "pcre2-LICENCE.md",
+          "sourceUrl": "https://raw.githubusercontent.com/PCRE2Project/pcre2/b2bd4254b379b9d7dc9a3dda060a7e27009ccdff/LICENCE.md",
+          "repository": "https://github.com/PCRE2Project/pcre2",
+          "ref": "pcre2-10.46",
+          "commit": "b2bd4254b379b9d7dc9a3dda060a7e27009ccdff",
+          "path": "LICENCE.md",
+          "retrieved": "2026-11-18",
+          "covers": "PCRE2 10.46, statically linked into rg (the 2.0.16 binaries embed '10.46 2025-08-27')",
+          "sha256": "9cf7ac6976099a1d856826d3ef1b093bd6b84489dc6100628ac79e740cf9885a"
+        },
+        {
+          "file": "tgrep-LICENSE",
+          "sourceUrl": "https://raw.githubusercontent.com/microsoft/tgrep/0ef484c5b3bf9390520cfd3b97c8950a628f45f8/LICENSE",
+          "repository": "https://github.com/microsoft/tgrep",
+          "ref": "v1.2.5",
+          "commit": "0ef484c5b3bf9390520cfd3b97c8950a628f45f8",
+          "path": "LICENSE",
+          "retrieved": "2026-11-18",
+          "covers": "tgrep/bin/linux-*/tgrep",
+          "note": "The binary is identified as microsoft/tgrep by its strings ('Trigram-indexed grep', 'tgrep-daemon-v1'). LICENSE has not changed since the repository's initial commit: this v1.2.5 copy is byte-identical to LICENSE at the latest tag checked on 2026-12-23 (v1.3.3, cc13dab56c3958141979aca3cf1a9132e77dc6ea).",
+          "sha256": "5baa259ffd1a975780869d7d2925212224c92206cefb96fb2bf0b146650e5029"
+        }
+      ],
+      "note": "The declared repository github/copilot-agent-runtime is not publicly accessible. prebuilds/linux-*/Unicode.LICENSE.txt ships inside the package. Third-party Rust crates linked into rg and tgrep are not covered by these files."
     },
     {
       "name": "@opencode/client",

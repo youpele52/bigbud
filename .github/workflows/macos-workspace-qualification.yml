@@ -34,7 +34,7 @@ permissions:
 env:
   CODEX_VERSION: 0.177.4
   CLAUDE_VERSION: 2.1.353
-  COPILOT_VERSION: 1.0.69
+  COPILOT_VERSION: 1.0.129
 
 jobs:
   qualify:

@@ -265,7 +265,7 @@ const PROVIDER_CLI: Readonly<Record<string, string>> = {
 /** SDK packages the server embeds, read from the dev checkout's `apps/server`. */
 const PROVIDER_SDK: Readonly<Record<string, string>> = {
   claudeAgent: "@anthropic-ai/claude-agent-sdk",
-  copilot: "@github/copilot-sdk",
+  copilot: "@microsoft/copilot-sdk",
   opencodeV2: "@opencode/client",
   pi: "@earendil-works/pi-coding-agent",
 };

@@ -15,7 +15,7 @@ import { BuildArch, BuildPlatform, BuildScriptError, RepoRoot } from "./shared.t
 const SERVER_RUNTIME_EXTERNAL_PACKAGES = new Set([
   "node-pty",
   "@github/copilot",
-  "@github/copilot-sdk",
+  "@microsoft/copilot-sdk",
   "@earendil-works/pi-coding-agent",
 ]);
 

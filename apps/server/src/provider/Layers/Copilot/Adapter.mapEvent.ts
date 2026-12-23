@@ -7,7 +7,7 @@
  * @module CopilotAdapter.mapEvent
  */
 import { type EventId, type ProviderRuntimeEvent, TurnId } from "@bigbud/contracts";
-import { type SessionEvent } from "@github/copilot-sdk";
+import { type SessionEvent } from "@microsoft/copilot-sdk";
 import { Effect } from "effect";
 
 import {
@@ -164,7 +164,7 @@ export const mapEvent = (
           },
         ];
       case "assistant.usage": {
-        if (event.agentId || event.data.parentToolCallId || event.data.initiator) return [];
+        if (event.agentId || event.data.initiator) return [];
         if (event.data.inputTokens === undefined && event.data.outputTokens === undefined)
           return [];
         const usage = normalizeUsage(event);

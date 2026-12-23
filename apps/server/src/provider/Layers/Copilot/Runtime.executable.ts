@@ -36,8 +36,8 @@ export function resolveExternalCopilot(
 /** Read the SDK package layout without materializing its cache or downloading anything. */
 export function sdkCopilotExecutable(target: string): string | undefined {
   try {
-    const require = createRequire(createRequire(import.meta.url).resolve("@github/copilot-sdk"));
-    const root = Path.dirname(require.resolve(`@github/copilot-sdk-${target}/package.json`));
+    const require = createRequire(createRequire(import.meta.url).resolve("@microsoft/copilot-sdk"));
+    const root = Path.dirname(require.resolve(`@microsoft/copilot-sdk-${target}/package.json`));
     const binary = Path.join(
       root,
       "prebuilds",

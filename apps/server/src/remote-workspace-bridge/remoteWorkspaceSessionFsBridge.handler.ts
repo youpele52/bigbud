@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-import type { SessionFsFileInfo, SessionFsProvider } from "@github/copilot-sdk";
+import type { SessionFsFileInfo, SessionFsProvider } from "@microsoft/copilot-sdk";
 
 import type { ProcessRunResult } from "../utils/processRunner.ts";
 import {

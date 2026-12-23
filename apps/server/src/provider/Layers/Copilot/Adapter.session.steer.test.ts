@@ -9,7 +9,7 @@ import type {
   CopilotSession,
   PermissionRequest,
   SessionEvent,
-} from "@github/copilot-sdk";
+} from "@microsoft/copilot-sdk";
 import { describe, expect, it } from "@effect/vitest";
 import { Effect, Layer, Stream } from "effect";
 import { vi } from "vitest";
@@ -102,7 +102,7 @@ describe("CopilotAdapter turn control", () => {
     const { layer, sessions, start, getConfig } = setup();
     return Effect.gen(function* () {
       const adapter = yield* start;
-      const permission = getConfig()!.onPermissionRequest!(
+      const permission = getConfig()!.permissions!.onRequest!(
         { kind: "read" } as PermissionRequest,
         {} as never,
       );

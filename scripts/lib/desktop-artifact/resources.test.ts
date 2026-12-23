@@ -170,13 +170,14 @@ describe("pickExternalDependencies", () => {
   it("keeps the exact Copilot CLI runtime alongside its SDK", () => {
     assert.deepEqual(
       pickExternalDependencies({
-        "@github/copilot": "1.0.73",
-        "@github/copilot-sdk": "1.0.7",
+        "@github/copilot": "1.0.129",
+        "@microsoft/copilot-sdk": "2.0.16",
+        "@github/copilot-sdk": "1.0.28",
         effect: "4.0.0-beta.43",
       }),
       {
-        "@github/copilot": "1.0.73",
-        "@github/copilot-sdk": "1.0.7",
+        "@github/copilot": "1.0.129",
+        "@microsoft/copilot-sdk": "2.0.16",
       },
     );
   });

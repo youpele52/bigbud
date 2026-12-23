@@ -8,15 +8,15 @@ vi.mock("node:module", async (importOriginal) => {
   const createRequire = (from: string | URL) => {
     const real = actual.createRequire(from);
     const stubbed = ((id: string) => {
-      if (id === "@github/copilot-sdk") throw new Error("absent: @github/copilot-sdk");
+      if (id === "@microsoft/copilot-sdk") throw new Error("absent: @microsoft/copilot-sdk");
       return real(id);
     }) as NodeJS.Require;
     return Object.assign(stubbed, { resolve: real.resolve, cache: real.cache });
   };
   return { ...actual, createRequire, default: { ...actual, createRequire } };
 });
-vi.mock("@github/copilot-sdk", () => {
-  throw new Error("absent: @github/copilot-sdk");
+vi.mock("@microsoft/copilot-sdk", () => {
+  throw new Error("absent: @microsoft/copilot-sdk");
 });
 vi.mock("@muse-code/sdk", () => {
   throw new Error("absent: @muse-code/sdk");
@@ -52,7 +52,7 @@ describe("lazy optional provider SDKs", () => {
     // First use reports which SDK is missing instead of crashing at import time.
     const { loadCopilotSdk } = await import("./Layers/Copilot/copilotSdk.lazy.ts");
     await expect(loadCopilotSdk()).rejects.toBeInstanceOf(OptionalSdkUnavailableError);
-    await expect(loadCopilotSdk()).rejects.toThrow("@github/copilot-sdk");
+    await expect(loadCopilotSdk()).rejects.toThrow("@microsoft/copilot-sdk");
     const { museSdk } = await import("./Layers/Muse/Client.lifecycle.ts");
     await expect(museSdk.load()).rejects.toThrow("@muse-code/sdk");
     const { opencodeV2Sdk } = await import("./Layers/OpencodeV2/Client.sdk.ts");

@@ -3,7 +3,7 @@
  * `list_available_models`), listing, pins, messaging and status. Split from
  * `copilotThreadOrchestrationTools.ts` by concern.
  */
-import type { Tool } from "@github/copilot-sdk";
+import type { Tool } from "@microsoft/copilot-sdk";
 
 import {
   CREATE_THREAD_WITH_MODEL_CHOICE_TOOL_DESCRIPTION,

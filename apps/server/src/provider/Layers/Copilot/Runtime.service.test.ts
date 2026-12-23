@@ -6,7 +6,12 @@ import type { CopilotRuntimeState } from "@bigbud/contracts/server/copilotRuntim
 import type { installCopilotRuntime } from "./Runtime.install.ts";
 import { copilotRuntimeRequest } from "./Runtime.service.ts";
 import { startCopilotJob } from "./Runtime.jobs.ts";
-import { recordCopilotCompatibility, resetCopilotCompatibility } from "./Runtime.compatibility.ts";
+import { COPILOT_RUNTIME_VERSION } from "./Runtime.release.ts";
+import {
+  recordCopilotCompatibility,
+  resetCopilotCompatibility,
+  startCopilotRuntimeChecked,
+} from "./Runtime.compatibility.ts";
 import {
   acquireCopilotLease,
   readRuntimeState,
@@ -16,6 +21,7 @@ import {
 const control = vi.hoisted(() => ({
   source: "missing" as CopilotRuntimeState["source"],
   available: false,
+  version: "1.0.103",
   install: vi.fn<typeof installCopilotRuntime>(),
 }));
 vi.mock("./Runtime.install.ts", () => ({ installCopilotRuntime: control.install }));
@@ -25,7 +31,7 @@ vi.mock("./Runtime.discovery.ts", async (original) => ({
     available: control.available,
     source: control.source,
     path: control.available ? "/existing/copilot" : null,
-    version: control.available ? "1.0.103" : null,
+    version: control.available ? control.version : null,
     installedSizeBytes: null,
     error: null,
   }),
@@ -41,6 +47,7 @@ const result = {
 beforeEach(() => {
   control.source = "missing";
   control.available = false;
+  control.version = "1.0.103";
   control.install.mockReset();
   control.install.mockResolvedValue(result);
 });
@@ -255,6 +262,29 @@ describe("Copilot runtime compatibility state", () => {
       (await copilotRuntimeRequest({ action: "status" }, { ...ENABLED, enabled: false }, root))
         .compatibility,
     ).toBe("incompatible");
+  });
+  it("reports a managed copy of the previous pin as incompatible and updates to the new pin", async () => {
+    const root = await storage();
+    control.source = "managed";
+    control.available = true;
+    control.version = "1.0.105";
+    // SDK v2 speaks protocol 4; the 1.0.105 runtime reports protocol 3.
+    await startCopilotRuntimeChecked(async () => {
+      throw new Error(
+        "SDK protocol version mismatch: SDK supports versions 4-4, but server reports version 3.",
+      );
+    }, "/existing/copilot").catch(() => undefined);
+    const before = await status(root);
+    expect(before.compatibility).toBe("incompatible");
+    expect(before.pinnedVersion).toBe(COPILOT_RUNTIME_VERSION);
+    expect(before.version).not.toBe(before.pinnedVersion);
+    expect(before.onboarding).toBe(false);
+    // Reporting the state never downloads; only the explicit Update action does.
+    expect(control.install).not.toHaveBeenCalled();
+    await copilotRuntimeRequest({ action: "update" }, ENABLED, root);
+    await finished(root, "installed");
+    expect(control.install).toHaveBeenCalledTimes(1);
+    expect(control.install.mock.calls[0]![0].release.version).toBe(COPILOT_RUNTIME_VERSION);
   });
   it("flags configured paths that come only from COPILOT_CLI_PATH", async () => {
     const root = await storage();

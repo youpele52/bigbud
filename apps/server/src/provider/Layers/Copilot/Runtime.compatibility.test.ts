@@ -13,7 +13,7 @@ import {
 } from "./Runtime.compatibility.ts";
 
 const MISMATCH =
-  "SDK protocol version mismatch: SDK supports versions 3-3, but server reports version 4.";
+  "SDK protocol version mismatch: SDK supports versions 4-4, but server reports version 3.";
 const roots: string[] = [];
 afterEach(async () => {
   resetCopilotCompatibility();
