@@ -324,9 +324,8 @@ describe("Muse adapter lifecycle", () => {
         expect(adapter.capabilities.supportsAttachments).toBe(false);
         expect(adapter.capabilities.conversationFork).toBe("unsupported");
         expect(adapter.capabilities.conversationRewind).toBe("unsupported");
-        // providerSubagent gate: native Muse subagents are not projected or
-        // controlled in this milestone; the declaration stays gated.
-        expect(adapter.capabilities.subagents?.support).toBe("gated");
+        // providerSubagent items are mapped and stoppable (Adapter.subagents.test.ts).
+        expect(adapter.capabilities.subagents?.support).toBe("native");
       }),
     );
   });

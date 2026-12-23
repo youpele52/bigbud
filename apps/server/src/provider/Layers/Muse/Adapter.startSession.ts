@@ -12,6 +12,7 @@ import {
 import { makeMuseHostCallbacks } from "./Adapter.startSession.callbacks.ts";
 import { switchMuseModel } from "./Adapter.model.ts";
 import { resumeMuseSession } from "./Adapter.startSession.resume.ts";
+import { seedMuseSubagents } from "./Adapter.stream.subagents.ts";
 import { museProviderSession, stampMuseEvent } from "./Adapter.sessionView.ts";
 import type { MuseSessionState } from "./Adapter.types.ts";
 import { decodeMuseCursor, encodeMuseCursor } from "./Adapter.cursor.ts";
@@ -97,6 +98,7 @@ export function makeMuseStartSession(ctx: MuseAdapterContext) {
     let resumedActive: string | null = null;
     let resumedQueue: ReadonlyArray<{ readonly turnId: string; readonly commandId: string }> = [];
     let hasUnidentifiedQueuedInputs = false;
+    let historyItems: ReadonlyArray<unknown> = [];
     let hostFailure: unknown;
     const owner = makeMuseStartupOwner();
     const recoveryEvents: Array<ProviderRuntimeEvent> = [];
@@ -213,6 +215,7 @@ export function makeMuseStartSession(ctx: MuseAdapterContext) {
         resumedActive = resumed.activeTurnId;
         resumedQueue = resumed.queuedTurns;
         hasUnidentifiedQueuedInputs = resumed.hasUnidentifiedQueuedInputs;
+        historyItems = resumed.historyItems;
         // The thread's selected model wins over the session's standing one.
         if (resumed.nativeModelId && resumed.nativeModelId !== validated.model) {
           yield* switchMuseModel({
@@ -260,6 +263,8 @@ export function makeMuseStartSession(ctx: MuseAdapterContext) {
         closed: false,
       };
       const finalState = state;
+      // Before callback activation, so newer live item revisions replace these.
+      seedMuseSubagents(finalState, historyItems);
       // Seed unresolved recovery rows so live terminal/reclaim notifications
       // settle them through the normal journal path after this resume.
       for (const row of recoveryScanRows) {

@@ -13,11 +13,20 @@ export function museApprovalRequestId(params: MuseApprovalRequestParams): string
   return `${params.approvalId}:${params.currentRequirementId.sourceIndex}`;
 }
 
-export function toPendingApproval(params: MuseApprovalRequestParams): MusePendingApproval {
+/** Where a child (`subagentOrigin`) approval is shown in the parent thread. */
+export interface MuseApprovalSubagentOrigin {
+  readonly label: string;
+  readonly turnId: TurnId | undefined;
+}
+
+export function toPendingApproval(
+  params: MuseApprovalRequestParams,
+  origin?: MuseApprovalSubagentOrigin,
+): MusePendingApproval {
   return {
     approvalId: params.approvalId,
     sessionId: params.sessionId,
-    turnId: params.turnId,
+    turnId: origin ? origin.turnId : params.turnId,
     requirementId: params.currentRequirementId,
     choices: params.availableChoices,
     requestId: museApprovalRequestId(params),
@@ -48,11 +57,16 @@ export function requestTypeForApproval(params: MuseApprovalRequestParams): strin
  * a separate approval/decide command (see Adapter.respondToRequest).
  * `acceptForSession` is offered only when a native session-scope choice
  * exists; a localPersistent ("always allow") choice is never mapped to it.
+ * A child approval (`origin`) joins the parent's current turn, labelled with
+ * the subagent it came from; the child's own turn is not a bigbud turn.
  */
 export function mapApprovalOpened(
   threadId: ThreadId,
   params: MuseApprovalRequestParams,
+  origin?: MuseApprovalSubagentOrigin,
 ): ProviderRuntimeEvent {
+  const turnId = origin ? origin.turnId : (params.turnId as TurnId);
+  const detail = approvalSubjectSummary(params);
   const sessionChoice = params.availableChoices.find(
     (choice) => choice.scope === "session" && choice.decision === "approvedForSession",
   );
@@ -61,12 +75,12 @@ export function mapApprovalOpened(
     provider: "muse",
     threadId,
     createdAt: new Date().toISOString(),
-    turnId: params.turnId as TurnId,
+    ...(turnId ? { turnId } : {}),
     requestId: museApprovalRequestId(params),
     type: "request.opened",
     payload: {
       requestType: requestTypeForApproval(params),
-      detail: approvalSubjectSummary(params),
+      detail: origin ? `${origin.label}: ${detail}`.slice(0, 300) : detail,
       args: {
         toolName: params.toolName,
         subject: params.subject,
