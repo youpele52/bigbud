@@ -1,6 +1,6 @@
 # Terminal lifecycle: Rust-owned terminals, screen copies, parking, idle close and limits
 
-> **Status: Partially implemented** (28 November 2026). The R, S, C1, D1, W and M7 milestones and the automatable Q1 work are committed (`6a28d45b13` through `c7724dddd8`, 21–22 November 2026); the local terminal host stays opt-in. The idle-machine release bench qualified on 23 December 2026 at 254.4 MiB/s median (see §13). Remaining: Q1 manual qualification before turning it on by default, and M10 (Windows).
+> **Status: Partially implemented** (28 November 2026). The R, S, C1, D1, W and M7 milestones and the automatable Q1 work are committed (`6a28d45b13` through `c7724dddd8`, 21–22 November 2026); the idle-machine release bench qualified on 23 December 2026 at 254.4 MiB/s median (see §13). **Opt-in decision (23 December 2026, user):** the local terminal host stays opt-in as a preview; the Settings toggle now says plainly that it is a preview that may have bugs and can be turned off at any time. Remaining: Q1 manual qualification before turning it on by default, and M10 (Windows).
 
 **Date:** 21 November, 2026
 **Owner:** bigbud engineering; written by the planning agent.

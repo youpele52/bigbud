@@ -22,6 +22,7 @@ vi.mock("../../rpc/serverState", () => ({
 
 import {
   TERMINAL_HOST_ENVIRONMENT_NOTE,
+  TERMINAL_HOST_PREVIEW_NOTE,
   TERMINAL_HOST_RESTART_NOTE,
   TERMINAL_HOST_TITLE,
   TerminalHostSettings,
@@ -41,6 +42,7 @@ describe("TerminalHostSettings", () => {
   it("is off by default with no restart note", () => {
     expect(DEFAULT_UNIFIED_SETTINGS.terminalHostEnabled).toBe(false);
     const markup = render();
+    expect(markup).toContain(TERMINAL_HOST_PREVIEW_NOTE);
     expect(markup).toContain(TERMINAL_HOST_TITLE);
     expect(markup).toContain('aria-checked="false"');
     expect(markup).not.toContain(TERMINAL_HOST_RESTART_NOTE);

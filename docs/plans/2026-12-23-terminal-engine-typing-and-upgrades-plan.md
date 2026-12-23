@@ -219,7 +219,7 @@ The host replaces its own program with `exec`. The process ID stays the same, so
 - **Gate A:** replaced by the live delay measurement in the predictor. The user asked to continue on 23 December 2026.
 - **Gate B (before Phase 2 ships):** the user tests it and confirms the default for the setting.
 - **Gate C (before Phase 3 ships):** signed macOS test results and explicit approval to enable it.
-- **Gate D (any default-on change):** remains with the lifecycle plan.
+- **Gate D (any default-on change):** remains with the lifecycle plan. **23 December 2026:** the user chose to keep the local terminal host opt-in, clearly labelled as a preview in Settings, until Q1.
 
 ## Testing And Validation
 
