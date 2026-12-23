@@ -18,7 +18,10 @@ impl PtyHandle {
         if self.snapshot()?.state != PtyState::Running {
             return Err(PtyError::InputFenced);
         }
-        let admitted = self.inner.input.submit(sequence, bytes)?;
+        let admitted = {
+            let _turn = freeze::nested_turn();
+            self.inner.input.submit(sequence, bytes)?
+        };
         match self.inner.input.wait(sequence)? {
             InputOutcome::Written(_) => Ok(admitted),
             _ => Err(PtyError::InputFenced),
@@ -38,6 +41,7 @@ impl PtyHandle {
         byte_length: usize,
         allow_retire: bool,
     ) -> Result<InputReceipt, PtyError> {
+        let _turn = freeze::nested_turn();
         let running = self.snapshot()?.state == PtyState::Running;
         let mut receipt =
             self.inner
@@ -60,6 +64,7 @@ impl PtyHandle {
             ws_xpixel: 0,
             ws_ypixel: 0,
         };
+        let _turn = freeze::nested_turn();
         let master = self.inner.master.lock().map_err(|_| poisoned())?;
         let master = master.as_ref().ok_or(PtyError::Unknown)?;
         // SAFETY: master is owned/live and window has the exact ioctl winsize layout.
@@ -173,6 +178,7 @@ impl PtyHandle {
 
     #[cfg(any(unix, windows))]
     pub fn acknowledge(&self, sequence: u64) -> Result<(), PtyError> {
+        let _turn = freeze::nested_turn();
         let mut state = self.inner.state.lock().map_err(|_| poisoned())?;
         // Legacy ACK has always been a global retention cursor, not a per-view
         // parser/durable ACK. Do not reinterpret stale acknowledgements here.
@@ -272,6 +278,7 @@ impl PtyHandle {
         if terminate {
             return self.terminate();
         }
+        let _turn = freeze::nested_turn();
         let mut state = self.inner.state.lock().map_err(|_| poisoned())?;
         state.state = PtyState::Closed;
         drop(state);

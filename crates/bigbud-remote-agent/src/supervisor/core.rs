@@ -63,6 +63,9 @@ mod snapshot_worker;
 #[cfg(test)]
 #[path = "test_hooks.rs"]
 mod test_hooks;
+#[cfg(unix)]
+#[path = "upgrade.rs"]
+pub(super) mod upgrade;
 pub use bootstrap::{run_supervisor, run_supervisor_with};
 pub use policy_loop::SupervisorOptions;
 /// Shared supervisor state handed to every connection.

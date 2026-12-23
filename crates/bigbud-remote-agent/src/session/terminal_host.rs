@@ -1,6 +1,31 @@
 use super::*;
 
+#[cfg(unix)]
+#[path = "upgrade.rs"]
+pub(super) mod upgrade;
+
 impl AgentSession {
+    /// Enables terminal lifecycle for a supervisor (`--supervisor`): screens, spools under
+    /// `state_root`, policy and notices. `local_desktop_host` adds `terminal.local-launch`.
+    pub fn enable_terminal_lifecycle(
+        &mut self,
+        state_root: &std::path::Path,
+        local_desktop_host: bool,
+    ) {
+        let _host = self.enable_terminal_host(
+            Some(state_root),
+            HostOptions {
+                local_desktop_host,
+                ..HostOptions::default()
+            },
+        );
+    }
+
+    #[cfg(unix)]
+    pub(crate) fn epoch(&self) -> &str {
+        &self.agent_epoch
+    }
+
     /// Only live screen retention: no disk spools or workspace agent journal on Windows.
     #[cfg(windows)]
     pub(crate) fn enable_windows_terminal(&mut self) {

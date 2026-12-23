@@ -6,6 +6,8 @@ mod core;
 ))]
 pub use core::workspace_scoped::stdio::run_scoped_workspace_stdio;
 
+#[cfg(unix)]
+pub(crate) use core::DecodedHost;
 pub use core::{
     AgentSession, PreparedOsIndexSearch, PreparedProcess, PreparedPtyControl, PreparedSearch,
     PreparedWorkspaceWatch, ProcessJob, SessionError, is_pty_control, protocol_error_frame,

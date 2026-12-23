@@ -15,6 +15,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed=../../protocol/remote-agent/terminal_host.proto");
     println!("cargo:rerun-if-changed=../../protocol/remote-agent/transfer.proto");
     println!("cargo:rerun-if-changed=../../protocol/remote-agent/terminal_agent.proto");
+    println!("cargo:rerun-if-changed=../../protocol/terminal-handoff/v1.proto");
     println!("cargo:rerun-if-changed=../../protocol/delivery/worker.proto");
     println!("cargo:rerun-if-changed=../../protocol/delivery/v1.proto");
     println!("cargo:rerun-if-changed=../../protocol/maintenance/v1.proto");
@@ -56,6 +57,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "terminal_host_inventory_response",
         "terminal_host_retire_ssh_spawn_request",
         "terminal_host_retire_ssh_spawn_response",
+        "supervisor_upgrade_request",
+        "supervisor_upgrade_refusal",
         "write_patch_request",
         "write_patch_response",
         "transfer_open_request",
@@ -106,6 +109,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "../../protocol/delivery/worker.proto",
                 "../../protocol/delivery/v1.proto",
                 "../../protocol/maintenance/v1.proto",
+                "../../protocol/terminal-handoff/v1.proto",
             ],
             &["../../protocol"],
         )

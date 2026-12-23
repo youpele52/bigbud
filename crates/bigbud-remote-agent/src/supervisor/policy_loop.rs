@@ -84,6 +84,10 @@ fn run(sessions: &Arc<Mutex<AgentSession>>, runtime: &HostRuntime, options: Supe
                 runtime.host.owners()
             );
         }
+        let tick = runtime
+            .policy_tick
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let Ok(ptys) = sessions.lock().map(|mut session| session.lifecycle_ptys()) else {
             return;
         };
@@ -98,6 +102,7 @@ fn run(sessions: &Arc<Mutex<AgentSession>>, runtime: &HostRuntime, options: Supe
         }
         sampler.tick(&runtime.host, &ptys);
         drop(ptys);
+        drop(tick);
         if options.exit_when_orphaned_and_empty {
             let Ok(live) = sessions.lock().map(|mut session| session.live_pty_count()) else {
                 return;

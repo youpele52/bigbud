@@ -28,6 +28,10 @@ import { latchTerminalHostPreference } from "./localTerminalHost.preference.ts";
 import { probeLocalTerminalHost } from "./localTerminalHost.probe.ts";
 import { makeLocalTerminalHostProcesses } from "./localTerminalHost.process.ts";
 import { makeLocalTerminalHostRegistry } from "./localTerminalHost.registry.ts";
+import {
+  localTerminalHostUpgradeEnabled,
+  upgradeLocalTerminalHost,
+} from "./localTerminalHost.upgrade.ts";
 
 /**
  * Whether the local terminal host participates at all. Enabled mode always does. Adopt-only (the
@@ -115,6 +119,9 @@ export const makeLocalTerminalHostPtyLive = <E, R>(
         prepareGeneration: (generation) =>
           prepareLocalTerminalHostGeneration(paths.root, generation),
         launch: (input) => launchLocalTerminalHost(input),
+        ...(localTerminalHostUpgradeEnabled()
+          ? { upgrade: (input) => upgradeLocalTerminalHost(input) }
+          : {}),
       });
       const local = yield* Effect.acquireRelease(
         Effect.sync(() =>

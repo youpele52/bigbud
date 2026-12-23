@@ -50,9 +50,19 @@ impl SpoolStore {
     /// Removes leftovers and marks spools whose writer died with a previous host as `lost`.
     /// Spools with a live writer in this process are untouched.
     pub fn sweep(&self, now_ms: u64) -> Result<SweepReport, SpoolError> {
+        self.sweep_except(now_ms, &[])
+    }
+
+    /// As [`Self::sweep`], leaving alone the PTYs in `live`: they survived an in-place host
+    /// upgrade and their writers are about to continue.
+    pub fn sweep_except(&self, now_ms: u64, live: &[String]) -> Result<SweepReport, SpoolError> {
+        let live = live
+            .iter()
+            .map(|pty_id| layout::dir_name(pty_id))
+            .collect::<Vec<_>>();
         let mut report = SweepReport::default();
         for (name, dir) in self.spool_dirs()? {
-            if self.inner.has_writer(&name)? {
+            if live.contains(&name) || self.inner.has_writer(&name)? {
                 continue;
             }
             // Corrupt or foreign entries are garbage in a folder bigbud owns exclusively; any

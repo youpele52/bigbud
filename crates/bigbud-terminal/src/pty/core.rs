@@ -151,6 +151,9 @@ pub enum PtyEvent {
     },
 }
 
+#[cfg(any(unix, windows))]
+#[path = "freeze.rs"]
+pub mod freeze;
 #[path = "handle.rs"]
 mod handle;
 #[path = "handle.close.rs"]
@@ -159,6 +162,13 @@ mod handle_close;
 mod handle_lifecycle;
 pub use handle_close::{CLOSE_GRACE, CloseOutcome};
 pub use handle_lifecycle::RebuildRing;
+#[cfg(unix)]
+#[path = "handle.transfer.rs"]
+mod handle_transfer;
+#[cfg(unix)]
+pub use handle_transfer::{
+    AdoptedPty, InheritedDescriptors, PtyTransfer, TransferError, claim_inherited,
+};
 #[cfg(unix)]
 #[path = "launch.rs"]
 mod launch;
@@ -184,6 +194,8 @@ mod platform;
 pub use cleanup::{CleanupOwner, settled as pending_cleanup_settled};
 #[cfg(any(unix, windows))]
 pub use input::{InputOutcome, InputReceipt};
+#[cfg(unix)]
+pub use input::{InputRecordTransfer, InputTransfer, input_idle};
 
 #[cfg(unix)]
 #[path = "environment.rs"]

@@ -14,6 +14,12 @@ fn drain_owner() -> io::Result<std::sync::MutexGuard<'static, ()>> {
         .map_err(|_| io::Error::other("supervisor drain owner poisoned"))
 }
 
+/// Ownership for an in-place upgrade, which must not overlap a shutdown. Never waits.
+#[cfg(unix)]
+pub(super) fn try_own() -> Option<std::sync::MutexGuard<'static, ()>> {
+    DRAIN_OWNER.try_lock().ok()
+}
+
 /// Own the accepted shutdown independently of response admission/delivery.
 /// Unknown child settlement never reaches the publication seal or process exit.
 pub(super) fn complete_restart(

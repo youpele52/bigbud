@@ -1,6 +1,4 @@
 use std::io;
-#[cfg(unix)]
-use std::io::{BufReader, BufWriter, Write};
 use std::path::Path;
 
 #[cfg(unix)]
@@ -15,45 +13,47 @@ use crate::identity;
 #[cfg(unix)]
 use std::os::unix::net::UnixStream;
 
+/// Sends this program's hello and returns the supervisor's. `purpose` names the connection.
 #[cfg(unix)]
-fn request_shutdown_with_mode(socket_path: &Path, interrupt_owned_work: bool) -> io::Result<bool> {
-    verify_control_socket(socket_path)?;
-    let stream = UnixStream::connect(socket_path)?;
-    if interrupt_owned_work {
-        verify_peer_process(&stream)?;
-    }
-    let reader_stream = stream.try_clone()?;
-    let mut reader = BufReader::new(reader_stream);
-    let mut writer = BufWriter::new(stream);
-    write_frame(
-        &mut writer,
-        &bigbud_protocol::v1::Frame {
-            payload: Some(bigbud_protocol::v1::frame::Payload::ClientHello(
-                bigbud_protocol::v1::ClientHello {
-                    protocol_major: PROTOCOL_MAJOR,
-                    protocol_minor: PROTOCOL_MINOR,
-                    client_instance_id: format!("retirement-{}", std::process::id()),
-                    connection_id: format!("retirement-{}", std::process::id()),
-                    server_nonce: format!("retirement-{}", std::process::id()),
-                    max_frame_bytes: DEFAULT_MAX_FRAME_BYTES as u64,
-                },
-            )),
-        },
-        DEFAULT_MAX_FRAME_BYTES,
-    )
-    .map_err(io::Error::other)?;
-    writer.flush()?;
-    let hello = read_frame(&mut reader, DEFAULT_MAX_FRAME_BYTES)
+pub(super) fn exchange_hello(
+    stream: &mut UnixStream,
+    purpose: &str,
+) -> io::Result<bigbud_protocol::v1::AgentHello> {
+    let identity = format!("{purpose}-{}", std::process::id());
+    let hello = bigbud_protocol::v1::ClientHello {
+        protocol_major: PROTOCOL_MAJOR,
+        protocol_minor: PROTOCOL_MINOR,
+        client_instance_id: identity.clone(),
+        connection_id: identity.clone(),
+        server_nonce: identity,
+        max_frame_bytes: DEFAULT_MAX_FRAME_BYTES as u64,
+    };
+    let frame = bigbud_protocol::v1::Frame {
+        payload: Some(bigbud_protocol::v1::frame::Payload::ClientHello(hello)),
+    };
+    write_frame(stream, &frame, DEFAULT_MAX_FRAME_BYTES).map_err(io::Error::other)?;
+    let answer = read_frame(stream, DEFAULT_MAX_FRAME_BYTES)
         .map_err(io::Error::other)?
         .ok_or_else(|| {
             io::Error::new(io::ErrorKind::UnexpectedEof, "supervisor closed at hello")
         })?;
-    let Some(bigbud_protocol::v1::frame::Payload::AgentHello(hello)) = hello.payload else {
-        return Err(io::Error::new(
+    match answer.payload {
+        Some(bigbud_protocol::v1::frame::Payload::AgentHello(hello)) => Ok(hello),
+        _ => Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "invalid supervisor hello",
-        ));
-    };
+        )),
+    }
+}
+
+#[cfg(unix)]
+fn request_shutdown_with_mode(socket_path: &Path, interrupt_owned_work: bool) -> io::Result<bool> {
+    verify_control_socket(socket_path)?;
+    let mut stream = UnixStream::connect(socket_path)?;
+    if interrupt_owned_work {
+        verify_peer_process(&stream)?;
+    }
+    let hello = exchange_hello(&mut stream, "retirement")?;
     if hello.agent_version != identity::build_version()
         || hello.build_digest != identity::build_digest()
         || hello.agent_epoch.is_empty()
@@ -76,7 +76,7 @@ fn request_shutdown_with_mode(socket_path: &Path, interrupt_owned_work: bool) ->
     }
     let request_id = format!("retire-{}", std::process::id());
     write_frame(
-        &mut writer,
+        &mut stream,
         &bigbud_protocol::v1::Frame {
             payload: Some(
                 bigbud_protocol::v1::frame::Payload::SupervisorShutdownRequest(
@@ -92,8 +92,7 @@ fn request_shutdown_with_mode(socket_path: &Path, interrupt_owned_work: bool) ->
         DEFAULT_MAX_FRAME_BYTES,
     )
     .map_err(io::Error::other)?;
-    writer.flush()?;
-    let response = read_frame(&mut reader, DEFAULT_MAX_FRAME_BYTES)
+    let response = read_frame(&mut stream, DEFAULT_MAX_FRAME_BYTES)
         .map_err(io::Error::other)?
         .ok_or_else(|| {
             io::Error::new(
@@ -222,7 +221,7 @@ pub fn shutdown_response(
 }
 
 #[cfg(unix)]
-fn verify_control_socket(socket_path: &Path) -> io::Result<()> {
+pub(super) fn verify_control_socket(socket_path: &Path) -> io::Result<()> {
     use std::os::unix::fs::{FileTypeExt, MetadataExt};
 
     let metadata = std::fs::symlink_metadata(socket_path)?;

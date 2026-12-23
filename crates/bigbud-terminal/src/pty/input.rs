@@ -1,5 +1,4 @@
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, mpsc};
@@ -11,6 +10,11 @@ use ledger::*;
 #[path = "input.reconcile.rs"]
 mod reconcile;
 pub use reconcile::InputReceipt;
+#[cfg(unix)]
+#[path = "input.transfer.rs"]
+mod transfer;
+#[cfg(unix)]
+pub use transfer::{InputRecordTransfer, InputTransfer, input_idle};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InputOutcome {
@@ -60,18 +64,18 @@ pub struct InputWriter {
 impl InputWriter {
     pub fn start(
         identity: Vec<u8>,
+        write: impl FnMut(&[u8]) -> io::Result<usize> + Send + 'static,
+    ) -> io::Result<Self> {
+        Self::start_with(identity, Ledger::new()?, write)
+    }
+
+    fn start_with(
+        identity: Vec<u8>,
+        ledger: Ledger,
         mut write: impl FnMut(&[u8]) -> io::Result<usize> + Send + 'static,
     ) -> io::Result<Self> {
         let shared = Arc::new(Shared {
-            ledger: Mutex::new(Ledger {
-                records: BTreeMap::new(),
-                high_water: 0,
-                expired_through: 0,
-                fenced: false,
-                pending: 0,
-                bytes: 0,
-                receipt: reconcile::ReceiptSlot::new()?,
-            }),
+            ledger: Mutex::new(ledger),
             changed: Condvar::new(),
             cancelled: AtomicBool::new(false),
             finished: AtomicBool::new(false),

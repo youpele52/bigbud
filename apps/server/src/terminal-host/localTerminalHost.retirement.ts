@@ -11,6 +11,7 @@ import {
   type TerminalHostRetireSshSpawnResponse,
 } from "../remote-agent/remoteAgentProtocol.terminalHost.ts";
 import { LOCAL_TERMINAL_HOST_TARGET_ID } from "./localTerminalHost.paths.ts";
+import { localTerminalHostRunningBuild } from "./localTerminalHost.transport.ts";
 
 /**
  * Build A X2 retirement client. The capability is the only proof that the host
@@ -165,7 +166,8 @@ export async function retireLocalTerminalHostSshSpawn(input: {
         value: {
           requestId,
           expectedEpoch: input.binding.expectedEpoch,
-          expectedBuildDigest: input.binding.runtime.buildDigest,
+          expectedBuildDigest:
+            localTerminalHostRunningBuild(connection) ?? input.binding.runtime.buildDigest,
           leaseIds,
         },
       },

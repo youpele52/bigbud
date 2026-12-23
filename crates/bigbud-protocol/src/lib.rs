@@ -1,6 +1,7 @@
 pub mod computer_use;
 mod frame;
 mod generated;
+pub mod handoff;
 mod worker;
 
 pub use frame::{
@@ -19,6 +20,8 @@ pub mod pty_lifecycle {
     pub const SPOOL_CAPABILITY: &str = "terminal.spool";
     pub const QUERY_RESPONDER_CAPABILITY: &str = "terminal.query-responder";
     pub const LOCAL_LAUNCH_CAPABILITY: &str = "terminal.local-launch";
+    /// The host can replace its own program and keep its terminals.
+    pub const UPGRADE_CAPABILITY: &str = "supervisor.in-place-upgrade";
     /// Largest `PtyScreenSnapshotChunk.bytes`.
     pub const SNAPSHOT_CHUNK_MAX_BYTES: usize = 192 * 1024;
     /// Largest `PtyScreenSnapshotHeader.chunk_count`.

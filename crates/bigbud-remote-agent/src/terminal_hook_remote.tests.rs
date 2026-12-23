@@ -46,6 +46,11 @@ fn exercise(provider: &str) -> std::io::Result<()> {
         .ok_or_else(|| std::io::Error::other("pane not prepared"))?
         .into_iter()
         .collect();
+    if !active() {
+        return Err(std::io::Error::other(
+            "registered pane did not inhibit upgrade",
+        ));
+    }
     let socket = env
         .get("BIGBUD_TERMINAL_LAUNCH_SOCKET")
         .ok_or_else(|| std::io::Error::other("missing launch socket"))?;
@@ -146,6 +151,11 @@ fn exercise(provider: &str) -> std::io::Result<()> {
         ));
     }
     release_pane("pty-remote-1");
+    if active() {
+        return Err(std::io::Error::other(
+            "released pane still inhibits upgrade",
+        ));
+    }
     if attach_snapshot("pty-remote-1").is_some() {
         return Err(std::io::Error::other(
             "released pane retained an attach snapshot",

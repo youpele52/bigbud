@@ -44,6 +44,7 @@ impl PtyHandle {
     /// runs on its own short-lived thread. Idempotent.
     #[cfg(unix)]
     pub fn terminate(&self) -> Result<(), PtyError> {
+        let _turn = freeze::nested_turn();
         {
             let mut state = self.inner.state.lock().map_err(|_| poisoned())?;
             state.state = PtyState::Closed;

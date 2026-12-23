@@ -14,6 +14,8 @@
         "BIGBUD_SSH_OWNER_BIN",
         "BIGBUD_SSH_OWNER_NORMAL_DEV_READY",
         "BIGBUD_SSH_OWNER_NORMAL_DEV_PROFILE",
+        "BIGBUD_TERMINAL_HOST",
+        "BIGBUD_TERMINAL_HOST_UPGRADE",
       ],
     },
     "start": {

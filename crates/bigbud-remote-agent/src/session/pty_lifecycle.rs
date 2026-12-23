@@ -58,6 +58,11 @@ impl LifecycleOptions {
 
 #[path = "pty_lifecycle.spool.rs"]
 mod spool_ops;
+#[cfg(unix)]
+#[path = "pty_lifecycle.transfer.rs"]
+mod transfer;
+#[cfg(unix)]
+pub(crate) use transfer::EXPORT_BUDGET;
 
 pub(crate) struct LifeState {
     pub(crate) activity: ActivityTracker,

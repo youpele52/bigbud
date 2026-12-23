@@ -140,7 +140,7 @@ impl AgentSession {
     fn lifecycle_capabilities(&self) -> Vec<v1::Capability> {
         use bigbud_protocol::pty_lifecycle::{
             LIFECYCLE_CAPABILITY, LOCAL_LAUNCH_CAPABILITY, QUERY_RESPONDER_CAPABILITY,
-            SCREEN_CAPABILITY, SPOOL_CAPABILITY,
+            SCREEN_CAPABILITY, SPOOL_CAPABILITY, UPGRADE_CAPABILITY,
         };
         let Some(host) = &self.terminal_host else {
             return Vec::new();
@@ -151,6 +151,7 @@ impl AgentSession {
             (QUERY_RESPONDER_CAPABILITY, true),
             (SPOOL_CAPABILITY, host.spool().is_some()),
             (LOCAL_LAUNCH_CAPABILITY, host.local_desktop_host()),
+            (UPGRADE_CAPABILITY, cfg!(unix) && host.local_desktop_host()),
             (
                 super::terminal_host::HOST_RETIREMENT_CAPABILITY,
                 host.local_desktop_host(),

@@ -30,6 +30,19 @@ pub(super) struct Ledger {
     pub bytes: usize,
     pub receipt: super::reconcile::ReceiptSlot,
 }
+impl Ledger {
+    pub fn new() -> std::io::Result<Self> {
+        Ok(Self {
+            records: BTreeMap::new(),
+            high_water: 0,
+            expired_through: 0,
+            fenced: false,
+            pending: 0,
+            bytes: 0,
+            receipt: super::reconcile::ReceiptSlot::new()?,
+        })
+    }
+}
 pub(super) struct Shared {
     pub ledger: Mutex<Ledger>,
     pub changed: Condvar,

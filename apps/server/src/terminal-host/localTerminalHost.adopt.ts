@@ -135,6 +135,20 @@ function helloIdentity(
   return {};
 }
 
+/** What an upgraded host was launched with, or `undefined` while it runs that same build. */
+function launchedAs(
+  hello: LocalTerminalHostHello,
+  record: LocalTerminalHostRecord | undefined,
+): LocalTerminalHostRecord["launchedAs"] {
+  // Another epoch is another host: nothing it was launched with is known here.
+  if (!record || record.epoch !== hello.agentEpoch) return undefined;
+  if (record.launchedAs) return record.launchedAs;
+  const { agentVersion, buildDigest, binaryPath } = record;
+  return agentVersion && buildDigest && binaryPath && buildDigest !== hello.buildDigest
+    ? { agentVersion, buildDigest, binaryPath }
+    : undefined;
+}
+
 /** Adoption never launches and never uses `--prepare-supervisor` (plan §7.3 items 4 to 6). */
 export async function adoptLocalTerminalHosts(
   deps: LocalTerminalHostAdoptionDeps,
@@ -193,10 +207,18 @@ export async function adoptLocalTerminalHosts(
         });
         continue;
       }
-      const binaryPath = record?.binaryPath || deps.binaryPathFor(hello.buildDigest);
+      const launched = launchedAs(hello, record);
+      const binaryPath =
+        (record?.buildDigest === undefined || record.buildDigest === hello.buildDigest
+          ? record?.binaryPath
+          : undefined) || deps.binaryPathFor(hello.buildDigest);
       let binding: RemoteAgentRuntimeBinding | undefined;
       try {
-        binding = localTerminalHostBinding(generation, hello, binaryPath);
+        binding = localTerminalHostBinding(
+          generation,
+          { ...hello, ...launched },
+          launched?.binaryPath ?? binaryPath,
+        );
       } catch (cause) {
         deps.log("Local terminal host identity is not representable.", {
           generation: generation.name,
@@ -220,6 +242,7 @@ export async function adoptLocalTerminalHosts(
           epoch: hello.agentEpoch,
           ...identity,
           launchedAt: record?.launchedAt ?? now(),
+          ...(launched ? { launchedAs: launched } : {}),
           // The offline notice replay resumes after the last notice any backend saw.
           ...(record?.noticeCursor ? { noticeCursor: record.noticeCursor } : {}),
         };

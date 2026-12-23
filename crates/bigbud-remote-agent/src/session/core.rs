@@ -84,6 +84,8 @@ mod retirement;
 #[path = "terminal_host.rs"]
 mod terminal_host;
 #[cfg(unix)]
+pub(crate) use terminal_host::upgrade::DecodedHost;
+#[cfg(unix)]
 #[path = "transfer.rs"]
 mod transfer;
 #[cfg(unix)]
@@ -347,22 +349,6 @@ impl AgentSession {
         let host = HostLifecycle::new(&self.agent_epoch, state_root, options);
         self.terminal_host = Some(Arc::clone(&host));
         host
-    }
-
-    /// Enables terminal lifecycle for a supervisor (`--supervisor`): screens, spools under
-    /// `state_root`, policy and notices. `local_desktop_host` adds `terminal.local-launch`.
-    pub fn enable_terminal_lifecycle(
-        &mut self,
-        state_root: &std::path::Path,
-        local_desktop_host: bool,
-    ) {
-        let _host = self.enable_terminal_host(
-            Some(state_root),
-            HostOptions {
-                local_desktop_host,
-                ..HostOptions::default()
-            },
-        );
     }
 
     fn has_managed_service_account(&self) -> bool {

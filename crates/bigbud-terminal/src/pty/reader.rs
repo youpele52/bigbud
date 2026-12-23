@@ -7,11 +7,13 @@
 //!   draining for up to 2 ms or one 64 KiB chunk, so a macOS PTY (about 1 KiB per read)
 //!   yields one frame per batch instead of one per read. Small reads (interactive echo) are
 //!   emitted at once, so they gain no latency.
+//! - Each round holds a `freeze` turn, so an in-place upgrade only ever sees a reader that has
+//!   delivered everything it read.
 //! - `gate` is the delivery backpressure: while it reports no room, the reader stops reading,
 //!   the kernel buffer fills and the child blocks in `write`. Nothing is dropped; every byte
 //!   still reaches the callback in order once delivery has room again.
 
-use super::{PtyEvent, PtyHandle, READ_CHUNK_BYTES};
+use super::{PtyEvent, PtyHandle, READ_CHUNK_BYTES, freeze};
 use std::io::{self, Read};
 #[cfg(unix)]
 use std::os::fd::AsRawFd;
@@ -146,10 +148,12 @@ pub fn run_events_gated(
     mut callback: impl FnMut(PtyEvent),
 ) {
     let mut buffer = vec![0; READ_CHUNK_BYTES];
-    let mut exit = None;
     let mut gated_after_exit: Option<Instant> = None;
-    while let Ok(result) = handle.inner.child.poll() {
-        exit = result;
+    loop {
+        let _turn = freeze::turn();
+        let Ok(exit) = handle.inner.child.poll() else {
+            break;
+        };
         if !gate() {
             let held = exit.is_some()
                 && gated_after_exit.get_or_insert_with(Instant::now).elapsed() >= EXITED_GATE_BOUND;
@@ -174,22 +178,23 @@ pub fn run_events_gated(
     }
     // EOF can precede actual child exit. This owned worker polls without holding
     // state locks; restart escalation can still signal the live leader authority.
-    while exit.is_none() {
+    loop {
+        let turn = freeze::turn();
         match handle.inner.child.poll() {
-            Ok(result) => exit = result,
+            Ok(Some(exit)) => {
+                if handle.inner.input.shutdown().is_err() {
+                    return;
+                }
+                callback(PtyEvent::Exited {
+                    exit_code: exit.code,
+                    signal: exit.signal,
+                });
+                return;
+            }
+            Ok(None) => {}
             Err(_) => return,
         }
-        if exit.is_none() {
-            std::thread::sleep(Duration::from_millis(5));
-        }
-    }
-    if let Some(exit) = exit {
-        if handle.inner.input.shutdown().is_err() {
-            return;
-        }
-        callback(PtyEvent::Exited {
-            exit_code: exit.code,
-            signal: exit.signal,
-        });
+        drop(turn);
+        std::thread::sleep(Duration::from_millis(5));
     }
 }

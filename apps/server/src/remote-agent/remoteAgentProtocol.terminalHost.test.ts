@@ -58,9 +58,22 @@ const frames: ReadonlyArray<RemoteAgentFrame> = [
       errorMessage: "",
     },
   },
+  {
+    type: "supervisorUpgradeRequest",
+    value: {
+      requestId: "r3",
+      expectedEpoch: "e1",
+      binaryPath: "/runtimes/digest-b/bigbud-remote-agent",
+      expectedBuildDigest: "digest-b",
+    },
+  },
+  {
+    type: "supervisorUpgradeRefusal",
+    value: { requestId: "r3", reason: "transfer-active" },
+  },
 ];
 
-describe("terminal-host retirement protocol 1.10", () => {
+describe("terminal-host retirement and upgrade protocol", () => {
   it.each(frames.map((frame) => [frame.type, frame] as const))(
     "round-trips %s and keeps the additive field numbers",
     (type, frame) => {
@@ -72,6 +85,8 @@ describe("terminal-host retirement protocol 1.10", () => {
           "terminalHostInventoryResponse",
           "terminalHostRetireSshSpawnRequest",
           "terminalHostRetireSshSpawnResponse",
+          "supervisorUpgradeRequest",
+          "supervisorUpgradeRefusal",
         ].indexOf(type) + 128,
       ).toBe(encoded!.field);
       expect(decodeTerminalHostFrame(encoded!.field, encoded!.value)).toEqual(frame);
@@ -87,6 +102,6 @@ describe("terminal-host retirement protocol 1.10", () => {
   );
 
   it("does not decode an unknown verb", () => {
-    expect(decodeTerminalHostFrame(132, new Uint8Array())).toBeUndefined();
+    expect(decodeTerminalHostFrame(134, new Uint8Array())).toBeUndefined();
   });
 });

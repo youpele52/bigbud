@@ -126,6 +126,20 @@ pub fn prepare_pane(
     Some(env)
 }
 
+/// The upgrading supervisor holds the frozen session through exec, excluding PTY creation.
+/// The separate SSH relay process never upgrades. Brokers can only launch for registered
+/// panes; release revokes their credentials under this same lock. Idle sockets are CLOEXEC.
+pub(crate) fn active() -> bool {
+    RUNTIME
+        .get()
+        .and_then(Option::as_ref)
+        .is_some_and(|runtime| {
+            runtime.lock().map_or(true, |runtime| {
+                !runtime.by_pty.is_empty() || !runtime.panes.is_empty()
+            })
+        })
+}
+
 /// Retire the pane's registration and any live launch. Running agents are not touched.
 pub fn release_pane(pty_id: &str) {
     let Some(runtime) = RUNTIME.get().cloned().flatten() else {

@@ -10,6 +10,8 @@ mod layout;
 mod meta;
 mod segment;
 mod store;
+#[path = "store.adopt.rs"]
+mod store_adopt;
 #[path = "store.sweep.rs"]
 mod store_sweep;
 mod writer;
@@ -27,6 +29,9 @@ pub use store::{ColdSpool, SpoolContinuity, SpoolStore};
 pub use store_sweep::{BudgetReport, LostSpool, SweepReport};
 pub use writer::{AppendOutcome, SpoolWriter};
 
+#[cfg(test)]
+#[path = "adopt.tests.rs"]
+mod adopt_tests;
 #[cfg(all(test, target_os = "macos"))]
 #[path = "backup.tests.rs"]
 mod backup_tests;

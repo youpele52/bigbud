@@ -31,6 +31,24 @@ impl Child {
             stopping: Mutex::new(None),
         }
     }
+    /// A child taken over by an in-place upgrade; `exit` when it was already reaped.
+    #[cfg(unix)]
+    pub fn adopted(pid: i32, exit: Option<Exit>) -> Self {
+        let child = Self::new(pid);
+        match exit {
+            None => child,
+            Some(exit) => Self {
+                authority: Mutex::new(Authority::Reaped(exit)),
+                ..child
+            },
+        }
+    }
+    pub fn exit(&self) -> Option<Exit> {
+        match *self.authority.lock().ok()? {
+            Authority::Reaped(exit) => Some(exit),
+            _ => None,
+        }
+    }
     pub fn reaped(&self) -> bool {
         self.authority
             .lock()

@@ -17,6 +17,9 @@ use crate::terminal_spool::{SpoolLimits, SpoolStore};
 
 #[path = "pty_lifecycle.policy_wire.rs"]
 mod policy_wire;
+#[cfg(unix)]
+#[path = "pty_lifecycle.host.transfer.rs"]
+mod transfer;
 pub(crate) use policy_wire::{policy_from_wire, policy_to_wire};
 
 /// Delivers one unsolicited lifecycle frame (83, 84, 93) to every connected owner. It must not
@@ -103,6 +106,16 @@ impl HostLifecycle {
     /// Opens the spool under `state_root` (when given) and sweeps what a previous host left.
     /// A spool that cannot open only disables `terminal.spool`; the host still runs.
     pub(crate) fn new(epoch: &str, state_root: Option<&Path>, options: HostOptions) -> Arc<Self> {
+        Self::open(epoch, state_root, options, &[])
+    }
+
+    /// `live` names terminals that are still running after an in-place upgrade.
+    fn open(
+        epoch: &str,
+        state_root: Option<&Path>,
+        options: HostOptions,
+        live: &[String],
+    ) -> Arc<Self> {
         let now = options.clock.now_ms();
         let retirement_marker = state_root.map(|root| root.join("ssh-spawn-retired"));
         let ssh_spawn_retired = retirement_marker
@@ -115,7 +128,7 @@ impl HostLifecycle {
         });
         let mut lost = BTreeMap::new();
         if let Some(store) = &spool {
-            match store.sweep(now) {
+            match store.sweep_except(now, live) {
                 Ok(report) => {
                     for spool in report.lost {
                         lost.insert(spool.pty_id, spool.lost_at_ms);

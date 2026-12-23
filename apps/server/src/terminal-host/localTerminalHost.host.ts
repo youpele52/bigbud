@@ -29,6 +29,10 @@ import {
   removeLocalTerminalHostRecord,
   type LocalTerminalHostRecord,
 } from "./localTerminalHost.registry.ts";
+import {
+  probeUpgradedLocalTerminalHost,
+  type LocalTerminalHostUpgrade,
+} from "./localTerminalHost.upgrade.ts";
 
 const LAUNCH_RETRY_COOLDOWN_MS = 30_000;
 const CLOSE_WAIT_MS = 3_000;
@@ -49,6 +53,8 @@ export interface LocalTerminalHostControllerDeps extends Omit<
     readonly binaryPath: string;
     readonly generation: Parameters<LocalTerminalHostAdoptionDeps["probe"]>[0];
   }) => Promise<{ readonly pid: number }>;
+  /** Asks a running host to become the staged build in place; absent while switched off. */
+  readonly upgrade?: LocalTerminalHostUpgrade;
   readonly prepareGeneration: (
     generation: Parameters<LocalTerminalHostAdoptionDeps["probe"]>[0],
   ) => Promise<void>;
@@ -94,6 +100,7 @@ export function makeLocalTerminalHostController(
 ): LocalTerminalHostController {
   const now = deps.now ?? Date.now;
   let adoption: Promise<LocalTerminalHostAdoption> | undefined;
+  let probing: Promise<unknown> | undefined;
   let staging: Promise<StagedLocalTerminalHostBinary> | undefined;
   let launching: Promise<RemoteAgentRuntimeBinding | undefined> | undefined;
   let admitted: LocalTerminalHostAttachedGeneration | undefined;
@@ -136,24 +143,38 @@ export function makeLocalTerminalHostController(
     }
   };
 
+  const adoptRunningHosts = async () => {
+    const proxy = await proxyBinary();
+    return adoptLocalTerminalHosts({
+      ...deps,
+      probe: async (generation) => {
+        if (process.platform !== "win32")
+          return probeUpgradedLocalTerminalHost({
+            generation,
+            probe: () => deps.probe(generation, proxy),
+            upgrade: deps.mode === "enabled" ? deps.upgrade : undefined,
+            stage,
+            verifyStaged: deps.verifyStaged,
+            log: deps.log,
+          });
+        try {
+          return await deps.probe(generation, await proxyBinary(generation.generation));
+        } catch {
+          return {
+            kind: "insecure" as const,
+            reason: "Windows host image could not be verified.",
+          };
+        }
+      },
+      binaryPathFor: (buildDigest) => localTerminalHostStagedBinaryPath(deps.paths, buildDigest),
+    });
+  };
+
   const ready = () => {
     adoption ??= (async () => {
-      const proxy = await proxyBinary();
-      const adopted = await adoptLocalTerminalHosts({
-        ...deps,
-        probe: async (generation) => {
-          if (process.platform !== "win32") return deps.probe(generation, proxy);
-          try {
-            return await deps.probe(generation, await proxyBinary(generation.generation));
-          } catch {
-            return {
-              kind: "insecure" as const,
-              reason: "Windows host image could not be verified.",
-            };
-          }
-        },
-        binaryPathFor: (buildDigest) => localTerminalHostStagedBinaryPath(deps.paths, buildDigest),
-      });
+      const probed = adoptRunningHosts();
+      probing = probed.catch(() => undefined);
+      const adopted = await probed;
       // Adopt only after every managed-SSH lease on the host was retired (acknowledged).
       const result = adoptionGate
         ? withoutUnretiredGenerations(adopted, await adoptionGate(adopted.attached))
@@ -181,6 +202,19 @@ export function makeLocalTerminalHostController(
       throw cause;
     });
     return adoption;
+  };
+
+  /**
+   * A reopening pane dials the host its owner row names without waiting for adoption. An upgrade
+   * would cut that connection, so none opens before the hosts were probed. The retirement gate
+   * connects after the probes but within adoption, so waiting for all of `ready` would deadlock.
+   */
+  const connectionProxyBinary = async (generation?: number): Promise<string> => {
+    if (deps.mode === "enabled" && deps.upgrade) {
+      void ready().catch(() => undefined);
+      await probing;
+    }
+    return proxyBinary(generation);
   };
 
   const admittedAlive = async (entry: LocalTerminalHostAttachedGeneration) => {
@@ -224,7 +258,7 @@ export function makeLocalTerminalHostController(
     gateAdoption: (gate) => {
       adoptionGate = gate;
     },
-    proxyBinary,
+    proxyBinary: connectionProxyBinary,
     notices: () => notices,
     readNoticeCursor: async (generation) =>
       (await deps.registry.read()).find((record) => record.generation === generation)?.noticeCursor,

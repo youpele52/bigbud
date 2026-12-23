@@ -5,6 +5,8 @@
 mod activity;
 #[path = "activity.idle.rs"]
 mod activity_idle;
+#[path = "activity.transfer.rs"]
+mod activity_transfer;
 pub mod admission;
 pub mod clock;
 mod engine;
@@ -18,6 +20,7 @@ pub use activity::{
     SIDEBAR_OUTPUT_WINDOW_MS, ViewState,
 };
 pub use activity_idle::{IdleEvent, IdleTimings};
+pub use activity_transfer::ActivityTransfer;
 pub use clock::{Clock, FakeClock, SystemClock};
 pub use engine::{PolicyAction, PolicyEngine, TerminalRef, is_pressure_candidate};
 pub use memory::MemorySampler;

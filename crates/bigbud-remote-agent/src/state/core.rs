@@ -69,6 +69,24 @@ impl AgentState {
         Self::open(root)
     }
 
+    /// The state of a host that continues in a new program after an in-place upgrade: the
+    /// socket is already bound and the epoch stays.
+    #[cfg(unix)]
+    pub(crate) fn resume(root: &Path, epoch: &str) -> Result<Self, AgentStateError> {
+        assert_secure_directory(root)?;
+        let stored = fs::read_to_string(root.join("epoch")).map_err(AgentStateError::Io)?;
+        if stored != epoch {
+            return Err(AgentStateError::Io(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "the saved host belongs to another epoch",
+            )));
+        }
+        Ok(Self {
+            root: root.to_path_buf(),
+            epoch: stored,
+        })
+    }
+
     pub fn root(&self) -> &Path {
         &self.root
     }

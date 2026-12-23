@@ -12,6 +12,7 @@ import type {
   RemoteAgentRuntimeBinding,
 } from "../remote-agent/remoteAgentConnectionPool.ts";
 import type { RemoteAgentHello } from "../remote-agent/remoteAgentProtocol.ts";
+import { TERMINAL_HOST_UPGRADE_CAPABILITY } from "../remote-agent/remoteAgentProtocol.terminalHost.ts";
 import {
   validateRemoteAgentRuntime,
   type RemoteAgentRuntime,
@@ -111,21 +112,57 @@ export function normalizeLocalTerminalHostHello(
   return { ...hello, os: "linux" };
 }
 
+const runningBuilds = new WeakMap<RemoteAgentConnection, string>();
+
+/** The build a connected host runs now; its binding names the one it was launched with. */
+export const localTerminalHostRunningBuild = (
+  connection: RemoteAgentConnection,
+): string | undefined => runningBuilds.get(connection);
+
+/**
+ * An in-place upgrade changes a host's build while its epoch, process and terminals stay. Such a
+ * host is still the one its binding names. Any other build change is a different host.
+ */
+function helloAsBound(
+  hello: RemoteAgentHello,
+  binding: RemoteAgentRuntimeBinding | undefined,
+): RemoteAgentHello {
+  if (
+    !binding ||
+    hello.agentEpoch !== binding.expectedEpoch ||
+    !hello.capabilities.some(
+      (capability) =>
+        capability.name === TERMINAL_HOST_UPGRADE_CAPABILITY && capability.major === 1,
+    )
+  )
+    return hello;
+  const { version: agentVersion, buildDigest } = binding.runtime;
+  return { ...hello, agentVersion, buildDigest };
+}
+
 /** Forwards every member to the real connection; only `handshake` is normalized. */
 export function adaptLocalTerminalHostConnection(
   connection: RemoteAgentConnection,
   platform: NodeJS.Platform = process.platform,
   architecture: string = process.arch,
+  binding?: RemoteAgentRuntimeBinding,
 ): RemoteAgentConnection {
-  return new Proxy(connection, {
+  const adapted: RemoteAgentConnection = new Proxy(connection, {
     get(target, property) {
       if (property === "handshake")
-        return async (...args: Parameters<RemoteAgentConnection["handshake"]>) =>
-          normalizeLocalTerminalHostHello(await target.handshake(...args), platform, architecture);
+        return async (...args: Parameters<RemoteAgentConnection["handshake"]>) => {
+          const hello = await target.handshake(...args);
+          runningBuilds.set(adapted, hello.buildDigest);
+          return helloAsBound(
+            normalizeLocalTerminalHostHello(hello, platform, architecture),
+            binding,
+          );
+        };
       const value: unknown = Reflect.get(target, property, target);
       return typeof value === "function" ? value.bind(target) : value;
     },
   });
+  return adapted;
 }
 
 export type LocalTerminalHostConnect = (
@@ -213,7 +250,12 @@ export function makeLocalTerminalHostTransportFactory(
         options.connect,
         options.platform,
       );
-      return adaptLocalTerminalHostConnection(connection, options.platform, options.architecture);
+      return adaptLocalTerminalHostConnection(
+        connection,
+        options.platform,
+        options.architecture,
+        binding,
+      );
     },
   };
 }

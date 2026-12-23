@@ -113,12 +113,7 @@ impl SpoolStore {
     pub fn writer(&self, pty_id: &str, now_ms: u64) -> Result<SpoolWriter, SpoolError> {
         layout::validate_pty_id(pty_id)?;
         let (dir_name, dir) = self.dir_for(pty_id);
-        let mut writers = self
-            .inner
-            .writers
-            .lock()
-            .map_err(|_| SpoolError::Io(std::io::Error::other("spool registry poisoned")))?;
-        if writers.contains_key(&dir_name) {
+        if self.inner.has_writer(&dir_name)? {
             return Err(SpoolError::Busy);
         }
         layout::remove_spool_dir(&dir)?;
@@ -131,12 +126,10 @@ impl SpoolStore {
             layout::open_segment(&dir.join(second))?,
         ];
         let limits = self.inner.limits;
-        let shared = Arc::new(WriterShared::new());
-        let (sender, receiver) = mpsc::sync_channel(limits.queue_messages.max(1));
         let thread = WriterThread {
             dir,
             limits,
-            shared: Arc::clone(&shared),
+            shared: Arc::new(WriterShared::new()),
             meta,
             segments,
             active: 0,
@@ -146,6 +139,28 @@ impl SpoolStore {
             half_requested: false,
             last_flush: Instant::now(),
         };
+        self.start_writer(pty_id, dir_name, thread, 0)
+    }
+
+    /// Registers the writer and starts its thread. One writer per spool: a second is refused.
+    pub(super) fn start_writer(
+        &self,
+        pty_id: &str,
+        dir_name: String,
+        thread: WriterThread,
+        next_floor: u64,
+    ) -> Result<SpoolWriter, SpoolError> {
+        let mut writers = self
+            .inner
+            .writers
+            .lock()
+            .map_err(|_| SpoolError::Io(std::io::Error::other("spool registry poisoned")))?;
+        if writers.contains_key(&dir_name) {
+            return Err(SpoolError::Busy);
+        }
+        let limits = thread.limits;
+        let shared = Arc::clone(&thread.shared);
+        let (sender, receiver) = mpsc::sync_channel(limits.queue_messages.max(1));
         let handle = std::thread::Builder::new()
             .name("bigbud-spool-writer".to_owned())
             .spawn(move || thread.run(receiver))?;
@@ -163,7 +178,7 @@ impl SpoolStore {
             thread: Some(handle),
             store: Arc::downgrade(&self.inner),
             limits,
-            next_floor: AtomicU64::new(0),
+            next_floor: AtomicU64::new(next_floor),
         })
     }
 

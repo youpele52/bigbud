@@ -233,3 +233,20 @@ fn a_late_tick_still_gives_the_full_warning_lead_and_unmanaged_ptys_never_warn()
     );
     assert!(!unmanaged.still_idle(T0 + 60 * MINUTE));
 }
+
+#[test]
+fn a_transfer_keeps_the_idle_clock_and_the_pending_warning() {
+    let (clock, mut tracker) = quiet_since_t0();
+    tracker.set_owner_hint(Some(OwnerHint::Idle), T0);
+    assert_eq!(
+        tick(&mut tracker, &clock, T0 + 9 * MINUTE),
+        warning(T0 + 10 * MINUTE)
+    );
+    let mut moved = ActivityTracker::adopt(tracker.export());
+    assert_eq!(moved, tracker);
+    assert_eq!(tick(&mut moved, &clock, T0 + 9 * MINUTE + 1), None);
+    assert_eq!(
+        tick(&mut moved, &clock, T0 + 10 * MINUTE),
+        Some(IdleEvent::Close)
+    );
+}
