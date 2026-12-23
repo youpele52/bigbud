@@ -30,6 +30,10 @@
     "./errors": {
       "types": "./src/errors.ts",
       "import": "./src/errors.ts"
+    },
+    "./subagents": {
+      "types": "./src/subagents.ts",
+      "import": "./src/subagents.ts"
     }
   },
   "scripts": {

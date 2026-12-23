@@ -115,6 +115,28 @@ describe("authoritative turn settlement", () => {
     ).toEqual([]);
   });
 
+  it("settles a turn replaced by a running successor, leaving the successor alone", async () => {
+    const base = model();
+    const thread = base.threads[0]!;
+    const successor = TurnId.make("successor");
+    const readModel: OrchestrationReadModel = {
+      ...base,
+      threads: [
+        {
+          ...thread,
+          latestTurn: { ...thread.latestTurn!, turnId: successor },
+          session: { ...thread.session!, status: "running", activeTurnId: successor },
+        },
+      ],
+    };
+    expect(
+      await Effect.runPromise(decideThreadTurnSettle({ command: command(), readModel })),
+    ).toMatchObject({ type: "thread.turn-settled", payload: { turnId } });
+    expect(projectThreadTurnSettled(readModel, settledEvent("completed")).threads[0]).toEqual(
+      readModel.threads[0],
+    );
+  });
+
   it.each([
     ["completed", "completed"],
     ["failed", "error"],

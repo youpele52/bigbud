@@ -17,6 +17,7 @@ import * as AcpSchema from "./_generated/schema.gen.ts";
 import { AGENT_METHODS, CLIENT_METHODS } from "./_generated/meta.gen.ts";
 import { callRpc, makeTypedRpcRequestIds, runHandler } from "./_internal/shared.ts";
 import { makeChildStdio, makeTerminationError } from "./_internal/stdio.ts";
+import type { SubagentUpdateNotification } from "./subagents.ts";
 
 export interface AcpClientOptions {
   readonly logIncoming?: boolean;
@@ -122,6 +123,14 @@ export interface AcpClientShape {
     handler: (
       notification: AcpSchema.SessionNotification,
     ) => Effect.Effect<void, AcpError.AcpError>,
+  ) => Effect.Effect<void>;
+  /**
+   * ACP v1 `subagent_update` notifications (child announcements and state). Agents send them
+   * only after the client advertises `clientCapabilities.subagents`.
+   * @see https://agentclientprotocol.com/protocol/v1/subagents
+   */
+  readonly handleSubagentUpdate: (
+    handler: (notification: SubagentUpdateNotification) => Effect.Effect<void, AcpError.AcpError>,
   ) => Effect.Effect<void>;
   readonly handleElicitationComplete: (
     handler: (

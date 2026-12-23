@@ -29,6 +29,7 @@ import type { TurnHandlers } from "./Adapter.stream.turn.ts";
 import { normalizeClaudeTokenUsage, claudeCanonicalUsage } from "./Adapter.usage.ts";
 import { makeTokenUsageAccounting } from "../ProviderUsageAccounting.ts";
 import { nextUUIDv4 } from "@bigbud/shared/Uuid";
+import { makeProviderInitiatedTurnStart } from "../../providerInitiatedTurns.ts";
 
 interface MessageSpecificHandlerDeps {
   readonly makeEventStamp: () => Effect.Effect<{
@@ -249,24 +250,22 @@ export const makeMessageSpecificHandlers = (deps: MessageSpecificHandlerDeps) =>
         updatedAt: startedAt,
       };
       const turnStartedStamp = yield* makeEventStamp();
-      yield* offerRuntimeEvent(context, {
-        type: "turn.started",
-        eventId: turnStartedStamp.eventId,
-        provider: PROVIDER,
-        createdAt: turnStartedStamp.createdAt,
-        threadId: context.session.threadId,
-        turnId,
-        payload: {},
-        providerRefs: {
-          ...nativeProviderRefs(context),
-          providerTurnId: turnId,
-        },
-        raw: {
-          source: "claude.sdk.message",
-          method: "claude/synthetic-turn-start",
-          payload: {},
-        },
-      });
+      yield* offerRuntimeEvent(
+        context,
+        makeProviderInitiatedTurnStart({
+          provider: PROVIDER,
+          eventId: turnStartedStamp.eventId,
+          createdAt: turnStartedStamp.createdAt,
+          threadId: context.session.threadId,
+          turnId,
+          rawSource: "claude.sdk.message",
+          rawMethodNamespace: "claude",
+          providerRefs: {
+            ...nativeProviderRefs(context),
+            providerTurnId: turnId,
+          },
+        }),
+      );
     }
 
     const usage = normalizeClaudeTokenUsage(message.message?.usage, context.lastKnownContextWindow);

@@ -36,6 +36,7 @@ import { runtimeSessionLastError } from "./ProviderRuntimeIngestion.processor.ru
 import { shouldDropSettledRecoveryTerminal } from "./ProviderRuntimeIngestion.processor.runtime.recovery.ts";
 import { isInspectedTerminal } from "../../provider/Services/ProviderInspectionTerminal.ts";
 import { finalizeRuntimeTurn } from "./ProviderRuntimeIngestion.processor.runtime.completion.ts";
+import { handleRejectedLifecycleEvent } from "./ProviderRuntimeIngestion.processor.runtime.rejected.ts";
 import { makePromptSuggestionIngestion } from "./ProviderRuntimeIngestion.promptSuggestion.ts";
 import {
   isSuccessfulModelEvent,
@@ -126,6 +127,7 @@ export function makeRuntimeEventProcessor(
       event.type === "turn.started" && shouldApplyThreadLifecycle
         ? yield* getSourceProposedPlanReferenceForAcceptedTurnStart(thread.id, eventTurnId)
         : null;
+    let supersededTurn = false;
     if (
       !resumedTerminal &&
       (event.type === "session.started" ||
@@ -187,39 +189,16 @@ export function makeRuntimeEventProcessor(
           createdAt: now,
         });
       } else {
-        const reconciliation = buildThreadReconciliationCommand({
+        supersededTurn = yield* handleRejectedLifecycleEvent({
+          event,
           thread,
           liveSession,
-          occurredAt: now,
-        });
-        yield* Effect.logWarning("provider lifecycle event rejected and thread was reconciled", {
-          eventId: event.eventId,
-          eventType: event.type,
-          eventProvider: event.provider,
-          liveProvider: liveSession?.provider ?? null,
-          projectedActiveTurnId: activeTurnId,
-          eventTurnId: eventTurnId ?? null,
-          liveActiveTurnId: liveSession?.activeTurnId ?? null,
-          queuedPromptIds: (thread.queuedPrompts ?? []).map((prompt) => prompt.id),
-          queuedPromptCount: thread.queuedPrompts?.length ?? 0,
           rejectionReason: lifecycleGuard?.rejectionReason ?? "strict-lifecycle-guard",
+          services,
         });
-        const liveSessionSettledAfterProjection =
-          liveSession !== undefined &&
-          liveSession.activeTurnId == null &&
-          activeTurnId !== null &&
-          liveSession.updatedAt > (thread.session?.updatedAt ?? "");
-        if (
-          reconciliation &&
-          (activeTurnId === null ||
-            liveSessionSettledAfterProjection ||
-            liveSession?.activeTurnId != null)
-        ) {
-          yield* orchestrationEngine.dispatch(reconciliation).pipe(Effect.asVoid);
-        }
-        // A rejected lifecycle event belongs to an older provider session. Do not
+        // Any other rejected lifecycle event belongs to an older provider session. Do not
         // let its non-lifecycle payload mutate messages, tasks, or activities.
-        return;
+        if (!supersededTurn) return;
       }
     }
     // Providers that do not emit lifecycle events still carry the session epoch.
@@ -373,7 +352,7 @@ export function makeRuntimeEventProcessor(
     });
     if (
       !resumedTerminal &&
-      shouldApplyThreadLifecycle &&
+      (shouldApplyThreadLifecycle || supersededTurn) &&
       eventTurnId &&
       (event.type === "turn.completed" || event.type === "turn.aborted")
     ) {

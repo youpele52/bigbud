@@ -114,3 +114,43 @@ it("main Stop is not hidden by a pending child question", async () => {
   await page.getByRole("button", { name: "Stop generation and subagents" }).click();
   expect(onInterrupt).toHaveBeenCalledOnce();
 });
+
+const renderBackgroundActions = (input: { isRunning: boolean; queueMessage: boolean }) =>
+  render(
+    <ComposerPrimaryActions
+      compact={false}
+      pendingAction={null}
+      isRunning={input.isRunning}
+      queueMessage={input.queueMessage}
+      hasBackgroundWork
+      backgroundSubagentCount={1}
+      showPlanFollowUpPrompt={false}
+      promptHasText
+      isSendBusy={false}
+      isConnecting={false}
+      isPreparingWorktree={false}
+      hasSendableContent
+      onPreviousPendingQuestion={() => {}}
+      onInterrupt={() => {}}
+      onImplementPlanInNewThread={() => {}}
+    />,
+  );
+
+it("shows Send next to Stop, not Queue, while only background subagents run", async () => {
+  await renderBackgroundActions({ isRunning: false, queueMessage: false });
+  await expect
+    .element(page.getByRole("button", { name: "Send message", exact: true }))
+    .toBeEnabled();
+  await expect
+    .element(page.getByRole("button", { name: "Stop generation and subagents" }))
+    .toBeEnabled();
+  expect(page.getByRole("button", { name: "Queue message" }).elements()).toHaveLength(0);
+});
+
+it("keeps Queue next to Stop while the root turn runs", async () => {
+  await renderBackgroundActions({ isRunning: true, queueMessage: true });
+  await expect.element(page.getByRole("button", { name: "Queue message" })).toBeEnabled();
+  expect(page.getByRole("button", { name: "Send message", exact: true }).elements()).toHaveLength(
+    0,
+  );
+});

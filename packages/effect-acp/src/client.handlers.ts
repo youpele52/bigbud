@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 import * as AcpError from "./errors.ts";
 import type * as AcpProtocol from "./protocol.ts";
 import * as AcpSchema from "./_generated/schema.gen.ts";
+import type { SubagentUpdateNotification } from "./subagents.ts";
 import {
   decodeExtNotificationRegistration,
   decodeExtRequestRegistration,
@@ -46,6 +47,7 @@ interface BufferedNotificationHandler<A> {
 
 interface AcpNotificationHandlers {
   readonly sessionUpdate: BufferedNotificationHandler<AcpSchema.SessionNotification>;
+  readonly subagentUpdate: BufferedNotificationHandler<SubagentUpdateNotification>;
   readonly elicitationComplete: BufferedNotificationHandler<AcpSchema.ElicitationCompleteNotification>;
 }
 
@@ -100,6 +102,10 @@ export interface AcpClientRegistrationShape {
       notification: AcpSchema.SessionNotification,
     ) => Effect.Effect<void, AcpError.AcpError>,
   ) => Effect.Effect<void>;
+  /** ACP v1 `subagent_update` notifications, sent only to clients that opted in. */
+  readonly handleSubagentUpdate: (
+    handler: (notification: SubagentUpdateNotification) => Effect.Effect<void, AcpError.AcpError>,
+  ) => Effect.Effect<void>;
   readonly handleElicitationComplete: (
     handler: (
       notification: AcpSchema.ElicitationCompleteNotification,
@@ -139,6 +145,7 @@ export function makeClientHandlerRuntime(): AcpClientHandlerRuntime {
   const coreHandlers: AcpClientCoreRequestHandlers = {};
   const notificationHandlers: AcpNotificationHandlers = {
     sessionUpdate: { handlers: [], pending: [] },
+    subagentUpdate: { handlers: [], pending: [] },
     elicitationComplete: { handlers: [], pending: [] },
   };
   const extRequestHandlers = new Map<
@@ -189,6 +196,13 @@ export function makeClientHandlerRuntime(): AcpClientHandlerRuntime {
             return Effect.void;
           }
           return runNotificationHandlers(notificationHandlers.sessionUpdate, notification.params);
+        }
+        case "SubagentUpdate": {
+          if (notificationHandlers.subagentUpdate.handlers.length === 0) {
+            notificationHandlers.subagentUpdate.pending.push(notification.params);
+            return Effect.void;
+          }
+          return runNotificationHandlers(notificationHandlers.subagentUpdate, notification.params);
         }
         case "ElicitationComplete": {
           if (notificationHandlers.elicitationComplete.handlers.length === 0) {
@@ -270,6 +284,11 @@ export function makeClientHandlerRuntime(): AcpClientHandlerRuntime {
         Effect.suspend(() => {
           notificationHandlers.sessionUpdate.handlers.push(handler);
           return flushBufferedNotifications(notificationHandlers.sessionUpdate);
+        }),
+      handleSubagentUpdate: (handler) =>
+        Effect.suspend(() => {
+          notificationHandlers.subagentUpdate.handlers.push(handler);
+          return flushBufferedNotifications(notificationHandlers.subagentUpdate);
         }),
       handleElicitationComplete: (handler) =>
         Effect.suspend(() => {

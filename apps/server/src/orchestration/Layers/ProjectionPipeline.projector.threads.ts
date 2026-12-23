@@ -325,7 +325,8 @@ export function makeThreadsProjector(
         }
         yield* projectionThreadRepository.upsert({
           ...existingRow.value,
-          latestTurnId: event.payload.turnId,
+          // Settling a superseded turn must not move the thread back off its successor.
+          latestTurnId: existingRow.value.latestTurnId ?? event.payload.turnId,
           updatedAt: event.occurredAt,
         });
         return;

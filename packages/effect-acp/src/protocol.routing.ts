@@ -10,10 +10,11 @@ import * as AcpSchema from "./_generated/schema.gen.ts";
 import { CLIENT_METHODS } from "./_generated/meta.gen.ts";
 import * as AcpError from "./errors.ts";
 import type { AcpIncomingNotification, AcpPatchedProtocolOptions } from "./protocol.ts";
+import { stripSessionContentFromPermissionRequest } from "./protocol.routing.sessionContent.ts";
+import { makeSessionUpdateRouting } from "./protocol.routing.sessionUpdate.ts";
 
 type WireRequestId = RpcMessage.RequestEncoded["id"];
 
-const decodeSessionUpdate = Schema.decodeUnknownEffect(AcpSchema.SessionNotification);
 const decodeElicitationComplete = Schema.decodeUnknownEffect(
   AcpSchema.ElicitationCompleteNotification,
 );
@@ -91,6 +92,8 @@ export const makeProtocolRouting = ({
       Effect.asVoid,
     );
 
+  const routeSessionUpdate = makeSessionUpdateRouting(dispatchNotification);
+
   const emitClientProtocolError = (error: AcpError.AcpError) =>
     Queue.offer(clientQueue, {
       _tag: "ClientProtocolError",
@@ -164,24 +167,7 @@ export const makeProtocolRouting = ({
   const handleRequestEncoded = (message: RpcMessage.RequestEncoded) => {
     if (message.id === "") {
       if (message.tag === CLIENT_METHODS.session_update) {
-        return decodeSessionUpdate(message.payload).pipe(
-          Effect.map(
-            (params) =>
-              ({
-                _tag: "SessionUpdate",
-                method: CLIENT_METHODS.session_update,
-                params,
-              }) satisfies AcpIncomingNotification,
-          ),
-          Effect.mapError(
-            (cause) =>
-              new AcpError.AcpProtocolParseError({
-                detail: `Invalid ${CLIENT_METHODS.session_update} notification payload`,
-                cause,
-              }),
-          ),
-          Effect.flatMap(dispatchNotification),
-        );
+        return routeSessionUpdate(message.payload);
       }
       if (message.tag === CLIENT_METHODS.session_elicitation_complete) {
         return decodeElicitationComplete(message.payload).pipe(
@@ -217,7 +203,12 @@ export const makeProtocolRouting = ({
       );
     }
 
-    return Queue.offer(serverQueue, message).pipe(Effect.asVoid);
+    return Queue.offer(
+      serverQueue,
+      message.tag === CLIENT_METHODS.session_request_permission
+        ? { ...message, payload: stripSessionContentFromPermissionRequest(message.payload) }
+        : message,
+    ).pipe(Effect.asVoid);
   };
 
   const handleExitEncoded = (message: RpcMessage.ResponseExitEncoded) =>

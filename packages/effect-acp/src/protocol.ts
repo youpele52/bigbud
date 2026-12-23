@@ -18,6 +18,7 @@ import { CLIENT_METHODS } from "./_generated/meta.gen.ts";
 import * as AcpError from "./errors.ts";
 import { makeProtocolRouting } from "./protocol.routing.ts";
 import { makeAcpRequestIdMap } from "./_internal/requestIds.ts";
+import type { SubagentUpdateNotification } from "./subagents.ts";
 
 export interface AcpProtocolLogEvent {
   readonly direction: "incoming" | "outgoing";
@@ -30,6 +31,12 @@ export type AcpIncomingNotification =
       readonly _tag: "SessionUpdate";
       readonly method: typeof CLIENT_METHODS.session_update;
       readonly params: typeof AcpSchema.SessionNotification.Type;
+    }
+  | {
+      /** ACP v1 `subagent_update`, decoded outside the generated v0.11.3 union. */
+      readonly _tag: "SubagentUpdate";
+      readonly method: typeof CLIENT_METHODS.session_update;
+      readonly params: SubagentUpdateNotification;
     }
   | {
       readonly _tag: "ElicitationComplete";
