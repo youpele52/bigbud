@@ -21,5 +21,8 @@ describe("Antigravity providerSubagent gate", () => {
     const capability = PROVIDER_SUBAGENT_CAPABILITIES.antigravity;
     expect(capability.evidence).toContain(VALIDATION_DOC);
     expect(existsSync(path.join(repoRoot, VALIDATION_DOC))).toBe(true);
+    // The ACP mapping exists; the gate stays until a live capture confirms agy's data.
+    expect(capability.evidence).toContain("live capture");
+    expect(capability.tests).toContain("provider/Layers/Antigravity/Adapter.subagents.test.ts");
   });
 });
