@@ -1,6 +1,7 @@
-import { Deferred, Duration, Effect, Ref } from "effect";
+import { Deferred, Duration, Effect, Ref, Schema } from "effect";
 import * as EffectAcpErrors from "effect-acp/errors";
-import type * as EffectAcpSchema from "effect-acp/schema";
+import * as EffectAcpSchema from "effect-acp/schema";
+import type { SubagentClientCapabilities } from "effect-acp/subagents";
 
 import {
   extractModelConfigId,
@@ -34,8 +35,14 @@ export type AcpStartState =
     }
   | { readonly _tag: "Started"; readonly result: AcpSessionRuntimeStartResult };
 
+/** The generated v0.11.3 client capabilities plus the ACP v1 `subagents` opt-in. */
+export type AcpClientCapabilitiesOptions = NonNullable<
+  EffectAcpSchema.InitializeRequest["clientCapabilities"]
+> &
+  SubagentClientCapabilities;
+
 export interface AcpSessionStartOptions extends AcpSessionSetupOptions {
-  readonly clientCapabilities?: EffectAcpSchema.InitializeRequest["clientCapabilities"];
+  readonly clientCapabilities?: AcpClientCapabilitiesOptions;
   readonly clientInfo: {
     readonly name: string;
     readonly version: string;
@@ -55,6 +62,13 @@ interface AcpSessionRuntimeStartDeps {
       ) => Effect.Effect<EffectAcpSchema.InitializeResponse, EffectAcpErrors.AcpError>;
       readonly authenticate: (
         payload: EffectAcpSchema.AuthenticateRequest,
+      ) => Effect.Effect<unknown, EffectAcpErrors.AcpError>;
+    };
+    /** Untyped request; sends `initialize` when it carries keys the v0.11.3 encoder drops. */
+    readonly raw?: {
+      readonly request: (
+        method: string,
+        payload: unknown,
       ) => Effect.Effect<unknown, EffectAcpErrors.AcpError>;
     };
   };
@@ -85,7 +99,11 @@ export function makeStartMethods(
     ...(deps.options.clientCapabilities?._meta
       ? { _meta: deps.options.clientCapabilities._meta }
       : {}),
-  } satisfies NonNullable<EffectAcpSchema.InitializeRequest["clientCapabilities"]>;
+    // ACP v1 subagents opt-in; absent unless the vendor passes it, so others stay unchanged.
+    ...(deps.options.clientCapabilities?.subagents
+      ? { subagents: deps.options.clientCapabilities.subagents }
+      : {}),
+  } satisfies AcpClientCapabilitiesOptions;
 
   const startOnce = Effect.gen(function* () {
     const initializePayload = {
@@ -97,7 +115,7 @@ export function makeStartMethods(
     const initializeResult = yield* runLoggedRequest(
       "initialize",
       initializePayload,
-      deps.acp.agent.initialize(initializePayload),
+      sendInitialize(deps, initializePayload),
     );
 
     const authMethodId = resolveAuthMethodId(initializeResult, deps.options.authMethodId);
@@ -160,6 +178,36 @@ export function makeStartMethods(
   });
 
   return { start };
+}
+
+const decodeInitializeResponse = Schema.decodeUnknownEffect(EffectAcpSchema.InitializeResponse);
+
+/**
+ * The typed `initialize` encodes against the v0.11.3 schema, which drops `subagents`. An opted-in
+ * payload is therefore sent untyped and its response decoded; every other payload keeps the
+ * typed path byte for byte.
+ */
+function sendInitialize(
+  deps: Pick<AcpSessionRuntimeStartDeps, "acp">,
+  payload: EffectAcpSchema.InitializeRequest & {
+    readonly clientCapabilities: AcpClientCapabilitiesOptions;
+  },
+): Effect.Effect<EffectAcpSchema.InitializeResponse, EffectAcpErrors.AcpError> {
+  const raw = deps.acp.raw;
+  if (!payload.clientCapabilities.subagents || !raw) return deps.acp.agent.initialize(payload);
+  return raw.request("initialize", payload).pipe(
+    Effect.flatMap((response) =>
+      decodeInitializeResponse(response).pipe(
+        Effect.mapError(
+          (cause) =>
+            new EffectAcpErrors.AcpProtocolParseError({
+              detail: "Invalid initialize response",
+              cause,
+            }),
+        ),
+      ),
+    ),
+  );
 }
 
 function resolveAuthMethodId(

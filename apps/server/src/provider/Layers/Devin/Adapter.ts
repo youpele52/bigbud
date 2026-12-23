@@ -30,6 +30,11 @@ import {
 import { stopAcpSessions } from "../../acp/AcpAdapterSupport.ts";
 import { makeAcpSessionStop } from "../../acp/AcpSessionStop.ts";
 import { interruptAcpTurn } from "../../acp/AcpTurnInterrupt.ts";
+import { closeAcpProviderTurn } from "../../acp/AcpProviderTurns.ts";
+import {
+  reportUnconfirmedAcpSubagents,
+  stopAcpThreadSubagents,
+} from "../../acp/AcpSubagents.adapter.ts";
 import { requireLiveAdapterSession } from "../../providerSessionLookup.ts";
 import { DevinAdapter, type DevinAdapterShape } from "../../Services/Devin/Adapter.ts";
 import { unavailableActiveTurnInspection } from "../../providerActiveTurnInspection.ts";
@@ -175,7 +180,11 @@ function makeDevinAdapter(options?: DevinAdapterLiveOptions) {
         input,
       );
 
+    const providerTurnDeps = { provider: PROVIDER, nowIso, makeEventStamp, offerRuntimeEvent };
+
     // No settle watchdog: stopping an agent that ignores cancel is only qualified for Antigravity.
+    // Live cancellable subagents are cancelled before the root; a turn Devin started on its own
+    // ends as cancelled.
     const interruptTurn: DevinAdapterShape["interruptTurn"] = (threadId) =>
       Effect.flatMap(requireSession(threadId), (ctx) =>
         interruptAcpTurn({
@@ -185,7 +194,14 @@ function makeDevinAdapter(options?: DevinAdapterLiveOptions) {
             settlePendingApprovalsAsCancelled(session.pendingApprovals).pipe(
               Effect.andThen(settlePendingUserInputsAsEmptyAnswers(session.pendingUserInputs)),
             ),
-        }),
+          onUnconfirmedSubagents: (unconfirmed) =>
+            reportUnconfirmedAcpSubagents(providerTurnDeps, ctx, unconfirmed),
+        }).pipe(Effect.andThen(closeAcpProviderTurn(providerTurnDeps, ctx, "cancelled"))),
+      );
+
+    const stopThreadSubagents: DevinAdapterShape["stopThreadSubagents"] = (threadId, subagents) =>
+      Effect.flatMap(requireSession(threadId), (ctx) =>
+        stopAcpThreadSubagents(providerTurnDeps, ctx, subagents),
       );
 
     const respondToRequest: DevinAdapterShape["respondToRequest"] = (
@@ -293,6 +309,7 @@ function makeDevinAdapter(options?: DevinAdapterLiveOptions) {
       startSession,
       sendTurn,
       interruptTurn,
+      stopThreadSubagents,
       inspectActiveTurn: unavailableActiveTurnInspection(PROVIDER),
       readThread,
       rollbackThread,

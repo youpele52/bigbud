@@ -4,12 +4,15 @@
  * The shared ACP interrupt (`acp/AcpTurnInterrupt.ts`) with Antigravity's settle watchdog: when
  * the prompt has not settled within the bound (10 s) after `session/cancel`, the process is
  * stopped and the next message takes the normal fresh-replay path (upstream
- * `restartRuntimeAfterInterrupt`).
+ * `restartRuntimeAfterInterrupt`). Live cancellable subagents are cancelled before the root, and
+ * a turn agy started on its own ends as cancelled.
  *
  * @module AntigravityAdapter.interrupt
  */
 import { Effect, type Duration, type Scope } from "effect";
 
+import { closeAcpProviderTurn, type AcpProviderTurnDeps } from "../../acp/AcpProviderTurns.ts";
+import { reportUnconfirmedAcpSubagents } from "../../acp/AcpSubagents.adapter.ts";
 import { interruptAcpTurn } from "../../acp/AcpTurnInterrupt.ts";
 import {
   settlePendingApprovalsAsCancelled,
@@ -26,7 +29,10 @@ export function interruptAntigravityTurn(input: {
   /** Runs the settle watchdog after the call has returned. */
   readonly scope: Scope.Scope;
   readonly settleTimeout?: Duration.Input;
+  /** Reports unconfirmed subagents and ends a turn agy started on its own. */
+  readonly providerTurnDeps?: AcpProviderTurnDeps;
 }): Effect.Effect<void> {
+  const turnDeps = input.providerTurnDeps;
   return interruptAcpTurn({
     provider: PROVIDER,
     ctx: input.ctx,
@@ -40,5 +46,14 @@ export function interruptAntigravityTurn(input: {
       scope: input.scope,
       stopSession: input.stopSessionInternal,
     },
-  });
+    ...(turnDeps
+      ? {
+          onUnconfirmedSubagents: (unconfirmed) =>
+            reportUnconfirmedAcpSubagents(turnDeps, input.ctx, unconfirmed),
+        }
+      : {}),
+  }).pipe(
+    Effect.andThen(turnDeps ? closeAcpProviderTurn(turnDeps, input.ctx, "cancelled") : Effect.void),
+    Effect.asVoid,
+  );
 }

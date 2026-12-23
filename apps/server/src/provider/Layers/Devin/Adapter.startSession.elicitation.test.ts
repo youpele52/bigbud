@@ -27,7 +27,9 @@ function setup() {
     sessionEpoch: 2,
     pendingUserInputs,
     nativeEventLogger: undefined,
-    getActiveTurnId: () => undefined,
+    getContext: () => undefined,
+    provider: "devin",
+    nowIso: Effect.succeed("2026-11-13T00:00:00.000Z"),
     makeEventStamp: () =>
       Effect.succeed({
         eventId: EventId.make(crypto.randomUUID()),

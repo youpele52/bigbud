@@ -33,6 +33,16 @@ import {
   handleSessionUpdate,
   type AcpAssistantSegmentState,
 } from "./AcpSessionRuntime.sessionUpdate.ts";
+import {
+  makeAcpRuntimeSubagentRouting,
+  type AcpRuntimeSubagents,
+  type AcpVendorSubagentDialect,
+} from "./AcpSessionRuntime.subagents.ts";
+import {
+  bindAcpRootWork,
+  makeAcpRootWork,
+  type AcpRootWork,
+} from "./AcpSessionRuntime.rootWork.ts";
 import { makeProviderAdapterEventQueue } from "../providerEventQueueBounds.ts";
 import { makeShellSafeCommand } from "@bigbud/shared/windowsShellCommand";
 
@@ -59,6 +69,8 @@ export interface AcpSessionRuntimeOptions extends AcpSessionStartOptions {
   readonly extRequestHandlers?: Readonly<Record<string, AcpExtRequestHandler>>;
   /** Keep raw `session/request_permission` params for `takeRawPermissionRequest`. Default off. */
   readonly captureRawPermissionRequests?: boolean;
+  /** A vendor's own subagent protocol; used only with `clientCapabilities.subagents`. */
+  readonly vendorSubagents?: AcpVendorSubagentDialect;
   readonly protocolLogging?: {
     readonly logIncoming?: boolean;
     readonly logOutgoing?: boolean;
@@ -118,6 +130,12 @@ export interface AcpSessionRuntimeShape {
     payload: Omit<EffectAcpSchema.PromptRequest, "sessionId">,
   ) => Effect.Effect<EffectAcpSchema.PromptResponse, EffectAcpErrors.AcpError>;
   readonly cancel: Effect.Effect<void, EffectAcpErrors.AcpError>;
+  /** `session/cancel` for a child session, or the root when omitted. */
+  readonly cancelSession?: (sessionId?: string) => Effect.Effect<void, EffectAcpErrors.AcpError>;
+  /** ACP v1 subagents (child sessions); `enabled` only when the client opted in. */
+  readonly subagents?: AcpRuntimeSubagents;
+  /** Root tool calls and reply segment; absent on test fakes. */
+  readonly rootWork?: AcpRootWork;
   readonly setMode: (
     modeId: string,
   ) => Effect.Effect<EffectAcpSchema.SetSessionModeResponse, EffectAcpErrors.AcpError>;
@@ -248,15 +266,41 @@ const makeAcpSessionRuntime = (
 
     const acp = yield* Effect.service(EffectAcpClient.AcpClient).pipe(Effect.provide(acpContext));
 
-    yield* acp.handleSessionUpdate((notification) =>
-      handleSessionUpdate({
-        queue: eventQueue,
-        modeStateRef,
-        toolCallsRef,
-        assistantSegmentRef,
-        params: notification,
-      }),
+    const rootSessionId = Ref.get(startStateRef).pipe(
+      Effect.map((state) => (state._tag === "Started" ? state.result.sessionId : undefined)),
     );
+    const vendor = options.vendorSubagents;
+    const subagentRouting = makeAcpRuntimeSubagentRouting({
+      enabled: options.clientCapabilities?.subagents != null,
+      queue: eventQueue,
+      rootSessionId,
+      ...(vendor
+        ? {
+            readRootUpdate: vendor.readRootUpdate,
+            cancelChild: (childSessionId: string) =>
+              rootSessionId.pipe(
+                Effect.flatMap((root) =>
+                  vendor.cancel({
+                    request: acp.raw.request,
+                    rootSessionId: root ?? "",
+                    childSessionId,
+                  }),
+                ),
+              ),
+          }
+        : {}),
+      handleRoot: (notification) =>
+        handleSessionUpdate({
+          queue: eventQueue,
+          modeStateRef,
+          toolCallsRef,
+          assistantSegmentRef,
+          params: notification,
+        }),
+      cancelSession: (sessionId) => acp.agent.cancel({ sessionId }),
+    });
+    yield* acp.handleSessionUpdate(subagentRouting.handleSessionUpdate);
+    yield* acp.handleSubagentUpdate(subagentRouting.handleSubagentUpdate);
 
     for (const [method, handler] of Object.entries(options.extRequestHandlers ?? {})) {
       yield* acp.handleExtRequest(method, Schema.Unknown, handler);
@@ -271,6 +315,16 @@ const makeAcpSessionRuntime = (
       configOptionsRef,
       startStateRef,
       stopProcess: releaseChildProcessWithin(child, ACP_CHILD_FORCE_KILL_AFTER),
+      promptPhase: {
+        started: subagentRouting.notePromptStarted,
+        returned: subagentRouting.notePromptReturned,
+      },
+    });
+
+    const rootWork = makeAcpRootWork({
+      queue: eventQueue,
+      assistantSegmentRef,
+      toolCallsRef,
     });
 
     return {
@@ -293,6 +347,9 @@ const makeAcpSessionRuntime = (
       isAlive: child.isRunning.pipe(Effect.orElseSucceed(() => true)),
       takeRawPermissionRequest: (toolCallId) =>
         Effect.sync(() => rawPermissionCapture?.take(toolCallId)),
+      subagents: subagentRouting.subagents,
       ...methods,
+      rootWork,
+      ...bindAcpRootWork(rootWork, methods),
     } satisfies AcpSessionRuntimeShape;
   });

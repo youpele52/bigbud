@@ -53,6 +53,7 @@ import {
 import { AntigravityProvider } from "../../Services/Antigravity/Provider.ts";
 import { PROVIDER, type AntigravitySessionContext } from "./Adapter.helpers.ts";
 import { interruptAntigravityTurn } from "./Adapter.interrupt.ts";
+import { stopAcpThreadSubagents } from "../../acp/AcpSubagents.adapter.ts";
 import { deleteAntigravityNativeSession } from "./Adapter.nativeSession.ts";
 import { makeAntigravitySendTurnEffect } from "./Adapter.sendTurn.ts";
 import { makeAntigravityStartSessionEffect } from "./Adapter.startSession.ts";
@@ -165,10 +166,13 @@ export const makeAntigravityAdapter = (options?: AntigravityAdapterLiveOptions) 
         input,
       );
 
+    const providerTurnDeps = { provider: PROVIDER, nowIso, makeEventStamp, offerRuntimeEvent };
+
     const interruptTurn: AntigravityAdapterShape["interruptTurn"] = (threadId) =>
       Effect.flatMap(requireSession(threadId), (ctx) =>
         interruptAntigravityTurn({
           ctx,
+          providerTurnDeps,
           // The watchdog fires after this call returned: take the thread lock like `stopSession`,
           // so it cannot interleave with a `startSession` replacing this session.
           stopSessionInternal: (session) =>
@@ -178,6 +182,14 @@ export const makeAntigravityAdapter = (options?: AntigravityAdapterLiveOptions) 
             ? { settleTimeout: options.interruptSettleTimeout }
             : {}),
         }),
+      );
+
+    const stopThreadSubagents: AntigravityAdapterShape["stopThreadSubagents"] = (
+      threadId,
+      subagents,
+    ) =>
+      Effect.flatMap(requireSession(threadId), (ctx) =>
+        stopAcpThreadSubagents(providerTurnDeps, ctx, subagents),
       );
 
     const respondToRequest: AntigravityAdapterShape["respondToRequest"] = (
@@ -267,6 +279,7 @@ export const makeAntigravityAdapter = (options?: AntigravityAdapterLiveOptions) 
       startSession,
       sendTurn,
       interruptTurn,
+      stopThreadSubagents,
       inspectActiveTurn: unavailableActiveTurnInspection(PROVIDER),
       readThread,
       rollbackThread,

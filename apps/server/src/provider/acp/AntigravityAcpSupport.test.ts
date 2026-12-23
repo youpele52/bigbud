@@ -162,6 +162,7 @@ describe("Antigravity runtime options", () => {
       fs: { readTextFile: false, writeTextFile: false },
       terminal: false,
       elicitation: { form: {} },
+      subagents: {},
     });
     expect(Object.keys(options.extRequestHandlers ?? {})).toEqual([ANTIGRAVITY_ELICITATION_METHOD]);
     expect(options.sessionMeta?.(init("1.6.1"))).toEqual({

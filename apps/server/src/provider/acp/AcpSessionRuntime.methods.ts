@@ -1,4 +1,4 @@
-import { Effect, type Queue, Ref, Stream } from "effect";
+import { Effect, Exit, type Queue, Ref, type Stream } from "effect";
 import type * as EffectAcpClient from "effect-acp/client";
 import * as EffectAcpErrors from "effect-acp/errors";
 import type * as EffectAcpSchema from "effect-acp/schema";
@@ -18,6 +18,7 @@ import {
   closeActiveAssistantSegment,
   type AcpAssistantSegmentState,
 } from "./AcpSessionRuntime.sessionUpdate.ts";
+import { acpEventStream } from "./AcpSessionRuntime.rootWork.ts";
 
 export interface AcpSessionRequestLogEvent {
   readonly method: string;
@@ -46,6 +47,11 @@ interface AcpSessionRuntimeMethodsDeps {
   readonly configOptionsRef: Ref.Ref<ReadonlyArray<EffectAcpSchema.SessionConfigOption>>;
   readonly startStateRef: Ref.Ref<AcpStartState>;
   readonly stopProcess: Effect.Effect<void>;
+  /** Told when a prompt is sent and when it returns (subagent routing, Phase 4 step 7). */
+  readonly promptPhase?: {
+    readonly started: () => void;
+    readonly returned: (stopReason?: string) => void;
+  };
 }
 
 export interface AcpSessionRuntimeMethods {
@@ -56,7 +62,10 @@ export interface AcpSessionRuntimeMethods {
   readonly prompt: (
     payload: Omit<EffectAcpSchema.PromptRequest, "sessionId">,
   ) => Effect.Effect<EffectAcpSchema.PromptResponse, EffectAcpErrors.AcpError>;
+  /** `session/cancel` for the root session. */
   readonly cancel: Effect.Effect<void, EffectAcpErrors.AcpError>;
+  /** `session/cancel` for `sessionId` (a subagent's child session), or the root when omitted. */
+  readonly cancelSession: (sessionId?: string) => Effect.Effect<void, EffectAcpErrors.AcpError>;
   readonly setMode: (
     modeId: string,
   ) => Effect.Effect<EffectAcpSchema.SetSessionModeResponse, EffectAcpErrors.AcpError>;
@@ -210,9 +219,16 @@ export function makeAcpSessionRuntimeMethods(
 
   const { start } = makeStartMethods(deps, runLoggedRequest);
 
+  const cancelSession = (sessionId?: string) =>
+    getStartedState.pipe(
+      Effect.flatMap((started) =>
+        deps.acp.agent.cancel({ sessionId: sessionId ?? started.sessionId }),
+      ),
+    );
+
   return {
     start: () => start,
-    getEvents: () => Stream.fromQueue(deps.eventQueue),
+    getEvents: () => acpEventStream(deps.eventQueue),
     getModeState: Ref.get(deps.modeStateRef),
     getConfigOptions: Ref.get(deps.configOptionsRef),
     prompt: (payload) =>
@@ -226,11 +242,20 @@ export function makeAcpSessionRuntimeMethods(
             queue: deps.eventQueue,
             assistantSegmentRef: deps.assistantSegmentRef,
           }).pipe(
+            Effect.tap(() => Effect.sync(() => deps.promptPhase?.started())),
             Effect.andThen(
               runLoggedRequest(
                 "session/prompt",
                 requestPayload,
                 deps.acp.agent.prompt(requestPayload),
+              ).pipe(
+                Effect.onExit((exit) =>
+                  Effect.sync(() =>
+                    deps.promptPhase?.returned(
+                      Exit.isSuccess(exit) ? exit.value.stopReason : undefined,
+                    ),
+                  ),
+                ),
               ),
             ),
             Effect.tap(() =>
@@ -242,9 +267,8 @@ export function makeAcpSessionRuntimeMethods(
           );
         }),
       ),
-    cancel: getStartedState.pipe(
-      Effect.flatMap((started) => deps.acp.agent.cancel({ sessionId: started.sessionId })),
-    ),
+    cancel: cancelSession(),
+    cancelSession,
     setMode: (modeId) =>
       Ref.get(deps.modeStateRef).pipe(
         Effect.flatMap((modeState) => {

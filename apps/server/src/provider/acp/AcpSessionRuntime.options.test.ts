@@ -12,6 +12,7 @@ import {
 } from "./AcpSessionRuntime.start.ts";
 import { resolveAcpSpawnEnv } from "./AcpSessionRuntime.spawnEnv.ts";
 import { createFakeAcpStartAgent } from "./AcpSessionRuntime.test.helpers.ts";
+import { CURSOR_PARAMETERIZED_MODEL_PICKER_CAPABILITIES } from "../Layers/Cursor/Provider.shared.ts";
 
 const baseOptions: AcpSessionStartOptions = {
   cwd: "/work",
@@ -25,10 +26,18 @@ const runStart = (
   Effect.gen(function* () {
     const { agent, calls } = createFakeAcpStartAgent(agentOverrides);
     const stopProcess = vi.fn(() => undefined);
+    // Untyped requests are recorded as `raw:<method>`; `initialize` answers like the typed one.
+    const raw = {
+      request: (method: string, payload: unknown) =>
+        Effect.sync(() => {
+          calls.push({ method: `raw:${method}`, payload });
+          return { protocolVersion: 1, authMethods: [] };
+        }),
+    };
     const { start } = makeStartMethods(
       {
         options: { ...baseOptions, ...options },
-        acp: { agent },
+        acp: { agent, raw },
         modeStateRef: yield* Ref.make<AcpSessionModeState | undefined>(undefined),
         configOptionsRef: yield* Ref.make<ReadonlyArray<EffectAcpSchema.SessionConfigOption>>([]),
         startStateRef: yield* Ref.make<AcpStartState>({ _tag: "NotStarted" }),
@@ -144,5 +153,37 @@ describe("makeStartMethods authenticate timeout", () => {
     });
     expect(Exit.isSuccess(exit)).toBe(true);
     expect(stopProcess).not.toHaveBeenCalled();
+  });
+});
+
+describe("makeStartMethods ACP subagents opt-in (plan Phase 4 step 1)", () => {
+  it("keeps Cursor's initialize payload byte-identical and on the typed path", async () => {
+    const { calls } = await runStart({
+      clientCapabilities: { ...CURSOR_PARAMETERIZED_MODEL_PICKER_CAPABILITIES },
+    });
+    expect(calls.map((call) => call.method)).toEqual(["initialize", "session/new"]);
+    expect(JSON.stringify(payloadOf(calls, "initialize"))).toBe(
+      '{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},' +
+        '"terminal":false,"_meta":{"parameterizedModelPicker":true}},' +
+        '"clientInfo":{"name":"bigbud","version":"0.0.0"}}',
+    );
+  });
+
+  it("sends an opted-in initialize untyped so subagents survives encoding", async () => {
+    const { calls, exit } = await runStart({
+      clientCapabilities: { elicitation: { form: {} }, subagents: {} },
+    });
+    expect(Exit.isSuccess(exit)).toBe(true);
+    expect(calls.map((call) => call.method)).toEqual(["raw:initialize", "session/new"]);
+    expect(payloadOf(calls, "raw:initialize")).toEqual({
+      protocolVersion: 1,
+      clientCapabilities: {
+        fs: { readTextFile: false, writeTextFile: false },
+        terminal: false,
+        elicitation: { form: {} },
+        subagents: {},
+      },
+      clientInfo: { name: "bigbud", version: "0.0.0" },
+    });
   });
 });

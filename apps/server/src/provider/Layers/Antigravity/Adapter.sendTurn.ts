@@ -25,13 +25,13 @@ import {
 } from "../../Errors.ts";
 import { assertAcpAgentAliveBeforePrompt } from "../../acp/AcpAdapterSupport.ts";
 import {
-  beginAcpTurn,
-  dispatchAcpPrompt,
-  refuseBusyAcpTurn,
-  type AcpTurnSettlementDeps,
-} from "../../acp/AcpTurnSettlement.ts";
+  beginAcpUserTurn,
+  refuseAcpPendingInteractions,
+  refuseBusyAcpUserTurn,
+} from "../../acp/AcpProviderTurns.send.ts";
+import type { AcpProviderTurnDeps } from "../../acp/AcpProviderTurns.ts";
+import { dispatchAcpPrompt, type AcpTurnSettlementDeps } from "../../acp/AcpTurnSettlement.ts";
 import { applyAntigravityModelSelection } from "../../acp/AntigravityAcpSupport.model.ts";
-import { refusePendingInteractions } from "../../pendingInteractionAdmission.ts";
 import type { AntigravityAdapterShape } from "../../Services/Antigravity/Adapter.ts";
 import type { AntigravityProviderShape } from "../../Services/Antigravity/Provider.ts";
 import {
@@ -70,18 +70,24 @@ export function makeAntigravitySendTurnEffect(
   deps: AntigravitySendTurnDeps,
   input: Parameters<AntigravityAdapterShape["sendTurn"]>[0],
 ) {
+  const turnDeps = { ...deps, provider: PROVIDER };
   return Effect.gen(function* () {
     const ctx = yield* deps.requireSession(input.threadId);
-    const pendingRefusal = () =>
-      refusePendingInteractions({
-        provider: PROVIDER,
-        sessionEpoch: ctx.sessionEpoch,
-        approvals: ctx.pendingApprovals,
-        userInputs: ctx.pendingUserInputs,
-      });
-    const refusal = pendingRefusal();
+    const refusal = refuseAcpPendingInteractions(PROVIDER, ctx);
     if (refusal) return yield* refusal;
-    yield* refuseBusyAcpTurn(
+    // A turn agy started on its own ends when the user's turn starts (plan Phase 4 step 7).
+    return yield* sendUserTurn(deps, turnDeps, ctx, input);
+  });
+}
+
+function sendUserTurn(
+  deps: AntigravitySendTurnDeps,
+  turnDeps: AcpProviderTurnDeps,
+  ctx: AntigravitySessionContext,
+  input: Parameters<AntigravityAdapterShape["sendTurn"]>[0],
+) {
+  return Effect.gen(function* () {
+    yield* refuseBusyAcpUserTurn(
       PROVIDER,
       ctx,
       "An Antigravity turn is already running; steering is not supported.",
@@ -141,11 +147,11 @@ export function makeAntigravitySendTurnEffect(
     yield* deps.provider.observeSessionConfigOptions(yield* ctx.acp.getConfigOptions);
 
     // Model preparation and event publication can yield to an incoming callback.
-    const lateRefusal = pendingRefusal();
+    const lateRefusal = refuseAcpPendingInteractions(PROVIDER, ctx);
     if (lateRefusal) return yield* lateRefusal;
     ctx.awaitingFirstPrompt = false;
     ctx.lastPlanFingerprint = undefined;
-    const promptSettled = yield* beginAcpTurn(ctx, turnId, yield* deps.nowIso);
+    const promptSettled = yield* beginAcpUserTurn(turnDeps, ctx, turnId);
     const terminal = { sessionEpoch: ctx.sessionEpoch, provider: PROVIDER, turnId } as const;
     yield* deps.offerRuntimeEvent({
       type: "turn.started",

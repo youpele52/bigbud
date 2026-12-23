@@ -28,6 +28,9 @@ import {
   type ProviderAdapterError,
 } from "../../Errors.ts";
 import type { PendingApproval, PendingUserInput } from "../../acp/acpPendingRequests.ts";
+import { noteAcpOutOfTurnActivity } from "../../acp/AcpProviderTurns.ts";
+import type { AcpSessionRuntimeShape } from "../../acp/AcpSessionRuntime.ts";
+import { routeAcpRequest } from "../../acp/AcpSubagents.adapter.ts";
 import { makeAntigravityAcpRuntime } from "../../acp/AntigravityAcpSupport.ts";
 import { applyAntigravityModelSelection } from "../../acp/AntigravityAcpSupport.model.ts";
 import { makeAntigravityUpdateStepsTracker } from "../../acp/AntigravityProtocol.plans.ts";
@@ -122,7 +125,14 @@ export function makeAntigravityStartSessionEffect(
       sessionScopeTransferred ? Effect.void : Scope.close(sessionScope, Exit.void),
     );
     let ctx: AntigravitySessionContext | undefined;
+    let runtime: AcpSessionRuntimeShape | undefined;
     const getActiveTurnId = () => (ctx?.stopped ? undefined : ctx?.activeTurnId);
+    const providerTurnDeps = {
+      provider: PROVIDER,
+      nowIso: deps.nowIso,
+      makeEventStamp: deps.makeEventStamp,
+      offerRuntimeEvent: deps.offerRuntimeEvent,
+    };
     const questionDeps = {
       threadId: input.threadId,
       sessionEpoch,
@@ -130,6 +140,12 @@ export function makeAntigravityStartSessionEffect(
       getActiveTurnId,
       makeEventStamp: deps.makeEventStamp,
       offerRuntimeEvent: deps.offerRuntimeEvent,
+      routeRequest: (params: unknown) => routeAcpRequest(runtime ?? {}, params),
+      // Root work after the prompt returned is agy's own turn (plan Phase 4 step 7).
+      openProviderTurn: () =>
+        ctx && !ctx.stopped && runtime?.subagents?.isOutOfTurn()
+          ? noteAcpOutOfTurnActivity(providerTurnDeps, ctx)
+          : Effect.succeed(undefined),
     };
 
     const orchestration = yield* Effect.tryPromise({
@@ -171,6 +187,7 @@ export function makeAntigravityStartSessionEffect(
       mapStart,
       Effect.onError(() => cleanupBridge),
     );
+    runtime = acp;
 
     const started = yield* Effect.gen(function* () {
       yield* acp.handleRequestPermission(

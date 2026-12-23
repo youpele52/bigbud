@@ -1,5 +1,4 @@
 import { acpAutoApproval } from "../../acp/acpLiveModes.ts";
-import { refusePendingInteractions } from "../../pendingInteractionAdmission.ts";
 import { TurnId, type ProviderRuntimeEvent, type ThreadId } from "@bigbud/contracts";
 import { Effect, type FileSystem, type Scope } from "effect";
 import type { ContentBlock } from "effect-acp/schema";
@@ -18,10 +17,14 @@ import {
   mapAcpPromptToAdapterError,
 } from "../../acp/AcpAdapterSupport.ts";
 import {
+  beginAcpUserTurn,
+  refuseAcpPendingInteractions,
+  refuseBusyAcpUserTurn,
+} from "../../acp/AcpProviderTurns.send.ts";
+import type { AcpProviderTurnDeps } from "../../acp/AcpProviderTurns.ts";
+import {
   abortUndispatchedAcpTurn,
-  beginAcpTurn,
   dispatchAcpPrompt,
-  refuseBusyAcpTurn,
   type AcpTurnSettlementDeps,
 } from "../../acp/AcpTurnSettlement.ts";
 import { type CursorAdapterShape } from "../../Services/Cursor/Adapter.ts";
@@ -51,10 +54,24 @@ export function makeSendTurnEffect(
   deps: SendTurnDeps,
   input: Parameters<CursorAdapterShape["sendTurn"]>[0],
 ) {
+  const turnDeps = { ...deps, provider: PROVIDER };
+  return Effect.flatMap(deps.requireSession(input.threadId), (ctx) => {
+    // Refused before anything changes: the turn waiting for the answer stays open.
+    const refusal = refuseAcpPendingInteractions(PROVIDER, ctx);
+    // A turn Grok started on its own ends when the user's turn starts.
+    return refusal ? Effect.fail(refusal) : sendUserTurn(deps, turnDeps, ctx, input);
+  });
+}
+
+function sendUserTurn(
+  deps: SendTurnDeps,
+  turnDeps: AcpProviderTurnDeps,
+  ctx: CursorSessionContext,
+  input: Parameters<CursorAdapterShape["sendTurn"]>[0],
+) {
   return Effect.gen(function* () {
-    const ctx = yield* deps.requireSession(input.threadId);
     // `sendTurn` returns while the prompt runs, so a second call must not start another prompt.
-    yield* refuseBusyAcpTurn(
+    yield* refuseBusyAcpUserTurn(
       PROVIDER,
       ctx,
       "A Cursor turn is already running; steering is not supported.",
@@ -126,19 +143,13 @@ export function makeSendTurnEffect(
       });
     }
 
-    const pendingRefusal = () =>
-      refusePendingInteractions({
-        provider: PROVIDER,
-        sessionEpoch: ctx.sessionEpoch,
-        approvals: ctx.pendingApprovals,
-        userInputs: ctx.pendingUserInputs,
-      });
+    const pendingRefusal = () => refuseAcpPendingInteractions(PROVIDER, ctx);
     const refusal = pendingRefusal();
     if (refusal) return yield* refusal;
     // An exit observed before dispatch means the turn never started (session-dead, recoverable).
     yield* assertAcpAgentAliveBeforePrompt(PROVIDER, input.threadId, ctx.acp);
     ctx.lastPlanFingerprint = undefined;
-    const promptSettled = yield* beginAcpTurn(ctx, turnId, yield* deps.nowIso);
+    const promptSettled = yield* beginAcpUserTurn(turnDeps, ctx, turnId);
     // Refusal stays a completed turn and a failure after Stop stays a failure, as before.
     const settlement: AcpTurnSettlementDeps = {
       provider: PROVIDER,

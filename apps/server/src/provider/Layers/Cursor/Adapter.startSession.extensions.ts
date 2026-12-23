@@ -3,10 +3,16 @@ import type { ProviderUserInputAnswers } from "@bigbud/contracts/orchestration/o
 import type { UserInputQuestion } from "@bigbud/contracts/orchestration/providerRuntime.payloads.ts";
 import { ApprovalRequestId, RuntimeRequestId } from "@bigbud/contracts/core/baseSchemas.ts";
 import type { ThreadId, TurnId } from "@bigbud/contracts/core/baseSchemas.ts";
-import { Deferred, Effect } from "effect";
+import { Deferred, Effect, Schema } from "effect";
 import type * as EffectAcpErrors from "effect-acp/errors";
 
 import type { AcpSessionRuntimeShape } from "../../acp/AcpSessionRuntime.ts";
+import { routeAcpRequest } from "../../acp/AcpSubagents.adapter.ts";
+import { labelAcpSubagentQuestions } from "../../acp/AcpSubagents.events.ts";
+import {
+  applyGrokSessionNotification,
+  GROK_SESSION_NOTIFICATION_METHOD,
+} from "../../acp/GrokBuildAcpExtension.subagents.ts";
 import {
   buildCursorAskQuestionResponse,
   buildCursorCreatePlanAcceptedResponse,
@@ -123,12 +129,40 @@ function registerGrokAskUserQuestionHandler(deps: CursorExtensionRegistrationDep
           Effect.as(grokAskUserQuestionDeclinedResponse()),
         );
       }
-      return awaitUserInput(deps, GROK_ASK_USER_QUESTION_METHOD, params, questions).pipe(
-        Effect.map((resolution) =>
-          buildGrokAskUserQuestionResponse({ request: params, resolution }),
+      // A child's question is shown in the parent thread; an unknown session's is refused.
+      return routeAcpRequest(deps.acp, params).pipe(
+        Effect.flatMap((route) =>
+          route._tag === "Unknown"
+            ? Effect.succeed({ outcome: "cancelled" as const })
+            : awaitUserInput(
+                deps,
+                GROK_ASK_USER_QUESTION_METHOD,
+                params,
+                labelAcpSubagentQuestions(
+                  route._tag === "Child" ? route.subagent : undefined,
+                  questions,
+                ),
+              ).pipe(
+                Effect.map((resolution) =>
+                  buildGrokAskUserQuestionResponse({ request: params, resolution }),
+                ),
+              ),
         ),
       );
     },
+  );
+}
+
+/** Grok Build's subagent lifecycle and turn-end frames; only the Grok host opts in. */
+function registerGrokSessionNotificationHandler(deps: CursorExtensionRegistrationDeps) {
+  if (!deps.acp.subagents?.enabled) return Effect.void;
+  return deps.acp.handleExtNotification(
+    GROK_SESSION_NOTIFICATION_METHOD,
+    Schema.Unknown,
+    (params) =>
+      logNative(deps, deps.threadId, GROK_SESSION_NOTIFICATION_METHOD, params).pipe(
+        Effect.andThen(applyGrokSessionNotification(deps.acp, params)),
+      ),
   );
 }
 
@@ -180,6 +214,7 @@ export function registerCursorExtensionHandlers(
   return Effect.gen(function* () {
     yield* registerAskQuestionHandler(deps);
     yield* registerGrokAskUserQuestionHandler(deps);
+    yield* registerGrokSessionNotificationHandler(deps);
     yield* registerCreatePlanHandler(deps);
     yield* registerUpdateTodosHandler(deps);
   });

@@ -64,8 +64,12 @@ describe("DevinAdapter startSession orchestration wiring", () => {
               ["bigbud_orchestration"],
             );
             assert.strictEqual(sessions.get(THREAD_ID)?.sessionEpoch, 0);
-            // Devin only offers ask_user_question to clients advertising form elicitation.
-            assert.deepStrictEqual(acpInput?.clientCapabilities, { elicitation: { form: {} } });
+            // Devin only offers ask_user_question to clients advertising form elicitation; ACP v1
+            // subagents are opted in (plan Phase 4 step 1).
+            assert.deepStrictEqual(acpInput?.clientCapabilities, {
+              elicitation: { form: {} },
+              subagents: {},
+            });
             assert.deepStrictEqual(
               vi
                 .mocked(createdRuntimes.at(-1)!.handleExtRequest)

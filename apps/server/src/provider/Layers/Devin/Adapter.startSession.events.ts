@@ -1,6 +1,8 @@
 import { type ProviderRuntimeEvent, type ThreadId } from "@bigbud/contracts";
 import { Effect, Scope, Stream } from "effect";
 
+import { noteAcpSubagentReport } from "../../acp/AcpProviderTurns.ts";
+import { handleAcpSubagentEvent } from "../../acp/AcpSubagents.adapter.ts";
 import {
   type DevinAdapterLiveOptions,
   type DevinEventStamp,
@@ -16,6 +18,7 @@ interface DevinStartSessionEventDeps {
   readonly nativeEventLogger: DevinAdapterLiveOptions["nativeEventLogger"] | undefined;
   readonly makeEventStamp: () => Effect.Effect<DevinEventStamp>;
   readonly offerRuntimeEvent: (event: ProviderRuntimeEvent) => Effect.Effect<void>;
+  readonly nowIso: Effect.Effect<string>;
 }
 
 export function logNative(
@@ -89,6 +92,9 @@ export function forkNotificationFiber(
   return Stream.runDrain(
     Stream.mapEffect(ctx.acp.getEvents(), (event) =>
       Effect.gen(function* () {
+        noteAcpSubagentReport(ctx, event);
+        // Subagents and the agent's own turns (plan Phase 4); never parent output.
+        if (yield* handleAcpSubagentEvent({ ...deps, provider: PROVIDER }, ctx, event)) return;
         switch (event._tag) {
           case "ModeChanged":
             yield* deps.offerRuntimeEvent({

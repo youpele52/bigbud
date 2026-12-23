@@ -19,6 +19,7 @@ import type * as EffectAcpErrors from "effect-acp/errors";
 import type { ContentBlock } from "effect-acp/schema";
 
 import { ProviderAdapterValidationError, type ProviderAdapterError } from "../Errors.ts";
+import type { AcpProviderTurn } from "./AcpProviderTurns.ts";
 import type { AcpSessionRuntimeShape } from "./AcpSessionRuntime.ts";
 
 export const ACP_TURN_STOPPED_REASON = "The session stopped before the prompt settled.";
@@ -34,6 +35,14 @@ export interface AcpTurnState {
   interruptRequested: boolean;
   /** Stop seen before the prompt was dispatched; cleared when a send starts. */
   interruptPending: boolean;
+  /** A turn the agent started on its own (`AcpProviderTurns.ts`); unset for other turns. */
+  providerTurn?: AcpProviderTurn | undefined;
+  /** Sends being prepared; no provider-initiated turn opens while above zero. */
+  providerTurnHolds?: number;
+  /** Set by Stop: trailing output opens no provider-initiated turn. */
+  providerTurnsSuppressed?: boolean;
+  /** Subagents the last Stop cancelled; their reports are not new work. */
+  cancelledSubagentIds?: ReadonlySet<string>;
 }
 
 export const initialAcpTurnState = (): AcpTurnState => ({
@@ -124,6 +133,8 @@ export const beginAcpTurn = Effect.fn("beginAcpTurn")(function* (
 ) {
   const promptSettled = yield* Deferred.make<void>();
   ctx.interruptRequested = false;
+  // A Stop that arrived while this send was being prepared still applies.
+  if (!ctx.interruptPending) ctx.providerTurnsSuppressed = false;
   ctx.promptSettled = promptSettled;
   ctx.activeTurnId = turnId;
   ctx.session = { ...ctx.session, status: "running", activeTurnId: turnId, updatedAt };

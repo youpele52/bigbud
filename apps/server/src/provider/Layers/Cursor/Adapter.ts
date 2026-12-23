@@ -30,6 +30,11 @@ import {
 import { stopAcpSessions } from "../../acp/AcpAdapterSupport.ts";
 import { makeAcpSessionStop } from "../../acp/AcpSessionStop.ts";
 import { interruptAcpTurn } from "../../acp/AcpTurnInterrupt.ts";
+import { closeAcpProviderTurn } from "../../acp/AcpProviderTurns.ts";
+import {
+  reportUnconfirmedAcpSubagents,
+  stopAcpThreadSubagents,
+} from "../../acp/AcpSubagents.adapter.ts";
 import { requireLiveAdapterSession } from "../../providerSessionLookup.ts";
 import { CursorAdapter, type CursorAdapterShape } from "../../Services/Cursor/Adapter.ts";
 import { unavailableActiveTurnInspection } from "../../providerActiveTurnInspection.ts";
@@ -177,6 +182,8 @@ function makeCursorAdapter(options?: CursorAdapterLiveOptions) {
         input,
       );
 
+    const providerTurnDeps = { provider: PROVIDER, nowIso, makeEventStamp, offerRuntimeEvent };
+
     // No settle watchdog: stopping an agent that ignores cancel is only qualified for Antigravity.
     const interruptTurn: CursorAdapterShape["interruptTurn"] = (threadId) =>
       Effect.flatMap(requireSession(threadId), (ctx) =>
@@ -187,8 +194,34 @@ function makeCursorAdapter(options?: CursorAdapterLiveOptions) {
             settlePendingApprovalsAsCancelled(session.pendingApprovals).pipe(
               Effect.andThen(settlePendingUserInputsAsCancelled(session.pendingUserInputs)),
             ),
-        }),
+          onUnconfirmedSubagents: (unconfirmed) =>
+            reportUnconfirmedAcpSubagents(providerTurnDeps, ctx, unconfirmed),
+        }).pipe(Effect.andThen(closeAcpProviderTurn(providerTurnDeps, ctx, "cancelled"))),
       );
+
+    const stopThreadSubagents: CursorAdapterShape["stopThreadSubagents"] = (threadId, subagents) =>
+      Effect.flatMap(requireSession(threadId), (ctx) =>
+        stopAcpThreadSubagents(providerTurnDeps, ctx, subagents),
+      );
+
+    const stopSubagent: CursorAdapterShape["stopSubagent"] = (threadId, nativeTaskId) =>
+      Effect.gen(function* () {
+        const ctx = yield* requireSession(threadId);
+        const result = yield* (
+          ctx.acp.subagents?.cancelLive([nativeTaskId]) ??
+            Effect.succeed({ cancelled: [], unconfirmed: [] })
+        );
+        if (result.cancelled.length === 0) {
+          return yield* new ProviderAdapterRequestError({
+            provider: PROVIDER,
+            method: "_x.ai/subagent/cancel",
+            detail:
+              result.unconfirmed.length > 0
+                ? "Grok did not confirm that the subagent stopped."
+                : `No running subagent: ${nativeTaskId}`,
+          });
+        }
+      });
 
     const respondToRequest: CursorAdapterShape["respondToRequest"] = (
       threadId,
@@ -295,6 +328,8 @@ function makeCursorAdapter(options?: CursorAdapterLiveOptions) {
       startSession,
       sendTurn,
       interruptTurn,
+      stopSubagent,
+      stopThreadSubagents,
       inspectActiveTurn: unavailableActiveTurnInspection(PROVIDER),
       readThread,
       rollbackThread,

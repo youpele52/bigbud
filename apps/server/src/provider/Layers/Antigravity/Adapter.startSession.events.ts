@@ -5,7 +5,9 @@
  * - Tool calls get the raw ACP `name` and `title` copied into `data` (bigbud's parser drops the
  *   first and rewrites the second), then Antigravity normalisation.
  * - `update_steps` calls become plan updates and their tool rows are dropped.
- * - Updates with no active turn are logged at debug level and counted, never published.
+ * - Subagent snapshots become `providerSubagentEvent`s, and root output after the prompt
+ *   returned opens a provider-initiated turn (plan Phase 4); neither depends on a running turn.
+ * - Other updates with no active turn are logged at debug level and counted, never published.
  * - After a resume, turn updates before the first bigbud prompt mean agy continued an
  *   interrupted turn by itself: it is cancelled once (upstream
  *   `cancelResumedSessionBeforeRestartContinuation`).
@@ -23,6 +25,8 @@ import {
   makeAcpToolCallEvent,
 } from "../../acp/AcpCoreRuntimeEvents.ts";
 import type { AcpParsedSessionEvent, AcpPlanUpdate } from "../../acp/AcpRuntimeModel.ts";
+import { noteAcpSubagentReport } from "../../acp/AcpProviderTurns.ts";
+import { handleAcpSubagentEvent } from "../../acp/AcpSubagents.adapter.ts";
 import type { AcpToolCallState } from "../../acp/AcpRuntimeModel.toolCalls.ts";
 import { normalizeAntigravityToolCall } from "../../acp/AntigravityProtocol.toolCalls.ts";
 import {
@@ -30,6 +34,10 @@ import {
   type AntigravityRuntimeEventDeps,
   type AntigravitySessionContext,
 } from "./Adapter.helpers.ts";
+
+export interface AntigravitySessionEventDeps extends AntigravityRuntimeEventDeps {
+  readonly nowIso: Effect.Effect<string>;
+}
 
 function rawToolCallFields(rawPayload: unknown): Record<string, string> {
   if (typeof rawPayload !== "object" || rawPayload === null) return {};
@@ -82,11 +90,13 @@ function emitPlan(
 
 /** Handles one parsed update; exported for tests. */
 export function handleAntigravitySessionEvent(
-  deps: AntigravityRuntimeEventDeps,
+  deps: AntigravitySessionEventDeps,
   ctx: AntigravitySessionContext,
   event: AcpParsedSessionEvent,
 ) {
   return Effect.gen(function* () {
+    noteAcpSubagentReport(ctx, event);
+    if (yield* handleAcpSubagentEvent({ ...deps, provider: PROVIDER }, ctx, event)) return;
     if (event._tag === "ModeChanged") {
       yield* deps.offerRuntimeEvent({
         ...(yield* deps.makeEventStamp()),
@@ -168,7 +178,7 @@ export function handleAntigravitySessionEvent(
 }
 
 export function forkAntigravityNotificationFiber(
-  deps: AntigravityRuntimeEventDeps,
+  deps: AntigravitySessionEventDeps,
   ctx: AntigravitySessionContext,
   scope: Scope.Scope,
 ) {

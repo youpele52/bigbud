@@ -1,8 +1,9 @@
 /**
  * Antigravity `session/request_permission` handling (plan D4, Phase 3 adapter behaviour 4–5).
  *
- * Order: no active turn → `cancelled`; an `interaction_` request (older agy questions) → a
- * user-input question, never approved by policy; otherwise the runtime-mode policy decides
+ * Order: an unknown session, or no turn for a root request → `cancelled` (a subagent's request
+ * is shown under its name, even with no turn); an `interaction_` request (older agy questions)
+ * → a user-input question, never approved by policy; otherwise the runtime-mode policy decides
  * allow-once, reject, or asking the user. `allow_always` is never sent.
  *
  * @module AntigravityAdapter.permissions
@@ -22,6 +23,10 @@ import {
   makeAcpRequestResolvedEvent,
 } from "../../acp/AcpCoreRuntimeEvents.ts";
 import { parsePermissionRequest } from "../../acp/AcpRuntimeModel.ts";
+import {
+  labelAcpSubagentDetail,
+  labelAcpSubagentQuestions,
+} from "../../acp/AcpSubagents.events.ts";
 import type { PendingApproval } from "../../acp/acpPendingRequests.ts";
 import { acpPermissionDisposition } from "../../acp/acpPermissionPolicy.ts";
 import type { AcpWorkspaceRoots } from "../../acp/acpPermissionPolicy.paths.ts";
@@ -36,7 +41,11 @@ import {
   isAntigravityQuestionPermissionRequest,
 } from "../../acp/AntigravityProtocol.permissions.ts";
 import { PROVIDER } from "./Adapter.helpers.ts";
-import { askAntigravityUser, type AntigravityQuestionDeps } from "./Adapter.questions.ts";
+import {
+  askAntigravityUser,
+  resolveAntigravityRequest,
+  type AntigravityQuestionDeps,
+} from "./Adapter.questions.ts";
 
 const METHOD = "session/request_permission";
 
@@ -54,21 +63,22 @@ export function makeAntigravityPermissionHandler(deps: AntigravityPermissionDeps
     Effect.gen(function* () {
       // Always take the raw request so captured params never accumulate.
       const raw = yield* deps.acp.takeRawPermissionRequest(params.toolCall.toolCallId);
-      const turnId = deps.getActiveTurnId();
-      if (turnId === undefined) {
-        yield* Effect.logInfo("Antigravity permission request with no active turn; cancelled", {
+      const target = yield* resolveAntigravityRequest(deps, params);
+      if (target._tag === "Cancel") {
+        yield* Effect.logInfo(`Antigravity permission request with ${target.reason}; cancelled`, {
           threadId: deps.threadId,
           toolCallId: params.toolCall.toolCallId,
         });
         return ANTIGRAVITY_CANCELLED_PERMISSION;
       }
+      const { turnId, subagent } = target;
 
       if (isAntigravityQuestionPermissionRequest(params)) {
         const question = antigravityPermissionQuestion(params);
         if (!question) return ANTIGRAVITY_CANCELLED_PERMISSION;
         const answers = yield* askAntigravityUser(deps, {
           turnId,
-          questions: [question],
+          questions: labelAcpSubagentQuestions(subagent, [question]),
           method: METHOD,
           payload: params,
         });
@@ -85,6 +95,8 @@ export function makeAntigravityPermissionHandler(deps: AntigravityPermissionDeps
       if (automatic !== undefined) return automatic;
 
       const permissionRequest = parsePermissionRequest(params);
+      const labelDetail = (detail: string) =>
+        subagent ? labelAcpSubagentDetail(subagent, detail) : detail;
       const requestId = ApprovalRequestId.make(crypto.randomUUID());
       const runtimeRequestId = RuntimeRequestId.make(requestId);
       const decision = yield* Deferred.make<ProviderApprovalDecision>();
@@ -99,10 +111,11 @@ export function makeAntigravityPermissionHandler(deps: AntigravityPermissionDeps
             turnId,
             requestId: runtimeRequestId,
             permissionRequest,
-            detail:
+            detail: labelDetail(
               antigravityApprovalDetail(params) ??
-              permissionRequest.detail ??
-              JSON.stringify(params).slice(0, 2000),
+                permissionRequest.detail ??
+                JSON.stringify(params).slice(0, 2000),
+            ),
             args: params,
             source: "acp.jsonrpc",
             method: METHOD,

@@ -3,6 +3,10 @@
  * form requests (qualification G6 follow-up). Questions are never answered automatically, in
  * any access mode; one that arrives with no active turn is cancelled.
  *
+ * Requests are routed by their `sessionId` (plan Phase 4, step 4): a known subagent's request is
+ * shown in the parent thread under its name, even while no turn runs; one for an unknown session
+ * is cancelled; a root request after the prompt returned opens a provider-initiated turn.
+ *
  * Structure follows `Layers/Devin/Adapter.startSession.elicitation.ts`.
  *
  * @module AntigravityAdapter.questions
@@ -14,6 +18,8 @@ import type { ThreadId, TurnId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { Deferred, Effect } from "effect";
 
 import type { AcpExtRequestHandler } from "../../acp/AcpSessionRuntime.ts";
+import { labelAcpSubagentQuestions } from "../../acp/AcpSubagents.events.ts";
+import type { AcpSessionRoute, AcpSubagentSnapshot } from "../../acp/AcpSubagents.ts";
 import type { PendingUserInput } from "../../acp/acpPendingRequests.ts";
 import {
   ANTIGRAVITY_ELICITATION_CANCEL,
@@ -29,13 +35,48 @@ export interface AntigravityQuestionDeps extends AntigravityRuntimeEventDeps {
   readonly pendingUserInputs: Map<ApprovalRequestId, PendingUserInput>;
   /** Undefined while no bigbud turn is running (including before the session is ready). */
   readonly getActiveTurnId: () => TurnId | undefined;
+  /** Owner of a request's `sessionId`; absent means the root, as before subagents. */
+  readonly routeRequest?: (params: unknown) => Effect.Effect<AcpSessionRoute>;
+  /** Opens a turn for root work agy does on its own; `undefined` when it is not that. */
+  readonly openProviderTurn?: () => Effect.Effect<TurnId | undefined>;
 }
+
+export type AntigravityRequestTarget =
+  | { readonly _tag: "Cancel"; readonly reason: "unknown session" | "no active turn" }
+  | {
+      readonly _tag: "Open";
+      readonly turnId: TurnId | undefined;
+      readonly subagent?: AcpSubagentSnapshot;
+    };
+
+/** Where an agy request belongs: a subagent (any time), the running turn, or nowhere. */
+export const resolveAntigravityRequest = Effect.fn("resolveAntigravityRequest")(function* (
+  deps: AntigravityQuestionDeps,
+  params: unknown,
+) {
+  const route: AcpSessionRoute = deps.routeRequest
+    ? yield* deps.routeRequest(params)
+    : { _tag: "Root" };
+  if (route._tag === "Unknown")
+    return { _tag: "Cancel", reason: "unknown session" } satisfies AntigravityRequestTarget;
+  const active = deps.getActiveTurnId();
+  if (route._tag === "Child")
+    return {
+      _tag: "Open",
+      turnId: active,
+      subagent: route.subagent,
+    } satisfies AntigravityRequestTarget;
+  const turnId = active ?? (deps.openProviderTurn ? yield* deps.openProviderTurn() : undefined);
+  return turnId === undefined
+    ? ({ _tag: "Cancel", reason: "no active turn" } satisfies AntigravityRequestTarget)
+    : ({ _tag: "Open", turnId } satisfies AntigravityRequestTarget);
+});
 
 /** Opens a bigbud user-input request and waits for the user's answers (settled on stop). */
 export function askAntigravityUser(
   deps: AntigravityQuestionDeps,
   input: {
-    readonly turnId: TurnId;
+    readonly turnId: TurnId | undefined;
     readonly questions: ReadonlyArray<UserInputQuestion>;
     readonly method: string;
     readonly payload: unknown;
@@ -82,9 +123,9 @@ export function makeAntigravityElicitationHandler(
 ): AcpExtRequestHandler {
   return (params) =>
     Effect.gen(function* () {
-      const turnId = deps.getActiveTurnId();
-      if (turnId === undefined) {
-        yield* Effect.logInfo("Antigravity question arrived with no active turn; cancelled", {
+      const target = yield* resolveAntigravityRequest(deps, params);
+      if (target._tag === "Cancel") {
+        yield* Effect.logInfo(`Antigravity question with ${target.reason}; cancelled`, {
           threadId: deps.threadId,
         });
         return ANTIGRAVITY_ELICITATION_CANCEL;
@@ -93,8 +134,8 @@ export function makeAntigravityElicitationHandler(
       // An unrecognised form (or URL mode) is cancelled rather than left hanging.
       if (!form) return ANTIGRAVITY_ELICITATION_CANCEL;
       const answers = yield* askAntigravityUser(deps, {
-        turnId,
-        questions: form.questions,
+        turnId: target.turnId,
+        questions: labelAcpSubagentQuestions(target.subagent, form.questions),
         method: ANTIGRAVITY_ELICITATION_METHOD,
         payload: params,
       });

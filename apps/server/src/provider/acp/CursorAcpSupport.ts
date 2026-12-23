@@ -24,6 +24,7 @@ import {
   type AcpSessionRuntimeShape,
   type AcpSpawnInput,
 } from "./AcpSessionRuntime.ts";
+import { grokSubagentDialect } from "./GrokBuildAcpExtension.subagents.ts";
 
 import { applyExactDelegatedAcpEffort, ExactDelegatedAcpEffort } from "./acpSessionEffort.ts";
 
@@ -102,6 +103,26 @@ export function cursorAcpHostOptions(
     : { authMethodId: CURSOR_LEGACY_AUTH_METHOD_ID };
 }
 
+/**
+ * Client capabilities per host. Only Grok Build opts in to subagents; the legacy CLI's
+ * `initialize` payload stays exactly as before and it shows none.
+ */
+export function cursorAcpSubagentOptions(
+  host: CursorHost,
+  clientCapabilities: AcpSessionRuntimeOptions["clientCapabilities"],
+): Pick<AcpSessionRuntimeOptions, "clientCapabilities" | "vendorSubagents"> {
+  const capabilities = {
+    ...CURSOR_PARAMETERIZED_MODEL_PICKER_CAPABILITIES,
+    ...clientCapabilities,
+  };
+  return host === "grok-unified"
+    ? {
+        clientCapabilities: { ...capabilities, subagents: {} },
+        vendorSubagents: grokSubagentDialect,
+      }
+    : { clientCapabilities: capabilities };
+}
+
 export const makeCursorAcpRuntime = (
   input: CursorAcpRuntimeInput,
 ): Effect.Effect<AcpSessionRuntimeShape, EffectAcpErrors.AcpError, Scope.Scope> =>
@@ -115,10 +136,7 @@ export const makeCursorAcpRuntime = (
         ...options,
         spawn: buildCursorAcpSpawnInput(input.cursorSettings, input.spawnCwd ?? input.cwd, host),
         ...cursorAcpHostOptions(host),
-        clientCapabilities: {
-          ...CURSOR_PARAMETERIZED_MODEL_PICKER_CAPABILITIES,
-          ...input.clientCapabilities,
-        },
+        ...cursorAcpSubagentOptions(host, input.clientCapabilities),
         ...(input.mcpServers ? { mcpServers: input.mcpServers } : {}),
       }).pipe(
         Layer.provide(

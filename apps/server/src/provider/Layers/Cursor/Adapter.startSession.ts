@@ -1,6 +1,5 @@
 import { acpAutoApproval } from "../../acp/acpLiveModes.ts";
 import { type ProviderRuntimeEvent, type ThreadId } from "@bigbud/contracts";
-import { FULL_ACCESS_AUTO_APPROVE_AFTER_MS } from "@bigbud/shared/approvals";
 import { Effect, Exit, Scope } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 
@@ -16,29 +15,23 @@ import {
   type PendingApproval,
   type PendingUserInput,
   ApprovalRequestId,
-  RuntimeRequestId,
-  Deferred,
   ProviderAdapterValidationError,
   ProviderAdapterProcessError,
-  acpPermissionOutcome,
   mapAcpToAdapterError,
-  makeAcpRequestOpenedEvent,
-  makeAcpRequestResolvedEvent,
-  parsePermissionRequest,
   makeAcpNativeLoggers,
   makeCursorAcpRuntime,
   CURSOR_RESUME_VERSION,
   PROVIDER,
   applyRequestedSessionConfiguration,
   parseCursorResume,
-  scheduleFullAccessPermissionAutoApproval,
-  selectAutoApprovedPermissionOption,
 } from "./Adapter.helpers.ts";
 import { cursorBinaryPath } from "../../acp/CursorAcpSupport.ts";
+import { restoreGrokRunningSubagents } from "../../acp/GrokBuildAcpExtension.subagents.ts";
 import { mapCursorStartError } from "./Adapter.startSession.errors.ts";
 import { resolveCursorHost } from "./Provider.host.ts";
-import { forkNotificationFiber, logNative } from "./Adapter.startSession.events.ts";
+import { forkNotificationFiber } from "./Adapter.startSession.events.ts";
 import { registerCursorExtensionHandlers } from "./Adapter.startSession.extensions.ts";
+import { makeCursorPermissionHandler } from "./Adapter.startSession.permissions.ts";
 
 interface StartSessionDeps {
   readonly childProcessSpawner: ChildProcessSpawner.ChildProcessSpawner["Service"];
@@ -181,82 +174,25 @@ export function makeStartSessionEffect(
         makeEventStamp: deps.makeEventStamp,
         offerRuntimeEvent: deps.offerRuntimeEvent,
       });
-      yield* acp.handleRequestPermission((params) =>
-        Effect.gen(function* () {
-          yield* logNative(deps, input.threadId, "session/request_permission", params);
-          if (ctx?.autoApprove ?? acpAutoApproval(input)) {
-            const autoApprovedOptionId = selectAutoApprovedPermissionOption(params);
-            if (autoApprovedOptionId !== undefined) {
-              return {
-                outcome: {
-                  outcome: "selected" as const,
-                  optionId: autoApprovedOptionId,
-                },
-              };
-            }
-          }
-          const permissionRequest = parsePermissionRequest(params);
-          const requestId = ApprovalRequestId.make(crypto.randomUUID());
-          const runtimeRequestId = RuntimeRequestId.make(requestId);
-          const decision =
-            yield* Deferred.make<import("@bigbud/contracts").ProviderApprovalDecision>();
-          pendingApprovals.set(requestId, { decision, kind: permissionRequest.kind });
-          const autoApproveAfterMs =
-            (ctx?.autoApprove ?? acpAutoApproval(input))
-              ? FULL_ACCESS_AUTO_APPROVE_AFTER_MS
-              : undefined;
-          yield* deps.offerRuntimeEvent(
-            makeAcpRequestOpenedEvent({
-              stamp: yield* deps.makeEventStamp(),
-              session: { sessionEpoch },
-              provider: PROVIDER,
-              threadId: input.threadId,
-              turnId: ctx?.activeTurnId,
-              requestId: runtimeRequestId,
-              permissionRequest,
-              detail: permissionRequest.detail ?? JSON.stringify(params).slice(0, 2000),
-              args: params,
-              source: "acp.jsonrpc",
-              method: "session/request_permission",
-              rawPayload: params,
-              ...(autoApproveAfterMs !== undefined ? { autoApproveAfterMs } : {}),
-            }),
-          );
-          if (autoApproveAfterMs !== undefined) {
-            scheduleFullAccessPermissionAutoApproval({
-              requestId,
-              pendingApprovals,
-              stopped: () => ctx?.stopped ?? false,
-              decision,
-            });
-          }
-          const resolved = yield* Deferred.await(decision);
-          pendingApprovals.delete(requestId);
-          yield* deps.offerRuntimeEvent(
-            makeAcpRequestResolvedEvent({
-              stamp: yield* deps.makeEventStamp(),
-              session: { sessionEpoch },
-              provider: PROVIDER,
-              threadId: input.threadId,
-              turnId: ctx?.activeTurnId,
-              requestId: runtimeRequestId,
-              permissionRequest,
-              decision: resolved,
-            }),
-          );
-          return {
-            outcome:
-              resolved === "cancel"
-                ? ({ outcome: "cancelled" } as const)
-                : {
-                    outcome: "selected" as const,
-                    optionId: acpPermissionOutcome(resolved),
-                  },
-          };
+      yield* acp.handleRequestPermission(
+        makeCursorPermissionHandler({
+          acp,
+          provider: PROVIDER,
+          nowIso: deps.nowIso,
+          makeEventStamp: deps.makeEventStamp,
+          offerRuntimeEvent: deps.offerRuntimeEvent,
+          nativeEventLogger: deps.nativeEventLogger,
+          threadId: input.threadId,
+          sessionEpoch,
+          pendingApprovals,
+          getContext: () => ctx,
+          autoApprove: acpAutoApproval(input),
         }),
       );
       const session = yield* acp.start();
       workspaceSession.remoteBridge?.bindCaller?.(session.sessionId);
+      // A reopened Grok session may still run children; register them so Stop reaches them.
+      if (resumeSessionId) yield* restoreGrokRunningSubagents(acp, session.sessionId);
       return session;
     }).pipe(
       Effect.mapError((error) =>

@@ -90,11 +90,14 @@ export function buildAntigravityAcpRuntimeOptions(
       ...(baseEnv ? { baseEnv } : {}),
     }),
     clientInfo: { name: "bigbud", version: clientVersion ?? "0.0.0" },
-    // Advertising writes would swap agy's diff edits for whole-file client edits.
+    // Advertising writes would swap agy's diff edits for whole-file client edits. ACP v1
+    // subagents are opted in (plan Phase 4 step 1); if agy only merges subagent activity into
+    // the parent session, bigbud shows just what it reports and invents no subagent entries.
     clientCapabilities: {
       fs: { readTextFile: false, writeTextFile: false },
       terminal: false,
       ...(onElicitation ? { elicitation: { form: {} } } : {}),
+      subagents: {},
     },
     authMethodId: ANTIGRAVITY_AUTH_METHOD_ID,
     authenticateTimeout: authenticateTimeout ?? ANTIGRAVITY_AUTHENTICATE_TIMEOUT,
