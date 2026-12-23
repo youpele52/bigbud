@@ -91,6 +91,7 @@ export function makeSendTurnEffect(
       runtimeMode: ctx.session.runtimeMode,
       interactionMode: input.interactionMode,
       providerModeSelection: input.providerModeSelection,
+      host: ctx.host,
       modelSelection:
         model === undefined
           ? undefined

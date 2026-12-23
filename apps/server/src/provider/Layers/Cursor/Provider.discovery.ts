@@ -9,7 +9,8 @@ import { Effect, Layer } from "effect";
 import { ChildProcessSpawner } from "effect/process";
 
 import { AcpSessionRuntime } from "../../acp/AcpSessionRuntime.ts";
-import { buildCursorAcpSpawnInput } from "../../acp/CursorAcpSupport.ts";
+import { buildCursorAcpSpawnInput, cursorAcpHostOptions } from "../../acp/CursorAcpSupport.ts";
+import type { CursorHost } from "./Provider.host.ts";
 import {
   buildCursorCapabilitiesFromConfigOptions,
   buildCursorDiscoveredModels,
@@ -25,7 +26,7 @@ import {
   EMPTY_CAPABILITIES,
 } from "./Provider.shared.ts";
 
-const makeCursorAcpProbeRuntime = (cursorSettings: CursorSettings) =>
+const makeCursorAcpProbeRuntime = (cursorSettings: CursorSettings, host: CursorHost) =>
   Effect.gen(function* () {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const probeCwd = yield* Effect.acquireRelease(
@@ -36,10 +37,10 @@ const makeCursorAcpProbeRuntime = (cursorSettings: CursorSettings) =>
     );
     const acpContext = yield* Layer.build(
       AcpSessionRuntime.layer({
-        spawn: buildCursorAcpSpawnInput(cursorSettings, probeCwd),
+        spawn: buildCursorAcpSpawnInput(cursorSettings, probeCwd, host),
         cwd: probeCwd,
         clientInfo: { name: "bigcode-provider-probe", version: "0.0.0" },
-        authMethodId: "cursor_login",
+        ...cursorAcpHostOptions(host),
         clientCapabilities: CURSOR_PARAMETERIZED_MODEL_PICKER_CAPABILITIES,
       }).pipe(Layer.provide(Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner))),
     );
@@ -48,14 +49,17 @@ const makeCursorAcpProbeRuntime = (cursorSettings: CursorSettings) =>
 
 const withCursorAcpProbeRuntime = <A, E, R>(
   cursorSettings: CursorSettings,
+  host: CursorHost,
   useRuntime: (acp: AcpSessionRuntime["Service"]) => Effect.Effect<A, E, R>,
-) => makeCursorAcpProbeRuntime(cursorSettings).pipe(Effect.flatMap(useRuntime), Effect.scoped);
+) =>
+  makeCursorAcpProbeRuntime(cursorSettings, host).pipe(Effect.flatMap(useRuntime), Effect.scoped);
 
 export const discoverCursorModelsViaAcp = (
   cursorSettings: CursorSettings,
+  host: CursorHost,
   onModes?: (state: AcpSessionModeState | undefined) => void,
 ) =>
-  withCursorAcpProbeRuntime(cursorSettings, (acp) =>
+  withCursorAcpProbeRuntime(cursorSettings, host, (acp) =>
     Effect.map(acp.start(), (started) => {
       onModes?.(parseSessionModeState(started.sessionSetupResult));
       return buildCursorDiscoveredModelsFromConfigOptions(
@@ -66,9 +70,10 @@ export const discoverCursorModelsViaAcp = (
 
 export const discoverCursorModelCapabilitiesViaAcp = (
   cursorSettings: CursorSettings,
+  host: CursorHost,
   existingModels: ReadonlyArray<ServerProviderModel>,
 ) =>
-  withCursorAcpProbeRuntime(cursorSettings, (acp) =>
+  withCursorAcpProbeRuntime(cursorSettings, host, (acp) =>
     Effect.gen(function* () {
       const started = yield* acp.start();
       const initialConfigOptions = started.sessionSetupResult.configOptions ?? [];
@@ -106,7 +111,7 @@ export const discoverCursorModelCapabilitiesViaAcp = (
             );
           }
 
-          return withCursorAcpProbeRuntime(cursorSettings, (probeAcp) =>
+          return withCursorAcpProbeRuntime(cursorSettings, host, (probeAcp) =>
             Effect.gen(function* () {
               const probeStarted = yield* probeAcp.start();
               const probeConfigOptions = probeStarted.sessionSetupResult.configOptions ?? [];

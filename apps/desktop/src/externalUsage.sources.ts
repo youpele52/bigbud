@@ -9,6 +9,7 @@ import { uncombinedCountersFromRow } from "./externalUsage.counters.ts";
 import { orderClaudeEntries } from "./externalUsage.sources.order.ts";
 import { copilotCheckpointDelta, parseCopilotShutdownLine } from "./externalUsage.copilot.ts";
 import { parseCursorUsageLine } from "./externalUsage.cursor.ts";
+import { grokSessionsRoot, scanGrokUsage } from "./externalUsage.grok.ts";
 import type {
   DesktopExternalUsageProvider,
   DesktopExternalUsageProviderSummary,
@@ -334,13 +335,22 @@ export async function readExternalUsageSources(
       (line) => parseProviderUsageJsonl(line, 1, "ohMyPi").records[0] ?? null,
       shouldContinue,
     ),
-    scanJsonlRoot(
-      "cursor",
-      Path.join(home, ".cursor", "projects"),
-      (line, context) => parseCursorUsageLine(line, context.sessionPath),
-      shouldContinue,
-      "agent-transcripts",
-    ),
+    // One provider, two hosts: legacy Cursor CLI transcripts and Grok Build session files.
+    Promise.all([
+      scanJsonlRoot(
+        "cursor",
+        Path.join(home, ".cursor", "projects"),
+        (line, context) => parseCursorUsageLine(line, context.sessionPath),
+        shouldContinue,
+        "agent-transcripts",
+      ),
+      scanGrokUsage(grokSessionsRoot(home), shouldContinue),
+    ]).then(([cursor, grok]) => ({
+      ...cursor,
+      records: [...cursor.records, ...grok.records],
+      partial: cursor.partial || grok.partial,
+      detected: cursor.detected || grok.detected,
+    })),
     scanJsonlRoot(
       "copilot",
       Path.join(

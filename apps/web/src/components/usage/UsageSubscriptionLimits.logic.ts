@@ -7,7 +7,8 @@ import { usagePercentColor } from "../ui/usageBands.logic";
 export const SUBSCRIPTION_PROVIDER_LABELS: Record<ServerProviderUsageLimits["source"], string> = {
   "claude-agent-sdk": "Claude",
   "codex-app-server": "Codex",
-  "cursor-dashboard": "Cursor",
+  "cursor-dashboard": "Grok Build",
+  "grok-cli": "Grok Build",
   "opencode-go-api": "OpenCode Go",
   "muse-msp": "Muse Code",
 };

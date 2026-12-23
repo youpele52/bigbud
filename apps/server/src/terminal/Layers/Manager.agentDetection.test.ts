@@ -56,6 +56,13 @@ describe("terminal agent process detection", () => {
     expect(agentFromProcessCommand("/Users/me/.local/bin/muse-binder --help")).toBeNull();
   });
 
+  it("recognizes Grok Build's commands as the Grok Build provider", () => {
+    expect(agentFromProcessCommand("/Users/me/.local/bin/grok")).toBe("cursor");
+    expect(agentFromProcessCommand("/Users/me/.grok/bin/agent-host")).toBe("cursor");
+    expect(agentFromProcessCommand("/Users/me/.local/bin/gork")).toBe("cursor");
+    expect(agentFromProcessCommand("rg 'grok' README.md")).toBeNull();
+  });
+
   it("recognizes supported runtime wrappers without matching unrelated output", () => {
     expect(
       agentFromProcessCommand(

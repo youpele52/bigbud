@@ -8,7 +8,8 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-export type FakeCursorAgentMode = "ok" | "invalid-output" | "hang";
+/** `grok` answers like Grok Build 2.x: it lists only Grok models and rejects any other. */
+export type FakeCursorAgentMode = "ok" | "invalid-output" | "hang" | "grok";
 
 const AGENT_SOURCE = String.raw`
 import { spawn } from "node:child_process";
@@ -21,9 +22,23 @@ const grandchild = spawn("sh", ["-c", "trap '' TERM; exec sleep 60"], { stdio: "
 writeFileSync(pidFile, process.pid + " " + grandchild.pid);
 
 const send = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n");
+const grokModels = {
+  id: "model",
+  name: "Model",
+  category: "model",
+  type: "select",
+  currentValue: "grok-4.7-medium",
+  options: [{ value: "grok-4.7-medium", name: "Grok 4.7" }],
+};
 const results = {
-  initialize: { protocolVersion: 1 },
-  "session/new": { sessionId: "fake-session" },
+  initialize:
+    mode === "grok"
+      ? { protocolVersion: 1, authMethods: [{ id: "grok.com", name: "Grok" }] }
+      : { protocolVersion: 1 },
+  "session/new":
+    mode === "grok"
+      ? { sessionId: "fake-session", configOptions: [grokModels] }
+      : { sessionId: "fake-session" },
   "session/set_mode": {},
   "session/set_config_option": { configOptions: [] },
 };
@@ -31,12 +46,17 @@ const results = {
 createInterface({ input: process.stdin }).on("line", (line) => {
   const message = JSON.parse(line);
   if (message.id === undefined) return;
+  const value = message.params?.value;
+  if (mode === "grok" && message.method === "session/set_config_option" && value !== "grok-4.7-medium") {
+    send({ id: message.id, error: { code: -32602, message: "Cannot use this model: " + value } });
+    return;
+  }
   if (message.method !== "session/prompt") {
     send({ id: message.id, result: results[message.method] ?? {} });
     return;
   }
   if (mode === "hang") return;
-  const text = mode === "ok" ? JSON.stringify({ title: "Fake title" }) : "not json";
+  const text = mode === "ok" || mode === "grok" ? JSON.stringify({ title: "Fake title" }) : "not json";
   send({
     method: "session/update",
     params: {
@@ -62,7 +82,8 @@ export function writeFakeCursorAgent(dir: string, mode: FakeCursorAgentMode): Fa
   fs.writeFileSync(scriptPath, AGENT_SOURCE);
   fs.writeFileSync(
     binaryPath,
-    `#!/bin/sh\nexec "${process.execPath}" "${scriptPath}" ${mode} "${pidFile}"\n`,
+    // Answers bigbud's host probe (`--version`) like the legacy Cursor CLI or Grok Build does.
+    `#!/bin/sh\nif [ "$1" = "--version" ]; then echo ${mode === "grok" ? "grok 2.0.25" : "2026.11.22-fake000"}; exit 0; fi\nexec "${process.execPath}" "${scriptPath}" ${mode} "${pidFile}"\n`,
     { mode: 0o755 },
   );
   return {

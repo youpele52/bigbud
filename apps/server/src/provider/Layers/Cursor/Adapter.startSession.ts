@@ -34,6 +34,9 @@ import {
   scheduleFullAccessPermissionAutoApproval,
   selectAutoApprovedPermissionOption,
 } from "./Adapter.helpers.ts";
+import { cursorBinaryPath } from "../../acp/CursorAcpSupport.ts";
+import { mapCursorStartError } from "./Adapter.startSession.errors.ts";
+import { resolveCursorHost } from "./Provider.host.ts";
 import { forkNotificationFiber, logNative } from "./Adapter.startSession.events.ts";
 import { registerCursorExtensionHandlers } from "./Adapter.startSession.extensions.ts";
 
@@ -118,7 +121,7 @@ export function makeStartSessionEffect(
         new ProviderAdapterProcessError({
           provider: PROVIDER,
           threadId: input.threadId,
-          detail: "Failed to prepare Cursor thread orchestration bridge.",
+          detail: "Failed to prepare Grok Build thread orchestration bridge.",
           cause,
         }),
     });
@@ -132,7 +135,13 @@ export function makeStartSessionEffect(
         ? { readinessProbe: deps.remoteWorkspaceReadinessProbe }
         : {}),
     });
+    // Never fails, but an interrupted start must still release the workspace session.
+    const host = yield* resolveCursorHost(
+      cursorBinaryPath(cursorSettings),
+      deps.childProcessSpawner,
+    ).pipe(Effect.onError(() => Effect.promise(workspaceSession.cleanup)));
     const acp = yield* makeCursorAcpRuntime({
+      host,
       cursorSettings,
       childProcessSpawner: deps.childProcessSpawner,
       cwd: workspaceSession.sessionCwd,
@@ -251,7 +260,10 @@ export function makeStartSessionEffect(
       return session;
     }).pipe(
       Effect.mapError((error) =>
-        mapAcpToAdapterError(PROVIDER, input.threadId, "session/start", error),
+        mapCursorStartError(input.threadId, error, {
+          host,
+          resuming: resumeSessionId !== undefined,
+        }),
       ),
       Effect.onError(() => Effect.promise(workspaceSession.cleanup)),
     );
@@ -261,6 +273,7 @@ export function makeStartSessionEffect(
       runtimeMode: input.runtimeMode,
       interactionMode: undefined,
       providerModeSelection: input.providerModeSelection,
+      host,
       modelSelection: cursorModelSelection,
       mapError: ({ cause, method }) =>
         mapAcpToAdapterError(PROVIDER, input.threadId, method, cause),
@@ -294,6 +307,7 @@ export function makeStartSessionEffect(
       session,
       scope: sessionScope,
       acp,
+      host,
       orchestrationBridgeCleanup: workspaceSession.cleanup,
       notificationFiber: undefined,
       pendingApprovals,

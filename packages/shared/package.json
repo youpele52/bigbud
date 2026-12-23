@@ -24,6 +24,10 @@
       "types": "./src/queueDecision.ts",
       "import": "./src/queueDecision.ts"
     },
+    "./grokHome": {
+      "types": "./src/grokHome.ts",
+      "import": "./src/grokHome.ts"
+    },
     "./backendOwnership.paths": {
       "types": "./src/backendOwnership.paths.ts",
       "import": "./src/backendOwnership.paths.ts"

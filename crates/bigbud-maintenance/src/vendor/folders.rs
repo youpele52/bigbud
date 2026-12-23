@@ -83,6 +83,68 @@ pub(super) fn cursor(context: &Context, target: &Path) -> Option<Result<Layout, 
     )
 }
 
+/// Grok Build 2.x (Cursor's CLI since 30 November 2026): its installer and `grok update` keep
+/// `~/.grok/downloads/agent-host-<version>-<platform>` behind `~/.grok/bin/agent-host`, which
+/// `grok`, `agent`, `gork` and `agent-host` in `~/.local/bin` all reach. The stable feed's
+/// `latest` file names the version it would install; an alpha feed is not followed.
+pub(super) fn grok(context: &Context, target: &Path) -> Option<Result<Layout, &'static str>> {
+    let root = context.in_home(".grok/downloads")?.canonicalize().ok()?;
+    if target.parent()? != root {
+        return None;
+    }
+    let version = grok_version(target.file_name()?.to_str()?)?;
+    let config = context
+        .in_home(".grok/config.toml")
+        .and_then(|path| read_text(&path));
+    // The installer records the feed as `[cli] channel`; only the stable `unified` feed's
+    // `latest` file is followed. No config, or no channel, means the installer's default.
+    if config
+        .as_deref()
+        .and_then(grok_channel)
+        .is_some_and(|channel| channel != "unified")
+    {
+        return Some(Err("custom_channel"));
+    }
+    Some(
+        side_by_side("vendor:grok", &root, version, target).map(|layout| Layout {
+            release: Some((
+                "https://x.ai/cli/unified/latest".to_owned(),
+                ReleaseFormat::Text,
+            )),
+            ..layout
+        }),
+    )
+}
+
+/// The `channel` key of the `[cli]` table in Grok's `config.toml`, read line by line (the
+/// installer itself edits the file that way and refuses dotted keys or inline tables).
+pub(super) fn grok_channel(config: &str) -> Option<&str> {
+    let mut in_cli = false;
+    for line in config.lines().map(str::trim) {
+        if line.starts_with('[') {
+            in_cli = line == "[cli]";
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        if in_cli && key.trim() == "channel" {
+            let value = value.split('#').next()?.trim();
+            return Some(value.trim_matches(|c| c == '"' || c == '\''));
+        }
+    }
+    None
+}
+
+/// `agent-host-2.0.25-macos-aarch64` (or `….exe`) → `2.0.25`.
+pub(super) fn grok_version(file_name: &str) -> Option<&str> {
+    let rest = file_name.strip_prefix("agent-host-")?;
+    let rest = rest.strip_suffix(".exe").unwrap_or(rest);
+    let (rest, _arch) = rest.rsplit_once('-')?;
+    let (version, os) = rest.rsplit_once('-')?;
+    matches!(os, "macos" | "linux" | "windows").then_some(version)
+}
+
 /// `~/.pi/agent/install/releases/<version>`, chosen by a `current-version` file.
 pub(super) fn pi(context: &Context, target: &Path) -> Option<Result<Layout, &'static str>> {
     let agent = context.in_home(".pi/agent")?.canonicalize().ok()?;

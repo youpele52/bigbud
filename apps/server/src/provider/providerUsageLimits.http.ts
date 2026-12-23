@@ -2,7 +2,11 @@ import type { ServerProvider } from "@bigbud/contracts/server/server.providers.t
 import type { ServerProviderUsageLimits } from "@bigbud/contracts/server/usageLimits.ts";
 import { Effect } from "effect";
 import { createHash } from "node:crypto";
-import { usageLimitsStatus, type UsageLimitsSource } from "./providerUsageLimits.ts";
+import {
+  failedUsageLimits,
+  usageLimitsStatus,
+  type UsageLimitsSource,
+} from "./providerUsageLimits.ts";
 
 export interface UsageCredential {
   readonly secret: string;
@@ -61,16 +65,11 @@ export function makeHttpUsageLimitsReader(input: {
       return limits;
     } catch {
       signal.throwIfAborted();
-      const error = usageLimitsStatus(input.source, checkedAt, "error");
-      const limits =
-        scope && retained?.scope === scope
-          ? {
-              ...retained.limits,
-              status: "stale" as const,
-              checkedAt,
-              message: error.message,
-            }
-          : error;
+      const limits = failedUsageLimits(
+        input.source,
+        checkedAt,
+        scope && retained?.scope === scope ? retained.limits : undefined,
+      );
       if (scope) cached = { scope, limits, expiresAt: Date.now() + 15_000 };
       return limits;
     }
@@ -78,13 +77,13 @@ export function makeHttpUsageLimitsReader(input: {
 }
 
 /** Applies quota without allowing a missing session or remote failure to change CLI health. */
-export const withHttpUsageLimits = Effect.fn("withHttpUsageLimits")(function* (
+export const withProviderUsageLimits = Effect.fn("withProviderUsageLimits")(function* (
   snapshot: ServerProvider,
-  read: (signal: AbortSignal) => Promise<ServerProviderUsageLimits>,
+  read: Effect.Effect<ServerProviderUsageLimits, unknown>,
 ) {
   if (!snapshot.enabled || !snapshot.installed || snapshot.auth.status === "unauthenticated")
     return snapshot;
-  const usageLimits = yield* Effect.tryPromise((signal) => read(signal)).pipe(
+  const usageLimits = yield* read.pipe(
     Effect.tap((limits) =>
       limits.status === "error" || limits.status === "stale"
         ? Effect.logWarning("Subscription limits could not be refreshed", { source: limits.source })
@@ -94,6 +93,16 @@ export const withHttpUsageLimits = Effect.fn("withHttpUsageLimits")(function* (
   );
   return { ...snapshot, ...(usageLimits ? { usageLimits } : {}) };
 });
+
+/** {@link withProviderUsageLimits} for a promise-based (HTTP) reader. */
+export const withHttpUsageLimits = (
+  snapshot: ServerProvider,
+  read: (signal: AbortSignal) => Promise<ServerProviderUsageLimits>,
+) =>
+  withProviderUsageLimits(
+    snapshot,
+    Effect.tryPromise((signal) => read(signal)),
+  );
 
 async function readBoundedUsageJson(response: Response): Promise<unknown> {
   const reader = response.body?.getReader();

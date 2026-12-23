@@ -40,8 +40,10 @@ pub(crate) fn discover(
         ToolId::Devin => at(context, launcher, "devin")
             .then(|| folders::devin(context, target))
             .flatten(),
-        ToolId::Cursor => (at(context, launcher, "cursor-agent") || at(context, launcher, "agent"))
-            .then(|| folders::cursor(context, target))
+        ToolId::Cursor => ["cursor-agent", "agent", "grok", "gork", "agent-host"]
+            .into_iter()
+            .any(|name| at(context, launcher, name))
+            .then(|| folders::grok(context, target).or_else(|| folders::cursor(context, target)))
             .flatten(),
         ToolId::Pi => folders::pi(context, target),
         ToolId::MuseCode => muse::discover(context, target),

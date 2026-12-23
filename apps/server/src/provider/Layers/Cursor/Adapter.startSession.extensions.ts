@@ -1,5 +1,6 @@
 import type { ProviderRuntimeEvent } from "@bigbud/contracts/orchestration/providerRuntime.events.ts";
 import type { ProviderUserInputAnswers } from "@bigbud/contracts/orchestration/orchestration.provider.ts";
+import type { UserInputQuestion } from "@bigbud/contracts/orchestration/providerRuntime.payloads.ts";
 import { ApprovalRequestId, RuntimeRequestId } from "@bigbud/contracts/core/baseSchemas.ts";
 import type { ThreadId, TurnId } from "@bigbud/contracts/core/baseSchemas.ts";
 import { Deferred, Effect } from "effect";
@@ -16,6 +17,13 @@ import {
   extractPlanMarkdown,
   extractTodosAsPlan,
 } from "../../acp/CursorAcpExtension.ts";
+import {
+  buildGrokAskUserQuestionResponse,
+  extractGrokAskQuestions,
+  GROK_ASK_USER_QUESTION_METHOD,
+  grokAskUserQuestionDeclinedResponse,
+  GrokAskUserQuestionRequest,
+} from "../../acp/GrokBuildAcpExtension.ts";
 import {
   type CursorEventStamp,
   type CursorUserInputResolution,
@@ -45,50 +53,82 @@ function emptyAnswers(): ProviderUserInputAnswers {
   return {};
 }
 
+/**
+ * Shows provider questions in bigbud and waits for the user's resolution. `method` and
+ * `payload` only label the raw event.
+ */
+function awaitUserInput(
+  deps: CursorExtensionRegistrationDeps,
+  method: string,
+  payload: unknown,
+  questions: ReadonlyArray<UserInputQuestion>,
+): Effect.Effect<CursorUserInputResolution> {
+  return Effect.gen(function* () {
+    yield* logNative(deps, deps.threadId, method, payload);
+    const requestId = ApprovalRequestId.make(crypto.randomUUID());
+    const runtimeRequestId = RuntimeRequestId.make(requestId);
+    const resolution = yield* Deferred.make<CursorUserInputResolution>();
+    deps.pendingUserInputs.set(requestId, { resolution });
+
+    return yield* Effect.gen(function* () {
+      yield* deps.offerRuntimeEvent({
+        type: "user-input.requested",
+        ...(yield* deps.makeEventStamp()),
+        sessionEpoch: deps.sessionEpoch,
+        provider: PROVIDER,
+        threadId: deps.threadId,
+        turnId: activeTurnId(deps),
+        requestId: runtimeRequestId,
+        payload: { questions },
+        raw: { source: "acp.cursor.extension", method, payload },
+      });
+
+      const resolved = yield* Deferred.await(resolution);
+      const answers = resolved.outcome === "answered" ? resolved.answers : emptyAnswers();
+      deps.pendingUserInputs.delete(requestId);
+      yield* deps.offerRuntimeEvent({
+        type: "user-input.resolved",
+        ...(yield* deps.makeEventStamp()),
+        sessionEpoch: deps.sessionEpoch,
+        provider: PROVIDER,
+        threadId: deps.threadId,
+        turnId: activeTurnId(deps),
+        requestId: runtimeRequestId,
+        requestGeneration: requestId,
+        payload: { answers },
+      });
+      return resolved;
+    }).pipe(Effect.ensuring(Effect.sync(() => deps.pendingUserInputs.delete(requestId))));
+  });
+}
+
 function registerAskQuestionHandler(deps: CursorExtensionRegistrationDeps) {
   return deps.acp.handleExtRequest("cursor/ask_question", CursorAskQuestionRequest, (params) =>
-    Effect.gen(function* () {
-      yield* logNative(deps, deps.threadId, "cursor/ask_question", params);
-      const requestId = ApprovalRequestId.make(crypto.randomUUID());
-      const runtimeRequestId = RuntimeRequestId.make(requestId);
-      const resolution = yield* Deferred.make<CursorUserInputResolution>();
-      deps.pendingUserInputs.set(requestId, { resolution });
+    awaitUserInput(deps, "cursor/ask_question", params, extractAskQuestions(params)).pipe(
+      Effect.map((resolution) => buildCursorAskQuestionResponse({ request: params, resolution })),
+    ),
+  );
+}
 
-      return yield* Effect.gen(function* () {
-        yield* deps.offerRuntimeEvent({
-          type: "user-input.requested",
-          ...(yield* deps.makeEventStamp()),
-          sessionEpoch: deps.sessionEpoch,
-          provider: PROVIDER,
-          threadId: deps.threadId,
-          turnId: activeTurnId(deps),
-          requestId: runtimeRequestId,
-          payload: { questions: extractAskQuestions(params) },
-          raw: {
-            source: "acp.cursor.extension",
-            method: "cursor/ask_question",
-            payload: params,
-          },
-        });
-
-        const resolved = yield* Deferred.await(resolution);
-        const answers = resolved.outcome === "answered" ? resolved.answers : emptyAnswers();
-        deps.pendingUserInputs.delete(requestId);
-        yield* deps.offerRuntimeEvent({
-          type: "user-input.resolved",
-          ...(yield* deps.makeEventStamp()),
-          sessionEpoch: deps.sessionEpoch,
-          provider: PROVIDER,
-          threadId: deps.threadId,
-          turnId: activeTurnId(deps),
-          requestId: runtimeRequestId,
-          requestGeneration: requestId,
-          payload: { answers },
-        });
-
-        return buildCursorAskQuestionResponse({ request: params, resolution: resolved });
-      }).pipe(Effect.ensuring(Effect.sync(() => deps.pendingUserInputs.delete(requestId))));
-    }),
+/** Grok Build 2.x asks through `_x.ai/ask_user_question`; the legacy CLI never sends it. */
+function registerGrokAskUserQuestionHandler(deps: CursorExtensionRegistrationDeps) {
+  return deps.acp.handleExtRequest(
+    GROK_ASK_USER_QUESTION_METHOD,
+    GrokAskUserQuestionRequest,
+    (params) => {
+      const questions = extractGrokAskQuestions(params);
+      // Nothing to show would leave Grok waiting until the turn is interrupted.
+      if (questions.length === 0) {
+        return logNative(deps, deps.threadId, GROK_ASK_USER_QUESTION_METHOD, params).pipe(
+          Effect.as(grokAskUserQuestionDeclinedResponse()),
+        );
+      }
+      return awaitUserInput(deps, GROK_ASK_USER_QUESTION_METHOD, params, questions).pipe(
+        Effect.map((resolution) =>
+          buildGrokAskUserQuestionResponse({ request: params, resolution }),
+        ),
+      );
+    },
   );
 }
 
@@ -139,6 +179,7 @@ export function registerCursorExtensionHandlers(
 ): Effect.Effect<void, EffectAcpErrors.AcpError> {
   return Effect.gen(function* () {
     yield* registerAskQuestionHandler(deps);
+    yield* registerGrokAskUserQuestionHandler(deps);
     yield* registerCreatePlanHandler(deps);
     yield* registerUpdateTodosHandler(deps);
   });

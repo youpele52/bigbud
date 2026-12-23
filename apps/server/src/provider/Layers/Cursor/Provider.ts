@@ -30,8 +30,7 @@ import { makeProviderEffortCacheDecorator } from "../../providerEffortCache.ts";
 import { CursorProvider } from "../../Services/Cursor/Provider.ts";
 import { ServerSettingsService } from "../../../ws/serverSettings.ts";
 import { ServerConfig } from "../../../startup/config.ts";
-import { withHttpUsageLimits } from "../../providerUsageLimits.http.ts";
-import { readCursorUsageLimits } from "./Provider.usageLimits.ts";
+import { readCursorHostUsageLimits, withCursorHostUsageLimits } from "./Provider.usageLimits.ts";
 import {
   ABOUT_TIMEOUT_MS,
   buildCursorProviderSnapshot,
@@ -43,6 +42,12 @@ import {
   discoverCursorModelsViaAcp,
 } from "./Provider.discovery.ts";
 import { hasCursorModelCapabilities } from "./Provider.config.ts";
+import {
+  type CursorHost,
+  DEFAULT_CURSOR_HOST,
+  detectCursorHostFromVersion,
+  rememberCursorHost,
+} from "./Provider.host.ts";
 import {
   CURSOR_ACP_MODEL_DISCOVERY_TIMEOUT_MS,
   CURSOR_REFRESH_INTERVAL,
@@ -80,7 +85,7 @@ function buildInitialCursorProviderSnapshot(cursorSettings: CursorSettings): Ser
         version: null,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Cursor is disabled in bigbud settings.",
+        message: "Grok Build is disabled in bigbud settings.",
       },
     });
   }
@@ -95,7 +100,7 @@ function buildInitialCursorProviderSnapshot(cursorSettings: CursorSettings): Ser
       version: null,
       status: "warning",
       auth: { status: "unknown" },
-      message: "Checking Cursor Agent availability...",
+      message: "Checking Grok Build availability...",
     },
   });
 }
@@ -130,6 +135,19 @@ const runCursorAboutCommand = Effect.gen(function* () {
   return yield* runCursorCommand(["about"]);
 });
 
+/** Grok rejects `-e` (plan L6), so a configured endpoint is ignored there and called out. */
+export function cursorHostWarning(
+  host: CursorHost,
+  cursorSettings: CursorSettings,
+  discoveryWarning: string | undefined,
+): string | undefined {
+  const endpointWarning =
+    host === "grok-unified" && cursorSettings.apiEndpoint.trim()
+      ? "The API endpoint setting applies to the legacy Cursor CLI only; Grok Build ignores it."
+      : undefined;
+  return [endpointWarning, discoveryWarning].filter(Boolean).join(" ") || undefined;
+}
+
 export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
   function* (): Effect.fn.Return<
     ServerProvider,
@@ -154,7 +172,7 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
           version: null,
           status: "warning",
           auth: { status: "unknown" },
-          message: "Cursor is disabled in bigbud settings.",
+          message: "Grok Build is disabled in bigbud settings.",
         },
       });
     }
@@ -177,8 +195,8 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
           status: "error",
           auth: { status: "unknown" },
           message: isCommandMissingCause(error)
-            ? "Cursor Agent CLI (`agent`) is not installed or not on PATH."
-            : `Failed to execute Cursor Agent CLI health check: ${error instanceof Error ? error.message : String(error)}.`,
+            ? "Grok Build CLI (`grok`, or the legacy Cursor `agent`) is not installed or not on PATH."
+            : `Failed to execute Grok Build CLI health check: ${error instanceof Error ? error.message : String(error)}.`,
         },
       });
     }
@@ -194,19 +212,23 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
           version: null,
           status: "error",
           auth: { status: "unknown" },
-          message: "Cursor Agent CLI is installed but timed out while running `agent about`.",
+          message: "Grok Build CLI is installed but timed out while running `about`.",
         },
       });
     }
 
     const parsed = parseCursorAboutOutput(aboutProbe.success.value);
+    const aboutHost = detectCursorHostFromVersion(parsed.version);
+    const host = aboutHost ?? DEFAULT_CURSOR_HOST;
+    // Sessions for this binary then start without their own `--version` probe.
+    if (aboutHost) yield* rememberCursorHost(cursorSettings.binaryPath, aboutHost);
     let discoveredModels =
       Option.none<ReadonlyArray<import("@bigbud/contracts").ServerProviderModel>>();
     let listings: ModeListings = {};
     let discoveryWarning: string | undefined;
     if (parsed.auth.status !== "unauthenticated") {
       const discoveryExit = yield* Effect.exit(
-        discoverCursorModelsViaAcp(cursorSettings, (state) => {
+        discoverCursorModelsViaAcp(cursorSettings, host, (state) => {
           listings = acpListings(state);
         }).pipe(Effect.timeoutOption(CURSOR_ACP_MODEL_DISCOVERY_TIMEOUT_MS)),
       );
@@ -215,16 +237,17 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
         yield* Effect.logWarning("Cursor ACP model discovery failed", {
           cause: prettyCause,
         });
-        discoveryWarning = "Cursor ACP model discovery failed. Check server logs for details.";
+        discoveryWarning = "Grok Build model discovery failed. Check server logs for details.";
       } else if (Option.isNone(discoveryExit.value)) {
-        discoveryWarning = `Cursor ACP model discovery timed out after ${CURSOR_ACP_MODEL_DISCOVERY_TIMEOUT_MS}ms.`;
+        discoveryWarning = `Grok Build model discovery timed out after ${CURSOR_ACP_MODEL_DISCOVERY_TIMEOUT_MS}ms.`;
       } else if (discoveryExit.value.value.length === 0) {
-        discoveryWarning = "Cursor ACP model discovery returned no built-in models.";
+        discoveryWarning = "Grok Build model discovery returned no built-in models.";
       } else {
         discoveredModels = discoveryExit.value;
       }
     }
 
+    const warning = cursorHostWarning(host, cursorSettings, discoveryWarning);
     return {
       ...buildCursorProviderSnapshot({
         checkedAt,
@@ -234,7 +257,7 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
           Option.filter(discoveredModels, (models) => models.length > 0),
           () => [] as const,
         ),
-        ...(discoveryWarning ? { discoveryWarning } : {}),
+        ...(warning ? { discoveryWarning: warning } : {}),
       }),
       modeGroups: discoveredModeGroups(PROVIDER, listings),
     };
@@ -263,7 +286,14 @@ export const CursorProviderLive = Layer.effect(
     const checkProvider = checkCursorProviderStatus().pipe(
       Effect.provideService(ServerSettingsService, serverSettings),
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
-      Effect.flatMap((snapshot) => withHttpUsageLimits(snapshot, readCursorUsageLimits)),
+      Effect.flatMap((snapshot) =>
+        serverSettings.getSettings.pipe(
+          Effect.orDie,
+          Effect.flatMap((settings) =>
+            withCursorHostUsageLimits(snapshot, settings.providers.cursor, spawner),
+          ),
+        ),
+      ),
     );
 
     return yield* makeManagedServerProvider<CursorSettings>({
@@ -277,7 +307,7 @@ export const CursorProviderLive = Layer.effect(
       haveSettingsChanged: (previous, next) => !Equal.equals(previous, next),
       initialSnapshot: buildInitialCursorProviderSnapshot,
       checkProvider,
-      readUsageLimits: () => Effect.promise((signal) => readCursorUsageLimits(signal, true)),
+      readUsageLimits: (settings) => readCursorHostUsageLimits(settings, spawner),
       recoverModelDiscovery: true,
       decorateSnapshot,
       enrichSnapshot: ({ settings, snapshot, generation, publishSnapshot }) => {
@@ -289,7 +319,8 @@ export const CursorProviderLive = Layer.effect(
           return Effect.void;
         }
 
-        return discoverCursorModelCapabilitiesViaAcp(settings, snapshot.models).pipe(
+        const host = detectCursorHostFromVersion(snapshot.version) ?? DEFAULT_CURSOR_HOST;
+        return discoverCursorModelCapabilitiesViaAcp(settings, host, snapshot.models).pipe(
           Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
           Effect.flatMap((discoveredModels) => {
             if (discoveredModels.length === 0) return Effect.void;

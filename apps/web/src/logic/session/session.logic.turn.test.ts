@@ -250,8 +250,8 @@ describe("PROVIDER_OPTIONS", () => {
       { value: "cliProxy", label: "CLIProxyAPI", available: true },
       { value: "codex", label: "Codex", available: true },
       { value: "copilot", label: "Copilot", available: true },
-      { value: "cursor", label: "Cursor", available: true },
       { value: "devin", label: "Devin", available: true },
+      { value: "cursor", label: "Grok Build", available: true },
       { value: "muse", label: "Muse Code", available: true },
       { value: "ohMyPi", label: "oh-my-pi", available: true },
       { value: "opencodeV2", label: "OpenCode", available: true },
@@ -279,7 +279,7 @@ describe("PROVIDER_OPTIONS", () => {
     });
     expect(cursor).toEqual({
       value: "cursor",
-      label: "Cursor",
+      label: "Grok Build",
       available: true,
     });
   });

@@ -224,9 +224,12 @@ const DESCRIPTORS_BY_PROVIDER: Record<ProviderKind, ProviderDescriptor> = {
     supportsSubProviderID: false,
     catalogAuthoritative: false,
     settings: {
-      path: binary("Cursor agent binary path", "Path to the Cursor agent binary (agent CLI)"),
+      path: binary(
+        "Grok Build binary path",
+        "Path to the Grok Build CLI (`grok`), or the legacy Cursor `agent` CLI",
+      ),
     },
-    customModels: customModels("Cursor", "your-cursor-model-slug", "claude-sonnet-4-5"),
+    customModels: customModels("Grok Build", "your-grok-build-model-slug", "claude-sonnet-4-5"),
     traitsEnabled: true,
   },
   muse: {

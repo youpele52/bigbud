@@ -13,6 +13,12 @@ import {
 } from "../../providerSnapshot.ts";
 import { stripTerminalControlSequences } from "@bigbud/shared/terminalText";
 import { EMPTY_CAPABILITIES, PROVIDER } from "./Provider.shared.ts";
+import {
+  type CursorHost,
+  cursorHostLoginCommand,
+  DEFAULT_CURSOR_HOST,
+  detectCursorHostFromVersion,
+} from "./Provider.host.ts";
 
 export const ABOUT_TIMEOUT_MS = 8_000;
 
@@ -106,15 +112,32 @@ function cursorSubscriptionLabel(subscriptionType: string | undefined): string |
 
 function cursorAuthMetadata(
   subscriptionType: string | undefined,
+  host: CursorHost,
 ): Pick<ServerProviderAuth, "label" | "type"> | undefined {
   if (!subscriptionType) {
     return undefined;
   }
   const subscriptionLabel = cursorSubscriptionLabel(subscriptionType);
+  const product = host === "grok-unified" ? "Grok Build" : "Cursor";
   return {
     type: subscriptionType,
-    label: `Cursor ${subscriptionLabel ?? toTitleCaseWords(subscriptionType)} Subscription`,
+    label: `${product} ${subscriptionLabel ?? toTitleCaseWords(subscriptionType)} Subscription`,
   };
+}
+
+function unauthenticatedMessage(host: CursorHost): string {
+  const subject = host === "grok-unified" ? "Grok Build" : "The Cursor CLI";
+  return `${subject} is not signed in. Run \`${cursorHostLoginCommand(host)}\` and try again.`;
+}
+
+function unverifiedAuthMessage(host: CursorHost): string {
+  return host === "grok-unified"
+    ? "Could not verify Grok Build authentication status."
+    : "Could not verify Cursor CLI authentication status.";
+}
+
+function hostFromVersion(version: string | null | undefined): CursorHost {
+  return detectCursorHostFromVersion(version) ?? DEFAULT_CURSOR_HOST;
 }
 
 function parseCursorAboutJsonPayload(raw: string): CursorAboutJsonPayload | undefined {
@@ -159,14 +182,15 @@ export function parseCursorAboutOutput(result: CommandResult): CursorAboutResult
       typeof jsonPayload.subscriptionTier === "string"
         ? jsonPayload.subscriptionTier.trim()
         : undefined;
-    const authMetadata = cursorAuthMetadata(subscriptionType);
+    const host = hostFromVersion(version);
+    const authMetadata = cursorAuthMetadata(subscriptionType, host);
 
     if (hasUserEmailField && jsonPayload.userEmail == null) {
       return {
         version,
         status: "error",
         auth: { status: "unauthenticated" },
-        message: "Cursor Agent is not authenticated. Run `agent login` and try again.",
+        message: unauthenticatedMessage(host),
       };
     }
 
@@ -185,7 +209,7 @@ export function parseCursorAboutOutput(result: CommandResult): CursorAboutResult
         version,
         status: "warning",
         auth: { status: "unknown" },
-        message: "Could not verify Cursor Agent authentication status.",
+        message: unverifiedAuthMessage(host),
       };
     }
 
@@ -199,7 +223,7 @@ export function parseCursorAboutOutput(result: CommandResult): CursorAboutResult
         version,
         status: "error",
         auth: { status: "unauthenticated" },
-        message: "Cursor Agent is not authenticated. Run `agent login` and try again.",
+        message: unauthenticatedMessage(host),
       };
     }
 
@@ -225,13 +249,14 @@ export function parseCursorAboutOutput(result: CommandResult): CursorAboutResult
       version: null,
       status: "warning",
       auth: { status: "unknown" },
-      message: "The `agent about` command is unavailable in this version of the Cursor Agent CLI.",
+      message: "The `about` command is unavailable in this version of the Cursor CLI.",
     };
   }
 
   const plain = stripTerminalControlSequences(combined);
   const version = extractAboutField(plain, "CLI Version") ?? null;
   const userEmail = extractAboutField(plain, "User Email");
+  const host = hostFromVersion(version);
 
   if (userEmail === undefined) {
     if (result.code === 0) {
@@ -241,7 +266,7 @@ export function parseCursorAboutOutput(result: CommandResult): CursorAboutResult
       version,
       status: "warning",
       auth: { status: "unknown" },
-      message: "Could not verify Cursor Agent authentication status.",
+      message: unverifiedAuthMessage(host),
     };
   }
 
@@ -255,7 +280,7 @@ export function parseCursorAboutOutput(result: CommandResult): CursorAboutResult
       version,
       status: "error",
       auth: { status: "unauthenticated" },
-      message: "Cursor Agent is not authenticated. Run `agent login` and try again.",
+      message: unauthenticatedMessage(host),
     };
   }
 

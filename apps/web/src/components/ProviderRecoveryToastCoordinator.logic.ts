@@ -7,7 +7,7 @@ const labels: Record<ServerProvider["provider"], string> = {
   cliProxy: "CLIProxyAPI",
   codex: "Codex",
   copilot: "Copilot",
-  cursor: "Cursor",
+  cursor: "Grok Build",
   devin: "Devin",
   muse: "Muse Code",
   opencode: "OpenCode",

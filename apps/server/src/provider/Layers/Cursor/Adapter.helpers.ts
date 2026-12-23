@@ -75,6 +75,7 @@ import { CursorAdapter } from "../../Services/Cursor/Adapter.ts";
 import type { SessionFsOwnerWorkspace } from "../../../remote-workspace-bridge/remoteWorkspaceSessionFsBridge.owner.ts";
 import type { RemoteAgentPtyResolver } from "../../../remote-agent/remoteAgentPtyAdapter.ts";
 import type { RemoteWorkspaceReadinessProbe } from "../../../remote-workspace-bridge/remoteWorkspaceReadiness.ts";
+import type { CursorHost } from "./Provider.host.ts";
 import { resolveCursorAcpBaseModelId } from "./Provider.ts";
 import { type EventNdjsonLogger, makeEventNdjsonLogger } from "../EventNdjsonLogger.ts";
 
@@ -109,6 +110,8 @@ export interface CursorSessionContext extends AcpTurnState {
   autoApprove?: boolean;
   readonly scope: Scope.Closeable;
   readonly acp: AcpSessionRuntimeShape;
+  /** CLI family; Grok Build keeps its current model when the requested one is unlisted. */
+  readonly host?: CursorHost;
   readonly orchestrationBridgeCleanup?: () => Promise<void>;
   notificationFiber: Fiber.Fiber<void, never> | undefined;
   readonly pendingApprovals: Map<ApprovalRequestId, PendingApproval>;
@@ -163,6 +166,7 @@ export function applyRequestedSessionConfiguration<E>(input: {
   readonly interactionMode: ProviderInteractionMode | undefined;
   /** The thread's native selection; its Mode option wins over the legacy alias mapping. */
   readonly providerModeSelection?: ProviderModeSelection | undefined;
+  readonly host?: CursorHost | undefined;
   readonly modelSelection:
     | {
         readonly model: string;
@@ -180,6 +184,7 @@ export function applyRequestedSessionConfiguration<E>(input: {
         runtime: input.runtime,
         model: input.modelSelection.model,
         modelOptions: input.modelSelection.options,
+        ...(input.host ? { host: input.host } : {}),
         mapError: ({ cause }) =>
           input.mapError({
             cause,

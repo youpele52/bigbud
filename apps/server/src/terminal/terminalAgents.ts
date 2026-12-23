@@ -44,10 +44,12 @@ export const TERMINAL_AGENTS: ReadonlyArray<TerminalAgentDescriptor> = [
     scriptPaths: ["/@oh-my-pi/pi-coding-agent/"],
   }),
   providerAgent("pi", { executables: ["pi"], scriptPaths: ["/pi-coding-agent/"] }),
+  // Grok Build (kind `cursor`): Grok's installer links grok, agent, gork and cursor-agent to its
+  // agent-host binary; the legacy Cursor CLI still runs as cursor-agent/agent.
   providerAgent("cursor", {
-    aliases: ["Cursor Agent"],
-    executables: ["cursor-agent", "agent"],
-    scriptPaths: ["/cursor-agent/"],
+    aliases: ["Cursor", "Cursor Agent"],
+    executables: ["cursor-agent", "agent", "grok", "gork", "agent-host"],
+    scriptPaths: ["/cursor-agent/", "/.grok/"],
   }),
   providerAgent("claudeAgent", {
     aliases: ["Claude Code"],

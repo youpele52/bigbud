@@ -258,7 +258,9 @@ export type OhMyPiSettings = typeof OhMyPiSettings.Type;
 
 export const CursorSettings = Schema.Struct({
   enabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => true))),
+  /** Grok Build (`grok`, `agent`) or the legacy Cursor `agent`; detected via `--version`. */
   binaryPath: makeBinaryPathSetting("agent"),
+  /** Legacy Cursor CLI only (`-e`); Grok Build ignores it. */
   apiEndpoint: TrimmedString.pipe(Schema.withDecodingDefault(Effect.sync(() => ""))),
   customModels: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.sync(() => []))),
 });

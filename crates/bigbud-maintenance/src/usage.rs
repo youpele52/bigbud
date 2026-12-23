@@ -114,7 +114,9 @@ fn names(tool: ToolId) -> &'static [&'static str] {
         ToolId::CliProxyApi => &["cliproxyapi", "cli-proxy-api"],
         ToolId::Pi => &["pi"],
         ToolId::Devin => &["devin"],
-        ToolId::Cursor => &["cursor-agent"],
+        // Grok Build's launcher names (see `vendor::discover`), except the generic `agent`, which
+        // unrelated programs also use and would leave every usage check unconfirmed.
+        ToolId::Cursor => &["cursor-agent", "agent-host", "grok", "gork"],
         ToolId::MuseCode => &["muse"],
         ToolId::GitHubCli => &["gh"],
         ToolId::Poppler => &["pdftotext", "pdftoppm"],

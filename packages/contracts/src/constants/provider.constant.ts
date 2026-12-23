@@ -31,7 +31,7 @@ export const PROVIDER_DISPLAY_NAMES = {
   opencodeV2: "OpenCode",
   pi: "Pi",
   ohMyPi: "oh-my-pi",
-  cursor: "Cursor",
+  cursor: "Grok Build",
   devin: "Devin",
   muse: "Muse Code",
   bigbud: "bigbud",

@@ -163,7 +163,7 @@ describe("UsageSubscriptionLimits", () => {
     expect(
       provider.compareDocumentPosition(results.element()) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    await expect.element(results).toMatchTextContent("Cursor: Cached values");
+    await expect.element(results).toMatchTextContent("Grok Build: Cached values");
     await expect.element(results).toMatchTextContent("Refresh timed out");
     await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
   });
@@ -268,7 +268,7 @@ describe("UsageSubscriptionLimits", () => {
 
   it.each([
     ["codex-app-server", "Codex"],
-    ["cursor-dashboard", "Cursor"],
+    ["cursor-dashboard", "Grok Build"],
     ["opencode-go-api", "OpenCode Go"],
   ] as const)("renders %s with the provider's own title", async (source, label) => {
     await renderLimits({
@@ -308,7 +308,7 @@ describe("UsageSubscriptionLimits", () => {
     expect(Array.from(document.querySelectorAll("h3"), (heading) => heading.textContent)).toEqual([
       "Claude",
       "Codex",
-      "Cursor",
+      "Grok Build",
       "OpenCode Go",
     ]);
     expect(document.querySelectorAll('[aria-valuetext="42% remaining"]')).toHaveLength(4);

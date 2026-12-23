@@ -256,7 +256,7 @@ describe("Usage page heading hierarchy", () => {
       "Models",
       "Claude",
       "Codex",
-      "Cursor",
+      "Grok Build",
     ]);
     for (const heading of document.querySelectorAll("h3")) {
       expect(heading.closest('[data-slot="card"]')).not.toBeNull();

@@ -1,5 +1,6 @@
 import * as OS from "node:os";
 
+import { grokHomeDirectory } from "@bigbud/shared/grokHome";
 import type { Path } from "effect";
 
 import type { DiscoveryFileDescriptor } from "./DiscoveryRegistry.descriptors.ts";
@@ -12,7 +13,21 @@ export function buildAcpDiscoveryFileDescriptors(input: {
   readonly path: Path.Path;
   readonly cwd: string;
 }): ReadonlyArray<DiscoveryFileDescriptor> {
+  // Grok Build (the cursor provider's newer host) keeps its own skills in `.grok/skills`.
+  const grokHome = grokHomeDirectory(OS.homedir());
   return [
+    {
+      provider: "cursor",
+      kind: "skill",
+      source: "project",
+      path: input.path.join(input.cwd, ".grok/skills"),
+    },
+    {
+      provider: "cursor",
+      kind: "skill",
+      source: "user",
+      path: input.path.join(grokHome, "skills"),
+    },
     {
       provider: "cursor",
       kind: "skill",

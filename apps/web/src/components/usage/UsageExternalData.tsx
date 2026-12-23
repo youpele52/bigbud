@@ -9,7 +9,7 @@ const PROVIDER_NAMES: Record<DesktopExternalUsageSummary["providers"][number]["p
     cliProxy: "CLIProxyAPI",
     codex: "Codex",
     copilot: "Copilot",
-    cursor: "Cursor",
+    cursor: "Grok Build",
     devin: "Devin",
     muse: "Muse",
     opencode: "OpenCode",

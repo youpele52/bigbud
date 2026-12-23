@@ -19,7 +19,7 @@ describe("grouped subscription limits", () => {
   it.each([
     ["claude-agent-sdk", "Claude"],
     ["codex-app-server", "Codex"],
-    ["cursor-dashboard", "Cursor"],
+    ["cursor-dashboard", "Grok Build"],
     ["opencode-go-api", "OpenCode Go"],
   ] as const)("reuses the progress layout for %s", (source, label) => {
     const html = renderToStaticMarkup(
@@ -163,7 +163,7 @@ describe("grouped subscription limits", () => {
     expect(Array.from(html.matchAll(/<h3[^>]*>([^<]*)<\/h3>/g), (match) => match[1])).toEqual([
       "Claude",
       "Codex",
-      "Cursor",
+      "Grok Build",
       "OpenCode Go",
     ]);
     expect(html).toContain("plus subscription");

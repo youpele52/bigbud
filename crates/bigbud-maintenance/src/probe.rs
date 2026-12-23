@@ -28,6 +28,16 @@ fn banner(tool: ToolId) -> &'static str {
     }
 }
 
+/// The version `tool` reported in `text`.
+fn reported_by(tool: ToolId, text: &str) -> Option<String> {
+    reported(text, banner(tool)).or_else(|| {
+        // Grok Build answers for Cursor's `agent` with `grok 2.0.25 (…) [unified]`.
+        (tool == ToolId::Cursor)
+            .then(|| reported(text, "grok "))
+            .flatten()
+    })
+}
+
 fn reported(text: &str, banner: &str) -> Option<String> {
     let line = text.lines().map(str::trim).find(|line| !line.is_empty())?;
     let word = line
@@ -59,10 +69,10 @@ pub(crate) fn version(
     limit: Duration,
 ) -> Option<String> {
     let output = ask(context, program, "--version", limit)?;
-    output
-        .status
-        .success()
-        .then(|| reported(output.text().ok()?, banner(tool)))?
+    if !output.status.success() {
+        return None;
+    }
+    reported_by(tool, output.text().ok()?)
 }
 
 /// The first version-like word on the first line of a program bigbud does not know, such as
@@ -184,6 +194,20 @@ mod tests {
             assert_eq!(reported(line, banner(tool)).as_deref(), Some(expected));
         }
         assert_eq!(reported("tesseract 5", banner(ToolId::GitHubCli)), None);
+        for (line, expected) in [
+            ("2026.11.22-e9042b2", Some("2026.11.22-e9042b2")),
+            (
+                "grok 2.0.25 (d45bc0d81417, public 1.0.116) [unified]",
+                Some("2.0.25"),
+            ),
+            ("grok", None),
+        ] {
+            assert_eq!(
+                reported_by(ToolId::Cursor, line).as_deref(),
+                expected,
+                "{line}"
+            );
+        }
         assert_eq!(reported("warning\ngh version 2.1.0", "gh version "), None);
     }
 }

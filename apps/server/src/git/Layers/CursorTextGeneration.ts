@@ -10,8 +10,10 @@ import { sanitizeBranchFragment, sanitizeFeatureBranchName } from "@bigbud/share
 
 import {
   applyCursorAcpModelSelection,
+  cursorBinaryPath,
   withCursorAcpRuntime,
 } from "../../provider/acp/CursorAcpSupport.ts";
+import { resolveCursorHost } from "../../provider/Layers/Cursor/Provider.host.ts";
 import { ServerSettingsService } from "../../ws/serverSettings.ts";
 import {
   buildBranchNamePrompt,
@@ -83,8 +85,10 @@ const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(function*
   }): Effect.fn.Return<S["Type"], TextGenerationError> {
     // The agent lives only inside `withCursorAcpRuntime`: its scope closes (killing the agent's
     // process group) on success, failure, timeout and interruption.
+    const host = yield* resolveCursorHost(cursorBinaryPath(cursorSettings), commandSpawner);
     const { promptResult, rawResult } = yield* withCursorAcpRuntime(
       {
+        host,
         cursorSettings,
         childProcessSpawner: commandSpawner,
         cwd,
@@ -111,6 +115,7 @@ const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(function*
             runtime,
             model: modelSelection.model,
             modelOptions: modelSelection.options,
+            host,
             mapError: ({ cause, configId, step }) =>
               mapCursorTextGenerationError(
                 operation,
@@ -126,7 +131,7 @@ const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(function*
             .prompt({ prompt: [{ type: "text", text: prompt }] })
             .pipe(
               Effect.mapError((cause) =>
-                mapCursorTextGenerationError(operation, "Cursor ACP request failed.", cause),
+                mapCursorTextGenerationError(operation, "Grok Build request failed.", cause),
               ),
             );
           return { promptResult, rawResult: (yield* Ref.get(outputRef)).trim() };
@@ -148,7 +153,7 @@ const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(function*
             Effect.fail(
               new TextGenerationError({
                 operation,
-                detail: "Cursor Agent request timed out.",
+                detail: "Grok Build request timed out.",
               }),
             ),
           onSome: (value) => Effect.succeed(value),
@@ -159,7 +164,7 @@ const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(function*
     if (metadataAttempt && promptResult.stopReason === "cancelled")
       return yield* new TextGenerationError({
         operation,
-        detail: "Cursor ACP request was cancelled.",
+        detail: "Grok Build request was cancelled.",
         metadataOutcome: "cancelled",
       });
     if (!rawResult) {
@@ -167,8 +172,8 @@ const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(function*
         operation,
         detail:
           promptResult.stopReason === "cancelled"
-            ? "Cursor ACP request was cancelled."
-            : "Cursor Agent returned empty output.",
+            ? "Grok Build request was cancelled."
+            : "Grok Build returned empty output.",
         ...(metadataAttempt ? { metadataOutcome: "failed" as const } : {}),
       });
     }
@@ -180,7 +185,7 @@ const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(function*
         Effect.fail(
           new TextGenerationError({
             operation,
-            detail: "Cursor Agent returned invalid structured output.",
+            detail: "Grok Build returned invalid structured output.",
             cause,
             ...(metadataAttempt ? { metadataOutcome: "failed" as const } : {}),
           }),

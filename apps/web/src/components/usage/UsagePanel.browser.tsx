@@ -125,7 +125,7 @@ describe("Usage panel", () => {
     expect(
       mounted.getByText("Last 24 hours · rolling token totals and top provider/model").all(),
     ).toHaveLength(0);
-    for (const label of ["Claude", "Codex", "Cursor", "OpenCode Go"]) {
+    for (const label of ["Claude", "Codex", "Grok Build", "OpenCode Go"]) {
       await expect
         .element(mounted.getByRole("region", { name: `${label} subscription limits` }))
         .toBeVisible();

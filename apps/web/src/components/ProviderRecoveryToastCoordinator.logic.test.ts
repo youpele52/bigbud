@@ -116,7 +116,7 @@ describe("getProviderToastDecision", () => {
       { sawRecovery: false, notifiedInitialFailure: false },
     );
     expect(decision.kind).toBe("attention");
-    expect(decision.description).toContain("Cursor");
+    expect(decision.description).toContain("Grok Build");
     expect(decision.affected.map((item) => item.provider)).toEqual(["cursor"]);
   });
 

@@ -150,6 +150,94 @@ fn cursor_has_no_provable_version_source() {
     assert_eq!(offered.reason_code.as_deref(), Some("no_version_source"));
 }
 
+/// The layout Grok's installer leaves: `~/.local/bin/<name>` → `~/.grok/bin/<name>` →
+/// `~/.grok/bin/agent-host` → `../downloads/agent-host-<version>-<platform>`.
+fn grok(sandbox: &Sandbox, launcher: &str) {
+    sandbox.script(
+        "home/.grok/downloads/agent-host-2.0.25-macos-aarch64",
+        "echo 'grok 2.0.25 (d45bc0d81417, public 1.0.116) [unified]'",
+    );
+    sandbox.link(
+        "../downloads/agent-host-2.0.25-macos-aarch64",
+        "home/.grok/bin/agent-host",
+    );
+    sandbox.link("agent-host", &format!("home/.grok/bin/{launcher}"));
+    let bin = sandbox.root.join(format!("home/.grok/bin/{launcher}"));
+    sandbox.link(bin, &format!("{BIN}/{launcher}"));
+}
+
+#[test]
+fn grok_build_follows_the_stable_feed_for_each_launcher_name() {
+    for launcher in ["agent", "grok", "cursor-agent"] {
+        let sandbox = Sandbox::new();
+        grok(&sandbox, launcher);
+        let found = route::identify(
+            &sandbox.context,
+            &sandbox.input(ToolId::Cursor, &format!("{BIN}/{launcher}")),
+        );
+        // Cursor's native route waits for a qualification run before bigbud updates it.
+        assert_eq!(
+            found.reason_code.as_deref(),
+            Some("not_yet_proven"),
+            "{launcher}"
+        );
+        assert_eq!(
+            found.release_url.as_deref(),
+            Some("https://x.ai/cli/unified/latest")
+        );
+        let proof = found.proof.expect("proof");
+        assert_eq!(proof.observed_version.as_deref(), Some("2.0.25"));
+        assert_eq!(proof.update_style, Some(UpdateStyle::SideBySide));
+    }
+}
+
+#[test]
+fn grok_build_alpha_feed_is_not_followed() {
+    let sandbox = Sandbox::new();
+    grok(&sandbox, "grok");
+    sandbox.write(
+        "home/.grok/config.toml",
+        "[cli]\nchannel = \"unified-alpha\"\ninstaller = \"internal\"\n\n[cli.channels.unified-alpha]\nbinary = \"agent-host\"\n",
+    );
+    assert_eq!(
+        reason(&sandbox, ToolId::Cursor, &format!("{BIN}/grok")).as_deref(),
+        Some("custom_channel")
+    );
+}
+
+#[test]
+fn grok_build_reads_only_the_selected_channel() {
+    use super::folders::grok_channel;
+    let stable =
+        "[cli]\nchannel = \"unified\" # default\n\n[cli.channels.unified-alpha]\nbinary = \"x\"\n";
+    assert_eq!(grok_channel(stable), Some("unified"));
+    assert_eq!(
+        grok_channel("[cli.channels.unified-alpha]\nchannel = \"x\"\n"),
+        None
+    );
+    assert_eq!(
+        grok_channel("[cli]\nchannel = 'unified-alpha'\n"),
+        Some("unified-alpha")
+    );
+    assert_eq!(grok_channel(""), None);
+}
+
+#[test]
+fn grok_build_file_names_give_the_version() {
+    use super::folders::grok_version;
+    assert_eq!(
+        grok_version("agent-host-2.0.25-macos-aarch64"),
+        Some("2.0.25")
+    );
+    assert_eq!(grok_version("agent-host-2.1.0-linux-x86_64"), Some("2.1.0"));
+    assert_eq!(
+        grok_version("agent-host-2.1.0-windows-x86_64.exe"),
+        Some("2.1.0")
+    );
+    assert_eq!(grok_version("agent-host-2.1.0"), None);
+    assert_eq!(grok_version("cursor-agent"), None);
+}
+
 #[test]
 fn claude_follows_the_users_channel_and_update_switch() {
     let sandbox = Sandbox::new();
