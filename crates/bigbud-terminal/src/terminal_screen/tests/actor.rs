@@ -285,3 +285,43 @@ fn a_panicking_event_sink_does_not_stop_the_actor() {
     assert_eq!(copy.through_sequence(), 2);
     assert_eq!(actor.state(), ModelState::Live);
 }
+
+#[test]
+fn a_restored_actor_continues_from_its_checkpoint() {
+    let mut config = ScreenActorConfig::new(40, 6);
+    config.scrollback_rows = 50;
+    let (actor, _) = spawn(config);
+    for sequence in 1..=30 {
+        actor.try_feed(sequence, chunk(sequence), soon());
+    }
+    // The next chunk completes an escape sequence that the checkpoint cuts in half.
+    actor.try_feed(31, b"\x1b[3".to_vec(), soon());
+    let copy = actor.snapshot_fenced(soon()).unwrap();
+    let blob = copy.checkpoint(config.scrollback_rows).unwrap();
+    let events: Events = Arc::default();
+    let sink = Arc::clone(&events);
+    let restored = ScreenActor::restore(
+        ScreenActorConfig {
+            start_sequence: 31,
+            ..ScreenActorConfig::new(80, 24)
+        },
+        &blob,
+        Box::new(move |event| sink.lock().unwrap().push(event)),
+    )
+    .unwrap();
+    assert_eq!(restored.applied_sequence(), 31);
+    assert_eq!(
+        restored.try_feed(31, chunk(31), soon()),
+        FeedOutcome::Duplicate
+    );
+    let texts = [&actor, &restored].map(|actor| {
+        actor.try_feed(32, b"5mviolet\x1b[m\r\n".to_vec(), soon());
+        let copy = actor.snapshot_fenced(soon()).unwrap();
+        assert_eq!(copy.through_sequence(), 32);
+        copy.serialize(&SnapshotLimits::default()).unwrap().ansi
+    });
+    let [original, continued] = texts;
+    assert_eq!(original, continued);
+    assert!(original.contains("violet"));
+    assert!(events.lock().unwrap().is_empty());
+}

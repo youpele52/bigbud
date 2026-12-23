@@ -1,7 +1,7 @@
 //! Golden outputs for the cross-engine harness (S4 `TerminalScreenFidelity.harness.ts`),
 //! one pretty JSON document per corpus fixture in `tests/goldens/<fixture>.golden` (not
-//! `.json`, so repository formatters leave them byte-exact). They also pin `vt100`: any
-//! upgrade that changes a snapshot fails here and must be reviewed deliberately.
+//! `.json`, so repository formatters leave them byte-exact). They also pin the grid:
+//! any change to a snapshot fails here and must be reviewed deliberately.
 //!
 //! Regenerate with `BIGBUD_UPDATE_SCREEN_GOLDENS=1 cargo test -p bigbud-terminal
 //! --locked terminal_screen::tests::goldens`.
@@ -29,11 +29,11 @@
 //!    engine-specific divergence is caught even where both xterm.js instances agree.
 
 use super::super::SnapshotLimits;
+use super::super::grid::Color;
 use super::dump::{Dump, DumpCell, RowDump, dump};
 use super::fixtures::{Fixture, Step, corpus};
 use serde_json::{Value, json};
 use std::path::PathBuf;
-use vt100::Color;
 
 fn color(color: Color) -> Value {
     match color {

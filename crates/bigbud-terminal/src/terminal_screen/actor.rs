@@ -10,6 +10,7 @@
 //!   ring up to `R` is replayed by [`ScreenActor::submit_rebuild`], then the buffer, then live
 //!   feed resumes. An overflowing buffer leaves the model invalid for 30 s.
 
+use super::checkpoint::CheckpointError;
 use super::copy::ScreenCopy;
 use super::model::{DEFAULT_SCROLLBACK_ROWS, ScreenError, ScreenModel};
 use super::query::DetectedQuery;
@@ -221,6 +222,8 @@ pub struct ScreenActor {
 pub enum ActorSpawnError {
     #[error(transparent)]
     Screen(#[from] ScreenError),
+    #[error(transparent)]
+    Checkpoint(#[from] CheckpointError),
     #[error("failed to start the screen actor thread: {0}")]
     Thread(#[source] std::io::Error),
 }
@@ -232,6 +235,21 @@ impl ScreenActor {
         events: Box<dyn FnMut(ActorEvent) + Send>,
     ) -> Result<Self, ActorSpawnError> {
         handle::spawn(config, events)
+    }
+
+    /// Starts an actor from a checkpoint that covers output through `config.start_sequence`.
+    /// The checkpoint's own geometry and scrollback replace the configured ones.
+    pub fn restore(
+        mut config: ScreenActorConfig,
+        checkpoint: &[u8],
+        events: Box<dyn FnMut(ActorEvent) + Send>,
+    ) -> Result<Self, ActorSpawnError> {
+        let model = ScreenModel::restore(checkpoint)?;
+        let geometry = model.geometry();
+        config.cols = geometry.cols;
+        config.rows = geometry.rows;
+        config.scrollback_rows = model.scrollback_capacity();
+        handle::spawn_model(config, model, events)
     }
 }
 

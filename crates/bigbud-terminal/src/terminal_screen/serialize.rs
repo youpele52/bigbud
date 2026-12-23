@@ -7,8 +7,8 @@
 
 use super::copy::ScreenCopy;
 use super::fidelity::{Exclusion, ExclusionKind, FidelityReport};
+use super::grid::Buffer;
 use super::marks::{MarkKind, Marks};
-use super::probe::{Probe, SavedCursor};
 use sha2::{Digest, Sha256};
 use std::fmt::Write as _;
 
@@ -20,7 +20,6 @@ pub(crate) mod rows;
 mod state;
 
 use rows::{utf16_units, write_row};
-pub(crate) use state::cursor_style_code;
 
 /// The web contract's `TERMINAL_RECOVERY_ANSI_MAX_CHARS`.
 pub const MAX_ANSI_UTF16_UNITS: usize = 1_048_576;
@@ -100,75 +99,43 @@ pub(crate) fn serialize(
         screen,
         tracker,
         pending_tail,
-        discarded,
         through_sequence,
         ..
     } = copy;
-    let mut probe = Probe::new(screen);
-    let (rows, cols) = (probe.rows(), probe.cols());
-    let alternate = probe.screen().alternate_screen();
-    let active = state::ActiveState::read(&probe);
+    let (cols, rows) = screen.size();
+    let alternate = screen.alternate_active();
+    let normal = screen.normal();
+    let active = state::ActiveState {
+        buffer: screen.active(),
+        cursor: screen.cursor(),
+        attrs: screen.attrs(),
+        origin: screen.origin,
+        modes: screen.modes,
+    };
 
-    // The alternate screen is read first: probing the normal screen leaves it.
     let mut alt_block = String::new();
-    let mut alt_saved: Option<SavedCursor> = None;
     if alternate {
-        let mut after_wrap = false;
-        let mut first = true;
-        probe.visit_visible(|row| {
-            if !first {
-                alt_block.push_str(if after_wrap { "" } else { "\r\n" });
-            }
-            first = false;
-            write_row(&mut alt_block, row, cols, after_wrap);
-            after_wrap = row.wrapped();
-        });
-        alt_saved = Some(probe.saved_cursor());
-        probe.leave_alternate();
+        write_rows(&mut alt_block, screen.alternate(), 0, cols, None);
     }
-
-    let scrollback = probe.scrollback_len();
+    let scrollback = normal.history_len();
     let skip = scrollback.saturating_sub(limits.max_scrollback_rows);
-    let total_lines = scrollback - skip + usize::from(rows);
     let mut body = String::new();
     // Byte offsets suffice: count UTF-16 for individual rows only when a cap forces a trim.
     let mut history_ends = Vec::with_capacity(scrollback - skip);
-    let mut line_index = 0usize;
-    let mut after_wrap = false;
-    probe.visit_rows(skip, |row| {
-        write_row(&mut body, row, cols, after_wrap);
-        after_wrap = row.wrapped();
-        line_index += 1;
-        if line_index < total_lines && !after_wrap {
-            body.push_str("\r\n");
-        }
-        if line_index <= scrollback - skip {
-            history_ends.push(body.len());
-        }
-    });
-    let normal_saved = shift_saved(
-        probe.saved_cursor(),
-        scrollback,
-        tracker.saved_scrollback,
-        rows,
-        cols,
-    );
+    write_rows(&mut body, normal, skip, cols, Some(&mut history_ends));
+    history_ends.truncate(scrollback - skip);
+
+    let normal_saved = normal.saved_position();
     let (normal_state, alt_state) = (tracker.saved_state(0), tracker.saved_state(1));
-    // `vt100` keeps the inactive alternate screen's saved cursor across sessions.
-    let alt_saved = if alternate {
-        alt_saved
-    } else {
-        tracker
-            .alt_allocated
-            .then(|| probe.inactive_alternate_saved())
-    }
-    .filter(|saved| state::needs_saved(saved, alt_state));
+    // xterm.js keeps the inactive alternate screen's saved cursor across sessions.
+    let alt_saved = Some(screen.alternate().saved_position())
+        .filter(|saved| state::needs_saved(*saved, alt_state));
     // xterm.js's character set array only grows, so the shorter saved copy goes first.
     let alt_first = alt_saved.is_some() && alt_state.charsets.len() < normal_state.charsets.len();
     let (early_alt, late_alt) = if alt_first {
-        (alt_saved.as_ref(), None)
+        (alt_saved, None)
     } else {
-        (None, alt_saved.as_ref())
+        (None, alt_saved)
     };
 
     let prefix = "\x1bc";
@@ -179,9 +146,9 @@ pub(crate) fn serialize(
         suffix.push_str("\x1b[m");
     }
     state::write_inactive_alternate(&mut suffix, early_alt, alt_state, None, &mut charsets);
-    state::write_saved(&mut suffix, &normal_saved, normal_state, &mut charsets);
+    state::write_saved(&mut suffix, normal_saved, normal_state, &mut charsets);
     if alternate {
-        if let Some((top, bottom)) = tracker.regions.first().copied().flatten() {
+        if let Some((top, bottom)) = normal.region() {
             let _ = write!(suffix, "\x1b[{};{}r", top + 1, bottom + 1);
         }
         state::write_kitty(&mut suffix, tracker.kitty.first());
@@ -230,7 +197,7 @@ pub(crate) fn serialize(
     ansi.push_str(&suffix);
 
     let emitted_scrollback = scrollback - skip - dropped;
-    let normal_top = discarded + u64::try_from(scrollback).unwrap_or(u64::MAX);
+    let normal_top = normal.absolute_top();
     let first_emitted = normal_top - u64::try_from(emitted_scrollback).unwrap_or(0);
     let emitted = Some((first_emitted, normal_top + u64::from(rows) - 1));
     let alt_rows = if alternate { rows } else { 0 };
@@ -247,6 +214,29 @@ pub(crate) fn serialize(
         pending_escape_tail: pending_tail,
         restored_marks: tracker.marks.rebase(first_emitted),
     })
+}
+
+/// Writes the lines from index `skip` on, separated by line breaks except where one continues
+/// the previous. `ends` receives the output length after each line.
+fn write_rows(
+    out: &mut String,
+    buffer: &Buffer,
+    skip: usize,
+    cols: u16,
+    mut ends: Option<&mut Vec<usize>>,
+) {
+    let mut lines = buffer.lines_from(skip).peekable();
+    let mut after_wrap = false;
+    while let Some((row, wrapped)) = lines.next() {
+        write_row(out, row, wrapped, cols, after_wrap);
+        after_wrap = wrapped;
+        if !wrapped && lines.peek().is_some() {
+            out.push_str("\r\n");
+        }
+        if let Some(ends) = ends.as_deref_mut() {
+            ends.push(out.len());
+        }
+    }
 }
 
 fn fidelity_report(
@@ -294,28 +284,4 @@ fn fidelity_report(
     }
     let trimmed = u32::try_from(dropped).unwrap_or(u32::MAX);
     FidelityReport::new(tracker.partial, trimmed, exclusions)
-}
-
-/// xterm.js restores the normal screen's saved row relative to `ybase`: lines scrolled into
-/// scrollback since DECSC move it up (and DECRC clamps the column). The snapshot saves the
-/// position that restore would produce now, at the client's current `ybase`.
-fn shift_saved(
-    saved: SavedCursor,
-    scrollback: usize,
-    at_save: usize,
-    rows: u16,
-    cols: u16,
-) -> SavedCursor {
-    let shift =
-        i64::try_from(scrollback).unwrap_or(i64::MAX) - i64::try_from(at_save).unwrap_or(i64::MAX);
-    if shift == 0 {
-        return saved;
-    }
-    let row = (i64::from(saved.row) - shift).clamp(0, i64::from(rows) - 1);
-    SavedCursor {
-        row: u16::try_from(row).unwrap_or(0),
-        col: saved.col.min(cols - 1),
-        wrap_cell: None,
-        ..saved
-    }
 }

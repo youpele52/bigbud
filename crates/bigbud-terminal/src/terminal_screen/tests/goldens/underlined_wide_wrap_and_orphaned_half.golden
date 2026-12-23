@@ -18,7 +18,7 @@
   },
   "snapshot": {
     "alternateScreen": false,
-    "ansi": "\u001bcabcd\u001b[0;4m \u001b[m\r\n\u001b[0;4m中\u001b[m\r\nab\u001b[0;4mo \u001b[m\u001b[m\u001b[1;1H\u001b7\u001b[m\u001b[m\u001b[3;4H\u001b[m\u001b[0;4m\u001b[?25h",
+    "ansi": "\u001bcabcd\u001b[0;4m \u001b[m\u001b[0;4m中\u001b[0m\u001b[3X\r\nab\u001b[0;4mo \u001b[m\u001b[m\u001b[1;1H\u001b7\u001b[m\u001b[m\u001b[3;4H\u001b[m\u001b[0;4m\u001b[?25h",
     "cols": 5,
     "excludedAlternate": false,
     "excludedRows": [0,1,2],
@@ -33,7 +33,7 @@
     "reflowRows": 0,
     "rows": 3,
     "scrollbackRows": 0,
-    "sha256": "792b885afea744b06813033265ec4bee47370b196351411e2af268c86e7517b2",
+    "sha256": "c8e4689bcdee788a289803f5aa3c475699a703227cc9e7d7693d4f8a88c44626",
     "trimmedRows": 0
   },
   "steps": [

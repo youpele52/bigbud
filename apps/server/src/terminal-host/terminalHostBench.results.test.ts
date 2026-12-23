@@ -7,7 +7,7 @@ import {
   parseScreenRun,
 } from "../../scripts/terminalHostBench.results.ts";
 
-const screen = `test terminal_screen::tests::bench::ingest_throughput_meets_the_budget ... ingest mixed: 52.3 MiB/s (0.19% of a core at 100 KB/s); raw vt100 55.8 MiB/s
+const screen = `test terminal_screen::tests::bench::ingest_throughput_meets_the_budget ... ingest mixed: 52.3 MiB/s (0.19% of a core at 100 KB/s)
  ingest box drawing and CJK: 73.5 MiB/s
 ingest with a background colour: 39.6 MiB/s
 mixed: fence copy p95 160.125µs; serialize p95 987.45µs; snapshot 66010 bytes; model ~6762000 bytes
@@ -62,7 +62,7 @@ describe("terminal release benchmark evidence", () => {
       { ...slower, passed: false },
       { ...slower, cpuOk: false },
       { ...slower, serializationOk: false },
-      parseScreenRun({ ok: true, text: screen.replace("55.8", "?") }),
+      parseScreenRun({ ok: true, text: screen.replace("73.5", "?") }),
       parseScreenRun({ ok: true, text: screen.replace("52.3", "0") }),
     ]) {
       expect(
@@ -122,7 +122,7 @@ describe("terminal release benchmark evidence", () => {
     ["987.45µs", "0.016s", "serializationOk"],
     ["987.45µs", "999units", "serializationOk"],
     ["987.45µs", "", "serializationOk"],
-    ["raw vt100 55.8", "raw vt100 ?", "ingestOk"],
+    ["box drawing and CJK: 73.5", "box drawing and CJK: ?", "ingestOk"],
   ] as const)("does not hide one bad %s result behind two good runs", (from, to, metric) => {
     const bad = parseScreenRun({ ok: true, text: screen.replace(from, to) });
     const result = benchmarkCriteria({

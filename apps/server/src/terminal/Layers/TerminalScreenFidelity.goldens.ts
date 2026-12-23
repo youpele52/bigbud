@@ -74,7 +74,8 @@ function colour(isDefault: boolean, isRgb: boolean, value: number): string | num
 /** The crate's `DumpCell::normalized` in xterm.js terms. */
 function normalizedCell(cell: IBufferCell | undefined): GoldenCell {
   if (!cell) return ["", 1, "default", "default", 0];
-  if (cell.getWidth() === 0) return ["", 0, "default", "default", 0];
+  // A mark that joined nothing has contents without a width; a wide character's half has none.
+  if (cell.getWidth() === 0 && cell.getChars() === "") return ["", 0, "default", "default", 0];
   const underline = cell.isUnderline() !== 0;
   const inverse = cell.isInverse() !== 0;
   const flags =

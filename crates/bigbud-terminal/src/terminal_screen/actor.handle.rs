@@ -16,6 +16,14 @@ pub(super) fn spawn(
     events: Box<dyn FnMut(ActorEvent) + Send>,
 ) -> Result<ScreenActor, ActorSpawnError> {
     let model = ScreenModel::new(config.cols, config.rows, config.scrollback_rows)?;
+    spawn_model(config, model, events)
+}
+
+pub(super) fn spawn_model(
+    config: ScreenActorConfig,
+    model: ScreenModel,
+    events: Box<dyn FnMut(ActorEvent) + Send>,
+) -> Result<ScreenActor, ActorSpawnError> {
     let shared = Arc::new(Shared {
         inner: Mutex::new(Inner {
             queue: VecDeque::new(),

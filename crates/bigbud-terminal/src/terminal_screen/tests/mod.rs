@@ -13,3 +13,5 @@ mod goldens;
 mod model;
 mod random;
 mod scanner;
+
+pub(super) use dump::{Dump, dump};

@@ -1,9 +1,8 @@
-//! Escape-sequence scanner that mirrors the `vte` 0.15 state machine `vt100` uses.
+//! Escape-sequence scanner that mirrors the `vte` 0.15 state machine, which agrees with
+//! xterm.js on every sequence programs send.
 //!
-//! The scanner tokenizes output so the model can (1) detect queries and side state that
-//! `vt100` does not expose, (2) rewrite the few sequences `vt100` handles differently from
-//! xterm.js, and (3) hold back every incomplete sequence. Because `vt100` only ever receives
-//! complete sequences, its parser is in the ground state at every feed boundary, and the
+//! The scanner splits output into the tokens the model applies to its grid, and holds back
+//! every incomplete sequence. The model therefore only ever sees complete sequences, and the
 //! held bytes are exactly the snapshot's pending escape tail.
 
 use std::borrow::Cow;
@@ -20,15 +19,6 @@ use step::{State, Step};
 pub(crate) const TAIL_CAP: usize = 16 * 1024;
 /// OSC payload bytes kept for classification (OSC 8 targets, colour queries).
 const OSC_COLLECT_CAP: usize = 4096;
-
-/// Where a token's raw bytes live.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Span {
-    /// `bytes[start..end]` of the chunk being scanned.
-    Chunk(usize, usize),
-    /// Bytes carried over from earlier chunks; the model must flush its batch first.
-    Held,
-}
 
 #[derive(Debug)]
 pub(crate) enum Seq<'a> {
@@ -51,21 +41,14 @@ pub(crate) enum Seq<'a> {
 
 #[derive(Debug)]
 pub(crate) enum Token<'a> {
-    Text {
-        raw: &'a [u8],
-        span: Span,
-    },
+    /// Printable text and C0 controls, including controls found inside a sequence.
+    Text(&'a [u8]),
     /// SO (`shift_out = true`) or SI.
     Shift {
         shift_out: bool,
-        span: Span,
     },
-    Seq {
-        seq: Seq<'a>,
-        raw: &'a [u8],
-        span: Span,
-    },
-    /// A control string longer than [`TAIL_CAP`]; it is never passed to `vt100`.
+    Seq(Seq<'a>),
+    /// A control string longer than [`TAIL_CAP`]; only its first bytes were kept.
     Dropped {
         osc_payload: Option<&'a [u8]>,
     },
@@ -146,14 +129,14 @@ impl Scanner {
                     let text = bytes.get(index..stop).unwrap_or_default();
                     let text_end = stop - partial_utf8_suffix(text);
                     if text_end > index {
-                        emit_text(bytes, index, text_end, emit);
+                        emit(Token::Text(bytes.get(index..text_end).unwrap_or_default()));
                     }
                     self.held
                         .extend_from_slice(bytes.get(text_end..stop).unwrap_or_default());
                     return;
                 }
                 if stop > index {
-                    emit_text(bytes, index, stop, emit);
+                    emit(Token::Text(bytes.get(index..stop).unwrap_or_default()));
                 }
                 let byte = bytes.get(stop).copied().unwrap_or_default();
                 index = stop + 1;
@@ -163,7 +146,6 @@ impl Scanner {
                 } else {
                     emit(Token::Shift {
                         shift_out: byte == 0x0e,
-                        span: Span::Chunk(stop, stop + 1),
                     });
                 }
                 continue;
@@ -179,12 +161,29 @@ impl Scanner {
                         self.held.clear();
                     }
                 }
+                Step::Execute => {
+                    // The control takes effect now, so it must not stay in the held bytes: a
+                    // client would run it again from the pending tail.
+                    if !self.dropping {
+                        let start = seq_start.unwrap_or(0);
+                        self.held
+                            .extend_from_slice(bytes.get(start..index - 1).unwrap_or_default());
+                    }
+                    seq_start = Some(index);
+                    if matches!(byte, 0x0e | 0x0f) {
+                        emit(Token::Shift {
+                            shift_out: byte == 0x0e,
+                        });
+                    } else {
+                        emit(Token::Text(&[byte]));
+                    }
+                }
                 Step::Done(kind) => {
-                    self.complete(kind, bytes, seq_start, index, emit);
+                    self.complete(kind, byte, emit);
                     seq_start = None;
                 }
                 Step::Restart(kind) => {
-                    self.complete(kind, bytes, seq_start, index - 1, emit);
+                    self.complete(kind, byte, emit);
                     self.begin_escape();
                     seq_start = Some(index - 1);
                 }
@@ -224,61 +223,35 @@ impl Scanner {
         }
     }
 
-    /// Emits the finished sequence ending at `bytes[..end]` and returns to ground.
-    fn complete<F: FnMut(Token<'_>)>(
-        &mut self,
-        kind: Kind,
-        bytes: &[u8],
-        seq_start: Option<usize>,
-        end: usize,
-        emit: &mut F,
-    ) {
+    /// Emits the finished sequence, whose last byte was `last`, and returns to ground.
+    fn complete<F: FnMut(Token<'_>)>(&mut self, kind: Kind, last: u8, emit: &mut F) {
         self.state = State::Ground;
-        if self.dropping {
-            self.dropping = false;
-            self.held.clear();
+        self.held.clear();
+        if std::mem::take(&mut self.dropping) {
             let osc_payload = (kind == Kind::Osc).then_some(self.osc.as_slice());
             emit(Token::Dropped { osc_payload });
             return;
         }
-        let (raw_owned, span) = match seq_start {
-            Some(start) => (None, Span::Chunk(start, end)),
-            None => {
-                self.held
-                    .extend_from_slice(bytes.get(..end).unwrap_or_default());
-                (Some(std::mem::take(&mut self.held)), Span::Held)
-            }
-        };
-        let raw = match (&raw_owned, span) {
-            (Some(held), _) => held.as_slice(),
-            (None, Span::Chunk(start, end)) => bytes.get(start..end).unwrap_or_default(),
-            (None, Span::Held) => &[],
-        };
         let intermediates = self
             .intermediates
             .get(..self.intermediate_len)
             .unwrap_or_default();
-        let seq = match kind {
+        emit(Token::Seq(match kind {
             Kind::Esc => Seq::Esc {
                 intermediates,
-                final_byte: raw.last().copied().unwrap_or_default(),
+                final_byte: last,
             },
             Kind::Csi => Seq::Csi {
                 intermediates,
                 params: &self.params,
-                final_byte: raw.last().copied().unwrap_or_default(),
+                final_byte: last,
             },
             Kind::Osc => Seq::Osc {
                 payload: &self.osc,
                 truncated: self.osc_truncated,
             },
             Kind::Other => Seq::Other,
-        };
-        emit(Token::Seq { seq, raw, span });
-        if let Some(mut held) = raw_owned {
-            held.clear();
-            self.held = held;
-        }
+        }));
     }
 
     fn finish_partial_utf8<F: FnMut(Token<'_>)>(&mut self, bytes: &[u8], emit: &mut F) -> usize {
@@ -294,22 +267,10 @@ impl Scanner {
         if taken == bytes.len() && self.held.len() < full {
             return taken;
         }
-        let held = std::mem::take(&mut self.held);
-        emit(Token::Text {
-            raw: &held,
-            span: Span::Held,
-        });
-        self.held = held;
+        emit(Token::Text(&self.held));
         self.held.clear();
         taken
     }
-}
-
-fn emit_text<F: FnMut(Token<'_>)>(bytes: &[u8], start: usize, end: usize, emit: &mut F) {
-    emit(Token::Text {
-        raw: bytes.get(start..end).unwrap_or_default(),
-        span: Span::Chunk(start, end),
-    });
 }
 
 pub(crate) fn utf8_len(lead: u8) -> usize {

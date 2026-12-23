@@ -1,9 +1,10 @@
 //! Row and attribute encoding. Each row starts and ends with default attributes, so the
 //! serializer can drop whole scrollback rows from the front without re-encoding the rest.
 
-use super::super::probe::{CellAttrs, RowRef};
+use super::super::grid::{Cell, CellAttrs, Color, Row};
 use std::fmt::Write as _;
-use vt100::Color;
+
+const ZERO_WIDTH_JOINER: char = '\u{200d}';
 
 /// Writes `CSI 0;…m` for `target` when it differs from the output's current attributes.
 pub(crate) fn set_attrs(out: &mut String, current: &mut CellAttrs, target: CellAttrs) {
@@ -75,22 +76,20 @@ pub(crate) fn reset_attrs(out: &mut String, current: &mut CellAttrs) {
 /// wrap). A wrapped row ends with a printed last cell, so the next print wraps. When that
 /// first print scrolls with a background colour, xterm.js fills the new line with it (BCE),
 /// so such rows erase their default-background blanks instead of skipping them.
-pub(crate) fn write_row(out: &mut String, row: RowRef<'_>, cols: u16, after_wrap: bool) {
+pub(crate) fn write_row(out: &mut String, row: &Row, wrapped: bool, cols: u16, after_wrap: bool) {
     let erase_defaults = after_wrap;
-    let wrapped = row.wrapped();
     let mut attrs = CellAttrs::default();
     let mut must_print = after_wrap;
     let mut blank_run: Option<(u16, Color)> = None;
     let mut col = 0u16;
     while col < cols {
-        let cell = row.cell(col);
-        if cell.is_some_and(vt100::Cell::is_wide_continuation) {
+        let cell = row.visible_cell(col, cols);
+        if cell.is_spacer() && !cell.has_contents() {
             col += 1;
             continue;
         }
-        let contents = cell.filter(|cell| cell.has_contents());
-        let Some(cell) = contents else {
-            let bg = cell.map_or(Color::Default, vt100::Cell::bgcolor);
+        if !cell.has_contents() {
+            let bg = cell.bg();
             let last_of_wrapped = wrapped && col + 1 == cols;
             if must_print || last_of_wrapped {
                 flush_blanks(out, &mut attrs, blank_run.take(), erase_defaults);
@@ -110,8 +109,24 @@ pub(crate) fn write_row(out: &mut String, row: RowRef<'_>, cols: u16, after_wrap
             continue;
         };
         flush_blanks(out, &mut attrs, blank_run.take(), erase_defaults);
-        set_attrs(out, &mut attrs, CellAttrs::of_cell(cell));
-        out.push_str(cell.contents());
+        if cell.is_spacer() {
+            write_lone_mark(out, &mut attrs, cell, must_print);
+            must_print = false;
+            col += 1;
+            continue;
+        }
+        set_attrs(out, &mut attrs, cell.attrs());
+        match row.joined_text(col) {
+            None => out.push(cell.symbol()),
+            Some(text) => {
+                out.push_str(text);
+                if text.ends_with(ZERO_WIDTH_JOINER) {
+                    // Any sequence keeps the next cell from joining this one.
+                    out.push_str("\x1b[m");
+                    attrs = CellAttrs::default();
+                }
+            }
+        }
         must_print = false;
         col += if cell.is_wide() { 2 } else { 1 };
     }
@@ -124,6 +139,18 @@ pub(crate) fn write_row(out: &mut String, row: RowRef<'_>, cols: u16, after_wrap
         let _ = write!(out, "\x1b[{length}X");
     }
     reset_attrs(out, &mut attrs);
+}
+
+/// A mark that joined nothing takes a zero-width cell in xterm.js, but only when a sequence
+/// comes right before it. After a wrap, a space is printed first to move to this row.
+fn write_lone_mark(out: &mut String, attrs: &mut CellAttrs, cell: Cell, after_wrap: bool) {
+    if after_wrap {
+        out.push_str(" \x1b[G");
+    }
+    out.push_str("\x1b[m");
+    *attrs = CellAttrs::default();
+    set_attrs(out, attrs, cell.attrs());
+    out.push(cell.symbol());
 }
 
 /// Mid-row blanks: erase (ECH keeps the cursor) with the run's background, then move past.

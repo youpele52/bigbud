@@ -12,8 +12,11 @@ fn tracked_state(model: &ScreenModel) -> String {
         "alt={} regions={:?} origin={} autowrap={} insert={} reverse={} focus={} sync={} kitty={:?} \
          charsets={:?} link={:?} open={} unsupported={} tabs={:?}/{:?} reverse_video={}",
         t.alt_active,
-        t.regions,
-        t.origin,
+        (
+            model.screen.normal().region(),
+            model.screen.alternate().region()
+        ),
+        model.screen.origin,
         t.autowrap,
         t.insert,
         t.reverse_wrap,

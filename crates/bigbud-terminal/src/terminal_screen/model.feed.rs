@@ -1,115 +1,59 @@
-//! The feed path: scanner tokens are batched into contiguous `vt100::Parser::process` calls,
-//! except for the few sequences that need a query capture, a rewrite, or a mark transition.
+//! The feed path: scanner tokens are applied to the grid directly, in stream order.
 
+use super::super::grid::Screen;
 use super::super::marks::{MarkKind, Window};
 use super::super::query::{self, DetectedQuery};
-use super::super::scanner::{Params, Seq, Span, Token};
-use super::super::tracker::{Charsets, LINK_CAP, plan_sgr};
-use super::{FeedOutput, ScreenModel, ScrollCounter};
+use super::super::scanner::{Params, Seq, Token};
+use super::super::tracker::{LINK_CAP, Tracker, apply_sgr};
+use super::{FeedOutput, ScreenModel};
 
 pub(super) fn feed(model: &mut ScreenModel, bytes: &[u8]) -> FeedOutput {
     let ScreenModel {
-        parser,
+        screen,
         scanner,
         tracker,
-        scratch,
-        ..
     } = model;
     let mut feeder = Feeder {
-        parser,
+        screen,
         tracker,
-        scratch,
-        bytes,
-        batch: None,
         queries: Vec::new(),
-        restored_attrs: None,
     };
     scanner.scan(bytes, &mut |token| feeder.token(token));
-    feeder.flush();
     FeedOutput {
         queries: feeder.queries,
     }
 }
 
 /// The normal screen's visible window, or `None` while the alternate screen is active.
-pub(super) fn normal_window(model: &ScreenModel) -> Option<Window> {
-    window_of(&model.parser)
-}
-
-fn window_of(parser: &vt100::Parser<ScrollCounter>) -> Option<Window> {
-    let screen = parser.screen();
-    if screen.alternate_screen() {
-        return None;
-    }
-    let scrollback = u64::try_from(screen.scrollback_len()).unwrap_or(u64::MAX);
-    Some(Window {
-        top: parser.callbacks().discarded.saturating_add(scrollback),
-        rows: screen.size().0.get(),
+pub(super) fn normal_window(screen: &Screen) -> Option<Window> {
+    (!screen.alternate_active()).then(|| Window {
+        top: screen.normal().absolute_top(),
+        rows: screen.size().1,
     })
 }
 
-pub(super) struct Feeder<'a, 'b> {
-    pub(super) parser: &'a mut vt100::Parser<ScrollCounter>,
-    pub(super) tracker: &'a mut super::Tracker,
-    pub(super) scratch: &'a mut Vec<u8>,
-    bytes: &'b [u8],
-    batch: Option<(usize, usize)>,
+pub(super) struct Feeder<'a> {
+    pub(super) screen: &'a mut Screen,
+    pub(super) tracker: &'a mut Tracker,
     pub(super) queries: Vec<DetectedQuery>,
-    /// Attributes DECRC restores on the active screen, applied in `after_restore`.
-    pub(super) restored_attrs: Option<super::super::probe::CellAttrs>,
 }
 
-impl Feeder<'_, '_> {
-    pub(super) fn flush(&mut self) {
-        if let Some((start, end)) = self.batch.take() {
-            self.parser
-                .process(self.bytes.get(start..end).unwrap_or_default());
-        }
-    }
+/// The numeric parameters of a CSI, by position; missing ones are zero.
+fn param(params: &Params, index: usize) -> u16 {
+    params
+        .groups()
+        .nth(index)
+        .and_then(|group| group.first().copied())
+        .unwrap_or(0)
+}
 
-    /// Forwards a token's original bytes, extending the batch when they are contiguous.
-    pub(super) fn pass(&mut self, span: Span, raw: &[u8]) {
-        match (span, self.batch) {
-            (Span::Chunk(start, end), Some((batch_start, batch_end))) if batch_end == start => {
-                self.batch = Some((batch_start, end));
-            }
-            (Span::Chunk(start, end), _) => {
-                self.flush();
-                self.batch = Some((start, end));
-            }
-            (Span::Held, _) => {
-                self.flush();
-                self.parser.process(raw);
-            }
-        }
-    }
-
-    /// Sends replacement bytes in place of a token's original bytes.
-    pub(super) fn send(&mut self, bytes: &[u8]) {
-        self.flush();
-        self.parser.process(bytes);
-    }
-
-    /// The current normal window; flushes first so it reflects every earlier byte.
-    pub(super) fn window(&mut self) -> Option<Window> {
-        self.flush();
-        let window = window_of(self.parser);
-        if let Some(window) = window {
-            let oldest = self.parser.callbacks().discarded;
-            self.tracker.marks.prune(oldest);
-            self.tracker.normal_top_cache = window.top;
-        }
-        window
-    }
-
-    pub(super) fn cursor(&mut self) -> (u16, u16) {
-        self.flush();
-        self.parser.screen().cursor_position()
-    }
-
+impl Feeder<'_> {
     /// Records an activation or deactivation of `kind` at the current point in the stream.
     pub(super) fn mark(&mut self, kind: MarkKind, active: bool) {
-        let window = self.window();
+        let window = normal_window(self.screen);
+        if window.is_some() {
+            self.tracker.marks.prune(self.screen.normal().discarded());
+        }
         if active {
             self.tracker.marks.activate(kind, window);
         } else {
@@ -117,236 +61,229 @@ impl Feeder<'_, '_> {
         }
     }
 
+    /// Runs `change` and records the transitions it caused in the tracked attributes and modes.
+    pub(super) fn tracking(&mut self, change: impl FnOnce(&mut Self)) {
+        let attribute = self.tracker.unsupported != 0;
+        let mode = self.tracker.unsupported_mode();
+        change(self);
+        let now = self.tracker.unsupported != 0;
+        if attribute != now {
+            self.mark(MarkKind::UnsupportedAttribute, now);
+        }
+        let now = self.tracker.unsupported_mode();
+        if mode != now {
+            self.mark(MarkKind::UnsupportedMode, now);
+        }
+    }
+
+    fn report_unrestorable(&mut self) {
+        let rows = self.screen.take_unrestorable();
+        self.tracker
+            .marks
+            .add(MarkKind::UnsupportedAttribute, rows.normal, rows.alternate);
+    }
+
     fn token(&mut self, token: Token<'_>) {
+        if let Token::Text(raw) = token {
+            self.text(raw);
+            self.report_unrestorable();
+            return;
+        }
         match token {
-            Token::Text { raw, span } => {
-                self.report_wide_overwrites(raw);
-                self.text_token(raw, span);
-            }
-            Token::Shift { shift_out, span } => {
-                self.tracker.charsets.invoke(u8::from(shift_out));
-                self.pass(span, &[]);
-            }
+            Token::Text(_) => {}
+            Token::Shift { shift_out } => self.tracker.charsets.invoke(u8::from(shift_out)),
             Token::Dropped { osc_payload } => {
-                self.flush();
                 if let Some(payload) = osc_payload {
                     self.osc(payload, true);
                 }
             }
-            Token::Seq { seq, raw, span } => match seq {
+            Token::Seq(seq) => match seq {
                 Seq::Esc {
                     intermediates,
                     final_byte,
-                } => self.esc(intermediates, final_byte, raw, span),
+                } => self.esc(intermediates, final_byte),
                 Seq::Csi {
                     intermediates,
                     params,
                     final_byte,
-                } => self.csi(intermediates, params, final_byte, raw, span),
-                Seq::Osc { payload, truncated } => {
-                    self.osc(payload, truncated);
-                    self.pass(span, raw);
+                } => {
+                    self.csi(intermediates, params, final_byte);
+                    self.report_unrestorable();
                 }
-                Seq::Other => self.pass(span, raw),
+                Seq::Osc { payload, truncated } => self.osc(payload, truncated),
+                Seq::Other => {}
             },
         }
+        self.screen.break_join();
     }
 
-    fn esc(&mut self, intermediates: &[u8], final_byte: u8, raw: &[u8], span: Span) {
+    fn esc(&mut self, intermediates: &[u8], final_byte: u8) {
         match (intermediates, final_byte) {
             ([], b'c') => {
-                self.flush();
-                // xterm.js RIS keeps cursor visibility and style (`isCursorHidden` and the
-                // cursor options are not reset); `vt100` builds a fresh screen.
-                let hidden = self.parser.screen().hide_cursor();
-                let style = self.parser.screen().cursor_style();
-                self.pass(span, raw);
-                self.flush();
-                self.parser.callbacks_mut().discarded = 0;
+                self.screen.reset();
                 self.tracker.reset();
-                if hidden {
-                    self.parser.process(b"\x1b[?25l");
-                }
-                if let Some(code) = super::super::serialize::cursor_style_code(style) {
-                    self.parser.process(format!("\x1b[{code} q").as_bytes());
-                }
             }
-            ([], b'7') => {
-                self.save_cursor();
-                self.pass(span, raw);
+            ([], b'7') => self.save_cursor(),
+            ([], b'8') => self.restore_cursor(),
+            ([], b'D') => self.screen.index(),
+            ([], b'E') => {
+                self.screen.carriage_return();
+                self.screen.index();
             }
-            ([], b'8') => {
-                self.restore_cursor();
-                self.pass(span, raw);
-                self.after_restore();
-            }
-            // IND and NEL: `vt100` implements neither; they are LF and CR LF (LNM is off).
-            ([], b'D' | b'E') => {
-                let replacement: &[u8] = if final_byte == b'D' { b"\n" } else { b"\r\n" };
-                if self.tracker.background {
-                    self.flush();
-                    self.text_with_background(replacement);
-                } else {
-                    self.text(replacement, Span::Held);
-                }
-            }
-            ([], b'M') => {
-                self.restrict_cursor();
-                if self.tracker.background {
-                    self.index_with_background(raw, span);
-                } else {
-                    self.pass(span, raw);
-                }
-            }
-            // HTS: `vt100` has no tab stop state of its own.
+            ([], b'M') => self.screen.reverse_index(),
             ([], b'H') => {
-                self.flush();
-                let screen = self.parser.screen();
-                let (col, cols) = (screen.cursor_position().1, screen.size().1.get());
+                let (cols, _) = self.screen.size();
+                let (_, col) = self.screen.cursor();
                 if col < cols {
                     self.tracker.set_tab_stop(col, cols);
                 }
             }
-            _ => {
-                // Character set designations and shifts; `vt100` ignores them.
-                self.tracker.charsets.escape(intermediates, final_byte);
-                self.pass(span, raw);
-            }
+            ([], b'=') => self.screen.modes.application_keypad = true,
+            ([], b'>') => self.screen.modes.application_keypad = false,
+            ([b'#'], b'8') => self.screen.alignment_pattern(),
+            // Character set designations and shifts.
+            _ => self.tracker.charsets.escape(intermediates, final_byte),
         }
     }
 
-    fn csi(
-        &mut self,
-        intermediates: &[u8],
-        params: &Params,
-        final_byte: u8,
-        raw: &[u8],
-        span: Span,
-    ) {
+    /// DECSC and its aliases.
+    pub(super) fn save_cursor(&mut self) {
+        self.screen.save_cursor();
+        self.tracker
+            .save_cursor(self.screen.attrs(), self.screen.origin);
+    }
+
+    /// DECRC and its aliases.
+    pub(super) fn restore_cursor(&mut self) {
+        self.tracking(|feeder| {
+            let state = feeder.tracker.restore_cursor();
+            feeder.screen.set_attrs(state.attrs);
+            feeder.screen.origin = state.origin;
+            feeder.screen.restore_cursor();
+        });
+    }
+
+    fn csi(&mut self, intermediates: &[u8], params: &Params, final_byte: u8) {
         let (private, rest) = match intermediates.split_first() {
             Some((marker @ 0x3c..=0x3f, rest)) => (Some(*marker), rest),
             _ => (None, intermediates),
         };
-        let single = params.group_count() <= 1 && params.all_zero();
-        let plain = private.is_none() && rest.is_empty();
-        if plain && b"ABCDEFd@PXLM".contains(&final_byte) {
-            self.restrict_cursor();
-        }
-        let row_before = self.parser.screen().cursor_position().0;
-        match (private, rest, final_byte) {
-            (None, [], b'm') => self.sgr(params, raw, span),
-            (Some(b'?'), [], b'h' | b'l') => {
-                self.private_modes(params, final_byte == b'h', raw, span)
+        match (private, rest) {
+            (None, []) => self.plain_csi(params, final_byte),
+            (Some(b'?'), []) => match final_byte {
+                b'h' | b'l' => self.private_modes(params, final_byte == b'h'),
+                // No cell is ever protected, so the selective forms erase everything.
+                b'J' | b'K' => self.plain_csi(params, final_byte),
+                _ => {}
+            },
+            (Some(marker @ (b'>' | b'<' | b'=')), []) if final_byte == b'u' => {
+                self.tracker
+                    .kitty(marker, param(params, 0), param(params, 1));
             }
-            (None, [], b'h' | b'l') => {
-                if params.groups().any(|group| group.first() == Some(&4)) {
-                    let before = self.tracker.unsupported_mode();
-                    self.tracker.insert = final_byte == b'h';
-                    self.sync_mode_mark(before);
-                }
-                self.pass(span, raw);
-            }
-            (None, [], b'r') => {
-                let mut groups = params.groups().map(|g| g.first().copied().unwrap_or(0));
-                let (top, bottom) = (groups.next().unwrap_or(0), groups.next().unwrap_or(0));
-                let rows = self.parser.screen().size().0.get();
-                if self.tracker.set_region(top, bottom, rows) {
-                    self.pass(span, raw);
-                    // `vt100` homes to the region's top row; xterm.js homes to the origin
-                    // (the region's top only in origin mode, which `CSI H` reproduces).
-                    self.send(b"\x1b[H");
-                }
-            }
-            // SCOSC/SCORC: xterm.js saves and restores the cursor; `vt100` ignores them.
-            (None, [], b's') if single => {
-                self.save_cursor();
-                self.send(b"\x1b7");
-            }
-            (None, [], b'u') if single => {
-                self.restore_cursor();
-                self.send(b"\x1b8");
-                self.after_restore();
-            }
-            (Some(marker @ (b'>' | b'<' | b'=')), [], b'u') => {
-                let mut groups = params.groups().map(|g| g.first().copied().unwrap_or(0));
-                let (first, second) = (groups.next().unwrap_or(0), groups.next().unwrap_or(0));
-                self.tracker.kitty(marker, first, second);
-                self.pass(span, raw);
-            }
-            (None, [], b'c') if params.all_zero() => {
-                self.queries.push(DetectedQuery::PrimaryDeviceAttributes);
-                self.pass(span, raw);
-            }
-            (None, [], b'n') if params.group_count() == 1 => {
-                self.pass(span, raw);
-                match params.first() {
-                    5 => self.queries.push(DetectedQuery::DeviceStatus),
-                    6 => {
-                        let (row, col) = self.cursor();
-                        self.queries.push(DetectedQuery::CursorPosition {
-                            row: row.saturating_add(1),
-                            col: col.saturating_add(1),
-                        });
-                    }
-                    _ => {}
-                }
-            }
-            (Some(b'?') | None, [b'$'], b'p') => {
-                self.pass(span, raw);
+            (Some(b'?') | None, [b'$']) if final_byte == b'p' => {
                 self.mode_query(private.is_some(), params.first());
             }
-            (None, [], b'S' | b'L' | b'M' | b'@' | b'P')
-                if final_byte == b'S' || self.tracker.background =>
-            {
-                self.shift(final_byte, params.first(), raw, span);
+            (None, [b' ']) if final_byte == b'q' => {
+                let style = u8::try_from(params.first()).unwrap_or(u8::MAX);
+                if style <= 6 {
+                    self.screen.modes.cursor_style = (style != 0).then_some(style);
+                }
             }
-            (None, [], b'g') => {
-                self.flush();
-                let screen = self.parser.screen();
-                let (col, cols) = (screen.cursor_position().1, screen.size().1.get());
-                self.tracker.clear_tab_stops(params.first(), col, cols);
-            }
-            (None, [], b'I') => {
-                let _handled = self.tab(params.first().max(1));
-            }
-            (None, [], b'Z') => self.back_tab(params.first().max(1)),
-            // DECSTR resets the character sets (not the copy DECSC saved).
-            (None, [b'!'], b'p') => {
-                self.tracker.charsets = Charsets::default();
-                self.pass(span, raw);
-            }
-            (None, [], b'J') if params.first() == 2 && self.tracker.alt_active => {
-                self.tracker.alt_cleared();
-                self.pass(span, raw);
-            }
-            _ => self.pass(span, raw),
-        }
-        if plain && matches!(final_byte, b'L' | b'M') {
-            // xterm.js moves to the first column when IL/DL apply (inside the margins).
-            let (top, bottom) = self.tracker.region().unwrap_or((0, u16::MAX));
-            if (top..=bottom).contains(&row_before) {
-                self.send(b"\r");
-            }
+            (None, [b'!']) if final_byte == b'p' => self.tracking(|feeder| {
+                feeder.screen.soft_reset();
+                feeder.tracker.soft_reset();
+            }),
+            _ => {}
         }
     }
 
-    fn sgr(&mut self, params: &Params, raw: &[u8], span: Span) {
-        let plan = plan_sgr(params, self.tracker);
-        let was_active = self.tracker.unsupported != 0;
-        let now_active = plan.unsupported != 0;
-        if was_active != now_active {
-            self.mark(MarkKind::UnsupportedAttribute, now_active);
+    fn plain_csi(&mut self, params: &Params, final_byte: u8) {
+        let first = params.first();
+        let count = first.max(1);
+        let single = params.group_count() <= 1 && params.all_zero();
+        match final_byte {
+            b'm' => self.sgr(params),
+            b'A' => self.screen.move_up(count),
+            b'B' => self.screen.move_down(count),
+            b'C' | b'a' => self.screen.move_right(count),
+            b'D' => self.screen.move_left(count),
+            b'E' | b'F' => {
+                if final_byte == b'E' {
+                    self.screen.move_down(count);
+                } else {
+                    self.screen.move_up(count);
+                }
+                self.screen.carriage_return();
+            }
+            b'G' | b'`' => self.screen.move_to_column(count - 1),
+            b'H' | b'f' => {
+                let col = param(params, 1).max(1) - 1;
+                self.screen.move_to(count - 1, col);
+            }
+            b'd' => self.screen.move_to_row(count - 1),
+            b'e' => self.screen.move_rows(count),
+            b'I' => self.tab(count),
+            b'Z' => self.back_tab(count),
+            b'J' if first == 3 => self.screen.clear_history(),
+            b'J' => {
+                if first == 2 && self.screen.alternate_active() {
+                    self.tracker.alt_cleared();
+                }
+                self.screen.erase_display(first);
+            }
+            b'K' => self.screen.erase_line(first),
+            b'X' => self.screen.erase_chars(count),
+            b'@' => self.screen.insert_chars(count),
+            b'P' => self.screen.delete_chars(count),
+            b'L' | b'M' => self.screen.shift_lines_at_cursor(count, final_byte == b'L'),
+            b'S' => self.screen.scroll_up(count),
+            b'T' => self.screen.scroll_down(count),
+            b'b' => self.screen.repeat(count),
+            b'g' => {
+                let (cols, _) = self.screen.size();
+                let (_, col) = self.screen.cursor();
+                self.tracker.clear_tab_stops(first, col, cols);
+            }
+            b'h' | b'l' if params.groups().any(|group| group.first() == Some(&4)) => {
+                self.tracking(|feeder| feeder.tracker.insert = final_byte == b'h');
+            }
+            b'r' => {
+                let (_, rows) = self.screen.size();
+                let bottom = match param(params, 1) {
+                    bottom if bottom == 0 || bottom > rows => rows,
+                    bottom => bottom,
+                };
+                // xterm.js ignores margins whose top is not above their bottom.
+                if bottom > count {
+                    self.screen.set_margins(count - 1, bottom - 1);
+                }
+            }
+            b's' if single => self.save_cursor(),
+            b'u' if single => self.restore_cursor(),
+            b'c' if params.all_zero() => {
+                self.queries.push(DetectedQuery::PrimaryDeviceAttributes);
+            }
+            b'n' if params.group_count() == 1 => match first {
+                5 => self.queries.push(DetectedQuery::DeviceStatus),
+                6 => {
+                    let (row, col) = self.screen.cursor();
+                    self.queries.push(DetectedQuery::CursorPosition {
+                        row: row.saturating_add(1),
+                        col: col.saturating_add(1),
+                    });
+                }
+                _ => {}
+            },
+            _ => {}
         }
-        self.tracker.unsupported = plan.unsupported;
-        self.tracker.bold = plan.bold;
-        self.tracker.dim = plan.dim;
-        self.tracker.background = plan.background;
-        self.tracker.underline_style = plan.underline_style;
-        match plan.rewrite {
-            None => self.pass(span, raw),
-            Some(bytes) if bytes.is_empty() => self.flush(),
-            Some(bytes) => self.send(&bytes),
-        }
+    }
+
+    fn sgr(&mut self, params: &Params) {
+        self.tracking(|feeder| {
+            let mut attrs = feeder.screen.attrs();
+            apply_sgr(params, &mut attrs, feeder.tracker);
+            feeder.screen.set_attrs(attrs);
+        });
     }
 
     fn osc(&mut self, payload: &[u8], truncated: bool) {

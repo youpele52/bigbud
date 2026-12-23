@@ -5,7 +5,7 @@
     "cursorHidden": false,
     "screen": [
       [["s",1,"default","default",0],["t",1,"default","default",0],["r",1,"default","default",0],["i",1,"default","default",0],["k",1,"default","default",0],["e",1,"default","default",0],["",1,"default","default",0],["o",1,"default","default",0],["k",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0]],
-      [["u",1,"default","default",8],["n",1,"default","default",8],["d",1,"default","default",8],["e",1,"default","default",8],["r",1,"default","default",8],["b",1,"default","default",2],["d",1,"default","default",2],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0]],
+      [["u",1,"default","default",8],["n",1,"default","default",8],["d",1,"default","default",8],["e",1,"default","default",8],["r",1,"default","default",8],["b",1,"default","default",3],["d",1,"default","default",3],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0]],
       [["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0],["",1,"default","default",0]]
     ],
     "scrollback": []
@@ -18,7 +18,7 @@
   },
   "snapshot": {
     "alternateScreen": false,
-    "ansi": "\u001bcstrike ok\r\n\u001b[0;4munder\u001b[0;2mbd\u001b[m\r\n\u001b[m\u001b[1;1H\u001b7\u001b[m\u001b[m\u001b[2;8H\u001b[?25h",
+    "ansi": "\u001bcstrike ok\r\n\u001b[0;4munder\u001b[0;1;2mbd\u001b[m\r\n\u001b[m\u001b[1;1H\u001b7\u001b[m\u001b[m\u001b[2;8H\u001b[?25h",
     "cols": 20,
     "excludedAlternate": false,
     "excludedRows": [0,1,2],
@@ -33,7 +33,7 @@
     "reflowRows": 0,
     "rows": 3,
     "scrollbackRows": 0,
-    "sha256": "8471aaf44032cac30d2cb2c9429e83af8364a669714fe65b0e513d837249e3db",
+    "sha256": "568526b7a1832cb030c213df973cc6d0c6913d0cb7f7ee83d84ff5901b4fa093",
     "trimmedRows": 0
   },
   "steps": [

@@ -1,9 +1,9 @@
 //! Synthetic fidelity corpus (§15 R1 fixtures). Each fixture lists its input steps, the
 //! exclusions it is expected to report, and assertions written from xterm.js semantics.
 
+use super::super::grid::Color;
 use super::super::{ExclusionKind, ScreenModel};
 use super::dump::{Dump, DumpCell};
-use vt100::Color;
 
 #[path = "fixtures.more.rs"]
 mod more;
@@ -227,7 +227,7 @@ pub(crate) fn corpus() -> Vec<Fixture> {
                 check_text(dump, 4, "", out);
                 check_text(dump, 5, "line6", out);
                 check(
-                    model.tracker.region() == Some((1, 4)),
+                    model.screen.normal().region() == Some((1, 4)),
                     "region 2;5 tracked",
                     out,
                 );
@@ -315,7 +315,7 @@ pub(crate) fn corpus() -> Vec<Fixture> {
                     out,
                 );
                 check(
-                    !model.tracker.focus && model.tracker.region().is_none(),
+                    !model.tracker.focus && model.screen.normal().region().is_none(),
                     "RIS reset",
                     out,
                 );

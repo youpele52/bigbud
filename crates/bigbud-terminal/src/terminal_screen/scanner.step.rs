@@ -23,6 +23,8 @@ pub(super) enum State {
 
 pub(super) enum Step {
     Continue,
+    /// A C0 control inside the sequence, which takes effect at once.
+    Execute,
     /// The sequence finished with (and includes) this byte.
     Done(Kind),
     /// The sequence finished before this byte, which is an ESC that starts a new one.
@@ -39,7 +41,7 @@ impl Scanner {
             State::Ground => Step::Continue,
             State::Escape => self.step_escape(byte),
             State::EscapeIntermediate => match byte {
-                _ if is_execute(byte) => Step::Continue,
+                _ if is_execute(byte) => Step::Execute,
                 0x20..=0x2f => {
                     self.collect(byte);
                     Step::Continue
@@ -50,7 +52,7 @@ impl Scanner {
             },
             State::CsiEntry | State::CsiParam => self.step_csi(byte),
             State::CsiIntermediate => match byte {
-                _ if is_execute(byte) => Step::Continue,
+                _ if is_execute(byte) => Step::Execute,
                 0x20..=0x2f => {
                     self.collect(byte);
                     Step::Continue
@@ -60,7 +62,7 @@ impl Scanner {
                 _ => self.anywhere(byte, Kind::Other),
             },
             State::CsiIgnore => match byte {
-                _ if is_execute(byte) => Step::Continue,
+                _ if is_execute(byte) => Step::Execute,
                 0x20..=0x3f | 0x7f => Step::Continue,
                 0x40..=0x7e => Step::Done(Kind::Other),
                 _ => self.anywhere(byte, Kind::Other),
@@ -74,8 +76,7 @@ impl Scanner {
             },
             State::OscString => match byte {
                 0x07 => Step::Done(Kind::Osc),
-                // `vte` dispatches before executing CAN/SUB; xterm.js aborts. The tracker
-                // follows xterm.js, and `vt100` still receives the raw bytes.
+                // xterm.js aborts here; `vte` would dispatch first.
                 0x18 | 0x1a => Step::Done(Kind::Other),
                 0x1b => Step::Restart(Kind::Osc),
                 _ if is_execute(byte) => Step::Continue,
@@ -94,7 +95,7 @@ impl Scanner {
 
     fn step_escape(&mut self, byte: u8) -> Step {
         match byte {
-            _ if is_execute(byte) => Step::Continue,
+            _ if is_execute(byte) => Step::Execute,
             0x20..=0x2f => {
                 self.collect(byte);
                 self.goto(State::EscapeIntermediate)
@@ -123,7 +124,7 @@ impl Scanner {
     fn step_csi(&mut self, byte: u8) -> Step {
         let entry = self.state == State::CsiEntry;
         match byte {
-            _ if is_execute(byte) => Step::Continue,
+            _ if is_execute(byte) => Step::Execute,
             0x20..=0x2f => {
                 self.collect(byte);
                 self.goto(State::CsiIntermediate)

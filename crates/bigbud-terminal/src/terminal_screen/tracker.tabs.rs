@@ -1,7 +1,6 @@
 //! Tab stops, as xterm.js keeps them (`setupTabStops`, `nextStop`, `prevStop`): per screen,
 //! a stop at every 8th column from column 0 until HTS or TBC changes them; the alternate
-//! screen's stops return to the default when it is cleared on exit. `vt100` only knows the
-//! default stops, so TAB, CHT and CBT are applied here once the stops are custom.
+//! screen's stops return to the default when it is cleared on exit.
 
 use super::Tracker;
 
@@ -20,11 +19,6 @@ impl Tracker {
             slot.get_or_insert_with(|| (0..cols).map(|col| col.is_multiple_of(8)).collect());
         stops.resize(usize::from(cols), false);
         stops
-    }
-
-    /// True when the active screen's stops are custom (TAB must be applied here).
-    pub(crate) fn custom_tabs_active(&self) -> bool {
-        self.active_stops().is_some()
     }
 
     /// HTS at `col`.

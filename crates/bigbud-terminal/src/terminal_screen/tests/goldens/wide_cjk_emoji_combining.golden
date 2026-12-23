@@ -20,7 +20,7 @@
   },
   "snapshot": {
     "alternateScreen": false,
-    "ansi": "\u001bc中文字\r\n😀x\r\néa\r\n1234567890 \r\n中\u001b[m\u001b[1;1H\u001b7\u001b[m\u001b[m\u001b[5;3H\u001b[?25h",
+    "ansi": "\u001bc中文字\r\n😀x\r\néa\r\n1234567890 中\u001b[9X\u001b[m\u001b[1;1H\u001b7\u001b[m\u001b[m\u001b[5;3H\u001b[?25h",
     "cols": 11,
     "excludedAlternate": false,
     "excludedRows": [],
@@ -30,7 +30,7 @@
     "reflowRows": 0,
     "rows": 5,
     "scrollbackRows": 0,
-    "sha256": "5d74567010a19674c6927cb45153f5a5585e94a1373dcc97cc8756f03f9120f8",
+    "sha256": "6973c4be13f08075b6a622f5a580bc0ff3ab8eb9bb6a072f30654de83d891e88",
     "trimmedRows": 0
   },
   "steps": [

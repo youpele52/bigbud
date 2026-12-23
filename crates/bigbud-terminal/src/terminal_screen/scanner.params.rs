@@ -1,5 +1,5 @@
 //! CSI/DCS parameter collection that mirrors `vte` 0.15 (`Params`, `action_param`,
-//! `action_subparam`, `action_paramnext`), so the scanner sees exactly the groups `vt100` sees.
+//! `action_subparam`, `action_paramnext`), so the scanner sees exactly the groups `vte` does.
 
 /// `vte::params::MAX_PARAMS`.
 pub(crate) const MAX_PARAMS: usize = 32;

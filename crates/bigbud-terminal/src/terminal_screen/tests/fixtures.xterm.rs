@@ -3,8 +3,8 @@
 //! Each expectation is traced step by step in the comments.
 
 use super::super::super::ExclusionKind;
+use super::super::super::grid::Color;
 use super::{Fixture, check, check_cell, check_text, feed};
-use vt100::Color;
 
 const NO_EXCLUSIONS: &[ExclusionKind] = &[];
 

@@ -2,8 +2,8 @@
 //! character sets, pending wrap, unsupported attributes and oversized control strings.
 
 use super::super::super::ExclusionKind;
+use super::super::super::grid::Color;
 use super::{Fixture, Step, check, check_cell, check_text, feed};
-use vt100::Color;
 
 fn agent_frames() -> String {
     let mut stream = String::from("\x1b[?25l\x1b[?2026h");
@@ -67,7 +67,7 @@ pub(super) fn corpus() -> Vec<Fixture> {
             steps: vec![feed(
                 "\x1b[?1004h\x1b[?1h\x1b=\x1b[?2004h\x1b[?1002h\x1b[?1006h\x1b[4 q\x1b[4hok",
             )],
-            // Insert mode is not implemented by `vt100`: rows written in it are reported.
+            // Insert mode is not applied by the model: rows written in it are reported.
             exclusions: &[ExclusionKind::UnsupportedModes],
             expect: |dump, model, out| {
                 check_text(dump, 0, "ok", out);

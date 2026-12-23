@@ -16,9 +16,6 @@ socket2.workspace = true
 sha2.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-# Terminal screen model for host-side screen copies; pinned exactly because serialized snapshots
-# are part of the fidelity contract (see the terminal lifecycle plan, R0/R1).
-vt100 = "=0.18.1"
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true

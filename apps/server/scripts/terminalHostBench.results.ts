@@ -34,7 +34,6 @@ function serializationMs(text: string, name: "mixed" | "dense"): number | null {
 export function parseScreenRun({ ok, text }: CargoResult) {
   const mixedMiBps = measurement(text, /ingest mixed: ([\d.]+) MiB\/s/);
   const coreSharePercentAt100KBps = measurement(text, /\(([\d.]+)% of a core at 100 KB\/s\)/);
-  const rawVt100MiBps = measurement(text, /raw vt100 ([\d.]+) MiB\/s/);
   const boxDrawingMiBps = measurement(text, /ingest box drawing and CJK: ([\d.]+) MiB\/s/);
   const backgroundColourMiBps = measurement(
     text,
@@ -42,14 +41,13 @@ export function parseScreenRun({ ok, text }: CargoResult) {
   );
   const mixedSerializeP95Ms = serializationMs(text, "mixed");
   const denseSerializeP95Ms = serializationMs(text, "dense");
-  const ratesComplete = [mixedMiBps, rawVt100MiBps, boxDrawingMiBps, backgroundColourMiBps].every(
+  const ratesComplete = [mixedMiBps, boxDrawingMiBps, backgroundColourMiBps].every(
     (v) => v !== null && v > 0,
   );
   return {
     passed: ok,
     mixedMiBps,
     coreSharePercentAt100KBps,
-    rawVt100MiBps,
     boxDrawingMiBps,
     backgroundColourMiBps,
     mixedSerializeP95Ms,

@@ -1,5 +1,6 @@
 //! Model API: queries and replies, snapshot caps and trimming, checkpoints, memory estimate.
 
+use super::super::grid::Color;
 use super::super::{
     CheckpointError, DetectedQuery, ExclusionKind, Fidelity, ModeState, ReplyContext, ScreenError,
     ScreenModel, SnapshotError, SnapshotLimits, query_reply,
@@ -44,7 +45,7 @@ fn background_runs_match_bytewise_feeds_at_wraps_controls_and_margins() {
 #[test]
 fn invalid_lead_before_background_ascii_still_repairs_bottom_wrap() {
     let input = b"\xc2\xc2abcdefgh";
-    // vt100 sends replacement characters to the no-op unhandled_char callback.
+    // Invalid bytes print nothing, like xterm.js's decoder.
     // Column 1 fits the eight printable bytes; column 3 forces a bottom-row wrap.
     for col in [1, 3] {
         for split in 0..=input.len() {
@@ -65,10 +66,10 @@ fn invalid_lead_before_background_ascii_still_repairs_bottom_wrap() {
                 bytewise.snapshot(&limits),
                 "column {col}, split {split}"
             );
-            let screen = batched.parser.screen();
-            assert_eq!(screen.scrollback_len(), usize::from(col == 3));
+            let buffer = batched.screen.active();
+            assert_eq!(buffer.history_len(), usize::from(col == 3));
             if col == 3 {
-                assert_eq!(screen.cell(2, 8).unwrap().bgcolor(), vt100::Color::Idx(4));
+                assert_eq!(buffer.line(2).unwrap().cell(8).bg(), Color::Idx(4));
             }
         }
     }
@@ -332,12 +333,41 @@ fn estimated_bytes_tracks_allocated_rows() {
     fill(&mut screen, 1_100);
     let full = screen.estimated_bytes();
     assert!(full > empty);
-    // 1,050 rows x (200 x 32 B + 40 B): vt100's 32-byte cells put a full 200x50 model with
-    // 1,000 scrollback rows at ~6.8 MB, above the plan's 6 MiB budget (reported as open).
-    assert_eq!(full / 100_000, 1_050 * (200 * 32 + 40) / 100_000);
-    let _ = screen.feed(b"\x1b[?1049h");
+    let _ = screen.feed("x".repeat(200 * 1_100).as_bytes());
+    let full = screen.estimated_bytes();
+    // Every cell of 1,050 rows, at 16 bytes each, within the plan's 6 MiB budget.
+    assert!(full >= 1_050 * 200 * 16);
+    assert!(full <= 6 * 1024 * 1024, "{full} bytes");
+    let _ = screen.feed(b"\x1b[44m\x1b[?1049h\x1b[2J");
     assert!(
-        screen.estimated_bytes() >= full + 50 * 200 * 32,
+        screen.estimated_bytes() >= full + 50 * 200 * 16,
         "alternate rows counted"
+    );
+}
+
+#[test]
+fn history_keeps_its_text_through_a_narrower_width() {
+    let mut screen = model(10, 2);
+    let _ = screen.feed("0123中6789\r\na\r\nb".as_bytes());
+    screen.resize(5, 2).unwrap();
+    // Half of a wide character would wrap in the client, so it is left out.
+    let narrow = dump(&restore_from_snapshot(&screen));
+    assert_eq!(narrow.scrollback.first().unwrap().text(), "0123");
+    assert_eq!(narrow.scrollback.len(), 1);
+    screen.resize(10, 2).unwrap();
+    let wide = dump(&restore_from_snapshot(&screen));
+    assert_eq!(wide.scrollback.first().unwrap().text(), "0123中6789");
+}
+
+#[test]
+fn a_resize_that_moves_the_cursor_ends_a_joined_character() {
+    let mut screen = model(3, 2);
+    let _ = screen.feed(b"x");
+    screen.resize(1, 2).unwrap();
+    screen.resize(9, 2).unwrap();
+    let _ = screen.feed("\u{200d}💻y".as_bytes());
+    assert_eq!(
+        diff(&dump(&screen), &dump(&restore_from_snapshot(&screen))),
+        Vec::<String>::new()
     );
 }

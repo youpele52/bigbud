@@ -2,14 +2,14 @@
 //! side state, hands the copy to the snapshot worker, and resumes feeding at once; every
 //! serialization step runs on the copy, so a snapshot never stalls the actor's queue.
 
+use super::grid::Screen;
 use super::serialize::{self, ScreenSnapshot, SnapshotError, SnapshotLimits};
 use super::tracker::Tracker;
 
 pub struct ScreenCopy {
-    pub(crate) screen: vt100::Screen,
+    pub(crate) screen: Screen,
     pub(crate) tracker: Tracker,
     pub(crate) pending_tail: Vec<u8>,
-    pub(crate) discarded: u64,
     pub(crate) through_sequence: u64,
     pub(crate) estimated_bytes: usize,
 }

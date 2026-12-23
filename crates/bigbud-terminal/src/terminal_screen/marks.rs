@@ -18,6 +18,17 @@ const KINDS: usize = 3;
 /// Bound on retained ranges per kind; beyond it the oldest two merge into their hull.
 const MAX_RANGES: usize = 1024;
 
+/// Adds a range, merging the oldest two into their hull once the bound is reached.
+fn push_bounded(ranges: &mut Vec<(u64, u64)>, range: (u64, u64)) {
+    ranges.push(range);
+    if ranges.len() > MAX_RANGES {
+        let merged = ranges.drain(..2).fold((u64::MAX, 0), |acc, range| {
+            (acc.0.min(range.0), acc.1.max(range.1))
+        });
+        ranges.insert(0, merged);
+    }
+}
+
 /// The normal screen's visible window in absolute row numbers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Window {
@@ -61,12 +72,21 @@ impl Marks {
         };
         let start = self.open.get_mut(index).and_then(Option::take);
         if let (Some(start), Some(ranges)) = (start, self.ranges.get_mut(index)) {
-            ranges.push((start, window.bottom()));
-            if ranges.len() > MAX_RANGES {
-                let merged = ranges.drain(..2).fold((u64::MAX, 0), |acc, range| {
-                    (acc.0.min(range.0), acc.1.max(range.1))
-                });
-                ranges.insert(0, merged);
+            push_bounded(ranges, (start, window.bottom()));
+        }
+    }
+
+    /// Marks finished rows directly: a range of normal rows, the alternate screen, or both.
+    pub(crate) fn add(&mut self, kind: MarkKind, normal: Option<(u64, u64)>, alternate: bool) {
+        let index = kind as usize;
+        if alternate {
+            set(&mut self.alt, index, true);
+        }
+        if let (Some(rows), Some(ranges)) = (normal, self.ranges.get_mut(index)) {
+            match ranges.last_mut() {
+                // Neighbouring reports usually overlap; keep them as one range.
+                Some(last) if last.0 <= rows.0 && rows.0 <= last.1 => last.1 = last.1.max(rows.1),
+                _ => push_bounded(ranges, rows),
             }
         }
     }

@@ -6,10 +6,10 @@ fn tokens(scanner: &mut Scanner, bytes: &[u8]) -> Vec<String> {
     let mut out = Vec::new();
     scanner.scan(bytes, &mut |token| {
         out.push(match token {
-            Token::Text { raw, .. } => format!("text:{}", String::from_utf8_lossy(raw)),
-            Token::Shift { shift_out, .. } => format!("shift:{shift_out}"),
+            Token::Text(raw) => format!("text:{}", String::from_utf8_lossy(raw)),
+            Token::Shift { shift_out } => format!("shift:{shift_out}"),
             Token::Dropped { .. } => "dropped".to_owned(),
-            Token::Seq { seq, raw, .. } => match seq {
+            Token::Seq(seq) => match seq {
                 Seq::Csi {
                     params,
                     final_byte,
@@ -22,7 +22,7 @@ fn tokens(scanner: &mut Scanner, bytes: &[u8]) -> Vec<String> {
                 ),
                 Seq::Esc { final_byte, .. } => format!("esc:{}", char::from(final_byte)),
                 Seq::Osc { payload, .. } => format!("osc:{}", String::from_utf8_lossy(payload)),
-                Seq::Other => format!("other:{}", raw.len()),
+                Seq::Other => "other".to_owned(),
             },
         });
     });
@@ -80,10 +80,7 @@ fn osc_terminated_by_esc_restarts_an_escape_like_vte() {
 fn can_aborts_and_esc_restarts_a_csi() {
     let mut scanner = Scanner::default();
     let out = tokens(&mut scanner, b"\x1b[12\x18a\x1b[3\x1b[4mb");
-    assert_eq!(
-        out,
-        ["other:5", "text:a", "other:3", "csi:[[4]]m", "text:b"]
-    );
+    assert_eq!(out, ["other", "text:a", "other", "csi:[[4]]m", "text:b"]);
 }
 
 #[test]
@@ -116,14 +113,26 @@ fn excess_parameters_set_ignoring_without_overflow() {
     let input = format!("\x1b[{}m", "1;".repeat(40));
     let mut ignoring = false;
     scanner.scan(input.as_bytes(), &mut |token| {
-        if let Token::Seq {
-            seq: Seq::Csi { params, .. },
-            ..
-        } = token
-        {
+        if let Token::Seq(Seq::Csi { params, .. }) = token {
             ignoring = params.ignoring;
             assert_eq!(params.groups().count(), 32);
         }
     });
     assert!(ignoring);
+}
+
+#[test]
+fn controls_inside_a_sequence_run_first_and_leave_the_held_tail() {
+    let mut scanner = Scanner::default();
+    assert_eq!(
+        tokens(&mut scanner, b"a\x1b[3\r1\x0emb"),
+        ["text:a", "text:\r", "shift:true", "csi:[[31]]m", "text:b"]
+    );
+    assert_eq!(tokens(&mut scanner, b"\x1b[3\n1"), ["text:\n"]);
+    assert_eq!(scanner.pending_tail().as_ref(), b"\x1b[31");
+    assert_eq!(tokens(&mut scanner, b";\n4"), ["text:\n"]);
+    assert_eq!(scanner.pending_tail().as_ref(), b"\x1b[31;4");
+    assert_eq!(tokens(&mut scanner, b"m"), ["csi:[[31], [4]]m"]);
+    // Inside a string they are data, not controls.
+    assert_eq!(tokens(&mut scanner, b"\x1bPq\n\x1b\\"), ["other", "esc:\\"]);
 }

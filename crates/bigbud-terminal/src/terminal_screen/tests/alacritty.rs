@@ -4,9 +4,9 @@
 //! rows the pass criteria cover (rows written before the last width change are excluded, and
 //! the inactive normal screen is skipped because alacritty keeps it private). Comparison is
 //! in the attribute space both engines share; attributes only alacritty stores (strikeout,
-//! underline styles, ...) are the `UnsupportedAttributes` exclusion on the `vt100` side.
+//! underline styles, ...) are the `UnsupportedAttributes` exclusion on the model's side.
 
-use super::super::probe::CellAttrs;
+use super::super::grid::{CellAttrs, Color};
 use super::super::{ExclusionKind, SnapshotLimits};
 use super::dump::{Dump, DumpCell, RowDump, diff_rows, dump};
 use super::fixtures::{Fixture, Step, corpus};
@@ -18,7 +18,6 @@ use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::term::test::TermSize;
 use alacritty_terminal::term::{Config, TermMode};
 use alacritty_terminal::vte::ansi::{Color as AColor, NamedColor, Processor};
-use vt100::Color;
 
 fn color(color: AColor) -> Color {
     match color {
@@ -139,16 +138,9 @@ fn compare(fixture: &Fixture) -> Vec<String> {
 }
 
 /// Differences the prototype comparison is expected to find, per fixture, with the reason.
-/// Each is a `vt100` gap that is reported through `fidelity`, or an alacritty-specific
-/// behaviour where `vt100` matches xterm.js.
+/// Each is an alacritty-specific behaviour where the model matches xterm.js.
 fn documented(name: &str, difference: &str) -> Option<&'static str> {
     match name {
-        // xterm.js and alacritty render bold together with dim; `vt100` keeps only one.
-        "unsupported_attributes"
-            if difference.contains("rows[1][5]") || difference.contains("rows[1][6]") =>
-        {
-            Some("bold+dim (UnsupportedAttributes)")
-        }
         // alacritty implements neither DECSET 47 nor 1047; xterm.js and the model switch
         // screens, so "x" lands on the alternate screen there.
         "alternate_screen_exit" if difference.contains("rows[1][7]") => Some("alacritty: no ?47"),
@@ -196,7 +188,7 @@ fn alacritty_prototype_runs_the_same_corpus() {
         );
     }
     println!(
-        "vt100 vs alacritty_terminal 0.26.0 prototype:\n{}",
+        "model vs alacritty_terminal 0.26.0 prototype:\n{}",
         summary.join("\n")
     );
     assert!(undocumented.is_empty(), "{undocumented:#?}");

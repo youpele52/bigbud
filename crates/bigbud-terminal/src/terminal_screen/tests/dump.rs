@@ -5,8 +5,7 @@
 //! width 0 and nothing else is compared.
 
 use super::super::ScreenModel;
-use super::super::probe::{CellAttrs, Probe, RowRef};
-use vt100::Color;
+use super::super::grid::{Buffer, CellAttrs, Color, Row};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct DumpCell {
@@ -114,61 +113,54 @@ impl Dump {
     }
 }
 
-fn row_dump(row: RowRef<'_>, cols: u16) -> RowDump {
-    let mut cells = Vec::with_capacity(usize::from(cols));
-    for col in 0..cols {
-        let cell = match row.cell(col) {
-            None => DumpCell::blank(Color::Default),
-            Some(cell) if cell.is_wide_continuation() => DumpCell::continuation(),
-            Some(cell) => {
-                DumpCell::normalized(cell.contents(), cell.is_wide(), CellAttrs::of_cell(cell))
+fn row_dump(row: &Row, wrapped: bool, cols: u16) -> RowDump {
+    let cells = (0..cols)
+        .map(|col| {
+            let cell = row.visible_cell(col, cols);
+            if !cell.has_contents() {
+                return if cell.is_spacer() {
+                    DumpCell::continuation()
+                } else {
+                    DumpCell::blank(cell.bg())
+                };
             }
-        };
-        cells.push(cell);
-    }
-    RowDump {
-        cells,
-        wrapped: row.wrapped(),
-    }
+            let mut text = String::new();
+            row.push_text(col, &mut text);
+            let mut dumped = DumpCell::normalized(&text, cell.is_wide(), cell.attrs());
+            if cell.is_spacer() {
+                // A mark that joined nothing has a cell of its own without any width.
+                dumped.width = 0;
+            }
+            dumped
+        })
+        .collect();
+    RowDump { cells, wrapped }
+}
+
+fn rows_from(buffer: &Buffer, cols: u16) -> Vec<RowDump> {
+    buffer
+        .lines_from(0)
+        .map(|(row, wrapped)| row_dump(row, wrapped, cols))
+        .collect()
 }
 
 pub(crate) fn dump(model: &ScreenModel) -> Dump {
-    let copy = model.copy(0);
-    let mut probe = Probe::new(copy.screen);
-    let cols = probe.cols();
-    let rows = probe.rows();
-    let screen = probe.screen();
-    let cursor = screen.cursor_position();
-    let cursor_hidden = screen.hide_cursor();
-    let attrs = CellAttrs::of_screen(screen);
-    let mut alternate = None;
-    if screen.alternate_screen() {
-        let mut alt_rows = Vec::new();
-        probe.visit_visible(|row| alt_rows.push(row_dump(row, cols)));
-        alternate = Some(alt_rows);
-        probe.leave_alternate();
-    }
-    let scrollback_len = probe.scrollback_len();
-    let mut all = Vec::new();
-    probe.visit_rows(0, |row| all.push(row_dump(row, cols)));
-    let saved = probe.saved_cursor();
-    // The position DECRC would restore now (see `model.cursor.rs`).
-    let shift = i64::try_from(scrollback_len).unwrap()
-        - i64::try_from(model.tracker.saved_scrollback).unwrap();
-    let saved_row =
-        u16::try_from((i64::from(saved.row) - shift).clamp(0, i64::from(rows) - 1)).unwrap();
-    let saved_col = saved.col.min(cols - 1);
-    let visible = all.split_off(scrollback_len);
+    let screen = &model.screen;
+    let (cols, rows) = screen.size();
+    let mut scrollback = rows_from(screen.normal(), cols);
+    let visible = scrollback.split_off(screen.normal().history_len());
     Dump {
         cols,
         rows,
-        scrollback: all,
+        scrollback,
         visible,
-        alternate,
-        cursor,
-        cursor_hidden,
-        attrs,
-        saved: (saved_row, saved_col),
+        alternate: screen
+            .alternate_active()
+            .then(|| rows_from(screen.alternate(), cols)),
+        cursor: screen.cursor(),
+        cursor_hidden: screen.modes.hide_cursor,
+        attrs: screen.attrs(),
+        saved: screen.normal().saved_position(),
     }
 }
 

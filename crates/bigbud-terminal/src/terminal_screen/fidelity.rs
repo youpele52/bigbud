@@ -26,16 +26,16 @@ impl Fidelity {
 /// Documented exclusions from the zero-diff criterion.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExclusionKind {
-    /// Rows written before the last width change: `vt100` truncates, xterm.js reflows.
+    /// Rows written before the last width change: the grid cuts lines, xterm.js reflows.
     ReflowAfterWidthChange,
-    /// Rows that showed OSC 8 links: `vt100` keeps the text, not the link target.
+    /// Rows that showed OSC 8 links: the grid keeps the text, not the link target.
     Osc8LinkTargets,
-    /// Rows that showed attributes `vt100` cannot store: blink, invisible, strikethrough,
-    /// overline, underline style or colour, or bold together with dim; and rows where a wide
-    /// character wrapping from the last column left an underlined or inverse empty cell.
+    /// Rows that showed attributes the grid does not store: blink, invisible, strikethrough,
+    /// overline, underline style or colour; and rows where a wide character wrapping from the
+    /// last column left an underlined or inverse empty cell.
     UnsupportedAttributes,
     /// Rows written while autowrap was off, insert mode was on, or reverse wraparound was
-    /// on: `vt100` implements none of them, so output can land elsewhere than in xterm.js.
+    /// on: the grid implements none of them, so output can land elsewhere than in xterm.js.
     UnsupportedModes,
     /// Kitty keyboard flags; xterm.js does not implement them, so they are host state only
     /// and never affect rows (always reported with `rows = 0`).

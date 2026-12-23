@@ -78,21 +78,7 @@ fn measure_ingest() -> f64 {
     let background = format!("\x1b[44m{}\r\n", "y".repeat(180))
         .repeat(65_536)
         .into_bytes();
-    let raw = {
-        let mut parser = vt100::Parser::new(
-            std::num::NonZeroU16::new(50).unwrap(),
-            std::num::NonZeroU16::new(200).unwrap(),
-            1_000,
-        );
-        let started = Instant::now();
-        for chunk in mixed.chunks(64 * 1024) {
-            parser.process(chunk);
-        }
-        mixed.len() as f64 / MIB / started.elapsed().as_secs_f64()
-    };
-    println!(
-        "ingest mixed: {rate:.1} MiB/s ({core_share:.2}% of a core at 100 KB/s); raw vt100 {raw:.1} MiB/s"
-    );
+    println!("ingest mixed: {rate:.1} MiB/s ({core_share:.2}% of a core at 100 KB/s)");
     println!(
         "ingest box drawing and CJK: {:.1} MiB/s",
         throughput(&boxes)
