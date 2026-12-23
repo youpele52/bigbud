@@ -550,7 +550,8 @@ Run the native checks from the checkout root in PowerShell. Use a disposable use
 
 ```powershell
 cargo build --locked -p bigbud-remote-agent --bin bigbud-remote-agent
-cargo test --locked -p bigbud-remote-agent --lib -- pty::core::child::tests supervisor::core::windows::tests windows_terminal_desktop_role
+cargo test --locked -p bigbud-terminal --lib -- pty::core::child::tests
+cargo test --locked -p bigbud-remote-agent --lib -- supervisor::core::windows::tests windows_terminal_desktop_role
 $env:BIGBUD_LOCAL_WORKSPACE_AGENT_BINARY = (Resolve-Path .\target\debug\bigbud-remote-agent.exe).Path
 $env:BIGBUD_TERMINAL_HOST_IT = '1'
 bun run --cwd apps/server vitest run src/terminal-host/windowsPersistence.it.test.ts
@@ -577,7 +578,7 @@ them:
 
 ```sh
 BIGBUD_SCREEN_EXPORT_RANDOM=/tmp/screen-random BIGBUD_SCREEN_EXPORT_COUNT=1000 \
-  cargo test -p bigbud-remote-agent --locked terminal_screen::tests::goldens::export_random_stream_goldens
+  cargo test -p bigbud-terminal --locked terminal_screen::tests::goldens::export_random_stream_goldens
 BIGBUD_SCREEN_GOLDENS_RANDOM_DIR=/tmp/screen-random bun run --cwd apps/server vitest run \
   src/terminal/Layers/TerminalScreenFidelity.goldens.test.ts
 ```

@@ -1,5 +1,5 @@
 //! Fixed-size framing for normalized facts. Authentication belongs to ingress.
-use crate::Fact;
+use crate::hooks::Fact;
 use std::io::{self, Read, Write};
 
 const VERSION: u8 = 1;

@@ -139,7 +139,7 @@ impl Correlation {
     }
 }
 
-impl From<Correlated> for bigbud_terminal_hooks::Fact {
+impl From<Correlated> for bigbud_terminal::hooks::Fact {
     fn from(event: Correlated) -> Self {
         match event {
             Correlated::Observed => Self::Observed,

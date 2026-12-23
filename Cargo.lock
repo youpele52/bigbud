@@ -297,10 +297,9 @@ dependencies = [
 name = "bigbud-remote-agent"
 version = "0.1.0"
 dependencies = [
- "alacritty_terminal",
  "anyhow",
  "bigbud-protocol",
- "bigbud-terminal-hooks",
+ "bigbud-terminal",
  "bigbud-transfer",
  "bigbud-workspace-watch",
  "grep-matcher",
@@ -315,7 +314,6 @@ dependencies = [
  "sha2",
  "socket2",
  "thiserror 2.0.20",
- "vt100",
  "windows",
  "windows-sys 0.61.2",
 ]
@@ -325,6 +323,7 @@ name = "bigbud-ssh-owner"
 version = "0.1.0"
 dependencies = [
  "bigbud-remote-agent",
+ "bigbud-terminal",
  "libc",
  "prost",
  "prost-build",
@@ -343,11 +342,18 @@ dependencies = [
 ]
 
 [[package]]
-name = "bigbud-terminal-hooks"
+name = "bigbud-terminal"
 version = "0.1.0"
 dependencies = [
+ "alacritty_terminal",
  "getrandom 0.3.4",
+ "libc",
+ "serde_json",
+ "sha2",
  "socket2",
+ "thiserror 2.0.20",
+ "vt100",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

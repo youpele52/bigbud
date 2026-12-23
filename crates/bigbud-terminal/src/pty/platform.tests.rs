@@ -1,9 +1,10 @@
 use super::*;
-use crate::process::{ProcessOptions, run_bounded_process};
 use crate::pty::{PtyHandle, read_events};
 use std::cell::RefCell;
+use std::io::Read;
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 type Hook = Box<dyn FnOnce(i32) -> io::Result<()>>;
 thread_local! { static BEFORE: RefCell<Option<Hook>> = RefCell::new(None); }
@@ -14,8 +15,35 @@ pub(super) fn before_setup(fd: i32) -> io::Result<()> {
     })
 }
 
+fn wait_for_helper(child: &mut Child, timeout: Duration) -> io::Result<ExitStatus> {
+    let deadline = Instant::now() + timeout;
+    let failure = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Ok(status),
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(5)),
+            Ok(None) => {
+                break io::Error::new(io::ErrorKind::TimedOut, "descriptor helper timed out");
+            }
+            Err(error) => break error,
+        }
+    };
+    // The helper may have exited between try_wait and kill. Reap in either case.
+    let _kill = child.kill();
+    child.wait()?;
+    Err(failure)
+}
+
+#[test]
+fn timed_out_descriptor_helper_is_reaped() {
+    let mut child = crate::spawn_gate::spawn(Command::new("sleep").arg("30")).unwrap();
+    let error = wait_for_helper(&mut child, Duration::ZERO).unwrap_err();
+    assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+    assert!(child.try_wait().unwrap().is_some());
+}
+
 #[test]
 fn concurrent_production_command_spawn_cannot_inherit_a_pty_master_during_cloexec_setup() {
+    let (prepared, job_ready) = mpsc::channel();
     let (created, master) = mpsc::channel();
     let (resume, resumed) = mpsc::channel();
     let pty_worker = std::thread::spawn(move || {
@@ -31,7 +59,7 @@ fn concurrent_production_command_spawn_cannot_inherit_a_pty_master_during_cloexe
                 Ok(())
             }))
         });
-        PtyHandle::spawn(
+        let job = PtyHandle::spawn(
             "inheritance".into(),
             &std::env::current_dir().unwrap(),
             "sh",
@@ -40,53 +68,56 @@ fn concurrent_production_command_spawn_cannot_inherit_a_pty_master_during_cloexe
             24,
             &[],
         )
-        .unwrap()
+        .unwrap();
+        prepared.send(job).unwrap();
     });
     let (fd, device, inode) = master.recv_timeout(Duration::from_secs(3)).unwrap();
     let (started, ready) = mpsc::channel();
     let (finished, done) = mpsc::channel();
     let process_worker = std::thread::spawn(move || {
-        started.send(()).unwrap();
+        crate::spawn_gate::observe_contention(started);
         let module = module_path!()
             .strip_prefix(concat!(env!("CARGO_CRATE_NAME"), "::"))
             .unwrap();
-        let result = run_bounded_process(
-            &std::env::current_dir().unwrap(),
-            std::env::current_exe().unwrap().to_str().unwrap(),
-            &[
-                "--exact".into(),
-                format!("{module}::inherited_descriptor_helper"),
-                "--nocapture".into(),
-            ],
-            ProcessOptions {
-                environment: &[(
-                    "BIGBUD_TEST_MASTER_STAT".into(),
-                    format!("{fd}/{device}/{inode}"),
-                )],
-                stdin_bytes: &[],
-                timeout: Duration::from_secs(3),
-                max_output_bytes: 4096,
-                cancellation: None,
-            },
+        let mut child = crate::spawn_gate::spawn(
+            Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    &format!("{module}::inherited_descriptor_helper"),
+                    "--nocapture",
+                ])
+                .env("BIGBUD_TEST_MASTER_STAT", format!("{fd}/{device}/{inode}"))
+                .stdout(Stdio::piped()),
         )
         .unwrap();
-        finished.send(()).unwrap();
-        result
+        let result = wait_for_helper(&mut child, Duration::from_secs(3));
+        // The helper has exited and spawns no descendants. Limit captured harness output.
+        let mut output = String::new();
+        child
+            .stdout
+            .take()
+            .unwrap()
+            .take(4096)
+            .read_to_string(&mut output)
+            .unwrap();
+        assert!(
+            output.contains(&format!("inspected-master:{fd}/{device}/{inode}")),
+            "descriptor helper did not confirm inspection: {output}"
+        );
+        finished.send(result).unwrap();
     });
-    ready.recv().unwrap();
+    ready.recv_timeout(Duration::from_secs(3)).unwrap();
+    let early = done.try_recv();
+    resume.send(()).unwrap();
+    let job = job_ready.recv_timeout(Duration::from_secs(4)).unwrap();
+    pty_worker.join().unwrap();
     assert!(
-        done.recv_timeout(Duration::from_millis(100)).is_err(),
+        matches!(early, Err(mpsc::TryRecvError::Empty)),
         "spawn escaped the shared descriptor gate"
     );
-    resume.send(()).unwrap();
-    let job = pty_worker.join().unwrap();
-    let result = process_worker.join().unwrap();
-    assert_eq!(
-        result.exit_code,
-        Some(0),
-        "{}",
-        String::from_utf8_lossy(&result.stdout)
-    );
+    let status = done.recv_timeout(Duration::from_secs(5)).unwrap().unwrap();
+    process_worker.join().unwrap();
+    assert!(status.success(), "descriptor helper failed: {status}");
     read_events(job.reader, &job.handle);
 }
 
@@ -135,5 +166,8 @@ fn inherited_descriptor_helper() {
             (fields[1].to_owned(), fields[2].to_owned()),
             "inherited unrelated PTY master"
         );
+    } else {
+        assert_eq!(io::Error::last_os_error().raw_os_error(), Some(libc::EBADF));
     }
+    println!("inspected-master:{identity}");
 }

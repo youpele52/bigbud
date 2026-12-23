@@ -1,6 +1,6 @@
 //! Explicit provider hook subprocess: normalize before crossing the owner IPC boundary.
 use super::terminal_hook_claude::Event;
-use bigbud_terminal_hooks::local_socket::LocalStream;
+use bigbud_terminal::hooks::local_socket::LocalStream;
 use std::io;
 use std::path::Path;
 use std::time::Instant;

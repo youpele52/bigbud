@@ -1,5 +1,5 @@
 use super::*;
-use bigbud_terminal_hooks::{Fact, Status, frame::Frame};
+use bigbud_terminal::hooks::{Fact, Status, frame::Frame};
 use std::fs::{self, DirBuilder};
 use std::io::{Read, Write};
 use std::os::unix::{fs::DirBuilderExt, net::UnixStream};

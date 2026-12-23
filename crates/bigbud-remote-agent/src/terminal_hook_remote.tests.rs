@@ -1,5 +1,5 @@
 use super::*;
-use bigbud_terminal_hooks::{Fact, frame::Frame};
+use bigbud_terminal::hooks::{Fact, frame::Frame};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
@@ -87,7 +87,7 @@ fn exercise() -> std::io::Result<()> {
         },
         Fact::Completed { turn: 1 },
     ] {
-        bigbud_terminal_hooks::ingress::send(&ingress, token, Frame { launch, fact })?;
+        bigbud_terminal::hooks::ingress::send(&ingress, token, Frame { launch, fact })?;
     }
     let mut seen = Vec::new();
     while seen.len() < 4 {
@@ -129,7 +129,7 @@ fn exercise() -> std::io::Result<()> {
             "released pane retained an attach snapshot",
         ));
     }
-    if bigbud_terminal_hooks::ingress::send(
+    if bigbud_terminal::hooks::ingress::send(
         &ingress,
         token,
         Frame {

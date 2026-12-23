@@ -1,6 +1,6 @@
 //! One-shot producer transport for the private local-socket ingress ABI.
-use crate::frame::{FRAME_BYTES, Frame};
-use crate::local_socket::LocalStream;
+use crate::hooks::frame::{FRAME_BYTES, Frame};
+use crate::hooks::local_socket::LocalStream;
 use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};

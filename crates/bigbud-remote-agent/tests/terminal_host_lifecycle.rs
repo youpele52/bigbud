@@ -100,7 +100,7 @@ fn twenty_four_concurrent_snapshot_requests_complete_while_other_output_flows() 
     let big = root.join("big.txt");
     colourful_file(&big, 1100, 200);
     let big_path = big.to_string_lossy().into_owned();
-    let script = format!("cat '{big_path}'; sleep 120");
+    let script = format!("cat '{big_path}' && printf '\\007'; sleep 120");
     assert!(
         client
             .create(create_request("big", "/bin/sh", &["-c", &script]))
@@ -112,7 +112,10 @@ fn twenty_four_concurrent_snapshot_requests_complete_while_other_output_flows() 
             .create(create_request("ticker", "/bin/sh", &["-c", ticker]))
             .accepted
     );
-    std::thread::sleep(Duration::from_secs(2));
+    // The fixture contains no BEL. Wait for the shell to finish writing it rather than
+    // assuming a loaded host ingests every row within two seconds. A single byte cannot
+    // straddle output frames, and this does not pre-warm the snapshot cache.
+    client.wait_for(|payload| matches!(payload, Payload::PtyOutput(out) if out.pty_id == "big" && out.bytes.contains(&7)));
     let mut pending = HashMap::new();
     for _ in 0..24 {
         let request_id = client.request_id("burst");

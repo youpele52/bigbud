@@ -60,13 +60,9 @@ function cargo(args: ReadonlyArray<string>, env: NodeJS.ProcessEnv = {}) {
   }
 }
 
+const screenTarget = ["test", "--release", "--locked", "-p", "bigbud-terminal", "--lib"];
 const INGEST = [
-  "test",
-  "--release",
-  "--locked",
-  "-p",
-  "bigbud-remote-agent",
-  "--lib",
+  ...screenTarget,
   "--",
   calibrate
     ? "terminal_screen::tests::bench::idle_ingest_sample"
@@ -77,7 +73,7 @@ const INGEST = [
   "--nocapture",
   "--test-threads=1",
 ];
-const RSS = [
+const hostTarget = [
   "test",
   "--release",
   "--locked",
@@ -85,6 +81,9 @@ const RSS = [
   "bigbud-remote-agent",
   "--test",
   "terminal_host_load",
+];
+const RSS = [
+  ...hostTarget,
   "host_rss_stays_within_256_mib_at_24_ptys_with_two_snapshots_in_flight",
   "--",
   "--ignored",
@@ -95,19 +94,13 @@ const hostEnv: NodeJS.ProcessEnv = platform() === "darwin" ? { MallocMaxMagazine
 
 const before = loadavg();
 console.error("building release benches…");
-const build = cargo([
-  "test",
-  "--release",
-  "--locked",
-  "-p",
-  "bigbud-remote-agent",
-  "--lib",
-  ...(flags["skip-rss"] ? [] : ["--test", "terminal_host_load"]),
-  "--no-run",
-]);
-if (!build.ok) {
-  console.error(build.text);
-  process.exit(2);
+const builds = flags["skip-rss"] ? [screenTarget] : [screenTarget, hostTarget];
+for (const args of builds) {
+  const build = cargo([...args, "--no-run"]);
+  if (!build.ok) {
+    console.error(build.text);
+    process.exit(2);
+  }
 }
 
 const afterBuild = loadavg();

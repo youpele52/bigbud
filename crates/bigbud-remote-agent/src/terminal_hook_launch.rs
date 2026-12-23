@@ -1,5 +1,5 @@
 //! Explicit launcher. The shell's registration token never reaches the provider.
-use bigbud_terminal_hooks::local_socket::LocalStream;
+use bigbud_terminal::hooks::local_socket::LocalStream;
 use serde_json::{Value, json};
 use std::ffi::OsString;
 use std::io;

@@ -1,6 +1,6 @@
 //! Private parent/child control stream for the local Unix terminal owner.
 use bigbud_remote_agent::terminal_hook_owner::HookOwner;
-use bigbud_terminal_hooks::{Snapshot, Status};
+use bigbud_terminal::hooks::{Snapshot, Status};
 use serde_json::{Value, json};
 use std::io::{self, BufRead, Write};
 use std::path::Path;

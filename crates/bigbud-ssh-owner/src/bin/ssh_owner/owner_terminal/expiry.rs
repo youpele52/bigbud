@@ -1,5 +1,5 @@
 use super::close;
-use bigbud_remote_agent::pty::PtyHandle;
+use bigbud_terminal::pty::PtyHandle;
 use std::io;
 use std::sync::{Arc, mpsc};
 use std::thread::{self, JoinHandle};

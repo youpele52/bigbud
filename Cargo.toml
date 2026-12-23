@@ -13,7 +13,7 @@ members = [
   "crates/bigbud-ssh-owner",
   "crates/bigbud-system",
   "crates/bigbud-remote-agent",
-  "crates/bigbud-terminal-hooks",
+  "crates/bigbud-terminal",
   "crates/bigbud-transfer",
   "crates/bigbud-voice",
   "crates/bigbud-windows-sandbox",
@@ -28,8 +28,12 @@ rust-version = "1.95"
 version = "0.1.0"
 
 [workspace.dependencies]
+bigbud-terminal = { path = "crates/bigbud-terminal" }
 bigbud-mobile-protocol = { path = "crates/bigbud-mobile-protocol" }
 anyhow = "1"
+libc = "0.2"
+socket2 = "0.6.5"
+windows-sys = "0.61.2"
 prost = "0.14"
 prost-build = "0.14"
 protoc-bin-vendored = "3.2.0"

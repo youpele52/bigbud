@@ -235,8 +235,9 @@ impl ScreenActor {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn inspect(&self, action: Box<dyn FnOnce(&mut ScreenModel) + Send>) {
+    #[cfg(any(test, feature = "test-support"))]
+    #[doc(hidden)]
+    pub fn inspect(&self, action: Box<dyn FnOnce(&mut ScreenModel) + Send>) {
         let mut inner = self.shared.lock();
         inner.queue.push_back(Message::Inspect(action));
         self.shared.changed.notify_all();

@@ -1,6 +1,6 @@
 use super::{IngressEvent, LaunchCredential, QueuedEvent};
-use crate::frame::{FRAME_BYTES, Frame};
-use crate::local_socket::{self, LocalListener, LocalStream};
+use crate::hooks::frame::{FRAME_BYTES, Frame};
+use crate::hooks::local_socket::{self, LocalListener, LocalStream};
 use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};

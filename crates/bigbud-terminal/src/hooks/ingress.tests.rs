@@ -1,6 +1,6 @@
 use super::*;
-use crate::Fact;
-use crate::frame::Frame;
+use crate::hooks::Fact;
+use crate::hooks::frame::Frame;
 use std::fs;
 use std::io::{Read, Write};
 use std::net::Shutdown;

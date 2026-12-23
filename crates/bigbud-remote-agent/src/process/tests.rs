@@ -170,3 +170,40 @@ fn streams_bounded_output_before_process_completion() {
         11
     );
 }
+
+#[test]
+fn production_spawn_waits_for_terminal_descriptor_setup() {
+    let _serial = lock_process_test();
+    let gate = bigbud_terminal::spawn_gate::lock().unwrap();
+    let (started, ready) = std::sync::mpsc::channel();
+    let (done, finished) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        bigbud_terminal::spawn_gate::observe_contention(started);
+        let result = run_bounded_process(
+            Path::new("."),
+            "sh",
+            &["-c".into(), "exit 0".into()],
+            ProcessOptions {
+                environment: &[],
+                stdin_bytes: &[],
+                timeout: TEST_PROCESS_TIMEOUT,
+                max_output_bytes: 64,
+                cancellation: None,
+            },
+        );
+        done.send(result).unwrap();
+    });
+    ready.recv_timeout(TEST_PROCESS_TIMEOUT).unwrap();
+    let blocked = finished.try_recv();
+    drop(gate);
+    assert!(matches!(blocked, Err(std::sync::mpsc::TryRecvError::Empty)));
+    assert_eq!(
+        finished
+            .recv_timeout(TEST_PROCESS_TIMEOUT)
+            .unwrap()
+            .unwrap()
+            .exit_code,
+        Some(0)
+    );
+    worker.join().unwrap();
+}

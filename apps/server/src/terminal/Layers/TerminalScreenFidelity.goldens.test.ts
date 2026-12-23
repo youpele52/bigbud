@@ -11,7 +11,7 @@ import { compareScreenGolden, loadScreenGoldens } from "./TerminalScreenFidelity
 
 const CORPUS = fileURLToPath(
   new URL(
-    "../../../../../crates/bigbud-remote-agent/src/terminal_screen/tests/goldens",
+    "../../../../../crates/bigbud-terminal/src/terminal_screen/tests/goldens",
     import.meta.url,
   ),
 );

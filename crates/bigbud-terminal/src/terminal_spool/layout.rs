@@ -47,16 +47,17 @@ pub(super) fn validate_pty_id(pty_id: &str) -> Result<(), SpoolError> {
 }
 
 pub(super) fn ensure_private_directory(path: &Path) -> Result<(), SpoolError> {
-    let insecure = |error: crate::state::AgentStateError| SpoolError::Insecure(error.to_string());
+    let insecure =
+        |error: crate::private_dir::DirectoryError| SpoolError::Insecure(error.to_string());
     match fs::symlink_metadata(path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            crate::state::create_private_directories(path).map_err(insecure)?;
-            crate::state::set_private_permissions(path).map_err(insecure)?;
+            crate::private_dir::create_private_directories(path).map_err(insecure)?;
+            crate::private_dir::set_private_permissions(path).map_err(insecure)?;
         }
         Err(error) => return Err(error.into()),
         Ok(_) => {}
     }
-    crate::state::assert_secure_directory(path).map_err(insecure)
+    crate::private_dir::assert_secure_directory(path).map_err(insecure)
 }
 
 pub(super) fn private_options() -> OpenOptions {

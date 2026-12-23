@@ -22,8 +22,8 @@ mod terminal_hook_opencode;
 #[path = "terminal_hook_overlay.rs"]
 mod terminal_hook_overlay;
 
-use bigbud_terminal_hooks::ingress::{Ingress, LaunchCredential};
-use bigbud_terminal_hooks::{Observation, Snapshot, Update};
+use bigbud_terminal::hooks::ingress::{Ingress, LaunchCredential};
+use bigbud_terminal::hooks::{Observation, Snapshot, Update};
 use std::collections::HashMap;
 use std::io;
 use std::path::Path;

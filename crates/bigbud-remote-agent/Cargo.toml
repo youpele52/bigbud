@@ -8,7 +8,7 @@ rust-version.workspace = true
 [dependencies]
 anyhow.workspace = true
 bigbud-protocol = { path = "../bigbud-protocol" }
-bigbud-terminal-hooks = { path = "../bigbud-terminal-hooks" }
+bigbud-terminal.workspace = true
 
 bigbud-transfer = { path = "../bigbud-transfer" }
 bigbud-workspace-watch = { path = "../bigbud-workspace-watch" }
@@ -18,16 +18,13 @@ grep-regex = "0.1.14"
 grep-searcher = { version = "0.1.17", default-features = false }
 ignore = "0.4.34"
 sha2.workspace = true
-socket2 = "0.6.5"
+socket2.workspace = true
 serde_json.workspace = true
 serde_core.workspace = true
 thiserror.workspace = true
-# Terminal screen model for host-side screen copies; pinned exactly because serialized snapshots
-# are part of the fidelity contract (see the terminal lifecycle plan, R0/R1).
-vt100 = "=0.18.1"
 
 [target.'cfg(unix)'.dependencies]
-libc = "0.2"
+libc.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # Spotlight (`MDQuery`) backs the local "this computer" search (approved; see the system-wide search plan).
@@ -49,15 +46,13 @@ objc2-core-services = { version = "0.3.2", default-features = false, features = 
 ] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = [
+windows-sys = { workspace = true, features = [
   "Wdk_Foundation",
   "Wdk_Storage_FileSystem",
   "Wdk_System_Threading",
   "Win32_Foundation",
   "Win32_Security",
   "Win32_Storage_FileSystem",
-  "Win32_System_Console",
-  "Win32_System_Diagnostics_ToolHelp",
   "Win32_System_JobObjects",
   "Win32_System_IO",
   "Win32_System_Pipes",
@@ -86,9 +81,7 @@ windows = { version = "0.62.2", default-features = false, features = [
 ] }
 
 [dev-dependencies]
-# M0/R1 prototype comparison only (terminal lifecycle plan): runs the screen fidelity corpus
-# against the documented fallback engine. A dev-dependency, so never linked into the agent.
-alacritty_terminal = { version = "=0.26.0", default-features = false }
+bigbud-terminal = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true

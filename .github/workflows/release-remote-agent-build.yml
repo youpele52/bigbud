@@ -85,7 +85,7 @@ jobs:
         env:
           BIGBUD_AGENT_BUILD_VERSION: ${{ inputs.version }}
           BIGBUD_AGENT_BUILD_DIGEST: ${{ github.sha }}
-        run: cargo test --locked --package bigbud-remote-agent --target "${{ matrix.target }}"
+        run: cargo test --locked --package bigbud-remote-agent --package bigbud-terminal --target "${{ matrix.target }}"
 
       - name: Set up QEMU for arm64 execution checks
         if: startsWith(matrix.target, 'aarch64-')

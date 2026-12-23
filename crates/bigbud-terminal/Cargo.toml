@@ -1,0 +1,40 @@
+[package]
+name = "bigbud-terminal"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[features]
+# Enables the stalled-screen fixture only for downstream tests.
+test-support = []
+
+[dependencies]
+getrandom = "0.3.4"
+socket2.workspace = true
+
+sha2.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+# Terminal screen model for host-side screen copies; pinned exactly because serialized snapshots
+# are part of the fidelity contract (see the terminal lifecycle plan, R0/R1).
+vt100 = "=0.18.1"
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+  "Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem",
+  "Win32_System_Console", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects",
+  "Win32_System_Pipes", "Win32_System_ProcessStatus", "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+] }
+
+[dev-dependencies]
+# M0/R1 prototype comparison only (terminal lifecycle plan): runs the screen fidelity corpus
+# against the documented fallback engine. A dev-dependency, so never linked into the agent.
+alacritty_terminal = { version = "=0.26.0", default-features = false }
+
+[lints]
+workspace = true

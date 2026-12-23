@@ -70,7 +70,7 @@ fn failure_and_exit_do_not_reopen_the_launch() {
 
 #[test]
 fn correlation_capacity_marks_observation_unknown_without_completion() {
-    use bigbud_terminal_hooks::{Observation, Status};
+    use bigbud_terminal::hooks::{Observation, Status};
     let mut correlation = Correlation::default();
     let mut pane = Observation::new(1);
     let start = correlation.accept(event(Kind::SessionStart, "root", None));
@@ -104,7 +104,7 @@ fn correlation_capacity_marks_observation_unknown_without_completion() {
 #[test]
 fn sanitized_payloads_drive_one_completion_without_preserving_content() {
     use super::super::terminal_hook_claude::normalize;
-    use bigbud_terminal_hooks::{Observation, Status};
+    use bigbud_terminal::hooks::{Observation, Status};
 
     let mut correlation = Correlation::default();
     let mut pane = Observation::new(1);
@@ -165,11 +165,11 @@ fn approval_is_bound_to_the_active_prompt_and_resolves_once() {
 
 #[test]
 fn approval_facts_drive_the_reducer() {
-    use bigbud_terminal_hooks::{Fact, Observation, Status};
+    use bigbud_terminal::hooks::{Fact, Observation, Status};
     let mut pane = Observation::new(1);
     pane.apply(1, Fact::Observed);
     pane.apply(1, Correlated::Started(1).into());
-    let status = |update: Option<bigbud_terminal_hooks::Update>| update.map(|u| u.snapshot.status);
+    let status = |update: Option<bigbud_terminal::hooks::Update>| update.map(|u| u.snapshot.status);
     assert_eq!(
         status(pane.apply(1, Correlated::ApprovalRequested(1, 1).into())),
         Some(Status::NeedsApproval)

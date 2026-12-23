@@ -1,5 +1,5 @@
 use super::*;
-use crate::Fact;
+use crate::hooks::Fact;
 use std::fs;
 use std::io::{Read, Write};
 use std::os::unix::fs::PermissionsExt;

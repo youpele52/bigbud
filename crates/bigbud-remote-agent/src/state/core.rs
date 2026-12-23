@@ -115,55 +115,26 @@ fn format_epoch_at(now: SystemTime) -> Result<String, AgentStateError> {
         .map_err(AgentStateError::ClockBeforeUnixEpoch)
 }
 
+use bigbud_terminal::private_dir::{self, DirectoryError};
+impl From<DirectoryError> for AgentStateError {
+    fn from(error: DirectoryError) -> Self {
+        match error {
+            DirectoryError::Symlink => Self::Symlink,
+            DirectoryError::NotDirectory => Self::NotDirectory,
+            DirectoryError::WrongOwner => Self::WrongOwner,
+            DirectoryError::InsecurePermissions => Self::InsecurePermissions,
+            DirectoryError::Io(error) => Self::Io(error),
+        }
+    }
+}
 pub(crate) fn assert_secure_directory(path: &Path) -> Result<(), AgentStateError> {
-    let symlink_metadata = fs::symlink_metadata(path).map_err(AgentStateError::Io)?;
-    if symlink_metadata.file_type().is_symlink() {
-        return Err(AgentStateError::Symlink);
-    }
-    if !symlink_metadata.is_dir() {
-        return Err(AgentStateError::NotDirectory);
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        if symlink_metadata.uid() != unsafe { libc::getuid() as u32 } {
-            return Err(AgentStateError::WrongOwner);
-        }
-        if symlink_metadata.mode() & 0o077 != 0 {
-            return Err(AgentStateError::InsecurePermissions);
-        }
-    }
-    Ok(())
+    Ok(private_dir::assert_secure_directory(path)?)
 }
-
-/// Creates `path` and any missing ancestors as owner-only directories. Plain `create_dir_all`
-/// follows the process umask, so a `0002` umask (the Debian 13 default for user-private groups)
-/// left a new `~/.bigbud` group-writable, which the backend CLI then refuses. Existing ancestors
-/// are not changed.
 pub(crate) fn create_private_directories(path: &Path) -> Result<(), AgentStateError> {
-    let mut builder = fs::DirBuilder::new();
-    builder.recursive(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
-        builder.mode(0o700);
-    }
-    builder.create(path).map_err(AgentStateError::Io)
+    Ok(private_dir::create_private_directories(path)?)
 }
-
 pub(crate) fn set_private_permissions(path: &Path) -> Result<(), AgentStateError> {
-    #[cfg(not(unix))]
-    let _ = path;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mut permissions = fs::metadata(path)
-            .map_err(AgentStateError::Io)?
-            .permissions();
-        permissions.set_mode(0o700);
-        fs::set_permissions(path, permissions).map_err(AgentStateError::Io)?;
-    }
-    Ok(())
+    Ok(private_dir::set_private_permissions(path)?)
 }
 
 #[cfg(test)]

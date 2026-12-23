@@ -24,7 +24,7 @@ const EVENT_QUEUE_CAPACITY: usize = 128;
 pub struct IngressEvent {
     pub pane: u64,
     pub launch: u64,
-    pub fact: crate::Fact,
+    pub fact: crate::hooks::Fact,
 }
 
 pub(crate) struct QueuedEvent {

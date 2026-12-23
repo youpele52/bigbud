@@ -1,5 +1,5 @@
 /**
- * Test-only: runs the R1 Rust screen goldens (`crates/bigbud-remote-agent/src/terminal_screen/
+ * Test-only: runs the R1 Rust screen goldens (`crates/bigbud-terminal/src/terminal_screen/
  * tests/goldens/*.golden`) through `@xterm/headless`, following the harness contract in that
  * crate's `tests/goldens.rs` header. `reference` replays the fixture's steps; `restored` writes
  * the host snapshot at its own geometry. Both are compared cell by cell, and `restored` is also

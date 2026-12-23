@@ -2,7 +2,7 @@ pub mod operations;
 pub mod os_index;
 pub mod paste_staging;
 pub mod process;
-pub mod pty;
+pub use bigbud_terminal::pty;
 pub mod resource_cleanup;
 pub mod search;
 pub mod state;
@@ -16,10 +16,10 @@ pub mod terminal_hook_relay;
 pub mod terminal_hook_remote;
 /// Agent hooks for this host's PTYs; also named on non-Unix hosts, where it is never advertised.
 pub const AGENT_STATUS_CAPABILITY: &str = "terminal.agent-status";
-pub mod terminal_policy;
+pub use bigbud_terminal::terminal_policy;
 
-pub mod terminal_screen;
-pub mod terminal_spool;
+pub use bigbud_terminal::terminal_screen;
+pub use bigbud_terminal::terminal_spool;
 #[cfg(unix)]
 pub mod transfer;
 pub mod workspace;
@@ -44,7 +44,7 @@ pub use session::{
 };
 pub mod identity;
 pub mod inspect_local;
-mod spawn_gate;
+use bigbud_terminal::spawn_gate;
 
 pub mod backend_service;
 pub mod local_control;

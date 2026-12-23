@@ -96,7 +96,7 @@ fn handle(
             ring,
             starts_clean,
         } => rebuild(shared, model, applied, events, ticket, &ring, starts_clean),
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-support"))]
         Message::Inspect(action) => {
             if catch_unwind(AssertUnwindSafe(|| action(model))).is_err() {
                 replace_after_panic(shared, model);

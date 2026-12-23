@@ -155,7 +155,7 @@ pub(crate) enum Message {
         ring: Vec<(u64, Arc<[u8]>)>,
         starts_clean: bool,
     },
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-support"))]
     Inspect(Box<dyn FnOnce(&mut ScreenModel) + Send>),
 }
 

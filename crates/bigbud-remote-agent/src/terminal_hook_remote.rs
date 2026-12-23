@@ -11,7 +11,7 @@ pub mod files;
 
 use crate::terminal_hook_owner::HookOwner;
 use bigbud_protocol::v1;
-use bigbud_terminal_hooks::Status;
+use bigbud_terminal::hooks::Status;
 use std::collections::HashMap;
 use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 use std::path::PathBuf;

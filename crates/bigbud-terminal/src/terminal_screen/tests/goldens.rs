@@ -3,7 +3,7 @@
 //! `.json`, so repository formatters leave them byte-exact). They also pin `vt100`: any
 //! upgrade that changes a snapshot fails here and must be reviewed deliberately.
 //!
-//! Regenerate with `BIGBUD_UPDATE_SCREEN_GOLDENS=1 cargo test -p bigbud-remote-agent
+//! Regenerate with `BIGBUD_UPDATE_SCREEN_GOLDENS=1 cargo test -p bigbud-terminal
 //! --locked terminal_screen::tests::goldens`.
 //!
 //! Harness contract (xterm.js is the reference engine):

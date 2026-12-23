@@ -106,9 +106,9 @@ fn exercise() -> io::Result<()> {
         .and_then(Value::as_str)
         .and_then(|launch| launch.parse().ok())
         .unwrap_or_default();
-    use bigbud_terminal_hooks::{Fact, frame::Frame};
+    use bigbud_terminal::hooks::{Fact, frame::Frame};
     let ingress = Path::new(&socket).with_file_name("c");
-    bigbud_terminal_hooks::ingress::send(
+    bigbud_terminal::hooks::ingress::send(
         &ingress,
         hook_token,
         Frame {
