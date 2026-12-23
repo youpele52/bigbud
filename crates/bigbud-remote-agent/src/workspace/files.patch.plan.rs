@@ -7,9 +7,12 @@
 //! result is therefore: base up to the first edit, its inserted bytes, base after its deleted
 //! range up to the next edit, and so on, then the rest of the base.
 
+#[cfg(unix)]
 use std::sync::atomic::{AtomicU64, Ordering};
+#[cfg(unix)]
 use std::time::{SystemTime, UNIX_EPOCH};
 
+#[cfg(unix)]
 use sha2::{Digest, Sha256};
 
 use super::WorkspaceError;
@@ -40,6 +43,7 @@ pub struct PatchBinding {
 
 /// Where one stretch of the result comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg(unix)]
 pub(super) enum Source {
     /// Copied from the base (and hashed as part of it).
     Base,
@@ -50,6 +54,7 @@ pub(super) enum Source {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg(unix)]
 pub(super) struct Segment {
     pub(super) source: Source,
     pub(super) start: u64,
@@ -99,7 +104,10 @@ impl PatchBinding {
         }
         Ok(inserted)
     }
+}
 
+#[cfg(unix)]
+impl PatchBinding {
     /// The stretches that build the result, in order (empty ones left out).
     pub(super) fn segments(&self) -> Vec<Segment> {
         let mut segments = Vec::with_capacity(self.edits.len() * 3 + 1);
@@ -166,6 +174,7 @@ impl PatchBinding {
 }
 
 /// 32 lowercase hex digits.
+#[cfg(unix)]
 pub(super) fn is_upload_id(value: &str) -> bool {
     value.len() == 32
         && value
@@ -173,11 +182,13 @@ pub(super) fn is_upload_id(value: &str) -> bool {
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
+#[cfg(unix)]
 pub(super) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// Staged file names beside the target (the reserved `.bigbud-` prefix is never editable).
+#[cfg(unix)]
 pub(super) fn staged_names(upload_id: &str) -> (String, String) {
     (
         format!("{UPLOAD_PREFIX}{upload_id}.payload"),
@@ -185,4 +196,5 @@ pub(super) fn staged_names(upload_id: &str) -> (String, String) {
     )
 }
 
+#[cfg(unix)]
 pub(super) const UPLOAD_PREFIX: &str = ".bigbud-upload-";

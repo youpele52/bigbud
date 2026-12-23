@@ -1,5 +1,6 @@
 use std::fs;
 
+#[cfg(unix)]
 use super::test_helpers::hello;
 use super::*;
 

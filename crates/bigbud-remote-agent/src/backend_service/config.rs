@@ -139,6 +139,7 @@ impl ServiceConfig {
     }
 
     /// The canonical text, in the backend's key order (`LOCAL_SUPERVISOR_SERVICE_CONFIG_KEYS`).
+    #[cfg(unix)]
     pub(super) fn encode(&self) -> Result<String> {
         let path = |value: &Path| {
             value

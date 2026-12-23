@@ -270,6 +270,8 @@ impl<'a> Cursor<'a> {
 }
 
 pub(super) fn set_private_permissions(path: &Path) -> io::Result<()> {
+    #[cfg(not(unix))]
+    let _ = path;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;

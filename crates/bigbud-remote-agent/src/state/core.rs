@@ -152,6 +152,8 @@ pub(crate) fn create_private_directories(path: &Path) -> Result<(), AgentStateEr
 }
 
 pub(crate) fn set_private_permissions(path: &Path) -> Result<(), AgentStateError> {
+    #[cfg(not(unix))]
+    let _ = path;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;

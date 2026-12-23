@@ -1,3 +1,5 @@
+#![cfg(unix)]
+
 use std::time::Duration;
 
 use super::*;
@@ -11,7 +13,6 @@ fn lock_process_test() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-#[cfg(unix)]
 #[test]
 fn captures_separate_bounded_output() {
     let _guard = lock_process_test();
@@ -37,7 +38,6 @@ fn captures_separate_bounded_output() {
     assert_eq!(result.exit_code, Some(0));
 }
 
-#[cfg(unix)]
 #[test]
 fn terminates_a_timed_out_process() {
     let _guard = lock_process_test();
@@ -57,7 +57,6 @@ fn terminates_a_timed_out_process() {
     assert!(result.timed_out);
 }
 
-#[cfg(unix)]
 #[test]
 fn supplies_explicit_stdin_and_environment() {
     let _guard = lock_process_test();
@@ -81,7 +80,6 @@ fn supplies_explicit_stdin_and_environment() {
     assert_eq!(result.exit_code, Some(0));
 }
 
-#[cfg(unix)]
 #[test]
 fn preserves_remote_user_environment_and_ignores_protected_overrides() {
     let _guard = lock_process_test();
@@ -112,7 +110,6 @@ fn preserves_remote_user_environment_and_ignores_protected_overrides() {
     );
 }
 
-#[cfg(unix)]
 #[test]
 fn terminates_when_cancellation_is_requested() {
     let _guard = lock_process_test();
@@ -140,7 +137,6 @@ fn terminates_when_cancellation_is_requested() {
     });
 }
 
-#[cfg(unix)]
 #[test]
 fn streams_bounded_output_before_process_completion() {
     let _guard = lock_process_test();

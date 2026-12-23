@@ -1,6 +1,8 @@
 use std::fs;
+#[cfg(unix)]
 use std::io;
 use std::path::{Component, Path, PathBuf};
+#[cfg(unix)]
 use std::sync::Arc;
 
 #[cfg(unix)]

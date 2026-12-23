@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use super::layout::{self, CHECKPOINT_FILE, META_FILE};
+use super::layout::{self, CHECKPOINT_FILE};
 use super::{SpoolContinuity, SpoolError, SpoolLimits, SpoolState, SpoolStore};
 
 pub(super) fn temp_root(label: &str) -> PathBuf {
@@ -69,7 +69,7 @@ fn creates_owner_only_folders_and_files_named_by_hash() {
     assert_eq!(mode(&root), 0o700);
     assert_eq!(mode(&root.join("terminals")), 0o700);
     assert_eq!(mode(&dir), 0o700);
-    for name in [META_FILE, CHECKPOINT_FILE, "seg-0.raw", "seg-1.raw"] {
+    for name in [layout::META_FILE, CHECKPOINT_FILE, "seg-0.raw", "seg-1.raw"] {
         assert_eq!(mode(&dir.join(name)), 0o600, "{name}");
     }
     let name = dir.file_name().unwrap().to_string_lossy().into_owned();
