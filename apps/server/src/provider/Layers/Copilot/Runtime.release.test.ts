@@ -31,6 +31,13 @@ describe("pinned Copilot runtime release", () => {
       `https://registry.npmjs.org/${release.packageName}/-/copilot-${release.target}-${release.version}.tgz`,
     );
     expect(release.binaryName).toBe(platform === "win32" ? "copilot.exe" : "copilot");
+    expect(release.memberNames).toEqual([
+      `package/${release.binaryName}`,
+      "package/package.json",
+      "package/LICENSE.md",
+      "package/README.md",
+      "package/Unicode.LICENSE.txt",
+    ]);
   });
 
   it.each([

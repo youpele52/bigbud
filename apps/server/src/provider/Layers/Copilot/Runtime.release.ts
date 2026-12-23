@@ -5,6 +5,18 @@
 export const COPILOT_RUNTIME_VERSION = "1.0.129";
 export const COPILOT_RUNTIME_SDK_VERSION = "2.0.16";
 
+/**
+ * Non-binary files in every 1.0.129 platform package, verified against all eight registry
+ * archives on 2026-12-23. Re-check whenever the version above changes: extraction rejects any
+ * member not listed here, so a stale list breaks every install and update.
+ */
+const COPILOT_RUNTIME_SUPPORT_FILES = [
+  "package.json",
+  "LICENSE.md",
+  "README.md",
+  "Unicode.LICENSE.txt",
+] as const;
+
 const RELEASES = {
   "darwin-arm64": [
     "fH9f3y6NFDHJboy/Gy0BmlrV19vC2Aq83HwHBmDhbHUDKgZURWu2NBu4t7SXpJgYyX/TJK/2swJOo3MdmN8SSg==",
@@ -55,6 +67,8 @@ export interface CopilotRuntimeRelease {
   readonly target: CopilotRuntimeTarget;
   readonly packageName: string;
   readonly binaryName: "copilot" | "copilot.exe";
+  /** Every archive member, binary included; extraction requires exactly this set. */
+  readonly memberNames: readonly string[];
   readonly url: string;
   readonly integrity: string;
   /** Uncompressed package files, never an estimate of archive download size. */
@@ -86,11 +100,13 @@ export function resolveCopilotRuntimeRelease(input: {
   }
   const target = packageName.slice("@github/copilot-".length) as CopilotRuntimeTarget;
   const [sha512, unpackedBytes, archiveBytes] = RELEASES[target];
+  const binaryName = input.platform === "win32" ? "copilot.exe" : "copilot";
   return {
     version: COPILOT_RUNTIME_VERSION,
     target,
     packageName,
-    binaryName: input.platform === "win32" ? "copilot.exe" : "copilot",
+    binaryName,
+    memberNames: [binaryName, ...COPILOT_RUNTIME_SUPPORT_FILES].map((name) => `package/${name}`),
     url: `https://registry.npmjs.org/${packageName}/-/copilot-${target}-${COPILOT_RUNTIME_VERSION}.tgz`,
     integrity: `sha512-${sha512}`,
     unpackedBytes,
