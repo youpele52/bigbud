@@ -138,6 +138,7 @@ import {
 import { WsKeybindingsRpcs } from "./rpc.keybindings";
 import {
   WsServerGetRemoteAgentManualInstallRpc,
+  WsServerSetupTerminalHelperRpc,
   WsServerRemoveRemoteAgentRpc,
   WsServerGetRemoteAgentUpdateStatusRpc,
   WsServerRestartRemoteAgentRpc,
@@ -257,6 +258,7 @@ const WsRpcGroupCore = RpcGroup.make(
   WsServerProbeRemoteHostProvidersRpc,
   WsServerInstallRemoteAgentRpc,
   WsServerGetRemoteAgentManualInstallRpc,
+  WsServerSetupTerminalHelperRpc,
   WsServerRemoveRemoteAgentRpc,
   WsServerConnectRemoteAgentRpc,
   WsServerGetRemoteAgentUpdateStatusRpc,

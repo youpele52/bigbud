@@ -51,6 +51,7 @@ export async function stageRemoteAgentBuild<A>(input: {
   readonly control: RemoteAgentControl;
   readonly artifact: RemoteAgentArtifact;
   readonly authenticated: boolean;
+  readonly terminalOnly?: boolean;
   readonly signal?: AbortSignal;
   readonly prepareCapacity?: (input: {
     readonly control: RemoteAgentControl;
@@ -61,7 +62,7 @@ export async function stageRemoteAgentBuild<A>(input: {
 }): Promise<A> {
   const { artifact, control } = input;
   const id = `${artifact.version}:${artifact.sha256}:${artifact.targetTriple}`;
-  const intentId = `update-${artifact.sha256}`;
+  const intentId = `${input.terminalOnly ? "terminal" : "update"}-${artifact.sha256}`;
   const controller = currentRemoteAgentController();
   const generation = `g-${artifact.sha256.slice(0, 24)}`;
   const statePath = `${control.root}/runtimes/${generation}`;
@@ -86,6 +87,8 @@ export async function stageRemoteAgentBuild<A>(input: {
     runtime: build,
   };
   const existing = (await control.registry.read()).builds.find((entry) => entry.id === id);
+  if (input.terminalOnly && existing?.health === "quarantined")
+    throw new Error("The terminal build is quarantined.");
   if (existing && !remoteAgentRuntimeEqual(existing.runtime, build)) {
     throw new Error(
       "The existing runtime descriptor does not match the managed installation path.",
@@ -141,7 +144,9 @@ export async function stageRemoteAgentBuild<A>(input: {
         failRemoteAgentStage(
           state,
           intentId,
-          cause instanceof RemoteAgentStageDefinitiveError ? "definitive" : "ambiguous",
+          !input.terminalOnly && cause instanceof RemoteAgentStageDefinitiveError
+            ? "definitive"
+            : "ambiguous",
         ),
       );
       if (control.inventory) {
@@ -179,9 +184,21 @@ export async function stageRemoteAgentBuild<A>(input: {
         throw new Error("The checked installation path no longer matches the runtime descriptor.");
       }
       const published = publishRemoteAgentStage(state, intentId);
-      if (published === state && (!input.authenticated || installed.authenticated)) return state;
+      if (
+        !input.terminalOnly &&
+        published === state &&
+        (!input.authenticated || installed.authenticated)
+      )
+        return state;
       return {
         ...published,
+        // Terminal staging occupies a storage slot, not the workspace agent update lane.
+        ...(input.terminalOnly
+          ? {
+              pending: state.pending,
+              updates: published.updates.filter((u) => u.requestId !== intentId),
+            }
+          : {}),
         revision: state.revision + 1,
         builds: published.builds.map((build) =>
           build.id === id
@@ -205,7 +222,7 @@ export async function stageRemoteAgentBuild<A>(input: {
     )
       throw cause;
   }
-  if (control.inventory)
+  if (control.inventory && !input.terminalOnly)
     await control.registry.update((state) =>
       markRemoteAgentUpdate(state, {
         requestId: intentId,

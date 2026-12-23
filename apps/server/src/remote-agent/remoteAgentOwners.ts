@@ -37,6 +37,7 @@ const OwnerSchema = Schema.Struct({
   interruptionReason: Schema.optional(Schema.Literals(["restart"])),
   controllerId: Schema.optional(Schema.String),
   controllerPid: Schema.optional(Schema.Number),
+  helperPid: Schema.optional(Schema.Number),
   controllerStartedAt: Schema.optional(Schema.String),
   invocationId: Schema.optional(Schema.String),
   reservationId: Schema.optional(Schema.String),
@@ -150,6 +151,15 @@ export function parseRemoteAgentOwner(text: string): RemoteAgentOwner {
   if (Buffer.byteLength(text) > 16 * 1024) throw new Error("Owner route is too large.");
   const owner = Schema.decodeUnknownSync(OwnerSchema)(JSON.parse(text));
   validateRemoteAgentRuntime(owner.runtime);
+  if (
+    owner.helperPid !== undefined &&
+    (!Number.isSafeInteger(owner.helperPid) ||
+      owner.helperPid <= 0 ||
+      !owner.connectionId.startsWith("terminal-helper:v1:") ||
+      !owner.terminalCwd ||
+      owner.runtime.origin !== "managed")
+  )
+    throw new Error("Invalid durable terminal helper PID.");
   if (owner.controllerId) assertBoundedIdentity(owner.controllerId, "controller id");
   if (owner.controllerStartedAt)
     assertBoundedIdentity(owner.controllerStartedAt, "controller start");

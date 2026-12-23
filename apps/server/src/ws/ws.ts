@@ -41,6 +41,7 @@ import { makeWsRpcRemoteBackendDeploymentHandlers } from "./wsRpcHandlers.remote
 import { makeWsRpcRemoteBackendManagementHandlers } from "./wsRpcHandlers.remoteBackendManagement.ts";
 import { makeWsRpcRemoteHostProvidersHandlers } from "./wsRemoteHostProviders.ts";
 import { makeWsRpcRemoteBackendUpdateHandlers } from "./wsRpcHandlers.remoteBackendUpdate.ts";
+import { makeTerminalHelperAuthority, makeTerminalHelperHandlers } from "./wsTerminalHelper.ts";
 import { makeRuntimeUpdateSetupAuthority } from "../remote-backend/runtimeUpdate.authority.ts";
 import { makeWsRpcProviderProvisioningHandlers } from "./wsRpcHandlers.providerProvisioning.ts";
 import { makeProviderProvisioningAuthority } from "../provider-provisioning/provisionAuthority.ts";
@@ -112,6 +113,7 @@ const makeWsRpcLayer = (
       const managementHandlers = yield* makeWsRpcRemoteBackendManagementHandlers(context);
 
       return WsRpcGroup.of({
+        ...makeTerminalHelperHandlers(context),
         ...(yield* makeWsRpcWorkspaceAccessHandlers(context)),
         ...(yield* makeWsRpcWorkspaceIsolationHandlers(context)),
         ...relayHandlers,
@@ -158,6 +160,7 @@ export const makeWebsocketRpcRouteLayer = (
   Layer.unwrap(
     Effect.gen(function* () {
       const workspaceAuthority = makeWorkspaceAccessAuthority();
+      const helperAuthority = makeTerminalHelperAuthority();
       const setupAuthority = makeRuntimeUpdateSetupAuthority();
       const provisioningAuthority = makeProviderProvisioningAuthority();
       const transferPeerAuthority = makeTransferPeerAuthority();
@@ -175,6 +178,7 @@ export const makeWebsocketRpcRouteLayer = (
         RpcSerialization.layerJson,
         workspaceAuthority.layer,
         retentionMutationAuthorization.layer,
+        helperAuthority.layer,
         setupAuthority.layer,
         provisioningAuthority.layer,
         transferPeerAuthority.layer,
@@ -222,7 +226,14 @@ export const makeWebsocketRpcRouteLayer = (
           const authorizedHeaders = provisioningAuthority.authorizeHeaders(
             setupAuthority.authorizeHeaders(
               workspaceAuthority.authorizeHeaders(
-                retentionMutationAuthorization.authorizeHeaders(request.headers, trustedLocal),
+                retentionMutationAuthorization.authorizeHeaders(
+                  helperAuthority.authorizeHeaders(request.headers, {
+                    ...connection,
+                    remoteAddress: request.remoteAddress,
+                    trustedLocal,
+                  }),
+                  trustedLocal,
+                ),
                 { ...connection, tokenRequired: Boolean(config.authToken) },
               ),
               connection,

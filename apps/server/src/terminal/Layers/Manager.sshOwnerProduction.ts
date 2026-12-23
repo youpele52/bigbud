@@ -49,6 +49,8 @@ export const makeProductionSshTerminal = Effect.fn("makeProductionSshTerminal")(
   );
   const terminal = makeLazySshOwnerProductionTerminal({
     hookPolicy,
+    helperEnabled: (target) =>
+      settings?.currentSnapshot?.()?.settings.terminalHelperTargets?.includes(target) === true,
     read: readSshOwnerTerminalOwner,
     hookRead: readSshOwnerProductionOwner,
     owners: () => owners,

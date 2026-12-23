@@ -190,6 +190,7 @@ export function createWsNativeApiContext({
       listSshConfigHosts: rpcClient.server.listSshConfigHosts,
       listRemoteFolders: rpcClient.server.listRemoteFolders,
       probeRemoteHostProviders: rpcClient.server.probeRemoteHostProviders,
+      setupTerminalHelper: rpcClient.server.setupTerminalHelper,
       installRemoteAgent: rpcClient.server.installRemoteAgent,
       getRemoteAgentManualInstall: rpcClient.server.getRemoteAgentManualInstall,
       removeRemoteAgent: rpcClient.server.removeRemoteAgent,

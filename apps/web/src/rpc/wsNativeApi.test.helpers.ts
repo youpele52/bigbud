@@ -201,6 +201,7 @@ export const rpcClientMock: DeepMock<WsRpcClient> = {
     listSshConfigHosts: vi.fn(),
     listRemoteFolders: vi.fn(),
     probeRemoteHostProviders: vi.fn(),
+    setupTerminalHelper: vi.fn(),
     installRemoteAgent: vi.fn(),
     getRemoteAgentManualInstall: vi.fn(),
     removeRemoteAgent: vi.fn(),

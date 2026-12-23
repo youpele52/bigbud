@@ -1,3 +1,4 @@
+import { isHelperOwner } from "../../terminal-host/terminalHelper.identity.ts";
 import { createHash } from "node:crypto";
 
 import type { TerminalCwdError, TerminalRuntimeLeaseError } from "@bigbud/contracts";
@@ -82,6 +83,7 @@ export const replaceUnsafeSshTerminalAfterReattach = Effect.fn(
   if (read._tag === "Failure" || !read.value) return undefined;
   const source = read.value;
   if (
+    isHelperOwner(source) ||
     source.ownerKey !== key ||
     source.target !== input.session.executionTargetId ||
     source.state === "outcome-unknown" ||

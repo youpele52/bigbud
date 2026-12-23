@@ -115,6 +115,7 @@ export const makeRemoteAgentRuntimeBindings = Effect.gen(function* () {
           next.connectionId !== row.owner.connectionId ||
           next.controllerId !== row.owner.controllerId ||
           next.controllerPid !== row.owner.controllerPid ||
+          (row.owner.helperPid !== undefined && next.helperPid !== row.owner.helperPid) ||
           next.controllerStartedAt !== row.owner.controllerStartedAt ||
           next.invocationId !== row.owner.invocationId ||
           next.outputSequence < row.owner.outputSequence ||

@@ -73,6 +73,11 @@ export class RemoteAgentHealthService extends Context.Service<
 >()("bigbud/remote-agent/RemoteAgentHealth") {}
 
 export interface RemoteAgentInstaller {
+  readonly installTerminalHelper?: (
+    id: string,
+    signal: AbortSignal,
+    owner: import("./remoteAgentControl.owner.ts").RemoteAgentOwnerControlDependencies,
+  ) => Promise<import("./remoteAgentRuntime.ts").RemoteAgentRuntime>;
   readonly install: (
     executionTargetId: string,
     signal?: AbortSignal,

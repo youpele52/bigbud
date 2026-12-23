@@ -1,3 +1,4 @@
+import { TerminalHelperSetupAuthority } from "@bigbud/contracts/server/rpc.remoteAgent.ts";
 import { Effect, Exit, Layer, Option, PubSub, Queue, Scope, Stream } from "effect";
 import { WS_METHODS, WsRpcGroup } from "@bigbud/contracts";
 import { WorkspaceAccessAuthority } from "@bigbud/contracts/server/rpc.workspaceAccess.ts";
@@ -146,6 +147,7 @@ export class BrowserWsRpcHarness {
         Effect.provide(
           Layer.mergeAll(
             this.makeLayer(),
+            Layer.succeed(TerminalHelperSetupAuthority, (effect) => effect),
             Layer.succeed(WorkspaceAccessAuthority, (effect) => effect),
             Layer.succeed(ThreadRetentionMutationAuthorization, allowRetentionMutations),
             Layer.succeed(RemoteRuntimeUpdateSetupAuthority, allowRuntimeUpdates),

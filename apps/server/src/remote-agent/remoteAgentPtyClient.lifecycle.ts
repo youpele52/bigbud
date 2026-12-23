@@ -43,13 +43,21 @@ type Connection = Pick<RemoteAgentConnection, "supportsCapability" | "request" |
 
 export const REMOTE_AGENT_LIFECYCLE_REQUEST_TIMEOUT_MS = 15_000;
 
+function usesTerminalHelper(connection: Pick<RemoteAgentConnection, "supportsCapability">) {
+  return (
+    connection.supportsCapability?.("terminal.workspace-bind") === true &&
+    !connection.supportsCapability("workspace.files")
+  );
+}
+
 export function remoteAgentHostCapabilities(
   connection: Pick<RemoteAgentConnection, "supportsCapability">,
 ): PtyHostCapabilities {
   const has = (name: string) => connection.supportsCapability?.(name) === true;
   return {
     screen: has(REMOTE_AGENT_TERMINAL_SCREEN_CAPABILITY),
-    lifecycle: has(REMOTE_AGENT_TERMINAL_LIFECYCLE_CAPABILITY),
+    // The restricted helper supports individual view/keep requests, never host-wide policy.
+    lifecycle: has(REMOTE_AGENT_TERMINAL_LIFECYCLE_CAPABILITY) || usesTerminalHelper(connection),
     spool: has(REMOTE_AGENT_TERMINAL_SPOOL_CAPABILITY),
     queryResponder: has(REMOTE_AGENT_TERMINAL_QUERY_RESPONDER_CAPABILITY),
     localLaunch: has(REMOTE_AGENT_TERMINAL_LOCAL_LAUNCH_CAPABILITY),
@@ -162,7 +170,11 @@ export async function requestRemoteAgentLifecycle<T extends RemoteAgentFrame["ty
   responseType: T,
   signal?: AbortSignal,
 ): Promise<ResponseOf<T>["value"]> {
-  if (!connection.supportsCapability?.(capability))
+  const perPaneHelper =
+    capability === REMOTE_AGENT_TERMINAL_LIFECYCLE_CAPABILITY &&
+    (frame.type === "ptyKeepOpenRequest" || frame.type === "ptyViewStateRequest") &&
+    usesTerminalHelper(connection);
+  if (!perPaneHelper && !connection.supportsCapability?.(capability))
     throw new RemoteAgentPtyError(
       REMOTE_AGENT_LIFECYCLE_UNSUPPORTED,
       `This terminal host does not support ${capability}.`,

@@ -15,6 +15,7 @@ export function createServerRemoteRpcMethods(
   | "listSshConfigHosts"
   | "listRemoteFolders"
   | "probeRemoteHostProviders"
+  | "setupTerminalHelper"
   | "installRemoteAgent"
   | "getRemoteAgentManualInstall"
   | "removeRemoteAgent"
@@ -35,6 +36,8 @@ export function createServerRemoteRpcMethods(
     listSshConfigHosts: (input) => requestSshConfigHosts(transport, input),
     listRemoteFolders: (input) => requestRemoteFolders(transport, input),
     probeRemoteHostProviders: (input) => requestRemoteHostProviders(transport, input),
+    setupTerminalHelper: (input) =>
+      transport.request((client) => client[WS_METHODS.serverSetupTerminalHelper](input)),
     installRemoteAgent: (input) =>
       transport.request((client) => client[WS_METHODS.serverInstallRemoteAgent](input)),
     getRemoteAgentManualInstall: (input) =>

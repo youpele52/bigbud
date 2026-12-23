@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+import { TerminalHelperTarget } from "../core/settings.terminalLifecycle";
 import { ExecutionTargetId, ProjectId, TrimmedNonEmptyString } from "../core/baseSchemas";
 
 /** Request the version-pinned command a user runs on the remote host to stage the agent. */
@@ -31,6 +32,13 @@ export const ServerGetRemoteAgentManualInstallResult = Schema.Struct({
 });
 export type ServerGetRemoteAgentManualInstallResult =
   typeof ServerGetRemoteAgentManualInstallResult.Type;
+
+export const ServerSetupTerminalHelperInput = Schema.Struct({
+  executionTargetId: TerminalHelperTarget,
+});
+export type ServerSetupTerminalHelperInput = typeof ServerSetupTerminalHelperInput.Type;
+export const ServerSetupTerminalHelperResult = Schema.Struct({ ready: Schema.Literal(true) });
+export type ServerSetupTerminalHelperResult = typeof ServerSetupTerminalHelperResult.Type;
 
 export const ServerInstallRemoteAgentInput = Schema.Struct({
   executionTargetId: ExecutionTargetId,

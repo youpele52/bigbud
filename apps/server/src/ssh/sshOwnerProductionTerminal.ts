@@ -4,6 +4,8 @@ import * as Effect from "effect/Effect";
 import { isDirectSshExecutionTarget } from "../remote-agent/remoteAgentTransport.ts";
 import type { RemoteAgentOwnerStore } from "../remote-agent/remoteAgentOwners.ts";
 import type { RemoteAgentRuntime } from "../remote-agent/remoteAgentRuntime.ts";
+import { routeTerminalHelper, withHelperLifecycle } from "../terminal-host/terminalHelper.route.ts";
+import { isHelperOwner } from "../terminal-host/terminalHelper.identity.ts";
 import { nativeDirectSshBinding } from "../terminal-host/localTerminalHost.directSsh.owner.lifecycle.ts";
 import {
   NativeDirectSshTerminalRefusedError,
@@ -67,6 +69,7 @@ type TerminalClient = SshOwnerClientTerminalAdapterClient &
   >;
 
 export interface SshOwnerProductionTerminalOptions {
+  readonly helperEnabled?: (target: string) => boolean;
   readonly hookPolicy?: DirectSshHookPolicy;
   readonly read: ProductionRead;
   /** Agent relay operations remain on general owner admission, never fresh-login-only. */
@@ -269,6 +272,8 @@ export function makeSshOwnerProductionTerminal(options: SshOwnerProductionTermin
     const route = await owners().get(ownedTerminalOwnerRouteKey(threadId, terminalId));
     if (!route || route.target !== targetId || route.state === "terminal")
       throw new Error("This pane has no running SSH terminal.");
+    if (isHelperOwner(route))
+      throw new Error("Terminal helper processes are not native SSH leases.");
     const lease = Buffer.from(nativeDirectSshBinding(route).leaseId, "hex");
     const snapshot = await withProductionTerminalOwner(read, targetId, (owner) =>
       owner.inspectTerminal(lease),
@@ -276,6 +281,16 @@ export function makeSshOwnerProductionTerminal(options: SshOwnerProductionTermin
     return { shellPid: snapshot.shellPid, processes: snapshot.processes };
   };
   const { lifecycle } = native;
+  const helper = {
+    owners,
+    available: () => {
+      const live = read();
+      return !!live && !live.freshLoginOnly;
+    },
+    enabled: options.helperEnabled ?? (() => false),
+  };
+  const routed = options.helperEnabled ? routeTerminalHelper(helper, native.spawn) : native.spawn;
+  const combined = options.helperEnabled ? withHelperLifecycle(helper, lifecycle) : lifecycle;
   const quitCloser = makeNativeDirectSshQuitCloser({
     targets: async () => (await options.targets()).filter(isProductionDirectSshTarget),
     owners,
@@ -290,7 +305,13 @@ export function makeSshOwnerProductionTerminal(options: SshOwnerProductionTermin
       ownedRuntimeForTarget: (id) => {
         if (!isProductionDirectSshTarget(id)) return original.ownedRuntimeForTarget?.(id);
         const selected = native.runtimeForTarget(id);
-        return selected && { ...selected, nativeSshProduction: { inspect: inspectFor(id) } };
+        return (
+          selected && {
+            ...selected,
+            localSshClient: combined,
+            nativeSshProduction: { inspect: inspectFor(id) },
+          }
+        );
       },
       spawn: (input) => {
         if (!isProductionDirectSshTarget(input.executionTargetId)) return original.spawn(input);
@@ -300,7 +321,7 @@ export function makeSshOwnerProductionTerminal(options: SshOwnerProductionTermin
             `bigbud's SSH connection service is not running, so no terminal was started on ${SSH_HOST_PHRASE}.`,
           );
         // The manager's legacy executable, argv and env are not native launch operands.
-        return native.spawn(input);
+        return routed(input);
       },
     };
     registerNativeDirectSshQuitCloser(wrapped, quitCloser);
