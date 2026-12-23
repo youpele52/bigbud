@@ -150,12 +150,19 @@ describe("OpenCode v2 read-only subagent observer", () => {
   });
 });
 
-describe("OpenCode v2 native subagents stay denied (G4 not passed)", () => {
-  it("denies the subagent action in every runtime mode", () => {
+describe("OpenCode v2 native subagents are allowed only in local Full access", () => {
+  it("denies the subagent action outside local Full access", () => {
     for (const mode of ["approval-required", "auto-accept-edits", "full-access"] as const) {
       expect(v2PermissionEffect(v2SharedToolPolicy(mode, undefined, true), "subagent", "*")).toBe(
         "deny",
       );
+      expect(
+        v2PermissionEffect(
+          v2SharedToolPolicy(mode, undefined, true, undefined, true),
+          "subagent",
+          "*",
+        ),
+      ).toBe(mode === "full-access" ? "allow" : "deny");
       const local = v2LocalToolPolicy(mode, true, true, {
         nativeWorkspace: true,
         profileRoot: "/owned/profile",

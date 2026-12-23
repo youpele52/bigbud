@@ -20,9 +20,13 @@ interface V2FamilyInteractionState {
 }
 const states = new WeakMap<V2RuntimeSession, V2FamilyInteractionState>();
 
-/** Retained child reply obligations also hold physical activation exclusion. */
+/**
+ * Retained family child reply obligations also hold physical activation exclusion. Native
+ * subagent (`bbv2-sub`) requests do not: the parent takes new messages while they are open.
+ */
 export function v2FamilyInteractionCount(owner: V2RuntimeSession) {
-  return states.get(owner)?.targets.size ?? 0;
+  const ids = [...(states.get(owner)?.targets.keys() ?? [])];
+  return ids.filter((id) => !id.startsWith("bbv2-sub:")).length;
 }
 
 export function v2FamilyInteractionState(owner: V2RuntimeSession) {

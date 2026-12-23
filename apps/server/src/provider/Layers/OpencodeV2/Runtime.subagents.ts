@@ -4,7 +4,9 @@
  * Runs at the end of the parent's reconcile when its projected output contains a native
  * `subagent` tool call, a child hint arrived, or a known child is still live. It only reads
  * (`session.list({ parentID })` and `session.active()`), never mutates or owns a child, and
- * never fails the parent: a failed read demotes known children to "last seen".
+ * never fails the parent: a failed read demotes known children to "last seen". Eligible
+ * children's open approvals and questions are mirrored into the parent
+ * (`Runtime.subagents.interactions.ts`); answering them is a separate, rechecked operation.
  *
  * Its events carry no top-level `turnId`, so they are never turn liveness evidence for
  * dead-thread recovery, and they never touch the admission journal or session status.
@@ -20,6 +22,7 @@ import { readV2ObservedChildren } from "./Runtime.subagents.read.ts";
 import { v2SubagentAssignments } from "./Runtime.subagents.assignment.ts";
 import { EventId } from "@bigbud/contracts/core/baseSchemas";
 import { invalidateV2OwnedFamily } from "./Runtime.family.observe.ts";
+import { syncV2SubagentInteractions } from "./Runtime.subagents.interactions.ts";
 import {
   V2_SUBAGENT_MAX_CHILDREN,
   demoteV2Subagent,
@@ -52,6 +55,15 @@ function observerState(session: V2RuntimeSession): V2SubagentObserverState {
     observers.set(session, state);
   }
   return state;
+}
+
+/** Children the observer last saw, split by whether they were still live. */
+export function v2ObservedSubagents(session: V2RuntimeSession) {
+  const live = new Set<string>(),
+    ended = new Set<string>();
+  for (const [id, entry] of observers.get(session)?.children ?? [])
+    (isV2SubagentLive(entry.content) ? live : ended).add(id);
+  return { live, ended };
 }
 
 /** EventHub child hint: request a bounded observer refresh through the coalesced repair queue. */
@@ -209,6 +221,8 @@ export async function observeV2Subagents(
       active,
       assistants,
     );
+    // Child approvals and questions are best effort here; their replies recheck ownership.
+    await syncV2SubagentInteractions(runtime, session, children, active, validate).catch(() => {});
   } catch {
     try {
       validate();

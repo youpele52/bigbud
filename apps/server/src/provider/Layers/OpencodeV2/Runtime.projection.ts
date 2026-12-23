@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { V2_MEDIA_RESPONSE_BYTES } from "./Media.limits.ts";
 import { projectV2TurnInterval } from "./Runtime.background.projection.ts";
 import { isV2NativeInstructionLoad } from "./Runtime.instruction.projection.ts";
+import { v2PendingSubagents } from "./Runtime.subagents.ledger.ts";
 
 /** Sequence order comes from native message projection, never wall-clock sorting. */
 export async function readV2Messages(
@@ -116,11 +117,16 @@ export function correlatedProjection(
       message.metadata?.bigbud_fingerprint === row.fingerprint,
   );
   if (index < 0) return undefined;
-  return projectV2TurnInterval(
+  const projection = projectV2TurnInterval(
     messages.slice(index + 1),
     nativeCompletions,
     session.native.location.directory,
+    v2PendingSubagents(messages.slice(0, index)),
   );
+  // Report the closing idle as an index into the full history read.
+  return projection?.end === undefined
+    ? projection
+    : { ...projection, end: projection.end + index + 1 };
 }
 
 export function usageEvent(

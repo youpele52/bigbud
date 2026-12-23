@@ -93,9 +93,11 @@ it.each([
   "inbox",
   "shell",
   "changed-transcript",
-  "unsupported-version",
+  "native-2.6.6",
   "foreign-shell",
 ] as const)("settles only owned background work with %s evidence", async (held) => {
+  // Closure is decided by observed behaviour (inbox, shells, history, activity), never version.
+  const settles = held === "foreign-shell" || held === "native-2.6.6";
   await withV2RuntimeFixture(async ({ runtime, http, directory, events }) => {
     const threadId = ThreadId.make(`background-${held}`);
     const modelSelection = {
@@ -120,8 +122,8 @@ it.each([
       id = owner.native.id;
     http.messages.get(id)!.push(...backgroundInterval(), ...backgroundContinuation());
     if (held !== "inbox") http.inbox.set(id, []);
-    vi.spyOn(http.client.server, "info").mockResolvedValue({
-      version: held === "unsupported-version" ? "2.0.33" : "2.0.32",
+    const info = vi.spyOn(http.client.server, "info").mockResolvedValue({
+      version: held === "native-2.6.6" ? "2.6.6" : "2.0.32",
       pid: 1,
       urls: [],
       paths: { tmp: directory },
@@ -157,10 +159,9 @@ it.each([
         "foreign-session": { type: "running" },
       });
     await runtime.reconcile(owner);
-    expect(owner.row?.state).toBe(held === "foreign-shell" ? "terminal" : "accepted");
-    if (held === "unsupported-version")
-      expect(owner.session.lastError).toContain("verified only for native 2.0.32");
-    expect(events.some((event) => event.type === "turn.completed")).toBe(held === "foreign-shell");
+    expect(owner.row?.state).toBe(settles ? "terminal" : "accepted");
+    expect(info).not.toHaveBeenCalled();
+    expect(events.some((event) => event.type === "turn.completed")).toBe(settles);
     expect(http.calls.filter((call) => call.pathname.endsWith("/prompt"))).toHaveLength(1);
   });
 });

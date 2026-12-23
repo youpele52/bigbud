@@ -8,6 +8,7 @@ import type {
   InstructionEntryInfo,
   SessionInfo,
   SessionMessageInfo,
+  SessionInboxInfo,
   SessionInboxUser,
   FormDetail,
   PermissionRequest,
@@ -32,7 +33,7 @@ const response = (data: unknown) =>
 export class V2RuntimeHttpFixture {
   readonly sessions = new Map<string, SessionInfo>();
   readonly messages = new Map<string, SessionMessageInfo[]>();
-  readonly inbox = new Map<string, SessionInboxUser[]>();
+  readonly inbox = new Map<string, SessionInboxInfo[]>();
   readonly instructions = new Map<string, InstructionEntryInfo[]>();
   readonly forms = new Map<string, FormDetail[]>();
   readonly permissions = new Map<string, PermissionRequest[]>();

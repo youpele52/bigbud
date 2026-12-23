@@ -6,6 +6,7 @@ import { runV2Cleanup } from "./Client.guard.ts";
 import { stopV2OwnedDescendants } from "./Runtime.family.stop.ts";
 import { cancelV2FamilyRootInputs, confirmV2FamilyRootDrain } from "./Runtime.family.inputs.ts";
 import { hasV2UnconfirmedFamily } from "./Runtime.family.loss.ts";
+import { stopV2NativeSubagents } from "./Runtime.subagents.stop.ts";
 
 /** Native cleanup can fail, but lease release must always run. History and journal survive. */
 export async function releaseV2Session(
@@ -43,7 +44,7 @@ async function releaseOwnedV2Session(
         );
         observe?.(operation);
         return operation;
-      }),
+      }).then(() => stopV2NativeSubagents(session, shutdown ? 2000 : 5000)),
       stopV2OwnedDescendants(session),
       session.familyControl?.fence(),
       cancelV2FamilyRootInputs(session),
