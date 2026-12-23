@@ -54,8 +54,10 @@ pub fn set_status_sink(sink: StatusSink) {
 fn runtime_dir() -> std::io::Result<PathBuf> {
     // SAFETY: `geteuid` has no preconditions and cannot fail.
     let uid = unsafe { libc::geteuid() };
-    // Short and fixed: Unix socket paths are length-limited.
-    let dir = PathBuf::from(format!("/tmp/bbh-{uid}-{}", std::process::id()));
+    // exec preserves the PID but not the listeners. Never reuse or unlink another
+    // runtime's socket paths, even after an in-place host upgrade.
+    let nonce = broker::new_token().ok_or_else(|| std::io::Error::other("hook directory nonce"))?;
+    let dir = PathBuf::from(format!("/tmp/bbh-{uid}-{}-{nonce:.16}", std::process::id()));
     std::fs::DirBuilder::new().mode(0o700).create(&dir)?;
     let metadata = std::fs::symlink_metadata(&dir)?;
     if !metadata.is_dir() || metadata.uid() != uid || metadata.mode() & 0o077 != 0 {
@@ -148,6 +150,7 @@ fn state(status: Status) -> &'static str {
         Status::Idle => "idle",
         Status::Working => "working",
         Status::NeedsApproval => "needs-approval",
+        Status::NeedsInput => "needs-input",
         Status::Finished => "finished",
         Status::Error => "error",
     }

@@ -19,6 +19,7 @@ export type RemoteAgentTerminalAgentState =
   | "idle"
   | "working"
   | "needs-approval"
+  | "needs-input"
   | "finished"
   | "error";
 

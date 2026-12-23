@@ -154,7 +154,7 @@ fn approval_is_bound_to_the_active_prompt_and_resolves_once() {
         Some(Correlated::ApprovalResolved(1, 1))
     );
     assert_eq!(state.accept(event(Kind::ToolDone, "root", Some("p"))), None);
-    // A denied dialog emits no hook; the next prompt starts a fresh turn and drops it.
+    // Older clients without Interrupt recover on the next prompt.
     state.accept(event(Kind::ApprovalShown, "root", Some("p")));
     assert_eq!(
         state.accept(event(Kind::TurnStart, "root", Some("q"))),
@@ -260,4 +260,23 @@ fn keyless_turns_bind_only_to_a_keyless_active_turn() {
     // A keyed turn is never closed by a keyless event.
     state.accept(event(Kind::TurnStart, "s", Some("p")));
     assert_eq!(state.accept(event(Kind::TurnFinished, "s", None)), None);
+}
+
+#[test]
+fn mixed_candidates_require_a_fresh_display_after_a_sibling_finishes() {
+    for (done, expected) in [
+        (Kind::ToolDone, Correlated::QuestionRequested(1, 1)),
+        (Kind::QuestionDone, Correlated::ApprovalRequested(1, 1)),
+    ] {
+        let mut state = Correlation::default();
+        state.accept(event(Kind::SessionStart, "root", None));
+        let mut apply = |kind| state.accept(event(kind, "root", Some("p")));
+        assert_eq!(apply(Kind::TurnStart), Some(Correlated::Started(1)));
+        assert_eq!(apply(Kind::ClaudeApprovalCandidate), None);
+        assert_eq!(apply(Kind::ClaudeQuestionCandidate), None);
+        assert_eq!(apply(Kind::ApprovalShown), None);
+        assert_eq!(apply(done), None);
+        assert_eq!(apply(Kind::ApprovalShown), Some(expected));
+        assert_eq!(apply(Kind::ApprovalShown), None);
+    }
 }

@@ -12,6 +12,7 @@ pub enum Status {
     Idle,
     Working,
     NeedsApproval,
+    NeedsInput,
     Finished,
     Error,
 }
@@ -23,6 +24,8 @@ pub enum Fact {
     Started { turn: u64 },
     ApprovalRequested { turn: u64, request: u64 },
     ApprovalResolved { turn: u64, request: u64 },
+    QuestionRequested { turn: u64, request: u64 },
+    QuestionResolved { turn: u64, request: u64 },
     Completed { turn: u64 },
     Failed { turn: u64 },
     Interrupted { turn: u64 },
@@ -41,7 +44,7 @@ pub struct Observation {
     launch: u64,
     completion_only: bool,
     turn: Option<u64>,
-    approval: Option<u64>,
+    pending_request: Option<u64>,
     last_request: Option<u64>,
     exited: bool,
     snapshot: Snapshot,
@@ -69,7 +72,7 @@ impl Observation {
             launch,
             completion_only,
             turn: None,
-            approval: None,
+            pending_request: None,
             last_request: None,
             exited: false,
             snapshot: Snapshot {
@@ -92,7 +95,7 @@ impl Observation {
         let status = match fact {
             Fact::Degraded => {
                 self.exited = true;
-                self.approval = None;
+                self.pending_request = None;
                 Status::Unknown
             }
             Fact::Observed if self.snapshot.revision == 0 => Status::Idle,
@@ -110,26 +113,34 @@ impl Observation {
             _ if self.completion_only => return None,
             Fact::Started { turn } if self.turn.is_none_or(|previous| turn > previous) => {
                 self.turn = Some(turn);
-                self.approval = None;
+                self.pending_request = None;
                 self.last_request = None;
                 Status::Working
             }
             Fact::ApprovalRequested { turn, request }
+            | Fact::QuestionRequested { turn, request }
                 if self.active(turn)
                     && self.last_request.is_none_or(|previous| request > previous) =>
             {
                 self.last_request = Some(request);
-                self.approval = Some(request);
-                Status::NeedsApproval
+                self.pending_request = Some(request);
+                if matches!(fact, Fact::QuestionRequested { .. }) {
+                    Status::NeedsInput
+                } else {
+                    Status::NeedsApproval
+                }
             }
-            Fact::ApprovalResolved { turn, request }
-                if self.active(turn) && self.approval == Some(request) =>
+            Fact::ApprovalResolved { turn, request } | Fact::QuestionResolved { turn, request }
+                if self.active(turn)
+                    && self.pending_request == Some(request)
+                    && matches!(fact, Fact::QuestionResolved { .. })
+                        == (self.snapshot.status == Status::NeedsInput) =>
             {
-                self.approval = None;
+                self.pending_request = None;
                 Status::Working
             }
             Fact::Completed { turn } if self.active(turn) => {
-                self.approval = None;
+                self.pending_request = None;
                 completed_turn = Some(turn);
                 Status::Finished
             }
@@ -138,21 +149,21 @@ impl Observation {
                 if !self.active_any() && self.turn.is_none_or(|previous| turn > previous) =>
             {
                 self.turn = Some(turn);
-                self.approval = None;
+                self.pending_request = None;
                 completed_turn = Some(turn);
                 Status::Finished
             }
             Fact::Failed { turn } if self.active(turn) => {
-                self.approval = None;
+                self.pending_request = None;
                 Status::Error
             }
             Fact::Interrupted { turn } if self.active(turn) => {
-                self.approval = None;
+                self.pending_request = None;
                 Status::Idle
             }
             Fact::Exited => {
                 self.exited = true;
-                self.approval = None;
+                self.pending_request = None;
                 Status::Unknown
             }
             _ => return None,
@@ -167,16 +178,12 @@ impl Observation {
     fn active_any(&self) -> bool {
         matches!(
             self.snapshot.status,
-            Status::Working | Status::NeedsApproval
+            Status::Working | Status::NeedsApproval | Status::NeedsInput
         )
     }
 
     fn active(&self, turn: u64) -> bool {
-        self.turn == Some(turn)
-            && matches!(
-                self.snapshot.status,
-                Status::Working | Status::NeedsApproval
-            )
+        self.turn == Some(turn) && self.active_any()
     }
 }
 

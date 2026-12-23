@@ -14,6 +14,8 @@ pub(crate) enum Correlated {
     Interrupted(u64),
     ApprovalRequested(u64, u64),
     ApprovalResolved(u64, u64),
+    QuestionRequested(u64, u64),
+    QuestionResolved(u64, u64),
     Exited,
 }
 
@@ -22,8 +24,12 @@ pub(crate) struct Correlation {
     session: Option<String>,
     seen: HashSet<String>,
     active: Option<(String, u64)>,
-    /// The displayed approval of the active prompt, and the last request ordinal.
-    approval: Option<u64>,
+    /// The displayed request of the active prompt, and the last request ordinal.
+    pending: Option<(u64, Kind)>,
+    // PermissionRequest alone never raises attention. A mixed set is ambiguous because
+    // Claude emits no tool_use_id on either the request or the displayed notification.
+    question_candidate: bool,
+    approval_candidate: bool,
     requests: u64,
     ended: bool,
 }
@@ -68,8 +74,10 @@ impl Correlation {
                     return Some(Correlated::Degraded);
                 }
                 self.seen.insert(prompt.clone());
-                self.approval = None;
+                self.pending = None;
                 let turn = u64::try_from(self.seen.len()).ok()?;
+                self.question_candidate = false;
+                self.approval_candidate = false;
                 self.active = Some((prompt, turn));
                 Some(Correlated::Started(turn))
             }
@@ -82,44 +90,84 @@ impl Correlation {
                 }
                 self.seen.insert(prompt);
                 self.active = None;
-                self.approval = None;
+                self.pending = None;
                 Some(Correlated::Finished(u64::try_from(self.seen.len()).ok()?))
             }
             Kind::TurnInterrupted => {
                 let turn = self.active_turn(event.prompt.as_deref())?;
                 self.active = None;
-                self.approval = None;
+                self.pending = None;
                 Some(Correlated::Interrupted(turn))
             }
             Kind::TurnFinished | Kind::TurnFailed => {
                 let turn = self.active_turn(event.prompt.as_deref())?;
                 self.active = None;
-                self.approval = None;
+                self.pending = None;
                 if event.kind == Kind::TurnFinished {
                     Some(Correlated::Finished(turn))
                 } else {
                     Some(Correlated::Failed(turn))
                 }
             }
-            Kind::ApprovalShown => {
+            Kind::ClaudeQuestionCandidate | Kind::ClaudeApprovalCandidate => {
+                self.active_turn(Some(event.prompt.as_deref()?))?;
+                if event.kind == Kind::ClaudeQuestionCandidate {
+                    self.question_candidate = true;
+                } else {
+                    self.approval_candidate = true;
+                }
+                None
+            }
+            Kind::ApprovalShown | Kind::QuestionShown => {
                 let turn = self.active_turn(event.prompt.as_deref())?;
-                if self.approval.is_some() {
+                if self.pending.is_some() {
+                    return None;
+                }
+                // Never replay an ambiguous display: the tool that finishes may own it.
+                // Only a fresh notification can verify the remaining candidate.
+                if self.question_candidate && self.approval_candidate {
                     return None;
                 }
                 self.requests = self.requests.checked_add(1)?;
-                self.approval = Some(self.requests);
-                Some(Correlated::ApprovalRequested(turn, self.requests))
+                let (done, request) =
+                    if event.kind == Kind::QuestionShown || self.question_candidate {
+                        (
+                            Kind::QuestionDone,
+                            Correlated::QuestionRequested(turn, self.requests),
+                        )
+                    } else {
+                        (
+                            Kind::ToolDone,
+                            Correlated::ApprovalRequested(turn, self.requests),
+                        )
+                    };
+                self.pending = Some((self.requests, done));
+                Some(request)
             }
-            // Claude reports no tool identity on the dialog, so a same-prompt tool end clears it.
-            Kind::ToolDone => {
+            // A sibling tool finishing must not dismiss a displayed question.
+            Kind::ToolDone | Kind::QuestionDone => {
                 let turn = self.active_turn(event.prompt.as_deref())?;
-                let request = self.approval.take()?;
-                Some(Correlated::ApprovalResolved(turn, request))
+                if event.kind == Kind::QuestionDone {
+                    self.question_candidate = false;
+                } else {
+                    self.approval_candidate = false;
+                }
+                let (request, expected) = self.pending.as_ref()?;
+                if *expected != event.kind {
+                    return None;
+                }
+                let request = *request;
+                self.pending = None;
+                Some(if event.kind == Kind::QuestionDone {
+                    Correlated::QuestionResolved(turn, request)
+                } else {
+                    Correlated::ApprovalResolved(turn, request)
+                })
             }
             Kind::SessionEnd => {
                 self.ended = true;
                 self.active = None;
-                self.approval = None;
+                self.pending = None;
                 Some(Correlated::Exited)
             }
             Kind::SessionStart => None,
@@ -148,6 +196,10 @@ impl From<Correlated> for bigbud_terminal::hooks::Fact {
             Correlated::Finished(turn) => Self::Completed { turn },
             Correlated::Failed(turn) => Self::Failed { turn },
             Correlated::Interrupted(turn) => Self::Interrupted { turn },
+            Correlated::QuestionRequested(turn, request) => {
+                Self::QuestionRequested { turn, request }
+            }
+            Correlated::QuestionResolved(turn, request) => Self::QuestionResolved { turn, request },
             Correlated::ApprovalRequested(turn, request) => {
                 Self::ApprovalRequested { turn, request }
             }

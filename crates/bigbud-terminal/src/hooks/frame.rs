@@ -42,6 +42,8 @@ impl Frame {
             (7, 0, 0) => Fact::Exited,
             (8, 0, 0) => Fact::Observed,
             (9, 0, 0) => Fact::Degraded,
+            (10, turn, request) => Fact::QuestionRequested { turn, request },
+            (11, turn, request) => Fact::QuestionResolved { turn, request },
             _ => return Err(invalid()),
         };
         Ok(Self { launch, fact })
@@ -58,6 +60,8 @@ impl Frame {
             Fact::Exited => (7, 0, 0),
             Fact::Observed => (8, 0, 0),
             Fact::Degraded => (9, 0, 0),
+            Fact::QuestionRequested { turn, request } => (10, turn, request),
+            Fact::QuestionResolved { turn, request } => (11, turn, request),
         };
         output.write_all(&[VERSION, kind])?;
         output.write_all(&self.launch.to_be_bytes())?;

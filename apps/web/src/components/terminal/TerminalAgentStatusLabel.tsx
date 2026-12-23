@@ -5,6 +5,7 @@ import { useTerminalAgentStatus } from "../../stores/terminal/terminalAgentStatu
 /** Only verified, user-relevant states are shown; idle and unknown stay quiet. */
 const LABELS: Partial<Record<TerminalAgentStatusState, { text: string; className: string }>> = {
   working: { text: "Working", className: "text-blue-500" },
+  "needs-input": { text: "Waiting for your answer", className: "text-amber-500" },
   "needs-approval": { text: "Needs approval", className: "text-amber-500" },
   finished: { text: "Turn finished", className: "text-green-500" },
   error: { text: "Error", className: "text-destructive" },

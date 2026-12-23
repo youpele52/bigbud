@@ -13,7 +13,7 @@ use std::time::Duration;
 
 const MAX_LINE: u64 = 4096;
 const DEADLINE: Duration = Duration::from_millis(750);
-const PROVIDERS: [&str; 4] = ["claude", "codex", "copilot", "opencode"];
+const PROVIDERS: [&str; 6] = ["claude", "codex", "copilot", "opencode", "ohMyPi", "pi"];
 
 pub(super) fn new_token() -> Option<String> {
     let mut bytes = [0u8; 32];
@@ -83,19 +83,28 @@ fn prepare(request: &Value, runtime: &Mutex<Runtime>) -> Option<Value> {
             .filter(|path| path.is_absolute())
     };
     let helper = std::env::current_exe().ok()?;
-    let launch_args = crate::terminal_hook_owner::provider_launch_args(
-        provider,
-        &helper,
-        &args,
-        path("codexHome").as_deref(),
-        path("cwd").as_deref(),
-    )?;
+    // Keep provider config reads outside the pane lock.
+    let launch_args = if matches!(provider, "ohMyPi" | "pi") {
+        None
+    } else {
+        Some(crate::terminal_hook_owner::provider_launch_args(
+            provider,
+            &helper,
+            &args,
+            path("codexHome").as_deref(),
+            path("cwd").as_deref(),
+        )?)
+    };
     let mut runtime = runtime.lock().ok()?;
     let pane = *runtime
         .panes
         .iter()
         .find(|(_, pane)| constant_time_eq(pane.token.as_bytes(), token.as_bytes()))?
         .0;
+    let launch_args = match launch_args {
+        Some(args) => args,
+        None => runtime.owner.extension_launch_args(provider, &args)?,
+    };
     let launch = runtime.next;
     runtime.next = runtime.next.checked_add(1)?;
     if let Some(Pane {

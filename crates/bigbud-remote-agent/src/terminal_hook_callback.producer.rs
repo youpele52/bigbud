@@ -14,6 +14,7 @@ pub enum Source {
     CopilotHook(String),
     /// A minimal fact from bigbud's own OpenCode plugin.
     OpencodePlugin,
+    OmpExtension,
 }
 
 pub(super) fn run_callback(source: Source) -> io::Result<()> {
@@ -35,6 +36,9 @@ fn read_event(source: Source, deadline: Instant) -> io::Result<Option<Event>> {
             &event,
             &super::input::read(std::io::stdin(), deadline)?,
         ),
+        Source::OmpExtension => {
+            super::omp::normalize(&super::input::read(std::io::stdin(), deadline)?)
+        }
         Source::OpencodePlugin => super::terminal_hook_opencode::normalize(&super::input::read(
             std::io::stdin(),
             deadline,

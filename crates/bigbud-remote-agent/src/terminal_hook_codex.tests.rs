@@ -25,6 +25,10 @@ fn hooks_keep_only_turn_scoped_lifecycle() {
     );
     for payload in [
         r#"{"hook_event_name":"Stop","session_id":"s","turn_id":"t","stop_hook_active":true}"#,
+        // PermissionRequest can be resolved by hooks before display. Tool calls do not
+        // prove a question was displayed or that a user supplied an answer either.
+        r#"{"hook_event_name":"PreToolUse","tool_name":"request_user_input","session_id":"s","turn_id":"t"}"#,
+        r#"{"hook_event_name":"PostToolUse","tool_name":"request_user_input","session_id":"s","turn_id":"t"}"#,
         r#"{"hook_event_name":"PermissionRequest","session_id":"s","turn_id":"t"}"#,
         r#"{"hook_event_name":"Stop","session_id":"s"}"#,
         r#"{"hook_event_name":"Stop","session_id":"s","turn_id":"bad id"}"#,

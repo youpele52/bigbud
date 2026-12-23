@@ -27,7 +27,7 @@ const paneKey = (threadId: string, terminalId: string) => JSON.stringify([thread
 /** Emits only live status transitions; terminal-finished events have their own notification owner. */
 export class TerminalAgentStatusNotifier {
   private readonly statuses = new Map<string, PaneStatus>();
-  private readonly approvalToasts = new Map<string, string>();
+  private readonly requestToasts = new Map<string, string>();
   private readonly replayPending = new Set<string>();
   private readonly notifiedErrors = new Set<string>();
 
@@ -47,7 +47,7 @@ export class TerminalAgentStatusNotifier {
       this.statuses.delete(key);
     }
     this.replayPending.clear();
-    for (const threadId of affected) this.syncApproval(threadId, false);
+    for (const threadId of affected) this.syncRequests(threadId);
   }
 
   apply(item: TerminalWorkActivity): void {
@@ -60,7 +60,7 @@ export class TerminalAgentStatusNotifier {
 
     if (!next) {
       this.statuses.delete(key);
-      this.syncApproval(item.threadId, false);
+      this.syncRequests(item.threadId);
       return;
     }
     if (
@@ -73,8 +73,7 @@ export class TerminalAgentStatusNotifier {
     this.statuses.set(key, { threadId: item.threadId, terminalId: item.terminalId, status: next });
     if (previous?.runtimeGeneration === next.runtimeGeneration && previous.state === next.state)
       return;
-    const liveApproval = !item.agentStatusSnapshot && next.state === "needs-approval";
-    this.syncApproval(item.threadId, liveApproval);
+    this.syncRequests(item.threadId, item.agentStatusSnapshot ? undefined : next.state);
     if (item.agentStatusSnapshot) return;
     if (next.state === "error") {
       const identity = `${key}:${next.runtimeGeneration}:${next.revision}`;
@@ -92,31 +91,33 @@ export class TerminalAgentStatusNotifier {
   }
 
   dispose(): void {
-    for (const id of this.approvalToasts.values()) this.toasts.close(id);
-    this.approvalToasts.clear();
+    for (const id of this.requestToasts.values()) this.toasts.close(id);
+    this.requestToasts.clear();
     this.replayPending.clear();
   }
 
-  private syncApproval(threadId: string, allowNewToast = true): void {
-    const count = [...this.statuses.values()].filter(
-      (entry) => entry.threadId === threadId && entry.status.state === "needs-approval",
-    ).length;
-    const existing = this.approvalToasts.get(threadId);
-    if (count === 0) {
-      if (existing) this.toasts.close(existing);
-      this.approvalToasts.delete(threadId);
-      return;
+  private syncRequests(threadId: string, live?: TerminalAgentStatus["state"]): void {
+    for (const state of ["needs-approval", "needs-input"] as const) {
+      const key = JSON.stringify([threadId, state]);
+      const count = [...this.statuses.values()].filter(
+        (entry) => entry.threadId === threadId && entry.status.state === state,
+      ).length;
+      const existing = this.requestToasts.get(key);
+      if (count === 0) {
+        if (existing) this.toasts.close(existing);
+        this.requestToasts.delete(key);
+        continue;
+      }
+      const question = state === "needs-input";
+      const subject = count === 1 ? "A terminal agent is" : `${count} terminal agents are`;
+      const toast: TerminalAgentStatusToast = {
+        type: "warning",
+        title: question ? "Terminal agent has a question" : "Terminal agent needs approval",
+        description: `${subject} waiting for your ${question ? "answer" : "approval"}.`,
+        threadId,
+      };
+      if (existing) this.toasts.update(existing, toast);
+      else if (live === state) this.requestToasts.set(key, this.toasts.add(toast));
     }
-    const toast: TerminalAgentStatusToast = {
-      type: "warning",
-      title: "Terminal agent needs approval",
-      description:
-        count === 1
-          ? "A terminal agent is waiting for your approval."
-          : `${count} terminal agents are waiting for your approval.`,
-      threadId,
-    };
-    if (existing) this.toasts.update(existing, toast);
-    else if (allowNewToast) this.approvalToasts.set(threadId, this.toasts.add(toast));
   }
 }

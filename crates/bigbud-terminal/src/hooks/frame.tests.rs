@@ -12,6 +12,14 @@ fn normalized_facts_round_trip_without_provider_payload() {
             turn: 2,
             request: 3,
         },
+        Fact::QuestionRequested {
+            turn: 2,
+            request: 4,
+        },
+        Fact::QuestionResolved {
+            turn: 2,
+            request: 4,
+        },
         Fact::Completed { turn: 4 },
         Fact::Failed { turn: 5 },
         Fact::Interrupted { turn: 6 },

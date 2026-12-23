@@ -30,6 +30,9 @@ import {
   writeTerminalRecency,
 } from "../activity/terminalActivity.sql.ts";
 
+const isAgentPrompt = (status: TerminalAgentStatus | null | undefined) =>
+  status?.state === "needs-approval" || status?.state === "needs-input";
+
 const TICK_MS = 1_000;
 
 export interface TerminalActivityOptions {
@@ -149,15 +152,15 @@ export const makeTerminalActivity = Effect.fn("makeTerminalActivity")(function* 
       );
     });
 
-  // Only entering or leaving approval touches SQLite; other status changes stay in memory.
-  const syncApproval = (
+  // Questions and approvals share one live attention row per pane. The stream carries the label.
+  const syncPromptAttention = (
     threadId: string,
     terminalId: string,
     previous: TerminalAgentStatus | undefined,
     next: TerminalAgentStatus | null,
   ) => {
-    const was = previous?.state === "needs-approval";
-    const is = next?.state === "needs-approval";
+    const was = isAgentPrompt(previous);
+    const is = isAgentPrompt(next);
     if (is && next && (!was || previous?.runtimeGeneration !== next.runtimeGeneration))
       return quietly(
         "raise agent approval",
@@ -189,7 +192,7 @@ export const makeTerminalActivity = Effect.fn("makeTerminalActivity")(function* 
       if (status) agentStatuses.set(key, { threadId, terminalId, status });
       else if (!agentStatuses.delete(key)) return Effect.void;
       return Effect.andThen(
-        syncApproval(threadId, terminalId, previous, status),
+        syncPromptAttention(threadId, terminalId, previous, status),
         publish({ threadId, terminalId, agentStatus: status }),
       );
     });

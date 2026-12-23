@@ -15,6 +15,12 @@ it("round-trips agent status and a hook-enabled PTY create", () => {
   };
   expect(decodeFramePayload(encodeFramePayload(status))).toEqual(status);
 
+  const question = {
+    ...status,
+    value: { ...status.value, state: "needs-input", provider: "ohMyPi", completedTurn: 0 },
+  };
+  expect(decodeFramePayload(encodeFramePayload(question))).toEqual(question);
+
   const create = {
     type: "ptyCreateRequest" as const,
     value: {

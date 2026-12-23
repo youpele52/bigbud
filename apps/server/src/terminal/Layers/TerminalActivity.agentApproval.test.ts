@@ -7,7 +7,11 @@ import { readOrganizationRawFacts } from "../../thread-organization/organization
 import { makeTerminalActivity } from "./TerminalActivity.ts";
 
 const layer = it.layer(SqlitePersistenceMemory);
-const status = (revision: string, state: "working" | "needs-approval", generation = "g1") => ({
+const status = (
+  revision: string,
+  state: "working" | "needs-approval" | "needs-input",
+  generation = "g1",
+) => ({
   runtimeGeneration: generation,
   revision,
   state,
@@ -49,6 +53,23 @@ layer("terminal agent approval attention", (it) => {
 
         yield* activity.agentStatus("ta-approval", "pane", status("4", "needs-approval"));
         yield* activity.agentStatus("ta-approval", "pane", null);
+        assert.equal((yield* facts()).actionable, 0);
+      }),
+    ),
+  );
+
+  it.effect("keeps attention until the last pane resolves its question or approval", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const id = "ta-questions";
+        const facts = yield* insertThread(id);
+        const activity = yield* makeTerminalActivity();
+        yield* activity.agentStatus(id, "first", status("1", "needs-input"));
+        yield* activity.agentStatus(id, "second", status("1", "needs-approval"));
+        assert.equal((yield* facts()).ids.length, 2);
+        yield* activity.agentStatus(id, "second", null);
+        assert.equal((yield* facts()).actionable, 1);
+        yield* activity.agentStatus(id, "first", status("2", "working"));
         assert.equal((yield* facts()).actionable, 0);
       }),
     ),

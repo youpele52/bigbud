@@ -124,20 +124,35 @@ const posixShells: ReadonlyArray<readonly [shell: string, flags: ReadonlyArray<s
   ...(existsSync("/bin/zsh") ? [["/bin/zsh", ["-fc"]] as const] : []),
 ];
 
-describe("native Copilot shell wrapper", () => {
+describe.each(["copilot", "omp", "pi", "opencode"])("native %s shell wrapper", (name) => {
   it.each(posixShells)(
     "launches interactive sessions natively and leaves prompt mode alone under %s",
     async (shell, flags) => {
       const directory = await mkdtemp(path.join(tmpdir(), "bigbud-copilot-wrapper-"));
       dirs.push(directory);
       const resultFile = path.join(directory, "child-argv");
-      await executable(directory, "copilot", '#!/bin/sh\nprintf "%s\\n" "$@" >> "$CHILD_ARGS"\n');
+      await executable(directory, name, '#!/bin/sh\nprintf "%s\\n" "$@" >> "$CHILD_ARGS"\n');
       const nativeLauncher = await executable(
         directory,
         "native launcher",
-        '#!/bin/sh\n[ "$1" = "--terminal-launch-copilot" ] || exit 91\nshift\necho native >> "$CHILD_ARGS"\nexec "$@"\n',
+        '#!/bin/sh\n[ "$1" = "--terminal-launch-' +
+          name +
+          '" ] || exit 91\nshift\necho native >> "$CHILD_ARGS"\nexec "$@"\n',
       );
-      const script = `${posixAgentWrappers(() => "false")}\ncopilot --resume\ncopilot -p 'one shot'\n`;
+      const calls =
+        name === "opencode"
+          ? [
+              "run --standalone --session ses_1 'two words' serve",
+              "run --standalone -s ses_2",
+              "run --session ses_3",
+              "run --standalone -s ses_4 --fork",
+              "run --standalone -s bad",
+            ]
+          : ["--resume", "-p 'one shot'"];
+      const script = [
+        posixAgentWrappers(() => "false"),
+        ...calls.map((args) => `${name} ${args}`),
+      ].join("\n");
       const child = spawn(shell, [...flags, script], {
         env: {
           ...process.env,
@@ -156,7 +171,11 @@ describe("native Copilot shell wrapper", () => {
           child.once("exit", (code) => resolve(code ?? -1));
         }),
       ).toBe(0);
-      expect(await readFile(resultFile, "utf8")).toBe("native\n--resume\n-p\none shot\n");
+      expect(await readFile(resultFile, "utf8")).toBe(
+        name === "opencode"
+          ? "native\nrun\n--standalone\n--session\nses_1\ntwo words\nserve\nnative\nrun\n--standalone\n-s\nses_2\nrun\n--session\nses_3\nrun\n--standalone\n-s\nses_4\n--fork\nrun\n--standalone\n-s\nbad\n"
+          : "native\n--resume\n-p\none shot\n",
+      );
     },
   );
 });

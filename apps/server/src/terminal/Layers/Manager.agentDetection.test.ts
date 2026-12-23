@@ -63,6 +63,12 @@ describe("terminal agent process detection", () => {
     expect(agentFromProcessCommand("rg 'grok' README.md")).toBeNull();
   });
 
+  it("keeps instrumented OMP binaries and package scripts distinct from Pi", () => {
+    expect(agentFromProcessCommand("/usr/bin/omp --extension /private/omp.mjs")).toBe("ohMyPi");
+    expect(agentFromProcessCommand("bun /opt/@oh-my-pi/pi-coding-agent/src/cli.ts")).toBe("ohMyPi");
+    expect(agentFromProcessCommand("pi --extension /private/omp.mjs")).toBe("pi");
+  });
+
   it("recognizes supported runtime wrappers without matching unrelated output", () => {
     expect(
       agentFromProcessCommand(

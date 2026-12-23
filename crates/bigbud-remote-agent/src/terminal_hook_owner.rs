@@ -7,6 +7,8 @@ mod callback_event;
 mod callback_producer;
 #[path = "terminal_hook_input.rs"]
 mod input;
+#[path = "terminal_hook_omp.rs"]
+mod omp;
 #[path = "terminal_hook_claude.rs"]
 mod terminal_hook_claude;
 #[path = "terminal_hook_codex.rs"]
@@ -29,12 +31,15 @@ use std::io;
 use std::path::Path;
 
 pub struct HookOwner {
+    pi: Option<omp::Extension>,
+    omp: Option<omp::Extension>,
     ingress: Ingress,
     callback: callback::CallbackIngress,
     panes: HashMap<u64, (u64, Observation)>,
 }
 
 pub use callback_producer::Source as CallbackSource;
+pub use omp::interactive as interactive_omp;
 
 pub fn run_claude_callback() -> io::Result<()> {
     callback_producer::run_callback(CallbackSource::ClaudeHook)
@@ -91,11 +96,25 @@ pub fn provider_launch_args(
 }
 
 impl HookOwner {
+    pub fn extension_launch_args(
+        &mut self,
+        provider: &str,
+        args: &[std::ffi::OsString],
+    ) -> Option<Vec<String>> {
+        let mut launch = omp::prefix(self, provider, args)?;
+        for arg in args {
+            launch.push(arg.to_str()?.to_owned());
+        }
+        Some(launch)
+    }
+
     pub fn bind(path: &Path) -> io::Result<Self> {
         let ingress = Ingress::bind(path)?;
         let callback_path = path.with_extension("cb");
         let callback = callback::CallbackIngress::bind(&callback_path, path.to_path_buf())?;
         Ok(Self {
+            pi: None,
+            omp: None,
             ingress,
             callback,
             panes: HashMap::new(),
