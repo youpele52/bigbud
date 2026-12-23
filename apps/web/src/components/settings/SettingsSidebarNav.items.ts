@@ -63,14 +63,21 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
   /** Optional deep-link anchor on that page (`settingsAnchor.tsx`). */
   hash?: SettingsAnchorId;
   desktopOnly?: boolean;
-  desktopCapability?: "maintenance";
+  desktopCapability?: "maintenance" | "floatingAssistant" | "caller";
 }> = [
   { label: "Theme", section: "Appearance", to: "/settings/appearance" },
   { label: "Window material", section: "Appearance", to: "/settings/appearance" },
+  { label: "Time format", section: "Appearance", to: "/settings/appearance" },
   { label: "App icon", section: "Appearance", to: "/settings/appearance" },
   { label: "Seasonal icon", section: "Appearance", to: "/settings/appearance" },
-  { label: "Time format", section: "General", to: "/settings/general" },
-  { label: "Diff line wrapping", section: "General", to: "/settings/general" },
+  {
+    label: "Floating assistant appearance",
+    section: "Appearance",
+    to: "/settings/appearance",
+    desktopOnly: true,
+    desktopCapability: "caller",
+  },
+  { label: "Diff line wrapping", section: "Appearance", to: "/settings/appearance" },
   { label: "New threads", section: "Threads", to: "/settings/general" },
   { label: "Archive confirmation", section: "Threads", to: "/settings/general" },
   { label: "Delete confirmation", section: "Threads", to: "/settings/general" },
@@ -127,6 +134,20 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
   { label: "bigbud browser", section: "Browser", to: "/settings/general" },
   { label: "System default browser", section: "Browser", to: "/settings/general" },
   { label: "Computer use", section: "AI", to: "/settings/ai" },
+  {
+    label: "Enable floating assistant",
+    section: "AI",
+    to: "/settings/ai",
+    desktopOnly: true,
+    desktopCapability: "floatingAssistant",
+  },
+  {
+    label: "Floating chat model",
+    section: "AI",
+    to: "/settings/ai",
+    desktopOnly: true,
+    desktopCapability: "floatingAssistant",
+  },
   { label: "Enable desktop automation", section: "AI", to: "/settings/ai" },
   { label: "Check-in interval", section: "AI", to: "/settings/ai" },
   { label: "Action timeout", section: "AI", to: "/settings/ai" },

@@ -31,6 +31,7 @@ describe("Settings search dropdown", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     document.body.innerHTML = "";
   });
 
@@ -60,18 +61,38 @@ describe("Settings search dropdown", () => {
     });
   });
 
-  it.each(["Theme", "Window material", "App icon", "Seasonal icon"])(
-    "finds %s in Appearance",
-    async (label) => {
-      await render(<SettingsSearchFixture />);
-      await page.getByRole("searchbox", { name: "Search settings" }).fill(label);
-      await page.getByRole("button", { name: `${label} Appearance`, exact: true }).click();
-      expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({
-        to: "/settings/appearance",
-        replace: true,
-      });
-    },
-  );
+  it.each([
+    "Theme",
+    "Window material",
+    "App icon",
+    "Seasonal icon",
+    "Time format",
+    "Diff line wrapping",
+  ])("finds %s in Appearance", async (label) => {
+    await render(<SettingsSearchFixture />);
+    await page.getByRole("searchbox", { name: "Search settings" }).fill(label);
+    await page.getByRole("button", { name: `${label} Appearance`, exact: true }).click();
+    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({
+      to: "/settings/appearance",
+      replace: true,
+    });
+  });
+
+  it("finds floating assistant appearance on desktop independently of voice support", async () => {
+    vi.stubGlobal("desktopBridge", {
+      getFloatingAssistantCaller: vi.fn(),
+      setFloatingAssistantCaller: vi.fn(),
+    });
+    await render(<SettingsSearchFixture />);
+    await page.getByRole("searchbox", { name: "Search settings" }).fill("floating");
+    await page
+      .getByRole("button", { name: "Floating assistant appearance Appearance", exact: true })
+      .click();
+    expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({
+      to: "/settings/appearance",
+      replace: true,
+    });
+  });
 
   it("finds the browser tab limit under General settings", async () => {
     await render(<SettingsSearchFixture />);

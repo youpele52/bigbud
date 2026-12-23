@@ -72,3 +72,70 @@ it.each(["onAppIcon", "getAppIcon"])("keeps startup usable when %s throws", asyn
     favicon.remove();
   }
 });
+
+it("groups and resets time format and diff wrapping without desktop controls on web", async () => {
+  const view = await render(<AppearanceSettingsPanel />);
+  try {
+    expect(
+      Array.from(view.container.querySelectorAll("section"), (section) =>
+        Array.from(section.querySelectorAll("h2, h3"), (heading) => heading.textContent),
+      ),
+    ).toEqual([
+      ["Appearance", "Theme", "Time format"],
+      ["App icon", "App icon", "Seasonal icon"],
+      ["Code display", "Diff line wrapping"],
+    ]);
+    const time = page.getByLabelText("Timestamp format");
+    await time.click();
+    await page.getByRole("option", { name: "24-hour" }).click();
+    await expect.element(time).toHaveTextContent("24-hour");
+    await page.getByRole("button", { name: "Reset time format to default" }).click();
+    await expect.element(time).toHaveTextContent("System default");
+    const wrap = page.getByRole("switch", { name: "Wrap diff lines by default" });
+    await wrap.click();
+    await expect.element(wrap).toBeChecked();
+    await page.getByRole("button", { name: "Reset diff line wrapping to default" }).click();
+    await expect.element(wrap).not.toBeChecked();
+  } finally {
+    await view.unmount();
+  }
+});
+
+it("keeps desktop floating assistant appearance independent of the app icon", async () => {
+  const save = vi.fn().mockResolvedValue(true);
+  vi.stubGlobal("desktopBridge", {
+    setFloatingAssistantEnabled: vi.fn(),
+    getFloatingAssistantCaller: async () => "logo",
+    setFloatingAssistantCaller: save,
+  });
+  try {
+    const view = await render(<AppearanceSettingsPanel />);
+    const section = page
+      .getByRole("heading", { name: "Floating assistant appearance" })
+      .element()
+      .closest("section")!;
+    expect(section.querySelector("h2")?.textContent).toBe("Floating assistant");
+    const radios = Array.from(section.querySelectorAll("label"));
+    expect(radios.map((label) => label.textContent)).toEqual([
+      "bigbud logo",
+      "Matte black",
+      "Chrome",
+    ]);
+    await expect.element(page.getByRole("radio", { name: "bigbud logo" })).toBeChecked();
+    const icon = localStorage.getItem("bigbud:app-icon:v1");
+    radios[2]!.click();
+    await vi.waitFor(() => expect(save).toHaveBeenCalledWith("chrome"));
+    save.mockRejectedValueOnce(new Error("Disconnected"));
+    await page.getByText("Matte black", { exact: true }).click();
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent("Could not save the floating assistant appearance.");
+    await expect
+      .element(page.getByRole("radiogroup").getByRole("radio", { name: "Chrome" }))
+      .toBeChecked();
+    expect(localStorage.getItem("bigbud:app-icon:v1")).toBe(icon);
+    await view.unmount();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

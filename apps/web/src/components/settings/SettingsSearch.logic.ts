@@ -16,13 +16,20 @@ export function getSettingsSearchResults(
   query: string,
   includeDesktopOnly = false,
   includeMaintenance = includeDesktopOnly,
+  includeFloatingAssistant = includeDesktopOnly,
+  includeCaller = includeFloatingAssistant,
 ) {
   if (!normalizeSettingsSearchQuery(query)) return [];
 
+  const capabilities = {
+    maintenance: includeMaintenance,
+    floatingAssistant: includeFloatingAssistant,
+    caller: includeCaller,
+  };
   return SETTINGS_SEARCH_ITEMS.filter(
     (item) =>
       (!item.desktopOnly ||
-        (item.desktopCapability === "maintenance" ? includeMaintenance : includeDesktopOnly)) &&
+        (item.desktopCapability ? capabilities[item.desktopCapability] : includeDesktopOnly)) &&
       matchesSettingsSearchTerms(query, [item.label, item.section]),
   );
 }

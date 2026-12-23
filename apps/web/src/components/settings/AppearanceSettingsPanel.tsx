@@ -16,6 +16,14 @@ import {
   SettingsSection,
   SettingsPageContainer,
 } from "./settingsLayout";
+import { FloatingAssistantAppearanceSection } from "./FloatingAssistantAppearanceSection";
+
+const TIMESTAMP_FORMAT_LABELS = {
+  locale: "System default",
+  "12-hour": "12-hour",
+  "24-hour": "24-hour",
+} as const;
+
 const THEME_OPTIONS = [
   {
     value: "system",
@@ -103,6 +111,8 @@ function WindowMaterialRow() {
 
 export function AppearanceSettingsPanel() {
   const { theme, setTheme } = useTheme();
+  const settings = useSettings();
+  const { updateSettings } = useUpdateSettings();
   const { preference, error, seasonal } = useAppIcon();
   const selectedIcon = activeIcon(preference);
   return (
@@ -146,6 +156,53 @@ export function AppearanceSettingsPanel() {
         />
 
         {isMacDesktopWindowMaterialSupported() ? <WindowMaterialRow /> : null}
+        <SettingsRow
+          title="Time format"
+          description="System default follows your browser or OS clock preference. If unavailable, it uses 12-hour time."
+          resetAction={
+            settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat ? (
+              <SettingResetButton
+                label="time format"
+                onClick={() =>
+                  updateSettings({
+                    timestampFormat: DEFAULT_UNIFIED_SETTINGS.timestampFormat,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Select
+              value={settings.timestampFormat}
+              onValueChange={(value) => {
+                if (value === "locale" || value === "12-hour" || value === "24-hour") {
+                  updateSettings({ timestampFormat: value });
+                }
+              }}
+            >
+              <SelectTrigger
+                variant="muted-outline"
+                className="w-full sm:w-40"
+                aria-label="Timestamp format"
+              >
+                <SelectValue>{TIMESTAMP_FORMAT_LABELS[settings.timestampFormat]}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                <SelectItem hideIndicator value="locale">
+                  {TIMESTAMP_FORMAT_LABELS.locale}
+                </SelectItem>
+                <SelectItem hideIndicator value="12-hour">
+                  {TIMESTAMP_FORMAT_LABELS["12-hour"]}
+                </SelectItem>
+                <SelectItem hideIndicator value="24-hour">
+                  {TIMESTAMP_FORMAT_LABELS["24-hour"]}
+                </SelectItem>
+              </SelectPopup>
+            </Select>
+          }
+        />
+      </SettingsSection>
+      <SettingsSection title="App icon">
         <SettingsRow
           title="App icon"
           description="Saved on this device. Pinned shortcuts and some desktops, including Wayland, may keep the original icon."
@@ -191,6 +248,33 @@ export function AppearanceSettingsPanel() {
               aria-label="Seasonal icon"
               checked={preference.seasonal}
               onCheckedChange={(seasonal) => saveIcon({ ...preference, seasonal })}
+            />
+          }
+        />
+      </SettingsSection>
+      <FloatingAssistantAppearanceSection />
+      <SettingsSection title="Code display">
+        <SettingsRow
+          title="Diff line wrapping"
+          description="Set the default wrap state when the diff panel opens."
+          resetAction={
+            settings.diffWordWrap !== DEFAULT_UNIFIED_SETTINGS.diffWordWrap ? (
+              <SettingResetButton
+                label="diff line wrapping"
+                onClick={() =>
+                  updateSettings({
+                    diffWordWrap: DEFAULT_UNIFIED_SETTINGS.diffWordWrap,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              tone="success"
+              checked={settings.diffWordWrap}
+              onCheckedChange={(checked) => updateSettings({ diffWordWrap: Boolean(checked) })}
+              aria-label="Wrap diff lines by default"
             />
           }
         />

@@ -71,3 +71,12 @@ describe("Settings search", () => {
     );
   });
 });
+
+it.each([
+  ["Floating assistant appearance", "/settings/appearance"],
+  ["Enable floating assistant", "/settings/ai"],
+  ["Floating chat model", "/settings/ai"],
+])("routes %s only on desktop", (label, to) => {
+  expect(getSettingsSearchResults(label)).toEqual([]);
+  expect(getSettingsSearchResults(label, true)).toEqual([expect.objectContaining({ label, to })]);
+});

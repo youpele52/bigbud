@@ -29,6 +29,11 @@ export function SettingsSearch({
     query,
     canOpenVoiceSettings(),
     Boolean(readMaintenanceBridge()),
+    Boolean(globalThis.window?.desktopBridge?.setFloatingAssistantEnabled),
+    Boolean(
+      globalThis.window?.desktopBridge?.getFloatingAssistantCaller &&
+      globalThis.window?.desktopBridge?.setFloatingAssistantCaller,
+    ),
   ).slice(0, MAX_RESULTS);
 
   const selectResult = (result: (typeof SETTINGS_SEARCH_ITEMS)[number]) => {

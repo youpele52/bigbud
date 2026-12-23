@@ -82,12 +82,7 @@ describe("GeneralSettingsPanel terminal group", () => {
       "Paste",
       "Agent activity",
     ]);
-    expect(sections[0]?.rows).toEqual([
-      "What should bigbud call you?",
-      "Time format",
-      "Open web links in bigbud",
-      "Diff line wrapping",
-    ]);
+    expect(sections[0]?.rows).toEqual(["What should bigbud call you?", "Open web links in bigbud"]);
     expect(sections[2]?.rows).toEqual([
       "Keep Present focused",
       "Present target",
