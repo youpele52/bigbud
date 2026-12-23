@@ -1,5 +1,5 @@
 import type { VoiceState } from "@bigbud/contracts/voice";
-import { RefreshCwIcon, Settings2Icon } from "lucide-react";
+import { RefreshCwIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
@@ -79,7 +79,7 @@ export function VoiceDictationSettings({ state }: { state: VoiceState | null }) 
           </p>
         ) : null}
       </SettingsSection>
-      <SettingsSection title="Microphone & shortcut" icon={<Settings2Icon className="size-3" />}>
+      <SettingsSection title="Microphone & shortcut">
         <SettingsRow
           title="Microphone permission"
           description="Only needed for dictation, not for reading replies aloud."

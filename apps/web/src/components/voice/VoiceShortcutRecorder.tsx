@@ -61,8 +61,8 @@ export function VoiceShortcutRecorder({
   };
 
   return (
-    <div className="w-full space-y-1.5 sm:w-auto">
-      <div className="flex w-full gap-2 sm:w-auto">
+    <div className="@container w-full space-y-1.5">
+      <div className="grid grid-cols-1 items-center gap-2 @[30rem]:grid-cols-2">
         <Input
           ref={inputRef}
           value={recording ? "Press a shortcut…" : value}
@@ -95,41 +95,43 @@ export function VoiceShortcutRecorder({
           readOnly={recording}
           disabled={disabled}
         />
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={disabled}
-          onClick={() => {
-            setMessage(null);
-            setRecording(true);
-            inputRef.current?.focus();
-          }}
-        >
-          Record
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={disabled || !value.trim() || value === currentValue}
-          onClick={() => {
-            setRecording(false);
-            onSave();
-          }}
-        >
-          Save
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={disabled || value === "Alt+V"}
-          onClick={() => {
-            setRecording(false);
-            onChange("Alt+V");
-            setMessage("Save to restore the default shortcut.");
-          }}
-        >
-          Reset
-        </Button>
+        <div className="grid grid-cols-3 gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={disabled}
+            onClick={() => {
+              setMessage(null);
+              setRecording(true);
+              inputRef.current?.focus();
+            }}
+          >
+            Record
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={disabled || !value.trim() || value === currentValue}
+            onClick={() => {
+              setRecording(false);
+              onSave();
+            }}
+          >
+            Save
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={disabled || value === "Alt+V"}
+            onClick={() => {
+              setRecording(false);
+              onChange("Alt+V");
+              setMessage("Save to restore the default shortcut.");
+            }}
+          >
+            Reset
+          </Button>
+        </div>
       </div>
       <p
         id="voice-shortcut-recording-status"

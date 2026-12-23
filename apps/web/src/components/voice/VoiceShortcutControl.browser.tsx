@@ -173,6 +173,37 @@ it("starts microphone-free shortcut practice explicitly", async () => {
   }
 });
 
+it("splits the desktop shortcut row evenly and stacks on narrow screens", async () => {
+  const layout = (width: number) => (
+    <div style={{ width }}>
+      <VoiceShortcutControl state={voiceState()} />
+    </div>
+  );
+  const view = await render(layout(800));
+  try {
+    const record = view.getByRole("button", { name: "Record" }).element().getBoundingClientRect();
+    const reset = view
+      .getByRole("button", { name: "Reset", exact: true })
+      .element()
+      .getBoundingClientRect();
+    const field = view
+      .getByRole("textbox", { name: "Voice shortcut" })
+      .element()
+      .getBoundingClientRect();
+    expect(field.right).toBeLessThan(record.left);
+    expect(Math.abs(reset.right - record.left - field.width)).toBeLessThan(3);
+    await view.rerender(layout(340));
+    expect(
+      view.getByRole("textbox", { name: "Voice shortcut" }).element().getBoundingClientRect()
+        .bottom,
+    ).toBeLessThan(
+      view.getByRole("button", { name: "Record" }).element().getBoundingClientRect().top,
+    );
+  } finally {
+    await view.unmount();
+  }
+});
+
 it("clears recording suppression when focus leaves the recorder", async () => {
   const view = await render(<VoiceShortcutControl state={voiceState()} />);
   try {

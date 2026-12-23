@@ -51,6 +51,12 @@ it("makes model preloading opt-in without starting dictation or downloading anyt
   };
   useVoiceStore.setState({ state, available: true });
   const view = await render(panel(""));
+  const widths = view
+    .getByRole("tab")
+    .all()
+    .map((tab) => tab.element().getBoundingClientRect().width);
+  expect(widths).toHaveLength(3);
+  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1);
   await expect
     .element(view.getByRole("tab", { name: "General" }))
     .toHaveAttribute("aria-selected", "true");

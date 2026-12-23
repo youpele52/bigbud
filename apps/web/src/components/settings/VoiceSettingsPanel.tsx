@@ -132,7 +132,7 @@ export function VoiceSettingsPanel() {
         >
           <Tabs.List
             aria-label="Voice settings"
-            className="grid grid-cols-[auto_1fr_1fr] rounded-lg bg-muted p-1"
+            className="grid grid-cols-3 rounded-lg bg-muted p-1"
           >
             {Object.keys(panels).map((name) => (
               <Tabs.Tab
