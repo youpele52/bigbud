@@ -38,6 +38,17 @@ it.layer(SqlitePersistenceMemory)("legacy metadata evidence query plan", (it) =>
         plan.some((row) => /SCAN (request|a|e)(?: |$)/.test(row.detail)),
         JSON.stringify(plan),
       );
+      // Claims hold one row per command ever issued; admission has a 2-second budget.
+      assert.isTrue(
+        plan.some((row) =>
+          /^SEARCH c USING .*\(command_id>\? AND command_id<\?\)/.test(row.detail),
+        ),
+        JSON.stringify(plan),
+      );
+      assert.isFalse(
+        plan.some((row) => /^SCAN c(?: |$)/.test(row.detail)),
+        JSON.stringify(plan),
+      );
     }),
   );
 });

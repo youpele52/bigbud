@@ -157,6 +157,9 @@ export const makeLegacyMetadataEvidenceReader = Effect.fn("makeLegacyMetadataEvi
 /** Keep correlated lookups on exact identities, not whole thread histories. Unary + on
  * activity_id removes column affinity so SQLite can use the JSON expression index.
  * Explicit indexes also avoid quadratic plans before SQLite has collected statistics.
+ * Every claim matched below starts with 'server:text-generation'. The explicit range keeps
+ * the claims branch on its primary key: scanning that table (one row per command ever
+ * issued) exhausts the 2-second dispatch admission budget.
  */
 export function legacyMetadataEvidenceQuery(
   sql: SqlClient.SqlClient,
@@ -234,7 +237,8 @@ export function legacyMetadataEvidenceQuery(
             NULL, NULL, NULL, c.claimed_at, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
             c.payload_digest_version, c.payload_digest
           FROM orchestration_command_receipt_claims c
-          WHERE (
+          WHERE c.command_id >= 'server:text-generation' AND c.command_id < 'server:text-generatioo'
+            AND (
               substr(c.command_id, 1, length(${titlePrefix})) = ${titlePrefix}
               OR substr(c.command_id, 1, length(${statusPrefix})) = ${statusPrefix}
               OR (c.command_id LIKE 'server:text-generation-request-started:%' AND (
