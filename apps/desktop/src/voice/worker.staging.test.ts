@@ -44,6 +44,7 @@ it("uses exclusive private directories and only clears the closed instance", asy
   expect(first.path).not.toBe(second.path);
   if (process.platform !== "win32") expect(statSync(first.path).mode & 0o077).toBe(0);
   residue(first.path);
+  writeFileSync(join(first.path, scratch, "model.onnx"), "variant");
   await first.close();
   expect(existsSync(first.path)).toBe(false);
   expect(existsSync(second.path)).toBe(true);

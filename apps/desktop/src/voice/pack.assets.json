@@ -51,6 +51,58 @@
       "sha256": "8b67ae549a465eee78f92ecb74644ad90c3c58ce65f19c68baf85878a10ef73a"
     }
   ],
+  "kitten-micro": [
+    {
+      "name": "model.onnx",
+      "url": "https://huggingface.co/csukuangfj2/kitten-micro-en-v0_8/resolve/7131b31e5fbe7da21e32f84899d1d273a1477e15/model.onnx",
+      "bytes": 41385869,
+      "sha256": "7cf07fcc77f3823c55fc9fb49594cfa421861a6eee9d63640cce708a174103f8"
+    },
+    {
+      "name": "voices.bin",
+      "url": "https://huggingface.co/csukuangfj2/kitten-micro-en-v0_8/resolve/7131b31e5fbe7da21e32f84899d1d273a1477e15/voices.bin",
+      "bytes": 3276800,
+      "sha256": "12ad10f1fcce8a458b5cf79769b8edd4ba0e11e9fb6532fd192c3500b2b37a5d"
+    },
+    {
+      "name": "tokens.txt",
+      "url": "https://huggingface.co/csukuangfj2/kitten-micro-en-v0_8/resolve/7131b31e5fbe7da21e32f84899d1d273a1477e15/tokens.txt",
+      "bytes": 1064,
+      "sha256": "934a4188addc7665dd3410256bb622169242357fbb99d840d9351209b486dabb"
+    },
+    {
+      "name": "lexicon.txt",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt",
+      "bytes": 6305773,
+      "sha256": "8b67ae549a465eee78f92ecb74644ad90c3c58ce65f19c68baf85878a10ef73a"
+    }
+  ],
+  "kitten-mini": [
+    {
+      "name": "model.onnx",
+      "url": "https://huggingface.co/csukuangfj2/kitten-mini-en-v0_8/resolve/5e67e1579d5119f606e95632a4852b6af936e765/model.onnx",
+      "bytes": 78268913,
+      "sha256": "d2ba2913a135bf255840c053f6c77d23f735337992f3258cc238caf404e1949c"
+    },
+    {
+      "name": "voices.bin",
+      "url": "https://huggingface.co/csukuangfj2/kitten-mini-en-v0_8/resolve/5e67e1579d5119f606e95632a4852b6af936e765/voices.bin",
+      "bytes": 3276800,
+      "sha256": "0e4965b46333db53ce09c73842623bf7055ea62c67f78803cb7ea9c16da6ac2b"
+    },
+    {
+      "name": "tokens.txt",
+      "url": "https://huggingface.co/csukuangfj2/kitten-mini-en-v0_8/resolve/5e67e1579d5119f606e95632a4852b6af936e765/tokens.txt",
+      "bytes": 1064,
+      "sha256": "934a4188addc7665dd3410256bb622169242357fbb99d840d9351209b486dabb"
+    },
+    {
+      "name": "lexicon.txt",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/lexicon-en-us.txt",
+      "bytes": 6305773,
+      "sha256": "8b67ae549a465eee78f92ecb74644ad90c3c58ce65f19c68baf85878a10ef73a"
+    }
+  ],
   "runtime": [
     {
       "name": "libsherpa-onnx-c-api.dylib",

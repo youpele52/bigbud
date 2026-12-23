@@ -53,7 +53,12 @@ it.runIf(supportedVoiceRuntime)(
     const { playback, packs, handleReadback, state } = setup(false);
     expect(state.readback?.packs).toBeUndefined();
     await packs!.ready();
-    expect(state.readback?.packs?.map((p) => p.id)).toEqual(["kokoro", "kitten"]);
+    expect(state.readback?.packs?.map((p) => p.id)).toEqual([
+      "kokoro",
+      "kitten",
+      "kitten-micro",
+      "kitten-mini",
+    ]);
     await expect(handleReadback(owner, install, valid, () => false, true)).rejects.toThrow(
       "unavailable",
     );

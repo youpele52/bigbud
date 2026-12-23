@@ -72,19 +72,61 @@ describe("VoicePackSettings", () => {
   it("hides the row when no packs are offered", async () => {
     const view = await render(<VoicePackSettings state={null} />);
     await view.rerender(<VoicePackSettings state={state({ packs: [] })} />);
-    await expect.element(view.getByText("Optional neural voice packs")).not.toBeInTheDocument();
+    await expect.element(view.getByText("Readback models")).not.toBeInTheDocument();
     expect(command).not.toHaveBeenCalled();
   });
 
+  it("offers both recommendations and lets users try the other Kitten models", async () => {
+    const [kokoro, kitten] = state().readback!.packs!;
+    const packs = [
+      kokoro!,
+      { ...kitten!, recommended: true },
+      { ...kitten!, id: "kitten-micro" as const, name: "Kitten Micro", installed: false },
+      { ...kitten!, id: "kitten-mini" as const, name: "Kitten Mini" },
+    ];
+    const view = await render(<VoicePackSettings state={state({ packs })} />);
+    await view.getByText("Browse all 4 readback models").click();
+    expect(view.getByText("Recommended").all()).toHaveLength(2);
+    await view.getByRole("button", { name: "Download Kitten Micro" }).click();
+    expect(command).toHaveBeenLastCalledWith({
+      type: "readback-pack-install",
+      pack: "kitten-micro",
+    });
+    await view.rerender(
+      <VoicePackSettings
+        state={state({ packs, packDownload: { id: "kitten-micro", received: 1, total: 2 } })}
+      />,
+    );
+    await expect
+      .element(view.getByRole("button", { name: "Cancel Kitten Micro download" }))
+      .toBeVisible();
+    await view.rerender(
+      <VoicePackSettings
+        state={state({
+          packs: [packs[0]!, packs[1]!, { ...packs[2]!, installed: true }, packs[3]!],
+        })}
+      />,
+    );
+    await expect.element(view.getByRole("button", { name: "Use Kitten Micro" })).toBeVisible();
+    await view.getByRole("button", { name: "Use Kitten Mini" }).click();
+    expect(command).toHaveBeenLastCalledWith({
+      type: "readback-configure",
+      preferences: { voice: "neural:kitten-mini:0" },
+    });
+  });
   it("shows download size and local storage details without starting a download", async () => {
     const view = await render(<VoicePackSettings state={state()} />);
     await expect
-      .element(view.getByText(/English voices locally.*app storage.*shared runtime.*Voice above/))
+      .element(
+        view.getByText(
+          /English voices locally.*app storage.*shared runtime.*Voice & playback below/,
+        ),
+      )
       .toBeVisible();
     await expect
       .element(view.getByText("Recommended"))
       .toHaveClass("rounded-full", "bg-blue-500/10");
-    await expect.element(view.getByText("10.00 MiB · 5 speakers · Apache-2.0")).toBeVisible();
+    await expect.element(view.getByText("10.00 MiB · 5 speakers · en")).toBeVisible();
     expect(command).not.toHaveBeenCalled();
     await view.getByRole("button", { name: "Download Kokoro" }).click();
     expect(command).toHaveBeenCalledExactlyOnceWith({
@@ -102,6 +144,7 @@ describe("VoicePackSettings", () => {
     await expect
       .element(view.getByRole("progressbar", { name: "Downloading Kokoro" }))
       .toHaveAttribute("value", "1024");
+    await view.getByText("Browse all 2 readback models").click();
     await expect.element(view.getByRole("button", { name: "Remove Kitten" })).toBeDisabled();
     await view.getByRole("button", { name: "Cancel Kokoro download" }).click();
     expect(command).toHaveBeenCalledExactlyOnceWith({
@@ -112,6 +155,7 @@ describe("VoicePackSettings", () => {
 
   it("uses speaker zero and preserves a speaker already selected above", async () => {
     const view = await render(<VoicePackSettings state={state()} />);
+    await view.getByText("Browse all 2 readback models").click();
     await view.getByRole("button", { name: "Use Kitten" }).click();
     expect(command).toHaveBeenCalledExactlyOnceWith({
       type: "readback-configure",
@@ -123,11 +167,23 @@ describe("VoicePackSettings", () => {
       .element(view.getByRole("button", { name: "Remove Kitten" }))
       .not.toBeInTheDocument();
     expect(command).toHaveBeenCalledTimes(1);
+    await view.getByRole("button", { name: "Deselect Kitten" }).click();
+    expect(command).toHaveBeenLastCalledWith({
+      type: "readback-configure",
+      preferences: { voice: null },
+    });
+    await view.rerender(<VoicePackSettings state={state()} />);
+    await view.getByRole("button", { name: "Use Kitten" }).click();
+    expect(command).toHaveBeenLastCalledWith({
+      type: "readback-configure",
+      preferences: { voice: "neural:kitten:0" },
+    });
   });
 
   it("confirms removal of installed packs", async () => {
     vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     const view = await render(<VoicePackSettings state={state()} />);
+    await view.getByText("Browse all 2 readback models").click();
     const remove = view.getByRole("button", { name: "Remove Kitten" });
     await remove.click();
     expect(command).not.toHaveBeenCalled();
@@ -145,7 +201,7 @@ describe("VoicePackSettings", () => {
       <VoicePackSettings state={state({ packs, voice: "neural:kokoro:3" })} />,
     );
     await expect.element(view.getByText(/Damaged pack/)).toBeVisible();
-    await expect.element(view.getByText(/Choose another voice/)).toBeVisible();
+    await expect.element(view.getByRole("button", { name: "Deselect Kokoro" })).toBeVisible();
     await expect
       .element(view.getByRole("button", { name: /^(Remove|Download|Use) Kokoro/ }))
       .not.toBeInTheDocument();
@@ -197,6 +253,7 @@ describe("VoicePackSettings", () => {
       />,
     );
     await expect.element(view.getByRole("alert")).toHaveTextContent("Not enough space");
+    await view.getByText("Browse all 2 readback models").click();
     for (const name of ["Download Kokoro", "Use Kitten", "Remove Kitten"]) {
       await expect.element(view.getByRole("button", { name })).toBeDisabled();
     }

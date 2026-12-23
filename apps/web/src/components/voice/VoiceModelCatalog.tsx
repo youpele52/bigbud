@@ -1,4 +1,6 @@
-import { DownloadIcon, ExternalLinkIcon, HardDriveIcon, Trash2Icon } from "lucide-react";
+import { useSettingsSearch } from "../settings/SettingsSearch.context";
+import { VoiceModelCard, ModelBadge, ModelSource, ModelBrowser } from "./VoiceModelCard";
+import { DownloadIcon, HardDriveIcon, Trash2Icon } from "lucide-react";
 
 import type { VoiceModel, VoiceState } from "@bigbud/contracts/voice";
 
@@ -20,6 +22,7 @@ function describeSize(model: VoiceModel) {
 }
 
 export function VoiceModelCatalog({ state }: { state: VoiceState }) {
+  const { query } = useSettingsSearch();
   const models = state.models.filter((model) => model.id !== DETECTOR_MODEL_ID);
   const downloadableModels = models.filter((model) => model.id !== APPLE_SPEECH_MODEL_ID);
   const appleSpeech = models.find((model) => model.id === APPLE_SPEECH_MODEL_ID);
@@ -54,18 +57,8 @@ export function VoiceModelCatalog({ state }: { state: VoiceState }) {
         </p>
       ) : null}
       {recommended ? (
-        <section
-          className="rounded-xl border border-blue-500/30 bg-blue-500/5 p-4"
-          aria-label={measured ? "Recommended speech model" : "Compatible speech model"}
-        >
-          <p className="text-xs font-medium text-blue-600 dark:text-blue-400">
-            {recommended.installed
-              ? "Found on this computer"
-              : measured
-                ? "Recommended for your language"
-                : "Matches your language"}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
+        <section aria-label={measured ? "Recommended speech model" : "Compatible speech model"}>
+          <p className="mb-2 text-xs text-muted-foreground">
             {recommended.live
               ? "Supports streaming preview when this device is qualified."
               : "Transcribes after you stop recording."}{" "}
@@ -82,6 +75,7 @@ export function VoiceModelCatalog({ state }: { state: VoiceState }) {
             model={recommended}
             state={state}
             detector={detector}
+            highlight
             recommended={measured}
           />
         </section>
@@ -106,13 +100,14 @@ export function VoiceModelCatalog({ state }: { state: VoiceState }) {
         </p>
       ) : null}
       {downloadableModels.length > 0 ? (
-        <details
-          className="divide-y rounded-xl border"
-          open={!recommended || Boolean(state.download && state.download.model !== recommended.id)}
+        <ModelBrowser
+          label={`Browse all ${downloadCount} speech models`}
+          open={
+            Boolean(query.trim()) ||
+            !recommended ||
+            Boolean(state.download && state.download.model !== recommended.id)
+          }
         >
-          <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
-            Browse all {downloadCount} speech models
-          </summary>
           {downloadableModels
             .filter((model) => model.id !== recommended?.id)
             .map((model) => (
@@ -124,7 +119,7 @@ export function VoiceModelCatalog({ state }: { state: VoiceState }) {
                 recommended={false}
               />
             ))}
-        </details>
+        </ModelBrowser>
       ) : null}
       {appleSpeech && appleSpeech.id !== recommended?.id ? (
         <section className="space-y-2">
@@ -150,11 +145,13 @@ function VoiceModelRow({
   model,
   state,
   detector,
+  highlight = false,
   recommended,
 }: {
   model: VoiceModel;
   state: VoiceState;
   detector: VoiceModel | undefined;
+  highlight?: boolean;
   recommended: boolean;
 }) {
   const isAppleSpeech = model.id === APPLE_SPEECH_MODEL_ID;
@@ -170,24 +167,27 @@ function VoiceModelRow({
       : null;
 
   return (
-    <article className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+    <VoiceModelCard highlight={highlight}>
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-sm font-medium">{model.name}</h3>
-          {recommended ? <Badge tone="blue">Recommended</Badge> : null}
+          {recommended ? <ModelBadge tone="blue">Recommended</ModelBadge> : null}
           {model.compatible === false ? (
-            <Badge tone="amber">Choose a supported language to use this model</Badge>
+            <ModelBadge tone="amber">Choose a supported language to use this model</ModelBadge>
           ) : null}
           {model.installed ? (
             <span className="text-xs text-green-600 dark:text-green-400">
-              {isAppleSpeech
-                ? "Managed by macOS"
-                : model.external
-                  ? "Installed · found on this computer"
-                  : "Installed"}
+              {isActive
+                ? model.external && !isAppleSpeech
+                  ? "In use · Local folder"
+                  : "In use"
+                : isAppleSpeech
+                  ? "Managed by macOS"
+                  : model.external
+                    ? "Installed · Local folder"
+                    : "Installed"}
             </span>
           ) : null}
-          {isActive ? <span className="text-xs text-muted-foreground">Active</span> : null}
         </div>
         <p className="text-xs text-muted-foreground">
           {model.live
@@ -201,16 +201,7 @@ function VoiceModelRow({
         {model.license ? (
           <p className="break-words text-xs text-muted-foreground">License: {model.license}</p>
         ) : null}
-        {!isAppleSpeech && model.repository ? (
-          <a
-            href={model.repository}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-          >
-            Model source <ExternalLinkIcon className="size-3" />
-          </a>
-        ) : null}
+        {!isAppleSpeech && model.repository ? <ModelSource url={model.repository} /> : null}
         {download ? <DownloadProgress download={download} percent={percent} /> : null}
       </div>
 
@@ -228,11 +219,7 @@ function VoiceModelRow({
                 ? "Installing speech detection…"
                 : "Install speech detection support"}
             </Button>
-          ) : isActive ? (
-            <Button size="xs" variant="outline" disabled>
-              Active model
-            </Button>
-          ) : (
+          ) : isActive ? null : (
             <Button
               size="xs"
               variant="outline"
@@ -273,12 +260,12 @@ function VoiceModelRow({
             onClick={() => {
               if (
                 window.confirm(
-                  "Disable voice and deselect this model? Its files will remain on disk.",
+                  "Deselect this dictation model? Its files will remain on disk. Read aloud will not change.",
                 )
               )
                 void runVoiceCommand({
                   type: "configure",
-                  preferences: { enabled: false, model: null },
+                  preferences: { model: null },
                 });
             }}
           >
@@ -316,7 +303,7 @@ function VoiceModelRow({
           <HardDriveIcon className="size-3.5 text-muted-foreground" aria-hidden />
         ) : null}
       </div>
-    </article>
+    </VoiceModelCard>
   );
 }
 
@@ -380,12 +367,4 @@ function DetectorSupportRow({
       ) : null}
     </div>
   );
-}
-
-function Badge({ children, tone }: { children: string; tone: "blue" | "amber" }) {
-  const classes =
-    tone === "blue"
-      ? "bg-blue-500/10 text-blue-600 dark:text-blue-400"
-      : "bg-amber-500/10 text-amber-600 dark:text-amber-400";
-  return <span className={`rounded-full px-2 py-0.5 text-xs ${classes}`}>{children}</span>;
 }

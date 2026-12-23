@@ -74,6 +74,10 @@ export class VoiceWorker {
       env.BIGBUD_TTS_PACK_ROOT = this.packRoot;
       if (this.external?.kokoro) env.BIGBUD_TTS_EXTERNAL_KOKORO = this.external.kokoro;
       if (this.external?.kitten) env.BIGBUD_TTS_EXTERNAL_KITTEN = this.external.kitten;
+      if (this.external?.["kitten-micro"])
+        env.BIGBUD_TTS_EXTERNAL_KITTEN_MICRO = this.external["kitten-micro"];
+      if (this.external?.["kitten-mini"])
+        env.BIGBUD_TTS_EXTERNAL_KITTEN_MINI = this.external["kitten-mini"];
     }
     if (this.mode === "shortcuts") {
       for (const key of [

@@ -45,7 +45,7 @@ afterEach(async () => {
 });
 it("offers only pinned packs without installing or selecting one", async () => {
   expect(view.packs?.length).toBeLessThanOrEqual(10);
-  expect(view.packs?.filter((p) => p.recommended).map((p) => p.id)).toEqual(["kokoro"]);
+  expect(view.packs?.filter((p) => p.recommended).map((p) => p.id)).toEqual(["kokoro", "kitten"]);
   expect(installRuntime).not.toHaveBeenCalled();
   await expect(controller.command(install, () => false)).rejects.toThrow();
   await expect(controller.command({ ...install, pack: "other" as never }, valid)).rejects.toThrow();
@@ -167,7 +167,8 @@ it("probes once per verified refresh and withholds speakers without blaming inta
   await controller.command({ type: "readback-pack-refresh" }, valid);
   expect(installRuntime).not.toHaveBeenCalled();
   expect(view.packError).toBeNull();
-  expect(view.voices).toHaveLength(63);
+  expect(view.voices).toHaveLength(79);
+  expect(view.voices.at(-1)?.id).toBe("neural:kitten-mini:7");
 });
 
 it("fences orphan runtime cleanup during playback", async () => {

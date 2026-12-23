@@ -28,6 +28,8 @@ vi.mock("./pack.manifest", async (importOriginal) => {
     packFiles: {
       kokoro: actual.packFiles.kokoro.map(small),
       kitten: actual.packFiles.kitten.map(small),
+      "kitten-micro": actual.packFiles["kitten-micro"].map(small),
+      "kitten-mini": actual.packFiles["kitten-mini"].map(small),
     },
     runtimeArchive: small(actual.runtimeArchive),
   };
@@ -56,6 +58,19 @@ afterEach(async () => {
   disk.mockReset();
   await rm(root, { recursive: true, force: true });
 });
+
+it.each(["kitten-micro", "kitten-mini"] as const)(
+  "repairs a staged shared lexicon for %s",
+  async (id) => {
+    const stage = join(root, `.${id}.installing`);
+    await mkdir(stage, { mode: 0o700 });
+    await writeFile(join(stage, "lexicon.txt"), "bad");
+    await installPack(root, id, new AbortController().signal, vi.fn());
+    expect(await verifyPack(root, id)).toBe(true);
+    await removePack(root, id);
+    expect(await verifyPack(root, id)).toBe(false);
+  },
+);
 
 it("activates only a complete verified directory and verifies cached files offline", async () => {
   const progress = vi.fn();

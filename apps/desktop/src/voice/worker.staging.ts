@@ -8,6 +8,7 @@ const childName = /^\.child-([1-9]\d{0,9})$/;
 const scratchName = /^bigbud-tts-[a-f0-9]{32}$/;
 const payloads = new Set([
   "model.int8.onnx",
+  "model.onnx",
   "voices.bin",
   "tokens.txt",
   "lexicon.txt",

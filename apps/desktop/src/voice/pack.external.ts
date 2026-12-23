@@ -7,7 +7,7 @@ import { verifyAsset } from "./pack.storage";
 
 export type PackLocations = Partial<Record<VoicePackId, string>>;
 
-// Only inspect exact, user-approved model folders and their two known children.
+// Only inspect exact, user-approved model folders and their known children.
 // Never search recursively, consume external runtimes, or expose paths to the renderer.
 export async function discoverExternal(roots: readonly string[], managed: string, id: VoicePackId) {
   if (!roots.length) return;

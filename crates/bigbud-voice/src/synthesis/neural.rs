@@ -15,6 +15,8 @@ type Result<T> = std::result::Result<T, Unavailable>;
 enum Pack {
     Kokoro,
     Kitten,
+    KittenMicro,
+    KittenMini,
 }
 
 impl Pack {
@@ -22,13 +24,15 @@ impl Pack {
         match self {
             Self::Kokoro => "kokoro",
             Self::Kitten => "kitten",
+            Self::KittenMicro => "kitten-micro",
+            Self::KittenMini => "kitten-mini",
         }
     }
 
     fn speakers(self) -> i32 {
         match self {
             Self::Kokoro => 54,
-            Self::Kitten => 8,
+            Self::Kitten | Self::KittenMicro | Self::KittenMini => 8,
         }
     }
 }
@@ -38,6 +42,8 @@ fn selection(id: &str) -> Result<(Pack, i32)> {
     let pack = match name {
         "kokoro" => Pack::Kokoro,
         "kitten" => Pack::Kitten,
+        "kitten-micro" => Pack::KittenMicro,
+        "kitten-mini" => Pack::KittenMini,
         _ => return Err(Unavailable),
     };
     if index.is_empty() || !index.bytes().all(|b| b.is_ascii_digit()) {
@@ -119,9 +125,19 @@ mod tests {
     #[test]
     #[ignore = "requires both verified local neural packs; no device playback"]
     fn installed_packs_synthesize() {
+        synthesize_packs([Pack::Kokoro, Pack::Kitten]);
+    }
+
+    #[test]
+    #[ignore = "requires verified Kitten Micro and Mini packs; no device playback"]
+    fn additional_packs_synthesize() {
+        synthesize_packs([Pack::KittenMicro, Pack::KittenMini]);
+    }
+
+    fn synthesize_packs(packs: [Pack; 2]) {
         let root = PathBuf::from(env::var_os("BIGBUD_TTS_PACK_ROOT").expect("installed pack root"));
         assert!(root.is_absolute());
-        for pack in [Pack::Kokoro, Pack::Kitten] {
+        for pack in packs {
             let start = std::time::Instant::now();
             let engine = ffi::Engine::load(&root, pack).expect("load verified model");
             eprintln!("{pack:?} load {:?}", start.elapsed());
@@ -156,9 +172,13 @@ mod tests {
     #[test]
     fn restricts_pack_ids_and_speaker_ranges() {
         assert_eq!(selection("kokoro:53").unwrap(), (Pack::Kokoro, 53));
+        assert_eq!(selection("kitten-mini:7").unwrap(), (Pack::KittenMini, 7));
+        assert_eq!(selection("kitten-micro:7").unwrap(), (Pack::KittenMicro, 7));
         assert_eq!(selection("kitten:0").unwrap(), (Pack::Kitten, 0));
         for id in [
             "kitten:8",
+            "kitten-mini:8",
+            "kitten-micro:8",
             "kokoro:54",
             "../kokoro:0",
             "other:0",

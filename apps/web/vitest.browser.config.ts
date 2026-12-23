@@ -15,7 +15,7 @@ const srcPath = fileURLToPath(new URL("./src", import.meta.url));
 export default mergeConfig(
   viteConfig,
   defineConfig({
-    optimizeDeps: { include: ["@base-ui/react/slider"] },
+    optimizeDeps: { include: ["@base-ui/react/slider", "@base-ui/react/tabs"] },
     resolve: {
       alias: {
         "~": srcPath,

@@ -5,7 +5,14 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
 import { useVoiceStore } from "../../stores/voice/voice.store";
+import { SettingsSearchProvider } from "./SettingsSearch.context";
 import { VoiceSettingsPanel } from "./VoiceSettingsPanel";
+
+const panel = (query: string) => (
+  <SettingsSearchProvider query={query} terms={["Voice"]}>
+    <VoiceSettingsPanel />
+  </SettingsSearchProvider>
+);
 
 afterEach(() => {
   delete window.desktopBridge;
@@ -43,7 +50,24 @@ it("makes model preloading opt-in without starting dictation or downloading anyt
     externalDelivery: "copy",
   };
   useVoiceStore.setState({ state, available: true });
-  const view = await render(<VoiceSettingsPanel />);
+  const view = await render(panel(""));
+  await expect
+    .element(view.getByRole("tab", { name: "General" }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect.element(view.getByRole("switch", { name: "Activate bigbud voice" })).toBeVisible();
+  await view.getByRole("tab", { name: "Text To Speech — Read aloud" }).click();
+  await expect.element(view.getByRole("heading", { name: "Reading options" })).toBeVisible();
+  await expect
+    .element(view.getByRole("heading", { name: "Dictation models" }))
+    .not.toBeInTheDocument();
+  await view.getByRole("tab", { name: "Speech To Text — Dictation" }).click();
+  await expect.element(view.getByRole("heading", { name: "Dictation models" })).toBeVisible();
+  await view.rerender(panel("Speaking rate"));
+  await expect.element(view.getByText("Speaking rate")).toBeVisible();
+  await view.rerender(panel(""));
+  await expect
+    .element(view.getByRole("tab", { name: "Speech To Text — Dictation" }))
+    .toHaveAttribute("aria-selected", "true");
   const preload = view.getByRole("switch", { name: "Preload speech model" });
   await expect.element(preload).not.toBeChecked();
   expect(view.getByText(/uses extra memory but leaves the microphone off/i)).toBeVisible();

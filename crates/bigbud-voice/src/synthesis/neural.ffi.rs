@@ -184,7 +184,10 @@ impl Engine {
     }
     fn create(root: &Path, pack: Pack, directory: &Path) -> Result<Self> {
         let runtime = Runtime::load(root)?;
-        let model = path_string(&directory.join("model.int8.onnx"))?;
+        let model = path_string(&directory.join(match pack {
+            Pack::KittenMicro | Pack::KittenMini => "model.onnx",
+            _ => "model.int8.onnx",
+        }))?;
         let voices = path_string(&directory.join("voices.bin"))?;
         let tokens = path_string(&directory.join("tokens.txt"))?;
         let lexicon = Lexicon::load(directory)?;
@@ -205,7 +208,7 @@ impl Engine {
                     ..Kokoro::default()
                 }
             }
-            Pack::Kitten => {
+            Pack::Kitten | Pack::KittenMicro | Pack::KittenMini => {
                 config.kitten = Kitten {
                     model: model.as_ptr(),
                     voices: voices.as_ptr(),

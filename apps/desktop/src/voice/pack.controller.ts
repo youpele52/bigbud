@@ -18,7 +18,9 @@ async function exists(path: string) {
 const probeError = "Voice runtime could not start on this computer.";
 const catalog = [
   { id: "kokoro", name: "Kokoro INT8", speakers: 54, recommended: true },
-  { id: "kitten", name: "Kitten Nano INT8", speakers: 8, recommended: false },
+  { id: "kitten", name: "Kitten Nano INT8", speakers: 8, recommended: true },
+  { id: "kitten-micro", name: "Kitten Micro", speakers: 8, recommended: false },
+  { id: "kitten-mini", name: "Kitten Mini", speakers: 8, recommended: false },
 ] as const;
 
 export function speakers(view: ReadbackState) {
@@ -64,8 +66,7 @@ export class VoicePacks {
       if (this.closed) return;
       const hadRoots = this.folders().length > 0;
       await change();
-      delete this.external.kokoro;
-      delete this.external.kitten;
+      for (const { id } of catalog) delete this.external[id];
       try {
         if (hadRoots && !this.folders().length && !this.closed) await this.removeUnusedRuntime();
       } catch {
@@ -124,8 +125,7 @@ export class VoicePacks {
         }
       }
       if (this.closed) return;
-      delete this.external.kokoro;
-      delete this.external.kitten;
+      for (const { id } of catalog) delete this.external[id];
       Object.assign(this.external, locations);
       this.view.runtimeRemovable =
         !packs.some((pack) => pack.installed || (verified && pack.runtimeOnly)) &&

@@ -1,5 +1,10 @@
 import assets from "./pack.assets.json";
-export const packFiles = { kokoro: assets.kokoro, kitten: assets.kitten } as const;
+export const packFiles = {
+  kokoro: assets.kokoro,
+  kitten: assets.kitten,
+  "kitten-micro": assets["kitten-micro"],
+  "kitten-mini": assets["kitten-mini"],
+} as const;
 
 const arm64 = {
   files: assets.runtime,

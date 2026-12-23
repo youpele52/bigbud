@@ -6,6 +6,7 @@ use std::{
     io::{self, Read, Seek},
     path::Path,
 };
+const VARIANT_FILES: &[&str] = &["model.onnx", "voices.bin", "tokens.txt", "lexicon.txt"];
 const FILES: &[&str] = &["model.int8.onnx", "voices.bin", "tokens.txt", "lexicon.txt"];
 
 pub(in super::super) fn with_model<T>(
@@ -13,9 +14,11 @@ pub(in super::super) fn with_model<T>(
     model: &str,
     load: impl FnOnce(&Path) -> Option<T>,
 ) -> Option<T> {
-    let key = match model {
-        "kokoro" => "BIGBUD_TTS_EXTERNAL_KOKORO",
-        "kitten" => "BIGBUD_TTS_EXTERNAL_KITTEN",
+    let (key, files) = match model {
+        "kokoro" => ("BIGBUD_TTS_EXTERNAL_KOKORO", FILES),
+        "kitten" => ("BIGBUD_TTS_EXTERNAL_KITTEN", FILES),
+        "kitten-micro" => ("BIGBUD_TTS_EXTERNAL_KITTEN_MICRO", VARIANT_FILES),
+        "kitten-mini" => ("BIGBUD_TTS_EXTERNAL_KITTEN_MINI", VARIANT_FILES),
         _ => return None,
     };
     if !root.is_absolute() || !private_directory(root) {
@@ -31,27 +34,28 @@ pub(in super::super) fn with_model<T>(
             }
             load(&dir)
         }
-        Some(path) => external(Path::new(&path), assets, load),
+        Some(path) => external(Path::new(&path), assets, files, load),
     }
 }
 
 fn external<T>(
     source: &Path,
     assets: &[Value],
+    files: &'static [&'static str],
     load: impl FnOnce(&Path) -> Option<T>,
 ) -> Option<T> {
     if !source.is_absolute()
-        || assets.len() != FILES.len()
+        || assets.len() != files.len()
         || !source.symlink_metadata().ok()?.is_dir()
     {
         return None;
     }
     #[cfg(windows)]
     let _source = platform::pin_directories(source)?;
-    let mut staging = Staging::create(FILES)?;
+    let mut staging = Staging::create(files)?;
     #[cfg(windows)]
     let mut pins = platform::pin_directories(&staging.0)?;
-    for name in FILES {
+    for name in files {
         let asset = assets
             .iter()
             .find(|a| a.get("name").and_then(Value::as_str) == Some(*name))?;
@@ -110,7 +114,7 @@ mod tests {
                 })
             })
             .collect::<Vec<_>>();
-        let path = external(&source.0, &assets, |dir| {
+        let path = external(&source.0, &assets, FILES, |dir| {
             assert_ne!(dir, source.0);
             fs::write(source.0.join("voices.bin"), b"bad").unwrap();
             assert_eq!(fs::read(dir.join("voices.bin")).unwrap(), b"abc");
@@ -118,6 +122,6 @@ mod tests {
         })
         .unwrap();
         assert!(!path.exists());
-        assert!(external(&source.0, &assets, |_| Some(())).is_none());
+        assert!(external(&source.0, &assets, FILES, |_| Some(())).is_none());
     }
 }

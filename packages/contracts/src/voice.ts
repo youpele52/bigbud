@@ -23,7 +23,7 @@ export interface ReadbackPreferences {
   includePaths: boolean;
   includeUrls: boolean;
 }
-export type VoicePackId = "kokoro" | "kitten";
+export type VoicePackId = "kokoro" | "kitten" | "kitten-micro" | "kitten-mini";
 export interface VoicePack {
   id: VoicePackId;
   name: string;

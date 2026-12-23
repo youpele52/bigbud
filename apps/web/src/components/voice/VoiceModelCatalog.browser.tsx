@@ -1,4 +1,5 @@
 import "../../index.css";
+import { SettingsSearchProvider } from "../settings/SettingsSearch.context";
 
 import type { VoiceModel, VoiceState } from "@bigbud/contracts/voice";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -98,6 +99,28 @@ describe("VoiceModelCatalog", () => {
 
   afterEach(() => {
     delete window.desktopBridge;
+  });
+
+  it("reveals a searched model and deselects only the recognizer", async () => {
+    const state = voiceState();
+    const view = await render(
+      <SettingsSearchProvider query="Recognizer 19" terms={["Voice"]}>
+        <VoiceModelCatalog
+          state={{ ...state, preferences: { ...state.preferences, model: "recognizer-19" } }}
+        />
+      </SettingsSearchProvider>,
+    );
+    await expect.element(view.getByRole("heading", { name: "Recognizer 19" })).toBeVisible();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    try {
+      await view.getByRole("button", { name: "Deselect" }).click();
+    } finally {
+      confirm.mockRestore();
+    }
+    expect(command).toHaveBeenCalledExactlyOnceWith({
+      type: "configure",
+      preferences: { model: null },
+    });
   });
 
   it("counts downloadable recognizers separately and keeps download distinct from selection", async () => {

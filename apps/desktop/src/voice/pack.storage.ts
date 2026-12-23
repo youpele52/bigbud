@@ -5,7 +5,7 @@ import { basename, join, resolve } from "node:path";
 import { transferPartial, kittenLexiconUrl as lexicon } from "./download";
 import { packFiles, runtimeArchive } from "./pack.manifest";
 
-type PackId = "kokoro" | "kitten";
+type PackId = keyof typeof packFiles;
 type Asset = {
   readonly name: string;
   readonly url: string;
@@ -33,7 +33,7 @@ function checkAsset(asset: Asset, runtime = false) {
 }
 
 function filesFor(id: PackId): readonly Asset[] {
-  if (id !== "kokoro" && id !== "kitten") throw new Error("Unknown voice pack");
+  if (!Object.hasOwn(packFiles, id)) throw new Error("Unknown voice pack");
   const files = packFiles[id];
   if (
     !files.length ||
@@ -44,7 +44,7 @@ function filesFor(id: PackId): readonly Asset[] {
     throw new Error("Invalid pack manifest");
   for (const file of files) {
     checkAsset(file);
-    if (file.url === lexicon && id !== "kitten") throw new Error("Invalid lexicon");
+    if (file.url === lexicon && id === "kokoro") throw new Error("Invalid lexicon");
   }
   return files;
 }
@@ -132,13 +132,12 @@ export async function downloadAsset(
   signal: AbortSignal,
   progress: (received: number) => void,
 ) {
-  const pinned = [...packFiles.kokoro, ...packFiles.kitten, runtimeArchive].find(
-    (file) =>
-      file.name === requested.name &&
-      file.url === requested.url &&
-      file.bytes === requested.bytes &&
-      file.sha256 === requested.sha256,
-  );
+  const matches = (file: Asset) =>
+    file.name === requested.name &&
+    file.url === requested.url &&
+    file.bytes === requested.bytes &&
+    file.sha256 === requested.sha256;
+  const pinned = [...Object.values(packFiles).flat(), runtimeArchive].find(matches);
   if (!pinned) throw new Error("Unpinned voice asset");
   const asset = { ...pinned };
   checkAsset(asset, asset.url === runtimeArchive.url);
@@ -153,16 +152,14 @@ export async function downloadAsset(
         signal.throwIfAborted();
         return;
       }
-      const owner =
+      const stage = basename(directoryPath);
+      const owned =
         pinned === runtimeArchive
-          ? "runtime"
-          : packFiles.kitten.some((file) => file === pinned)
-            ? "kitten"
-            : "kokoro";
-      if (
-        basename(directoryPath) !== `.${owner}.installing` ||
-        (process.getuid && previous.uid !== process.getuid())
-      )
+          ? stage === ".runtime.installing"
+          : Object.entries(packFiles).some(
+              ([id, files]) => stage === `.${id}.installing` && files.some(matches),
+            );
+      if (!owned || (process.getuid && previous.uid !== process.getuid()))
         throw new Error("Invalid existing voice asset");
     }
     const temp = join(directoryPath, partial(asset));
