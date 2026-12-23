@@ -1,10 +1,14 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
 /** Without a line threshold, measure overflow against the caller's CSS clamp. */
-export function useExpandableText(text: string, typographyKey?: string, visibleLines?: number) {
+export function useExpandableText<TElement extends HTMLElement = HTMLParagraphElement>(
+  text: string,
+  typographyKey?: string,
+  visibleLines?: number,
+) {
   const [expanded, setExpanded] = useState(false);
   const [clamped, setClamped] = useState(false);
-  const textRef = useRef<HTMLParagraphElement>(null);
+  const textRef = useRef<TElement>(null);
   useLayoutEffect(() => {
     const element = textRef.current;
     if (!element || (expanded && visibleLines === undefined)) return;

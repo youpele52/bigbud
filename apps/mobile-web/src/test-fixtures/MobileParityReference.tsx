@@ -2,7 +2,7 @@ import type { ProviderKind } from "@bigbud/contracts";
 import { useState } from "react";
 import { BigbudLoader } from "~/components/layout/BigbudLoader";
 import { ComposerPromptEditor } from "~/components/chat/composer/ComposerPromptEditor";
-import { FloatingPendingApprovalCard } from "~/components/floating-assistant/FloatingPendingApprovalCard";
+import { PendingApprovalCard } from "~/components/chat/composer/PendingApprovalCard";
 import { CompactActivityGroup } from "~/components/chat/common/CompactActivityGroup";
 import { ProviderModelPicker } from "~/components/chat/provider/ProviderModelPicker";
 import type { ModelOption } from "~/components/chat/provider/ProviderModelPicker.models";
@@ -95,8 +95,9 @@ export function MobileParityReference({
       break;
     case "approval":
       content = desktop ? (
-        <FloatingPendingApprovalCard
+        <PendingApprovalCard
           approval={parityApproval}
+          pendingCount={1}
           isResponding={false}
           onRespondToApproval={async () => {}}
         />

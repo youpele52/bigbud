@@ -68,6 +68,14 @@ export function useSettingsRestore(onRestored?: () => void) {
       DEFAULT_UNIFIED_SETTINGS.enableSystemTaskCompletionNotifications
         ? ["System notifications"]
         : []),
+      ...(settings.permissionRequestToastLifetimeSeconds !==
+      DEFAULT_UNIFIED_SETTINGS.permissionRequestToastLifetimeSeconds
+        ? ["Permission toast duration"]
+        : []),
+      ...(settings.permissionRequestTimeoutAction !==
+      DEFAULT_UNIFIED_SETTINGS.permissionRequestTimeoutAction
+        ? ["Permission timeout action"]
+        : []),
       ...(settings.contextWindowWarningThresholdTokens !==
       DEFAULT_UNIFIED_SETTINGS.contextWindowWarningThresholdTokens
         ? ["Context window warning threshold"]
@@ -88,6 +96,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.contextWindowWarningThresholdTokens,
       settings.enableTaskCompletionToasts,
       settings.enableSystemTaskCompletionNotifications,
+      settings.permissionRequestToastLifetimeSeconds,
+      settings.permissionRequestTimeoutAction,
       settings.timestampFormat,
       settings.windowMaterial,
       theme,

@@ -1,14 +1,16 @@
 import type { UserInputQuestion } from "@bigbud/contracts/orchestration/providerRuntime.payloads.ts";
 import { pendingUserInputPresentationStyles } from "@bigbud/ui/pendingUserInputPresentation";
-import { BubbleChatQuestionIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 
 import type { PendingUserInput } from "../../../../logic/session/session.logic";
 import type { PendingUserInputProgress } from "../../../../logic/user-input/pending.logic";
 import { Button } from "../../../ui/button";
-import { ChatInlineCard } from "../../common/ChatInlineCard";
 import { useChatCitationActions } from "../../common/ChatCitation.context";
+import {
+  PendingRequestCard,
+  PendingRequestCardBody,
+  PendingRequestCardFooter,
+} from "../../common/PendingRequestCard";
 import { UserInputFieldHint } from "../../messages/UserInputFieldHint";
 import {
   derivePendingUserInputPanelModel,
@@ -63,9 +65,6 @@ function useQuestionCitationFocus(
 
 const QUESTION_TEXT = "whitespace-pre-wrap break-words text-sm text-foreground";
 
-const CARD_HEADER_CLASS_NAME =
-  "flex min-h-6 items-center gap-2 border-border/65 bg-muted/20 py-2.5";
-
 /**
  * A pending question as a chat card titled "Question", with the composer's curves. The agent's
  * own heading is never shown; answer text is separate from chat.
@@ -90,33 +89,21 @@ export function PendingUserInputPanel({
   if (!model) return null;
   const { question } = model;
   return (
-    <ChatInlineCard
+    <PendingRequestCard
       ref={cardRef}
       data-chat-cite-scope
       data-pending-user-input-panel
       aria-label="Question from the agent"
-      className="min-w-0 rounded-(--card-surface-radius)"
-      headerClassName={CARD_HEADER_CLASS_NAME}
-      header={
-        <>
-          <span>Question</span>
-          <HugeiconsIcon
-            aria-hidden="true"
-            icon={BubbleChatQuestionIcon}
-            size={14}
-            className="shrink-0 text-warning"
-          />
-          <span className="ml-auto flex items-center gap-2">
-            <PendingUserInputNav
-              model={model}
-              disabled={disabled}
-              onSelectQuestion={onSelectQuestion}
-            />
-          </span>
-        </>
+      title="Question"
+      headerEnd={
+        <PendingUserInputNav
+          model={model}
+          disabled={disabled}
+          onSelectQuestion={onSelectQuestion}
+        />
       }
     >
-      <div data-chat-cite-request-id={requestId} className="px-4 pt-3 pb-3.5">
+      <PendingRequestCardBody data-chat-cite-request-id={requestId}>
         <div key={question.id} data-chat-cite-question-id={question.id}>
           <UserInputFieldHint question={question} />
           <div data-chat-cite-content data-chat-cite-region="prompt">
@@ -156,7 +143,7 @@ export function PendingUserInputPanel({
           />
         ) : null}
         {onSubmit ? (
-          <div className="mt-2.5 flex justify-end">
+          <PendingRequestCardFooter>
             <Button
               type="button"
               size="sm"
@@ -168,7 +155,7 @@ export function PendingUserInputPanel({
             >
               {progress.isLastQuestion ? "Submit answer" : "Continue"}
             </Button>
-          </div>
+          </PendingRequestCardFooter>
         ) : null}
         {model.hint ? (
           <p className={pendingUserInputPresentationStyles.hint}>{model.hint}</p>
@@ -178,7 +165,7 @@ export function PendingUserInputPanel({
             This question sends only the chosen option; your typed text will not be included.
           </p>
         ) : null}
-      </div>
-    </ChatInlineCard>
+      </PendingRequestCardBody>
+    </PendingRequestCard>
   );
 }

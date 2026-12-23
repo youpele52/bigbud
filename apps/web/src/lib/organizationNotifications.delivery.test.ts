@@ -182,3 +182,20 @@ it("advances the frontier past suppressed Present returns", async () => {
   expect(mocks.toast).toHaveBeenCalledOnce();
   notifications.dispose();
 });
+it("skips Needs you moves for threads whose pending request already raises its own toast", async () => {
+  const notifications = createOrganizationNotifications({
+    hasPendingRequest: (threadId) => threadId === "asking",
+  });
+  notifications.arm(0);
+  notifications.add([
+    event(1, "asking", "needs-you"),
+    event(2, "finished", "needs-you"),
+    event(3, "asking", "later"),
+  ]);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(mocks.toast.mock.calls.map(([toast]) => toast.title)).toEqual([
+    "Moved to Later",
+    "Moved to Needs you",
+  ]);
+  notifications.dispose();
+});

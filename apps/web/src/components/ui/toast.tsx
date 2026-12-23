@@ -3,8 +3,7 @@
 import "./notificationTypography.css";
 import { Toast } from "@base-ui/react/toast";
 import { createContext, useContext, type CSSProperties } from "react";
-import { useParams } from "@tanstack/react-router";
-import { ThreadId } from "@bigbud/contracts";
+import type { ThreadId } from "@bigbud/contracts";
 import { ToastCloseButton, ToastTitleAndDescription } from "./toast.presentation";
 import { ToastVisibleAutoDismiss, usePruneThreadToastTimeouts } from "./toast.autoDismiss";
 import { useToastViewportFocus } from "./toast.focus";
@@ -16,6 +15,7 @@ import { toastManager, anchoredToastManager, type ThreadToastData } from "./toas
 import { statusSurfaceAccent } from "./statusSurface";
 import { SOLID_FLOATING_SURFACE_CLASS_NAME } from "./solidSurface";
 import { resolveVisibleAutoDismissMs } from "./toast.policy";
+import { useActiveThreadIdFromRoute } from "~/hooks/useActiveThreadIdFromRoute";
 export type { ThreadToastData } from "./toast.manager";
 
 type ToastPosition =
@@ -40,14 +40,6 @@ function shouldRenderForActiveThread(
     return toastThreadId !== activeThreadId;
   }
   return toastThreadId === activeThreadId;
-}
-
-function useActiveThreadIdFromRoute(): ThreadId | null {
-  return useParams({
-    strict: false,
-    select: (params) =>
-      typeof params.threadId === "string" ? ThreadId.make(params.threadId) : null,
-  });
 }
 
 const SharedToastContext = createContext(false);
@@ -133,6 +125,10 @@ function Toasts({ position, limit }: { position: ToastPosition; limit: number })
             visibleToastLayout.items.length,
           );
           const actionProps = toast.actionProps;
+          const onAutoDismiss = toast.data?.onAutoDismiss;
+          // A countdown that triggers something only runs while its card is on screen.
+          const countdownHeld =
+            onAutoDismiss !== undefined && (toast.limited || toast.transitionStatus === "ending");
           const showErrorCopyButton =
             toast.type === "error" &&
             typeof toast.description === "string" &&
@@ -216,7 +212,10 @@ function Toasts({ position, limit }: { position: ToastPosition; limit: number })
               toast={toast}
             >
               <ToastVisibleAutoDismiss
-                dismissAfterVisibleMs={resolveVisibleAutoDismissMs(toast)}
+                dismissAfterVisibleMs={
+                  countdownHeld ? undefined : resolveVisibleAutoDismissMs(toast)
+                }
+                onAutoDismiss={onAutoDismiss}
                 phase={toast.type}
                 toastId={toast.id}
               />

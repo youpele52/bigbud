@@ -266,9 +266,10 @@ export function useChatViewThreadDerivedState(base: ChatViewBaseState) {
   }
   const workingVerb = workingVerbRef.current ?? randomSpinnerVerb();
   const isComposerApprovalState = activePendingApproval !== null;
-  // Pending questions render as a chat card, not in the composer header.
+  // Pending permission requests and questions render as chat cards, not in the composer header;
+  // a pending permission request still hides the plan follow-up banner.
   const hasComposerHeader =
-    isComposerApprovalState || (showPlanFollowUpPrompt && activeProposedPlan !== null);
+    !isComposerApprovalState && showPlanFollowUpPrompt && activeProposedPlan !== null;
   // Plan follow-up labels need the compact footer on narrow widths; pending questions answer in
   // their own card, so they add no composer actions.
   const composerFooterHasWideActions = showPlanFollowUpPrompt;

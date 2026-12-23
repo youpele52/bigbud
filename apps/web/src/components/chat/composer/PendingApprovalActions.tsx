@@ -3,7 +3,7 @@ import { memo } from "react";
 import { Button } from "../../ui/button";
 import { getPendingApprovalActions } from "./pendingApprovalActions.logic";
 
-interface ComposerPendingApprovalActionsProps {
+interface PendingApprovalActionsProps {
   requestId: ApprovalRequestId;
   isResponding: boolean;
   sessionApprovalAvailable?: boolean | undefined;
@@ -14,13 +14,13 @@ interface ComposerPendingApprovalActionsProps {
   ) => Promise<void>;
 }
 
-export const ComposerPendingApprovalActions = memo(function ComposerPendingApprovalActions({
+export const PendingApprovalActions = memo(function PendingApprovalActions({
   requestId,
   isResponding,
   sessionApprovalAvailable,
   sessionApprovalLabel,
   onRespondToApproval,
-}: ComposerPendingApprovalActionsProps) {
+}: PendingApprovalActionsProps) {
   const actions = getPendingApprovalActions({
     requestId,
     sessionApprovalAvailable,

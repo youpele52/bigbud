@@ -102,6 +102,12 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
   { label: "Saved projects", section: "General", to: "/settings/general" },
   { label: "Task completion toasts", section: "Notifications", to: "/settings/notifications" },
   { label: "System notifications", section: "Notifications", to: "/settings/notifications" },
+  { label: "Permission toast duration", section: "Notifications", to: "/settings/notifications" },
+  {
+    label: "When a permission toast times out",
+    section: "Notifications",
+    to: "/settings/notifications",
+  },
   { label: "Context window warnings", section: "Notifications", to: "/settings/notifications" },
   { label: "Warning threshold", section: "Notifications", to: "/settings/notifications" },
   { label: "Providers", section: "Providers", to: "/settings/providers" },

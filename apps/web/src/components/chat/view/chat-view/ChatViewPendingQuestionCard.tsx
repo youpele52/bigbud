@@ -1,4 +1,3 @@
-import { cn } from "~/lib/utils";
 import { type ChatViewInteractionsState } from "./chat-view-interactions.hooks";
 import { type ChatViewThreadDerivedState } from "./chat-view-thread-derived.hooks";
 import { PendingUserInputPanel } from "./PendingUserInputPanel";
@@ -7,18 +6,16 @@ import { PendingUserInputPanel } from "./PendingUserInputPanel";
 export function ChatViewPendingQuestionCard({
   thread,
   interactions,
-  className,
 }: {
   thread: ChatViewThreadDerivedState;
   interactions: ChatViewInteractionsState;
-  className?: string;
 }) {
   const pendingUserInput = thread.activePendingUserInput;
   const progress = thread.activePendingProgress;
   if (!pendingUserInput || !progress) return null;
   const handlers = interactions.pendingUserInputHandlers;
   return (
-    <div className={cn("min-w-0", className)} data-pending-question-card>
+    <div className="min-w-0" data-pending-question-card>
       <PendingUserInputPanel
         pendingUserInput={pendingUserInput}
         progress={progress}

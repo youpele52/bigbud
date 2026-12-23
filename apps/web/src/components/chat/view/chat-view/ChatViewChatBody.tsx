@@ -288,6 +288,7 @@ export function ChatViewChatBody({
                     base={base}
                     thread={thread}
                     interactions={interactions}
+                    runtime={runtime}
                     agents={base.activeThread!.providerAgents ?? []}
                     onStopSubagent={onStopSubagent}
                     canAnswer={!retainedHistory}

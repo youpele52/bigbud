@@ -28,7 +28,6 @@ import {
   useChatViewComposerCollapse,
 } from "./ChatViewComposer.collapse";
 import { chatComposerPlaceholder } from "./ChatViewComposer.placeholder";
-import { ChatViewComposerApprovalActions } from "./ChatViewComposerApprovalActions";
 import { ChatViewComposerExpandTarget } from "./ChatViewComposerCollapsedPill";
 import { ChatViewComposerFooterLeading } from "./ChatViewComposerFooterLeading";
 import { ChatViewComposerHeader } from "./ChatViewComposerHeader";
@@ -250,7 +249,6 @@ export function ChatViewComposer({
                   />
                 </div>
               </div>
-              <ChatViewComposerApprovalActions thread={thread} runtime={runtime} />
             </div>
             <div
               data-chat-composer-footer="true"

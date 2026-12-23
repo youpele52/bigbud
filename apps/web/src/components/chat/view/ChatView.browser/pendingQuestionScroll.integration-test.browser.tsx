@@ -1,8 +1,11 @@
+import { EventId, type MessageId } from "@bigbud/contracts";
 import { expect, it } from "vitest";
 
+import { useStore } from "../../../../stores/main";
+import { makeEvent } from "../../../../stores/main/main.store.test.helpers";
 import { createChatViewBrowserTestContext } from "./context";
 import { nextFrame, waitForElement } from "./dom";
-import { WIDE_FOOTER_VIEWPORT } from "./fixtures";
+import { createSnapshotForTargetUser, NOW_ISO, THREAD_ID, WIDE_FOOTER_VIEWPORT } from "./fixtures";
 import { createSnapshotWithPendingUserInput } from "./scenarioFixtures";
 
 const ctx = createChatViewBrowserTestContext();
@@ -70,6 +73,59 @@ it("does not pull a scrolled-up reader to the bottom when the next question show
     await nextFrame();
     expect(scroller.scrollTop).toBeLessThan(scroller.clientHeight);
     expect(distanceFromBottom()).toBeGreaterThan(scroller.clientHeight);
+  } finally {
+    await mounted.cleanup();
+  }
+});
+
+it("scrolls a newly pending permission request into view", async () => {
+  const mounted = await ctx.mountChatView({
+    viewport: WIDE_FOOTER_VIEWPORT,
+    snapshot: createSnapshotForTargetUser({
+      targetMessageId: "msg-user-pending-approval-target" as MessageId,
+      targetText: "approval thread",
+    }),
+  });
+  try {
+    const scroller = await waitForElement(
+      () => document.querySelector<HTMLElement>("div.overflow-y-auto.overscroll-y-contain"),
+      "Unable to find ChatView message scroll container.",
+    );
+    const distanceFromBottom = () =>
+      scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
+    // Start from a reader at the bottom, however the first layout settled.
+    await nextFrame();
+    await nextFrame();
+    scroller.scrollTop = scroller.scrollHeight;
+    scroller.dispatchEvent(new Event("scroll"));
+    await expect.poll(distanceFromBottom).toBeLessThan(2);
+
+    useStore.getState().applyOrchestrationEvent(
+      makeEvent("thread.activity-appended", {
+        threadId: THREAD_ID,
+        activity: {
+          id: EventId.make("activity-approval-requested"),
+          tone: "approval",
+          kind: "approval.requested",
+          summary: "Command approval requested",
+          payload: {
+            requestId: "req-browser-approval",
+            requestKind: "command",
+            detail: Array.from({ length: 30 }, (_, index) => `echo ${index}`).join("\n"),
+          },
+          turnId: null,
+          sequence: 1,
+          createdAt: NOW_ISO,
+        },
+      }),
+    );
+
+    await waitForElement(
+      () => document.querySelector<HTMLElement>("[data-pending-approval-card]"),
+      "Expected the permission card",
+    );
+    await nextFrame();
+    await expect.poll(distanceFromBottom).toBeLessThan(2);
   } finally {
     await mounted.cleanup();
   }

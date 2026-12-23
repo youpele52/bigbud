@@ -4,6 +4,8 @@ import { INYOSIRA_STATE_LABELS } from "../components/sidebar/Sidebar.inyosira.lo
 import { dispatchCommandWithOutcomeRecovery } from "./orchestrationCommandRecovery";
 import { newCommandId } from "./utils";
 import { readNativeApi } from "../rpc/nativeApi";
+import { threadHasPendingRequest } from "../notifications/pendingRequest.logic";
+import { useStore } from "../stores/main";
 import {
   collectOrganizationNotifications,
   groupOrganizationNotifications,
@@ -12,18 +14,35 @@ import {
 
 type Move = ReturnType<typeof collectOrganizationNotifications>[number];
 
+function storeThreadHasPendingRequest(threadId: Move["payload"]["threadId"]): boolean {
+  const thread = useStore.getState().threads.find((entry) => entry.id === threadId);
+  return thread !== undefined && threadHasPendingRequest(thread);
+}
+
 /** Scoped to one delivery subscriber. Armed only while this connection is live; the sequence
  * frontier deduplicates and excludes everything delivered before live (bootstrap/replay).
  */
-export function createOrganizationNotifications() {
+export function createOrganizationNotifications({
+  hasPendingRequest = storeThreadHasPendingRequest,
+}: {
+  /** A pending approval or question already raises its own toast for the thread. */
+  hasPendingRequest?: (threadId: Move["payload"]["threadId"]) => boolean;
+} = {}) {
   let pending: Move[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let frontier: number | null = null;
   let latestServerAtMs = 0;
   const flush = () => {
     timer = undefined;
+    // Events are applied to the store before `add`, so the request is visible by flush time.
     const moves =
-      frontier === null ? [] : recentOrganizationNotifications(pending, latestServerAtMs);
+      frontier === null
+        ? []
+        : recentOrganizationNotifications(pending, latestServerAtMs).filter(
+            (move) =>
+              move.payload.organization.state !== "needs-you" ||
+              !hasPendingRequest(move.payload.threadId),
+          );
     pending = [];
     for (const group of groupOrganizationNotifications(moves)) {
       const first = group[0]!;

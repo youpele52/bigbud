@@ -74,6 +74,28 @@ describe("resolveVisibleAutoDismissMs", () => {
   });
 });
 
+describe("persistUntilClosed and onAutoDismiss", () => {
+  it("never times out a toast that persists until closed, whatever its type", () => {
+    for (const type of ["warning", "loading", undefined]) {
+      const data = { persistUntilClosed: true, dismissAfterVisibleMs: 20_000 };
+      expect(resolveToastStoreTimeout(type, undefined, data)).toBe(0);
+      expect(resolveVisibleAutoDismissMs({ type, timeout: 0, data })).toBeUndefined();
+    }
+  });
+
+  it("counts visible time, never a store timer, when a timeout has a listener", () => {
+    const data = { onAutoDismiss: () => undefined, dismissAfterVisibleMs: 60_000 };
+    expect(resolveToastStoreTimeout("warning", 30_000, data)).toBe(0);
+    expect(resolveVisibleAutoDismissMs({ type: "warning", timeout: 0, data })).toBe(60_000);
+    expect(
+      resolveVisibleAutoDismissMs({
+        type: "warning",
+        data: { onAutoDismiss: data.onAutoDismiss },
+      }),
+    ).toBe(TOAST_DURATION_MS.warning);
+  });
+});
+
 describe("condition suppression", () => {
   const dismissal = { dismissedAt: 1_000, severityRank: toastSeverityRank("warning") };
 

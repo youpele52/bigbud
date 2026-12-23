@@ -1,6 +1,4 @@
-import { BubbleChatQuestionIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
-
+import { PendingRequestIcon } from "../chat/common/PendingRequestIcon";
 import { SIDEBAR_COMPACT_ICON_SIZE_CLASS } from "./Sidebar.iconSizes";
 import { type resolveThreadStatusPill } from "./Sidebar.logic";
 
@@ -13,7 +11,7 @@ export function SidebarThreadStatusLabel({
   compact?: boolean;
   hideDot?: boolean;
 }) {
-  if (status.label === "Awaiting Input") {
+  if (status.label === "Awaiting Input" || status.label === "Pending Approval") {
     return (
       <span
         role="img"
@@ -21,12 +19,7 @@ export function SidebarThreadStatusLabel({
         title={status.label}
         className="inline-flex shrink-0 items-center justify-center text-warning"
       >
-        <HugeiconsIcon
-          aria-hidden="true"
-          icon={BubbleChatQuestionIcon}
-          size={12}
-          className={`${SIDEBAR_COMPACT_ICON_SIZE_CLASS} animate-breathe motion-reduce:animate-none`}
-        />
+        <PendingRequestIcon size={12} breathe className={SIDEBAR_COMPACT_ICON_SIZE_CLASS} />
       </span>
     );
   }

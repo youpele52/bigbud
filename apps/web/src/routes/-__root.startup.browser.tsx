@@ -91,10 +91,10 @@ vi.mock("../components/floating-assistant/FloatingAssistantShell", () => ({
   MascotShell: () => <div data-testid="mascot-shell" />,
   CompactChatShell: () => <div data-testid="compact-chat-shell" />,
 }));
-vi.mock("../notifications/pendingApprovalCoordinator", () => ({
-  PendingApprovalCoordinator: () => null,
-}));
 vi.mock("../notifications/taskCompletion", () => ({ TaskCompletionNotifications: () => null }));
+vi.mock("../notifications/pendingRequestNotifications", () => ({
+  PendingRequestNotifications: () => null,
+}));
 vi.mock("../components/file-access/FileAccessPermissionDialog", () => ({
   FileAccessPermissionDialog: () => null,
 }));

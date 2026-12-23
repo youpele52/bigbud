@@ -1,5 +1,3 @@
-import { cn } from "~/lib/utils";
-import { ComposerPendingApprovalPanel } from "../../composer/ComposerPendingApprovalPanel";
 import { ComposerPlanFollowUpBanner } from "../../composer/ComposerPlanFollowUpBanner";
 import { ChatViewHeldPromptQueue } from "./ChatViewHeldPromptQueue";
 import type { ChatViewInteractionsState } from "./chat-view-interactions.hooks";
@@ -13,27 +11,21 @@ interface ChatViewComposerHeaderProps {
   compact?: boolean;
 }
 
-const SLOT_TOP = "rounded-t-[calc(var(--card-surface-radius)-1px)]";
-const SLOT = "border-b border-border/65 bg-muted/20";
-
 export function ChatViewComposerHeader({
   threadId,
   thread,
   interactions,
   compact = false,
 }: ChatViewComposerHeaderProps) {
-  // Pending questions render as a chat card (`ChatViewPendingQuestionCard`), never in here.
+  // Pending permission requests and questions render as chat cards
+  // (`ChatViewPendingRequestCards`), never in here; a pending permission request still hides the
+  // plan follow-up banner.
   if (compact) return null;
   return (
     <>
-      {thread.activePendingApproval ? (
-        <div className={cn(SLOT_TOP, SLOT)}>
-          <ComposerPendingApprovalPanel
-            approval={thread.activePendingApproval}
-            pendingCount={thread.pendingApprovals.length}
-          />
-        </div>
-      ) : thread.showPlanFollowUpPrompt && thread.activeProposedPlan ? (
+      {!thread.activePendingApproval &&
+      thread.showPlanFollowUpPrompt &&
+      thread.activeProposedPlan ? (
         <ComposerPlanFollowUpBanner
           key={thread.activeProposedPlan.id}
           planTitle={interactions.planTitle}

@@ -21,8 +21,8 @@ import { WebSocketConnectionCoordinator } from "../components/WebSocketConnectio
 import { SlowRpcAckToastCoordinator } from "../components/SlowRpcAckToastCoordinator";
 import { DesktopBackendStartupCoordinator } from "../components/DesktopBackendStartupCoordinator";
 import { readNativeApi } from "../rpc/nativeApi";
-import { PendingApprovalCoordinator } from "../notifications/pendingApprovalCoordinator";
 import { TaskCompletionNotifications } from "../notifications/taskCompletion";
+import { PendingRequestNotifications } from "../notifications/pendingRequestNotifications";
 import { TerminalFinishedNotifications } from "../notifications/terminalFinished";
 import { TerminalAgentStatusNotifications } from "../notifications/terminalAgentStatus";
 import { useStore } from "../stores/main";
@@ -134,8 +134,8 @@ export function RootRouteView() {
         <GamesWorkToastCoordinator />
         <ProviderRecoveryToastCoordinator />
         <MetadataWarningToastCoordinator />
-        <PendingApprovalCoordinator />
         <TaskCompletionNotifications />
+        <PendingRequestNotifications />
         <TerminalFinishedNotifications />
         <TerminalAgentStatusNotifications />
         <TerminalCloseConfirmation />

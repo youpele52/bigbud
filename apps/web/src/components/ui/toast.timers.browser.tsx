@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { ThreadId } from "@bigbud/contracts/core/baseSchemas";
 import { ToastProvider, toastManager } from "./toast";
+import { dismissToast } from "./toast.manager";
 import { TOAST_DURATION_MS } from "./toast.policy";
 
 const route = vi.hoisted(() => ({ current: null as string | null }));
@@ -158,6 +159,93 @@ it("still times out overflow and hidden-thread cards instead of restarting their
     expect(
       document.querySelectorAll('[data-type="loading"][data-slot="toast-popup"]'),
     ).toHaveLength(5);
+  } finally {
+    await screen.unmount();
+  }
+});
+
+it("keeps a persist-until-closed toast open indefinitely", async () => {
+  const screen = await render(<ToastProvider />);
+  try {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const closed = vi.fn();
+    const id = toastManager.add({
+      title: "Question",
+      type: "warning",
+      data: { persistUntilClosed: true },
+      onClose: closed,
+    });
+    await expect.element(screen.getByText("Question")).toBeVisible();
+    await vi.advanceTimersByTimeAsync(TOAST_DURATION_MS.warning * 100);
+    expect(closed).not.toHaveBeenCalled();
+    toastManager.close(id);
+    expect(closed).toHaveBeenCalledOnce();
+  } finally {
+    await screen.unmount();
+  }
+});
+
+it("runs onAutoDismiss only when its own visible-time countdown closes the toast", async () => {
+  const screen = await render(<ToastProvider />);
+  try {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    // The toast arrives while the window is unfocused.
+    const focus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    const onAutoDismiss = vi.fn();
+    const add = (title: string) =>
+      toastManager.add({
+        title,
+        type: "warning",
+        timeout: 0,
+        data: { dismissAfterVisibleMs: 30_000, onAutoDismiss },
+      });
+    add("Timed out");
+    await expect.element(screen.getByText("Timed out")).toBeVisible();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(onAutoDismiss).not.toHaveBeenCalled();
+    focus.mockReturnValue(true);
+    window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(onAutoDismiss).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(onAutoDismiss).toHaveBeenCalledOnce();
+
+    const byOwner = add("Owner closed");
+    await expect.element(screen.getByText("Owner closed")).toBeVisible();
+    toastManager.close(byOwner);
+    const byUser = add("User closed");
+    await expect.element(screen.getByText("User closed")).toBeVisible();
+    dismissToast(byUser);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(onAutoDismiss).toHaveBeenCalledOnce();
+  } finally {
+    await screen.unmount();
+  }
+});
+
+it("holds an onAutoDismiss countdown while the toast is queued behind the display limit", async () => {
+  const screen = await render(<ToastProvider limit={1} />);
+  try {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    const onAutoDismiss = vi.fn();
+    toastManager.add({
+      title: "Queued request",
+      type: "warning",
+      timeout: 0,
+      data: { dismissAfterVisibleMs: 15_000, onAutoDismiss },
+    });
+    await expect.element(screen.getByText("Queued request")).toBeVisible();
+    const inFront = toastManager.add({ title: "Newer", data: { persistUntilClosed: true } });
+    await expect.element(screen.getByText("Newer")).toBeVisible();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(onAutoDismiss).not.toHaveBeenCalled();
+    toastManager.close(inFront);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await expect.element(screen.getByText("Queued request")).toBeVisible();
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(onAutoDismiss).toHaveBeenCalledOnce();
   } finally {
     await screen.unmount();
   }

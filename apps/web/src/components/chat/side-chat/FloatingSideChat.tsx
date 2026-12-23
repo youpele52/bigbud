@@ -1,8 +1,4 @@
-import {
-  type ApprovalRequestId,
-  type ProviderApprovalDecision,
-  type ThreadId,
-} from "@bigbud/contracts";
+import { type ThreadId } from "@bigbud/contracts";
 import { MessageCirclePlus, MinusIcon, XIcon } from "lucide-react";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 
@@ -16,7 +12,8 @@ import {
 } from "~/components/chat/common/threadActivityIndicator";
 import { useChatFloatingPanelLayer } from "~/components/chat/common/chatFloatingPanel.order";
 import { ChatViewComposer } from "~/components/chat/view/chat-view/ChatViewComposer";
-import { ChatViewPendingQuestionCard } from "~/components/chat/view/chat-view/ChatViewPendingQuestionCard";
+import { ChatViewPendingRequestCards } from "~/components/chat/view/chat-view/ChatViewPendingRequestCards";
+import { pendingRequestScrollKey } from "~/components/chat/view/chat-view/ChatViewPendingRequestCards.logic";
 import {
   ThreadComposerSurface,
   type ThreadComposerSurfaceContext,
@@ -27,7 +24,6 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { resolveWorkspaceExecutionTargetId } from "~/lib/providerExecutionTargets";
 import { cn } from "~/lib/utils";
 import { useSideChatStore } from "~/stores/sideChat";
-import type { PendingApproval } from "~/logic/session";
 
 import { attachSidecarToComposer, closeSideChat } from "./sideChat.actions";
 import {
@@ -67,36 +63,24 @@ function SidecarHeaderAction(props: {
 export function CompactThreadConversation({
   composerClassName,
   projectPicker,
-  renderPendingApproval,
   workspaceRoot,
   onMarkdownAnchorClick,
   ...context
 }: ThreadComposerSurfaceContext & {
   composerClassName?: string;
   projectPicker?: ReactNode;
-  renderPendingApproval?:
-    | ((input: {
-        readonly approval: PendingApproval;
-        readonly isResponding: boolean;
-        readonly onRespondToApproval: (
-          requestId: ApprovalRequestId,
-          decision: ProviderApprovalDecision,
-        ) => Promise<void>;
-      }) => ReactNode)
-    | undefined;
   workspaceRoot: string | undefined;
   onMarkdownAnchorClick?: ((input: MarkdownAnchorClick) => void) | undefined;
 }) {
   const [scrollContainer, setScrollContainer] = useState<HTMLDivElement | null>(null);
   const [timelineContent, setTimelineContent] = useState<HTMLDivElement | null>(null);
   const timelineEntries = context.timeline.timelineEntries;
-  const pendingRequestId = context.thread.activePendingUserInput?.requestId;
-  const pendingQuestionIndex = context.thread.activePendingProgress?.questionIndex;
-  // The observed timeline box is h-full, so its size misses the question card appearing or
-  // moving to the next question; key the stick-to-bottom on those changes too.
+  const pendingRequestKey = pendingRequestScrollKey(context.thread);
+  // The observed timeline box is h-full, so its size misses a pending card appearing or moving
+  // to the next question; key the stick-to-bottom on those changes too.
   const contentVersion = useMemo(
-    () => [timelineEntries, pendingRequestId, pendingQuestionIndex],
-    [timelineEntries, pendingRequestId, pendingQuestionIndex],
+    () => [timelineEntries, pendingRequestKey],
+    [timelineEntries, pendingRequestKey],
   );
   const { onScroll, scrollToBottom, showScrollToBottom } = useSideChatAutoScroll({
     contentElement: timelineContent,
@@ -157,9 +141,10 @@ export function CompactThreadConversation({
               workspaceExecutionTargetId={workspaceExecutionTargetId}
               serverThreadId={context.base.isServerThread ? context.base.activeThread!.id : null}
             />
-            <ChatViewPendingQuestionCard
+            <ChatViewPendingRequestCards
               thread={context.thread}
               interactions={context.interactions}
+              runtime={context.runtime}
               className="pt-2 pb-3"
             />
           </div>
@@ -185,27 +170,17 @@ export function CompactThreadConversation({
         {showScrollToBottom ? <ScrollToBottomPill onScrollToBottom={scrollToBottom} /> : null}
       </div>
       <div className="px-3 py-2">
-        {context.thread.activePendingApproval && renderPendingApproval ? (
-          renderPendingApproval({
-            approval: context.thread.activePendingApproval,
-            isResponding: context.runtime.turnActions.respondingRequestIds.includes(
-              context.thread.activePendingApproval.requestId,
-            ),
-            onRespondToApproval: context.runtime.turnActions.onRespondToApproval,
-          })
-        ) : (
-          <ChatViewComposer
-            base={context.base}
-            compact
-            composer={context.composer}
-            thread={context.thread}
-            runtime={context.runtime}
-            interactions={context.interactions}
-            {...(composerClassName ? { className: composerClassName } : {})}
-            onOpenOrchestra={() => undefined}
-            onOpenReplySource={() => undefined}
-          />
-        )}
+        <ChatViewComposer
+          base={context.base}
+          compact
+          composer={context.composer}
+          thread={context.thread}
+          runtime={context.runtime}
+          interactions={context.interactions}
+          {...(composerClassName ? { className: composerClassName } : {})}
+          onOpenOrchestra={() => undefined}
+          onOpenReplySource={() => undefined}
+        />
       </div>
       {projectPicker ? (
         <div className="px-3 pb-2">

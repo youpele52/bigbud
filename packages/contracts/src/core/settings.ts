@@ -11,6 +11,7 @@ import { DEFAULT_TERMINAL_SHELL_SETTINGS, TerminalShellSettings } from "./settin
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import { TrimmedString } from "./baseSchemas";
+import { NotificationClientSettingsFields } from "./settings.notifications";
 import { SettingsHiddenProviders } from "./settings.retiredProviders";
 import { ModelSelection } from "../orchestration/orchestration.provider";
 import {
@@ -47,6 +48,7 @@ import {
 
 export * from "./settings.antigravity";
 export * from "./settings.muse";
+export * from "./settings.notifications";
 export * from "./settings.serverPatch";
 export * from "./settings.threadRetention";
 export * from "./settings.inyosira";
@@ -160,12 +162,7 @@ export const ClientSettingsSchema = Schema.Struct({
   contextWindowWarningThresholdTokens: ContextWindowWarningThreshold.pipe(
     Schema.withDecodingDefault(Effect.sync(() => DEFAULT_CONTEXT_WINDOW_WARNING_THRESHOLD)),
   ),
-  enableTaskCompletionToasts: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.sync(() => true)),
-  ),
-  enableSystemTaskCompletionNotifications: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.sync(() => true)),
-  ),
+  ...NotificationClientSettingsFields,
   fileAccessPermissionLevel: FileAccessPermissionLevel.pipe(
     Schema.withDecodingDefault(Effect.sync(() => "none" as const)),
   ),

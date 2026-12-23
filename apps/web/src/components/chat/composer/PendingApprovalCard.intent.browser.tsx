@@ -5,7 +5,7 @@ import { EventId, ThreadId, RuntimeRequestId, type ProviderRuntimeEvent } from "
 import { approvalRuntimeEventToActivities } from "@bigbud/shared/providerApproval";
 import { ApprovalRequestId } from "@bigbud/contracts";
 import { derivePendingApprovals } from "../../../logic/session/session.activity.logic";
-import { PendingApprovalDialog } from "./PendingApprovalDialog";
+import { PendingApprovalCard } from "./PendingApprovalCard";
 const runtimeEventToActivities = (event: ProviderRuntimeEvent) => {
   if (event.type !== "request.opened") throw new Error("expected approval");
   return approvalRuntimeEventToActivities(event, {
@@ -15,7 +15,7 @@ const runtimeEventToActivities = (event: ProviderRuntimeEvent) => {
   });
 };
 
-it("actual event ingestion retains complete same-root commands/tasks through pending state and inspectable dialog; legacy requests still work", async () => {
+it("actual event ingestion retains complete same-root commands/tasks through pending state and inspectable card; legacy requests still work", async () => {
   const commands = [
     "printf '" + "a".repeat(240) + " first'",
     "printf '" + "a".repeat(240) + " second'",
@@ -49,13 +49,10 @@ it("actual event ingestion retains complete same-root commands/tasks through pen
     const approval = derivePendingApprovals(runtimeEventToActivities(event))[0]!;
     expect(approval.executionIntent?.content).toBe(content);
     const view = await render(
-      <PendingApprovalDialog
+      <PendingApprovalCard
         approval={approval}
-        open
         pendingCount={1}
         isResponding={false}
-        threadTitle="Parent"
-        onOpenChange={() => {}}
         onRespondToApproval={async () => {}}
       />,
     );
@@ -85,13 +82,10 @@ it("actual event ingestion retains complete same-root commands/tasks through pen
   });
   expect(legacy.executionIntent).toBeUndefined();
   const view = await render(
-    <PendingApprovalDialog
+    <PendingApprovalCard
       approval={legacy}
-      open
       pendingCount={1}
       isResponding={false}
-      threadTitle="Parent"
-      onOpenChange={() => {}}
       onRespondToApproval={async () => {}}
     />,
   );
