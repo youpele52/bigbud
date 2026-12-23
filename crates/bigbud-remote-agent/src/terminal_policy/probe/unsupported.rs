@@ -2,6 +2,7 @@
 //! treats each PTY as running a program (never idle).
 
 use std::io;
+#[cfg(not(windows))]
 use std::path::PathBuf;
 
 fn unsupported() -> io::Error {
@@ -16,10 +17,12 @@ pub(super) fn process_group(_pid: i32) -> io::Result<i32> {
     Err(unsupported())
 }
 
+#[cfg(not(windows))]
 pub(super) fn executable(_pid: i32) -> io::Result<PathBuf> {
     Err(unsupported())
 }
 
+#[cfg(not(windows))]
 pub(super) fn tree_rss(roots: &[i32]) -> Vec<Option<u64>> {
     roots.iter().map(|_| None).collect()
 }

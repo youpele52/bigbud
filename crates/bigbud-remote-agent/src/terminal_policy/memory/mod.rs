@@ -1,9 +1,11 @@
-//! `MemorySampler`: one memory sample every 10 s using std plus libc only (plan §8.6).
+//! `MemorySampler`: one memory sample every 10 s using native APIs (plan §8.6).
 
 #[cfg(any(target_os = "linux", test))]
 mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(windows)]
+pub(super) mod windows;
 
 #[cfg(any(target_os = "linux", test))]
 pub use linux::LinuxMemorySource;
@@ -21,6 +23,8 @@ pub struct MemorySampler {
     source: LinuxMemorySource,
     #[cfg(target_os = "macos")]
     source: MacosMemorySource,
+    #[cfg(windows)]
+    source: windows::WindowsMemorySource,
     #[cfg(debug_assertions)]
     forced: Option<PressureLevel>,
 }
@@ -49,9 +53,9 @@ impl MemorySampler {
     /// PTYs, which the host refreshes every 30 s. Drop cached snapshots and shrink buffers
     /// before sampling so host RSS reflects what cannot be relieved.
     pub fn sample(&self, terminal_rss: Option<u64>) -> MemorySample {
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(target_os = "linux", target_os = "macos", windows))]
         let mut sample = self.source.sample();
-        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
         let mut sample = MemorySample::default();
         sample.terminal_rss_bytes = terminal_rss;
         #[cfg(debug_assertions)]

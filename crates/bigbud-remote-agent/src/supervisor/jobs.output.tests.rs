@@ -1,12 +1,17 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 use super::*;
+#[cfg(unix)]
 use crate::process::{ProcessOptions, run_bounded_process_with_output};
+#[cfg(unix)]
 use std::fs;
 use std::sync::Arc;
+#[cfg(unix)]
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
+#[cfg(unix)]
+use std::time::{SystemTime, UNIX_EPOCH};
 
 fn join_bounded<T>(worker: JoinHandle<T>) -> T {
     let deadline = Instant::now() + Duration::from_secs(4);
@@ -138,6 +143,7 @@ fn empty_callbacks_do_not_admit_empty_frames() {
     ));
 }
 
+#[cfg(unix)]
 #[test]
 fn cancellation_and_timeout_reap_child_while_full_then_drain_before_completion() {
     for cancelled in [true, false] {

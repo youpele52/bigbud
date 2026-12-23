@@ -1,11 +1,14 @@
 use std::io;
 use std::path::Path;
+#[cfg(unix)]
 use std::time::Duration;
 
+#[cfg(unix)]
 use bigbud_protocol::{
     DEFAULT_MAX_FRAME_BYTES, PROTOCOL_MAJOR, PROTOCOL_MINOR, read_frame, v1, write_frame,
 };
 
+#[cfg(unix)]
 use crate::identity;
 
 #[cfg(unix)]

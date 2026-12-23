@@ -115,7 +115,10 @@ pub(super) fn poll() {
     for (id, child) in children {
         // Errors deliberately keep ownership/capacity. Never abandon an unknown
         // child because a kill, wait or elapsed-time budget failed.
+        #[cfg(unix)]
         poll_one(id, child.poll(), || child.signal(libc::SIGKILL));
+        #[cfg(windows)]
+        poll_one(id, child.poll(), || child.kill());
     }
 }
 
@@ -133,6 +136,7 @@ fn poll_one(
     }
 }
 
+#[cfg(unix)]
 #[cfg(test)]
 pub(super) fn retained_children() -> Vec<Arc<Child>> {
     PENDING
@@ -144,9 +148,11 @@ pub(super) fn retained_children() -> Vec<Arc<Child>> {
         .collect()
 }
 
+#[cfg(unix)]
 #[cfg(test)]
 #[path = "cleanup.admission.tests.rs"]
 mod admission_tests;
+#[cfg(unix)]
 #[cfg(test)]
 #[path = "cleanup.tests.rs"]
 mod tests;

@@ -2,9 +2,9 @@ use std::io;
 use std::path::Path;
 use std::sync::Arc;
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 use std::collections::VecDeque;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 use std::sync::Mutex;
 
 #[cfg(unix)]
@@ -97,20 +97,25 @@ pub enum PtyError {
     Io(#[source] io::Error),
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 struct PtyInner {
+    #[cfg(unix)]
     master: Mutex<Option<std::fs::File>>,
     child: Arc<child::Child>,
     launch_outcome: LaunchOutcome,
     input: input::InputWriter,
     state: Mutex<PtyStateRecord>,
+    #[cfg(windows)]
+    close_deadline: std::sync::OnceLock<std::time::Instant>,
     /// Set by the first terminating close; later closes do not start a second escalation.
+    #[cfg(unix)]
     terminating: std::sync::atomic::AtomicBool,
     /// The escalation ended without a reap: the outcome is unknown (zombie or unreapable).
+    #[cfg(unix)]
     outcome_unknown: std::sync::atomic::AtomicBool,
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 struct PtyStateRecord {
     state: PtyState,
     next_sequence: u64,
@@ -127,13 +132,13 @@ struct PtyStateRecord {
 pub struct PtyHandle {
     pub id: String,
     pub pid: u32,
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     inner: Arc<PtyInner>,
 }
 
 pub struct PtyJob {
     pub handle: Arc<PtyHandle>,
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub reader: std::fs::File,
 }
 
@@ -163,47 +168,51 @@ mod spawn;
 #[cfg(unix)]
 #[path = "child.rs"]
 mod child;
-#[cfg(unix)]
+#[cfg(windows)]
+#[path = "windows.rs"]
+mod child;
+#[cfg(any(unix, windows))]
 #[path = "cleanup.rs"]
 mod cleanup;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[path = "input.rs"]
 mod input;
 #[cfg(unix)]
 #[path = "platform.rs"]
 mod platform;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub use cleanup::{CleanupOwner, settled as pending_cleanup_settled};
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub use input::{InputOutcome, InputReceipt};
 
 #[cfg(unix)]
 #[path = "environment.rs"]
 mod environment;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[path = "reader.rs"]
 mod reader;
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub use reader::{run_events, run_events_gated};
 
 #[cfg(all(test, unix))]
 #[path = "reliability.tests.rs"]
 mod reliability_tests;
+#[cfg(unix)]
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
 
-#[cfg(not(unix))]
+#[cfg(not(any(unix, windows)))]
 pub fn run_events(_reader: (), _pid: u32, _callback: impl FnMut(PtyEvent)) {}
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 pub fn read_events(reader: std::fs::File, handle: &PtyHandle) -> Vec<PtyEvent> {
     let mut events = Vec::new();
     run_events(reader, handle, |event| events.push(event));
     events
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 fn poisoned() -> PtyError {
     PtyError::Io(io::Error::other("PTY state lock was poisoned"))
 }

@@ -2,7 +2,25 @@ use super::*;
 
 impl AgentSession {
     pub(super) fn handle_workspace_open(&mut self, request: v1::WorkspaceOpenRequest) -> v1::Frame {
-        let (accepted, error_code, error_message) = if request.workspace_handle.is_empty() {
+        let helper = self.is_terminal_helper();
+        let invalid = || {
+            (
+                false,
+                "INVALID_TERMINAL_ROOT".to_owned(),
+                "terminal root binding mismatch".to_owned(),
+            )
+        };
+        let (accepted, error_code, error_message) = if helper
+            && (!std::path::Path::new(&request.root).is_absolute()
+                || request.workspace_handle != terminal_host::helper_handle(&request.root)
+                || self
+                    .workspace_roots
+                    .get(&request.workspace_handle)
+                    .is_some_and(|existing| {
+                        existing.root().to_str() != Some(request.root.as_str())
+                    })) {
+            invalid()
+        } else if request.workspace_handle.is_empty() {
             (
                 false,
                 "MISSING_WORKSPACE_HANDLE".to_owned(),
@@ -19,6 +37,9 @@ impl AgentSession {
             )
         } else {
             match WorkspaceRoot::open(&request.root) {
+                Ok(root) if helper && root.root().to_str() != Some(request.root.as_str()) => {
+                    invalid()
+                }
                 // §8.10: a shared terminal root that live PTYs reference stays as it is; a
                 // reopen of the same handle neither fails nor replaces it.
                 Ok(_) if self.workspace_ref_count(&request.workspace_handle) > 0 => {

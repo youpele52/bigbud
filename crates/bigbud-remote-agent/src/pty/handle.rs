@@ -2,18 +2,18 @@ use super::*;
 
 impl PtyHandle {
     /// Running is the legacy job lifecycle, not proof of final exec/identity.
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub fn launch_outcome(&self) -> LaunchOutcome {
         self.inner.launch_outcome
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     pub fn launch_outcome(&self) -> LaunchOutcome {
         // Non-Unix PTY creation is unsupported; never report verified launch evidence.
         LaunchOutcome::Unconfirmed(LaunchUnknown::ChannelError)
     }
 
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub fn write_input(&self, sequence: u64, bytes: &[u8]) -> Result<bool, PtyError> {
         if self.snapshot()?.state != PtyState::Running {
             return Err(PtyError::InputFenced);
@@ -25,12 +25,12 @@ impl PtyHandle {
         }
     }
 
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub fn input_status(&self, sequence: u64) -> Result<InputOutcome, PtyError> {
         self.inner.input.status(sequence)
     }
 
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub fn reconcile_input(
         &self,
         sequence: u64,
@@ -47,7 +47,7 @@ impl PtyHandle {
         Ok(receipt)
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     pub fn write_input(&self, _sequence: u64, _bytes: &[u8]) -> Result<bool, PtyError> {
         Err(PtyError::Unsupported)
     }
@@ -70,7 +70,7 @@ impl PtyHandle {
         Ok(())
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     pub fn resize(&self, _cols: u16, _rows: u16) -> Result<(), PtyError> {
         Err(PtyError::Unsupported)
     }
@@ -92,7 +92,13 @@ impl PtyHandle {
             };
             self.inner.child.signal(value).map_err(PtyError::Io)
         }
-        #[cfg(not(unix))]
+        #[cfg(windows)]
+        match signal {
+            "SIGINT" => self.write_host_reply(b"\x03"),
+            "SIGTERM" | "SIGHUP" | "SIGKILL" => self.inner.child.kill().map_err(PtyError::Io),
+            _ => Err(PtyError::Unsupported),
+        }
+        #[cfg(not(any(unix, windows)))]
         {
             let _ = signal;
             Err(PtyError::Unsupported)
@@ -107,28 +113,32 @@ impl PtyHandle {
 
     /// UI/input close is not evidence that the exclusively owned child was reaped.
     pub fn child_reaped(&self) -> bool {
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         {
             self.inner.child.reaped()
         }
-        #[cfg(not(unix))]
+        #[cfg(not(any(unix, windows)))]
         {
             false
         }
     }
 
     pub fn native_settled(&self) -> bool {
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         {
+            #[cfg(windows)]
+            if !self.inner.child.settled() {
+                return false;
+            }
             self.child_reaped() && self.inner.input.finished()
         }
-        #[cfg(not(unix))]
+        #[cfg(not(any(unix, windows)))]
         {
             false
         }
     }
 
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub fn append_output(&self, bytes: impl Into<OutputBytes>) -> Result<PtyOutputChunk, PtyError> {
         let bytes = bytes.into();
         let mut state = self.inner.state.lock().map_err(|_| poisoned())?;
@@ -153,7 +163,7 @@ impl PtyHandle {
         Ok(chunk)
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     pub fn append_output(
         &self,
         _bytes: impl Into<OutputBytes>,
@@ -161,7 +171,7 @@ impl PtyHandle {
         Err(PtyError::Unsupported)
     }
 
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub fn acknowledge(&self, sequence: u64) -> Result<(), PtyError> {
         let mut state = self.inner.state.lock().map_err(|_| poisoned())?;
         // Legacy ACK has always been a global retention cursor, not a per-view
@@ -183,12 +193,12 @@ impl PtyHandle {
         Ok(())
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     pub fn acknowledge(&self, _sequence: u64) -> Result<(), PtyError> {
         Err(PtyError::Unsupported)
     }
 
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub fn replay(&self, after_sequence: u64) -> Result<Vec<PtyOutputChunk>, PtyError> {
         let state = self.inner.state.lock().map_err(|_| poisoned())?;
         if after_sequence >= state.next_sequence {
@@ -207,12 +217,12 @@ impl PtyHandle {
         Ok(state.output.range(offset..).cloned().collect())
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     pub fn replay(&self, _after_sequence: u64) -> Result<Vec<PtyOutputChunk>, PtyError> {
         Err(PtyError::Unsupported)
     }
 
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub fn snapshot(&self) -> Result<PtySnapshot, PtyError> {
         let state = self.inner.state.lock().map_err(|_| poisoned())?;
         Ok(PtySnapshot {
@@ -225,12 +235,12 @@ impl PtyHandle {
         })
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     pub fn snapshot(&self) -> Result<PtySnapshot, PtyError> {
         Err(PtyError::Unsupported)
     }
 
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub fn mark_exited(&self, exit_code: Option<i32>, signal: Option<i32>) -> Result<(), PtyError> {
         if !self.child_reaped() {
             return Err(PtyError::Io(io::Error::other("PTY exit not verified")));
@@ -243,11 +253,12 @@ impl PtyHandle {
         state.signal = signal;
         drop(state);
         self.inner.input.cancel();
+        #[cfg(unix)]
         drop(self.inner.master.lock().map_err(|_| poisoned())?.take());
         Ok(())
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     pub fn mark_exited(
         &self,
         _exit_code: Option<i32>,
@@ -256,7 +267,7 @@ impl PtyHandle {
         Err(PtyError::Unsupported)
     }
 
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub fn close(&self, terminate: bool) -> Result<(), PtyError> {
         if terminate {
             return self.terminate();
@@ -265,11 +276,15 @@ impl PtyHandle {
         state.state = PtyState::Closed;
         drop(state);
         self.inner.input.shutdown()?;
+        // Explicit close releases the terminal. Subscriber detach never calls this.
+        #[cfg(windows)]
+        self.inner.child.close_console()?;
+        #[cfg(unix)]
         drop(self.inner.master.lock().map_err(|_| poisoned())?.take());
         Ok(())
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     pub fn close(&self, _terminate: bool) -> Result<(), PtyError> {
         Err(PtyError::Unsupported)
     }

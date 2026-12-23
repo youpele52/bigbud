@@ -2,6 +2,8 @@
 mod stdio;
 mod terminal_hooks;
 
+#[cfg(not(windows))]
+use bigbud_remote_agent::supervisor::run_proxy;
 use std::io;
 
 use anyhow::{Context, Result};
@@ -9,9 +11,7 @@ use bigbud_protocol::{PROTOCOL_MAJOR, PROTOCOL_MINOR};
 use bigbud_remote_agent::{
     AgentSession, identity,
     state::{AgentState, supervisor_socket_path},
-    supervisor::{
-        SupervisorPreparation, prepare_supervisor, request_restart, request_shutdown, run_proxy,
-    },
+    supervisor::{SupervisorPreparation, prepare_supervisor, request_restart, request_shutdown},
 };
 
 #[cfg(unix)]
@@ -82,7 +82,7 @@ fn run_check(capabilities: bool) {
             if cfg!(windows) {
                 "\tinspect-local=1\tlocal-control-pipe=1"
             } else if cfg!(target_os = "linux") {
-                "\tinspect-local=1\tbackend-service=2\tbackend-service-graph=1"
+                "\tinspect-local=1\tbackend-service=2\tbackend-service-graph=1\tterminal-helper=1"
             } else {
                 "\tinspect-local=1"
             }
@@ -173,7 +173,20 @@ fn run_supervisor_mode(
     run_supervisor_mode_with(root, managed, SupervisorFlags::default())
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn run_supervisor_mode_with(
+    root: std::path::PathBuf,
+    managed: Option<bigbud_remote_agent::backend_service::ManagedAccountContext>,
+    flags: SupervisorFlags,
+) -> Result<()> {
+    anyhow::ensure!(
+        managed.is_none() && flags.local_desktop_host && flags.exit_when_orphaned_and_empty,
+        "Windows supports only the local desktop terminal supervisor"
+    );
+    bigbud_remote_agent::state::run_desktop_host(&root)
+}
+
+#[cfg(not(any(unix, windows)))]
 fn run_supervisor_mode_with(
     _root: std::path::PathBuf,
     _managed: Option<bigbud_remote_agent::backend_service::ManagedAccountContext>,
@@ -186,6 +199,20 @@ fn main() -> Result<()> {
     #[cfg(unix)]
     bigbud_remote_agent::transfer::initialize_receiver_umask();
     match std::env::args().nth(1).as_deref() {
+        Some(mode @ ("--terminal-server" | "--terminal-proxy")) => {
+            anyhow::ensure!(
+                std::env::args_os().len() == 2,
+                "unexpected terminal helper arguments"
+            );
+            #[cfg(unix)]
+            if mode == "--terminal-server" {
+                bigbud_remote_agent::state::run_terminal_server()
+            } else {
+                bigbud_remote_agent::state::run_terminal_proxy()
+            }
+            #[cfg(not(unix))]
+            anyhow::bail!("{mode} requires a Unix terminal host")
+        }
         Some("--terminal-launch-claude") => Ok(terminal_hooks::launch::run("claude")?),
         Some("--terminal-launch-codex") => Ok(terminal_hooks::launch::run("codex")?),
         Some("--terminal-launch-copilot") => Ok(terminal_hooks::launch::run("copilot")?),
@@ -260,6 +287,17 @@ fn main() -> Result<()> {
             run_check(std::env::args().nth(2).as_deref() == Some("--capabilities"));
             Ok(())
         }
+        #[cfg(windows)]
+        Some("--launch-desktop-host") => {
+            anyhow::ensure!(
+                std::env::args_os().len() == 2,
+                "unexpected launch arguments"
+            );
+            let root = state_root().context("missing terminal generation")?;
+            let pid = bigbud_remote_agent::state::launch_desktop_host(&root)?;
+            println!("{pid}");
+            Ok(())
+        }
         Some("--supervisor") => {
             let flags = supervisor_flags(std::env::args().skip(2))?;
             let root = state_root().context("HOME is required for supervisor mode")?;
@@ -304,10 +342,15 @@ fn main() -> Result<()> {
         }
         Some("--proxy") => {
             let root = state_root().context("HOME is required for proxy mode")?;
-            let stdin = io::stdin();
-            let stdout = io::stdout();
-            run_proxy(stdin, stdout.lock(), &supervisor_socket_path(root))
-                .context("remote agent proxy failed")
+            #[cfg(windows)]
+            return bigbud_remote_agent::state::run_desktop_proxy(&root);
+            #[cfg(not(windows))]
+            run_proxy(
+                io::stdin(),
+                io::stdout().lock(),
+                &supervisor_socket_path(root),
+            )
+            .context("remote agent proxy failed")
         }
         Some("--scoped-workspace") => {
             if std::env::args_os().len() != 2 {

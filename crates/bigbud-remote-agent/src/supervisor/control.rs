@@ -1,11 +1,15 @@
-use std::io::{self, BufReader, BufWriter, Write};
+use std::io;
+#[cfg(unix)]
+use std::io::{BufReader, BufWriter, Write};
 use std::path::Path;
 
+#[cfg(unix)]
 use bigbud_protocol::{
     DEFAULT_MAX_FRAME_BYTES, PROTOCOL_MAJOR, PROTOCOL_MINOR, read_frame, write_frame,
 };
 
 use crate::AgentSession;
+#[cfg(unix)]
 use crate::identity;
 
 #[cfg(unix)]
@@ -141,6 +145,7 @@ fn exit_receipt_slot() -> std::sync::MutexGuard<'static, Option<ExitReceipt>> {
 
 /// Installs (`Some`) or clears (`None`) the exit-evidence writer for this process. Installing
 /// over a live writer is refused, so one launch never inherits another's evidence.
+#[cfg(unix)]
 pub(crate) fn register_exit_receipt(receipt: Option<ExitReceipt>) -> bool {
     let mut slot = exit_receipt_slot();
     if receipt.is_some() && slot.is_some() {

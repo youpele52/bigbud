@@ -9,6 +9,7 @@
 //! the outcome is recorded as unknown instead of being reported as closed.
 
 use super::*;
+#[cfg(unix)]
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
@@ -82,7 +83,7 @@ impl PtyHandle {
         input
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     pub fn terminate(&self) -> Result<(), PtyError> {
         Err(PtyError::Unsupported)
     }
@@ -108,11 +109,20 @@ impl PtyHandle {
 
     /// True when the escalation finished without a reap.
     pub fn close_outcome_unknown(&self) -> bool {
+        #[cfg(windows)]
+        {
+            !self.child_reaped()
+                && self
+                    .inner
+                    .close_deadline
+                    .get()
+                    .is_some_and(|deadline| Instant::now() >= *deadline)
+        }
         #[cfg(unix)]
         {
             self.inner.outcome_unknown.load(Ordering::Acquire)
         }
-        #[cfg(not(unix))]
+        #[cfg(not(any(unix, windows)))]
         {
             false
         }

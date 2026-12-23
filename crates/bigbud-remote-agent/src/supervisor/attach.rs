@@ -54,7 +54,7 @@ pub(super) fn attach(
                     .map_or(cursor, |cut| cut.max(cursor));
                 (responses, replay, live, cut)
             })
-            .and_then(|(mut responses, replay, live, cut)| {
+            .and_then(|(responses, replay, live, cut)| {
                 if !live {
                     return Ok((responses, replay, None));
                 }
@@ -73,6 +73,9 @@ pub(super) fn attach(
                 if list.len() >= 8 {
                     return Err(crate::SessionError::Pty("subscriber limit".to_owned()));
                 }
+                #[cfg(unix)]
+                let mut responses = responses;
+                #[cfg(unix)]
                 if io_helpers::pty_attach_response_is_live(&responses)
                     && let Some(status) = crate::terminal_hook_remote::attach_snapshot(&id)
                 {

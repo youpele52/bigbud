@@ -13,6 +13,7 @@
 
 use super::{PtyEvent, PtyHandle, READ_CHUNK_BYTES};
 use std::io::{self, Read};
+#[cfg(unix)]
 use std::os::fd::AsRawFd;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -41,6 +42,14 @@ fn fill(reader: &mut std::fs::File, buffer: &mut [u8]) -> Filled {
         };
         if free.is_empty() {
             return Filled::Data(total);
+        }
+        #[cfg(windows)]
+        match super::child::available(reader) {
+            Ok(0) if total == 0 => return Filled::Empty,
+            Ok(0) => return Filled::Data(total),
+            Ok(_) => {}
+            Err(_) if total == 0 => return Filled::Closed,
+            Err(_) => return Filled::Data(total),
         }
         match reader.read(free) {
             Ok(0) => {
@@ -105,6 +114,7 @@ fn fill_batch(reader: &mut std::fs::File, buffer: &mut [u8]) -> Filled {
 }
 
 /// Waits up to `timeout_ms` for output; true when the descriptor is readable (or hung up).
+#[cfg(unix)]
 fn wait_readable(reader: &std::fs::File, timeout_ms: i32) -> bool {
     let mut descriptor = libc::pollfd {
         fd: reader.as_raw_fd(),
@@ -115,6 +125,12 @@ fn wait_readable(reader: &std::fs::File, timeout_ms: i32) -> bool {
     // `revents`. Errors and hangups simply end the wait; the next read reports them.
     let ready = unsafe { libc::poll(&mut descriptor, 1, timeout_ms) };
     ready > 0
+}
+
+#[cfg(windows)]
+fn wait_readable(reader: &std::fs::File, timeout_ms: i32) -> bool {
+    std::thread::sleep(Duration::from_millis(timeout_ms as u64));
+    !matches!(super::child::available(reader), Ok(0))
 }
 
 pub fn run_events(reader: std::fs::File, handle: &PtyHandle, callback: impl FnMut(PtyEvent)) {
@@ -148,6 +164,8 @@ pub fn run_events_gated(
                 callback(PtyEvent::Output(chunk));
             }
             Filled::Closed => break,
+            // ConPTY can still be flushing after process exit. Wait for pipe EOF.
+            #[cfg(unix)]
             Filled::Empty if exit.is_some() => break,
             Filled::Empty => {
                 let _readable = wait_readable(&reader, POLL_TIMEOUT_MS);

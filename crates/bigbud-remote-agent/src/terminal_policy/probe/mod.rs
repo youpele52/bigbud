@@ -1,6 +1,13 @@
 //! `ProcessProbe`: PTY foreground state and process-tree memory (plan §8.5, §8.6).
 
 mod foreground;
+#[cfg(windows)]
+mod windows;
+#[cfg(any(windows, test))]
+#[path = "windows.policy.rs"]
+mod windows_policy;
+#[cfg(windows)]
+use windows as sys;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "macos")]
@@ -14,9 +21,10 @@ mod unsupported;
 use linux as sys;
 #[cfg(target_os = "macos")]
 use macos as sys;
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 use unsupported as sys;
 
+#[cfg(any(unix, test))]
 use std::collections::HashMap;
 
 pub use foreground::{
@@ -27,6 +35,7 @@ pub use foreground::{
 const MAX_TREE_PROCESSES: usize = 4096;
 
 /// Sums `root` and its descendants in a `pid -> (ppid, rss)` table; `None` if `root` is gone.
+#[cfg(any(unix, test))]
 fn sum_tree(root: i32, table: &HashMap<i32, (i32, u64)>) -> Option<u64> {
     let (_, root_rss) = table.get(&root)?;
     let mut children: HashMap<i32, Vec<i32>> = HashMap::new();

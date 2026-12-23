@@ -17,9 +17,38 @@ impl AgentSession {
 
         self.ready = true;
         let (process_id, process_start_time_ms) = process_identity::current();
-        let mut capabilities = self.base_capabilities();
-        capabilities.extend(self.lifecycle_capabilities());
-        self.scoped_files.negotiate(&hello, &mut capabilities);
+        let capabilities = if self.is_terminal_helper() {
+            // Detach is added at the supervisor connection boundary.
+            [
+                "terminal.workspace-bind",
+                "terminal.pty",
+                "terminal.pty-inventory",
+                "terminal.screen",
+                "terminal.query-responder",
+                "terminal.pty-input-reconcile",
+            ]
+            .into_iter()
+            .map(|name| v1::Capability {
+                name: name.to_owned(),
+                major: 1,
+                minor: 0,
+            })
+            .collect()
+        } else {
+            let mut capabilities = self.base_capabilities();
+            capabilities.extend(self.lifecycle_capabilities());
+            #[cfg(windows)]
+            if self.terminal_host.is_some() {
+                capabilities.retain(|cap| {
+                    cap.name.starts_with("terminal.")
+                        || matches!(cap.name.as_str(), "workspace.files" | "supervisor.shutdown")
+                });
+            }
+            if !cfg!(windows) || self.terminal_host.is_none() {
+                self.scoped_files.negotiate(&hello, &mut capabilities);
+            }
+            capabilities
+        };
         Ok(v1::Frame {
             payload: Some(v1::frame::Payload::AgentHello(v1::AgentHello {
                 protocol_major: PROTOCOL_MAJOR,
@@ -75,6 +104,9 @@ impl AgentSession {
         .into_iter()
         .filter(|(name, _)| {
             (cfg!(unix)
+                || (cfg!(windows)
+                    && *name == "terminal.pty-input-reconcile"
+                    && self.terminal_host.is_some())
                 || !matches!(
                     *name,
                     "terminal.pty-input-reconcile"

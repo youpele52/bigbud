@@ -47,6 +47,7 @@ pub(super) fn complete_restart(
 
 /// The existing restart fence, with socket completion outside the session lock.
 pub(super) fn settle_restart(sessions: &Arc<Mutex<AgentSession>>) -> io::Result<bool> {
+    #[cfg(unix)]
     stop_service_lease(sessions)?;
     let mut settled = wait_until_idle(sessions)?;
     if !settled {
@@ -54,6 +55,7 @@ pub(super) fn settle_restart(sessions: &Arc<Mutex<AgentSession>>) -> io::Result<
             .lock()
             .map_err(|_| io::Error::other("agent session lock poisoned"))?
             .force_restart_work();
+        #[cfg(unix)]
         stop_service_lease(sessions)?;
         settled = wait_until_idle(sessions)?;
     }
@@ -119,6 +121,7 @@ fn wait_until_idle(sessions: &Arc<Mutex<AgentSession>>) -> io::Result<bool> {
 }
 
 // Clone under the global lock, then await original native children outside it.
+#[cfg(unix)]
 fn stop_service_lease(sessions: &Arc<Mutex<AgentSession>>) -> io::Result<()> {
     let lease = sessions
         .lock()

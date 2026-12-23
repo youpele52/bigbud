@@ -164,7 +164,7 @@ fn the_debug_override_forces_the_sample_level() {
     assert_eq!(sampler.sample(None).forced, None);
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
 #[test]
 fn the_live_sample_reports_total_memory_and_host_rss() {
     let sample = MemorySampler::default().sample(None);

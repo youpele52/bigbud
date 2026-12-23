@@ -1,11 +1,14 @@
+#[cfg(unix)]
+use super::signals;
 use super::{
     AgentSession, Shared, admission, host_runtime::HostRuntime, io_helpers::broadcast_response,
-    job_lifecycle, policy_loop, policy_loop::SupervisorOptions, serve_connection, signals,
+    job_lifecycle, policy_loop, policy_loop::SupervisorOptions, serve_connection,
 };
 use crate::workspace_watch_event_frame;
 use bigbud_workspace_watch::WorkspaceWatchRegistry;
 use std::collections::HashMap;
 use std::io;
+#[cfg(unix)]
 use std::os::unix::{fs::PermissionsExt, net::UnixListener};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -26,11 +29,17 @@ pub fn run_supervisor_with(
         .terminal_host()
         .map(HostRuntime::start)
         .transpose()?;
+    #[cfg(windows)]
+    let listener = super::windows::Listener::bind(socket_path)?;
+    #[cfg(unix)]
     let listener = UnixListener::bind(socket_path)?;
+    #[cfg(unix)]
     std::fs::set_permissions(socket_path, std::fs::Permissions::from_mode(0o700))?;
+    #[cfg(unix)]
     let bound = signals::BoundSocket::capture(socket_path)?;
     let sessions = Arc::new(Mutex::new(session));
     // Installed before any connection can spawn a PTY child.
+    #[cfg(unix)]
     signals::spawn(signals::install()?, Arc::clone(&sessions), bound)?;
     if let Some(runtime) = &runtime {
         policy_loop::spawn(Arc::clone(&sessions), Arc::clone(runtime), options)?;

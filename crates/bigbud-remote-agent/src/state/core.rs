@@ -83,7 +83,7 @@ impl AgentState {
 }
 
 #[cfg(unix)]
-fn assert_secure_socket(metadata: &fs::Metadata) -> Result<(), AgentStateError> {
+pub(super) fn assert_secure_socket(metadata: &fs::Metadata) -> Result<(), AgentStateError> {
     use std::os::unix::fs::{FileTypeExt, MetadataExt};
 
     if metadata.file_type().is_symlink() {

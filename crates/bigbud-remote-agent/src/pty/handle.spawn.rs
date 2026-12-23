@@ -3,7 +3,7 @@ use super::*;
 use std::os::fd::{FromRawFd, IntoRawFd};
 
 impl PtyHandle {
-    #[cfg(unix)]
+    #[cfg(any(unix, windows))]
     pub fn spawn(
         id: String,
         cwd: &Path,
@@ -154,16 +154,35 @@ impl PtyHandle {
             move |bytes| std::io::Write::write(&mut input_fd, bytes),
         )
         .map_err(PtyError::Io)?;
-        let handle = Arc::new(Self {
+        let handle = Self::running(id, pid as u32, child, launch_outcome, input, master);
+        reservation.transfer();
+        Ok(PtyJob { handle, reader })
+    }
+
+    #[cfg(any(unix, windows))]
+    pub(super) fn running(
+        id: String,
+        pid: u32,
+        child: Arc<child::Child>,
+        launch_outcome: LaunchOutcome,
+        input: input::InputWriter,
+        #[cfg(unix)] master: std::fs::File,
+    ) -> Arc<Self> {
+        Arc::new(Self {
             id,
-            pid: pid as u32,
+            pid,
             inner: Arc::new(PtyInner {
+                #[cfg(unix)]
                 master: Mutex::new(Some(master)),
                 child,
                 launch_outcome,
                 input,
+                #[cfg(unix)]
                 terminating: std::sync::atomic::AtomicBool::new(false),
+                #[cfg(unix)]
                 outcome_unknown: std::sync::atomic::AtomicBool::new(false),
+                #[cfg(windows)]
+                close_deadline: std::sync::OnceLock::new(),
                 state: Mutex::new(PtyStateRecord {
                     state: PtyState::Running,
                     next_sequence: 1,
@@ -175,12 +194,10 @@ impl PtyHandle {
                     signal: None,
                 }),
             }),
-        });
-        reservation.transfer();
-        Ok(PtyJob { handle, reader })
+        })
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     pub fn spawn_with_launch(
         _id: String,
         _cwd: &Path,
@@ -193,7 +210,7 @@ impl PtyHandle {
         Err(PtyError::Unsupported)
     }
 
-    #[cfg(not(unix))]
+    #[cfg(not(any(unix, windows)))]
     pub fn spawn(
         _id: String,
         _cwd: &Path,

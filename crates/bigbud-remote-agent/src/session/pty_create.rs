@@ -110,6 +110,9 @@ impl AgentSession {
         if !self.is_accepting_work() {
             return Err(SessionError::Restarting);
         }
+        if self.is_terminal_helper() && !terminal_host::helper_create_allowed(&request) {
+            return Err(SessionError::UnexpectedMessage);
+        }
         if request.pty_id.is_empty() {
             return Err(SessionError::Pty("PTY ID is required".to_owned()));
         }
@@ -157,6 +160,16 @@ impl AgentSession {
             Some(hooks) => with_agent_hooks(&request.pty_id, hooks, environment),
             None => environment,
         };
+        #[cfg(windows)]
+        {
+            if !local_launch || !request.profile_launch {
+                return Err(SessionError::Pty(
+                    "Windows requires a validated local shell".to_owned(),
+                ));
+            }
+            pty_profile::validate_windows(&request.shell, &request.args, &environment)?;
+        }
+        #[cfg(not(windows))]
         if request.profile_launch {
             pty_profile::validate(&request.shell, &request.args)?;
         }
