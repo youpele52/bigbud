@@ -31,6 +31,7 @@ const settings: TerminalInteractionSettings = {
   terminalTuiScrollSensitivity: 3,
   terminalLigatures: "auto",
   terminalInlineImages: false,
+  terminalPredictiveTyping: true,
 };
 
 function fakeTerminal() {

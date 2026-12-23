@@ -65,6 +65,7 @@ export function TerminalSessionFixture(input: {
     terminalTuiScrollSensitivity: 1,
     terminalLigatures: "off",
     terminalInlineImages: false,
+    terminalPredictiveTyping: true,
     onSessionExited: () => undefined,
     onAddTerminalContext: () => undefined,
     onRequestTerminalAnnotation: () => undefined,

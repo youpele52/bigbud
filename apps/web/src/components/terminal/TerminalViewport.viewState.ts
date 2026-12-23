@@ -89,7 +89,11 @@ export function useTerminalViewSettings(
     terminalTuiScrollSensitivity,
     terminalLigatures,
     terminalInlineImages,
+    terminalPredictiveTyping,
   } = settings;
+  useEffect(() => {
+    viewRef.current?.prediction.setEnabled(terminalPredictiveTyping);
+  }, [viewRef, terminalPredictiveTyping]);
   useEffect(() => {
     viewRef.current?.renderer.update(terminalGpuAcceleration, visible);
   }, [viewRef, terminalGpuAcceleration, visible]);
@@ -101,6 +105,7 @@ export function useTerminalViewSettings(
         terminalTuiScrollSensitivity,
         terminalLigatures,
         terminalInlineImages,
+        terminalPredictiveTyping,
       },
       terminalFontFamily,
     );
@@ -112,5 +117,6 @@ export function useTerminalViewSettings(
     terminalTuiScrollSensitivity,
     terminalLigatures,
     terminalInlineImages,
+    terminalPredictiveTyping,
   ]);
 }

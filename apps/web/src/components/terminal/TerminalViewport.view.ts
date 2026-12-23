@@ -6,6 +6,7 @@ import {
   usesTranslucentTerminalBackground,
 } from "./terminalThemes";
 import type { TerminalThemePreference } from "./terminalThemes";
+import { attachTerminalPrediction } from "./TerminalPrediction";
 import { attachTerminalRenderer } from "./TerminalViewport.rendering";
 import { attachTerminalViewportInstrumentation } from "./TerminalViewport.instrumentation";
 import { attachTerminalAddons, type TerminalInteractionSettings } from "./TerminalViewport.addons";
@@ -85,6 +86,9 @@ export function createTerminalView(input: {
     const fontController = new TerminalFontController(terminal);
     created.push(() => fontController.dispose());
     void fontController.update(settings);
+    const prediction = attachTerminalPrediction(terminal);
+    created.push(() => prediction.dispose());
+    prediction.setEnabled(settings.terminalPredictiveTyping);
     const pipeline = createTerminalOutputPipeline({
       terminal,
       executionTargetId: input.executionTargetId,
@@ -99,7 +103,9 @@ export function createTerminalView(input: {
       addons,
       fontController,
       pipeline,
+      prediction,
       dispose() {
+        prediction.dispose();
         pipeline.dispose();
         addons.dispose();
         renderer.dispose();

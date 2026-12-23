@@ -106,6 +106,7 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
   },
   { label: "Terminal ligatures", section: "Terminal", to: "/settings/terminal" },
   { label: "Terminal inline images", section: "Terminal", to: "/settings/terminal" },
+  { label: "Predictive typing", section: "Terminal", to: "/settings/terminal" },
   { label: "Terminal GPU rendering", section: "Terminal", to: "/settings/terminal" },
   { label: "Detect when terminal agents finish", section: "Terminal", to: "/settings/terminal" },
   { label: "Terminal agent hooks", section: "Terminal", to: "/settings/terminal" },

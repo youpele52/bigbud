@@ -49,6 +49,7 @@ describe("Settings search", () => {
         "Clipboard requests from terminal programs",
         "Terminal ligatures",
         "Terminal inline images",
+        "Predictive typing",
         "Terminal GPU rendering",
         "Detect when terminal agents finish",
         "Terminal agent hooks",

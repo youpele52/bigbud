@@ -34,4 +34,8 @@ export const TerminalInteractionSettingsFields = {
     Schema.withDecodingDefault(Effect.sync(() => "auto" as const)),
   ),
   terminalInlineImages: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.sync(() => true))),
+  // Local echo of typed characters on slow connections.
+  terminalPredictiveTyping: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.sync(() => true)),
+  ),
 };

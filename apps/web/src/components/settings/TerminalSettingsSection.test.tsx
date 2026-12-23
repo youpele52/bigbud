@@ -36,6 +36,7 @@ describe("terminal settings order", () => {
       "Terminal theme (light appearance)",
       "Terminal ligatures",
       "Terminal inline images",
+      "Predictive typing",
       "Terminal GPU rendering",
       "Default shell profile",
       "Terminal history suggestions",

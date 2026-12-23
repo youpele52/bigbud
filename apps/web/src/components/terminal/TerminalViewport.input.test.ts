@@ -34,6 +34,7 @@ function keyEvent(overrides: Partial<KeyboardEvent>): KeyboardEvent {
 }
 
 function fixture(acceptsInput = () => true, failWheel = false) {
+  const prediction = { input: vi.fn(), interrupt: vi.fn(), reset: vi.fn() };
   let onData: ((data: string) => void) | undefined;
   let onKey: ((event: KeyboardEvent) => boolean) | undefined;
   const wheel = vi.fn(() => {
@@ -79,6 +80,7 @@ function fixture(acceptsInput = () => true, failWheel = false) {
     tuiWheelMultiplier: () => 1,
     onFind,
     dropPathModeRef: { current: "posix" },
+    prediction,
   });
   const settle = async () => {
     pending.shift()?.();
@@ -87,6 +89,7 @@ function fixture(acceptsInput = () => true, failWheel = false) {
   };
   return {
     attached,
+    prediction,
     write,
     markInput,
     onFind,
@@ -239,6 +242,29 @@ describe("attachTerminalViewportInput", () => {
     f.attached.dispose();
     f.type("late");
     expect(f.write).not.toHaveBeenCalled();
+  });
+
+  it("lets prediction observe only admitted input, and resets it with the queue", async () => {
+    let accepts = false;
+    launch("old");
+    const f = fixture(() => accepts);
+    f.type("a");
+    expect(f.prediction.input).not.toHaveBeenCalled();
+    accepts = true;
+    f.type("b");
+    f.type("c");
+    expect(f.prediction.input.mock.calls).toEqual([["b"], ["c"]]);
+    launch("new");
+    expect(f.prediction.reset).toHaveBeenCalledTimes(1);
+    const operation = beginTerminalLifecycle("thread-1", "terminal-1", "restart")!;
+    expect(f.prediction.reset).toHaveBeenCalledTimes(2);
+    finishTerminalLifecycle("thread-1", "terminal-1", operation);
+    f.write.mockRejectedValueOnce(new Error("gone"));
+    f.prediction.reset.mockClear();
+    f.type("d");
+    await f.settle();
+    expect(f.prediction.reset).toHaveBeenCalledOnce();
+    f.attached.dispose();
   });
 
   it("opens find on the terminal find shortcut and attaches the TUI wheel handler", () => {

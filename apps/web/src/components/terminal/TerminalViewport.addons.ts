@@ -19,6 +19,7 @@ export interface TerminalInteractionSettings {
   readonly terminalTuiScrollSensitivity: number;
   readonly terminalLigatures: TerminalLigatures;
   readonly terminalInlineImages: boolean;
+  readonly terminalPredictiveTyping: boolean;
 }
 
 export function pickTerminalInteractionSettings(
@@ -30,6 +31,7 @@ export function pickTerminalInteractionSettings(
     terminalTuiScrollSensitivity: settings.terminalTuiScrollSensitivity,
     terminalLigatures: settings.terminalLigatures,
     terminalInlineImages: settings.terminalInlineImages,
+    terminalPredictiveTyping: settings.terminalPredictiveTyping,
   };
 }
 

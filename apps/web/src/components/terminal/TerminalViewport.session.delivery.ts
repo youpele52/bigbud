@@ -43,6 +43,8 @@ export function makeTerminalViewportDeliveryFactory(context: TerminalViewportDel
       handleSessionExited: () => context.readInput().onSessionExited(),
       onSnapshot: (snapshot) => context.onSnapshot(snapshot),
       onInputState: (enabled) => {
+        // Hydration, resync and lane replacement all close input before repainting.
+        if (!enabled) view.prediction.reset();
         if (disposed()) return;
         context.setInputEnabled(enabled);
         if (enabled) context.setHistoryUnavailable(false);
