@@ -96,6 +96,8 @@ export function makeLocalTerminalHostProcesses(
 ): LocalTerminalHostProcesses {
   const startTime = async (pid: number) => {
     if (!Number.isSafeInteger(pid) || pid <= 1) return undefined;
+    // No trusted Windows process start-time query yet. Never signal an adopted PID by guesswork.
+    if (process.platform === "win32") return undefined;
     const result = await run("ps", ["-o", "lstart=", "-p", String(pid)]);
     if (result.code === 1 && result.stdout.trim() === "") return "not-running" as const;
     if (result.code !== 0) return undefined;
@@ -112,6 +114,7 @@ export function makeLocalTerminalHostProcesses(
       return Math.abs(actual - recorded) <= PID_START_TOLERANCE_MS ? "verified" : "mismatch";
     },
     hasChildren: async (pid) => {
+      if (process.platform === "win32") return undefined;
       const result = await run("ps", ["-A", "-o", "ppid=,pid="]);
       if (result.code !== 0) return undefined;
       return hasChildProcess(result.stdout, pid);

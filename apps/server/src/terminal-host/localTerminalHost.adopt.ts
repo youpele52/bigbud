@@ -177,6 +177,22 @@ export async function adoptLocalTerminalHosts(
     }
     if (probe.kind === "hello") {
       const hello = probe.hello;
+      if (
+        process.platform === "win32" &&
+        (hello.os !== "windows" ||
+          !hello.processId ||
+          !hello.processStartTimeMs ||
+          (record?.epoch &&
+            (record.epoch !== hello.agentEpoch ||
+              record.pid !== hello.processId ||
+              record.pidStartTime !== hello.processStartTimeMs ||
+              record.buildDigest !== hello.buildDigest)))
+      ) {
+        deps.log("Refusing a Windows host whose recorded identity changed.", {
+          generation: generation.name,
+        });
+        continue;
+      }
       const binaryPath = record?.binaryPath || deps.binaryPathFor(hello.buildDigest);
       let binding: RemoteAgentRuntimeBinding | undefined;
       try {
@@ -193,6 +209,9 @@ export async function adoptLocalTerminalHosts(
           generation: number,
           state: "running",
           binaryPath,
+          ...(record?.binarySha256 && record.buildDigest === hello.buildDigest
+            ? { binarySha256: record.binarySha256 }
+            : {}),
           agentVersion: hello.agentVersion,
           buildDigest: hello.buildDigest,
           protocolMajor: hello.protocolMajor,
@@ -240,7 +259,27 @@ export async function adoptLocalTerminalHosts(
       writes.set(record.generation, null);
       continue;
     }
+    if (
+      process.platform === "win32" &&
+      !entry.capable &&
+      record.pid &&
+      record.pidStartTime &&
+      record.epoch &&
+      record.binarySha256
+    ) {
+      notices.push({
+        generation: record.generation,
+        reason: "incompatible",
+        firstTime: !record.drainingNoticeRaised,
+        canClose: supportsLocalTerminalHostCapabilities(entry.hello, [
+          "terminal.local-launch",
+          "terminal.lifecycle",
+          "supervisor.shutdown",
+        ]),
+      });
+    }
     writes.set(record.generation, {
+      ...(process.platform === "win32" && !entry.capable ? { drainingNoticeRaised: true } : {}),
       ...record,
       state: entry === admitted ? "running" : "draining",
     });

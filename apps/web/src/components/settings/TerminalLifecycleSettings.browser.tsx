@@ -7,6 +7,7 @@ import { render } from "vitest-browser-react";
 import { TerminalLifecycleSettings } from "./TerminalLifecycleSettings";
 
 const mocks = vi.hoisted(() => ({
+  preview: false,
   keepRunning: false,
   hostEnabled: true,
   updateSettings: vi.fn(),
@@ -17,10 +18,12 @@ vi.mock("../../hooks/useSettings", () => ({
   useUpdateSettings: () => ({ updateSettings: mocks.updateSettings }),
 }));
 vi.mock("../../rpc/serverState", () => ({
+  useWindowsTerminalPreview: () => mocks.preview,
   useServerTerminalHostEnabled: () => mocks.hostEnabled,
 }));
 
 beforeEach(() => {
+  mocks.preview = false;
   mocks.keepRunning = false;
   mocks.hostEnabled = true;
   mocks.updateSettings.mockReset();
@@ -34,6 +37,20 @@ it("turns keeping terminals running after quit on through the server setting", a
     await expect
       .element(page.getByText("Idle terminals still close after 10 minutes.", { exact: false }))
       .toBeVisible();
+    await toggle.click();
+    expect(mocks.updateSettings).toHaveBeenCalledExactlyOnceWith({
+      terminalsKeepRunningAfterQuit: true,
+    });
+  } finally {
+    await screen.unmount();
+  }
+});
+
+it("allows keep-running on an enabled Windows preview backend", async () => {
+  mocks.preview = true;
+  const screen = await render(<TerminalLifecycleSettings platform="Win32" />);
+  try {
+    const toggle = page.getByRole("switch", { name: "Keep terminals running after quitting" });
     await toggle.click();
     expect(mocks.updateSettings).toHaveBeenCalledExactlyOnceWith({
       terminalsKeepRunningAfterQuit: true,

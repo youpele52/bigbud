@@ -26,6 +26,22 @@ describe("server config terminal host capability", () => {
     expect(reported({ BIGBUD_TERMINAL_HOST: "1" }, "win32")).toBe(false);
   });
 
+  it("exposes Windows preview eligibility separately from activation", () => {
+    for (const enabled of [false, true]) {
+      const config = serverWorkspaceCapabilities({
+        remoteAgentEnabled: false,
+        stateDir,
+        platform: "win32",
+        environment: {
+          BIGBUD_TERMINAL_HOST: enabled ? "1" : "0",
+          BIGBUD_WINDOWS_TERMINAL_HOST_PREVIEW: "1",
+        },
+      });
+      expect(
+        Schema.decodeUnknownSync(ServerWorkspaceCapabilities)(config).terminalHost,
+      ).toMatchObject({ windowsPreview: true, enabled });
+    }
+  });
   it("keeps reporting remote-agent capabilities", () => {
     expect(
       serverWorkspaceCapabilities({ remoteAgentEnabled: true, stateDir, platform: "linux" })

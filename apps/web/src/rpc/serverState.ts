@@ -79,6 +79,11 @@ const selectDiscoveredSkills = (config: ServerConfig | null) =>
   config?.discovery.skills ?? EMPTY_SERVER_DISCOVERY_SKILLS;
 const selectSettings = (config: ServerConfig | null): ServerSettings =>
   config?.settings ?? DEFAULT_SERVER_SETTINGS;
+const selectWindowsPreview = (config: ServerConfig | null) =>
+  config?.workspaceCapabilities?.terminalHost?.windowsPreview === true;
+export function useWindowsTerminalPreview() {
+  return useAtomValue(serverConfigAtom, selectWindowsPreview);
+}
 const selectTerminalHostEnabled = (config: ServerConfig | null): boolean =>
   config?.workspaceCapabilities?.terminalHost?.enabled === true;
 const selectTerminalHostControlledByEnvironment = (config: ServerConfig | null): boolean =>

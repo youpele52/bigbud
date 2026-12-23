@@ -1,10 +1,22 @@
-import { spawn as nodeSpawn, type ChildProcess, type SpawnOptions } from "node:child_process";
+import {
+  execFile,
+  spawn as nodeSpawn,
+  type ChildProcess,
+  type SpawnOptions,
+} from "node:child_process";
 import { closeSync, openSync } from "node:fs";
 import * as fs from "node:fs/promises";
+import { win32 } from "node:path";
 import { homedir } from "node:os";
+import { promisify } from "node:util";
+
+import { assertPrivateWindowsPickerPaths } from "../ssh/sshPicker.loopback.fixture.windows.acl.ts";
 
 import { assertPrivateDirectory, ensurePrivateDirectory } from "./localTerminalHost.fs.ts";
-import type { LocalTerminalHostGenerationPaths } from "./localTerminalHost.paths.ts";
+import {
+  windowsTerminalHostPipeExists,
+  type LocalTerminalHostGenerationPaths,
+} from "./localTerminalHost.paths.ts";
 
 export const LOCAL_TERMINAL_HOST_MINIMAL_PATH = "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin";
 
@@ -41,7 +53,28 @@ export function localTerminalHostEnvironment(
     if (DEBUG_TERMINAL_ENV.test(key) && value !== undefined && /^[\w.-]{1,32}$/.test(value))
       result[key] = value;
   result.HOME ??= homedir();
-  result.PATH = LOCAL_TERMINAL_HOST_MINIMAL_PATH;
+  if (platform === "win32") {
+    // ConPTY takes machine and user identity only from the host, never from a PTY request.
+    for (const key of [
+      "SystemRoot",
+      "SystemDrive",
+      "WINDIR",
+      "ComSpec",
+      "ProgramFiles",
+      "ProgramFiles(x86)",
+      "USERPROFILE",
+      "USERNAME",
+      "USERDOMAIN",
+      "HOMEDRIVE",
+      "HOMEPATH",
+      "TEMP",
+      "TMP",
+    ]) {
+      const value = environment[key];
+      if (value) result[key] = value;
+    }
+    if (result.SystemRoot) result.PATH = win32.join(result.SystemRoot, "System32");
+  } else result.PATH = LOCAL_TERMINAL_HOST_MINIMAL_PATH;
   result.BIGBUD_AGENT_STATE_DIR = statePath;
   // One malloc magazine keeps the host's peak RSS inside the 256 MiB budget on macOS (R7: peaks
   // 255–263 MiB → 245–252 MiB at 24 PTYs). PTYs get their environment from the launch spec, so
@@ -77,11 +110,12 @@ export async function prepareLocalTerminalHostGeneration(
   await ensurePrivateDirectory(root);
   try {
     await fs.mkdir(generation.statePath, { mode: 0o700 });
-    await fs.chmod(generation.statePath, 0o700);
+    if (process.platform !== "win32") await fs.chmod(generation.statePath, 0o700);
   } catch (cause) {
     if ((cause as NodeJS.ErrnoException).code !== "EEXIST") throw cause;
   }
   await assertPrivateDirectory(generation.statePath);
+  if (process.platform === "win32") await assertPrivateWindowsPickerPaths(generation.statePath, []);
 }
 
 /**
@@ -102,6 +136,7 @@ export const LOCAL_TERMINAL_HOST_ARGS: ReadonlyArray<string> = [
 export async function launchLocalTerminalHost(
   input: LaunchLocalTerminalHostInput,
 ): Promise<LaunchedLocalTerminalHost> {
+  if (process.platform === "win32") return launchWindowsTerminalHost(input);
   const spawn = input.spawn ?? (nodeSpawn as unknown as LocalTerminalHostSpawn);
   const log = openSync(input.generation.logPath, "a", 0o600);
   let child: ReturnType<LocalTerminalHostSpawn>;
@@ -154,4 +189,46 @@ export async function launchLocalTerminalHost(
     }
     await new Promise((resolve) => setTimeout(resolve, pollMs));
   }
+}
+
+const execute = promisify(execFile);
+
+/** Only the Rust launcher owns the detached Windows process handle. Never signal its printed PID. */
+export async function launchWindowsTerminalHost(
+  input: LaunchLocalTerminalHostInput,
+  run: (
+    file: string,
+    args: string[],
+    options: {
+      cwd: string;
+      env: NodeJS.ProcessEnv;
+      windowsHide: boolean;
+      timeout: number;
+      maxBuffer: number;
+      encoding: "utf8";
+    },
+  ) => Promise<{ stdout: string }> = execute,
+  pipeExists = windowsTerminalHostPipeExists,
+): Promise<LaunchedLocalTerminalHost> {
+  const { stdout } = await run(input.binaryPath, ["--launch-desktop-host"], {
+    cwd: homedir(),
+    windowsHide: true,
+    encoding: "utf8",
+    timeout: SOCKET_WAIT_MS,
+    maxBuffer: 64 * 1024,
+    env: localTerminalHostEnvironment(
+      input.environment ?? process.env,
+      input.generation.statePath,
+      "win32",
+    ),
+  });
+  const pid = Number(stdout);
+  if (!/^[1-9][0-9]{0,9}\r?\n$/.test(stdout) || pid <= 1 || pid > 0xffffffff)
+    throw new LocalTerminalHostLaunchError("Invalid Windows terminal host launcher PID.");
+  const deadline = Date.now() + (input.socketWaitMs ?? SOCKET_WAIT_MS);
+  do {
+    if (await pipeExists(input.generation.socketPath)) return { pid };
+    await new Promise((resolve) => setTimeout(resolve, input.pollMs ?? SOCKET_POLL_MS));
+  } while (Date.now() < deadline);
+  throw new LocalTerminalHostLaunchError("Windows terminal host pipe did not appear in time.");
 }

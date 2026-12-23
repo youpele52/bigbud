@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { win32 } from "node:path";
 
 import { findWorkspaceAgentTarget } from "../../../../scripts/lib/workspace-agent-target.ts";
 import {
@@ -15,8 +16,12 @@ import {
   validateRemoteAgentRuntime,
   type RemoteAgentRuntime,
 } from "../remote-agent/remoteAgentRuntime.ts";
+import { localTerminalHostEnvironment } from "./localTerminalHost.launch.ts";
 import {
   LOCAL_TERMINAL_HOST_TARGET_ID,
+  isWindowsTerminalHostPipe,
+  localTerminalHostGenerationPaths,
+  parseLocalTerminalHostGeneration,
   type LocalTerminalHostGenerationPaths,
 } from "./localTerminalHost.paths.ts";
 
@@ -51,6 +56,11 @@ export function localTerminalHostRuntime(input: {
   const targetTriple = POOL_TRIPLES[input.architecture];
   if (!targetTriple)
     throw new Error(`Unsupported terminal host architecture ${input.architecture}.`);
+  // Windows paths are not POSIX runtime descriptors. Persist a stable, opaque identity only;
+  // the actual proxy state directory is rebuilt from the server root, never from owner data.
+  const virtual = isWindowsTerminalHostPipe(input.generation.socketPath)
+    ? `/win/${input.generation.socketPath.slice(-64)}`
+    : undefined;
   return validateRemoteAgentRuntime({
     generation: input.generation.name,
     version: input.agentVersion,
@@ -59,10 +69,10 @@ export function localTerminalHostRuntime(input: {
       .digest("hex"),
     buildDigest: input.buildDigest,
     targetTriple,
-    binaryPath: input.binaryPath,
-    statePath: input.generation.statePath,
-    socketPath: input.generation.socketPath,
-    logPath: input.generation.logPath,
+    binaryPath: virtual ? `${virtual}/agent.exe` : input.binaryPath,
+    statePath: virtual ?? input.generation.statePath,
+    socketPath: virtual ? `${virtual}/supervisor.sock` : input.generation.socketPath,
+    logPath: virtual ? `${virtual}/host.log` : input.generation.logPath,
     origin: "legacy-external",
   });
 }
@@ -127,21 +137,26 @@ export function connectLocalTerminalHostProxy(
   proxyBinary: string,
   statePath: string,
   connect: LocalTerminalHostConnect = RemoteAgentConnection.local,
+  platform: NodeJS.Platform = process.platform,
 ): RemoteAgentConnection {
   return connect({
     binaryPath: proxyBinary,
     mode: "proxy",
-    env: {
-      BIGBUD_AGENT_STATE_DIR: statePath,
-      PATH: LOCAL_TERMINAL_HOST_PROXY_PATH,
-      LANG: "C.UTF-8",
-    },
+    env:
+      platform === "win32"
+        ? localTerminalHostEnvironment(process.env, statePath, platform)
+        : {
+            BIGBUD_AGENT_STATE_DIR: statePath,
+            PATH: LOCAL_TERMINAL_HOST_PROXY_PATH,
+            LANG: "C.UTF-8",
+          },
   });
 }
 
 export interface LocalTerminalHostTransportOptions {
+  readonly stateDir?: string;
   readonly resolveBinding: () => Promise<RemoteAgentRuntimeBinding | undefined>;
-  readonly proxyBinary: () => Promise<string>;
+  readonly proxyBinary: (generation?: number) => Promise<string>;
   /** Runs before every dial; refuses symlinked, foreign or group-accessible sockets. */
   readonly assertSocket: (socketPath: string) => Promise<void>;
   readonly connect?: LocalTerminalHostConnect;
@@ -170,11 +185,33 @@ export function makeLocalTerminalHostTransportFactory(
       // id by construction (F2), so an explicit connection id must agree with it.
       if (binding.connectionId !== undefined && binding.connectionId !== binding.runtime.generation)
         throw new Error("A local terminal host binding names another generation.");
-      await options.assertSocket(binding.runtime.socketPath);
+      let { statePath, socketPath } = binding.runtime;
+      let windowsGeneration: number | undefined;
+      if ((options.platform ?? process.platform) === "win32") {
+        const number = parseLocalTerminalHostGeneration(binding.runtime.generation);
+        if (!number || !options.stateDir)
+          throw new Error("Missing Windows terminal host generation.");
+        const generation = localTerminalHostGenerationPaths(
+          win32.join(options.stateDir, "terminal-host"),
+          number,
+          "win32",
+        );
+        if (
+          statePath !== `/win/${generation.socketPath.slice(-64)}` ||
+          socketPath !== `${statePath}/supervisor.sock`
+        )
+          throw new Error("Windows terminal host binding differs from the server state directory.");
+        windowsGeneration = number;
+        ({ statePath, socketPath } = generation);
+      }
+      await options.assertSocket(socketPath);
       const connection = connectLocalTerminalHostProxy(
-        await options.proxyBinary(),
-        binding.runtime.statePath,
+        windowsGeneration
+          ? await options.proxyBinary(windowsGeneration)
+          : await options.proxyBinary(),
+        statePath,
         options.connect,
+        options.platform,
       );
       return adaptLocalTerminalHostConnection(connection, options.platform, options.architecture);
     },

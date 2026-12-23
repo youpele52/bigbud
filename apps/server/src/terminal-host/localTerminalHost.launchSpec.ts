@@ -5,13 +5,14 @@
  * and the pane shell-integration variables), and `local_launch`, so the host honours that
  * environment instead of the remote allowlist.
  *
- * Pane shell integration is environment-only (`ZDOTDIR`, `PROMPT_COMMAND`, `XDG_DATA_DIRS`,
+ * Unix pane shell integration is environment-only (`ZDOTDIR`, `PROMPT_COMMAND`, `XDG_DATA_DIRS`,
  * hook paths). It is switched on by carrying those variables, not by the execution-host intent's
  * `integration` field, which stays `"disabled"`: the host itself never injects an integration.
  *
  * @module localTerminalHost.launchSpec
  */
 import { realpathSync } from "node:fs";
+import { join, win32 } from "node:path";
 
 import type { ShellHostScope } from "@bigbud/contracts/workspace/terminalShell.ts";
 
@@ -25,6 +26,11 @@ import {
   shellKind,
   shellProfileId,
 } from "../terminal/Layers/ShellProfiles.identity.ts";
+import { localShellCandidates } from "../terminal/Layers/ShellProfiles.local.ts";
+import {
+  POWERSHELL_INTEGRATION_FILE,
+  powershellIntegrationArgs,
+} from "../terminal/shellIntegration/shellIntegration.powershell.ts";
 import type { PtySpawnInput } from "../terminal/Services/PTY.ts";
 import { shellIntegrationEnvIsStable } from "../terminal/shellIntegration/shellIntegration.ts";
 import { resolveCommandPath } from "../utils/commandPath.ts";
@@ -43,7 +49,7 @@ export const LOCAL_TERMINAL_HOST_LIFECYCLE: RemoteAgentPtyCreateDefaults = Objec
   localLaunch: true,
 });
 
-export type LocalTerminalHostPlatform = "darwin" | "linux";
+export type LocalTerminalHostPlatform = "darwin" | "linux" | "win32";
 
 /** A launch spec the host cannot honour unchanged; the terminal runs in-process instead. */
 export class LocalTerminalHostLaunchSpecError extends Error {
@@ -53,7 +59,7 @@ export class LocalTerminalHostLaunchSpecError extends Error {
 export function localTerminalHostPlatform(
   platform: NodeJS.Platform = process.platform,
 ): LocalTerminalHostPlatform {
-  if (platform === "darwin" || platform === "linux") return platform;
+  if (platform === "darwin" || platform === "linux" || platform === "win32") return platform;
   throw new LocalTerminalHostLaunchSpecError(`The terminal host does not run on ${platform}.`);
 }
 
@@ -100,19 +106,47 @@ export function localTerminalHostLaunchEnvironment(
 export function localTerminalHostShellLaunch(
   input: Pick<PtySpawnInput, "shell" | "args" | "cwd" | "env" | "shellProfile">,
   platform: LocalTerminalHostPlatform = localTerminalHostPlatform(),
+  stateDir?: string,
 ): RemoteAgentShellLaunch {
   const host = localTerminalHostShellHost(LOCAL_TERMINAL_HOST_TARGET_ID);
   const args = [...(input.args ?? [])];
-  const executable = input.shell.startsWith("/")
+  const executable = (
+    platform === "win32" ? win32.isAbsolute(input.shell) : input.shell.startsWith("/")
+  )
     ? input.shell
     : resolveCommandPath(input.shell, { platform, env: input.env });
   if (!executable) throw new Error("The requested terminal shell is unavailable on this computer.");
+  if (platform === "win32") {
+    const trusted = localShellCandidates("win32", {
+      ProgramFiles: process.env.ProgramFiles,
+      SystemRoot: process.env.SystemRoot,
+    }).some((candidate) => candidate.toLowerCase() === executable.toLowerCase());
+    if (!trusted) throw new LocalTerminalHostLaunchSpecError("Untrusted Windows terminal shell.");
+    if (args.length > 0) {
+      const dir = input.env.BIGBUD_SHELL_INTEGRATION_DIR;
+      const file = input.env.BIGBUD_POWERSHELL_INTEGRATION;
+      const expected = powershellIntegrationArgs(executable, [], file);
+      if (
+        !stateDir ||
+        !dir ||
+        !shellIntegrationEnvIsStable(input.env, stateDir) ||
+        file !== join(dir, POWERSHELL_INTEGRATION_FILE) ||
+        /[\r\n]/.test(file) ||
+        file.includes("\0") ||
+        !expected ||
+        args.length !== expected.length ||
+        args.some((arg, index) => arg !== expected[index])
+      )
+        throw new LocalTerminalHostLaunchSpecError("Unsupported Windows shell arguments.");
+    }
+  }
   const profile = input.shellProfile;
   if (profile?.selection.kind === "profile") {
     if (
       profile.host.kind !== "local" ||
       profile.host.hostId !== LOCAL_SHELL_HOST.hostId ||
-      profile.profileId !== shellProfileId(LOCAL_SHELL_HOST, executable, args, platform) ||
+      profile.profileId !==
+        shellProfileId(LOCAL_SHELL_HOST, executable, platform === "win32" ? [] : args, platform) ||
       profile.kind !== shellKind(executable, platform)
     )
       throw new Error("The selected local shell profile does not match its resolved candidate.");
@@ -184,8 +218,11 @@ export function localTerminalHostLaunchSpec(
     throw new LocalTerminalHostLaunchSpecError(
       "The terminal hook environment is not under the server state directory.",
     );
-  const shellLaunch = localTerminalHostShellLaunch(input, platform);
-  if (!localTerminalHostShellAllowed(shellLaunch.executable, shellLaunch.args))
+  const shellLaunch = localTerminalHostShellLaunch(input, platform, options.stateDir);
+  if (
+    platform !== "win32" &&
+    !localTerminalHostShellAllowed(shellLaunch.executable, shellLaunch.args)
+  )
     throw new LocalTerminalHostLaunchSpecError(
       "The terminal shell is outside the terminal host's trusted shell list.",
     );

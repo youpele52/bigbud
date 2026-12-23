@@ -12,7 +12,7 @@ export const ExecutionHostShellLaunch = Schema.Struct({
   requestedProfile: ShellLaunchIntent,
   executable: TerminalShellProfile.fields.executable,
   args: TerminalShellProfile.fields.args,
-  platform: Schema.Literals(["linux", "darwin"]),
+  platform: Schema.Literals(["linux", "darwin", "win32"]),
   integration: Schema.Literal("disabled"),
 });
 export type ExecutionHostShellLaunch = typeof ExecutionHostShellLaunch.Type;
@@ -26,8 +26,14 @@ export function parseExecutionHostShellLaunch(input: unknown): ExecutionHostShel
   if (host.kind === "wsl" && launch.platform !== "linux")
     throw new Error("WSL shell launch requires a Linux profile.");
   if (
-    !launch.executable.startsWith("/") ||
-    !launch.cwd.startsWith("/") ||
+    (launch.platform === "win32"
+      ? host.kind !== "agent" ||
+        host.hostId !== "local-terminal-host" ||
+        !/^[a-z]:[\\/]/i.test(launch.executable) ||
+        !/^[a-z]:[\\/]/i.test(launch.cwd) ||
+        launch.executable.includes("\0") ||
+        /[\r\n]/.test(launch.executable)
+      : !launch.executable.startsWith("/") || !launch.cwd.startsWith("/")) ||
     launch.cwd.includes("\0") ||
     /[\r\n]/.test(launch.cwd)
   )

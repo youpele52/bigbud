@@ -13,6 +13,7 @@ export const LocalTerminalHostRecordSchema = Schema.Struct({
   generation: Schema.Number,
   state: Schema.Literals(["launching", "running", "draining"]),
   binaryPath: Schema.String,
+  binarySha256: Schema.optional(Schema.String),
   agentVersion: Schema.optional(Schema.String),
   buildDigest: Schema.optional(Schema.String),
   protocolMajor: Schema.optional(Schema.Number),
@@ -84,6 +85,10 @@ export function makeLocalTerminalHostRegistry(
   const readUnlocked = async (): Promise<ReadonlyArray<LocalTerminalHostRecord>> => {
     let text: string;
     try {
+      if (process.platform === "win32") {
+        const stat = await fs.lstat(paths.hostsFile);
+        if (!stat.isFile() || stat.nlink !== 1) throw new Error("Unsafe terminal host registry.");
+      }
       text = await fs.readFile(paths.hostsFile, "utf8");
     } catch (cause) {
       if ((cause as NodeJS.ErrnoException).code === "ENOENT") return [];

@@ -60,6 +60,7 @@ export function makeLocalTerminalHostPtyAdapter(options: LocalTerminalHostAdapte
   const registry = makeLocalTerminalHostPinRegistry(controller.knownRuntimes);
   const pool = new RemoteAgentConnectionPool(
     makeLocalTerminalHostTransportFactory({
+      stateDir: options.stateDir,
       resolveBinding: controller.resolveAdmittedBinding,
       proxyBinary: controller.proxyBinary,
       assertSocket: options.assertSocket ?? assertSecureLocalTerminalHostSocket,
@@ -192,7 +193,9 @@ export function makeLocalTerminalHostPtyAdapter(options: LocalTerminalHostAdapte
           if (input.recoverOnly) {
             delete ownedInput.shellLaunch;
             ownedInput.recoverySignal = signal;
-          } else ownedInput.shellLaunch = spec?.shellLaunch ?? localTerminalHostShellLaunch(input);
+          } else
+            ownedInput.shellLaunch =
+              spec?.shellLaunch ?? localTerminalHostShellLaunch(input, undefined, options.stateDir);
           const process = await spawnOwned(ownedInput);
           if (input.recoverOnly && signal.aborted) {
             process.detach?.();

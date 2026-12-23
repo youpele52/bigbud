@@ -45,6 +45,7 @@ export const ServerWorkspaceCapabilities = Schema.Struct({
       enabled: Schema.Boolean,
       /** `BIGBUD_TERMINAL_HOST` is set, so the Settings toggle does not decide. */
       controlledByEnvironment: Schema.optional(Schema.Boolean),
+      windowsPreview: Schema.optional(Schema.Boolean),
     }),
   ),
 });

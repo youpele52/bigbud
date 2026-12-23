@@ -19,7 +19,7 @@ export async function assertPrivateDirectory(directory: string): Promise<void> {
   const uid = currentUid();
   if (uid !== undefined && stat.uid !== uid)
     throw new LocalTerminalHostFileError(`Directory is owned by another user: ${directory}`);
-  if ((stat.mode & 0o077) !== 0)
+  if (process.platform !== "win32" && (stat.mode & 0o077) !== 0)
     throw new LocalTerminalHostFileError(`Directory is accessible by other users: ${directory}`);
 }
 
@@ -33,7 +33,7 @@ export async function ensurePrivateDirectory(directory: string): Promise<void> {
   }
   await fs.mkdir(directory, { recursive: true, mode: 0o700 });
   // `recursive` may apply the umask; the leaf is ours, so tighten it explicitly.
-  await fs.chmod(directory, 0o700);
+  if (process.platform !== "win32") await fs.chmod(directory, 0o700);
   await assertPrivateDirectory(directory);
 }
 
@@ -60,7 +60,7 @@ export async function writeFileAtomic(path: string, data: string | Uint8Array, m
   );
   try {
     await handle.writeFile(data);
-    await handle.chmod(mode);
+    if (process.platform !== "win32") await handle.chmod(mode);
     await handle.sync();
   } catch (cause) {
     await handle.close();
@@ -74,7 +74,7 @@ export async function writeFileAtomic(path: string, data: string | Uint8Array, m
     await fs.rm(temporary, { force: true });
     throw cause;
   }
-  await fsyncDirectory(directory);
+  if (process.platform !== "win32") await fsyncDirectory(directory);
 }
 
 /** Bounded sha256 of a regular file opened without following symlinks. */

@@ -3,6 +3,7 @@ import { isWindowsPlatform } from "../../lib/utils";
 import {
   useServerTerminalHostControlledByEnvironment,
   useServerTerminalHostEnabled,
+  useWindowsTerminalPreview,
 } from "../../rpc/serverState";
 import { Switch } from "../ui/switch";
 import { SettingsRow } from "./settingsLayout";
@@ -25,7 +26,8 @@ export function TerminalHostSettings({
   const { updateSettings } = useUpdateSettings();
   const running = useServerTerminalHostEnabled();
   const controlledByEnvironment = useServerTerminalHostControlledByEnvironment();
-  const windows = isWindowsPlatform(platform);
+  const preview = useWindowsTerminalPreview();
+  const windows = isWindowsPlatform(platform) && !preview;
   const note = windows
     ? WINDOWS_UNAVAILABLE_NOTE
     : controlledByEnvironment

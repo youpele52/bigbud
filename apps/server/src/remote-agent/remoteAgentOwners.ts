@@ -181,7 +181,9 @@ export function parseRemoteAgentOwner(text: string): RemoteAgentOwner {
   if (owner.terminalCwd !== undefined) {
     if (
       !owner.ownerKey.startsWith("terminal:") ||
-      !owner.terminalCwd.startsWith("/") ||
+      (owner.shellLaunch?.platform === "win32"
+        ? owner.target !== "local-terminal-host"
+        : !owner.terminalCwd.startsWith("/")) ||
       Buffer.byteLength(owner.terminalCwd) > 4096 ||
       owner.terminalCwd.includes("\0")
     )
@@ -196,6 +198,11 @@ export function parseRemoteAgentOwner(text: string): RemoteAgentOwner {
     if (digest !== owner.digest) throw new Error("Durable terminal directory identity conflict.");
   }
   if (owner.shellLaunch) {
+    if (
+      owner.shellLaunch.platform === "win32" &&
+      (owner.target !== "local-terminal-host" || owner.terminalCwd !== owner.shellLaunch.cwd)
+    )
+      throw new Error("Windows shell intent requires the local terminal host.");
     if (!owner.ownerKey.startsWith("terminal:"))
       throw new Error("Shell launch intent requires a terminal owner.");
     const digest = Buffer.from(
