@@ -60,7 +60,15 @@ describe("U25 agent control codec", () => {
       runtime,
       registrySha256: "ab".repeat(32),
     };
+    const helper = { kind: "agentTerminalHelperLeaseOpen", lease: token, runtime } as const;
+    expect(encode({ ...helper, ensureRunning: false })).toBe(encode(helper));
+    expect(
+      frames
+        .get("agent_terminal_helper_start")
+        ?.endsWith(encode({ ...helper, ensureRunning: true })),
+    ).toBe(true);
     expect(frames.get("agent_scoped_workspace_open")?.endsWith(encode(scoped))).toBe(true);
+    expect(frames.get("agent_terminal_helper_open")?.endsWith(encode(helper))).toBe(true);
     expect(
       frames
         .get("agent_proxy_lease_open")

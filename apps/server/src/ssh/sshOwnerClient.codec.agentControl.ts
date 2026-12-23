@@ -110,6 +110,12 @@ export type AgentControlOperation =
       readonly runtime: AgentControlRuntime;
     }
   | {
+      readonly kind: "agentTerminalHelperLeaseOpen";
+      readonly ensureRunning?: boolean;
+      readonly lease: Uint8Array;
+      readonly runtime: AgentControlRuntime;
+    }
+  | {
       readonly kind: "agentScopedWorkspaceLeaseOpen";
       readonly lease: Uint8Array;
       readonly runtime: AgentControlRuntime;
@@ -137,6 +143,7 @@ const FIELD = {
   agentControlCancel: 142,
   agentProxyLeaseOpen: 143,
   agentScopedWorkspaceLeaseOpen: 143,
+  agentTerminalHelperLeaseOpen: 143,
   agentProxyLeaseStatus: 144,
   agentProxyLeaseClose: 145,
 } as const;
@@ -194,6 +201,15 @@ export function writeAgentControl(writer: WireWriter, operation: AgentControlOpe
   if (operation.kind === "agentControlOpen") writeOperands(operands, operation.control);
   if (operation.kind === "agentProxyLeaseOpen")
     operands.fieldRepeatedMessage(2, writeRuntime(operation.runtime));
+  if (operation.kind === "agentTerminalHelperLeaseOpen") {
+    if (operation.runtime.origin !== "managed")
+      throw new SshOwnerClientOwnerError("invalidOperands");
+    // Outer field 2 must be absent: an older owner must refuse, never open a general proxy.
+    const helper = new WireWriter();
+    helper.fieldRepeatedMessage(1, writeRuntime(operation.runtime));
+    helper.fieldBool(2, operation.ensureRunning === true);
+    operands.fieldRepeatedMessage(4, helper.finish());
+  }
   if (operation.kind === "agentScopedWorkspaceLeaseOpen") {
     if (operation.runtime.origin !== "managed" || !/^[a-f0-9]{64}$/u.test(operation.registrySha256))
       throw new SshOwnerClientOwnerError("invalidOperands");

@@ -73,8 +73,8 @@ impl Owner {
         let token = <&Token>::try_from(open.lease.as_slice())
             .copied()
             .map_err(|_| ErrorCode::InvalidOperands)?;
-        let recipe = match (&open.runtime, &open.scoped_workspace) {
-            (Some(runtime), None) => {
+        let recipe = match (&open.runtime, &open.scoped_workspace, &open.terminal_helper) {
+            (Some(runtime), None, None) => {
                 owner_agent_control::runtime_operands(runtime)?;
                 ServiceRecipe::new(
                     Path::new(&runtime.binary_path),
@@ -82,7 +82,12 @@ impl Owner {
                     Path::new(&runtime.state_path),
                 )
             }
-            (None, Some(scope)) => {
+            (None, None, Some(helper)) => {
+                let runtime = helper.runtime.as_ref().ok_or(ErrorCode::InvalidOperands)?;
+                owner_agent_control::runtime_operands(runtime)?;
+                ServiceRecipe::terminal_helper(runtime, helper.ensure_running)
+            }
+            (None, Some(scope), None) => {
                 let runtime = scope.runtime.as_ref().ok_or(ErrorCode::InvalidOperands)?;
                 owner_agent_control::runtime_operands(runtime)?;
                 ServiceRecipe::scoped(runtime, &scope.registry_sha256)

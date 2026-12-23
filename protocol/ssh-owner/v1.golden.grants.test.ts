@@ -10,6 +10,9 @@ import { goldens } from "./v1.golden.codec.ts";
  * substituted for another role.
  */
 const crossRoleVectors = [
+  ["agent_terminal_helper_open", "agent_terminal_helper_start", "attach -> start"],
+  ["agent_terminal_helper_open", "agent_proxy_lease_open", "terminal helper -> full agent"],
+  ["agent_terminal_helper_open", "agent_scoped_workspace_open", "terminal helper -> workspace"],
   ["proof_health_request", "proof_terminal_open", "monitor -> PTY"],
   ["proof_workspace_preview", "proof_write_request", "read -> write"],
   ["run_thread_shell", "run_acp_command", "thread -> ACP"],

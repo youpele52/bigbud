@@ -108,6 +108,9 @@ pub(crate) const CAPABILITIES: &[&str] = &[
     "workspace.previewStream",
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     "workspace.scopedLease",
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    "terminal.helperLease",
+    "terminal.helperStart",
 ];
 
 pub(super) struct OwnerStartup<'a> {

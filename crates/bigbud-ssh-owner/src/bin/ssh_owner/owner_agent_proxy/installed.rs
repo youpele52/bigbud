@@ -14,6 +14,7 @@ const MAX_STATE_BYTES: usize = 107 - "/supervisor.sock".len();
 // This is not a security boundary against the remote account itself or root.
 const SCRIPT: &str = concat!(
     r#"verify_route() {
+    private_dir "$state" || return 1
     [[ ! -L $socket && -S $socket ]] || return 1
     meta=$(/usr/bin/stat -c '%u:%a' -- "$socket") || return 1
     [[ $meta == "$EUID:700" ]] || return 1
@@ -28,6 +29,7 @@ const SCRIPT: &str = concat!(
 // This route does not use (or start) the supervisor or inherit its state directory.
 const SCOPED_SCRIPT: &str = concat!(
     r#"verify_route() {
+    private_dir "$state" || return 1
     local home control registry meta digest
     home=$(/usr/bin/readlink -f -- "$account_home") || return 1
     control=$home/.bigbud/agent/control-v1
@@ -51,6 +53,31 @@ approved_registry=$5 account_home=$6
 "#
 );
 
+// Older agents can interpret an unknown flag as ordinary stdio, so require a
+// positive capability from the same verified descriptor before forwarding bytes.
+macro_rules! terminal_script {
+    ($mode:literal, $startup:expr) => {
+        concat!(
+            $mode,
+            include_str!("installed/terminal_route.sh"),
+            include_str!("installed/validate.sh"),
+    r#"identity=$("$fd" --check --capabilities </dev/null) || exit 126
+[[ $identity != *$'\n'* ]] || exit 126
+IFS=$'\t' read -r agent version major minor build os arch capabilities <<<"$identity" || exit 126
+[[ $agent == bigbud-remote-agent && $version == "$6" && $major == 1 && $minor =~ ^[0-9]+$ ]] || exit 126
+[[ $build == "$7" && $os == linux && $arch == "$8" ]] || exit 126
+[[ $'\t'"$capabilities"$'\t' == *$'\tterminal-helper=1\t'* ]] || exit 126
+"#,
+            $startup,
+            "exec \"$fd\" --terminal-proxy\n"
+        )
+    };
+}
+
+const TERMINAL_SCRIPT: &str = terminal_script!("start=0\n", "");
+const TERMINAL_START_SCRIPT: &str =
+    terminal_script!("start=1\n", include_str!("installed/terminal_start.sh"));
+
 #[derive(Debug)]
 pub(super) struct Recipe(String);
 
@@ -71,24 +98,42 @@ impl Recipe {
         )))
     }
 
+    pub(super) fn terminal_helper(
+        runtime: &crate::v1::AgentRuntime,
+        ensure_running: bool,
+    ) -> io::Result<Self> {
+        let home = managed_home(runtime)?;
+        let state = format!("{home}/.bigbud-terminal");
+        if state.len() + "/terminal.sock".len() > 100 {
+            return Err(invalid_binding());
+        }
+        let arch = match runtime.target_triple.as_str() {
+            "x86_64-unknown-linux-gnu" | "x86_64-unknown-linux-musl" => "x86_64",
+            "aarch64-unknown-linux-gnu" | "aarch64-unknown-linux-musl" => "aarch64",
+            _ => return Err(invalid_binding()),
+        };
+        Ok(Self(format!(
+            r#"exec /usr/bin/env -i LC_ALL=C /bin/bash -o pipefail -c {} bigbud-terminal-helper {} {} {} {} "${{HOME:?}}" {} {} {}"#,
+            quote(if ensure_running {
+                TERMINAL_START_SCRIPT
+            } else {
+                TERMINAL_SCRIPT
+            }),
+            quote(&runtime.binary_path),
+            quote(&runtime.sha256),
+            quote(&state),
+            MAX_BINARY_BYTES,
+            quote(&runtime.version),
+            quote(&runtime.build_digest),
+            arch,
+        )))
+    }
+
     pub(super) fn scoped(runtime: &crate::v1::AgentRuntime, registry: &str) -> io::Result<Self> {
-        let binary = exact_path(Path::new(&runtime.binary_path), MAX_PATH_BYTES)?;
+        managed_home(runtime)?;
+        let binary = &runtime.binary_path;
         let state = exact_path(Path::new(&runtime.state_path), MAX_STATE_BYTES)?;
-        let root = state
-            .strip_suffix(&format!("/runtimes/{}", runtime.generation))
-            .ok_or_else(invalid_binding)?;
-        if runtime.origin != crate::v1::AgentRuntimeOrigin::Managed as i32
-            || !valid_sha256(registry)
-            || !valid_sha256(&runtime.sha256)
-            || !root.ends_with("/.bigbud/agent")
-            || binary
-                != format!(
-                    "{root}/bin/{}/{}/bigbud-remote-agent",
-                    runtime.version, runtime.sha256
-                )
-            || runtime.socket_path != format!("{state}/supervisor.sock")
-            || runtime.log_path != format!("{state}/supervisor.log")
-        {
+        if !valid_sha256(registry) {
             return Err(invalid_binding());
         }
         Ok(Self(format!(
@@ -105,6 +150,28 @@ impl Recipe {
     pub(super) fn command(&self) -> &str {
         &self.0
     }
+}
+
+fn managed_home(runtime: &crate::v1::AgentRuntime) -> io::Result<&str> {
+    let binary = exact_path(Path::new(&runtime.binary_path), MAX_PATH_BYTES)?;
+    let state = exact_path(Path::new(&runtime.state_path), MAX_PATH_BYTES)?;
+    let root = state
+        .strip_suffix(&format!("/runtimes/{}", runtime.generation))
+        .ok_or_else(invalid_binding)?;
+    if runtime.origin != crate::v1::AgentRuntimeOrigin::Managed as i32
+        || !valid_sha256(&runtime.sha256)
+        || binary
+            != format!(
+                "{root}/bin/{}/{}/bigbud-remote-agent",
+                runtime.version, runtime.sha256
+            )
+        || runtime.socket_path != format!("{state}/supervisor.sock")
+        || runtime.log_path != format!("{state}/supervisor.log")
+    {
+        return Err(invalid_binding());
+    }
+    root.strip_suffix("/.bigbud/agent")
+        .ok_or_else(invalid_binding)
 }
 
 fn invalid_binding() -> io::Error {

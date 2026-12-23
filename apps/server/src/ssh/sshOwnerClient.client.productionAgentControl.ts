@@ -27,6 +27,11 @@ export interface SshOwnerClientProductionAgentControlClient {
     lease: Uint8Array,
     runtime: AgentControlRuntime,
   ): Promise<ClientRelayLeaseState>;
+  openTerminalHelperLease(
+    lease: Uint8Array,
+    runtime: AgentControlRuntime,
+    ensureRunning?: boolean,
+  ): Promise<ClientRelayLeaseState>;
   openScopedWorkspaceLease(
     lease: Uint8Array,
     runtime: AgentControlRuntime,
@@ -62,6 +67,13 @@ export function makeSshOwnerClientProductionAgentControlClient(
     cancelAgentControl: (lease) => state({ kind: "agentControlCancel", lease: copyLease(lease) }),
     openAgentProxyLease: (lease, runtime) =>
       proxy({ kind: "agentProxyLeaseOpen", lease: copyLease(lease), runtime }),
+    openTerminalHelperLease: (lease, runtime, ensureRunning = false) =>
+      proxy({
+        kind: "agentTerminalHelperLeaseOpen",
+        lease: copyLease(lease),
+        runtime,
+        ensureRunning,
+      }),
     openScopedWorkspaceLease: (lease, runtime, registrySha256) =>
       proxy({
         kind: "agentScopedWorkspaceLeaseOpen",

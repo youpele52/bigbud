@@ -20,6 +20,7 @@ import { verifySshOwnerTerminalReplay } from "./sshOwnerClient.codec.terminal.ts
 import { verifyWorkspaceFile } from "./sshOwnerClient.codec.workspaceFile.ts";
 import type { SshOwnerClientPipe } from "./sshOwnerClient.pipe.ts";
 import { alternateOutcome, expectedOutcome } from "./sshOwnerClient.client.expectedOutcome.ts";
+import { markUnsent } from "./sshOwnerClient.client.session.queue.ts";
 import { sshOwnerRequestPolicy } from "./sshOwnerClient.client.requestPolicy.ts";
 import { hydrateSshOwnerClientTarget } from "./sshOwnerClient.storage.ts";
 
@@ -46,6 +47,7 @@ export interface TargetState {
 }
 
 export interface SessionExchangeInput {
+  readonly capabilities?: ReadonlySet<string>;
   readonly pipe: SshOwnerClientPipe;
   readonly sql: SqlClient.SqlClient;
   readonly ownerEpoch: Uint8Array;
@@ -105,6 +107,14 @@ export function createSessionExchange(input: SessionExchangeInput) {
     operation: SshOwnerClientOperation,
     beforeDispatch?: (id: Uint8Array) => void,
   ) {
+    if (
+      operation.kind === "agentTerminalHelperLeaseOpen" &&
+      operation.ensureRunning === true &&
+      (!input.capabilities?.has("terminal.helperLease") ||
+        !input.capabilities.has("terminal.helperStart"))
+    ) {
+      throw markUnsent(new SshOwnerClientOwnerError("versionIncompatible"));
+    }
     const target = stateFor(state);
     const request = requestFor(target, operation);
     const { requestId } = request;

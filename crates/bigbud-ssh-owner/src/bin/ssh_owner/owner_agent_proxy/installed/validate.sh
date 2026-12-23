@@ -26,7 +26,7 @@ private_dir() {
 
 validate() {
     local parent=${binary%/*} socket=$state/supervisor.sock before opened meta size digest
-    private_dir "${parent:-/}" && private_dir "$state" || return 1
+    private_dir "${parent:-/}" || return 1
     verify_route || return 1
     [[ ! -L $binary && -f $binary ]] || return 1
     meta=$(/usr/bin/stat -c '%u:%a:%h:%s' -- "$binary") || return 1
