@@ -529,6 +529,33 @@ Exit 0 in calibration mode means a reference was collected, **not** that the hos
 50 MiB/s gate. Calibration always reports `qualified: false`, never writes a target and never
 changes the desktop default. Record a reviewed target separately and verify it independently.
 
+**Terminal-only helper (Unix development preview).** The existing `bigbud-remote-agent` executable accepts `--terminal-server` (foreground owner) or `--terminal-proxy` (framed stdin/stdout, not an interactive shell). Neither accepts extra arguments or `BIGBUD_AGENT_STATE_DIR`. Use a private, user-owned home; the proxy connects to the existing owner and never creates a replacement. Run the server independently of a proxy. The supervisor retires after a minute with no connections or running PTYs. Idle policy still applies. Terminating the server ends its processes. This is not a sandbox: terminal access grants shell access as the launching user. Manual invocation never installs software.
+
+**Direct SSH preview.** From a trusted local connection, open Settings → Terminal → Persistent Direct SSH terminals and choose **Install & start** on a connected, verified target. This explicitly authorizes staging the signed bigbud release on that Linux account. Matching managed or inbox bytes are reused. The SSH owner checks the executable and `terminal-helper=1`, starts the independent server only when needed, and verifies a dedicated proxy handshake before the preference is saved. The host needs Linux procfs and, for cold starts, Python 3 at `/usr/bin/python3` with descriptor-based execution. No Python packages are installed. Older releases without the marker cannot start a helper.
+
+New default-shell panes may restart an idle helper after setup. Recovering a pane only attaches to the recorded server and shell; it never starts a replacement. **Retry start** checks setup again. Removing the preference does not uninstall software or stop existing panes. Close a pane explicitly to end its shell. Quit detaches these panes independently of the local host preference. File and Git transport are unchanged. Each connected pane uses one of eight shared SSH proxy slots per target; leave capacity for recovery and other operations. This is not a Windows backend or a guarantee of persistence through logout, reboot or supervisor loss.
+
+The disposable test below starts its own helper and uses a temporary home. It does not need a running supervisor or an SSH target. Run from the checkout root:
+
+```sh
+cargo build --locked -p bigbud-remote-agent --bin bigbud-remote-agent
+BIGBUD_TERMINAL_HELPER_BINARY="$PWD/target/debug/bigbud-remote-agent" \
+  bun run --cwd apps/server vitest run src/terminal-host/terminalHelper.
+cargo test --locked -p bigbud-remote-agent --test terminal_helper
+```
+
+**Windows local terminal preview (native Windows only).** Set `BIGBUD_WINDOWS_TERMINAL_HOST_PREVIEW=1` in the environment that starts the backend. In Settings → Terminal enable the background host and restart; alternatively set `BIGBUD_TERMINAL_HOST=1` in that same environment. Enable **Keep terminals running after quitting** to retain eligible shells on an intentional quit. Leave the preview flag in place when turning off new launches to allow existing panes to reattach. The host requires a private local NTFS state directory, ConPTY and permission to launch independently of the desktop job. Unsupported launches use the in-process adapter before dispatch. No disk spool, reboot or logout persistence is promised. This does not change remote SSH setup.
+
+Run the native checks from the checkout root in PowerShell. Use a disposable user profile with no sensitive shell startup scripts. The integration case opens a real Command Prompt, retains a variable across adapter and SQLite re-open, verifies the same PID and reservation, closes the PTY and waits for host self-exit. A skip is not proof.
+
+```powershell
+cargo build --locked -p bigbud-remote-agent --bin bigbud-remote-agent
+cargo test --locked -p bigbud-remote-agent --lib -- pty::core::child::tests supervisor::core::windows::tests windows_terminal_desktop_role
+$env:BIGBUD_LOCAL_WORKSPACE_AGENT_BINARY = (Resolve-Path .\target\debug\bigbud-remote-agent.exe).Path
+$env:BIGBUD_TERMINAL_HOST_IT = '1'
+bun run --cwd apps/server vitest run src/terminal-host/windowsPersistence.it.test.ts
+```
+
 **End-to-end tests** (real binary, opt-in):
 
 ```sh
