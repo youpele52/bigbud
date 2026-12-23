@@ -200,6 +200,9 @@ export interface DesktopBridge
   getFilePath: (file: File) => string;
   pickFolder: () => Promise<string | null>;
   confirm: (message: string) => Promise<boolean>;
+  getAppIcon?: () => unknown;
+  setAppIcon?: (preference: { icon: string; seasonal: boolean }) => Promise<boolean>;
+  onAppIcon?: (listener: (value: unknown) => void) => () => void;
   setTheme: (theme: DesktopTheme) => Promise<void>;
   setWindowMaterial: (windowMaterial: DesktopWindowMaterial, requestId?: string) => Promise<void>;
   getWindowMaterialState?: () => Promise<DesktopWindowMaterialState | null>;

@@ -1,3 +1,4 @@
+import { appIcons, appIconAsset, type AppIcon } from "@bigbud/shared/appIcon";
 import { Effect, FileSystem, Path } from "effect";
 import { join } from "node:path";
 import { ChildProcess } from "effect/process";
@@ -7,6 +8,7 @@ import { findDesktopSshOwnerTarget, sshOwnerServerRelativePath } from "../packag
 import { resolveCatalogDependencies } from "../resolve-catalog.ts";
 import {
   BuildScriptError,
+  RepoRoot,
   ProductionLinuxIconSource,
   ProductionMacIconSource,
   ProductionWindowsIconSource,
@@ -361,6 +363,17 @@ export const assertPlatformBuildResources = Effect.fn("assertPlatformBuildResour
   stageResourcesDir: string,
   verbose: boolean,
 ) {
+  const root = yield* RepoRoot;
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const icons = path.join(stageResourcesDir, "app-icons");
+  yield* fs.makeDirectory(icons, { recursive: true });
+  for (const icon of Object.keys(appIcons) as AppIcon[]) {
+    yield* fs.copyFile(
+      path.join(root, "assets", appIconAsset(icon)),
+      path.join(icons, `${icon}.png`),
+    );
+  }
   if (platform === "mac") {
     yield* stageMacIcons(stageResourcesDir, verbose);
     return;

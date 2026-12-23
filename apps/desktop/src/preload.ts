@@ -318,6 +318,15 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   },
   resolveCertificateChallenge: (resolution) =>
     ipcRenderer.invoke(RESOLVE_CERTIFICATE_CHALLENGE_CHANNEL, resolution),
+  getAppIcon: () => ipcRenderer.sendSync("desktop:get-app-icon"),
+  setAppIcon: (preference) => ipcRenderer.invoke("desktop:set-app-icon", preference),
+  onAppIcon: (listener) => {
+    const receive = (_event: Electron.IpcRendererEvent, value: unknown) => listener(value);
+    ipcRenderer.on("desktop:app-icon", receive);
+    return () => {
+      ipcRenderer.off("desktop:app-icon", receive);
+    };
+  },
   setTheme: (theme) => ipcRenderer.invoke(SET_THEME_CHANNEL, theme),
   setWindowMaterial: (windowMaterial, requestId) =>
     ipcRenderer.invoke(SET_WINDOW_MATERIAL_CHANNEL, windowMaterial, requestId),

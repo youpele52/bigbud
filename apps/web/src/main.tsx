@@ -1,3 +1,4 @@
+import { startAppIcon } from "./hooks/useAppIcon";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { RouterProvider } from "@tanstack/react-router";
@@ -10,6 +11,8 @@ import { isElectron } from "./config/env";
 import { getRouter } from "./config/router";
 import { BackendScopeGate } from "./components/remote-backend/BackendScopeGate";
 import { bootstrapBackendScope } from "./rpc/backendScope";
+
+startAppIcon();
 
 // Local dictation has no use for the old API key. Retire only the notice, without reading credentials.
 try {

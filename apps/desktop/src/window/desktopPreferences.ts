@@ -1,3 +1,4 @@
+import type { IconPreference } from "@bigbud/shared/appIcon";
 import * as FS from "node:fs";
 import * as Path from "node:path";
 
@@ -5,6 +6,7 @@ import type { FloatingAssistantCaller } from "@bigbud/contracts/server/ipc.ts";
 
 export interface DesktopPreferences {
   version: 1;
+  appIcon?: IconPreference;
   floatingAssistantEnabled: boolean;
   floatingAssistantCaller: FloatingAssistantCaller;
   mascotVisible: boolean;
@@ -67,7 +69,11 @@ export class DesktopPreferencesStore {
     return this.#state;
   }
 
-  update(next: Partial<Omit<DesktopPreferences, "version">>): DesktopPreferences {
+  update(
+    next: Partial<Omit<DesktopPreferences, "version">>,
+    options?: { requirePersistence: boolean },
+  ): DesktopPreferences {
+    const previous = this.#state;
     this.#state = { ...this.#state, ...next, version: 1 };
     try {
       const temporaryPath = `${this.#path}.tmp`;
@@ -77,6 +83,10 @@ export class DesktopPreferencesStore {
       this.log(
         `desktop preferences write failed: ${error instanceof Error ? error.message : "unknown"}`,
       );
+      if (options?.requirePersistence) {
+        this.#state = previous;
+        throw error;
+      }
     }
     return this.#state;
   }

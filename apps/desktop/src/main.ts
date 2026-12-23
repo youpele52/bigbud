@@ -32,6 +32,7 @@ import {
   makeResolveIconPath,
 } from "./window/menuManager";
 import { createWindow } from "./window/windowManager";
+import { installAppIcon } from "./main.appIcon";
 import { configureAppIdentity, resolveUserDataPath } from "./main.appIdentity";
 import { createAppQuitActions } from "./main.appQuitActions";
 import { registerDesktopProtocol, registerDesktopSchemeAsPrivileged } from "./main.protocol";
@@ -316,6 +317,7 @@ app
     configureBackendStartupState(channels.backendStartupState, isDevelopmentDiagnostics);
 
     configureAppIdentity(desktopAppIdentity);
+    installAppIcon(isDevelopment, desktopPreferences);
     desktopProtocolRegistered = registerDesktopProtocol({
       desktopScheme: DESKTOP_SCHEME,
       isDevelopment,

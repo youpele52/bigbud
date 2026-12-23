@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import {
   ArchiveIcon,
+  PaletteIcon,
   BellIcon,
   CpuIcon,
   InfoIcon,
@@ -16,6 +17,7 @@ import { SETTINGS_ANCHORS, type SettingsAnchorId } from "./settingsAnchor.ids";
 
 export type SettingsSectionPath =
   | "/settings/general"
+  | "/settings/appearance"
   | "/settings/notifications"
   | "/settings/providers"
   | "/settings/ai"
@@ -35,6 +37,7 @@ export const SETTINGS_NAV_ITEMS: ReadonlyArray<{
   desktopCapability?: "maintenance";
 }> = [
   { label: "General", to: "/settings/general", icon: Settings2Icon },
+  { label: "Appearance", to: "/settings/appearance", icon: PaletteIcon },
   { label: "Providers", to: "/settings/providers", icon: CpuIcon },
   { label: "AI", to: "/settings/ai", icon: SettingsAiIcon },
   { label: "Voice", to: "/settings/voice", icon: Mic2Icon, desktopOnly: true },
@@ -62,8 +65,10 @@ export const SETTINGS_SEARCH_ITEMS: ReadonlyArray<{
   desktopOnly?: boolean;
   desktopCapability?: "maintenance";
 }> = [
-  { label: "Theme", section: "General", to: "/settings/general" },
-  { label: "Window material", section: "General", to: "/settings/general" },
+  { label: "Theme", section: "Appearance", to: "/settings/appearance" },
+  { label: "Window material", section: "Appearance", to: "/settings/appearance" },
+  { label: "App icon", section: "Appearance", to: "/settings/appearance" },
+  { label: "Seasonal icon", section: "Appearance", to: "/settings/appearance" },
   { label: "Time format", section: "General", to: "/settings/general" },
   { label: "Diff line wrapping", section: "General", to: "/settings/general" },
   { label: "New threads", section: "Threads", to: "/settings/general" },

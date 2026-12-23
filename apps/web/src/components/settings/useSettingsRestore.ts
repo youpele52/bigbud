@@ -1,3 +1,5 @@
+import { toastManager } from "../ui/toast.manager";
+import { defaultIcon, saveIcon, useAppIcon } from "../../hooks/useAppIcon";
 import { PROVIDER_KINDS } from "@bigbud/contracts";
 import { DEFAULT_UNIFIED_SETTINGS } from "@bigbud/contracts/settings";
 import { Equal } from "effect";
@@ -7,6 +9,8 @@ import { useSettings, useUpdateSettings } from "../../hooks/useSettings";
 import { ensureNativeApi, readNativeApi } from "../../rpc/nativeApi";
 
 export function useSettingsRestore(onRestored?: () => void) {
+  const { preference } = useAppIcon();
+  const customIcon = preference.seasonal || preference.icon !== defaultIcon.icon;
   const { theme, setTheme } = useTheme();
   const settings = useSettings();
   const { resetSettings } = useUpdateSettings();
@@ -23,6 +27,7 @@ export function useSettingsRestore(onRestored?: () => void) {
 
   const changedSettingLabels = useMemo(
     () => [
+      ...(customIcon ? ["App icon"] : []),
       ...(theme !== "system" ? ["Theme"] : []),
       ...(settings.windowMaterial !== DEFAULT_UNIFIED_SETTINGS.windowMaterial
         ? ["Window Material"]
@@ -100,6 +105,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       settings.permissionRequestTimeoutAction,
       settings.timestampFormat,
       settings.windowMaterial,
+      customIcon,
       theme,
     ],
   );
@@ -114,10 +120,19 @@ export function useSettingsRestore(onRestored?: () => void) {
     );
     if (!confirmed) return;
 
+    const iconRestored = !customIcon || (await saveIcon(defaultIcon));
     setTheme("system");
     resetSettings();
+    if (!iconRestored) {
+      toastManager.add({
+        type: "error",
+        title: "Could not restore the app icon",
+        description: "Other settings were reset. Try resetting the icon again in Appearance.",
+      });
+      return;
+    }
     onRestored?.();
-  }, [changedSettingLabels, onRestored, resetSettings, setTheme]);
+  }, [customIcon, changedSettingLabels, onRestored, resetSettings, setTheme]);
 
   return {
     changedSettingLabels,

@@ -60,6 +60,19 @@ describe("Settings search dropdown", () => {
     });
   });
 
+  it.each(["Theme", "Window material", "App icon", "Seasonal icon"])(
+    "finds %s in Appearance",
+    async (label) => {
+      await render(<SettingsSearchFixture />);
+      await page.getByRole("searchbox", { name: "Search settings" }).fill(label);
+      await page.getByRole("button", { name: `${label} Appearance`, exact: true }).click();
+      expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({
+        to: "/settings/appearance",
+        replace: true,
+      });
+    },
+  );
+
   it("finds the browser tab limit under General settings", async () => {
     await render(<SettingsSearchFixture />);
     await page.getByRole("searchbox", { name: "Search settings" }).fill("maximum browser tabs");

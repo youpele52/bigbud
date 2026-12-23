@@ -84,7 +84,6 @@ describe("GeneralSettingsPanel terminal group", () => {
     ]);
     expect(sections[0]?.rows).toEqual([
       "What should bigbud call you?",
-      "Theme",
       "Time format",
       "Open web links in bigbud",
       "Diff line wrapping",
