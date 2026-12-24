@@ -1,5 +1,7 @@
 # Shell-aware terminal autosuggestions and Windows shell profiles
 
+> **Superseded (24 December 2026):** the suggestion track of this plan is superseded by [Terminal command suggestions](/Users/youpele/DevWorld/bigbud/docs/plans/2026-12-23-terminal-command-suggestions-plan.md). The Windows shell profile work and the records below are kept unchanged.
+
 ## 1. Metadata
 
 ### Pre-commit history-safety review (2026-11-12)
